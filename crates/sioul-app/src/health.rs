@@ -50,10 +50,6 @@ fn load_said() -> (Health, bool) {
     load_known().unwrap_or_else(|| (Health::default(), true))
 }
 
-/// `load_said`, or nothing when nothing reads here: the file does not, nor
-/// any last read kept beside it. A phone's alarms are then left as Android
-/// has them (`alarms_coming`), and one that rings is said in doubt
-/// (`alarm_decide`): never silenced by a file that does not read.
 /// Whether Health is on (docs/features.md): off, no dose is reminded, rung or
 /// shown on the home card; meals, naps and nights, the frame's, go on. The
 /// configuration's keys alone are read.
@@ -61,6 +57,10 @@ pub(crate) fn health_on() -> bool {
     sioul_core::features::on(&crate::backend::load_config(), sioul_core::features::Feature::Health)
 }
 
+/// `load_said`, or nothing when nothing reads here: the file does not, nor
+/// any last read kept beside it. A phone's alarms are then left as Android
+/// has them (`alarms_coming`), and one that rings is said in doubt
+/// (`alarm_decide`): never silenced by a file that does not read.
 fn load_known() -> Option<(Health, bool)> {
     let path = Health::default_path();
     match Health::read_bytes(&path) {

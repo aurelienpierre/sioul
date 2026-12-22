@@ -1524,6 +1524,9 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
     // Whether nothing was written since the plan read the calendars: asked once above.
     let plan_current = plan.is_some() && current.is_some();
     let mut health_read = None;
+    // Health switched off: no dose drawn, no prescription's date (the owner's decisions 2 and 11;
+    // review 16 R16-6). Meals, naps and nights stay.
+    let health_on = crate::health::health_on();
     if mode == Mode::Comes {
         // What comes is for events (the person's word of 15 December 2026): the plan's steps are the
         // Tasks page's and the Day's, never listed here (`timeline::of_a_task`).
@@ -1533,15 +1536,16 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
         items.extend(needs_items(&needs, &days, shifts_today.as_ref(), &occurrences, state.from, state.days, &now));
         let health = sioul_core::health::Health::read(&sioul_core::health::Health::default_path());
         match &health {
-            Ok(health) => items.extend(dose_items(health, state.from, state.days, &now)),
-            Err(_) => doses_note = tr().text("agenda-doses-unread", None),
+            Ok(health) if health_on => items.extend(dose_items(health, state.from, state.days, &now)),
+            Err(_) if health_on => doses_note = tr().text("agenda-doses-unread", None),
+            _ => {}
         }
         health_read = Some((health, needs, days));
     }
     if matches!(mode, Mode::Month | Mode::Comes) {
         // The Month's dates too: a prescription's, by its kind (a pure read of the health file).
         let month_health = (mode == Mode::Month).then(|| sioul_core::health::Health::read(&sioul_core::health::Health::default_path()).ok()).flatten();
-        let health = health_read.as_ref().and_then(|(h, _, _)| h.as_ref().ok()).or(month_health.as_ref());
+        let health = health_read.as_ref().and_then(|(h, _, _)| h.as_ref().ok()).or(month_health.as_ref()).filter(|_| health_on);
         items.extend(timeline::days_off(&sioul_core::vacations::DaysOff::of(&load_config())));
         items.extend(crate::dated::items(&tasks, &occurrences, health, state.from, state.days, &now, &errand));
         let open = |uid: &str| tasks.iter().any(|t| t.uid == uid && t.status.is_open());
@@ -1573,13 +1577,14 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
         items.extend(for_you_items(&load_config().for_you, &sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path()).for_you, state.from, state.days, &now));
         let health = sioul_core::health::Health::read(&sioul_core::health::Health::default_path());
         match &health {
-            Ok(health) => items.extend(dose_items(health, state.from, state.days, &now)),
-            Err(_) => doses_note = tr().text("agenda-doses-unread", None),
+            Ok(health) if health_on => items.extend(dose_items(health, state.from, state.days, &now)),
+            Err(_) if health_on => doses_note = tr().text("agenda-doses-unread", None),
+            _ => {}
         }
         items.extend(timeline::days_off(&sioul_core::vacations::DaysOff::of(&load_config())));
         // The dates asked of you on their days, today and after (the unified agenda, part 4),
         // and the next one past them.
-        let (dated, next) = crate::dated::items_and_next(&tasks, &occurrences, health.as_ref().ok(), state.from, state.days, &now, &errand);
+        let (dated, next) = crate::dated::items_and_next(&tasks, &occurrences, health.as_ref().ok().filter(|_| health_on), state.from, state.days, &now, &errand);
         items.extend(dated);
         dated_next = next;
         // A task once a day: a block that holds its step gives way to it (`timeline::merge`).
@@ -2334,6 +2339,19 @@ pub(crate) fn asked(qt: &QtThread, shared: &Arc<Shared>) {
 
 #[cfg(test)]
 pub(crate) mod tests {
+    /// Review 16 R16-6: Health switched off, the agenda draws no dose and gives no prescription's
+    /// date, in What comes, the Month, the Day and the Week alike.
+    #[test]
+    fn health_off_draws_no_dose_nor_prescription() {
+        let source = include_str!("agenda.rs");
+        let made = source.split("\nfn made(shared: &Shared)").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(made.contains("let health_on = crate::health::health_on();"));
+        assert_eq!(made.matches("dose_items(").count(), 2, "two places draw doses");
+        assert_eq!(made.matches("Ok(health) if health_on => items.extend(dose_items(").count(), 2, "both follow Health");
+        assert!(made.contains(".or(month_health.as_ref()).filter(|_| health_on)"), "the Month's and What comes' dates");
+        assert!(made.contains("health.as_ref().ok().filter(|_| health_on)"), "the Day's and the Week's dates");
+    }
+
     /// A new event's card opens at the day and hour clicked, else the next whole hour,
     /// as long as asked, else Agenda ⚙'s length, else 30 minutes, within its day
     /// (creation design §9).

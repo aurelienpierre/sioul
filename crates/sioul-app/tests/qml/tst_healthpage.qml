@@ -137,13 +137,16 @@ Item {
             page.wanted = "2096-10-02"
             const dose = { key: "dose:iron", date: "2096-10-02", kind: "dose", name: "Iron", dose: "1 tablet", from: "08:00", to: "08:00", at: "08:00", detail: "", note: "", changed: false, added: false, quiet: false, off: false, past: false, minutes: 0, before: 0, after: 0, taken: "", late: false, doubt: "", doubt_off: [], choose: false, alarm: "", alarm_skipped: false, alarm_open: false, waking: "", rings: false }
             const today = { date: "2096-10-02", title: "Today", weekday: "Tue", number: 2, today: true, past: false, items: [root.night("2096-10-01", "going on"), dose, root.night("2096-10-02", "this evening")], lines: [] }
-            mock.healthView = JSON.stringify({ any: true, unreadable: "", week: { monday: "2096-10-01", today: "2096-10-02", days: [today] }, missed: [], shared_note: "", reminded_there: "", later: 15, medicines: [], prescriptions: [] })
+            const missed = [{ key: "dose:iron@1", question: "Taken?", time: "08:00", name: "Iron", dose: "1 tablet", doubt: "" }]
+            mock.healthView = JSON.stringify({ any: true, unreadable: "", week: { monday: "2096-10-01", today: "2096-10-02", days: [today] }, missed: missed, shared_note: "", reminded_there: "", later: 15, medicines: [], prescriptions: [] })
             page.takeView()
             verify(!page.medicinesShown)
+            compare(root.found(page, c => c.objectName === "healthMissed" && c.active).length, 0, "the missed doses' question not asked")
             tryVerify(() => root.found(page, c => c.objectName === "needRowLater" && c.visible).length === 2, 3000, "the two nights, the frame's")
             compare(root.found(page, c => (c.objectName === "health-medicines-side" || c.objectName === "health-medicines-below") && c.active).length, 0, "no medicines' column")
             mock.features = ""
             verify(page.medicinesShown, "on again")
+            tryVerify(() => root.found(page, c => c.objectName === "healthMissed" && c.active).length === 1, 3000, "on again: asked")
         }
 
         // Each row's "15 min later" is sent under its own day: the night going on under the evening before.

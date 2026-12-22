@@ -410,8 +410,11 @@ Item {
 
         // Doses due while Sioul ran on none of your computers: a question on the
         // past, answered once; never a reminder to take one now. Made only then.
+        // With Health switched off, not asked: its doses are no longer reminded (the question's
+        // own logic is untouched; implementer 14's left-over, review 16 R16-6).
         Loader {
-            active: page.shown.missed.length > 0
+            objectName: "healthMissed"
+            active: page.medicinesShown && page.shown.missed.length > 0
             visible: active
             Layout.fillWidth: true
             sourceComponent: missedComponent
