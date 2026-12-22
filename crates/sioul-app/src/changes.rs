@@ -359,6 +359,10 @@ pub(crate) fn known_kinds_of(store: &str) -> Option<Vec<Kind>> {
         "data/contacts/local/" => vec![Kind::Contacts],
         // Two cards said not to be the same person: the duplicates the contacts offer.
         share::APART => vec![Kind::Contacts],
+        // The lists you left (the Reader's offer to leave one), and the conflicts set aside (the
+        // overlaps' warnings), shared since the sync audit (review of 22 December 2026, F-SA1).
+        share::UNSUBSCRIBED => vec![Kind::Mail],
+        share::SET_ASIDE => vec![Kind::Calendars],
         // What the Porch keeps of your word, the shielded addresses, the spam filter's table and
         // every device's word on spam: the Porch and the mailbox judge again.
         "state/porch.toml" | "state/shield/" | share::SPAM_TABLE | share::SPAM_LABELS | share::SPAM_MOVED | share::SPAM_FLAGGED => vec![Kind::Mail],
