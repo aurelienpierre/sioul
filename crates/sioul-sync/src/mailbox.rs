@@ -375,9 +375,10 @@ async fn empty_and_delete(session: &mut Imap, account: &Account, name: &str, dis
                 return Err(SyncError::Said(said::ARRIVED, shown));
             }
         }
-        if !*holds {
+        if !*holds && one != name {
             // A level without messages may go by itself with its last folder (Dovecot's Maildir++):
             // its refusal is passed over, and the folder above it says whether it still stands (review-3 M8).
+            // The folder asked for, a level itself, still stops on a refusal (review-4 S7).
             if imap::within(COMMAND, session.delete(one)).await.is_ok_and(|r| r.is_ok()) {
                 done.deleted.push(one.clone());
             }
@@ -2160,7 +2161,8 @@ mod tests {
         assert_eq!(span_of(&[3, 7, 9, 20_000].into_iter().collect()), Some("3:20000".to_string()));
         assert_eq!(span_of(&BTreeSet::new()), None);
         // Review-3 M8: a level's refused DELETE passed over; the folder's own is not.
-        assert!(acts.contains("if !*holds {") && acts.contains(".await.is_ok_and(|r| r.is_ok())"));
+        // Review-4 S7: never the folder asked for, a level itself: its refusal stops the run.
+        assert!(acts.contains("if !*holds && one != name {") && acts.contains(".await.is_ok_and(|r| r.is_ok())"));
         // Review-3 M9: a trash inside the folder (found by a name in another language) refused.
         assert!(trash_inside("Work", "Work", Some("/")) && trash_inside("Work/Papierkorb", "Work", Some("/")));
         assert!(!trash_inside("Workshop/Trash", "Work", Some("/")) && !trash_inside("Trash", "Work", Some("/")) && !trash_inside("Work.Trash", "Work", None));
