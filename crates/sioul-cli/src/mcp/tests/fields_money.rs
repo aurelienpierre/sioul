@@ -451,7 +451,7 @@ fn an_availability_s_shares_are_written_only_with_the_person_s_permission() {
         assert!(read("agenda.availabilities.sam.shares").as_array().is_none_or(Vec::is_empty), "read always, none yet");
         let answer = set(json!({ "key": "agenda.availabilities.sam.shares", "value": share.clone() }));
         if permission {
-            assert!(answer.is_ok(), "{answer:?}");
+            assert!(answer.as_ref().err().is_none(), "{:?}", answer.as_ref().err());
             assert_eq!(sioul_core::config::Config::load(&path).unwrap().agenda.availabilities[0].shares[0].who, "sam@example.org");
         } else {
             let why = answer.err().expect("refused without the permission");
