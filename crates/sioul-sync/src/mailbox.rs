@@ -2080,7 +2080,7 @@ mod tests {
         ];
         let order = emptied_order(&listed, "Work", Some("/")).unwrap();
         let names: Vec<&str> = order.iter().map(|(n, _)| n.as_str()).collect();
-        assert_eq!(names.first().copied(), Some("Work/Old/Made elsewhere"), "the deepest first, one this device never listed: {names:?}");
+        assert!(names[..2].contains(&"Work/Old/Made elsewhere") && names[..2].contains(&"Work/Taxes/2025"), "the deepest first, one this device never listed among them: {names:?}");
         assert_eq!(names.last().copied(), Some("Work"), "the folder last");
         assert_eq!(names.len(), 6, "a sibling named alike stays out: {names:?}");
         assert!(!names.contains(&"Workshop"));

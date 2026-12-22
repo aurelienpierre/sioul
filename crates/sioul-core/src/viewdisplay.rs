@@ -168,7 +168,7 @@ fn view_words(view: &str, field: &str, value: &str) -> Result<(), String> {
     let Some(words) = words_of(view, field) else { return Ok(()) };
     let said: Vec<String> = if field == "sort" { vec![value.trim().to_string()] } else { list(value) };
     match said.iter().find(|w| !words.contains(&w.as_str())) {
-        Some(wrong) => Err(format!("“{wrong}” is no word of the {view} view's {field}: {}.", words.iter().map(|w| if w.is_empty() { "nothing (the usual)" } else { w }).collect::<Vec<_>>().join(", "))),
+        Some(wrong) => Err(format!("“{wrong}” is no word of the {view} view's {field}: {}.", words.iter().map(|w| if w.is_empty() { "nothing (the usual)" } else { *w }).collect::<Vec<_>>().join(", "))),
         None => Ok(()),
     }
 }
