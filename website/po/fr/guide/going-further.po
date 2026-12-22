@@ -534,8 +534,8 @@ msgstr "Un rendez-vous et ce qui y mène"
 
 #. paragraph
 #: docs/guide/going-further.md:124
-msgid "A task can prepare an appointment. In the Agenda, an event's card offers **Add steps and a list**; in a task's form, **Its appointment…** finds the event by its title."
-msgstr "Une tâche peut préparer un rendez-vous. Dans l’Agenda, la carte d’un événement propose **Ajouter des étapes et une liste** ; dans le formulaire d’une tâche, **Son rendez-vous…** trouve l’événement par son titre."
+msgid "A task can prepare an appointment. On an event's card, **+ ▸ To do before** finds an open task or makes one; on a task's card, **+ ▸ Frees something else** finds the event by its title."
+msgstr "Une tâche peut préparer un rendez-vous. Sur la carte d’un événement, **+ ▸ À faire avant** trouve une tâche ouverte ou en crée une ; sur la carte d’une tâche, **+ ▸ Libère autre chose** trouve l’événement par son titre."
 
 #. item
 #: docs/guide/going-further.md:126

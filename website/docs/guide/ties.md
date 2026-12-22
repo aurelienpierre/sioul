@@ -30,6 +30,8 @@ Each opening starts afresh from that thing. **Escape**, or Back on Android, retu
 
 **Link to…** opens a search. Type a few words of a thing's title, then choose it: the two are tied. The list of kinds beside the results (above them on a phone, where it scrolls) narrows the search to one kind, or **All**: a task, an event, a message, a draft, a note, a contact, a person, a budget, a project, a paper, a contract, a letter, an invoice, a payment, a client, a site, a call, a bookmark, a supply, a text of the last week or one tied to something already. What is tied already says so.
 
+A thing being made ties as well. On a new task's or a new event's card, **Link to…** holds what you choose, and **Ties** counts it, until the title makes the thing. The forms of a project, a paper, a supply, a budget, a payment, a contract, a bookmark and a contact have **Link to…** beside **Save**: what it holds, counted on it, is tied once you save, and nothing if you cancel.
+
 ## Making something new from a thing {#add}
 
 **Add** on any card makes something new, already tied to the thing open: every kind you make in Sioul is there. Each starts from what the thing gives for it, and the menu says so when it uses something in particular:

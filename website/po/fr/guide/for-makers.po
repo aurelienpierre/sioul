@@ -45,8 +45,8 @@ msgstr "**Une vente devient une tâche.** Un projet « Boutique » ; sur s
 
 #. item
 #: docs/guide/for-makers.md:15
-msgid "**Markets and fairs.** An event with its **Before** and **After** (setting up, packing away), which the plan keeps free, and, from its card's **Add steps and a list**, what to bring: \"Bring: card reader, change, price tags, the stand's weights\". Your reminder to leave names what is not ticked yet. [Getting there and back](going-further.md#getting-there-and-back), [A list to tick](tasks.md#a-list-to-tick)"
-msgstr "**Les marchés et les salons.** Un événement avec son **Avant** et son **Après** (installer, remballer), que le plan garde libres, et, par **Ajouter des étapes et une liste** sur sa carte, ce qu’il faut emporter : « À emporter : terminal de paiement, monnaie, étiquettes de prix, les poids du stand ». Votre rappel pour partir nomme ce qui n’est pas encore coché. [Y aller, et en revenir](going-further.md#getting-there-and-back), [Une liste à cocher](tasks.md#a-list-to-tick)"
+msgid "**Markets and fairs.** An event with its **Before** and **After** (setting up, packing away), which the plan keeps free, and, from its card's **+ ▸ To do before**, a task with what to bring: \"Bring: card reader, change, price tags, the stand's weights\". Your reminder to leave names what is not ticked yet. [Getting there and back](going-further.md#getting-there-and-back), [A list to tick](tasks.md#a-list-to-tick)"
+msgstr "**Les marchés et les salons.** Un événement avec son **Avant** et son **Après** (installer, remballer), que le plan garde libres, et, par **+ ▸ À faire avant** sur sa carte, une tâche avec ce qu’il faut emporter : « À emporter : terminal de paiement, monnaie, étiquettes de prix, les poids du stand ». Votre rappel pour partir nomme ce qui n’est pas encore coché. [Y aller, et en revenir](going-further.md#getting-there-and-back), [Une liste à cocher](tasks.md#a-list-to-tick)"
 
 #. item
 #: docs/guide/for-makers.md:16

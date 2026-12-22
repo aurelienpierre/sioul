@@ -121,7 +121,7 @@ A task that waits is never the next step. When what it waited for is done, the s
 
 ### An appointment and what leads to it {#an-appointment-and-its-steps}
 
-A task can prepare an appointment. In the Agenda, an event's card offers **Add steps and a list**; in a task's form, **Its appointment…** finds the event by its title.
+A task can prepare an appointment. On an event's card, **+ ▸ To do before** finds an open task or makes one; on a task's card, **+ ▸ Frees something else** finds the event by its title.
 
 - **Its date follows the appointment**: the task's date asked becomes the moment the appointment starts, and moves with it.
 - **On the day**, its steps are laid one after the other, so that the last ends when you leave. The appointment's card lists them under **Before**, and what to bring under **Bring**.
