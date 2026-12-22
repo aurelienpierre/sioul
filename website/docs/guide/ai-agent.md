@@ -138,6 +138,9 @@ An agent can also help you set up Sioul by reading this user guide. In the agent
 - **Turn rules on**: an agent may turn on a rule when you ask, one of Sioul's own, one it wrote or one of yours, each said in the window with **Undo**. Off, it writes its rules turned off and you turn them on in the Rules page.
 - **Turn automatic replies on**: with the one above, an agent may turn on a rule that answers mail by itself, to other people.
 - **Unsubscribe from lists**: an agent may ask Sioul's window to take you off a mailing list, when you ask. The window does it as its own **Unsubscribe** button does, said with **Undo** for ten seconds first; a list that takes it only on its web page is said to you, never opened by the agent.
+- **Share your availabilities**: an agent may change whom one of your availabilities is shared with, and its copies in other calendars, when you ask. Off, it reads them, names and agendas included, and changes none of that.
+
+**A feature turned off** in [Settings ▸ Features](settings.md#features) is off for agents too: its tools are gone and its things are left out of what they find, counted, never named. With Health off, the `health` tool still gives your meals, naps and nights, and no medicine nor prescription.
 
 **What never changes**, whatever the page says: an agent sends no mail but what you opened as a special permission, and never writes, moves nor deletes a meeting with others, since its server would tell every guest. Sioul tells each agent what the page says when it connects, never a fixed text.
 
