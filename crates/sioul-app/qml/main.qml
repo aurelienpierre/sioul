@@ -5867,10 +5867,10 @@ SioulWindow {
                 },
                 () => {},
                 () => grabber.save("papers-for"),
-                () => papersPage.forId = (JSON.parse(sioul.household()).persons.find(p => p.relation === "child") || { id: "" }).id,
+                () => papersPage.forIds = [(JSON.parse(sioul.household()).persons.find(p => p.relation === "child") || { id: "" }).id].filter(id => id !== ""),
                 () => {},
                 () => grabber.save("papers-child"),
-                () => papersPage.forId = "",
+                () => papersPage.forIds = [],
                 () => {
                     const child = JSON.parse(sioul.household()).persons.find(p => p.relation === "child")
                     const paper = child ? [].concat(...papersPage.shown.families.map(f => f.papers)).find(p => (p.persons || []).indexOf(child.id) >= 0) : null

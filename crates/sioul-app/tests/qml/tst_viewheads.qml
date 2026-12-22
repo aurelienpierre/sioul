@@ -143,12 +143,16 @@ Item {
             const person = named(page, "filter:person")
             verify(person.visible)
             compare(person.iconName, "user-identity")
+            verify(named(page, "papersFor").multi, "persons ticked together, boxes (R5-4)")
             named(page, "papersFor").picked(["p1"])
-            compare(page.forId, "p1")
+            compare(page.forIds, ["p1"])
             verify(person.chosen, "set: the selected look")
             verify(named(head, "viewShowAll").visible)
+            named(page, "papersFor").picked(["p1", "p2"])
+            compare(page.forIds, [], "every one ticked: everyone's, no filter")
+            named(page, "papersFor").picked(["p2"])
             head.showAll()
-            compare(page.forId, "")
+            compare(page.forIds, [])
             page.query = "pass"
             verify(page.matches({ title: "Passport" }) && !page.matches({ title: "Card" }))
         }

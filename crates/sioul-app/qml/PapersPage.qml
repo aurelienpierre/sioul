@@ -20,8 +20,9 @@ Item {
     required property var window
 
     property var shown: ({ store: false, problem: "", kinds: [], families: [], choices: [], chips: [] })
-    // The person whose papers are shown, "" everyone's.
-    property string forId: ""
+    // The persons whose papers are shown, ticked together (a paper of any one of them);
+    // none: everyone's (review 5, R5-4: persons never exclude each other as a filter).
+    property var forIds: []
     // Words typed in the head's search: the papers whose title or holder hold them all.
     property string query: ""
 
@@ -48,8 +49,9 @@ Item {
     function reload() {
         papersPlace.keep(() => {
             page.shown = JSON.parse(page.sioul.papers())
-            if (page.forId !== "" && !(page.shown.chips || []).some(c => c.id === page.forId))
-                page.forId = ""
+            const known = (page.shown.chips || []).map(c => c.id)
+            if (page.forIds.some(id => known.indexOf(id) < 0))
+                page.forIds = page.forIds.filter(id => known.indexOf(id) >= 0)
         })
         if (page.wanted !== "") {
             const id = page.wanted
@@ -130,10 +132,10 @@ Item {
                 sioul: page.sioul
                 theme: page.theme
                 searchText: page.query
-                filtersSet: page.forId !== "" ? 1 : 0
+                filtersSet: page.forIds.length > 0 ? 1 : 0
                 onSearched: words => page.query = words
                 onNewAsked: page.window.showNewMenu(head.toolsLine)
-                onShowAll: page.forId = ""
+                onShowAll: page.forIds = []
                 // The papers' folder, this device's own (`papers.folder`).
                 settings: SettingsButton {
                     sioul: page.sioul
@@ -149,11 +151,11 @@ Item {
                     theme: page.theme
                     kind: "person"
                     name: page.sioul.text("view-filter-person")
-                    multi: false
-                    options: [{ id: "", text: page.sioul.text("papers-everyone") }].concat((page.shown.chips || []).map(c => ({ id: c.id, text: c.name })))
-                    chosen: [page.forId]
-                    usual: [""]
-                    onPicked: ids => page.forId = ids[0] || ""
+                    options: (page.shown.chips || []).map(c => ({ id: c.id, text: c.name }))
+                    usual: (page.shown.chips || []).map(c => c.id)
+                    // None ticked is everyone's, as every one ticked.
+                    chosen: page.forIds.length > 0 ? page.forIds : (page.shown.chips || []).map(c => c.id)
+                    onPicked: ids => page.forIds = ids.length === (page.shown.chips || []).length ? [] : ids
                 }
             }
             Label {
@@ -182,7 +184,7 @@ Item {
                     required property var modelData
                     readonly property string placeKey: "family:" + family.modelData.label
                     // Its papers for the person chosen, or everyone's.
-                    readonly property var papers: family.modelData.papers.filter(p => (page.forId === "" || (p.persons || []).indexOf(page.forId) >= 0) && page.matches(p))
+                    readonly property var papers: family.modelData.papers.filter(p => (page.forIds.length === 0 || (p.persons || []).some(id => page.forIds.indexOf(id) >= 0)) && page.matches(p))
 
                     visible: family.papers.length > 0
                     Layout.fillWidth: true
