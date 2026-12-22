@@ -77,6 +77,8 @@ Item {
         property var criteria: ({})
         property var lists: [{ id: "dav/home", name: "Maison", on: true, usual: true }, { id: "dav/work", name: "Atelier", on: true, usual: true }]
         property var assignees: [{ id: "alex@example.org", name: "Alex", count: 20 }]
+        // The categories in view (`filter_categories`); undefined: an answer without the field.
+        property var inView: undefined
         property bool slow: false
         property string tasks: "{}"
         signal linksChanged
@@ -107,7 +109,7 @@ Item {
         function tell() {
             mock.tasks = JSON.stringify({
                 view: {}, display: mock.display, criteria: mock.criteria,
-                kinds: [{ id: "call", label: "Appel" }, { id: "form", label: "Formulaire" }], categories: ["Logement", "Réunions", "Site"], assignees: mock.assignees, not_yours: 20, weather: "clear",
+                kinds: [{ id: "call", label: "Appel" }, { id: "form", label: "Formulaire" }], categories: ["Logement", "Réunions", "Site"], filter_categories: mock.inView, assignees: mock.assignees, not_yours: 20, weather: "clear",
                 now: { weather: "clear", office_note: "", tied_note: "", weather_note: "", now: null, why: [], picked: "", then: null, others: [], started: [], wip: "", empty: "", loops: [], done_week: [], joy: [], rest: null },
                 list: { groups: mock.display.categories && mock.display.categories.indexOf("Disparue") >= 0 ? [] : mock.groups },
                 board: { columns: [], wip: "" }, timeline: { rows: [], days: [] },
@@ -195,6 +197,7 @@ Item {
             mock.calls = []
             mock.display = {}
             mock.criteria = {}
+            mock.inView = undefined
             mock.lists = [{ id: "dav/home", name: "Maison", on: true, usual: true }, { id: "dav/work", name: "Atelier", on: true, usual: true }]
             mock.slow = false
             mock.status = ""
@@ -338,6 +341,21 @@ Item {
         }
 
         // A kept category no task has any more, a kept person: shown, never « Catégorie » while it filters.
+        // The category filter offers the categories of the tasks in view alone (decided 14 December
+        // 2026): a list someone shares, unticked, takes its categories out of the choices; a task's
+        // card and the batch bar keep every list's (`categories`).
+        function test_the_category_filter_offers_what_is_in_view() {
+            mock.inView = ["Logement"]
+            mock.tell()
+            const page = open("list")
+            const drop = named(page, "tasksCategoryFilter")
+            verify(drop !== null)
+            compare(JSON.stringify(drop.options.map(o => o.id)), JSON.stringify(["Logement", "none"]))
+            mock.inView = undefined
+            mock.tell()
+            tryVerify(() => drop.options.length === 4, 1000, "without the field, every list's (an older answer)")
+        }
+
         function test_a_kept_choice_always_shows() {
             mock.display = { categories: ["Disparue"], own: "sam@example.org" }
             mock.tell()

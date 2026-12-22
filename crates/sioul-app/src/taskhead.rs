@@ -158,9 +158,12 @@ pub(crate) fn take_kept_before(shared: &Shared) {
 
 /// The kept choices that match nothing any more dropped (`Filter::drop_vanished`),
 /// from the display too; the names dropped, to be said once.
-pub(crate) fn drop_vanished(shared: &Shared, display: &mut Display, criteria: &mut Criteria, tasks: &[Task], kinds: &[String]) -> Vec<String> {
+/// A kept category is checked against the tasks in view (decided 14 December 2026): of the
+/// project chosen, on the lists not in `lists_off` (those left out by the person's own word).
+pub(crate) fn drop_vanished(shared: &Shared, display: &mut Display, criteria: &mut Criteria, tasks: &[Task], kinds: &[String], lists_off: &std::collections::BTreeSet<String>) -> Vec<String> {
     let mut asked = Filter { kind: criteria.kind.clone(), categories: display.categories.clone(), assignee: display.own.clone(), ..Filter::default() };
-    let dropped = asked.drop_vanished(tasks, kinds);
+    let view = Filter { project: display.project.clone(), lists_off: lists_off.clone(), ..Filter::default() };
+    let dropped = asked.drop_vanished_in(tasks, kinds, |t| view.shown_for_categories(t));
     if dropped.is_empty() {
         return dropped;
     }

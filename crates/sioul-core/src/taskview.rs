@@ -241,14 +241,22 @@ impl Filter {
     /// task would do the same. With no task read yet nothing is dropped: an
     /// empty read says nothing about what exists.
     pub fn drop_vanished(&mut self, tasks: &[Task], kinds: &[String]) -> Vec<String> {
+        self.drop_vanished_in(tasks, kinds, |_| true)
+    }
+
+    /// `drop_vanished`, a category checked against the tasks in view alone
+    /// (`in_view`, `shown_for_categories`; decided 14 December 2026): one
+    /// whose tasks left the view, a list shared by someone else unticked or
+    /// another project chosen, is dropped and said once too.
+    pub fn drop_vanished_in(&mut self, tasks: &[Task], kinds: &[String], in_view: impl Fn(&Task) -> bool) -> Vec<String> {
         let mut dropped = Vec::new();
         if tasks.is_empty() {
             return dropped;
         }
-        if !self.category.is_empty() && !tasks.iter().any(|t| t.categories.iter().any(|c| c.eq_ignore_ascii_case(&self.category))) {
+        if !self.category.is_empty() && !tasks.iter().filter(|&t| in_view(t)).any(|t| t.categories.iter().any(|c| c.eq_ignore_ascii_case(&self.category))) {
             dropped.push(std::mem::take(&mut self.category));
         }
-        for gone in self.categories.iter().filter(|c| *c != NONE && !tasks.iter().any(|t| t.categories.iter().any(|own| own.to_lowercase() == c.to_lowercase()))).cloned().collect::<Vec<_>>() {
+        for gone in self.categories.iter().filter(|c| *c != NONE && !tasks.iter().filter(|&t| in_view(t)).any(|t| t.categories.iter().any(|own| own.to_lowercase() == c.to_lowercase()))).cloned().collect::<Vec<_>>() {
             self.categories.retain(|c| *c != gone);
             dropped.push(gone);
         }
@@ -260,6 +268,39 @@ impl Filter {
         }
         dropped
     }
+}
+
+impl Filter {
+    /// Whether `task` is in view for the category filter (decided 14
+    /// December 2026): of the project chosen ("" for every project) and on a
+    /// list not left out (`lists_off`). The filter offers the categories of
+    /// these tasks alone, so that the categories of a list someone else
+    /// shares no longer mix with the person's own while that list is
+    /// unticked. The kind, the person and the categories chosen never narrow
+    /// it. (Not `in_view`: the hours' rule guard counts that name's callers.)
+    pub fn shown_for_categories(&self, task: &Task) -> bool {
+        (self.project.is_empty() || task.projects.iter().any(|p| p == &self.project)) && !self.lists_off.contains(&task.list_id)
+    }
+
+    /// The categories the filter offers: those of the open tasks in view
+    /// (`shown_for_categories`), the most used first, each as first written.
+    pub fn categories_offered(&self, tasks: &[Task]) -> Vec<String> {
+        categories_of(tasks.iter().filter(|t| self.shown_for_categories(t)))
+    }
+}
+
+/// The open tasks' categories among `tasks`, the most used first, each once
+/// whatever its case, as first written.
+pub fn categories_of<'a>(tasks: impl IntoIterator<Item = &'a Task>) -> Vec<String> {
+    let mut counted: BTreeMap<String, (usize, String)> = BTreeMap::new();
+    for task in tasks.into_iter().filter(|t| t.status.is_open()) {
+        for category in &task.categories {
+            counted.entry(category.to_lowercase()).or_insert((0, category.clone())).0 += 1;
+        }
+    }
+    let mut categories: Vec<(usize, String)> = counted.into_values().collect();
+    categories.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.to_lowercase().cmp(&b.1.to_lowercase())));
+    categories.into_iter().map(|(_, c)| c).collect()
 }
 
 /// Whether `task` is assigned to `who`, as the filter names someone
@@ -2005,6 +2046,32 @@ mod tests {
         assert!(left.assignee.is_empty() && assigned.iter().all(|t| left.wants(t)), "every task shows again");
         let mut still = Filter { assignee: "sioul:contact/alex-1".into(), ..Filter::default() };
         assert!(still.drop_vanished(&assigned, &kinds).is_empty() && still.assignee == "sioul:contact/alex-1");
+    }
+
+    /// The category filter offers the categories of the tasks in view alone
+    /// (decided 14 December 2026, branch category-scope): the lists ticked and
+    /// the project chosen. A list someone else shares, unticked, takes its
+    /// categories out of the choices, and a kept category whose tasks all left
+    /// the view is dropped and said; ticked again, they come back. A done
+    /// task offers none.
+    #[test]
+    fn the_category_filter_offers_the_categories_in_view() {
+        let mine = Task { list_id: "dav/mine".into(), categories: vec!["Garden".into()], projects: vec!["house".into()], ..task("a", "Prune the hedge") };
+        let also = Task { list_id: "dav/mine".into(), categories: vec!["garden".into(), "Papers".into()], ..task("b", "File the deeds") };
+        let theirs = Task { list_id: "dav/shared".into(), categories: vec!["Shop".into()], ..task("c", "Order the paint") };
+        let done = Task { list_id: "dav/mine".into(), categories: vec!["Old".into()], status: crate::tasks::Status::Completed, ..task("d", "Done long ago") };
+        let tasks = vec![mine, also, theirs, done];
+        assert_eq!(Filter::default().categories_offered(&tasks), ["Garden", "Papers", "Shop"], "every list ticked: every open category, the most used first");
+        let unticked = Filter { lists_off: ["dav/shared".to_string()].into(), ..Filter::default() };
+        assert_eq!(unticked.categories_offered(&tasks), ["Garden", "Papers"], "the shared list unticked: its categories out");
+        let house = Filter { project: "house".into(), ..Filter::default() };
+        assert_eq!(house.categories_offered(&tasks), ["Garden"], "the project chosen");
+        // A kept category whose tasks left the view: dropped, said; in view again, it stays.
+        let mut kept = Filter { categories: vec!["Shop".into()], ..Filter::default() };
+        assert_eq!(kept.drop_vanished_in(&tasks, &[], |t| unticked.shown_for_categories(t)), ["Shop".to_string()]);
+        let mut back = Filter { categories: vec!["Shop".into()], ..Filter::default() };
+        assert!(back.drop_vanished_in(&tasks, &[], |t| Filter::default().shown_for_categories(t)).is_empty());
+        assert_eq!(categories_of(&tasks), ["Garden", "Papers", "Shop"], "a card offers every list's");
     }
 
     /// Now and the task's panel follow the office's card (`opening`): the phone's hours for a

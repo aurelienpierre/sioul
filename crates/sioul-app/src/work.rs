@@ -518,17 +518,12 @@ fn kinds_offered() -> Vec<KindChoice> {
     load_config().task_kinds(tr()).into_iter().map(|(id, label)| KindChoice { id, label }).collect()
 }
 
-/// The open tasks' categories, the most used first, each as first written.
+/// The open tasks' categories, every list's, the most used first, each as
+/// first written (`taskview::categories_of`): what a task's card and the
+/// batch bar offer to give a task. The page's filter offers those in view
+/// alone (`Filter::categories_offered`, decided 14 December 2026).
 pub(crate) fn categories_of(tasks: &[Task]) -> Vec<String> {
-    let mut counted: BTreeMap<String, (usize, String)> = BTreeMap::new();
-    for task in tasks.iter().filter(|t| t.status.is_open()) {
-        for category in &task.categories {
-            counted.entry(category.to_lowercase()).or_insert((0, category.clone())).0 += 1;
-        }
-    }
-    let mut categories: Vec<(usize, String)> = counted.into_values().collect();
-    categories.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.to_lowercase().cmp(&b.1.to_lowercase())));
-    categories.into_iter().map(|(_, c)| c).collect()
+    taskview::categories_of(tasks)
 }
 
 /// Whether the task `uid` among `tasks` is a pharmacy or renewal errand
@@ -589,8 +584,11 @@ struct TasksShown {
     criteria: crate::taskhead::Criteria,
     /// The kinds of task, in your language.
     kinds: Vec<KindChoice>,
-    /// The categories open tasks have, the most used first.
+    /// The categories open tasks have, every list's, the most used first: what the batch bar gives.
     categories: Vec<String>,
+    /// The categories the page's filter offers (decided 14 December 2026): the open tasks' in
+    /// view, of the lists ticked and the project chosen (`Filter::categories_offered`).
+    filter_categories: Vec<String>,
     /// The people open tasks are assigned to, the most assigned first (`taskview::assignees_of`).
     assignees: Vec<AssigneeChoice>,
     /// How many open tasks are not the person's (`Task::not_yours`): the person filter offers
@@ -1163,7 +1161,10 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         let mut display = crate::taskhead::display(&shared);
         let mut criteria = crate::taskhead::Criteria { kind: state.filter.kind.clone(), ..state.criteria.clone() };
         let kinds_now: Vec<String> = kinds_offered().into_iter().map(|k| k.id).collect();
-        for name in crate::taskhead::drop_vanished(&shared, &mut display, &mut criteria, &fresh.tasks, &kinds_now) {
+        // A kept category is checked against the tasks in view, the lists left out by your own word:
+        // a list someone shares, unticked, drops its categories (decided 14 December 2026).
+        let lists_off = crate::agenda::filter_now().hidden_in_agenda_full();
+        for name in crate::taskhead::drop_vanished(&shared, &mut display, &mut criteria, &fresh.tasks, &kinds_now, &lists_off) {
             tell(&qt, &shared, crate::taskhead::vanished_said(name));
         }
         let planning = std::time::Instant::now();
@@ -1203,6 +1204,8 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         let rest = desk.settings.rest_days();
         let lists = writable_lists();
         let categories = categories_of(&desk.loaded.tasks);
+        // The page's filter: the categories of the tasks in view alone (decided 14 December 2026).
+        let filter_categories = full_filter.categories_offered(&desk.loaded.tasks);
         // The day's first step, as the plan had it when the day before was closed.
         let today = sioul_core::zone::now();
         let overrides = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path());
@@ -1215,6 +1218,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             view: state.clone(),
             kinds: kinds_offered(),
             categories,
+            filter_categories,
             assignees: assignee_choices(&desk.loaded.tasks, &full_filter.lists_off, &sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path()), &sioul_core::agenda::own_addresses()),
             not_yours: desk.loaded.tasks.iter().filter(|t| t.not_yours && t.status.is_open()).count(),
             weather: desk.today.weather,
@@ -6010,7 +6014,7 @@ mod tests {
         };
         let tasks = vec![Task { uid: "a".into(), title: "Sort the papers".into(), categories: vec!["Home".into()], ..Task::default() }, Task { uid: "b".into(), title: "Call the plumber".into(), ..Task::default() }];
         let kinds = vec!["call".to_string()];
-        let drop = |criteria: &mut crate::taskhead::Criteria| crate::taskhead::drop_vanished(&shared, &mut sioul_core::viewdisplay::Display::default(), criteria, &tasks, &kinds);
+        let drop = |criteria: &mut crate::taskhead::Criteria| crate::taskhead::drop_vanished(&shared, &mut sioul_core::viewdisplay::Display::default(), criteria, &tasks, &kinds, &BTreeSet::new());
         let keep = |kind: &str| {
             shared.work.lock().unwrap().filter.kind = kind.into();
             let copy = shared.view_writer.copy(&shared.work.lock().unwrap());

@@ -525,7 +525,10 @@ Item {
                 FilterDrop {
                     id: categoryDrop
 
-                    readonly property var offered: page.shown ? page.shown.categories : []
+                    objectName: "tasksCategoryFilter"
+                    // The categories of the tasks in view alone: the lists ticked, the project chosen
+                    // (decided 14 December 2026), never those of a list unticked.
+                    readonly property var offered: page.shown ? (page.shown.filter_categories || page.shown.categories || []) : []
                     readonly property var ids: categoryDrop.options.map(o => o.id)
 
                     sioul: page.sioul
