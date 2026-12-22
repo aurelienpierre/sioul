@@ -195,7 +195,7 @@ Item {
     }
     // On a phone the window's bar says where you are and opens the folders' sheet (main.qml).
     readonly property var barTree: page.window.compact ? mailTreeDrop : null
-    readonly property var barWhere: ({ title: page.viewTitle, icon: page.draftsShown ? "document-edit" : page.boxShown ? "mail-folder-inbox" : (page.treeEntry(page.treePath) || {}).icon || "folder-symbolic", colour: page.boxShown ? "" : page.accentOf(page.account) })
+    readonly property var barWhere: ({ title: page.viewTitle, icon: page.draftsShown ? "document-edit" : page.boxShown ? "mail-folder-inbox" : (page.treeEntry(page.treePath) || {}).icon || "folder-symbolic", colour: page.boxShown || !page.addressColours ? "" : page.accentOf(page.account) })
     function openTreeSheet() {
         mailTreeDrop.unfold()
     }
@@ -365,6 +365,9 @@ Item {
     readonly property bool edged: page.mixed || !page.boxListed
     // The address's colour on a row's left edge: where addresses mix, and while « Codage couleur » is on.
     readonly property bool coded: page.edged && page.theme.rows.colour_coding
+    // An address's colour said anywhere else (its dot in the folders, its mark in the views' list,
+    // the window's bar): only while « Codage couleur » is on, as the rows' edge (16x).
+    readonly property bool addressColours: page.theme.rows.colour_coding === true
 
     // An address's accent by its id; transparent for one unknown here.
     function accentOf(account) {
@@ -1127,7 +1130,11 @@ Item {
         for (const a of page.accounts) {
             const source = encodeURIComponent(a.id)
             out.tops.push({ path: source, label: a.title, icon: "" })
-            out.at[source] = { account: a.id, look: { colour: page.accentOf(a.id), dotFolded: a.unread === true, quiet: a.resting === true, fold: true } }
+            // Its colour's dot only while « Codage couleur » is on (16x): without it, nothing in its place.
+            const look = { dotFolded: a.unread === true, quiet: a.resting === true, fold: true }
+            if (page.addressColours)
+                look.colour = page.accentOf(a.id)
+            out.at[source] = { account: a.id, look: look }
             const place = (entries, under) => {
                 const placed = []
                 // The shorter names first: a folder is placed before those inside it; then said in the given order.
@@ -2145,7 +2152,7 @@ Item {
 
                         // An address's accent, as its rows show it; above "All folders…", a line.
                         Rectangle {
-                            visible: viewLine.modelData.kind === "address" && page.accounts.length > 1
+                            visible: viewLine.modelData.kind === "address" && page.accounts.length > 1 && page.addressColours
                             x: 6
                             anchors.verticalCenter: parent.verticalCenter
                             width: 4

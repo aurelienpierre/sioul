@@ -1372,7 +1372,7 @@ Item {
             const line = name => find(page, "folderNode:" + name)
             tryVerify(() => line("home") !== null)
             waitForRendering(page)
-            compare(String(find(line("work"), "folderColour").color), String(Qt.color(testTheme.accents[2])))
+            verify(!find(line("work"), "folderColour").visible, "colour coding off: no dot (16x)")
             verify(find(line("work/INBOX"), "folderDot").visible && !find(line("work"), "folderDot").visible && find(line("home"), "folderDot").visible)
             verify(find(line("work/INBOX.Letters"), "folderCloud").visible)
             const last = find(tree, "folderNewLine")
@@ -1432,10 +1432,14 @@ Item {
             tree.took("home/INBOX", null)
             compare([mock.moved[0].account, mock.moved[0].folder], ["home", "INBOX"])
             mock.drafts = "[]"
+            // 16x: the address's colour dot only while « Codage couleur » is on, as the rows' edge.
+            compare(page.barWhere.colour, "", "nor in the window's bar")
+            testTheme.rows = Object.assign({}, testTheme.rows, { colour_coding: true })
+            tryVerify(() => find(line("work"), "folderColour") !== null && find(line("work"), "folderColour").visible)
+            compare(String(find(line("work"), "folderColour").color), String(Qt.color(testTheme.accents[2])))
+            testTheme.rows = Object.assign({}, testTheme.rows, { colour_coding: false })
         }
 
-        // Beside a message, the folders stay while the three columns fit (160, 280 and 480 points);
-        // else the head's first field says where you are and opens them.
         function test_the_folders_beside_a_message() {
             // The folders' drop-down, opened under its button, never loops on its height (22 December 2026).
             failOnWarning(/Binding loop/)
