@@ -2449,7 +2449,9 @@ Panel {
                                             onActivated: panel.uid = wait.modelData[0]
                                         }
                                         ToolButton {
-                                            visible: panel.canEdit && !wait.givenUp
+                                            objectName: "taskWaitsRemove"
+                                            // Its line only in lists read only: nothing to take away (review 7 S6).
+                                            visible: panel.canEdit && !wait.givenUp && (panel.detail.fixed || []).indexOf(wait.modelData[0]) < 0
                                             text: "×"
                                             Accessible.name: panel.sioul.text("task-waits-remove")
                                             ToolTip.visible: hovered
@@ -2514,7 +2516,7 @@ Panel {
                                     }
                                     ToolButton {
                                         objectName: "taskFreesRemove"
-                                        visible: panel.canEdit
+                                        visible: panel.canEdit && (panel.detail.fixed || []).indexOf(freed.modelData[0]) < 0
                                         text: "×"
                                         Accessible.name: panel.sioul.text("task-frees-remove")
                                         ToolTip.visible: hovered

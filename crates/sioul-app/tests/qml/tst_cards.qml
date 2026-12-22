@@ -1966,6 +1966,22 @@ Item {
             compare(JSON.stringify(panel.detail.edit.frees), "[]")
         }
 
+        // A wait whose line sits only in lists read only (review 7 S6, `tasks::wait_fixed`): its
+        // row, under « Attend » or « Libère », offers no ×; the others keep theirs.
+        function test_a_wait_held_only_where_it_is_read_offers_no_remove() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            const panel = host.taskPanel
+            panel.detail = Object.assign({}, panel.detail, { waits_for: [["t2", "Call the office", ""]], frees: [["t3", "Send the form"]], fixed: ["t2", "t3"] })
+            wait(20)
+            verify(!root.find(panel, "taskWaitsRemove").visible, "no × under « Attend »")
+            verify(!root.find(panel, "taskFreesRemove").visible, "no × under « Libère »")
+            panel.detail = Object.assign({}, panel.detail, { fixed: [] })
+            wait(20)
+            verify(root.find(panel, "taskWaitsRemove").visible && root.find(panel, "taskFreesRemove").visible, "× where the line can go")
+        }
+
         // « Puis attendre » (TODO 15at.1): one button on its line, its popup says at least,
         // at most and what happens at the end; the button says the next wait in words; a
         // fresh task holds them in its form, by the task waited for; given, they are forgotten.

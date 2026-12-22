@@ -1519,6 +1519,10 @@ pub struct DetailView {
     /// The UIDs among `waits_for` given up for good (`turns::given_up`): its
     /// card offers « Give up too » and « No longer needs it » beside each.
     pub given_up: Vec<String>,
+    /// The UIDs among `waits_for` and `frees` whose line sits only in lists
+    /// read only (`tasks::wait_fixed`): neither card can take the wait away,
+    /// so its row offers no × (review 7 S6).
+    pub fixed: Vec<String>,
     /// Self-care or chore as it holds today (TODO 15g): a task done once's
     /// own, a turn's for a task that comes back ("care", "chore", "" unsaid;
     /// `Task::meaning_for`), what the card's pill says.
@@ -1759,7 +1763,7 @@ pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], r
     let steps: Vec<&Task> = crate::tasks::steps_of(cx.tasks, &task.uid).into_iter().filter(|t| t.status != Status::Cancelled).collect();
     let total: u32 = steps.iter().fold(0u32, |sum, t| sum.saturating_add(t.estimate));
     let waits_for: Vec<(String, String, String)> = cx.planned(&task.uid).map(|p| p.waits_for.iter().map(|u| (u.clone(), cx.title(u), gap_words(cx, wait_gap(cx, task, u)))).collect()).unwrap_or_default();
-    let frees = cx.plan.items.values().filter(|p| p.waits_for.contains(&task.uid)).map(|p| (p.uid.clone(), cx.title(&p.uid))).collect();
+    let frees: Vec<(String, String)> = cx.plan.items.values().filter(|p| p.waits_for.contains(&task.uid)).map(|p| (p.uid.clone(), cx.title(&p.uid))).collect();
     // Its time spent as the card says it after its title: read from every session, before
     // `sessions` below becomes the lines of the last eight.
     let spent_said = spent_said(cx, task, &steps, sessions);
@@ -1778,6 +1782,7 @@ pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], r
         steps: steps.iter().map(|t| card(cx, t)).collect(),
         steps_total: if total > 0 && steps.len() > 1 { cx.say("task-steps-total", &[("estimate", estimate_text(cx.tr, total).to_lowercase())]) } else { String::new() },
         given_up: waits_for.iter().map(|w| w.0.clone()).filter(|u| cx.given_up(u)).collect(),
+        fixed: waits_for.iter().filter(|w| crate::tasks::wait_fixed(cx.tasks, &task.uid, &w.0)).map(|w| w.0.clone()).chain(frees.iter().filter(|f| crate::tasks::wait_fixed(cx.tasks, &f.0, &task.uid)).map(|f| f.0.clone())).collect(),
         meaning_now: task.meaning_for(cx.today).word().to_string(),
         long_now: task.long_for(cx.today),
         waits_for,

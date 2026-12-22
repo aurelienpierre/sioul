@@ -2059,31 +2059,73 @@ pub fn frees_of(all: &[Task], uid: &str) -> Vec<String> {
 /// `first` already waiting for `waiter`, directly or through others (review 7,
 /// S8). A loop is never written: the plan sets its ties aside, but each task
 /// of it would still wait, and no rule would close either (`composed::waits_open`).
+///
+/// A task done that still waits for `waiter` counts too: opened again, it
+/// would wait as before (review 8 N8, kept on purpose). The waits are read
+/// once into a map (`waits_map`), so the walk costs the tasks once, not once
+/// per task reached.
 pub fn would_loop(all: &[Task], waiter: &str, first: &str) -> bool {
+    would_loop_in(&waits_map(all), waiter, first)
+}
+
+/// What each task waits for, by its UID, read from every task once, as
+/// `waits_of` reads it for one: its own DEPENDS-ON, and each FINISHTOSTART or
+/// NEXT of another naming it.
+pub fn waits_map(all: &[Task]) -> BTreeMap<&str, Vec<&str>> {
+    fn add<'a>(map: &mut BTreeMap<&'a str, Vec<&'a str>>, waiter: &'a str, first: &'a str) {
+        let row = map.entry(waiter).or_default();
+        if !row.contains(&first) {
+            row.push(first);
+        }
+    }
+    let mut map: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for task in all {
+        for relation in task.depends_on() {
+            add(&mut map, task.uid.as_str(), relation.uid.as_str());
+        }
+        for relation in task.relations.iter().filter(|r| matches!(r.kind.as_str(), "FINISHTOSTART" | "NEXT") && r.uid != task.uid) {
+            add(&mut map, relation.uid.as_str(), task.uid.as_str());
+        }
+    }
+    map
+}
+
+fn would_loop_in(map: &BTreeMap<&str, Vec<&str>>, waiter: &str, first: &str) -> bool {
     if waiter == first {
         return true;
     }
-    let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
-    let mut next = vec![first.to_string()];
+    let mut seen: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
+    let mut next = vec![first];
     while let Some(uid) = next.pop() {
-        if !seen.insert(uid.clone()) {
+        if !seen.insert(uid) {
             continue;
         }
-        for waited in waits_of(all, &uid).0 {
-            if waited == waiter {
+        for waited in map.get(uid).into_iter().flatten() {
+            if *waited == waiter {
                 return true;
             }
-            next.push(waited);
+            next.push(*waited);
         }
     }
     false
+}
+
+/// Whether the wait of `waiter` for `first` can only be read: every end that
+/// holds its line (DEPENDS-ON in the waiter, FINISHTOSTART or NEXT in the
+/// first) sits in a list only read, so neither card can take it away (review
+/// 7 S6: no × on its row). False when no end holds it.
+pub fn wait_fixed(all: &[Task], waiter: &str, first: &str) -> bool {
+    let holds = |t: &Task| (t.uid == waiter && t.depends_on().any(|r| r.uid == first)) || (t.uid == first && t.relations.iter().any(|r| matches!(r.kind.as_str(), "FINISHTOSTART" | "NEXT") && r.uid == waiter));
+    let holders: Vec<&Task> = all.iter().filter(|t| holds(t)).collect();
+    !holders.is_empty() && holders.iter().all(|t| t.read_only)
 }
 
 /// The first of `asked` that would close a loop if each waited for `uid`
 /// (« Libère »), or that `uid` waiting for it would (« Attend »,
 /// `frees: false`); None when none.
 pub fn loop_among(all: &[Task], uid: &str, asked: &[String], frees: bool) -> Option<String> {
-    asked.iter().find(|other| if frees { would_loop(all, other, uid) } else { would_loop(all, uid, other) }).cloned()
+    let map = waits_map(all);
+    asked.iter().find(|other| if frees { would_loop_in(&map, other, uid) } else { would_loop_in(&map, uid, other) }).cloned()
 }
 
 /// Where a wait with no gap of `waiter` for `first` is written: DEPENDS-ON in
@@ -3214,6 +3256,35 @@ mod tests {
         assert_eq!(loop_among(&all, "a", &["d".into(), "c".into()], true), Some("c".into()), "« Libère C » on A's card");
         assert_eq!(loop_among(&all, "c", &["a".into()], false), Some("a".into()), "« Attend A » on C's card");
         assert_eq!(loop_among(&all, "a", &["d".into()], false), None);
+        // The same answers from the map read once (review 8 N8), a FINISHTOSTART in the first
+        // counted as the waiter's wait, a done task's wait still counted (opened again, it waits).
+        let mut first = task("e", &[]);
+        first.relations.push(Relation { kind: "FINISHTOSTART".into(), uid: "f".into(), ..Relation::default() });
+        let mut done = task("f", &[]);
+        done.status = Status::Completed;
+        let all = vec![first, done];
+        assert_eq!(waits_map(&all).get("f"), Some(&vec!["e"]), "F waits for E, written in E");
+        assert!(would_loop(&all, "e", "f"), "E waiting for F, which waits for E");
+    }
+
+    /// A wait whose line sits only in lists read only cannot be taken away from either card
+    /// (review 7 S6): its row offers no ×; one end that can be written can.
+    #[test]
+    fn a_wait_held_only_where_it_is_read_is_fixed() {
+        let (zone, now) = (paris(), now());
+        let task = |uid: &str, waits: &[&str], read_only: bool| {
+            let mut t = task_of_text(&new_task(&TaskEdit { title: uid.into(), waits_for: waits.iter().map(|w| w.to_string()).collect(), ..TaskEdit::default() }, uid, &zone, &now).unwrap(), &zone).unwrap();
+            t.read_only = read_only;
+            t
+        };
+        let all = vec![task("theirs", &["mine"], true), task("mine", &[], false), task("both", &["mine"], false)];
+        assert!(wait_fixed(&all, "theirs", "mine"), "DEPENDS-ON in a list only read");
+        assert!(!wait_fixed(&all, "both", "mine"), "in a list written");
+        assert!(!wait_fixed(&all, "mine", "theirs"), "no line: nothing to keep");
+        // The same wait held in the first too (FINISHTOSTART, writable): it can go.
+        let mut all = all;
+        all[1].relations.push(Relation { kind: "FINISHTOSTART".into(), uid: "theirs".into(), ..Relation::default() });
+        assert!(!wait_fixed(&all, "theirs", "mine"));
     }
 
     /// The task views read the lists that take tasks (21 October 2026): a
