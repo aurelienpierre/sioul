@@ -1360,7 +1360,7 @@ Item {
             const page = made()
             mock.mailAccounts = JSON.stringify([
                 { id: "work", title: "noa@work.example.org", tint: 2, unread: true, resting: false, folders: [entry("INBOX", "Inbox", "inbox", { unread: true }), entry("INBOX.Sent", "Sent", "sent"), entry("INBOX.Bills", "Bills", "other"), entry("INBOX.Bills.2026", "Bills.2026", "other"), entry("INBOX.Letters", "Letters", "other", { kept: false })], more: [entry("INBOX.Old", "Old", "other")] },
-                { id: "home", title: "noa@home.example.org", tint: 1, unread: true, resting: false, folders: [entry("INBOX", "Inbox", "inbox", { unread: true })], more: [] }
+                { id: "home", title: "noa@home.example.org", tint: 1, unread: true, resting: false, labels: true, folders: [entry("INBOX", "Inbox", "inbox", { unread: true })], more: [] }
             ])
             const tree = find(page, "mailTree")
             const said = () => tree.rows.map(r => r.depth + r.title)
@@ -1417,6 +1417,13 @@ Item {
             compare(mock.folderActs, [])
             deleting.accept()
             compare(mock.folderActs, ["delete work INBOX.Bills"])
+            // On Gmail a folder is a label: the question says its messages stay in All Mail (review-1 M4).
+            tryVerify(() => !deleting.opened)
+            deleting.ask("home", { name: "Travaux", title: "Travaux" })
+            tryVerify(() => deleting.opened)
+            compare(deleting.contentItem.text, "folder-delete-ask-labels")
+            deleting.reject()
+            compare(mock.folderActs, ["delete work INBOX.Bills"], "Cancel: nothing")
             // Messages dropped on a folder go there.
             page.dragKeys = [page.boxRows[0].key]
             tree.took("home/INBOX", null)

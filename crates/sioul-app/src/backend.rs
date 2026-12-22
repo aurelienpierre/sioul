@@ -5897,6 +5897,31 @@ pub(crate) fn set_status(qt: &QtThread, line: String) {
 }
 
 /// Says what became of something you did; it stays a while (`SAID_FOR`).
+/// What the status line says once a mail folder was deleted with what it
+/// held (`mailbox::delete_folder_with_all`): done, how many messages went
+/// to the trash, or on Gmail that the labels alone went; stopped, why
+/// (`stopped`), then what is already done, since what moved stays moved
+/// (review-1 M3). `display`: the folder's name as you read it; `name`, its
+/// server name.
+pub(crate) fn folder_deleted_said(done: &sioul_sync::mailbox::Emptied, stopped: Option<String>, display: String, name: &str) -> String {
+    let Some(why) = stopped else {
+        return match (done.labels, done.moved) {
+            (true, _) => say("folder-deleted-labels", &[("name", display)]),
+            (false, 0) => say("folder-deleted", &[("name", display)]),
+            (false, n) => say("folder-deleted-with", &[("name", display), ("n", n.to_string())]),
+        };
+    };
+    let inside = done.deleted.iter().filter(|d| d.as_str() != name).count();
+    let mut said = vec![why];
+    if done.moved > 0 {
+        said.push(say("folder-delete-moved", &[("n", done.moved.to_string())]));
+    }
+    if inside > 0 {
+        said.push(say("folder-delete-gone", &[("n", inside.to_string())]));
+    }
+    said.join(" ")
+}
+
 pub(crate) fn tell(qt: &QtThread, shared: &Shared, line: String) {
     if let Ok(mut said) = shared.said_at.lock() {
         *said = Some(std::time::Instant::now());
@@ -9406,13 +9431,13 @@ impl qobject::Sioul {
         let (qt, shared) = (self.qt_thread(), self.shared());
         crate::spawn_named("backend", move || {
             let Some(account) = load_config().account(&id).cloned() else { return };
-            let gone = sioul_sync::secret::password(&account).and_then(|p| sioul_sync::mailbox::delete_folder_with_all(&account, &p, &folder));
+            // Its name as you read it, before the list kept here goes without it (review-1 M5).
             let display = sioul_sync::mailbox::folders(&account.id).into_iter().find(|f| f.name == folder).map_or_else(|| folder.clone(), |f| f.display);
-            match gone {
-                Ok(0) => tell(&qt, &shared, say("folder-deleted", &[("name", display)])),
-                Ok(n) => tell(&qt, &shared, say("folder-deleted-with", &[("name", display), ("n", n.to_string())])),
-                Err(e) => tell(&qt, &shared, e.sentence(tr(), &account.id)),
-            }
+            let (done, outcome) = match sioul_sync::secret::password(&account) {
+                Ok(p) => sioul_sync::mailbox::delete_folder_with_all(&account, &p, &folder),
+                Err(e) => (sioul_sync::mailbox::Emptied::default(), Err(e)),
+            };
+            tell(&qt, &shared, folder_deleted_said(&done, outcome.err().map(|e| e.sentence(tr(), &account.id)), display, &folder));
             mail::show_mail(&qt, &shared);
         });
     }
@@ -12680,6 +12705,29 @@ impl qobject::Sioul {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What the status line says after a mail folder was deleted with what it
+    /// held (review-1 M3, M4): done, its messages counted or none; on Gmail the
+    /// label alone; stopped, why first, then what is already done (messages in
+    /// the trash, folders inside it gone), the folder itself never counted
+    /// among those inside it.
+    #[test]
+    fn a_mail_folder_s_delete_says_what_is_done_even_when_it_stopped() {
+        use sioul_sync::mailbox::Emptied;
+        let name = || "Travaux".to_string();
+        assert_eq!(folder_deleted_said(&Emptied::default(), None, name(), "INBOX.Travaux"), say("folder-deleted", &[("name", name())]));
+        let three = Emptied { moved: 3, deleted: vec!["INBOX.Travaux".into()], labels: false };
+        assert_eq!(folder_deleted_said(&three, None, name(), "INBOX.Travaux"), say("folder-deleted-with", &[("name", name()), ("n", "3".into())]));
+        let labels = Emptied { moved: 0, deleted: vec!["Travaux".into()], labels: true };
+        assert_eq!(folder_deleted_said(&labels, None, name(), "Travaux"), say("folder-deleted-labels", &[("name", name())]));
+        let partly = Emptied { moved: 5, deleted: vec!["INBOX.Travaux.2025".into(), "INBOX.Travaux.2024".into()], labels: false };
+        let said = folder_deleted_said(&partly, Some("The server said no.".into()), name(), "INBOX.Travaux");
+        assert_eq!(said, ["The server said no.".to_string(), say("folder-delete-moved", &[("n", "5".into())]), say("folder-delete-gone", &[("n", "2".into())])].join(" "));
+        assert_eq!(folder_deleted_said(&Emptied::default(), Some("No.".into()), name(), "INBOX.Travaux"), "No.", "nothing done: why alone");
+        let source = include_str!("backend.rs");
+        let delete = source.split("fn delete_folder(self: Pin<&mut Self>").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(delete.find("let display").unwrap() < delete.find("delete_folder_with_all(").unwrap(), "its name read before the list goes without it (M5)");
+    }
 
     /// A burst of mail reports makes the views once (`settled`): five calls
     /// within the wait, one run; a call after it, another.

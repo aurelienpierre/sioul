@@ -317,6 +317,7 @@ sync-said-no-room-to-make = { $account }: its server has no room left to make �
 sync-said-not-kept = { $account }: Sioul keeps no copy of the folder “{ $detail }”.
 sync-said-purpose = { $account }: “{ $detail }” is one of the account's own folders (inbox, sent, drafts, junk, trash, archive), and stays.
 sync-said-no-trash = { $account }: this address has no trash folder on its server, so “{ $detail }” and what it holds stay. Sioul makes no folder by itself.
+sync-said-arrived = { $account }: a message arrived in “{ $detail }” while it was being deleted, so the folder stays with it. Try again.
 sync-said-not-fetched = { $account }: Sioul did not fetch this message from a server.
 sync-said-unknown-folder = { $account }: Sioul does not know the folder this message is in.
 sync-said-renumbered = { $account }: the server renumbered this folder; fetch the mail again.
@@ -3941,6 +3942,7 @@ folder-forget = Stop keeping a copy
 folder-forget-ask = Its copy here goes; the server keeps every message, and keeping a copy again brings it back whole.
 folder-delete = Delete
 folder-delete-ask = Deleted on the server, for every device; its messages, and those of the folders inside it, go to this address's trash.
+folder-delete-ask-labels = Deleted on the server, for every device. On Gmail a folder is a label: its messages, and those of the labels inside it, stay in All Mail.
 folder-new = New folder…
 folder-made = Folder “{ $name }” made on the server.
 folder-deleted = Folder “{ $name }” deleted on the server.
@@ -3948,6 +3950,15 @@ folder-deleted-with = Folder “{ $name }” deleted on the server; { $n ->
     [one] its message is
    *[other] its { $n } messages are
 } in the trash.
+folder-deleted-labels = Label “{ $name }” deleted on the server; its messages stay in All Mail.
+folder-delete-moved = { $n ->
+    [one] One message is already in the trash.
+   *[other] { $n } messages are already in the trash.
+}
+folder-delete-gone = { $n ->
+    [one] One folder inside it is already deleted.
+   *[other] { $n } folders inside it are already deleted.
+}
 folder-not-empty = “{ $name }” still holds messages: move them out first.
 sync-held-back = Older mail of { $account } waits: the disk keeps its reserve ({ $free } GB free). It comes once there is room.
 note-all = Every note

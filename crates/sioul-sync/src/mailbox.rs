@@ -45,21 +45,7 @@ pub async fn list(session: &mut Imap) -> Result<Vec<Folder>, SyncError> {
         if attributes.iter().any(|a| matches!(a, NameAttribute::NoSelect)) {
             continue;
         }
-        let special = attributes.iter().find_map(|a| match a {
-            NameAttribute::Sent => Some(Role::Sent),
-            NameAttribute::Drafts => Some(Role::Drafts),
-            NameAttribute::Junk => Some(Role::Junk),
-            NameAttribute::Trash => Some(Role::Trash),
-            NameAttribute::Archive => Some(Role::Archive),
-            NameAttribute::All => Some(Role::All),
-            NameAttribute::Flagged => Some(Role::Other),
-            _ => None,
-        });
-        let view = attributes.iter().any(|a| match a {
-            NameAttribute::Flagged => true,
-            NameAttribute::Extension(name) => name.eq_ignore_ascii_case("\\Important"),
-            _ => false,
-        });
+        let (special, view) = special_of(attributes);
         if view {
             continue;
         }
@@ -176,84 +162,213 @@ pub fn delete_folder(account: &Account, password: &str, name: &str) -> Result<()
     crate::fetch::forget_folder_state(account, name)
 }
 
-/// The folders deleting `name` with what it holds acts on, the deepest first and
-/// `name` last: the folder and those inside it by the server's separator
-/// (`delimiter`; none, the folder alone). Refused when one of them has a
-/// purpose (the inbox, Sent, Drafts, the trash, junk, the archive).
-fn emptied_order(all: &[Folder], name: &str, delimiter: Option<&str>) -> Result<Vec<String>, SyncError> {
-    let mut order: Vec<&Folder> = match delimiter.filter(|d| !d.is_empty()) {
-        Some(d) => all.iter().filter(|f| f.name.starts_with(&format!("{name}{d}"))).collect(),
+/// One name the server lists, as deleting a folder with what it holds reads
+/// it (`listed_all`): a level that holds no message of its own
+/// (`\Noselect`) and a view of other folders (Gmail's Starred, Important)
+/// included, which `list` leaves out.
+#[derive(Debug, Clone)]
+struct Listed {
+    folder: Folder,
+    /// It holds messages of its own; false for a level only (`\Noselect`).
+    selectable: bool,
+    /// A view of other folders: never deleted with a folder of yours.
+    view: bool,
+}
+
+/// What a listed name is for by its special-use flags (RFC 6154), and
+/// whether it is a view of other folders (Gmail's Starred and Important).
+fn special_of(attributes: &[NameAttribute]) -> (Option<Role>, bool) {
+    let special = attributes.iter().find_map(|a| match a {
+        NameAttribute::Sent => Some(Role::Sent),
+        NameAttribute::Drafts => Some(Role::Drafts),
+        NameAttribute::Junk => Some(Role::Junk),
+        NameAttribute::Trash => Some(Role::Trash),
+        NameAttribute::Archive => Some(Role::Archive),
+        NameAttribute::All => Some(Role::All),
+        NameAttribute::Flagged => Some(Role::Other),
+        _ => None,
+    });
+    let view = attributes.iter().any(|a| match a {
+        NameAttribute::Flagged => true,
+        NameAttribute::Extension(name) => name.eq_ignore_ascii_case("\\Important"),
+        _ => false,
+    });
+    (special, view)
+}
+
+/// Every name the server lists now, levels without messages and views
+/// included (`Listed`), and the separator of `name`'s levels. A name the
+/// server says does not exist (`\NonExistent`, RFC 5258) is left out.
+async fn listed_all(session: &mut Imap, name: &str, forged: Option<&str>) -> Result<(Vec<Listed>, Option<String>), SyncError> {
+    let mut found = Vec::new();
+    let mut delimiter = None;
+    let mut names = imap::within(COMMAND, session.list(Some(""), Some("*"))).await?.map_err(imap::server)?;
+    while let Some(listed) = names.next().await {
+        let listed = listed.map_err(imap::server)?;
+        let attributes = listed.attributes();
+        if attributes.iter().any(|a| matches!(a, NameAttribute::Extension(e) if e.eq_ignore_ascii_case("\\NonExistent"))) {
+            continue;
+        }
+        if listed.name() == name {
+            delimiter = listed.delimiter().map(str::to_string);
+        }
+        let selectable = !attributes.iter().any(|a| matches!(a, NameAttribute::NoSelect));
+        let (special, view) = special_of(attributes);
+        found.push(Listed { folder: folders::folder(listed.name(), listed.delimiter(), special), selectable, view });
+    }
+    drop(names);
+    // The folder chosen for forged mail has a purpose too (`with_forged`).
+    let marked = folders::with_forged(found.iter().map(|l| l.folder.clone()).collect(), forged);
+    for (one, folder) in found.iter_mut().zip(marked) {
+        one.folder = folder;
+    }
+    Ok((found, delimiter))
+}
+
+/// The folders deleting `name` with what it holds acts on, by the server's
+/// list now (`listed`, never this device's last one: a folder made since on
+/// another device is in it), the deepest first and `name` last, each with
+/// whether it holds messages of its own: the folder and every name inside
+/// it by the server's separator (`delimiter`; none, the folder alone),
+/// levels without messages (`\Noselect`) included, since the server refuses
+/// to delete a folder that still holds one. Refused when one of them has a
+/// purpose (the inbox, Sent, Drafts, the trash, junk, the archive, the
+/// folder for forged mail) or is a view of other folders; a level without
+/// messages has none. Refused too when the server no longer lists `name`.
+fn emptied_order(listed: &[Listed], name: &str, delimiter: Option<&str>) -> Result<Vec<(String, bool)>, SyncError> {
+    let own = listed.iter().find(|l| l.folder.name == name).ok_or_else(|| SyncError::Said(said::NO_FOLDER, name.to_string()))?;
+    let mut order: Vec<&Listed> = match delimiter.filter(|d| !d.is_empty()) {
+        Some(d) => listed.iter().filter(|l| l.folder.name.starts_with(&format!("{name}{d}"))).collect(),
         None => Vec::new(),
     };
-    let own = all.iter().filter(|f| f.name == name);
-    if let Some(purpose) = order.iter().copied().chain(own).find(|f| f.role != Role::Other) {
-        return Err(SyncError::Said(said::PURPOSE, purpose.display.clone()));
+    if let Some(purpose) = order.iter().copied().chain(std::iter::once(own)).find(|l| l.view || (l.selectable && l.folder.role != Role::Other)) {
+        return Err(SyncError::Said(said::PURPOSE, purpose.folder.display.clone()));
     }
-    let levels = |f: &&Folder| delimiter.map_or(0, |d| f.name.matches(d).count());
-    order.sort_by_key(|f| std::cmp::Reverse(levels(f)));
-    let mut names: Vec<String> = order.into_iter().map(|f| f.name.clone()).collect();
-    names.push(name.to_string());
+    let levels = |l: &&Listed| delimiter.map_or(0, |d| l.folder.name.matches(d).count());
+    order.sort_by_key(|l| std::cmp::Reverse(levels(l)));
+    let mut names: Vec<(String, bool)> = order.into_iter().map(|l| (l.folder.name.clone(), l.selectable)).collect();
+    names.push((name.to_string(), own.selectable));
     Ok(names)
+}
+
+/// What deleting a folder with what it holds did (`delete_folder_with_all`),
+/// whether it went to its end or stopped on the way: said either way, since
+/// what moved stays moved.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Emptied {
+    /// The messages moved to the address's trash.
+    pub moved: usize,
+    /// The folders deleted on the server, by their server names.
+    pub deleted: Vec<String>,
+    /// Gmail: the labels alone were deleted; their messages stay in All
+    /// Mail and under their other labels, none moved.
+    pub labels: bool,
 }
 
 /// A folder taken off the server with what it holds (question 22 of the
 /// views' redesign, 22 December 2026): the messages of the folder and of
 /// those inside it go to the address's trash folder first, as a message
 /// deleted alone does, then each folder is deleted, the deepest first.
-/// The trash is the one the server already has: without one, nothing is
-/// done (Sioul makes no folder by itself). Never a folder with a purpose,
-/// nor one holding such a folder. Returns how many messages went to the
-/// trash. A server that refuses stops it there: what moved stays in the
-/// trash, the folders not deleted stay.
-pub fn delete_folder_with_all(account: &Account, password: &str, name: &str) -> Result<usize, SyncError> {
-    let all = folders(&account.id);
-    let folder = all.iter().find(|f| f.name == name).ok_or_else(|| SyncError::Said(said::NO_FOLDER, name.to_string()))?;
+///
+/// - The folders inside come from the server's list now, levels without
+///   messages included (`emptied_order`).
+/// - Each folder's messages are read once (`UID SEARCH ALL`) and that set
+///   alone is moved, never `1:*`: a message arriving meanwhile (a server's
+///   filter, another device) is never flagged deleted uncopied. Before each
+///   folder is deleted, the server says it holds no message (`STATUS`);
+///   one that arrived stops it there, said, and the folder stays with it.
+/// - The trash is the one the server already has: without one, nothing is
+///   done (Sioul makes no folder by itself).
+/// - Gmail (`X-GM-EXT-1`): a folder is a label, and a message moved to its
+///   bin loses every label, the Inbox's too, then goes after 30 days. The
+///   labels alone are deleted: their messages stay in All Mail and under
+///   their other labels (`Emptied::labels`).
+/// - Never a folder with a purpose, nor one holding such a folder.
+///
+/// Returns what was done, with the error that stopped it, if any: what moved
+/// stays in the trash, the folders not deleted stay. In every case the list
+/// kept here is the server's after it, and the folders deleted lose their
+/// copies here and where their syncs stopped.
+pub fn delete_folder_with_all(account: &Account, password: &str, name: &str) -> (Emptied, Result<(), SyncError>) {
+    let before = folders(&account.id);
+    let Some(folder) = before.iter().find(|f| f.name == name) else {
+        return (Emptied::default(), Err(SyncError::Said(said::NO_FOLDER, name.to_string())));
+    };
     if folder.role != Role::Other {
-        return Err(SyncError::Said(said::PURPOSE, folder.display.clone()));
+        return (Emptied::default(), Err(SyncError::Said(said::PURPOSE, folder.display.clone())));
     }
-    let server = Server::of(account)?;
-    let (moved, order) = crate::fetch::block_on(async {
-        let mut session = imap::open(&server, password).await?;
-        let delimiter = delimiter_of(&mut session, name).await?;
-        let order = match emptied_order(&all, name, delimiter.as_deref()) {
-            Ok(order) => order,
-            Err(e) => {
-                let _ = session.logout().await;
-                return Err(e);
-            }
+    let server = match Server::of(account) {
+        Ok(server) => server,
+        Err(e) => return (Emptied::default(), Err(e)),
+    };
+    let mut done = Emptied::default();
+    let ran = crate::fetch::block_on(async {
+        let mut session = match imap::open(&server, password).await {
+            Ok(session) => session,
+            Err(e) => return Ok((Err(e), None)),
         };
-        let Some(trash) = existing_role_folder(&mut session, account, Role::Trash).await? else {
-            let _ = session.logout().await;
-            return Err(SyncError::Said(said::NO_TRASH, folder.display.clone()));
+        let outcome = empty_and_delete(&mut session, account, name, &folder.display, &mut done).await;
+        // The server's list after it, whatever happened, so that this device never shows a folder gone.
+        let listed = list(&mut session).await.ok();
+        let _ = session.logout().await;
+        Ok::<_, SyncError>((outcome, listed))
+    });
+    let (outcome, listed): (Result<(), SyncError>, Option<Vec<Folder>>) = ran.unwrap_or_else(|e| (Err(e), None));
+    // The list kept here: the server's, else the last one without the folders deleted.
+    let kept = match listed {
+        Some(listed) => save_marked(account, listed).map(drop),
+        None if !done.deleted.is_empty() => save(&account.id, &before.iter().filter(|f| !done.deleted.contains(&f.name)).cloned().collect::<Vec<_>>()),
+        None => Ok(()),
+    };
+    // Their copies here go too, and where their syncs stopped; the trash's next sync brings the messages there.
+    let mut forgotten = Ok(());
+    for one in &done.deleted {
+        if let Some(dir) = before.iter().find(|f| &f.name == one).and_then(|f| own_dir(account, f)) {
+            let _ = crate::files::remove_dir_all(dir);
+        }
+        if let Err(e) = crate::fetch::forget_folder_state(account, one) {
+            forgotten = Err(e);
+        }
+    }
+    (done, outcome.and(kept).and(forgotten))
+}
+
+/// `delete_folder_with_all`'s acts on the server, `done` said as they go.
+async fn empty_and_delete(session: &mut Imap, account: &Account, name: &str, display: &str, done: &mut Emptied) -> Result<(), SyncError> {
+    let (listed, delimiter) = listed_all(session, name, account.forged_folder.as_deref()).await?;
+    let order = emptied_order(&listed, name, delimiter.as_deref())?;
+    let capabilities = imap::within(COMMAND, session.capabilities()).await?.map_err(imap::server)?;
+    done.labels = capabilities.has_str("X-GM-EXT-1");
+    if !done.labels {
+        let Some(trash) = existing_role_folder(session, account, Role::Trash).await? else {
+            return Err(SyncError::Said(said::NO_TRASH, display.to_string()));
         };
-        let capabilities = imap::within(COMMAND, session.capabilities()).await?.map_err(imap::server)?;
         let (can_move, uidplus) = (capabilities.has_str("MOVE"), uidplus(&capabilities));
-        let mut moved = 0usize;
-        for one in &order {
-            let selected = imap::within(COMMAND, session.select(one)).await?.map_err(imap::server)?;
-            if selected.exists > 0 {
-                move_to(&mut session, "1:*", &trash, can_move, uidplus).await?;
-                moved += selected.exists as usize;
+        for (one, _) in order.iter().filter(|(_, holds)| *holds) {
+            imap::within(COMMAND, session.select(one)).await?.map_err(imap::server)?;
+            // The messages there now, by UID: those alone move; one arriving later stays and is found below.
+            let found: BTreeSet<u32> = imap::within(COMMAND, session.uid_search("ALL")).await?.map_err(imap::server)?.into_iter().collect();
+            if !found.is_empty() {
+                move_to(session, &ranges(&found), &trash, can_move, uidplus).await?;
+                done.moved += found.len();
             }
         }
         // Out of the folders before they go: a server refuses to delete the one selected.
         let _ = imap::within(COMMAND, session.select("INBOX")).await;
-        for one in &order {
-            imap::within(COMMAND, session.delete(one)).await?.map_err(imap::server)?;
-        }
-        let listed = list(&mut session).await;
-        let _ = session.logout().await;
-        save_marked(account, listed?)?;
-        Ok((moved, order))
-    })?;
-    // Their copies here go too, and where their syncs stopped; the trash's next sync brings the messages there.
-    for one in &order {
-        if let Some(dir) = all.iter().find(|f| &f.name == one).and_then(|f| own_dir(account, f)) {
-            let _ = crate::files::remove_dir_all(dir);
-        }
-        crate::fetch::forget_folder_state(account, one)?;
     }
-    Ok(moved)
+    for (one, holds) in &order {
+        if *holds && !done.labels {
+            // Something arrived since its messages moved: it stays, with what it holds.
+            let status = imap::within(COMMAND, session.status(one, "(MESSAGES)")).await?.map_err(imap::server)?;
+            if status.exists > 0 {
+                let shown = listed.iter().find(|l| &l.folder.name == one).map_or_else(|| one.clone(), |l| l.folder.display.clone());
+                return Err(SyncError::Said(said::ARRIVED, shown));
+            }
+        }
+        imap::within(COMMAND, session.delete(one)).await?.map_err(imap::server)?;
+        done.deleted.push(one.clone());
+    }
+    Ok(())
 }
 
 /// Where a folder goes on its server: a new name in the same place, or the
@@ -1934,33 +2049,64 @@ mod tests {
     }
 
     /// The folders deleting one with what it holds acts on (question 22, 22
-    /// December 2026): those inside it by the server's separator, the deepest
-    /// first, the folder last; a sibling whose name only begins the same never;
-    /// refused when it is, or holds, a folder with a purpose; without a separator, itself alone.
+    /// December 2026), from the server's list now: those inside it by the
+    /// server's separator, the deepest first, the folder last; a level without
+    /// messages of its own (`\Noselect`) deleted too but never emptied; a
+    /// folder this device has not listed yet found all the same; a sibling
+    /// whose name only begins the same never; refused when it is, or holds, a
+    /// folder with a purpose or a view of other folders (a level named like a
+    /// trash has none); without a separator, itself alone; gone from the server, said.
     #[test]
     fn a_folder_deleted_with_all_it_holds_goes_deepest_first() {
-        let all = vec![
-            folders::folder("INBOX", Some("/"), Some(Role::Inbox)),
-            folders::folder("Work", Some("/"), None),
-            folders::folder("Work/Taxes", Some("/"), None),
-            folders::folder("Work/Taxes/2025", Some("/"), None),
-            folders::folder("Work/Clients", Some("/"), None),
-            folders::folder("Workshop", Some("/"), None),
-            folders::folder("Old", Some("/"), None),
-            folders::folder("Old/Trash", Some("/"), Some(Role::Trash)),
+        let one = |name: &str, special: Option<Role>| Listed { folder: folders::folder(name, Some("/"), special), selectable: true, view: false };
+        let level = |name: &str| Listed { folder: folders::folder(name, Some("/"), None), selectable: false, view: false };
+        let listed = vec![
+            one("INBOX", Some(Role::Inbox)),
+            one("Work", None),
+            one("Work/Taxes", None),
+            one("Work/Taxes/2025", None),
+            one("Work/Clients", None),
+            // A level alone, and a folder made on the phone since this device last listed them.
+            level("Work/Old"),
+            one("Work/Old/Made elsewhere", None),
+            one("Workshop", None),
+            one("Old", None),
+            one("Old/Trash", Some(Role::Trash)),
+            one("Notes", None),
+            level("Notes/Trash"),
+            one("Notes/Trash/2024", None),
+            one("Starred-in", None),
+            Listed { folder: folders::folder("Starred-in/Starred", Some("/"), Some(Role::Other)), selectable: true, view: true },
         ];
-        let order = emptied_order(&all, "Work", Some("/")).unwrap();
-        assert_eq!(order.first().map(String::as_str), Some("Work/Taxes/2025"), "the deepest first: {order:?}");
-        assert_eq!(order.last().map(String::as_str), Some("Work"), "the folder last");
-        assert_eq!(order.len(), 4, "a sibling named alike stays out: {order:?}");
-        assert!(!order.iter().any(|o| o == "Workshop"));
-        assert_eq!(emptied_order(&all, "Workshop", None).unwrap(), vec!["Workshop".to_string()], "no separator: itself alone");
-        assert!(matches!(emptied_order(&all, "Old", Some("/")), Err(SyncError::Said(said::PURPOSE, _))), "it holds the trash");
-        assert!(matches!(emptied_order(&all, "INBOX", Some("/")), Err(SyncError::Said(said::PURPOSE, _))), "a folder with a purpose");
+        let order = emptied_order(&listed, "Work", Some("/")).unwrap();
+        let names: Vec<&str> = order.iter().map(|(n, _)| n.as_str()).collect();
+        assert_eq!(names.first().copied(), Some("Work/Old/Made elsewhere"), "the deepest first, one this device never listed: {names:?}");
+        assert_eq!(names.last().copied(), Some("Work"), "the folder last");
+        assert_eq!(names.len(), 6, "a sibling named alike stays out: {names:?}");
+        assert!(!names.contains(&"Workshop"));
+        assert!(order.contains(&("Work/Old".to_string(), false)), "the level is deleted, never selected: {order:?}");
+        assert!(order.iter().filter(|(n, _)| n != "Work/Old").all(|(_, holds)| *holds));
+        let at = |n: &str| names.iter().position(|m| *m == n).unwrap();
+        assert!(at("Work/Old/Made elsewhere") < at("Work/Old") && at("Work/Old") < at("Work"), "inside before what holds it");
+        assert_eq!(emptied_order(&listed, "Workshop", None).unwrap(), vec![("Workshop".to_string(), true)], "no separator: itself alone");
+        assert!(matches!(emptied_order(&listed, "Old", Some("/")), Err(SyncError::Said(said::PURPOSE, _))), "it holds the trash");
+        assert!(matches!(emptied_order(&listed, "INBOX", Some("/")), Err(SyncError::Said(said::PURPOSE, _))), "a folder with a purpose");
+        assert!(matches!(emptied_order(&listed, "Starred-in", Some("/")), Err(SyncError::Said(said::PURPOSE, _))), "it holds a view of other folders");
+        assert_eq!(emptied_order(&listed, "Notes", Some("/")).unwrap().len(), 3, "a level named like a trash has no purpose");
+        assert!(matches!(emptied_order(&listed, "Gone", Some("/")), Err(SyncError::Said(said::NO_FOLDER, _))), "no longer on the server");
+        // What the server is asked, read from the source (no IMAP stand-in in the repository).
         let source = include_str!("mailbox.rs");
-        let body = source.split("pub fn delete_folder_with_all(").nth(1).unwrap().split("\n}\n").next().unwrap();
-        assert!(body.contains("existing_role_folder(") && !body.contains("role_folder(&mut session, account, Role::Trash, "), "the server's own trash, never one made");
-        assert!(body.find("move_to(").unwrap() < body.find("session.delete(").unwrap(), "the messages to the trash before any folder goes");
+        let body = |name: &str| source.split(name).nth(1).unwrap().split("\n}\n").next().unwrap().to_string();
+        let whole = body("pub fn delete_folder_with_all(");
+        let acts = body("async fn empty_and_delete(");
+        assert!(acts.contains("existing_role_folder(") && !acts.contains("role_folder(session, account, Role::Trash, "), "the server's own trash, never one made");
+        assert!(!acts.contains("\"1:*\""), "a concrete set of UIDs moves, never 1:* (review-1 M1)");
+        assert!(acts.find("uid_search(\"ALL\")").unwrap() < acts.find("move_to(").unwrap(), "the UIDs read after SELECT, then moved");
+        assert!(acts.find("move_to(").unwrap() < acts.find("session.delete(").unwrap(), "the messages to the trash before any folder goes");
+        assert!(acts.find("session.status(one, \"(MESSAGES)\")").unwrap() < acts.find("session.delete(").unwrap(), "empty said by the server before each delete");
+        assert!(acts.contains("listed_all(") && !whole.contains("emptied_order(&before"), "the order from the server's list now, never this device's (M2)");
+        assert!(acts.contains("has_str(\"X-GM-EXT-1\")") && acts.find("done.labels = ").unwrap() < acts.find("existing_role_folder(").unwrap(), "Gmail: labels alone, nothing moved (M4)");
+        assert!(whole.contains("save_marked(account, listed)") && whole.contains("forget_folder_state(account, one)"), "the list kept and the sync states forgotten whatever happened (M3)");
     }
 
     /// A stand-in account with the inbox, an archive and a folder kept on the

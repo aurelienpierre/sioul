@@ -335,6 +335,7 @@ sync-said-no-room-to-make = { $account } : son serveur n’a plus de place pou
 sync-said-not-kept = { $account } : Sioul ne garde pas de copie du dossier « { $detail } ».
 sync-said-purpose = { $account } : « { $detail } » est l’un des dossiers propres au compte (réception, envoyés, brouillons, indésirables, corbeille, archives), et il reste.
 sync-said-no-trash = { $account } : cette adresse n’a pas de dossier corbeille sur son serveur ; « { $detail } » et ce qu’il contient restent. Sioul ne crée aucun dossier de lui-même.
+sync-said-arrived = { $account } : un courriel est arrivé dans « { $detail } » pendant sa suppression ; le dossier reste, avec lui. Réessayez.
 sync-said-not-fetched = { $account } : Sioul n’a pas relevé ce courriel sur un serveur.
 sync-said-unknown-folder = { $account } : Sioul ne connaît pas le dossier où se trouve ce courriel.
 sync-said-renumbered = { $account } : le serveur a renuméroté ce dossier ; relevez les courriels de nouveau.
@@ -3972,6 +3973,7 @@ folder-forget = Ne plus en garder de copie
 folder-forget-ask = Sa copie ici s’en va ; le serveur garde tous les courriels, et en garder de nouveau une copie la ramène entière.
 folder-delete = Supprimer
 folder-delete-ask = Supprimé sur le serveur, pour tous les appareils ; ses courriels, et ceux des dossiers qu’il contient, vont dans la corbeille de l’adresse.
+folder-delete-ask-labels = Supprimé sur le serveur, pour tous les appareils. Chez Gmail, un dossier est un libellé : ses courriels, et ceux des libellés qu’il contient, restent dans « Tous les messages ».
 folder-new = Nouveau dossier…
 folder-made = Dossier « { $name } » créé sur le serveur.
 folder-deleted = Dossier « { $name } » supprimé sur le serveur.
@@ -3979,6 +3981,15 @@ folder-deleted-with = Dossier « { $name } » supprimé sur le serveur ; {
     [one] son courriel est
    *[other] ses { $n } courriels sont
 } dans la corbeille.
+folder-deleted-labels = Libellé « { $name } » supprimé sur le serveur ; ses courriels restent dans « Tous les messages ».
+folder-delete-moved = { $n ->
+    [one] Un courriel est déjà dans la corbeille.
+   *[other] { $n } courriels sont déjà dans la corbeille.
+}
+folder-delete-gone = { $n ->
+    [one] Un dossier qu’il contenait est déjà supprimé.
+   *[other] { $n } dossiers qu’il contenait sont déjà supprimés.
+}
 folder-not-empty = « { $name } » contient encore des courriels : déplacez-les d’abord.
 sync-held-back = Les courriels plus anciens de { $account } attendent : le disque garde sa réserve ({ $free } Go libres). Ils viendront quand il y aura de la place.
 note-all = Toutes les notes

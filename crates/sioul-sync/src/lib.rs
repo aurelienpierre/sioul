@@ -327,6 +327,8 @@ pub mod said {
     pub const PURPOSE: &str = "sync-said-purpose";
     /// A folder deleted with what it holds on a server that has no trash folder: nothing done (the name follows).
     pub const NO_TRASH: &str = "sync-said-no-trash";
+    /// A message arrived in a folder being deleted with what it holds, after its messages went to the trash: the folder stays with it (the name follows).
+    pub const ARRIVED: &str = "sync-said-arrived";
     /// A file that no fetch of Sioul's wrote.
     pub const NOT_FETCHED: &str = "sync-said-not-fetched";
     /// A file in no folder Sioul knows for the account.

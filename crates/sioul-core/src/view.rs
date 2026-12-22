@@ -1847,6 +1847,16 @@ pub struct MailAccountView {
     /// Its colour (`mailbox::tints`): its mark's tint and its accent, the
     /// left edge of its messages' rows wherever several addresses mix.
     pub tint: u8,
+    /// Its folders are Gmail's labels (its server is Google's): a folder
+    /// deleted takes its label alone, its messages staying in All Mail, as
+    /// the question before it says (`mailbox::delete_folder_with_all`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub labels: bool,
+}
+
+/// Whether an account's server is Gmail's, whose folders are labels.
+pub fn gmail_labels(account: &Account) -> bool {
+    account.host.as_deref().map(str::trim).is_some_and(|h| h.eq_ignore_ascii_case("imap.gmail.com") || h.eq_ignore_ascii_case("imap.googlemail.com"))
 }
 
 #[derive(Debug, Serialize)]
@@ -1910,6 +1920,7 @@ pub fn mail_accounts(accounts: &[(Account, Vec<Folder>)], tr: &Translator, mode:
                 folders,
                 more,
                 tint,
+                labels: gmail_labels(account),
             }
         })
         .collect()
@@ -2560,6 +2571,22 @@ pub fn contacts_filtered(all: &[crate::contacts::Contact], filter: &crate::conta
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An address on Gmail's server says its folders are labels, so that the
+    /// question before a folder's delete says its messages stay in All Mail
+    /// (review-1 M4); any other server's, case and blanks aside, does not.
+    #[test]
+    fn an_address_on_gmail_says_its_folders_are_labels() {
+        use crate::config::Security;
+        let at = |host: &str| Account::imap("a", "you@example.org", host, 993, Security::Tls, None);
+        assert!(gmail_labels(&at("imap.gmail.com")) && gmail_labels(&at(" IMAP.Gmail.com ")) && gmail_labels(&at("imap.googlemail.com")));
+        assert!(!gmail_labels(&at("imap.example.org")) && !gmail_labels(&at("gmail.com.example.org")));
+        let view = |labels: bool| MailAccountView { id: "a".into(), title: String::new(), unread: false, resting: false, folders: Vec::new(), more: Vec::new(), tint: 0, labels };
+        assert_eq!(serde_json::to_value(view(true)).unwrap()["labels"], serde_json::json!(true));
+        assert!(serde_json::to_value(view(false)).unwrap().get("labels").is_none(), "said only where true");
+        let source = include_str!("view.rs");
+        assert!(source.contains("labels: gmail_labels(account),"), "each address's view says it");
+    }
 
     /// A contact's row carries its first address and its first number, which
     /// its menu copies; a card without them carries "" (invented people).

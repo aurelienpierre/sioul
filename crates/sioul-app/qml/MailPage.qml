@@ -2080,7 +2080,8 @@ Item {
                 title: deleteDialogForm.folder ? page.theme.plain(deleteDialogForm.folder.title) : ""
 
                 contentItem: Label {
-                    text: page.sioul.text("folder-delete-ask")
+                    // On Gmail a folder is a label: it goes alone, its messages stay in All Mail.
+                    text: page.sioul.text(page.accounts.some(a => a.id === deleteDialogForm.account && a.labels === true) ? "folder-delete-ask-labels" : "folder-delete-ask")
                     wrapMode: Text.Wrap
                     color: page.theme.text
                 }
