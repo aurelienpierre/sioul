@@ -94,13 +94,16 @@ pub(crate) fn change(qt: &QtThread, shared: &Arc<Shared>, key: &str, order: &str
 }
 
 /// A new event made from its card (creation design §2, step 7): its form's
-/// fields in `calendar`, said with Undo as the form's Save; then, over its
-/// file, each order its card held (`orders`, as `change` takes them: its
-/// tasks to do before it, its category, its area…), then the ties its « Lier
-/// à… » held (`ties`); one after the other on the event writes' own thread,
-/// after any order asked before. The window told by `event_made` with
-/// `token`: the event's file, and what went wrong ("" for nothing; the
-/// event's file "" when nothing was made).
+/// fields in `calendar`, then each order its card held (`orders`, as
+/// `change` takes them: its tasks to do before it, its category, its
+/// area…); one after the other on the event writes' own thread, after any
+/// order asked before. Its « Lier à… » held ties (`ties`) and what the form
+/// itself holds (busy, its reminder) go into the one save, as the event
+/// form's own `links` and `projects` (`made_edit`). Everything it wrote is
+/// one change with one Undo (creation design §8 row 6, review 8 R8-4),
+/// the tasks made « à faire avant » it included. The window told by
+/// `event_made` with `token`: the event's file, and what went wrong ("" for
+/// nothing; the event's file "" when nothing was made).
 pub(crate) fn make(qt: &QtThread, shared: &Arc<Shared>, token: String, edit: String, calendar: String, orders: String, ties: String) {
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     QUEUE.put(Box::new(move || {
@@ -112,26 +115,107 @@ pub(crate) fn make(qt: &QtThread, shared: &Arc<Shared>, token: String, edit: Str
     }));
 }
 
+/// A new event's form with what its card held that the form itself holds: a
+/// busy or a reminder said (the last of each), the held ties as its `links`
+/// (a project's as its `projects`), and the orders left to write after it,
+/// in their order. A client's tie is never written into an event (it goes to
+/// the clients' own ties, `work::link`): it is given back apart.
+fn made_edit(edit: &str, orders: &[Value], ties: &[String]) -> Result<(Value, Vec<Value>, Vec<String>), String> {
+    let mut edit: Value = serde_json::from_str(edit).map_err(|e| e.to_string())?;
+    let form = edit.as_object_mut().ok_or("no field")?;
+    let mut left = Vec::new();
+    for order in orders {
+        match order["field"].as_str().unwrap_or_default() {
+            "busy" => {
+                form.insert("busy".into(), order["value"].as_bool().map_or(Value::Null, Value::Bool));
+            }
+            "reminder" => {
+                form.insert("remind".into(), json!(order["value"].as_str().unwrap_or_default()));
+            }
+            _ => left.push(order.clone()),
+        }
+    }
+    let mut links: Vec<Value> = form.get("links").and_then(Value::as_array).cloned().unwrap_or_default();
+    let mut projects: Vec<Value> = form.get("projects").and_then(Value::as_array).cloned().unwrap_or_default();
+    let mut apart = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
+    for tie in ties.iter().map(|t| t.trim()).filter(|t| !t.is_empty()) {
+        if !seen.insert(tie.to_string()) {
+            continue;
+        }
+        let kind = sioul_core::links::kind_of(tie);
+        if kind == sioul_core::links::Kind::Project {
+            projects.push(json!(sioul_core::links::id_of(tie)));
+        } else if kind == sioul_core::links::Kind::Client {
+            apart.push(tie.to_string());
+        } else {
+            links.push(json!(tie));
+        }
+    }
+    form.insert("links".into(), Value::Array(links));
+    form.insert("projects".into(), Value::Array(projects));
+    Ok((edit, left, apart))
+}
+
 /// `make`'s work: the event's file ("" when not made) and what went wrong.
 fn made(qt: &QtThread, shared: &Arc<Shared>, edit: &str, calendar: &str, orders: &str, ties: &str) -> (String, String) {
-    let mut key = match pim::make_event(qt, shared, edit, calendar) {
+    let orders = serde_json::from_str::<Vec<Value>>(orders).unwrap_or_default();
+    let ties = serde_json::from_str::<Vec<String>>(ties).unwrap_or_default();
+    let (edit, orders, apart) = match made_edit(edit, &orders, &ties) {
+        Ok(made) => made,
+        Err(problem) => return (String::new(), problem),
+    };
+    // Each write below offers its own Undo: folded into one at the end.
+    let mark = crate::mail::pending_mark(shared);
+    let mut key = match pim::make_event(qt, shared, &edit.to_string(), calendar) {
         Ok(path) => path.display().to_string(),
         Err(problem) => return (String::new(), problem),
     };
     let mut problems: Vec<String> = Vec::new();
-    for order in serde_json::from_str::<Vec<Value>>(orders).unwrap_or_default() {
+    let mut tasks_made: Vec<sioul_core::agentwrites::FileChange> = Vec::new();
+    for order in orders {
+        // A task made « à faire avant » it: its file goes with the one Undo.
+        if order["field"].as_str() == Some("before-new") {
+            match crate::work::make_before(qt, shared, order["title"].as_str().unwrap_or_default(), &key, order["rid"].as_str().unwrap_or_default()) {
+                Ok(uid) => tasks_made.extend(task_file(&uid)),
+                Err(problem) => problems.push(problem),
+            }
+            continue;
+        }
         match written(qt, shared, &key, &order) {
             Ok(at) => key = at,
             Err(problem) => problems.push(problem),
         }
     }
     let uid = crate::files::read_to_string(&key).ok().and_then(|text| sioul_core::agenda::event_ref(&text, &key, &sioul_core::zone::current())).map(|r| r.uid).unwrap_or_default();
-    if !uid.is_empty() {
-        for tie in serde_json::from_str::<Vec<String>>(ties).unwrap_or_default() {
-            let _ = crate::work::link(qt, shared, &sioul_core::links::event_uri(&uid), &tie);
+    for tie in apart {
+        if uid.is_empty() {
+            break;
+        }
+        if let Err(problem) = crate::work::link_checked(qt, shared, &sioul_core::links::event_uri(&uid), &tie) {
+            problems.push(problem);
         }
     }
+    if !tasks_made.is_empty() {
+        let said = sioul_core::agentwrites::Said { at: 0, line: String::new(), files: tasks_made };
+        crate::mail::offer_back(qt, shared, tr().text("event-saved", None), move |qt, shared| {
+            if said.put_back() {
+                crate::work::show_work(qt, shared);
+                String::new()
+            } else {
+                tr().text("undo-too-late", None)
+            }
+        });
+    }
+    crate::mail::fold_backs(qt, shared, mark, tr().text("event-saved", None));
     (key, problems.join(" "))
+}
+
+/// A task's file as it is now, by its UID: what one Undo takes away again.
+fn task_file(uid: &str) -> Option<sioul_core::agentwrites::FileChange> {
+    let task = sioul_core::tasks::all(&sioul_core::zone::current()).into_iter().find(|t| t.uid == uid)?;
+    let path = std::path::PathBuf::from(&task.key);
+    Some(sioul_core::agentwrites::FileChange::of(&path, None))
 }
 
 /// An order written, by its `field`: "status", "reminder", "busy" (with its
@@ -228,6 +312,23 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
         }
         assert_eq!(*done.lock().unwrap(), (0..20).filter(|n| *n != 7).collect::<Vec<_>>());
+    }
+
+    /// A new event's held busy and reminder go into its one save; its held ties become the
+    /// form's own links (a project's its projects, a client's apart, never in the event);
+    /// every other order is left to write after it, in its order (review 8 R8-4, R8-5).
+    #[test]
+    fn a_new_event_s_held_fields_and_ties_go_into_its_one_save() {
+        let orders = [json!({ "field": "categories", "value": ["Santé"] }), json!({ "field": "busy", "value": false, "rid": "" }), json!({ "field": "before", "task": "t1", "tie": true }), json!({ "field": "reminder", "value": "15" }), json!({ "field": "before-new", "title": "Pain" })];
+        let ties = ["mid:a@example.org", "sioul:project/jardin%20partag%C3%A9", "sioul:client/c1", "mid:a@example.org", " ", "sioul:note/menu.md"].map(str::to_string);
+        let (edit, left, apart) = made_edit(r#"{"title":"Repas","links":["sioul:task/from"]}"#, &orders, &ties).unwrap();
+        assert_eq!(edit["busy"], json!(false));
+        assert_eq!(edit["remind"], json!("15"));
+        assert_eq!(edit["links"], json!(["sioul:task/from", "mid:a@example.org", "sioul:note/menu.md"]), "once each, after what the form had");
+        assert_eq!(edit["projects"], json!(["jardin partagé"]));
+        assert_eq!(apart, ["sioul:client/c1"]);
+        assert_eq!(left.iter().map(|o| o["field"].as_str().unwrap()).collect::<Vec<_>>(), ["categories", "before", "before-new"]);
+        assert!(made_edit("not a form", &[], &[]).is_err());
     }
 
     /// A whole day ends at the midnight after its last day; a series made

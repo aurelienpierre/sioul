@@ -2400,6 +2400,57 @@ pub(crate) fn offer_back(qt: &QtThread, shared: &Arc<Shared>, line: String, back
     schedule(qt, shared, Work::Back { back: Box::new(back) }, line);
 }
 
+/// How many acts wait for Undo now: the mark `fold_backs` folds from.
+pub(crate) fn pending_mark(shared: &Shared) -> usize {
+    shared.pending.lock().map(|list| list.len()).unwrap_or(0)
+}
+
+/// The changes offered back since `mark` (`offer_back`, each with its own
+/// Undo), folded into one, said by `line`: one change made of several writes
+/// (a new event and what its card held, creation design §8 row 6) is undone
+/// whole by one Undo, which runs each of their backs, the last first, and
+/// says what went wrong in any. Acts of another kind than a change in effect
+/// (a message moved, a list left) are left as they are. Nothing folded when
+/// fewer than two were offered.
+pub(crate) fn fold_backs(qt: &QtThread, shared: &Arc<Shared>, mark: usize, line: String) {
+    let folded = {
+        let Ok(mut list) = shared.pending.lock() else { return };
+        folded_since(&mut list, mark)
+    };
+    if folded.is_empty() {
+        return;
+    }
+    offer_back(qt, shared, line, move |qt, shared| {
+        let problems: Vec<String> = folded
+            .iter()
+            .filter_map(|pending| match &pending.work {
+                Work::Back { back } => Some(back(qt, shared)),
+                _ => None,
+            })
+            .filter(|problem| !problem.is_empty())
+            .collect();
+        problems.join(" ")
+    });
+}
+
+/// `fold_backs`' choice: the changes in effect offered back since `mark`,
+/// still waiting, taken off `list` and marked taken (their own timers then end
+/// without a word), the last first; none when fewer than two.
+fn folded_since(list: &mut Vec<Arc<Pending>>, mark: usize) -> Vec<Arc<Pending>> {
+    let since: Vec<usize> = (mark.min(list.len())..list.len()).filter(|&i| matches!(list[i].work, Work::Back { .. }) && !list[i].taken.load(Ordering::Relaxed)).collect();
+    if since.len() < 2 {
+        return Vec::new();
+    }
+    let mut folded = Vec::new();
+    for &i in since.iter().rev() {
+        let pending = list.remove(i);
+        if !pending.taken.swap(true, Ordering::Relaxed) {
+            folded.push(pending);
+        }
+    }
+    folded
+}
+
 /// `offer_back` for a change that no list or page shows, a box of a task's
 /// notes ticked (`work::check_said`): its line with Undo, and nothing made
 /// again, neither as it is offered nor when its ten seconds end, where
@@ -3246,6 +3297,24 @@ pub(crate) fn rename_folder(qt: &QtThread, shared: &Arc<Shared>, account: &str, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// One change of several writes is undone whole: the changes in effect offered since the
+    /// mark are folded (the last first), what came before stays apart, an act of another kind
+    /// is left, and a single change is never folded (a new event, review 8 R8-4).
+    #[test]
+    fn the_changes_since_a_mark_fold_into_one_undo() {
+        let back = |n: usize| Arc::new(Pending { work: Work::Back { back: Box::new(move |_: &QtThread, _: &Arc<Shared>| n.to_string()) }, line: n.to_string(), taken: AtomicBool::new(false) });
+        let other = Arc::new(Pending { work: Work::Remove { account: String::new(), file: PathBuf::from("/x.ics") }, line: "other".into(), taken: AtomicBool::new(false) });
+        let mut list = vec![back(0), back(1), Arc::clone(&other), back(2), back(3)];
+        let folded = folded_since(&mut list, 1);
+        assert_eq!(folded.iter().map(|p| p.line.as_str()).collect::<Vec<_>>(), ["3", "2", "1"], "the last first");
+        assert!(folded.iter().all(|p| p.taken.load(Ordering::Relaxed)), "their own timers say nothing");
+        assert_eq!(list.iter().map(|p| p.line.as_str()).collect::<Vec<_>>(), ["0", "other"]);
+        let mut one = vec![back(5)];
+        assert!(folded_since(&mut one, 0).is_empty(), "a single change keeps its own Undo");
+        assert_eq!(one.len(), 1);
+        assert!(folded_since(&mut one, 9).is_empty(), "a mark past the end folds nothing");
+    }
 
     /// The look's parts said in the order they ran, each by its name and time.
     #[test]

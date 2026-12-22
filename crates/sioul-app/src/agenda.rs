@@ -476,36 +476,64 @@ fn event_card_as(shared: &Shared, key: &str, start: i64, own: &dyn Fn() -> Vec<S
 /// Agenda ⚙'s length of a new event, else 30), within its day. Local, as a
 /// form says them: ("2026-10-05T14:00", "2026-10-05T15:00").
 pub(crate) fn new_event_times(day: &str, hour: i32, minutes: i64, usual: i64, now: &Zoned) -> (String, String) {
-    let date = day.trim().get(..10).and_then(|d| d.parse::<jiff::civil::Date>().ok()).unwrap_or_else(|| now.date());
-    let hour = i64::from(if hour < 0 { (i32::from(now.hour()) + 1).min(23) } else { hour.min(23) });
+    let asked = day.trim().get(..10).and_then(|d| d.parse::<jiff::civil::Date>().ok());
+    // No day asked, late in the evening: the next whole hour is tomorrow's first (review 8 N4).
+    let tomorrow = asked.is_none() && hour < 0 && now.hour() >= 23;
+    let date = asked.unwrap_or_else(|| if tomorrow { now.date().tomorrow().unwrap_or_else(|_| now.date()) } else { now.date() });
+    let hour = i64::from(if tomorrow { 0 } else if hour < 0 { (i32::from(now.hour()) + 1).min(23) } else { hour.min(23) });
     let length = if minutes > 0 { minutes } else if usual > 0 { usual } else { 30 };
     let (from, to) = (hour * 60, (hour * 60 + length).min(23 * 60 + 59));
     let at = |m: i64| format!("{date}T{:02}:{:02}", m / 60, m % 60);
     (at(from), at(to))
 }
 
+/// The times a new event's card was given whole (`asked`'s `start` and `end`,
+/// local, as a form says them: a drag over hours, a time changed on the card
+/// before it is made), when both read as times of the kind `all_day` says:
+/// "2026-10-05T14:30", or "2026-10-05" for whole days. None when either is
+/// missing or unreadable, or the end comes before the start.
+fn given_times(asked: &serde_json::Value) -> Option<(String, String)> {
+    let (start, end) = (asked["start"].as_str()?.trim(), asked["end"].as_str()?.trim());
+    let whole = asked["all_day"].as_bool().unwrap_or(false);
+    let read = |at: &str| if whole { at.parse::<jiff::civil::Date>().ok().map(|d| d.at(0, 0, 0, 0)) } else if at.len() > 10 { at.parse::<jiff::civil::DateTime>().ok() } else { None };
+    let (from, to) = (read(start)?, read(end)?);
+    (from <= to).then(|| (start.to_string(), end.to_string()))
+}
+
+/// A local time ("2026-10-05T14:30", or a day "2026-10-05") on `zone` as Unix
+/// seconds, 0 when unreadable; a whole day's `end` is the midnight after it.
+fn local_instant(at: &str, end: bool, zone: &TimeZone) -> i64 {
+    let read = if at.len() > 10 { at.parse::<jiff::civil::DateTime>().ok() } else { at.parse::<jiff::civil::Date>().ok().map(|d| d.at(0, 0, 0, 0)) };
+    let read = if end { read.and_then(|d| d.checked_add(jiff::Span::new().days(1)).ok()) } else { read };
+    read.and_then(|d| d.to_zoned(zone.clone()).ok()).map_or(0, |z| z.timestamp().as_second())
+}
+
 /// A new event's card, before its title makes it (creation design §2, §4):
 /// as `event_card_whole` gives a card, `card.making` true, nothing read from
 /// a file; its times preset (`new_event_times`, from `asked`: {day, hour,
-/// minutes, calendar}), in the agenda asked or the one new events go to,
+/// minutes, calendar}; or given whole, `given_times`: {start, end, all_day}),
+/// in the agenda asked or the one new events go to,
 /// its domain that agenda's. Made off the window's thread (`ask("new-event")`).
 pub(crate) fn new_event_whole(shared: &Shared, asked: &str) -> String {
     let asked: serde_json::Value = serde_json::from_str(asked).unwrap_or_default();
     let config = load_config();
     let zone = sioul_core::zone::current();
     let now = sioul_core::zone::now();
-    let (start, end) = new_event_times(asked["day"].as_str().unwrap_or_default(), asked["hour"].as_i64().map_or(-1, |h| h as i32), asked["minutes"].as_i64().unwrap_or(0), i64::try_from(config.agenda.new_event_minutes()).unwrap_or(30), &now);
+    let whole = asked["all_day"].as_bool().unwrap_or(false);
+    // Numbers as the window sends them: 14.0 or 14 (review 8 R8-6); a drag's own minutes come as `start` and `end`.
+    let hour = asked["hour"].as_f64().filter(|h| h.is_finite()).map_or(-1, |h| h.floor().clamp(-1.0, 23.0) as i32);
+    let minutes = asked["minutes"].as_f64().filter(|m| m.is_finite() && *m > 0.0).map_or(0, |m| m.round() as i64);
+    let (start, end) = given_times(&asked).unwrap_or_else(|| new_event_times(asked["day"].as_str().unwrap_or_default(), hour, minutes, i64::try_from(config.agenda.new_event_minutes()).unwrap_or(30), &now));
     let wanted = asked["calendar"].as_str().unwrap_or_default();
     let calendar = sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars).into_iter().find(|c| !c.read_only && c.takes("VEVENT") && format!("{}/{}", c.account, c.id) == wanted).or_else(agenda::default_calendar);
     let Some(calendar) = calendar else { return serde_json::json!({ "card": {}, "problem": tr().text("dav-no-calendar", None) }).to_string() };
-    let instant = |local: &str| local.parse::<jiff::civil::DateTime>().ok().and_then(|d| d.to_zoned(zone.clone()).ok()).map_or(0, |z| z.timestamp().as_second());
-    let (from, to) = (instant(&start), instant(&end));
+    let (from, to) = (local_instant(&start, false, &zone), local_instant(&end, whole, &zone));
     let area = sioul_core::agendas::agenda_of(&calendar, &config).area.id();
     let id = format!("{}/{}", calendar.account, calendar.id);
     let name = calendar.label(&config, tr());
     // Built in parts: one `json!` this deep passes the macro's recursion limit.
     let mut card = serde_json::json!({
-        "making": true, "id": "", "key": "", "uid": "", "start": from, "end": to, "all_day": false, "summary": "", "when": "",
+        "making": true, "id": "", "key": "", "uid": "", "start": from, "end": to, "all_day": whole, "summary": "", "when": "",
         "before": 0, "after": 0, "location": "", "calendar": name, "color": calendar.color, "recurring": false, "cancelled": false,
     });
     let more = serde_json::json!({
@@ -514,7 +542,7 @@ pub(crate) fn new_event_whole(shared: &Shared, asked: &str) -> String {
     });
     let last = serde_json::json!({
         "repeats": "", "pause": "", "people": [], "geo": "", "categories": [], "another_persons": false,
-        "when_pill": when_pill(from, to, false, &zone, now.timestamp().as_second()),
+        "when_pill": when_pill(from, to, whole, &zone, now.timestamp().as_second()),
         "area": area, "area_own": false, "area_agenda": area, "for_you": false,
     });
     for part in [more, last] {
@@ -522,7 +550,7 @@ pub(crate) fn new_event_whole(shared: &Shared, asked: &str) -> String {
             into.extend(from);
         }
     }
-    let edit = serde_json::json!({ "title": "", "start": start, "end": end, "all_day": false, "location": "", "notes": "", "repeat": "", "every": 1, "margins": { "before": 0, "after": 0 }, "demands": {}, "remind": "" });
+    let edit = serde_json::json!({ "title": "", "start": start, "end": end, "all_day": whole, "location": "", "notes": "", "repeat": "", "every": 1, "margins": { "before": 0, "after": 0 }, "demands": {}, "remind": "" });
     serde_json::json!({
         "card": card,
         "form": { "edit": edit, "calendar": id, "calendar_name": name },
@@ -2279,6 +2307,24 @@ pub(crate) mod tests {
         assert_eq!(new_event_times("2026-10-07", 23, 0, 120, &now).1, "2026-10-07T23:59", "within its day");
         let late: Zoned = "2026-10-05T23:40:00[Europe/Paris]".parse().unwrap();
         assert_eq!(new_event_times("2026-10-05", -1, 0, 60, &late).0, "2026-10-05T23:00", "never past its day's last hour");
+        assert_eq!(new_event_times("", -1, 0, 60, &late), ("2026-10-06T00:00".to_string(), "2026-10-06T01:00".to_string()), "no day asked, late: tomorrow's first hour");
+    }
+
+    /// Times given whole (a drag over hours, a time changed on a card not made yet) are kept
+    /// as given; half typed, or ending before they start, the preset times are used instead.
+    #[test]
+    fn a_new_event_s_given_times_are_kept_as_given() {
+        let given = |v: serde_json::Value| given_times(&v);
+        assert_eq!(given(serde_json::json!({ "start": "2026-10-07T14:30", "end": "2026-10-07T15:15" })), Some(("2026-10-07T14:30".to_string(), "2026-10-07T15:15".to_string())));
+        assert_eq!(given(serde_json::json!({ "start": "2026-10-07", "end": "2026-10-08", "all_day": true })), Some(("2026-10-07".to_string(), "2026-10-08".to_string())));
+        assert_eq!(given(serde_json::json!({ "start": "2026-10-07T14:30" })), None, "no end");
+        assert_eq!(given(serde_json::json!({ "start": "2026-10-07T1", "end": "2026-10-07T15:15" })), None, "half typed");
+        assert_eq!(given(serde_json::json!({ "start": "2026-10-07T16:00", "end": "2026-10-07T15:15" })), None, "ends before it starts");
+        assert_eq!(given(serde_json::json!({ "start": "2026-10-07", "end": "2026-10-07T15:15" })), None, "a day where a time is asked");
+        let zone = TimeZone::UTC;
+        assert_eq!(local_instant("2026-10-07", true, &zone) - local_instant("2026-10-07", false, &zone), 86_400, "a whole day ends at the next midnight");
+        assert_eq!(local_instant("2026-10-07T01:30", false, &zone) - local_instant("2026-10-07", false, &zone), 5_400);
+        assert_eq!(local_instant("nonsense", false, &zone), 0);
     }
 
     use super::*;

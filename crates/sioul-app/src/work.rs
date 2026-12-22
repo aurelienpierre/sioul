@@ -4425,18 +4425,35 @@ pub(crate) fn link(qt: &QtThread, shared: &Arc<Shared>, from: &str, to: &str) ->
     said
 }
 
+/// `link`, where what went wrong is told apart from what went well: Err
+/// with its words when the tie could not be written (a new event's held
+/// ties, review 8 R8-5); Ok when it was, or was there already.
+pub(crate) fn link_checked(qt: &QtThread, shared: &Arc<Shared>, from: &str, to: &str) -> Result<(), String> {
+    let (said, written) = tie_tried(shared, from, to);
+    if written {
+        links_changed(qt, shared);
+    }
+    said.map(|_| ())
+}
+
 /// `link`'s tie, written without a word to the window: what the line says,
 /// and whether a tie was written (or its writing tried, and failed).
 fn tie_written(shared: &Arc<Shared>, from: &str, to: &str) -> (String, bool) {
+    let (said, written) = tie_tried(shared, from, to);
+    (said.unwrap_or_else(|e| e), written)
+}
+
+/// `tie_written`'s work: what the line says (Err when the writing failed), and whether it was tried.
+fn tie_tried(shared: &Arc<Shared>, from: &str, to: &str) -> (Result<String, String>, bool) {
     let loaded = loaded(shared);
     let world = loaded.world();
     let (from, to) = (world.canonical(from), world.canonical(to));
     if from.is_empty() || to.is_empty() || from == to {
-        return (String::new(), false);
+        return (Ok(String::new()), false);
     }
     // Already tied, in any way (a task made from a message holds it as its source): said, nothing written twice.
     if world.related(&from).iter().any(|r| r.uri == to) {
-        return (say("link-already-tied", &[("title", world.describe(&to).title)]), false);
+        return (Ok(say("link-already-tied", &[("title", world.describe(&to).title)])), false);
     }
     // Worked out and written with the notes' lock held: the note (or task, or
     // event) is read again then, so a change an agent made meanwhile stays.
@@ -4444,11 +4461,7 @@ fn tie_written(shared: &Arc<Shared>, from: &str, to: &str) -> (String, bool) {
         Some(change) => rewrite(shared, &change),
         None => LocalLinks::add_all(&LocalLinks::default_path(), &[links::Edge { from: from.clone(), to: to.clone(), how: "link".into() }]).map(|_| ()),
     });
-    let said = match result {
-        Ok(()) => say("link-made", &[("title", world.describe(&to).title)]),
-        Err(e) => e,
-    };
-    (said, true)
+    (result.map(|()| say("link-made", &[("title", world.describe(&to).title)])), true)
 }
 
 /// Undoes a tie wherever it is written: a task, an event, a note's front
