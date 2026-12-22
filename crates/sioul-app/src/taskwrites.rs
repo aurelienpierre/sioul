@@ -555,9 +555,9 @@ fn forget_kept(path: &std::path::Path, taken: &[Kept]) {
 }
 
 /// Where the entries of a list of task writes that this Sioul cannot read go
-/// (a kind of order written by a newer Sioul, a list cut short): kept, never
-/// removed by Sioul, so that the newer Sioul started again could still send
-/// them by hand.
+/// (a kind of order written by a newer Sioul, a list cut short): read again at
+/// each start (`retry_unread`), what reads then sent, the rest kept (review 11
+/// R11-11), so that a newer Sioul started again sends them.
 fn unread_path() -> PathBuf {
     sioul_core::config::state_dir().join("task-writes-unread.json")
 }
@@ -595,13 +595,56 @@ fn set_aside_unread(aside: &std::path::Path, entries: Vec<serde_json::Value>) {
         let _ = crate::files::create_dir_all(parent);
     }
     let written = sioul_core::filelock::with_lock(aside, || {
-        let mut all: Vec<serde_json::Value> = crate::files::read_to_string(aside).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        // A file that does not read is never emptied by what is added: kept whole as an entry.
+        let mut all: Vec<serde_json::Value> = match crate::files::read_to_string(aside) {
+            Ok(text) => serde_json::from_str(&text).unwrap_or_else(|_| vec![serde_json::Value::String(text)]),
+            Err(_) => Vec::new(),
+        };
         all.extend(entries);
-        crate::files::write(aside, crate::backend::json(&all)).map_err(|e| e.to_string())
+        write_aside(aside, &all)
     });
     if let Err(e) = written {
         eprintln!("task writes: {}: {e}", aside.display());
     }
+}
+
+/// The set-aside list written whole (a cut write never leaves half a list), or removed when empty.
+fn write_aside(aside: &std::path::Path, all: &[serde_json::Value]) -> Result<(), String> {
+    if all.is_empty() {
+        let _ = crate::files::remove_file(aside);
+        return Ok(());
+    }
+    let temporary = aside.with_file_name(format!(".task-writes-unread.{}.tmp", std::process::id()));
+    crate::files::write_whole(aside, &temporary, crate::backend::json(&all)).map_err(|e| e.to_string())
+}
+
+/// What was set aside at `aside`, read again: the entries this Sioul reads now (it was updated
+/// since) taken out to be sent, the others left, the file gone when none is (review 11 R11-11:
+/// nothing ever read it back, and it grew forever). A text kept whole is read as a list again.
+fn retry_unread(aside: &std::path::Path) -> Vec<Kept> {
+    let taken = sioul_core::filelock::with_lock(aside, || {
+        let Ok(text) = crate::files::read_to_string(aside) else { return Ok(Vec::new()) };
+        let Ok(all) = serde_json::from_str::<Vec<serde_json::Value>>(&text) else { return Ok(Vec::new()) };
+        let (mut kept, mut left) = (Vec::new(), Vec::new());
+        for value in all {
+            // A list cut short, kept whole as text: its entries, if it reads now.
+            let inner = value.as_str().and_then(|t| serde_json::from_str::<Vec<serde_json::Value>>(t).ok());
+            for one in inner.unwrap_or_else(|| vec![value]) {
+                match serde_json::from_value::<Kept>(one.clone()) {
+                    Ok(entry) => kept.push(entry),
+                    Err(_) => left.push(one),
+                }
+            }
+        }
+        if !kept.is_empty() {
+            write_aside(aside, &left)?;
+        }
+        Ok::<Vec<Kept>, String>(kept)
+    });
+    taken.unwrap_or_else(|e| {
+        eprintln!("task writes: {}: {e}", aside.display());
+        Vec::new()
+    })
 }
 
 /// What a previous run left waiting (closed, or stopped by the system,
@@ -632,7 +675,9 @@ fn resume_with(run: Run, tell: Tell) -> usize {
     };
     // Entry by entry: one this Sioul cannot read (a kind of order a newer Sioul wrote) is set
     // aside in a file of its own, never with the others that do read (review 10 R10-7).
-    let kept = readable(&text, &unread_path());
+    let mut kept = readable(&text, &unread_path());
+    // What an earlier start set aside, read again: what this Sioul reads now is sent too.
+    kept.extend(retry_unread(&unread_path()));
     if !kept.is_empty() {
         eprintln!("task writes: {} change(s) the last run did not write, sent now", kept.len());
     }
@@ -1217,6 +1262,20 @@ mod tests {
         assert!(readable("[cut sho", &aside).is_empty());
         let set: Vec<serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(&aside).unwrap()).unwrap();
         assert_eq!(set.len(), 2, "a text that is no list, kept whole beside");
+        // Read again at the next start (review 11 R11-11): an entry that reads now is taken to be
+        // sent, the rest stays, written whole; a list kept as text reads as its entries.
+        let later = crate::backend::json(&[Kept { uid: "t4".into(), order: save("later") }]);
+        set_aside_unread(&aside, vec![serde_json::Value::String(later)]);
+        let again = retry_unread(&aside);
+        assert_eq!(again, [Kept { uid: "t4".into(), order: save("later") }], "what reads now taken");
+        let set: Vec<serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(&aside).unwrap()).unwrap();
+        assert_eq!(set.len(), 2, "what still does not read stays: {set:?}");
+        assert!(retry_unread(&aside).is_empty(), "taken once");
+        // A file cut short is never emptied by what is added to it.
+        std::fs::write(&aside, "[{\"uid\":").unwrap();
+        set_aside_unread(&aside, vec![serde_json::json!({ "uid": "t5" })]);
+        let set: Vec<serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(&aside).unwrap()).unwrap();
+        assert_eq!(set.len(), 2, "the cut text kept whole beside the new entry");
         // The away list: taken without the unknown entry, which stays in the file.
         let away = dir.join("task-writes-away.json");
         std::fs::write(&away, &mixed).unwrap();
