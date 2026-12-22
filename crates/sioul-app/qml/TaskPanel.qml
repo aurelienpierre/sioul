@@ -883,20 +883,39 @@ Panel {
     }
 
     // « Créer la tâche « … » »: a task made from the words typed, in this task's list and
-    // project, then tied the way chosen (`tieFound`).
+    // project, tied the way chosen. On a task made, the tie is in the new task's own form,
+    // written by the same order that makes it (review 7, B1: `makeTask` only queues the
+    // write, so a second call could not find the new task yet): « Libère », it waits for this
+    // one (`waits_for`, with the gap chosen); « Attend », it frees this one (`frees`). On a
+    // task not made yet, the new one is made first and held as a tie (`tieFound`), written
+    // after it in the same queue.
     function makeAndTie(words) {
         const blank = JSON.parse(panel.sioul.newTaskForm("", "", 0, panel.detail.list || ""))
         if (blank.error) {
             error.text = blank.error
             return
         }
-        const edit = Object.assign({}, blank.edit, { title: words, projects: (panel.edit && panel.edit.projects) || [] })
+        const held = panel.fresh || panel.making
+        let edit = Object.assign({}, blank.edit, { title: words, projects: (panel.edit && panel.edit.projects) || [] })
+        if (!held && panel.freeing) {
+            const me = panel.uid
+            edit.waits_for = [me]
+            edit.wait_gaps = panel.nextGapMonths > 0 || !(panel.nextGap > 0) ? {} : { [me]: panel.nextGap }
+            edit.wait_months = panel.nextGapMonths > 0 ? { [me]: panel.nextGapMonths } : {}
+            edit.wait_at_most = panel.nextMost > 0 ? { [me]: panel.nextMost } : {}
+            edit.wait_at_end = panel.nextEnd && panel.nextEnd !== "tell" ? { [me]: panel.nextEnd } : {}
+        } else if (!held) {
+            edit.frees = [panel.uid]
+        }
         const answer = JSON.parse(panel.sioul.makeTask(JSON.stringify(edit), panel.detail.list || ""))
         if (answer.error) {
             error.text = answer.error
             return
         }
-        panel.tieFound(answer.uid, words)
+        if (held)
+            panel.tieFound(answer.uid, words)
+        else
+            panel.forgetNextWait()
     }
 
     // The next wait's choices back to none, once given to a wait or as another task shows.

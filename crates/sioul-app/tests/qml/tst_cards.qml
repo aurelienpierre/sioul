@@ -532,8 +532,13 @@ Item {
         function saveTaskApart(uid, edit) {
             mock.calls.push({ what: "saveTask", uid: uid, edit: JSON.parse(edit) })
         }
+        // As the real one: its UID at once, the task written later by the queue, so that a
+        // call naming it at once finds nothing (review 7, B1).
+        property var unread: []
         function makeTask(edit, list) {
             mock.calls.push({ what: "saveTask", uid: "", edit: JSON.parse(edit), list: list })
+            mock.unread = mock.unread.concat(["t9"])
+            Qt.callLater(() => mock.unread = mock.unread.filter(u => u !== "t9"))
             return JSON.stringify({ uid: "t9" })
         }
         function retryTaskSave(uid) { mock.calls.push({ what: "retryTaskSave", uid: uid }) }
@@ -607,7 +612,7 @@ Item {
         // A wait taken away or written (« + Detail » ▸ Waits for): recorded.
         function setWaits(uid, other, wait, gap, months, most, end) {
             mock.calls.push({ what: "setWaits", uid: uid, other: other, wait: wait, gap: gap, months: months, most: most, end: end })
-            return ""
+            return mock.unread.indexOf(uid) >= 0 || mock.unread.indexOf(other) >= 0 ? "task-gone" : ""
         }
     }
 
@@ -1925,12 +1930,27 @@ Item {
             verify(last.create === true && last.title === "Buy stamps", JSON.stringify(field.matches))
             mock.calls = []
             field.take(last)
-            const made = mock.calls.filter(c => c.what === "saveTask")
+            let made = mock.calls.filter(c => c.what === "saveTask")
             compare(made.length, 1, JSON.stringify(mock.calls))
             compare(made[0].edit.title, "Buy stamps")
-            waits = mock.calls.filter(c => c.what === "setWaits")
-            compare([waits[0].uid, waits[0].other, waits[0].wait].join(" "), "t1 t9 true", "made, then tied")
+            // « Attend »: the tie is in the new task's own form, made by the same order (B1).
+            compare(JSON.stringify(made[0].edit.frees), JSON.stringify(["t1"]), "it frees this one")
+            compare(mock.calls.filter(c => c.what === "setWaits").length, 0, "no second call that could not find it")
+            compare(root.find(panel, "taskError").text, "", "nothing refused")
             compare(field.text, "", "the field emptied")
+            // « Libère », a gap chosen: it waits for this one, its gap with it.
+            root.find(panel, "taskWaitWay").activated(1)
+            panel.gapCount = 2
+            panel.gapUnit = 3
+            mock.calls = []
+            field.text = "Post the parcel"
+            field.textEdited()
+            field.take(field.matches[field.matches.length - 1])
+            made = mock.calls.filter(c => c.what === "saveTask")
+            compare(JSON.stringify(made[0].edit.waits_for), JSON.stringify(["t1"]))
+            compare(made[0].edit.wait_gaps.t1, 2 * 7 * 1440, "two weeks after it")
+            compare(mock.calls.filter(c => c.what === "setWaits").length, 0)
+            root.find(panel, "taskWaitWay").activated(0)
             // A task not made yet: what it frees held in its form, shown, taken away by ×.
             panel.detail = Object.assign({}, panel.detail, { card: null, edit: Object.assign({}, panel.detail.edit, { frees: [] }), frees: [] })
             wait(20)
