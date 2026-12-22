@@ -80,6 +80,8 @@ Panel {
     signal editAsked
     // The title written in place, when it changed.
     signal titleWritten(string title)
+    // Being made, its title's field emptied (by hand or Escape): the title it had is forgotten.
+    signal titleCleared()
     // Delete pressed on the links toolbar: the kind deletes, with Undo.
     signal deleteAsked
     // Enter pressed in the title (after `titleWritten`): a thing being made is made by it.
@@ -92,9 +94,12 @@ Panel {
         if (!frame.titleEditing)
             return
         const typed = titleField.text.trim()
-        // A thing being made keeps its title's field while nothing is typed in it.
-        if (frame.making && typed === "")
+        // A thing being made keeps its title's field while nothing is typed in it, and forgets
+        // the title it had: emptied, closing the card makes nothing (review 9 R9-3).
+        if (frame.making && typed === "") {
+            frame.titleCleared()
             return
+        }
         frame.titleEditing = false
         if (typed !== "" && typed !== frame.title)
             frame.titleWritten(typed)
@@ -216,9 +221,10 @@ Panel {
                 onEditingFinished: frame.endTitle()
                 Keys.onEscapePressed: {
                     // Being made: what was typed goes, the field stays for a title.
-                    if (frame.making)
+                    if (frame.making) {
                         titleField.text = ""
-                    else
+                        frame.titleCleared()
+                    } else
                         frame.titleEditing = false
                 }
             }

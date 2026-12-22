@@ -713,6 +713,25 @@ Item {
             verify(host.ref === null, "the card stays closed once it is made")
         }
 
+        // A title typed, the field left, then opened again and emptied: closing makes nothing
+        // (review 9 R9-3; before, the title typed first made the event).
+        function test_a_title_typed_then_cleared_makes_nothing() {
+            const host = newCard({})
+            const card = host.eventCard
+            const field = root.find(card, "cardTitleField")
+            field.text = "Dentiste"
+            card.endTitle()
+            compare(card.typedTitle, "Dentiste")
+            card.writeTitle()
+            field.text = ""
+            card.endTitle()
+            compare(card.typedTitle, "", "the title forgotten")
+            mock.madeEvents = []
+            host.close()
+            wait(20)
+            compare(mock.madeEvents.length, 0, "nothing made")
+        }
+
         // Not made (its agenda gone): said, the card stays with what was typed, and Enter tries again.
         function test_a_new_event_not_made_keeps_its_card() {
             const host = newCard({})

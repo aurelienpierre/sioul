@@ -776,6 +776,11 @@ CardFrame {
         else
             card.edits({ title: title }, { summary: title })
     }
+    // A title typed then emptied: closing makes nothing (design « closed with nothing typed », review 9 R9-3).
+    onTitleCleared: {
+        if (card.making)
+            card.typedTitle = ""
+    }
     onTitleAccepted: card.makeNow()
     typeWord: card.making ? card.sioul.text("ui-new-event") : ""
     titlePlaceholder: card.making ? card.sioul.text("event-new-title") : ""
