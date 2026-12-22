@@ -1423,13 +1423,16 @@ pub struct AppointmentView {
 /// Nothing is written: a step left open costs nothing, and nothing asks to tick.
 pub fn appointment_view(event: &agenda::Occurrence, links: &[tasks::Link], tasks: &[Task], legs: &[crate::anchors::LegSeen], leg_of: Option<crate::anchors::LegOf>, tr: &crate::i18n::Translator, zone: &TimeZone) -> AppointmentView {
     let reference = EventRef { key: event.key.clone(), uid: event.uid.clone(), links: links.to_vec(), ..EventRef::default() };
-    let preparation = preparation_of(tasks, &reference).filter(|t| t.status.is_open());
-    let open: Vec<&Task> = preparation.map(|p| tasks::steps_of(tasks, &p.uid).into_iter().filter(|s| s.status.is_open()).collect()).unwrap_or_default();
+    // Every open task before it (review 7 S1): its steps, its steps after and its Bring all read
+    // from each one; `preparation` stays the first, as an older answer named it.
+    let preparations: Vec<&Task> = preparations_of(tasks, &reference).into_iter().filter(|t| t.status.is_open()).collect();
+    let preparation = preparations.first().copied();
+    let open: Vec<&Task> = preparations.iter().flat_map(|p| tasks::steps_of(tasks, &p.uid)).filter(|s| s.status.is_open()).collect();
     let steps: Vec<&Task> = open.iter().copied().filter(|s| !s.after).collect();
     let steps_after: Vec<Named> = open.iter().filter(|s| s.after).map(|s| Named { uid: s.uid.clone(), title: s.title.clone() }).collect();
     let before: Vec<Named> = steps.iter().take(2).map(|s| Named { uid: s.uid.clone(), title: s.title.clone() }).collect();
     let more = steps.len().saturating_sub(before.len());
-    let also: Vec<Named> = tasks.iter().filter(|t| t.status.is_open() && t.occurrence.is_empty() && appointment_of(t).as_deref() == Some(event.uid.as_str()) && preparation.is_none_or(|p| p.uid != t.uid)).map(|t| Named { uid: t.uid.clone(), title: t.title.clone() }).collect();
+    let also: Vec<Named> = tasks.iter().filter(|t| t.status.is_open() && t.occurrence.is_empty() && appointment_of(t).as_deref() == Some(event.uid.as_str()) && preparations.iter().all(|p| p.uid != t.uid)).map(|t| Named { uid: t.uid.clone(), title: t.title.clone() }).collect();
     let to_do_before: Vec<Named> = before_turn(tasks, &event.uid, &event.rid).into_iter().map(|t| Named { uid: t.uid.clone(), title: t.title.clone() }).collect();
     let before_tasks = before_tasks_of(tasks, &reference, &event.rid);
     // Set aside, never done: a task the closing completed, or a step done since, is not listed (review of 4d7bab4, later 1).
@@ -1450,7 +1453,7 @@ pub fn appointment_view(event: &agenda::Occurrence, links: &[tasks::Link], tasks
     let getting_there: Vec<LegView> = views.iter().filter(|(s, _)| *s == crate::anchors::Side::Before).map(|(_, v)| v.clone()).collect();
     let coming_back: Vec<LegView> = views.iter().filter(|(s, _)| *s == crate::anchors::Side::After).map(|(_, v)| v.clone()).collect();
     let mut bring: Vec<BringGroup> = Vec::new();
-    for task in preparation.into_iter().chain(steps.iter().copied()) {
+    for task in preparations.iter().copied().chain(steps.iter().copied()) {
         for item in crate::checklist::items(&task.notes) {
             let name = item.group.clone();
             let entry = Bring { task: task.uid.clone(), line: item.line, text: item.text.clone(), done: item.mark != crate::checklist::Mark::Open };
@@ -2614,6 +2617,9 @@ mod tests {
         let tr = crate::i18n::Translator::new("en");
         let view = appointment_view(&o, &desk.refs()[0].links, &desk.tasks(), &[], None, &tr, &zone());
         assert_eq!(view.before_tasks.iter().map(|b| (b.uid.as_str(), b.steps.iter().map(|s| s.uid.as_str()).collect::<Vec<_>>())).collect::<Vec<_>>(), [("papers", vec!["papers-step"]), ("cake", vec!["cake-step"])]);
+        // Its line and its steps read every task before it, not the first alone (review 7 S1).
+        assert_eq!(view.before.iter().map(|b| b.uid.as_str()).collect::<Vec<_>>(), ["papers-step", "cake-step"]);
+        assert!(view.also.is_empty(), "a task before it is never « also » tied: {:?}", view.also.iter().map(|a| &a.uid).collect::<Vec<_>>());
         // One made from a typed title, tied beside the others in the same change.
         let (change, uid) = new_before(&desk.tasks(), &file(&path, &read(&path), true), None, &desk.refs(), &desk.list, &TaskEdit { title: "Buy flowers".into(), ..TaskEdit::default() }, &any, &now()).unwrap();
         change.write().unwrap();
