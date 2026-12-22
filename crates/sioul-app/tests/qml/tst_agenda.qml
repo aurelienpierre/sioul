@@ -755,6 +755,8 @@ Item {
             compare(String(tag().icon.color), String(testTheme.text), "nothing narrows: plain")
             compare(tag().text, "agenda-list-filters")
             compare(tag().display, AbstractButton.IconOnly, "no word of its own")
+            // Review-3 T2: a symbolic icon, which Sioul's button style tints; Breeze's "tag" kept its colours.
+            verify(!testTheme.ownColours(tag().icon.name), tag().icon.name)
             mock.agenda = JSON.stringify(Object.assign(JSON.parse(mock.agenda || "{}"), { narrowed: true }))
             page.takeShown()
             tryVerify(() => page.listFiltered, 2000)
@@ -782,9 +784,16 @@ Item {
         }
 
         // Tasks ▸ The day is the Agenda's Day: the same tag, which opens the Agenda's « Liste ».
+        // Review-3 T3: the window makes the Agenda's page the first time it is shown, so it is
+        // not there before the press: the press shows the Agenda first, then finds its page.
         function test_the_tasks_day_s_tag_opens_the_agenda_s_list() {
             const agenda = makePage()
-            shell.agendaPage = agenda
+            verify(shell.agendaPage === null, "the Agenda never shown this session")
+            const made = () => {
+                if (shell.page === 4)
+                    shell.agendaPage = agenda
+            }
+            shell.pageChanged.connect(made)
             const day = test.createTemporaryObject(embeddedComponent, root, { width: 1000, height: 860 })
             test.waitForRendering(day)
             const tag = root.find(day, "agendaListFilter")
@@ -793,6 +802,7 @@ Item {
             day.takeShown()
             tryVerify(() => day.listFiltered, 2000)
             tag.clicked()
+            shell.pageChanged.disconnect(made)
             compare(shell.page, 4, "the Agenda shown")
             compare(agenda.mode, "list")
             verify(day.mode === "day", "the day itself stays the day")

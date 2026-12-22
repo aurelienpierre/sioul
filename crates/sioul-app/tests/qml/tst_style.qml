@@ -85,6 +85,16 @@ Item {
                 icon.name: "edit-delete"
                 display: T.AbstractButton.IconOnly
             }
+            // The Agenda's mark of « Liste »'s filters (AgendaPage.qml's ListFilterMark), tinted.
+            StyleButton {
+                id: listTag
+
+                text: "Restricted by the filters of « List »"
+                flat: true
+                icon.name: "sioul-tag"
+                icon.color: light.accent
+                display: T.AbstractButton.IconOnly
+            }
             StyleButton {
                 id: arrowAlone
 
@@ -561,6 +571,14 @@ Item {
             const label = colourIcon.contentItem.children[0]
             compare(label.icon.color.a, 0, "not tinted: a colour icon would become a solid shape")
             verify(Qt.colorEqual(flat.contentItem.children[0].icon.color, flat.icon.color), "a symbolic one tinted")
+        }
+
+        // Review-3 T2: the Agenda's tag was Breeze's "tag", drawn in its own colours (a colour
+        // icon at 32 points), so the accent never reached it. Its own symbolic one is drawn tinted.
+        function test_the_list_s_tag_is_drawn_in_the_colour_asked() {
+            verify(light.ownColours("tag"), "Breeze's tag keeps its colours")
+            verify(!light.ownColours("sioul-tag"))
+            verify(Qt.colorEqual(listTag.contentItem.children[0].icon.color, light.accent), "drawn in the accent")
         }
 
         function test_an_icon_an_arrow_and_a_bare_button_stay_bare() {

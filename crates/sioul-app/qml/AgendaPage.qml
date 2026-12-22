@@ -402,11 +402,14 @@ Item {
     // « Liste »'s filters opened from a grid: « Liste » shown (the Agenda's own, from Tasks ▸
     // The day), its line's filters as a sheet where they fold (a phone, a narrow window).
     function openListFilter() {
+        // From Tasks ▸ The day: the Agenda shown first, which makes its page the first time it
+        // is shown this session, then looked up (as the window's showAgendaDay does; review-3 T3:
+        // looked up first, it was not there yet and the press did nothing).
+        if (page.embedded && page.window)
+            page.window.page = 4
         const agenda = page.embedded ? (page.window ? page.window.agendaPage : null) : page
         if (!agenda)
             return
-        if (page.embedded && page.window)
-            page.window.page = 4
         agenda.mode = "list"
         Qt.callLater(() => {
             const list = agenda.searchItem
@@ -911,7 +914,9 @@ Item {
         visible: mark.host.listFilterOffered
         Layout.preferredWidth: mark.host.theme.controlHeight
         display: AbstractButton.IconOnly
-        icon.name: "tag"
+        // Sioul's own symbolic tag: Breeze's "tag" keeps its own colours on a button
+        // (Theme.ownColourIcons), and the accent never reached it (review-3 T2).
+        icon.name: "sioul-tag"
         icon.color: mark.host.listFiltered ? mark.host.theme.accent : mark.host.theme.text
         text: mark.host.sioul.text(mark.host.listFiltered ? "agenda-list-filtered" : "agenda-list-filters")
         Accessible.name: mark.text

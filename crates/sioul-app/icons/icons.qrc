@@ -104,6 +104,7 @@
     <file>sioul/16/sidebar-expand-left.svg</file>
     <file>sioul/16/sioul-areas.svg</file>
     <file>sioul/16/sioul-supplies.svg</file>
+    <file>sioul/16/sioul-tag.svg</file>
     <file>sioul/16/sioul-texts.svg</file>
     <file>sioul/16/sioul-too-much.svg</file>
     <file>sioul/16/sioul-web.svg</file>
@@ -257,6 +258,7 @@
     <file>sioul/22/sidebar-expand-left.svg</file>
     <file>sioul/22/sioul-areas.svg</file>
     <file>sioul/22/sioul-supplies.svg</file>
+    <file>sioul/22/sioul-tag.svg</file>
     <file>sioul/22/sioul-texts.svg</file>
     <file>sioul/22/sioul-too-much.svg</file>
     <file>sioul/22/sioul-web.svg</file>
@@ -361,6 +363,7 @@
     <file>sioul/32/settings-configure.svg</file>
     <file>sioul/32/sioul-areas.svg</file>
     <file>sioul/32/sioul-supplies.svg</file>
+    <file>sioul/32/sioul-tag.svg</file>
     <file>sioul/32/sioul-texts.svg</file>
     <file>sioul/32/sioul-too-much.svg</file>
     <file>sioul/32/sioul-web.svg</file>
@@ -511,6 +514,7 @@
     <file>sioul-dark/16/sidebar-expand-left.svg</file>
     <file>sioul-dark/16/sioul-areas.svg</file>
     <file>sioul-dark/16/sioul-supplies.svg</file>
+    <file>sioul-dark/16/sioul-tag.svg</file>
     <file>sioul-dark/16/sioul-texts.svg</file>
     <file>sioul-dark/16/sioul-too-much.svg</file>
     <file>sioul-dark/16/sioul-web.svg</file>
@@ -664,6 +668,7 @@
     <file>sioul-dark/22/sidebar-expand-left.svg</file>
     <file>sioul-dark/22/sioul-areas.svg</file>
     <file>sioul-dark/22/sioul-supplies.svg</file>
+    <file>sioul-dark/22/sioul-tag.svg</file>
     <file>sioul-dark/22/sioul-texts.svg</file>
     <file>sioul-dark/22/sioul-too-much.svg</file>
     <file>sioul-dark/22/sioul-web.svg</file>
@@ -768,6 +773,7 @@
     <file>sioul-dark/32/settings-configure.svg</file>
     <file>sioul-dark/32/sioul-areas.svg</file>
     <file>sioul-dark/32/sioul-supplies.svg</file>
+    <file>sioul-dark/32/sioul-tag.svg</file>
     <file>sioul-dark/32/sioul-texts.svg</file>
     <file>sioul-dark/32/sioul-too-much.svg</file>
     <file>sioul-dark/32/sioul-web.svg</file>
