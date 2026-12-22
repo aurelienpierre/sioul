@@ -481,34 +481,55 @@ pub fn folder_holds(root: &Path, path: &str) -> Result<Holds, String> {
 /// by a sync, a `.DS_Store`), stops it there, every file that moved is put
 /// back and the folder stays (review-1 N1), so nothing is left in the trash
 /// without an Undo, and the plain files' server has nothing to be told.
-pub fn trash_folder(root: &Path, path: &str) -> Result<TrashedFolder, String> {
+pub fn trash_folder(root: &Path, path: &str) -> Result<TrashedFolder, FolderKept> {
     trash_folder_with(root, path, |dir| crate::files::remove_dir(dir))
 }
 
+/// Why a folder's delete stopped and everything went back (`trash_folder`):
+/// the reason, and the files that could not come back (their place taken
+/// meanwhile, by a sync in that moment), by their place in the trash, so that
+/// the window names them apart rather than say everything stayed (review-3 N3).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FolderKept {
+    pub why: String,
+    /// The vault paths in `.trash` of what stayed there; empty when all came back.
+    pub left: Vec<String>,
+}
+
+impl std::fmt::Display for FolderKept {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if self.left.is_empty() { write!(f, "{}", self.why) } else { write!(f, "{}; still in the trash: {}", self.why, self.left.join(", ")) }
+    }
+}
+
+impl FolderKept {
+    fn of(why: String) -> FolderKept {
+        FolderKept { why, left: Vec::new() }
+    }
+}
+
 /// `trash_folder`, each emptied folder taken out by `remove` (a test makes it fail).
-fn trash_folder_with(root: &Path, path: &str, remove: impl Fn(&Path) -> std::io::Result<()>) -> Result<TrashedFolder, String> {
-    let path = normalize(path).filter(|p| !p.is_empty()).ok_or_else(|| format!("{path}: outside the notes"))?;
-    let (files, folders) = everything_under(root, &path)?;
+fn trash_folder_with(root: &Path, path: &str, remove: impl Fn(&Path) -> std::io::Result<()>) -> Result<TrashedFolder, FolderKept> {
+    let path = normalize(path).filter(|p| !p.is_empty()).ok_or_else(|| FolderKept::of(format!("{path}: outside the notes")))?;
+    let (files, folders) = everything_under(root, &path).map_err(FolderKept::of)?;
     let mut trashed = TrashedFolder { path: path.clone(), files: Vec::new(), folders: folders.clone() };
     for file in files {
         match trash(root, &file) {
             Ok(to) => trashed.files.push((to, file)),
             Err(e) => {
-                let _ = untrash_folder(root, &trashed);
-                return Err(e);
+                let left = put_back(root, &trashed).into_iter().map(|(from, _)| from).collect();
+                return Err(FolderKept { why: e, left });
             }
         }
     }
     for folder in folders.iter().chain(std::iter::once(&path)) {
         if let Err(e) = remove(&root.join(folder)) {
             // Everything back where it was, the folders made again as needed; what cannot come
-            // back (its place taken meanwhile) stays in the trash and is said with the reason.
+            // back (its place taken meanwhile) stays in the trash, named apart.
             let why = format!("{folder}: {e}");
             crate::changes::said(crate::changes::Kind::Notes);
-            return Err(match untrash_folder(root, &trashed) {
-                Ok(()) => why,
-                Err(left) => format!("{why}; {left}"),
-            });
+            let left = put_back(root, &trashed).into_iter().map(|(from, _)| from).collect();
+            return Err(FolderKept { why, left });
         }
     }
     crate::changes::said(crate::changes::Kind::Notes);
@@ -528,8 +549,17 @@ pub struct TrashedFolder {
 /// file back where it was, its folders made as needed. What cannot come back
 /// (its place taken since) stays in the trash and is said.
 pub fn untrash_folder(root: &Path, trashed: &TrashedFolder) -> Result<(), String> {
-    let folder = normalize(&trashed.path).filter(|p| !p.is_empty()).ok_or_else(|| format!("{}: outside the notes", trashed.path))?;
-    crate::files::create_dir_all(root.join(&folder)).map_err(|e| format!("{folder}: {e}"))?;
+    let problems: Vec<String> = put_back(root, trashed).into_iter().map(|(_, problem)| problem).collect();
+    if problems.is_empty() { Ok(()) } else { Err(problems.join("; ")) }
+}
+
+/// `untrash_folder`'s acts: each file that could not come back, by its place
+/// in the trash, with why.
+fn put_back(root: &Path, trashed: &TrashedFolder) -> Vec<(String, String)> {
+    let Some(folder) = normalize(&trashed.path).filter(|p| !p.is_empty()) else { return vec![(String::new(), format!("{}: outside the notes", trashed.path))] };
+    if let Err(e) = crate::files::create_dir_all(root.join(&folder)) {
+        return trashed.files.iter().map(|(from, _)| (from.clone(), format!("{folder}: {e}"))).collect();
+    }
     for inside in &trashed.folders {
         if let Some(inside) = normalize(inside).filter(|i| i.starts_with(&format!("{folder}/"))) {
             let _ = crate::files::create_dir_all(root.join(inside));
@@ -541,10 +571,10 @@ pub fn untrash_folder(root: &Path, trashed: &TrashedFolder) -> Result<(), String
             let _ = crate::files::create_dir_all(parent);
         }
         if let Err(e) = untrash(root, from, file) {
-            problems.push(e);
+            problems.push((from.clone(), e));
         }
     }
-    if problems.is_empty() { Ok(()) } else { Err(problems.join("; ")) }
+    problems
 }
 
 /// The path from a note's folder to another note: "../admin/lease.md".
@@ -2404,8 +2434,22 @@ mod tests {
         let _ = std::fs::remove_file(&stray);
         // A folder inside that will not go.
         let refused = trash_folder_with(&root, "works", |dir| if dir.ends_with("kitchen") { Err(std::io::Error::other("refused")) } else { std::fs::remove_dir(dir) });
-        assert!(refused.as_ref().is_err_and(|e| e.contains("works/kitchen") && e.contains("refused")), "{refused:?}");
+        assert!(refused.as_ref().is_err_and(|e| e.why.contains("works/kitchen") && e.why.contains("refused") && e.left.is_empty()), "{refused:?}");
         all_back("a folder that will not go");
+        // Review-3 N3: a file put back in that moment by a sync takes the place of the one in the
+        // trash: it stays there, named apart (by its place in the trash), never said as back.
+        let retaken = trash_folder_with(&root, "works", |dir| {
+            if dir == root.join("works") {
+                std::fs::write(root.join("works/plumber.md"), "# From the server\n").unwrap();
+                return Err(std::io::Error::other("not empty"));
+            }
+            std::fs::remove_dir(dir)
+        });
+        let kept = retaken.unwrap_err();
+        assert_eq!(kept.left, vec![".trash/works/plumber.md".to_string()], "{kept:?}");
+        assert!(root.join(".trash/works/plumber.md").exists());
+        std::fs::remove_file(root.join(".trash/works/plumber.md")).unwrap();
+        std::fs::write(root.join("works/plumber.md"), "# Plumber\n").unwrap();
         // Then it goes whole, and comes back whole.
         let trashed = trash_folder(&root, "works").unwrap();
         assert!(!root.join("works").exists());

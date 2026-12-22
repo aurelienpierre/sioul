@@ -3720,8 +3720,13 @@ pub(crate) fn remove_folder(qt: &QtThread, shared: &Arc<Shared>, path: &str) {
                     back
                 });
             }
-            // Stopped, everything put back (`trash_folder`, all or nothing): said, nothing to undo.
-            Err(e) => tell(&qt, &shared, say("tree-folder-kept", &[("name", name), ("why", e)])),
+            // Stopped, everything put back (`trash_folder`, all or nothing): said, nothing to undo; what
+            // could not come back (a sync took its place in that moment) named apart (review-3 N3).
+            Err(kept) => {
+                let line = say("tree-folder-kept", &[("name", name), ("why", kept.why)]);
+                let line = if kept.left.is_empty() { line } else { format!("{line} {}", say("tree-folder-left-in-trash", &[("what", kept.left.join(", "))])) };
+                tell(&qt, &shared, line)
+            }
         }
     });
 }

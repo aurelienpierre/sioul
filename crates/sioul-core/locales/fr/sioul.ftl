@@ -15497,6 +15497,7 @@ tree-folder-renamed = Dossier « { $from } » renommé « { $to } ».
 tree-folder-moved = Dossier « { $name } » déplacé.
 tree-folder-deleted = Dossier « { $name } » supprimé.
 tree-folder-kept = « { $name } » reste avec tout ce qu’il contient : { $why }
+tree-folder-left-in-trash = Ceci est resté dans la corbeille, sa place prise entre-temps : { $what }
 tree-delete-ask = Supprimer « { $name } » et ce qu’il contient : { $what } ?
 tree-holds-notes = { $n ->
     [one] { $n } note

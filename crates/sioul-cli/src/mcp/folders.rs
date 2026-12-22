@@ -231,7 +231,7 @@ fn notes_act(s: &Session, loaded: &Loaded, consent: &Consent, act: &str, folder:
         _ => {
             // An empty folder goes; one that holds something goes to the notes' trash file by file, as in the window.
             if notes::remove_folder(&root, folder).is_err() {
-                notes::trash_folder(&root, folder)?;
+                notes::trash_folder(&root, folder).map_err(|kept| kept.to_string())?;
             }
             Ok(s.say("tree-folder-deleted", &[("name", leaf(folder))]))
         }
