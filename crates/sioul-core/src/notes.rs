@@ -446,9 +446,11 @@ fn everything_under(root: &Path, path: &str) -> Result<(Vec<String>, Vec<String>
     let mut stack = vec![root.join(path)];
     while let Some(dir) = stack.pop() {
         let entries = crate::files::read_dir(&dir).map_err(|e| format!("{path}: {e}"))?;
-        for entry in entries.filter_map(Result::ok) {
-            let Ok(kind) = entry.file_type() else { continue };
+        // Every entry read, or none: one passed over would stay in a folder about to go (review-1 N1).
+        for entry in entries {
+            let entry = entry.map_err(|e| format!("{}: {e}", relative_in(root, &dir)))?;
             let at = entry.path();
+            let kind = entry.file_type().map_err(|e| format!("{}: {e}", relative_in(root, &at)))?;
             if kind.present_dir() {
                 folders.push(relative_in(root, &at));
                 stack.push(at);
@@ -474,9 +476,17 @@ pub fn folder_holds(root: &Path, path: &str) -> Result<Holds, String> {
 /// December 2026): each file goes to the vault's trash one by one, as a note
 /// deleted alone does (`trash`: never lost, the rules told of each), then the
 /// folders left empty, the deepest first, and the folder itself. Returns what
-/// went where, for one Undo (`untrash_folder`). A file that cannot move stops it there: what moved
-/// before is put back, and the folder stays.
+/// went where, for one Undo (`untrash_folder`). All or nothing: a file that
+/// cannot move, or a folder that cannot go (a file written into it meanwhile
+/// by a sync, a `.DS_Store`), stops it there, every file that moved is put
+/// back and the folder stays (review-1 N1), so nothing is left in the trash
+/// without an Undo, and the plain files' server has nothing to be told.
 pub fn trash_folder(root: &Path, path: &str) -> Result<TrashedFolder, String> {
+    trash_folder_with(root, path, |dir| crate::files::remove_dir(dir))
+}
+
+/// `trash_folder`, each emptied folder taken out by `remove` (a test makes it fail).
+fn trash_folder_with(root: &Path, path: &str, remove: impl Fn(&Path) -> std::io::Result<()>) -> Result<TrashedFolder, String> {
     let path = normalize(path).filter(|p| !p.is_empty()).ok_or_else(|| format!("{path}: outside the notes"))?;
     let (files, folders) = everything_under(root, &path)?;
     let mut trashed = TrashedFolder { path: path.clone(), files: Vec::new(), folders: folders.clone() };
@@ -490,7 +500,16 @@ pub fn trash_folder(root: &Path, path: &str) -> Result<TrashedFolder, String> {
         }
     }
     for folder in folders.iter().chain(std::iter::once(&path)) {
-        crate::files::remove_dir(root.join(folder)).map_err(|e| format!("{folder}: {e}"))?;
+        if let Err(e) = remove(&root.join(folder)) {
+            // Everything back where it was, the folders made again as needed; what cannot come
+            // back (its place taken meanwhile) stays in the trash and is said with the reason.
+            let why = format!("{folder}: {e}");
+            crate::changes::said(crate::changes::Kind::Notes);
+            return Err(match untrash_folder(root, &trashed) {
+                Ok(()) => why,
+                Err(left) => format!("{why}; {left}"),
+            });
+        }
     }
     crate::changes::said(crate::changes::Kind::Notes);
     Ok(trashed)
@@ -2348,6 +2367,50 @@ mod tests {
         assert!(root.join("works/kitchen/plan.pdf").exists() && root.join("works/kitchen/.hidden").exists() && root.join("works/plumber.md").exists());
         assert!(!root.join(".trash/works/plumber.md").exists());
         assert_eq!(folder_holds(&root, "works").unwrap(), Holds { notes: 2, files: 2, folders: 2 }, "its empty folder too");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A folder whose delete stops after its files went to the trash (review-1
+    /// N1, T1): a file written into it meanwhile (a sync), or a folder that will
+    /// not go, puts every file back where it was, the stray file kept, nothing
+    /// left in the trash; a file that cannot move puts back those before it.
+    #[test]
+    fn a_folder_s_delete_that_stops_late_puts_everything_back() {
+        let root = std::env::temp_dir().join(format!("sioul-folder-stops-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let fill = || {
+            std::fs::create_dir_all(root.join("works/kitchen")).unwrap();
+            std::fs::write(root.join("works/plumber.md"), "# Plumber\n").unwrap();
+            std::fs::write(root.join("works/kitchen/sizes.md"), "2.40 m\n").unwrap();
+            std::fs::write(root.join("works/kitchen/plan.pdf"), "%PDF-1.4\n").unwrap();
+        };
+        let all_back = |why: &str| {
+            assert_eq!(std::fs::read_to_string(root.join("works/kitchen/sizes.md")).unwrap(), "2.40 m\n", "{why}");
+            assert!(root.join("works/plumber.md").exists() && root.join("works/kitchen/plan.pdf").exists(), "{why}");
+            assert!(!root.join(".trash/works/plumber.md").exists() && !root.join(".trash/works/kitchen/sizes.md").exists(), "{why}: nothing of it in the trash");
+        };
+        // A sync writes a file into the folder between the files' move and the folders' removal.
+        fill();
+        let stray = root.join("works/.sync-in-progress");
+        let late = trash_folder_with(&root, "works", |dir| {
+            if dir == root.join("works") {
+                std::fs::write(&stray, "x").unwrap();
+            }
+            std::fs::remove_dir(dir)
+        });
+        assert!(late.is_err(), "the folder stays: {late:?}");
+        all_back("a file written meanwhile");
+        assert!(stray.exists(), "the newcomer kept");
+        let _ = std::fs::remove_file(&stray);
+        // A folder inside that will not go.
+        let refused = trash_folder_with(&root, "works", |dir| if dir.ends_with("kitchen") { Err(std::io::Error::other("refused")) } else { std::fs::remove_dir(dir) });
+        assert!(refused.as_ref().is_err_and(|e| e.contains("works/kitchen") && e.contains("refused")), "{refused:?}");
+        all_back("a folder that will not go");
+        // Then it goes whole, and comes back whole.
+        let trashed = trash_folder(&root, "works").unwrap();
+        assert!(!root.join("works").exists());
+        untrash_folder(&root, &trashed).unwrap();
+        all_back("Undo");
         let _ = std::fs::remove_dir_all(&root);
     }
 

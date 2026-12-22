@@ -15024,6 +15024,7 @@ tree-no-folder = No folder
 tree-folder-renamed = Folder “{ $from }” renamed “{ $to }”.
 tree-folder-moved = Folder “{ $name }” moved.
 tree-folder-deleted = Folder “{ $name }” deleted.
+tree-folder-kept = “{ $name }” stays with everything it holds: { $why }
 tree-delete-ask = Delete “{ $name }” and what it holds: { $what }?
 tree-holds-notes = { $n ->
     [one] { $n } note

@@ -3674,7 +3674,7 @@ pub(crate) fn remove_folder(qt: &QtThread, shared: &Arc<Shared>, path: &str) {
             return;
         };
         let name = path.rsplit('/').next().unwrap_or(&path).to_string();
-        let said = say("tree-folder-deleted", &[("name", name)]);
+        let said = say("tree-folder-deleted", &[("name", name.clone())]);
         if notes::remove_folder(&root, &path).is_ok() {
             links_changed(&qt, &shared);
             let (root, folder) = (root.clone(), path.clone());
@@ -3703,7 +3703,8 @@ pub(crate) fn remove_folder(qt: &QtThread, shared: &Arc<Shared>, path: &str) {
                     back
                 });
             }
-            Err(e) => tell(&qt, &shared, e),
+            // Stopped, everything put back (`trash_folder`, all or nothing): said, nothing to undo.
+            Err(e) => tell(&qt, &shared, say("tree-folder-kept", &[("name", name), ("why", e)])),
         }
     });
 }
