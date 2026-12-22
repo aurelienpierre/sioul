@@ -185,7 +185,8 @@ mod tests {
     #[test]
     fn a_display_change_never_turns_the_agenda_s_days_on() {
         let source = include_str!("viewdisplays.rs");
-        let code = source.split("#[cfg(test)]").next().unwrap();
+        // The code up to the tests' module (a test-only helper above it carries its own `cfg(test)`).
+        let code = source.split("#[cfg(test)]\nmod tests").next().unwrap();
         assert!(!code.contains("agenda::asked("), "the agenda's days asked only by its page");
         assert_eq!(code.matches("crate::agenda::show_agenda(").count(), 2, "kept by the window, and read back after an agent");
     }
