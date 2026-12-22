@@ -324,6 +324,10 @@ Item {
             verify(sent.ungrouped === false && sent.groups.length === 0, JSON.stringify(sent))
             compare(group.chosen.length, 0, "nothing ticked again")
             verify(!group.isSet, "everything shown: at rest")
+            // « Tout afficher »: every box ticked again, as on Papers (review 8 N1).
+            head.showAll()
+            mock.filters.pop()
+            compare(group.chosen.length, group.ids.length, "every group ticked again")
             group.picked(["Clients"])
             compare(mock.filters.pop().groups, ["Clients"])
             head.searchText = "mar"

@@ -516,15 +516,19 @@ Item {
                 onSearched: searching.restart()
                 onNewAsked: page.window.showNewMenu(listHead.toolsLine)
                 onSelectAsked: page.selecting = true
-                onShowAll: page.editFilter(f => {
-                    f.books = []
-                    f.groups = []
-                    f.ungrouped = false
-                    f.phone = "any"
-                    f.email = "any"
-                    f.address = "any"
-                    f.title = "any"
-                })
+                // Every filter back to rest, the group boxes ticked again as Papers' are (review 8 N1).
+                onShowAll: {
+                    groupDrop.cleared = false
+                    page.editFilter(f => {
+                        f.books = []
+                        f.groups = []
+                        f.ungrouped = false
+                        f.phone = "any"
+                        f.email = "any"
+                        f.address = "any"
+                        f.title = "any"
+                    })
+                }
                 moreActions: [
                     Action {
                         objectName: "contactsDuplicates"
