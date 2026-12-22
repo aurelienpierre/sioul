@@ -84,7 +84,8 @@ SafeDialog {
             id: grid
 
             width: scroll.availableWidth
-            columns: 2
+            // On a phone, each label above its field: a date and its repeat side by side need the room.
+            columns: form.width < 480 ? 1 : 2
             columnSpacing: 10
             rowSpacing: 8
 
@@ -197,7 +198,7 @@ SafeDialog {
                 }
             }
             Label {
-                Layout.columnSpan: 2
+                Layout.columnSpan: grid.columns
                 Layout.fillWidth: true
                 text: form.sioul.text("contract-rule-" + (form.kinds[kindChoice.currentIndex] ? form.kinds[kindChoice.currentIndex].id : "other"))
                 textFormat: Text.PlainText
@@ -266,7 +267,7 @@ SafeDialog {
             }
             Label {
                 visible: form.problem !== ""
-                Layout.columnSpan: 2
+                Layout.columnSpan: grid.columns
                 Layout.fillWidth: true
                 text: form.problem
                 textFormat: Text.PlainText
@@ -274,7 +275,7 @@ SafeDialog {
                 color: form.theme.warm
             }
             RowLayout {
-                Layout.columnSpan: 2
+                Layout.columnSpan: grid.columns
                 Layout.fillWidth: true
                 spacing: 8
 

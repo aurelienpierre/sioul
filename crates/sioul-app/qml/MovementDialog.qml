@@ -484,10 +484,12 @@ SafeDialog {
         }
         RowLayout {
             visible: dialog.recurring
+            Layout.fillWidth: true
 
             PlainComboBox {
                 id: every
 
+                Layout.fillWidth: true
                 Layout.preferredWidth: 190
                 model: [dialog.sioul.text("budget-add-every-month"), dialog.sioul.text("budget-add-every-year")]
             }
@@ -503,9 +505,10 @@ SafeDialog {
             visible: dialog.recurring
             Layout.preferredHeight: 1
         }
-        CheckBox {
+        WrapCheckBox {
             id: estimate
 
+            Layout.fillWidth: true
             visible: dialog.recurring
             text: dialog.sioul.text("budget-add-estimate")
         }
@@ -514,9 +517,10 @@ SafeDialog {
             Layout.preferredHeight: 1
         }
         // Paid by your hand (or its invoice sent): one reminder a few days before.
-        CheckBox {
+        WrapCheckBox {
             id: byHand
 
+            Layout.fillWidth: true
             visible: dialog.recurring && !estimate.checked
             text: amount.text.trim().startsWith("-") || amount.text.trim().startsWith("−") ? dialog.sioul.text("movement-by-hand-out") : dialog.sioul.text("movement-by-hand-in")
             ToolTip.visible: hovered

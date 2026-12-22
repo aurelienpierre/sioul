@@ -158,9 +158,11 @@ SafeDialog {
         Item {
             Layout.preferredHeight: 1
         }
-        CheckBox {
+        WrapCheckBox {
             id: isProject
 
+            objectName: "projectForClient"
+            Layout.fillWidth: true
             text: dialog.sioul.text("project-field-billable")
             ToolTip.visible: hovered
             ToolTip.text: dialog.sioul.text("project-field-billable-help")

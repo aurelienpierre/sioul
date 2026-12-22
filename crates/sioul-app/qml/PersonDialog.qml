@@ -237,7 +237,8 @@ SafeDialog {
                 id: grid
 
                 Layout.fillWidth: true
-                columns: 2
+                // On a phone, each label above its field.
+                columns: form.width < 480 ? 1 : 2
                 columnSpacing: 10
                 rowSpacing: 8
 
@@ -325,7 +326,7 @@ SafeDialog {
                     pickLabel: form.sioul.text("event-pick-day")
                 }
                 Item {
-                    visible: !form.isMe
+                    visible: !form.isMe && grid.columns > 1
                     implicitWidth: 1
                 }
                 CheckBox {
