@@ -2460,7 +2460,7 @@ pub(crate) fn save(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &str, l
     // A new task: its UID given now, made on the task writes' line off the window's thread, as
     // `make_task` makes one (review 4 N3: its supplies' owners, `Stocks::here`, read a folder).
     if uid.is_empty() {
-        let checked = serde_json::from_str::<TaskEdit>(edit).map_err(|e| e.to_string()).and_then(|read| new_refusal(&read, list));
+        let checked = serde_json::from_str::<TaskEdit>(edit).map_err(|e| e.to_string()).and_then(|read| form_refusal(&read));
         return answer(checked.map(|()| {
             let uid = vdir::new_name();
             crate::taskwrites::make(qt, shared, &uid, edit, list);
@@ -2473,13 +2473,22 @@ pub(crate) fn save(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &str, l
 /// What keeps a new task from being made, said as the form says its errors:
 /// no title, a date asked its start would make refused, no list to take it.
 pub(crate) fn new_refusal(edit: &TaskEdit, list: &str) -> Result<(), String> {
+    form_refusal(edit)?;
+    chosen_list(list).map(drop)
+}
+
+/// What the window says at once of a new task, from the form alone (no
+/// title, dates refused): the list, scanned from the folders, is checked on
+/// the task's line, off the window's thread (`make_as`; review 10 R10-12),
+/// a list gone said there with « Back to the form ».
+pub(crate) fn form_refusal(edit: &TaskEdit) -> Result<(), String> {
     if edit.title.trim().is_empty() {
         return Err(tr().text("task-no-title", None));
     }
     if let Some(word) = tasks::dates_refusal(&edit.start, &edit.due) {
         return Err(tr().text(word, None));
     }
-    chosen_list(list).map(drop)
+    Ok(())
 }
 
 /// A new task made under `uid`, given when it was asked (`taskwrites`: the
@@ -6037,6 +6046,12 @@ mod tests {
         let edit = TaskEdit { title: "Book the blood test".into(), ..TaskEdit::default() };
         assert_eq!(new_refusal(&edit, gone).err().as_deref(), Some(tr().text("task-list-gone", None).as_str()));
         assert!(new_refusal(&edit, &format!("{}/{}", kept.account, kept.id)).is_ok(), "a list that is there: made there");
+        // The window's own check reads no folder: a list gone is said on the task's line (review 10 R10-12).
+        assert!(form_refusal(&edit).is_ok());
+        assert_eq!(form_refusal(&TaskEdit::default()).err().as_deref(), Some(tr().text("task-no-title", None).as_str()));
+        let source = include_str!("work.rs");
+        let saved = source.split("pub(crate) fn save(qt: &QtThread").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(saved.contains("form_refusal(") && !saved.contains("new_refusal("), "no list scanned on the window's thread");
         // The form opened on a list that is not there, no hours set: nothing preset.
         if load_config().week_hours().is_empty() {
             let blank: serde_json::Value = serde_json::from_str(&new_form(&shared, "", "", 0.0, gone)).unwrap();

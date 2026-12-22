@@ -9421,7 +9421,8 @@ impl qobject::Sioul {
 
     fn make_task(self: Pin<&mut Self>, edit: &QString, list: &QString) -> QString {
         let (edit, list) = (edit.to_string(), list.to_string());
-        let refused = serde_json::from_str::<sioul_core::tasks::TaskEdit>(&edit).map_err(|e| e.to_string()).and_then(|read| work::new_refusal(&read, &list));
+        // The form alone checked here; its list, scanned from the folders, on the task's line (review 10 R10-12).
+        let refused = serde_json::from_str::<sioul_core::tasks::TaskEdit>(&edit).map_err(|e| e.to_string()).and_then(|read| work::form_refusal(&read));
         let answer = match refused {
             Err(error) => serde_json::json!({ "error": error }),
             Ok(()) => {
