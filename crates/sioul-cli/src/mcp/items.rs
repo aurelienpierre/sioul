@@ -355,6 +355,12 @@ pub(super) fn before_checked(s: &Session, consent: &Consent, events: &[agenda::E
         may_change(consent, &links::task_uri(gone))?;
         sioul_core::pairs::untie(task, &found.uid, Some(&event_file(&found)), &now).map_err(|r| r.said(&s.tr))?;
     }
+    // A repeating event's tasks before it are tied one time at a time, and listed by that time:
+    // `before` on the series would tie its next time, never listed here again, and tied once more
+    // at each call (review 7 N8). Refused with the way that works.
+    if reference.recurring && asked.iter().any(|u| !tied.contains(u)) {
+        return Err("A repeating event's tasks before it are tied one time at a time: use attach_to_event with the task, the event and its `occurrence`.".into());
+    }
     for new in asked.iter().filter(|u| !tied.contains(u)) {
         may_change(consent, &links::task_uri(new))?;
         sioul_core::pairs::attach_turn(&all, new, &event_file(&found), None, events, &sioul_core::pairs::links_kept(&s.config), &now).map_err(|r| r.said(&s.tr))?;

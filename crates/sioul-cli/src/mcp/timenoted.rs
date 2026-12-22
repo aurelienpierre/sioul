@@ -62,7 +62,8 @@ pub(super) fn time_record(loaded: &Loaded, stretch: &Stretch) -> Map<String, Val
     for key in stretch.other.keys() {
         record.remove(key);
     }
-    record.insert("other".into(), serde_json::to_value(&stretch.other).unwrap_or_else(|_| json!({})));
+    // Its dates as their text, never toml's own serde form (review 8 N7).
+    record.insert("other".into(), super::profile::plain_dates(serde_json::to_value(&stretch.other).unwrap_or_else(|_| json!({}))));
     record.insert("key".into(), json!(key_of(stretch)));
     record.insert("when".into(), json!(local(stretch.start)));
     record.insert("title".into(), json!(entry_of(loaded, stretch).map(|e| e.title).unwrap_or_default()));
@@ -519,4 +520,16 @@ fn in_background(s: &Session, args: &Args, action: &str, loaded: &Loaded, consen
     let entry = background::read_in(&dir).held.get(&uid).map_or(Value::Null, |h| Value::Object(background_record(loaded, &uid, h)));
     let shown = timelog::running_in(&dir).map_or(Value::Null, |r| Value::Object(timer_record(loaded, &r)));
     Ok(Answer { text, data: json!({ "action": action, "changed": true, "task": uid, "background": entry, "running": shown }) })
+}
+
+#[cfg(test)]
+mod later_dates_tests {
+    /// What a later version wrote under `other` gives its dates as their text (review 8 N7).
+    #[test]
+    fn a_later_version_s_date_reads_as_its_text() {
+        let other: sioul_core::later::Later = toml::from_str("when = 2026-12-22T10:00:00Z\nnote = \"kept\"\n").unwrap();
+        let shown = super::super::profile::plain_dates(serde_json::to_value(&other).unwrap());
+        assert_eq!(shown["note"], serde_json::json!("kept"));
+        assert_eq!(shown["when"], serde_json::json!("2026-12-22T10:00:00Z"));
+    }
 }

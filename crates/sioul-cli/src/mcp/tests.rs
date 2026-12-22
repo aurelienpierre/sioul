@@ -5741,7 +5741,7 @@ fn both_ends_of_a_wait_and_the_tasks_before_an_event() {
     assert_eq!(call(&mut server, "update_task", json!({ "task": shop, "fields": { "frees": [], "appointment": null } }))["isError"], false);
     assert_eq!(fields(&mut server, &cook)["waits_for"], json!([]));
     assert_eq!(fields(&mut server, &shop)["appointment"], Value::Null);
-    // A task kept from agents: never named, refused when asked.
+    // A task that is not there: refused (one kept from agents: `a_task_kept_from_agents_is_refused_in_frees_never_named`).
     let refused = call(&mut server, "update_task", json!({ "task": shop, "fields": { "frees": ["sioul:task/no-such-task"] } }));
     assert_eq!(refused["isError"], true, "{refused}");
     // Refused before anything is written (review 7, S7): the title given beside it stays unwritten.
@@ -5773,6 +5773,37 @@ fn both_ends_of_a_wait_and_the_tasks_before_an_event() {
         }
     }
     let _ = std::fs::remove_file(&event_file);
+}
+
+/// A task kept from agents named in `frees` (things outside projects closed): refused, never
+/// named in the answer, its file untouched (review 7 N1, creation design « counted, never
+/// named »). The files go even when an assertion fails first: the home is shared.
+#[test]
+fn a_task_kept_from_agents_is_refused_in_frees_never_named() {
+    struct Gone(Vec<PathBuf>);
+    impl Drop for Gone {
+        fn drop(&mut self) {
+            for path in &self.0 {
+                let _ = std::fs::remove_file(path);
+            }
+        }
+    }
+    let _home = home_lock();
+    let home = home();
+    let path = home.root.join("config/sioul/kept-frees.toml");
+    let config = std::fs::read_to_string(&home.config).unwrap();
+    write_config_with(&path, &config, "mcp.outside_projects", "false");
+    let mut server = Server::new(&path, "en");
+    let (zone, now) = (jiff::tz::TimeZone::system(), Zoned::now());
+    let list = tasks::default_list().unwrap();
+    let files = Gone(["kf-hidden", "kf-seen"].iter().map(|u| list.dir.join(format!("{u}.ics"))).collect());
+    vdir::write_item(&files.0[0], &tasks::new_task(&TaskEdit { title: "A private errand".into(), ..TaskEdit::default() }, "kf-hidden", &zone, &now).unwrap()).unwrap();
+    vdir::write_item(&files.0[1], &tasks::new_task(&TaskEdit { title: "Call the housing office".into(), projects: vec!["housing".into()], ..TaskEdit::default() }, "kf-seen", &zone, &now).unwrap()).unwrap();
+    let before = (std::fs::read_to_string(&files.0[0]).unwrap(), std::fs::read_to_string(&files.0[1]).unwrap());
+    let refused = call(&mut server, "update_task", json!({ "task": "kf-seen", "fields": { "frees": ["sioul:task/kf-hidden"] } }));
+    assert_eq!(refused["isError"], true, "{refused}");
+    assert!(!refused.to_string().contains("private errand"), "never named: {refused}");
+    assert_eq!((std::fs::read_to_string(&files.0[0]).unwrap(), std::fs::read_to_string(&files.0[1]).unwrap()), before, "nothing written");
 }
 
 /// A task tied to the appointment it prepares and untied (25 October 2026):
@@ -5846,6 +5877,14 @@ fn tasks_are_tied_to_their_appointments() {
     let goggles = uid(&call(&mut server, "add_task", json!({ "title": "Find the goggles" })));
     let tied = call(&mut server, "attach_to_event", json!({ "task": goggles, "event": series_uri }));
     assert_eq!(tied["structuredContent"]["due"], "2099-01-05T10:00", "its next time, several tasks before a series: {tied}");
+    // `before` on the series itself: refused with the way that works, nothing written (review 7 N8).
+    let fins = uid(&call(&mut server, "add_task", json!({ "title": "Dry the fins" })));
+    let fins_file = tasks::all(&sioul_core::zone::current()).into_iter().find(|t| t.uid == fins).unwrap().key;
+    let fins_before = std::fs::read_to_string(&fins_file).unwrap();
+    let refused = call(&mut server, "update_event", json!({ "event": series_uri, "fields": { "before": [format!("sioul:task/{fins}")] } }));
+    assert!(refused["isError"] == true && text(&refused).contains("occurrence"), "{refused}");
+    assert_eq!(std::fs::read_to_string(&fins_file).unwrap(), fins_before, "nothing written");
+    let _ = std::fs::remove_file(&fins_file);
     // Kept from agents: never tied.
     let refused = call(&mut server, "attach_to_event", json!({ "task": "zeugma-pay", "event": event_uri }));
     assert_eq!(refused["isError"], true, "{refused}");

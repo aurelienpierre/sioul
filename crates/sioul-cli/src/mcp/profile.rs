@@ -111,7 +111,7 @@ pub(super) fn store(s: &Session) -> Persons {
 
 /// A value as agents read it: TOML's dates, which serde hands over in
 /// `toml`'s own private form, as their text ("2014-05-12").
-fn plain_dates(value: Value) -> Value {
+pub(super) fn plain_dates(value: Value) -> Value {
     match value {
         Value::Object(map) if map.len() == 1 && map.contains_key("$__toml_private_datetime") => map.into_iter().next().map_or(Value::Null, |(_, v)| v),
         Value::Object(map) => Value::Object(map.into_iter().map(|(k, v)| (k, plain_dates(v))).collect()),
