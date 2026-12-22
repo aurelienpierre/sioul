@@ -322,7 +322,8 @@ pub const FORMAT: u32 = 5;
 /// device updated late, its copy older, never undoes a horizon chosen since
 /// on another device (review, 3). Nothing else is touched; an older Sioul
 /// reads the year as it is and passes over the marker. A file with no
-/// availability is not written. The settings' format is marked (`FORMAT`,
+/// availability yet gets the marker too (review 15 R15-4): one made later
+/// keeps the horizon chosen for it. The settings' format is marked (`FORMAT`,
 /// 5) with the marker. Returns whether it wrote. Run once at the start, on
 /// the migrations' thread (`backend::migrate_at_start`, review, 1).
 pub fn migrate_horizons(path: &Path) -> Result<bool, String> {
@@ -336,11 +337,9 @@ pub fn migrate_horizons(path: &Path) -> Result<bool, String> {
             return Ok(false);
         }
         let year = i64::from(crate::availability::HORIZON);
-        {
-            let Some(list) = crate::agendas::availabilities_in(&mut doc, false).map_err(|e| format!("{}: {e}", path.display()))? else { return Ok(false) };
-            if list.is_empty() {
-                return Ok(false);
-            }
+        // The marker is written even with no availability yet (review 15 R15-4): one made later at
+        // 14 or 60 days is the person's choice, never turned into a year at a next start.
+        if let Some(list) = crate::agendas::availabilities_in(&mut doc, false).map_err(|e| format!("{}: {e}", path.display()))? {
             for table in list.iter_mut() {
                 if matches!(table.get("horizon").and_then(Item::as_integer).unwrap_or(0), 0 | 14 | 60) {
                     table.insert("horizon", value(year));
@@ -5678,11 +5677,18 @@ reach = \"write\"
         std::fs::write(&path, before.replace("format = 4", "format = 5")).unwrap();
         assert!(migrate_horizons(&path).unwrap());
         assert_eq!(Config::load(&path).unwrap().agenda.availabilities[1].horizon, 365);
-        // No availability, or no file: nothing written.
+        // No availability yet (review 15 R15-4): the marker written all the same, so that an
+        // availability made later at fourteen days keeps them at the next start.
         std::fs::write(&path, "format = 3\n").unwrap();
+        assert!(migrate_horizons(&path).unwrap());
+        assert!(std::fs::read_to_string(&path).unwrap().contains("year_ahead = true"));
+        let later = format!("{}\n[[agenda.availabilities]]\nid = \"later\"\nname = \"Later\"\nagendas = [\"cloud/personal\"]\nhorizon = 14\n", std::fs::read_to_string(&path).unwrap());
+        std::fs::write(&path, &later).unwrap();
         assert!(!migrate_horizons(&path).unwrap());
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), "format = 3\n");
+        assert_eq!(Config::load(&path).unwrap().agenda.availabilities[0].horizon, 14, "the person's fourteen days stay");
+        // No file: nothing written, nothing made.
         assert!(!migrate_horizons(&dir.join("none.toml")).unwrap());
+        assert!(!dir.join("none.toml").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
