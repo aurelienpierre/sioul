@@ -534,8 +534,8 @@ msgstr "**La pause pour bouger**, toutes les 45 minutes sauf si vous le changez,
 
 #. item
 #: docs/guide/notifications.md:173
-msgid "**The time running**: while a focus session runs, on Linux and on Android, with **Pause** and **Stop** ([Time](time.md#where-time-comes-from))."
-msgstr "**Le temps qui court** : tant qu’une séance de concentration tourne, sous Linux et sur Android, avec **Pause** et **Arrêter** ([Le temps](time.md#where-time-comes-from))."
+msgid "**The time running**: while a focus session runs, on Linux and on Android, with **Pause**, **Stop** and **Stop and done** ([Time](time.md#where-time-comes-from))."
+msgstr "**Le temps qui court** : tant qu’une séance de concentration tourne, sous Linux et sur Android, avec **Pause**, **Arrêter** et **Arrêter et terminer** ([Le temps](time.md#where-time-comes-from))."
 
 #. item
 #: docs/guide/notifications.md:174

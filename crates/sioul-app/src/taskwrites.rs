@@ -373,6 +373,32 @@ pub(crate) fn make(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &str, l
     ask(uid, Order::Make { edit: edit.to_string(), list: list.to_string() }, run, tell);
 }
 
+/// An order given while Sioul's window is away (a phone's card pressed with
+/// the window closed: « Arrêter et terminer », `timenote`), added to what
+/// waits on disk, so that the window's next start sends it through the one
+/// queue (`resume`): the same path as a tick in the window. The same order
+/// for the same task kept once.
+pub(crate) fn keep_for_next_start(uid: &str, order: Order) -> Result<(), String> {
+    keep_in(&kept_path(), uid, order)
+}
+
+/// `keep_for_next_start` into the list at `path`, written whole.
+fn keep_in(path: &std::path::Path, uid: &str, order: Order) -> Result<(), String> {
+    let mut kept: Vec<Kept> = match crate::files::read_to_string(path) {
+        Ok(text) => serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?,
+        Err(_) => Vec::new(),
+    };
+    if kept.iter().any(|k| k.uid == uid && k.order == order) {
+        return Ok(());
+    }
+    kept.push(Kept { uid: uid.to_string(), order });
+    if let Some(parent) = path.parent() {
+        crate::files::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    }
+    let temporary = path.with_file_name(format!(".task-writes.{}.kept.tmp", std::process::id()));
+    crate::files::write_whole(path, &temporary, crate::backend::json(&kept)).map_err(|e| format!("{}: {e}", path.display()))
+}
+
 /// What a previous run left waiting (closed, or stopped by the system,
 /// before it was written), sent now; the file taken away once read.
 pub(crate) fn resume(qt: &QtThread, shared: &Arc<Shared>) -> usize {
@@ -890,6 +916,25 @@ mod tests {
         kept_written();
         assert!(!crate::files::read_to_string(kept_path()).unwrap_or_default().contains("again"), "sent: no longer kept");
         forget(uid);
+    }
+
+    /// « Arrêter et terminer » pressed on a phone's card with the window away
+    /// (TODO 16l): the task's Done kept with what waits, once, what was kept
+    /// before left as it was; a list that does not read is never written over.
+    #[test]
+    fn an_order_given_while_the_window_is_away_waits_for_its_start() {
+        let dir = std::env::temp_dir().join(format!("sioul-taskwrites-kept-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("task-writes.json");
+        keep_in(&path, "first", save("form")).unwrap();
+        keep_in(&path, "shoes", status("completed")).unwrap();
+        keep_in(&path, "shoes", status("completed")).unwrap();
+        let kept: Vec<Kept> = serde_json::from_str(&crate::files::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(kept, vec![Kept { uid: "first".into(), order: save("form") }, Kept { uid: "shoes".into(), order: status("completed") }], "added once, after what waited");
+        crate::files::write(&path, "not a list").unwrap();
+        assert!(keep_in(&path, "shoes", status("completed")).is_err());
+        assert_eq!(crate::files::read_to_string(&path).unwrap(), "not a list", "never written over");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// A panic while writing is a failure said, never a queue that waits for ever.

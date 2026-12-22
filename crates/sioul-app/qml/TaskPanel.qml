@@ -623,9 +623,9 @@ Panel {
     }
 
     // For the window's tests: the menus and editors of the card, made, by name
-    // ("putOff", "when", "length", "category", "area", "list", "more").
+    // ("putOff", "when", "length", "category", "area", "list", "more", "start", "timeNote").
     function menu(name) {
-        const later = { putOff: putOffMenu, when: whenEditor, length: lengthMenu, category: categoryEditor, area: areaMenu, list: listMenu, more: moreMenu, start: startMenu, meaning: meaningMenu }[name]
+        const later = { putOff: putOffMenu, when: whenEditor, length: lengthMenu, category: categoryEditor, area: areaMenu, list: listMenu, more: moreMenu, start: startMenu, meaning: meaningMenu, timeNote: timeNote }[name]
         return later ? later.now() : null
     }
 
@@ -3255,6 +3255,27 @@ Panel {
                         onTriggered: panel.focusRequested(panel.uid, modelData)
                     }
                 }
+                // Time spent without the timer (TODO 16l): the Time page's own form, on this task,
+                // from when to when on a day; under a line, as it starts nothing.
+                MenuSeparator {}
+                MenuItem {
+                    objectName: "taskNoteTime"
+                    text: panel.theme.plain(panel.sioul.text("task-note-time"))
+                    onTriggered: timeNote.now().begin("", panel.uid)
+                }
+            }
+        }
+    }
+
+    // « Noter du temps… »: the Time page's form (TimeDialog.qml), its task this one.
+    Later {
+        id: timeNote
+
+        sourceComponent: Component {
+            TimeDialog {
+                objectName: "taskTimeNote"
+                sioul: panel.sioul
+                theme: panel.theme
             }
         }
     }

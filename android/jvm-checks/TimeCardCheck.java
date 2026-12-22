@@ -102,8 +102,25 @@ public final class TimeCardCheck
             expect("nothing in hand: « Y retourner » alone, no chronometer", Arrays.equals(alone.actions, new String[] { TimeNote.BACK }) && "Go back to it".equals(alone.labels[0]) && !alone.counts());
         }
         expect("an older Rust's note: its two buttons", older != null && older.actions.length == 2);
+
+        // « Arrêter et terminer » (TODO 16l): after Stop for a session on a task, in place of « En fond »
+        // while no task waits there; three buttons at most, so with tasks in the background Stop alone
+        // gives its place.
+        TimeNote.Card task = TimeNote.Card.of("{\"title\":\"Shine the shoes\",\"text\":\"Since 08:41, 15 min chosen\",\"paused\":false,\"since\":1797321660000,\"pause\":\"Pause\",\"stop\":\"Arrêter\",\"done\":\"Arrêter et terminer\",\"channel\":\"Focus timer\",\"hand\":true,\"background\":\"En fond\"}");
+        expect("a note on a task reads", task != null);
+        if (task != null) {
+            expect("on a task: Pause, Stop, then « Arrêter et terminer »", Arrays.equals(task.actions, new String[] { TimeNote.PAUSE, TimeNote.STOP, TimeNote.DONE }));
+            expect("« Arrêter et terminer »'s word, Rust's", "Arrêter et terminer".equals(task.labels[2]));
+        }
+        TimeNote.Card both = TimeNote.Card.of("{\"title\":\"Shine the shoes\",\"text\":\"En pause, 3 min jusqu’ici\\nEn fond : Sioul\",\"paused\":true,\"since\":0,\"pause\":\"Reprendre\",\"stop\":\"Arrêter\",\"done\":\"Arrêter et terminer\",\"channel\":\"Focus timer\",\"lines\":[\"En fond : Sioul\"],\"hand\":true,\"background\":\"En fond\"}");
+        expect("a note on a task with one in the background reads", both != null);
+        if (both != null) {
+            expect("three at most: Go on, « Arrêter et terminer », « En fond »", Arrays.equals(both.actions, new String[] { TimeNote.RESUME, TimeNote.DONE, TimeNote.BACKGROUND }));
+            expect("their words, Rust's", Arrays.equals(both.labels, new String[] { "Reprendre", "Arrêter et terminer", "En fond" }));
+        }
+        expect("a note without `done` (an older Rust, a session on no task): no such button", held != null && !Arrays.asList(held.actions).contains(TimeNote.DONE));
         String timenote = code(read(Paths.get(System.getProperty("sioul.root"), "crates/sioul-app/src/timenote.rs")));
-        for (String action : new String[] { TimeNote.BACKGROUND, TimeNote.BACK }) {
+        for (String action : new String[] { TimeNote.BACKGROUND, TimeNote.BACK, TimeNote.DONE }) {
             String word = TimeReceiver.word(action);
             expect(action + ": a press of the time running", CardPress.TIME.equals(CardPress.kind(action)));
             expect(action + ": a word Rust reads (" + word + ")", !word.isEmpty() && timenote.contains("\"" + word + "\""));

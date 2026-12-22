@@ -50,7 +50,7 @@ public final class TimeReceiver extends BroadcastReceiver
     }
 
     /**
-     * A button done by Rust (`action`: "pause", "resume", "stop"), which
+     * A button done by Rust (`action`: "pause", "resume", "stop", "done"), which
      * shows the note as it follows. From CardPress since 0.5.5; from this
      * receiver for a note an older Sioul posted. Blocks: never on Android's
      * main thread.
@@ -67,7 +67,7 @@ public final class TimeReceiver extends BroadcastReceiver
         }
     }
 
-    /** The button's action as Rust reads it: "pause", "resume", "stop", "background", "back"; "" for any other. */
+    /** The button's action as Rust reads it: "pause", "resume", "stop", "done", "background", "back"; "" for any other. */
     static String word(String action)
     {
         if (TimeNote.PAUSE.equals(action))
@@ -76,6 +76,9 @@ public final class TimeReceiver extends BroadcastReceiver
             return "resume";
         if (TimeNote.STOP.equals(action))
             return "stop";
+        // « Arrêter et terminer » (timenote.rs's act_done).
+        if (TimeNote.DONE.equals(action))
+            return "done";
         // The tasks in the background (timenote.rs's act_on_background).
         if (TimeNote.BACKGROUND.equals(action))
             return "background";

@@ -18,8 +18,8 @@ import org.json.JSONObject;
 /**
  * The time running, in Android's notifications while a focus session runs
  * (docs/android.md, "The time running"): its task, a chronometer counting
- * from its start, the time paused left out, and Pause (Go on, while paused)
- * and Stop. Rust says what to show (crates/sioul-app/src/timenote.rs, through
+ * from its start, the time paused left out, and Pause (Go on, while paused),
+ * Stop and, for a session on a task, « Arrêter et terminer ». Rust says what to show (crates/sioul-app/src/timenote.rs, through
  * android/main.cpp) whenever the session changes, here or on another
  * device; a button reaches Rust through CardPress (TimeReceiver.act), Sioul's
  * window running or not; a tap opens Sioul. An ongoing notification the app posts stays
@@ -32,6 +32,8 @@ final class TimeNote
     static final String PAUSE = "com.aurelienpierre.sioul.action.TIME_PAUSE";
     static final String RESUME = "com.aurelienpierre.sioul.action.TIME_RESUME";
     static final String STOP = "com.aurelienpierre.sioul.action.TIME_STOP";
+    /** « Arrêter et terminer »: the time kept and its task done in one press (TODO 16l). */
+    static final String DONE = "com.aurelienpierre.sioul.action.TIME_DONE";
     /** « En fond »: the task in hand put in the background (docs/tasks.md, "In the background"). */
     static final String BACKGROUND = "com.aurelienpierre.sioul.action.TIME_BACKGROUND";
     /** « Y retourner »: with nothing in hand, the oldest task in the background taken back in hand. */
@@ -53,7 +55,12 @@ final class TimeNote
      * task, its line, running or paused, where the chronometer counts from,
      * and its buttons in their order, each an action CardPress takes and its
      * word: running, Pause, Stop and « En fond »; paused, Go on (« Reprendre »),
-     * Stop and « En fond ». The tasks in the background are on the same card,
+     * Stop and « En fond ». A session on a task offers « Arrêter et terminer »
+     * (`done`, TODO 16l) too; Android shows three buttons at most, so the card
+     * holds Pause, Stop and « Arrêter et terminer » while no task waits in the
+     * background, and Pause, « Arrêter et terminer » and « En fond » while one
+     * does (TODO 16l: Stop alone gives its place then). The window and the
+     * computer's card keep every button. The tasks in the background are on the same card,
      * a line each at the end of its text; with nothing in hand (`hand`
      * false), their lines alone and « Y retourner ». A note of an older Rust
      * says no `hand`: a task in hand, its two buttons. Plain data, so that the
@@ -78,16 +85,33 @@ final class TimeNote
             since = paused ? 0 : note.optLong("since");
             channel = note.optString("channel", "Focus timer");
             String background = note.optString("background");
+            // An older Rust says no `done`: no such button.
+            String done = note.optString("done");
+            String pause = note.optString("pause");
+            String stop = note.optString("stop");
             if (!note.optBoolean("hand", true)) {
                 actions = new String[] { BACK };
                 labels = new String[] { background };
-            } else if (background.isEmpty()) {
+            } else if (done.isEmpty() && background.isEmpty()) {
                 actions = new String[] { paused ? RESUME : PAUSE, STOP };
-                labels = new String[] { note.optString("pause"), note.optString("stop") };
-            } else {
+                labels = new String[] { pause, stop };
+            } else if (done.isEmpty()) {
                 actions = new String[] { paused ? RESUME : PAUSE, STOP, BACKGROUND };
-                labels = new String[] { note.optString("pause"), note.optString("stop"), background };
+                labels = new String[] { pause, stop, background };
+            } else if (background.isEmpty() || waiting(note) == 0) {
+                actions = new String[] { paused ? RESUME : PAUSE, STOP, DONE };
+                labels = new String[] { pause, stop, done };
+            } else {
+                actions = new String[] { paused ? RESUME : PAUSE, DONE, BACKGROUND };
+                labels = new String[] { pause, done, background };
             }
+        }
+
+        /** How many tasks wait in the background, as Rust's `lines` says them. */
+        private static int waiting(JSONObject note)
+        {
+            org.json.JSONArray lines = note.optJSONArray("lines");
+            return lines == null ? 0 : lines.length();
         }
 
         /** Whether its text holds more than one line (the tasks in the background): shown whole when the card opens. */

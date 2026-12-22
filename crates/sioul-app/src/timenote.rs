@@ -17,6 +17,12 @@
 //! fond », which puts the task in hand there (when you want: the window's
 //! menu chooses a time). With nothing in hand, the card holds their lines
 //! alone and « Y retourner » takes the oldest back in hand.
+//!
+//! A session on a task also offers « Arrêter et terminer » ("done", TODO
+//! 16l): the time kept and the task done in one press, as the focus window's
+//! Stop then Done; on a phone with Sioul's window away, the task's Done is
+//! kept for the window's next start (`taskwrites::keep_for_next_start`), the
+//! one path every tick takes.
 
 use crate::backend::{QtThread, Shared, load_config, tr};
 use jiff::Timestamp;
@@ -44,6 +50,9 @@ struct Note {
     /// The first button's word: "Pause", or "Go on" while paused.
     pause: String,
     stop: String,
+    /// « Arrêter et terminer »: Stop, then its task done; "" for a session on no task.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    done: String,
     /// Android's channel for it, named in your language.
     channel: String,
     /// One line per task in the background, oldest first (also at the end of `text`).
@@ -70,6 +79,7 @@ fn note_of(running: Option<&Running>, title: &str, lines: &[String], now: i64, t
             since: 0,
             pause: String::new(),
             stop: String::new(),
+            done: String::new(),
             channel: tr.text("focus-notification-channel", None),
             lines: lines.to_vec(),
             hand: false,
@@ -98,6 +108,7 @@ fn note_of(running: Option<&Running>, title: &str, lines: &[String], now: i64, t
         since: if paused { 0 } else { (running.start + running.paused) * 1000 },
         pause: tr.text(if paused { "focus-resume" } else { "focus-pause" }, None),
         stop: tr.text("focus-stop", None),
+        done: if running.task.trim().is_empty() { String::new() } else { tr.text("focus-stop-done", None) },
         channel: tr.text("focus-notification-channel", None),
         lines: lines.to_vec(),
         hand: true,
@@ -242,9 +253,14 @@ fn put(shown: &mut Shown, note: Option<&Note>, window: Option<(&QtThread, &Arc<S
         vec![
             (if note.paused { "resume" } else { "pause" }.to_string(), note.pause.clone()),
             ("stop".to_string(), note.stop.clone()),
+            ("done".to_string(), note.done.clone()),
             ("background".to_string(), note.background.clone()),
             ("default".to_string(), tr().text("reminder-open", None)),
         ]
+        .into_iter()
+        // « Arrêter et terminer » only for a session on a task.
+        .filter(|(_, word)| !word.is_empty())
+        .collect::<Vec<_>>()
     } else {
         vec![("back".to_string(), note.background.clone()), ("default".to_string(), tr().text("reminder-open", None))]
     };
@@ -298,6 +314,9 @@ fn act(action: &str, window: Option<(&QtThread, &Arc<Shared>)>) -> bool {
     if matches!(action, "background" | "back") {
         return act_on_background(action, window);
     }
+    if action == "done" {
+        return act_done(window);
+    }
     let Some(press) = timelog::Press::of(action) else { return false };
     let Some((qt, shared)) = window else {
         return timelog::press_in(&timelog::folder(), &Stopped::default_path(), press, Timestamp::now().as_second()).unwrap_or_else(|e| {
@@ -312,6 +331,39 @@ fn act(action: &str, window: Option<(&QtThread, &Arc<Shared>)>) -> bool {
         _ => return false,
     }
     true
+}
+
+/// « Arrêter et terminer » ("done", TODO 16l): the time kept, then its task
+/// done. With the window, as its Stop then Done (`work::focus_stop` with
+/// `done`), which ticks the task through the one queue of ticks
+/// (`taskwrites`): its supplies, rules, turns and bigger task follow as from
+/// any tick. Without (a phone's card, Sioul's window away), the session is
+/// kept marked done on its file (`timelog::stop_in`), and the task's Done
+/// kept for the window's next start (`taskwrites::keep_for_next_start`), sent
+/// then through the same queue. A session on no task, or none running,
+/// changes nothing. Whether it changed anything.
+fn act_done(window: Option<(&QtThread, &Arc<Shared>)>) -> bool {
+    if timelog::running().is_none_or(|r| r.task.trim().is_empty()) {
+        return false;
+    }
+    if let Some((qt, shared)) = window {
+        drop(crate::work::focus_stop(qt, shared, true, ""));
+        return true;
+    }
+    let now = Timestamp::now().as_second();
+    match timelog::stop_in(&timelog::folder(), &Stopped::default_path(), now, true, "") {
+        Ok(Some(session)) => {
+            if let Err(e) = crate::taskwrites::keep_for_next_start(&session.task, crate::taskwrites::Order::Status { status: "completed".into() }) {
+                eprintln!("Sioul: the time running: the task's Done waits for Sioul's window, and could not be kept: {e}");
+            }
+            true
+        }
+        Ok(None) => false,
+        Err(e) => {
+            eprintln!("Sioul: the time running: {e}");
+            false
+        }
+    }
 }
 
 /// The card's « En fond » ("background": the task in hand put there, when
@@ -422,6 +474,7 @@ mod tests {
         assert_eq!((note.title.as_str(), note.text.as_str(), note.paused, note.since), ("Write to the bank", "Since 14:02, 25 min chosen", false, start * 1000));
         assert_eq!((note.hand, note.background.as_str()), (true, "In the background"));
         assert_eq!((note.pause.as_str(), note.stop.as_str(), note.channel.as_str()), ("Pause", "Stop", "Focus timer"));
+        assert_eq!(note.done, "Stop and done", "a session on a task: « Arrêter et terminer »");
         // Paused after twelve minutes: the time so far, no chronometer, "Go on".
         running.toggle_pause(start + 12 * 60);
         let note = note_of(Some(&running), "Write to the bank", &[], start + 20 * 60, &tr, &zone).unwrap();
@@ -433,6 +486,13 @@ mod tests {
         running.planned = 0;
         let note = note_of(Some(&running), " ", &[], start + 21 * 60, &Translator::new("fr"), &zone).unwrap();
         assert_eq!((note.title.as_str(), note.text.as_str(), note.pause.as_str(), note.stop.as_str()), ("Concentration", "Depuis 14:02, sans fin fixée", "Pause", "Arrêter"));
+        assert_eq!(note.done, "Arrêter et terminer");
+        // A session on no task: nothing to finish, no such button.
+        let free = Running { task: String::new(), start, ..Running::default() };
+        let note = note_of(Some(&free), "", &[], start + 60, &tr, &zone).unwrap();
+        assert_eq!(note.done, "");
+        let json: serde_json::Value = serde_json::from_str(&crate::backend::json(&note)).unwrap();
+        assert!(json.get("done").is_none(), "as TimeNote.java reads it: no word, no button");
         // No session, no note.
         assert_eq!(note_of(None, "Write to the bank", &[], start, &tr, &zone), None);
     }
@@ -453,6 +513,23 @@ mod tests {
         assert_eq!((alone.title.as_str(), alone.text.as_str(), alone.hand, alone.since, alone.background.as_str()), ("In the background", "In the background: Sioul, back in 11 min", false, 0, "Go back to it"));
         let json: serde_json::Value = serde_json::from_str(&crate::backend::json(&alone)).unwrap();
         assert_eq!((json["hand"].as_bool(), json["background"].as_str()), (Some(false), Some("Go back to it")), "as TimeNote.java reads it");
+    }
+
+    /// « Arrêter et terminer » (TODO 16l) takes the one path of a tick: with
+    /// the window, its Stop with Done (`work::focus_stop`); without (a phone's
+    /// card, the window away), the session kept done and the task's Done kept
+    /// for the window's next start, never written past the queue of ticks.
+    #[test]
+    fn stop_and_done_takes_the_one_path_of_a_tick() {
+        let source = include_str!("timenote.rs");
+        let from = source.find("fn act_done(").expect("act_done");
+        let body = &source[from..from + source[from..].find("\n}\n").expect("its end")];
+        assert!(body.contains("crate::work::focus_stop(qt, shared, true, \"\")"), "the window's Stop with Done");
+        assert!(body.contains("timelog::stop_in(") && body.contains("now, true, \"\")"), "the session kept done");
+        assert!(body.contains("crate::taskwrites::keep_for_next_start(&session.task, crate::taskwrites::Order::Status { status: \"completed\".into() })"), "the Done kept for the next start");
+        assert!(!body.contains("vdir::write_item") && !body.contains("set_status("), "no write of its own");
+        let act = &source[source.find("fn act(").expect("act")..];
+        assert!(act[..act.find("\n}\n").unwrap()].contains("if action == \"done\" {"), "the card's word");
     }
 
     #[test]

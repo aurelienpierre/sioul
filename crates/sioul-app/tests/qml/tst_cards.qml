@@ -572,6 +572,14 @@ Item {
             mock.focusSession = ""
             return ""
         }
+        // The Time page's form, opened from Start's menu (TODO 16l): its choices, and Save recorded.
+        function projectRows() { return "[]" }
+        function taskChoices(keep) { return JSON.stringify([{ uid: "t1", title: "Write to the bank", project: "" }]) }
+        function zoneOffset(seconds) { return 0 }
+        function noteTime(json) {
+            mock.calls.push({ what: "noteTime", fields: JSON.parse(json) })
+            return ""
+        }
         // What the task card's top bar and Put off… ask (the light cards): recorded.
         function setTaskStatus(uid, status) {
             mock.calls.push({ what: "setTaskStatus", uid: uid, status: status })
@@ -2276,6 +2284,36 @@ Item {
             const menu = panel.menu("start")
             verify(menu !== null && (menu.opened || menu.visible), "the menu to start this one")
             menu.close()
+        }
+
+        // Time spent without the timer (TODO 16l): Start's menu ends with « Noter du temps… »
+        // under a line; it opens the Time page's form on this task, the half hour just gone,
+        // and Save notes it as the Time page does (`noteTime`), the task's UID with it.
+        function test_time_noted_without_the_timer_from_start_s_menu() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            const panel = host.taskPanel
+            const menu = panel.menu("start")
+            menu.popup(root.find(panel, "taskStart"), 0, 0)
+            wait(20)
+            const items = root.all(menu.contentItem, i => i.objectName === "taskNoteTime")
+            compare(items.length, 1, "offered once")
+            compare(items[0].text, "task-note-time")
+            mock.calls = []
+            items[0].triggered()
+            menu.close()
+            const form = panel.menu("timeNote")
+            tryVerify(() => form.opened, 2000, "the form opens")
+            compare(form.title, "time-note")
+            compare(form.tasks[form.contentItem.children.find(c => c.model !== undefined && c.currentIndex !== undefined).currentIndex].uid, "t1", "on this task")
+            compare(mock.calls.filter(c => c.what === "focusStart").length, 0, "no timer started")
+            form.save()
+            const noted = mock.calls.filter(c => c.what === "noteTime")
+            compare(noted.length, 1, JSON.stringify(mock.calls))
+            compare(noted[0].fields.task, "t1")
+            compare(noted[0].fields.minutes, 30, "the half hour just gone")
+            verify(!form.opened, "closed once noted")
         }
 
         // A task made from a mail (Add ▸ A task, 12 December 2026): its card asks its ties as
