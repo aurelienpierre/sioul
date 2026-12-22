@@ -777,6 +777,22 @@ impl Persons {
         Persons { lost: true, ..Persons::default() }
     }
 
+    /// A store found sound (it reads, and holds something) witnessed, once: a store the
+    /// sharing or an older Sioul wrote had no witness, so its loss read as nobody and a writer
+    /// then wrote that list over everyone's (review 13 R13-1). Called at each start, off the
+    /// window's thread. Returns whether it is witnessed now.
+    pub fn witness_sound(path: &Path) -> bool {
+        if crate::health::witnessed(path) {
+            return true;
+        }
+        let Ok(text) = crate::files::read_to_string(path) else { return false };
+        if text.trim().is_empty() || toml::from_str::<Persons>(&text).is_err() {
+            return false;
+        }
+        crate::health::witness(path);
+        true
+    }
+
     /// Written whole, next to its place then moved: never half a file.
     pub fn save(&self, path: &Path) -> Result<(), String> {
         let fail = |e: std::io::Error| format!("{}: {e}", path.display());
@@ -2163,6 +2179,31 @@ mod tests {
     /// (the window's first read of old texts, an agent's `update_profile`)
     /// writes over a lost store; only your own act on your health's switch
     /// starts the list again, written as you set it.
+    /// A store written by another writer than this build's `save` (the sharing, an older Sioul)
+    /// is witnessed once found sound at a start: lost later, it reads as lost, and no automatic
+    /// writer writes nobody over everyone (review 13 R13-1). A store blank or unreadable is not.
+    #[test]
+    fn a_store_found_sound_at_start_is_witnessed_and_its_loss_read_as_lost() {
+        let dir = scratch("witness-sound");
+        let path = dir.join(FILE);
+        assert!(!Persons::witness_sound(&path), "none there: nothing to witness");
+        std::fs::write(&path, "").unwrap();
+        assert!(!Persons::witness_sound(&path), "blank: not witnessed");
+        std::fs::write(&path, "format = [").unwrap();
+        assert!(!Persons::witness_sound(&path), "unreadable: not witnessed");
+        std::fs::write(&path, "format = 4\n\n[me]\nhealth_to_agents = false\n").unwrap();
+        std::fs::remove_file(&path).unwrap();
+        assert!(!Persons::read(&path).unwrap().lost, "never witnessed: its loss reads as nobody (the old gap)");
+        std::fs::write(&path, "format = 4\n\n[me]\nhealth_to_agents = false\n").unwrap();
+        assert!(Persons::witness_sound(&path), "sound: witnessed");
+        std::fs::remove_file(&path).unwrap();
+        let lost = Persons::read(&path).unwrap();
+        assert!(lost.lost && !lost.own_health_open(true), "lost: your health closed, never open");
+        assert_eq!(change(&path, |p| p.read_names(&BTreeMap::new(), &[], &[])).err().as_deref(), Some(LOST), "the window's first read of names writes nothing");
+        assert!(!path.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn a_lost_store_keeps_your_health_closed() {
         let dir = scratch("lost");

@@ -1210,7 +1210,7 @@ pub fn write_witnessed(path: &Path, bytes: &[u8]) -> Result<(), String> {
 /// The witnesses of a file written here (`witnesses`), made when missing:
 /// from then on, the file gone or emptied reads as lost (`witnessed`), never
 /// as a store that was never written. A witness that cannot be made is let go.
-pub(crate) fn witness(path: &Path) {
+pub fn witness(path: &Path) {
     for witness in witnesses(path) {
         if !witness.present() {
             if let Some(folder) = witness.parent() {

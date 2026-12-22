@@ -1622,6 +1622,53 @@ fn a_lost_persons_store_is_brought_back_never_emptied() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// A persons' store that reached a device only through the sharing, then lost
+/// there: it reads as lost (the sharing's write witnessed it), so the window's
+/// first read of names writes nothing, the person's own health closed on the
+/// desk stays closed on the phone (never read as open), nobody is taken out on
+/// any device, and the next rounds bring the list back (review 13 R13-1).
+#[test]
+fn a_persons_store_written_by_the_sharing_then_lost_is_never_read_as_nobody() {
+    use sioul_core::persons::{self, Persons};
+    let base = scratch("persons-shared-lost");
+    let folder = base.join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+    let mut now = NOW;
+    for c in [&desk, &phone] {
+        entry(c, &folder, &key, |e| {
+            e.start(now / 1000);
+            e.persons = PERSONS_SHARED;
+        });
+    }
+    desk.write(PERSONS, "format = 4\n\n[me]\nname = \"Camille\"\nagents = true\nhealth_to_agents = false\n\n[person.p-lea]\nname = \"Léa\"\nrelation = \"child\"\nagents = false\n");
+    let rounds = |now: &mut i64| {
+        for _ in 0..2 {
+            background(&desk, &folder, &key, *now);
+            *now += MINUTE;
+            background(&phone, &folder, &key, *now);
+            *now += MINUTE;
+        }
+    };
+    rounds(&mut now);
+    let read = |c: &Computer| Persons::read(&c.path(PERSONS)).unwrap();
+    let on_phone = read(&phone);
+    assert!(on_phone.get("p-lea").is_some() && !on_phone.own_health_open(true), "came by the sharing: {}", phone.read(PERSONS));
+    // Lost on the phone, which never wrote it itself.
+    std::fs::remove_file(phone.path(PERSONS)).unwrap();
+    let lost = read(&phone);
+    assert!(lost.lost, "witnessed by the sharing's write: lost, never nobody");
+    assert!(!lost.own_health_open(true) && !persons::own_health_open_in(&phone.path(PERSONS), true), "the health closed on the desk is never read as open on the phone");
+    assert_eq!(persons::change(&phone.path(PERSONS), |p| p.read_names(&std::collections::BTreeMap::new(), &[], &[])).err().as_deref(), Some(persons::LOST), "the window's first read of names writes nothing");
+    assert!(!phone.path(PERSONS).exists());
+    rounds(&mut now);
+    let on_desk = read(&desk);
+    assert!(on_desk.get("p-lea").is_some() && on_desk.me().name == "Camille", "nobody taken out on the desk: {}", desk.read(PERSONS));
+    let back = read(&phone);
+    assert!(!back.lost && back.get("p-lea").is_some() && !back.own_health_open(true), "brought back on the phone: {}", phone.read(PERSONS));
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// A persons' store lost on a device whose sharing cannot bring it back
 /// (review F1 of 22 December 2026): the store never opened in its exchanges
 /// (no other device says it has it), or its settings part is off. Automatic

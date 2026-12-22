@@ -2997,6 +2997,14 @@ fn write_entries(store: &Store, path: &Path, changes: &[(&str, Option<&str>)], r
             // leaves a record lost, said, never a sound empty one (review of
             // 10 October 2026, R6).
             Some(bytes) if of_the_doses(store) || of_medicines(store) => sioul_core::health::write_witnessed(path, &bytes)?,
+            // The persons' store written by the sharing is witnessed as the window's own write is
+            // (`Persons::save`): lost later, it reads as lost, never as nobody, so that no writer
+            // takes everyone out on every device, nor reads the person's own health as open
+            // (review 13 R13-1: only this build's own writes were witnessed).
+            Some(bytes) if store.name == PERSONS => {
+                write_atomically(path, &bytes)?;
+                sioul_core::health::witness(path);
+            }
             Some(bytes) => write_atomically(path, &bytes)?,
             None => match crate::files::remove_file(path) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(format!("{}: {e}", path.display())),

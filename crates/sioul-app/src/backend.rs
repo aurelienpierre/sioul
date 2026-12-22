@@ -6141,6 +6141,9 @@ fn migrate_at_start() {
     if let Err(e) = config::migrate_agents_defaults(&config_path()) {
         eprintln!("{e}");
     }
+    // The persons' store found sound, witnessed (written by the sharing or an older Sioul, it had
+    // none): lost later, it reads as lost, never as nobody (review 13 R13-1).
+    sioul_core::persons::Persons::witness_sound(&sioul_core::persons::Persons::default_path());
 }
 
 pub(crate) fn start_jobs(qt: &QtThread, shared: &Arc<Shared>) {
