@@ -387,17 +387,9 @@ pub fn kept_on_move(text: &str, task: &Task, to_list: &str, stocks: &Stocks, now
     if lines.is_empty() {
         return Ok(text.to_string());
     }
-    let named: Vec<String> = lines
-        .iter()
-        .map(|line| {
-            let name = crate::lines::name(line);
-            match use_of(line) {
-                Some(used) if name != RESUPPLY => use_line(&name, &Use { by: me.clone(), ..used }),
-                _ if name == RESUPPLY => format!("{RESUPPLY}{}:{}", by_param(me), crate::lines::value(line).trim()),
-                _ => line.clone(),
-            }
-        })
-        .collect();
+    // The person's parameter put into each line as it is, never the line rebuilt from its parts:
+    // any other parameter a later Sioul writes on it stays (review-4 N4).
+    let named: Vec<String> = lines.iter().map(|line| crate::lines::with_param(line, &by_param(me))).collect();
     crate::tasks::replace_lines(text, |l| unnamed(l), named, now)
 }
 

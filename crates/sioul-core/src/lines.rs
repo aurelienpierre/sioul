@@ -85,6 +85,16 @@ fn colon(line: &str) -> Option<usize> {
     None
 }
 
+/// `line` with `param` (";NAME=value", as written) put just before its
+/// value, its name and every other parameter kept as written; a line
+/// without its colon gets it at its end.
+pub fn with_param(line: &str, param: &str) -> String {
+    match colon(line) {
+        Some(i) => format!("{}{param}{}", &line[..i], &line[i..]),
+        None => format!("{line}{param}"),
+    }
+}
+
 /// A line's value, after the first colon outside quotes.
 pub fn value(line: &str) -> &str {
     colon(line).map_or("", |i| &line[i + 1..])

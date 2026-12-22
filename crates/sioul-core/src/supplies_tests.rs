@@ -792,6 +792,35 @@ fn a_move_never_puts_a_line_into_another_person_s_stock() {
     assert_eq!(task_of_text(&moved, &zone).unwrap().resupply_by, "bob@example.org", "{moved}");
 }
 
+/// Regression, review-4 N4: a move into a list someone else shares names the
+/// person on each unnamed line by putting the parameter into the line as it
+/// is: a parameter this Sioul does not know (a later Sioul's, step B's) and
+/// the value stay as written, on a planned, a used and a resupply line.
+#[test]
+fn a_move_keeps_a_supply_line_s_unknown_parameter() {
+    let zone = jiff::tz::TimeZone::UTC;
+    let now = jiff::Timestamp::from_second(1_800_000_000).unwrap().to_zoned(zone.clone());
+    let edit = TaskEdit { title: "Crêpes".into(), supplies: vec![Use::of("farine", q("250"))], ..TaskEdit::default() };
+    let text = crate::tasks::new_task(&edit, "crepes", &zone, &now).unwrap();
+    let planned = crate::lines::unfold(&text).into_iter().find(|l| crate::lines::name(l) == PLANNED).expect("a planned line");
+    let later = crate::lines::with_param(&planned, ";X-SIOUL-LATER=keep");
+    let text = crate::tasks::replace_lines(&text, |l| crate::lines::name(l) == PLANNED, vec![later.clone()], &now).unwrap();
+    let text = crate::tasks::add_lines(&text, &[format!("{RESUPPLY};X-SIOUL-LATER=too:farine")], &now).unwrap();
+    let task = Task { list_id: "bob/home".into(), ..task_of_text(&text, &zone).unwrap() };
+    let moved = kept_on_move(&text, &task, "dav/amour", &bob(), &now).unwrap();
+    let lines = crate::lines::unfold(&moved);
+    let planned = lines.iter().find(|l| crate::lines::name(l) == PLANNED).expect("still planned");
+    assert_eq!(crate::lines::param(planned, "X-SIOUL-LATER").as_deref(), Some("keep"), "{moved}");
+    assert_eq!(crate::lines::param(planned, BY).as_deref(), Some("mailto:bob@example.org"), "{moved}");
+    assert_eq!(crate::lines::value(planned), crate::lines::value(&later), "the value as written");
+    let resupply = lines.iter().find(|l| crate::lines::name(l) == RESUPPLY).expect("still to resupply");
+    assert_eq!((crate::lines::param(resupply, "X-SIOUL-LATER").as_deref(), crate::lines::value(resupply)), (Some("too"), "farine"), "{moved}");
+    assert_eq!(task_of_text(&moved, &zone).unwrap().resupply_by, "bob@example.org");
+    // Into its colon-less form too: the parameter at its end.
+    assert_eq!(crate::lines::with_param("X-A;B=1", ";C=2"), "X-A;B=1;C=2");
+    assert_eq!(crate::lines::with_param("X-A;B=\"a:b\":v", ";C=2"), "X-A;B=\"a:b\";C=2:v", "a colon inside quotes is no value");
+}
+
 /// Regression, review-2 S4: a weekly task in a shared list holding Alice's
 /// Farine (naming nobody, in the list Alice owns) and Bob's Levain (naming
 /// Bob): Alice ticks a turn, Alice's Sioul takes the Farine out at once; the Levain never
