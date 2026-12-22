@@ -504,8 +504,11 @@ Panel {
     // A new task whose making failed (its list gone): its order set aside, its line again with
     // its fields, to choose a list; the card host starts the line (`remakeAsked`).
     signal remakeAsked(var edit)
+    // The ties « Lier à… » held when it was made: given back with its fields if it must be made
+    // again (review 8 R8-8).
+    property var madeTies: []
     function makeAgain() {
-        const edit = Object.assign({}, panel.detail.edit)
+        const edit = Object.assign({}, panel.detail.edit, panel.madeTies.length > 0 ? { ties: panel.madeTies } : {})
         panel.sioul.setAsideTaskSave(panel.uid)
         panel.remakeAsked(edit)
     }
@@ -518,7 +521,11 @@ Panel {
         // Made once already: its title is kept as it is, nothing read again.
         panel.givenTitle = edit.title || ""
         panel.areaByHand = true
-        panel.hold(Object.assign({}, panel.detail.edit, edit))
+        // Its held ties back on « Liens », never among its fields.
+        panel.heldTies = (edit.ties || []).map(uri => ({ uri: uri, title: "", kind: "" }))
+        const fields = Object.assign({}, edit)
+        delete fields.ties
+        panel.hold(Object.assign({}, panel.detail.edit, fields))
     }
 
     // The line given: the task made from it, in the list chosen. The card then
@@ -531,7 +538,8 @@ Panel {
         const edit = Object.assign({}, panel.edit, { title: given })
         // Refused at once when it cannot be made; else its UID at once, written on its own line,
         // with the ties « Lier à… » held (`ties`, read beside its fields).
-        const asked = panel.heldTies.length > 0 ? Object.assign({}, edit, { ties: panel.heldTies.map(t => t.uri) }) : edit
+        panel.madeTies = panel.heldTies.map(t => t.uri)
+        const asked = panel.heldTies.length > 0 ? Object.assign({}, edit, { ties: panel.madeTies }) : edit
         const answer = JSON.parse(panel.sioul.makeTask(JSON.stringify(asked), panel.detail.list || ""))
         if (answer.error) {
             error.text = answer.error
@@ -2570,10 +2578,24 @@ Panel {
                                     const listed = waitsFor.listed()
                                     waitsFor.tasksFound = words === "" ? [] : JSON.parse(panel.sioul.searchTasks(waitsFor.text, panel.uid) || "[]").filter(t => listed.indexOf(t.uid) < 0)
                                     waitsFor.eventsFound = []
-                                    // The appointments, looked for off the window's thread (`appointmentsFound`).
+                                    // The appointments, looked for off the window's thread (`appointmentsFound`), once
+                                    // the typing pauses: one search, never one per key (review 8 R8-7).
                                     if (panel.freeing && words !== "")
-                                        panel.sioul.askAppointments(words, panel.uid === "" ? "" : "sioul:task/" + encodeURIComponent(panel.uid))
+                                        appointmentsAsked.restart()
+                                    else
+                                        appointmentsAsked.stop()
                                     waitsFor.gather()
+                                }
+
+                                Timer {
+                                    id: appointmentsAsked
+
+                                    interval: 200
+                                    onTriggered: {
+                                        const words = waitsFor.text.trim()
+                                        if (panel.freeing && words !== "")
+                                            panel.sioul.askAppointments(words, panel.uid === "" ? "" : "sioul:task/" + encodeURIComponent(panel.uid))
+                                    }
                                 }
 
                                 Connections {

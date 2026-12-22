@@ -2815,10 +2815,16 @@ Item {
             verify(field.matches.every(m => !m.event))
             field.clear()
             panel.freeing = true
-            field.text = "morning"
-            field.textEdited()
+            // Typed key by key: one search once the typing pauses, never one per key (review 8 R8-7).
+            for (const words of ["m", "mo", "mor", "morning"]) {
+                field.text = words
+                field.textEdited()
+            }
             compare(field.matches.filter(m => m.event).length, 0, "nothing waited for on the window's thread")
-            wait(100)
+            compare(mock.appointmentsAsked, 0, "not yet: the typing goes on")
+            tryCompare(mock, "appointmentsAsked", 1)
+            wait(300)
+            compare(mock.appointmentsAsked, 1, "one search for the four keys")
             compare(mock.lastSearchKind, "occurrence", "by the times to come")
             const popup = root.all(field, c => c.opened !== undefined && c.contentItem !== undefined)[0]
             verify(popup.visible, "the rows show")
@@ -2951,6 +2957,23 @@ Item {
         // Tied to one time, passed: the line in the past, one button to the next, never by itself.
         // On a new task, an appointment found under « Libère » is held with the time chosen
         // (review 7 S2, review 8 R8-12): never tied to its next time instead.
+        // A new task not made (its list gone) comes back with its fields and the ties « Lier à… »
+        // held, « Liens » counting them again (review 8 R8-8).
+        function test_a_new_task_made_again_keeps_its_held_ties() {
+            const host = makeHost()
+            compare(host.startNewTask(null), "")
+            wait(30)
+            const panel = host.taskPanel
+            panel.holdTie({ uri: "sioul:note/plan.md", title: "Plan", kind: "note" })
+            root.find(panel, "taskTitle").text = "Pack"
+            panel.make()
+            panel.makeAgain()
+            wait(30)
+            verify(host.taskPanel.making, "its line again")
+            compare(host.taskPanel.heldTies.map(t => t.uri), ["sioul:note/plan.md"])
+            verify(host.taskPanel.detail.edit.ties === undefined, "never among its fields")
+        }
+
         function test_a_held_appointment_keeps_the_time_chosen() {
             const host = makeHost()
             compare(host.startNewTask(null), "")
