@@ -171,6 +171,7 @@ pub(crate) fn list(s: &Session, args: MovementsArgs) -> Result<(), String> {
         from: args.from.as_deref().map(day).transpose()?,
         to: args.to.as_deref().map(day).transpose()?,
         account: args.account,
+        accounts: Vec::new(),
         budget: args.budget,
         way: if args.money_in { Some(Way::In) } else if args.out { Some(Way::Out) } else { None },
         areas: args.area.as_deref().and_then(sioul_core::areas::Area::parse),

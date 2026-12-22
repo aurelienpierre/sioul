@@ -133,7 +133,7 @@ fn notes_of_one_type() {
     assert_eq!(found(&vault, "dawn", Kinds::Sound, &notes), vec![], "a sound is never searched inside");
     assert!(vault.names_only(Kinds::All) && vault.names_only(Kinds::Pdf) && !vault.names_only(Kinds::Text) && !vault.names_only(Kinds::Other));
     assert!(!vault_of(&notes[2..]).names_only(Kinds::All), "no PDF nor sound: nothing to say");
-    assert_eq!((Kinds::named("sound"), Kinds::named("anything"), Kinds::Pdf.name()), (Kinds::Sound, Kinds::All, "pdf"));
+    assert_eq!((Kinds::named("sound"), Kinds::named("anything"), Kinds::Pdf.name()), (Kinds::Sound, Kinds::All, "pdf".to_string()));
 }
 
 /// Headings by level, as the note is drawn: the two underlined forms, never
