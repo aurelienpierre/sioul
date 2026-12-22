@@ -150,9 +150,14 @@ Item {
             verify(named(head, "viewShowAll").visible)
             named(page, "papersFor").picked(["p1", "p2"])
             compare(page.forIds, [], "every one ticked: everyone's, no filter")
+            // « Tout » unticked: everyone's shown, every box empty, never ticked again (R6-7).
+            named(page, "papersFor").picked([])
+            compare(page.forIds, [])
+            compare(named(page, "papersFor").chosen.length, 0, "nothing ticked again")
             named(page, "papersFor").picked(["p2"])
             head.showAll()
             compare(page.forIds, [])
+            compare(named(page, "papersFor").chosen.length, 2, "« Tout afficher »: every one ticked again")
             page.query = "pass"
             verify(page.matches({ title: "Passport" }) && !page.matches({ title: "Card" }))
         }

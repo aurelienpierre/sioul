@@ -593,6 +593,9 @@ Item {
                     id: groupDrop
 
                     readonly property var ids: (page.shown.categories || []).concat(["\u0001none"])
+                    // « Tout » unticked: every box empty, to tick from, every card still shown;
+                    // never ticked again under the hand (review 6, R6-7).
+                    property bool cleared: false
 
                     objectName: "contactFiltersGroup"
                     sioul: page.sioul
@@ -600,9 +603,10 @@ Item {
                     kind: "group"
                     name: page.sioul.text("view-filter-group")
                     options: (page.shown.categories || []).map(g => ({ id: g, text: g })).concat([{ id: "\u0001none", text: page.sioul.text("contacts-filter-group-none") }])
-                    usual: groupDrop.ids
-                    chosen: (page.contactFilter.groups || []).length === 0 && page.contactFilter.ungrouped !== true ? groupDrop.ids : (page.contactFilter.groups || []).concat(page.contactFilter.ungrouped === true ? ["\u0001none"] : [])
+                    usual: groupDrop.cleared ? [] : groupDrop.ids
+                    chosen: (page.contactFilter.groups || []).length === 0 && page.contactFilter.ungrouped !== true ? (groupDrop.cleared ? [] : groupDrop.ids) : (page.contactFilter.groups || []).concat(page.contactFilter.ungrouped === true ? ["\u0001none"] : [])
                     onPicked: ids => page.editFilter(f => {
+                        groupDrop.cleared = ids.length === 0
                         const every = ids.length === 0 || ids.length === groupDrop.ids.length
                         f.ungrouped = !every && ids.indexOf("\u0001none") >= 0
                         f.groups = every ? [] : ids.filter(id => id !== "\u0001none")

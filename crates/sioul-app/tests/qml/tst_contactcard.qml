@@ -318,6 +318,14 @@ Item {
             group.picked(["Clients", "Famille", "\u0001none"])
             sent = mock.filters.pop()
             verify(sent.ungrouped === false && sent.groups.length === 0, JSON.stringify(sent))
+            // « Tout » unticked: no filter, every box empty to tick from, never ticked again (R6-7).
+            group.picked([])
+            sent = mock.filters.pop()
+            verify(sent.ungrouped === false && sent.groups.length === 0, JSON.stringify(sent))
+            compare(group.chosen.length, 0, "nothing ticked again")
+            verify(!group.isSet, "everything shown: at rest")
+            group.picked(["Clients"])
+            compare(mock.filters.pop().groups, ["Clients"])
             head.searchText = "mar"
             shown(head, "contactsSort").picked("changed")
             sent = mock.filters.pop()

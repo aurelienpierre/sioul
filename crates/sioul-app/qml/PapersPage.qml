@@ -135,7 +135,10 @@ Item {
                 filtersSet: page.forIds.length > 0 ? 1 : 0
                 onSearched: words => page.query = words
                 onNewAsked: page.window.showNewMenu(head.toolsLine)
-                onShowAll: page.forIds = []
+                onShowAll: {
+                    forDrop.cleared = false
+                    page.forIds = []
+                }
                 // The papers' folder, this device's own (`papers.folder`).
                 settings: SettingsButton {
                     sioul: page.sioul
@@ -145,6 +148,12 @@ Item {
 
                 // Whose papers: everyone's, or one person's (docs/persons.md).
                 FilterDrop {
+                    id: forDrop
+
+                    // « Tout » unticked: every box empty, to tick from, everyone's still shown;
+                    // never ticked again under the hand (review 6, R6-7).
+                    property bool cleared: false
+
                     objectName: "papersFor"
                     visible: (page.shown.chips || []).length > 1
                     sioul: page.sioul
@@ -152,10 +161,13 @@ Item {
                     kind: "person"
                     name: page.sioul.text("view-filter-person")
                     options: (page.shown.chips || []).map(c => ({ id: c.id, text: c.name }))
-                    usual: (page.shown.chips || []).map(c => c.id)
+                    usual: forDrop.cleared ? [] : (page.shown.chips || []).map(c => c.id)
                     // None ticked is everyone's, as every one ticked.
-                    chosen: page.forIds.length > 0 ? page.forIds : (page.shown.chips || []).map(c => c.id)
-                    onPicked: ids => page.forIds = ids.length === (page.shown.chips || []).length ? [] : ids
+                    chosen: page.forIds.length > 0 ? page.forIds : forDrop.cleared ? [] : (page.shown.chips || []).map(c => c.id)
+                    onPicked: ids => {
+                        forDrop.cleared = ids.length === 0
+                        page.forIds = ids.length === (page.shown.chips || []).length ? [] : ids
+                    }
                 }
             }
             Label {
