@@ -5397,6 +5397,36 @@ pub(crate) fn tag_looks_json() -> String {
 /// the keyring, a folder's move, a category's rename…), then what it changes
 /// shown again; the window told either way (`setting_written`, its key and
 /// what went wrong, "" when written), a refusal said on the status line too.
+/// What writes a setting's change on the settings' writer's thread.
+fn setting_work(qt: &QtThread, shared: &Arc<Shared>) -> crate::settingswriter::Work {
+    let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    Arc::new(move |order: crate::settingswriter::Order| {
+        // A write that panics is said, as a refusal is, and the writer goes on (review 10 R10-2).
+        let key = order.key.clone();
+        if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| write_setting(&qt, &shared, order))).is_err() {
+            let problem = tr().text("task-save-failed-unknown", None);
+            tell(&qt, &shared, problem.clone());
+            let _ = qt.queue(move |mut sioul| sioul.as_mut().setting_written(QString::from(&key), QString::from(&problem)));
+        }
+    })
+}
+
+/// Where the settings still waiting when Sioul ends, or is put away on a
+/// phone, are kept for the next start (`settingswriter::keep_waiting`).
+fn settings_kept_path() -> PathBuf {
+    config::state_dir().join("settings-waiting.json")
+}
+
+/// The settings' writer given `limit` to write what waits; what still waits
+/// then is kept on disk for the next start (review 10 R10-5). Off the window's
+/// thread but at closing.
+fn settle_settings(shared: &Shared, limit: std::time::Duration) {
+    if !shared.settings_writer.flush(limit) {
+        let kept = shared.settings_writer.keep_waiting(&settings_kept_path());
+        eprintln!("sioul: {kept} setting(s) still being written: kept for the next start");
+    }
+}
+
 fn write_setting(qt: &QtThread, shared: &Arc<Shared>, order: crate::settingswriter::Order) {
     let (key, access) = (order.key.clone(), order.access);
     let result = match (key.as_str(), order.value.clone()) {
@@ -7371,6 +7401,10 @@ impl qobject::Sioul {
             let (later, held) = (qt.clone(), Arc::clone(&shared));
             crate::spawn_named("backend", move || {
                 migrate_at_start();
+                // The settings the last run could not write before it ended: asked again, in order.
+                for order in crate::settingswriter::take_kept(&settings_kept_path()) {
+                    held.settings_writer.ask(order, setting_work(&later, &held));
+                }
                 // Whose stocks, for the Supplies page before the first re-plan (review-2 N2).
                 crate::supplies::know_stocks(&held);
                 if after_frame {
@@ -8321,10 +8355,8 @@ impl qobject::Sioul {
         views.flush();
         // The settings asked a moment ago: written before Sioul goes, three seconds at most
         // (`settingswriter`; they are written at once, so mostly done by now).
-        let settings = self.shared().settings_writer.clone();
-        if !settings.flush(std::time::Duration::from_secs(3)) {
-            eprintln!("sioul: a setting changed just now was still being written as Sioul closed");
-        }
+        // What is still not written then is kept on disk for the next start (review 10 R10-5).
+        settle_settings(&self.shared(), std::time::Duration::from_secs(3));
         // The drafts' last saves (`draftswriter`): written at once, three seconds at most.
         let drafts = self.shared().drafts_writer.clone();
         if !drafts.flush(std::time::Duration::from_secs(3)) {
@@ -10644,6 +10676,10 @@ impl qobject::Sioul {
         let (qt, shared) = (self.qt_thread(), self.shared());
         let hours_kept = self.shared().hours.clone();
         crate::spawn_named("backend", move || {
+            // The settings changed just before: written first, half a second at most, before the
+            // sharing may take the configuration's lock; what is left kept for the next start,
+            // since Android may end Sioul now (review 10 R10-5).
+            settle_settings(&shared, std::time::Duration::from_millis(500));
             crate::mail::quiet_watchers(&shared);
             crate::mail::finish_all(&qt, &shared);
             crate::share::closing(&hours_kept);
@@ -11978,19 +12014,7 @@ impl qobject::Sioul {
         // #5): the window never waits for the configuration's lock, its reading or its fsync. What
         // it changes is shown once written, a refusal said then (`write_setting`).
         let (qt, shared) = (self.qt_thread(), self.shared());
-        let work: crate::settingswriter::Work = {
-            let (qt, shared) = (qt.clone(), Arc::clone(&shared));
-            Arc::new(move |order: crate::settingswriter::Order| {
-                // A write that panics is said, as a refusal is, and the writer goes on (review 10 R10-2).
-                let key = order.key.clone();
-                if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| write_setting(&qt, &shared, order))).is_err() {
-                    let problem = tr().text("task-save-failed-unknown", None);
-                    tell(&qt, &shared, problem.clone());
-                    let _ = qt.queue(move |mut sioul| sioul.as_mut().setting_written(QString::from(&key), QString::from(&problem)));
-                }
-            })
-        };
-        shared.settings_writer.ask(crate::settingswriter::Order { key, shown, value, raw, access }, work);
+        shared.settings_writer.ask(crate::settingswriter::Order { key, shown, value, raw, access }, setting_work(&qt, &shared));
         QString::default()
     }
 
@@ -12969,15 +12993,21 @@ mod tests {
         assert!(delete.find("let display").unwrap() < delete.find("delete_folder_with_all(").unwrap(), "its name read before the list goes without it (M5)");
     }
 
+    /// The ties « Lier à… » held on a form go to what its save names, never to a form refused
+    /// (review 9 R9-11; its own test since review 10 R10-11).
+    #[test]
+    fn a_form_refused_ties_nothing() {
+        assert_eq!(saved_id("p1", r#"{"id":"p1"}"#), Some("p1".into()));
+        assert_eq!(saved_id("", r#"{"id":"new"}"#), Some("new".into()));
+        assert_eq!(saved_id("p1", r#"{"id":"p1","error":""}"#), Some("p1".into()), "an empty error is none");
+        assert_eq!(saved_id("p1", r#"{"error":"Disk full."}"#), None, "a form refused ties nothing (review 9 R9-11)");
+    }
+
     /// A setting changed from the window is written by the settings' writer (io-threads #5, the
     /// queue's step 9): `change_setting` writes nothing itself, every write goes through
     /// `write_setting` on the writer's thread, and closing waits for the writer first.
     #[test]
     fn the_window_never_writes_a_setting_itself() {
-        assert_eq!(saved_id("p1", r#"{"id":"p1"}"#), Some("p1".into()));
-        assert_eq!(saved_id("", r#"{"id":"new"}"#), Some("new".into()));
-        assert_eq!(saved_id("p1", r#"{"id":"p1","error":""}"#), Some("p1".into()), "an empty error is none");
-        assert_eq!(saved_id("p1", r#"{"error":"Disk full."}"#), None, "a form refused ties nothing (review 9 R9-11)");
         let source = include_str!("backend.rs");
         let change = source.split("fn change_setting(mut self: Pin<&mut Self>").nth(1).unwrap().split("\n    fn forced_theme(").next().unwrap();
         for writer in ["settings::change(", "rename_category(", "save_api_key(", "change_folder(", "check_notes_folder(", "notes_in_documents("] {
@@ -12987,7 +13017,13 @@ mod tests {
         let written = source.split("\nfn write_setting(").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(written.contains("sioul_core::settings::change(") && written.contains("setting_written("), "written there, the window told");
         let flush = source.split("fn flush(self: Pin<&mut Self>) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
-        assert!(flush.contains("settings_writer") && flush.find("settings_writer").unwrap() < flush.find("taskwrites::wait_idle").unwrap(), "closing waits for the settings first");
+        assert!(flush.contains("settle_settings(") && flush.find("settle_settings(").unwrap() < flush.find("taskwrites::wait_idle").unwrap(), "closing waits for the settings first");
+        // What is still waiting then, or when a phone puts Sioul away, kept for the next start (review 10 R10-5).
+        let settle = source.split("\nfn settle_settings(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(settle.contains("keep_waiting("), "kept on disk");
+        let away = source.split("    fn going_away(mut self: Pin<&mut Self>) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(away.contains("settle_settings(") && away.find("settle_settings(").unwrap() < away.find("share::closing(").unwrap(), "put away: the settings before the sharing's lock");
+        assert!(source.contains("settingswriter::take_kept(&settings_kept_path())"), "asked again at the start");
     }
 
     /// The drafts' saves, files attached or taken off, a draft closed and what

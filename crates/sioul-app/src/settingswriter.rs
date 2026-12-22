@@ -17,8 +17,12 @@
 //! first add was lost). A change that does something besides its value (a
 //! rename, a move, a decision) is never merged either. Nothing waits for a pause:
 //! a change is written as soon as the one before it is, and Sioul closing
-//! waits for the queue (`flush`), so a change is lost only if Sioul is killed
-//! within those milliseconds.
+//! waits for the queue (`flush`). What still waits past that wait (the
+//! configuration's lock held by another program, a slow rename ahead), or
+//! when a phone's Sioul is put away (`going_away`: Android may end it), is
+//! kept on disk (`keep_waiting`) and asked again at the next start
+//! (`take_kept`); the file goes once the queue is empty (review 10 R10-5).
+//! The AI's key is never kept there (a secret, never written down).
 
 use sioul_core::config::SettingValue;
 use std::collections::VecDeque;
@@ -27,7 +31,7 @@ use std::time::{Duration, Instant};
 
 /// One change asked: its key, the value its row showed (a list's change is set
 /// over the files from it), the new value, and that value as the window sent it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Order {
     pub key: String,
     pub shown: Option<SettingValue>,
@@ -35,6 +39,7 @@ pub(crate) struct Order {
     pub raw: String,
     /// Whether Android's access to files was given when it was asked (the notes in Documents):
     /// carried by the order, never the one read at the first ask of the writer's run (review 10 R10-6).
+    #[serde(default)]
     pub access: bool,
 }
 
@@ -58,6 +63,10 @@ struct Line {
     running: bool,
     /// It writes an order now.
     writing: bool,
+    /// The order written now, kept with the waiting ones when they go to disk.
+    current: Option<Order>,
+    /// Where what waits was kept (`keep_waiting`): removed once none waits.
+    kept: Option<std::path::PathBuf>,
 }
 
 /// Whether two changes of `key` still waiting may be one: a plain value, the
@@ -109,11 +118,48 @@ impl Writer {
         true
     }
 
+    /// What still waits (the order being written first) kept on disk at `path`,
+    /// written whole (Sioul about to end, or put away on a phone): asked again
+    /// at the next start (`take_kept`) unless the queue empties meanwhile, which
+    /// removes the file. Never the AI's key. Returns how many were kept.
+    pub(crate) fn keep_waiting(&self, path: &std::path::Path) -> usize {
+        let orders: Vec<Order> = {
+            let mut line = self.0.line.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let orders: Vec<Order> = line.current.iter().chain(line.waiting.iter()).filter(|o| o.key != "ai_key").cloned().collect();
+            if !orders.is_empty() {
+                line.kept = Some(path.to_path_buf());
+            }
+            orders
+        };
+        if orders.is_empty() {
+            return 0;
+        }
+        if let Some(parent) = path.parent() {
+            let _ = crate::files::create_dir_all(parent);
+        }
+        let temporary = path.with_file_name(format!(".settings-waiting.{}.tmp", std::process::id()));
+        if let Err(e) = crate::files::write_whole(path, &temporary, crate::backend::json(&orders)) {
+            eprintln!("sioul: settings still waiting could not be kept on disk ({e})");
+        }
+        orders.len()
+    }
+
     /// The changes still waiting, by key (a row may show what it asked).
     #[cfg(test)]
     fn waiting(&self) -> Vec<Order> {
         self.0.line.lock().map(|line| line.waiting.iter().cloned().collect()).unwrap_or_default()
     }
+}
+
+/// What the last run kept on disk at `path` (`keep_waiting`), taken: read,
+/// then the file removed; asked again at this start, in their order.
+pub(crate) fn take_kept(path: &std::path::Path) -> Vec<Order> {
+    let Ok(text) = crate::files::read_to_string(path) else { return Vec::new() };
+    let _ = crate::files::remove_file(path);
+    serde_json::from_str(&text).unwrap_or_else(|e| {
+        eprintln!("sioul: the settings the last run left waiting do not read ({e})");
+        Vec::new()
+    })
 }
 
 /// The writer's thread ended, normally or not: marked ended, so that the next
@@ -126,6 +172,7 @@ impl Drop for Ended<'_> {
         let mut line = self.0.line.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         line.running = false;
         line.writing = false;
+        line.current = None;
         drop(line);
         self.0.turned.notify_all();
     }
@@ -139,13 +186,24 @@ fn run(inner: &Inner, work: &Work) {
     loop {
         let order = {
             let mut line = inner.line.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            let Some(order) = line.waiting.pop_front() else { return };
+            let Some(order) = line.waiting.pop_front() else {
+                // Nothing waits: what was kept on disk for the next start is written now.
+                if let Some(kept) = line.kept.take() {
+                    let _ = crate::files::remove_file(kept);
+                }
+                return;
+            };
             line.writing = true;
+            line.current = Some(order.clone());
             order
         };
         // Written outside the lock: a change asked meanwhile is queued at once.
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(order)));
-        inner.line.lock().unwrap_or_else(std::sync::PoisonError::into_inner).writing = false;
+        {
+            let mut line = inner.line.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            line.writing = false;
+            line.current = None;
+        }
         inner.turned.notify_all();
     }
 }
@@ -247,5 +305,41 @@ mod tests {
         writer.ask(order("later", true), work);
         assert!(writer.flush(Duration::from_secs(30)), "a new run after it");
         assert_eq!(*written.lock().unwrap(), ["after", "later"]);
+    }
+
+    /// Settings still waiting when Sioul ends, or is put away on a phone, are kept on disk, the
+    /// one being written first, never the AI's key, and taken back at the next start; the file
+    /// goes once the queue empties (review 10 R10-5).
+    #[test]
+    fn what_waits_at_the_end_is_kept_for_the_next_start() {
+        sioul_core::config::stand_ins_only();
+        let dir = std::env::temp_dir().join(format!("sioul-settings-kept-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("settings-waiting.json");
+        let writer = Writer::default();
+        let gate = Arc::new(Mutex::new(()));
+        let held = gate.lock().unwrap();
+        let g = Arc::clone(&gate);
+        let work: Work = Arc::new(move |_: Order| drop(g.lock().unwrap()));
+        writer.ask(order("first", true), Arc::clone(&work));
+        taken(&writer);
+        writer.ask(Order { access: true, ..order("second", false) }, Arc::clone(&work));
+        writer.ask(Order { value: SettingValue::Text("sk-secret".into()), ..order("ai_key", true) }, Arc::clone(&work));
+        assert!(!writer.flush(Duration::from_millis(20)), "held: not written in time");
+        assert_eq!(writer.keep_waiting(&path), 2);
+        let kept = take_kept(&path);
+        assert_eq!(kept.iter().map(|o| o.key.as_str()).collect::<Vec<_>>(), ["first", "second"], "the one being written first, never the key");
+        assert!(kept[1].access);
+        assert!(!path.exists(), "taken");
+        assert_eq!(writer.keep_waiting(&path), 2);
+        assert!(path.exists());
+        drop(held);
+        assert!(writer.flush(Duration::from_secs(30)));
+        let end = Instant::now() + Duration::from_secs(30);
+        while path.exists() && Instant::now() < end {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(!path.exists(), "the queue emptied: nothing to ask again");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
