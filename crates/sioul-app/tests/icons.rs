@@ -96,7 +96,20 @@ fn main() {
     if !symbols_first(&families) || families.iter().filter(|f| *f == "Noto Emoji").count() != 1 {
         wrong.push(format!("emoji in black and white: the fonts asked for what the text's font lacks are {families:?}, not Sioul Symbols then Noto Emoji (cpp/warmup.cpp, fonts/NotoEmoji-Regular.ttf)"));
     }
+    // Read by Qt once, at the first text laid out (`emoji_font` lays one out): taken out of the
+    // environment, as the window does so that the programs it starts do not inherit it
+    // (review 5, R5-5), black and white holds all the same.
+    sioul_app::forget_own_environment(&["QT_DISABLE_EMOJI_SEGMENTER"]);
+    if std::env::var_os("QT_DISABLE_EMOJI_SEGMENTER").is_some() {
+        wrong.push("QT_DISABLE_EMOJI_SEGMENTER still in the environment of the programs Sioul starts (lib.rs `forget_own_environment`)".into());
+    }
     for text in ["Invitation 🎉 pour samedi", "😀 ❤️ 🇫🇷 1️⃣ 👨‍👩‍👧 👍🏽"] {
+        // Something drawn at all, else a saturation of 0 says nothing (review 5, R5-7).
+        let ink = sioul_app::text_ink(text);
+        if ink <= 0 {
+            wrong.push(format!("emoji in black and white: \"{text}\" drew nothing ({ink} pixels not white): no font drew it, and its saturation tests nothing"));
+            continue;
+        }
         let saturation = sioul_app::text_saturation(text);
         if saturation != 0 {
             wrong.push(format!("emoji in black and white: \"{text}\" is drawn with a pixel in colour (saturation {saturation} of 255); the system's colour emoji font still draws it (cpp/warmup.cpp, lib.rs `emoji_before_application`)"));

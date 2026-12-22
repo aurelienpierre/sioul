@@ -20,6 +20,7 @@
 #include <QPainter>
 #include <QString>
 #include <QStringList>
+#include <QTextLayout>
 
 #include <cstring>
 #include <thread>
@@ -66,6 +67,15 @@ extern "C" int sioul_emoji_font(bool mono, char *families, int size)
         fallbacks.append(bundled);
     }
     QFontDatabase::setApplicationFallbackFontFamilies(QChar::Script_Common, fallbacks);
+    // One text laid out now: Qt reads QT_DISABLE_EMOJI_SEGMENTER once, at the first text it
+    // lays out (checked against Qt 6.11.2, review 5, R5-5), so that lib.rs may take it out
+    // of the environment of the programs Sioul starts once this returns.
+    {
+        QTextLayout once(QStringLiteral("a"));
+        once.beginLayout();
+        once.createLine();
+        once.endLayout();
+    }
     const QByteArray said = QFontDatabase::applicationFallbackFontFamilies(QChar::Script_Common).join(QLatin1Char('\n')).toUtf8();
     if (families == nullptr || size <= 0)
         return int(said.size());
@@ -78,7 +88,7 @@ extern "C" int sioul_emoji_font(bool mono, char *families, int size)
 // For the test of the bundled fonts (tests/icons.rs): `text` (UTF-8) drawn
 // black on white at 48 pixels, as the window draws text, and the strongest
 // saturation of its pixels (HSV, 0 to 255): 0 when nothing of it is in colour.
-extern "C" int sioul_text_saturation(const char *text)
+static QImage sioul_text_drawn(const char *text)
 {
     QImage image(1200, 120, QImage::Format_ARGB32);
     image.fill(Qt::white);
@@ -92,6 +102,12 @@ extern "C" int sioul_text_saturation(const char *text)
         painter.setPen(Qt::black);
         painter.drawText(image.rect(), Qt::AlignLeft | Qt::AlignVCenter, QString::fromUtf8(text));
     }
+    return image;
+}
+
+extern "C" int sioul_text_saturation(const char *text)
+{
+    const QImage image = sioul_text_drawn(text);
     int most = 0;
     for (int y = 0; y < image.height(); ++y) {
         const QRgb *line = reinterpret_cast<const QRgb *>(image.constScanLine(y));
@@ -99,4 +115,19 @@ extern "C" int sioul_text_saturation(const char *text)
             most = qMax(most, QColor::fromRgb(line[x]).hsvSaturation());
     }
     return most;
+}
+
+// For the same test: how many pixels of `text`, drawn as above, are not the white
+// they were drawn on: 0 when nothing was drawn at all (no font, blanks), which
+// would make a saturation of 0 mean nothing (review 5, R5-7).
+extern "C" int sioul_text_ink(const char *text)
+{
+    const QImage image = sioul_text_drawn(text);
+    int ink = 0;
+    for (int y = 0; y < image.height(); ++y) {
+        const QRgb *line = reinterpret_cast<const QRgb *>(image.constScanLine(y));
+        for (int x = 0; x < image.width(); ++x)
+            ink += (line[x] & 0xffffff) != 0xffffff ? 1 : 0;
+    }
+    return ink;
 }

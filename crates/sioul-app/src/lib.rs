@@ -338,6 +338,8 @@ unsafe extern "C" {
     /// For the fonts' test: a text drawn black on white, the strongest
     /// saturation of its pixels (cpp/warmup.cpp).
     fn sioul_text_saturation(text: *const std::ffi::c_char) -> i32;
+    /// For the fonts' test: the same text drawn, how many of its pixels are not white.
+    fn sioul_text_ink(text: *const std::ffi::c_char) -> i32;
     /// Whether the window's C++ was compiled with its text read as UTF-8
     /// (cpp/sourcetext.cpp): qmlcachegen's C++, which carries the QML's
     /// strings, is compiled beside it with the same options.
@@ -780,6 +782,11 @@ pub fn run() -> i32 {
     // Emoji as Settings ▸ Display says, from the window's first text: in black and white, Qt is
     // told before its application is made (cpp/warmup.cpp).
     let mono_emoji = backend::load_config().reading.emoji() == "mono";
+    // The variables set here for Qt alone, taken out once Qt has read them (`forget_own_environment`).
+    let mut own_variables: Vec<&'static str> = Vec::new();
+    if mono_emoji && std::env::var_os(EMOJI_VARIABLE).is_none() {
+        own_variables.push(EMOJI_VARIABLE);
+    }
     emoji_before_application(mono_emoji);
     if !addresses.is_empty() {
         outside::hand(&addresses);
@@ -792,7 +799,9 @@ pub fn run() -> i32 {
     // "+android/", "+Material/"). Sioul has none, and on a phone the looking
     // took a fifth of the start. Qt's own dialogs, drawn where the system has
     // none, keep their plain look.
-    // SAFETY: no other thread reads the environment yet.
+    // SAFETY: on the main thread. Some threads run by now (the outside listener, the crash
+    // handlers, the zone keeper): Rust's own readers take std's lock, so the one risk is a
+    // C `getenv` on one of them at this very moment (review 5, R5-6).
     unsafe { std::env::set_var("QT_NO_BUILTIN_SELECTORS", "1") };
     // Qt makes the tip shown on hover from "import QtQuick.Controls", in the
     // system's style: KDE's Breeze and its Kirigami loaded at the first tip,
@@ -801,6 +810,7 @@ pub fn run() -> i32 {
     if std::env::var_os("QT_QUICK_CONTROLS_STYLE").is_none() {
         // SAFETY: as above.
         unsafe { std::env::set_var("QT_QUICK_CONTROLS_STYLE", "Basic") };
+        own_variables.push("QT_QUICK_CONTROLS_STYLE");
     }
     // Where the system puts a window's buttons, read meanwhile for Sioul's own
     // title bar (desktop.rs); after the environment is set, which it reads.
@@ -825,6 +835,8 @@ pub fn run() -> i32 {
     // Before the warm-up's thread reads the fonts, and before the window's first text: the
     // emoji's font comes after Sioul Symbols whatever the order (cpp/warmup.cpp).
     emoji_font(mono_emoji);
+    // Read by Qt now (a text laid out): out of the environment of what Sioul starts.
+    forget_own_environment(&own_variables.iter().copied().filter(|v| *v == EMOJI_VARIABLE).collect::<Vec<_>>());
     warm_up();
     timing("the application made");
     // Lets the desktop match the window with its desktop file, com.aurelienpierre.Sioul.desktop
@@ -865,6 +877,9 @@ pub fn run() -> i32 {
         sioul_android_lean_window()
     };
     timing("the window loaded");
+    // The controls' style read as the window's first file imported them: out of the
+    // environment of what Sioul starts too.
+    forget_own_environment(&own_variables);
     crash::step("running");
     // A session begins: your other devices learn this one is working (docs/database.md,
     // "Devices"). Off the window's thread: the keyring may take a moment the first time.
@@ -975,8 +990,35 @@ pub fn warm_up() {
 #[doc(hidden)]
 pub fn emoji_before_application(mono: bool) {
     if mono {
-        // SAFETY: called before the application and the window's threads exist: nothing reads the environment yet.
-        unsafe { std::env::set_var("QT_DISABLE_EMOJI_SEGMENTER", "1") };
+        // SAFETY: before Qt's application, on the main thread. Some threads run by now (the
+        // outside listener, the crash handlers, the zone keeper, perhaps the phone store's):
+        // Rust's own readers take std's lock, so the one risk is a C `getenv` on one of them
+        // at this very moment, as for QT_NO_BUILTIN_SELECTORS in `run` (review 5, R5-6).
+        unsafe { std::env::set_var(EMOJI_VARIABLE, "1") };
+    }
+}
+
+/// The variable that asks Qt not to look for emoji sequences (`emoji_before_application`).
+const EMOJI_VARIABLE: &str = "QT_DISABLE_EMOJI_SEGMENTER";
+
+/// The variables Sioul set for Qt alone, taken out of its environment once Qt
+/// has read them, so that the programs it starts (xdg-open and the viewer it
+/// opens, a browser, a helper) do not inherit them: a Qt program started with
+/// QT_DISABLE_EMOJI_SEGMENTER draws flags as two letters and families as
+/// separate people; with QT_QUICK_CONTROLS_STYLE, Basic's look (review 5,
+/// R5-5). Qt reads the first once, at the first text laid out (`emoji_font`
+/// lays one out), the second once, as the window's first file imports its
+/// controls: checked against Qt 6.11.2, where a text laid out and a control
+/// made after the removal kept what was read. QT_NO_BUILTIN_SELECTORS stays:
+/// Qt reads it again for each new set of file selectors, so the window's later
+/// files would look for variants again. A variable you set yourself is never
+/// in the list.
+#[doc(hidden)]
+pub fn forget_own_environment(names: &[&str]) {
+    for name in names {
+        // SAFETY: on the main thread; as in `emoji_before_application`, the one risk is a C
+        // `getenv` on another thread at this very moment.
+        unsafe { std::env::remove_var(name) };
     }
 }
 
@@ -1005,6 +1047,15 @@ pub fn text_saturation(text: &str) -> i32 {
     let Ok(text) = std::ffi::CString::new(text) else { return -1 };
     // SAFETY: a C string that lives through the call; the C++ side reads it only.
     unsafe { sioul_text_saturation(text.as_ptr()) }
+}
+
+/// For the same test: how many pixels of `text`, drawn as `text_saturation`
+/// draws it, are not white (0: nothing drawn, and a saturation of 0 means nothing).
+#[doc(hidden)]
+pub fn text_ink(text: &str) -> i32 {
+    let Ok(text) = std::ffi::CString::new(text) else { return -1 };
+    // SAFETY: a C string that lives through the call; the C++ side reads it only.
+    unsafe { sioul_text_ink(text.as_ptr()) }
 }
 
 /// For the test of the bundled icons: the icon theme in use, as Qt names it
