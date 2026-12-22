@@ -54,8 +54,13 @@ Item {
         objectName: "topicFilter"
         anchors.fill: parent
         theme: filter.theme
+        // At rest its name, « Catégorie », with the filters' one icon (FilterIcons.js); set, the
+        // category chosen in the selected look (the views' one head, 22 December 2026: « Tous les
+        // thèmes » made Courriels' head fold in a 1600-point window).
+        iconName: "tag"
+        chosen: filter.chosenTopic !== null
         // Your own words: plain text all the same.
-        text: filter.chosenTopic ? filter.theme.plain(filter.chosenTopic.name) : filter.sioul.text("topic-filter-all")
+        text: filter.chosenTopic ? filter.theme.plain(filter.chosenTopic.name) : filter.sioul.text("view-filter-category")
         Accessible.name: filter.chosenTopic ? filter.sioul.textWith("topic-filter-name", "topic", filter.chosenTopic.name) : filter.sioul.text("topic-filter-all")
         onClicked: {
             if (list.opened)

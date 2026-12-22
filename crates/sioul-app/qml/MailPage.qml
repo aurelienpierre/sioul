@@ -1595,35 +1595,19 @@ Item {
                     theme: page.theme
                     view: "mail"
                 }
-                sort: [
-                    SortDrop {
-                        objectName: "mailSort"
-                        sioul: page.sioul
-                        theme: page.theme
-                        offersReverse: false
-                        options: [{ id: "date", text: page.sioul.text("view-sort-date") }].concat(page.boxListed ? [{ id: "topic", text: page.sioul.text("view-sort-category") }] : [])
-                        chosen: page.byTopic && page.boxListed && !page.threadsOn ? "topic" : "date"
-                        onPicked: id => page.chooseOrder(id)
-                    },
-                    // « Par conversation »: how the list shows its messages, beside the order.
-                    Button {
-                        objectName: "mailThreads"
-                        checkable: true
-                        checked: page.threadsOn
-                        icon.name: "view-list-tree"
-                        icon.color: page.theme.text
-                        display: AbstractButton.IconOnly
-                        text: page.sioul.text("set-mail-threads")
-                        Accessible.name: text
-                        ToolTip.visible: hovered
-                        ToolTip.delay: 300
-                        ToolTip.text: page.theme.plain(page.sioul.text("set-mail-threads"))
-                        onToggled: {
-                            page.chooseThreads(checked)
-                            checked = Qt.binding(() => page.threadsOn)
-                        }
-                    }
-                ]
+                // The order, and « Par conversation » ticked in its list (the views' one head: never a
+                // button of its own, which made the line fold in a 1600-point window).
+                sort: SortDrop {
+                    objectName: "mailSort"
+                    sioul: page.sioul
+                    theme: page.theme
+                    offersReverse: false
+                    options: [{ id: "date", text: page.sioul.text("view-sort-date") }].concat(page.boxListed ? [{ id: "topic", text: page.sioul.text("view-sort-category") }] : [])
+                    chosen: page.byTopic && page.boxListed && !page.threadsOn ? "topic" : "date"
+                    extras: [{ id: "threads", text: page.sioul.text("set-mail-threads"), checked: page.threadsOn }]
+                    onPicked: id => page.chooseOrder(id)
+                    onExtraToggled: (id, on) => page.chooseThreads(on)
+                }
                 selectionActs: [
                     Button {
                         text: page.sioul.text("ui-mark-read")

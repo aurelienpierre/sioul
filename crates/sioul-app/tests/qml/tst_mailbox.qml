@@ -198,8 +198,12 @@ Item {
             mock.asks = mock.asks.concat([kind + " " + json])
             return ""
         }
+        property var fr: null
+        // Mail's categories (`topics::view`): none unless a test gives some.
+        property string topicsText: "[]"
+        function topics() { return mock.topicsText }
         function text(key) {
-            return key
+            return mock.fr && mock.fr[key] ? mock.fr[key] : key
         }
         function textWith(key, name, value) {
             return key + ":" + value
@@ -662,23 +666,24 @@ Item {
             const page = made()
             const head = find(page, "mailHead")
             const sort = find(head, "mailSort")
-            // Orders alone in the sort; « Par conversation » a switch of its own beside it.
+            // Orders in the sort; « Par conversation » ticked in its list, under a filet, never a
+            // button of its own on the line (22 December 2026).
             compare(sort.options.map(o => o.id), ["date", "topic"])
+            compare(sort.extras.map(o => o.id), ["threads"])
+            verify(find(head, "mailThreads") === null)
             sort.picked("topic")
             verify(lastAsk().by_topic === true && !lastAsk().threads, JSON.stringify(lastAsk()))
             compare(mock.display.mail.sort, "topic")
             compare(sort.chosen, "topic")
-            const threads = find(head, "mailThreads")
-            verify(threads !== null && threads.visible && !threads.checked)
-            threads.toggle()
-            threads.toggled()
+            verify(!sort.extras[0].checked)
+            sort.extraToggled("threads", true)
             compare(mock.threadsSwitched[mock.threadsSwitched.length - 1], "mailbox:true")
             verify(lastAsk().threads === true && lastAsk().by_topic === false)
-            verify(threads.checked)
+            verify(sort.extras[0].checked)
             compare(sort.chosen, "date", "a conversation is never under a category")
             sort.picked("topic")
             compare(mock.threadsSwitched[mock.threadsSwitched.length - 1], "mailbox:false", "by category lets conversations go")
-            verify(!threads.checked)
+            verify(!sort.extras[0].checked)
             sort.picked("date")
             verify(!lastAsk().threads && !lastAsk().by_topic)
             // A selection: the bar in the tools' place, the list not moved.
@@ -733,11 +738,9 @@ Item {
             compare(keys(), before, "the same set in another order")
             compare(head.height, height, "the line's height kept")
             compare(sort.width, width, "the sort's width kept")
-            const threads = find(head, "mailThreads")
-            threads.toggle()
-            threads.toggled()
+            sort.extraToggled("threads", true)
             compare(head.height, height)
-            fuzzyCompare(threads.height, sort.height, 1, "the switch at the line's one height")
+            compare(sort.width, width, "« Par conversation » shown, the sort's width kept")
             sort.picked("date")
             compare(keys(), before)
         }
@@ -1441,6 +1444,51 @@ Item {
             tryVerify(() => !drop.opened && !page.reading)
             compare(page.account, "work")
             tryVerify(() => tree.visible && tree.mapToItem(page, 0, 0).x < 40, 2000, "back in its column")
+        }
+
+        // Courriels' head stays open in a 1600-point window with the rail's names (mockup 16; 22
+        // December 2026: it folded to « Filtres », needing 1120 points and more with « Catégorie »):
+        // in French, a category kept, every filter on the line; each drop-down as wide as its
+        // words (the mockup's 97 to 135 points), « Catégorie » saying its name at rest, « Par
+        // conversation » in the sort's list.
+        function test_the_head_stays_open_in_a_1600_point_window() {
+            const file = new XMLHttpRequest()
+            file.open("GET", Qt.resolvedUrl("../../../sioul-core/locales/fr/sioul.ftl"), false)
+            file.send()
+            const words = {}
+            for (const line of file.responseText.split("\n")) {
+                const said = /^([a-z][a-z0-9-]*) = (.+)$/.exec(line)
+                if (said)
+                    words[said[1]] = said[2]
+            }
+            mock.fr = words
+            mock.topicsText = JSON.stringify([{ id: "bills", name: "Factures" }, { id: "school", name: "École" }])
+            // At rest: every domain ticked, every address on, « Tout montrer » not offered.
+            mock.ticked = "work+admin+leisure"
+            try {
+                const page = made()
+                // 1600 less the rail's 216 points.
+                page.width = 1384
+                wait(100)
+                const head = find(page, "mailHead")
+                tryVerify(() => head.naturalWidth > 0)
+                const widths = {}
+                for (const name of ["mailView", "mailboxAreas", "topicFilter", "mailAddresses", "mailMore", "mailSort"]) {
+                    const one = find(head, name)
+                    verify(one !== null && one.visible, name + " on the line")
+                    widths[name] = Math.round(one.implicitWidth)
+                }
+                compare(head.filtersSet, 0, "at rest")
+                verify(!head.folded, "open: needs " + head.naturalWidth + " (the search giving 80) in " + find(head, "viewHeadToolsLine").width + ": " + JSON.stringify(widths))
+                compare(find(find(head, "topicFilter"), "dropDownText").text, "Catégorie", "its name at rest")
+                for (const name of ["mailView", "mailboxAreas", "topicFilter", "mailAddresses"])
+                    verify(widths[name] <= 135, name + " as wide as its words: " + widths[name])
+                verify(widths.mailSort <= 140, "the sort: " + widths.mailSort)
+                verify(find(head, "mailThreads") === null, "« Par conversation » in the sort's list")
+            } finally {
+                mock.fr = null
+                mock.topicsText = "[]"
+            }
         }
 
         // On a phone the folders are a sheet the window's bar opens (gui-redesign mockup 18):

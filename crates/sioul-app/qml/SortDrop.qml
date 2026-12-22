@@ -37,6 +37,12 @@ Item {
         return found ? String(found.text) : ""
     }
 
+    // How the list shows its rows beside the order, ticked in the same list under a filet
+    // ([{id, text, checked}]: Courriels' « Par conversation »), never a button of their own on
+    // the head's line; the button keeps saying the order, at its one width.
+    property var extras: []
+    signal extraToggled(string id, bool on)
+
     implicitWidth: button.implicitWidth
     implicitHeight: button.implicitHeight
 
@@ -126,6 +132,30 @@ Item {
                     onClicked: {
                         sort.picked(one.modelData.id)
                         list.close()
+                    }
+                }
+            }
+            Rectangle {
+                visible: sort.extras.length > 0
+                Layout.fillWidth: true
+                Layout.preferredHeight: 1
+                color: sort.theme.line
+            }
+            Repeater {
+                model: sort.extras
+
+                delegate: CheckBox {
+                    id: extra
+
+                    required property var modelData
+
+                    objectName: "sort:" + extra.modelData.id
+                    Layout.fillWidth: true
+                    text: sort.theme.plain(String(extra.modelData.text))
+                    checked: extra.modelData.checked === true
+                    onToggled: {
+                        sort.extraToggled(extra.modelData.id, extra.checked)
+                        extra.checked = Qt.binding(() => extra.modelData.checked === true)
                     }
                 }
             }

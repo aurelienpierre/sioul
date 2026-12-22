@@ -229,7 +229,9 @@ Item {
         function test_the_filter_picks_a_topic() {
             const filter = createTemporaryObject(filterComponent, root)
             const button = named(filter, "topicFilter")
-            verify(button.text.indexOf("Tous les thèmes") === 0)
+            // At rest its name, the filters' tag icon, not set (the views' one head, 22 December 2026).
+            compare(button.text, mock.text("view-filter-category"))
+            verify(button.iconName === "tag" && !button.chosen)
             const picked = createTemporaryObject(spyComponent, root, { target: filter, signalName: "picked" })
             filter.unfold()
             const tax = named(filter, "topicFilter:tax")
@@ -238,7 +240,7 @@ Item {
             compare(picked.count, 1)
             compare(picked.signalArguments[0][0], "tax")
             filter.chosen = "tax"
-            verify(button.text.indexOf("Impôts") === 0)
+            verify(button.text.indexOf("Impôts") === 0 && button.chosen, "the category chosen, in the selected look")
             inside(button)
         }
 
