@@ -72,6 +72,9 @@ CardFrame {
     // (`making` is the frame's own: CardFrame.qml.)
     property string typedTitle: ""
     property var heldOrders: []
+    // Orders given once the make was asked, while the event is on its way: sent as the made
+    // event's own changes (review 9 R9-9), held again if it is not made.
+    property var lateOrders: []
     property var heldTies: []
     property string makingToken: ""
     property int makingOpened: -1
@@ -196,6 +199,10 @@ CardFrame {
     function hold(order, shown) {
         if (shown)
             card.event = Object.assign({}, card.event, shown)
+        if (card.makingToken !== "" && card.makingToken !== "form") {
+            card.lateOrders = card.lateOrders.concat([order])
+            return
+        }
         const into = fields => card.form = Object.assign({}, card.form, { edit: Object.assign({}, card.form.edit, fields) })
         switch (order.field) {
         case "edit":
@@ -245,6 +252,7 @@ CardFrame {
         card.makeAsked = false
         card.typedTitle = asked && asked.title ? asked.title : ""
         card.heldOrders = []
+        card.lateOrders = []
         card.heldTies = asked && asked.tie ? [{ uri: asked.tie, title: "", kind: "" }] : []
         card.makingToken = ""
         card.makingOpened = -1
@@ -369,16 +377,27 @@ CardFrame {
         if (token === "" || token !== card.makingToken)
             return
         card.makingToken = ""
+        const late = card.lateOrders
+        card.lateOrders = []
         if (key === "") {
             card.said(problem)
             if (card.makingOpened !== card.host.opened)
                 card.making = false
+            else
+                // Kept for the next Enter, as if given before it.
+                for (const order of late)
+                    card.hold(order)
             return
         }
         const stays = card.makingOpened === card.host.opened && card.host.ref !== null && card.host.ref.card === "event" && card.host.ref.making === true
         card.making = false
         card.heldOrders = []
         card.heldTies = []
+        // What was changed on the card while it was being made: the made event's own changes.
+        for (const order of late) {
+            card.waits = Object.assign({}, card.waits, { [key]: (card.waits[key] || 0) + 1 })
+            card.sioul.changeEvent(key, JSON.stringify(order))
+        }
         if (stays)
             card.host.ref = Object.assign({}, card.host.ref, { srcKey: key, srcStart: 0, making: false, title: card.typedTitle })
     }

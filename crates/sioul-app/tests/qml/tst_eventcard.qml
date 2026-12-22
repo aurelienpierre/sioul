@@ -683,6 +683,25 @@ Item {
             compare(mock.changes.length, 0)
         }
 
+        // A pill touched after Enter, while the event is on its way: sent as the made event's own
+        // change, never dropped when the card reads the event (review 9 R9-9).
+        function test_a_change_while_it_is_made_goes_to_the_event_made() {
+            mock.madeEvents = []
+            mock.changes = []
+            const host = newCard({ day: "2096-10-01", hour: 10 })
+            const card = host.eventCard
+            const field = root.find(card, "cardTitleField")
+            field.text = "Vaccin"
+            field.accepted()
+            compare(mock.madeEvents.length, 1, "asked")
+            card.setCategory("Santé", 0)
+            compare(pill(card, "eventCategory").word, "Santé", "shown at once")
+            compare(mock.madeEvents[0].orders.length, 0, "not in the make already asked")
+            tryVerify(() => host.ref !== null && host.ref.srcKey === "made", 5000, "made")
+            tryVerify(() => mock.changes.some(c => c.key === "made" && c.field === "categories"), 2000, "sent to the event made")
+            compare(mock.changes.filter(c => c.field === "categories")[0].value, ["Santé"])
+        }
+
         // Times given whole (a drag over hours) are asked as they are; a time changed before the
         // title goes into its form, its pill read again.
         function test_a_drag_presets_its_hours() {
