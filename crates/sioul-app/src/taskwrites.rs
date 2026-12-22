@@ -660,24 +660,27 @@ pub(crate) fn resume(qt: &QtThread, shared: &Arc<Shared>) {
 
 fn resume_with(run: Run, tell: Tell) -> usize {
     let path = kept_path();
+    // What an earlier start set aside, read again first, whatever the main list (review 12
+    // R12-6: a clean last run leaves none, and the set-aside entries were then never read).
+    let retried = retry_unread(&unread_path());
     // Taken under the file's writer lock, and only while this run has written nothing (review-4
     // S5): once the live queue wrote its own list there, the file is this run's, never a
     // leftover to send a second time.
     let text = {
         let last = KEPT_NUMBER.lock().unwrap_or_else(|e| e.into_inner());
         if *last != 0 {
-            return 0;
+            None
+        } else if let Ok(text) = crate::files::read_to_string(&path) {
+            let _ = crate::files::remove_file(&path);
+            Some(text)
+        } else {
+            None
         }
-        let Ok(text) = crate::files::read_to_string(&path) else { return 0 };
-        let _ = crate::files::remove_file(&path);
-        drop(last);
-        text
     };
     // Entry by entry: one this Sioul cannot read (a kind of order a newer Sioul wrote) is set
     // aside in a file of its own, never with the others that do read (review 10 R10-7).
-    let mut kept = readable(&text, &unread_path());
-    // What an earlier start set aside, read again: what this Sioul reads now is sent too.
-    kept.extend(retry_unread(&unread_path()));
+    let mut kept = text.map(|text| readable(&text, &unread_path())).unwrap_or_default();
+    kept.extend(retried);
     if !kept.is_empty() {
         eprintln!("task writes: {} change(s) the last run did not write, sent now", kept.len());
     }
@@ -1212,6 +1215,24 @@ mod tests {
         assert!(sent.lock().unwrap().contains(&(uid.to_string(), save("again"))));
         kept_written();
         assert!(!crate::files::read_to_string(kept_path()).unwrap_or_default().contains("again"), "sent: no longer kept");
+        // A clean last run (no list left) with entries set aside by an earlier start: read again
+        // and sent all the same (review 12 R12-6).
+        let _ = crate::files::remove_file(kept_path());
+        set_aside_unread(&unread_path(), vec![serde_json::to_value(Kept { uid: uid.into(), order: save("set aside") }).unwrap()]);
+        *KEPT_NUMBER.lock().unwrap() = 0;
+        let sent_before = sent.lock().unwrap().len();
+        let recording_again: Run = {
+            let log = Arc::clone(&sent);
+            Arc::new(move |uid: &str, order: &Order| {
+                log.lock().unwrap().push((uid.to_string(), order.clone()));
+                Ok(String::new())
+            })
+        };
+        let (_, tell_again) = window();
+        assert_eq!(resume_with(recording_again, tell_again), 1, "the set-aside entry sent with no list left");
+        settled(uid);
+        assert!(sent.lock().unwrap()[sent_before..].contains(&(uid.to_string(), save("set aside"))));
+        kept_written();
         forget(uid);
     }
 
