@@ -44,7 +44,13 @@ QtObject {
         asked.arrived(answer)
     }
 
-    function again() {
+    // Asked again after a write the page waits on (PendingSettings.qml): its answer comes even
+    // when it did not change, so that a value asked is let go (review 12 R12-5).
+    function againSaid() {
+        asked.again(true)
+    }
+
+    function again(said) {
         if (typeof asked.sioul.ask !== "function") {
             if (asked.direct !== null)
                 asked.take(asked.direct(), asked.kind + " " + asked.args)
@@ -53,7 +59,7 @@ QtObject {
         if (asked.kind === "")
             return
         const key = asked.kind + " " + asked.args
-        const kept = asked.sioul.ask(asked.kind, asked.args)
+        const kept = said === true && typeof asked.sioul.askSaid === "function" ? asked.sioul.askSaid(asked.kind, asked.args) : asked.sioul.ask(asked.kind, asked.args)
         // Another question than the one shown (the sharing's folder A, then B, then A): its own
         // answer last made, at once, or nothing known; asked.rs says an answer again only when it
         // changed, so waiting would keep the other question's answer (review of 0.2.6).

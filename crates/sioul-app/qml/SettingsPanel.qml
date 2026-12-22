@@ -38,11 +38,12 @@ SafePopup {
 
     // The rows, made off the window's thread (Asked.qml, issue #4): the panel opens at
     // once, its rows when they come, a line saying they are being read meanwhile.
-    function reload() {
+    // `said`: asked after a write this panel waits on: the reading comes even unchanged.
+    function reload(said) {
         if (panel.view === "")
             panel.rows = []
         else
-            rowsAsked.again()
+            rowsAsked.again(said === true)
     }
     readonly property Asked rowsAsked: Asked {
         sioul: panel.sioul
@@ -50,7 +51,9 @@ SafePopup {
         direct: () => panel.sioul.settings(panel.view)
         onArrived: text => {
             panel.rows = JSON.parse(text)
-            panel.pendingSettings.arrived(panel.rows)
+            // A value written that this reading does not hold: one more reading, at once (R12-5).
+            if (panel.pendingSettings.arrived(panel.rows))
+                panel.reload(true)
             if (panel.wanted !== "")
                 panel.place()
         }
@@ -166,7 +169,7 @@ SafePopup {
             const focused = panel.contentItem ? panel.contentItem.Window.activeFocusItem : null
             if (focused && focused.cursorVisible === true)
                 return
-            panel.reload()
+            panel.reload(true)
         }
     }
 

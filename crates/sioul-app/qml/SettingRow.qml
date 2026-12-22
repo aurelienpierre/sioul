@@ -74,7 +74,7 @@ ColumnLayout {
         const now = field.setting.value
         for (const key of field.ownWritten) {
             const asked = field.ownPending[key]
-            const held = key === field.setting.key ? JSON.stringify(now) === JSON.stringify(asked) : Array.isArray(now) && now.indexOf(key.slice(field.setting.key.length + 1) + ":" + asked) >= 0
+            const held = key === field.setting.key ? field.same(now, asked) : Array.isArray(now) && now.indexOf(key.slice(field.setting.key.length + 1) + ":" + asked) >= 0
             if (!held && (seen[key] || 0) < 1) {
                 seen[key] = (seen[key] || 0) + 1
                 still.push(key)
@@ -93,8 +93,11 @@ ColumnLayout {
         target: field
 
         function onSave(key, asked, shown) {
-            // A host that writes at once gives the row what holds then (a refusal included).
-            if (!field.heldUntilWritten)
+            // A host that writes at once gives the row what holds then (a refusal included). A
+            // page with a `pending` of its own holds the value asked there, and lets it go after
+            // the reading it asks once written: a second hold here would outlive it, since a
+            // reading equal to the last one does not change the row's setting (review 12 R12-5).
+            if (!field.heldUntilWritten || field.pending !== null)
                 return
             field.ownPending = Object.assign({}, field.ownPending, { [key]: asked })
             field.ownCounts = Object.assign({}, field.ownCounts, { [key]: (field.ownCounts[key] || 0) + 1 })
@@ -148,9 +151,21 @@ ColumnLayout {
     // there are none (its panel then shows no frame for it, SettingsPanel.qml).
     readonly property bool blank: field.setting.kind === "leavespam" && !(leaveSpam.item !== null && leaveSpam.item.found.count > 0)
 
-    // Whether two values are the same, compared as JSON.
+    // Whether two values are the same, whatever the order of an object's keys (as
+    // PendingSettings.qml's `same`: a window or a time for you built here holds its keys in
+    // another order than the files' reading, and was never seen held: review 12 R12-5).
     function same(a, b) {
-        return JSON.stringify(a) === JSON.stringify(b)
+        if (a === b)
+            return true
+        if (a === null || b === null || a === undefined || b === undefined || typeof a !== "object" || typeof b !== "object")
+            return false
+        if (Array.isArray(a) !== Array.isArray(b))
+            return false
+        const ka = Object.keys(a)
+        const kb = Object.keys(b)
+        if (ka.length !== kb.length)
+            return false
+        return ka.every(k => Object.prototype.hasOwnProperty.call(b, k) && field.same(a[k], b[k]))
     }
 
     spacing: 3

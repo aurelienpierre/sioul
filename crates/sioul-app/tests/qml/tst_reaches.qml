@@ -114,9 +114,12 @@ Item {
                 return JSON.stringify({ problem: "", ask: "Starting from Quieter replaces one of your exceptions: Mail from your contacts: when you are awake." })
             return JSON.stringify({ problem: "" })
         }
+        // How many times the lists were read.
+        property int sendersRead: 0
         function settings(view) {
             if (view !== "senders")
                 return "[]"
+            mock.sendersRead += 1
             const row = (key, kind, label, value, choices, group) => ({ key: key, kind: kind, label: label, help: "", value: value, choices: choices, min: 0, max: 0, step: 1, unit: "", group: group })
             return JSON.stringify([
                 row("safe", "senders", "Safe", ["camille@example.org"], [], ""),
@@ -433,14 +436,15 @@ Item {
             mock.settingWritten("rules.other", "")
             wait(20)
             compare(shownRow().value.length, 2, "read again for another key: still as asked")
+            // The files hold another list than asked (this stand-in keeps none): the reading after
+            // the write keeps it for one more, maybe made before the write, which the lists ask at
+            // once (review 12 R12-5); that one lets it go, and the row shows the files' list.
+            const readBefore = mock.sendersRead
             mock.settingWritten("safe", "")
             wait(20)
-            // The files hold another list than asked (this stand-in keeps none): kept for one more
-            // reading, maybe made before the write; the next one lets it go.
-            verify(wide.listsPending.holds("safe"), "a reading that does not hold it keeps it once")
-            wide.readLists()
-            wait(20)
+            verify(mock.sendersRead - readBefore >= 2, "read after the write, then once more at once")
             verify(!wide.listsPending.holds("safe"), "written and read again twice: let go")
+            compare(shownRow().value.length, 1, "the files' list shown")
             wide.saveList("safe", [], ["camille@example.org"])
             compare(shownRow().value.length, 0)
             mock.settingWritten("safe", "safe: refused")

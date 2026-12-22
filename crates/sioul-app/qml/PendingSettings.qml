@@ -14,8 +14,13 @@
 //
 // A key written is let go when rows read after it hold the value asked
 // (review 11 R11-6: rows read before the write may still arrive after it), or
-// at the second reading after it (a list rebased over another device's
-// change holds more than was asked). A refusal while another change of the key
+// at the second reading after it, whatever that holds (a list rebased over
+// another device's change holds more than was asked; a value normalised or
+// refused in part holds something else). A reading that keeps a key for the
+// second one makes `arrived` return true: the host then asks that reading at
+// once (review 12 R12-5), said even when unchanged (Asked.qml `againSaid`),
+// never waiting for an unrelated one, so that the row shows what holds and its
+// next change is set over that. A refusal while another change of the key
 // is on its way keeps the later change shown (R11-7); the last refused, the
 // files' value shows again. A sub-key (an attention row's cell, "key.row") is
 // found in its row's list of cells (R11-8).
@@ -125,10 +130,12 @@ QtObject {
     // The page's rows read again: what was written is in them now, unless they were read before
     // its write. `rows`: the rows that came. `partial`: the page reads its rows in parts
     // (Accounts' shared rows, each address's own): a key not among these waits for its part;
-    // otherwise a key no row shows is let go.
+    // otherwise a key no row shows is let go. Returns whether a key was kept for a second
+    // reading: the host asks it at once (`againSaid`).
     function arrived(rows, partial) {
         if (pending.written.length === 0)
-            return
+            return false
+        let more = false
         const all = rows || []
         const still = []
         const values = Object.assign({}, pending.values)
@@ -144,6 +151,7 @@ QtObject {
             if (state === "other" && (seen[key] || 0) < 1) {
                 seen[key] = (seen[key] || 0) + 1
                 still.push(key)
+                more = true
                 continue
             }
             delete values[key]
@@ -154,5 +162,6 @@ QtObject {
         pending.counts = counted
         pending.seen = seen
         pending.written = still
+        return more
     }
 }

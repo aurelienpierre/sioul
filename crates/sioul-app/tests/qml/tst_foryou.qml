@@ -68,6 +68,9 @@ Item {
             sioul: mock
             theme: testTheme
             setting: root.setting
+            // In Settings, whose own pending values hold what was asked (PendingSettings.qml): the
+            // row keeps none of its own (review 12 R12-5), and shows the files' list here.
+            pending: ({})
             onSave: (key, value, shown) => root.saved = { key: key, value: value, shown: shown }
         }
     }

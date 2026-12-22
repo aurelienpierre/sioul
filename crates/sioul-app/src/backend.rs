@@ -4157,6 +4157,11 @@ pub mod qobject {
         /// "agenda-list" (the Agenda's « Liste », `thingsearch::agenda_list`).
         #[qinvokable]
         fn ask(self: &Sioul, kind: &QString, json: &QString) -> QString;
+        /// As `ask`, its answer said by `answered` even when unchanged: a page
+        /// that keeps a value asked until a reading made after its write comes
+        /// (PendingSettings.qml, review 12 R12-5) is always given that reading.
+        #[qinvokable]
+        fn ask_said(self: &Sioul, kind: &QString, json: &QString) -> QString;
     }
 
     #[auto_cxx_name]
@@ -12230,6 +12235,14 @@ impl qobject::Sioul {
     }
 
     fn ask(&self, kind: &QString, json: &QString) -> QString {
+        self.ask_as(kind, json, false)
+    }
+
+    fn ask_said(&self, kind: &QString, json: &QString) -> QString {
+        self.ask_as(kind, json, true)
+    }
+
+    fn ask_as(&self, kind: &QString, json: &QString, said: bool) -> QString {
         let (kind, json) = (kind.to_string(), json.to_string());
         let hours_kept = self.shared().hours.clone();
         let work: crate::asked::Work = match kind.as_str() {
@@ -12337,7 +12350,11 @@ impl qobject::Sioul {
             }
             _ => return QString::default(),
         };
-        QString::from(&crate::asked::ask(&self.qt_thread(), &kind, &json, work))
+        if said {
+            QString::from(&crate::asked::ask_said(&self.qt_thread(), &kind, &json, work))
+        } else {
+            QString::from(&crate::asked::ask(&self.qt_thread(), &kind, &json, work))
+        }
     }
 
     fn store_window_reads(&self) -> QString {

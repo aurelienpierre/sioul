@@ -94,8 +94,9 @@ Item {
     // and every task list; on Windows such reads held the window grey (issue #4).
     property var sharedRows: []
 
-    function readShared() {
-        sharedAsked.again()
+    // `said`: asked after a write this page waits on: the reading comes even unchanged.
+    function readShared(said) {
+        sharedAsked.again(said === true)
     }
     readonly property Asked sharedAsked: Asked {
         sioul: page.sioul
@@ -103,7 +104,9 @@ Item {
         direct: () => page.sioul.settings("accounts") || "[]"
         onArrived: text => {
             page.sharedRows = JSON.parse(text)
-            page.pendingSettings.arrived(page.sharedRows, true)
+            // A value written that this reading does not hold: one more reading, at once (R12-5).
+            if (page.pendingSettings.arrived(page.sharedRows, true))
+                page.readShared(true)
         }
     }
 
@@ -125,7 +128,7 @@ Item {
                 return
             if (!page.visible)
                 return
-            page.readShared()
+            page.readShared(true)
             page.settingsWritten()
         }
     }
@@ -1932,7 +1935,7 @@ Item {
             target: page
             function onSettingsWritten() {
                 if (service.settingsShown)
-                    service.settingsAsked.again()
+                    service.settingsAsked.againSaid()
             }
         }
         // Its settings, made off the window's thread (Asked.qml, issue #4).
@@ -1942,7 +1945,9 @@ Item {
             direct: () => page.sioul.settings("account:" + service.modelData.id) || "[]"
             onArrived: text => {
                 service.settings = JSON.parse(text)
-                page.pendingSettings.arrived(service.settings, true)
+                // A value written that this reading does not hold: one more reading, at once (R12-5).
+                if (page.pendingSettings.arrived(service.settings, true))
+                    service.settingsAsked.againSaid()
             }
         }
 

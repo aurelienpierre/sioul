@@ -152,8 +152,9 @@ Item {
     // The rows, made off the window's thread (Asked.qml; issue #4: on Windows the
     // reads behind them held the window grey for a minute): the page shows at once,
     // its rows when they come, a line saying they are being read meanwhile.
-    function reload() {
-        rowsAsked.again()
+    // `said`: asked after a write this page waits on: the reading comes even unchanged.
+    function reload(said) {
+        rowsAsked.again(said === true)
     }
     Asked {
         id: rowsAsked
@@ -163,7 +164,9 @@ Item {
         direct: () => page.sioul.settings("parameters")
         onArrived: text => {
             page.rows = JSON.parse(text)
-            page.pendingSettings.arrived(page.rows)
+            // A value written that this reading does not hold: one more reading, at once (R12-5).
+            if (page.pendingSettings.arrived(page.rows))
+                page.reload(true)
             // A setting asked for before the rows came: shown now.
             if (page.settingAsked !== "") {
                 const key = page.settingAsked
@@ -201,7 +204,7 @@ Item {
             if (problem !== "")
                 page.problem = problem
             if (page.pendingSettings.heard(key, problem) && page.visible)
-                page.reload()
+                page.reload(true)
         }
     }
 

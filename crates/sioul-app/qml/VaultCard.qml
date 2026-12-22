@@ -43,12 +43,13 @@ Section {
     signal changed
 
     // Read again: the vault's state and its settings.
-    function reload() {
+    // `said`: asked after a write this card waits on: the reading comes even unchanged.
+    function reload(said) {
         card.vault = card.sioul.bitwardenState()
         if (card.vault === "missing")
             card.rows = []
         else
-            rowsAsked.again()
+            rowsAsked.again(said === true)
     }
     // Its settings, made off the window's thread (Asked.qml, issue #4).
     readonly property Asked rowsAsked: Asked {
@@ -58,7 +59,9 @@ Section {
         onArrived: text => {
             if (card.vault !== "missing") {
                 card.rows = JSON.parse(text)
-                card.pendingSettings.arrived(card.rows)
+                // A value written that this reading does not hold: one more reading, at once (R12-5).
+                if (card.pendingSettings.arrived(card.rows))
+                    rowsAsked.againSaid()
             }
         }
     }
@@ -107,7 +110,7 @@ Section {
             // Another change of it still on its way: read once the last is written.
             if (card.pendingSettings.holds(key) && !card.pendingSettings.heard(key, problem))
                 return
-            card.reload()
+            card.reload(true)
             card.changed()
             if (card.adding && key === "bitwarden.email" && problem === "") {
                 card.adding = false

@@ -38,6 +38,9 @@ Item {
 
         width: parent.width
         setting: root.setting
+        // In Settings, whose own pending values hold what was asked (PendingSettings.qml): the
+        // row keeps none of its own (review 12 R12-5).
+        pending: ({})
         sioul: mock
         theme: testTheme
         onSave: (key, value, shown) => root.saved = root.saved.concat([[key, value]])

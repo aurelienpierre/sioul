@@ -238,12 +238,13 @@ ColumnLayout {
             if (tab.listsPending.holds(key) && !tab.listsPending.heard(key, problem))
                 return
             if (tab.visible)
-                tab.readLists()
+                tab.readLists(true)
         }
     }
 
-    function readLists() {
-        listsAsked.again()
+    // `said`: asked after a write the lists wait on: the reading comes even unchanged.
+    function readLists(said) {
+        listsAsked.again(said === true)
     }
     readonly property Asked listsAsked: Asked {
         sioul: tab.sioul
@@ -252,7 +253,9 @@ ColumnLayout {
         // The lists of addresses, numbers and domains alone: a person's list is on their sheet, a group's an exception.
         onArrived: text => {
             tab.lists = JSON.parse(text).filter(r => ["safe", "restricted", "blocked", "neutral"].indexOf(r.key) >= 0)
-            tab.listsPending.arrived(tab.lists)
+            // A value written that this reading does not hold: one more reading, at once (R12-5).
+            if (tab.listsPending.arrived(tab.lists))
+                tab.readLists(true)
         }
     }
 

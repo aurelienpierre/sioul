@@ -9,7 +9,8 @@
 // reading still holds the old value: the switch must stay as pressed. A
 // refusal puts the old value back. On a stand-in that answers its readings
 // later (`ask`/`answered`), as the backend does, each reading made from the
-// files as they were when it was asked. Run by tools/qml-test.sh.
+// files as they were when it was asked, and said only when it changed unless
+// asked to be said (`askSaid`), as asked.rs does. Run by tools/qml-test.sh.
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -40,8 +41,13 @@ Item {
         property var stored: ({ "shared.one": false, "shared.two": false, "bitwarden.one": false, "bitwarden.two": false })
         // The changes asked, not written yet: [key, value].
         property var waiting: []
-        // Readings asked, not answered yet: [key, answer made when asked].
+        // Readings asked, not answered yet: [key, answer made when asked, said even unchanged].
         property var readings: []
+        // Key → the answer last said (asked.rs `kept`): an unchanged one is not said again to `ask`.
+        property var kept: ({})
+        // Key → what the writer writes instead of the value asked (a value normalised, or refused
+        // in part: the files then hold something else than what was asked).
+        property var normalised: ({})
 
         signal bitwardenAnswered(int ticket, string answer)
         signal bitwardenLocked
@@ -89,23 +95,36 @@ Item {
         }
         // As asked.rs: "" at once, the answer later; made from the files as they are when asked.
         function ask(kind, args) {
+            return mock.asking(kind, args, false)
+        }
+        function askSaid(kind, args) {
+            return mock.asking(kind, args, true)
+        }
+        function asking(kind, args, said) {
             const answer = kind === "settings-accounts" ? mock.settings("accounts") : kind === "settings-bitwarden" ? mock.settings("bitwarden") : kind === "accounts" ? "[]" : kind === "refused-counts" ? "{}" : ""
             if (answer !== "")
-                mock.readings = mock.readings.concat([[kind + " " + args, answer]])
+                mock.readings = mock.readings.concat([[kind + " " + args, answer, said]])
             return ""
+        }
+        // A reading made: said when it changed, or when asked to be said.
+        function say(key, answer, said) {
+            if (!said && mock.kept[key] === answer)
+                return
+            mock.kept = Object.assign({}, mock.kept, { [key]: answer })
+            mock.answered(key, answer)
         }
         // The oldest reading asked, answered now.
         function answerOne() {
-            const [key, answer] = mock.readings[0]
+            const [key, answer, said] = mock.readings[0]
             mock.readings = mock.readings.slice(1)
-            mock.answered(key, answer)
+            mock.say(key, answer, said)
         }
         // The readings asked so far, answered now.
         function answerAll() {
             const all = mock.readings
             mock.readings = []
-            for (const [key, answer] of all)
-                mock.answered(key, answer)
+            for (const [key, answer, said] of all)
+                mock.say(key, answer, said)
         }
         function setSetting(key, value) {
             mock.waiting = mock.waiting.concat([[key, JSON.parse(value)]])
@@ -118,7 +137,8 @@ Item {
         function writeNext() {
             const [key, value] = mock.waiting[0]
             mock.waiting = mock.waiting.slice(1)
-            mock.stored = Object.assign({}, mock.stored, { [key]: value })
+            const held = Object.prototype.hasOwnProperty.call(mock.normalised, key) ? mock.normalised[key] : value
+            mock.stored = Object.assign({}, mock.stored, { [key]: held })
             mock.settingWritten(key, "")
         }
         // The writer refuses the oldest change waiting.
@@ -174,6 +194,12 @@ Item {
     }
 
     Component {
+        id: pendingKind
+
+        PendingSettings {}
+    }
+
+    Component {
         id: givenKind
 
         SettingRow {
@@ -214,6 +240,8 @@ Item {
             mock.stored = { "shared.one": false, "shared.two": false, "bitwarden.one": false, "bitwarden.two": false }
             mock.waiting = []
             mock.readings = []
+            mock.kept = {}
+            mock.normalised = {}
         }
 
         // Two switches pressed; the second written first is impossible (the writer keeps the
@@ -377,6 +405,65 @@ Item {
             mock.answerOne()
             verify(switchOf(card, "bitwarden.one").checked && switchOf(card, "bitwarden.two").checked, "read back on")
             compare(Object.keys(card.pendingSettings.values).length, 0, "both let go")
+        }
+    
+        // A write whose files hold another value than the one asked (normalised, or refused in
+        // part), read once: the reading after it is said even though the rows did not change, a
+        // second reading is asked at once, and the row then shows what holds; the next press is
+        // set over that (review 12 R12-5).
+        function test_a_reading_holding_another_value_asks_one_more_and_shows_it() {
+            const card = createTemporaryObject(vaultKind, root)
+            card.reload()
+            mock.answerAll()
+            tryVerify(() => switchOf(card, "bitwarden.one") !== null)
+            wait(100)
+            // The writer keeps it off whatever is asked: the files never change.
+            mock.normalised = { "bitwarden.one": false }
+            mouseClick(switchOf(card, "bitwarden.one"))
+            verify(switchOf(card, "bitwarden.one").checked, "on at once")
+            mock.writeNext()
+            compare(mock.readings.length, 1, "read again after the write")
+            verify(mock.readings[0][2], "a reading asked after a write is said even unchanged")
+            mock.answerOne()
+            compare(mock.readings.length, 1, "a reading that holds another value asks one more, at once")
+            verify(mock.readings[0][2], "said too")
+            verify(switchOf(card, "bitwarden.one").checked, "kept for that one (it may have been read before the write)")
+            mock.answerOne()
+            tryVerify(() => !switchOf(card, "bitwarden.one").checked, 2000, "the second reading: what the files hold")
+            compare(Object.keys(card.pendingSettings.values).length, 0, "let go")
+            const row = walk(card, i => i.setting !== undefined && i.setting !== null && i.setting.key === "bitwarden.one" && i.ownPending !== undefined, [])[0]
+            compare(Object.keys(row.ownPending).length, 0, "the row holds nothing of its own over its page's")
+            compare(mock.readings.length, 0, "no reading more")
+        }
+
+        // The pages' rule itself: one "other" reading keeps the key and asks for one more; the
+        // second lets it go whatever it holds; a reading that holds it lets it go at once.
+        function test_pending_asks_one_more_reading_then_lets_go() {
+            const pending = createTemporaryObject(pendingKind, root)
+            pending.asked("senders.safe", ["06 12 34 56 78"])
+            verify(pending.heard("senders.safe", ""), "written: read again")
+            verify(pending.arrived([{ key: "senders.safe", value: ["+33612345678"] }]), "another value: one more reading")
+            verify(pending.holds("senders.safe"))
+            verify(!pending.arrived([{ key: "senders.safe", value: ["+33612345678"] }]), "the second: nothing more asked")
+            verify(!pending.holds("senders.safe"), "let go: the files' value shows, and the next change is set over it")
+            pending.asked("window", { from: "09:00", to: "17:00" })
+            pending.heard("window", "")
+            verify(!pending.arrived([{ key: "window", value: { to: "17:00", from: "09:00" } }]), "held whatever the keys' order")
+            verify(!pending.holds("window"))
+        }
+
+        // A row's own value asked, an object read back with its keys in another order: held at
+        // the first reading, never left waiting for a second (review 12 R12-5).
+        function test_a_lone_row_holds_an_object_whatever_its_keys_order() {
+            const host = createTemporaryObject(loneKind, root)
+            const row = walk(host, i => i.objectName === "lone", [])[0]
+            host.setting = { key: "shared.one", kind: "note", label: "", help: "", value: null, choices: [] }
+            row.save("shared.one", { from: "09:00", to: "17:00" }, null)
+            verify(Object.prototype.hasOwnProperty.call(row.ownPending, "shared.one"))
+            mock.settingWritten("shared.one", "")
+            host.setting = { key: "shared.one", kind: "note", label: "", help: "", value: { to: "17:00", from: "09:00" }, choices: [] }
+            compare(Object.keys(row.ownPending).length, 0, "held at the first reading")
+            mock.waiting = []
         }
     }
 }
