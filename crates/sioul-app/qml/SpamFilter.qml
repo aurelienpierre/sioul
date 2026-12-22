@@ -27,8 +27,49 @@ ColumnLayout {
     // Why "Train now" did not start, else "".
     property string problem: ""
 
+    // The switches asked here and not written yet, by key: their fields as asked, laid over
+    // every reading meanwhile, so that a switch never flicks back while the settings' writer
+    // writes it off the window's thread (review 10 R10-3).
+    property var asked: ({})
+
     function read(text) {
-        filter.shown = JSON.parse(text || "null") || filter.shown
+        const read = JSON.parse(text || "null") || filter.shown
+        let laid = read
+        for (const key in filter.asked)
+            laid = Object.assign({}, laid, filter.asked[key])
+        filter.shown = laid
+    }
+
+    // A switch of this device's training asked: shown at once, written off the window's thread.
+    function ask(key, value, fields) {
+        filter.asked = Object.assign({}, filter.asked, { [key]: fields })
+        filter.shown = Object.assign({}, filter.shown, fields)
+        filter.problem = filter.sioul.setSetting(key, JSON.stringify(value))
+        if (filter.problem !== "")
+            filter.written(key)
+    }
+
+    // Written or refused: no longer laid over, the status read again.
+    function written(key) {
+        if (!Object.prototype.hasOwnProperty.call(filter.asked, key))
+            return
+        const left = Object.assign({}, filter.asked)
+        delete left[key]
+        filter.asked = left
+        filter.read(filter.sioul.spamStatus())
+    }
+
+    Connections {
+        target: filter.sioul
+        ignoreUnknownSignals: true
+
+        function onSettingWritten(key, problem) {
+            if (!Object.prototype.hasOwnProperty.call(filter.asked, key))
+                return
+            if (problem !== "")
+                filter.problem = problem
+            filter.written(key)
+        }
     }
 
     spacing: 6
@@ -167,8 +208,7 @@ ColumnLayout {
             enabled: filter.shown.by_itself_here
             Accessible.name: byItselfLabel.text
             onToggled: {
-                filter.problem = filter.sioul.setSetting("spam.train_here", JSON.stringify(checked))
-                filter.read(filter.sioul.spamStatus())
+                filter.ask("spam.train_here", checked, { by_itself: checked })
                 byItself.checked = Qt.binding(() => filter.shown.by_itself)
             }
         }
@@ -203,8 +243,7 @@ ColumnLayout {
                 onToggled: {
                     if (!choice.checked)
                         return
-                    filter.problem = filter.sioul.setSetting("spam.train_network", JSON.stringify(choice.modelData.key))
-                    filter.read(filter.sioul.spamStatus())
+                    filter.ask("spam.train_network", choice.modelData.key, { unmetered: choice.modelData.key === "unmetered" })
                 }
 
                 // Wrapped on a phone's width.

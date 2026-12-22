@@ -67,6 +67,59 @@ Item {
         }
     }
 
+    // Spam filter's and the pause's own switches (review 10 R10-3), on a stand-in whose status
+    // follows only what was written.
+    QtObject {
+        id: own
+
+        property var stored: ({ "spam.train_here": false, "spam.train_network": "any", "pause.gnome": false })
+        property var waiting: []
+        property int reads: 0
+        signal settingWritten(string key, string problem)
+
+        function text(key) {
+            return key
+        }
+        function spamStatus() {
+            own.reads += 1
+            return JSON.stringify({ trains: true, train_about: "", train_named: [], table: "", measured: "", refused: "", running: false, stopping: false, progress: "", fraction: -1, ended: "", by_itself: own.stored["spam.train_here"], by_itself_here: true, by_itself_line: "", unmetered: own.stored["spam.train_network"] === "unmetered", last: [], corpus: [], outside: [] })
+        }
+        function pauseSetup() {
+            own.reads += 1
+            return JSON.stringify({ on: true, line: "", consent: "Yes", offers: [{ key: "desktop", label: "Desktop" }], gnome: own.stored["pause.gnome"], forgettable: false })
+        }
+        function setSetting(key, value) {
+            own.waiting = own.waiting.concat([[key, JSON.parse(value)]])
+            return ""
+        }
+        function writeNext() {
+            const [key, value] = own.waiting[0]
+            own.waiting = own.waiting.slice(1)
+            own.stored = Object.assign({}, own.stored, { [key]: value })
+            own.settingWritten(key, "")
+        }
+    }
+
+    Component {
+        id: spamKind
+
+        SpamFilter {
+            sioul: own
+            theme: testTheme
+            width: 600
+        }
+    }
+
+    Component {
+        id: pauseKind
+
+        PauseSetup {
+            sioul: own
+            theme: testTheme
+            width: 600
+        }
+    }
+
     Component {
         id: buttonKind
 
@@ -116,6 +169,53 @@ Item {
             mock.settingWritten("row.one", "row.one: refused")
             compare(panel.problem, "row.one: refused", "its problem said")
             mock.stored = { "row.one": false, "row.two": false }
+        }
+
+        function named(item, test) {
+            if (test(item))
+                return item
+            for (let i = 0; i < item.children.length; i++) {
+                const inside = named(item.children[i], test)
+                if (inside)
+                    return inside
+            }
+            return null
+        }
+
+        // Spam filter's « by itself » and its network, and the pause's GNOME yes: on at once, never
+        // back off while written, nor when the status is read again meanwhile (its visibility),
+        // read again once written (review 10 R10-3: they read back at once and stayed wrong).
+        function test_spam_and_pause_switches_never_flick_back() {
+            own.waiting = []
+            own.stored = { "spam.train_here": false, "spam.train_network": "any", "pause.gnome": false }
+            const spam = createTemporaryObject(spamKind, root)
+            const toggle = named(spam, i => i instanceof Switch)
+            verify(toggle !== null && !toggle.checked)
+            // As a press does: the box turned, then `toggled`.
+            toggle.toggle()
+            toggle.toggled()
+            verify(toggle.checked, "on at once")
+            spam.read(own.spamStatus())
+            verify(toggle.checked, "a reading meanwhile lays the press over it")
+            const unmetered = named(spam, i => i.objectName === "spamNetwork-unmetered")
+            unmetered.toggle()
+            unmetered.toggled()
+            verify(unmetered.checked && spam.shown.unmetered, "the network at once")
+            const reads = own.reads
+            own.writeNext()
+            own.writeNext()
+            verify(own.reads > reads, "read again once written")
+            verify(toggle.checked && unmetered.checked, "as written")
+            const pause = createTemporaryObject(pauseKind, root)
+            const box = named(pause, i => i.text === "Yes" && i.checkable === true)
+            verify(box !== null && !box.checked)
+            box.toggle()
+            box.toggled()
+            verify(box.checked, "on at once")
+            pause.reload()
+            verify(box.checked, "still on while written")
+            own.writeNext()
+            verify(box.checked && pause.gnomeAsked === null, "read back on")
         }
 
         // The places' names (the title bar's button, F9, the rail's handle) show the press at once and

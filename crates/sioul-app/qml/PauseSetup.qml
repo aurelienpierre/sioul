@@ -27,8 +27,26 @@ ColumnLayout {
     // What this device's do-not-disturb can do, said here too.
     property bool deviceShown: true
 
+    // GNOME's yes asked and not written yet: laid over every reading meanwhile, so that the box
+    // never flicks back while the settings' writer writes it (review 10 R10-3); null for none.
+    property var gnomeAsked: null
+
     function reload() {
-        setup.report = JSON.parse(setup.sioul.pauseSetup() || "null") || setup.report
+        const read = JSON.parse(setup.sioul.pauseSetup() || "null") || setup.report
+        setup.report = setup.gnomeAsked === null ? read : Object.assign({}, read, { gnome: setup.gnomeAsked })
+    }
+
+    Connections {
+        target: setup.sioul
+        ignoreUnknownSignals: true
+
+        // Written or refused: the files' word read again.
+        function onSettingWritten(key, problem) {
+            if (key !== "pause.gnome" || setup.gnomeAsked === null)
+                return
+            setup.gnomeAsked = null
+            setup.reload()
+        }
     }
 
     spacing: 6
@@ -83,8 +101,12 @@ ColumnLayout {
         text: setup.report.consent
         checked: setup.report.gnome
         onToggled: {
-            setup.sioul.setSetting("pause.gnome", JSON.stringify(checked))
-            setup.reload()
+            setup.gnomeAsked = checked
+            setup.report = Object.assign({}, setup.report, { gnome: checked })
+            if (setup.sioul.setSetting("pause.gnome", JSON.stringify(checked)) !== "") {
+                setup.gnomeAsked = null
+                setup.reload()
+            }
         }
     }
 
