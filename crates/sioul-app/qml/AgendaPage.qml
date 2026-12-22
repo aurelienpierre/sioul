@@ -376,15 +376,17 @@ Item {
                 page.sioul.refreshHealth()
         }
     }
-    // "agenda", "day", "week", "month"; "search", the Search tab (ThingSearch.qml).
+    // "agenda", "day", "week", "month"; "list", every event as a list on the views' one head
+    // (AgendaList.qml; « Chercher » before 22 December 2026, read as "list").
     property string mode: "agenda"
     // A narrow screen (a phone): the title under the arrows, events on two lines.
     readonly property bool narrow: page.width < 600
     // The ways offered: Tasks ▸ The day gives the Day alone, without the switch.
-    property var modes: ["agenda", "day", "week", "month", "search"]
+    property var modes: ["agenda", "day", "week", "month", "list"]
     // Inside another page (Tasks ▸ The day): Agenda ⚙ is the Agenda's own, not shown here.
     property bool embedded: false
-    readonly property bool searching: page.mode === "search"
+    // « Liste »: its own head (AgendaList.qml) in place of the grids' line.
+    readonly property bool searching: page.mode === "list"
     // A grid of hours or days: Jour, Semaine, Mois.
     readonly property bool grid: !page.embedded && (page.mode === "day" || page.mode === "week" || page.mode === "month")
     // The words the grids are searched by ("" for every event), Rust's to apply (`agenda::search_days`).
@@ -399,18 +401,20 @@ Item {
             page.sioul.searchDays(page.gridWords)
     }
 
-    // « Chercher dans toutes les dates »: « Liste » (today's search) opened with the same words.
+    // « Chercher dans toutes les dates »: « Liste » opened with the same words.
     function searchEveryDate() {
         const words = page.gridWords
-        page.mode = "search"
+        page.mode = "list"
         Qt.callLater(() => {
-            if (searchLoader.item)
+            if (searchLoader.item) {
                 searchLoader.item.words = words
+                searchLoader.item.run()
+            }
         })
     }
-    // The Search tab's search, once made (main.qml's pictures).
+    // « Liste », once made (main.qml's pictures).
     readonly property var searchItem: searchLoader.item
-    // The Search tab, made the first time it is shown.
+    // « Liste », made the first time it is shown.
     property bool searchMade: false
     // What the page keeps beside an open card: the Week's grid, else a list's room (main.qml).
     readonly property real cardRoom: page.mode === "week" ? 830 : 480
@@ -602,7 +606,7 @@ Item {
 
     function title() {
         if (page.searching)
-            return page.sioul.text("agenda-mode-search")
+            return page.sioul.text("agenda-mode-list")
         // Today as the window's clock has it: the title turns with it at midnight.
         const today = page.window.today
         if (page.mode === "agenda")
@@ -853,16 +857,18 @@ Item {
         page.comesDays = page.comesPage
         // Asked of the mode itself: `searching` follows the mode by a binding, which this
         // handler may run ahead of; it then read "not searching", and the tab stayed empty.
-        if (page.mode === "search")
+        if (page.mode === "list")
             page.searchMade = true
         if (page.whole)
             page.load()
     }
     // The ways given back at the start as this device left them (docs/android.md, "Starting").
-    readonly property var keptModes: ["agenda", "day", "week", "month"]
+    readonly property var keptModes: ["agenda", "day", "week", "month", "list"]
     Component.onCompleted: {
         // The way this device showed last, before the page reads its days.
-        const kept = !page.embedded && typeof page.sioul.viewText === "function" ? page.sioul.viewText("agenda-mode") : ""
+        // « Chercher », kept by a Sioul before 22 December 2026, is « Liste ».
+        const said = !page.embedded && typeof page.sioul.viewText === "function" ? page.sioul.viewText("agenda-mode") : ""
+        const kept = said === "search" ? "list" : said
         if (kept !== "" && kept !== page.mode && page.keptModes.indexOf(kept) >= 0 && page.modes.indexOf(kept) >= 0)
             page.mode = kept
         page.whole = true
@@ -892,17 +898,18 @@ Item {
             Tabs {
                 objectName: "agendaModes"
                 name: page.sioul.text("ui-agenda")
-                visible: page.modes.length > 1
+                // « Liste » draws them on its own head, with ⋮ and ⚙ at their right.
+                visible: page.modes.length > 1 && !page.searching
                 Layout.fillWidth: true
                 theme: page.theme
                 model: page.modes.map(m => ({ id: m, text: page.sioul.text("agenda-mode-" + m) }))
                 current: page.mode
                 onChosen: id => page.mode = id
             }
-            // On a phone, Search has no day to move through: its one line is the title's below.
+            // « Liste » has the views' one head instead (AgendaList.qml).
             RowLayout {
                 objectName: "agendaHeadLine"
-                visible: !(page.narrow && page.searching)
+                visible: !page.searching
                 Layout.fillWidth: true
                 spacing: 6
                 // One height for all on the line (Theme.qml's `controlHeight`).
@@ -1046,7 +1053,7 @@ Item {
                 }
             }
             RowLayout {
-                visible: page.narrow
+                visible: page.narrow && !page.searching
                 Layout.fillWidth: true
                 spacing: 6
                 Component.onCompleted: page.theme.fitHead(children)
@@ -1760,8 +1767,8 @@ Item {
                 }
             }
 
-            // Search (8 November 2026): events by words and filters, in the agendas the page's
-            // filter shows, made when first shown.
+            // « Liste » (22 December 2026; « Chercher » since 8 November): every event, on the
+            // views' one head, by the view's one state; made when first shown.
             Loader {
                 id: searchLoader
 
@@ -1774,11 +1781,15 @@ Item {
                 Layout.fillHeight: true
 
                 sourceComponent: Component {
-                    ThingSearch {
+                    AgendaList {
                         sioul: page.sioul
                         theme: page.theme
                         window: page.window
-                        which: "events"
+                        tabs: page.modes.map(m => ({ id: m, text: page.sioul.text("agenda-mode-" + m) }))
+                        current: page.mode
+                        offersNewEvent: page.shown.can_add !== false && page.window.railShown !== true
+                        onChosen: id => page.mode = id
+                        onNewEventAsked: page.newEvent("")
                     }
                 }
             }

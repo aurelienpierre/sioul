@@ -131,7 +131,7 @@ fn main() {
         "qml/CardTitle.qml",
         "qml/CategoryPicker.qml",
         "qml/TaskTimeline.qml",
-        "qml/ThingSearch.qml",
+        "qml/AgendaList.qml",
         "qml/BatchBar.qml",
         "qml/CostTiles.qml",
         "qml/FeltRatings.qml",

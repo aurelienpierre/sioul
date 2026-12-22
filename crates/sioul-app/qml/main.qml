@@ -3006,7 +3006,7 @@ SioulWindow {
                 () => {},
                 () => grabber.save("tasks-list-back"),
                 () => window.page = 4,
-                () => agendaPage.mode = "search",
+                () => agendaPage.mode = "list",
                 () => {},
                 () => {
                     agendaPage.searchItem.guests = "no"

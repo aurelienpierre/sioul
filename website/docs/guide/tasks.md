@@ -196,18 +196,11 @@ On **List**, **Board** and **Gantt**, one line under the tabs searches and filte
 
 ## Search, and changing several at once {#search}
 
-**Search**, the last tab of the Agenda, finds events whatever the hour; on the Tasks page, **List** searches and filters by itself ([above](#list-board-timeline)). The Agenda's Search asks, in this order:
+**List**, the last tab of the Agenda, lists every event whatever the hour, and the task list lists every task: each searches and filters by itself ([above](#list-board-timeline), and [the Agenda](agenda.md)). Words are found in the title, the notes or the place, each word somewhere, accents and case aside. What comes is listed first, the soonest first, then the past, the newest first, then what has no date. A tap opens its card.
 
-- **words** found in the title, the notes or the place, each word somewhere, accents and case aside;
-- **Any project**, **No project** or one; the same for the **type** and the **category**. An event has no type: **No type** keeps every event, a type none;
-- **Anytime**, or **Between two days**, either day left empty for no limit. An event falls between them by its time, a repeating one by its times in between;
-- for events: **With guests** or **Without guests** (you are no guest of your own), and **Confirmed**, **To be confirmed**, **Cancelled**, as many as you tick;
+**Agendas** narrows both lists to the agendas it ticks. When it leaves out something the Agenda's list would have shown, a line under the list says so ("Two matches in agendas not ticked."), and **Show them all** shows them for as long as you stay on the list; **Back to the agendas ticked** returns to them.
 
-What comes is listed first, the soonest first, then the past, the newest first, then what has no date. A tap opens its card.
-
-**Agendas** stays where it is: Search finds only what is in the agendas it shows. When it leaves out something the search would have found, a line under the results says so ("Two matches in agendas not ticked."), and **Show them all** shows them for as long as you stay on Search; **Back to the agendas ticked** returns to them.
-
-**Changing several at once**, in the task list and in the Agenda's Search: **Select**, in the task list's **⋮** and beside Search's field, puts a box on each row; a click or a tap on a row then picks it or lets it go. In the task list the bar takes the place of the search and the filters, so that nothing moves, and says how many; **×** on it lets everything go. As shortcuts, **Ctrl** with a click picks a row, **Shift** with a click every row from the last one picked, and on a touch screen a long press picks; each turns **Select** on. The bar changes all of them in one act: **Project**, **Type**, **Category**, **Day…** (a task's date asked, its hour kept; an event moved to that day at its time), **Status**, **List or calendar**, **Done**, **Delete**. **Undo** on the status line puts everything back; a deletion waits ten seconds, as one does. What a batch leaves as it was is said, each with why: a meeting with others (change it from its card, which tells its guests), a calendar or a list you only read, a repeating event moved to another day (from its card), a list that would not keep all of a task.
+**Changing several at once**, in the task list and the Agenda's list: **Select**, in their **⋮**, puts a box on each row; a click or a tap on a row then picks it or lets it go. The bar takes the place of the search and the filters, so that nothing moves, and says how many; **×** on it lets everything go. As shortcuts, **Ctrl** with a click picks a row, **Shift** with a click every row from the last one picked, and on a touch screen a long press picks; each turns **Select** on. The bar changes all of them in one act: **Project**, **Type**, **Category**, **Day…** (a task's date asked, its hour kept; an event moved to that day at its time), **Status**, **List or calendar**, **Done**, **Delete**. **Undo** on the status line puts everything back; a deletion waits ten seconds, as one does. What a batch leaves as it was is said, each with why: a meeting with others (change it from its card, which tells its guests), a calendar or a list you only read, a repeating event moved to another day (from its card), a list that would not keep all of a task.
 
 ## A task, open {#a-task-open}
 

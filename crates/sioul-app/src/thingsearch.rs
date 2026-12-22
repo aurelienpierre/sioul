@@ -86,7 +86,8 @@ struct ListAsked {
 /// The Agenda's « Liste » (22 December 2026), asked off the window's thread
 /// (`ask("agenda-list")`): its events found by the words and criteria asked,
 /// narrowed by the view's one state (`viewdisplays`, view "agenda":
-/// `EventFilter`), ordered by date (`sort` "date", or reversed). With the
+/// `EventFilter`), ordered by date ("", or reversed) or by category
+/// ("category": the first one, none last, then by date). With the
 /// answer, the display it was made with, and the kept categories no event
 /// holds any more (`gone`): the window clears them.
 pub(crate) fn agenda_list(shared: &Shared, asked: &str) -> String {
@@ -102,7 +103,10 @@ pub(crate) fn agenda_list(shared: &Shared, asked: &str) -> String {
         let status = sioul_core::thingsearch::EventStatus::parse(&found.status).unwrap_or(sioul_core::thingsearch::EventStatus::Confirmed);
         rest.keeps(status, area_of(&found.key), &found.categories, &found.project_ids)
     });
-    if display.reverse {
+    if display.sort == "category" {
+        // « Par catégorie »: by the first category, what has none last, each part by date.
+        shown.found.sort_by_key(|f| f.categories.first().map_or((true, String::new()), |c| (false, sioul_core::text::fold(c).into_iter().collect::<String>())));
+    } else if display.reverse {
         reverse_within(&mut shown.found);
     }
     let gone = filter.categories_gone(&shown.categories);
@@ -258,6 +262,8 @@ mod tests {
         crate::viewdisplays::hold_for_tests(&shared, VIEW, sioul_core::viewdisplay::Display { reverse: true, ..Default::default() });
         assert_eq!(found(&shared, r#"{"words":"bryony"}"#).0, uids(&["list-concert", "list-dentist", "list-choir"]), "« Par date » reversed");
         assert_eq!(found(&shared, r#"{"words":"bryony","from":"2099-12-10","to":"2099-12-31"}"#).0, uids(&["list-concert"]), "between two days");
+        crate::viewdisplays::hold_for_tests(&shared, VIEW, sioul_core::viewdisplay::Display { sort: "category".into(), ..Default::default() });
+        assert_eq!(found(&shared, r#"{"words":"bryony"}"#).0, uids(&["list-choir", "list-concert", "list-dentist"]), "« Par catégorie »: none last, each by date");
         crate::viewdisplays::hold_for_tests(&shared, VIEW, sioul_core::viewdisplay::Display { categories: vec!["Chorale".into()], ..Default::default() });
         let (none, answer) = found(&shared, r#"{"words":"bryony"}"#);
         assert!(none.is_empty());

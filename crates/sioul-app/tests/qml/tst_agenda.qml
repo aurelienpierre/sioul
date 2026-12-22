@@ -53,8 +53,8 @@ Item {
         function text(key) { return key }
         function textWith(key, name, value) { return key + ":" + value }
         function textCounted(key, n) { return key + ":" + n }
-        // The Search tab's engine (thingsearch.rs): nothing found, nothing left out.
-        function findThings(query) { return JSON.stringify({ projects: [], kinds: [], categories: [], found: [], left_out: 0, agendas: { chosen: false, groups: [] } }) }
+        // « Liste »'s answer (`thingsearch::agenda_list`): one event coming, nothing left out.
+        readonly property string listAnswer: JSON.stringify({ projects: [], kinds: [], categories: ["Musique"], lists: [], found: [{ thing: "event", key: "/c/home/choir.ics", uid: "choir", title: "Choir", place: "", at: 4000000000, when: "coming", date: "Sat 14 Nov, 18:00", projects: [], project_ids: [], categories: ["Musique"], status: "confirmed" }], left_out: 0, agendas: { chosen: false, groups: [] }, display: {}, gone: [] })
         // Its words with their arguments, long as real ones, when a test asks.
         property bool longWords: false
         function textArgs(key, args) { return mock.longWords ? key + ": " + args : key }
@@ -87,7 +87,7 @@ Item {
         function holderQuestions() { return "[]" }
         // Answers made off the window's thread (`ask`, `answered`): given at once here.
         signal answered(string key, string answer)
-        function ask(kind, json) { return kind === "holder-questions" ? holderQuestions() : "" }
+        function ask(kind, json) { return kind === "holder-questions" ? holderQuestions() : kind === "agenda-list" ? mock.listAnswer : "" }
     }
 
     QtObject {
@@ -265,19 +265,22 @@ Item {
         // New event: none on the page beside the places' New; where they fold into ☰
         // (a phone, a narrow window), the page keeps its own (5 November 2026).
         // The way this device showed last (the Week) given back at the start, and each way
-        // chosen kept; Tasks ▸ The day neither reads nor writes it; Search is never kept.
+        // chosen kept, « Liste » too; Tasks ▸ The day neither reads nor writes it; « Chercher »,
+        // kept by an older Sioul, opens « Liste ».
         function test_the_way_left_is_given_back() {
             mock.texts = { "agenda-mode": "week" }
             const page = makePage()
             compare(page.mode, "week", "given back")
             page.mode = "month"
             compare(mock.texts["agenda-mode"], "month", "kept")
-            page.mode = "search"
-            compare(mock.texts["agenda-mode"], "month", "Search is not kept")
+            page.mode = "list"
+            compare(mock.texts["agenda-mode"], "list", "« Liste » kept")
             const day = test.createTemporaryObject(pageComponent, root, { width: 1000, height: 860, modes: ["day"], mode: "day", embedded: true })
             test.waitForRendering(day)
             compare(day.mode, "day", "Tasks ▸ The day keeps its own")
-            compare(mock.texts["agenda-mode"], "month", "and writes nothing")
+            compare(mock.texts["agenda-mode"], "list", "and writes nothing")
+            mock.texts = { "agenda-mode": "search" }
+            compare(makePage().mode, "list", "« Chercher » of an older Sioul is « Liste »")
             mock.texts = {}
         }
 
@@ -680,24 +683,32 @@ Item {
             verify(root.all(cells[1], c => c.objectName === "monthDot" && c.visible).length === 1, "Tuesday's dot: the trip passes")
         }
 
-        // The Search tab draws its words' field and its filters, in the page's room (reported
-        // on a real session, 19 November 2026: the tab showed nothing).
-        function test_the_search_tab_draws_its_field_and_filters() {
+        // « Liste » (22 December 2026; « Chercher » before): the views' one head with the Agenda's
+        // tabs, in the page's room, the grids' line and the page's own tabs gone; its event found;
+        // left and shown again, the same list (reported on a real session, 19 November 2026:
+        // the tab showed nothing).
+        function test_the_list_tab_draws_the_views_one_head() {
             const page = makePage()
-            page.mode = "search"
+            page.mode = "list"
             const loader = root.find(page, "agendaSearch")
             verify(loader !== null, "the tab's loader")
-            tryVerify(() => loader.item !== null, 2000, "the search made")
+            tryVerify(() => loader.item !== null, 2000, "the list made")
             wait(50)
             verify(loader.visible && loader.width > 300 && loader.height > 200, "the tab has room: " + loader.width + " x " + loader.height)
-            const words = root.find(loader.item, "thingsWords")
-            verify(words !== null && words.visible && words.width > 100, "the words' field shows")
-            verify(root.find(loader.item, "thingsCategory") !== null && root.find(loader.item, "thingsKind") !== null, "its filters")
-            // Left and shown again, the search is the same one, kept as it was.
+            const head = root.find(loader.item, "agendaListHead")
+            verify(head !== null && head.visible, "the views' one head")
+            compare(head.tabsCaught.model.map(t => t.id), ["agenda", "day", "week", "month", "list"], "the Agenda's tabs, « Liste » last")
+            verify(!root.find(page, "agendaHeadLine").visible, "the grids' line gone")
+            verify(root.all(page, c => c.objectName === "agendaModes" && c.visible).length === 1, "one row of tabs")
+            for (const name of ["agendaListState", "agendaListAreas", "agendaListCategory", "agendaListProject", "agendaListMore", "agendaListSort"])
+                verify(root.find(loader.item, name) !== null, name)
+            tryVerify(() => loader.item.found.length === 1, 2000, "its event found")
+            // A tab chosen from its head is the page's.
+            head.tabsCaught.chosen("week")
+            compare(page.mode, "week")
+            verify(!loader.visible && root.find(page, "agendaHeadLine").visible)
             const made = loader.item
-            page.mode = "week"
-            verify(!loader.visible)
-            page.mode = "search"
+            page.mode = "list"
             verify(loader.visible && loader.item === made, "kept, not made again")
         }
 
@@ -720,7 +731,7 @@ Item {
             page.takeShown()
             tryVerify(() => root.find(page, "agendaSearchEveryDate").visible, 2000)
             root.find(page, "agendaSearchEveryDate").clicked()
-            compare(page.mode, "search")
+            compare(page.mode, "list")
             const loader = root.find(page, "agendaSearch")
             tryVerify(() => loader.item !== null && loader.item.words === "choir", 2000, "« Liste » with the words")
         }
