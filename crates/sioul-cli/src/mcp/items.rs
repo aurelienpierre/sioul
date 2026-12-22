@@ -340,6 +340,17 @@ fn update_event_rest(s: &Session, args: &Args, loaded: &Loaded, consent: &Consen
     })
 }
 
+/// The words of a `frees` refused for the task `u` (`tasks::frees_written`): one asked that
+/// can take no wait, or one taken away whose line sits where it can only be read (review 9 N9-c).
+fn frees_refused(asked: &[String], u: &str) -> String {
+    // A file that did not read comes as "UID: why": said as the task asked's.
+    if asked.iter().any(|a| a == u || u.starts_with(&format!("{a}: "))) || u.contains(": ") {
+        format!("“frees”: “{}” can take no wait (its list and this one only read or Google Tasks), or is no longer there.", one_line(u))
+    } else {
+        format!("“frees”: the wait of “{}” is held in a list only read: it cannot be taken away.", one_line(u))
+    }
+}
+
 /// What `before_written` would refuse, checked before anything is written
 /// (review 7, S7): each task untied or tied one the agent may change and the
 /// pairing accepts, on the files as they are now.
@@ -1837,7 +1848,7 @@ pub(super) fn other_ends_checked(s: &Session, consent: &Consent, events: &[agend
             return Err(s.say("task-waits-loop", &[("title", one_line(&title(&other)))]));
         }
         let kept = |u: &str| !consent.allows(&links::task_uri(u));
-        let (_, others) = tasks::frees_written(&all, uid, text, frees, &kept, &sioul_core::pairs::links_kept(&s.config), &now).map_err(|u| format!("“frees”: “{}” can take no wait (its list and this one only read or Google Tasks), or is no longer there.", one_line(&u)))?;
+        let (_, others) = tasks::frees_written(&all, uid, text, frees, &kept, &sioul_core::pairs::links_kept(&s.config), &now).map_err(|u| frees_refused(frees, &u))?;
         for (other, _) in &others {
             may_change(consent, &links::task_uri(other))?;
         }
@@ -1868,7 +1879,7 @@ pub(super) fn other_ends(s: &Session, consent: &Consent, events: &[agenda::Event
         let task = all.iter().find(|t| t.uid == uid).ok_or("This task is no longer there.")?;
         let own = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
         let kept = |u: &str| !consent.allows(&links::task_uri(u));
-        let (text, others) = tasks::frees_written(&all, uid, &own, frees, &kept, &sioul_core::pairs::links_kept(&s.config), &now).map_err(|u| format!("“frees”: “{}” can take no wait (its list and this one only read or Google Tasks), or is no longer there.", one_line(&u)))?;
+        let (text, others) = tasks::frees_written(&all, uid, &own, frees, &kept, &sioul_core::pairs::links_kept(&s.config), &now).map_err(|u| frees_refused(frees, &u))?;
         // Each task written one the agent may change, before anything is written.
         for (other, _) in &others {
             may_change(consent, &links::task_uri(other))?;
@@ -2134,4 +2145,17 @@ pub fn event_to_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let line = s.say("agent-event-to-task", &[("title", one_line(&title)), ("list", list.label(&s.config, &s.tr))]);
     say_in_window(line.clone(), files.into_iter().filter(|f| f.before.is_some() || f.after.is_some()).collect());
     Ok(Answer { text: format!("{line}\n<{}>", links::task_uri(&new_uid)), data: json!({ "uri": links::task_uri(&new_uid), "was": links::event_uri(&found.uid), "sent": false }) })
+}
+
+#[cfg(test)]
+mod frees_words_tests {
+    /// A `frees` refused says which way (review 9 N9-c): one asked that can take no wait, or one
+    /// taken away whose line can only be read.
+    #[test]
+    fn a_frees_refused_says_which_way() {
+        let asked = vec!["b".to_string()];
+        assert!(super::frees_refused(&asked, "b").contains("can take no wait"));
+        assert!(super::frees_refused(&asked, "c").contains("cannot be taken away"));
+        assert!(super::frees_refused(&asked, "c: not read").contains("can take no wait"));
+    }
 }
