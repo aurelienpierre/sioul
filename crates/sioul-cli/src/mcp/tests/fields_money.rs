@@ -427,6 +427,35 @@ fn an_availability_s_placeholders_words_and_horizon_are_read_and_written_through
     assert_eq!(std::fs::read_to_string(&path).unwrap(), before, "refused: nothing changed");
 }
 
+/// 15bf: the external invoices' presets are switched through edit_config as
+/// any preset (`presets.<id>.on`, the allow-list of before gone since step
+/// 6): turned off and read back, then on again (a special permission of the
+/// person's when it is refused: nothing written then).
+#[test]
+fn an_external_invoice_preset_is_switched_through_edit_config() {
+    use super::super::sections;
+    let _home = home_lock();
+    let home = home();
+    let path = home.root.join("config/sioul/config-external.toml");
+    std::fs::write(&path, "language = \"en\"\n").unwrap();
+    let s = crate::Session { config: sioul_core::config::Config::load(&path).unwrap(), config_path: path.clone(), tr: sioul_core::i18n::Translator::new("en") };
+    let ask = |map: Value| map.as_object().cloned().unwrap();
+    let set = |map: Value| sections::set_in(&s, &path, &super::super::tools::Args::of(&ask(map)));
+    let read = |key: &str| sections::read_in(&s, &path, &super::super::tools::Args::of(&ask(json!({ "key": key })))).unwrap().data["values"].clone();
+    let ids: Vec<&str> = sioul_core::wiring::declare::presets().into_iter().map(|p| p.id).filter(|id| id.starts_with("external-invoice-")).collect();
+    assert!(!ids.is_empty(), "the external invoices' presets are declared");
+    for id in ids {
+        let key = format!("presets.{id}.on");
+        set(json!({ "key": key, "value": false })).unwrap_or_else(|e| panic!("{key}: {e}"));
+        assert_eq!(read(&key), json!(false), "{key}");
+        let before = std::fs::read_to_string(&path).unwrap();
+        match set(json!({ "key": key, "value": true })) {
+            Ok(_) => assert_eq!(read(&key), json!(true), "{key}"),
+            Err(_) => assert_eq!(std::fs::read_to_string(&path).unwrap(), before, "{key}: refused, nothing written"),
+        }
+    }
+}
+
 /// Every key of config.toml (step 6): each of the catalogue is reached by
 /// `edit_config`'s key, the person's switches for agents read only; keys
 /// of every shape written through the same function as `set` (on a
