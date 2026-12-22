@@ -269,8 +269,7 @@ Item {
             // Each filter button, by the line that names it, then its role among its own lines.
             const filters = [["AgendaPage.qml", 'objectName: "agendaShow"'], ["AgendaPage.qml", "id: showButtonNarrow"], ["AgendaPage.qml", 'objectName: "agendaListFilter"'],
                              ["ViewHead.qml", 'objectName: "viewFilters"'], ["PageHead.qml", "objectName: head.filtersName"], ["MoneyMailTab.qml", 'objectName: "moneyMailFilters"'],
-                             ["SitesList.qml", "id: filterButton"], ["RulesTab.qml", 'objectName: "rulesSort:"'], ["RulePresets.qml", 'objectName: "rulePresetsSort:"'],
-                             ["TopicFilter.qml", 'objectName: "topicFilter:all"'], ["TopicFilter.qml", 'objectName: "topicFilter:" + one']]
+                             ["SitesList.qml", "id: filterButton"], ["RulesTab.qml", 'objectName: "rulesSort:"'], ["RulePresets.qml", 'objectName: "rulePresetsSort:"']]
             for (const [name, line] of filters) {
                 const text = read(name)
                 const at = text.indexOf(line)

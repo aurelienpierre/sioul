@@ -225,7 +225,8 @@ Item {
             verify(named(menu.contentItem, "topicAlways").visible, "its sender's rules stay")
         }
 
-        // The filter says which topic shows, unfolds them all, and picks one.
+        // The filter says which topics show and unfolds them all as boxes ticked together
+        // (topics never exclude each other, R5-3); « Tous les thèmes » clears them.
         function test_the_filter_picks_a_topic() {
             const filter = createTemporaryObject(filterComponent, root)
             const button = named(filter, "topicFilter")
@@ -236,11 +237,24 @@ Item {
             filter.unfold()
             const tax = named(filter, "topicFilter:tax")
             tryVerify(() => tax.visible)
+            verify(tax instanceof CheckBox, "a box to tick, never a button")
+            verify(!named(filter, "topicFilter:all").visible, "nothing ticked: nothing to clear")
             mouseClick(tax)
             compare(picked.count, 1)
-            compare(picked.signalArguments[0][0], "tax")
-            filter.chosen = "tax"
+            compare(picked.signalArguments[0][0], ["tax"])
+            filter.chosen = ["tax"]
+            verify(tax.checked)
             verify(button.text.indexOf("Impôts") === 0 && button.chosen, "the category chosen, in the selected look")
+            // A second one ticked: both, in the list's order.
+            const choir = named(filter, "topicFilter:choir")
+            mouseClick(choir)
+            compare(picked.signalArguments[1][0].slice().sort(), ["choir", "tax"])
+            filter.chosen = ["choir", "tax"]
+            verify(button.text.indexOf("Impôts") >= 0 && button.chosen, "both said")
+            const all = named(filter, "topicFilter:all")
+            verify(all.visible)
+            mouseClick(all)
+            compare(picked.signalArguments[2][0], [], "every message again")
             inside(button)
         }
 

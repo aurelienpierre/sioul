@@ -120,9 +120,12 @@ struct MailboxView {
     /// The areas you ticked, while they hold (`areafilter::AreaFilter`).
     #[serde(default, skip_serializing_if = "is_as_the_hours_say")]
     areas: sioul_core::areafilter::AreaFilter,
-    /// The topic shown (TopicFilter.qml), by id; empty for all.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
+    /// The one topic an older Sioul kept here, by id: read with `topics`, never written again.
+    #[serde(default, skip_serializing)]
     topic: String,
+    /// The topics shown (TopicFilter.qml), by id: a message in any one of them; none for all.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    topics: Vec<String>,
     /// Each list's "By conversation" switch, by list: "mailbox" (every
     /// address), "folder" (a folder of one address), "search" (9 December
     /// 2026). A list never switched: the mailbox and the search flat, a
@@ -143,12 +146,25 @@ fn mailbox_view_path() -> PathBuf {
 pub(crate) fn mailbox_view() -> String {
     // A folder never switched here: as Mail's older shared setting says.
     let mut view = kept_view(&mailbox_view_path());
+    view.take_old_topic();
     view.threads.entry("folder".to_string()).or_insert_with(|| load_config().mail.threads);
     json(&view)
 }
 
 fn mailbox_view_in(path: &Path) -> String {
-    json(&kept_view(path))
+    let mut view = kept_view(path);
+    view.take_old_topic();
+    json(&view)
+}
+
+impl MailboxView {
+    /// The one topic of an older Sioul's view moved into `topics`.
+    fn take_old_topic(&mut self) {
+        let old = std::mem::take(&mut self.topic);
+        if !old.is_empty() && !self.topics.contains(&old) {
+            self.topics.insert(0, old);
+        }
+    }
 }
 
 /// What this device keeps of the mailbox's view; nothing kept, or unreadable: the defaults.
@@ -175,7 +191,7 @@ pub(crate) fn keep_mailbox_view(ask: &sioul_core::mailbox::Ask) {
 }
 
 fn keep_mailbox_view_in(path: &Path, ask: &sioul_core::mailbox::Ask) {
-    let view = MailboxView { chip: ask.chip, account: ask.account.clone(), topic: ask.topic.clone(), ..kept_view(path) };
+    let view = MailboxView { chip: ask.chip, account: ask.account.clone(), topic: String::new(), topics: ask.topics_asked(), ..kept_view(path) };
     write_view(path, &view);
 }
 
@@ -289,8 +305,8 @@ pub(crate) struct MailboxPages {
     pub indexing: bool,
     /// How long it took to make (`sioul-perf`).
     pub made: Duration,
-    /// A topic asked that is no longer one of yours, by id, dropped (`topic_still_there`); "" none.
-    pub topic_dropped: String,
+    /// The topics asked that are no longer yours, by id, dropped (`topic_still_there`).
+    pub topics_dropped: Vec<String>,
 }
 
 /// The mailbox as `ask` asks it (`mailbox::page`), through this device's
@@ -305,10 +321,12 @@ pub(crate) fn mailbox_pages(config: &Config, ask: &sioul_core::mailbox::Ask, hid
     // A topic kept that is no longer one of yours (removed here, on another device, by an
     // agent): never applied, forgotten where it was kept, and said once (0c, 13 December
     // 2026): the list showed nothing while the filter said "All topics".
-    let topic_dropped = if topic_still_there(config, &ask.topic) { String::new() } else { forget_topic(shared, &ask.topic) };
-    let topic = if topic_dropped.is_empty() { ask.topic.clone() } else { String::new() };
+    // Several topics ticked: a message in any one of them; each gone dropped alone.
+    let asked = ask.topics_asked();
+    let topics_dropped: Vec<String> = asked.iter().filter(|t| !topic_still_there(config, t)).map(|t| forget_topic(shared, t)).collect();
+    let topics: Vec<String> = asked.into_iter().filter(|t| !topics_dropped.contains(t)).collect();
     // No horizon in the window's list: everything kept, read back as far as the rows asked for need.
-    let ask = sioul_core::mailbox::Ask { filter: Some(filter), windows: 0, topic, ..ask.clone() };
+    let ask = sioul_core::mailbox::Ask { filter: Some(filter), windows: 0, topic: String::new(), topics, ..ask.clone() };
     let mut parts = Parts::new();
     let mut page = mailbox_page(&shared.hours, config, &ask, hidden, waiting, &mode, &now, &mut parts);
     // Each row's picture; asked of the web only for mail neither spam, forged nor hostile.
@@ -319,12 +337,12 @@ pub(crate) fn mailbox_pages(config: &Config, ask: &sioul_core::mailbox::Ask, hid
     }
     parts.mark("pictures");
     let hidden = hidden_parts(config, &ask);
-    let texts = page_texts(&page, &ask, &shown, &hidden, &topic_dropped);
+    let texts = page_texts(&page, &ask, &shown, &hidden, &topics_dropped);
     parts.mark("texts");
     if crate::timed() || parts.total() >= FELT {
         eprintln!("sioul-perf: mailbox: {} rows; {}", page.rows.len(), parts.said());
     }
-    MailboxPages { texts, indexing: page.indexing, made: started.elapsed(), topic_dropped }
+    MailboxPages { texts, indexing: page.indexing, made: started.elapsed(), topics_dropped }
 }
 
 /// Whether `topic` (an id; "" for every topic) is still one of yours.
@@ -337,9 +355,12 @@ pub(crate) fn topic_still_there(config: &Config, topic: &str) -> bool {
 fn forget_topic(shared: &Shared, topic: &str) -> String {
     forget_topic_in(&mailbox_view_path(), topic);
     if let Ok(mut open) = shared.open_mailbox.lock()
-        && let Some(ask) = open.as_mut().filter(|ask| ask.topic == topic)
+        && let Some(ask) = open.as_mut()
     {
-        ask.topic.clear();
+        if ask.topic == topic {
+            ask.topic.clear();
+        }
+        ask.topics.retain(|t| t != topic);
     }
     topic.to_string()
 }
@@ -347,8 +368,9 @@ fn forget_topic(shared: &Shared, topic: &str) -> String {
 /// `forget_topic` in the view kept at `path`: its topic, when it is `topic`, forgotten.
 fn forget_topic_in(path: &Path, topic: &str) {
     let mut view = kept_view(path);
-    if view.topic == topic {
-        view.topic.clear();
+    view.take_old_topic();
+    if view.topics.iter().any(|t| t == topic) {
+        view.topics.retain(|t| t != topic);
         write_view(path, &view);
     }
 }
@@ -474,10 +496,10 @@ struct PageOut<'a> {
     chip: sioul_core::mailbox::Chip,
     account: &'a str,
     prefix: &'a str,
-    /// A topic the list was asked for that is no longer one of yours, by id:
-    /// the page drops it from its filter when it is the one chosen.
-    #[serde(skip_serializing_if = "str::is_empty")]
-    topic_dropped: &'a str,
+    /// The topics the list was asked for that are no longer yours, by id:
+    /// the page drops them from its filter.
+    #[serde(skip_serializing_if = "<[String]>::is_empty")]
+    topics_dropped: &'a [String],
 }
 
 /// One thing the mailbox does not show now, said at the head of its list,
@@ -528,7 +550,7 @@ fn key_prefix(keys: &[&str]) -> String {
 /// The page's rows cut into the pages the window takes, each published only
 /// when it changed (`show_mail_here`); one page, empty, when nothing shows.
 /// `ask` the page was made for (its filter's addresses switched off), `filter` its button.
-fn page_texts(page: &sioul_core::mailbox::Page, ask: &sioul_core::mailbox::Ask, filter: &sioul_core::areafilter::Shown, hidden: &[Hidden], topic_dropped: &str) -> Vec<String> {
+fn page_texts(page: &sioul_core::mailbox::Page, ask: &sioul_core::mailbox::Ask, filter: &sioul_core::areafilter::Shown, hidden: &[Hidden], topics_dropped: &[String]) -> Vec<String> {
     use sioul_core::mailbox::PAGE;
     let off: &[String] = ask.filter.as_ref().map_or(&[], |f| f.off.as_slice());
     let addresses: Vec<AddressOut> = page.addresses.iter().map(|mark| AddressOut { mark, on: !off.contains(&mark.account) }).collect();
@@ -596,7 +618,7 @@ fn page_texts(page: &sioul_core::mailbox::Page, ask: &sioul_core::mailbox::Ask, 
                 chip: page.chip,
                 account: &page.account,
                 prefix: &prefix,
-                topic_dropped,
+                topics_dropped,
             })
         })
         .collect()
@@ -1115,7 +1137,7 @@ pub(crate) fn show_mail_here(qt: &QtThread, shared: &Arc<Shared>) {
     // The senders' pictures these rows wait for, asked now rather than at the next minute.
     crate::faces::tick(qt, shared);
     // A kept topic gone: said once, as the task list says a kept filter gone (0c).
-    if let Some(dropped) = views.mailbox.as_ref().map(|m| m.topic_dropped.clone()).filter(|d| !d.is_empty()) {
+    for dropped in views.mailbox.as_ref().map(|m| m.topics_dropped.clone()).unwrap_or_default() {
         tell(qt, shared, say("mailbox-topic-vanished", &[("name", dropped)]));
     }
     let pages = views.mailbox.take().map(|m| m.texts);
@@ -3262,11 +3284,17 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("sioul-topic-gone-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let path = dir.join("mailbox-view.toml");
-        write_view(&path, &MailboxView { topic: "tax".into(), ..MailboxView::default() });
+        write_view(&path, &MailboxView { topics: vec!["tax".into(), "choir".into()], ..MailboxView::default() });
         forget_topic_in(&path, "other");
-        assert_eq!(kept_view(&path).topic, "tax", "another topic gone: the kept one stays");
+        assert_eq!(kept_view(&path).topics, ["tax", "choir"], "another topic gone: the kept ones stay");
         forget_topic_in(&path, "tax");
-        assert_eq!(kept_view(&path).topic, "", "gone: forgotten");
+        assert_eq!(kept_view(&path).topics, ["choir"], "gone: forgotten, the other ticked one kept");
+        // An older Sioul's one topic is read into the list, and never written again.
+        std::fs::write(&path, "topic = \"tax\"\n").unwrap();
+        assert!(mailbox_view_in(&path).contains("\"topics\":[\"tax\"]"), "{}", mailbox_view_in(&path));
+        forget_topic_in(&path, "tax");
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(!text.contains("tax"), "{text}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

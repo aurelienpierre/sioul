@@ -177,6 +177,11 @@ pub struct Ask {
     /// One topic's mail alone, by its id; empty: every message.
     #[serde(default)]
     pub topic: String,
+    /// Several topics' mail, by id: a message in any one of them shows (topics
+    /// never exclude each other, the owner's rule of 22 December 2026); with
+    /// `topic`, both together (`topics_asked`); none: every message.
+    #[serde(default)]
+    pub topics: Vec<String>,
     /// By conversation (9 December 2026): each conversation once, under its
     /// newest message the chip shows, your own messages interleaved by date
     /// whatever folder or address holds them; `rows` counts conversations.
@@ -196,7 +201,21 @@ pub struct Ask {
 
 impl Default for Ask {
     fn default() -> Ask {
-        Ask { chip: Chip::All, account: String::new(), windows: 1, query: String::new(), shown_resting: Vec::new(), rows: PAGE, fresh: false, filter: None, topic: String::new(), threads: false, by_topic: false, marks: Vec::new() }
+        Ask { chip: Chip::All, account: String::new(), windows: 1, query: String::new(), shown_resting: Vec::new(), rows: PAGE, fresh: false, filter: None, topic: String::new(), topics: Vec::new(), threads: false, by_topic: false, marks: Vec::new() }
+    }
+}
+
+impl Ask {
+    /// The topics asked, by id: `topic` and `topics` together, each once; none: every message.
+    pub fn topics_asked(&self) -> Vec<String> {
+        let mut asked: Vec<String> = Vec::new();
+        for one in std::iter::once(&self.topic).chain(&self.topics) {
+            let one = one.trim();
+            if !one.is_empty() && !asked.iter().any(|a| a == one) {
+                asked.push(one.to_string());
+            }
+        }
+        asked
     }
 }
 
@@ -930,6 +949,8 @@ pub fn row_of(addresses: &[Address], world: &World, tr: &Translator, now: i64, z
 #[allow(clippy::too_many_arguments)]
 fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTreeSet<PathBuf>, tr: &Translator, now: i64, zone: &jiff::tz::TimeZone, fill: usize, keep_out: &dyn Fn(&str) -> bool) -> Page {
     let several = addresses.len() > 1;
+    // The topics asked: a message in any one of them stays.
+    let asked_topics = ask.topics_asked();
     let letters = letters(&addresses.iter().map(|a| &a.account).collect::<Vec<_>>());
     let mark = |i: usize| Mark { account: addresses[i].account.id.clone(), letter: letters[i].clone(), tint: addresses[i].tint, title: addresses[i].account.address.clone().unwrap_or_else(|| addresses[i].account.id.clone()) };
     // Addresses whose server keeps labels (Gmail: an All Mail folder): one message in several folders.
@@ -1191,7 +1212,7 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
         // Its topic: spam has none.
         let topic = if world.topics.is_empty() || spam.is_some() { None } else { topic_of(world, &card, &copies, &addresses[first.address], from_own, addresses) };
         // A topic's filter keeps its mail alone; by conversation, your own stays to sit among it.
-        let topic_kept = ask.topic.is_empty() || topic.as_ref().map(|t| world.topics[t.topic].id.as_str()) == Some(ask.topic.as_str());
+        let topic_kept = asked_topics.is_empty() || topic.as_ref().is_some_and(|t| asked_topics.contains(&world.topics[t.topic].id));
         if !topic_kept && !(ask.threads && sent_kind) {
             continue;
         }
@@ -1730,6 +1751,13 @@ mod tests {
         assert_eq!(row(&page, "A paper kept").topic_why, "folder");
         let papers = stand.page(&world, &Ask { topic: "papers".into(), ..Ask::default() }, &BTreeSet::new());
         assert_eq!(subjects(&papers), ["Nothing of it", "A paper kept"], "the doubt under the topic's filter too");
+        // Several topics ticked never exclude each other (the owner's rule of 22 December
+        // 2026): a message in any one of them shows; `topic` and `topics` together.
+        let both = stand.page(&world, &Ask { topics: vec!["choir".into(), "papers".into()], ..Ask::default() }, &BTreeSet::new());
+        assert_eq!(subjects(&both), ["Nothing of it", "Concert", "Re: Rehearsal", "Rehearsal", "A paper kept"]);
+        let together = stand.page(&world, &Ask { topic: "choir".into(), topics: vec!["papers".into(), "choir".into()], ..Ask::default() }, &BTreeSet::new());
+        assert_eq!(subjects(&together), subjects(&both));
+        assert_eq!(Ask { topic: "choir".into(), topics: vec!["papers".into(), "choir".into(), " ".into()], ..Ask::default() }.topics_asked(), ["choir", "papers"], "each once");
     }
 
     /// A row acts on each address's first-ranked copy, and reads as those

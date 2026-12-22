@@ -432,8 +432,8 @@ msgstr "**Toujours <thème> pour cet expéditeur**, ou **Jamais…**, dans le m�
 
 #. item
 #: docs/guide/mail.md:139
-msgid "**The Topic filter**, beside the filter by area, shows one topic's mail alone. The topic shows quietly after the subject, in **All addresses** and in each folder, and in the reader with why it has it."
-msgstr "**Le filtre par thème**, à côté du filtre par usage, montre le courrier d’un seul thème. Le thème s’affiche discrètement après l’objet, dans **Toutes les adresses** comme dans chaque dossier, et dans la lecture avec ce qui le lui donne."
+msgid "**The Topic filter**, beside the filter by area, shows the mail of the topics you tick, a message in any one of them; **All topics** clears the ticks. The topic shows quietly after the subject, in **All addresses** and in each folder, and in the reader with why it has it."
+msgstr "**Le filtre par thème**, à côté du filtre par usage, montre le courrier des thèmes que vous cochez, un message dans l’un quelconque d’entre eux ; **Tous les thèmes** retire les coches. Le thème s’affiche discrètement après l’objet, dans **Toutes les adresses** comme dans chaque dossier, et dans la lecture avec ce qui le lui donne."
 
 #. item
 #: docs/guide/mail.md:140

@@ -131,7 +131,7 @@ Item {
         const marks = [root.marks.work, root.marks.home].map(m => Object.assign({ on: mock.off.indexOf(m.account) < 0 }, m))
         // What is not shown, as `mail::hidden_parts` says it: an address switched off.
         const hidden = mock.off.map(id => ({ text: "off:" + id, act: "on:" + id, button: "mailbox-hidden-switch-on" }))
-        const head = { resting: [], hidden: hidden, addresses: marks, filter: root.shownFilter(), sentence: rows.length === 0 ? "mail-empty" : "", chip: ask.chip, account: "", prefix: root.prefix, topic_dropped: ask.topic && ask.topic === mock.topicGone ? ask.topic : "" }
+        const head = { resting: [], hidden: hidden, addresses: marks, filter: root.shownFilter(), sentence: rows.length === 0 ? "mail-empty" : "", chip: ask.chip, account: "", prefix: root.prefix, topics_dropped: (ask.topics || []).filter(t => t === mock.topicGone) }
         const pages = []
         for (let start = 0; start === 0 || start < shown.length; start += 60) {
             const part = shown.slice(start, start + 60)
@@ -530,20 +530,23 @@ Item {
         // 0c (13 December 2026): a topic the filter keeps that is no longer one of yours
         // (removed here, on another device, by an agent) is dropped by Rust, which shows
         // every topic and says so; the page's filter drops it too, so that the control
-        // shows what the list applies. Another topic's drop leaves the chosen one.
+        // shows what the list applies. Another topic's drop leaves the chosen ones; several
+        // ticked are asked together (a message in any one of them, R5-3).
         function test_a_kept_topic_gone_clears_itself() {
             const page = made()
-            page.chooseTopic("choir")
-            compare(page.boxTopic, "choir")
-            compare(lastAsk().topic, "choir")
+            page.chooseTopic(["choir", "tax"])
+            compare(page.boxTopics, ["choir", "tax"])
+            compare(lastAsk().topics, ["choir", "tax"], "several topics asked together")
             mock.topicGone = "other"
             mock.publish(lastAsk())
-            compare(page.boxTopic, "choir", "another topic gone: the chosen one stays")
+            compare(page.boxTopics, ["choir", "tax"], "another topic gone: the chosen ones stay")
             mock.topicGone = "choir"
             mock.publish(lastAsk())
-            compare(page.boxTopic, "", "gone: every topic, as the list shows")
+            compare(page.boxTopics, ["tax"], "gone: dropped, the other ticked one kept")
             page.askBoxAgain()
-            compare(lastAsk().topic, "", "asked without it from now on")
+            compare(lastAsk().topics, ["tax"], "asked without it from now on")
+            page.chooseTopic("")
+            compare(page.boxTopics, [], "one id or none, as the window's other doors say it")
             mock.topicGone = ""
         }
 

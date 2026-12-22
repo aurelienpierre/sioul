@@ -100,8 +100,9 @@ Item {
         page.listThreads = kept.threads || {}
         page.byTopic = typeof page.sioul.viewDisplay === "function" && JSON.parse(page.sioul.viewDisplay("mail") || "{}").sort === "topic"
         page.topicsCount = JSON.parse(page.sioul.topics() || "[]").length
-        // The topic chosen last, on this device, while it is still a topic.
-        page.boxTopic = kept.topic && JSON.parse(page.sioul.topics() || "[]").some(t => t.id === kept.topic) ? kept.topic : ""
+        // The topics ticked last, on this device, while they are still topics.
+        const yours = JSON.parse(page.sioul.topics() || "[]").map(t => t.id)
+        page.boxTopics = (kept.topics || []).filter(t => yours.indexOf(t) >= 0)
         page.takeShown()
     }
     property string mailFolderText: ""
@@ -128,8 +129,9 @@ Item {
     property int boxWanted: page.boxPage
     readonly property int boxPage: 60
     property string boxChip: "all"
-    // The topic shown (TopicFilter.qml), by id; "" for all: a way to look, never a place.
-    property string boxTopic: ""
+    // The topics shown (TopicFilter.qml), by id, a message in any one of them; none for
+    // all: a way to look, never a place.
+    property var boxTopics: []
     // « Plus de critères… »: the marks every message shown must have ("flagged",
     // "attachments", "answered"; `mailbox::Ask::marks`), none by default.
     property var boxMarks: []
@@ -435,7 +437,7 @@ Item {
     // The mailbox as chosen, asked of Rust (`open_mailbox`): `fresh` when the
     // list holds nothing, every page then new to it.
     function boxAsk(fresh) {
-        return JSON.stringify({ chip: page.boxChip, query: page.query, rows: page.boxWanted, fresh: fresh === true, topic: page.boxTopic, threads: page.listThreads.mailbox === true, by_topic: page.byTopic && page.listThreads.mailbox !== true, marks: page.boxMarks })
+        return JSON.stringify({ chip: page.boxChip, query: page.query, rows: page.boxWanted, fresh: fresh === true, topics: page.boxTopics, threads: page.listThreads.mailbox === true, by_topic: page.byTopic && page.listThreads.mailbox !== true, marks: page.boxMarks })
     }
 
     // Asked anew (another chip, order, search or filter): its first page asked for, the rows
@@ -474,8 +476,8 @@ Item {
         const got = JSON.parse(text)
         // The topic chosen is no longer one of yours (removed here, on another device, by an
         // agent): Rust showed every topic and said so; the filter says so too (0c).
-        if (got.topic_dropped && got.topic_dropped === page.boxTopic)
-            page.boxTopic = ""
+        if ((got.topics_dropped || []).some(t => page.boxTopics.indexOf(t) >= 0))
+            page.boxTopics = page.boxTopics.filter(t => got.topics_dropped.indexOf(t) < 0)
         page.box = { sentence: got.sentence, hidden: got.hidden || [], addresses: got.addresses, filter: got.filter || null, chip: got.chip }
         const rows = got.rows.map(r => page.boxRowOf(r, got.prefix || ""))
         // The first page of a fresh ask: the rows held until now go, in the same turn as
@@ -554,8 +556,9 @@ Item {
     }
 
     // A topic's mail alone, or every message ("").
-    function chooseTopic(topic) {
-        page.boxTopic = topic
+    // The topics ticked (TopicFilter's `picked`): a list of ids, or one id ("" for every message).
+    function chooseTopic(topics) {
+        page.boxTopics = Array.isArray(topics) ? topics : (topics ? [topics] : [])
         page.clearSelection()
         page.askBoxAgain()
     }
@@ -1262,10 +1265,10 @@ Item {
                     id: sheetTopics
 
                     objectName: "sheetTopics"
-                    visible: page.boxTopic !== "" || sheetTopics.topics.length > 0
+                    visible: page.boxTopics.length > 0 || sheetTopics.topics.length > 0
                     sioul: page.sioul
                     theme: page.theme
-                    chosen: page.boxTopic
+                    chosen: page.boxTopics
                     onPicked: topic => page.chooseTopic(topic)
                 }
                 Repeater {
@@ -1550,7 +1553,7 @@ Item {
                 sioul: page.sioul
                 theme: page.theme
                 searchText: page.query
-                filtersSet: page.boxListed ? (page.boxChip !== "all" ? 1 : 0) + (page.boxTopic !== "" ? 1 : 0) + (mailAddresses.visible && page.addressesOff > 0 ? 1 : 0) + (mailAreas.visible && mailAreas.isSet ? 1 : 0) : 0
+                filtersSet: page.boxListed ? (page.boxChip !== "all" ? 1 : 0) + (page.boxTopics.length > 0 ? 1 : 0) + (mailAddresses.visible && page.addressesOff > 0 ? 1 : 0) + (mailAreas.visible && mailAreas.isSet ? 1 : 0) : 0
                 selectable: page.listItems.length > 0
                 selectionCount: page.selectedKeys.length
                 selectionTotal: page.listItems.filter(i => page.rowShown(i)).length
@@ -1564,7 +1567,7 @@ Item {
                 onSelectEverything: page.selectAll()
                 onShowAll: {
                     page.boxChip = "all"
-                    page.boxTopic = ""
+                    page.boxTopics = []
                     for (const one of (page.box ? page.box.addresses : []))
                         if (one.on === false)
                             page.sioul.switchMailAddress(one.account, true)
@@ -1688,10 +1691,10 @@ Item {
                 // The categories' filter, once there are categories.
                 TopicFilter {
                     objectName: "mailboxTopics"
-                    visible: page.boxListed && (page.boxTopic !== "" || page.topicsCount > 0)
+                    visible: page.boxListed && (page.boxTopics.length > 0 || page.topicsCount > 0)
                     sioul: page.sioul
                     theme: page.theme
-                    chosen: page.boxTopic
+                    chosen: page.boxTopics
                     onPicked: topic => page.chooseTopic(topic)
                 }
                 // The addresses shown, ticked together: one switched off leaves the list.
@@ -2511,7 +2514,7 @@ Item {
         if (row.flag)
             return row.flag
         // A doubt of Sioul's ("maybe") shows only under its topic's filter, as "Perhaps".
-        return row.topic_why === "maybe" && page.boxTopic !== "" ? page.sioul.textWith("topic-perhaps", "topic", row.topic || "") : ""
+        return row.topic_why === "maybe" && page.boxTopics.length > 0 ? page.sioul.textWith("topic-perhaps", "topic", row.topic || "") : ""
     }
 
     // The category's look for its icon before the subject (Settings ▸ Display ▸ Rows of the

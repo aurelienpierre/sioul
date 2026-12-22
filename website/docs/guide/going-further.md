@@ -77,7 +77,7 @@ A topic is a quiet word on a message, such as Health, Tax or Choir. It is a way 
 - **To start**, Sioul knows some topics (Bank, Taxes, Health, Phone and internet…) by the senders it can prove. Those that find five messages or more start by themselves, said once on the Porch; the others wait in the Mail page's ⚙, under **Topics**.
 - **To give one yourself**: in the reader, the small tag button at the end of the topic's line (**Choose a topic** when there is none); **Topic…** in a message's menu, or above a selection. **New topic…** makes one and gives it in one act.
 - **To teach a sender**: **Always <topic> for this sender**, or **Never…**, in the same menu.
-- **To look by topic**: the Topic filter, beside the filter by area, shows one topic's mail alone.
+- **To look by topic**: the Topic filter, beside the filter by area, shows the mail of the topics you tick, a message in any one of them.
 
 Behind this, a small model learns your topics on each device, once a week, with the spam filter. It learns a topic once that topic has 20 messages from 3 senders, or 50 from a single one, such as an office; below that, your words and Sioul's rules sort it. It is made not to move things under your eyes: a new version replaces the one in use only when it does no worse on your newest mail and changes fewer than 2% of the topics already shown, and a doubt shows only under its topic's filter, as "Perhaps". On a computer, **Groups Sioul noticed** gathers mail that no topic names yet, and **Name it** gives the whole group a topic.
 

@@ -419,8 +419,8 @@ msgstr "**Pour instruire un expéditeur** : **Toujours <thème> pour cet expé
 
 #. item
 #: docs/guide/going-further.md:80
-msgid "**To look by topic**: the Topic filter, beside the filter by area, shows one topic's mail alone."
-msgstr "**Pour regarder par thème** : le filtre par thème, à côté du filtre par domaine, ne montre que les courriels d’un thème."
+msgid "**To look by topic**: the Topic filter, beside the filter by area, shows the mail of the topics you tick, a message in any one of them."
+msgstr "**Pour regarder par thème** : le filtre par thème, à côté du filtre par domaine, montre les courriels des thèmes que vous cochez, un message dans l’un quelconque d’entre eux."
 
 #. paragraph
 #: docs/guide/going-further.md:82

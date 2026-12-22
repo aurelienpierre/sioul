@@ -2,9 +2,11 @@
 // Copyright © 2026 Aurélien Pierre
 
 // Mail's filter by topic (docs/topics.md, "Where topics show"), beside the
-// filter by area: a drop-down (DropDown.qml) saying which topic shows ("All
-// topics" until one is chosen) that unfolds the topics, one tap each. A topic is a way to
-// look at the one mailbox, never a place: nothing moves.
+// filter by area: a drop-down (DropDown.qml) saying which topics show (its name,
+// « Catégorie », until one is ticked) that unfolds the topics as boxes ticked
+// together: a message in any one ticked shows (topics never exclude each other,
+// the owner's rule of 22 December 2026); none ticked, every message. A topic is a
+// way to look at the one mailbox, never a place: nothing moves.
 
 pragma ComponentBehavior: Bound
 
@@ -17,14 +19,32 @@ Item {
 
     required property var sioul
     required property var theme
-    // The topic shown, by id; "" for all.
-    property string chosen: ""
+    // The topics shown, by id; none for all.
+    property var chosen: []
     // The topics (`topics::view`), read again each time the list unfolds.
     property var topics: []
 
-    signal picked(string topic)
+    // The topics now ticked, by id, in the list's order; none for every message.
+    signal picked(var topics)
 
-    readonly property var chosenTopic: filter.topics.find(t => t.id === filter.chosen) || null
+    // The ticked ones that are still topics, in the list's order.
+    readonly property var chosenTopics: filter.topics.filter(t => (filter.chosen || []).indexOf(t.id) >= 0)
+    // What the button says: its name at rest, the names ticked, or its name and how many.
+    readonly property string said: {
+        const names = filter.chosenTopics.map(t => String(t.name))
+        if (names.length === 0)
+            return filter.sioul.text("view-filter-category")
+        const joined = names.join(" · ")
+        return joined.length > 28 && names.length > 1 ? filter.sioul.textArgs("view-filter-counted", JSON.stringify({ name: filter.sioul.text("view-filter-category"), n: names.length })) : joined
+    }
+
+    // One topic ticked or not.
+    function toggle(id, on) {
+        const now = (filter.chosen || []).filter(x => x !== id)
+        if (on)
+            now.push(id)
+        filter.picked(filter.topics.map(t => t.id).filter(x => now.indexOf(x) >= 0))
+    }
 
     implicitWidth: button.implicitWidth
     implicitHeight: button.implicitHeight
@@ -58,10 +78,10 @@ Item {
         // category chosen in the selected look (the views' one head, 22 December 2026: « Tous les
         // thèmes » made Courriels' head fold in a 1600-point window).
         iconName: "tag"
-        chosen: filter.chosenTopic !== null
+        chosen: filter.chosenTopics.length > 0
         // Your own words: plain text all the same.
-        text: filter.chosenTopic ? filter.theme.plain(filter.chosenTopic.name) : filter.sioul.text("view-filter-category")
-        Accessible.name: filter.chosenTopic ? filter.sioul.textWith("topic-filter-name", "topic", filter.chosenTopic.name) : filter.sioul.text("topic-filter-all")
+        text: filter.theme.plain(filter.said)
+        Accessible.name: filter.chosenTopics.length > 0 ? filter.sioul.textWith("topic-filter-name", "topic", filter.chosenTopics.map(t => String(t.name)).join(", ")) : filter.sioul.text("topic-filter-all")
         onClicked: {
             if (list.opened)
                 list.close()
@@ -94,42 +114,31 @@ Item {
 
             spacing: 2
 
-            Button {
-                objectName: "topicFilter:all"
-                // A filter: square corners (Theme.qml's `corners`); heard as a button.
-                property bool chooses: true
-                Layout.fillWidth: true
-                flat: true
-                highlighted: filter.chosen === ""
-                text: filter.sioul.text("topic-filter-all")
-                onClicked: {
-                    filter.picked("")
-                    list.close()
-                }
-            }
+            // Each topic a box, ticked together; its icon and colour as every list shows
+            // the topic (docs/looks.md). The list stays open while you tick.
             Repeater {
                 model: filter.topics
 
-                delegate: BareButton {
+                delegate: CheckBox {
                     id: one
 
                     required property var modelData
 
                     objectName: "topicFilter:" + one.modelData.id
-                    // A filter: square corners (Theme.qml's `corners`); heard as a button.
-                    property bool chooses: true
                     Layout.fillWidth: true
-                    flat: true
-                    highlighted: filter.chosen === one.modelData.id
-                    // Its icon and colour, as every list shows the topic (docs/looks.md).
+                    checked: (filter.chosen || []).indexOf(one.modelData.id) >= 0
+                    Accessible.name: one.modelData.name
                     contentItem: Item {
-                        implicitWidth: topicChip.implicitWidth
+                        // Past the box, as a box's own words sit.
+                        readonly property real before: one.indicator ? one.indicator.width + one.spacing : 0
+
+                        implicitWidth: before + topicChip.implicitWidth
                         implicitHeight: topicChip.implicitHeight
 
                         TagChip {
                             id: topicChip
 
-                            anchors.left: parent.left
+                            x: parent.before
                             anchors.verticalCenter: parent.verticalCenter
                             theme: filter.theme
                             kind: "topic"
@@ -139,10 +148,22 @@ Item {
                             pixelSize: 14
                         }
                     }
-                    onClicked: {
-                        filter.picked(one.modelData.id)
-                        list.close()
+                    onToggled: {
+                        filter.toggle(one.modelData.id, one.checked)
+                        one.checked = Qt.binding(() => (filter.chosen || []).indexOf(one.modelData.id) >= 0)
                     }
+                }
+            }
+            // Every message again: an action that clears the ticks, shown while some are ticked.
+            Button {
+                objectName: "topicFilter:all"
+                visible: filter.chosenTopics.length > 0
+                Layout.fillWidth: true
+                flat: true
+                text: filter.sioul.text("topic-filter-all")
+                onClicked: {
+                    filter.picked([])
+                    list.close()
                 }
             }
         }
