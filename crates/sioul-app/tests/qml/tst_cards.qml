@@ -2830,9 +2830,11 @@ Item {
             compare(rows[3].objectName, "taskWaitsCreate")
             mock.calls = []
             rows[1].clicked()
-            const tied = mock.calls.filter(c => c.what === "attachToEvent")
+            // An order of the event writes, off the window's thread (review 8 R8-10).
+            compare(mock.calls.filter(c => c.what === "attachToEvent").length, 0, "nothing tied on the window's thread")
+            const tied = mock.calls.filter(c => c.what === "change:before")
             compare(tied.length, 1, JSON.stringify(mock.calls))
-            compare(tied[0].key + " " + tied[0].rid, "/c/series.ics 20261112T100000Z", "that time")
+            compare([tied[0].key, tied[0].rid, tied[0].task, tied[0].tie].join(" "), "/c/series.ics 20261112T100000Z " + panel.uid + " true", "that time")
             panel.freeing = false
         }
 
@@ -2947,6 +2949,19 @@ Item {
         }
 
         // Tied to one time, passed: the line in the past, one button to the next, never by itself.
+        // On a new task, an appointment found under « Libère » is held with the time chosen
+        // (review 7 S2, review 8 R8-12): never tied to its next time instead.
+        function test_a_held_appointment_keeps_the_time_chosen() {
+            const host = makeHost()
+            compare(host.startNewTask(null), "")
+            wait(30)
+            const panel = host.taskPanel
+            panel.tieAppointment({ uri: "sioul:event/series", rid: "20261112T100000Z", key: "/c/series.ics", title: "Morning routine", when: "Thu 12 Nov" })
+            const held = (panel.detail.edit.links || []).filter(l => l.rel === panel.appointmentRel)
+            compare(held.map(l => l.uri), ["sioul:event/series#20261112T100000Z"])
+            compare(mock.calls.filter(c => c.what === "attachToEvent" || c.what === "change:before").length, 0, "held until it is made")
+        }
+
         function test_a_time_passed_offers_the_next_one() {
             const host = makeHost()
             host.show({ kind: "step", owner: "t7" })
@@ -2958,9 +2973,9 @@ Item {
             compare(next.text, "Next one: Thu 12 Nov")
             mock.calls = []
             next.clicked()
-            const tied = mock.calls.filter(c => c.what === "attachToEvent")
+            const tied = mock.calls.filter(c => c.what === "change:before")
             compare(tied.length, 1, "moved by the button alone")
-            compare(tied[0].rid, "20261112T100000Z")
+            compare([tied[0].rid, tied[0].task].join(" "), "20261112T100000Z t7")
         }
 
         // Coming, or a one-off's line: no button.

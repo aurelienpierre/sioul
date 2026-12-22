@@ -875,11 +875,22 @@ Panel {
     function tieAppointment(line) {
         if (panel.fresh || panel.making) {
             const edit = Object.assign({}, panel.detail.edit)
-            edit.links = (edit.links || []).filter(l => l.rel !== panel.appointmentRel).concat([{ uri: line.uri, label: line.title || "", rel: panel.appointmentRel }])
+            // The time chosen goes with the held link, after a "#" (`work::held_appointment`,
+            // review 7 S2 / review 8 R8-12): never its next time instead.
+            const uri = line.uri + ((line.rid || "") !== "" ? "#" + line.rid : "")
+            edit.links = (edit.links || []).filter(l => l.rel !== panel.appointmentRel).concat([{ uri: uri, label: line.title || "", rel: panel.appointmentRel }])
             panel.hold(edit, { appointment: { title: line.title || "", when: line.when || "", key: line.key || "", here: true, held: true } })
             return
         }
-        error.text = panel.sioul.attachToEvent(panel.uid, line.key, line.rid || "")
+        panel.tieBefore(line.key, line.rid || "")
+    }
+
+    // This task tied before the appointment in `key` (its time `rid`, "" its next), as the event
+    // card's « À faire avant » ties it: an order of the event writes, off the window's thread
+    // (review 8 R8-10); what went wrong said on the status line, the card read again once written.
+    function tieBefore(key, rid) {
+        error.text = ""
+        panel.sioul.changeEvent(key, JSON.stringify({ field: "before", task: panel.uid, tie: true, rid: rid }))
     }
 
     // « Créer la tâche « … » »: a task made from the words typed, in this task's list and
@@ -1892,10 +1903,7 @@ Panel {
                     Layout.leftMargin: 22
                     flat: true
                     text: visible ? panel.theme.plain(panel.detail.appointment.turn.next.label) : ""
-                    onClicked: {
-                        error.text = panel.sioul.attachToEvent(panel.uid, panel.detail.appointment.key, panel.detail.appointment.turn.next.rid)
-                        panel.reload()
-                    }
+                    onClicked: panel.tieBefore(panel.detail.appointment.key, panel.detail.appointment.turn.next.rid)
                 }
                 // When to leave, and how, under it: "Leave at 13:10 · Bus 24" (composed tasks §7.2).
                 CopyText {

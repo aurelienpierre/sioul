@@ -1712,13 +1712,17 @@ fn create_as(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, target: &Coll
     }
     write_gaps(qt, shared, &uid, &edit);
     write_freed(qt, shared, freed);
-    // Its appointment held on the form: tied now, beside any other task before it.
-    if let Some(event) = appointment
-        && let Some(key) = loaded(shared).events.iter().find(|e| e.uid == event).map(|e| e.key.clone())
-    {
-        let refused = crate::appointments::attach_to_event(qt, shared, &uid, &key, "");
-        if !refused.is_empty() {
-            tell(qt, shared, refused);
+    // Its appointment held on the form: tied now, beside any other task before it, to the time
+    // chosen (review 7 S2, review 8 R8-12); gone meanwhile, said (review 7 S3).
+    if let Some((event, rid)) = appointment {
+        match loaded(shared).events.iter().find(|e| e.uid == event).map(|e| e.key.clone()) {
+            Some(key) => {
+                let refused = crate::appointments::attach_to_event(qt, shared, &uid, &key, &rid);
+                if !refused.is_empty() {
+                    tell(qt, shared, refused);
+                }
+            }
+            None => tell(qt, shared, tr().text("agenda-gone", None)),
         }
     }
     // In view until the Tasks page is left, whatever the hours (`FRESH`).
@@ -5101,14 +5105,15 @@ pub(crate) fn task_from_event(qt: &QtThread, shared: &Arc<Shared>, key: &str, st
 }
 
 /// The task to prepare an event (the occurrence at `start`), before it is made.
-fn event_task_edit(shared: &Shared, key: &str, _start: f64) -> Result<TaskEdit, String> {
+fn event_task_edit(shared: &Shared, key: &str, start: f64) -> Result<TaskEdit, String> {
     let Some(event) = event_ref(shared, key) else { return Err(tr().text("agenda-gone", None)) };
     // Tied « à faire avant » once made (creation design §4): the tie held on the form as the
     // pairing's link (`held_appointment`), written by the pairing itself, its date with it.
-    // A repeating event: its next time, as the pairing chooses one not named.
+    // A repeating event: the time the card shows (`start`), held as the link's fragment
+    // (review 7 S2); none shown, its next time, as the pairing chooses one not named.
     Ok(TaskEdit {
         title: say("task-prepare", &[("title", event.summary.clone())]),
-        links: vec![Link { uri: links::event_uri(&event.uid), label: event.summary.clone(), rel: sioul_core::pairs::APPOINTMENT.into() }],
+        links: vec![Link { uri: held_uri(&event.uid, &appointment_rid(event.recurring, event.all_day, start)), label: event.summary.clone(), rel: sioul_core::pairs::APPOINTMENT.into() }],
         projects: event.projects.clone(),
         ..TaskEdit::default()
     })
@@ -5117,9 +5122,29 @@ fn event_task_edit(shared: &Shared, key: &str, _start: f64) -> Result<TaskEdit, 
 /// The appointment a new task's form holds (« Une tâche à faire avant » from an
 /// event's « Ajouter »), taken out of its links: tied by the pairing once the
 /// task is made (`appointments::attach_to_event`), never written as a bare line.
-fn held_appointment(edit: &mut TaskEdit) -> Option<String> {
+/// The time of the appointment held: its RECURRENCE-ID as the pairing names
+/// one (`agenda::rid_of_start`), after a "#" (`held_uri`); "" for its next
+/// time, or an event that does not repeat.
+fn held_appointment(edit: &mut TaskEdit) -> Option<(String, String)> {
     let at = edit.links.iter().position(|l| l.rel == sioul_core::pairs::APPOINTMENT && l.uri.starts_with("sioul:event/"))?;
-    Some(links::id_of(&edit.links.remove(at).uri))
+    let uri = edit.links.remove(at).uri;
+    let rid = uri.split_once('#').map(|(_, rid)| rid.trim().to_string()).unwrap_or_default();
+    Some((links::id_of(&uri), rid))
+}
+
+/// An appointment held on a new task's form, the time chosen after a "#"
+/// (never written: `held_appointment` takes it out).
+fn held_uri(uid: &str, rid: &str) -> String {
+    if rid.is_empty() { links::event_uri(uid) } else { format!("{}#{rid}", links::event_uri(uid)) }
+}
+
+/// The time of a repeating event shown at `start` (Unix seconds), as the
+/// pairing names it; "" for an event that does not repeat, or no time shown.
+fn appointment_rid(recurring: bool, all_day: bool, start: f64) -> String {
+    if !recurring || !start.is_finite() || start <= 0.0 {
+        return String::new();
+    }
+    sioul_core::agenda::rid_of_start(start as i64, all_day, &sioul_core::zone::current())
 }
 
 /// A task from a checkbox line of a note: its text, the note linked.
@@ -5209,9 +5234,16 @@ mod tests {
             ],
             ..TaskEdit::default()
         };
-        assert_eq!(held_appointment(&mut edit).as_deref(), Some("dinner"));
+        assert_eq!(held_appointment(&mut edit), Some(("dinner".to_string(), String::new())));
         assert_eq!(edit.links.len(), 1, "the plain link stays");
         assert_eq!(held_appointment(&mut edit), None, "none held: nothing taken");
+        // A repeating one: the time chosen travels with the held link, never written (review 7 S2, R8-12).
+        edit.links.push(Link { uri: held_uri("choir", "20270112T180000Z"), label: "Choir".into(), rel: sioul_core::pairs::APPOINTMENT.into() });
+        assert_eq!(held_appointment(&mut edit), Some(("choir".to_string(), "20270112T180000Z".to_string())));
+        assert_eq!(held_uri("dinner", ""), links::event_uri("dinner"));
+        assert_eq!(appointment_rid(false, false, 1_799_000_000.0), "", "not repeating: its one time");
+        assert_eq!(appointment_rid(true, false, 0.0), "", "no time shown: its next");
+        assert_eq!(appointment_rid(true, false, 1_799_000_000.0), sioul_core::agenda::rid_of_start(1_799_000_000, false, &sioul_core::zone::current()));
     }
 
     /// The ties a form held before its thing was made (« Lier à… », creation design §2): its
