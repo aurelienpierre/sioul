@@ -36,7 +36,7 @@ msgstr "La mise en place, une fois"
 #. item
 #: docs/guide/for-coworking.md:13
 msgid "**What counts as busy.** An event with a time is busy unless you say otherwise; a whole day only when you say so; a task marked **Busy while I work on it** counts where its time is known. Only your agendas whose **Busy time** is on count. [Busy](notifications.md#busy), [Several agendas](agenda.md#several-agendas)"
-msgstr "**Ce qui compte comme occupé.** Un événement avec une heure est occupé sauf si vous dites le contraire ; une journée entière seulement si vous le dites ; une tâche marquée **Indisponible pendant que j’y travaille** compte là où son heure est connue. Seuls vos agendas dont le **Temps occupé** est activé comptent. [Indisponible](notifications.md#busy), [Plusieurs agendas](agenda.md#several-agendas)"
+msgstr "**Ce qui compte comme occupé.** Un événement avec une heure est occupé sauf si vous dites le contraire ; une journée entière seulement si vous le dites ; une tâche marquée **Occupé pendant que j’y travaille** compte là où son heure est connue. Seuls vos agendas dont le **Temps occupé** est activé comptent. [Occupé](notifications.md#busy), [Plusieurs agendas](agenda.md#several-agendas)"
 
 #. item
 #: docs/guide/for-coworking.md:14
@@ -106,7 +106,7 @@ msgstr "**10 h 35.** L’invitation, dans les courriels de Noa : rien n’entr
 #. item
 #: docs/guide/for-coworking.md:33
 msgid "**14:00.** Noa marks \"Mock-up for the library\" **Busy while I work on it**, then **Start**. With **While busy** ticked, do-not-disturb holds on Noa's phone, and the space sees the block."
-msgstr "**14 h.** Noa marque « Maquette pour la bibliothèque » **Indisponible pendant que j’y travaille**, puis **Commencer**. Avec **Pendant une indisponibilité** coché, « Ne pas déranger » tient sur le téléphone de Noa, et l’espace voit le bloc."
+msgstr "**14 h.** Noa marque « Maquette pour la bibliothèque » **Occupé pendant que j’y travaille**, puis **Commencer**. Avec **Pendant une indisponibilité** coché, « Ne pas déranger » tient sur le téléphone de Noa, et l’espace voit le bloc."
 
 #. item
 #: docs/guide/for-coworking.md:34

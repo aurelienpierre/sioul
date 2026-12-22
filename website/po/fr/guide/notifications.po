@@ -1280,7 +1280,7 @@ msgstr "**L’interrupteur dans la ligne d’état** (activé) : gardé de l�
 #. item
 #: docs/guide/notifications.md:385
 msgid "**While busy** (off): during an event marked **Busy**, and while a task marked **Busy while I work on it** has its timer running ([below](#busy)). A timer left running lets go half an hour past the time you chose, three hours for a timer without one. The first time a busy time turns do-not-disturb on, on a computer, one notice says why, once, and a click on it opens that section. A timer on a task not marked busy no longer turns it on, as **While I focus on a task** did before 18 November 2026: mark the tasks you want to be left alone for. An invitation counts there only once you accepted it, or accepted it as tentative: nobody holds your messages and calls by sending you one. In the availability you share, an invitation you have not answered is busy, as Google reads it."
-msgstr "**Pendant une indisponibilité** (désactivé) : pendant un événement marqué **Indisponible**, et tant qu’une tâche marquée **Indisponible pendant que j’y travaille** a son minuteur qui tourne ([plus bas](#busy)). Un minuteur oublié lâche une demi-heure après le temps choisi, trois heures pour un minuteur sans fin. La première fois qu’une indisponibilité active « Ne pas déranger », sur un ordinateur, une notification dit pourquoi, une seule fois, et un clic dessus ouvre cette partie. Un minuteur sur une tâche qui n’est pas marquée indisponible ne l’active plus, comme le faisait **Pendant que je me concentre sur une tâche** avant le 18 novembre 2026 : marquez les tâches pendant lesquelles vous voulez qu’on vous laisse. Une invitation n’y compte qu’une fois acceptée, ou acceptée comme provisoire : personne ne retient vos messages et vos appels en vous en envoyant une. Dans la disponibilité que vous partagez, une invitation à laquelle vous n’avez pas répondu est indisponible, comme Google la lit."
+msgstr "**Pendant une indisponibilité** (désactivé) : pendant un événement marqué **Occupé**, et tant qu’une tâche marquée **Occupé pendant que j’y travaille** a son minuteur qui tourne ([plus bas](#busy)). Un minuteur oublié lâche une demi-heure après le temps choisi, trois heures pour un minuteur sans fin. La première fois qu’une indisponibilité active « Ne pas déranger », sur un ordinateur, une notification dit pourquoi, une seule fois, et un clic dessus ouvre cette partie. Un minuteur sur une tâche qui n’est pas marquée indisponible ne l’active plus, comme le faisait **Pendant que je me concentre sur une tâche** avant le 18 novembre 2026 : marquez les tâches pendant lesquelles vous voulez qu’on vous laisse. Une invitation n’y compte qu’une fois acceptée, ou acceptée comme provisoire : personne ne retient vos messages et vos appels en vous en envoyant une. Dans la disponibilité que vous partagez, une invitation à laquelle vous n’avez pas répondu est indisponible, comme Google la lit."
 
 #. item
 #: docs/guide/notifications.md:386
@@ -1305,12 +1305,12 @@ msgstr "**Tant qu’il est actif**, comme Sioul le fait maintenant : les courr
 #. heading
 #: docs/guide/notifications.md:393
 msgid "Busy"
-msgstr "Indisponible"
+msgstr "Occupé"
 
 #. paragraph
 #: docs/guide/notifications.md:395
 msgid "An event's card and form, and a task's panel, have a switch **Busy** (« Indisponible »; on a task, **Busy while I work on it**). While it lasts:"
-msgstr "La fiche et le formulaire d’un événement, et le panneau d’une tâche, ont un interrupteur **Indisponible** (sur une tâche, **Indisponible pendant que j’y travaille**). Tant qu’il dure :"
+msgstr "La fiche et le formulaire d’un événement, et le panneau d’une tâche, ont un interrupteur **Occupé** (sur une tâche, **Occupé pendant que j’y travaille**). Tant qu’il dure :"
 
 #. item
 #: docs/guide/notifications.md:397
@@ -1320,7 +1320,7 @@ msgstr "il compte dans la disponibilité que vous partagez ([L’agenda](agenda.
 #. item
 #: docs/guide/notifications.md:398
 msgid "each phone's table of calls reads it in its column **While busy** ([Each phone its own calls](calls.md#calls-per-phone));"
-msgstr "le tableau des appels de chaque téléphone le lit dans sa colonne **Indisponible** ([À chaque téléphone ses appels](calls.md#calls-per-phone)) ;"
+msgstr "le tableau des appels de chaque téléphone le lit dans sa colonne **Occupé** ([À chaque téléphone ses appels](calls.md#calls-per-phone)) ;"
 
 #. item
 #: docs/guide/notifications.md:399
@@ -1689,7 +1689,7 @@ msgstr "**La fiche d’une personne**, depuis sa fiche de contact ou un message�
 #. item
 #: docs/guide/notifications.md:503
 msgid "**An event**: **Remind** and **Busy**, in its form and its details ([Agenda](agenda.md#reminders)); **a task**: **Busy while I work on it**, on its panel ([Tasks](tasks.md))."
-msgstr "**Un événement** : **Rappel** et **Indisponible**, dans son formulaire et ses détails ([L’agenda](agenda.md#reminders)) ; **une tâche** : **Indisponible pendant que j’y travaille**, sur son panneau ([Les tâches](tasks.md))."
+msgstr "**Un événement** : **Rappel** et **Occupé**, dans son formulaire et ses détails ([L’agenda](agenda.md#reminders)) ; **une tâche** : **Occupé pendant que j’y travaille**, sur son panneau ([Les tâches](tasks.md))."
 
 #. item
 #: docs/guide/notifications.md:504

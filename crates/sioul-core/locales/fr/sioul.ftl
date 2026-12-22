@@ -4836,7 +4836,7 @@ extension-agenda-whose-person = { $calendar } est l’agenda de { $person }.
 extension-agenda-theirs = Ses événements sont les siens : ils ne vous rappellent rien et ne comptent jamais comme votre temps.
 # À côté du calendrier : ces événements comptent-ils comme votre temps occupé (OPAQUE) ou libre (TRANSPARENT).
 agenda-busy-time = Compter comme mon temps occupé
-agenda-busy-time-help = Indisponible pendant eux : « Pendant une indisponibilité » de Ne pas déranger s’applique, la disponibilité que vous partagez les montre et le plan garde leur temps.
+agenda-busy-time-help = Occupé pendant eux : « Pendant une indisponibilité » de Ne pas déranger s’applique, la disponibilité que vous partagez les montre et le plan garde leur temps.
 agenda-busy-of = { $name } compte comme votre temps occupé
 agenda-busy-legend = Temps occupé : pendant un événement d’un agenda qui compte, vous êtes indisponible. « Pendant une indisponibilité » de Ne pas déranger s’applique, la disponibilité que vous partagez le montre, le plan garde son temps, et le rappel habituel de Sioul vient avant lui. Sur vos propres agendas, là où le serveur garde cette marque (« transparent » dans Nextcloud), l’interrupteur est ce même réglage ; sur celui d’un enfant, un agenda partagé ou un agenda où écrit une extension, l’interrupteur décide et le dit au serveur.
 agenda-busy-theirs = L’agenda d’une autre personne ne compte jamais comme votre temps.
@@ -5599,7 +5599,7 @@ remind-lead = { $minutes ->
        *[other] { $minutes } minutes
     }
 set-reminders-before = Avant un événement
-set-reminders-before-help = Un rappel discret, tant de temps avant chaque événement qui prend votre temps, compté avant le temps de se préparer et d’y aller : un événement à 14:00 avec 30 minutes pour y aller est rappelé à 13:15. Chaque événement peut dire le sien (Rappel, dans son formulaire). Pas pour les journées entières, les événements qui vous laissent libre (Indisponible décoché), ni pour les agendas que vous lisez seulement ; une sortie dit toujours quand partir.
+set-reminders-before-help = Un rappel discret, tant de temps avant chaque événement qui prend votre temps, compté avant le temps de se préparer et d’y aller : un événement à 14:00 avec 30 minutes pour y aller est rappelé à 13:15. Chaque événement peut dire le sien (Rappel, dans son formulaire). Pas pour les journées entières, les événements qui vous laissent libre (Occupé décoché), ni pour les agendas que vous lisez seulement ; une sortie dit toujours quand partir.
 set-reminders-before-none = Aucun
 set-reminders-before-exact = Sur { device-this }, ils viennent à l’heure, Sioul ouvert ou non.
 set-reminders-before-inexact = Sur { device-this }, Android ne laisse pas Sioul poser d’alarmes exactes : ces rappels peuvent arriver jusqu’à une heure en retard. Paramètres ▸ Applications ▸ Sioul ▸ Alarmes et rappels.
@@ -7599,7 +7599,7 @@ dnd-open-settings = Réglages de « Ne pas déranger »…
 set-dnd-button = L’interrupteur dans la ligne d’état
 set-dnd-button-help = Un interrupteur à côté des sons active et désactive « Ne pas déranger », sur tous vos appareils à la fois. Décoché, l’interrupteur est caché ; le reste ci-dessous vaut toujours.
 set-dnd-focus = Pendant une indisponibilité
-set-dnd-focus-help = Pendant un événement ou le minuteur d’une tâche marqués Indisponible, sur tous vos appareils. Un minuteur oublié se lève 30 minutes après son temps.
+set-dnd-focus-help = Pendant un événement ou le minuteur d’une tâche marqués Occupé, sur tous vos appareils. Un minuteur oublié se lève 30 minutes après son temps.
 set-dnd-pauses = Pendant les pauses
 set-dnd-pauses-help = Le temps libre et la pause mettent aussi vos appareils en silence, comme leurs propres réglages le disent. Décoché, elles ne retiennent que les notifications de Sioul.
 set-dnd-sleep = Pendant mon sommeil
@@ -8068,7 +8068,7 @@ phone-calls-row-hidden = Numéros masqués
 phone-calls-when-work = Heures de travail
 phone-calls-when-day = Le reste de la journée
 phone-calls-when-night = La nuit
-phone-calls-when-busy = Indisponible
+phone-calls-when-busy = Occupé
 phone-calls-rings = Sonne
 phone-calls-voicemail = Messagerie
 phone-calls-commercial = Les appels commerciaux et automatisés ne sonnent jamais
@@ -8485,20 +8485,20 @@ reach-moment-usual = Comme d’habitude
 reach-moment-dnd = Ne pas déranger
 reach-moment-reachable = Joignable
 ## The Busy mark (busy.rs): an event's card and form, a task's panel
-busy = Indisponible
+busy = Occupé
 busy-help = Compte dans la disponibilité que vous partagez, et tant qu’il dure vos règles pour les moments indisponibles s’appliquent.
-busy-task = Indisponible pendant que j’y travaille
+busy-task = Occupé pendant que j’y travaille
 busy-task-help = Son temps compte dans la disponibilité que vous partagez là où il est connu (un créneau, une heure de début, le temps que le plan lui donne avant sa date), et tant que son minuteur tourne vos règles pour les moments indisponibles s’appliquent.
 busy-calendar-free = Son agenda ne compte pas comme votre temps occupé (son interrupteur, Temps occupé, dans Vos agendas) : aucun de ses événements ne vous rend indisponible, quoi qu’il dise.
 busy-dnd-first-title = Ne pas déranger, pendant une indisponibilité
-busy-dnd-first-body = Un événement ou une tâche marqués indisponibles ont mis « Ne pas déranger », comme le demande « Pendant une indisponibilité ». À changer dans Paramètres ▸ Ce qui vous joint ▸ « Ne pas déranger » se met tout seul.
+busy-dnd-first-body = Un événement ou une tâche marqués Occupé ont mis « Ne pas déranger », comme le demande « Pendant une indisponibilité ». À changer dans Paramètres ▸ Ce qui vous joint ▸ « Ne pas déranger » se met tout seul.
 busy-time-holds = { $more ->
     [0] Dans la disponibilité que vous partagez : { $spans }.
    *[other] Dans la disponibilité que vous partagez : { $spans }, et { $more } autres.
 }
 busy-time-not-known = Son temps n’est pas encore connu : la disponibilité que vous partagez ne contient rien pour elle tant qu’elle n’a ni créneau, ni heure de début, ni date demandée avant laquelle le plan la place.
 busy-with-others = Une réunion avec d’autres garde l’indisponibilité que son organisateur a dite : Sioul ne l’écrit jamais.
-busy-left-out = Indisponible, sauf pour « { $names } »
+busy-left-out = Occupé, sauf pour « { $names } »
 # A source's own row (an app's, a conversation's, on a phone): the values its cells take.
 attention-source-now = Tout de suite
 attention-source-gathered = Aux heures de regroupement
