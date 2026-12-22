@@ -1475,6 +1475,191 @@ fn your_details_and_a_removal_travel_entry_by_entry() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// Your own health's switch, `[me] health_to_agents` (review S5 of 13
+/// December 2026), travels as a value, entry by entry: closed on the desk
+/// while the phone, which never had the key, adds a phone of yours in the
+/// same exchanges, both end closed with both changes; opened on the phone,
+/// both end open; a file rewritten by an older Sioul (0.5.1 keeps `[me]`
+/// whole as a table it does not know) keeps the key as written while its
+/// own change of a person travels; flipped on both devices before they
+/// exchange, both end with one word (review N14). The
+/// limits (a device that does not share its settings keeps its own switch)
+/// are in docs/persons.md.
+#[test]
+fn your_own_health_s_switch_travels_with_the_settings() {
+    use sioul_core::persons::Persons;
+    let base = scratch("persons-own-health");
+    let folder = base.join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+    let mut now = NOW;
+    for c in [&desk, &phone] {
+        entry(c, &folder, &key, |e| {
+            e.start(now / 1000);
+            e.persons = PERSONS_SHARED;
+        });
+    }
+    desk.write(PERSONS, "format = 3\n\n[me]\nname = \"Camille\"\nagents = true\n\n[person.p-lea]\nname = \"Léa\"\nrelation = \"child\"\nagents = false\n");
+    let rounds = |now: &mut i64| {
+        for _ in 0..2 {
+            background(&desk, &folder, &key, *now);
+            *now += MINUTE;
+            background(&phone, &folder, &key, *now);
+            *now += MINUTE;
+        }
+    };
+    rounds(&mut now);
+    let read = |c: &Computer| Persons::read(&c.path(PERSONS)).unwrap();
+    assert!(read(&phone).own_health_open(true) && read(&phone).me().name == "Camille", "nothing said: as unsaid says: {}", phone.read(PERSONS));
+    // Closed on the desk; a phone of yours added on the phone, in the same exchanges.
+    let mut on_desk = read(&desk);
+    assert!(on_desk.set_own_health(false));
+    on_desk.save(&desk.path(PERSONS)).unwrap();
+    let mut on_phone = read(&phone);
+    on_phone.me.phones.insert("ph-phone".into(), sioul_core::persons::Reach { label: "mobile".into(), value: "+33 6 00 00 00 01".into(), ..Default::default() });
+    on_phone.save(&phone.path(PERSONS)).unwrap();
+    rounds(&mut now);
+    for c in [&desk, &phone] {
+        let store = read(c);
+        assert!(!store.own_health_open(true) && store.me.phones.contains_key("ph-phone"), "closed, the phone kept: {}", c.read(PERSONS));
+    }
+    // Opened on the phone: open on both.
+    let mut on_phone = read(&phone);
+    assert!(on_phone.set_own_health(true));
+    on_phone.save(&phone.path(PERSONS)).unwrap();
+    rounds(&mut now);
+    assert!(read(&desk).own_health_open(false) && read(&phone).own_health_open(false), "{}", desk.read(PERSONS));
+    assert!(desk.read(PERSONS).contains("health_to_agents = true"), "written as said: {}", desk.read(PERSONS));
+    // An older Sioul writes the phone's file again, changing a person it knows: `[me]` a table it
+    // does not know, kept whole, while its change travels (review N14: this step can fail).
+    #[derive(serde::Serialize, serde::Deserialize)]
+    struct Older {
+        format: u32,
+        #[serde(default)]
+        person: std::collections::BTreeMap<String, toml::Table>,
+        #[serde(flatten)]
+        other: toml::Table,
+    }
+    let mut older: Older = toml::from_str(&phone.read(PERSONS)).unwrap();
+    older.person.get_mut("p-lea").unwrap().insert("full_name".into(), toml::Value::String("Léa Martin".into()));
+    phone.write(PERSONS, &toml::to_string(&older).unwrap());
+    rounds(&mut now);
+    for c in [&desk, &phone] {
+        let store = read(c);
+        assert_eq!((store.me.health_to_agents, store.get("p-lea").map(|p| p.full_name.as_str())), (Some(true), Some("Léa Martin")), "kept through an older Sioul, its change arrived: {}", c.read(PERSONS));
+    }
+    // Flipped on both before they exchange: the desk closes; the phone closes, then opens again,
+    // and changes your usual name; both end with one word, and the name.
+    let mut on_desk = read(&desk);
+    assert!(on_desk.set_own_health(false));
+    on_desk.save(&desk.path(PERSONS)).unwrap();
+    let mut on_phone = read(&phone);
+    assert!(on_phone.set_own_health(false));
+    on_phone.save(&phone.path(PERSONS)).unwrap();
+    let mut on_phone = read(&phone);
+    assert!(on_phone.set_own_health(true));
+    on_phone.me.usual_name = "Camille Demo".into();
+    on_phone.save(&phone.path(PERSONS)).unwrap();
+    rounds(&mut now);
+    assert_eq!(read(&desk).me.health_to_agents, read(&phone).me.health_to_agents, "one word on both: {}\n{}", desk.read(PERSONS), phone.read(PERSONS));
+    assert_eq!(read(&desk).me().usual_name, "Camille Demo", "{}", desk.read(PERSONS));
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// A persons' store lost on a device whose sharing is on (the review of the
+/// branch health-open, 14 December 2026): the person's switch set there is
+/// refused and nothing is written, so nothing travels: the phone keeps its
+/// people and its switch. The sharing writes the desk's list again from the
+/// records (`lists_lost`, as Sioul's own lists), never as "everyone taken
+/// out"; the switch, set then, travels.
+#[test]
+fn a_lost_persons_store_is_brought_back_never_emptied() {
+    use sioul_core::persons::{self, Persons};
+    let base = scratch("persons-lost");
+    let folder = base.join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let (desk, phone) = (Computer::new(&base, "desk"), Computer::new(&base, "phone"));
+    let mut now = NOW;
+    for c in [&desk, &phone] {
+        entry(c, &folder, &key, |e| {
+            e.start(now / 1000);
+            e.persons = PERSONS_SHARED;
+        });
+    }
+    desk.write(PERSONS, "format = 3\n\n[me]\nname = \"Camille\"\nagents = true\n\n[person.p-lea]\nname = \"Léa\"\nrelation = \"child\"\nagents = false\n");
+    let rounds = |now: &mut i64| {
+        for _ in 0..2 {
+            background(&desk, &folder, &key, *now);
+            *now += MINUTE;
+            background(&phone, &folder, &key, *now);
+            *now += MINUTE;
+        }
+    };
+    rounds(&mut now);
+    let read = |c: &Computer| Persons::read(&c.path(PERSONS)).unwrap();
+    // Written by the desk's own Sioul (as its window writes it): witnessed there.
+    read(&desk).save(&desk.path(PERSONS)).unwrap();
+    rounds(&mut now);
+    assert!(read(&phone).get("p-lea").is_some(), "{}", phone.read(PERSONS));
+    std::fs::remove_file(desk.path(PERSONS)).unwrap();
+    assert!(read(&desk).lost && !read(&desk).own_health_open(true), "lost on the desk: its health closed");
+    // The sharing can bring it back (review F1 of 22 December 2026): settings shared, the store
+    // opened in the desk's exchanges and known there; with the settings part off, it cannot.
+    assert!(persons_rebuildable(&desk.memory, &desk.id, true) && !persons_rebuildable(&desk.memory, &desk.id, false));
+    // The switch set on the desk while its list is lost and the sharing can bring it back: refused, nothing written.
+    assert_eq!(persons::set_own_health_by_hand(&desk.path(PERSONS), false, persons_rebuildable(&desk.memory, &desk.id, true)).err().as_deref(), Some(persons::LOST_SHARED));
+    assert!(!desk.path(PERSONS).exists(), "nothing written over a lost list");
+    rounds(&mut now);
+    let on_phone = read(&phone);
+    assert!(on_phone.get("p-lea").is_some() && on_phone.own_health_open(true) && on_phone.me.health_to_agents.is_none(), "nothing travelled: {}", phone.read(PERSONS));
+    let on_desk = read(&desk);
+    assert!(!on_desk.lost && on_desk.get("p-lea").is_some() && on_desk.me().name == "Camille", "written again from the records: {}", desk.read(PERSONS));
+    // Back: the switch is set, and travels.
+    assert_eq!(persons::set_own_health_by_hand(&desk.path(PERSONS), false, true), Ok(true));
+    rounds(&mut now);
+    let on_phone = read(&phone);
+    assert!(!on_phone.own_health_open(true) && on_phone.get("p-lea").is_some(), "{}", phone.read(PERSONS));
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// A persons' store lost on a device whose sharing cannot bring it back
+/// (review F1 of 22 December 2026): the store never opened in its exchanges
+/// (no other device says it has it), or its settings part is off. Automatic
+/// writers stay refused (the window's first read of old texts), and the
+/// person's own act on "Your own health" starts a new list, as without
+/// sharing, so that the household never stays frozen.
+#[test]
+fn a_lost_persons_store_nothing_can_bring_back_starts_again_by_hand() {
+    use sioul_core::persons::{self, Persons};
+    let base = scratch("persons-lost-alone");
+    let folder = base.join("Sioul");
+    let key = quick_key(&folder, "four words make a passphrase").unwrap();
+    let desk = Computer::new(&base, "desk");
+    let mut now = NOW;
+    entry(&desk, &folder, &key, |e| {
+        e.start(now / 1000);
+        e.persons = PERSONS_SHARED;
+    });
+    desk.write(PERSONS, "format = 4\n\n[me]\nname = \"Camille\"\nagents = true\n\n[person.p-lea]\nname = \"Léa\"\nrelation = \"child\"\nagents = false\n");
+    let read = |c: &Computer| Persons::read(&c.path(PERSONS)).unwrap();
+    read(&desk).save(&desk.path(PERSONS)).unwrap();
+    for _ in 0..2 {
+        background(&desk, &folder, &key, now);
+        now += MINUTE;
+    }
+    std::fs::remove_file(desk.path(PERSONS)).unwrap();
+    assert!(read(&desk).lost, "witnessed, then gone: lost");
+    assert!(!persons_rebuildable(&desk.memory, &desk.id, true), "no other device has the store: it never opened here");
+    let refused = persons::change(&desk.path(PERSONS), |p| p.read_names(&std::collections::BTreeMap::new(), &[], &[]));
+    assert_eq!(refused.err().as_deref(), Some(persons::LOST));
+    assert!(!desk.path(PERSONS).exists(), "an automatic writer writes nothing over a lost store");
+    assert_eq!(persons::set_own_health_by_hand(&desk.path(PERSONS), false, false), Ok(true), "by hand: a new list");
+    let started = read(&desk);
+    assert!(!started.lost && started.me.health_to_agents == Some(false), "{}", desk.read(PERSONS));
+    assert!(persons::change(&desk.path(PERSONS), |p| p.read_names(&std::collections::BTreeMap::new(), &[], &[])).is_ok(), "the household writable again");
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// Your word on topics (`state/topics/labels/<device>.jsonl`) beside a phone
 /// whose entry does not say it has the store, as an older Sioul's never
 /// does: kept on the desk; once the phone says so, the next exchanges bring
