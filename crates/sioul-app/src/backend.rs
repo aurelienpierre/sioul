@@ -5890,7 +5890,6 @@ pub(crate) fn set_status(qt: &QtThread, line: String) {
     let _ = qt.queue(move |mut sioul| sioul.as_mut().set_status(QString::from(&line)));
 }
 
-/// Says what became of something you did; it stays a while (`SAID_FOR`).
 /// What the status line says once a mail folder was deleted with what it
 /// held (`mailbox::delete_folder_with_all`): done, how many messages went
 /// to the trash, or on Gmail that the labels alone went; stopped, why
@@ -5906,6 +5905,15 @@ pub(crate) fn folder_deleted_said(done: &sioul_sync::mailbox::Emptied, stopped: 
         };
     };
     let inside = done.deleted.iter().filter(|d| d.as_str() != name).count();
+    // The folder itself gone, what failed after it (its list or its copy here) said after (review-3 M12).
+    if done.deleted.iter().any(|d| d == name) {
+        let gone = match (done.labels, done.moved) {
+            (true, _) => say("folder-deleted-labels", &[("name", display)]),
+            (false, 0) => say("folder-deleted", &[("name", display)]),
+            (false, n) => say("folder-deleted-with", &[("name", display), ("n", n.to_string())]),
+        };
+        return [gone, why].join(" ");
+    }
     let mut said = vec![why];
     if done.moved > 0 {
         said.push(say("folder-delete-moved", &[("n", done.moved.to_string())]));
@@ -5916,6 +5924,7 @@ pub(crate) fn folder_deleted_said(done: &sioul_sync::mailbox::Emptied, stopped: 
     said.join(" ")
 }
 
+/// Says what became of something you did; it stays a while (`SAID_FOR`).
 pub(crate) fn tell(qt: &QtThread, shared: &Shared, line: String) {
     if let Ok(mut said) = shared.said_at.lock() {
         *said = Some(std::time::Instant::now());
@@ -12715,7 +12724,12 @@ mod tests {
         let said = folder_deleted_said(&partly, Some("The server said no.".into()), name(), "INBOX.Travaux");
         assert_eq!(said, ["The server said no.".to_string(), say("folder-delete-moved", &[("n", "5".into())]), say("folder-delete-gone", &[("n", "2".into())])].join(" "));
         assert_eq!(folder_deleted_said(&Emptied::default(), Some("No.".into()), name(), "INBOX.Travaux"), "No.", "nothing done: why alone");
+        // Review-3 M12: the folder gone on the server, then its list here not saved: both said.
+        let gone = Emptied { moved: 2, deleted: vec!["INBOX.Travaux".into()], labels: false };
+        assert_eq!(folder_deleted_said(&gone, Some("Disk full.".into()), name(), "INBOX.Travaux"), [say("folder-deleted-with", &[("name", name()), ("n", "2".into())]), "Disk full.".to_string()].join(" "));
         let source = include_str!("backend.rs");
+        // Review-3 M11: `tell`'s own line stays above it.
+        assert!(source.contains("/// Says what became of something you did; it stays a while (`SAID_FOR`).\npub(crate) fn tell("), "tell keeps its doc line");
         let delete = source.split("fn delete_folder(self: Pin<&mut Self>").nth(1).unwrap().split("\n    }\n").next().unwrap();
         assert!(delete.find("let display").unwrap() < delete.find("delete_folder_with_all(").unwrap(), "its name read before the list goes without it (M5)");
     }

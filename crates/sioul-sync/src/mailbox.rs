@@ -339,17 +339,27 @@ async fn empty_and_delete(session: &mut Imap, account: &Account, name: &str, dis
     let order = emptied_order(&listed, name, delimiter.as_deref())?;
     let capabilities = imap::within(COMMAND, session.capabilities()).await?.map_err(imap::server)?;
     done.labels = capabilities.has_str("X-GM-EXT-1");
+    // Each folder's next UID when it was read, and whether the server moves (`arrived_since`).
+    let mut next: BTreeMap<String, Option<u32>> = BTreeMap::new();
+    let mut can_move = true;
     if !done.labels {
         let Some(trash) = existing_role_folder(session, account, Role::Trash).await? else {
             return Err(SyncError::Said(said::NO_TRASH, display.to_string()));
         };
-        let (can_move, uidplus) = (capabilities.has_str("MOVE"), uidplus(&capabilities));
+        // A trash inside the folder (found by a name in another language) would go with it (review-3 M9).
+        if trash_inside(&trash, name, delimiter.as_deref()) {
+            let shown = listed.iter().find(|l| l.folder.name == trash).map_or_else(|| trash.clone(), |l| l.folder.display.clone());
+            return Err(SyncError::Said(said::PURPOSE, shown));
+        }
+        can_move = capabilities.has_str("MOVE");
+        let uidplus = uidplus(&capabilities);
         for (one, _) in order.iter().filter(|(_, holds)| *holds) {
-            imap::within(COMMAND, session.select(one)).await?.map_err(imap::server)?;
+            let selected = imap::within(COMMAND, session.select(one)).await?.map_err(imap::server)?;
+            next.insert(one.clone(), selected.uid_next);
             // The messages there now, by UID: those alone move; one arriving later stays and is found below.
             let found: BTreeSet<u32> = imap::within(COMMAND, session.uid_search("ALL")).await?.map_err(imap::server)?.into_iter().collect();
-            if !found.is_empty() {
-                move_to(session, &ranges(&found), &trash, can_move, uidplus).await?;
+            if let Some(span) = span_of(&found) {
+                move_to(session, &span, &trash, can_move, uidplus).await?;
                 done.moved += found.len();
             }
         }
@@ -359,16 +369,51 @@ async fn empty_and_delete(session: &mut Imap, account: &Account, name: &str, dis
     for (one, holds) in &order {
         if *holds && !done.labels {
             // Something arrived since its messages moved: it stays, with what it holds.
-            let status = imap::within(COMMAND, session.status(one, "(MESSAGES)")).await?.map_err(imap::server)?;
-            if status.exists > 0 {
+            let status = imap::within(COMMAND, session.status(one, "(UIDNEXT MESSAGES)")).await?.map_err(imap::server)?;
+            if arrived_since(can_move, next.get(one).copied().flatten(), status.uid_next, status.exists) {
                 let shown = listed.iter().find(|l| &l.folder.name == one).map_or_else(|| one.clone(), |l| l.folder.display.clone());
                 return Err(SyncError::Said(said::ARRIVED, shown));
             }
+        }
+        if !*holds {
+            // A level without messages may go by itself with its last folder (Dovecot's Maildir++):
+            // its refusal is passed over, and the folder above it says whether it still stands (review-3 M8).
+            if imap::within(COMMAND, session.delete(one)).await.is_ok_and(|r| r.is_ok()) {
+                done.deleted.push(one.clone());
+            }
+            continue;
         }
         imap::within(COMMAND, session.delete(one)).await?.map_err(imap::server)?;
         done.deleted.push(one.clone());
     }
     Ok(())
+}
+
+/// The UIDs found in a folder as one span, "first:last" (review-3 M7): a set
+/// written gap by gap ran past a server's longest line (Dovecot's 64 KB) on an
+/// old folder. As safe: UIDs only grow within a folder's UIDVALIDITY, so the
+/// span holds the messages found and none that arrives after (those take a
+/// UID past the last). None for no message.
+fn span_of(found: &BTreeSet<u32>) -> Option<String> {
+    Some(format!("{}:{}", found.first()?, found.last()?))
+}
+
+/// Whether a message arrived in a folder after its messages went to the
+/// trash (review-3 M6): a server that moves leaves none behind, so any left
+/// is one; a server that copies, then marks deleted, keeps those copies
+/// until the folder goes (without UIDPLUS they are not expunged), so only a
+/// UID given since the folder was read (`UIDNEXT` moved) says one arrived.
+/// Without a `UIDNEXT` said, by the count.
+fn arrived_since(can_move: bool, next_before: Option<u32>, next_now: Option<u32>, messages: u32) -> bool {
+    match (can_move, next_before, next_now) {
+        (false, Some(before), Some(now)) => now != before,
+        _ => messages > 0,
+    }
+}
+
+/// Whether the trash found is the folder being deleted, or inside it.
+fn trash_inside(trash: &str, name: &str, delimiter: Option<&str>) -> bool {
+    trash == name || delimiter.filter(|d| !d.is_empty()).is_some_and(|d| trash.starts_with(&format!("{name}{d}")))
 }
 
 /// Where a folder goes on its server: a new name in the same place, or the
@@ -2103,7 +2148,23 @@ mod tests {
         assert!(!acts.contains("\"1:*\""), "a concrete set of UIDs moves, never 1:* (review-1 M1)");
         assert!(acts.find("uid_search(\"ALL\")").unwrap() < acts.find("move_to(").unwrap(), "the UIDs read after SELECT, then moved");
         assert!(acts.find("move_to(").unwrap() < acts.find("session.delete(").unwrap(), "the messages to the trash before any folder goes");
-        assert!(acts.find("session.status(one, \"(MESSAGES)\")").unwrap() < acts.find("session.delete(").unwrap(), "empty said by the server before each delete");
+        assert!(acts.find("session.status(one, \"(UIDNEXT MESSAGES)\")").unwrap() < acts.find("session.delete(").unwrap(), "empty said by the server before each delete");
+        // Review-3 M6: "arrived" read from UIDNEXT where the server copies and keeps its copies.
+        assert!(acts.contains("next.insert(one.clone(), selected.uid_next)") && acts.contains("arrived_since(can_move, next.get(one).copied().flatten(), status.uid_next, status.exists)"));
+        assert!(!arrived_since(false, Some(40), Some(40), 12), "copied, marked deleted, kept: nothing arrived");
+        assert!(arrived_since(false, Some(40), Some(41), 13), "a UID given since: one arrived");
+        assert!(arrived_since(true, Some(40), Some(40), 1) && !arrived_since(true, Some(40), Some(41), 0), "moved: any message left is one");
+        assert!(arrived_since(false, None, Some(40), 3), "no UIDNEXT read: by the count");
+        // Review-3 M7: one span of the UIDs found, never a set gap by gap.
+        assert!(acts.contains("span_of(&found)") && !acts.contains("ranges(&found)"));
+        assert_eq!(span_of(&[3, 7, 9, 20_000].into_iter().collect()), Some("3:20000".to_string()));
+        assert_eq!(span_of(&BTreeSet::new()), None);
+        // Review-3 M8: a level's refused DELETE passed over; the folder's own is not.
+        assert!(acts.contains("if !*holds {") && acts.contains(".await.is_ok_and(|r| r.is_ok())"));
+        // Review-3 M9: a trash inside the folder (found by a name in another language) refused.
+        assert!(trash_inside("Work", "Work", Some("/")) && trash_inside("Work/Papierkorb", "Work", Some("/")));
+        assert!(!trash_inside("Workshop/Trash", "Work", Some("/")) && !trash_inside("Trash", "Work", Some("/")) && !trash_inside("Work.Trash", "Work", None));
+        assert!(acts.find("trash_inside(&trash, name, delimiter.as_deref())").unwrap() < acts.find("move_to(").unwrap(), "refused before anything moves");
         assert!(acts.contains("listed_all(") && !whole.contains("emptied_order(&before"), "the order from the server's list now, never this device's (M2)");
         assert!(acts.contains("has_str(\"X-GM-EXT-1\")") && acts.find("done.labels = ").unwrap() < acts.find("existing_role_folder(").unwrap(), "Gmail: labels alone, nothing moved (M4)");
         assert!(whole.contains("save_marked(account, listed)") && whole.contains("forget_folder_state(account, one)"), "the list kept and the sync states forgotten whatever happened (M3)");
