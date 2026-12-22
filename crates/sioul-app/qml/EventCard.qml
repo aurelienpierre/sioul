@@ -545,8 +545,10 @@ CardFrame {
         case "costs":
             return Object.keys(card.fields.demands || {}).some(n => card.fields.demands[n] !== null && card.fields.demands[n] !== undefined)
         case "busy":
-            // Only when it departs from the usual: hours that leave you free, a whole day that keeps you busy.
-            return (card.event.busy_why || "") === "" && card.event.marked_busy !== undefined && (card.event.marked_busy === true) === (card.event.all_day === true)
+            // Only when it departs from the usual: hours that leave you free, a whole day that keeps you busy;
+            // or busy and left out of an availability's busy times by a word of its agenda (a booking
+            // service's placeholder), which its switch's own words say (`busy_left_out`).
+            return (card.event.busy_why || "") === "" && card.event.marked_busy !== undefined && ((card.event.marked_busy === true) === (card.event.all_day === true) || (card.event.busy_left_out || "") !== "")
         case "for-you":
             return card.event.for_you === true
         }
@@ -1900,7 +1902,9 @@ CardFrame {
 
                 objectName: "eventCardBusy"
                 enabled: card.event.busy_writable === true
-                text: card.sioul.text("busy")
+                // Busy, yet left out of an availability's busy times by a word of its agenda (Agenda ⚙ ▸
+                // Your availability ▸ What these busy times show): said in the switch's own words, no row.
+                text: card.event.marked_busy === true && (card.event.busy_left_out || "") !== "" ? card.event.busy_left_out : card.sioul.text("busy")
                 checked: card.there && card.event.marked_busy === true
                 onToggled: {
                     card.add("busy")

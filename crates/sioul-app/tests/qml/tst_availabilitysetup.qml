@@ -3,7 +3,8 @@
 
 // Agenda ⚙ ▸ Your availability (AvailabilitySetup.qml, AvailabilityChooser.qml)
 // on a stand-in for Sioul: each Nextcloud's line and the working hours'
-// switch; one card per availability, its agendas with their words, each
+// switch; one card per availability, its agendas with their words, the
+// placeholders' words of each agenda one press away, each
 // share's line, who keeps it, its link with Copy, Stop; "Share with…" asks
 // who, names the way and shares it, another way one press away, a booking
 // page's link pasted back; "New availability…" with no agenda ticked; read
@@ -38,6 +39,7 @@ Item {
 
         function text(key) { return key }
         function textWith(key, name, value) { return key + ":" + value }
+        function textArgs(key, args) { return key + ":" + args }
         function availability() { mock.reads++; return JSON.stringify(mock.shown) }
         function copyText(text) { mock.copied = mock.copied.concat([text]); return true }
         function availabilityWays(text) {
@@ -54,7 +56,10 @@ Item {
         function shareAvailability(text) { mock.calls = mock.calls.concat([["share", JSON.parse(text)]]); return "" }
         function stopAvailability(text) { mock.calls = mock.calls.concat([["stop", JSON.parse(text)]]); return "" }
         function saveAvailability(text) {
-            mock.calls = mock.calls.concat([["save", JSON.parse(text)]])
+            const asked = JSON.parse(text)
+            mock.calls = mock.calls.concat([["save", asked]])
+            if (asked.id)
+                return JSON.stringify({ id: asked.id, problem: "" })
             mock.shown = Object.assign({}, root.view, { items: root.view.items.concat([{ id: "new1", name: "Public", agendas: [], words: {}, shares: [], mirrors: [] }]) })
             return JSON.stringify({ id: "new1", problem: "" })
         }
@@ -68,6 +73,7 @@ Item {
             id: "a1", name: "For Sam", rounding: 0, horizon: 60, closing: false, mirrors: ["cloud/busy-sam"],
             agendas: [{ id: "cloud/personal", name: "Personal" }, { id: "cloud/work", name: "Work" }],
             words: { "cloud/work": "Work" },
+            not_busy: { "cloud/work": "Indisponible, Fermé" },
             shares: [
                 { audience: "person", who: "sam", way: "mirror-share", account: "cloud", link: "", made: "2026-11-05", line: "availability-share-person", keeper: "availability-kept-by-devices" },
                 { audience: "link", who: "", way: "mirror-link", account: "cloud", link: root.link, made: "2026-11-05", line: "availability-share-link", keeper: "availability-kept-while-open" }
@@ -131,7 +137,7 @@ Item {
             const setup = make()
             compare(root.named(setup, "availabilityServerLine")[0].text, "availability-server-sees:cloud.example.org")
             compare(root.named(setup, "availabilityName")[0].text, "For Sam")
-            compare(root.named(setup, "availabilityChip").map(c => c.text), ["Personal", "Work"], "a word that is its agenda's name, said once")
+            compare(root.named(setup, "availabilityChip").map(c => c.text), ["Personal", "Work · availability-not-busy-chip:" + JSON.stringify({ words: "Indisponible, Fermé" })], "a word that is its agenda's name, said once")
             compare(root.named(setup, "availabilityShareLine").map(l => l.text), ["availability-share-person", "availability-share-link"])
             compare(root.named(setup, "availabilityKeeper").map(l => l.text), ["availability-kept-by-devices", "availability-kept-while-open"])
             const links = root.named(setup, "availabilityLink")
@@ -231,6 +237,32 @@ Item {
             compare(JSON.stringify(saved.words), "{}")
             compare(setup.asking, "new1", "its Share with… open")
             verify(!setup.making)
+        }
+
+        // What these busy times show: the placeholders' words of an agenda
+        // folded into its chip while closed (no row of their own); one press
+        // shows a field per agenda, with what the words do; a change is saved
+        // for that agenda alone, an unchanged field saves nothing.
+        function test_the_placeholders_words_are_typed_per_agenda() {
+            const setup = make()
+            compare(root.named(setup, "availabilityNotBusyLine").length, 0, "no row of their own")
+            const chips = root.named(setup, "availabilityChip").map(c => c.text)
+            verify(chips.some(t => t.indexOf("availability-not-busy-chip:" + JSON.stringify({ words: "Indisponible, Fermé" })) >= 0), JSON.stringify(chips))
+            verify(chips.some(t => t === "Personal"), "an agenda without words: its name alone")
+            verify(!root.named(setup, "availabilityNotBusyHelp")[0].visible, "closed at first")
+            mouseClick(root.named(setup, "availabilityCounts")[0])
+            test.waitForRendering(setup)
+            verify(root.named(setup, "availabilityNotBusyHelp")[0].visible, "what the words do, said")
+            const fields = root.named(setup, "availabilityNotBusy")
+            compare(fields.map(f => f.text), ["", "Indisponible, Fermé"])
+            fields[1].editingFinished()
+            compare(calls("save").length, 0, "unchanged: nothing saved")
+            fields[0].text = "Jour off"
+            fields[0].editingFinished()
+            compare(calls("save")[0][1], { id: "a1", not_busy: { "cloud/personal": "Jour off" } })
+            test.waitForRendering(setup)
+            verify(root.named(setup, "availabilityNotBusyHelp")[0].visible, "read again after the save, still open")
+            verify(setup.implicitWidth <= 412, "fits a phone upright: " + setup.implicitWidth)
         }
 
         // The working hours' switch, per Nextcloud.

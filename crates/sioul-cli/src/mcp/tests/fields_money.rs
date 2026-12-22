@@ -395,6 +395,38 @@ fn every_field_of_a_rule_is_read() {
     assert!(fields::writable("rule").contains(&"when".to_string()) && fields::writable("rule").contains(&"then".to_string()));
 }
 
+/// An availability's placeholders' words (`not_busy`, by agenda) and how far
+/// ahead it shows (`horizon`) are read and written through `edit_config`, by
+/// the availability's id as any list of tables (the review of
+/// planity-unavailable, 5; every field through MCP, 12 December 2026): set
+/// together in one Undo, read back as written, and read by Sioul as the
+/// card's words: the placeholder of that agenda left out, another agenda's
+/// event not. A horizon that is no whole number is refused, nothing changed.
+#[test]
+fn an_availability_s_placeholders_words_and_horizon_are_read_and_written_through_mcp() {
+    use super::super::sections;
+    let _home = home_lock();
+    let home = home();
+    let path = home.root.join("config/sioul/config-availability.toml");
+    std::fs::write(&path, "language = \"en\"\n\n[agenda]\n\n[[agenda.availabilities]]\nid = \"sam\"\nname = \"For Sam\"\nagendas = [\"local/bookings\", \"local/personal\"]\nrounding = 0\nhorizon = 365\nclosing = false\n").unwrap();
+    let s = crate::Session { config: sioul_core::config::Config::load(&path).unwrap(), config_path: path.clone(), tr: sioul_core::i18n::Translator::new("en") };
+    let ask = |map: Value| map.as_object().cloned().unwrap();
+    let set = |map: Value| sections::set_in(&s, &path, &super::super::tools::Args::of(&ask(map)));
+    let read = |key: &str| sections::read_in(&s, &path, &super::super::tools::Args::of(&ask(json!({ "key": key })))).unwrap().data["values"].clone();
+    let before = std::fs::read_to_string(&path).unwrap();
+    let answer = set(json!({ "fields": { "agenda.availabilities.sam.not_busy": { "local/bookings": ["Indisponible", "Fermé"] }, "agenda.availabilities.sam.horizon": 90 } })).unwrap();
+    assert_eq!(answer.data["updated"], true, "{}", answer.data);
+    assert_eq!(read("agenda.availabilities.sam.not_busy"), json!({ "local/bookings": ["Indisponible", "Fermé"] }));
+    assert_eq!(read("agenda.availabilities.sam.horizon"), json!(90));
+    let written = sioul_core::config::Config::load(&path).unwrap().agenda.availabilities[0].clone();
+    assert_eq!((written.days_ahead(), written.name.as_str()), (90, "For Sam"), "nothing else moved");
+    assert!(written.leaves_out("local/bookings", "Indisponible — Massage") && !written.leaves_out("local/personal", "Indisponible"));
+    assert!(said_about("agenda.availabilities.sam").put_back(), "one Undo for both");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
+    assert!(set(json!({ "key": "agenda.availabilities.sam.horizon", "value": "a year" })).is_err());
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), before, "refused: nothing changed");
+}
+
 /// Every key of config.toml (step 6): each of the catalogue is reached by
 /// `edit_config`'s key, the person's switches for agents read only; keys
 /// of every shape written through the same function as `set` (on a

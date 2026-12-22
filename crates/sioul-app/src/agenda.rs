@@ -384,6 +384,8 @@ fn event_card_as(shared: &Shared, key: &str, start: i64, own: &dyn Fn() -> Vec<S
         })
         .collect();
     let geo = agenda::geo_of(&text).map(|(lat, lon)| agenda::geo_value(lat, lon)).unwrap_or_default();
+    // The settings, read once for the whole card (review of planity-unavailable, 7).
+    let config = load_config();
     // Its agenda free as a whole (its one switch, Busy time, its server's mark among what decides it;
     // review of edef0091, F1): no event of it marks you busy, and its own Busy is not offered.
     let calendar_free = sioul_core::agendas::marks_of(&calendar).transparent;
@@ -391,14 +393,14 @@ fn event_card_as(shared: &Shared, key: &str, start: i64, own: &dyn Fn() -> Vec<S
     // An agenda for its availability alone is titled by its own name already: nothing more.
     // A calendar named after them already ("Léa"): nothing more either.
     let whose = if (o.child || o.other_person) && !o.busy {
-        let agenda = sioul_core::agendas::agenda_of(&calendar, &load_config());
+        let agenda = sioul_core::agendas::agenda_of(&calendar, &config);
         let named = names_person(&o.calendar, &agenda.person);
         if named { String::new() } else { agenda.whose_words(tr()) }
     } else {
         String::new()
     };
     // An invitation whose hours fall in a time for you (said before its answer goes into the card).
-    let for_you_said = for_you_line(&o, &own_answer, &zone);
+    let for_you_said = for_you_line(&o, &own_answer, &zone, &config);
     let mut card = serde_json::json!({
         "id": item.as_ref().map(|i| i.id.clone()).unwrap_or_default(),
         "key": o.key,
@@ -450,6 +452,9 @@ fn event_card_as(shared: &Shared, key: &str, start: i64, own: &dyn Fn() -> Vec<S
         "people": people,
         "geo": geo,
     });
+    // Marked busy, yet left out of an availability's busy times by a word the person gave its agenda
+    // (`Availability::not_busy`, a booking service's placeholder): said under Busy, the event as it is.
+    card["busy_left_out"] = serde_json::json!(left_out_line(&o, &config));
     // Whose agenda it is, and whether it is another person's (`Occurrence::another_persons`): your
     // rules for busy time never hold for it. Set apart: the macro above reaches its depth.
     card["whose"] = serde_json::json!(whose);
@@ -459,7 +464,7 @@ fn event_card_as(shared: &Shared, key: &str, start: i64, own: &dyn Fn() -> Vec<S
     // Its time as its card's pill says it, and what its agenda is for ("admin+leisure"; "" unsaid).
     card["when_pill"] = serde_json::json!(when_pill(o.start, o.end, o.all_day, &zone, now));
     // Its own when you said one on its card (16u, `own_time`), else its agenda's.
-    let agenda_area = sioul_core::agendas::agenda_of(&calendar, &load_config()).area.id();
+    let agenda_area = sioul_core::agendas::agenda_of(&calendar, &config).area.id();
     card["area"] = serde_json::json!(if o.area.is_empty() { agenda_area.clone() } else { o.area.clone() });
     card["area_own"] = serde_json::json!(!o.area.is_empty());
     card["area_agenda"] = serde_json::json!(agenda_area);
@@ -596,12 +601,23 @@ fn when_pill(start: i64, end: i64, whole: bool, zone: &TimeZone, now: i64) -> St
 /// settings (`for_you::falls_in`): "This falls in your time for you (18:00
 /// to 19:30)."; "" for an event that counts as time for you itself, a whole
 /// day, or no invitation of yours (`own_answer` "").
-fn for_you_line(o: &Occurrence, own_answer: &str, zone: &TimeZone) -> String {
+fn for_you_line(o: &Occurrence, own_answer: &str, zone: &TimeZone, config: &sioul_core::config::Config) -> String {
     if o.for_you || o.all_day || own_answer.is_empty() || o.organized {
         return String::new();
     }
     let changes = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path()).for_you;
-    sioul_core::for_you::falls_in(&load_config().for_you, &changes, o.start, o.end, zone).map(|(from, to)| sioul_core::for_you::said_falls(from, to, zone, tr())).unwrap_or_default()
+    sioul_core::for_you::falls_in(&config.for_you, &changes, o.start, o.end, zone).map(|(from, to)| sioul_core::for_you::said_falls(from, to, zone, tr())).unwrap_or_default()
+}
+
+/// The sentence under an event's Busy when it is marked busy and yet left out
+/// of the busy times of one availability or more, by a word the person gave
+/// its agenda (`Availability::leaves_out`): those availabilities named; "" when none.
+fn left_out_line(o: &Occurrence, config: &sioul_core::config::Config) -> String {
+    if !sioul_core::busy::event_marked(o) {
+        return String::new();
+    }
+    let names: Vec<&str> = config.agenda.availabilities.iter().filter(|a| a.agendas.contains(&o.agenda) && a.leaves_out(&o.agenda, &o.summary)).map(|a| a.name.as_str()).collect();
+    if names.is_empty() { String::new() } else { crate::backend::say("busy-left-out", &[("names", names.join(", "))]) }
 }
 
 /// Whether a calendar's name names `person` already, as whole words, case
@@ -2532,6 +2548,26 @@ pub(crate) mod tests {
     fn a_calendar_names_its_person_by_whole_words() {
         assert!(names_person("Léa", "Léa") && names_person("LÉA's school", "Léa") && names_person("Kim Lee: lessons", "kim lee"));
         assert!(!names_person("Samba lessons", "Sam") && !names_person("Lessons", "") && !names_person("Lessons", "Kim"));
+    }
+
+    /// An event marked busy whose title holds a word the person gave its
+    /// agenda in an availability says so under its Busy, naming that
+    /// availability; another agenda's, one not marked busy, or a title
+    /// without the word, nothing.
+    #[test]
+    fn a_placeholder_says_which_busy_times_leave_it_out() {
+        use sioul_core::availability::{Audience, Availability};
+        let mut config = sioul_core::config::Config::default();
+        let mut for_sam = Availability::new("For Sam", vec!["cloud/bookings".into()], Audience::Person);
+        for_sam.not_busy.insert("cloud/bookings".into(), vec!["Indisponible".into()]);
+        let mut clients = Availability::new("Clients", vec!["cloud/bookings".into()], Audience::Booking);
+        clients.not_busy.clear();
+        config.agenda.availabilities = vec![for_sam, clients];
+        let closed = Occurrence { agenda: "cloud/bookings".into(), summary: "indisponible".into(), start: 0, end: 3_600, ..Occurrence::default() };
+        assert_eq!(left_out_line(&closed, &config), crate::backend::say("busy-left-out", &[("names", "For Sam".into())]), "the booking tool's availability still counts it");
+        assert_eq!(left_out_line(&Occurrence { summary: "Coupe".into(), ..closed.clone() }, &config), "");
+        assert_eq!(left_out_line(&Occurrence { agenda: "cloud/personal".into(), ..closed.clone() }, &config), "");
+        assert_eq!(left_out_line(&Occurrence { transparent: true, ..closed }, &config), "", "free already: nothing to say");
     }
 
     /// Every file under `dir`, with its length and time: what a run wrote, compared.

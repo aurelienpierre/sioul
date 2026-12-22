@@ -6244,6 +6244,10 @@ availability-who-person = Un nom d’utilisateur, utilisateur@serveur ou une adr
 availability-who-group = Le nom du groupe sur son serveur
 availability-another-way = Une autre façon
 availability-booking-direct = Un outil de réservation peut aussi lire vos agendas sur leur serveur lui-même (cal.com par CalDAV, Calendly par Google) : rien à partager d’ici.
+availability-counts = Ce que montrent ces heures prises
+availability-not-busy-help = Un événement dont le titre contient l’un de ces mots est laissé hors de ces heures prises, et reste tel quel dans votre agenda. Les deux façons de fermer un service de réservation un jour où vous êtes libre sont prises en compte : un faux rendez-vous dont le titre porte le mot, et un créneau que le service bloque lui-même, que son extension appelle « Indisponible ». Des mots entiers, sans tenir compte des majuscules ni des accents, séparés par des virgules. Une façon de partager propre à un serveur lit vos agendas elle-même, et compte toujours ces événements.
+availability-not-busy-placeholder = Mots qui ne sont pas du temps occupé, séparés par des virgules
+availability-not-busy-chip = sauf { $words }
 agenda-mirror-kept-for = tenu pour « { $name } »
 agenda-mirror-kept = tenu pour vos disponibilités
 agenda-mirror-open = Ouvrir Vos disponibilités
@@ -8494,6 +8498,7 @@ busy-time-holds = { $more ->
 }
 busy-time-not-known = Son temps n’est pas encore connu : la disponibilité que vous partagez ne contient rien pour elle tant qu’elle n’a ni créneau, ni heure de début, ni date demandée avant laquelle le plan la place.
 busy-with-others = Une réunion avec d’autres garde l’indisponibilité que son organisateur a dite : Sioul ne l’écrit jamais.
+busy-left-out = Indisponible, sauf pour « { $names } »
 # A source's own row (an app's, a conversation's, on a phone): the values its cells take.
 attention-source-now = Tout de suite
 attention-source-gathered = Aux heures de regroupement

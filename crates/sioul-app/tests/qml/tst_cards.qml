@@ -180,6 +180,9 @@ Item {
             // One changed time of a series (its RECURRENCE-ID), and an event of a calendar free as a whole (review B7).
             if (key === "/c/choir.ics")
                 return JSON.stringify({ id: "event:c/choir.ics", key: key, uid: "choir", start: 4000400000, end: 4000403600, all_day: false, summary: "Choir", when: "Friday", before: 0, after: 0, location: "", calendar: "Personal", color: null, recurring: true, cancelled: false, tentative: false, read_only: false, with_others: false, task: "", list: "", notes: "", organizer: "", attendees: [], why: "", marked_busy: true, busy_writable: true, busy_why: "", rid: "20961005T090000Z" })
+            // A booking service's placeholder, marked busy, left out of an availability by its word.
+            if (key === "/c/closed.ics")
+                return JSON.stringify({ id: "event:c/closed.ics", key: key, uid: "closed", start: 4000600000, end: 4000636000, all_day: false, summary: "Indisponible", when: "Monday", before: 0, after: 0, location: "", calendar: "Bookings", color: null, recurring: false, cancelled: false, tentative: false, read_only: false, with_others: false, task: "", list: "", notes: "", organizer: "", attendees: [], why: "", marked_busy: true, busy_writable: true, busy_why: "", rid: "", busy_left_out: "Busy, except for “For Sam”" })
             if (key === "/c/market.ics")
                 return JSON.stringify({ id: "event:c/market.ics", key: key, uid: "market", start: 4000500000, end: 4000503600, all_day: false, summary: "Market", when: "Saturday", before: 0, after: 0, location: "", calendar: "Holidays", color: null, recurring: false, cancelled: false, tentative: false, read_only: false, with_others: false, task: "", list: "", notes: "", organizer: "", attendees: [], why: "", marked_busy: false, busy_writable: false, busy_why: "Its calendar is free as a whole.", rid: "" })
             if (key === "/c/yoga.ics") {
@@ -1476,6 +1479,15 @@ Item {
             choir.toggle()
             choir.toggled()
             compare(mock.calls.filter(c => c.what === "change:busy")[0].rid, "20961005T090000Z")
+            // A placeholder left out of an availability by a word of its agenda: busy as usual, yet its
+            // switch shows, saying in its own words where it is not counted (no row of its own).
+            verify(host.show({ kind: "event", srcKey: "/c/closed.ics", srcStart: 4000600000 }))
+            wait(20)
+            verify(root.find(host.eventCard, "eventBusyDetail").active, "left out somewhere: shown")
+            const closed = root.find(host.eventCard, "eventCardBusy")
+            verify(closed.visible && closed.checked, "the event as it is: busy")
+            compare(closed.text, "Busy, except for “For Sam”")
+            verify(root.all(host.eventCard, c => c.objectName === "eventCardBusyLeftOut").length === 0, "no row of its own")
             // A calendar free as a whole, a meeting with others: nothing shown, nothing offered.
             for (const other of [{ srcKey: "/c/market.ics", srcStart: 4000500000 }, { srcKey: "/c/board.ics", srcStart: 4000172800 }]) {
                 verify(host.show(Object.assign({ kind: "event" }, other)))

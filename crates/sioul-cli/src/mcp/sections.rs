@@ -239,7 +239,37 @@ fn refusal(key: &str, value: &Value) -> Option<String> {
     if key == "format" {
         return Some("“format” is the file's format, Sioul's own: its migrations write it.".to_string());
     }
+    // An availability is written field by field, never whole, and never shared by an agent: who sees
+    // it (its shares) and the calendars kept for it (its mirrors) are the person's own presses.
+    match key.split('.').collect::<Vec<_>>().as_slice() {
+        ["agenda", "availabilities"] | ["agenda", "availabilities", _] => return Some("An availability is written field by field, as agenda.availabilities.<id>.<field> (its name, agendas, words, not_busy, rounding, horizon, closing, for_you), never whole.".to_string()),
+        ["agenda", "availabilities", _, "id" | "shares" | "mirrors", ..] => return Some("Who sees an availability and the calendars kept for it are the person's own presses in Agenda ⚙ ▸ Your availability: agents never share it.".to_string()),
+        _ => {}
+    }
     None
+}
+
+/// One field of one availability (`agenda.availabilities.<id>.<field>`, a key
+/// of a map below it: `not_busy.<agenda>`) written as its card writes it
+/// (`agendas::put_availability`: the fields it knows, each into its table,
+/// what a newer Sioul wrote kept), the availability read, the field set in
+/// it, read back as an availability: a value of the wrong kind refused.
+fn availability_field(path: &Path, id: &str, keys: &[&str], value: &Value) -> Result<(), String> {
+    let config = Config::load(path)?;
+    let availability = config.agenda.availabilities.iter().find(|a| a.id == id).ok_or_else(|| format!("no availability has the id “{}”", one_line(id)))?;
+    let mut whole = serde_json::to_value(availability).map_err(|e| e.to_string())?;
+    let (last, parents) = keys.split_last().ok_or("no field named")?;
+    let mut at = whole.as_object_mut().ok_or("an availability reads as no table")?;
+    for key in parents {
+        at = at.entry(key.to_string()).or_insert_with(|| json!({})).as_object_mut().ok_or_else(|| format!("“{key}” is no table"))?;
+    }
+    if value.is_null() {
+        at.remove(*last);
+    } else {
+        at.insert(last.to_string(), value.clone());
+    }
+    let changed: sioul_core::availability::Availability = serde_json::from_value(whole).map_err(|e| format!("not a value an availability holds: {e}"))?;
+    sioul_core::agendas::put_availability(path, &changed)
 }
 
 /// Why a setting is refused by its type's row (the owner's rule 2 of 15
@@ -372,6 +402,12 @@ fn written_as_held(key: &str) -> bool {
 /// reads in a shape of its own.
 fn write_one(path: &Path, key: &str, value: &Value) -> Result<(), String> {
     let parts: Vec<&str> = key.split('.').collect();
+    // One field of an availability, by its id: as its card writes it (the review of planity-unavailable, 5).
+    if let ["agenda", "availabilities", id, rest @ ..] = parts.as_slice()
+        && !rest.is_empty()
+    {
+        return availability_field(path, id, rest, value);
+    }
     let in_list = matches!(parts.first(), Some(&"account") | Some(&"site"));
     if in_list && parts.len() != 3 {
         return Err(format!("“{key}”: an account's or a site's setting is account.<id>.<key> (site.<id>.<key>), each key alone."));
