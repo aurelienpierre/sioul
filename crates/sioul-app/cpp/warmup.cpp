@@ -82,6 +82,8 @@ extern "C" int sioul_text_saturation(const char *text)
         QPainter painter(&image);
         QFont font = painter.font();
         font.setPixelSize(48);
+        // Grey edges only: a screen's coloured subpixel edges are not colour in the text.
+        font.setStyleStrategy(QFont::NoSubpixelAntialias);
         painter.setFont(font);
         painter.setPen(Qt::black);
         painter.drawText(image.rect(), Qt::AlignLeft | Qt::AlignVCenter, QString::fromUtf8(text));
