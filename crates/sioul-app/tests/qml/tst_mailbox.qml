@@ -1434,6 +1434,8 @@ Item {
         // Beside a message, the folders stay while the three columns fit (160, 280 and 480 points);
         // else the head's first field says where you are and opens them.
         function test_the_folders_beside_a_message() {
+            // The folders' drop-down, opened under its button, never loops on its height (22 December 2026).
+            failOnWarning(/Binding loop/)
             const page = made()
             page.width = 1384
             page.clickRow(1, page.boxRows[1].key, 0)

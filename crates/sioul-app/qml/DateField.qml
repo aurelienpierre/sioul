@@ -90,6 +90,23 @@ Item {
     implicitWidth: row.implicitWidth
     implicitHeight: row.implicitHeight
 
+    // The typed text's mask: while a date is typed or held, none on an empty field at rest.
+    // Qt says a new mask as an edit of the text (`textEdited`), which is not the person's:
+    // `masking` keeps it from the date.
+    property bool masking: false
+    function remask() {
+        const mask = text.activeFocus || /[0-9]/.test(field.date) ? "9999-99-99" : ""
+        if (text.inputMask.replace(/;.*$/, "") === mask)
+            return
+        field.masking = true
+        text.inputMask = mask
+        field.masking = false
+        // The date as it was given, the mask's blanks around it put back as before.
+        if (text.text !== field.date)
+            text.text = Qt.binding(() => field.date)
+    }
+    onDateChanged: field.remask()
+
     // The form closed or the field hidden, the month goes with it.
     onVisibleChanged: {
         if (!field.visible && field.monthOpen)
@@ -112,9 +129,13 @@ Item {
             // Its form, never a date of its own: an example date read as one asked (16 December 2026).
             placeholderText: field.sioul ? field.sioul.text("date-format-hint") : "YYYY-MM-DD"
             // The mask while a date is typed or held. An empty field at rest has none, and shows
-            // its form instead of the mask's bare dashes.
-            inputMask: text.activeFocus || /[0-9]/.test(field.date) ? "9999-99-99" : ""
+            // its form instead of the mask's bare dashes. Set by hand as the date or the focus
+            // changes (`remask`): as a binding, setting it changed what the binding read, and Qt
+            // said a binding loop (the Tasks head's « Plus de critères… », 22 December 2026).
+            Component.onCompleted: field.remask()
             onTextEdited: {
+                if (field.masking)
+                    return
                 // Dashes alone are no date: the field was emptied, and is typed again from its first place.
                 const emptied = !/[0-9]/.test(text.text)
                 field.date = emptied ? "" : text.text
@@ -125,6 +146,7 @@ Item {
             // By Tab the whole date is selected, so that the first digit starts over: the
             // mask keeps every place and a cursor at its end would swallow what is typed.
             onActiveFocusChanged: {
+                field.remask()
                 // An empty field, however it was entered, is typed from its first place (a click
                 // puts the cursor where it fell, where the digits typed were lost: see onReleased).
                 if (text.activeFocus && !/[0-9]/.test(field.date))

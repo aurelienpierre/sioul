@@ -41,7 +41,8 @@ Item {
         if (!popup.sheetLaid && button.item) {
             const at = button.mapToItem(popup.parent, 0, button.height)
             popup.x = Math.max(popup.leftMargin, Math.min(at.x, popup.parent.width - popup.width - popup.rightMargin))
-            popup.y = at.y + 2
+            popup.askedY = at.y + 2
+            popup.y = popup.askedY
         }
         popup.open()
     }
@@ -91,6 +92,9 @@ Item {
         id: popup
 
         property real closedAt: 0
+        // Where it was asked to open, under its button: its height reads this, never its `y`,
+        // which Qt moves to keep it within the window (that moved its height again: a binding loop).
+        property real askedY: 0
         readonly property bool sheetLaid: drop.sheet
         // The sheet goes to the window's edges; its own padding keeps what it holds in the safe area.
         readonly property real below: popup.sheetLaid && popup.safeArea ? popup.safeArea.bottom : 0
@@ -108,7 +112,7 @@ Item {
         padding: 8
         bottomPadding: 8 + popup.below
         width: popup.sheetLaid ? (popup.parent ? popup.parent.width : 412) : 280
-        height: Math.min(popup.wanted, popup.sheetLaid ? (popup.parent ? popup.parent.height : 891) * 0.8 : popup.roomHeight - popup.y - popup.safeGap)
+        height: Math.min(popup.wanted, popup.sheetLaid ? (popup.parent ? popup.parent.height : 891) * 0.8 : popup.roomHeight - popup.askedY - popup.safeGap)
         onClosed: popup.closedAt = Date.now()
 
         Binding {

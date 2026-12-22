@@ -124,6 +124,25 @@ Item {
             mouseClick(dayCell(month, day))
         }
 
+        // A date given from outside (a filter's « Entre deux dates » set back, a form opened on
+        // another task) while the field is empty, being typed, or whole: its mask follows
+        // without a binding loop ("Binding loop detected for property inputMask" in the Tasks
+        // head's « Plus de critères… », 22 December 2026).
+        function test_a_date_given_from_outside_makes_no_binding_loop() {
+            failOnWarning(/Binding loop/)
+            const date = createTemporaryObject(dateComponent, root, { date: "" })
+            const text = find(date, "dateText")
+            compare(text.inputMask, "", "empty at rest: no mask")
+            for (const given of ["2026-12-1_", "2026-12-18", "", "2026-01-05", "____-__-__", ""]) {
+                date.date = given
+                compare(text.inputMask.replace(/;.*$/, ""), /[0-9]/.test(given) ? "9999-99-99" : "", "the mask for " + JSON.stringify(given))
+            }
+            text.forceActiveFocus()
+            compare(text.inputMask.replace(/;.*$/, ""), "9999-99-99", "being typed: the mask")
+            date.date = "2026-03-04"
+            compare(text.text, "2026-03-04")
+        }
+
         // A date not given yet, as a task's "can start" or "date asked" (reported on a real
         // session, 19 November 2026): at rest the field shows its example, not the mask's
         // bare dashes; a click types from the first place; emptied, it is empty again; and
