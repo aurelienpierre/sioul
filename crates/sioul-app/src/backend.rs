@@ -7087,9 +7087,8 @@ impl qobject::Sioul {
         // started at their end (below, `migrate_at_start`).
         // The invitations Sioul sends itself, and its servers' word on those they send (outbox.rs).
         crate::outbox::start(&self.qt_thread(), &self.shared());
+        // Emoji follow Settings ▸ Display from before the window's first text (lib.rs, `run`).
         let reading = reading_json();
-        // Emoji in black and white from the start, when Settings ▸ Display says so (cpp/warmup.cpp).
-        crate::emoji_font(&reading, false);
         self.as_mut().set_reading(QString::from(&reading));
         notes_folder_now(&self.qt_thread(), &self.shared());
         storage_move_now(&self.shared().hours, &self.qt_thread());

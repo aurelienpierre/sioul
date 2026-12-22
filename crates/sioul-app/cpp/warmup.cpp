@@ -12,8 +12,12 @@
 // of the system (KDE's, libheif's: 50 ms on a desktop).
 
 #include <QChar>
+#include <QColor>
+#include <QFont>
 #include <QFontDatabase>
+#include <QImage>
 #include <QImageReader>
+#include <QPainter>
 #include <QString>
 #include <QStringList>
 
@@ -31,28 +35,62 @@ extern "C" void sioul_warm_up()
     }).detach();
 }
 
-// Emoji in black and white (Settings ▸ Display, `reading.emoji`): the bundled
-// Noto Emoji becomes the window's emoji font, ahead of the system's colour
-// one; in colour, Qt's own choice again (the system's). Writes the emoji
-// families then in use, one per line, into `families` (at most `size` bytes
-// with the closing nul), and returns their length. On the window's thread.
+// Emoji in black and white (Settings ▸ Display, `reading.emoji`). Qt (6.9 and
+// newer) finds emoji sequences in the text and draws them with a colour font
+// alone: its emoji fonts must be colour ones (qfontdatabase.cpp, `colorFont`),
+// so `setApplicationEmojiFontFamilies` with the black and white Noto Emoji was
+// passed over and the system's colour font drew them all the same (a report of
+// 17 December 2026). In black and white, the program asks Qt not to look for
+// emoji sequences (`QT_DISABLE_EMOJI_SEGMENTER`, set before the application is
+// made: lib.rs, `emoji_before_application`), and here the bundled Noto Emoji
+// comes after Sioul Symbols among the fonts asked for a character the text's
+// own font lacks: every emoji, in every text of the window, is drawn from it,
+// sequences too (its own ligatures: families, flags, keycaps). In colour, the
+// bundled font leaves that list. Writes the fonts then asked for such
+// characters, one per line, into `families` (at most `size` bytes with the
+// closing nul), and returns their length. On the window's thread, the
+// application made, before the window's first text.
 extern "C" int sioul_emoji_font(bool mono, char *families, int size)
 {
+    // The bundled font's family, as its file names it (tests/icons.rs checks it).
+    QString bundled = QStringLiteral("Noto Emoji");
+    QFontDatabase::removeApplicationFallbackFontFamily(QChar::Script_Common, bundled);
     if (mono) {
-        QString family = QStringLiteral("Noto Emoji");
         const int id = QFontDatabase::addApplicationFont(QStringLiteral(":/sioul/fonts/NotoEmoji-Regular.ttf"));
         const QStringList added = id == -1 ? QStringList() : QFontDatabase::applicationFontFamilies(id);
         if (!added.isEmpty())
-            family = added.first();
-        QFontDatabase::setApplicationEmojiFontFamilies({family});
-    } else {
-        QFontDatabase::setApplicationEmojiFontFamilies({});
+            bundled = added.first();
+        QFontDatabase::addApplicationFallbackFontFamily(QChar::Script_Common, bundled);
     }
-    const QByteArray said = QFontDatabase::applicationEmojiFontFamilies().join(QLatin1Char('\n')).toUtf8();
+    const QByteArray said = QFontDatabase::applicationFallbackFontFamilies(QChar::Script_Common).join(QLatin1Char('\n')).toUtf8();
     if (families == nullptr || size <= 0)
         return int(said.size());
     const int length = int(qMin<qsizetype>(said.size(), size - 1));
     std::memcpy(families, said.constData(), size_t(length));
     families[length] = '\0';
     return length;
+}
+
+// For the test of the bundled fonts (tests/icons.rs): `text` (UTF-8) drawn
+// black on white at 48 pixels, as the window draws text, and the strongest
+// saturation of its pixels (HSV, 0 to 255): 0 when nothing of it is in colour.
+extern "C" int sioul_text_saturation(const char *text)
+{
+    QImage image(1200, 120, QImage::Format_ARGB32);
+    image.fill(Qt::white);
+    {
+        QPainter painter(&image);
+        QFont font = painter.font();
+        font.setPixelSize(48);
+        painter.setFont(font);
+        painter.setPen(Qt::black);
+        painter.drawText(image.rect(), Qt::AlignLeft | Qt::AlignVCenter, QString::fromUtf8(text));
+    }
+    int most = 0;
+    for (int y = 0; y < image.height(); ++y) {
+        const QRgb *line = reinterpret_cast<const QRgb *>(image.constScanLine(y));
+        for (int x = 0; x < image.width(); ++x)
+            most = qMax(most, QColor::fromRgb(line[x]).hsvSaturation());
+    }
+    return most;
 }

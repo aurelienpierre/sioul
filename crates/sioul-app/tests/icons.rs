@@ -57,6 +57,9 @@ fn main() {
         }
         std::env::set_var("SIOUL_THEME", "light");
     }
+    // Emoji in black and white, as the window starts with Settings ▸ Display's "mono" (lib.rs,
+    // `run`): told to Qt before its application is made, which it reads once for the program.
+    sioul_app::emoji_before_application(true);
     let application = cxx_qt_lib::QGuiApplication::new();
     assert!(!application.is_null(), "Qt's application, offscreen");
 
@@ -77,13 +80,29 @@ fn main() {
             wrong.push(format!("{set} lacks \"{name}\" (named at {at}): tools/bundle-icons.py copies it from Breeze, if Breeze draws it"));
         }
     }
-    // Emoji follow Settings ▸ Display: in colour, nothing changed at start (the system's font);
-    // in black and white, the bundled Noto Emoji; in colour again, Qt's own choice.
-    for (reading, always, wanted) in [(r#"{"emoji":"colour"}"#, false, &[][..]), (r#"{"emoji":"mono"}"#, false, &["Noto Emoji"][..]), (r#"{"emoji":"colour"}"#, true, &[][..])] {
-        let families = sioul_app::emoji_font(reading, always);
-        if families != wanted {
-            wrong.push(format!("emoji asked {reading}: the window's emoji fonts are {families:?}, not {wanted:?} (cpp/warmup.cpp, fonts/NotoEmoji-Regular.ttf)"));
+    // Emoji follow Settings ▸ Display. In black and white the bundled Noto Emoji comes after
+    // Sioul Symbols among the fonts asked for what the text's font lacks, and an emoji drawn,
+    // in a subject as in any text of the window, has no pixel in colour: sequences, flags,
+    // keycaps and a heart with its colour selector too. Qt's emoji fonts must be colour ones,
+    // so asking for Noto Emoji as one drew the system's colour font all the same (15ca, a
+    // report of 17 December 2026: « En noir et blanc » was not honoured). In colour, the
+    // bundled font leaves that list.
+    let symbols_first = |families: &[String]| families.first().map(String::as_str) == Some("Sioul Symbols");
+    // As the window starts: Sioul Symbols, then the emoji.
+    sioul_app::warm_up();
+    let families = sioul_app::emoji_font(true);
+    if !symbols_first(&families) || families.iter().filter(|f| *f == "Noto Emoji").count() != 1 {
+        wrong.push(format!("emoji in black and white: the fonts asked for what the text's font lacks are {families:?}, not Sioul Symbols then Noto Emoji (cpp/warmup.cpp, fonts/NotoEmoji-Regular.ttf)"));
+    }
+    for text in ["Invitation 🎉 pour samedi", "😀 ❤️ 🇫🇷 1️⃣ 👨‍👩‍👧 👍🏽"] {
+        let saturation = sioul_app::text_saturation(text);
+        if saturation != 0 {
+            wrong.push(format!("emoji in black and white: \"{text}\" is drawn with a pixel in colour (saturation {saturation} of 255); the system's colour emoji font still draws it (cpp/warmup.cpp, lib.rs `emoji_before_application`)"));
         }
+    }
+    let families = sioul_app::emoji_font(false);
+    if !symbols_first(&families) || families.iter().any(|f| f == "Noto Emoji") {
+        wrong.push(format!("emoji in colour: the bundled Noto Emoji is still asked for what the text's font lacks: {families:?}"));
     }
     wrong.extend(bundle_draws(crate_dir));
     wrong.extend(tinted_colour_icons(crate_dir));

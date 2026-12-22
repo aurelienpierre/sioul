@@ -330,10 +330,14 @@ unsafe extern "C" {
     /// Sioul's symbols font, and the system's fonts and image formats read on
     /// a thread of their own (cpp/warmup.cpp); once the application is made.
     fn sioul_warm_up();
-    /// Emoji in black and white (the bundled Noto Emoji) or in the system's
-    /// colour font (cpp/warmup.cpp); the emoji families then in use written
-    /// into `families`, one per line, their length returned. On the window's thread.
+    /// Emoji in black and white (the bundled Noto Emoji among the fonts asked
+    /// for what the text's font lacks) or in the system's colour font
+    /// (cpp/warmup.cpp); those fonts then written into `families`, one per
+    /// line, their length returned. On the window's thread.
     fn sioul_emoji_font(mono: bool, families: *mut std::ffi::c_char, size: i32) -> i32;
+    /// For the fonts' test: a text drawn black on white, the strongest
+    /// saturation of its pixels (cpp/warmup.cpp).
+    fn sioul_text_saturation(text: *const std::ffi::c_char) -> i32;
     /// Whether the window's C++ was compiled with its text read as UTF-8
     /// (cpp/sourcetext.cpp): qmlcachegen's C++, which carries the QML's
     /// strings, is compiled beside it with the same options.
@@ -773,6 +777,10 @@ pub fn run() -> i32 {
     outside::release();
     // What Sioul keeps is open: the configuration's setting can be read, on the keeper's own thread.
     zone.follow();
+    // Emoji as Settings ▸ Display says, from the window's first text: in black and white, Qt is
+    // told before its application is made (cpp/warmup.cpp).
+    let mono_emoji = backend::load_config().reading.emoji() == "mono";
+    emoji_before_application(mono_emoji);
     if !addresses.is_empty() {
         outside::hand(&addresses);
     }
@@ -814,8 +822,9 @@ pub fn run() -> i32 {
         app.as_mut().set_application_name(&QString::from("Sioul"));
         app.as_mut().set_application_version(&QString::from(sioul_core::build::DESCRIBED));
     }
-    // SAFETY: the application exists; called once, on the main thread.
-    unsafe { sioul_warm_up() };
+    warm_up();
+    // After Sioul Symbols, before the window's first text.
+    emoji_font(mono_emoji);
     timing("the application made");
     // Lets the desktop match the window with its desktop file, com.aurelienpierre.Sioul.desktop
     // (the Flatpak's id too): its name and icon in the taskbar, under Wayland above all.
@@ -947,18 +956,37 @@ pub fn keeps_pdf(shown: &str, path: &std::path::Path) -> String {
     if unsafe { sioul_pdf_write(html.as_ptr(), path.as_ptr()) } == 0 { String::new() } else { "not written".into() }
 }
 
-/// Emoji drawn as Settings ▸ Display says (`reading.emoji`, read in
-/// `reading`, the window's JSON of `backend::reading_json`): in black and
-/// white, the bundled Noto Emoji is the window's emoji font; in colour,
-/// nothing is changed unless `always` (Qt's own choice, the system's).
-/// Read once at start: text already drawn keeps its font. Returns the emoji
-/// families then in use. On the window's thread, the application made.
+/// Sioul Symbols first among the fonts asked for what the text's font lacks,
+/// and the system's fonts and image formats read on a thread of their own
+/// (cpp/warmup.cpp). Once, the application made, on its thread.
 #[doc(hidden)]
-pub fn emoji_font(reading: &str, always: bool) -> Vec<String> {
-    let mono = serde_json::from_str::<serde_json::Value>(reading).ok().is_some_and(|r| r.get("emoji").and_then(|e| e.as_str()) == Some("mono"));
-    if !mono && !always {
-        return Vec::new();
+pub fn warm_up() {
+    // SAFETY: the application exists (the caller's word); the C++ side adds a font and starts a thread.
+    unsafe { sioul_warm_up() };
+}
+
+/// Emoji in black and white, the first half, before Qt's application is
+/// made (Settings ▸ Display, `reading.emoji` "mono"): Qt is asked not to look
+/// for emoji sequences in the text, which it would draw with a colour font
+/// whatever the program asks (cpp/warmup.cpp). Qt reads this once, at the
+/// first text it lays out: a change of the setting takes effect at the next
+/// start. In colour, nothing is set.
+#[doc(hidden)]
+pub fn emoji_before_application(mono: bool) {
+    if mono {
+        // SAFETY: called before the application and the window's threads exist: nothing reads the environment yet.
+        unsafe { std::env::set_var("QT_DISABLE_EMOJI_SEGMENTER", "1") };
     }
+}
+
+/// Emoji in black and white, the second half, the application made and
+/// before the window's first text: the bundled Noto Emoji among the fonts
+/// asked for a character the text's own font lacks, so that every emoji of
+/// the window is drawn from it; in colour, taken out of them (the system's
+/// colour font). Returns the fonts then asked for such characters
+/// (cpp/warmup.cpp). On the window's thread.
+#[doc(hidden)]
+pub fn emoji_font(mono: bool) -> Vec<String> {
     // SAFETY: CXX-Qt's own initializer (resources, types), which does its work once (std::call_once).
     unsafe { cxx_qt_init_crate_sioul_app() };
     let mut families = vec![0u8; 512];
@@ -966,6 +994,16 @@ pub fn emoji_font(reading: &str, always: bool) -> Vec<String> {
     let length = unsafe { sioul_emoji_font(mono, families.as_mut_ptr().cast(), families.len() as i32) };
     families.truncate(usize::try_from(length).unwrap_or(0).min(511));
     String::from_utf8_lossy(&families).lines().map(str::to_string).filter(|f| !f.is_empty()).collect()
+}
+
+/// For the test of the bundled fonts (tests/icons.rs): `text` drawn black on
+/// white as the window draws text, and the strongest saturation of its
+/// pixels, 0 to 255 (0: nothing of it in colour). The application made.
+#[doc(hidden)]
+pub fn text_saturation(text: &str) -> i32 {
+    let Ok(text) = std::ffi::CString::new(text) else { return -1 };
+    // SAFETY: a C string that lives through the call; the C++ side reads it only.
+    unsafe { sioul_text_saturation(text.as_ptr()) }
 }
 
 /// For the test of the bundled icons: the icon theme in use, as Qt names it
