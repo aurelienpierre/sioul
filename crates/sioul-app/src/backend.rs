@@ -5429,6 +5429,44 @@ fn settle_settings(shared: &Shared, limit: std::time::Duration) {
 
 /// The status line for the settings kept at the last closing and not written at this start,
 /// by their names in Settings (their keys when no page shows them).
+/// What the start says of what the last run left undone, in one line (review 13 R13-2): the
+/// settings not written, the drafts whose last words were not saved, then each kind of act
+/// left waiting (a Send first), each draft named once by `subject`. "" when nothing.
+fn kept_line(settings: Option<String>, changed: &[crate::draftswriter::KeptSave], unfinished: &[crate::draftswriter::KeptSave], subject: impl Fn(&str) -> String) -> String {
+    let named = |ids: Vec<&str>| -> String {
+        let mut names: Vec<String> = Vec::new();
+        let mut seen: Vec<&str> = Vec::new();
+        for id in ids {
+            if !seen.contains(&id) {
+                seen.push(id);
+                names.push(subject(id));
+            }
+        }
+        names.join(", ")
+    };
+    let mut parts: Vec<String> = settings.into_iter().collect();
+    if !changed.is_empty() {
+        parts.push(say("compose-kept-dropped", &[("drafts", named(changed.iter().map(|k| k.id.as_str()).collect()))]));
+    }
+    for what in ["send", "discard", "detach", "attach"] {
+        let ids: Vec<&str> = unfinished.iter().filter(|k| k.what == what).map(|k| k.id.as_str()).collect();
+        if !ids.is_empty() {
+            parts.push(say(&format!("compose-kept-{what}"), &[("drafts", named(ids))]));
+        }
+    }
+    parts.join(" ")
+}
+
+/// A draft named for the start's line: its subject, or "(no subject)"; read off the window's thread.
+fn draft_subject(id: &str) -> String {
+    let subject = sioul_core::compose::Draft::by_id(id).map(|d| d.subject).unwrap_or_default();
+    if subject.trim().is_empty() {
+        tr().text("mail-no-subject", None)
+    } else {
+        say("compose-kept-draft", &[("subject", subject)])
+    }
+}
+
 fn settings_dropped_line(dropped: &[crate::settingswriter::Order]) -> String {
     let config = load_config();
     let named: Vec<sioul_core::settings::Setting> = std::iter::once("parameters").chain(sioul_core::settings::PAGES.iter().copied()).flat_map(|view| sioul_core::settings::for_view(view, &config, tr(), &[], None)).collect();
@@ -5788,16 +5826,18 @@ fn draft_write(qt: &QtThread, shared: &Arc<Shared>, order: crate::draftswriter::
         // Its window closed after Send (its `Closed` waiting behind): what stops it, or the key it
         // needs, said on the status line, since no window is left to say it (review 12 R12-3).
         Order::Send { id } => {
-            let closing = shared.drafts_writer.closing(&id);
+            // Whether its window closed is read once Send has run: a Close queued while it ran is
+            // on the line by then (review 13 R13-4).
             let key = securitykey::for_draft(&id);
             if key.is_empty() {
                 let problem = mail::send(qt, shared, &id);
+                let closing = shared.drafts_writer.closing(&id);
                 if closing && let Some(why) = &problem {
                     tell(qt, shared, say("compose-send-closed", &[("why", why.clone())]));
                 }
                 told(id, "sent", problem.clone().unwrap_or_default(), problem.is_some());
             } else {
-                if closing {
+                if shared.drafts_writer.closing(&id) {
                     tell(qt, shared, tr().text("compose-send-closed-key", None));
                 }
                 told(id, "key", key, false);
@@ -7493,21 +7533,17 @@ impl qobject::Sioul {
                 migrate_at_start();
                 // The kept file stays until they are written (review 12 R12-10).
                 held.settings_writer.ask_again(taken.again, &setting_work(&later, &held), &settings_kept_path(), &config_path());
-                if !taken.dropped.is_empty() {
-                    tell(&later, &held, settings_dropped_line(&taken.dropped));
-                }
+                let settings_dropped = (!taken.dropped.is_empty()).then(|| settings_dropped_line(&taken.dropped));
                 // The drafts' last saves the last run could not write: asked again over the same
                 // draft; a draft changed since (another device, sent) is left as it is, said.
                 let (again, changed, unfinished) = crate::draftswriter::take_saves(&drafts_kept_path(), draft_stamp, drafts_shared);
                 held.drafts_writer.ask_again(again, &draft_work(&later, &held), &drafts_kept_path());
-                if !changed.is_empty() {
-                    tell(&later, &held, tr().text("compose-kept-dropped", None));
-                }
-                // A Send, a file attached or taken off, a deletion left waiting: never done now, each said (review 12 R12-4).
-                let mut kinds: Vec<&str> = unfinished.iter().map(|k| k.what.as_str()).collect();
-                kinds.dedup();
-                for what in kinds {
-                    tell(&later, &held, tr().text(&format!("compose-kept-{what}"), None));
+                // A Send, a file attached or taken off, a deletion left waiting: never done now, said
+                // (review 12 R12-4); all of it in one line, each draft named (review 13 R13-2: one
+                // line each wrote over the one before, and a Send could go unsaid).
+                let line = kept_line(settings_dropped, &changed, &unfinished, draft_subject);
+                if !line.is_empty() {
+                    tell(&later, &held, line);
                 }
                 // Whose stocks, for the Supplies page before the first re-plan (review-2 N2).
                 crate::supplies::know_stocks(&held);
@@ -13135,14 +13171,34 @@ mod tests {
     #[test]
     fn a_send_whose_window_closed_is_said_on_the_status_line() {
         let source = include_str!("backend.rs");
-        let send = source.split("        Order::Send { id } => {\n            let closing").nth(1).unwrap().split("\n        Order::Discard").next().unwrap();
-        assert!(send.contains("drafts_writer.closing(&id)") || source.contains("let closing = shared.drafts_writer.closing(&id);"), "asked of the line");
+        let send = source.split("        Order::Send { id } => {\n").nth(1).unwrap().split("\n        Order::Discard").next().unwrap();
+        assert!(send.contains("drafts_writer.closing(&id)"), "asked of the line");
+        assert!(send.find("mail::send(").unwrap() < send.find("drafts_writer.closing(&id)").unwrap(), "read once Send has run (review 13 R13-4)");
         assert!(send.contains("\"compose-send-closed\"") && send.contains("\"compose-send-closed-key\""), "both said");
         assert!(source.contains("compose-kept-{what}"), "the unfinished orders said by their kind");
         let tr = sioul_core::i18n::Translator::new("en");
         for what in ["send", "attach", "detach", "discard"] {
             assert!(!tr.text(&format!("compose-kept-{what}"), None).starts_with("compose-"), "{what} has its words");
         }
+    }
+
+    /// What the last run left undone is said in one line at the start, never one line over
+    /// another (review 13 R13-2): the settings, the drafts' last words, then a Send first, each
+    /// kind once and each draft named once, by its subject.
+    #[test]
+    fn what_the_last_run_left_undone_is_said_in_one_line() {
+        use crate::draftswriter::KeptSave;
+        let kept = |id: &str, what: &str| KeptSave { id: id.into(), edit: String::new(), stamp: None, what: what.into() };
+        let subject = |id: &str| format!("<{id}>");
+        assert_eq!(kept_line(None, &[], &[], subject), "", "nothing left: nothing said");
+        let line = kept_line(Some("SETTINGS.".into()), &[kept("c", "")], &[kept("b", "attach"), kept("a", "send"), kept("b", "attach"), kept("a", "send")], subject);
+        let send = say("compose-kept-send", &[("drafts", "<a>".into())]);
+        let attach = say("compose-kept-attach", &[("drafts", "<b>".into())]);
+        let dropped = say("compose-kept-dropped", &[("drafts", "<c>".into())]);
+        assert_eq!(line, format!("SETTINGS. {dropped} {send} {attach}"), "every part kept, a Send before an attach");
+        assert_eq!(line.matches("<a>").count(), 1, "each draft named once");
+        let two = kept_line(None, &[], &[kept("a", "send"), kept("b", "send")], subject);
+        assert_eq!(two, say("compose-kept-send", &[("drafts", "<a>, <b>".into())]), "two drafts sent: both named");
     }
 
     /// The row "Your own health" (Settings ▸ AI agents) is written on the settings' writer, never
