@@ -503,17 +503,29 @@ pub(crate) fn new_event_whole(shared: &Shared, asked: &str) -> String {
     let area = sioul_core::agendas::agenda_of(&calendar, &config).area.id();
     let id = format!("{}/{}", calendar.account, calendar.id);
     let name = calendar.label(&config, tr());
+    // Built in parts: one `json!` this deep passes the macro's recursion limit.
+    let mut card = serde_json::json!({
+        "making": true, "id": "", "key": "", "uid": "", "start": from, "end": to, "all_day": false, "summary": "", "when": "",
+        "before": 0, "after": 0, "location": "", "calendar": name, "color": calendar.color, "recurring": false, "cancelled": false,
+    });
+    let more = serde_json::json!({
+        "declined": false, "tentative": false, "read_only": false, "with_others": false, "organized": false, "task": "", "list": "",
+        "notes": "", "organizer": "", "attendees": [], "why": "", "conflicts": [], "busy": true, "rid": "", "status": "confirmed",
+    });
+    let last = serde_json::json!({
+        "repeats": "", "pause": "", "people": [], "geo": "", "categories": [], "another_persons": false,
+        "when_pill": when_pill(from, to, false, &zone, now.timestamp().as_second()),
+        "area": area, "area_own": false, "area_agenda": area, "for_you": false,
+    });
+    for part in [more, last] {
+        if let (Some(into), serde_json::Value::Object(from)) = (card.as_object_mut(), part) {
+            into.extend(from);
+        }
+    }
+    let edit = serde_json::json!({ "title": "", "start": start, "end": end, "all_day": false, "location": "", "notes": "", "repeat": "", "every": 1, "margins": { "before": 0, "after": 0 }, "demands": {}, "remind": "" });
     serde_json::json!({
-        "card": {
-            "making": true, "id": "", "key": "", "uid": "", "start": from, "end": to, "all_day": false, "summary": "", "when": "",
-            "before": 0, "after": 0, "location": "", "calendar": name, "color": calendar.color, "recurring": false, "cancelled": false,
-            "declined": false, "tentative": false, "read_only": false, "with_others": false, "organized": false, "task": "", "list": "",
-            "notes": "", "organizer": "", "attendees": [], "why": "", "conflicts": [], "busy": true, "rid": "", "status": "confirmed",
-            "repeats": "", "pause": "", "people": [], "geo": "", "categories": [], "another_persons": false,
-            "when_pill": when_pill(from, to, false, &zone, now.timestamp().as_second()),
-            "area": area, "area_own": false, "area_agenda": area, "for_you": false,
-        },
-        "form": { "edit": { "title": "", "start": start, "end": end, "all_day": false, "location": "", "notes": "", "repeat": "", "every": 1, "margins": { "before": 0, "after": 0 }, "demands": {}, "remind": "" }, "calendar": id, "calendar_name": name },
+        "card": card,
+        "form": { "edit": edit, "calendar": id, "calendar_name": name },
         "calendars": serde_json::from_str::<serde_json::Value>(&pim::calendars()).unwrap_or_default(),
         "categories": crate::work::categories_in_use(shared),
         "reminder": {},
