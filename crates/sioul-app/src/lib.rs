@@ -340,6 +340,9 @@ unsafe extern "C" {
     fn sioul_text_saturation(text: *const std::ffi::c_char) -> i32;
     /// For the fonts' test: the same text drawn, how many of its pixels are not white.
     fn sioul_text_ink(text: *const std::ffi::c_char) -> i32;
+    /// A variable taken out of the environment under Qt's own lock (`qunsetenv`, cpp/warmup.cpp).
+    #[cfg(not(target_os = "android"))]
+    fn sioul_unsetenv(name: *const std::ffi::c_char);
     /// Whether the window's C++ was compiled with its text read as UTF-8
     /// (cpp/sourcetext.cpp): qmlcachegen's C++, which carries the QML's
     /// strings, is compiled beside it with the same options.
@@ -1014,11 +1017,20 @@ const EMOJI_VARIABLE: &str = "QT_DISABLE_EMOJI_SEGMENTER";
 /// files would look for variants again. A variable you set yourself is never
 /// in the list.
 #[doc(hidden)]
+///
+/// Through Qt's own `qunsetenv` (cpp/warmup.cpp), which holds the lock Qt's
+/// readers (`qgetenv`) take, never Rust's alone: Qt's threads run by then
+/// (review 6, R6-8). On a phone nothing Sioul starts inherits them, so they
+/// stay: removing them there would add the risk for no gain.
 pub fn forget_own_environment(names: &[&str]) {
+    #[cfg(target_os = "android")]
+    let _ = names;
+    #[cfg(not(target_os = "android"))]
     for name in names {
-        // SAFETY: on the main thread; as in `emoji_before_application`, the one risk is a C
-        // `getenv` on another thread at this very moment.
-        unsafe { std::env::remove_var(name) };
+        let Ok(name) = std::ffi::CString::new(*name) else { continue };
+        // SAFETY: a C string that lives through the call; Qt's application exists (it was
+        // made before either call), and `qunsetenv` takes Qt's environment lock.
+        unsafe { sioul_unsetenv(name.as_ptr()) };
     }
 }
 

@@ -21,6 +21,7 @@
 #include <QString>
 #include <QStringList>
 #include <QTextLayout>
+#include <QtGlobal>
 
 #include <cstring>
 #include <thread>
@@ -120,6 +121,13 @@ extern "C" int sioul_text_saturation(const char *text)
 // For the same test: how many pixels of `text`, drawn as above, are not the white
 // they were drawn on: 0 when nothing was drawn at all (no font, blanks), which
 // would make a saturation of 0 mean nothing (review 5, R5-7).
+// A variable Sioul set for Qt alone, taken out once read (lib.rs `forget_own_environment`):
+// under Qt's environment lock, which its own readers (qgetenv) take too.
+extern "C" void sioul_unsetenv(const char *name)
+{
+    qunsetenv(name);
+}
+
 extern "C" int sioul_text_ink(const char *text)
 {
     const QImage image = sioul_text_drawn(text);

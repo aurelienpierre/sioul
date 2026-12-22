@@ -99,6 +99,9 @@ fn main() {
     // Read by Qt once, at the first text laid out (`emoji_font` lays one out): taken out of the
     // environment, as the window does so that the programs it starts do not inherit it
     // (review 5, R5-5), black and white holds all the same.
+    if std::env::var_os("QT_DISABLE_EMOJI_SEGMENTER").is_none() {
+        wrong.push("QT_DISABLE_EMOJI_SEGMENTER not set for black and white (lib.rs `emoji_before_application`): its removal below would test nothing".into());
+    }
     sioul_app::forget_own_environment(&["QT_DISABLE_EMOJI_SEGMENTER"]);
     if std::env::var_os("QT_DISABLE_EMOJI_SEGMENTER").is_some() {
         wrong.push("QT_DISABLE_EMOJI_SEGMENTER still in the environment of the programs Sioul starts (lib.rs `forget_own_environment`)".into());
