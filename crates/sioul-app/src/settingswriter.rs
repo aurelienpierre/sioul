@@ -9,10 +9,13 @@
 //! what the change shows again, and a refusal, come once it is written
 //! (`backend::write_setting`).
 //!
-//! Two changes of one key still waiting are one (`merges`): the first's
-//! `shown`, the last's value, so that a list's change set is still set over
-//! what the first row showed. A change that does something besides its value
-//! (a rename, a move, a decision) is never merged. Nothing waits for a pause:
+//! Two changes of one key still waiting are one (`merges`), the last value
+//! wins, for a plain value only. A change carrying what its row showed (a
+//! list, an attention row: its change set over the files) is never merged:
+//! two adds to one list asked while the writer waits are two orders, the
+//! second set over the file the first wrote (review 10 R10-1: merged, the
+//! first add was lost). A change that does something besides its value (a
+//! rename, a move, a decision) is never merged either. Nothing waits for a pause:
 //! a change is written as soon as the one before it is, and Sioul closing
 //! waits for the queue (`flush`), so a change is lost only if Sioul is killed
 //! within those milliseconds.
@@ -30,6 +33,9 @@ pub(crate) struct Order {
     pub shown: Option<SettingValue>,
     pub value: SettingValue,
     pub raw: String,
+    /// Whether Android's access to files was given when it was asked (the notes in Documents):
+    /// carried by the order, never the one read at the first ask of the writer's run (review 10 R10-6).
+    pub access: bool,
 }
 
 /// What writes one order, on the writer's thread.
@@ -69,8 +75,8 @@ impl Writer {
     /// writing each order with `work`. Returns at once.
     pub(crate) fn ask(&self, order: Order, work: Work) {
         let start = {
-            let Ok(mut line) = self.0.line.lock() else { return };
-            match line.waiting.iter_mut().rev().find(|o| o.key == order.key).filter(|_| merges(&order.key)) {
+            let mut line = self.0.line.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            match line.waiting.iter_mut().rev().find(|o| o.key == order.key && o.shown.is_none()).filter(|_| merges(&order.key) && order.shown.is_none()) {
                 Some(waiting) => {
                     waiting.value = order.value;
                     waiting.raw = order.raw;
@@ -92,16 +98,13 @@ impl Writer {
     /// closing). Returns whether none is left.
     pub(crate) fn flush(&self, limit: Duration) -> bool {
         let end = Instant::now() + limit;
-        let Ok(mut line) = self.0.line.lock() else { return false };
+        let mut line = self.0.line.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         while !line.waiting.is_empty() || line.writing {
             let left = end.saturating_duration_since(Instant::now());
             if left.is_zero() {
                 return false;
             }
-            line = match self.0.turned.wait_timeout(line, left) {
-                Ok((line, _)) => line,
-                Err(_) => return false,
-            };
+            line = self.0.turned.wait_timeout(line, left).map_or_else(|e| e.into_inner().0, |(line, _)| line);
         }
         true
     }
@@ -113,29 +116,36 @@ impl Writer {
     }
 }
 
-/// The writer's thread: each order in turn, until none waits.
+/// The writer's thread ended, normally or not: marked ended, so that the next
+/// change asked starts a thread again (review 10 R10-2: a panic left `running`
+/// set, and every later change waited forever, unsaid).
+struct Ended<'a>(&'a Inner);
+
+impl Drop for Ended<'_> {
+    fn drop(&mut self) {
+        let mut line = self.0.line.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        line.running = false;
+        line.writing = false;
+        drop(line);
+        self.0.turned.notify_all();
+    }
+}
+
+/// The writer's thread: each order in turn, until none waits. A write that
+/// panics ends that write alone (its work says it, `backend::write_setting`'s
+/// caller); the next is written.
 fn run(inner: &Inner, work: &Work) {
+    let _ended = Ended(inner);
     loop {
         let order = {
-            let Ok(mut line) = inner.line.lock() else { return };
-            match line.waiting.pop_front() {
-                Some(order) => {
-                    line.writing = true;
-                    order
-                }
-                None => {
-                    line.running = false;
-                    line.writing = false;
-                    inner.turned.notify_all();
-                    return;
-                }
-            }
+            let mut line = inner.line.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let Some(order) = line.waiting.pop_front() else { return };
+            line.writing = true;
+            order
         };
         // Written outside the lock: a change asked meanwhile is queued at once.
-        work(order);
-        if let Ok(mut line) = inner.line.lock() {
-            line.writing = false;
-        }
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(order)));
+        inner.line.lock().unwrap_or_else(std::sync::PoisonError::into_inner).writing = false;
         inner.turned.notify_all();
     }
 }
@@ -145,7 +155,7 @@ mod tests {
     use super::*;
 
     fn order(key: &str, value: bool) -> Order {
-        Order { key: key.into(), shown: None, value: SettingValue::Bool(value), raw: value.to_string() }
+        Order { key: key.into(), shown: None, value: SettingValue::Bool(value), raw: value.to_string(), access: false }
     }
 
     /// A slow write (the configuration's lock held by the sharing): the window's ask returns at
@@ -173,8 +183,20 @@ mod tests {
         assert_eq!(written.lock().unwrap().len(), 3);
     }
 
-    /// Two changes of one key still waiting are one, the last value with the first `shown`;
-    /// a change that acts is never merged (a rename asked twice renames twice).
+    /// The writer's thread taken by its first order (`writing`): waited for, never guessed by a pause.
+    fn taken(writer: &Writer) {
+        let end = Instant::now() + Duration::from_secs(30);
+        while !writer.0.line.lock().unwrap().writing && Instant::now() < end {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(writer.0.line.lock().unwrap().writing, "the first order taken");
+    }
+
+    /// Two plain changes of one key still waiting are one, the last value; a change carrying what
+    /// its row showed (a list, an attention row) is never merged: two adds to one list asked while
+    /// the writer waits stay two orders, each set over what the file then holds (review 10 R10-1:
+    /// merged, the first add was lost); a change that acts is never merged (a rename asked twice
+    /// renames twice).
     #[test]
     fn changes_of_one_key_still_waiting_are_one() {
         let writer = Writer::default();
@@ -187,19 +209,43 @@ mod tests {
         });
         // The first is taken by the thread and waits on the gate; the others queue behind it.
         writer.ask(order("first", true), Arc::clone(&work));
-        std::thread::sleep(Duration::from_millis(100));
-        let shown = Order { shown: Some(SettingValue::Texts(vec!["x".into()])), ..order("theme", true) };
-        writer.ask(shown, Arc::clone(&work));
+        taken(&writer);
+        let list = |value: &[&str]| Order { shown: Some(SettingValue::Texts(vec!["l".into()])), value: SettingValue::Texts(value.iter().map(|v| v.to_string()).collect()), ..order("senders", true) };
+        writer.ask(list(&["l", "a"]), Arc::clone(&work));
+        writer.ask(order("theme", true), Arc::clone(&work));
+        writer.ask(list(&["l", "b"]), Arc::clone(&work));
         writer.ask(order("other", true), Arc::clone(&work));
         writer.ask(order("theme", false), Arc::clone(&work));
         writer.ask(order("collections", true), Arc::clone(&work));
         writer.ask(order("collections", true), Arc::clone(&work));
         let waiting = writer.waiting();
-        assert_eq!(waiting.iter().map(|o| o.key.as_str()).collect::<Vec<_>>(), ["theme", "other", "collections", "collections"]);
-        assert_eq!(waiting[0].value, SettingValue::Bool(false), "the last value");
-        assert_eq!(waiting[0].shown, Some(SettingValue::Texts(vec!["x".into()])), "the first row's");
+        assert_eq!(waiting.iter().map(|o| o.key.as_str()).collect::<Vec<_>>(), ["senders", "theme", "senders", "other", "collections", "collections"]);
+        assert_eq!(waiting[0].value, SettingValue::Texts(vec!["l".into(), "a".into()]), "the first add kept whole");
+        assert_eq!(waiting[2].value, SettingValue::Texts(vec!["l".into(), "b".into()]), "the second apart");
+        assert_eq!(waiting[1].value, SettingValue::Bool(false), "a plain value: the last one");
         drop(held);
         assert!(writer.flush(Duration::from_secs(30)));
-        assert_eq!(open.lock().unwrap().len(), 5);
+        assert_eq!(open.lock().unwrap().len(), 7);
+    }
+
+    /// A write that panics ends that write alone: the writer's thread is marked ended, and the next
+    /// change asked is written (review 10 R10-2).
+    #[test]
+    fn a_write_that_panics_leaves_the_next_one_written() {
+        let writer = Writer::default();
+        let written: Arc<Mutex<Vec<String>>> = Arc::default();
+        let into = Arc::clone(&written);
+        let work: Work = Arc::new(move |o: Order| {
+            if o.key == "bad" {
+                panic!("a write that fails");
+            }
+            into.lock().unwrap().push(o.key);
+        });
+        writer.ask(order("bad", true), Arc::clone(&work));
+        writer.ask(order("after", true), Arc::clone(&work));
+        assert!(writer.flush(Duration::from_secs(30)), "the line never stays held");
+        writer.ask(order("later", true), work);
+        assert!(writer.flush(Duration::from_secs(30)), "a new run after it");
+        assert_eq!(*written.lock().unwrap(), ["after", "later"]);
     }
 }

@@ -5390,8 +5390,8 @@ pub(crate) fn tag_looks_json() -> String {
 /// the keyring, a folder's move, a category's rename…), then what it changes
 /// shown again; the window told either way (`setting_written`, its key and
 /// what went wrong, "" when written), a refusal said on the status line too.
-fn write_setting(qt: &QtThread, shared: &Arc<Shared>, order: crate::settingswriter::Order, access: bool) {
-    let key = order.key.clone();
+fn write_setting(qt: &QtThread, shared: &Arc<Shared>, order: crate::settingswriter::Order) {
+    let (key, access) = (order.key.clone(), order.access);
     let result = match (key.as_str(), order.value.clone()) {
         ("notes_documents", config::SettingValue::Bool(on)) => crate::storage::notes_in_documents(on, access),
         ("notes_documents.declined", config::SettingValue::Bool(_)) => crate::storage::notes_documents_declined(),
@@ -11962,9 +11962,17 @@ impl qobject::Sioul {
         let (qt, shared) = (self.qt_thread(), self.shared());
         let work: crate::settingswriter::Work = {
             let (qt, shared) = (qt.clone(), Arc::clone(&shared));
-            Arc::new(move |order: crate::settingswriter::Order| write_setting(&qt, &shared, order, access))
+            Arc::new(move |order: crate::settingswriter::Order| {
+                // A write that panics is said, as a refusal is, and the writer goes on (review 10 R10-2).
+                let key = order.key.clone();
+                if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| write_setting(&qt, &shared, order))).is_err() {
+                    let problem = tr().text("task-save-failed-unknown", None);
+                    tell(&qt, &shared, problem.clone());
+                    let _ = qt.queue(move |mut sioul| sioul.as_mut().setting_written(QString::from(&key), QString::from(&problem)));
+                }
+            })
         };
-        shared.settings_writer.ask(crate::settingswriter::Order { key, shown, value, raw }, work);
+        shared.settings_writer.ask(crate::settingswriter::Order { key, shown, value, raw, access }, work);
         QString::default()
     }
 
