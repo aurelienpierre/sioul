@@ -120,6 +120,7 @@ Item {
         property var asked: []
         function setFreeTime(on) { shell.asked = shell.asked.concat(["free " + on]) }
         function reviewDay(kind) { shell.asked = shell.asked.concat(["review " + kind]) }
+        function askNeed(key) { shell.asked = shell.asked.concat(["need " + key]) }
         function showParameters(tab) { shell.asked = shell.asked.concat(["settings " + tab]) }
     }
 
@@ -288,6 +289,14 @@ Item {
             mouseClick(named(work.contentItem, "now-done"))
             compare(shell.asked[shell.asked.length - 1], "review work")
             verify(!work.opened, "the card gives way to the review")
+            // « Où j'en suis… », global to the app (16s): always in the card, its one line asked.
+            const again = cardOf(line)
+            const stopped = named(again.contentItem, "now-stopped")
+            verify(stopped !== null && stopped.visible && named(again.contentItem, "now-say").visible, "always offered")
+            compare(stopped.text, "new-stopped")
+            mouseClick(stopped)
+            compare(shell.asked[shell.asked.length - 1], "need ")
+            verify(!again.opened, "the card gives way to the line")
         }
 
         // While a meal you started goes on: no « Je travaille »; « J'ai fini » and the other meal in the

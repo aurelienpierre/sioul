@@ -169,7 +169,7 @@ Planned: an attachment chosen among your Papers from the editor (an agent can al
 
 ## PDF forms {#pdf-forms}
 
-Many forms come as PDFs that can be filled on a screen: a CERFA, a request from a health insurer, a school's registration. **Fill the form…** opens one: on a PDF of your notes, on a paper whose file is a form, or from **New ▸ A PDF form to fill…** for any file (a form a mail brought: save it first).
+Many forms come as PDFs that can be filled on a screen: a CERFA, a request from a health insurer, a school's registration. **Fill the form…** opens one: on a PDF of your notes, on a paper whose file is a form, or from **New ▸ A paper letter ▸ A PDF form to fill…** for any file (a form a mail brought: save it first).
 
 - **Its fields** come in the order of the pages, each by the words the form gives it: a text to type (on several lines, or in boxes of one letter each), a date to pick, a box to tick, a choice among buttons, a list. A field the form keeps read-only is shown, not changed; a required one is marked with "*". On a computer the pages show beside the fields.
 - **Your signature**: tick **Sign this form**, then choose where: in the form's own place to sign when it has one, or **At a place of a page**, where you drag it on a sketch of the page that outlines its fields. Your signature is the one kept in your details ([Contacts](contacts.md#household)); someone else's, when theirs is kept.

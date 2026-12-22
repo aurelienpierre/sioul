@@ -28,7 +28,7 @@ Some links need no rule at all: a contact's card lists every message that person
 
 ## In short {#in-short}
 
-A rule says what Sioul does when something happens, in one sentence: "When a message arrives from impots.example with “avis” in its subject: tie it to the project Taxes 2025." The **Rules** page, in the bar with Accounts and Settings at the foot of the places, holds them all in one table, under one sentence saying what rules do: a row per rule, its columns **On**, **When** (what happens), **If** (its conditions), **Then** (what it does) and a mark. A row opens its card, where the rule is turned on or off, changed, duplicated or removed, and says what it did lately. Several rows chosen at once are turned on or off, duplicated or removed together. **Add a rule…**, or **New ▾ ▸ A rule** from any page, opens a new rule's card: it asks first what happens, on any object, and offers the presets that fill it in.
+A rule says what Sioul does when something happens, in one sentence: "When a message arrives from impots.example with “avis” in its subject: tie it to the project Taxes 2025." The **Rules** page, in the bar with Accounts and Settings at the foot of the places, holds them all in one table, under one sentence saying what rules do: a row per rule, its columns **On**, **When** (what happens), **If** (its conditions), **Then** (what it does) and a mark. A row opens its card, where the rule is turned on or off, changed, duplicated or removed, and says what it did lately. Several rows chosen at once are turned on or off, duplicated or removed together. **Add a rule…** opens a new rule's card: it asks first what happens, on any object, and offers the presets that fill it in.
 
 A rule acts on what comes after it is saved, never on what was there before. Each thing it does is said once in the status line, with **Undo** for what can be put back: what a rule does on a message's server, and an automatic reply, are the exceptions ([Protected by default](#what-is-protected)).
 
@@ -139,7 +139,7 @@ When some of your settings do what a rule does (a project's routes and the tasks
 
 A rule starts in one of two ways:
 
-- **From the Rules page**: **Add a rule…** in the table, or **New ▾ ▸ A rule** (Ctrl+N) from any page, opens a new rule's card. It starts generic: it asks what happens, with nothing about mail in it until you choose mail, and keeps the presets in a closed fold at its foot. **Add a rule under …** in a section's menu opens it with that kind of thing chosen.
+- **From the Rules page**: **Add a rule…** in the table opens a new rule's card (**New ▾** holds things alone, never a rule). It starts generic: it asks what happens, with nothing about mail in it until you choose mail, and keeps the presets in a closed fold at its foot. **Add a rule under …** in a section's menu opens it with that kind of thing chosen.
 - **From a message**: its own menu's **For future mail like this one…** opens the card with its "when" filled in from that message (see [From a message](#from-a-message)).
 
 On a new rule's card:

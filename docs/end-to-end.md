@@ -3,7 +3,7 @@
 This page follows one small, real feature of Sioul through every layer of the code, with each file and function it touches: "Where you stopped". Then it gives the checklist for adding a feature of your own. Read [Start here](start-here.md) first for the map; the guides on [Rust](rust.md), [Qt Quick and QML](qt-quick.md), [the bridge](cxx-qt.md) and [Fluent](fluent.md) explain the words used below.
 
 ## The feature
-When something interrupts you (a pause to move, a meal, the night, a timer stopped), you can leave one line on where you were. The line shows again at the top of the Porch and of the Tasks page, and in the focus window, until you press **Done**; your other devices show it too. **New ▾ ▸ Where I stopped…** leaves one at any time. The user guide describes it in [Tasks, "Starting, and stopping"](https://sioul.aurelienpierre.com/guide/tasks.html#starting-and-stopping).
+When something interrupts you (a pause to move, a meal, the night, a timer stopped), you can leave one line on where you were. The line shows again at the top of the Porch and of the Tasks page, and in the focus window, until you press **Done**; your other devices show it too. **Where I stopped…**, in the card « Maintenant », leaves one at any time. The user guide describes it in [Tasks, "Starting, and stopping"](https://sioul.aurelienpierre.com/guide/tasks.html#starting-and-stopping).
 
 The path, in one table:
 
@@ -155,7 +155,7 @@ function keepLine() {
 ```
 
 **How the dialog is reached**: `main.qml` makes it the first time it is asked (`askNeed`, which gives the file to a `Loader` with `setSource`, [qt-quick.md](qt-quick.md#made-when-first-needed)); `askNeed("")` asks for the line alone. Three ways lead there:
-- **New ▾ ▸ Where I stopped…**: `NewMenu.qml` lists `["stopped", "new-stopped", "bookmarks-organize"]` (the kind, its message, its icon) among its `kinds`, and `main.qml`'s `newThing("stopped")` calls `window.askNeed("")`;
+- **The card « Maintenant »** (`NowCard.qml`, opened from the status line's door), global to the app: its row `now-stopped`, worded by `new-stopped`, calls `window.askNeed("")` (since 22 December 2026 it is no longer an entry of **New ▾**, which holds data objects alone);
 - **the pause to move's notification**, on Linux: its button, worded by `stopped-note` (`crates/sioul-app/src/health.rs`), brings the window up on the same dialog (the kind `"stopped"` in `main.qml`);
 - **a meal's, a nap's or the night's question**, which opens the same dialog with its block (`askNeed(key)`).
 
@@ -184,7 +184,7 @@ stopped-at = Où vous en étiez, { $when }
 
 - **`stopped-at`** is the card's heading; `$when` is given by the card, which got it from Rust already in words.
 - **`stopped-done`** is the card's button; **`stopped-title`** the dialog's title when it asks for the line alone; **`stopped-hint`** the words above its field, and the focus window's placeholder.
-- **Elsewhere in the files**: `new-stopped` (the entry of **New ▾**), `stopped-note` (the notification's button), `task-stopped` (the focus window's line, with `$text`).
+- **Elsewhere in the files**: `new-stopped` (the row of the card « Maintenant »), `stopped-note` (the notification's button), `task-stopped` (the focus window's line, with `$text`).
 - **The French typography** holds: the apostrophe `’`, and the narrow no-break space before the colon of `task-stopped`. `tools/check-messages.py` checks both, and that every name the code asks for exists in each language.
 
 ## 6. On your other devices

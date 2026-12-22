@@ -65,8 +65,8 @@ msgstr "**À gauche**, une étroite colonne d’icônes, de haut en bas :"
 
 #. item
 #: docs/guide/first-steps.md:25
-msgid "**New ▾**, the **+**, makes something of any kind: a message, a task, an event, a contact, a note, a project, time spent, a budget movement, a paper, a paper letter's scan (on a computer: [Letters](papers.md#paper-letters)), a rule ([Rules](rules.md#making-a-rule)); and **Where I stopped…** leaves one line on where you were ([Tasks](tasks.md#starting-and-stopping))."
-msgstr "**Nouveau ▾**, le **+**, crée une chose de n’importe quel type : un courriel, une tâche, un événement, un contact, une note, un projet, du temps passé, un mouvement de budget, un papier, le scan d’une lettre papier (sur un ordinateur : [Le courrier](papers.md#paper-letters)), une règle ([Les règles](rules.md#making-a-rule)) ; et **Où j’en suis…** laisse une ligne sur où vous en êtes ([Les tâches](tasks.md#starting-and-stopping))."
+msgid "**New ▾**, the **+**, makes something of any kind: a message, a task, an event, a contact, a note, a project, time spent, a budget movement, a paper, a paper letter (to write, its scan on a computer, or a PDF form to fill: [Letters](papers.md#paper-letters)). It holds things alone: a rule is added on the [Rules](rules.md#making-a-rule) page, and **Where I stopped…**, one line on where you were, is in the card that opens from now's words at the start of the bar ([Tasks](tasks.md#starting-and-stopping))."
+msgstr "**Nouveau ▾**, le **+**, crée une chose de n’importe quel type : un courriel, une tâche, un événement, un contact, une note, un projet, du temps passé, un mouvement de budget, un papier, une lettre papier (à écrire, son scan sur un ordinateur, ou un formulaire PDF à remplir : [Le courrier](papers.md#paper-letters)). Il ne fait que des choses : une règle s’ajoute sur la page [Les règles](rules.md#making-a-rule), et **Où j’en suis…**, une ligne sur où vous en êtes, est dans la fiche qui s’ouvre depuis les mots de maintenant, au début de la barre ([Les tâches](tasks.md#starting-and-stopping))."
 
 #. item
 #: docs/guide/first-steps.md:26

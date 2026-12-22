@@ -589,8 +589,8 @@ msgstr "Formulaires PDF"
 
 #. paragraph
 #: docs/guide/papers.md:172
-msgid "Many forms come as PDFs that can be filled on a screen: a CERFA, a request from a health insurer, a school's registration. **Fill the form…** opens one: on a PDF of your notes, on a paper whose file is a form, or from **New ▸ A PDF form to fill…** for any file (a form a mail brought: save it first)."
-msgstr "Beaucoup de formulaires arrivent en PDF à remplir à l’écran : un CERFA, une demande à une caisse d’assurance maladie, l’inscription dans une école. **Remplir le formulaire…** en ouvre un : sur un PDF de vos notes, sur un papier dont le fichier est un formulaire, ou depuis **Nouveau ▸ Un formulaire PDF à remplir…** pour n’importe quel fichier (un formulaire venu par courriel : enregistrez-le d’abord)."
+msgid "Many forms come as PDFs that can be filled on a screen: a CERFA, a request from a health insurer, a school's registration. **Fill the form…** opens one: on a PDF of your notes, on a paper whose file is a form, or from **New ▸ A paper letter ▸ A PDF form to fill…** for any file (a form a mail brought: save it first)."
+msgstr "Beaucoup de formulaires arrivent en PDF à remplir à l’écran : un CERFA, une demande à une caisse d’assurance maladie, l’inscription dans une école. **Remplir le formulaire…** en ouvre un : sur un PDF de vos notes, sur un papier dont le fichier est un formulaire, ou depuis **Nouveau ▸ Une lettre papier ▸ Un formulaire PDF à remplir…** pour n’importe quel fichier (un formulaire venu par courriel : enregistrez-le d’abord)."
 
 #. item
 #: docs/guide/papers.md:174

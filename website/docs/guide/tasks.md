@@ -119,7 +119,7 @@ On a task's card, **Start** itself shows its timer while it runs: *Running · 12
 
 The time is noted for the task, and for its project: to bill it, and to learn how long things really take ([Time](time.md)). The time spent on a task's steps counts for the task too: once it is done, all of it is set against the task's own first guess ([How the plan learns](time.md#how-the-plan-learns-from-your-time)). A timer you forgot is cut when you stop it, and the stretch says so ([Time](time.md#where-time-comes-from)). Every 45 minutes, unless you change it in [Health](health.md#moving), a pause to move is offered: **Pause now**, with a line on where you stopped, or **Not now**; missed, the session keeps counting.
 
-**Where you stopped.** Whenever something interrupts you (a pause, a meal, the night, the end of the day, a timer stopped), you can leave one line on where you were; **New ▾ ▸ Where I stopped…** leaves one at any time. It shows again at the top of the Porch and of the Tasks page, and in the focus window, until you press **Done**. When you [share between your devices](sharing.md), your other devices show it too.
+**Where you stopped.** Whenever something interrupts you (a pause, a meal, the night, the end of the day, a timer stopped), you can leave one line on where you were; **Where I stopped…**, in the card that opens from now's words at the start of the bar, leaves one at any time. It shows again at the top of the Porch and of the Tasks page, and in the focus window, until you press **Done**. When you [share between your devices](sharing.md), your other devices show it too.
 
 ### In the background {#in-the-background}
 

@@ -2,9 +2,12 @@
 // Copyright © 2026 Aurélien Pierre
 
 // Something new, of any type, from anywhere (docs/qt-quick.md, rule 14, « Nouveau »):
-// one entry for each type; a type made in more than one way (a note: written
-// or a voice memo; a bookmark: to the web or to a file; a paper letter: to
-// write or received) opens a submenu with its ways. The type of the page
+// one entry for each type of data, never an act (« Où j'en suis » lives in the
+// card « Maintenant ») nor an automation (a rule is added on the Rules page; the
+// owner's rule of 22 December 2026); a type made in more than one way (a note:
+// written or a voice memo; a bookmark: to the web or to a file; a paper letter:
+// to write, received, or a PDF form to fill, which goes with a letter) opens a
+// submenu with its ways. Every entry has its icon and one indent, with ways or not. The type of the page
 // where you are comes first, above a filet, its ways shown directly, the
 // first line ready under Enter; it is not repeated below. One button and one
 // key (Ctrl+N) for all; each opens where that type lives, a rule its new card
@@ -60,19 +63,20 @@ SioulMenu {
         { kind: "paper", words: "new-paper", icon: "document-new" },
         { kind: "letter", words: "new-letter", icon: "mail-read", ways: [
             { kind: "letter-write", words: "letters-add-write", icon: "document-edit" },
-            { kind: "letter-received", words: "new-letter-received", icon: "document-scan" }
+            { kind: "letter-received", words: "new-letter-received", icon: "document-scan" },
+            // A PDF form to fill, its copy saved beside it (docs/pdf-forms.md): mostly sent with a letter.
+            { kind: "form", words: "new-form", icon: "document-sign" }
         ] },
         { kind: "supply", words: "new-supply", icon: "sioul-supplies" },
         { kind: "time", words: "new-time", icon: "chronometer-start" },
         // The projects' own icon (Theme.kindIcons), never the new folder's.
-        { kind: "project", words: "new-project", icon: "folder-documents" },
-        // "When this happens, do that" (docs/rules.md): its new card, wherever you are.
-        { kind: "rule", words: "new-rule", icon: "run-build" },
-        // One line on where you stopped, for when you are back.
-        { kind: "stopped", words: "new-stopped", icon: "bookmarks-organize" },
-        // A PDF form to fill, its copy saved beside it (docs/pdf-forms.md).
-        { kind: "form", words: "new-form", icon: "document-edit" }
+        { kind: "project", words: "new-project", icon: "folder-documents" }
     ]
+
+    // Every line's indent before its icon, with ways or not, so that the icons and the
+    // words of the whole menu stand in one column (a report of 22 December 2026: the list
+    // looked dented where an entry with ways had no icon and Qt's own padding).
+    readonly property int lineIndent: 12
 
     // The menu laid out for a page: its types (`hoisted`), a phone or not.
     function prepare(hoisted, compact) {
@@ -127,6 +131,12 @@ SioulMenu {
                 for (const way of type.ways)
                     sub.addItem(lineComponent.createObject(sub.contentItem, { kind: way.kind, words: way.words, iconName: way.icon, place: "way" }))
                 newMenu.addMenu(sub)
+                // The line Qt makes for the submenu: its type's icon and the menu's one indent.
+                const entry = newMenu.itemAt(newMenu.count - 1)
+                if (entry && entry.subMenu === sub) {
+                    entry.icon.name = type.icon
+                    entry.leftPadding = newMenu.lineIndent
+                }
             }
         }
     }
@@ -195,7 +205,7 @@ SioulMenu {
             objectName: "new:" + line.kind
             text: newMenu.sioul.text(line.words)
             icon.name: line.iconName
-            leftPadding: 12 + line.indent
+            leftPadding: newMenu.lineIndent + line.indent
             onTriggered: newMenu.window.newThing(line.kind)
         }
     }
@@ -250,6 +260,7 @@ SioulMenu {
             objectName: "newFold:" + entry.kind
             text: newMenu.sioul.text(entry.words) + (newMenu.unfolded === entry.kind ? "  ▾" : "  ▸")
             icon.name: entry.iconName
+            leftPadding: newMenu.lineIndent
             Accessible.name: newMenu.sioul.text(entry.words)
             // The menu stays open: the press unfolds or folds, nothing is made.
             onTriggered: Qt.callLater(() => {

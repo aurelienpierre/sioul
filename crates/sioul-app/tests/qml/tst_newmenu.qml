@@ -77,6 +77,33 @@ Item {
             for (const kind of ["bookmark", "supply", "invoice", "budget"])
                 verify(menu.typeOf(kind) !== null, kind + " is offered")
             compare(menu.typeOf("project").icon, "folder-documents", "a project has the projects' icon, not a new folder's")
+            // 16s: « Nouveau » holds data objects alone: no act (« Où j'en suis » is in the card
+            // « Maintenant »), no automation (a rule is added on the Rules page); a PDF form to
+            // fill is a way of the paper letter.
+            for (const kind of ["rule", "stopped", "form"])
+                verify(menu.typeOf(kind) === null, kind + " is no entry of its own")
+            compare(menu.typeOf("letter").ways.map(w => w.kind), ["letter-write", "letter-received", "form"])
+        }
+
+        // 16s: every top entry has an icon, ways or not, and one indent: the icons in one
+        // column, the words in one column (the list looked dented); on a phone too.
+        function test_every_entry_has_its_icon_and_one_indent() {
+            for (const compact of [false, true]) {
+                const menu = made([], compact)
+                menu.popup(root, 10, 10)
+                tryVerify(() => menu.opened)
+                checkShown(menu, "compact " + compact)
+                let padding = -1
+                for (let i = 0; i < menu.count; ++i) {
+                    const line = menu.itemAt(i)
+                    verify(line.icon.name !== "", (line.subMenu ? line.subMenu.objectName : line.objectName) + " has its icon")
+                    if (padding < 0)
+                        padding = line.leftPadding
+                    compare(line.leftPadding, padding, (line.subMenu ? line.subMenu.objectName : line.objectName) + ": the one indent")
+                }
+                verify(padding === menu.lineIndent)
+                menu.close()
+            }
         }
 
         function test_the_page_s_type_comes_first_with_its_ways_and_is_not_repeated() {
@@ -86,7 +113,7 @@ Item {
             verify(all.indexOf("newSub:note") < 0, "the page's type is not repeated below")
             compare(all.length, menu.types.length - 1 + 3)
             const letters = names(made(["letter"], false))
-            compare(letters.slice(0, 3), ["new:letter-write", "new:letter-received", "newFilet"], "the letter to write first")
+            compare(letters.slice(0, 4), ["new:letter-write", "new:letter-received", "new:form", "newFilet"], "the letter to write first, the PDF form to fill with it")
             const bookmarks = names(made(["bookmark"], false))
             compare(bookmarks.slice(0, 3), ["new:bookmark-web", "new:bookmark-file", "newFilet"])
             const tasks = names(made(["task"], false))
@@ -274,6 +301,10 @@ Item {
                     checkShown(sub, sub.objectName)
                     const way = sub.itemAt(w)
                     shell.made = []
+                    // The pointer over the way first, as a hand moves it (a press straight from the
+                    // entry to a third way lands before the submenu takes the pointer).
+                    mouseMove(way, way.width / 2, way.height / 2)
+                    wait(50)
                     mouseClick(way, way.width / 2, way.height / 2)
                     compare(shell.made, [way.objectName.slice(4)], sub.objectName + ": way " + w + " makes its type")
                     tryVerify(() => !sub.visible && !menu.visible, 1000, "the way closes both menus")

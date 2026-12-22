@@ -1829,22 +1829,17 @@ Item {
             compare(past(page, []), [], "nothing past the screen's edge")
         }
 
-            // New ▾ offers a rule beside the other kinds; chosen, the window opens a new rule's card.
-        function test_new_offers_a_rule() {
+        // « Nouveau » holds data objects alone (the owner's rule of 22 December 2026): no rule
+        // there; the Rules page's « Ajouter une règle… » is its door (16s).
+        function test_new_offers_no_rule() {
             const menu = createTemporaryObject(newMenuComponent, root)
             verify(menu !== null)
             menu.open()
             tryVerify(() => menu.opened)
-            let rule = null
             for (let i = 0; i < menu.count; i++) {
                 const item = menu.itemAt(i)
-                if (item && item.text === "new-rule")
-                    rule = item
+                verify(!item || item.text !== "new-rule", "no rule among the data objects")
             }
-            verify(rule !== null, "A rule, among the kinds")
-            compare(rule.icon.name, "run-build")
-            rule.triggered()
-            compare(calls("newThing").map(c => c.kind).join(","), "rule")
             menu.close()
         }
             // The presets when adding, on a computer: a table of their name, what happens, what it does and

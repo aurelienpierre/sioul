@@ -319,7 +319,8 @@ Popup {
                 readonly property bool eatShown: card.meal.offered === true && card.meal.eating !== true && card.now.kind !== "hold" && card.now.kind !== "night" && card.now.kind !== "nap"
 
                 objectName: "now-say"
-                visible: saySection.eatShown || (card.now.work || []).length > 0 || card.now.free === true || card.now.done === true
+                // « Où j'en suis… » is always there: the section always shows.
+                visible: true
                 Layout.fillWidth: true
                 theme: card.theme
                 framed: false
@@ -425,6 +426,18 @@ Popup {
                     onClicked: {
                         card.close()
                         card.window.reviewDay("work")
+                    }
+                }
+                // « Où j'en suis… »: one line on where you stopped, for when you are back, global
+                // to the app (the owner's word of 22 December 2026: not a « Nouveau » entry, not
+                // a task's). A meal and the day's end ask it too (Interruption.qml).
+                SayRow {
+                    objectName: "now-stopped"
+                    theme: card.theme
+                    text: card.sioul.text("new-stopped")
+                    onClicked: {
+                        card.close()
+                        card.window.askNeed("")
                     }
                 }
             }

@@ -706,9 +706,11 @@ SioulWindow {
                     window.lettersPage.addScan()
             })
         } else if (kind === "rule") {
-            // A new rule's card over the page where you are: what happens first (docs/rules.md).
+            // A new rule's card over the page where you are (the Rules page's « Ajouter une
+            // règle… », and a link `new:rule`); never in « Nouveau », which holds data alone.
             ruleEditor.now().edit(null)
         } else if (kind === "stopped") {
+            // « Où j'en suis… », global to the app: the card « Maintenant », a meal, the day's end.
             window.askNeed("")
         } else if (kind === "form") {
             window.fillForm("")
@@ -988,7 +990,7 @@ SioulWindow {
     // The types of the page shown, its own first (« Nouveau » hoists them, NewMenu.qml):
     // Budgets, the tab's type and then its two others.
     function pageTypes() {
-        const own = { 1: ["task"], 2: ["mail"], 4: ["event"], 5: ["contact"], 6: ["note"], 7: ["project"], 8: ["time"], 13: ["paper"], 15: ["letter"], 17: ["supply"], 18: ["bookmark"], 19: ["rule"] }
+        const own = { 1: ["task"], 2: ["mail"], 4: ["event"], 5: ["contact"], 6: ["note"], 7: ["project"], 8: ["time"], 13: ["paper"], 15: ["letter"], 17: ["supply"], 18: ["bookmark"] }
         if (window.page === 9) {
             const tab = window.budgetsPage ? window.budgetsPage.tab : 0
             const first = tab === 1 ? "budget" : tab === 4 ? "invoice" : "movement"

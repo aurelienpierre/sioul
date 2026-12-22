@@ -47,7 +47,7 @@ One picture per person (`persons::Person::signature`, format 4 of `persons.toml`
 - **Its words never promise a legal value**: "A picture of the signature, for the forms and letters you print or send. It is not an electronic signature in the legal sense."
 
 ## In the window
-- **Fill the form…** on a PDF of the notes folder (its view), on a paper's file (its form), and **New ▸ A PDF form to fill…** (any file chosen). The card (`PdfFormDialog.qml`) shows the pages beside the fields on a computer, the fields alone on a phone; each field by its label and its kind, required ones marked with "*", read-only ones shown and never editable; a date picked; boxes, buttons and lists as such.
+- **Fill the form…** on a PDF of the notes folder (its view), on a paper's file (its form), and **New ▸ A paper letter ▸ A PDF form to fill…** (any file chosen; a form mostly goes with a letter). The card (`PdfFormDialog.qml`) shows the pages beside the fields on a computer, the fields alone on a phone; each field by its label and its kind, required ones marked with "*", read-only ones shown and never editable; a date picked; boxes, buttons and lists as such.
 - **Signature**: **Sign this form**, whose (when several persons have one), and where: in the form's signature field, or at a place of a page, its signature dragged on a sketch of the page with the form's fields outlined, its page and width chosen.
 - **The copy**: **Save a filled copy** writes it beside the original, "<name> – filled.pdf" ("– rempli" in French), under a free name ("– filled 2"); **Save as…** writes it where the system's dialog says, never over the original. **Flatten the copy** draws the fields into its pages. Saved, its name is said with **Open**.
 - **The person's form** (`PersonDialog.qml`), every person's, yours included: **Signature**, its picture, **Draw…**, **From a scan or a photo…**, **Take out**, the sentence on its legal value.
@@ -63,7 +63,7 @@ Through `sioul mcp` ([mcp.md](mcp.md#pdf-forms)):
 
 ## Not built
 - Letters do not place the signature yet: the core's `fill` with a `SignAt::Place` puts it on any PDF, the letters editor (`letter/`) is where it would be wired.
-- A mail's attachment is filled once saved (as a paper, into the notes folder, or anywhere for the window's New ▸ A PDF form to fill…); agents reach notes, papers and letters only.
+- A mail's attachment is filled once saved (as a paper, into the notes folder, or anywhere for the window's New ▸ A paper letter ▸ A PDF form to fill…); agents reach notes, papers and letters only.
 - Letters outside WinAnsi in Sioul's own drawing of a field (readers that redraw fields show them).
 - A photo's orientation (EXIF) is not followed when a signature is taken from it.
 - A digital signature (PAdES): see the research on legal electronic signatures.
