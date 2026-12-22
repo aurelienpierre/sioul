@@ -62,6 +62,10 @@ fn main() {
     sioul_app::emoji_before_application(true);
     let application = cxx_qt_lib::QGuiApplication::new();
     assert!(!application.is_null(), "Qt's application, offscreen");
+    // Sioul Symbols among the fonts asked for what a text's font lacks, as the window starts
+    // (the emoji's font is checked below to come after it); early, so that the warm-up's
+    // thread (the image formats) is done long before the program ends.
+    sioul_app::warm_up();
 
     let mut wrong: Vec<String> = Vec::new();
     let used = names_used(crate_dir);
@@ -88,8 +92,6 @@ fn main() {
     // report of 17 December 2026: « En noir et blanc » was not honoured). In colour, the
     // bundled font leaves that list.
     let symbols_first = |families: &[String]| families.first().map(String::as_str) == Some("Sioul Symbols");
-    // As the window starts: Sioul Symbols, then the emoji.
-    sioul_app::warm_up();
     let families = sioul_app::emoji_font(true);
     if !symbols_first(&families) || families.iter().filter(|f| *f == "Noto Emoji").count() != 1 {
         wrong.push(format!("emoji in black and white: the fonts asked for what the text's font lacks are {families:?}, not Sioul Symbols then Noto Emoji (cpp/warmup.cpp, fonts/NotoEmoji-Regular.ttf)"));

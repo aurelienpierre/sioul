@@ -43,7 +43,7 @@ extern "C" void sioul_warm_up()
 // 17 December 2026). In black and white, the program asks Qt not to look for
 // emoji sequences (`QT_DISABLE_EMOJI_SEGMENTER`, set before the application is
 // made: lib.rs, `emoji_before_application`), and here the bundled Noto Emoji
-// comes after Sioul Symbols among the fonts asked for a character the text's
+// comes last, after Sioul Symbols, among the fonts asked for a character the text's
 // own font lacks: every emoji, in every text of the window, is drawn from it,
 // sequences too (its own ligatures: families, flags, keycaps). In colour, the
 // bundled font leaves that list. Writes the fonts then asked for such
@@ -54,14 +54,18 @@ extern "C" int sioul_emoji_font(bool mono, char *families, int size)
 {
     // The bundled font's family, as its file names it (tests/icons.rs checks it).
     QString bundled = QStringLiteral("Noto Emoji");
-    QFontDatabase::removeApplicationFallbackFontFamily(QChar::Script_Common, bundled);
+    QStringList fallbacks = QFontDatabase::applicationFallbackFontFamilies(QChar::Script_Common);
+    fallbacks.removeAll(bundled);
     if (mono) {
         const int id = QFontDatabase::addApplicationFont(QStringLiteral(":/sioul/fonts/NotoEmoji-Regular.ttf"));
         const QStringList added = id == -1 ? QStringList() : QFontDatabase::applicationFontFamilies(id);
         if (!added.isEmpty())
             bundled = added.first();
-        QFontDatabase::addApplicationFallbackFontFamily(QChar::Script_Common, bundled);
+        // Last, whenever it is called: Qt's own `add…` puts a family first, and Sioul
+        // Symbols draws the window's symbols (→ ▸ ✓), never the emoji font's look of them.
+        fallbacks.append(bundled);
     }
+    QFontDatabase::setApplicationFallbackFontFamilies(QChar::Script_Common, fallbacks);
     const QByteArray said = QFontDatabase::applicationFallbackFontFamilies(QChar::Script_Common).join(QLatin1Char('\n')).toUtf8();
     if (families == nullptr || size <= 0)
         return int(said.size());

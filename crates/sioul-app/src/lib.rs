@@ -822,9 +822,10 @@ pub fn run() -> i32 {
         app.as_mut().set_application_name(&QString::from("Sioul"));
         app.as_mut().set_application_version(&QString::from(sioul_core::build::DESCRIBED));
     }
-    warm_up();
-    // After Sioul Symbols, before the window's first text.
+    // Before the warm-up's thread reads the fonts, and before the window's first text: the
+    // emoji's font comes after Sioul Symbols whatever the order (cpp/warmup.cpp).
     emoji_font(mono_emoji);
+    warm_up();
     timing("the application made");
     // Lets the desktop match the window with its desktop file, com.aurelienpierre.Sioul.desktop
     // (the Flatpak's id too): its name and icon in the taskbar, under Wayland above all.
