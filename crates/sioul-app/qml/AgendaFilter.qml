@@ -53,8 +53,8 @@ Button {
     readonly property bool narrowed: filter.groups.some(g => g.agendas.some(a => !a.on))
 
     objectName: "agendaFilter"
-    // A filter: square (Theme.qml's `corners`), heard as a button that opens a list.
-    Accessible.role: Accessible.ButtonDropDown
+    // A filter: square corners (Theme.qml's `corners`); heard as a button.
+    property bool chooses: true
     visible: filter.groups.length > 0
     text: filter.sioul.text("agendas-filter")
     icon.name: "view-calendar"

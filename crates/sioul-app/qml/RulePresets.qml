@@ -127,7 +127,8 @@ ColumnLayout {
                 required property var modelData
 
                 objectName: "rulePresetsSort:" + head.modelData.id
-                Accessible.role: Accessible.ColumnHeader
+                // A filter: square corners (Theme.qml's `corners`); heard as a button.
+                property bool chooses: true
                 Layout.preferredWidth: presets.widthOf(head.modelData.id)
                 flat: true
                 leftPadding: 2

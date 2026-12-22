@@ -299,7 +299,7 @@ Item {
                 value: 3
             }
             // Actions round, filters square (the owner's rule of 22 December 2026): the shape is
-            // Theme.qml's `corners`, by the role a screen reader hears, never set by hand.
+            // Theme.qml's `corners`, by a declared `chooses`, never set by hand; the role stays a button's.
             Row {
                 StyleButton {
                     id: agendasLike
@@ -307,7 +307,7 @@ Item {
                     // AgendaFilter.qml: a list of agendas to tick opens under it.
                     text: "Agendas"
                     icon.name: "view-calendar"
-                    Accessible.role: Accessible.ButtonDropDown
+                    property bool chooses: true
                 }
                 StyleButton {
                     id: newLike
@@ -319,21 +319,21 @@ Item {
                     id: toolFilter
 
                     text: "Filters"
-                    Accessible.role: Accessible.ButtonDropDown
+                    property bool chooses: true
                 }
                 StyleButton {
                     id: columnHead
 
                     text: "Name"
                     flat: true
-                    Accessible.role: Accessible.ColumnHeader
+                    property bool chooses: true
                 }
                 BareButton {
                     id: bareOption
 
                     text: "By date"
                     highlighted: true
-                    Accessible.role: Accessible.ListItem
+                    property bool chooses: true
                 }
                 DropDown {
                     id: dropLike
@@ -623,11 +623,16 @@ Item {
             compare(bareOption.background.radius, 0, "a choice of a filter's list: square")
             compare(dropLike.background.radius, 0, "a drop-down: square")
             compare(dropLike.Accessible.role, Accessible.ComboBox)
-            // One place decides: the theme, by role.
-            for (const role of [Accessible.ButtonDropDown, Accessible.ComboBox, Accessible.ListItem, Accessible.ColumnHeader])
-                compare(light.corners(role), 0, "filter role " + role)
-            for (const role of [Accessible.Button, Accessible.ButtonMenu, Accessible.PageTab, Accessible.CheckBox])
-                compare(light.corners(role), light.radius, "action role " + role)
+            // One place decides: the theme, by the declared `chooses`, never by the role.
+            verify(light.chooses(agendasLike) && light.chooses(dropLike))
+            verify(!light.chooses(newLike) && !light.chooses(null))
+            // R5-1: a filter keeps the role of a button, so that screen readers keep its
+            // press action (Qt offers « press » to a PushButton, not to a ButtonDropDown,
+            // a ListItem or a ColumnHeader).
+            // Offscreen, no screen reader asks: an unset role reads 0 (none), which a
+            // Controls button answers as a push button once one asks.
+            for (const button of [agendasLike, toolFilter, columnHead, bareOption])
+                verify(button.Accessible.role === Accessible.NoRole || button.Accessible.role === Accessible.Button, button.text + ": heard as a button")
         }
 
         function test_a_colour_icon_keeps_its_colours() {

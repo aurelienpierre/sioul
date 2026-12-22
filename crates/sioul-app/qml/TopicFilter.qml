@@ -96,7 +96,8 @@ Item {
 
             Button {
                 objectName: "topicFilter:all"
-                Accessible.role: Accessible.ListItem
+                // A filter: square corners (Theme.qml's `corners`); heard as a button.
+                property bool chooses: true
                 Layout.fillWidth: true
                 flat: true
                 highlighted: filter.chosen === ""
@@ -115,7 +116,8 @@ Item {
                     required property var modelData
 
                     objectName: "topicFilter:" + one.modelData.id
-                    Accessible.role: Accessible.ListItem
+                    // A filter: square corners (Theme.qml's `corners`); heard as a button.
+                    property bool chooses: true
                     Layout.fillWidth: true
                     flat: true
                     highlighted: filter.chosen === one.modelData.id

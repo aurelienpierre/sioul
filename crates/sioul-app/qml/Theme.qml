@@ -132,21 +132,20 @@ QtObject {
     // arrow (Fold.qml); a level nested under another, one step more.
     readonly property int indent: 24
     readonly property int radius: 6
-    // A button's corners by its role, the one place that decides them (a rule of
-    // 22 December 2026, docs/qt-quick.md, "Actions round, filters square"): a button that
-    // does something (New, Save, Start, ⚙) is rounded; one that chooses what a view shows
-    // (a filter's drop-down, the agendas, « Afficher », « Filtres (n) », the sort's choices,
-    // a sortable column's head) is square; « Tout montrer », which clears them, is an action. The role is the one a screen reader hears,
-    // `Accessible.role`: a button that opens a list of choices says `ButtonDropDown`, a
-    // drop-down `ComboBox` (DropDown.qml), a choice in such a list `ListItem`, a sortable
-    // column's head `ColumnHeader`; every other button is an action. The button styles
-    // (qml/style/, BareButton.qml, LineButton.qml, RailButton.qml, DropDown.qml) ask this;
-    // a page never sets a button's corners by hand.
-    function filterRole(role: int): bool {
-        return role === Accessible.ButtonDropDown || role === Accessible.ComboBox || role === Accessible.ListItem || role === Accessible.ColumnHeader
+    // A button's corners, the one place that decides them (a rule of 22 December 2026,
+    // docs/qt-quick.md, "Actions round, filters square"): a button that does something
+    // (New, Save, Start, ⚙, « Tout montrer ») is rounded; one that chooses what a view
+    // shows (a filter's drop-down, the agendas, « Afficher », « Filtres (n) », a topic in
+    // the topics' list, a sortable column's head, every DropDown) is square. Such a button
+    // says so with a declared `property bool chooses: true`; its role stays the honest
+    // one (a Button), so that screen readers keep its press action (Orca, TalkBack). The
+    // button styles (qml/style/, BareButton.qml, LineButton.qml, RailButton.qml,
+    // DropDown.qml) ask this; a page never sets a button's corners by hand.
+    function chooses(control): bool {
+        return !!control && control.chooses === true
     }
-    function corners(role: int): int {
-        return theme.filterRole(role) ? 0 : theme.radius
+    function corners(control): int {
+        return theme.chooses(control) ? 0 : theme.radius
     }
     // One height for every object on a head's line (a view's head, the Agenda's
     // and the Tasks' lines): the search, the drop-downs, the buttons and the icon

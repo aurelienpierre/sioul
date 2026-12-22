@@ -114,7 +114,8 @@ ColumnLayout {
                 id: filtersButton
 
                 objectName: head.filtersName
-                Accessible.role: Accessible.ButtonDropDown
+                // A filter: square corners (Theme.qml's `corners`); heard as a button.
+                property bool chooses: true
                 visible: head.foldsFilters && head.offersFilters
                 checkable: true
                 checked: head.filtersShown

@@ -243,14 +243,16 @@ Item {
 
         // 16r: « Agendas » (the Agenda's head, and the Tasks' day and week, which show the
         // Agenda's) is a filter: square, as every drop-down filter. Its shape is the theme's,
-        // by the role a screen reader hears (Theme.qml's `corners`); never set by hand. The
-        // other buttons that choose what the Agenda and the views' heads show say the same.
+        // by its declared `chooses` (Theme.qml's `corners`); never set by hand. Its role stays
+        // a button's (R5-1: screen readers keep its press action). The other buttons that
+        // choose what the Agenda and the views' heads show say the same.
         function test_the_agendas_button_is_square_as_a_filter() {
             const filter = make(root.shown, false)
-            compare(filter.Accessible.role, Accessible.ButtonDropDown, "heard as a button that opens a list")
-            verify(testTheme.filterRole(filter.Accessible.role))
-            compare(testTheme.corners(filter.Accessible.role), 0, "square")
-            compare(testTheme.corners(Accessible.Button), testTheme.radius, "an action stays rounded")
+            // Unset (0 offscreen): a Controls button answers a push button to a screen reader.
+            verify(filter.Accessible.role === Accessible.NoRole || filter.Accessible.role === Accessible.Button, "heard as a button")
+            verify(testTheme.chooses(filter))
+            compare(testTheme.corners(filter), 0, "square")
+            compare(testTheme.corners(null), testTheme.radius, "an action stays rounded")
             verify(testTheme.radius > 0)
             const read = name => {
                 const file = new XMLHttpRequest()
@@ -261,14 +263,16 @@ Item {
             // Each filter button, by the line that names it, then its role among its own lines.
             const filters = [["AgendaPage.qml", 'objectName: "agendaShow"'], ["AgendaPage.qml", "id: showButtonNarrow"], ["AgendaPage.qml", 'objectName: "agendaListFilter"'],
                              ["ViewHead.qml", 'objectName: "viewFilters"'], ["PageHead.qml", "objectName: head.filtersName"], ["MoneyMailTab.qml", 'objectName: "moneyMailFilters"'],
-                             ["SitesList.qml", "id: filterButton"]]
+                             ["SitesList.qml", "id: filterButton"], ["RulesTab.qml", 'objectName: "rulesSort:"'], ["RulePresets.qml", 'objectName: "rulePresetsSort:"'],
+                             ["TopicFilter.qml", 'objectName: "topicFilter:all"'], ["TopicFilter.qml", 'objectName: "topicFilter:" + one']]
             for (const [name, line] of filters) {
                 const text = read(name)
                 const at = text.indexOf(line)
                 verify(at >= 0, name + ": " + line)
                 // Up to its press: its own lines, never the next button's.
                 const block = text.slice(at, text.indexOf("onClicked", at))
-                verify(block.indexOf("Accessible.role: Accessible.ButtonDropDown") >= 0, name + " " + line + ": a filter, square")
+                verify(block.indexOf("property bool chooses: true") >= 0, name + " " + line + ": a filter, square")
+                verify(block.indexOf("Accessible.role") < 0, name + " " + line + ": its role stays a button's")
             }
             // No page sets a button's corners by hand: the styles ask the theme.
             for (const name of ["style/StyleButton.qml", "style/StyleToolButton.qml", "BareButton.qml", "DropDown.qml", "LineButton.qml", "RailButton.qml"])

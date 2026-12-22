@@ -178,7 +178,8 @@ Item {
             }
             Button {
                 objectName: "moneyMailFilters"
-                Accessible.role: Accessible.ButtonDropDown
+                // A filter: square corners (Theme.qml's `corners`); heard as a button.
+                property bool chooses: true
                 // As wide as what it shows: the style's buttons are 100 pixels at least.
                 implicitWidth: implicitContentWidth + leftPadding + rightPadding
                 // In words on a phone too: an icon alone was named on hover only.

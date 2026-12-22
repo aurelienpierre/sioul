@@ -123,7 +123,8 @@ ColumnLayout {
         // Filtered by what a site is for, its type, one of your categories.
         ToolButton {
             id: filterButton
-            Accessible.role: Accessible.ButtonDropDown
+            // A filter: square corners (Theme.qml's `corners`); heard as a button.
+            property bool chooses: true
 
             visible: !list.narrow
             icon.name: "view-filter"

@@ -245,7 +245,8 @@ ColumnLayout {
                 id: filtersButton
 
                 objectName: "viewFilters"
-                Accessible.role: Accessible.ButtonDropDown
+                // A filter: square corners (Theme.qml's `corners`); heard as a button.
+                property bool chooses: true
                 visible: head.folded && (filtersBox.children.length > 0 || sortBox.children.length > 0)
                 icon.name: "view-filter"
                 text: head.sioul.textCounted("ui-filters", head.filtersSet)

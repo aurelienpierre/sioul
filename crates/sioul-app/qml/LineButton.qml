@@ -134,7 +134,7 @@ ToolButton {
 
     background: Rectangle {
         // Rounded for an action, square for a filter (Theme.qml's `corners`).
-        radius: button.theme.corners(button.Accessible.role)
+        radius: button.theme.corners(button)
         color: button.down ? button.theme.pressed : button.switchedOn ? Qt.rgba(button.theme.accent.r, button.theme.accent.g, button.theme.accent.b, button.theme.dark ? 0.24 : 0.16) : button.hovered ? button.theme.hover : button.raised ? button.theme.button : "transparent"
         border.width: button.visualFocus ? 2 : 0
         border.color: button.theme.focus

@@ -57,6 +57,8 @@ T.Button {
     rightPadding: padding + arrowWidth + spacing
     spacing: 6
     Accessible.role: Accessible.ComboBox
+    // Square: a filter's or a value's drop-down (Theme.qml's `corners`).
+    readonly property bool chooses: true
     Accessible.name: control.text
     // As a combo box opens: Space (a button's own), Return, Enter, Down and Alt+Down.
     Keys.onPressed: event => {
@@ -120,7 +122,7 @@ T.Button {
         // The head's one height (Theme.qml's `controlHeight`): its search, drop-downs and buttons alike.
         implicitHeight: control.theme.controlHeight
         // Square: a filter's or a value's drop-down (Theme.qml's `corners`, its role a combo box's).
-        radius: control.theme.corners(control.Accessible.role)
+        radius: control.theme.corners(control)
         color: control.down ? control.palette.mid : control.chosen ? control.theme.chosenTint : control.theme.field
         border.color: control.activeFocus ? control.theme.focusEdge : control.chosen ? control.theme.accent : control.enabled ? control.theme.edge : Color.blend(control.theme.edge, control.theme.background, 0.6)
         border.width: control.activeFocus || control.chosen ? 2 : 1
