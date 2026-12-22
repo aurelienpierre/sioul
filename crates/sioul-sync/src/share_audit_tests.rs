@@ -1349,6 +1349,9 @@ fn a_0_5_2_device_meeting_format_3_holds_the_settings_then_catches_up() {
     assert!(sent.is_empty(), "nothing of the settings sent while held: {sent:?}");
     assert!(!topics(g.c(2)).contains(&x), "nothing of theirs written there while held");
     assert!(!topics(g.c(0)).contains(&y), "its own topic kept back while held");
+    // Its own settings kept whole and readable meanwhile, never broken (the brief of 22 December 2026).
+    let own: sioul_core::config::Config = toml::from_str(&g.c(2).read("config/config.toml")).expect("the older device's settings still read");
+    assert!(own.topics.iter().any(|t| t.id == y), "its own topic still there while held");
     // Updated: it catches up, and what it kept back goes out.
     g.devices[2].1 = true;
     for _ in 0..4 {
