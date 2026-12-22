@@ -729,6 +729,13 @@ Item {
     // The room of the columns, and whether the three fit: 160 points for the folders, 280 for the
     // list and 480 for the note (question 19); else the folders are in the head's drop-down.
     readonly property real room: page.width - 2 * page.theme.gap
+    // On a phone the window's bar says where you are and opens the folders as a sheet
+    // (main.qml; gui-redesign mockup 18): the tree's drop-down, its own button not drawn.
+    readonly property var barTree: page.window.compact === true ? treeDrop : null
+    readonly property var barWhere: ({ title: notesTree.chosenRow.title, icon: notesTree.chosenRow.icon || "folder-symbolic", colour: "" })
+    function openTreeSheet() {
+        treeDrop.unfold()
+    }
     readonly property bool treeFits: page.window.compact !== true && page.room - 2 * page.theme.gap >= 160 + 280 + 480
     readonly property real treeWidth: !page.treeFits ? 0 : Math.min(notesTreeEdge.columnWidth, page.room - 2 * page.theme.gap - 280 - 480)
     readonly property real listWidth: Math.max(280, Math.min(notesListEdge.columnWidth, page.room - page.treeWidth - (page.treeFits ? 2 : 1) * page.theme.gap - 480))
@@ -740,7 +747,7 @@ Item {
         id: notesTree
 
         objectName: "notesTree"
-        parent: page.treeFits ? treeSlot : page.window.compact === true ? treeSheet.room : treeDrop.room
+        parent: page.treeFits ? treeSlot : treeDrop.room
         anchors.fill: parent
         sioul: page.sioul
         theme: page.theme
@@ -928,19 +935,6 @@ Item {
                 }
             }
 
-            // On a phone, where you are, above the head: it opens the folders as a sheet.
-            TreeDrop {
-                id: treeSheet
-
-                objectName: "notesTreeSheet"
-                Layout.fillWidth: true
-                sioul: page.sioul
-                theme: page.theme
-                tree: notesTree
-                folded: page.window.compact === true
-                most: Number.POSITIVE_INFINITY
-            }
-
             // The one head (ViewHead.qml): Chercher, Type, the order, then ⋮ and ⚙. No « new »
             // button (« Nouveau » makes a written note or a voice memo); while a memo records,
             // the recording takes the tools' line's place, Stop holding the focus. The names
@@ -974,7 +968,9 @@ Item {
                     sioul: page.sioul
                     theme: page.theme
                     tree: notesTree
-                    folded: !page.treeFits && page.window.compact !== true
+                    folded: !page.treeFits
+                    // On a phone the window's bar draws its button (`barTree`).
+                    ownButton: page.window.compact !== true
                     // What Chercher, « Filtres » and ⋮ leave on the folded line.
                     most: Math.max(96, notesHead.width - 270)
                 }

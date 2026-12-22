@@ -170,7 +170,9 @@ Item {
     readonly property bool allResting: page.account === "" && !page.draftsShown && !page.boxShown && page.accounts.length > 0 && page.accounts.every(a => a.resting)
     // On a phone the views are the list's parent (review of 10 December, F9): Back
     // from the list goes up to them, as the arrow does; from them, to the Porch.
-    readonly property bool canGoBack: page.reading || page.searchOpen || (page.window.compact ? !page.foldersShown : page.foldersShown)
+    // On a phone the folders are a sheet the window's bar opens (gui-redesign mockup 18): Back
+    // from the list leaves Mail.
+    readonly property bool canGoBack: page.reading || page.searchOpen || (!page.window.compact && page.foldersShown)
     // Back (a phone's button, Android's, Escape on the reader): a message the
     // window's opener brought from another page returns there, one level
     // (main.qml, `mailBack`); else Mail's own way: the message, the folders,
@@ -184,8 +186,19 @@ Item {
             page.searchFormShown = true
         else if (page.searchOpen)
             page.closeSearch()
-        else if (page.window.compact && !page.foldersShown)
+    }
+    // The folders asked for: on a phone the sheet from the bottom, else their column.
+    function showFolders() {
+        if (page.window.compact)
+            mailTreeDrop.unfold()
+        else
             page.foldersShown = true
+    }
+    // On a phone the window's bar says where you are and opens the folders' sheet (main.qml).
+    readonly property var barTree: page.window.compact ? mailTreeDrop : null
+    readonly property var barWhere: ({ title: page.viewTitle, icon: page.draftsShown ? "document-edit" : page.boxShown ? "mail-folder-inbox" : (page.treeEntry(page.treePath) || {}).icon || "folder-symbolic", colour: page.boxShown ? "" : page.accentOf(page.account) })
+    function openTreeSheet() {
+        mailTreeDrop.unfold()
     }
     readonly property var opened: findItem(page.openKey)
     // What the list shows, in words: its title, and the dropdown's name.
@@ -302,7 +315,7 @@ Item {
         else if (line.kind === "threads")
             page.switchThreads(!page.threadsOn)
         else
-            page.foldersShown = true
+            page.showFolders()
     }
 
     // The column's Drafts: Sioul's own, kept until sent.
@@ -805,9 +818,9 @@ Item {
     // end; on a phone, the folders' sheet), then folded again.
     function unfoldAreas() {
         if (page.window.compact)
-            page.foldersShown = true
+            mailTreeDrop.unfold()
         Qt.callLater(() => {
-            const filter = page.findNamed(page, page.window.compact ? "sheetAreas" : "mailboxAreas")
+            const filter = page.findNamed(page.window.compact ? page.Overlay.overlay : page, page.window.compact ? "sheetAreas" : "mailboxAreas")
             if (filter)
                 filter.unfold()
         })
@@ -819,7 +832,7 @@ Item {
                 filter.fold()
         }
         if (page.window.compact)
-            page.foldersShown = false
+            mailTreeDrop.fold()
     }
 
     // For the window's pictures: a row's menu, as a right click or a long press opens it, then closed.
@@ -1098,7 +1111,7 @@ Item {
     // in the head's drop-down (TreeDrop.qml). On a phone, a page of their own.
     readonly property real room: page.width - 2 * page.theme.gap
     readonly property bool treeFits: !page.reading || page.room - 2 * page.theme.gap >= 160 + 280 + 480
-    readonly property bool treeShown: page.window.compact ? (page.foldersShown || page.allResting) && !page.reading && !page.searchOpen : (page.treeFits && !page.searchOpen) || page.dragging
+    readonly property bool treeShown: !page.window.compact && ((page.treeFits && !page.searchOpen) || page.dragging)
     readonly property real treeWidth: !page.reading ? mailTreeEdge.columnWidth : Math.max(160, Math.min(mailTreeEdge.columnWidth, page.room - 2 * page.theme.gap - 280 - 480))
     readonly property real listWidth: Math.max(280, Math.min(mailListEdge.columnWidth, page.room - (page.treeShown ? page.treeWidth + page.theme.gap : 0) - page.theme.gap - 480))
 
@@ -1108,7 +1121,8 @@ Item {
     readonly property string moreFold: "/more"
     readonly property var treeLines: {
         const out = { tops: [], paths: [], at: {} }
-        if (page.window.compact && !page.treeShown)
+        // On a phone, made while the folders' sheet is open (§6).
+        if (page.window.compact && !mailTreeDrop.opened)
             return out
         for (const a of page.accounts) {
             const source = encodeURIComponent(a.id)
@@ -1226,7 +1240,7 @@ Item {
         // while it shows (§6): the areas ticked, then each address switched
         // on or off, within 412 points.
         Loader {
-            active: page.window.compact && page.treeShown && page.boxShown && page.box !== null && page.box.filter !== null
+            active: page.window.compact && mailTreeDrop.opened && page.boxShown && page.box !== null && page.box.filter !== null
             visible: active
             Layout.fillWidth: true
             Layout.leftMargin: 22
@@ -1418,8 +1432,8 @@ Item {
 
         // Quiet time, and only work addresses: nothing opens by itself.
         Label {
-            // On a phone, the folders take its place: an account can still be opened.
-            visible: page.allResting && !page.window.compact && !page.searchOpen
+            // On a phone, the bar's folders still open an account.
+            visible: page.allResting && !page.searchOpen
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignTop
             Layout.topMargin: page.theme.gap
@@ -1432,7 +1446,7 @@ Item {
         ColumnLayout {
             id: listColumn
 
-            visible: !(page.allResting && !page.searchOpen) && !(page.window.compact && (page.reading || page.foldersShown || (page.searchOpen && page.searchFormShown)))
+            visible: !(page.allResting && !page.searchOpen) && !(page.window.compact && (page.reading || (page.searchOpen && page.searchFormShown)))
             Layout.fillHeight: true
             Layout.fillWidth: !page.reading
             Layout.minimumWidth: 0
@@ -1444,7 +1458,8 @@ Item {
             // On a phone, and over a search's results: the way back and the view's name, a
             // drop-down of the views (the tree's lines).
             RowLayout {
-                visible: page.window.compact || page.searchOpen
+                // On a phone the window's bar says where you are: this row for a search's results alone.
+                visible: page.searchOpen
                 Layout.fillWidth: true
                 spacing: 8
 
@@ -1456,22 +1471,16 @@ Item {
                     label: page.sioul.text(page.searchOpen ? "search-back" : "ui-folders")
                     onClicked: page.leaveMessage()
                 }
-                // A phone: a standard back arrow to the list of views (every address
-                // and its folders, the filter: `foldersShown`); while searching, the
-                // search's fields (the view chooser, 9 December 2026).
+                // A phone: back to the search's fields (the view chooser, 9 December 2026); the
+                // folders are the window's bar's sheet.
                 ActionButton {
                     objectName: "mailViewsBack"
-                    visible: page.window.compact && !page.reading
+                    visible: page.window.compact && !page.reading && page.searchOpen
                     theme: page.theme
                     compact: true
-                    iconName: page.searchOpen ? "system-search" : "go-previous"
-                    label: page.sioul.text(page.searchOpen ? "search-change" : "mail-views")
-                    onClicked: {
-                        if (page.searchOpen)
-                            page.searchFormShown = true
-                        else
-                            page.foldersShown = true
-                    }
+                    iconName: "system-search"
+                    label: page.sioul.text("search-change")
+                    onClicked: page.searchFormShown = true
                 }
                 // What the list shows, its name a dropdown: the same choices as the
                 // computer's column, in its order and with its words.
@@ -1571,7 +1580,9 @@ Item {
                     sioul: page.sioul
                     theme: page.theme
                     tree: mailTree
-                    folded: !page.window.compact && page.reading && !page.treeShown && !page.searchOpen
+                    folded: page.window.compact || (page.reading && !page.treeShown && !page.searchOpen)
+                    // On a phone the window's bar draws its button (`barTree`).
+                    ownButton: !page.window.compact
                     // What Chercher, « Filtres » and ⋮ leave on the folded line.
                     most: Math.max(96, mailHead.width - 270)
                 }

@@ -1091,7 +1091,6 @@ ui-drafts-here = Brouillons
 ui-more-folders = Autres dossiers
 ui-no-mail-accounts = Pas encore de compte de courriel : ajoutez-en un dans Comptes.
 ui-folders = Revenir aux dossiers
-mail-views = Adresses et dossiers
 mail-undelivered = Non remis
 mail-undelivered-tip = Un rapport de remise dit que ce message n’est pas parvenu à quelqu’un. Le rapport dit à qui, et pourquoi.
 mail-undelivered-open = Ouvrir le rapport

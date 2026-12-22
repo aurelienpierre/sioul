@@ -42,7 +42,7 @@ Your notes are plain Markdown files in a folder of yours, on this device, which 
 
 Search comes first: **Search the notes** finds a note by its title, its folder or its tags as you type, then, after a short pause, by the words inside it. Every word you type counts, wherever it is in the note, capitals and accents aside. The notes found by their title come first, then those found by their text, the latest changed first, each with the line that holds your words. While Sioul is still looking in the texts, the list says so. Only text notes are searched inside: a PDF or a sound is found by its name, and the list says so when it could have matched one.
 
-The page has three columns: your folders, the notes of the line you choose, and the note. The folders' first lines are **Every note**, **Changed lately** and **No folder**; a folder shows its own notes and those of the folders inside it. Where the window is too narrow for three columns, or on a phone, one drop-down says where you are and opens the folders.
+The page has three columns: your folders, the notes of the line you choose, and the note. The folders' first lines are **Every note**, **Changed lately** and **No folder**; a folder shows its own notes and those of the folders inside it. Where the window is too narrow for three columns, one drop-down in the head says where you are and opens the folders; on a phone, the bar at the top says it in place of the page's name, and opens them as a sheet from the bottom, ended by **New folder…**.
 
 Above the notes, the search, two drop-downs and ⋮ and ⚙ make one line, as on every page; where there is little room, the drop-downs fold behind **Filters**. Sioul keeps both on this device as you leave them:
 

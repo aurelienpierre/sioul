@@ -6,7 +6,9 @@
 // under it on a computer, as a sheet from the bottom on a phone (`sheet`:
 // « Dossiers » and ✕ at its top). The one tree of the page (`tree`,
 // FolderTree.qml) is laid in its column, or in here while `folded`; a line chosen
-// closes it.
+// closes it. On a phone the window's bar draws its button (main.qml, the page's
+// `barTree`; gui-redesign mockup 18): the page sets `ownButton` false and the tree
+// is here all the same.
 
 pragma ComponentBehavior: Bound
 
@@ -30,11 +32,13 @@ Item {
     property bool sheet: drop.theme.compact
     // The most room its words take.
     property real most: 180
+    // Its own button drawn where the page lays it; false where the window's bar draws it (a phone).
+    property bool ownButton: true
 
     readonly property alias opened: popup.opened
 
     function unfold() {
-        if (!popup.sheetLaid) {
+        if (!popup.sheetLaid && button.item) {
             const at = button.mapToItem(popup.parent, 0, button.height)
             popup.x = Math.max(popup.leftMargin, Math.min(at.x, popup.parent.width - popup.width - popup.rightMargin))
             popup.y = at.y + 2
@@ -44,8 +48,15 @@ Item {
     function fold() {
         popup.close()
     }
+    // A press on a button that opens it: open, or closed when it is (a press outside closed it just now: kept closed).
+    function toggle() {
+        if (popup.opened)
+            popup.close()
+        else if (Date.now() - popup.closedAt > 300)
+            drop.unfold()
+    }
 
-    visible: drop.folded
+    visible: drop.folded && drop.ownButton
     implicitWidth: drop.folded ? Math.min(drop.most, button.implicitWidth) : 0
     implicitHeight: button.implicitHeight
 
@@ -63,7 +74,7 @@ Item {
         id: button
 
         anchors.fill: parent
-        active: drop.folded
+        active: drop.folded && drop.ownButton
         sourceComponent: Component {
             DropDown {
                 objectName: "treeDrop"
@@ -71,12 +82,7 @@ Item {
                 iconName: drop.tree.chosenRow.icon || "folder-symbolic"
                 text: drop.theme.plain(drop.tree.chosenRow.title)
                 Accessible.name: drop.tree.where
-                onClicked: {
-                    if (popup.opened)
-                        popup.close()
-                    else if (Date.now() - popup.closedAt > 300)
-                        drop.unfold()
-                }
+                onClicked: drop.toggle()
             }
         }
     }
@@ -88,7 +94,7 @@ Item {
         readonly property bool sheetLaid: drop.sheet
         // The sheet goes to the window's edges; its own padding keeps what it holds in the safe area.
         readonly property real below: popup.sheetLaid && popup.safeArea ? popup.safeArea.bottom : 0
-        readonly property real wanted: drop.tree.linesHeight + head.height + popup.topPadding + popup.bottomPadding
+        readonly property real wanted: drop.tree.wholeHeight + head.height + popup.topPadding + popup.bottomPadding
 
         objectName: "treeSheet"
         parent: Overlay.overlay

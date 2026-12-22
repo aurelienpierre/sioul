@@ -124,6 +124,8 @@ ColumnLayout {
     readonly property var chosenRow: tree.rows.find(r => r.path === tree.selected) || { path: tree.selected, title: tree.selected.split("/").pop(), icon: "", look: {} }
     // The height of its lines, for a popup that holds the tree.
     readonly property alias linesHeight: lines.implicitHeight
+    // The lines and what the page lays under them (`below`): the room a sheet asks for (TreeDrop.qml).
+    readonly property real wholeHeight: lines.implicitHeight + (belowSlot.visible ? belowSlot.implicitHeight + tree.spacing : 0)
     // Where a folder may be dropped, beyond the tree's own rule (not itself, not inside itself, not
     // where it is, not the virtual line): Letters keeps a folder in its state.
     property var movesTo: (path, into) => true

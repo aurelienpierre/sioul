@@ -1064,7 +1064,6 @@ ui-drafts-here = Drafts
 ui-more-folders = More folders
 ui-no-mail-accounts = No mail account yet: add one in Accounts.
 ui-folders = Back to the folders
-mail-views = Addresses and folders
 # A message you sent that a delivery report says did not arrive (its mark in the lists and on the message).
 mail-undelivered = Not delivered
 mail-undelivered-tip = A delivery report says this message did not reach someone. The report says who, and why.

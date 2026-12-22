@@ -1430,14 +1430,33 @@ Item {
             tryVerify(() => tree.visible && tree.mapToItem(page, 0, 0).x < 40, 2000, "back in its column")
         }
 
-        // On a phone, the folders' column makes its addresses only while it shows (§6).
-        function test_the_folders_come_with_their_button() {
+        // On a phone the folders are a sheet the window's bar opens (gui-redesign mockup 18):
+        // the page gives the bar its drop-down and where you are, draws no button of its own,
+        // and makes the addresses only while the sheet is open (§6); a line chosen closes it.
+        function test_the_folders_come_with_their_sheet() {
             fakeWindow.compact = true
+            testTheme.compact = true
             const page = made()
-            compare(all(page, i => i.objectName && /^folderNode:[a-z]+[/]INBOX$/.test(i.objectName)).length, 0)
-            page.foldersShown = true
-            tryVerify(() => all(page, i => i.objectName && /^folderNode:[a-z]+[/]INBOX$/.test(i.objectName)).length >= 1)
+            page.width = 412
+            page.height = 891
+            const nodes = () => all(page.Overlay.overlay, i => i.objectName && /^folderNode:[a-z]+[/]INBOX$/.test(i.objectName) && i.visible)
+            verify(page.barTree !== null, "the bar's drop-down")
+            compare(page.barWhere.title, "mailbox-title", "where you are, said in the bar")
+            verify(!find(page, "treeDrop"), "no button of its own in the page")
+            compare(all(page, i => i.objectName && /^folderNode:/.test(i.objectName)).length, 0)
+            compare(nodes().length, 0, "nothing made before the sheet opens")
+            verify(!page.canGoBack, "the list: Back leaves Mail")
+            page.barTree.toggle()
+            tryVerify(() => page.barTree.opened && nodes().length >= 1, 2000, "the sheet, its addresses")
+            const close = find(page.Overlay.overlay, "treeSheetClose")
+            verify(close !== null && close.visible, "« Dossiers » and ✕ at its top")
+            const tree = find(page.Overlay.overlay, "mailTree")
+            verify(tree.width >= 380 && tree.mapToItem(null, 0, 0).y > 0, "a sheet the phone's width: " + tree.width)
+            tree.choose("work/INBOX")
+            tryVerify(() => !page.barTree.opened)
+            compare(page.account, "work")
             fakeWindow.compact = false
+            testTheme.compact = false
         }
 
         // On a phone (part 1 of 4 November 2026): the filter in the folders'
@@ -1451,16 +1470,16 @@ Item {
             // Within the test's window, so that its last lines can be tapped.
             page.height = root.height
             verify(!find(page, "mailboxAreas").visible && !find(page, "mailAddresses").visible, "nothing of it in the head: the folders' sheet holds them")
-            verify(find(page, "mailboxFilterSheet") === null, "the sheet's own made only while it shows")
-            page.foldersShown = true
-            tryVerify(() => find(page, "mailboxFilterSheet") !== null && find(page, "mailboxFilterSheet").visible)
+            verify(find(page.Overlay.overlay, "mailboxFilterSheet") === null, "the sheet's own made only while it shows")
+            page.openTreeSheet()
+            tryVerify(() => find(page.Overlay.overlay, "mailboxFilterSheet") !== null && find(page.Overlay.overlay, "mailboxFilterSheet").visible)
             // Laid out at the phone's width before anything is measured or tapped.
             wait(100)
-            const sheet = find(page, "mailboxFilterSheet")
+            const sheet = find(page.Overlay.overlay, "mailboxFilterSheet")
             const home = all(sheet, i => i.objectName === "addressBox:home" && i.visible)[0]
             verify(home && home.checked && home.text === "noa@home.example.org")
             for (const item of all(sheet, i => i.visible && i.width > 0)) {
-                const right = item.mapToItem(page, item.width, 0).x
+                const right = item.mapToItem(null, item.width, 0).x
                 verify(right <= 412.5, item.objectName + " passes the edge: " + right)
             }
             mouseClick(home)
@@ -1475,7 +1494,8 @@ Item {
                 verify(at.x >= 0 && at.x + box.width <= 412.5, box.objectName + ": " + at.x + "+" + box.width)
             }
             areas.fold()
-            page.foldersShown = false
+            page.barTree.fold()
+            tryVerify(() => !page.barTree.opened)
             // A long press on a row: its three states first in its menu.
             pickView(page, "spam")
             tryVerify(() => rowItem(page, "You have won") !== null)
@@ -1748,30 +1768,19 @@ Item {
             compare(ticked(), ["all:"], "All addresses ticked again")
             computer.chooseView(computer.viewLines[0])
             compare(ticked(), ["all:"], "chosen twice: still ticked")
-            // Where the tree folds (a phone), the title chooses: the same lines, in a menu.
-            fakeWindow.compact = true
-            const page = made()
-            page.width = 412
-            page.height = 891
-            mouseClick(find(page, "mailTitleButton"))
-            tryVerify(() => all(page.Overlay.overlay, i => i.objectName === "view:address:work" && i.visible).length === 1)
-            verify(all(page.Overlay.overlay, i => i.objectName === "view:all:" && i.visible)[0].checked, "All addresses chosen")
-            keyClick(Qt.Key_Escape)
+            // On a phone the window's bar says where you are and opens the folders' sheet: no
+            // title line, no arrow up to a page of views; « Tous les dossiers… » opens the sheet;
+            // Back from the list leaves Mail (gui-redesign mockup 18).
             fakeWindow.compact = true
             const phone = made()
             phone.width = 412
-            const back = find(phone, "mailViewsBack")
-            verify(back.visible)
+            phone.height = 891
+            verify(!find(phone, "mailTitleButton").visible && !find(phone, "mailViewsBack").visible)
             compare(phone.viewLines[phone.viewLines.length - 2].kind, "folders")
-            // The arrow and Android's Back go the same way (review of 10 December, F9):
-            // from the list up to the views, from the views to the Porch.
-            verify(phone.canGoBack, "the list: Back goes somewhere in Mail")
-            phone.back()
-            verify(phone.foldersShown, "Back: the views, as the arrow")
-            verify(!phone.canGoBack, "the views: Back leaves Mail for the Porch")
-            phone.foldersShown = false
-            mouseClick(back)
-            verify(phone.foldersShown)
+            verify(!phone.canGoBack, "the list: Back leaves Mail for the Porch")
+            phone.chooseView(phone.viewLines[phone.viewLines.length - 2])
+            tryVerify(() => phone.barTree.opened, 2000, "the folders' sheet")
+            phone.barTree.fold()
             fakeWindow.compact = false
         }
 

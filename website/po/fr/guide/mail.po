@@ -114,8 +114,8 @@ msgstr "**Une photo à côté de qui a écrit** : la photo de son contact ; 
 
 #. item
 #: docs/guide/mail.md:37
-msgid "**The head's line**, as on every page: the search, the view, **Areas**, **Category**, **Addresses**, **More criteria…** (the search by conditions), the order and ⚙; beside an open message, and on a phone, it folds to the search and **Filters**. **Show all** puts every filter back."
-msgstr "**La ligne de l’en-tête**, comme sur chaque page : la recherche, la vue, **Domaine**, **Catégorie**, **Adresses**, **Plus de critères…** (la recherche par conditions), l’ordre et ⚙ ; à côté d’un courriel ouvert, et sur un téléphone, elle se replie sur la recherche et **Filtres**. **Tout montrer** remet chaque filtre."
+msgid "**The head's line**, as on every page: the search, the view, **Areas**, **Category**, **Addresses**, **More criteria…** (the search by conditions), the order and ⚙; beside an open message, and on a phone, it folds to the search and **Filters**. **Show all** puts every filter back. On a phone, the bar at the top says where you are (**All addresses**, a folder) in place of the page's name, and opens your addresses and folders as a sheet from the bottom; a tap on a line opens it and closes the sheet."
+msgstr "**La ligne de l’en-tête**, comme sur chaque page : la recherche, la vue, **Domaine**, **Catégorie**, **Adresses**, **Plus de critères…** (la recherche par conditions), l’ordre et ⚙ ; à côté d’un courriel ouvert, et sur un téléphone, elle se replie sur la recherche et **Filtres**. **Tout montrer** remet chaque filtre. Sur un téléphone, la barre du haut dit où vous êtes (**Toutes les adresses**, un dossier) à la place du nom de la page, et ouvre vos adresses et vos dossiers en feuille depuis le bas ; un appui sur une ligne l’ouvre et ferme la feuille."
 
 #. item
 #: docs/guide/mail.md:38

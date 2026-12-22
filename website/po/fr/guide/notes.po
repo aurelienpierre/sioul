@@ -129,8 +129,8 @@ msgstr "La recherche vient d’abord : **Chercher dans les notes** trouve une 
 
 #. paragraph
 #: docs/guide/notes.md:45
-msgid "The page has three columns: your folders, the notes of the line you choose, and the note. The folders' first lines are **Every note**, **Changed lately** and **No folder**; a folder shows its own notes and those of the folders inside it. Where the window is too narrow for three columns, or on a phone, one drop-down says where you are and opens the folders."
-msgstr "La page a trois colonnes : vos dossiers, les notes de la ligne que vous choisissez, et la note. Les premières lignes des dossiers sont **Toutes les notes**, **Changées récemment** et **Sans dossier** ; un dossier montre ses notes et celles des dossiers qu’il contient. Quand la fenêtre est trop étroite pour trois colonnes, ou sur un téléphone, une liste déroulante dit où vous êtes et ouvre les dossiers."
+msgid "The page has three columns: your folders, the notes of the line you choose, and the note. The folders' first lines are **Every note**, **Changed lately** and **No folder**; a folder shows its own notes and those of the folders inside it. Where the window is too narrow for three columns, one drop-down in the head says where you are and opens the folders; on a phone, the bar at the top says it in place of the page's name, and opens them as a sheet from the bottom, ended by **New folder…**."
+msgstr "La page a trois colonnes : vos dossiers, les notes de la ligne que vous choisissez, et la note. Les premières lignes des dossiers sont **Toutes les notes**, **Changées récemment** et **Sans dossier** ; un dossier montre ses notes et celles des dossiers qu’il contient. Quand la fenêtre est trop étroite pour trois colonnes, une liste déroulante de l’en-tête dit où vous êtes et ouvre les dossiers ; sur un téléphone, la barre du haut le dit à la place du nom de la page, et les ouvre en feuille depuis le bas, terminée par **Nouveau dossier…**."
 
 #. paragraph
 #: docs/guide/notes.md:47

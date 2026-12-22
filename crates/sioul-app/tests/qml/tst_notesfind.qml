@@ -425,12 +425,16 @@ Item {
             root.width = 412
             fakeWindow.compact = true
             waitForRendering(page)
-            const sheet = named(page, "notesTreeSheet")
-            verify(sheet.visible && !drop.visible)
-            sheet.unfold()
-            tryVerify(() => sheet.opened && page.tree.visible)
+            // On a phone the window's bar draws the drop-down (gui-redesign mockup 18): no drop-down
+            // above the head nor in it, the same tree as a sheet; a line chosen closes it.
+            verify(page.barTree === drop && !drop.visible, "the bar's, not the page's")
+            compare(page.barWhere.title, "Home")
+            const own = named(page, "treeDrop")
+            verify(own === null || !own.visible, "no button of its own")
+            page.openTreeSheet()
+            tryVerify(() => drop.opened && page.tree.visible)
             page.tree.choose("")
-            tryVerify(() => !sheet.opened)
+            tryVerify(() => !drop.opened)
         }
 
         // A folder's acts from the tree, in the one dialog; a note and a folder dropped go through

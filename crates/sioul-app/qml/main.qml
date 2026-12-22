@@ -2663,7 +2663,7 @@ SioulWindow {
                 () => {},
                 () => grabber.saveCounted("mailbox", mailPage),
                 // A phone: the folders' sheet first, its filter and each address's box.
-                () => mailPage.foldersShown = window.phoneGrab,
+                () => { if (window.phoneGrab) mailPage.openTreeSheet() },
                 () => {},
                 () => {
                     if (window.phoneGrab)
@@ -8782,12 +8782,35 @@ SioulWindow {
                             onClicked: window.goBack()
                         }
                         Label {
+                            visible: !barTree.visible
                             Layout.fillWidth: true
                             text: sioul.text(window.pageNames[window.page] || "ui-porch")
                             textFormat: Text.PlainText
                             font.pixelSize: 18
                             color: theme.text
                             elide: Text.ElideRight
+                        }
+                        // Where you are in a page of folders (Courriels, Notes): its name opens the
+                        // folders as a sheet from the bottom (TreeDrop.qml; gui-redesign mockup 18),
+                        // in place of the page's name. Back, from what the page opened, goes first.
+                        DropDown {
+                            id: barTree
+
+                            readonly property var drop: window.shownPage && window.shownPage.barTree ? window.shownPage.barTree : null
+                            readonly property var where: window.shownPage && window.shownPage.barWhere ? window.shownPage.barWhere : ({ title: "", icon: "" })
+
+                            objectName: "barTree"
+                            visible: barTree.drop !== null && !window.canGoBack
+                            Layout.maximumWidth: parent.width - 60
+                            theme: theme
+                            iconName: barTree.where.icon || "folder-symbolic"
+                            text: theme.plain(barTree.where.title || "")
+                            Accessible.name: barTree.drop ? barTree.drop.tree.where : ""
+                            onClicked: barTree.drop.toggle()
+                        }
+                        Item {
+                            visible: barTree.visible
+                            Layout.fillWidth: true
                         }
                         // The page's ⚙, where the page gives its rows' whole width to its tabs (Money: `barSettings`).
                         ToolButton {
