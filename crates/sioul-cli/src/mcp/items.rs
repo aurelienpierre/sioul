@@ -269,29 +269,49 @@ pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
     let shown = event_shown(s, &loaded, &consent, &found)?;
     let record = super::fields::event_record(s, &consent, &loaded.world(), &found, &shown.edit, &shown.clock);
     // What it is for (16u): the person's own word, in their own file (`own_time`) for any
-    // event, never the event's file; written first, the rest as asked.
+    // event, never the event's file. Checked first, written last: a call refused for the
+    // rest leaves the person's file as it was (review 6, R6-2).
     let mut given = given;
-    if let Some(value) = given.as_mut().and_then(|g| g.remove("area"))
-        && record.get("area") != Some(&value)
-    {
-        let area = super::fields::area_given(&value)?;
-        // Its agenda's area said again: none of the person's own.
-        let area = if area == sioul_core::agendas::agenda_of(&found.calendar, &s.config).area.id() { String::new() } else { area };
-        let path = sioul_core::own_time::default_path();
-        let was = crate::files::read_to_string(&path).ok();
-        let mine = sioul_core::own_time::load(&path).events.get(&found.uid).cloned().unwrap_or_default();
-        let new = sioul_core::own_time::Own { area, ..mine };
-        let changed = sioul_core::own_time::set(&path, &found.uid, if new == sioul_core::own_time::Own::default() { None } else { Some(new) })?;
-        let title = agenda::edit_of_text(&found.text, &sioul_core::zone::current()).map(|e| e.title).unwrap_or_default();
-        if changed {
-            say_in_window(s.say("agent-event-changed", &[("title", one_line(&title))]), vec![FileChange::of(&path, was)]);
+    let area = match given.as_mut().and_then(|g| g.remove("area")) {
+        Some(value) if record.get("area") != Some(&value) => {
+            // Another person's own event: what it is for is theirs, as on its card.
+            if sioul_core::agendas::agenda_of(&found.calendar, &s.config).whose.another_person() && !agenda::with_others(&found.text) {
+                return Err("This event is another person's own: what it is for is theirs to say, as on its card.".into());
+            }
+            let area = super::fields::area_given(&value)?;
+            // Its agenda's area said again: none of the person's own.
+            Some(if area == sioul_core::agendas::agenda_of(&found.calendar, &s.config).area.id() { String::new() } else { area })
         }
-        let more = args.given().iter().any(|name| !matches!(*name, "event" | "fields")) || given.as_ref().is_some_and(|g| g.iter().any(|(k, v)| record.get(k) != Some(v)));
-        if !more {
-            let text = if changed { s.say("agent-event-changed", &[("title", one_line(&title))]) } else { "Nothing changed: the event already says so.".into() };
-            return Ok(Answer { text, data: json!({ "uri": links::event_uri(&found.uid), "changed": changed, "sent": false }) });
-        }
+        _ => None,
+    };
+    let Some(area) = area else { return update_event_rest(s, args, &loaded, &consent, found, &record, given) };
+    let more = args.given().iter().any(|name| !matches!(*name, "event" | "fields")) || given.as_ref().is_some_and(|g| g.iter().any(|(k, v)| record.get(k) != Some(v)));
+    let uid = found.uid.clone();
+    let title = agenda::edit_of_text(&found.text, &sioul_core::zone::current()).map(|e| e.title).unwrap_or_default();
+    let rest = if more { Some(update_event_rest(s, args, &loaded, &consent, found, &record, given)?) } else { None };
+    let path = sioul_core::own_time::default_path();
+    let was = crate::files::read_to_string(&path).ok();
+    // The entry as it is now: the rest may have written the meeting's own time there.
+    let mine = sioul_core::own_time::load(&path).events.get(&uid).cloned().unwrap_or_default();
+    let new = sioul_core::own_time::Own { area, ..mine };
+    let changed = sioul_core::own_time::set(&path, &uid, if new == sioul_core::own_time::Own::default() { None } else { Some(new) })?;
+    if changed {
+        say_in_window(s.say("agent-event-changed", &[("title", one_line(&title))]), vec![FileChange::of(&path, was)]);
     }
+    Ok(match rest {
+        // The rest changed nothing: the area alone says the answer.
+        Some(answer) if !changed || answer.data["changed"] != json!(false) => answer,
+        _ => {
+            let text = if changed { s.say("agent-event-changed", &[("title", one_line(&title))]) } else { "Nothing changed: the event already says so.".into() };
+            Answer { text, data: json!({ "uri": links::event_uri(&uid), "changed": changed, "sent": false }) }
+        }
+    })
+}
+
+/// `update_event` past what it is for: the tasks before it, a meeting's own
+/// time, categories in the person's own file, then the event's own fields.
+fn update_event_rest(s: &Session, args: &Args, loaded: &Loaded, consent: &Consent, found: Found, record: &serde_json::Map<String, Value>, given: Option<serde_json::Map<String, Value>>) -> Result<Answer, String> {
+    let mut given = given;
     // The tasks to do before it (« À faire avant », creation design §6): tied and untied at
     // the tasks' end (a meeting's file is never written), whatever its calendar; first, the
     // rest as asked, from its file as it is then.
@@ -299,13 +319,13 @@ pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
     if let Some(value) = given.as_mut().and_then(|g| g.remove("before"))
         && record.get("before") != Some(&value)
     {
-        let before = super::fields::before_given(&consent, &value)?;
-        let files = before_written(s, &consent, &loaded.events, &found.uid, &before)?;
+        let before = super::fields::before_given(consent, &value)?;
+        let files = before_written(s, consent, &loaded.events, &found.uid, &before)?;
         let changed = !files.is_empty();
         let title = agenda::edit_of_text(&found.text, &sioul_core::zone::current()).map(|e| e.title).unwrap_or_default();
         if changed {
             say_in_window(s.say("agent-event-changed", &[("title", one_line(&title))]), files);
-            found = find_event(&consent, &found.uid)?;
+            found = find_event(consent, &found.uid)?;
         }
         let more = args.given().iter().any(|name| !matches!(*name, "event" | "fields")) || given.as_ref().is_some_and(|g| g.iter().any(|(k, v)| record.get(k) != Some(v)));
         if !more {
@@ -317,7 +337,7 @@ pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
     // it, kept in their own file (`own_time`), whatever its calendar; anything else refused
     // before anything is written.
     if agenda::with_others(&found.text) {
-        return own_time_of_meeting(s, args, &found, &record, given.as_ref());
+        return own_time_of_meeting(s, args, &found, record, given.as_ref());
     }
     // Its categories where the event may not take them (a calendar read only, a Google
     // calendar): the person's own file, through the one door (`event_categories`).
@@ -352,7 +372,7 @@ pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
     edit.clock = own_clock;
     // Every field (`fields`), merged over it; `calendar` given as its argument.
     let (more, asked) = match &given {
-        Some(given) => super::fields::event_fields(s, &consent, Some(&record), given, args, &mut edit)?,
+        Some(given) => super::fields::event_fields(s, consent, Some(record), given, args, &mut edit)?,
         None => (serde_json::Map::new(), super::fields::EventAsked::default()),
     };
     let joined = args.joined(more);

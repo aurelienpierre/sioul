@@ -921,11 +921,15 @@ pub fn add_event(s: &Session, args: &Args) -> Result<Answer, String> {
     vdir::write_item(&path, &text)?;
     super::items::say_in_window(s.say("agent-event-made", &[("title", one_line(&edit.title))]), vec![FileChange { path: path.clone(), before: None, after: Some(text.clone()) }]);
     let uid = agenda::event_ref(&text, &path.display().to_string(), &zone).map(|e| e.uid).unwrap_or_default();
+    // The event exists from here: what fails after it is said beside it, never as an error an
+    // agent would answer by making it again (review 6, R6-12).
+    let mut unkept: Vec<String> = Vec::new();
     // What it is for, when said and not its agenda's (16u): the person's own file, never the event's.
     if let Some(area) = asked.area.as_ref().filter(|a| !a.is_empty() && **a != sioul_core::agendas::agenda_of(&calendar, &s.config).area.id())
         && !uid.is_empty()
+        && let Err(e) = sioul_core::own_time::set(&sioul_core::own_time::default_path(), &uid, Some(sioul_core::own_time::Own { area: area.clone(), ..sioul_core::own_time::Own::default() }))
     {
-        sioul_core::own_time::set(&sioul_core::own_time::default_path(), &uid, Some(sioul_core::own_time::Own { area: area.clone(), ..sioul_core::own_time::Own::default() }))?;
+        unkept.push(format!("The event was made, but what it is for was not kept: {e}"));
     }
     // The tasks to do before it (`fields.before`, creation design §6), tied once it exists.
     if let Some(before) = asked.before.as_ref().filter(|b| !b.is_empty())
@@ -933,17 +937,21 @@ pub fn add_event(s: &Session, args: &Args) -> Result<Answer, String> {
     {
         let loaded = Loaded::read(&s.config);
         let consent = access::of(s, &loaded);
-        let files = super::items::before_written(s, &consent, &loaded.events, &uid, before)?;
-        if !files.is_empty() {
-            super::items::say_in_window(s.say("agent-event-changed", &[("title", one_line(&edit.title))]), files);
+        match super::items::before_written(s, &consent, &loaded.events, &uid, before) {
+            Ok(files) if !files.is_empty() => super::items::say_in_window(s.say("agent-event-changed", &[("title", one_line(&edit.title))]), files),
+            Ok(_) => {}
+            Err(e) => unkept.push(format!("The event was made, but its tasks to do before were not tied: {e}")),
         }
     }
     let uri = links::event_uri(&uid);
     let there = if edit.clock.is_empty() { String::new() } else { format!(" ({} – {} {})", edit.start, edit.end, edit.clock) };
     // Its hours in a time for you (docs/areas.md, "Time for you"): said once, for the agent to say; the event holds.
     let falls = if edit.for_you { String::new() } else { super::items::for_you_line(s, &edit.start, &edit.end, &edit.clock) };
-    let text = format!("{}\n{} · {when}{there}  <{uri}>{}", s.tr.text("event-saved", None), edit.title, if falls.is_empty() { String::new() } else { format!("\n{falls}") });
-    Ok(Answer { text, data: json!({ "uid": uid, "uri": uri, "calendar": format!("{}/{}", calendar.account, calendar.id), "clock": edit.clock, "file": path, "sent": false, "for_you_line": falls }) })
+    let mut text = format!("{}\n{} · {when}{there}  <{uri}>{}", s.tr.text("event-saved", None), edit.title, if falls.is_empty() { String::new() } else { format!("\n{falls}") });
+    for line in &unkept {
+        text = format!("{text}\n{line}");
+    }
+    Ok(Answer { text, data: json!({ "uid": uid, "uri": uri, "calendar": format!("{}/{}", calendar.account, calendar.id), "clock": edit.clock, "file": path, "sent": false, "for_you_line": falls, "unkept": unkept }) })
 }
 
 /// A leg (part E): a ride or a walk before or after the appointment `anchor`,
