@@ -69,7 +69,7 @@ impl Asked {
 
     /// Whether the texts have anything to add: words typed, of a type with text notes.
     fn reads_texts(&self) -> bool {
-        self.searching() && matches!(self.kinds, Kinds::All | Kinds::Text)
+        self.searching() && self.kinds.keeps(sioul_core::notes::NoteKind::Text)
     }
 }
 
@@ -120,9 +120,9 @@ pub(crate) struct NotesShown {
     pub missing: bool,
     /// "folder", "changed", "created".
     pub show: &'static str,
-    /// "all", "text", "sound", "pdf", "other".
+    /// "all", or the types ticked, separated by commas: "text", "sound", "pdf", "other" ("text,pdf").
     #[serde(rename = "type")]
-    pub kinds: &'static str,
+    pub kinds: String,
     /// The words this answer is for ("" when nothing is searched).
     pub query: String,
     /// The number of the question it answers.
@@ -442,6 +442,10 @@ mod tests {
         let folders = listing(Some(&vault), &asked, None, &now());
         assert_eq!(folders.folders.len(), 5);
         assert_eq!(folders.recent[0].path, "home/Soup.md");
+        // Several types ticked: what is of any of them (22 December 2026), said back as the page asked them.
+        asked.kinds = Kinds::named("sound,text");
+        assert!(asked.kinds.keeps(sioul_core::notes::NoteKind::Text) && asked.kinds.keeps(sioul_core::notes::NoteKind::Audio) && !asked.kinds.keeps(sioul_core::notes::NoteKind::Pdf));
+        assert_eq!(listing(Some(&vault), &asked, None, &now()).kinds, "text,sound");
         asked.kinds = Kinds::Text;
         let texts = listing(Some(&vault), &asked, None, &now());
         assert_eq!(texts.folders.len(), 5);

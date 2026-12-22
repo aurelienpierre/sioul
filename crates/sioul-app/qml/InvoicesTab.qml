@@ -27,7 +27,8 @@ Item {
     required property var theme
     required property var window
     // What the head asks: {client, year, status} ("" for any), the words searched, the order.
-    property var asked: ({ client: "", year: "", status: "", text: "", sort: "", reverse: false })
+    // The states, clients and years ticked (several show what matches at least one; none: every one).
+    property var asked: ({ client: [], year: [], status: [], text: "", sort: "", reverse: false })
     // The list's answer: {rows, clients, years, statuses, said, declares}.
     property var shown: ({ rows: [], clients: [], years: [], statuses: [], said: [], declares: false })
     // An issued invoice in its pane (`invoiceShown`); null for none.
@@ -296,10 +297,10 @@ Item {
             Layout.fillWidth: true
             sioul: tab.sioul
             theme: tab.theme
-            filtersSet: (tab.asked.client !== "" ? 1 : 0) + (tab.asked.year !== "" ? 1 : 0) + (tab.asked.status !== "" ? 1 : 0)
+            filtersSet: ["client", "year", "status"].filter(k => (tab.asked[k] || []).length > 0).length
             onSearched: words => typing.restart()
             onNewAsked: tab.window.showNewMenu(head.toolsLine)
-            onShowAll: tab.ask({ client: "", year: "", status: "" })
+            onShowAll: tab.ask({ client: [], year: [], status: [] })
             moreActions: tab.shown.declares ? [declarationAct] : []
             sort: SortDrop {
                 objectName: "invoicesSort"
@@ -314,16 +315,17 @@ Item {
 
             FilterDrop {
                 objectName: "invoicesStatusFilter"
-                visible: tab.shown.statuses.length > 1 || tab.asked.status !== ""
+                visible: tab.shown.statuses.length > 1 || tab.asked.status.length > 0
                 sioul: tab.sioul
                 theme: tab.theme
                 kind: "state"
                 name: tab.sioul.text("view-filter-state")
-                multi: false
-                options: [{ id: "", text: tab.sioul.text("invoices-any-status") }].concat(tab.shown.statuses.map(s => ({ id: s.id, text: s.label })))
-                chosen: [tab.asked.status]
-                usual: [""]
-                onPicked: ids => tab.ask({ status: ids[0] })
+                // Checkboxes: several ticked show the invoices of any of them (22 December 2026).
+                multi: true
+                options: tab.shown.statuses.map(s => ({ id: s.id, text: s.label }))
+                chosen: tab.asked.status
+                usual: []
+                onPicked: ids => tab.ask({ status: ids })
             }
             FilterDrop {
                 objectName: "invoicesClientFilter"
@@ -332,11 +334,12 @@ Item {
                 theme: tab.theme
                 kind: "client"
                 name: tab.sioul.text("view-filter-client")
-                multi: false
-                options: [{ id: "", text: tab.sioul.text("invoices-any-client") }].concat(tab.shown.clients.map(c => ({ id: c, text: c })))
-                chosen: [tab.asked.client]
-                usual: [""]
-                onPicked: ids => tab.ask({ client: ids[0] })
+                // Checkboxes: several ticked show the invoices of any of them (22 December 2026).
+                multi: true
+                options: tab.shown.clients.map(c => ({ id: c, text: c }))
+                chosen: tab.asked.client
+                usual: []
+                onPicked: ids => tab.ask({ client: ids })
             }
             FilterDrop {
                 objectName: "invoicesYearFilter"
@@ -345,11 +348,12 @@ Item {
                 theme: tab.theme
                 kind: "year"
                 name: tab.sioul.text("view-filter-year")
-                multi: false
-                options: [{ id: "", text: tab.sioul.text("invoices-any-year") }].concat(tab.shown.years.map(y => ({ id: y, text: y })))
-                chosen: [tab.asked.year]
-                usual: [""]
-                onPicked: ids => tab.ask({ year: ids[0] })
+                // Checkboxes: several ticked show the invoices of any of them (22 December 2026).
+                multi: true
+                options: tab.shown.years.map(y => ({ id: y, text: y }))
+                chosen: tab.asked.year
+                usual: []
+                onPicked: ids => tab.ask({ year: ids })
             }
         }
         Action {

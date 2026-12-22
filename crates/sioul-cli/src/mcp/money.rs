@@ -147,6 +147,7 @@ pub fn movements(s: &Session, args: &Args) -> Result<Answer, String> {
         from: args.date("from")?,
         to: args.date("to")?,
         account: args.text("account")?,
+        accounts: Vec::new(),
         budget: args.text("budget")?,
         way: way_of(args)?,
         areas: args.text("area")?.as_deref().and_then(sioul_core::areas::Area::parse),

@@ -1008,11 +1008,13 @@ Item {
                     theme: page.theme
                     kind: "type"
                     name: page.sioul.text("view-filter-type")
-                    multi: false
-                    options: [{ id: "all", text: page.sioul.text("note-type-all") }, { id: "text", text: page.sioul.text("note-type-text") }, { id: "sound", text: page.sioul.text("note-type-sound") }, { id: "pdf", text: page.sioul.text("note-type-pdf") }, { id: "other", text: page.sioul.text("note-type-other") }]
-                    chosen: [page.typed]
-                    usual: ["all"]
-                    onPicked: ids => page.setView(page.askedShow || page.showing, ids[0])
+                    // Checkboxes: several types ticked show the notes of any of them (22 December 2026);
+                    // none, or every one, all of them ("all").
+                    multi: true
+                    options: [{ id: "text", text: page.sioul.text("note-type-text") }, { id: "sound", text: page.sioul.text("note-type-sound") }, { id: "pdf", text: page.sioul.text("note-type-pdf") }, { id: "other", text: page.sioul.text("note-type-other") }]
+                    chosen: page.typed === "all" ? [] : page.typed.split(",")
+                    usual: []
+                    onPicked: ids => page.setView(page.askedShow || page.showing, ids.length === 0 || ids.length === 4 ? "all" : ids.join(","))
                 }
             }
             Timer {

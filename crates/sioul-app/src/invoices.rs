@@ -23,6 +23,7 @@ use crate::projects;
 use crate::work::{self, loaded};
 use jiff::civil::Date;
 use serde::Deserialize;
+use sioul_core::anyof::AnyOf;
 use serde_json::{Value, json};
 use sioul_core::budget;
 use sioul_core::clients::{self, Clients, Profile};
@@ -149,9 +150,10 @@ fn row(i: &Invoice, all: &[Invoice], outside: bool) -> Value {
 #[derive(Deserialize, Default)]
 #[serde(default)]
 struct Asked {
-    client: String,
-    year: String,
-    status: String,
+    /// The clients, years and states ticked, any of which shows (one value, as asked before, too).
+    client: AnyOf,
+    year: AnyOf,
+    status: AnyOf,
     /// Words searched: in the number, the title, the client or the project, case aside.
     text: String,
     /// The order: "" or "date" (the newest first), "number", "due" (the nearest first).
@@ -168,7 +170,7 @@ fn shown_rows(rows: Vec<Value>, asked: &Asked) -> Vec<Value> {
     let field = |r: &Value, k: &str| r[k].as_str().unwrap_or("").to_string();
     let kept: Vec<Value> = rows
         .into_iter()
-        .filter(|r| (asked.client.is_empty() || r["client"] == asked.client.as_str()) && (asked.year.is_empty() || r["year"] == asked.year.as_str()) && (asked.status.is_empty() || r["status"] == asked.status.as_str()))
+        .filter(|r| asked.client.holds(r["client"].as_str().unwrap_or("")) && asked.year.holds(r["year"].as_str().unwrap_or("")) && asked.status.holds(r["status"].as_str().unwrap_or("")))
         .filter(|r| {
             let said = ["number", "title", "client", "project"].iter().map(|k| field(r, k)).collect::<Vec<_>>().join(" ").to_lowercase();
             words.iter().all(|w| said.contains(w.as_str()))
@@ -1972,6 +1974,12 @@ mod tests {
         assert_eq!(numbers(Asked { text: "lumen 009".into(), ..Asked::default() }), ["2026-009"]);
         assert_eq!(numbers(Asked { text: "NORD".into(), ..Asked::default() }), ["2026-010"], "case aside");
         assert_eq!(numbers(Asked { client: "Lumen".into(), sort: "number".into(), ..Asked::default() }), ["", "2026-009", "2026-002"]);
+        // Several ticked show what matches at least one (22 December 2026); one, as the page asked before, too.
+        let asked = |text: &str| serde_json::from_str::<Asked>(text).unwrap();
+        assert_eq!(numbers(asked(r#"{"client": ["Lumen", "Atelier Nord"], "sort": "number"}"#)), ["", "2026-010", "2026-009", "2026-002"]);
+        assert_eq!(numbers(asked(r#"{"status": ["draft", "paid"]}"#)), [""], "the draft alone: none paid");
+        assert_eq!(numbers(asked(r#"{"client": "Atelier Nord"}"#)), ["2026-010"], "one value, as before");
+        assert_eq!(numbers(asked(r#"{"client": [], "year": ["2026"]}"#)), ["", "2026-009", "2026-010", "2026-002"]);
     }
 
     /// The numbers with no record here are said as runs, never a line each.

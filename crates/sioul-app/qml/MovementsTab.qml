@@ -32,7 +32,7 @@ Item {
     required property var theme
     required property var window
     // What the filters ask: {text, from, to, account, budget, way, at_least, at_most, told_by}.
-    property var asked: ({ text: "", from: "", to: "", account: "", budget: "", way: "", at_least: null, at_most: null, told_by: [] })
+    property var asked: ({ text: "", from: "", to: "", account: [], budget: "", way: "", at_least: null, at_most: null, told_by: [] })
     // The last page's answer without its rows: {page, more, total, chips, filter, accounts, budgets, declares}.
     property var shown: ({ page: 0, more: false, total: "", chips: [], filter: null, accounts: [], budgets: [], declares: [] })
     // The movement open in its pane, as `movementDetail` gives it; null for the list.
@@ -93,7 +93,7 @@ Item {
 
     // A filter's × pressed: that filter forgotten.
     function forget(id) {
-        const cleared = { account: { account: "" }, budget: { budget: "" }, way: { way: "" }, days: { from: "", to: "" }, amount: { at_least: null, at_most: null }, told: { told_by: [] } }
+        const cleared = { account: { account: [] }, budget: { budget: "" }, way: { way: "" }, days: { from: "", to: "" }, amount: { at_least: null, at_most: null }, told: { told_by: [] } }
         tab.ask(cleared[id] || {})
     }
 
@@ -227,12 +227,12 @@ Item {
             Layout.fillWidth: true
             sioul: tab.sioul
             theme: tab.theme
-            filtersSet: (tab.asked.account !== "" ? 1 : 0) + tab.moreSet + (areaDrop.visible && areaDrop.isSet ? 1 : 0)
+            filtersSet: (tab.asked.account.length > 0 ? 1 : 0) + tab.moreSet + (areaDrop.visible && areaDrop.isSet ? 1 : 0)
             onSearched: typing.restart()
             onNewAsked: tab.window.showNewMenu(head.toolsLine)
             onShowAll: {
                 head.searchText = ""
-                tab.asked = { text: "", from: "", to: "", account: "", budget: "", way: "", at_least: null, at_most: null, told_by: [] }
+                tab.asked = { text: "", from: "", to: "", account: [], budget: "", way: "", at_least: null, at_most: null, told_by: [] }
                 tab.sioul.tickBudgetAreas("work+admin+leisure")
                 tab.read(0)
             }
@@ -265,11 +265,12 @@ Item {
                 theme: tab.theme
                 kind: "accounts"
                 name: tab.sioul.text("view-filter-accounts")
-                multi: false
-                options: [{ id: "", text: tab.sioul.text("view-filter-all") }].concat(tab.shown.accounts.map(a => ({ id: a.id, text: a.title })))
-                chosen: [tab.asked.account || ""]
-                usual: [""]
-                onPicked: ids => tab.ask({ account: ids[0] })
+                // Checkboxes: several ticked show the movements of any of them (22 December 2026).
+                multi: true
+                options: tab.shown.accounts.map(a => ({ id: a.id, text: a.title }))
+                chosen: tab.asked.account
+                usual: []
+                onPicked: ids => tab.ask({ account: ids })
             }
             MoreCriteria {
                 objectName: "movementsFilters"
@@ -786,7 +787,6 @@ Item {
                 property var told: []
 
                 function edit() {
-                    account.currentIndex = Math.max(0, tab.shown.accounts.findIndex(a => a.id === tab.asked.account) + 1)
                     budget.currentIndex = Math.max(0, tab.shown.budgets.findIndex(b => b.id === tab.asked.budget) + 1)
                     way.currentIndex = Math.max(0, ["", "in", "out"].indexOf(tab.asked.way))
                     fromOn.checked = tab.asked.from !== ""
@@ -807,7 +807,6 @@ Item {
                 function apply() {
                     const told = sheet.tellers.filter(t => sheet.told.indexOf(t) >= 0)
                     tab.ask({
-                        account: account.currentIndex > 0 ? tab.shown.accounts[account.currentIndex - 1].id : "",
                         budget: budget.currentIndex > 0 ? tab.shown.budgets[budget.currentIndex - 1].id : "",
                         way: ["", "in", "out"][way.currentIndex],
                         from: fromOn.checked ? from.date : "",
@@ -830,16 +829,7 @@ Item {
                     columnSpacing: 10
                     rowSpacing: 8
 
-                    Label {
-                        text: tab.sioul.text("movements-filter-account")
-                        color: tab.theme.muted
-                    }
-                    PlainComboBox {
-                        id: account
-
-                        Layout.fillWidth: true
-                        model: [tab.sioul.text("movements-filter-any")].concat(tab.shown.accounts.map(a => tab.theme.plain(a.title)))
-                    }
+                    // The account is the head's filter alone (Comptes, checkboxes): one place for it.
                     Label {
                         text: tab.sioul.text("movements-filter-budget")
                         color: tab.theme.muted

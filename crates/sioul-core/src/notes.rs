@@ -1498,50 +1498,49 @@ impl Vault {
     }
 }
 
-/// What the Notes page's Type keeps: every type, text notes, sounds, PDFs,
-/// or the others (pictures and office documents).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Kinds {
-    #[default]
-    All,
-    Text,
-    Sound,
-    Pdf,
-    Other,
-}
+/// What the Notes page's Type keeps: text notes, sounds, PDFs, the others
+/// (pictures and office documents), or several of them at once (22 December
+/// 2026: several ticked show what is of any one of them); none ticked,
+/// every type (`Kinds::All`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Kinds(u8);
 
+#[allow(non_upper_case_globals)]
 impl Kinds {
-    /// By the window's word for it; any other word is every type.
+    /// Every type: none ticked.
+    pub const All: Kinds = Kinds(0);
+    pub const Text: Kinds = Kinds(1);
+    pub const Sound: Kinds = Kinds(2);
+    pub const Pdf: Kinds = Kinds(4);
+    pub const Other: Kinds = Kinds(8);
+    /// Each type ticked alone, by the window's word for it.
+    const EACH: [(Kinds, &'static str); 4] = [(Kinds::Text, "text"), (Kinds::Sound, "sound"), (Kinds::Pdf, "pdf"), (Kinds::Other, "other")];
+
+    /// By the window's words for them, separated by commas ("text,pdf"; one
+    /// alone as before); any other word is passed over; none, every type.
     pub fn named(name: &str) -> Kinds {
-        match name {
-            "text" => Kinds::Text,
-            "sound" => Kinds::Sound,
-            "pdf" => Kinds::Pdf,
-            "other" => Kinds::Other,
-            _ => Kinds::All,
-        }
+        let bits = name.split(',').map(str::trim).filter_map(|word| Kinds::EACH.iter().find(|(_, w)| *w == word)).fold(0, |bits, (k, _)| bits | k.0);
+        // Every type ticked is every type.
+        Kinds(if bits == 15 { 0 } else { bits })
     }
 
-    /// The window's word for it.
-    pub fn name(self) -> &'static str {
-        match self {
-            Kinds::All => "all",
-            Kinds::Text => "text",
-            Kinds::Sound => "sound",
-            Kinds::Pdf => "pdf",
-            Kinds::Other => "other",
+    /// The window's words for it, separated by commas; "all" for every type.
+    pub fn name(self) -> String {
+        if self.0 == 0 {
+            return "all".to_string();
         }
+        Kinds::EACH.iter().filter(|(k, _)| self.0 & k.0 != 0).map(|(_, w)| *w).collect::<Vec<_>>().join(",")
     }
 
+    /// Whether a note of `kind` shows: of any type ticked, or none ticked.
     pub fn keeps(self, kind: NoteKind) -> bool {
-        match self {
-            Kinds::All => true,
-            Kinds::Text => kind == NoteKind::Text,
-            Kinds::Sound => kind == NoteKind::Audio,
-            Kinds::Pdf => kind == NoteKind::Pdf,
-            Kinds::Other => matches!(kind, NoteKind::Image | NoteKind::Document),
-        }
+        let of = match kind {
+            NoteKind::Text => Kinds::Text,
+            NoteKind::Audio => Kinds::Sound,
+            NoteKind::Pdf => Kinds::Pdf,
+            NoteKind::Image | NoteKind::Document => Kinds::Other,
+        };
+        self.0 == 0 || self.0 & of.0 != 0
     }
 }
 
@@ -2626,6 +2625,12 @@ mod tests {
         assert_eq!(back, vec!["plan/plan.md"]);
         assert_eq!(vault.backlinks("plan/plan.md").len(), 2);
         assert_eq!(vault.find("outbox ADMIN", Kinds::All, None).len(), 1);
+        // Several types ticked (22 December 2026): read from the page's words, any of them shows; every one ticked is every type.
+        let both = Kinds::named("pdf, text");
+        assert!(both.keeps(NoteKind::Text) && both.keeps(NoteKind::Pdf) && !both.keeps(NoteKind::Audio) && !both.keeps(NoteKind::Image));
+        assert_eq!((both.name(), Kinds::named("text").name(), Kinds::named("").name(), Kinds::named("nonsense").name()), ("text,pdf".to_string(), "text".to_string(), "all".to_string(), "all".to_string()));
+        assert_eq!(Kinds::named("text,sound,pdf,other"), Kinds::All);
+        assert!(Kinds::named("other").keeps(NoteKind::Document) && Kinds::All.keeps(NoteKind::Audio));
         assert_eq!(vault.with_links("admin", "See [[plan#Money|money]] and [[nowhere]].\n"), "See [money](<sioul:note/plan/plan.md#Money>) and [[nowhere]].\n");
         assert_eq!(normalize("a/../../b"), None);
     }

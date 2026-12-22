@@ -64,6 +64,10 @@ pub struct Query {
     pub to: Option<Date>,
     /// A bank account, by its id.
     pub account: Option<String>,
+    /// Several bank accounts ticked, by their ids: a movement of any of them
+    /// shows (22 December 2026: several ticked show what matches at least
+    /// one); none: every account.
+    pub accounts: Vec<String>,
     /// A budget, by its id.
     pub budget: Option<String>,
     pub way: Option<Way>,
@@ -109,7 +113,11 @@ pub fn matches(ledger: &Ledger, q: &Query, m: &Movement) -> bool {
     if q.from.is_some_and(|d| m.day < d) || q.to.is_some_and(|d| m.day > d) {
         return false;
     }
-    if q.account.as_deref().is_some_and(|a| m.account.as_deref() != Some(a) && !matches!(&m.place, crate::movements::Place::Transfer { from, to } if from == a || to == a)) {
+    let of = |a: &str| m.account.as_deref() == Some(a) || matches!(&m.place, crate::movements::Place::Transfer { from, to } if from == a || to == a);
+    if q.account.as_deref().is_some_and(|a| !of(a)) {
+        return false;
+    }
+    if !q.accounts.is_empty() && !q.accounts.iter().any(|a| of(a)) {
         return false;
     }
     if q.budget.as_deref().is_some_and(|b| !m.place.budgets().contains(&b)) {
@@ -389,6 +397,17 @@ mod tests {
         let keys = |q: &Query| query(&books, q).movements.iter().map(|m| m.steady_key().to_string()).collect::<Vec<_>>();
         assert_eq!(keys(&Query::default()), ["line:h2", "line:w2", "line:h1", "line:w1"]);
         assert_eq!(keys(&Query { budget: Some("work".into()), ..Query::default() }), ["line:w2", "line:w1"]);
+        // Several accounts ticked (22 December 2026): a movement of any of them, as one account alone gives each.
+        let one = |a: &str| keys(&Query { account: Some(a.into()), ..Query::default() });
+        let mut either = one("main");
+        either.extend(one("savings"));
+        either.sort();
+        either.dedup();
+        let mut several = keys(&Query { accounts: vec!["main".into(), "savings".into()], ..Query::default() });
+        several.sort();
+        assert_eq!(several, either);
+        assert_eq!(keys(&Query { accounts: vec!["main".into()], ..Query::default() }), one("main"));
+        assert_eq!(keys(&Query { accounts: vec!["nowhere".into()], ..Query::default() }), Vec::<String>::new());
         assert_eq!(keys(&Query { way: Some(Way::Out), at_least: Some(Money(2000)), ..Query::default() }), ["line:h1"]);
         assert_eq!(keys(&Query { from: Some(day("2026-10-10")), to: Some(day("2026-10-31")), ..Query::default() }), ["line:w2", "line:h1"]);
         assert_eq!(keys(&Query { told_by: vec![ToldBy::Bank], ..Query::default() }), Vec::<String>::new());

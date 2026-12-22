@@ -52,7 +52,8 @@ struct Asked {
     text: String,
     from: String,
     to: String,
-    account: String,
+    /// The bank accounts ticked, any of which shows (one, as the page asked before, too).
+    account: sioul_core::anyof::AnyOf,
     budget: String,
     /// "in", "out", "".
     way: String,
@@ -93,8 +94,9 @@ fn page_areas(hours: &crate::hours::Hours) -> (sioul_core::areas::Area, sioul_co
 fn chips(ledger: &sioul_core::budget::Ledger, asked: &Asked, today: jiff::civil::Date) -> Vec<Value> {
     let mut out = Vec::new();
     let mut chip = |id: &str, words: String| out.push(j!({ "id": id, "words": words }));
-    if let Some(account) = some(&asked.account) {
-        chip("account", ledger.bank_accounts.iter().find(|a| a.id == account).map_or(account.clone(), |a| a.title.clone()));
+    if !asked.account.is_open() {
+        let titles: Vec<String> = asked.account.0.iter().map(|account| ledger.bank_accounts.iter().find(|a| &a.id == account).map_or(account.clone(), |a| a.title.clone())).collect();
+        chip("account", titles.join(" · "));
     }
     if let Some(budget) = some(&asked.budget) {
         chip("budget", ledger.budget_title(&budget).to_string());
@@ -177,7 +179,8 @@ pub(crate) fn movements(hours: &crate::hours::Hours, asked: &str) -> String {
         // The latest movements first: up to today, unless a later day is asked;
         // what is still to come is Overview's What is coming.
         to: day_of(&asked.to).or(Some(today)),
-        account: some(&asked.account),
+        account: None,
+        accounts: asked.account.0.clone(),
         budget: some(&asked.budget),
         way: way_of(&asked.way),
         areas: Some(areas),
@@ -466,7 +469,8 @@ fn mail_page(hours: &crate::hours::Hours, asked_text: &str, fill: usize) -> (Str
         from: day_of(&asked.from),
         to: day_of(&asked.to),
         address: some(&asked.address),
-        account: some(&asked.account),
+        // The money mail's page asks one account at most.
+        account: asked.account.0.first().cloned(),
         budget: some(&asked.budget),
         tied: asked.tied,
         way: way_of(&asked.way),
@@ -773,6 +777,10 @@ mod tests {
         assert_eq!(said[1].1, "Work");
         assert!(said[4].1.contains("50"), "{said:?}");
         assert!(said.iter().all(|(_, words)| !words.is_empty() && !words.contains("movements-")), "{said:?}");
+        // Several accounts ticked: one chip naming them all, read from a list as the page now asks.
+        let several: Asked = serde_json::from_str(r#"{"account": ["main", "other"]}"#).unwrap();
+        let said = chips(&ledger, &several, today);
+        assert_eq!((said.len(), said[0]["words"].as_str()), (1, Some("My bank · other")));
     }
 
     /// A fee from the form: its kind, its amount without sign, by your hand; none for nothing.

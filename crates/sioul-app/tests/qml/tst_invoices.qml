@@ -318,17 +318,22 @@ Item {
             verify(said.indexOf("invoices-changed-outside") >= 0, "a file changed outside Sioul said on its row")
             verify(said.indexOf("2026-012 has no record on this device.") >= 0, said)
             verify(said.toLowerCase().indexOf("overdue") < 0 && said.toLowerCase().indexOf("late") < 0)
-            tab.ask({ status: "unpaid" })
-            compare(mock.asked[mock.asked.length - 1].status, "unpaid")
-            tab.ask({ client: "Fernhill Library", year: "2026" })
             const last = () => mock.asked[mock.asked.length - 1]
-            compare([last().client, last().year, last().status], ["Fernhill Library", "2026", "unpaid"])
+            // Checkboxes in each filter: several ticked are asked together, any of them shows (22 December 2026).
+            const status = named(tab, "invoicesStatusFilter")[0]
+            verify(status.multi, "État: checkboxes")
+            status.picked(["unpaid", "partly-paid"])
+            compare(JSON.stringify(last().status), JSON.stringify(["unpaid", "partly-paid"]))
+            named(tab, "invoicesClientFilter")[0].picked(["Fernhill Library"])
+            named(tab, "invoicesYearFilter")[0].picked(["2026", "2025"])
+            compare(JSON.stringify([last().client, last().year, last().status]), JSON.stringify([["Fernhill Library"], ["2026", "2025"], ["unpaid", "partly-paid"]]))
+            verify(named(tab, "invoicesClientFilter")[0].multi && named(tab, "invoicesYearFilter")[0].multi)
             // The head (ViewHead.qml): the filters say their values; « Tout montrer » clears them.
             const head = named(tab, "invoicesHead")[0]
             compare(named(tab, "invoicesClientFilter")[0].said, "Fernhill Library")
             compare(head.filtersSet, 3)
             head.showAll()
-            compare([last().client, last().year, last().status], ["", "", ""])
+            compare(JSON.stringify([last().client, last().year, last().status]), JSON.stringify([[], [], []]))
             // The words searched and the order, the order kept on this device.
             head.searchText = "lumen"
             head.searched("lumen")

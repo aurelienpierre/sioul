@@ -69,7 +69,7 @@ Item {
             const q = JSON.parse(asked)
             mock.asked = mock.asked.concat([q])
             const chips = q.way === "in" ? [{ id: "way", words: "Money in" }] : []
-            return JSON.stringify({ rows: root.rows, page: 0, more: false, total: q.way === "in" && q.from !== "" ? "Money in: €1,220 paid, €1,184.10 arrived." : "", chips: chips, filter: null, accounts: [{ id: "main", title: "My bank" }], budgets: [{ id: "home", title: "Home" }, { id: "work", title: "Work" }], declares: [{ id: "work", title: "Work" }] })
+            return JSON.stringify({ rows: root.rows, page: 0, more: false, total: q.way === "in" && q.from !== "" ? "Money in: €1,220 paid, €1,184.10 arrived." : "", chips: chips, filter: null, accounts: [{ id: "main", title: "My bank" }, { id: "savings", title: "Savings" }], budgets: [{ id: "home", title: "Home" }, { id: "work", title: "Work" }], declares: [{ id: "work", title: "Work" }] })
         }
         function movementDetail(address) {
             return JSON.stringify(address === root.lineRow.address ? root.lineRow : root.bankRow)
@@ -212,6 +212,15 @@ Item {
             compare(named(tab, "movementsChip").length, 0, "no chips under the head")
             compare(head.moreActions.length, 1, "a work budget declares: in ⋮")
             compare(head.moreActions[0].objectName, "movementsDeclaration")
+            // Comptes: checkboxes, several ticked asked together, any of them shows (22 December 2026);
+            // the account is the head's filter alone, never a second time in « Plus de critères ».
+            const accounts = named(tab, "movementsAccounts")[0]
+            verify(accounts.visible && accounts.multi)
+            accounts.picked(["main", "savings"])
+            compare(JSON.stringify(mock.asked[mock.asked.length - 1].account), JSON.stringify(["main", "savings"]))
+            compare(head.filtersSet, 1)
+            head.showAll()
+            compare(JSON.stringify(mock.asked[mock.asked.length - 1].account), "[]")
         }
 
         // A row opens its pane, every field said; Back gives the list again.

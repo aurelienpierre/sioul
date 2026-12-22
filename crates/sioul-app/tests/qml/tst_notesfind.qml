@@ -218,7 +218,9 @@ Item {
 
         // As `notes::Kinds::keeps`.
         function keeps(kind) {
-            return mock.type === "all" || (mock.type === "text" && kind === "text") || (mock.type === "sound" && kind === "audio") || (mock.type === "pdf" && kind === "pdf") || (mock.type === "other" && (kind === "image" || kind === "document"))
+            // Several types, as the page asks them since 22 December 2026 ("text,sound"): any of them.
+            const types = mock.type.split(",")
+            return mock.type === "all" || (types.indexOf("text") >= 0 && kind === "text") || (types.indexOf("sound") >= 0 && kind === "audio") || (types.indexOf("pdf") >= 0 && kind === "pdf") || (types.indexOf("other") >= 0 && (kind === "image" || kind === "document"))
         }
         function row(n) {
             return { path: n.path, title: n.title, kind: n.kind, folder: n.path.split("/").slice(0, -1).join("/"), tags: n.tags || [], modified: 0, created: null }
@@ -259,7 +261,7 @@ Item {
             Qt.callLater(() => mock.notes = json)
         }
         function readsTexts() {
-            return mock.query.trim() !== "" && (mock.type === "all" || mock.type === "text")
+            return mock.query.trim() !== "" && (mock.type === "all" || mock.type.split(",").indexOf("text") >= 0)
         }
         function searchNotes(query) {
             mock.calls += 1
@@ -346,7 +348,7 @@ Item {
             if (name === "noteShow")
                 drop.picked(["folder", "changed", "created"][index])
             else
-                drop.picked([["all", "text", "sound", "pdf", "other"][index]])
+                drop.picked(index === 0 ? [] : [["all", "text", "sound", "pdf", "other"][index]])
         }
         function type(words) {
             const field = named(named(page, "notesHead"), "viewSearch")
@@ -543,6 +545,18 @@ Item {
             tryVerify(() => page.typed === "pdf" && !page.searching && rows().filter(r => r.startsWith("note:")).join() === "note:Admin/scans/Lease signed.pdf", 1000, rows().join())
             choose("noteShow", 2)
             tryVerify(() => page.showing === "created" && rows()[0] === "heading:2024")
+            // Checkboxes: several types ticked, the notes of any of them (22 December 2026); every one ticked, all.
+            const drop = named(page, "noteType")
+            verify(drop.multi)
+            choose("noteShow", 1)
+            tryVerify(() => page.showing === "changed")
+            drop.picked(["sound", "pdf"])
+            tryVerify(() => mock.type === "sound,pdf" && page.typed === "sound,pdf")
+            const both = () => rows().filter(r => r.startsWith("note:")).every(r => r.startsWith("note:memos/") || r.endsWith(".pdf")) && rows().some(r => r.endsWith(".pdf")) && rows().some(r => r.startsWith("note:memos/"))
+            tryVerify(both, 2000, rows().join())
+            compare(JSON.stringify(drop.chosen), JSON.stringify(["sound", "pdf"]))
+            drop.picked(["text", "sound", "pdf", "other"])
+            tryVerify(() => mock.type === "all" && page.typed === "all")
         }
 
         // The names answer at once, still looking in the texts; after a pause the
