@@ -268,16 +268,17 @@ impl Writer {
 /// list's change, set over the file as it is now, still is.
 /// The caller takes it before the start's own migrations write the file, so that
 /// they never count as a change come since (R12-1's reverse case).
-pub(crate) fn take_kept(path: &std::path::Path, config: &std::path::Path, shared: bool) -> Taken {
+/// A key that only this device writes (`local`: the sharing's local settings, a reminder
+/// closed, a held message's decision) follows the stamp alone even while shared (review 13
+/// R13-5: it was dropped and said, though no other device could have changed it).
+pub(crate) fn take_kept(path: &std::path::Path, config: &std::path::Path, shared: bool, local: impl Fn(&str) -> bool) -> Taken {
     let Ok(text) = crate::files::read_to_string(path) else { return Taken::default() };
     let kept: Kept = serde_json::from_str(&text).or_else(|_| serde_json::from_str::<Vec<Order>>(&text).map(|orders| Kept { config: None, orders })).unwrap_or_else(|e| {
         eprintln!("sioul: the settings the last run left waiting do not read ({e})");
         Kept { config: None, orders: Vec::new() }
     });
-    if !shared && kept.config.is_some() && kept.config == stamp_of(config) {
-        return Taken { again: kept.orders, dropped: Vec::new() };
-    }
-    let (again, dropped) = kept.orders.into_iter().partition(rebases);
+    let same = kept.config.is_some() && kept.config == stamp_of(config);
+    let (again, dropped) = kept.orders.into_iter().partition(|o| rebases(o) || (same && (!shared || local(&o.key))));
     Taken { again, dropped }
 }
 
@@ -484,7 +485,7 @@ mod tests {
         std::fs::write(&config, "a = 1\n").unwrap();
         assert!(!writer.flush(Duration::from_millis(20)), "held: not written in time");
         assert_eq!(writer.keep_waiting(&path, &config), 2);
-        let kept = take_kept(&path, &config, false);
+        let kept = take_kept(&path, &config, false, |_| false);
         assert!(kept.dropped.is_empty(), "the configuration unchanged: all asked again");
         assert_eq!(kept.again.iter().map(|o| o.key.as_str()).collect::<Vec<_>>(), ["first", "second"], "the one being written first, never the key");
         assert!(kept.again[1].access);
@@ -513,7 +514,7 @@ mod tests {
         let (path, config) = (dir.join("settings-waiting.json"), dir.join("config.toml"));
         std::fs::write(&config, "a = 1\n").unwrap();
         write_kept(&KeptAt { path: path.clone(), config: config.clone() }, &[order("first", true)]);
-        let taken = take_kept(&path, &config, false);
+        let taken = take_kept(&path, &config, false, |_| false);
         let writer = Writer::default();
         let gate = Arc::new(Mutex::new(()));
         let held = gate.lock().unwrap();
@@ -522,7 +523,7 @@ mod tests {
         writer.ask_again(taken.again, &work, &path, &config);
         std::thread::sleep(Duration::from_millis(50));
         assert!(path.exists(), "being written: still kept");
-        assert_eq!(take_kept(&path, &config, false).again.len(), 1, "an end now asks it again at the next start");
+        assert_eq!(take_kept(&path, &config, false, |_| false).again.len(), 1, "an end now asks it again at the next start");
         drop(held);
         assert!(writer.flush(Duration::from_secs(30)));
         let end = Instant::now() + Duration::from_secs(30);
@@ -571,13 +572,28 @@ mod tests {
         let list = Order { key: "safe".into(), shown: Some(SettingValue::Texts(Vec::new())), value: SettingValue::Texts(vec!["a@example.org".into()]), raw: String::new(), access: false };
         let at = KeptAt { path: path.clone(), config: config.clone() };
         write_kept(&at, &[plain.clone(), list.clone()]);
-        let alone = take_kept(&path, &config, false);
+        let alone = take_kept(&path, &config, false, |_| false);
         assert_eq!((alone.again.len(), alone.dropped.len()), (2, 0), "not shared, the same file: both asked again");
         write_kept(&at, &[plain, list.clone()]);
-        let shared = take_kept(&path, &config, true);
+        let shared = take_kept(&path, &config, true, |_| false);
         assert_eq!(shared.again, [list], "the list's change alone, set over the file as it is now");
         assert_eq!(shared.dropped.iter().map(|o| o.key.as_str()).collect::<Vec<_>>(), ["theme"], "the plain value said, never written");
         assert!(path.exists(), "read, kept on disk until what it holds is written (review 12 R12-10)");
+        // A setting only this device writes (the papers' folder, never shared) follows the stamp
+        // alone, shared or not (review 13 R13-5): asked again over the same file, dropped over a
+        // changed one.
+        let local = Order { key: "papers.folder".into(), shown: None, value: SettingValue::Text("/papers".into()), raw: String::new(), access: false };
+        let only_here = |key: &str| sioul_sync::share::is_local_setting(key);
+        assert!(only_here("papers.folder") && !only_here("theme"));
+        write_kept(&at, &[local.clone(), Order { key: "theme".into(), shown: None, value: SettingValue::Text("light".into()), raw: String::new(), access: false }]);
+        let shared = take_kept(&path, &config, true, only_here);
+        assert_eq!(shared.again, [local.clone()], "this device's own setting asked again");
+        assert_eq!(shared.dropped.iter().map(|o| o.key.as_str()).collect::<Vec<_>>(), ["theme"]);
+        write_kept(&at, &[local]);
+        std::thread::sleep(Duration::from_millis(20));
+        std::fs::write(&config, "theme = \"dark\"\nother = 1\n").unwrap();
+        let changed = take_kept(&path, &config, true, only_here);
+        assert!(changed.again.is_empty() && changed.dropped.len() == 1, "the file changed since: said, as unshared");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -606,7 +622,7 @@ mod tests {
         // Another device's change arrives: the file is written again, longer.
         std::thread::sleep(Duration::from_millis(20));
         std::fs::write(&config, "x = false\nfrom = \"laptop\"\n").unwrap();
-        let kept = take_kept(&path, &config, false);
+        let kept = take_kept(&path, &config, false, |_| false);
         assert_eq!(kept.again, [list], "the list's change only, set over the file as it is now");
         assert_eq!(kept.dropped.iter().map(|o| o.key.as_str()).collect::<Vec<_>>(), ["busy", "x"], "the plain values dropped, to be said");
         drop(held);
@@ -651,7 +667,7 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
         }
         // Read while "two" is still held: Sioul's own write is not taken for another device's.
-        let kept = take_kept(&path, &config, false);
+        let kept = take_kept(&path, &config, false, |_| false);
         assert_eq!(kept.again.iter().map(|o| o.key.as_str()).collect::<Vec<_>>(), ["two"]);
         assert!(kept.dropped.is_empty());
         drop(second);

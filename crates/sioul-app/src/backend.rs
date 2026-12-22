@@ -5429,6 +5429,12 @@ fn settle_settings(shared: &Shared, limit: std::time::Duration) {
 
 /// The status line for the settings kept at the last closing and not written at this start,
 /// by their names in Settings (their keys when no page shows them).
+/// A setting only this device writes, whatever the sharing (review 13 R13-5): the sharing's
+/// local settings, a reminder closed, a held message's decision.
+fn kept_locally(key: &str) -> bool {
+    sioul_sync::share::is_local_setting(key) || key == "reminders_closed" || key.starts_with("plain.held.")
+}
+
 /// What the start says of what the last run left undone, in one line (review 13 R13-2): the
 /// settings not written, the drafts whose last words were not saved, then each kind of act
 /// left waiting (a Send first), each draft named once by `subject`. "" when nothing.
@@ -7529,7 +7535,7 @@ impl qobject::Sioul {
                 // the settings are shared, a plain value is said, never written: another device's newer
                 // one may not have arrived yet (review 12 R12-1).
                 let (settings_shared, drafts_shared) = (crate::share::shares_part("settings"), crate::share::shares_part("drafts"));
-                let taken = crate::settingswriter::take_kept(&settings_kept_path(), &config_path(), settings_shared);
+                let taken = crate::settingswriter::take_kept(&settings_kept_path(), &config_path(), settings_shared, kept_locally);
                 migrate_at_start();
                 // The kept file stays until they are written (review 12 R12-10).
                 held.settings_writer.ask_again(taken.again, &setting_work(&later, &held), &settings_kept_path(), &config_path());
@@ -13241,7 +13247,7 @@ mod tests {
         assert!(settle.contains("keep_waiting("), "kept on disk");
         let away = source.split("    fn going_away(mut self: Pin<&mut Self>) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
         assert!(away.contains("settle_settings(") && away.find("settle_settings(").unwrap() < away.find("share::closing(").unwrap(), "put away: the settings before the sharing's lock");
-        assert!(source.contains("settingswriter::take_kept(&settings_kept_path(), &config_path(), settings_shared)"), "asked again at the start, over the same configuration");
+        assert!(source.contains("settingswriter::take_kept(&settings_kept_path(), &config_path(), settings_shared, kept_locally)"), "asked again at the start, over the same configuration");
         let start = source.split("crate::spawn_named(\"backend\", move || {\n                // The settings the last run").nth(1).unwrap();
         assert!(start.find("take_kept(").unwrap() < start.find("migrate_at_start();").unwrap(), "taken before the migrations write the file (review 12 R12-1)");
     }
