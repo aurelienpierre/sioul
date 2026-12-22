@@ -41,10 +41,13 @@ Item {
     signal newEventAsked
 
     readonly property var usualStates: ["confirmed", "tentative"]
-    // The view's display as last read or just chosen (`held`, until the answer says it).
+    // The view's display: as just chosen (`held`, until the answer comes), else as this device
+    // keeps it (`keptDisplay`, read again whenever a display changes). Never an answer's: one
+    // kept for other words (Asked.qml) was made with an older display (review-1 A2).
     property var held: null
     property var answered: null
-    readonly property var display: list.held !== null ? list.held : list.complete(list.answered ? list.answered.display : list.kept())
+    property var keptDisplay: list.kept()
+    readonly property var display: list.held !== null ? list.held : list.complete(list.keptDisplay)
     // This visit's words and rarer criteria: two days, guests ("", "yes", "no").
     property string words: ""
     property string from: ""
@@ -78,7 +81,7 @@ Item {
     // A display with every field said, in one order (`viewdisplay::Display`).
     function complete(display) {
         const d = display || {}
-        return { states: d.states || list.usualStates, areas: d.areas || null, hours: false, categories: d.categories || [], project: d.project || "", sources_off: d.sources_off || [], own: d.own || "", sort: d.sort || "", reverse: d.reverse === true }
+        return { states: d.states && d.states.length > 0 ? d.states : list.usualStates, areas: d.areas || null, hours: false, categories: d.categories || [], project: d.project || "", sources_off: d.sources_off || [], own: d.own || "", sort: d.sort || "", reverse: d.reverse === true }
     }
 
     // The display this device keeps, before the first answer.
@@ -86,9 +89,17 @@ Item {
         return typeof list.sioul.viewDisplay === "function" ? JSON.parse(list.sioul.viewDisplay("agenda") || "{}") : {}
     }
 
+    // Whether two displays say the same, every field said (`complete`).
+    function same(a, b) {
+        return JSON.stringify(list.complete(a)) === JSON.stringify(list.complete(b))
+    }
+
     // One choice of the head changed: shown at once, kept, the list and the grids made again.
+    // No state ticked is no filter, as the usual two (review-1 A1): kept as none.
     function choose(changes) {
         const next = Object.assign({}, list.display, changes)
+        if (next.states.length === 0)
+            next.states = list.usualStates
         list.held = next
         const usual = next.states.length === list.usualStates.length && list.usualStates.every(s => next.states.indexOf(s) >= 0)
         if (typeof list.sioul.setViewDisplay === "function")
@@ -137,9 +148,11 @@ Item {
         if (!answer)
             return
         list.answered = answer
+        list.keptDisplay = list.kept()
         list.held = null
-        // A kept category no event holds any more (renamed, or gone): cleared, the view never left empty by it.
-        const gone = answer.gone || []
+        // A kept category no event holds any more (renamed, or gone): cleared, the view never left
+        // empty by it; only from an answer made with the display kept now.
+        const gone = answer.display === undefined || list.same(answer.display, list.keptDisplay) ? answer.gone || [] : []
         if (gone.length > 0) {
             const lower = gone.map(c => c.toLowerCase())
             list.choose({ categories: list.display.categories.filter(c => lower.indexOf(c.toLowerCase()) < 0) })
@@ -230,6 +243,7 @@ Item {
         }
 
         function onViewDisplaysChanged() {
+            list.keptDisplay = list.kept()
             if (list.held === null)
                 list.run()
         }

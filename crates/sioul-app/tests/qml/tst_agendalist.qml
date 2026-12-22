@@ -71,6 +71,10 @@ Item {
         property string status: ""
         property var calls: []
         property var display: ({})
+        // As asked.rs keeps them: the last answer made for each question, given at once when asked
+        // again while `stale` (made with whatever display was current then), the fresh one after.
+        property var cache: ({})
+        property bool stale: false
         // Agendas turned off by hand, by place.
         property var off: []
         signal answered(string key, string answer)
@@ -138,8 +142,11 @@ Item {
                 return ""
             mock.calls.push({ what: "ask", query: JSON.parse(json) })
             const made = mock.answer(json)
-            Qt.callLater(() => mock.answered(kind + " " + json, made))
-            return made
+            const key = kind + " " + json
+            const before = mock.cache[key]
+            mock.cache[key] = made
+            Qt.callLater(() => mock.answered(key, made))
+            return mock.stale && before !== undefined ? before : made
         }
     }
 
@@ -188,6 +195,8 @@ Item {
         function init() {
             mock.calls = []
             mock.display = {}
+            mock.cache = {}
+            mock.stale = false
             mock.off = []
             shell.opened = []
             root.compact = false
@@ -277,6 +286,46 @@ Item {
             compare(last("display").display.areas, null, "every domain: none kept")
             named(list.head, "agendaListProject").picked(["atelier"])
             tryVerify(() => JSON.stringify(uids(list)) === JSON.stringify(["chantier", "point"]), 2000, uids(list).join(","))
+        }
+
+        // No state ticked is no filter (review-1 A1): kept as none, the usual two shown ticked, the
+        // list as usual; the same for `states: []` written by an agent.
+        function test_no_state_ticked_is_no_filter() {
+            const list = open()
+            const state = named(list.head, "agendaListState")
+            state.picked([])
+            compare(last("display").display.states, null, "kept as none, as the usual two")
+            compare(list.display.states, ["confirmed", "tentative"])
+            tryVerify(() => uids(list).length === 4, 2000, "the list as usual: " + uids(list))
+            verify(!state.isSet)
+            mock.display = { states: [] }
+            mock.viewDisplaysChanged()
+            compare(list.display.states, ["confirmed", "tentative"], "an agent's empty states read as the usual")
+            compare(list.head.filtersSet, 0)
+        }
+
+        // An answer kept for other words (« Chercher » typed, cleared, typed again) was made with an
+        // older display: it never brings that display back, and a tick then writes the display
+        // kept now (review-1 A2).
+        function test_an_answer_kept_for_other_words_never_brings_back_its_display() {
+            const list = open()
+            mock.stale = true
+            list.words = "yoga"
+            list.run()
+            tryVerify(() => JSON.stringify(uids(list)) === JSON.stringify(["yoga"]), 2000, uids(list).join(","))
+            list.words = ""
+            list.run()
+            tryVerify(() => uids(list).length === 4, 2000)
+            named(list.head, "agendaListCategory").picked(["Sport"])
+            tryVerify(() => list.held === null && JSON.stringify(uids(list)) === JSON.stringify(["yoga"]), 2000, uids(list).join(","))
+            list.words = "yoga"
+            list.run()
+            // The answer kept for "yoga" came at once, made before Sport was ticked.
+            compare(list.answered.display.categories || [], [], "the stale answer is the one shown")
+            compare(list.display.categories, ["Sport"], "the display stays the one kept now")
+            named(list.head, "agendaListAreas").ticked("work")
+            compare(last("display").display.categories, ["Sport"], "a tick in the gap writes the display kept now")
+            compare(last("display").display.areas, ["work"])
         }
 
         // A kept category nobody holds any more (renamed elsewhere): cleared, the list never empty for it.
