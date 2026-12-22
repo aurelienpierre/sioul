@@ -89,6 +89,18 @@ pub(crate) fn memory_path() -> PathBuf {
     state_dir().join("share").join("memory.json")
 }
 
+/// Whether the sharing can bring this device's list of people back once it
+/// is lost here (`sioul_sync::share::persons_rebuildable`): a sharing folder
+/// set, the settings part shared, the persons' store opened and known in
+/// this device's exchanges. Read from state files alone: never the keyring
+/// nor the sharing's folder (review F2 of 22 December 2026). For the row
+/// "Your own health", on the settings' writer.
+pub(crate) fn persons_rebuildable() -> bool {
+    let here = here();
+    let config = load_config();
+    here.folder_path().is_some() && sioul_sync::share::persons_rebuildable(&memory_path(), &here.id, here.shares("settings", &config))
+}
+
 /// This device's sharing (`share::Here`). The projects' switch was a setting
 /// every device followed (`share_projects`): the first time sharing is on
 /// here, what it said becomes this device's own choice.

@@ -932,9 +932,10 @@ const MOVEMENT_FACTS: &[Fact] = &[
 /// The settings agents read and never write, by key or table: the person's
 /// own switches for agents (`[mcp]`: things in no project, texts and calls,
 /// work accounts, the spam filter's tools; the clients' files and what is
-/// tied to a client; the master switch of AI agents). Agents never change
-/// their own access.
-pub const ACCESS_SWITCHES: &[&str] = &["mcp", "clients.protect.agents_files", "clients.protect.keep_tied", "features.ai"];
+/// tied to a client; the master switch of AI agents; the person's own
+/// health, whose row writes the persons' store). Agents never change their
+/// own access.
+pub const ACCESS_SWITCHES: &[&str] = &["mcp", "clients.protect.agents_files", "clients.protect.keep_tied", "features.ai", crate::agents::OWN_HEALTH_KEY];
 
 /// Whether a setting's key is one of the person's switches for agents (`ACCESS_SWITCHES`), or below one.
 pub fn is_access_switch(key: &str) -> bool {
@@ -1652,6 +1653,8 @@ mod tests {
         }
         assert!(is_access_switch("clients.protect.agents_files") && !is_access_switch("clients.protect.rules_files") && holds_access_switch("clients.protect") && holds_access_switch("clients") && !holds_access_switch("reading"));
         assert!(is_access_switch("mcp") && is_access_switch("mcp.texts") && !is_access_switch("mcpx"));
+        // The person's own health: its row writes the persons' store, and no agent's tool writes it.
+        assert!(is_access_switch(crate::agents::OWN_HEALTH_KEY) && !is_access_switch("agents"));
     }
 
     /// The developers' note lists each field of each step-6 table with its access, and the person's switches for agents.

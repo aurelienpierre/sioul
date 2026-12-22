@@ -1926,6 +1926,14 @@ pub fn apply(config_path: &Path, config: &Config, key: &str, value: &SettingValu
                 None => Ok(()),
             }
         }
+        // Your own health on Settings ▸ AI agents (`[me] health_to_agents` in the persons' store,
+        // never config.toml): your own act, written as said. The window writes it on the settings'
+        // writer with whether the sharing can bring a lost list back (`persons_rebuildable`);
+        // here, a lost list waits for it (review F1 and F2 of 22 December 2026).
+        crate::agents::OWN_HEALTH_KEY => {
+            let SettingValue::Bool(open) = value else { return Err(format!("{key}: on or off expected")) };
+            crate::persons::set_own_health_by_hand(&crate::persons::Persons::default_path(), *open, true).map(|_| ())
+        }
         // A person of the household on Settings ▸ AI agents: kept, open, or open with their health
         // (`agents` and `agents_health` in the persons' store; you are always open).
         _ if key.strip_prefix("person.").is_some_and(|id| !id.is_empty() && !id.contains('.')) => person_to_agents(&crate::persons::Persons::default_path(), &key["person.".len()..], value),
@@ -2247,7 +2255,7 @@ mod tests {
                 "weather.air_quality", "device_kind", "plain.carry", "plain.account", "agenda.time_zone", "window", "window.admin", "for_you", "needs", "time_off", "reminders.mail", "reminders.mail_newsletters", "reminders.gather", "notices.informative_minutes", "reminders.gathered", "free_time.nothing",
                 "dnd.button", "dnd.focus", "dnd.pauses", "dnd.sleep", "reminders.before_event", "reminders.asked_days", "reminders.waits", "reminders.payment_days", "presets.paper-renewal-told.on", "presets.contract-notice-told.on", "presets.invoice-due-told.on", "reminders_closed",
                 "free_time.moves", "free_time.latest_after", "free_time.movement", "pause.helps", "pause.grounding", "pause.breathing", "pause.pace", "pause.after", "pause.country", "invoice",
-                "invoice.folder", "invoice.rate", "mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe", "mcp.ring"
+                "invoice.folder", "invoice.rate", "mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "agents.own_health", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe", "mcp.ring"
             ]
         );
         // Notes, papers and letters on your server: the Sharing tab's, the folders there once an account is chosen.
@@ -2689,7 +2697,7 @@ mod tests {
         }
         assert_eq!(groups, ["set-ai-agents-group", "set-ai-reach-group", "set-ai-where-group", "set-ai-protect-group", "set-ai-limits-group"].map(|id| tr.text(id, None)));
         let keys: Vec<&str> = rows.iter().filter(|s| s.kind != Kind::Note).map(|s| s.key.as_str()).filter(|k| *k != "person" && *k != "client" && !k.starts_with("clients.protect.")).collect();
-        assert_eq!(keys, ["mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "project", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe", "mcp.ring"]);
+        assert_eq!(keys, ["mcp.reach", "mcp.open_unsaid", "mcp.outside_projects", "project", "mcp.show_codes", "mcp.show_numbers", "mcp.purge_trash", "mcp.calls", "agents.own_health", "mcp.rules_on", "mcp.autoreplies", "mcp.unsubscribe", "mcp.ring"]);
         for row in &rows {
             assert!(!row.label.starts_with("set-") && !row.help.starts_with("set-") && row.rows.iter().chain(&row.choices).all(|c| !c.label.starts_with("set-")), "{row:?}");
         }

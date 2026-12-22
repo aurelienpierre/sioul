@@ -5453,6 +5453,9 @@ fn write_setting(qt: &QtThread, shared: &Arc<Shared>, order: crate::settingswrit
         (sioul_core::mapsearch::KEY, config::SettingValue::Text(address)) => sioul_core::mapsearch::checked(&address, tr()).and_then(|address| sioul_core::settings::change(&config_path(), &order.key, order.shown.as_ref(), &config::SettingValue::Text(address))),
         ("task_categories", config::SettingValue::Rename(change)) => work::rename_category(qt, shared, &change.from, &change.to),
         ("reminders_closed", config::SettingValue::Bool(on)) => crate::remind::set_background(on),
+        // Your own health (Settings ▸ AI agents): into the persons' store, here on the writer's thread
+        // with whether the sharing can bring a lost list back, read from state files alone (review F1, F2).
+        (sioul_core::agents::OWN_HEALTH_KEY, config::SettingValue::Bool(open)) => sioul_core::persons::set_own_health_by_hand(&sioul_core::persons::Persons::default_path(), open, crate::share::persons_rebuildable()).map(|_| ()),
         // The papers' or letters' folder (Papers ▸ ⚙, Letters ▸ ⚙): once Sioul's lists moved, the files follow, off this thread.
         // The person's word on a hold of the plain files (Settings ▸ Sharing): done at the next step, at once.
         (k, _) if k.starts_with("plain.held.") => crate::plainsync::decide(qt, shared, k),
@@ -13077,6 +13080,22 @@ mod tests {
         assert_eq!(saved_id("", r#"{"id":"new"}"#), Some("new".into()));
         assert_eq!(saved_id("p1", r#"{"id":"p1","error":""}"#), Some("p1".into()), "an empty error is none");
         assert_eq!(saved_id("p1", r#"{"error":"Disk full."}"#), None, "a form refused ties nothing (review 9 R9-11)");
+    }
+
+    /// The row "Your own health" (Settings ▸ AI agents) is written on the settings' writer, never
+    /// on the window's thread (review F2 of 22 December 2026): into the persons' store, with
+    /// whether the sharing can bring a lost list back read from the memory's file
+    /// (`share::persons_rebuildable`), never the keyring nor the sharing's folder (`share::vault`).
+    #[test]
+    fn your_own_health_is_written_by_the_settings_writer() {
+        let source = include_str!("backend.rs");
+        let written = source.split("\nfn write_setting(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(written.contains("sioul_core::agents::OWN_HEALTH_KEY") && written.contains("set_own_health_by_hand(") && written.contains("persons_rebuildable()"), "on the writer");
+        let change = source.split("fn change_setting(mut self: Pin<&mut Self>").nth(1).unwrap().split("\n    fn forced_theme(").next().unwrap();
+        assert!(!change.contains("set_own_health_by_hand(") && !change.contains("persons_rebuildable("), "never on the window's thread");
+        let share = include_str!("share.rs");
+        let rebuildable = share.split("fn persons_rebuildable(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(!rebuildable.contains("vault(") && !rebuildable.contains("key(") && !rebuildable.contains("attach"), "no keyring, no folder attached");
     }
 
     /// A setting changed from the window is written by the settings' writer (io-threads #5, the
