@@ -86,6 +86,21 @@ fn book(name: &str) -> crate::vdir::Collection {
     crate::vdir::collections(crate::vdir::Kind::Contacts).into_iter().find(|c| c.account == "local" && c.id == id).unwrap()
 }
 
+/// An agenda of the device's own, made under the stand-in data folder; `shared`: someone
+/// else's, shared with the person (`State::owned` false, as its server says).
+fn agenda(name: &str, shared: bool) -> crate::vdir::Collection {
+    let id = format!("offices-{name}-{}", std::process::id());
+    crate::vdir::prepare(crate::vdir::Kind::Calendars, "local", &id, &id, None).unwrap();
+    let cal = crate::vdir::collections(crate::vdir::Kind::Calendars).into_iter().find(|c| c.account == "local" && c.id == id).unwrap();
+    if shared {
+        let mut state = crate::vdir::State::load(&cal.state_path());
+        state.owned = Some(false);
+        state.save(&cal.state_path()).unwrap();
+        assert!(cal.shared_by().is_some());
+    }
+    cal
+}
+
 /// The directory's record of an invented town hall.
 fn town_hall(reference: &str) -> Found {
     Found {
@@ -173,8 +188,50 @@ fn a_task_naming_a_public_service_gets_its_card_once_the_directory_answered() {
     assert!(crate::wiring::dispatch::put_back(&second.done[0].act, &u).unwrap());
     let undone = crate::tasks::read(&errands.dir.join("t-hall.ics"), &errands, &jiff::tz::TimeZone::UTC).unwrap();
     assert!(undone.contacts.is_empty() && undone.place.is_empty(), "the contact and the place taken off");
+    assert_eq!(undone.location, "Place de l'Exemple, 38000 Grenoble", "its own words kept: the rule did not write them (review 21, R21-7)");
     assert!(!crate::contacts::all().iter().any(|c| crate::links::contact_uri(&c.uid) == card_uri), "the card taken out");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Places §7, H.2 writes the place (review 21, R21-6 and R21-7): an appointment naming a public
+/// service in the person's own agenda gets the card as its place, beside its own words; the
+/// same appointment in an agenda someone else shares with the person is never written (the
+/// tie stands); Undo takes the pointer off and keeps the words the rule did not write.
+#[test]
+fn an_appointment_s_place_is_written_in_the_person_s_own_agenda_alone() {
+    let _book_file = book_lock();
+    let dir = scratch("h2");
+    let _book = book("h2");
+    let mine = agenda("h2-mine", false);
+    let theirs = agenda("h2-theirs", true);
+    let event = |uid: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Other//EN\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nDTSTAMP:20261122T090000Z\r\nCREATED:20261122T090000Z\r\nDTSTART:20961002T090000Z\r\nDTEND:20961002T093000Z\r\nSUMMARY:Rendez-vous à la mairie de Grenoble\r\nLOCATION:Place de l'Exemple\\, 38000 Grenoble\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
+    let uid_mine = format!("e-mine-{}", std::process::id());
+    let uid_theirs = format!("e-theirs-{}", std::process::id());
+    std::fs::write(mine.dir.join(format!("{uid_mine}.ics")), event(&uid_mine)).unwrap();
+    let theirs_file = theirs.dir.join(format!("{uid_theirs}.ics"));
+    std::fs::write(&theirs_file, event(&uid_theirs)).unwrap();
+    let ours = |a: &str| a.ends_with(&uid_mine) || a.ends_with(&uid_theirs);
+    let items: Vec<Item> = crate::wiring::objects::events_here().into_iter().filter(|i| ours(&i.address)).collect();
+    assert_eq!(items.len(), 2);
+    answered(&Question::serving("mairie", "38185").unwrap(), vec![town_hall("ex-hall-h2")]);
+    let kinds: std::collections::BTreeSet<&'static str> = ["event"].into();
+    let mut memory = Memory::load(&dir.join("memory.json"));
+    let tr = Translator::new("en");
+    let pass = engine(&dir, "desk", Vec::new(), crate::config::Config::default()).on_items(&items, &kinds, &mut memory, &tr);
+    let placed: Vec<&crate::wiring::acts::Act> = pass.done.iter().map(|d| &d.act).filter(|a| a.act == "office-placed").collect();
+    assert_eq!(placed.iter().map(|a| a.result.ends_with(&uid_mine)).collect::<Vec<_>>(), [true], "the person's own agenda alone: {:?} {:?}", pass.done, pass.refused);
+    assert_eq!(std::fs::read_to_string(&theirs_file).unwrap(), event(&uid_theirs), "someone else's shared agenda: byte for byte");
+    let written = std::fs::read_to_string(mine.dir.join(format!("{uid_mine}.ics"))).unwrap();
+    assert!(written.contains("ALTREP=") && written.contains("Place de l'Exemple"), "{written}");
+    // Undo: the pointer off, the words that were there kept.
+    let here = engine(&dir, "desk", Vec::new(), crate::config::Config::default());
+    let u = crate::wiring::dispatch::Undoing { place: &here.place, places: None, find_list: &no_list, all_lists: &no_lists, now_ms: noon().timestamp().as_millisecond() };
+    assert!(crate::wiring::dispatch::put_back(placed[0], &u).unwrap());
+    let undone = std::fs::read_to_string(mine.dir.join(format!("{uid_mine}.ics"))).unwrap();
+    assert!(!undone.contains("ALTREP=") && undone.contains("Place de l'Exemple"), "{undone}");
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&mine.dir);
+    let _ = std::fs::remove_dir_all(&theirs.dir);
 }
 
 /// Several services answer: nothing written, nothing said, never asked
@@ -444,6 +501,20 @@ fn a_place_s_words_follow_its_card() {
     let edit = crate::tasks::TaskEdit { title: "Buy bread".into(), location: "Zz Shop, 1 Old Street, 99999 Exempleville".into(), place: Some(place), ..Default::default() };
     let task_file = errands.dir.join("t-bread.ics");
     std::fs::write(&task_file, crate::tasks::new_task(&edit, "t-bread", &zone, &noon()).unwrap()).unwrap();
+    // Words of the person's own beside the same pointer (review 21, R21-4): never replaced.
+    let own_edit = crate::tasks::TaskEdit { title: "Buy cake".into(), location: "Boulangerie (côté gare)".into(), ..edit.clone() };
+    let own_file = errands.dir.join("t-cake.ics");
+    std::fs::write(&own_file, crate::tasks::new_task(&own_edit, "t-cake", &zone, &noon()).unwrap()).unwrap();
+    // An appointment to come in the person's own agenda, and one in an agenda someone else
+    // shares with the person (review 21, R21-6), both pointing to the card with its words.
+    let mine = agenda("words-mine", false);
+    let theirs = agenda("words-theirs", true);
+    let line = crate::location::location_line("Zz Shop, 1 Old Street, 99999 Exempleville", &crate::location::Place { contact: "sioul:contact/zz-shop".into(), ..Default::default() }, true).unwrap();
+    let event = |uid: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nDTSTAMP:20261122T090000Z\r\nDTSTART:20961002T090000Z\r\nDTEND:20961002T093000Z\r\nSUMMARY:Pick up the order\r\n{line}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
+    let mine_file = mine.dir.join("e-order.ics");
+    std::fs::write(&mine_file, event("e-order-mine")).unwrap();
+    let theirs_file = theirs.dir.join("e-order.ics");
+    std::fs::write(&theirs_file, event("e-order-theirs")).unwrap();
     let kinds: std::collections::BTreeSet<&'static str> = ["contact"].into();
     let tr = Translator::new("en");
     let mut config = crate::config::Config::default();
@@ -455,10 +526,14 @@ fn a_place_s_words_follow_its_card() {
     // The shop moved.
     std::fs::write(&card_file, "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:zz-shop\r\nFN:Zz Shop\r\nADR;TYPE=work:;;5 New Square;Exempleville;;99999;\r\nEND:VCARD\r\n").unwrap();
     let second = engine(&dir, "desk", vec![errands.clone()], config.clone()).on_items(&crate::wiring::objects::contacts_here(), &kinds, &mut memory, &tr);
-    let done: Vec<(&str, bool)> = second.done.iter().map(|d| (d.act.act.as_str(), d.act.wrote)).collect();
-    assert_eq!(done, [("place-renewed", true)], "{:?}", second.refused);
+    let done: Vec<(&str, &str)> = second.done.iter().filter(|d| d.act.wrote).map(|d| (d.act.act.as_str(), d.act.result.as_str())).collect();
+    assert_eq!(done, [("place-renewed", "sioul:task/t-bread"), ("place-renewed", "sioul:event/e-order-mine")], "{:?}", second.refused);
+    assert!(second.done[0].act.object.contains("#address-changes-"), "{}", second.done[0].act.object);
     let task = crate::tasks::read(&task_file, &errands, &zone).unwrap();
     assert_eq!(task.location, "Zz Shop, 5 New Square, 99999 Exempleville");
+    assert_eq!(crate::tasks::read(&own_file, &errands, &zone).unwrap().location, "Boulangerie (côté gare)", "the person's own words stay");
+    assert!(std::fs::read_to_string(&mine_file).unwrap().contains("5 New Square"));
+    assert_eq!(std::fs::read_to_string(&theirs_file).unwrap(), event("e-order-theirs"), "someone else's shared agenda: byte for byte");
     assert!(crate::contacts::same_card(&task.place.contact, "sioul:contact/zz-shop"), "the pointer kept: {:?}", task.place);
     // Undo: its words back, the pointer still there.
     let here = engine(&dir, "desk", vec![errands.clone()], config);
@@ -472,4 +547,29 @@ fn a_place_s_words_follow_its_card() {
     assert!(!back.place.contact.is_empty());
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&book.dir);
+    let _ = std::fs::remove_dir_all(&mine.dir);
+    let _ = std::fs::remove_dir_all(&theirs.dir);
+}
+
+/// Review 21, R21-3: H.6 lists a list's tasks through the store's reading, which a sealed
+/// profile answers; a raw listing of the folder finds nothing there.
+#[test]
+fn the_tasks_pointing_to_a_card_are_found_on_a_sealed_profile() {
+    let base = std::env::temp_dir().join(format!("sioul-wiring-offices-sealed-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let store = std::sync::Arc::new(crate::sealed::Store::create(&crate::sealed::Folders::under(&base), &crate::sealed::RootKey::test(), crate::sealed::Options::default()).unwrap());
+    let _mounted = crate::sealed::files::mount(store);
+    let dir = base.join("data").join("calendars").join("local").join("errands");
+    crate::files::create_dir_all(&dir).unwrap();
+    let errands = crate::vdir::Collection { kind: crate::vdir::Kind::Calendars, account: "local".into(), id: "errands".into(), dir: dir.clone(), name: "errands".into(), color: None, read_only: false, components: vec!["VTODO".into()] };
+    let zone = jiff::tz::TimeZone::UTC;
+    let place = crate::location::Place { contact: "sioul:contact/zz-sealed".into(), ..Default::default() };
+    let edit = crate::tasks::TaskEdit { title: "Buy bread".into(), location: "Zz Shop".into(), place: Some(place), ..Default::default() };
+    crate::files::write(dir.join("t-sealed.ics"), crate::tasks::new_task(&edit, "t-sealed", &zone, &noon()).unwrap()).unwrap();
+    let other = crate::tasks::TaskEdit { title: "Elsewhere".into(), ..Default::default() };
+    crate::files::write(dir.join("t-other.ics"), crate::tasks::new_task(&other, "t-other", &zone, &noon()).unwrap()).unwrap();
+    assert!(std::fs::read_dir(&dir).map_or(true, |d| d.count() == 0), "the folder is not on the disk in clear");
+    let found: Vec<String> = super::open_tasks_at(&errands, "sioul:contact/zz-sealed", &zone).into_iter().map(|(_, _, t)| t.uid).collect();
+    assert_eq!(found, ["t-sealed"]);
+    let _ = std::fs::remove_dir_all(&base);
 }

@@ -598,14 +598,25 @@ pub fn contacts_here() -> Vec<Item> {
         .collect()
 }
 
-/// The mark of what a place pointing to a card writes as its words: its
-/// name and each address with its label; "" for a card with no address.
+/// A card's place words (`PLACE_WORDS`): the digest of its name and its
+/// addresses, a colon, then the marks of the words Sioul writes from it
+/// (`location::card_words_marks`, joined by "."), so that the card's former
+/// words travel with « its address changes » (review 21, R21-4: only words
+/// Sioul wrote are renewed); "" for a card with no address.
 pub fn place_words_mark(contact: &Contact) -> String {
     if contact.addresses.is_empty() {
         return String::new();
     }
     let words: Vec<String> = std::iter::once(contact.name.trim().to_string()).chain(contact.addresses.iter().map(|a| format!("{}={}", a.label.trim(), a.value.trim()))).collect();
-    short_digest(words.join("\n").as_bytes())
+    format!("{}:{}", short_digest(words.join("\n").as_bytes()), crate::location::card_words_marks(contact).join("."))
+}
+
+/// The marks of a card's former words, read from « its address changes »'s
+/// object (`contact_happened`): what H.6 may renew. None for another object.
+pub fn former_words_marks(object: &str) -> Option<Vec<String>> {
+    let (_, tail) = object.rsplit_once("#address-changes-")?;
+    let (_, marks) = tail.split_once('~')?;
+    Some(marks.split('.').filter(|m| !m.is_empty()).map(str::to_string).collect())
 }
 
 /// An organisation's card's public service: read in its organisation, then
@@ -1019,11 +1030,17 @@ pub fn contact_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> 
     out.extend(names_office(item, before, moment));
     // Its name or an address changed (phase 18): what points to it as a place may renew its words.
     // Never on its first look, nor from a memory kept before phase 18.
+    // Its object names the words now and carries the marks of the former words (review 21,
+    // R21-4), its moment the card's own stamp (R21-5: the same bytes on every device).
     if let (Some(now), Some(was)) = (item.memo.get(PLACE_WORDS).filter(|m| !m.is_empty()), before.and_then(|b| b.memo.get(PLACE_WORDS)))
         && was != now
         && !was.is_empty()
     {
-        out.push(Happening::of("address-changes", moment.now, moment_object(&item.address, "address-changes", now)));
+        let digest_now = now.split(':').next().unwrap_or(now);
+        let former = was.split_once(':').map_or("", |(_, marks)| marks);
+        // Its moment in the object too: a card moved back and forth renews each time.
+        let at = change_stamp(item.modified, moment.now);
+        out.push(Happening::of("address-changes", at, moment_object(&item.address, "address-changes", &format!("{digest_now}-{at}~{former}"))));
     }
     // Its hours from the State's directory worth a refresh: once a day while it lasts (`declare::LASTING`).
     if item.memo.get(HOURS_DUE).is_some_and(|v| v == "yes") {

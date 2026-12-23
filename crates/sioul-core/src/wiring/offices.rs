@@ -201,7 +201,9 @@ pub fn run_office_card(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing
 fn place_event(e: &Engine, c: &Call, object: &str, card: &str, words: &str) -> Result<Option<Doing>, &'static str> {
     let uid = links::id_of(object);
     let Some((cal, path)) = super::kept::event_here(&uid) else { return Ok(None) };
-    if cal.read_only {
+    // Never an agenda only read, nor one someone else shares with the person (review 21,
+    // R21-6): the pointer would name a card only the person has; the tie stands in links.toml.
+    if cal.read_only || cal.shared_by().is_some() {
         return Ok(None);
     }
     let text = crate::files::read_to_string(&path).map_err(|_| "rules-refused-no-event")?;
@@ -213,7 +215,9 @@ fn place_event(e: &Engine, c: &Call, object: &str, card: &str, words: &str) -> R
         return Ok(None);
     }
     edit.place = Some(crate::location::Place { contact: card.to_string(), ..crate::location::Place::default() });
-    if edit.location.trim().is_empty() {
+    // What Undo puts back (review 21, R21-7): the words were written only when there were none.
+    let words_written = edit.location.trim().is_empty();
+    if words_written {
         edit.location = words.to_string();
     }
     let after = crate::agenda::apply(&text, &edit, &e.zone).map_err(|_| "rules-refused-write")?;
@@ -223,7 +227,7 @@ fn place_event(e: &Engine, c: &Call, object: &str, card: &str, words: &str) -> R
     if c.mode != Mode::Preview {
         crate::vdir::write_item(&path, &after).map_err(|_| "rules-refused-write")?;
     }
-    let act = Act { act: "office-placed".into(), result: object.to_string(), wrote: true, list: format!("{}/{}", cal.account, cal.id), digest: digest(after.as_bytes()), ..c.base.clone() };
+    let act = Act { act: "office-placed".into(), result: object.to_string(), wrote: true, list: format!("{}/{}", cal.account, cal.id), digest: digest(after.as_bytes()), was: if words_written { WORDS_WRITTEN.to_string() } else { String::new() }, ..c.base.clone() };
     Ok(Some(Doing { act, files: vec![FileChange { path, before: Some(text), after: Some(after) }], ..Doing::default() }))
 }
 
@@ -250,19 +254,29 @@ fn tie(e: &Engine, c: &Call, object: &str, kind: links::Kind, card: &str, name: 
     edit.contacts.push(ContactRef { name: name.trim().to_string(), uri: card.to_string() });
     // Its place too, for anything but a call (places §7, H.1 writes the place): an outing goes
     // there; never over a place it has. Its words kept, the card's when it has none.
+    // What Undo puts back (review 21, R21-7): "place" when the place was set, "place words"
+    // when its words were written too; nothing else is taken off.
+    let mut was = String::new();
     if task.kind != "call" && task.place.is_empty() {
         edit.place = Some(crate::location::Place { contact: card.to_string(), ..crate::location::Place::default() });
+        was = PLACE_SET.to_string();
         if edit.location.trim().is_empty() {
             edit.location = words.to_string();
+            was = WORDS_WRITTEN.to_string();
         }
     }
     let after = crate::tasks::apply(&text, &edit, &e.zone, &e.stamp(c.at)).map_err(|_| "rules-refused-write")?;
     if c.mode != Mode::Preview {
         crate::vdir::write_item(&path, &after).map_err(|_| "rules-refused-write")?;
     }
-    let act = Act { act: "office-tied".into(), result: card.to_string(), wrote: true, list: list_id, digest: digest(after.as_bytes()), ..c.base.clone() };
+    let act = Act { act: "office-tied".into(), result: card.to_string(), wrote: true, list: list_id, digest: digest(after.as_bytes()), was, ..c.base.clone() };
     Ok(Doing { act, files: vec![FileChange { path, before: Some(text), after: Some(after) }], ..Doing::default() })
 }
+
+/// An act's `was` when the rule set the place it points to (H.1).
+const PLACE_SET: &str = "place";
+/// An act's `was` when the rule set the place and wrote its words (H.1, H.2).
+const WORDS_WRITTEN: &str = "place words";
 
 /// What "Make its office's card" wrote, put back while it is as the rule
 /// left it: the card made taken out of its address book, the task's contact
@@ -290,6 +304,9 @@ pub fn back_office_card(act: &Act, u: &Undoing) -> Result<bool, String> {
         let zone = crate::zone::current();
         let Some(mut edit) = crate::agenda::edit_of_text(&text, &zone) else { return Ok(true) };
         edit.place = Some(crate::location::Place::default());
+        if act.was == WORDS_WRITTEN {
+            edit.location = String::new();
+        }
         crate::vdir::write_item(&path, &crate::agenda::apply(&text, &edit, &zone)?)?;
         return Ok(true);
     }
@@ -308,8 +325,12 @@ pub fn back_office_card(act: &Act, u: &Undoing) -> Result<bool, String> {
     let task = crate::tasks::task_of_text(&text, &zone).ok_or("no task")?;
     let mut edit = TaskEdit::of(&task);
     edit.contacts.retain(|k| !crate::contacts::same_card(&k.uri, &act.result));
-    if crate::contacts::same_card(&task.place.contact, &act.result) {
+    // Only what the rule wrote (review 21, R21-7): a place there before stays.
+    if (act.was == PLACE_SET || act.was == WORDS_WRITTEN) && crate::contacts::same_card(&task.place.contact, &act.result) {
         edit.place = Some(crate::location::Place::default());
+        if act.was == WORDS_WRITTEN {
+            edit.location = String::new();
+        }
     }
     let back = crate::tasks::apply(&text, &edit, &zone, &now)?;
     crate::vdir::write_item(&path, &back)?;
@@ -319,10 +340,16 @@ pub fn back_office_card(act: &Act, u: &Undoing) -> Result<bool, String> {
 // ---------------------------------------------------------------- a card's address followed
 
 /// The words a place pointing to `card` writes now: its name and the
-/// address its label names, on one line, or the address alone when the
-/// old words did not start with the name (« @ » writes the address alone);
-/// None when the card no longer has that address.
-fn renewed_words(old: &str, place: &crate::location::Place, card: &crate::contacts::Contact) -> Option<String> {
+/// address its label names, on one line, or the address alone when the old
+/// words were the address alone (« @ » writes the address alone). Only words
+/// Sioul wrote from the card before its change are renewed (review 21,
+/// R21-4): `former`, the marks of the card's former words; the person's own
+/// words (« mairie », « Boulangerie (côté gare) ») are never replaced. None
+/// when nothing is to be written.
+fn renewed_words(old: &str, place: &crate::location::Place, card: &crate::contacts::Contact, former: &[String]) -> Option<String> {
+    if !former.contains(&crate::location::words_mark(old.trim())) {
+        return None;
+    }
     let shown = crate::location::shown("", place, std::slice::from_ref(card), None);
     if !shown.found || shown.address.trim().is_empty() {
         return None;
@@ -354,7 +381,14 @@ pub fn run_renew_place_text(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<
         return Err("rules-problem-pair");
     }
     let uid = links::id_of(&object);
+    // The card's former words, carried by the event's object (R21-4); an object of an older
+    // pass carries none: nothing is renewed.
+    let former = objects::former_words_marks(&c.base.object).unwrap_or_default();
+    if former.is_empty() {
+        return Err("rules-refused-nothing-points");
+    }
     let card = crate::contacts::all().into_iter().find(|k| k.uid == uid).ok_or("rules-refused-card-gone")?;
+    // Stamped with the change's moment, never this device's clock (R21-5).
     let now = e.stamp(c.at);
     let mut doings = Vec::new();
     let mut write = |path: PathBuf, list: String, result: String, text: String, after: String, was: String| -> Result<(), &'static str> {
@@ -365,40 +399,67 @@ pub fn run_renew_place_text(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<
         doings.push(Doing { act, files: vec![FileChange { path, before: Some(text), after: Some(after) }], ..Doing::default() });
         Ok(())
     };
+    // Lists through the store's reading (`Collection::items`), which a sealed profile answers
+    // (review 21, R21-3), never `std::fs::read_dir`.
     for list in (e.all_lists)().into_iter().filter(|l| !l.read_only) {
-        let Ok(files) = std::fs::read_dir(&list.dir) else { continue };
-        for path in files.filter_map(|f| f.ok().map(|f| f.path())) {
-            let Ok(text) = crate::files::read_to_string(&path) else { continue };
-            let Some(task) = crate::tasks::task_of_text(&text, &e.zone) else { continue };
-            if !task.status.is_open() || !crate::contacts::same_card(&task.place.contact, &object) {
-                continue;
-            }
-            let Some(words) = renewed_words(&task.location, &task.place, &card).filter(|w| *w != task.location.trim()) else { continue };
+        for (path, text, task) in open_tasks_at(&list, &object, &e.zone) {
+            let Some(words) = renewed_words(&task.location, &task.place, &card, &former).filter(|w| *w != task.location.trim()) else { continue };
             let Some(line) = crate::location::location_line(&words, &task.place, false) else { continue };
             let Some(after) = with_location(&text, &line, false, &now) else { continue };
             write(path, format!("{}/{}", list.account, list.id), links::task_uri(&task.uid), text, after, task.location.clone())?;
         }
     }
-    for event in crate::agenda::event_refs().into_iter().filter(|ev| !ev.cancelled && (ev.recurring || ev.start > e.now.timestamp().as_second())) {
-        let Some((cal, path)) = super::kept::event_here(&event.uid) else { continue };
-        if cal.read_only {
-            continue;
+    // Each agenda's files read once (R21-5), only those naming the card parsed; never an agenda
+    // only read, nor one someone else shares with the person (R21-6).
+    let today = e.now.timestamp().as_second();
+    for cal in crate::vdir::collections(crate::vdir::Kind::Calendars).into_iter().filter(|a| !a.read_only && a.shared_by().is_none()) {
+        for path in cal.items() {
+            let Ok(text) = crate::files::read_to_string(&path) else { continue };
+            if !names_card(&text, &object) || crate::agenda::meeting_with_others(&text, &e.own) || crate::agenda::with_others(&text) {
+                continue;
+            }
+            let Some(event) = crate::agenda::event_ref(&text, &path.display().to_string(), &e.zone) else { continue };
+            if event.cancelled || !(event.recurring || event.start > today) {
+                continue;
+            }
+            let Some(edit) = crate::agenda::edit_of_text(&text, &e.zone) else { continue };
+            let Some(place) = edit.place.clone().filter(|p| crate::contacts::same_card(&p.contact, &object)) else { continue };
+            let Some(words) = renewed_words(&edit.location, &place, &card, &former).filter(|w| *w != edit.location.trim()) else { continue };
+            let Some(line) = crate::location::location_line(&words, &place, true) else { continue };
+            let Some(after) = with_location(&text, &line, true, &now) else { continue };
+            write(path, format!("{}/{}", cal.account, cal.id), links::event_uri(&event.uid), text, after, edit.location.clone())?;
         }
-        let Ok(text) = crate::files::read_to_string(&path) else { continue };
-        if crate::agenda::meeting_with_others(&text, &e.own) || crate::agenda::with_others(&text) {
-            continue;
-        }
-        let Some(edit) = crate::agenda::edit_of_text(&text, &e.zone) else { continue };
-        let Some(place) = edit.place.clone().filter(|p| crate::contacts::same_card(&p.contact, &object)) else { continue };
-        let Some(words) = renewed_words(&edit.location, &place, &card).filter(|w| *w != edit.location.trim()) else { continue };
-        let Some(line) = crate::location::location_line(&words, &place, true) else { continue };
-        let Some(after) = with_location(&text, &line, true, &now) else { continue };
-        write(path, format!("{}/{}", cal.account, cal.id), links::event_uri(&event.uid), text, after, edit.location.clone())?;
     }
     if doings.is_empty() {
         return Err("rules-refused-nothing-points");
     }
     Ok(doings)
+}
+
+/// Whether a file's text names the card `object` at all (its UID, as
+/// `urn:uuid:<UID>` or `sioul:contact/<UID>` write it): a file that does not
+/// is passed over before it is read as a task or an event (review 21, R21-5).
+fn names_card(text: &str, object: &str) -> bool {
+    let uid = links::id_of(object);
+    !uid.trim().is_empty() && text.contains(uid.trim())
+}
+
+/// The open tasks of `list` whose place points to the card `object`: each
+/// file, its text and the task. Listed through the store's reading
+/// (`Collection::items`, `files::read_to_string`), which a sealed profile
+/// answers, never `std::fs::read_dir` (review 21, R21-3).
+fn open_tasks_at(list: &crate::vdir::Collection, object: &str, zone: &jiff::tz::TimeZone) -> Vec<(PathBuf, String, crate::tasks::Task)> {
+    list.items()
+        .into_iter()
+        .filter_map(|path| {
+            let text = crate::files::read_to_string(&path).ok()?;
+            if !names_card(&text, object) {
+                return None;
+            }
+            let task = crate::tasks::task_of_text(&text, zone)?;
+            (task.status.is_open() && crate::contacts::same_card(&task.place.contact, object)).then_some((path, text, task))
+        })
+        .collect()
 }
 
 /// A place's words a rule renewed, put back while the file is as it left them.

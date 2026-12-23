@@ -334,6 +334,23 @@ pub struct Shown {
 }
 
 /// An address block on one line.
+/// The words Sioul writes for a place pointing to `card` (« @ », a pick on
+/// the map, a rule): for each of its addresses, its name and the address on
+/// one line, and the address alone; each as its mark (`words_mark`). What
+/// tells words Sioul wrote from the card apart from the person's own (review
+/// 21, R21-4).
+pub fn card_words_marks(card: &crate::contacts::Contact) -> Vec<String> {
+    let name = card.name.trim();
+    card.addresses
+        .iter()
+        .flat_map(|a| {
+            let line = joined(&a.value);
+            let named = (!name.is_empty()).then(|| words_mark(&format!("{name}, {line}")));
+            named.into_iter().chain(std::iter::once(words_mark(&line)))
+        })
+        .collect()
+}
+
 fn joined(address: &str) -> String {
     address.lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join(", ")
 }
