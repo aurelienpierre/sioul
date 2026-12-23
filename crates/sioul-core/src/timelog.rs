@@ -276,12 +276,15 @@ pub fn spent(sessions: &[Session], from: i64, to: i64) -> BTreeMap<String, u32> 
 /// any other, all of them. The window, the command
 /// line, MCP and the plan all count so, so that a daily task timed once is
 /// never laid shorter on the days after. A routine whose undone turn goes by
-/// itself (« ça saute », `Tight::Skips`) counts only from its own turn's day
-/// (`tasks::turn_day`, in `zone`), never minutes of a turn that lapsed
-/// silently, whose trace stays the one before (review 24 R24-10).
+/// itself (« ça saute », `Tight::Skips`) counts only from the day its own
+/// turn opens (its start, else its date asked, in `zone`), never minutes of
+/// a turn that lapsed silently, whose trace stays the one before (review 24
+/// R24-10). From its start, not its date asked (review 25 R25-13): « Sortir
+/// les bacs » opens the evening before the collection, and minutes timed then
+/// are its own.
 pub fn spent_now(sessions: &[Session], tasks: &[crate::tasks::Task], zone: &jiff::tz::TimeZone) -> BTreeMap<String, u32> {
     let day_start = |t: &crate::tasks::Task| -> Option<i64> {
-        (t.tight == crate::tasks::Tight::Skips).then(|| crate::tasks::turn_day(t)).flatten().and_then(|d| d.to_zoned(zone.clone()).ok()).map(|z| z.timestamp().as_second())
+        (t.tight == crate::tasks::Tight::Skips).then(|| t.start_date().or_else(|| t.due_date())).flatten().and_then(|d| d.to_zoned(zone.clone()).ok()).map(|z| z.timestamp().as_second())
     };
     let turn_of = |uid: &str| {
         let task = tasks.iter().find(|t| t.uid == uid).filter(|t| t.comes_back())?;
@@ -920,8 +923,12 @@ mod tests {
         // Monday's own turn (called that day) keeps its minutes, and one that waits keeps them across days.
         let monday = Task { start: "2026-12-14".into(), ..friday.clone() };
         assert_eq!(spent_now(&sessions, std::slice::from_ref(&monday), &zone).get("cook").copied(), Some(20));
-        let waits = Task { tight: Tight::Waits, ..friday };
+        let waits = Task { tight: Tight::Waits, ..friday.clone() };
         assert_eq!(spent_now(&sessions, &[waits], &zone).get("cook").copied(), Some(20), "a turn that waits goes on");
+        // Regression (review 25 R25-13): a turn that opens the evening before its date asked
+        // (« Sortir les bacs ») keeps what was timed that evening.
+        let bins = Task { start: "2026-12-14T19:00".into(), due: "2026-12-15T04:00".into(), ..friday };
+        assert_eq!(spent_now(&sessions, std::slice::from_ref(&bins), &zone).get("cook").copied(), Some(20), "worked the evening it opened");
     }
 
 }
