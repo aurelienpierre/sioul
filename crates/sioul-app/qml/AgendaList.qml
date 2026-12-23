@@ -357,7 +357,7 @@ Item {
                 objectName: "agendaListAreas"
                 sioul: list.sioul
                 theme: list.theme
-                shown: list.display.areas === null ? ({ work: true, admin: true, leisure: true }) : ({ work: list.display.areas.indexOf("work") >= 0, admin: list.display.areas.indexOf("admin") >= 0, leisure: list.display.areas.indexOf("leisure") >= 0 })
+                shown: list.display.areas === null ? ({ work: true, admin: true, household: true, leisure: true }) : ({ work: list.display.areas.indexOf("work") >= 0, admin: list.display.areas.indexOf("admin") >= 0, household: list.display.areas.indexOf("household") >= 0, leisure: list.display.areas.indexOf("leisure") >= 0 })
                 // The hours shape « Ce qui vient » alone: a full list never follows them.
                 extras: []
                 extraShown: ""

@@ -25,7 +25,7 @@ Flow {
     property bool stacked: false
     // The kinds offered, in their order: the three areas everywhere; a project's form
     // offers work, admin and personal (`projects::KINDS`, 12 December 2026).
-    property var kinds: ["work", "admin", "leisure"]
+    property var kinds: ["work", "admin", "household", "leisure"]
 
     // A switch turned: every area ticked now, as written in files.
     signal picked(string value)

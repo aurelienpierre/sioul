@@ -356,7 +356,7 @@ Item {
         function test_a_closed_card_shows_four_things_and_nothing_else() {
             // The fold's line (Fold.qml): the button's words, drawn as its arrow and its title.
             const fold = ["▸  devices-details", "▸", "devices-details"]
-            const boxes = ["area-admin", "area-leisure", "area-work"]
+            const boxes = ["area-admin", "area-household", "area-leisure", "area-work"]
             compare(words(card("desk")), ["A computer", "In use now.", "Work desk", "devices-this"].concat(fold, boxes).sort())
             compare(words(card("laptop")), ["A computer", "Counted as off, as you said, until it shares again. It does not share its doses.", "devices-for-all", "devices-plain-line:devices-col-opened|Fri 2 Oct 08:00", "laptop-host"].concat(fold, boxes).sort())
             compare(words(card("phone")), ["A phone", "Closed since Sat 10 Oct 21:40.", "The phone (Moss)", "devices-for-all", "devices-plain-line:devices-col-opened|Sat 10 Oct 21:00"].concat(fold, boxes).sort())
@@ -409,22 +409,22 @@ Item {
             again.active = false
         }
 
-        // What a device is for: three switches, written at once for any device;
-        // nothing ticked says that everything comes there.
-        function test_what_a_device_is_for_is_three_switches() {
+        // What a device is for: four switches (« Ménage » the third, journeys-chores M4), written
+        // at once for any device; nothing ticked says that everything comes there.
+        function test_what_a_device_is_for_is_four_switches() {
             const desk = boxes(card("desk"))
-            compare(desk.map(b => b.text), ["area-work", "area-admin", "area-leisure"])
-            compare(desk.map(b => b.checked), [true, false, false])
+            compare(desk.map(b => b.text), ["area-work", "area-admin", "area-household", "area-leisure"])
+            compare(desk.map(b => b.checked), [true, false, false, false])
             verify(!showing(named(card("desk"), "deviceForAll")), "something ticked: not everything")
             const phone = card("phone")
-            compare(boxes(phone).map(b => b.checked), [false, false, false])
+            compare(boxes(phone).map(b => b.checked), [false, false, false, false])
             verify(showing(named(phone, "deviceForAll")), "nothing ticked: everything comes here")
             compare(named(phone, "deviceForAll").text, "devices-for-all")
             // Another device's line, set from this one.
-            boxes(phone)[2].toggle()
-            boxes(phone)[2].toggled()
+            boxes(phone)[3].toggle()
+            boxes(phone)[3].toggled()
             compare(mock.asked, ["say phone area leisure"])
-            tryVerify(() => boxes(card("phone")).map(b => b.checked).join() === "false,false,true", 2000)
+            tryVerify(() => boxes(card("phone")).map(b => b.checked).join() === "false,false,false,true", 2000)
             verify(!showing(named(card("phone"), "deviceForAll")))
             boxes(card("phone"))[1].toggle()
             boxes(card("phone"))[1].toggled()
@@ -553,8 +553,8 @@ Item {
             field.textEdited()
             // Something else pressed meanwhile: the phone's Leisure, then this device's kind.
             const before = card("laptop")
-            boxes(card("phone"))[2].toggle()
-            boxes(card("phone"))[2].toggled()
+            boxes(card("phone"))[3].toggle()
+            boxes(card("phone"))[3].toggled()
             wait(50)
             // The devices are the same: each card kept, its own draft with it.
             verify(card("laptop") === before, "the card kept")

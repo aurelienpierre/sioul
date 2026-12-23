@@ -516,7 +516,7 @@ Item {
                     objectName: "taskAreas"
                     sioul: page.sioul
                     theme: page.theme
-                    shown: page.display.areas === null ? ({ work: true, admin: true, leisure: true }) : ({ work: page.display.areas.indexOf("work") >= 0, admin: page.display.areas.indexOf("admin") >= 0, leisure: page.display.areas.indexOf("leisure") >= 0 })
+                    shown: page.display.areas === null ? ({ work: true, admin: true, household: true, leisure: true }) : ({ work: page.display.areas.indexOf("work") >= 0, admin: page.display.areas.indexOf("admin") >= 0, household: page.display.areas.indexOf("household") >= 0, leisure: page.display.areas.indexOf("leisure") >= 0 })
                     hours: page.display.hours
                     onTicked: areas => page.choose({ areas: areas === "work+admin+leisure" ? null : areas.split("+").filter(a => a !== "") })
                     onHoursTicked: on => page.choose({ hours: on })

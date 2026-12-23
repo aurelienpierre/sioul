@@ -61,8 +61,7 @@ fn areas(display: &Display, said: Area) -> Option<Area> {
     let ticked = if display.hours {
         said
     } else {
-        // « Ménage » has no checkbox until M4: always shown (review 22 R22-20).
-        Area { household: true, ..Area::parse(&display.areas.as_ref()?.join("+")).unwrap_or_default() }
+        Area::parse(&display.areas.as_ref()?.join("+")).unwrap_or_default()
     };
     (ticked != Area::ALL).then_some(ticked)
 }

@@ -66,7 +66,6 @@ impl AreaFilter {
     /// weekend of leisure) never keeps them for good. Ticking what the hours
     /// say is as the hours say.
     pub fn tick(&mut self, areas: Area, said: Area, until: Option<i64>, now: i64) {
-        let areas = carried(areas, said);
         let until = until.map_or(now + LONGEST, |until| until.min(now + LONGEST));
         *self = if areas == said { AreaFilter::default() } else { AreaFilter { ticked: Some(areas.id()), under: said.id(), until: Some(until) } };
     }
@@ -75,7 +74,6 @@ impl AreaFilter {
     /// `areas` held until the person changes them, whatever the hour; ticking
     /// what the list shows by itself (`said`, every area) is the usual state.
     pub fn hold(&mut self, areas: Area, said: Area) {
-        let areas = carried(areas, said);
         *self = if areas == said { AreaFilter::default() } else { AreaFilter { ticked: Some(areas.id()), under: said.id(), until: None } };
     }
 
@@ -119,14 +117,6 @@ pub fn follows_hours(page_file: &std::path::Path, view: &str) -> bool {
     crate::viewdisplay::of(&page_file.with_file_name("view-display.toml"), view).hours
 }
 
-/// The person's ticks with « Ménage » as `said` has it: a filter's
-/// checkboxes are the three kinds until « Ménage » has its own (M4), so a
-/// tick never drops it, and ticking back what the hours say, or every area,
-/// is as the hours say again (review 22 R22-20).
-pub fn carried(areas: Area, said: Area) -> Area {
-    Area { household: said.household, ..areas }
-}
-
 /// An area as written in the filter's file: "work+admin"; "" for none.
 fn text(written: &str) -> Area {
     Area::parse(written).unwrap_or_default()
@@ -137,11 +127,10 @@ fn text(written: &str) -> Area {
 /// name for every area, wherever the filter stands (the Agenda's steps, Mail,
 /// Projects, Time, Settings ▸ Devices).
 pub fn label(tr: &Translator, shown: Area) -> String {
-    // Every kind the checkboxes offer (« Ménage » has none until M4).
-    if shown.work && shown.admin && shown.leisure {
+    if shown == Area::ALL {
         return tr.text("area-filter-all", None);
     }
-    let words: Vec<String> = [(shown.work, "area-filter-work"), (shown.admin, "area-filter-admin"), (shown.leisure, "area-filter-leisure")].iter().filter(|(on, _)| *on).map(|(_, id)| tr.text(id, None)).collect();
+    let words: Vec<String> = [(shown.work, "area-filter-work"), (shown.admin, "area-filter-admin"), (shown.household, "area-filter-household"), (shown.leisure, "area-filter-leisure")].iter().filter(|(on, _)| *on).map(|(_, id)| tr.text(id, None)).collect();
     if words.is_empty() { tr.text("area-filter-none", None) } else { words.join(" · ") }
 }
 
@@ -151,6 +140,8 @@ pub fn label(tr: &Translator, shown: Area) -> String {
 pub struct Shown {
     pub work: bool,
     pub admin: bool,
+    /// « Ménage », the fourth box (journeys-chores M4).
+    pub household: bool,
     pub leisure: bool,
     pub label: String,
     /// The person's ticks hold: "As the hours say" brings the hours' back.
@@ -174,7 +165,7 @@ impl Shown {
 pub fn shown(filter: &AreaFilter, said: Area, now: i64, tr: &Translator) -> Shown {
     let own = filter.own(said, now);
     let areas = own.unwrap_or(said);
-    Shown { work: areas.work, admin: areas.admin, leisure: areas.leisure, label: label(tr, areas), own: own.is_some(), device: String::new() }
+    Shown { work: areas.work, admin: areas.admin, household: areas.household, leisure: areas.leisure, label: label(tr, areas), own: own.is_some(), device: String::new() }
 }
 
 /// Areas inside a sentence: "work", "your admin and leisure"; "everything"
@@ -314,24 +305,24 @@ mod tests {
         assert_eq!(toml::from_str::<AreaFilter>("").unwrap(), AreaFilter::default());
     }
 
-    /// Review 22 R22-20: what the hours say holds « Ménage » (no hours of its
-    /// own yet), the checkboxes three kinds: ticking the hours' own set back is
-    /// as the hours say, ticking the three on a full list is its usual state,
-    /// and every kind the checkboxes offer reads « All areas ».
+    /// Journeys-chores M4 (after review 22 R22-20): the fourth box says « Ménage » itself:
+    /// ticking back what the hours say, « Ménage » included, is as the hours say; the four on a
+    /// full list is its usual state, « All areas »; three of them say their names.
     #[test]
-    fn a_tick_keeps_household_as_the_hours_say() {
+    fn the_fourth_box_says_household() {
         let said = Area { household: true, ..Area::WORK };
         let mut filter = AreaFilter::default();
-        filter.tick(Area::WORK, said, Some(1_800_000_000), 1_799_990_000);
+        filter.tick(said, said, Some(1_800_000_000), 1_799_990_000);
         assert_eq!(filter, AreaFilter::default(), "the hours' own set: as the hours say");
-        filter.tick(Area::MIXED, said, Some(1_800_000_000), 1_799_990_000);
-        assert_eq!(filter.shown(said, 1_799_990_001), Area { household: true, ..Area::MIXED }, "a tick never drops it");
-        let three = Area { household: false, ..Area::ALL };
-        filter.hold(three, Area::ALL);
-        assert_eq!(filter, AreaFilter::default(), "the three on a full list: every area");
+        filter.tick(Area::WORK, said, Some(1_800_000_000), 1_799_990_000);
+        assert_eq!(filter.shown(said, 1_799_990_001), Area::WORK, "« Ménage » unticked: held so");
+        filter.hold(Area::ALL, Area::ALL);
+        assert_eq!(filter, AreaFilter::default(), "the four on a full list: every area");
         let en = Translator::new("en");
-        assert_eq!(label(&en, three), label(&en, Area::ALL));
-        assert!(!shown(&filter, said, 0, &en).own);
+        assert_eq!(label(&en, Area::ALL), en.text("area-filter-all", None));
+        assert_eq!(label(&en, Area { household: false, ..Area::ALL }), "Work · Admin · Leisure");
+        let shown = shown(&filter, said, 0, &en);
+        assert!(shown.household && !shown.own);
     }
 
     /// Where this device is the reason, one sentence says so, for the status

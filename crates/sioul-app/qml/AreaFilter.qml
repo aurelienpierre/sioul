@@ -54,9 +54,9 @@ Item {
 
     // One box changed: the three as they now stand, said at once.
     function tick(which, on) {
-        const now = { work: !!filter.shown && filter.shown.work === true, admin: !!filter.shown && filter.shown.admin === true, leisure: !!filter.shown && filter.shown.leisure === true }
+        const now = { work: !!filter.shown && filter.shown.work === true, admin: !!filter.shown && filter.shown.admin === true, household: !!filter.shown && filter.shown.household === true, leisure: !!filter.shown && filter.shown.leisure === true }
         now[which] = on
-        filter.ticked(["work", "admin", "leisure"].filter(a => now[a]).join("+"))
+        filter.ticked(["work", "admin", "household", "leisure"].filter(a => now[a]).join("+"))
     }
 
     // Folded again (the window's pictures).
@@ -165,6 +165,19 @@ Item {
                     adminBox.checked = Qt.binding(() => !!filter.shown && filter.shown.admin === true)
                 }
             }
+            // « Ménage » (journeys-chores B2, M4): the fourth domain, before leisure.
+            CheckBox {
+                id: householdBox
+
+                objectName: "area:household"
+                Layout.fillWidth: true
+                text: filter.sioul.text("area-filter-household")
+                checked: !!filter.shown && filter.shown.household === true
+                onToggled: {
+                    filter.tick("household", householdBox.checked)
+                    householdBox.checked = Qt.binding(() => !!filter.shown && filter.shown.household === true)
+                }
+            }
             CheckBox {
                 id: leisureBox
 
@@ -182,7 +195,7 @@ Item {
             CheckBox {
                 id: everythingBox
 
-                readonly property bool all: !!filter.shown && filter.shown.work === true && filter.shown.admin === true && filter.shown.leisure === true
+                readonly property bool all: !!filter.shown && filter.shown.work === true && filter.shown.admin === true && filter.shown.household === true && filter.shown.leisure === true
 
                 objectName: "areaFilterEverything"
                 visible: filter.offersEverything && !!filter.shown

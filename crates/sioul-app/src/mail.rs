@@ -3665,7 +3665,7 @@ mod tests {
             asks: String::new(),
         };
         let marks = vec![Mark { account: "work".into(), letter: "N".into(), tint: 0, title: "noa@work.example.org".into() }, Mark { account: "home".into(), letter: "H".into(), tint: 1, title: "noa@home.example.org".into() }];
-        let (ask, shown) = (sioul_core::mailbox::Ask::default(), sioul_core::areafilter::Shown { work: true, admin: false, leisure: false, label: "Work".into(), own: false, device: String::new() });
+        let (ask, shown) = (sioul_core::mailbox::Ask::default(), sioul_core::areafilter::Shown { work: true, admin: false, household: false, leisure: false, label: "Work".into(), own: false, device: String::new() });
         let texts_of = |page: &Page| page_texts(page, &ask, &shown, &[], &[]);
         let page_of = |rows: Vec<Row>, more: bool| Page { rows, resting: Vec::new(), addresses: marks.clone(), earlier: true, more, indexing: false, closed: 0, blocked: 0, sentence: String::new(), chip: Chip::All, account: String::new(), windows: 1 };
         let rows: Vec<Row> = (0..PAGE * 2 + 10).map(|n| row(n, if n == 1 { &["work", "home"] } else { &["work"] })).collect();
@@ -4383,7 +4383,7 @@ mod tests {
             sioul_core::mailbox::page(&addresses, &world, ask, &none, tr(), now, &zone, sioul_core::mailbox::STEP_FILL)
         };
         use sioul_core::mailbox::{Ask, Chip};
-        let shown = sioul_core::areafilter::Shown { work: true, admin: true, leisure: true, label: String::new(), own: false, device: String::new() };
+        let shown = sioul_core::areafilter::Shown { work: true, admin: true, household: true, leisure: true, label: String::new(), own: false, device: String::new() };
         let page_texts = |page: &sioul_core::mailbox::Page| page_texts(page, &Ask::default(), &shown, &[], &[]);
         // The first index: the newest of each folder at once, then steps while the page shows.
         let at = std::time::Instant::now();
@@ -4516,7 +4516,7 @@ mod tests {
         let config = Config { accounts: vec![work, home], ..Config::default() };
         let page = Page { rows: Vec::new(), resting: Vec::new(), addresses: Vec::new(), earlier: true, more: false, indexing: false, closed: 0, blocked: 0, sentence: String::new(), chip: Chip::All, account: String::new(), windows: 1 };
         let ask = Ask { filter: Some(Filter { areas: sioul_core::areas::Area::WORK, off: vec!["home".into()] }), ..Ask::default() };
-        let shown = sioul_core::areafilter::Shown { work: true, admin: false, leisure: false, label: String::new(), own: false, device: String::new() };
+        let shown = sioul_core::areafilter::Shown { work: true, admin: false, household: false, leisure: false, label: String::new(), own: false, device: String::new() };
         let parts = hidden_parts(&config, &ask);
         assert_eq!(parts.iter().map(|p| p.act.as_str()).collect::<Vec<_>>(), ["on:home"], "leisure's resting mail never said: {parts:?}");
         assert!(parts[0].text.contains("noa@home.example.org"), "the address by its name: {}", parts[0].text);
