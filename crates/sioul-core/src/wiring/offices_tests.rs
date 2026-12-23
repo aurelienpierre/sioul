@@ -155,6 +155,8 @@ fn a_task_naming_a_public_service_gets_its_card_once_the_directory_answered() {
     assert_eq!(card.card, "org", "an organisation's card");
     let tied = crate::tasks::read(&errands.dir.join("t-hall.ics"), &errands, &jiff::tz::TimeZone::UTC).unwrap();
     assert!(tied.contacts.iter().any(|c| crate::contacts::names_card(&c.uri, &card.uid)), "{:?}", tied.contacts);
+    // Its place too (places §7, H.1 writes the place): the card's pointer beside the task's own words.
+    assert!(crate::contacts::names_card(&tied.place.contact, &card.uid) && tied.location.contains("Place de l'Exemple"), "{:?} {}", tied.place, tied.location);
     let line = crate::wiring::words::act_line(&second.done[0].act, &Default::default(), &tr);
     assert!(line.contains("State's directory") && !line.contains("rule-"), "{line}");
     // Once: the next pass writes nothing.
@@ -168,7 +170,8 @@ fn a_task_naming_a_public_service_gets_its_card_once_the_directory_answered() {
     let u = crate::wiring::dispatch::Undoing { place: &here.place, places: None, find_list: &find, all_lists: &all, now_ms: noon().timestamp().as_millisecond() };
     assert!(crate::wiring::dispatch::put_back(&second.done[1].act, &u).unwrap());
     assert!(crate::wiring::dispatch::put_back(&second.done[0].act, &u).unwrap());
-    assert!(crate::tasks::read(&errands.dir.join("t-hall.ics"), &errands, &jiff::tz::TimeZone::UTC).unwrap().contacts.is_empty());
+    let undone = crate::tasks::read(&errands.dir.join("t-hall.ics"), &errands, &jiff::tz::TimeZone::UTC).unwrap();
+    assert!(undone.contacts.is_empty() && undone.place.is_empty(), "the contact and the place taken off");
     assert!(!crate::contacts::all().iter().any(|c| crate::links::contact_uri(&c.uid) == card_uri), "the card taken out");
     let _ = std::fs::remove_dir_all(&dir);
 }

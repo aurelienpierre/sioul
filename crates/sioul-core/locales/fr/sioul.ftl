@@ -15719,3 +15719,4 @@ rule-act-hours-followed = { $wrote ->
         [no] { $Subject } suit déjà les horaires de son lieu.
        *[yes] { $Subject } : cochée « Seulement quand c’est ouvert », elle suit les horaires de son lieu.
     }
+rule-act-office-placed = { $Subject } : son lieu est maintenant la fiche de son service public, avec ses horaires.

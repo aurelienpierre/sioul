@@ -797,7 +797,7 @@ fn calendar(id: &str) -> Option<Collection> {
 }
 
 /// An event's file by its UID, and its calendar.
-fn event_here(uid: &str) -> Option<(Collection, std::path::PathBuf)> {
+pub(super) fn event_here(uid: &str) -> Option<(Collection, std::path::PathBuf)> {
     let calendars = crate::vdir::collections(Kind::Calendars);
     if let Some(found) = calendars.iter().find_map(|c| {
         let path = c.dir.join(format!("{uid}.ics"));

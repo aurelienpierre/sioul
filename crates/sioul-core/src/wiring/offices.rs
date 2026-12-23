@@ -185,13 +185,51 @@ pub fn run_office_card(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing
             made
         }
     };
-    doings.push(tie(e, c, &object, kind, &card, &one.name)?);
+    doings.push(tie(e, c, &object, kind, &card, &one.name, &crate::hourslookup::place_words(&one))?);
+    if kind == links::Kind::Event
+        && let Some(placed) = place_event(e, c, &object, &card, &crate::hourslookup::place_words(&one))?
+    {
+        doings.push(placed);
+    }
     Ok(doings)
+}
+
+/// The appointment's place set to the service's card (places §7, H.2 writes
+/// the place): its pointer beside its words (the card's when it has none);
+/// never a meeting with others, never over a place it points to already,
+/// never in an agenda that can only be read (the tie stands either way).
+fn place_event(e: &Engine, c: &Call, object: &str, card: &str, words: &str) -> Result<Option<Doing>, &'static str> {
+    let uid = links::id_of(object);
+    let Some((cal, path)) = super::kept::event_here(&uid) else { return Ok(None) };
+    if cal.read_only {
+        return Ok(None);
+    }
+    let text = crate::files::read_to_string(&path).map_err(|_| "rules-refused-no-event")?;
+    if crate::agenda::meeting_with_others(&text, &e.own) || crate::agenda::with_others(&text) {
+        return Ok(None);
+    }
+    let Some(mut edit) = crate::agenda::edit_of_text(&text, &e.zone) else { return Ok(None) };
+    if edit.place.as_ref().is_some_and(|p| !p.is_empty()) {
+        return Ok(None);
+    }
+    edit.place = Some(crate::location::Place { contact: card.to_string(), ..crate::location::Place::default() });
+    if edit.location.trim().is_empty() {
+        edit.location = words.to_string();
+    }
+    let after = crate::agenda::apply(&text, &edit, &e.zone).map_err(|_| "rules-refused-write")?;
+    if after == text {
+        return Ok(None);
+    }
+    if c.mode != Mode::Preview {
+        crate::vdir::write_item(&path, &after).map_err(|_| "rules-refused-write")?;
+    }
+    let act = Act { act: "office-placed".into(), result: object.to_string(), wrote: true, list: format!("{}/{}", cal.account, cal.id), digest: digest(after.as_bytes()), ..c.base.clone() };
+    Ok(Some(Doing { act, files: vec![FileChange { path, before: Some(text), after: Some(after) }], ..Doing::default() }))
 }
 
 /// The task or the appointment tied to the card: a task's contact, an
 /// appointment's tie in `links.toml`; found there already, nothing written.
-fn tie(e: &Engine, c: &Call, object: &str, kind: links::Kind, card: &str, name: &str) -> Result<Doing, &'static str> {
+fn tie(e: &Engine, c: &Call, object: &str, kind: links::Kind, card: &str, name: &str, words: &str) -> Result<Doing, &'static str> {
     if kind == links::Kind::Event {
         let there = c.work.tied(object, card, None);
         let ties = if there { Vec::new() } else { vec![Edge { from: object.to_string(), to: card.to_string(), how: TIED.into() }] };
@@ -210,6 +248,14 @@ fn tie(e: &Engine, c: &Call, object: &str, kind: links::Kind, card: &str, name: 
     }
     let mut edit = TaskEdit::of(&task);
     edit.contacts.push(ContactRef { name: name.trim().to_string(), uri: card.to_string() });
+    // Its place too, for anything but a call (places §7, H.1 writes the place): an outing goes
+    // there; never over a place it has. Its words kept, the card's when it has none.
+    if task.kind != "call" && task.place.is_empty() {
+        edit.place = Some(crate::location::Place { contact: card.to_string(), ..crate::location::Place::default() });
+        if edit.location.trim().is_empty() {
+            edit.location = words.to_string();
+        }
+    }
     let after = crate::tasks::apply(&text, &edit, &e.zone, &e.stamp(c.at)).map_err(|_| "rules-refused-write")?;
     if c.mode != Mode::Preview {
         crate::vdir::write_item(&path, &after).map_err(|_| "rules-refused-write")?;
@@ -234,6 +280,19 @@ pub fn back_office_card(act: &Act, u: &Undoing) -> Result<bool, String> {
         crate::vdir::remove_item(&path)?;
         return Ok(true);
     }
+    // The appointment's place the rule set: taken off while the file is as the rule left it.
+    if act.act == "office-placed" {
+        let Some((_, path)) = super::kept::event_here(&links::id_of(&object)) else { return Ok(true) };
+        let text = crate::files::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        if digest(text.as_bytes()) != act.digest {
+            return Ok(false);
+        }
+        let zone = crate::zone::current();
+        let Some(mut edit) = crate::agenda::edit_of_text(&text, &zone) else { return Ok(true) };
+        edit.place = Some(crate::location::Place::default());
+        crate::vdir::write_item(&path, &crate::agenda::apply(&text, &edit, &zone)?)?;
+        return Ok(true);
+    }
     if links::kind_of(&object) != links::Kind::Task {
         untie(u.place, |e| !(e.how == TIED && ((e.from == object && e.to == act.result) || (e.to == object && e.from == act.result))))?;
         return Ok(true);
@@ -249,6 +308,9 @@ pub fn back_office_card(act: &Act, u: &Undoing) -> Result<bool, String> {
     let task = crate::tasks::task_of_text(&text, &zone).ok_or("no task")?;
     let mut edit = TaskEdit::of(&task);
     edit.contacts.retain(|k| !crate::contacts::same_card(&k.uri, &act.result));
+    if crate::contacts::same_card(&task.place.contact, &act.result) {
+        edit.place = Some(crate::location::Place::default());
+    }
     let back = crate::tasks::apply(&text, &edit, &zone, &now)?;
     crate::vdir::write_item(&path, &back)?;
     Ok(true)

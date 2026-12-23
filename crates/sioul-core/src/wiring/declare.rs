@@ -1193,7 +1193,7 @@ const CONTACT: TypeDecl = TypeDecl {
             phase: PUBLIC_HOURS,
             run: Some(super::offices::run_office_card),
             back: Some(super::offices::back_office_card),
-            records: &["office-card", "office-tied"],
+            records: &["office-card", "office-tied", "office-placed"],
         },
     ],
 };

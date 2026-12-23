@@ -15250,3 +15250,4 @@ rule-act-hours-followed = { $wrote ->
         [no] { $Subject } already follows its place's hours.
        *[yes] { $Subject }: ticked « Only while it is open », it follows its place's hours.
     }
+rule-act-office-placed = { $Subject }: its place is now its public service's card, with that card's hours.
