@@ -94,6 +94,9 @@ Item {
             add.clicked()
             compare(mock.calls[0], { what: "take", id: "laundry" })
             verify(!add.visible, "its row reads « ajoutée »")
+            // Taken back by Undo: the tab made again offers it again (review 23 R23-12).
+            view.model = { today: [], resting: [], stopped: [], offered: root.offered, today_said: "" }
+            verify(find(find(view, "routineOffered_laundry"), "routineAdd").visible, "offered again")
             for (const item of all(view, i => i.visible && i.width > 0 && i.objectName !== ""))
                 verify(item.mapToItem(view, item.width, 0).x <= 412.5, item.objectName + " passes the right edge")
         }

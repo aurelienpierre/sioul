@@ -27,8 +27,11 @@ ColumnLayout {
     signal opened(string uid)
     // ▶: its steps and its checklist, played one at a time (RoutinePanel.qml's sequence).
     signal played(var routine)
-    // The routines taken here meanwhile, until the list says so: « ajoutée ».
+    // The routines taken here meanwhile, until the list says so: « ajoutée ». The tab made again
+    // forgets them: a routine taken leaves the offer by itself, one taken back by Undo (or whose
+    // take failed) is offered again (review 23 R23-12).
     property var added: ({})
+    onModelChanged: view.added = ({})
     property bool offeredOpen: false
     property bool stoppedOpen: false
     readonly property var today: view.model.today || []
