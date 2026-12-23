@@ -268,6 +268,9 @@ pub struct Shipped {
     /// A checklist heading of its own (`-list`), its items the person's.
     #[serde(default)]
     pub list: bool,
+    /// A form it opens rather than being taken alone (`bins::FORM`): "" none.
+    #[serde(default)]
+    pub form: String,
 }
 
 /// The routines Sioul offers, in their order (`data/routines.toml`).
@@ -294,6 +297,10 @@ pub fn taken(tasks: &[crate::tasks::Task]) -> std::collections::BTreeSet<String>
 /// file as (UID, text), the routine's first. Its words in `tr`'s language.
 pub fn take(preset: &Shipped, tr: &crate::i18n::Translator, uid: &mut dyn FnMut() -> String, south: bool, today: jiff::civil::Date, zone: &jiff::tz::TimeZone, now: &jiff::Zoned) -> Result<Vec<(String, String)>, String> {
     use crate::tasks::{Gap, Rhythm, TaskEdit, Tight};
+    // One taken through its form (the bins: the collection days first, `bins::make`).
+    if !preset.form.is_empty() {
+        return Err(tr.text("routine-needs-form", None));
+    }
     let word = |suffix: &str| tr.text(&format!("routine-preset-{}{suffix}", preset.id), None);
     let home = || Some(crate::location::Place { mine: vec!["home".into()], ..crate::location::Place::default() });
     let mut notes = Vec::new();
@@ -372,6 +379,9 @@ pub struct Offered {
     pub group: String,
     /// What it will do, before it is taken: « 10 ou 20 min · chaque jour · s'ajoute ».
     pub said: String,
+    /// The form « Ajouter » opens rather than taking it (`Shipped::form`): "" none.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub form: String,
 }
 
 /// The tab « Routines » as it reads now: today's open turns (the plan's
@@ -541,6 +551,7 @@ pub fn view(tasks: &[crate::tasks::Task], sessions: &[crate::timelog::Session], 
         }
         let lengths = if preset.long > 0 { say("routine-tab-lengths", &[("short", preset.minutes.to_string()), ("long", preset.long.to_string())]) } else { length(preset.minutes) };
         let rhythm = match (preset.rhythm.as_str(), preset.since_done, preset.winter) {
+            _ if preset.form == crate::bins::FORM => tr.text("routine-tab-collections", None),
             ("when-wanted", _, _) => tr.text("routine-tab-when-wanted", None),
             (unit, true, w) if w > 0 => say(&format!("routine-tab-since-{unit}-season"), &[("every", preset.every.max(1).to_string()), ("winter", w.to_string())]),
             (unit, true, _) => say(&format!("routine-tab-since-{unit}"), &[("every", preset.every.max(1).to_string())]),
@@ -550,7 +561,7 @@ pub fn view(tasks: &[crate::tasks::Task], sessions: &[crate::timelog::Session], 
         if matches!(preset.tight.as_str(), "skips" | "adds") {
             parts.push(tr.text(&format!("routine-tab-tight-{}", preset.tight), None));
         }
-        out.offered.push(Offered { id: preset.id.clone(), title, group: tr.text(&format!("routine-group-{}", preset.group), None), said: parts.join(" · ") });
+        out.offered.push(Offered { id: preset.id.clone(), title, group: tr.text(&format!("routine-group-{}", preset.group), None), said: parts.join(" · "), form: preset.form.clone() });
     }
     out
 }
@@ -649,6 +660,12 @@ mod tests {
                 }
             }
             let mut n = 0;
+            // One with a form is taken through it alone (the bins: `bins::make`).
+            if !preset.form.is_empty() {
+                assert_eq!(preset.form, crate::bins::FORM);
+                assert!(take(preset, &fr, &mut || { n += 1; format!("{}-{n}", preset.id) }, false, today, &zone, &now).is_err(), "{} through its form", preset.id);
+                continue;
+            }
             let files = take(preset, &fr, &mut || { n += 1; format!("{}-{n}", preset.id) }, false, today, &zone, &now).unwrap();
             assert_eq!(files.len(), 1 + preset.steps.len(), "{}", preset.id);
             let routine = task_of_text(&files[0].1, &zone).unwrap();
@@ -681,7 +698,13 @@ mod tests {
         assert_eq!((kombucha[0].every, kombucha[0].every_winter, kombucha[0].rhythm), (7, 14, Rhythm::SinceDone));
         let dishes = read("dishes");
         assert_eq!((dishes[0].repeat.as_str(), dishes[0].tight, dishes[0].area.as_str()), ("daily", Tight::Adds, "household"));
-        assert_eq!(read("bins")[0].tight, Tight::Skips);
+        let bins = all.iter().find(|p| p.id == "bins").unwrap();
+        assert_eq!((bins.form.as_str(), bins.rhythm.as_str(), bins.tight.as_str()), (crate::bins::FORM, "when-wanted", "skips"), "the bins go through « Collectes »");
+        for key in ["routine-preset-bins-out", "routine-preset-bins-back", "routine-tab-collections", "routine-needs-form"] {
+            for tr in [&en, &fr] {
+                assert_ne!(tr.text(key, None), key, "{key} has its words");
+            }
+        }
         // Review 23 R23-7: the design's accepted Q8 (chores-routines), these « sautent », « quand je veux » as they are.
         for id in ["cook", "shower", "shave", "makeup", "tomorrow-bag"] {
             let routine = &read(id)[0];
@@ -742,6 +765,9 @@ mod tests {
         assert_eq!((laundry.title.as_str(), laundry.group.as_str(), laundry.said.as_str()), ("Lessive", "Linge", "25 min · chaque semaine"));
         assert_eq!(v.offered.iter().find(|o| o.id == "kefir").unwrap().said, "5 ou 10 min · tous les 2 à 4 jours, selon la saison");
         assert!(v.offered.iter().all(|o| o.id != "dishes"));
+        let bins = v.offered.iter().find(|o| o.id == "bins").unwrap();
+        assert_eq!(bins.form, crate::bins::FORM, "its « Ajouter » opens « Collectes »");
+        assert!(bins.said.ends_with(" · avant et après chaque collecte · saute"), "{}", bins.said);
         // The head's search, domain, category and state (R5): what they leave out is gone.
         let narrowed = |json: &str| view(&tasks, &[], &fr, today, 30, &zone, &Narrow::of_json(json, crate::areas::Area::ALL), &of);
         let titles = |rows: &[Row]| rows.iter().map(|r| r.title.clone()).collect::<Vec<_>>();

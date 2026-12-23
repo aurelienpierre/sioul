@@ -14,6 +14,9 @@
 #   `area`: "household", "admin", "leisure" or "" (nothing said).
 # steps: [minutes, wait before the next step in minutes, longest wait or 0].
 # items: how many items its checklist holds; `list`: a heading of its own.
+# form: a form it opens rather than being taken alone: "collections" (the
+#   bins, `bins.rs`: the collection days make an agenda, two routines « quand
+#   je veux » and the two rules that call them for each collection day).
 
 [[routine]]
 id = "laundry"
@@ -136,8 +139,8 @@ area = "household"
 [[routine]]
 id = "bins"
 group = "house"
-rhythm = "weekly"
-every = 1
+rhythm = "when-wanted"
+form = "collections"
 tight = "skips"
 minutes = 5
 home = true

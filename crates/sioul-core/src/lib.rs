@@ -233,6 +233,7 @@ pub mod background;
 pub mod attention;
 pub mod behaviours;
 pub mod bank;
+pub mod bins;
 pub mod brands;
 pub mod barcodes;
 pub mod busy;
