@@ -1,0 +1,441 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! A task's or an event's place by pointer (docs/tasks.md, "Where"):
+//! one of the person's own places, an address of a contact card, or words
+//! alone. The words stay whole in `LOCATION`, so that every other program,
+//! a guest and an older Sioul read a real address; the pointer is beside
+//! them, read only by Sioul.
+//!
+//! - **A card's address**: `LOCATION;ALTREP="urn:uuid:<the card's UID>";X-SIOUL-ADR=<its label>:<name and address>`
+//!   (RFC 5545 §3.8.1.7: `ALTREP` names another representation of the
+//!   place, its example a room's vCard). The label finds the address again
+//!   after the card changed; Sioul reads the card's present name, address
+//!   and hours when the card is on the device, the words otherwise.
+//! - **One of the person's places on an event**: `LOCATION;ALTREP="sioul:person/me/place/<id>"`,
+//!   the address as the words. Another person's Sioul finds no such place
+//!   and reads the words.
+//! - **The person's places on a task**: a concept line each, `…/sioul/needs/place/home`,
+//!   `…/needs/place/work` (the home or work of whoever does it, so that a
+//!   shared task, two assignees and a shipped template all work), or
+//!   `…/needs/place/me/<id>` for a place of the person's own label. Several
+//!   are alternatives: the task can be done at any of them.
+//! - **A meeting with others**: its `LOCATION` is its guests'; the pointer
+//!   goes into the person's own store (`meeting_lines`) as an
+//!   `X-SIOUL-PLACE` line, never to the guests (`organizer::for_guests`).
+//!
+//! A task has either the person's places or one address, never both: two
+//! places in one errand are two steps (`Place::tidy` keeps the address).
+
+use crate::lines;
+use serde::{Deserialize, Serialize};
+
+/// The concept a task's own place is written under (RFC 9253, as
+/// `tasks::concept_line` writes it): `home`, `work`, or `me/<id>` after it.
+pub const PLACE_CONCEPT: &str = "tag:aurelienpierre.com,2026:sioul/needs/place/";
+
+/// The parameter of `LOCATION` that names the card's address by its label.
+pub const ADR: &str = "X-SIOUL-ADR";
+
+/// A meeting's pointer, in the person's own store (`meeting_lines`): its
+/// value the pointer, its `X-SIOUL-ADR` the address's label.
+pub const PLACE_LINE: &str = "X-SIOUL-PLACE";
+
+/// The pointer to one of the person's own places, before its id.
+pub const MINE: &str = "sioul:person/me/place/";
+
+/// The token of the person's own place by id, before the id (`me/<id>`).
+const BY_ID: &str = "me/";
+
+/// Where a task or an event is, beside its words (`LOCATION`'s text).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Place {
+    /// The person's own places, each "home", "work" (the home or the work
+    /// of whoever does it) or "me/<id>" (one place of the person's, by its
+    /// id in « Vos coordonnées »). Several on a task are alternatives; an
+    /// event has one, written as its pointer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mine: Vec<String>,
+    /// The card whose address it is: `sioul:contact/<UID>` or
+    /// `urn:uuid:<UID>` (written so); "" for none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub contact: String,
+    /// Which of the card's addresses, by its label ("home", "work", the
+    /// card's own word); "" when the card has one, or it is unsaid.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub address: String,
+}
+
+/// Whether a token names one of the person's own places: a label
+/// (lowercase letters, digits, hyphens: "home", "work") or `me/<id>`.
+pub fn is_mine(token: &str) -> bool {
+    match token.strip_prefix(BY_ID) {
+        Some(id) => !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'),
+        None => crate::tasks::is_kind_id(token),
+    }
+}
+
+/// The token of the person's own place `id` (`me/<id>`).
+pub fn mine_by_id(id: &str) -> String {
+    format!("{BY_ID}{}", id.trim())
+}
+
+/// The id a `me/<id>` token names; None for a label.
+pub fn id_of(token: &str) -> Option<&str> {
+    token.strip_prefix(BY_ID).filter(|id| !id.is_empty())
+}
+
+impl Place {
+    pub fn is_empty(&self) -> bool {
+        self.mine.is_empty() && self.contact.trim().is_empty()
+    }
+
+    /// Trimmed, each place of the person's once and only those that read,
+    /// an address's label only beside a card; an address and the person's
+    /// places together keep the address (never both: two steps).
+    pub fn tidy(&self) -> Place {
+        let contact = self.contact.trim().to_string();
+        if !contact.is_empty() {
+            return Place { mine: Vec::new(), address: one_line(self.address.trim()), contact };
+        }
+        let mut mine: Vec<String> = Vec::new();
+        for token in self.mine.iter().map(|t| t.trim().to_string()) {
+            if is_mine(&token) && !mine.contains(&token) {
+                mine.push(token);
+            }
+        }
+        Place { mine, contact: String::new(), address: String::new() }
+    }
+
+    /// What `LOCATION`'s `ALTREP` holds for it (`for_event`: the person's
+    /// place by id is written there too; a task writes its own places as
+    /// concepts): the card as `urn:uuid:<UID>`; "" for none.
+    pub fn pointer(&self, for_event: bool) -> String {
+        if !self.contact.trim().is_empty() {
+            return crate::contacts::altrep_of(&self.contact);
+        }
+        if for_event && let Some(id) = self.mine.iter().find_map(|t| id_of(t)) {
+            return format!("{MINE}{id}");
+        }
+        String::new()
+    }
+
+    /// The card's UID it points to, when it points to one.
+    pub fn card_key(&self) -> Option<String> {
+        crate::contacts::card_key(&self.contact)
+    }
+}
+
+fn one_line(text: &str) -> String {
+    text.chars().map(|c| if c.is_control() { ' ' } else { c }).collect()
+}
+
+/// A URI as a quoted parameter value: its quotes encoded (RFC 3986), so
+/// that it never ends the parameter.
+fn quoted_uri(uri: &str) -> String {
+    format!("\"{}\"", one_line(uri.trim()).replace('"', "%22"))
+}
+
+/// The `LOCATION` line of `text` with the place's pointer (`for_event`:
+/// the person's place by id too): `LOCATION;ALTREP="…";X-SIOUL-ADR=…:text`;
+/// the plain line without one; None when both are empty.
+pub fn location_line(text: &str, place: &Place, for_event: bool) -> Option<String> {
+    let text = text.trim();
+    let place = place.tidy();
+    let pointer = place.pointer(for_event);
+    if text.is_empty() && pointer.is_empty() {
+        return None;
+    }
+    let mut head = "LOCATION".to_string();
+    if !pointer.is_empty() {
+        head.push_str(&format!(";ALTREP={}", quoted_uri(&pointer)));
+        if !place.contact.is_empty() && !place.address.is_empty() {
+            head.push_str(&format!(";{ADR}={}", lines::param_value(&place.address)));
+        }
+    }
+    Some(format!("{head}:{}", lines::escape(text)))
+}
+
+/// A task's concept lines for its own places (`PLACE_CONCEPT`), in order.
+pub fn concept_lines(place: &Place) -> Vec<String> {
+    place.tidy().mine.iter().map(|token| crate::tasks::concept_line(&format!("{PLACE_CONCEPT}{token}"))).collect()
+}
+
+/// The place of the person's a concept names ("home", "me/<id>"); None
+/// for another concept.
+pub fn mine_of_concept(value: &str) -> Option<String> {
+    value.trim().strip_prefix(PLACE_CONCEPT).filter(|t| is_mine(t)).map(str::to_string)
+}
+
+/// The pointer a `LOCATION` line (or a meeting's `X-SIOUL-PLACE` line,
+/// its pointer then its value) holds: a card's, its address's label with
+/// it; the person's place by id; nothing for words alone.
+pub fn of_line(line: &str) -> Place {
+    let pointer = if lines::name(line) == PLACE_LINE { lines::value(line).trim().to_string() } else { lines::param(line, "ALTREP").unwrap_or_default().trim().to_string() };
+    of_pointer(&pointer, &lines::param(line, ADR).unwrap_or_default())
+}
+
+fn of_pointer(pointer: &str, address: &str) -> Place {
+    let pointer = pointer.replace("%22", "\"");
+    if let Some(id) = pointer.strip_prefix(MINE) {
+        let token = mine_by_id(id);
+        return if is_mine(&token) { Place { mine: vec![token], ..Place::default() } } else { Place::default() };
+    }
+    // Only a card's address is a pointer Sioul follows: another program's
+    // ALTREP (a web page, a room's own link) is no card, and stays its own.
+    if crate::contacts::card_key(&pointer).is_none() {
+        return Place::default();
+    }
+    Place { contact: pointer, address: address.trim().to_string(), mine: Vec::new() }
+}
+
+/// Whether a `LOCATION` line holds one of Sioul's pointers.
+pub fn has_pointer(line: &str) -> bool {
+    !of_line(line).is_empty()
+}
+
+/// A `LOCATION` line as a meeting's guests read it: its words, every other
+/// program's parameters kept, Sioul's pointer and label taken out (a card's
+/// UID is the person's filing, never the guests').
+pub fn plain(line: &str) -> String {
+    if !has_pointer(line) {
+        return line.to_string();
+    }
+    let value = lines::value(line);
+    // The head before the colon that starts the value; a line without one is left as it is.
+    let Some(at) = line.len().checked_sub(value.len() + 1).filter(|&at| line.as_bytes().get(at) == Some(&b':')) else { return line.to_string() };
+    let head = &line[..at];
+    let mut parts: Vec<&str> = Vec::new();
+    let mut quoted = false;
+    let mut start = 0;
+    for (i, c) in head.char_indices() {
+        match c {
+            '"' => quoted = !quoted,
+            ';' if !quoted => {
+                parts.push(&head[start..i]);
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    parts.push(&head[start..]);
+    let mut out = parts.first().copied().unwrap_or("LOCATION").to_string();
+    for part in parts.iter().skip(1) {
+        let name = part.split('=').next().unwrap_or_default().trim().to_ascii_uppercase();
+        if name != "ALTREP" && name != ADR {
+            out.push(';');
+            out.push_str(part);
+        }
+    }
+    format!("{out}:{value}")
+}
+
+/// A meeting's pointer as the person's own store keeps it
+/// (`X-SIOUL-PLACE;X-SIOUL-ADR=…:<pointer>`), from its `LOCATION` line;
+/// None when that line holds none.
+pub fn aside_line(location: &str) -> Option<String> {
+    let place = of_line(location);
+    if place.is_empty() {
+        return None;
+    }
+    place_line(&place)
+}
+
+/// The `X-SIOUL-PLACE` line for a place (an event's pointer); None for none.
+pub fn place_line(place: &Place) -> Option<String> {
+    let place = place.tidy();
+    let pointer = place.pointer(true);
+    if pointer.is_empty() {
+        return None;
+    }
+    let label = if place.contact.is_empty() || place.address.is_empty() { String::new() } else { format!(";{ADR}={}", lines::param_value(&place.address)) };
+    Some(format!("{PLACE_LINE}{label}:{}", one_line(&pointer)))
+}
+
+/// An event's place, from its main event (`master`, its own lines): the
+/// pointer on `LOCATION`, else a meeting's `X-SIOUL-PLACE` put back from
+/// the person's own store.
+pub fn of_event_lines(master: &[String]) -> Place {
+    let from_location = master.iter().find(|l| lines::name(l) == "LOCATION").map(|l| of_line(l)).unwrap_or_default();
+    if !from_location.is_empty() {
+        return from_location;
+    }
+    master.iter().find(|l| lines::name(l) == PLACE_LINE).map(|l| of_line(l)).unwrap_or_default()
+}
+
+/// What Sioul shows of a place, read through its pointer when what it
+/// names is on this device: the card's present name and the address of the
+/// label (the card's only one when unlabelled), or the person's place; the
+/// words written otherwise (a card deleted, another person's Sioul, a label
+/// gone).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct Shown {
+    /// The card's name, or the person's place's label ("home", their own word); "" for words alone.
+    pub name: String,
+    /// The address, on one line: the card's or the person's place's, else the words written.
+    pub address: String,
+    /// The card's UID when the pointer found it.
+    pub card: String,
+    /// The person's place found (its token), when the pointer named one.
+    pub mine: String,
+    /// The pointer found what it names on this device.
+    pub found: bool,
+}
+
+/// An address block on one line.
+fn joined(address: &str) -> String {
+    address.lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join(", ")
+}
+
+/// The place shown (`Shown`): through the pointer when what it names is on
+/// this device (`contacts`, the person's own profile `me`), else the words
+/// (`text`).
+pub fn shown(text: &str, place: &Place, contacts: &[crate::contacts::Contact], me: Option<&crate::persons::Person>) -> Shown {
+    let words = Shown { address: joined(text), ..Shown::default() };
+    let place = place.tidy();
+    if !place.contact.is_empty() {
+        let Some(card) = crate::contacts::card_named(contacts, &place.contact) else { return words };
+        let wanted = crate::persons::label_key(&place.address);
+        let address = if wanted.is_empty() {
+            (card.addresses.len() == 1).then(|| card.addresses[0].value.clone())
+        } else {
+            card.addresses.iter().find(|a| crate::persons::label_key(&a.label) == wanted).map(|a| a.value.clone())
+        };
+        return match address {
+            Some(address) => Shown { name: card.name.clone(), address: joined(&address), card: card.uid.clone(), mine: String::new(), found: true },
+            // The card is here, the address of that label no longer: its name, the words written.
+            None => Shown { name: card.name.clone(), card: card.uid.clone(), ..words },
+        };
+    }
+    let Some(me) = me else { return words };
+    for token in &place.mine {
+        let found = match id_of(token) {
+            Some(id) => me.places.get(id).filter(|p| !p.is_empty()),
+            None => me.place(token),
+        };
+        if let Some(found) = found {
+            let label = if found.label.trim().is_empty() { token.clone() } else { found.label.trim().to_string() };
+            return Shown { name: label, address: found.one_line(), card: String::new(), mine: token.clone(), found: true };
+        }
+    }
+    words
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::contacts::{Contact, Labeled};
+
+    fn card(uid: &str, name: &str, addresses: &[(&str, &str)]) -> Contact {
+        Contact { uid: uid.into(), name: name.into(), addresses: addresses.iter().map(|(label, value)| Labeled { label: label.to_string(), value: value.to_string() }).collect(), ..Contact::default() }
+    }
+
+    /// A card's address round trip: the words whole, the pointer and the
+    /// label beside them, read back the same; Sioul's own address of a card
+    /// written as the standard URN.
+    #[test]
+    fn a_card_s_address_is_written_with_its_pointer_and_read_back() {
+        let place = Place { contact: "sioul:contact/c-1".into(), address: "work".into(), mine: Vec::new() };
+        let line = location_line("Boulangerie des Tilleuls, 3 rue Haute, Lyon", &place, false).unwrap();
+        assert!(line.starts_with("LOCATION;ALTREP=\"urn:uuid:c-1\";X-SIOUL-ADR=work:"), "{line}");
+        assert!(line.ends_with(":Boulangerie des Tilleuls\\, 3 rue Haute\\, Lyon"), "{line}");
+        let read = of_line(&line);
+        assert_eq!(read.contact, "urn:uuid:c-1");
+        assert_eq!(read.address, "work");
+        assert_eq!(read.card_key(), place.card_key());
+        assert_eq!(lines::unescape(lines::value(&line)), "Boulangerie des Tilleuls, 3 rue Haute, Lyon");
+        // A label with a colon or a semicolon is quoted, never cut.
+        let odd = location_line("x", &Place { address: "atelier; 2e".into(), ..place.clone() }, false).unwrap();
+        assert_eq!(of_line(&odd).address, "atelier; 2e");
+    }
+
+    /// Words alone stay as today: the plain line, nothing read as a pointer;
+    /// another program's ALTREP (a web page) is no card and no pointer.
+    #[test]
+    fn words_alone_and_another_program_s_altrep_are_no_pointer() {
+        assert_eq!(location_line("Salle 2", &Place::default(), false).as_deref(), Some("LOCATION:Salle 2"));
+        assert_eq!(location_line("  ", &Place::default(), true), None);
+        let theirs = "LOCATION;ALTREP=\"https://example.org/room-2\":Salle 2";
+        assert!(of_line(theirs).is_empty());
+        assert_eq!(plain(theirs), theirs, "another program's line is left as it is");
+    }
+
+    /// The person's places: concepts on a task (a label, or a place by id),
+    /// the pointer by id on an event; a label is never written as ALTREP.
+    #[test]
+    fn the_person_s_places_are_concepts_on_a_task_and_a_pointer_on_an_event() {
+        let place = Place { mine: vec!["home".into(), "me/Ab3_x".into(), "home".into(), "no way/".into()], ..Place::default() };
+        let concepts = concept_lines(&place);
+        assert_eq!(concepts.len(), 2, "{concepts:?}");
+        assert!(concepts[0].ends_with("sioul/needs/place/home"), "{concepts:?}");
+        assert_eq!(concepts.iter().map(|c| mine_of_concept(lines::value(c))).collect::<Vec<_>>(), [Some("home".to_string()), Some("me/Ab3_x".to_string())]);
+        assert_eq!(location_line("Chez moi", &place, false).as_deref(), Some("LOCATION:Chez moi"), "a task's own places are concepts, not ALTREP");
+        let event = location_line("12 rue des Lilas", &place, true).unwrap();
+        assert_eq!(event, "LOCATION;ALTREP=\"sioul:person/me/place/Ab3_x\":12 rue des Lilas");
+        assert_eq!(of_line(&event).mine, ["me/Ab3_x"]);
+        assert_eq!(location_line("x", &Place { mine: vec!["home".into()], ..Place::default() }, true).as_deref(), Some("LOCATION:x"), "a label on an event is resolved by its writer first");
+    }
+
+    /// Never both: an address and the person's places keep the address.
+    #[test]
+    fn an_address_and_the_person_s_places_keep_the_address() {
+        let both = Place { mine: vec!["home".into()], contact: "urn:uuid:c-1".into(), address: String::new() };
+        assert_eq!(both.tidy(), Place { contact: "urn:uuid:c-1".into(), ..Place::default() });
+        assert!(concept_lines(&both).is_empty());
+    }
+
+    /// A meeting's guests read the words alone; the pointer goes to the
+    /// person's own store as an X-SIOUL-PLACE line, read back as the same place.
+    #[test]
+    fn a_meeting_s_pointer_goes_aside_and_its_guests_read_the_words() {
+        let line = "LOCATION;LANGUAGE=fr;ALTREP=\"urn:uuid:c-1\";X-SIOUL-ADR=home:12 rue des Lilas";
+        assert_eq!(plain(line), "LOCATION;LANGUAGE=fr:12 rue des Lilas");
+        let aside = aside_line(line).unwrap();
+        assert_eq!(aside, "X-SIOUL-PLACE;X-SIOUL-ADR=home:urn:uuid:c-1");
+        assert_eq!(of_line(&aside), of_line(line));
+        let master = vec!["UID:m-1".to_string(), "LOCATION:12 rue des Lilas".to_string(), aside.clone()];
+        assert_eq!(of_event_lines(&master).contact, "urn:uuid:c-1");
+        assert_eq!(aside_line("LOCATION:12 rue des Lilas"), None);
+    }
+
+    /// Through the pointer: the card's present name and address; the
+    /// address found by its label after the card changed; a pointer that
+    /// finds no card, or no address of its label, gives the words.
+    #[test]
+    fn the_pointer_reads_the_card_and_falls_back_on_the_words() {
+        let place = Place { contact: "urn:uuid:c-1".into(), address: "work".into(), mine: Vec::new() };
+        let before = [card("c-1", "Camille", &[("home", "12 rue des Lilas\n69000 Lyon"), ("work", "3 rue Haute\n69001 Lyon")])];
+        let shown_now = shown("Camille, 3 rue Haute", &place, &before, None);
+        assert_eq!((shown_now.name.as_str(), shown_now.address.as_str(), shown_now.found), ("Camille", "3 rue Haute, 69001 Lyon", true));
+        // The card renamed, its work address moved and put first: found by its label.
+        let after = [card("c-1", "Camille Renard", &[("work", "8 quai Neuf\n69002 Lyon"), ("home", "12 rue des Lilas\n69000 Lyon")])];
+        let moved = shown("Camille, 3 rue Haute", &place, &after, None);
+        assert_eq!((moved.name.as_str(), moved.address.as_str()), ("Camille Renard", "8 quai Neuf, 69002 Lyon"));
+        // No card: the words written, nothing said.
+        let gone = shown("Camille, 3 rue Haute", &place, &[], None);
+        assert_eq!((gone.name.as_str(), gone.address.as_str(), gone.found), ("", "Camille, 3 rue Haute", false));
+        // The label gone from the card: its name, the words.
+        let relabelled = [card("c-1", "Camille", &[("home", "12 rue des Lilas")])];
+        let lost = shown("Camille, 3 rue Haute", &place, &relabelled, None);
+        assert_eq!((lost.address.as_str(), lost.found), ("Camille, 3 rue Haute", false));
+        // Unlabelled: the card's one address.
+        let one = [card("c-1", "Boulangerie", &[("", "3 rue Haute")])];
+        assert_eq!(shown("x", &Place { address: String::new(), ..place.clone() }, &one, None).address, "3 rue Haute");
+    }
+
+    /// The person's place by id finds nothing in another profile: the words.
+    #[test]
+    fn the_person_s_place_by_id_finds_nothing_in_another_profile() {
+        let mut me = crate::persons::Person::default();
+        let home = crate::persons::Place { label: "home".into(), lines: vec!["12 rue des Lilas".into()], postcode: "69000".into(), city: "Lyon".into(), ..crate::persons::Place::default() };
+        me.places.insert("p1".into(), home);
+        let mine = Place { mine: vec![mine_by_id("p1")], ..Place::default() };
+        let here = shown("12 rue des Lilas", &mine, &[], Some(&me));
+        assert!(here.found && here.address.contains("12 rue des Lilas"), "{here:?}");
+        let by_label = shown("", &Place { mine: vec!["home".into()], ..Place::default() }, &[], Some(&me));
+        assert_eq!(by_label.name, "home");
+        let elsewhere = crate::persons::Person::default();
+        let there = shown("12 rue des Lilas, Lyon", &mine, &[], Some(&elsewhere));
+        assert_eq!((there.address.as_str(), there.found), ("12 rue des Lilas, Lyon", false));
+    }
+}

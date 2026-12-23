@@ -786,6 +786,10 @@ pub struct Task {
     pub title: String,
     pub notes: String,
     pub location: String,
+    /// Where it is done beside its words (`location`): the person's places
+    /// (concepts `…/needs/place/…`) or a card's address (`LOCATION`'s
+    /// `ALTREP` and `X-SIOUL-ADR`); empty for words alone.
+    pub place: crate::location::Place,
     pub status: Status,
     /// From when it can start, in your time zone: "2026-10-05", or "2026-10-05T09:00".
     pub start: String,
@@ -1358,7 +1362,13 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
             "UID" => task.uid = value.trim().to_string(),
             "SUMMARY" => task.title = lines::unescape(value.trim()),
             "DESCRIPTION" => task.notes = lines::unescape(value.trim()),
-            "LOCATION" => task.location = lines::unescape(value.trim()),
+            "LOCATION" => {
+                task.location = lines::unescape(value.trim());
+                let pointed = crate::location::of_line(line);
+                if !pointed.contact.is_empty() {
+                    (task.place.contact, task.place.address) = (pointed.contact, pointed.address);
+                }
+            }
             "STATUS" => {
                 task.status = Status::read(value);
                 has_status = true;
@@ -1383,6 +1393,11 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
                 }
                 if value.trim() == NON_NEGOTIABLE_CONCEPT {
                     task.non_negotiable = true;
+                }
+                if let Some(mine) = crate::location::mine_of_concept(value)
+                    && !task.place.mine.contains(&mine)
+                {
+                    task.place.mine.push(mine);
                 }
             }
             "RELATED-TO" => task.relations.push(relation_of(line)),
@@ -1589,6 +1604,14 @@ pub struct TaskEdit {
     /// Where it is done (LOCATION).
     #[serde(default)]
     pub location: String,
+    /// Where it is done, by pointer (places design §2.2): `mine`, the
+    /// person's places ("home", "work": whoever does it; "me/<id>": one of
+    /// the person's own, by id), alternatives; or `contact`, a card
+    /// (`sioul:contact/<UID>`), with `address`, its address's label. Never
+    /// both. Left out (None), kept as the task has it while `location`'s
+    /// words stay the same; new words without it drop the card's pointer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<crate::location::Place>,
     /// "needs-action", "in-process", "completed" or "cancelled" (STATUS).
     #[serde(default)]
     pub status: Status,
@@ -1796,6 +1819,8 @@ impl TaskEdit {
             title: task.title.clone(),
             notes: task.notes.clone(),
             location: task.location.clone(),
+            // Nothing: none to keep, so that a task without one reads back as written.
+            place: Some(task.place.clone()).filter(|p| !p.is_empty()),
             status: task.status,
             start: task.start.clone(),
             due: task.due.clone(),
@@ -1855,6 +1880,7 @@ impl TaskEdit {
             title: self.title.trim().to_string(),
             notes: self.notes.trim().to_string(),
             location: self.location.trim().to_string(),
+            place: self.place.as_ref().map(crate::location::Place::tidy).filter(|p| !p.is_empty()),
             start: self.start.trim().to_string(),
             due: self.due.trim().to_string(),
             at: self.at.trim().to_string(),
@@ -2360,6 +2386,8 @@ struct Changed {
     title: bool,
     notes: bool,
     location: bool,
+    /// The person's places (concept lines, `location::PLACE_CONCEPT`).
+    mine: bool,
     status: bool,
     start: bool,
     due: bool,
@@ -2390,7 +2418,9 @@ impl Changed {
         Changed {
             title: old.title != new.title,
             notes: old.notes != new.notes,
-            location: old.location != new.location,
+            // Its words or the card they point to.
+            location: old.location != new.location || card_of(old) != card_of(new),
+            mine: mine_of(old) != mine_of(new),
             status: old.status != new.status,
             start: old.start != new.start,
             due: old.due != new.due,
@@ -2419,7 +2449,7 @@ impl Changed {
         }
     }
 
-    const ALL: Changed = Changed { title: true, notes: true, location: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, non_negotiable: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, meaning: true, estimate_long: true, supplies: true, errand: true, also_remind: true };
+    const ALL: Changed = Changed { title: true, notes: true, location: true, mine: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, non_negotiable: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, meaning: true, estimate_long: true, supplies: true, errand: true, also_remind: true };
 
     /// Whether a line of this name is written again.
     fn rewrites(&self, name: &str) -> bool {
@@ -2453,6 +2483,16 @@ impl Changed {
     }
 }
 
+/// The card a form's place points to, with its address's label ("" none).
+fn card_of(edit: &TaskEdit) -> (String, String) {
+    edit.place.as_ref().map(|p| (p.contact.clone(), p.address.clone())).unwrap_or_default()
+}
+
+/// The person's places a form's place names (concept lines).
+fn mine_of(edit: &TaskEdit) -> Vec<String> {
+    edit.place.as_ref().map(|p| p.mine.clone()).unwrap_or_default()
+}
+
 /// The lines of the fields that changed, as the form has them.
 fn field_lines(edit: &TaskEdit, changed: Changed, zone: &TimeZone, now: &Zoned) -> Result<Vec<String>, String> {
     let mut out = Vec::new();
@@ -2462,8 +2502,13 @@ fn field_lines(edit: &TaskEdit, changed: Changed, zone: &TimeZone, now: &Zoned) 
     if changed.notes && !edit.notes.is_empty() {
         out.push(format!("DESCRIPTION:{}", lines::escape(&edit.notes)));
     }
-    if changed.location && !edit.location.is_empty() {
-        out.push(format!("LOCATION:{}", lines::escape(&edit.location)));
+    if changed.location
+        && let Some(line) = crate::location::location_line(&edit.location, &edit.place.clone().unwrap_or_default(), false)
+    {
+        out.push(line);
+    }
+    if changed.mine {
+        out.extend(crate::location::concept_lines(&edit.place.clone().unwrap_or_default()));
     }
     if changed.status {
         out.extend(status_lines(edit.status, now));
@@ -2649,6 +2694,11 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
     if edit.errand.is_none() {
         edit.errand = old.errand.clone();
     }
+    // Its place left out of the edit: as the file has it, but for a card's
+    // pointer when the words changed (they name another place now).
+    if edit.place.is_none() {
+        edit.place = old.place.clone().map(|p| if edit.location == old.location { p } else { crate::location::Place { contact: String::new(), address: String::new(), ..p } }).filter(|p| !p.is_empty());
+    }
     // Its own reminders left out of the edit stay as the file has them.
     if edit.also_remind.is_none() {
         edit.also_remind = old.also_remind.clone();
@@ -2711,7 +2761,10 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
             // Only Sioul's own concepts, the kind, the office hours and the mark "not negotiable", are written again; others stay.
             "CONCEPT" => {
                 let value = lines::value(line);
-                !((changed.kind && kind_of_concept(value).is_some()) || (changed.office && value.trim() == OFFICE_CONCEPT) || (changed.non_negotiable && value.trim() == NON_NEGOTIABLE_CONCEPT))
+                !((changed.kind && kind_of_concept(value).is_some())
+                    || (changed.office && value.trim() == OFFICE_CONCEPT)
+                    || (changed.non_negotiable && value.trim() == NON_NEGOTIABLE_CONCEPT)
+                    || (changed.mine && crate::location::mine_of_concept(value).is_some()))
             }
             // A further reminder this Sioul does not understand (a newer one's) stays as it is.
             crate::ownremind::ALSO_REMIND => !changed.also_remind || !crate::ownremind::understood(line),

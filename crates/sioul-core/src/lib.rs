@@ -315,6 +315,8 @@ pub mod invoice;
 pub mod languages;
 pub mod looks;
 pub mod lines;
+// A task's or an event's place by pointer: a card's address, one of your places (docs/tasks.md, "Where").
+pub mod location;
 pub mod letter;
 pub mod letters;
 // What links reach and the tie index, kept and updated from what changed (docs/database.md, "The local index").
