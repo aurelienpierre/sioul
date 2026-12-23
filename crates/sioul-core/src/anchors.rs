@@ -511,7 +511,7 @@ fn series_step(text: &str, anchor: &Anchor, appointment: &Followed, zone: &TimeZ
     // person's own act here (`forced`: a gesture, whatever this device's clock says).
     let held = own_lines(text).iter().find(|l| crate::lines::name(l) == SERIES_STAMP).map(|l| crate::lines::value(l).trim().to_string()).unwrap_or_default();
     let (held_stamp, seen) = held_copies(&held);
-    let digest = crate::notices::digest(&appointment.text);
+    let digest = crate::notices::digest(&agenda::series_meaning(&appointment.text));
     let older_seen = seen.iter().position(|d| *d == digest).is_some_and(|at| at + 1 < seen.len());
     let older_stamp = !held_stamp.is_empty() && !appointment.stamp.is_empty() && held_stamp > appointment.stamp.as_str() && !seen.contains(&digest.as_str());
     if !forced && (older_seen || older_stamp) {
@@ -547,7 +547,12 @@ fn held_copies(value: &str) -> (&str, Vec<&str>) {
 /// digests held before with this copy's last (at most `COPIES_KEPT`).
 fn copies_after(text: &str, appointment: &Followed) -> String {
     let held = own_lines(text).iter().find(|l| crate::lines::name(l) == SERIES_STAMP).map(|l| crate::lines::value(l).trim().to_string()).unwrap_or_default();
-    let digest = crate::notices::digest(&appointment.text);
+    let digest = crate::notices::digest(&agenda::series_meaning(&appointment.text));
+    // The same copy as the last one set from, written again by a server (a new DTSTAMP): the line
+    // as it is, so that nothing is written for it (review 23 R23-4).
+    if held_copies(&held).1.last() == Some(&digest.as_str()) {
+        return held;
+    }
     let mut seen: Vec<String> = held_copies(&held).1.into_iter().filter(|d| *d != digest).map(str::to_string).collect();
     seen.push(digest);
     let skip = seen.len().saturating_sub(COPIES_KEPT);
@@ -696,11 +701,13 @@ fn series_refusal(text: &str, appointment: &Followed, set: &Anchor, zone: &TimeZ
 
 /// The series' rules (`RRULE`) for a journey of it whose first time starts at
 /// `first` (review 22 R22-4): each moved by the journey's distance on the
-/// clock in `zone`, whole days apart from the time of day
+/// clock the series expands on (`agenda::series_zone`; review 23 R23-3), whole days apart from the time of day
 /// (`agenda::rule_shifted`). None when one cannot be moved so.
 fn shifted_rules(appointment: &Followed, first: i64, zone: &TimeZone) -> Option<Vec<String>> {
     let measured = appointment.measured(zone);
-    let local = |at: i64| jiff::Timestamp::from_second(at).ok().map(|t| t.to_zoned(zone.clone()).datetime());
+    // On the clock the series expands on, never the device's (review 23 R23-3).
+    let clock = agenda::series_zone(&appointment.text, zone);
+    let local = |at: i64| jiff::Timestamp::from_second(at).ok().map(|t| t.to_zoned(clock.clone()).datetime());
     let (from, to) = (local(measured.start)?, local(first)?);
     let days = i64::from(from.date().until(to.date()).ok()?.get_days());
     let seconds = i64::from(to.time().hour()) * 3600 + i64::from(to.time().minute()) * 60 + i64::from(to.time().second()) - (i64::from(from.time().hour()) * 3600 + i64::from(from.time().minute()) * 60 + i64::from(from.time().second()));
@@ -708,7 +715,7 @@ fn shifted_rules(appointment: &Followed, first: i64, zone: &TimeZone) -> Option<
         .iter()
         .map(|line| {
             let head = line.split_once(':').map_or(line.as_str(), |(h, _)| h);
-            agenda::rule_shifted(crate::lines::value(line), days, seconds, zone).map(|rule| format!("{head}:{rule}"))
+            agenda::rule_shifted(crate::lines::value(line), days, seconds, &clock).map(|rule| format!("{head}:{rule}"))
         })
         .collect()
 }
@@ -1717,6 +1724,52 @@ mod tests {
         let edit = agenda::EventEdit { title: "Home".into(), start: "2026-11-07T00:05".into(), end: "2026-11-07T00:35".into(), ..agenda::EventEdit::default() };
         let home = new_leg(&edit, &concert, &[], Side::After, false, &paris).unwrap();
         assert_eq!(journey_times(&home, "2026-11-13T12:00", "2026-11-15T00:00"), [(t("2026-11-14T00:05"), t("2026-11-14T00:35"))], "on Saturdays: {home}");
+
+        // Review 23 R23-5: UNTIL keeps its form, floating or a day.
+        assert_eq!(agenda::rule_shifted("FREQ=DAILY;UNTIL=20270630T160000", 0, 3600, &paris).as_deref(), Some("FREQ=DAILY;UNTIL=20270630T170000"));
+        assert_eq!(agenda::rule_shifted("FREQ=DAILY;UNTIL=20270630", 1, -3600, &paris).as_deref(), Some("FREQ=DAILY;UNTIL=20270701"));
+    }
+
+    /// Review 23 R23-4: the copies' digests are taken over what a journey is derived from, so that
+    /// a server writing the same series again (its own PRODID, another order, a new DTSTAMP, an
+    /// X-line, refolded) costs no write of the journey; a time moved changes it.
+    #[test]
+    fn a_series_written_again_the_same_is_the_same_copy() {
+        let first = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//One//EN\r\nBEGIN:VEVENT\r\nUID:yoga\r\nDTSTAMP:20261020T100000Z\r\nDTSTART;TZID=Europe/Paris:20261104T180000\r\nDTEND;TZID=Europe/Paris:20261104T190000\r\nRRULE:FREQ=WEEKLY;BYDAY=WE\r\nSUMMARY:yoga\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        let again = "BEGIN:VCALENDAR\r\nPRODID:-//Other server//EN\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nSUMMARY:yoga\r\nRRULE:BYDAY=WE;FREQ=WEEKLY\r\nDTEND;TZID=\"Europe/Paris\":20261104T190000\r\nDTSTART;TZID=Europe/Paris:20261104T180000\r\nX-SERVER-ETAG:42\r\nDTSTAMP:20261223T080000Z\r\nUID:yoga\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        assert_eq!(agenda::series_meaning(first), agenda::series_meaning(again));
+        let moved = first.replace("T180000", "T183000");
+        assert_ne!(agenda::series_meaning(first), agenda::series_meaning(&moved), "a time moved is another copy");
+        let paris = paris();
+        let (one, two) = (Followed::of(first, Path::new("/c/yoga.ics"), &paris).unwrap(), Followed::of(again, Path::new("/c/yoga.ics"), &paris).unwrap());
+        let line = copies_after("", &one);
+        let held = format!("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\n{SERIES_STAMP}:{line}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
+        assert_eq!((copies_after(&held, &one), copies_after(&held, &two)), (line.clone(), line), "the same copy, its stamp new: the line as it was");
+    }
+
+    /// Review 23 R23-3: a journey's rule is moved on the clock its series expands on, never the
+    /// device's. A series in UTC on Saturdays at 23:30 (Sunday 00:30 in Paris): a journey 40
+    /// minutes before stays on Saturdays. A series in New York on Fridays at 17:00, a journey
+    /// after it at 00:10 in Paris: on Fridays in New York, Saturdays in Paris.
+    #[test]
+    fn a_journey_series_rule_moves_on_its_series_clock() {
+        let paris = paris();
+        let utc = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:call\r\nDTSTAMP:20261020T100000Z\r\nLAST-MODIFIED:20261020T100000Z\r\nDTSTART:20270109T233000Z\r\nDTEND:20270110T003000Z\r\nRRULE:FREQ=WEEKLY;BYDAY=SA\r\nSUMMARY:call\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        assert_eq!(agenda::series_zone(utc, &paris), TimeZone::UTC);
+        let call = Followed::of(utc, Path::new("/c/call.ics"), &paris).unwrap();
+        let edit = agenda::EventEdit { title: "Bus".into(), start: "2027-01-09T23:20".into(), end: "2027-01-09T23:50".into(), ..agenda::EventEdit::default() };
+        let bus = new_leg(&edit, &call, &[], Side::Before, false, &paris).unwrap();
+        assert!(bus.contains("BYDAY=SA"), "{bus}");
+        assert_eq!(journey_times(&bus, "2027-01-16T12:00", "2027-01-17T12:00"), [(t("2027-01-16T23:20"), t("2027-01-16T23:50"))], "on Saturdays: {bus}");
+        let york = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:invite\r\nDTSTAMP:20261020T100000Z\r\nLAST-MODIFIED:20261020T100000Z\r\nDTSTART;TZID=America/New_York:20270108T170000\r\nDTEND;TZID=America/New_York:20270108T180000\r\nRRULE:FREQ=WEEKLY;BYDAY=FR\r\nSUMMARY:invite\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        let invite = Followed::of(york, Path::new("/c/invite.ics"), &paris).unwrap();
+        let edit = agenda::EventEdit { title: "Walk".into(), start: "2027-01-09T00:10".into(), end: "2027-01-09T00:40".into(), ..agenda::EventEdit::default() };
+        let walk = new_leg(&edit, &invite, &[], Side::After, false, &paris).unwrap();
+        assert!(walk.contains("BYDAY=FR"), "{walk}");
+        assert_eq!(journey_times(&walk, "2027-01-15T12:00", "2027-01-16T12:00"), [(t("2027-01-16T00:10"), t("2027-01-16T00:40"))], "Saturdays in Paris: {walk}");
+        // The same bytes whatever the device's zone.
+        let elsewhere = TimeZone::get("Asia/Tokyo").unwrap();
+        assert_eq!(agenda::series_zone(york, &elsewhere), TimeZone::get("America/New_York").unwrap());
     }
 
     /// Journeys J4: a journey of an appointment of a whole day keeps its own hours and follows

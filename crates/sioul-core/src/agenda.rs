@@ -3669,6 +3669,24 @@ pub fn master_lines(text: &str, names: &[&str]) -> Vec<String> {
 /// position across days, an hour, a minute or a second when the time of day
 /// changes.
 pub fn rule_shifted(rule: &str, days: i64, seconds: i64, zone: &TimeZone) -> Option<String> {
+    rule_shifted_in(rule, days, seconds, zone)
+}
+
+/// The clock a series' rule expands on (review 23 R23-3): its main DTSTART's
+/// TZID; UTC for a time in UTC; `zone` (the device's) for a floating time or
+/// a day. A journey's rule is moved on this clock, so that the bytes derived
+/// never depend on the zone of the device that runs the pass.
+pub fn series_zone(text: &str, zone: &TimeZone) -> TimeZone {
+    let source = lines::unfold(text);
+    let Some(master) = master_range(&source) else { return zone.clone() };
+    let Some(start) = own_lines(&source[master]).find(|l| lines::name(l) == "DTSTART") else { return zone.clone() };
+    if lines::value(start).trim().ends_with(['Z', 'z']) { TimeZone::UTC } else { zone_named(start, zone) }
+}
+
+/// `rule_shifted` on the clock `zone`, its UNTIL written in the form it was
+/// (review 23 R23-5, RFC 5545 §3.3.10): in UTC, floating (on `zone`'s clock),
+/// or a day, moved by the whole days.
+fn rule_shifted_in(rule: &str, days: i64, seconds: i64, zone: &TimeZone) -> Option<String> {
     let weekly = rule.to_ascii_uppercase().split(';').any(|p| p.trim() == "FREQ=WEEKLY");
     const WEEK: [&str; 7] = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
     let total = days * 86_400 + seconds;
@@ -3684,9 +3702,16 @@ pub fn rule_shifted(rule: &str, days: i64, seconds: i64, zone: &TimeZone) -> Opt
             "BYDAY" | "BYMONTHDAY" | "BYYEARDAY" | "BYWEEKNO" | "BYMONTH" | "BYSETPOS" if days != 0 => return None,
             "BYHOUR" | "BYMINUTE" | "BYSECOND" if seconds != 0 => return None,
             "UNTIL" if total != 0 => {
-                let until = moment_in("", value, zone)?.with_time_zone(zone.clone());
-                let shifted = until.datetime().checked_add(jiff::SignedDuration::from_secs(total)).ok()?.to_zoned(zone.clone()).ok()?;
-                format!("{key}={}", shifted.timestamp().strftime("%Y%m%dT%H%M%SZ"))
+                let value = value.trim();
+                if value.len() == 8 {
+                    // A day: moved by the whole days alone.
+                    let day = Date::strptime("%Y%m%d", value).ok()?.checked_add(jiff::Span::new().try_days(days).ok()?).ok()?;
+                    format!("{key}={}", day.strftime("%Y%m%d"))
+                } else {
+                    let until = moment_in("", value, zone)?.with_time_zone(zone.clone());
+                    let shifted = until.datetime().checked_add(jiff::SignedDuration::from_secs(total)).ok()?.to_zoned(zone.clone()).ok()?;
+                    if value.ends_with(['Z', 'z']) { format!("{key}={}", shifted.timestamp().strftime("%Y%m%dT%H%M%SZ")) } else { format!("{key}={}", shifted.datetime().strftime("%Y%m%dT%H%M%S")) }
+                }
             }
             _ => part.to_string(),
         };
@@ -3779,6 +3804,33 @@ pub fn master_retimed_like(text: &str, start: i64, end: i64, stamp: &str, like: 
     let block = retimed_stamped(&source[master.clone()], like, from, to, None, &[], zone, Some(stamp));
     source.splice(master, block);
     Some(lines::fold(&source))
+}
+
+/// What a journey of a series is derived from (review 23 R23-4), each line
+/// written as the same text whatever form a server gave it (name, sorted
+/// parameters and sorted value parts, without case or quotes): the main
+/// VEVENT's DTSTART, DTEND, DURATION, RRULE, EXDATE, RDATE, STATUS and
+/// SEQUENCE; each changed time's RECURRENCE-ID, DTSTART, DTEND and STATUS.
+/// DTSTAMP, PRODID, folding and the order of lines and events left aside.
+pub fn series_meaning(text: &str) -> String {
+    let source = lines::unfold(text);
+    let said = |line: &str| {
+        let mut params: Vec<String> = lines::params(line).into_iter().map(|(k, v)| format!("{}={}", k.to_ascii_uppercase(), v.trim_matches('"').to_ascii_uppercase())).collect();
+        params.sort();
+        let mut parts: Vec<String> = lines::value(line).split(';').map(|p| p.trim().to_ascii_uppercase()).filter(|p| !p.is_empty()).collect();
+        parts.sort();
+        format!("{};{}:{}", lines::name(line).to_ascii_uppercase(), params.join(";"), parts.join(";"))
+    };
+    let master = master_range(&source);
+    let mut blocks: Vec<String> = Vec::new();
+    for range in event_ranges(&source) {
+        let wanted: &[&str] = if Some(&range) == master.as_ref() { &["DTSTART", "DTEND", "DURATION", "RRULE", "EXDATE", "RDATE", "STATUS", "SEQUENCE"] } else { &["RECURRENCE-ID", "DTSTART", "DTEND", "STATUS"] };
+        let mut said_lines: Vec<String> = own_lines(&source[range]).filter(|l| wanted.contains(&lines::name(l).to_ascii_uppercase().as_str())).map(|l| said(l)).collect();
+        said_lines.sort();
+        blocks.push(said_lines.join("\n"));
+    }
+    blocks.sort();
+    blocks.join("\n--\n")
 }
 
 /// Whether two DTSTART lines write their times alike: the same TZID, or both
