@@ -928,6 +928,9 @@ CardFrame {
                 required property var modelData
                 required property int index
                 readonly property bool fresh: line.index >= lines.kept.length
+                // Written once: the line made again by the write loses the caret, and
+                // that loss finishes its editing a second time.
+                property bool sent: false
 
                 objectName: "thingLine-" + (editor.spot ? editor.spot.field : "") + "-" + line.index
                 Layout.fillWidth: true
@@ -942,8 +945,9 @@ CardFrame {
                 }
                 onEditingFinished: {
                     if (line.fresh) {
-                        if (line.text.trim() === "")
+                        if (line.sent || line.text.trim() === "")
                             return
+                        line.sent = true
                         const pending = Object.assign({}, card.pendingLines)
                         pending[editor.spot.field] = Math.max(0, (pending[editor.spot.field] || 0) - 1)
                         card.pendingLines = pending
