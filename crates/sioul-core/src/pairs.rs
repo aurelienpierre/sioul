@@ -3576,7 +3576,7 @@ mod tests {
         }
         let organised_by_me = text.replace("BEGIN:VTODO\r\n", "BEGIN:VTODO\r\nORGANIZER:mailto:Me@example.org\r\n");
         std::fs::write(&path, &organised_by_me).unwrap();
-        assert_eq!(kept_off_lists(std::slice::from_ref(&task), &[("local/zz".into(), 2)], &now, &["me@example.org".into()], &mine).unwrap().written.len(), 1, "organised by the person: hers");
+        assert_eq!(kept_off_lists(std::slice::from_ref(&task), &[("local/zz".into(), 2)], &now, &["me@example.org".into()], &mine).unwrap().written.len(), 1, "organised by the person: swept");
         std::fs::write(&path, &text).unwrap();
         assert!(kept_off_lists(std::slice::from_ref(&task), &[("local/zz".into(), 2)], &now, &[], &|_: &str| false).unwrap().is_empty(), "ties that resolve nowhere here: someone else's");
         let noted = dir.join("swept.txt");
