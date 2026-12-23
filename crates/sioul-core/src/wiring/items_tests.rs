@@ -417,7 +417,7 @@ fn a_dry_slot_going_and_a_card_followed_are_events_of_their_own() {
         item.memo.insert(crate::wiring::objects::FOLLOWS, follows.to_string());
         item
     };
-    let events = |now: &Item, before: &Item| task_happened(now, Some(&Mark::of(before, false)), &moment).iter().map(|h| (h.event, h.object.clone())).collect::<Vec<_>>();
+    let events = |now: &Item, before: &Item| crate::wiring::objects::task_happened(now, Some(&crate::wiring::objects::Mark::of(before, false)), &moment).iter().map(|h| (h.event, h.object.clone())).collect::<Vec<_>>();
     let gone = events(&with("no", ""), &with("yes", ""));
     assert!(gone.iter().any(|(e, o)| *e == "sky-changes" && o.ends_with("#sky-changes-2026-11-23-no")), "{gone:?}");
     assert!(!gone.iter().any(|(e, _)| *e == "changes"), "a memo is never a change: {gone:?}");
