@@ -165,7 +165,7 @@ pub fn find_time(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     let found = together::find(&request, &known, &work_hours, stamp, &zone);
     let times: Vec<Value> = found.times.iter().map(|t| json!({ "start": local(t.start, &zone), "end": local(t.end, &zone), "sure": t.sure, "in_work_hours": t.in_work_hours, "cannot": t.cannot.iter().filter_map(|id| Who::parse(id)).map(|w| uri(&w)).collect::<Vec<_>>() })).collect();
-    let mut lines: Vec<String> = found.times.iter().map(|t| format!("{} – {}{}{}", local(t.start, &zone), local(t.end, &zone), if t.sure { "" } else { " (not sure)" }, if t.in_work_hours { " (during work)" } else { "" })).collect();
+    let mut lines: Vec<String> = found.times.iter().map(|t| format!("{} – {}{}{}", local(t.start, &zone), local(t.end, &zone), if t.sure { "" } else { " (not sure)" }, if t.in_work_hours && !request.work { " (during work)" } else { "" })).collect();
     if lines.is_empty() {
         lines.push("No time fits in that window.".into());
     }

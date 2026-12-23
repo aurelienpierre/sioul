@@ -264,6 +264,10 @@ pub struct Proposal {
     pub sure: bool,
     pub in_work_hours: bool,
     pub cannot: Vec<String>,
+    /// Those whose doubt makes the time unsure (`Who::id`): perhaps busy
+    /// then, not read, or past where their source stops; each said of
+    /// themselves alone (review 29 R29-8).
+    pub unsure_for: Vec<String>,
 }
 
 /// What « Trouver un moment… » answers: `kept` when the time agreed still
@@ -290,6 +294,7 @@ struct Candidate {
     sure: bool,
     in_work: bool,
     cannot: Vec<String>,
+    unsure_for: Vec<String>,
     pass: u8,
 }
 
@@ -336,7 +341,8 @@ pub fn find(request: &Request, people: &[Known], work_hours: &[(i64, i64)], now:
             let work = in_work(start, end);
             let wrong_hours = if request.work { !work_hours.is_empty() && !(work_hours.iter().any(|&(a, b)| a <= start && end <= b)) } else { work };
             let cannot: Vec<String> = others.iter().filter(|k| busy_of(k, start, end)).map(|k| k.who.id()).collect();
-            candidates.push(Candidate { start, end, sure: !unsure(start, end), in_work: work, cannot, pass: u8::from(wrong_hours) });
+            let unsure_for: Vec<String> = others.iter().filter(|k| !k.read() || covers(&k.maybe, start, end) || k.until().is_some_and(|u| end > u)).map(|k| k.who.id()).collect();
+            candidates.push(Candidate { start, end, sure: !unsure(start, end), in_work: work, cannot, unsure_for, pass: u8::from(wrong_hours) });
         }
         start += QUARTER;
     }
@@ -378,7 +384,7 @@ pub fn find(request: &Request, people: &[Known], work_hours: &[(i64, i64)], now:
         }
         chosen.sort_by_key(|c| key(c));
     }
-    found.times = chosen.into_iter().map(|c| Proposal { start: c.start, end: c.end, sure: c.sure, in_work_hours: c.in_work, cannot: c.cannot.clone() }).collect();
+    found.times = chosen.into_iter().map(|c| Proposal { start: c.start, end: c.end, sure: c.sure, in_work_hours: c.in_work, cannot: c.cannot.clone(), unsure_for: c.unsure_for.clone() }).collect();
     if !everyone {
         let span = request.window.1 - request.window.0;
         found.wider = Some((request.window.0, request.window.0 + (3 * span).min(span + 14 * 86_400)));
@@ -1135,6 +1141,16 @@ mod tests {
 
     fn ask(window: (i64, i64), minutes: u32) -> Request {
         Request { window, minutes, ..Request::default() }
+    }
+
+    /// Review 29 R29-8: a time unsure because of one person names that person
+    /// alone; another, read and free, is not in doubt.
+    #[test]
+    fn a_time_s_doubt_names_only_whom_it_rests_on() {
+        let sam = read(Who::Person("sam".into()), vec![]);
+        let lou = Known::unread(Who::Card("lou".into()), Why::NeverRead);
+        let found = find(&ask((at(15, 9, 0), at(15, 12, 0)), 60), &[sam, lou], &[], at(14, 12, 0), &zone());
+        assert!(!found.times.is_empty() && found.times.iter().all(|t| !t.sure && t.unsure_for == ["card:lou"]), "{found:?}");
     }
 
     /// Step 7: never inside a meal or the night; with a window that leaves

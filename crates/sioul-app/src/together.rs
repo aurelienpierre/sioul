@@ -147,7 +147,7 @@ pub(crate) fn find_view(shared: &crate::backend::Shared, asked: &str) -> String 
     }
     let found = together::find(&request, &known, &work_hours, stamp, &zone);
     let name = |id: &str| people.iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or_default();
-    let words = |p: &together::Proposal| rests_on_words(p, &found.rests_on, &name, stamp);
+    let words = |p: &together::Proposal| rests_on_words(p, &found.rests_on, &name, stamp, request.work);
     let times: Vec<serde_json::Value> = found.times.iter().map(|p| serde_json::json!({ "start": p.start, "end": p.end, "sure": p.sure, "in_work_hours": p.in_work_hours, "said": words(p) })).collect();
     let none = if found.times.is_empty() && !found.kept {
         let at = |s: i64| jiff::Timestamp::from_second(s).map(|t| t.to_zoned(zone.clone()).strftime("%a %H:%M").to_string()).unwrap_or_default();
@@ -164,7 +164,10 @@ pub(crate) fn find_view(shared: &crate::backend::Shared, asked: &str) -> String 
 /// Whom a time rests on, at the end of its line (design §5): « vous et Sam »,
 /// « vous · Sam peut-être », « vous · Sam non lu », « lu hier », « Sam ne
 /// peut pas », « pendant le travail ».
-pub(crate) fn rests_on_words(time: &together::Proposal, rests_on: &[(Who, Basis)], name: &dyn Fn(&str) -> String, now: i64) -> String {
+/// Each person's doubt is said of them alone (review 29 R29-8): « peut-être »
+/// only for those perhaps busy then (`Proposal::unsure_for`); « pendant le
+/// travail » only for a thing that is not work (`work`).
+pub(crate) fn rests_on_words(time: &together::Proposal, rests_on: &[(Who, Basis)], name: &dyn Fn(&str) -> String, now: i64, work: bool) -> String {
     let say = |key: &str, who: &str| {
         let mut args = sioul_core::i18n::args();
         args.set("who", who.to_string());
@@ -181,7 +184,7 @@ pub(crate) fn rests_on_words(time: &together::Proposal, rests_on: &[(Who, Basis)
         }
         match basis {
             Basis::Unread { .. } => after.push(say("together-person-unread", &named)),
-            _ if !time.sure => after.push(say("together-person-maybe", &named)),
+            _ if time.unsure_for.contains(&id) => after.push(say("together-person-maybe", &named)),
             _ => {
                 with.push(named);
                 let read = said_of(basis, now);
@@ -199,7 +202,7 @@ pub(crate) fn rests_on_words(time: &together::Proposal, rests_on: &[(Who, Basis)
     } else {
         with.remove(0)
     };
-    if time.in_work_hours {
+    if time.in_work_hours && !work {
         after.push(tr().text("together-during-work", None));
     }
     for part in after {
@@ -372,15 +375,20 @@ mod tests {
     fn whom_a_time_rests_on_is_said_at_the_end_of_its_line() {
         let now = 10 * 86_400;
         let name = |id: &str| if id == "person:sam" { "Sam".to_string() } else { "Lou".to_string() };
-        let time = |sure: bool, work: bool, cannot: &[&str]| together::Proposal { start: 0, end: 1, sure, in_work_hours: work, cannot: cannot.iter().map(|c| c.to_string()).collect() };
+        let time = |sure: bool, work: bool, cannot: &[&str]| together::Proposal { start: 0, end: 1, sure, in_work_hours: work, cannot: cannot.iter().map(|c| c.to_string()).collect(), unsure_for: if sure { vec![] } else { vec!["card:lou".to_string()] } };
         let read = Basis::Read { as_of: now, until: None };
         let sam = (Who::Person("sam".into()), read);
         let lou = (Who::Card("lou".into()), Basis::Unread { why: sioul_core::together::Why::NeverRead });
-        let words = rests_on_words(&time(true, false, &[]), std::slice::from_ref(&sam), &name, now);
+        let words = rests_on_words(&time(true, false, &[]), std::slice::from_ref(&sam), &name, now, false);
         assert!(words.contains("Sam") && !words.contains(" · "), "{words}");
-        let words = rests_on_words(&time(false, true, &[]), &[sam.clone(), lou.clone()], &name, now);
+        let words = rests_on_words(&time(false, true, &[]), &[sam.clone(), lou.clone()], &name, now, false);
         assert!(words.contains("Lou") && words.matches(" · ").count() >= 2, "{words}");
-        let words = rests_on_words(&time(true, false, &["person:sam"]), &[sam], &name, now);
+        // Review 29 R29-8: Sam, read and free, is with you; only Lou's doubt is said.
+        assert!(!words.contains(&tr().text("together-person-maybe", Some(&{ let mut a = sioul_core::i18n::args(); a.set("who", "Sam"); a }))), "{words}");
+        assert!(words.contains(&tr().text("together-during-work", None)), "a personal thing in work hours: said");
+        let work = rests_on_words(&time(false, true, &[]), &[sam.clone(), lou.clone()], &name, now, true);
+        assert!(!work.contains(&tr().text("together-during-work", None)), "a work thing in work hours: nothing to say: {work}");
+        let words = rests_on_words(&time(true, false, &["person:sam"]), &[sam], &name, now, false);
         assert!(words.contains("Sam") && words.contains(" · "), "{words}");
     }
 
