@@ -268,6 +268,26 @@ Item {
             shell.moment = was
         }
 
+        // Places §5, conditions §3: what waits for its place to open or for its sky is said in the
+        // one line under the day's weather, never a row of its own.
+        function test_now_says_what_waits_for_its_place_or_its_sky() {
+            const was = shell.moment
+            shell.moment = { quiet: false, sleep: false, reason: "work", line: "" }
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            tryVerify(() => all(page, i => i.objectName === "tasksNowNotes").length === 1, 2000, "Now's pane made")
+            const notes = all(page, i => i.objectName === "tasksNowNotes")[0]
+            verify(!notes.visible, "nothing to say")
+            const shown = JSON.parse(mock.tasks)
+            shown.now = Object.assign({}, shown.now, { office_note: "Its place is closed: it opens tomorrow at 07:00.", sky_note: "Steps in daylight or dry weather wait for it: today at 16:00." })
+            page.tasksText = JSON.stringify(shown)
+            tryVerify(() => notes.visible, 2000, "said on Now")
+            compare(notes.text, "Its place is closed: it opens tomorrow at 07:00. Steps in daylight or dry weather wait for it: today at 16:00.")
+            page.tasksText = mock.tasks
+            tryVerify(() => !notes.visible, 2000, "gone with them")
+            shell.moment = was
+        }
+
         // During a time for you (docs/areas.md, "Time for you"): Now's title says it, the line
         // its words, "Work now" over it; its words a link to what the person gave them, never a start.
         function test_a_time_for_you_on_now() {
