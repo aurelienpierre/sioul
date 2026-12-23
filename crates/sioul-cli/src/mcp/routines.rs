@@ -360,7 +360,9 @@ fn take_bins(s: &Session, list: Option<&str>, collections: Option<&Value>) -> Re
         return Err(super::reach::closed(Protection::Ring) + " Nothing was written.");
     }
     let list = super::write::target_list(s, list)?;
-    let config_path = super::settings::writable_config(s)?;
+    // The configuration is written only to subscribe to a town's feed: the days typed by hand
+    // write none, so they ask for no sealed store (L7 of the final pass).
+    let config_path = if form.feed.trim().is_empty() { s.config_path.clone() } else { super::settings::writable_config(s)? };
     let rules_path = sioul_core::wiring::store::path();
     let (rules_before, config_before) = (crate::files::read_to_string(&rules_path).ok(), crate::files::read_to_string(&config_path).ok());
     let places = sioul_core::bins::Places { list: &list, config_path: &config_path, config: &s.config, rules_path: &rules_path, by: sioul_core::wiring::store::BY_AGENT };

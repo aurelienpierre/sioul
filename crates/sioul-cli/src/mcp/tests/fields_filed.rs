@@ -809,7 +809,8 @@ fn a_shared_list_s_task_names_no_card_through_mcp() {
     let made = call(&mut server, "add_task", json!({ "title": "Zz shared ties", "list": format!("local/{id}"), "fields": { "contacts": contacts } }));
     assert_eq!(made["isError"], false, "{made}");
     let uid = made["structuredContent"]["uid"].as_str().unwrap().to_string();
-    let file = list.dir.join(format!("{uid}.ics"));
+    // Found by its UID wherever the list keeps it (L3 of the final pass: not always `<uid>.ics`).
+    let file = super::fields::task_file(&uid);
     let text = std::fs::read_to_string(&file).unwrap();
     assert!(!text.contains("CONTACT") && !text.contains("Zz Shared Ties Person"), "{text}");
     let local = sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path());
@@ -830,7 +831,7 @@ fn a_shared_list_s_task_names_no_card_through_mcp() {
     let named = call(&mut server, "add_task", json!({ "title": "Zz named only", "list": format!("local/{id}"), "fields": { "contacts": [{ "name": "Zz Noé" }] } }));
     assert_eq!(named["isError"], false, "{named}");
     let named_uid = named["structuredContent"]["uid"].as_str().unwrap().to_string();
-    assert!(!std::fs::read_to_string(list.dir.join(format!("{named_uid}.ics"))).unwrap().contains("Zz Noé"));
+    assert!(!std::fs::read_to_string(super::fields::task_file(&named_uid)).unwrap().contains("Zz Noé"));
     let local = sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path());
     assert!(local.links.iter().any(|e| e.from == sioul_core::links::task_uri(&named_uid) && e.to == sioul_core::links::name_uri("Zz Noé")), "the name kept locally");
     assert!(named["content"][0]["text"].as_str().unwrap_or_default().contains("Zz Noé"), "said: {named}");
