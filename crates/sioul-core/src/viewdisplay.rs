@@ -278,10 +278,12 @@ mod tests {
     fn every_field_is_set_and_read_as_text() {
         let dir = scratch("fields");
         let file = dir.join("view-display.toml");
-        for (field, value) in [("states", "todo,doing"), ("areas", "work,admin"), ("hours", "yes"), ("categories", "home,none"), ("project", "garden"), ("sources_off", "a/b,c/d"), ("own", "me"), ("sort", "created"), ("reverse", "yes"), ("columns", "name,counted,fields.colour")] {
+        for (field, value) in [("states", "todo,doing"), ("areas", "work,admin"), ("hours", "yes"), ("categories", "home,none"), ("project", "garden"), ("sources_off", "a/b,c/d"), ("own", "me"), ("sort", "created"), ("reverse", "yes")] {
             assert_eq!(set_field_in(&file, "tasks", field, value), Ok(true), "{field}");
             assert_eq!(field_text(&of(&file, "tasks"), field), value, "{field}");
         }
+        // Columns are the supplies' inventory's alone (review 34 R34-10): refused for tasks.
+        assert!(set_field_in(&file, "tasks", "columns", "name").is_err());
         assert_eq!(set_field_in(&file, "tasks", "areas", "leisure, work"), Ok(true));
         assert_eq!(of(&file, "tasks").areas, Some(vec!["work".to_string(), "leisure".to_string()]), "in the domains' order");
         // Review 24 R24-11: « Ménage » is a domain an agent may set, in the head's order.

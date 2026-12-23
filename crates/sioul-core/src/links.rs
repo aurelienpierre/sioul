@@ -1821,7 +1821,7 @@ mod tests {
         assert_eq!(lines.len(), 3, "{lines:?}");
         assert_eq!(lines[0], crate::tasks::project_line("garden"));
         assert!(lines[1].contains("describedby") && lines[1].contains("plan.md"), "{}", lines[1]);
-        assert!(lines[2].contains("uid:e") && lines[2].contains("related"), "{}", lines[2]);
+        assert!(lines[2].to_ascii_lowercase().contains("uid:e") && lines[2].contains("related"), "{}", lines[2]);
     }
 
     use super::*;

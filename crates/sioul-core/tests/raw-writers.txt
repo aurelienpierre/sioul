@@ -1455,3 +1455,63 @@ sioul-cli/src/letter.rs	run	1	crate::files::write(&out, &rendered.pdf)
 # sioul-cli/src/mcp/filing.rs: a file an agent files, as a paper (its source removed once the copy is whole) or as a letter (its scan placed in the letters' folder): no item.
 sioul-cli/src/mcp/filing.rs	add_paper	1	crate::files::remove_file(source)
 sioul-cli/src/mcp/filing.rs	add_letter	1	sioul_core::filelock::place_new(&source, &all.docs.folder, &names, false)
+
+# Named on 23 December 2026 (CI 51373292242: the raw writes of the 0.6.0 batch, each read; none writes a calendar's item).
+# sioul-app/src/backend.rs: the flag of legs that are a step's time, in the state folder, read by nothing since review 21 (R22-22), taken out once at the start: no item.
+sioul-app/src/backend.rs	migrate_at_start	1	crate::files::remove_file(&sioul_core::config::state_dir().join("legs-as-steps"))
+# sioul-app/src/draftswriter.rs: the drafts' writes left waiting at an abrupt end, kept as JSON in the state folder and said at the next start (review 12 R12-3, R12-9): no item.
+sioul-app/src/draftswriter.rs	ask_again	1	crate::files::remove_file(path)
+sioul-app/src/draftswriter.rs	keep_saves	1	crate::files::write_whole(path, &temporary, crate::backend::json(&kept))
+sioul-app/src/draftswriter.rs	keep_saves	1	crate::files::remove_file(path)
+sioul-app/src/draftswriter.rs	run	1	crate::files::remove_file(kept)
+# sioul-app/src/settingswriter.rs: the settings' writes left waiting at an abrupt end, kept as JSON in the state folder (review 12 R12-1, R12-9): no item.
+sioul-app/src/settingswriter.rs	write_kept_as	1	crate::files::write_whole(&at.path, &temporary, crate::backend::json(&kept))
+sioul-app/src/settingswriter.rs	kept_written	1	crate::files::remove_file(path)
+sioul-app/src/settingswriter.rs	ask_again	1	crate::files::remove_file(path)
+sioul-app/src/settingswriter.rs	run	1	crate::files::remove_file(kept.path)
+# sioul-app/src/taskwrites.rs: the tasks' writes kept aside while they wait, JSON in the state folder: no item (the items themselves go through write_item).
+sioul-app/src/taskwrites.rs	forget_kept	1	crate::files::remove_file(path)
+sioul-app/src/taskwrites.rs	forget_kept	1	crate::files::write(path, crate::backend::json(&left))
+sioul-app/src/taskwrites.rs	write_aside	1	crate::files::remove_file(aside)
+sioul-app/src/taskwrites.rs	write_aside	1	crate::files::write_whole(aside, &temporary, crate::backend::json(&all))
+# sioul-app/src/work.rs: a routine's new task file this same call just wrote through vdir::write_item, taken out again when the next step (its mark) failed: a VTODO made here a moment before, never an event.
+sioul-app/src/work.rs	converted_once	2	crate::files::remove_file(file)
+sioul-app/src/work.rs	take_routine	1	crate::files::remove_file(&done.path)
+# sioul-cli/src/mcp/routines.rs: an agent's routine: its new task file this same call just wrote through vdir::write_item, taken out again when the next step failed: a VTODO made here a moment before, never an event.
+sioul-cli/src/mcp/routines.rs	add_converted	1	crate::files::remove_file(&file)
+sioul-cli/src/mcp/routines.rs	take_preset	1	crate::files::remove_file(&done.path)
+# sioul-core/src/agendaview.rs: the agenda's « together » choices, a TOML record of this device under its lock: no item.
+sioul-core/src/agendaview.rs	set_together_in	1	crate::filelock::replace(path, written.as_bytes())
+# sioul-core/src/days.rs: a day's page (Markdown in the notes) and the copy it joined: no item.
+sioul-core/src/days.rs	write_join	1	crate::files::write(&path, page)
+sioul-core/src/days.rs	write_join	1	crate::files::remove_file(copy)
+# sioul-core/src/meeting_lines.rs: the record of a meeting's own lines kept apart (TOML, under its lock), put back by Undo: no item; the meeting itself is never written.
+sioul-core/src/meeting_lines.rs	put_back	1	crate::files::remove_file(path)
+# sioul-core/src/pairs.rs: the lists of preparations already swept, a TOML record in the state folder: no item.
+sioul-core/src/pairs.rs	note_swept	1	crate::files::write(path, &text)
+# sioul-core/src/routines.rs: the sequences' marks (converted or kept), written next to the TOML file under its lock: no item.
+sioul-core/src/routines.rs	mark	1	crate::files::write(&temporary, doc.to_string())
+# sioul-core/src/sleep.rs: the sleep record (TOML, its own writer; an unreadable one copied aside): no item.
+sioul-core/src/sleep.rs	load	1	crate::files::copy(path, path.with_extension("toml.unreadable"))
+sioul-core/src/sleep.rs	write	1	crate::files::write(&temporary, text)
+sioul-core/src/sleep.rs	write	1	crate::files::rename(&temporary, path)
+# sioul-core/src/supplies.rs: the supplies' own TOML lists (a supply taken out and put back by Undo, a count taken back): no item.
+sioul-core/src/supplies.rs	take_supply	1	write_whole(&file, &doc.to_string())
+sioul-core/src/supplies.rs	put_supply_back	1	write_whole(&file, &written)
+sioul-core/src/supplies.rs	unrecord	1	write_whole(&file, &doc.to_string())
+# sioul-core/src/tasks.rs: the routines' repair cutoff (`RepairCutoff`, TOML in the state folder): no item.
+sioul-core/src/tasks.rs	save	1	crate::files::write(&temporary, toml::to_string(self).map_err(|e| e.to_string())?)
+sioul-core/src/tasks.rs	save	1	crate::files::rename(&temporary, path)
+# sioul-core/src/turns.rs: the turns' record (TOML, « Temps passé » after « Fait »): no item.
+sioul-core/src/turns.rs	correct_in	1	crate::files::write_whole(&path, &path.with_extension("toml.new"), text)
+# sioul-core/src/uidrename.rs: « Envoyer comme nouvel élément »: the TOML records that named the old UID (links, own time, the time noted) under their lock, and their Undo; the items themselves go through vdir::write_item and the agents' Undo.
+sioul-core/src/uidrename.rs	put_back	1	crate::files::write(&change.path, before)
+sioul-core/src/uidrename.rs	rename	1	crate::files::write(path, &after)
+# sioul-core/src/vdir.rs: the merge bases, kept by their hash in the state folder (dav/bases), never in a collection, and old ones swept once per sync: no item.
+sioul-core/src/vdir.rs	keep_text_base	1	crate::files::write(&target, bytes)
+sioul-core/src/vdir.rs	sweep_bases	1	crate::files::remove_file(entry.path())
+# sioul-sync/src/geocode.rs: the geocoder's turn (a time in milliseconds in the state folder), so that two processes keep its pace: no item.
+sioul-sync/src/geocode.rs	wait_turn_at	1	crate::files::write(path, millis().to_string())
+# sioul-sync/src/hours.rs: the opening hours looked up today (state): no item.
+sioul-sync/src/hours.rs	today	1	crate::files::remove_file(Self::path(state))
+sioul-sync/src/hours.rs	save	1	crate::files::write(Self::path(state), text)

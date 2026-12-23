@@ -1953,7 +1953,7 @@ mod tests {
         assert_eq!(of("garden").area_of(), Some(Area::PERSONAL));
         assert_eq!(of("lumen").area_of(), None, "a client's, unsaid: none, never work by its client");
         assert_eq!(of("taxes").area_of(), None, "unsaid without a client: none, never admin");
-        assert_eq!(of("choir").area_of(), Some(Area::ALL), "leisure is personal now: admin and leisure");
+        assert_eq!(of("choir").area_of(), Some(Area::MIXED.with(Area::PERSONAL)), "leisure is personal now: admin and leisure (« Ménage » never said)");
         assert_eq!(of("atelier").area_of(), Some(Area::PERSONAL), "what it says beside a client: its own words alone");
         assert_eq!(of("paintings").area_of(), Some(Area::PERSONAL), "creative: personal now");
         assert_eq!(of("later").area_of(), None);

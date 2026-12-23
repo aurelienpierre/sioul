@@ -372,9 +372,12 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("health-state.toml");
-        HealthState::update(&path, 1_000, |s| {
+        // The marks of the last week, as on a real install: every write of the record drops
+        // those older than a week (`HealthState::save`), the rename's at the real time too.
+        let now = jiff::Timestamp::now().as_second();
+        HealthState::update(&path, now, |s| {
             s.errands.insert("refill:zz".into(), "sent-1".into());
-            s.taken.insert("dose-a".into(), 900);
+            s.taken.insert("dose-a".into(), now - 100);
         })
         .unwrap();
         let places = Places { items: Vec::new(), records: Vec::new(), health: Some(path.clone()) };
@@ -382,16 +385,16 @@ mod tests {
         assert_eq!(changes.len(), 1);
         let state = HealthState::read(&path).expect("its witness is current after the rename");
         assert_eq!(state.errands.get("refill:zz").map(String::as_str), Some("fresh-2"));
-        assert_eq!(state.taken.get("dose-a"), Some(&900), "the doses' marks untouched");
+        assert_eq!(state.taken.get("dose-a"), Some(&(now - 100)), "the doses' marks untouched");
         // A dose marked meanwhile, through its own writer.
-        HealthState::update(&path, 2_000, |s| {
-            s.taken.insert("dose-b".into(), 1_900);
+        HealthState::update(&path, now + 1, |s| {
+            s.taken.insert("dose-b".into(), now);
         })
         .unwrap();
         assert!(put_back(&changes[0]));
         let state = HealthState::read(&path).expect("its witness is current after the Undo");
         assert_eq!(state.errands.get("refill:zz").map(String::as_str), Some("sent-1"));
-        assert_eq!(state.taken.get("dose-b"), Some(&1_900), "a dose marked meanwhile stays");
+        assert_eq!((state.taken.get("dose-a"), state.taken.get("dose-b")), (Some(&(now - 100)), Some(&now)), "a dose marked meanwhile stays, and the first");
         assert!(rename(&places, "nobody", "x").is_empty(), "nothing names it: nothing written");
         let _ = std::fs::remove_dir_all(&dir);
     }

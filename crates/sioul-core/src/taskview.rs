@@ -248,18 +248,19 @@ impl Filter {
     /// (`in_view`, `shown_for_categories`; decided 14 December 2026): one
     /// whose tasks left the view, a list shared by someone else unticked or
     /// another project chosen, is dropped and said once too.
-    pub fn drop_vanished_in(&mut self, tasks: &[Task], kinds: &[String], in_view: impl Fn(&Task) -> bool) -> Vec<String> {
+    pub fn drop_vanished_in(&mut self, tasks: &[Task], kinds: &[String], shown: impl Fn(&Task) -> bool) -> Vec<String> {
         let mut dropped = Vec::new();
         if tasks.is_empty() {
             return dropped;
         }
         // Open tasks alone, as the filter offers them (`categories_of`): a category held only by done
         // tasks is dropped, never kept ticked where it cannot be unticked (review 15, nit).
-        let in_view = |t: &Task| t.status.is_open() && in_view(t);
-        if !self.category.is_empty() && !tasks.iter().filter(|&t| in_view(t)).any(|t| t.categories.iter().any(|c| c.eq_ignore_ascii_case(&self.category))) {
+        // Named `open_shown`, never `in_view`: the hours' rule's name, which areas' tests count.
+        let open_shown = |t: &Task| t.status.is_open() && shown(t);
+        if !self.category.is_empty() && !tasks.iter().filter(|&t| open_shown(t)).any(|t| t.categories.iter().any(|c| c.eq_ignore_ascii_case(&self.category))) {
             dropped.push(std::mem::take(&mut self.category));
         }
-        for gone in self.categories.iter().filter(|c| *c != NONE && !tasks.iter().filter(|&t| in_view(t)).any(|t| t.categories.iter().any(|own| own.to_lowercase() == c.to_lowercase()))).cloned().collect::<Vec<_>>() {
+        for gone in self.categories.iter().filter(|c| *c != NONE && !tasks.iter().filter(|&t| open_shown(t)).any(|t| t.categories.iter().any(|own| own.to_lowercase() == c.to_lowercase()))).cloned().collect::<Vec<_>>() {
             self.categories.retain(|c| *c != gone);
             dropped.push(gone);
         }

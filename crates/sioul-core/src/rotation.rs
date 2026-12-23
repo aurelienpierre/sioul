@@ -786,7 +786,9 @@ mod tests {
         let laid = r.pattern.laid(&r.id, jiff::civil::date(2027, 1, 8), jiff::civil::date(2027, 1, 8), &paris());
         let turn = laid.iter().find(|t| t.name == "weekend").unwrap();
         let text = turn_text(&r, turn, "Children: with Parent B", "Picked up at school on Friday at 16:30.", &paris(), at(2026, 12, 23, 9, 0));
-        assert!(text.contains("TRANSP:TRANSPARENT") && text.contains(&format!("{CONCEPT};VALUE=URI:{TURN_CONCEPT}")) && !text.contains("RRULE") && !text.contains("ATTENDEE"), "{text}");
+        // The event's own lines: its VTIMEZONE's rules repeat yearly, the turn never.
+        let event = text.split("BEGIN:VEVENT").nth(1).unwrap_or_default();
+        assert!(event.contains("TRANSP:TRANSPARENT") && event.contains(&format!("{CONCEPT};VALUE=URI:{TURN_CONCEPT}")) && !event.contains("RRULE") && !text.contains("ATTENDEE"), "{text}");
         let none = |_: &str| false;
         let read = read_turn(&text, &paris(), &none).unwrap();
         assert_eq!((read.uid.as_str(), read.holder.as_str(), read.start, read.marked), (turn.uid.as_str(), "b@example.org", turn.start, true));

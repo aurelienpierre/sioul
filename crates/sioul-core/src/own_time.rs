@@ -369,7 +369,11 @@ mod tests {
         std::fs::write(&path, "kept_by = \"later\"\n\n[event.board]\nbefore = 10\nfeeling = \"calm\"\n\n[event.dentist]\narea = \"admin\"\nfeeling = \"tense\"\n").unwrap();
         assert!(set(&path, "board", Some(Own { before: 20, ..load(&path).events["board"].clone() })).unwrap());
         let kept = load(&path).events["dentist"].clone();
-        assert!(set(&path, "dentist", Some(Own::of_edit(&crate::agenda::EventEdit::default(), Some(&kept)))).unwrap());
+        // The form's own write (a margin changed): what it does not say is kept. The same
+        // entry written again is no write at all (`set`: only when it changes).
+        assert!(!set(&path, "dentist", Some(Own::of_edit(&crate::agenda::EventEdit::default(), Some(&kept)))).unwrap(), "nothing changed: nothing written");
+        let edit = crate::agenda::EventEdit { margins: crate::demands::Margins { before: 5, after: 0 }, ..crate::agenda::EventEdit::default() };
+        assert!(set(&path, "dentist", Some(Own::of_edit(&edit, Some(&kept)))).unwrap());
         assert!(set(&path, "new", Some(Own { before: 5, ..Own::default() })).unwrap());
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.contains("kept_by = \"later\""), "{text}");

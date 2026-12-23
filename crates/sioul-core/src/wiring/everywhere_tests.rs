@@ -30,7 +30,9 @@ fn settings(text: &str) -> Config {
 #[test]
 fn a_new_install_has_every_preset_that_replaces_what_ran_by_itself_on() {
     let fresh = settings("");
-    let off_before = ["site-file-kept", "away-reply", "dnd-sleep", "dnd-busy"];
+    // Off until said (`declare::OFF_UNTIL_SAID`): the ones that came with your word, and the
+    // notices that are new and for whoever wants them (C.14 `dry-gone-told`, docs/rules.md).
+    let off_before: Vec<&str> = ["dnd-sleep", "dnd-busy"].into_iter().chain(declare::OFF_UNTIL_SAID.iter().copied()).collect();
     let running: Vec<declare::Preset> = declare::presets().into_iter().filter(|p| p.runs == "engine" || declare::EVERYWHERE_PRESETS.contains(&p.id)).collect();
     assert!(running.iter().any(|p| declare::EVERYWHERE_PRESETS.contains(&p.id) && p.runs == "as-today"), "phase 8 keeps some on every device, each by its module");
     for preset in &running {

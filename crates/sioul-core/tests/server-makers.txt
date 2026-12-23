@@ -18,6 +18,9 @@ sioul-app/src/mirrors.rs	make_mirror	vdir::create(Kind::Calendars, account, name
 sioul-cli/src/dav.rs	run	vdir::create(vdir::Kind::Contacts, &account, &name, None, &[])
 sioul-cli/src/tasks.rs	new_list	vdir::create(Kind::Calendars, account, name, color, components)
 
+# The bins' agenda (« Collectes », bins::make): kept on this device alone (`vdir::LOCAL`, "local"), never queued for a server (`create_as` writes `pending` only for another account, and the sync makes nothing else); the sharing carries it between the person's own devices, which makes no server resource.
+sioul-core/src/bins.rs	make	vdir::create(crate::vdir::Kind::Calendars, crate::vdir::LOCAL,
+
 # The queue itself: a collection's state written `pending`, what the sync's makers below read. `create_as` writes it for each place above (a collection kept on this device alone is never queued).
 sioul-core/src/vdir.rs	create_as	pending: account != LOCAL
 # The Undo of a removal or a merge of a book kept on this device, or made here and never sent: queued again under the name it had, the one the person typed when making it.

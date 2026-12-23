@@ -2399,6 +2399,19 @@
    "sounds",
    "sons"
   ],
+  "capture.place_words.home": [
+   "maison",
+   "domicile",
+   "chezmoi",
+   "home"
+  ],
+  "capture.place_words.work": [
+   "travail",
+   "bureau",
+   "boulot",
+   "work",
+   "office"
+  ],
   "capture.weekdays.monday": [
    "monday",
    "mon",
