@@ -43,6 +43,9 @@ pub enum Refused {
     Late,
     /// What went wrong on this device.
     Disk(String),
+    /// Undone, but this many files that named its old UID were changed since
+    /// and keep the fresh one (shared ties A2's Undo; review 25 R25-8).
+    RenamedLeft(usize),
 }
 
 impl From<String> for Refused {
@@ -214,10 +217,9 @@ pub fn unrenew(renewed: &Renewed) -> Result<(), Refused> {
         }
         vdir::write_item(&renewed.from, &renewed.text_was)?;
         vdir::remove_item(&renewed.to)?;
-        // What named it names the old UID again, each file while it is as the rename left it (A2).
-        if !renewed.renamed.is_empty() {
-            let _ = sioul_core::agentwrites::Said { at: 0, line: String::new(), files: renewed.renamed.clone() }.put_back();
-        }
+        // What named it names the old UID again, each file while it is as the rename left it (A2);
+        // one changed since keeps the fresh UID, and the Undo says so (review 25 R25-8).
+        let left = renewed.renamed.iter().filter(|f| !sioul_core::agentwrites::Said { at: 0, line: String::new(), files: vec![(*f).clone()] }.put_back()).count();
         let old = component(&renewed.from, 0).unwrap_or_default();
         refused::change(&log_path(), |log| {
             if let Some(e) = log.get_mut(&key) {
@@ -228,7 +230,7 @@ pub fn unrenew(renewed: &Renewed) -> Result<(), Refused> {
                 }
             }
         })?;
-        Ok(())
+        if left > 0 { Err(Refused::RenamedLeft(left)) } else { Ok(()) }
     })
 }
 

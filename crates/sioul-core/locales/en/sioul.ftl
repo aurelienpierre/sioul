@@ -14420,6 +14420,10 @@ refused-way-remove-here = Remove it here
 refused-way-remove-here-about = It is taken out of this device only: its server never had it, and nothing is asked of it.
 refused-done-retry = “{ $title }” is sent again now.
 refused-done-as-new = “{ $title }” goes as a new item.
+refused-renamed-left = { $n ->
+    [one] Undone. One file that named it changed since: it keeps its new identity.
+   *[other] Undone. { $n } files that named it changed since: they keep its new identity.
+}
 refused-done-move = “{ $title }” moved into { $place }.
 refused-done-keep-here = “{ $title }” stays on this device only.
 refused-done-take-theirs = “{ $title }”: its server's version comes at the next sync; this device's is set aside.

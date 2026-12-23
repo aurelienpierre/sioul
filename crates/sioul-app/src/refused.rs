@@ -239,6 +239,7 @@ fn refused_line(refused: &Refused) -> String {
         Refused::NotHere => say("refused-not-here", &[]),
         Refused::Late => say("refused-late", &[]),
         Refused::Disk(e) => e.clone(),
+        Refused::RenamedLeft(n) => say("refused-renamed-left", &[("n", n.to_string())]),
     }
 }
 
@@ -296,19 +297,29 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, key: &str, way: &str, arg
             }
             Err(e) => refused_line(&e),
         },
-        Way::AsNew => match unsent::renew(key) {
-            Ok(renewed) => {
-                sync_soon(qt, shared, &entry);
-                crate::mail::offer_back(qt, shared, said("refused-done-as-new"), move |qt, shared| {
-                    let problem = unsent::unrenew(&renewed).err().map(|e| refused_line(&e)).unwrap_or_default();
-                    crate::pim::show_pim(qt, shared);
-                    problem
-                });
-                crate::pim::show_pim(qt, shared);
-                String::new()
-            }
-            Err(e) => refused_line(&e),
-        },
+        // On a thread of its own (review 25 R25-10): a fresh UID reads every task and event file
+        // to rename what named the old one, and its Undo writes them back.
+        Way::AsNew => {
+            let (qt, shared, key, line) = (qt.clone(), Arc::clone(shared), key.to_string(), said("refused-done-as-new"));
+            crate::spawn_named("refused-as-new", move || match unsent::renew(&key) {
+                Ok(renewed) => {
+                    sync_soon(&qt, &shared, &entry);
+                    crate::mail::offer_back(&qt, &shared, line, move |qt, shared| {
+                        let (qt, shared, renewed) = (qt.clone(), Arc::clone(shared), renewed.clone());
+                        crate::spawn_named("refused-as-new-undo", move || {
+                            if let Err(e) = unsent::unrenew(&renewed) {
+                                tell(&qt, &shared, refused_line(&e));
+                            }
+                            crate::pim::show_pim(&qt, &shared);
+                        });
+                        String::new()
+                    });
+                    crate::pim::show_pim(&qt, &shared);
+                }
+                Err(e) => tell(&qt, &shared, refused_line(&e)),
+            });
+            String::new()
+        }
         Way::RemoveHere => match unsent::remove_here(key) {
             Ok((path, text)) => {
                 crate::mail::offer_back(qt, shared, said("refused-done-remove-here"), move |qt, shared| {

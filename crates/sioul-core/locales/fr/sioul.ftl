@@ -14882,6 +14882,10 @@ refused-way-remove-here = Le retirer d’ici
 refused-way-remove-here-about = Il est retiré de cet appareil seulement : son serveur ne l’a jamais eu, et rien ne lui est demandé.
 refused-done-retry = « { $title } » repart maintenant.
 refused-done-as-new = « { $title } » part comme nouvel élément.
+refused-renamed-left = { $n ->
+    [one] Annulé. Un fichier qui le nommait a changé depuis : il garde sa nouvelle identité.
+   *[other] Annulé. { $n } fichiers qui le nommaient ont changé depuis : ils gardent sa nouvelle identité.
+}
 refused-done-move = « { $title } » déplacé dans { $place }.
 refused-done-keep-here = « { $title } » reste sur cet appareil seulement.
 refused-done-take-theirs = « { $title } » : la version de son serveur vient à la prochaine synchronisation ; celle de cet appareil est mise de côté.
