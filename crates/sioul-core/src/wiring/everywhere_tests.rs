@@ -36,7 +36,7 @@ fn a_new_install_has_every_preset_that_replaces_what_ran_by_itself_on() {
     for preset in &running {
         assert_eq!(call::preset_on(&fresh, preset.id), !off_before.contains(&preset.id), "{}", preset.id);
     }
-    assert_eq!(declare::EVERYWHERE_PRESETS, ["dnd-pauses", "dnd-sleep", "dnd-busy", "series-paused"]);
+    assert_eq!(declare::EVERYWHERE_PRESETS, ["dnd-pauses", "dnd-sleep", "dnd-busy", "series-paused", "first-meal-follows-waking", "nap-follows-meal", "meals-keep-spacing"]);
     assert!(declare::EVERYWHERE_PRESETS.iter().all(|id| running.iter().any(|p| p.id == *id && p.runs == "as-today")));
     // Never offered as a rule of yours yet, never run by the engine, never recorded.
     for preset in running.iter().filter(|p| declare::EVERYWHERE_PRESETS.contains(&p.id)) {
@@ -286,4 +286,28 @@ fn a_bigger_task_closed_and_a_preparation_set_aside_have_their_switch() {
         assert!(call::kept_by_module(&fresh, preset).is_none() && preset.runs == "engine", "{id}: the engine's");
         assert!(engine::presets_on(&fresh).iter().any(|r| r.preset == id) && !engine::presets_on(&off).iter().any(|r| r.preset == id), "{id}: its switch");
     }
+}
+
+/// The day that follows what was said (phase 23): three rows of the Rules
+/// page kept on every device, on as Sioul ships them, each off by its own
+/// switch, their minutes from `[presets.<id>.params]`; the chain reads them
+/// once from the settings (`needs::ChainRules::of`). A rule of one's own with
+/// their actions is refused, as do-not-disturb's.
+#[test]
+fn the_day_s_three_presets_are_rows_with_their_switches() {
+    use crate::needs::{ChainRules, FIRST_MEAL_FOLLOWS_WAKING, MEALS_KEEP_SPACING, NAP_FOLLOWS_MEAL};
+    let fresh = settings("");
+    for id in [FIRST_MEAL_FOLLOWS_WAKING, NAP_FOLLOWS_MEAL, MEALS_KEEP_SPACING] {
+        assert!(call::preset_on(&fresh, id), "{id}");
+        let preset = declare::presets().into_iter().find(|p| p.id == id).expect(id);
+        assert_eq!((preset.runs, preset.offered, preset.rule.problem()), ("as-today", false, Some("rules-problem-everywhere")), "{id}");
+    }
+    assert_eq!(ChainRules::of(&fresh), ChainRules::shipped());
+    let off = settings("[presets.nap-follows-meal]\non = false\n[presets.meals-keep-spacing.params]\nleast_gap = \"150\"\n[presets.first-meal-follows-waking.params]\nwithin = \"90\"\n");
+    let rules = ChainRules::of(&off);
+    assert_eq!((rules.first_meal_follows, rules.nap_follows, rules.keep_spacing), (Some(90), None, Some(150)));
+    let limit = settings("[presets.nap-follows-meal.params]\nnot_after = \"16:30\"\n");
+    assert_eq!(ChainRules::of(&limit).nap_not_after, Some(jiff::civil::Time::constant(16, 30, 0, 0)));
+    assert!(declare::everywhere("none", "follow") && declare::everywhere("none", "keep-spacing"));
+    assert_eq!(declare::PHASE, declare::NEEDS);
 }

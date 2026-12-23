@@ -55,8 +55,11 @@ use serde::Serialize;
 /// phase 19 (`JOURNEYS`): journeys in the rules; phase 20 (`ROUTINES`): what
 /// waits of a routine; phase 21 (`SUPPLIES`): what a thing needs and what
 /// people have change, and the list to bring follows them; phase 22
-/// (`TOGETHER`): « Proposer des moments » on an appointment.
-pub const PHASE: u8 = TOGETHER;
+/// (`TOGETHER`): « Proposer des moments » on an appointment; phase 23
+/// (`NEEDS`): a moment ends (`clock/moment-ends`), and the day's meals and
+/// naps follow what was said, two actions kept on every device
+/// (`none/follow`, `none/keep-spacing`) and their three presets.
+pub const PHASE: u8 = NEEDS;
 
 /// The phase of the invoices issued at another service (Pennylane's branch):
 /// the type `external-invoice`, its event, fields, actions and presets F.9
@@ -1792,7 +1795,7 @@ const CLOCK: TypeDecl = TypeDecl {
     read: Some(super::moments::clock_here),
     happened: Some(super::moments::clock_happened),
     yours: true,
-    events: &[event("moment-begins", 6), event("day-comes", 6)],
+    events: &[event("moment-begins", 6), event("day-comes", 6), event("moment-ends", NEEDS)],
     fields: &[
         FieldDecl { id: "moment", tests: CHOICE_TESTS, choices: MOMENTS, open: false, proof: false, phase: 6 },
         later("weekday", DAY_TESTS, 6),
@@ -1972,6 +1975,8 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         // States kept on every device (`EVERYWHERE`): a series' pauses each day, do-not-disturb while a moment lasts.
         ("event", "pause") => &["clock/day-comes"],
         ("none", "do-not-disturb") => &["clock/moment-begins"],
+        ("none", "follow") => &["clock/moment-ends"],
+        ("none", "keep-spacing") => &["clock/moment-begins"],
         ("message", "keep-attachments" | "tie-to-site" | "join-code" | "tie-to-sent" | "mark-asks") => &["message/arrives"],
         // What is done on the server at each fetch: to what arrives in an inbox.
         ("message", action) if AT_FETCH_ACTIONS.contains(&action) => &["message/arrives"],
@@ -2167,6 +2172,14 @@ pub const SUPPLIES: u8 = 21;
 /// such a rule and never runs it. No preset ships with it.
 pub const TOGETHER: u8 = 22;
 
+/// Phase 23 (23 December 2026, health in the plan): a moment of the day
+/// ends (`clock/moment-ends`), and where the day's meals and naps fall
+/// follows what was said: the first meal after waking, a nap after the meal
+/// before it, meals keeping their spacing (presets J.1 to J.3, `needs::chain_on`).
+/// Worked out on every device alike, never written; a Sioul of phase 22 keeps
+/// these rules and never runs them.
+pub const NEEDS: u8 = 23;
+
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.
 pub const PROPOSES: u8 = 10;
@@ -2222,6 +2235,10 @@ const SIOUL: TypeDecl = TypeDecl {
         // Do-not-disturb, on every device at once while its reason lasts (`crate::everywhere`): a press
         // of the switch made after the reason began stands until the reason ends (presets C.7).
         ActionDecl { id: "do-not-disturb", group: "tell", writes: Writes::Mode, undo: false, once: EVERYWHERE, phase: 8, ..LATER },
+        // Where the day's meals and naps fall, worked out alike on every device (`needs::chain_on`),
+        // never written: the day's file keeps only what was said (phase 23).
+        ActionDecl { id: "follow", group: "self", writes: Writes::Mode, undo: false, once: EVERYWHERE, phase: NEEDS, ..LATER },
+        ActionDecl { id: "keep-spacing", group: "self", writes: Writes::Mode, undo: false, once: EVERYWHERE, phase: NEEDS, ..LATER },
     ],
 };
 
@@ -2469,7 +2486,7 @@ pub struct PresetParam {
 pub struct Preset {
     /// Stable: a rule made from it remembers it (`store::Rule::preset`).
     pub id: &'static str,
-    /// Which of Sioul's automatic acts it is, by a short reference ("A.12": mail, B tasks, C the clock, D events, E calls, F money, G papers and letters, I sites).
+    /// Which of Sioul's automatic acts it is, by a short reference ("A.12": mail, B tasks, C the clock, D events, E calls, F money, G papers and letters, H public services, I sites, J the day's meals and rest).
     pub entry: &'static str,
     /// Its rule, id `"preset:<id>"`, on as Sioul ships it.
     pub rule: super::store::Rule,
@@ -2517,8 +2534,9 @@ const fn preset(id: &'static str, entry: &'static str, when: (&'static str, &'st
 /// message, a task or an event triggers first, then the others.
 /// Left out, being no "when this happens, do that": the Porch's lanes and
 /// circles (readings), the notices' model and the matrix (what reaches you
-/// keeps its own place), the plan's reading of hours, health's needs (health
-/// is never a rule's), the sharing and the devices' dispatch, the
+/// keeps its own place), the plan's reading of hours, health's records (a
+/// medicine, a dose: health is never a rule's; the day's meals and naps
+/// following what was said are three rows, J.1 to J.3), the sharing and the devices' dispatch, the
 /// trainings, files handed by other applications, the extensions' refresh.
 const PRESETS: &[PresetDecl] = &[
     PresetDecl { with: &[("project", "from:project")], ..preset("conversation-follows-project", "A.2", ("message", "arrives"), ("message", "tie-to-project"), NOT_PLANNED) },
@@ -2591,6 +2609,11 @@ const PRESETS: &[PresetDecl] = &[
     PresetDecl { conditions: &[("moment", "is", &["pause"])], setting: Some("dnd.pauses"), ..preset("dnd-pauses", "C.7", ("clock", "moment-begins"), ("none", "do-not-disturb"), 8) },
     PresetDecl { conditions: &[("moment", "is", &["sleep"])], setting: Some("dnd.sleep"), ..preset("dnd-sleep", "C.7", ("clock", "moment-begins"), ("none", "do-not-disturb"), 8) },
     PresetDecl { conditions: &[("moment", "is", &["busy"])], setting: Some("dnd.focus"), ..preset("dnd-busy", "C.7", ("clock", "moment-begins"), ("none", "do-not-disturb"), 8) },
+    // The day that follows what was said (phase 23, `needs::chain_on`), kept alike on every device:
+    // their switches are their own (`[presets.<id>] on`), their minutes `[presets.<id>.params]`.
+    PresetDecl { conditions: &[("moment", "is", &["sleep"])], ..preset(crate::needs::FIRST_MEAL_FOLLOWS_WAKING, "J.1", ("clock", "moment-ends"), ("none", "follow"), NEEDS) },
+    PresetDecl { conditions: &[("moment", "is", &["meals"])], ..preset(crate::needs::NAP_FOLLOWS_MEAL, "J.2", ("clock", "moment-ends"), ("none", "follow"), NEEDS) },
+    PresetDecl { conditions: &[("moment", "is", &["meals"])], ..preset(crate::needs::MEALS_KEEP_SPACING, "J.3", ("clock", "moment-begins"), ("none", "keep-spacing"), NEEDS) },
     // "Work hours are over" keeps its own notice (Close the work day, within ten minutes, none in a meeting).
     PresetDecl { conditions: &[("moment", "is", &["leisure"])], with: &[("level", "now")], ..preset("work-hours-over", "C.11", ("clock", "moment-begins"), ("none", "tell"), 6) },
     PresetDecl { with: &[("level", "now")], ..preset("books-thresholds", "C.12", ("invoice", "is-issued"), ("none", "tell"), 5) },
@@ -2671,7 +2694,7 @@ pub const RUN_ELSEWHERE: &[&str] = &[
 /// "as-today"), the latest act wins. Their switch is the one they always
 /// had where there was one (`setting`, `old_switch`), else their own
 /// (`[presets.<id>] on`, on unless said).
-pub const EVERYWHERE_PRESETS: &[&str] = &["dnd-pauses", "dnd-sleep", "dnd-busy", "series-paused"];
+pub const EVERYWHERE_PRESETS: &[&str] = &["dnd-pauses", "dnd-sleep", "dnd-busy", "series-paused", crate::needs::FIRST_MEAL_FOLLOWS_WAKING, crate::needs::NAP_FOLLOWS_MEAL, crate::needs::MEALS_KEEP_SPACING];
 
 /// The switch a preset of `EVERYWHERE_PRESETS` keeps from before it was one,
 /// by the preset's id: the setting's key, which stays its one truth (every
