@@ -260,6 +260,114 @@ pub fn with_gathers(text: &str, on: bool, now: &jiff::Timestamp) -> Option<Strin
     rewritten(text, |l| lines::name(l) == "CONCEPT" && lines::value(l).trim() == GATHERS_CONCEPT, &added, now)
 }
 
+// ---------------------------------------------------------------- an event's needs
+
+/// An event's needs as shown: the person's own file's when it holds some
+/// (an event that may not be written), else the event's own lines.
+pub fn event_needs(uid: &str, text: &str, own: &crate::own_time::OwnTime) -> Vec<Need> {
+    match own.events.get(uid).filter(|o| !o.needs.is_empty()) {
+        Some(mine) => mine.needs.iter().filter_map(|n| parse(n)).collect(),
+        None => needs_in(text),
+    }
+}
+
+/// An event's needs set (`needs`; none empties them) at their `home`
+/// (`event_categories::home`, the same door as its categories): in the
+/// event through its one writer (`vdir::write_item`, which refuses a meeting
+/// with others), the person's own for it taken out; or in the person's own
+/// file, the event's file never touched. Whether anything changed.
+pub fn set_event_needs(path: &std::path::Path, home: crate::event_categories::Home, own_path: &std::path::Path, needs: &[Need], now: &jiff::Timestamp) -> Result<bool, String> {
+    use crate::own_time::Own;
+    let text = crate::files::read_to_string(path).map_err(|e| e.to_string())?;
+    let uid = crate::meeting_lines::uid_of(&text);
+    if uid.is_empty() {
+        return Err("This event's file does not read.".into());
+    }
+    let wanted: Vec<Need> = needs.iter().filter_map(Need::cleaned).collect();
+    let mine = crate::own_time::load(own_path).events.get(&uid).cloned();
+    let kept = |own: Own| if own == Own::default() { None } else { Some(own) };
+    match home {
+        crate::event_categories::Home::Event => {
+            let new = with_needs(&text, &wanted, now).ok_or("This event's file does not read.")?;
+            let written = new != text;
+            if written {
+                crate::vdir::write_item(path, &new)?;
+            }
+            let cleared = match mine.filter(|m| !m.needs.is_empty()) {
+                Some(m) => crate::own_time::set(own_path, &uid, kept(Own { needs: Vec::new(), ..m }))?,
+                None => false,
+            };
+            Ok(written || cleared)
+        }
+        crate::event_categories::Home::OwnFile => {
+            let entry = Own { needs: wanted.iter().map(Need::text).collect(), ..mine.unwrap_or_default() };
+            crate::own_time::set(own_path, &uid, kept(entry))
+        }
+    }
+}
+
+// ---------------------------------------------------------------- the set of a task that gathers
+
+/// The relation of a plain tie from a task that gathers to one more thing
+/// it gathers for (a second meal: a task is « Avant » one appointment).
+pub const GATHERS_REL: &str = "tag:aurelienpierre.com,2026:sioul/rel/gathers";
+
+/// What a task that gathers is before: its appointment, the things tied to
+/// it as gathered for (`GATHERS_REL`), and the tasks that wait for it; by
+/// address, each once.
+pub fn set_of(task: &crate::tasks::Task, tasks: &[crate::tasks::Task]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut push = |uri: String| {
+        if !out.contains(&uri) {
+            out.push(uri);
+        }
+    };
+    if let Some(uid) = crate::pairs::appointment_of(task) {
+        push(crate::links::event_uri(&uid));
+    }
+    for link in task.links.iter().filter(|l| l.rel == GATHERS_REL) {
+        let uri = link.uri.trim();
+        let id = crate::links::id_of(uri);
+        if uri.starts_with("sioul:task/") {
+            push(crate::links::task_uri(&id));
+        } else if uri.starts_with("sioul:event/") || uri.starts_with("uid:") {
+            push(crate::links::event_uri(&id));
+        }
+    }
+    for uid in crate::tasks::frees_of(tasks, &task.uid) {
+        push(crate::links::task_uri(&uid));
+    }
+    out
+}
+
+/// The sources of a task that gathers: what its set needs, then its own
+/// needs; `event` gives an event's title, start and needs by UID (None: not
+/// here, or kept from whoever asks), the same for `task` beside `tasks`.
+/// Those left out are counted.
+pub fn sources_of(task: &crate::tasks::Task, tasks: &[crate::tasks::Task], event: impl Fn(&str) -> Option<Source>, allowed: impl Fn(&str) -> bool) -> (Vec<Source>, usize) {
+    let mut out = Vec::new();
+    let mut left = 0;
+    for uri in set_of(task, tasks) {
+        if !allowed(&uri) {
+            left += 1;
+            continue;
+        }
+        let id = crate::links::id_of(&uri);
+        let found = if uri.starts_with("sioul:event/") {
+            event(&id)
+        } else {
+            tasks.iter().find(|t| t.uid == id).map(|t| Source { uri: uri.clone(), title: t.title.clone(), when: 0, needs: t.supplies_needed.clone() })
+        };
+        if let Some(source) = found.filter(|s| !s.needs.is_empty()) {
+            out.push(source);
+        }
+    }
+    if !task.supplies_needed.is_empty() {
+        out.push(Source { uri: crate::links::task_uri(&task.uid), title: task.title.clone(), when: 0, needs: task.supplies_needed.clone() });
+    }
+    (out, left)
+}
+
 // ---------------------------------------------------------------- what people have
 
 /// What one person has of one thing, said in a task that gathers.
@@ -687,6 +795,58 @@ mod tests {
         assert!(ticked(&after[0], "a@example.org", "", "x").is_none(), "nothing missing: nothing to tick");
         let champagne = lines.iter().find(|l| l.name == "Champagne").unwrap();
         assert_eq!(ticked(champagne, "b@example.org", "", "s").unwrap().quantity, q(1));
+    }
+
+    /// An event's needs: in the event where it may be written; in the
+    /// person's own file for a meeting with others, never the meeting;
+    /// read over the event's own.
+    #[test]
+    fn an_event_s_needs_go_through_their_door() {
+        crate::config::stand_ins_only();
+        let dir = std::env::temp_dir().join(format!("sioul-event-needs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let event = |uid: &str, extra: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nDTSTAMP:20991020T100000Z\r\nDTSTART:20991029T130000Z\r\nDTEND:20991029T140000Z\r\nSUMMARY:Repas\r\n{extra}END:VEVENT\r\nEND:VCALENDAR\r\n");
+        let (path, own_path) = (dir.join("meal.ics"), dir.join("own-time.toml"));
+        std::fs::write(&path, event("meal", "")).unwrap();
+        let now = jiff::Timestamp::from_second(4_000_000_000).unwrap();
+        let needs = vec![parse("6 Œufs").unwrap(), parse("Champagne").unwrap()];
+        assert!(set_event_needs(&path, crate::event_categories::Home::Event, &own_path, &needs, &now).unwrap());
+        assert_eq!(needs_in(&std::fs::read_to_string(&path).unwrap()), needs);
+        // A meeting with others: the person's own file, the meeting untouched.
+        let meeting = event("meet", "ORGANIZER:mailto:boss@example.org\r\nATTENDEE:mailto:me@example.org\r\n");
+        let meeting_path = dir.join("meet.ics");
+        std::fs::write(&meeting_path, &meeting).unwrap();
+        assert!(set_event_needs(&meeting_path, crate::event_categories::Home::OwnFile, &own_path, &needs, &now).unwrap());
+        assert_eq!(std::fs::read_to_string(&meeting_path).unwrap(), meeting, "never written");
+        let own = crate::own_time::load(&own_path);
+        assert_eq!(event_needs("meet", &meeting, &own), needs, "read from the person's own file");
+        assert_eq!(own.events["meet"].needs, ["6 Œufs", "Champagne"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The set of a task that gathers: its appointment, what it is tied to as
+    /// gathering for, the tasks that wait for it; its own needs last.
+    #[test]
+    fn a_gathering_task_s_set_and_sources() {
+        use crate::tasks::{Link, Relation, Task};
+        let shop = Task {
+            uid: "shop".into(),
+            title: "Courses".into(),
+            gathers: true,
+            links: vec![Link { uri: "sioul:event/meal-1".into(), label: String::new(), rel: crate::pairs::APPOINTMENT.into() }, Link { uri: "uid:meal-2".into(), label: String::new(), rel: GATHERS_REL.into() }],
+            supplies_needed: vec![parse("Sacs-poubelle").unwrap()],
+            ..Task::default()
+        };
+        let cook = Task { uid: "cook".into(), title: "Cuisiner".into(), relations: vec![Relation { uid: "shop".into(), kind: "DEPENDS-ON".into(), ..Relation::default() }], supplies_needed: vec![parse("1 l lait").unwrap()], ..Task::default() };
+        let tasks = vec![shop.clone(), cook];
+        assert_eq!(set_of(&shop, &tasks), ["sioul:event/meal-1", "sioul:event/meal-2", "sioul:task/cook"]);
+        let event = |uid: &str| Some(Source { uri: crate::links::event_uri(uid), title: uid.into(), when: if uid == "meal-1" { 200 } else { 100 }, needs: vec![parse("6 œufs").unwrap()] });
+        let (sources, left) = sources_of(&shop, &tasks, event, |uri| uri != "sioul:event/meal-2");
+        assert_eq!(left, 1, "one kept from whoever asks: counted, never named");
+        assert_eq!(sources.iter().map(|s| s.uri.as_str()).collect::<Vec<_>>(), ["sioul:event/meal-1", "sioul:task/cook", "sioul:task/shop"]);
+        let lines = sum(&sources, &[]);
+        assert_eq!(lines.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["œufs", "lait", "Sacs-poubelle"]);
     }
 
     #[test]

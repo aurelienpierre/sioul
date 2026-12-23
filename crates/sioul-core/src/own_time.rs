@@ -80,6 +80,14 @@ pub struct Own {
     /// what a later version adds.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub area: String,
+    /// What it needs (« Ce qu'il faut », shared supplies B1), each as its
+    /// line says it (« 250 g Beurre doux »): for an event that may not be
+    /// written (a meeting with others, a calendar only read, a Google
+    /// calendar), never in the event. Read over the event's own. A Sioul of
+    /// 0.6.0 without it keeps it as it is (`other`); an older one drops it
+    /// when it writes the file.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub needs: Vec<String>,
     /// What a later version of Sioul writes in an entry, kept as it is and
     /// written back unchanged (`later::Later`, review 6 R6-1).
     #[serde(flatten)]
@@ -109,6 +117,7 @@ impl Own {
             // The form does not say them: those kept stay.
             categories: kept.map(|k| k.categories.clone()).unwrap_or_default(),
             area: kept.map(|k| k.area.clone()).unwrap_or_default(),
+            needs: kept.map(|k| k.needs.clone()).unwrap_or_default(),
             other: kept.map(|k| k.other.clone()).unwrap_or_default(),
         }
     }
@@ -116,7 +125,7 @@ impl Own {
     /// Whether it holds your categories or your area alone (or what a later
     /// version keeps): no time of yours said around it.
     pub fn categories_only(&self) -> bool {
-        Own { categories: Vec::new(), area: String::new(), other: crate::later::Later::default(), ..self.clone() } == Own::default()
+        Own { categories: Vec::new(), area: String::new(), needs: Vec::new(), other: crate::later::Later::default(), ..self.clone() } == Own::default()
     }
 
     pub fn margins(&self) -> Margins {

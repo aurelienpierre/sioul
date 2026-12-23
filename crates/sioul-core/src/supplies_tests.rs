@@ -903,6 +903,41 @@ fn a_line_added_after_a_repeating_task_s_turn_is_never_that_turn_s() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+/// Shared supplies step B (the review-4 note): a turn ended writes what it
+/// used into the task (`TURN_USED`, stamped with the turn's end), and every
+/// other device settles that turn from those lines, whatever the task plans
+/// since: a line added or changed after the tick is never the ended turn's,
+/// and no longer leaves the turn unsettled. Lines of an earlier turn are not
+/// this one's: the guard of an older Sioul's turn holds then.
+#[test]
+fn a_turn_s_used_lines_settle_it_whatever_the_task_plans_since() {
+    let home = folder("step-b-turn-lines");
+    flour(&home);
+    record(&home, "desk", &[line("c1", 100, "farine", Kind::Count, "1000")], &[]).unwrap();
+    let zone = jiff::tz::TimeZone::UTC;
+    let now = jiff::Timestamp::from_second(10 * 86_400).unwrap().to_zoned(zone.clone());
+    let edit = crate::tasks::TaskEdit { title: "Pain".into(), repeat: "weekly".into(), every: 1, start: "1970-01-11".into(), supplies: vec![Use::of("farine", q("500"))], ..crate::tasks::TaskEdit::default() };
+    let text = crate::tasks::new_task(&edit, "bread-b", &zone, &now).unwrap();
+    let done = crate::tasks::set_status(&text, crate::tasks::Status::Completed, &zone, &now).unwrap();
+    let read = task_of_text(&done, &zone).unwrap();
+    let turn = read.turn.expect("a turn ended");
+    assert_eq!((read.turn_used.clone(), read.turn_used_at), (vec![Use::of("farine", q("500"))], Some(turn.at)), "{done}");
+    // Three days later the line is 800 g: the file changed long after the tick.
+    let later = Task { supplies: vec![Use::of("farine", q("800"))], modified: turn.at + 3 * 86_400, ..read.clone() };
+    let written = settle_with(&home, "desk", std::slice::from_ref(&later), turn.at + 3 * 86_400 + 60, &alice(), |_| false).unwrap();
+    assert_eq!(written.iter().map(|m| m.quantity.text()).collect::<Vec<_>>(), ["500"], "the turn's own 500 g, never the 800 g planned since");
+    assert_eq!(stock(&home, "desk", "farine").text(), "500");
+    // The next turn skipped: its lines gone with it, nothing settled for it.
+    let skipped_text = crate::tasks::skip_turn(&done, &zone, &now).ok();
+    if let Some(skipped) = skipped_text.as_deref().and_then(|t| task_of_text(t, &zone)) {
+        assert!(skipped.turn_used.is_empty(), "a turn skipped used nothing");
+    }
+    // Lines of an earlier turn (an older Sioul ended the last one and kept them): not this turn's.
+    let older = Task { turn: Some(crate::tasks::Turn { at: turn.at + 7 * 86_400, ..turn }), modified: turn.at + 10 * 86_400, ..later };
+    assert!(settle_with(&home, "desk", std::slice::from_ref(&older), turn.at + 10 * 86_400 + 60, &alice(), |_| false).unwrap().is_empty(), "the guard of an older Sioul's turn holds");
+    let _ = std::fs::remove_dir_all(&home);
+}
+
 /// Regression, review-4 S1: the phone ticks a weekly « Pain » and corrects
 /// its Farine to 300 g at once; the computer, which had the task before the
 /// phone's moves, settled the turn with 500 g written at its own `now`, later

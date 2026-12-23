@@ -87,6 +87,7 @@ pub const GATES: &[(&str, Gate)] = &[
     ("get_contract", Gate::Type(&["contracts"])),
     ("supplies", Gate::Type(&["supplies"])),
     ("get_supply", Gate::Type(&["supplies"])),
+    ("supplies_for", Gate::Type(&["tasks", "agenda"])),
     ("time", Gate::Type(&["time"])),
     ("invoices", Gate::Type(&["invoices"])),
     ("external_invoices", Gate::Type(&["invoices"])),

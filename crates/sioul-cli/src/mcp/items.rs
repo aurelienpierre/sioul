@@ -398,6 +398,21 @@ fn update_event_fields(s: &Session, args: &Args, loaded: &Loaded, consent: &Cons
     // Its categories where the event may not take them (a calendar read only, a Google
     // calendar): the person's own file, through the one door (`event_categories`).
     let home = event_categories_home(s, &found);
+    // Its needs where the event may not take them: the person's own file, by the same door (B1).
+    if home == sioul_core::event_categories::Home::OwnFile
+        && let Some(value) = given.as_mut().and_then(|g| g.remove("supplies_needed"))
+        && record.get("supplies_needed") != Some(&value)
+    {
+        let path = sioul_core::own_time::default_path();
+        let was = crate::files::read_to_string(&path).ok();
+        if sioul_core::supplyneeds::set_event_needs(&found.path, home, &path, &super::fields::needs_given(&value)?, &jiff::Timestamp::now())? {
+            let title = agenda::edit_of_text(&found.text, &sioul_core::zone::current()).map(|e| e.title).unwrap_or_default();
+            say_in_window(s.say("agent-event-changed", &[("title", one_line(&title))]), vec![FileChange::of(&path, was)]);
+        }
+        if given.as_ref().is_none_or(|g| g.iter().all(|(k, v)| record.get(k) == Some(v))) && !args.given().iter().any(|name| !matches!(*name, "event" | "fields")) {
+            return Ok(Answer { text: "Its needs are kept in the person's own file.".into(), data: json!({ "uri": links::event_uri(&found.uid), "changed": true, "sent": false }) });
+        }
+    }
     if home == sioul_core::event_categories::Home::OwnFile
         && let Some(value) = given.as_mut().and_then(|g| g.remove("categories"))
     {
@@ -652,6 +667,8 @@ fn own_time_of_meeting(s: &Session, args: &Args, found: &Found, record: &serde_j
             "for_you" => own.for_you = value.as_bool().ok_or("“for_you” is true or false.")?,
             // The person's categories for it: their own file, never the meeting (`event_categories`).
             "categories" => own.categories = sioul_core::event_categories::once(&categories_given(value)?),
+            // What it needs for the person: their own file, never the meeting (shared supplies B1).
+            "supplies_needed" => own.needs = super::fields::needs_given(value)?.iter().map(sioul_core::supplyneeds::Need::text).collect(),
             _ => return Err(refused()),
         }
     }
@@ -1700,6 +1717,10 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
     // How it went today (`fields.felt`), as the window's "How was it?" writes it.
     if let Some(felt) = &asked.felt {
         text = tasks::set_felt(&text, felt, now.date(), &now)?;
+    }
+    // What people have (`fields.supplies_held`), each that person's word on that thing.
+    if let Some(held) = asked.held.as_ref().filter(|h| !h.is_empty()) {
+        text = sioul_core::supplyneeds::with_held(&text, held, &now.timestamp()).ok_or("This task's file does not read.")?;
     }
     // Who takes a child's task (`fields.holder`), as the child's page answers it.
     if let Some(holder) = &asked.holder {

@@ -698,3 +698,64 @@ fn every_field_of_a_supply_is_read_and_written_through_mcp() {
     let kept = call(&mut server, "get_supply", json!({ "supply": "zz-fields-closed" }));
     assert!(kept["isError"] == true && text(&kept).contains("kept from agents"), "{kept}");
 }
+
+/// Shared supplies B1–B3 through MCP: a meal's needs written by
+/// update_event and read back; a task that gathers, tied before it, sums
+/// them with its own; what each person has written through supplies_held
+/// (another person's line too, the later word kept), what is missing then;
+/// supplies_for over any set; what does not read refused, nothing written.
+#[test]
+fn a_task_that_gathers_says_what_people_have() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let meal = call(&mut server, "add_event", json!({ "title": "Zz gathers, dinner", "start": "2099-03-01T19:00", "end": "2099-03-01T21:00", "fields": { "supplies_needed": [{ "name": "Beurre doux", "quantity": 250, "unit": "g" }, { "name": "Œufs", "quantity": 6 }] } }));
+    assert_eq!(meal["isError"], false, "{meal}");
+    let meal_uri = meal["structuredContent"]["uri"].as_str().unwrap().to_string();
+    let read = call(&mut server, "get_event", json!({ "event": meal_uri }));
+    assert_eq!(read["structuredContent"]["fields"]["supplies_needed"], json!([{ "name": "Beurre doux", "quantity": 250, "unit": "g" }, { "name": "Œufs", "quantity": 6 }]), "{read}");
+    let more = call(&mut server, "update_event", json!({ "event": meal_uri, "fields": { "supplies_needed": [{ "name": "Beurre doux", "quantity": 0.2, "unit": "kg" }, { "name": "Œufs", "quantity": 6 }, { "name": "Champagne", "quantity": null }] } }));
+    assert_eq!(more["isError"], false, "{more}");
+    let shop = call(&mut server, "add_task", json!({ "title": "Zz gathers, shopping", "fields": { "gathers": true, "appointment": meal_uri, "supplies_needed": [{ "name": "beurre doux", "quantity": 50, "unit": "g" }] } }));
+    assert_eq!(shop["isError"], false, "{shop}");
+    let uid = shop["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let fields = |server: &mut super::super::protocol::Server| call(server, "get_task", json!({ "task": uid }))["structuredContent"]["fields"].clone();
+    let first = fields(&mut server);
+    assert_eq!(first["gathers"], true, "{first}");
+    let list = first["supplies_list"].as_array().unwrap().clone();
+    let beurre = list.iter().find(|l| l["name"] == "Beurre doux").unwrap();
+    assert_eq!((beurre["needed"].as_i64(), beurre["unit"].as_str(), beurre["missing"].as_i64()), (Some(250), Some("g"), Some(250)), "200 g and 50 g make 250 g: {list:?}");
+    assert!(list.iter().any(|l| l["name"] == "Champagne" && l["missing_unsaid"] == true), "{list:?}");
+    // What people have: two people's words; the later word of one person replaces theirs.
+    let said = call(&mut server, "update_task", json!({ "task": uid, "fields": { "supplies_held": [{ "name": "Beurre doux", "quantity": 100, "unit": "g", "by": "camille@example.org" }, { "name": "Œufs", "quantity": 6, "by": "noe@example.org", "who": "Noé" }] } }));
+    assert_eq!(said["isError"], false, "{said}");
+    let again = call(&mut server, "update_task", json!({ "task": uid, "fields": { "supplies_held": [{ "name": "Beurre doux", "quantity": 150, "unit": "g", "by": "MAILTO:Camille@example.org" }] } }));
+    assert_eq!(again["isError"], false, "{again}");
+    let second = fields(&mut server);
+    let held = second["supplies_held"].as_array().unwrap();
+    assert_eq!(held.len(), 2, "one line per person and thing: {held:?}");
+    let beurre = second["supplies_list"].as_array().unwrap().iter().find(|l| l["name"] == "Beurre doux").cloned().unwrap();
+    assert_eq!(beurre["missing"].as_i64(), Some(100), "{beurre}");
+    let oeufs = second["supplies_list"].as_array().unwrap().iter().find(|l| l["name"] == "Œufs").cloned().unwrap();
+    assert_eq!(oeufs["missing"].as_i64(), Some(0), "{oeufs}");
+    // Refused before anything is written.
+    let file = super::fields::task_file(&uid);
+    let before = std::fs::read_to_string(&file).unwrap();
+    for wrong in [
+        json!({ "supplies_held": [{ "name": "Beurre doux", "quantity": -1, "by": "a@example.org" }] }),
+        json!({ "supplies_held": [{ "name": " ", "quantity": 1, "by": "a@example.org" }] }),
+        json!({ "supplies_held": [{ "name": "Beurre", "quantity": 1, "by": "not an address" }] }),
+        json!({ "supplies_held": [{ "name": "Beurre", "quantity": 1, "by": "a@example.org", "since": "yesterday" }] }),
+        json!({ "supplies_needed": [{ "name": "Beurre", "quantity": 1, "unit": "parsec" }] }),
+        json!({ "supplies_needed": [{ "name": "", "quantity": 1 }] }),
+    ] {
+        let refused = call(&mut server, "update_task", json!({ "task": uid, "fields": wrong.clone() }));
+        assert_eq!(refused["isError"], true, "{wrong}: {refused}");
+    }
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), before, "nothing written");
+    // The sum over any set.
+    let any = call(&mut server, "supplies_for", json!({ "for": [meal_uri, format!("sioul:task/{uid}")] }));
+    assert_eq!(any["isError"], false, "{any}");
+    assert!(any["structuredContent"]["lines"].as_array().unwrap().iter().any(|l| l["name"] == "Beurre doux" && l["needed"] == 250), "{any}");
+    let _ = std::fs::remove_file(&file);
+}

@@ -112,7 +112,7 @@ fn reads_as_written(read: &Map<String, Value>, written: &Map<String, Value>, wha
 }
 
 /// A task's file by its UID, in any list.
-fn task_file(uid: &str) -> std::path::PathBuf {
+pub(super) fn task_file(uid: &str) -> std::path::PathBuf {
     vdir::collections(Kind::Calendars).into_iter().flat_map(|c| c.items()).find(|p| std::fs::read_to_string(p).is_ok_and(|t| t.contains(&format!("UID:{uid}\r\n")))).unwrap_or_else(|| panic!("no file for {uid}"))
 }
 
@@ -233,6 +233,9 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         "meaning_on": [tomorrow.to_string(), "care"],
         "long_on": [tomorrow.to_string(), true],
         "supplies": [{ "id": "stamps", "quantity": 1, "by": "kim@example.net" }],
+        // What it needs, and whether it gathers what the things it is before need (shared supplies B1, B3).
+        "supplies_needed": [{ "name": "Enveloppes", "quantity": 3 }, { "name": "Encre", "quantity": 50, "unit": "ml" }],
+        "gathers": true,
         // Its own reminders, telling (one that rings asks the special permission).
         "also_remind": [{ "when": "before", "minutes": 120, "how": "tell" }],
         // The person's places instead of a card's address: the home or the work of whoever does it.
@@ -256,7 +259,8 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
     // The tie's window, for a task tied to an appointment: `a_task_s_window_is_read_and_written_through_mcp`.
     // What it frees and its appointment, at their other ends: `both_ends_of_a_wait_and_the_tasks_before_an_event` (tests.rs).
     // What waits of a routine that adds up, for one that does: `a_routine_s_amount_is_read_and_said_through_mcp` (tests.rs).
-    let apart = ["done_on", "errand", "holder", "supplies_used", "appointment_from", "appointment_by", "frees", "appointment", "amount_on"];
+    // What people have, stamped as it is written: `a_task_that_gathers_says_what_people_have` (fields_filed.rs).
+    let apart = ["done_on", "errand", "holder", "supplies_used", "appointment_from", "appointment_by", "frees", "appointment", "amount_on", "supplies_held"];
     for name in fields::writable("task") {
         assert!(changed.contains_key(&name) || apart.contains(&name.as_str()), "the guard's sample leaves out {name}: set it here, so that it is written and read back");
     }
@@ -465,6 +469,8 @@ fn every_field_of_an_event_is_read_and_written_through_mcp() {
         "status": "confirmed",
         "categories": ["Music", "Evenings"],
         "projects": [],
+        // What it needs (shared supplies B1): its RESOURCES lines.
+        "supplies_needed": [{ "name": "Partitions", "quantity": 2 }, { "name": "Thé", "quantity": null }],
         "calendar": format!("local/{}", other.id),
     });
     let changed = changed.as_object().unwrap().clone();

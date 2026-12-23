@@ -839,6 +839,46 @@ fn amount_said(s: &Session, quantity: Qty, unit: &str) -> String {
     supplies::amount(quantity, unit, &s.tr)
 }
 
+/// What a set of events and tasks needs (`supplies_for`, shared supplies
+/// B2): the sum of their needs, computed now, never stored; a thing kept
+/// from agents left out and counted; an address naming nothing here refused.
+pub fn supplies_for(s: &Session, args: &Args) -> Result<Answer, String> {
+    let wanted = args.list("for")?;
+    if wanted.is_empty() {
+        return Err("“for” names the events and tasks, by their addresses (sioul:event/…, sioul:task/…).".into());
+    }
+    let loaded = Loaded::read(&s.config);
+    let consent = access::of(s, &loaded);
+    let world = loaded.world();
+    let own = sioul_core::own_time::current();
+    let (mut sources, mut left) = (Vec::new(), 0usize);
+    for uri in &wanted {
+        let uri = world.canonical(uri);
+        let id = links::id_of(&uri);
+        let source = match links::kind_of(&uri) {
+            links::Kind::Event => loaded.events.iter().find(|e| e.uid == id).map(|e| {
+                let text = crate::files::read_to_string(&e.key).unwrap_or_default();
+                sioul_core::supplyneeds::Source { uri: uri.clone(), title: e.summary.clone(), when: e.start, needs: sioul_core::supplyneeds::event_needs(&id, &text, &own) }
+            }),
+            links::Kind::Task => loaded.tasks.iter().find(|t| t.uid == id).map(|t| sioul_core::supplyneeds::Source { uri: uri.clone(), title: t.title.clone(), when: 0, needs: t.supplies_needed.clone() }),
+            _ => None,
+        };
+        let Some(source) = source else { return Err(format!("“{}” names no event or task here.", one_line(&uri))) };
+        if !consent.allows(&uri) {
+            left += 1;
+            continue;
+        }
+        sources.push(source);
+    }
+    let lines = sioul_core::supplyneeds::sum(&sources, &[]);
+    let said: Vec<String> = lines.iter().map(|l| format!("{} {}{}", l.needed.map(|q| q.text()).unwrap_or_else(|| "–".into()), if l.unit.is_empty() { String::new() } else { format!("{} ", l.unit) }, one_line(&l.name)).trim().to_string()).collect();
+    let mut text = if said.is_empty() { "They need nothing said.".to_string() } else { said.join("\n") };
+    if left > 0 {
+        text.push_str(&format!("\n{left} kept from agents left out."));
+    }
+    Ok(Answer { text, data: json!({ "lines": lines, "kept_from_agents": left }) })
+}
+
 pub fn supplies(s: &Session, args: &Args) -> Result<Answer, String> {
     let root = records_root(s)?;
     let archived = args.flag("archived")?;

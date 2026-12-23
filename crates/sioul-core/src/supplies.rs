@@ -62,6 +62,14 @@ pub const RESUPPLY: &str = "X-SIOUL-RESUPPLY";
 pub const PLANNED: &str = "X-SIOUL-SUPPLY";
 /// What a finished task really used: the same form.
 pub const USED: &str = "X-SIOUL-SUPPLY-USED";
+/// What a repeating task's turn used, written into it when the turn ended
+/// (review-4 S1, shared supplies step B): `X-SIOUL-TURN-USED;X-SIOUL-TURN=
+/// 20261222T080000Z;X-SIOUL-ID=farine:500`, one per line it planned, replaced
+/// at each turn. Each person's Sioul settles its own stock's lines from them,
+/// never from the lines the task plans now. An older Sioul keeps the lines.
+pub const TURN_USED: &str = "X-SIOUL-TURN-USED";
+/// The turn a `TURN_USED` line is for: its end, UTC.
+pub const TURN_AT: &str = "X-SIOUL-TURN";
 /// The parameter that names the supply on those lines.
 pub const ID: &str = "X-SIOUL-ID";
 /// The parameter that names whose stock a line of a task takes from (its
@@ -1700,10 +1708,14 @@ pub fn settle_with(root: &Path, device: &str, tasks: &[Task], now: i64, stocks: 
             // (B1: a line added since was never this turn's; a task changed since is left, an
             // under-count rather than a line taken twice). Written at the turn's own moment (S1),
             // so the ticking device's line and any correction, written later, always win.
+            // Since step B (shared supplies): the turn's own lines, written into the task as it ended,
+            // settle it whatever the task plans since; a turn an older Sioul ended (no lines of it)
+            // falls back on the guard above.
+            let lines_of_turn = task.turn.filter(|t| t.how == crate::tasks::TurnEnd::Done && task.turn_used_at == Some(t.at)).map(|_| &task.turn_used);
             if let Some(turn) = task.turn.filter(|t| t.how == crate::tasks::TurnEnd::Done)
-                && turn_settles(task, turn.at, now)
+                && (if lines_of_turn.is_some() { now - turn.at >= TURN_NEAR } else { turn_settles(task, turn.at, now) })
             {
-                for used in stocks.mine(task, &task.supplies).into_iter().filter(|u| !u.quantity.is_zero()) {
+                for used in stocks.mine(task, lines_of_turn.unwrap_or(&task.supplies)).into_iter().filter(|u| !u.quantity.is_zero()) {
                     let id = used_id(&task.uid, &used.id, turn.at);
                     // Written already: under this id, or just after the turn's end by a Sioul that
                     // stamped it a moment later (never before it: S3, an earlier turn is not this one).

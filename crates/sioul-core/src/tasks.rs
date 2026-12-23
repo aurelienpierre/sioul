@@ -1028,6 +1028,23 @@ pub struct Task {
     /// Whose stock it brings (`supplies::BY` on that line): an address; "" for the list's owner's.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub resupply_by: String,
+    /// What it needs (« Ce qu'il faut », `supplyneeds::RESOURCES`): a name, a quantity, a unit each.
+    pub supplies_needed: Vec<crate::supplyneeds::Need>,
+    /// It gathers what the things it comes before need (« Les courses »,
+    /// `supplyneeds::GATHERS_CONCEPT`).
+    pub gathers: bool,
+    /// What each person said they have, in a task that gathers
+    /// (`supplyneeds::HAS`): one per person and thing, the latest word of each.
+    pub supplies_held: Vec<crate::supplyneeds::Held>,
+    /// What its last turn used, written into it when that turn ended
+    /// (`supplies::TURN_USED`; review-4 S1): what another person's Sioul
+    /// takes out of their own stock for that turn, never the lines it plans now.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub turn_used: Vec<crate::supplies::Use>,
+    /// The turn those lines are for (its `X-SIOUL-TURN`, Unix seconds): only
+    /// lines of the turn its file says ended count.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub turn_used_at: Option<i64>,
     /// A pharmacy or renewal errand Sioul made for a prescription: its kind,
     /// "refill" or "renew", as Sioul marked it (`health::ERRAND`); "" for
     /// any other task, whatever its categories or its title say
@@ -1455,6 +1472,9 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
                 if value.trim() == PLAY_AUTO_CONCEPT {
                     task.play_auto = true;
                 }
+                if value.trim() == crate::supplyneeds::GATHERS_CONCEPT {
+                    task.gathers = true;
+                }
                 if let Some(mine) = crate::location::mine_of_concept(value)
                     && !task.place.mine.contains(&mine)
                 {
@@ -1544,6 +1564,12 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
                 task.used_said = true;
                 task.supplies_used.extend(crate::supplies::use_of(line));
             }
+            crate::supplyneeds::RESOURCES => task.supplies_needed.extend(crate::supplyneeds::of_value(value)),
+            crate::supplyneeds::HAS => task.supplies_held.extend(crate::supplyneeds::held_of(line)),
+            crate::supplies::TURN_USED => {
+                task.turn_used_at = lines::param(line, crate::supplies::TURN_AT).and_then(|at| jiff::civil::DateTime::strptime("%Y%m%dT%H%M%SZ", at.trim()).ok()).and_then(|d| d.to_zoned(TimeZone::UTC).ok()).map(|z| z.timestamp().as_second());
+                task.turn_used.extend(crate::supplies::use_of(line));
+            }
             crate::supplies::RESUPPLY => {
                 task.resupply = value.trim().to_string();
                 task.resupply_by = lines::param(line, crate::supplies::BY).map(|b| crate::supplies::owner_of(&b)).unwrap_or_default();
@@ -1589,6 +1615,16 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
         task.assigned_to = unique_assignees(&attendees);
     }
     task.supplies = crate::supplies::merged(std::mem::take(&mut task.supplies));
+    // What each person has: the latest word of each on each thing (`supplyneeds::held_in`'s rule).
+    let mut held: Vec<crate::supplyneeds::Held> = Vec::new();
+    for h in std::mem::take(&mut task.supplies_held) {
+        match held.iter_mut().find(|was| was.same(&h)) {
+            Some(was) if h.since > was.since => *was = h,
+            Some(_) => {}
+            None => held.push(h),
+        }
+    }
+    task.supplies_held = held;
     // What it used, its owners as it planned them where an older Sioul left them out (review-2 S11).
     task.supplies_used = crate::supplies::merged(crate::supplies::used_owned(std::mem::take(&mut task.supplies_used), &task.supplies));
     // DURATION with DTSTART stands for DUE (RFC 5545 §3.6.2).
@@ -1845,6 +1881,16 @@ pub struct TaskEdit {
     /// `"by": ""` hands it back to the list's owner, `supplies::LIST_OWNER`).
     #[serde(default)]
     pub supplies: Vec<crate::supplies::Use>,
+    /// What it needs (« Ce qu'il faut »), a line each (`RESOURCES`): {name,
+    /// quantity, unit}; « 250 g Beurre doux » is {name: "Beurre doux",
+    /// quantity: 250, unit: "g"}; quantity null for none; unit "mg", "g",
+    /// "kg", "ml", "cl", "l" or "" (a count). Given, the list replaces its needs.
+    #[serde(default)]
+    pub supplies_needed: Vec<crate::supplyneeds::Need>,
+    /// It gathers what the things it comes before need (« Les courses »):
+    /// the sum of their needs, and what each person has, on its card.
+    #[serde(default)]
+    pub gathers: bool,
     /// A health errand's mark (`Task::errand`, `health::ERRAND`): "refill" or
     /// "renew" sets it, "" takes it away, and none (left out) keeps what the
     /// task has, so that a form or a tool that does not know the field never
@@ -1961,6 +2007,8 @@ impl TaskEdit {
             frees: Vec::new(),
             sort_order: None,
             supplies: task.supplies.clone(),
+            supplies_needed: task.supplies_needed.clone(),
+            gathers: task.gathers,
             // No mark: none to keep (`None`), so that a task without one reads back as written.
             errand: Some(task.errand.clone()).filter(|e| !e.is_empty()),
             // None: none to keep, so that a task without one reads back as written.
@@ -2017,6 +2065,7 @@ impl TaskEdit {
             every: if self.repeat.trim().is_empty() || self.rhythm == Rhythm::WhenWanted { 0 } else { self.every.clamp(1, 999) },
             rhythm: if self.rhythm == Rhythm::WhenWanted { Rhythm::WhenWanted } else if self.repeat.trim().is_empty() { Rhythm::Fixed } else { self.rhythm },
             supplies: crate::supplies::merged(self.supplies.iter().filter(|u| crate::supplies::is_id(u.id.trim()) && u.quantity > crate::supplies::Qty::ZERO).map(|u| crate::supplies::Use { id: u.id.trim().to_string(), quantity: u.quantity, by: crate::supplies::owner_of(&u.by) }).collect()),
+            supplies_needed: self.supplies_needed.iter().filter_map(crate::supplyneeds::Need::cleaned).collect(),
             // A word it does not know leaves the mark as it is.
             errand: self.errand.as_deref().and_then(crate::health::errand_edit_of),
             also_remind: self.also_remind.as_ref().map(|list| list.iter().filter_map(|own| own.bounded()).collect()),
@@ -2517,6 +2566,8 @@ struct Changed {
     meaning: bool,
     estimate_long: bool,
     supplies: bool,
+    needs: bool,
+    gathers: bool,
     errand: bool,
     also_remind: bool,
 }
@@ -2552,6 +2603,8 @@ impl Changed {
             meaning: old.meaning != new.meaning,
             estimate_long: old.estimate_long != new.estimate_long,
             supplies: old.supplies != new.supplies,
+            needs: old.supplies_needed != new.supplies_needed,
+            gathers: old.gathers != new.gathers,
             // Left out, the mark stays (`TaskEdit::errand`).
             errand: new.errand.is_some() && new.errand != old.errand,
             // Left out, they stay (`TaskEdit::also_remind`).
@@ -2559,7 +2612,7 @@ impl Changed {
         }
     }
 
-    const ALL: Changed = Changed { title: true, notes: true, location: true, mine: true, conditions: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, non_negotiable: true, play_auto: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, meaning: true, estimate_long: true, supplies: true, errand: true, also_remind: true };
+    const ALL: Changed = Changed { title: true, notes: true, location: true, mine: true, conditions: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, non_negotiable: true, play_auto: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, meaning: true, estimate_long: true, supplies: true, needs: true, gathers: true, errand: true, also_remind: true };
 
     /// Whether a line of this name is written again.
     fn rewrites(&self, name: &str) -> bool {
@@ -2587,6 +2640,7 @@ impl Changed {
             // A new series starts from the dates then given (TODO 15q).
             SERIES_DAY => self.repeat || self.start || self.due,
             crate::supplies::PLANNED => self.supplies,
+            crate::supplyneeds::RESOURCES => self.needs,
             crate::health::ERRAND => self.errand,
             crate::ownremind::ALSO_REMIND => self.also_remind,
             _ => false,
@@ -2722,6 +2776,12 @@ fn field_lines(edit: &TaskEdit, changed: Changed, zone: &TimeZone, now: &Zoned) 
     }
     if changed.supplies {
         out.extend(edit.supplies.iter().map(|u| crate::supplies::use_line(crate::supplies::PLANNED, u)));
+    }
+    if changed.needs {
+        out.extend(edit.supplies_needed.iter().map(crate::supplyneeds::Need::line));
+    }
+    if changed.gathers && edit.gathers {
+        out.push(concept_line(crate::supplyneeds::GATHERS_CONCEPT));
     }
     if changed.errand && let Some(kind) = edit.errand.as_deref().filter(|k| !k.is_empty()) {
         out.push(crate::health::errand_line(kind));
@@ -2907,6 +2967,7 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
                     || (changed.office && value.trim() == OFFICE_CONCEPT)
                     || (changed.non_negotiable && value.trim() == NON_NEGOTIABLE_CONCEPT)
                     || (changed.play_auto && value.trim() == PLAY_AUTO_CONCEPT)
+                    || (changed.gathers && value.trim() == crate::supplyneeds::GATHERS_CONCEPT)
                     || (changed.mine && crate::location::mine_of_concept(value).is_some())
                     || (changed.conditions && [crate::conditions::DAYLIGHT_CONCEPT, crate::conditions::DRY_CONCEPT].contains(&value.trim())))
             }
@@ -3064,8 +3125,11 @@ fn end_turn(text: &str, task: &Task, how: TurnEnd, at: i64, zone: &TimeZone, now
     if let Some(day) = next.series {
         added.push(format!("{SERIES_DAY}:{}", day.strftime("%Y%m%d")));
     }
+    // What this turn used, written into it as it ends (review-4 S1): every person's lines, each
+    // person's Sioul taking its own from them, never the lines the task plans later.
+    added.extend(turn_used_lines(task, &turn));
     // What the person said waits of the turn that ended goes with it (chores-routines §4.6).
-    replace_lines(&rolled, |l| matches!(lines::name(l).as_str(), TURN_ENDED | SERIES_DAY | AMOUNT | BROUGHT), added, now).map(Some)
+    replace_lines(&rolled, |l| matches!(lines::name(l).as_str(), TURN_ENDED | SERIES_DAY | AMOUNT | BROUGHT | crate::supplies::TURN_USED), added, now).map(Some)
 }
 
 /// A template's turn ended (TODO 15z): it rests again, its dates taken away,
@@ -3080,7 +3144,20 @@ fn rest(text: &str, task: &Task, how: TurnEnd, at: i64, zone: &TimeZone, now: &Z
     edit.notes = crate::checklist::reopened(&task.notes);
     let rested = apply_with(text, &edit, zone, now, None)?;
     let turn = Turn { how, at, day: turn_day(task) };
-    replace_lines(&rested, |l| lines::name(l) == TURN_ENDED, vec![turn_line(&turn)], now)
+    let mut added = vec![turn_line(&turn)];
+    added.extend(turn_used_lines(task, &turn));
+    replace_lines(&rested, |l| matches!(lines::name(l).as_str(), TURN_ENDED | crate::supplies::TURN_USED), added, now)
+}
+
+/// A turn done: its planned supplies as the lines of what it used
+/// (`supplies::TURN_USED`, stamped with the turn's end); nothing for a turn
+/// skipped or a task that plans none.
+fn turn_used_lines(task: &Task, turn: &Turn) -> Vec<String> {
+    if turn.how != TurnEnd::Done {
+        return Vec::new();
+    }
+    let at = jiff::Timestamp::from_second(turn.at).map(|t| t.strftime("%Y%m%dT%H%M%SZ").to_string()).unwrap_or_default();
+    task.supplies.iter().filter(|u| !u.quantity.is_zero()).map(|u| crate::supplies::use_line(&format!("{};{}={at}", crate::supplies::TURN_USED, crate::supplies::TURN_AT), u)).collect()
 }
 
 /// A template called for `day` (TODO 15z, « Quand je veux »): its turn opens,

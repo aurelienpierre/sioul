@@ -235,6 +235,8 @@ pub(super) fn task_record(s: &Session, loaded: &Loaded, consent: &Consent, task:
         }
         let value = match field.name.as_str() {
             "done_on" => json!(task.completed.filter(|_| task.status == tasks::Status::Completed).map(local).unwrap_or_default()),
+            // The sum of what a task that gathers is before (shared supplies B2): computed, never stored.
+            "supplies_list" => json!(supplies_list_of(loaded, consent, task).0),
             // What waits of a routine that adds up (chores-routines §4.6), as every device counts it.
             "amount" => {
                 // One count for every reader (review 22 R22-13): `amount::now_of`.
@@ -263,6 +265,22 @@ pub(super) fn task_record(s: &Session, loaded: &Loaded, consent: &Consent, task:
         record.insert(field.name, value);
     }
     (record, hidden)
+}
+
+/// The sum a task that gathers shows (`supplies_list`), and how many of
+/// its things were left out, kept from agents; none for a task that does not gather.
+pub(super) fn supplies_list_of(loaded: &Loaded, consent: &Consent, task: &Task) -> (Vec<sioul_core::supplyneeds::Line>, usize) {
+    if !task.gathers {
+        return (Vec::new(), 0);
+    }
+    let own = sioul_core::own_time::current();
+    let event = |uid: &str| -> Option<sioul_core::supplyneeds::Source> {
+        let e = loaded.events.iter().find(|e| e.uid == uid)?;
+        let text = crate::files::read_to_string(&e.key).ok()?;
+        Some(sioul_core::supplyneeds::Source { uri: links::event_uri(uid), title: e.summary.clone(), when: e.start, needs: sioul_core::supplyneeds::event_needs(uid, &text, &own) })
+    };
+    let (sources, left) = sioul_core::supplyneeds::sources_of(task, &loaded.tasks, event, |uri| consent.allows(uri));
+    (sioul_core::supplyneeds::sum(&sources, &task.supplies_held), left)
 }
 
 /// A task's fields that mean nothing for it, refused before anything is
@@ -317,6 +335,44 @@ pub(super) struct TaskAsked {
     pub frees: Option<Vec<String>>,
     /// The appointment it is tied to (`appointment`), by UID; Some(None) unties it.
     pub appointment: Option<Option<String>>,
+    /// What people have (`supplies_held`), each replacing that person's word on that thing.
+    pub held: Option<Vec<sioul_core::supplyneeds::Held>>,
+}
+
+/// Needs as given (`supplies_needed`): {name, quantity, unit} each, read
+/// and made plain; one without a name, a quantity under zero or that does
+/// not read refused before anything is written; null for none.
+pub(super) fn needs_given(value: &Value) -> Result<Vec<sioul_core::supplyneeds::Need>, String> {
+    let shape = "“supplies_needed” is a list of {name, quantity, unit}: a name, a quantity of 0 or more or null, a unit mg, g, kg, ml, cl, l or \"\" (a count).";
+    if value.is_null() {
+        return Ok(Vec::new());
+    }
+    let given: Vec<sioul_core::supplyneeds::Need> = serde_json::from_value(value.clone()).map_err(|e| format!("{shape} {e}"))?;
+    given.iter().map(|n| n.cleaned().filter(|c| n.quantity.is_none_or(|q| q >= sioul_core::supplies::Qty::ZERO) && (c.unit == n.unit.trim().to_lowercase() || n.unit.trim().is_empty())).ok_or_else(|| format!("{shape} Not “{}”.", one_line(&n.text())))).collect()
+}
+
+/// What people have, as given (`supplies_held`): {by, who, name, quantity,
+/// unit, bought, since} each; `by` left out is the person (`me`).
+pub(super) fn held_given(value: &Value, me: &str) -> Result<Vec<sioul_core::supplyneeds::Held>, String> {
+    let shape = "“supplies_held” is a list of {name, quantity, unit, bought, by}: the thing's name as its need says it, a quantity of 0 or more (null: unsaid again), a unit as the need's, the part bought, and whose word it is (an address; left out, the person's).";
+    let given: Vec<Value> = if value.is_null() { Vec::new() } else { read("supplies_held", value)? };
+    let mut out = Vec::new();
+    for one in given {
+        let mut one = one;
+        if one.get("by").and_then(Value::as_str).is_none_or(|b| b.trim().is_empty()) {
+            one["by"] = json!(me);
+        }
+        let held: sioul_core::supplyneeds::Held = serde_json::from_value(one.clone()).map_err(|e| format!("{shape} {e}"))?;
+        let by = sioul_core::supplies::owner_of(&held.by);
+        if !by.contains('@') || by.contains(char::is_whitespace) || held.name.trim().is_empty() || held.quantity.is_some_and(|q| q < sioul_core::supplies::Qty::ZERO) || held.bought < sioul_core::supplies::Qty::ZERO {
+            return Err(format!("{shape} Not {}.", one_line(&one.to_string())));
+        }
+        if !held.since.is_empty() && !(held.since.len() == 16 && held.since.ends_with('Z')) {
+            return Err("“since” in supplies_held is YYYYMMDDTHHMMSSZ (UTC), or left out for now.".into());
+        }
+        out.push(sioul_core::supplyneeds::Held { by, name: one_line(&held.name), who: one_line(&held.who), ..held });
+    }
+    Ok(out)
 }
 
 /// A turn's choice as MCP gives it (`meaning_on`, `long_on`): `[day, value]`, or null.
@@ -451,6 +507,15 @@ pub(super) fn task_fields(s: &Session, loaded: &Loaded, consent: &Consent, recor
         }
         match key.as_str() {
             "felt" => asked.felt = Some(read("felt", value)?),
+            // What it needs, made plain and checked here; written by the form's own path.
+            "supplies_needed" => {
+                patch.insert(key.clone(), json!(needs_given(value)?));
+            }
+            // What each person has (shared supplies B3): each line that person's word on that thing.
+            "supplies_held" => {
+                let me = sioul_core::tasks::Me::here().addresses.first().cloned().unwrap_or_default();
+                asked.held = Some(held_given(value, &me)?);
+            }
             // Its own reminders: each checked; one that rings, newly asked, the special permission.
             "also_remind" => {
                 let list: Vec<sioul_core::ownremind::Own> = if value.is_null() { Vec::new() } else { read("also_remind", value)? };
@@ -933,6 +998,8 @@ pub(super) fn event_record(s: &Session, consent: &Consent, world: &World, found:
             "status" => json!(agenda::status_of(&found.text)),
             // The person's own when their file has some, else the event's (`event_categories`).
             "categories" => json!(sioul_core::event_categories::shown(&found.uid, &agenda::categories_in(&found.text), &sioul_core::own_time::current()).0),
+            // What it needs: the person's own file's for it, else its own lines (`supplyneeds::event_needs`).
+            "supplies_needed" => json!(sioul_core::supplyneeds::event_needs(&found.uid, &found.text, &sioul_core::own_time::current())),
             "categories_from" => json!(sioul_core::event_categories::shown(&found.uid, &agenda::categories_in(&found.text), &sioul_core::own_time::current()).1.map_or("", sioul_core::event_categories::Home::word)),
             // The person's own word for it (`own_time::Own::area`, 16u), else its agenda's.
             "area" => json!(event_area(s, found).0),
@@ -988,6 +1055,8 @@ pub(super) struct EventAsked {
     pub way: Option<Option<sioul_core::anchors::Way>>,
     /// Who drives a journey (`driver`, journeys J5): Some(None) takes it off.
     pub driver: Option<Option<sioul_core::holders::Holder>>,
+    /// What it needs (`supplies_needed`), in its main event: [] empties them.
+    pub needs: Option<Vec<sioul_core::supplyneeds::Need>>,
 }
 
 /// An event's `before` as given: tasks the agent may see and change, by
@@ -1030,6 +1099,10 @@ impl EventAsked {
             Some(driver) => sioul_core::anchors::with_driver(&text, driver.clone(), &sioul_core::zone::current()).ok_or("This event's file does not read.")?,
             None => text,
         };
+        let text = match &self.needs {
+            Some(needs) => sioul_core::supplyneeds::with_needs(&text, needs, &jiff::Timestamp::now()).ok_or("This event's file does not read.")?,
+            None => text,
+        };
         let text = match &self.status {
             Some(status) if !status.is_empty() => agenda::with_status(&text, status).ok_or("This event's file does not read.")?,
             Some(_) => agenda::remove_lines(&text, |l| sioul_core::lines::name(l) == "STATUS").ok_or("This event's file does not read.")?,
@@ -1043,13 +1116,13 @@ impl EventAsked {
 
     /// Whether it asks anything.
     pub(super) fn is_empty(&self) -> bool {
-        self.status.is_none() && self.categories.is_none() && self.projects.is_none() && self.way.is_none() && self.driver.is_none()
+        self.status.is_none() && self.categories.is_none() && self.projects.is_none() && self.way.is_none() && self.driver.is_none() && self.needs.is_none()
     }
 }
 
 /// The fields of a meeting with others that the person's own file holds
 /// (`own_time`), never the meeting's: the only ones written for one.
-pub(super) const OWN_TIME: &[&str] = &["margins", "demands", "remind", "for_you", "categories"];
+pub(super) const OWN_TIME: &[&str] = &["margins", "demands", "remind", "for_you", "categories", "supplies_needed"];
 
 /// The fields of an event written through an argument of their own.
 const EVENT_ARGUMENTS: &[&str] = &["calendar"];
@@ -1085,6 +1158,7 @@ pub(super) fn event_fields(s: &Session, consent: &Consent, record: Option<&Map<S
                 asked.status = Some(status);
             }
             "categories" => asked.categories = Some(if value.is_null() { Vec::new() } else { read::<Vec<String>>("categories", value)?.iter().map(|c| one_line(c)).collect() }),
+            "supplies_needed" => asked.needs = Some(needs_given(value)?),
             "area" => asked.area = Some(area_given(value)?),
             // A journey's way (journeys J1): its own line, only on a journey.
             "way" => {

@@ -545,6 +545,10 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
             text = tasks::set_status(&text, status, &zone, &now)?;
         }
     }
+    // What people have (`fields.supplies_held`), as update_task writes it.
+    if let Some(held) = asked.held.as_ref().filter(|h| !h.is_empty()) {
+        text = sioul_core::supplyneeds::with_held(&text, held, &sioul_core::zone::now().timestamp()).ok_or("This task's file does not read.")?;
+    }
     if let Some(felt) = &asked.felt {
         text = tasks::set_felt(&text, felt, now.date(), &now)?;
     }

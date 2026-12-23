@@ -129,7 +129,15 @@ fn role(kind: &str, line: &str) -> Role {
         }
         "LINK" => Role::Fact(format!("LINK;{}", value.trim())),
         "CONCEPT" => Role::Fact(format!("CONCEPT;{}", value.trim())),
-        "RESOURCES" => Role::Fact(format!("RESOURCES;{}", lines::unescape(value).trim().to_lowercase())),
+        // A need is one fact by its name and unit: its quantity changed on both sides is one
+        // change, the newer kept (another program's comma list: by its words).
+        "RESOURCES" => {
+            let needs = crate::supplyneeds::of_value(value);
+            match needs.as_slice() {
+                [one] => Role::Fact(format!("RESOURCES;{};{}", crate::supplyneeds::key(&one.name), one.unit)),
+                _ => Role::Fact(format!("RESOURCES;{}", lines::unescape(value).trim().to_lowercase())),
+            }
+        }
         "X-SIOUL-HAS" => Role::Fact(format!("HAS;{};{}", lower(value), lower(&lines::param(line, "X-SIOUL-OF").unwrap_or_default()))),
         "X-SIOUL-SUPPLY" => Role::Fact(format!("SUPPLY;{};{}", lines::param(line, "X-SIOUL-ID").unwrap_or_default(), lower(&lines::param(line, "X-SIOUL-BY").unwrap_or_default()))),
         // A task's people are its assignees; an event's are guests, never merged (see `merge`).
@@ -560,6 +568,19 @@ mod tests {
         // Notes added on one side where none were.
         let (merged, _) = merge(&task(&["SUMMARY:S"]), &task(&["SUMMARY:S", "DESCRIPTION:Hello"]), &task(&["SUMMARY:S", "LOCATION:Ici"]), NOW).unwrap();
         assert!(has(&merged, "DESCRIPTION:Hello") && has(&merged, "LOCATION:Ici"), "{merged}");
+    }
+
+    /// A need's quantity changed on both sides: one fact, the newer kept; two
+    /// needs added, both kept.
+    #[test]
+    fn a_need_is_one_fact_by_its_name() {
+        let base = task(&["SUMMARY:Courses", "RESOURCES:250 g Beurre", "LAST-MODIFIED:20261220T100000Z"]);
+        let mine = task(&["SUMMARY:Courses", "RESOURCES:300 g Beurre", "RESOURCES:6 Œufs", "LAST-MODIFIED:20261221T100000Z"]);
+        let theirs = task(&["SUMMARY:Courses", "RESOURCES:400 g beurre", "RESOURCES:Champagne", "LAST-MODIFIED:20261221T090000Z"]);
+        let (merged, lost) = merge(&base, &mine, &theirs, NOW).unwrap();
+        assert_eq!(lost, Lost::Theirs);
+        assert!(has(&merged, "RESOURCES:300 g Beurre") && !merged.contains("400 g"), "{merged}");
+        assert!(has(&merged, "RESOURCES:6 Œufs") && has(&merged, "RESOURCES:Champagne"), "{merged}");
     }
 
     /// An alarm is part of the whole: added on one side, kept with the other's tie.
