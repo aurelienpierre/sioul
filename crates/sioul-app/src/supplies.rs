@@ -964,6 +964,18 @@ pub(crate) fn row_written(id: &str, fields: &serde_json::Map<String, serde_json:
     row_written_in(&root, &device(), sioul_core::zone::now().timestamp().as_second(), id, fields, count)
 }
 
+/// A supply's own fields as they were (`before`), for the Undo of `after` written over them:
+/// each key `after` gives that they lacked, with "" (an empty text takes the value out), so
+/// that « Annuler » takes out what had no value (review 34 R34-6: the core writes only the keys
+/// it is given, and the new value stayed).
+pub(crate) fn fields_before(before: &serde_json::Value, after: &serde_json::Value) -> serde_json::Value {
+    let mut out = before.as_object().cloned().unwrap_or_default();
+    for key in after.as_object().into_iter().flat_map(|m| m.keys()) {
+        out.entry(key.clone()).or_insert_with(|| serde_json::Value::String(String::new()));
+    }
+    serde_json::Value::Object(out)
+}
+
 /// `row_written` in `root`, this device being `device`, at `now` (Unix seconds).
 fn row_written_in(root: &std::path::Path, device: &str, now: i64, id: &str, fields: &serde_json::Map<String, serde_json::Value>, count: &str) -> Result<serde_json::Value, String> {
     let count = count.trim();
@@ -980,7 +992,13 @@ fn row_written_in(root: &std::path::Path, device: &str, now: i64, id: &str, fiel
         let list = List::load(root)?;
         let supply = list.get(id).ok_or_else(|| say("supplies-gone", &[("what", id.to_string())]))?;
         let was = record_of(supply);
-        let before: serde_json::Map<String, serde_json::Value> = fields.keys().map(|f| (f.clone(), was.get(f).cloned().unwrap_or(serde_json::Value::Null))).collect();
+        let before: serde_json::Map<String, serde_json::Value> = fields
+            .iter()
+            .map(|(f, after)| {
+                let was = was.get(f).cloned().unwrap_or(serde_json::Value::Null);
+                (f.clone(), if f == "fields" { fields_before(&was, after) } else { was })
+            })
+            .collect();
         if !fields.is_empty() {
             supplies::change(root, id, &change).map_err(|refused| refused.sentence(tr()))?;
         }
@@ -1304,6 +1322,14 @@ mod tests {
         row_taken_back_in(&root, "dev-a", &made).unwrap();
         assert!(List::load(&root).unwrap().get(&id).is_none(), "a supply the row made is removed");
         assert!(row_written_in(&root, "dev-a", 1_200, "stamps", &serde_json::Map::new(), "many").is_err(), "a count that does not read");
+        // Review 34 R34-6: a field of the person's own that had no value, typed, then taken back: gone again.
+        let own: serde_json::Map<String, serde_json::Value> = serde_json::from_value(serde_json::json!({ "fields": { "colour": "red" } })).unwrap();
+        let typed = row_written_in(&root, "dev-a", 1_250, "stamps", &own, "").unwrap();
+        assert_eq!(stamps().fields.get("colour").and_then(toml::Value::as_str), Some("red"));
+        assert_eq!(typed["before"]["fields"], serde_json::json!({ "colour": "" }), "what had no value, as an empty text");
+        row_taken_back_in(&root, "dev-a", &typed).unwrap();
+        assert!(stamps().fields.is_empty(), "taken back: no value again");
+        assert_eq!(fields_before(&serde_json::json!({ "size": "A5" }), &serde_json::json!({ "size": "A4", "colour": "red" })), serde_json::json!({ "size": "A5", "colour": "" }));
         let card = made_in(&root, "dev-a", 1_300, &serde_json::json!({ "name": "Tape", "category": ["Post"], "stock": 3.0 })).unwrap();
         assert_eq!((List::load(&root).unwrap().get(&card).map(|s| s.category.clone()), stock(&card)), (Some("Post".to_string()), Qty::parse("3").unwrap()), "its first count is a count");
         let _ = std::fs::remove_dir_all(&root);

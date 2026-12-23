@@ -655,6 +655,8 @@ fn changed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field: &st
     if before == value {
         return Ok(id.to_string());
     }
+    // A supply's own fields: what had no value is taken out by the Undo (review 34 R34-6).
+    let before = if kind == "supply" && field == "fields" { crate::supplies::fields_before(&before, &value) } else { before };
     let now = match write_field(kind, id, field, &value) {
         Some(written) => written.map(|()| id.to_string())?,
         None => write(qt, shared, kind, id, &with_field(&record, field, value.clone()))?,
