@@ -409,10 +409,14 @@ ColumnLayout {
     }
 
     // "Subscribe to a calendar…": its form, opened afresh (also from Settings ▸ Hours, through AgendaPage's `askSubscribe`).
-    function askSubscribe() {
+    // From a contact card's « Lire »: `url` filled in, `owner` its name (SubscribeForm's `fill`).
+    function askSubscribe(url, owner) {
         setup.making = false
         setup.subscribing = true
-        subscribeForm.begin()
+        if (url)
+            subscribeForm.fill(url, owner || "")
+        else
+            subscribeForm.begin()
     }
 
     // One field of a subscribed calendar written; the agendas read again.
@@ -474,7 +478,7 @@ ColumnLayout {
         Button {
             objectName: "agendaSubscribe"
             text: setup.sioul.text("subscribe-open")
-            onClicked: setup.askSubscribe()
+            onClicked: setup.askSubscribe("", "")
         }
     }
     SubscribeForm {

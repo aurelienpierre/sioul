@@ -458,6 +458,55 @@ pub fn owner_writes(agenda: &crate::agendas::Agenda, address: Option<&str>, cont
     Ok(out)
 }
 
+/// One calendar line of a card as the card shows it (design §3.2, point 5):
+/// its address, its domain, whether it is a busy-time line (`FBURL`) or a
+/// calendar's (`CALURI`), and the agenda here that reads that address
+/// (its place), if one does. An address no agenda reads is shown by its
+/// domain alone, with « Lire ».
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct CardLine {
+    pub url: String,
+    pub domain: String,
+    pub busy: bool,
+    pub place: Option<String>,
+}
+
+/// The calendar lines of `card`, busy-time lines first, each once by its
+/// normalised address, with the agenda here that reads it (`addresses`, by
+/// place, as `agendas::addresses` gives them).
+pub fn card_lines(card: &crate::contacts::Contact, addresses: &std::collections::BTreeMap<String, String>) -> Vec<CardLine> {
+    use crate::contacts::{address_domain, address_key};
+    let mut seen = std::collections::BTreeSet::new();
+    let lines = card.busy_urls.iter().map(|u| (u, true)).chain(card.calendar_urls.iter().map(|u| (u, false)));
+    lines
+        .filter(|(url, _)| seen.insert(address_key(url)) && !address_key(url).is_empty())
+        .map(|(url, busy)| {
+            let key = address_key(url);
+            let place = addresses.iter().find(|(_, a)| address_key(a) == key).map(|(p, _)| p.clone());
+            CardLine { url: url.clone(), domain: address_domain(url), busy, place }
+        })
+        .collect()
+}
+
+/// The agendas « Lier à… » offers on a card (design §3.3, « From the
+/// card »): those `owner_writes` would not refuse as yours or for lacking an
+/// address (never your own writable agendas, never a mirror), each with
+/// whether `card` names it already. By name.
+pub fn attachable(agendas: &[crate::agendas::Agenda], addresses: &std::collections::BTreeMap<String, String>, card: &crate::contacts::Contact) -> Vec<(String, String, bool)> {
+    use crate::contacts::address_key;
+    let named: std::collections::BTreeSet<String> = card.busy_urls.iter().chain(&card.calendar_urls).map(|u| address_key(u)).collect();
+    let mut out: Vec<(String, String, bool)> = agendas
+        .iter()
+        .filter(|a| a.events && !a.mirror && !(a.whose == crate::agendas::Whose::Yours && !a.read_only()))
+        .filter_map(|a| {
+            let address = addresses.get(&a.id).filter(|u| !u.trim().is_empty())?;
+            Some((a.id.clone(), a.name.clone(), named.contains(&address_key(address))))
+        })
+        .collect();
+    out.sort_by(|a, b| a.1.to_lowercase().cmp(&b.1.to_lowercase()).then_with(|| a.0.cmp(&b.0)));
+    out
+}
+
 /// The edges of every span given and of the window, in order.
 fn cuts(people: &[Known], window: (i64, i64)) -> Vec<i64> {
     let mut cuts = vec![window.0, window.1];
@@ -804,6 +853,28 @@ mod tests {
         assert_eq!(owners.get(&Who::Person("sam".into())), Some(&vec!["a/other".to_string(), "a/sam".to_string()]));
         assert_eq!(owners.get(&Who::Card("c-lou".into())), Some(&vec!["a/alex".to_string()]));
         assert_eq!(owners.len(), 2, "a mirror is never anyone's: {owners:?}");
+    }
+
+    /// Step 6, the card's side: each line once, its agenda here when one reads
+    /// it, its domain alone otherwise; « Lier à… » never offers your own
+    /// agendas or a mirror, and says which the card names already.
+    #[test]
+    fn a_card_s_lines_name_their_agendas_and_link_to_offers_only_others_agendas() {
+        let addresses: BTreeMap<String, String> = [("a/sam".to_string(), "https://cloud.example.org/sam/busy/".to_string()), ("a/club".to_string(), "https://club.example.net/cal".to_string()), ("a/mine".to_string(), "https://cloud.example.org/mine".to_string())].into();
+        let card = crate::contacts::Contact {
+            uid: "c-sam".into(),
+            busy_urls: vec!["webcal://Cloud.example.org/sam/busy".into(), "https://agenda.example.net/x".into()],
+            calendar_urls: vec!["https://cloud.example.org/sam/busy".into()],
+            ..crate::contacts::Contact::default()
+        };
+        let lines = card_lines(&card, &addresses);
+        assert_eq!(lines.len(), 2, "one line per address, the busy one first: {lines:?}");
+        assert_eq!((lines[0].busy, lines[0].place.as_deref(), lines[0].domain.as_str()), (true, Some("a/sam"), "cloud.example.org"));
+        assert_eq!((lines[1].place.as_deref(), lines[1].domain.as_str()), (None, "agenda.example.net"), "no agenda here: its domain and « Lire »");
+        let mine = crate::agendas::Agenda { whose: crate::agendas::Whose::Yours, access: crate::agendas::Access::Write, server_read_only: false, ..agenda("a/mine", "") };
+        let mirror = crate::agendas::Agenda { mirror: true, ..agenda("a/mirror", "") };
+        let offered = attachable(&[agenda("a/sam", ""), agenda("a/club", ""), agenda("a/local", ""), mine, mirror], &addresses, &card);
+        assert_eq!(offered, vec![("a/club".to_string(), "a/club".to_string(), false), ("a/sam".to_string(), "a/sam".to_string(), true)], "without an address, yours or a mirror: not offered");
     }
 
     /// The amendment's test: two overlapping busy slots draw the sum of both

@@ -215,6 +215,10 @@ pub(crate) fn said_of(basis: &Basis, now: i64) -> String {
 /// card, or several, answer.
 pub(crate) fn card_named<'a>(contacts: &'a [sioul_core::contacts::Contact], words: &str) -> Option<&'a sioul_core::contacts::Contact> {
     let words = words.trim().trim_end_matches([',', ';']).trim();
+    // A card's own address (« Lier à… » on the card, design §3.3): by its UID alone.
+    if let Some(uid) = words.strip_prefix("sioul:contact/") {
+        return contacts.iter().find(|c| !uid.is_empty() && c.uid == uid);
+    }
     let address = words.rsplit_once('<').map(|(_, a)| a.trim_end_matches('>').trim()).unwrap_or(words);
     if address.contains('@') {
         return sioul_core::contacts::by_address(contacts, address);
@@ -250,6 +254,66 @@ pub(crate) fn attach(place: &str, words: &str, contacts: &[sioul_core::contacts:
     Ok((files, line))
 }
 
+/// One calendar line of a card, as its card shows it: the agenda here that
+/// reads it (its name), or none (its domain alone, with « Lire »).
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub(crate) struct LineShown {
+    pub url: String,
+    pub domain: String,
+    pub busy: bool,
+    pub place: String,
+    pub name: String,
+    /// « non lu », « lu hier »…; "" read within the day.
+    pub said: String,
+}
+
+/// An agenda « Lier à… » offers on a card.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub(crate) struct AgendaOffered {
+    pub place: String,
+    pub name: String,
+    /// This card names it already.
+    pub linked: bool,
+}
+
+/// What a contact card shows of its calendars and what its « Lier à… »
+/// offers among agendas (design §3.2–3.3), by {uid}: {lines, agendas}.
+/// Off the window's thread (`ask("card-agendas")`): it reads the settings
+/// and every calendar's state.
+pub(crate) fn card_view(shared: &crate::backend::Shared, asked: &str) -> String {
+    let asked: serde_json::Value = serde_json::from_str(asked).unwrap_or_default();
+    let uid = asked["uid"].as_str().unwrap_or_default();
+    let loaded = crate::work::loaded(shared);
+    let Some(card) = loaded.contacts.iter().find(|c| !uid.is_empty() && c.uid == uid) else {
+        return serde_json::json!({ "lines": [], "agendas": [] }).to_string();
+    };
+    let config = load_config();
+    let collections = sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars);
+    let addresses = sioul_core::agendas::addresses(&collections, &config);
+    let read = sioul_core::agendas::last_read(&collections, &config);
+    let agendas = sioul_core::agendas::all(&config);
+    let (lines, offered) = card_shown(card, &agendas, &addresses, &read, sioul_core::zone::now());
+    serde_json::json!({ "lines": lines, "agendas": offered }).to_string()
+}
+
+/// `card_view`'s making, from what was read.
+pub(crate) fn card_shown(card: &sioul_core::contacts::Contact, agendas: &[sioul_core::agendas::Agenda], addresses: &BTreeMap<String, String>, read: &BTreeMap<String, Option<i64>>, now: i64) -> (Vec<LineShown>, Vec<AgendaOffered>) {
+    let name_of = |place: &str| agendas.iter().find(|a| a.id == place).map(|a| a.name.clone()).unwrap_or_default();
+    let lines = together::card_lines(card, addresses)
+        .into_iter()
+        .map(|line| {
+            let place = line.place.clone().unwrap_or_default();
+            let basis = match read.get(&place).copied().flatten() {
+                Some(as_of) if !place.is_empty() => Basis::Read { as_of, until: None },
+                _ => Basis::Unread { why: if place.is_empty() { together::Why::NoAgenda } else { together::Why::NeverRead } },
+            };
+            LineShown { name: name_of(&place), said: said_of(&basis, now), url: line.url, domain: line.domain, busy: line.busy, place }
+        })
+        .collect();
+    let offered = together::attachable(agendas, addresses, card).into_iter().map(|(place, name, linked)| AgendaOffered { place, name, linked }).collect();
+    (lines, offered)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -264,6 +328,24 @@ mod tests {
         assert_eq!(card_named(&cards, "Lou"), None, "two of that name: none guessed");
         assert_eq!(card_named(&cards, "lou2@example.org").map(|c| c.uid.as_str()), Some("c"));
         assert_eq!(card_named(&cards, "Nobody"), None);
+        // « Lier à… » on a card names it by its own address.
+        assert_eq!(card_named(&cards, "sioul:contact/c").map(|c| c.uid.as_str()), Some("c"));
+        assert_eq!(card_named(&cards, "sioul:contact/"), None);
+    }
+
+    /// The card's « Disponibilités »: an address an agenda reads says how
+    /// fresh it is; one no agenda reads says « non lu » (and gets « Lire »).
+    #[test]
+    fn a_card_s_calendar_lines_say_whether_they_are_read_here() {
+        let now = 10 * 86_400;
+        let card = sioul_core::contacts::Contact { uid: "c".into(), busy_urls: vec!["https://cloud.example.org/sam/".into(), "https://agenda.example.net/x".into()], ..sioul_core::contacts::Contact::default() };
+        let addresses: BTreeMap<String, String> = [("a/sam".to_string(), "https://cloud.example.org/sam".to_string())].into();
+        let read: BTreeMap<String, Option<i64>> = [("a/sam".to_string(), Some(now - 3 * 86_400))].into();
+        let (lines, offered) = card_shown(&card, &[], &addresses, &read, now);
+        assert_eq!(lines.len(), 2);
+        assert_eq!((lines[0].place.as_str(), lines[0].said.is_empty()), ("a/sam", false), "read three days ago: said");
+        assert_eq!((lines[1].place.as_str(), lines[1].domain.as_str(), lines[1].said.clone()), ("", "agenda.example.net", tr().text("together-unread", None)));
+        assert!(offered.is_empty(), "no agenda here: nothing offered");
     }
 
     /// Whom a time rests on, at the end of its line (design §5).

@@ -27,7 +27,13 @@ SafeDialog {
     property var found: []
     // All, then every kind Sioul ties (`sioul.thingKinds`, `links::object_kinds`):
     // the one list "Add" offers among too, never one kept here.
-    readonly property var kinds: [""].concat(typeof picker.sioul.thingKinds === "function" ? JSON.parse(picker.sioul.thingKinds() || "[]") : [])
+    // On a contact card, agendas too (shared availability §3.3): one chosen is that card's.
+    readonly property var kinds: [""].concat(typeof picker.sioul.thingKinds === "function" ? JSON.parse(picker.sioul.thingKinds() || "[]") : []).concat(picker.cardUid !== "" ? ["agenda"] : [])
+    // The contact open, by its UID, when « Lier à… » ties to it ("" otherwise, or choosing only).
+    readonly property string cardUid: !picker.chooseOnly && picker.source && /^sioul:contact\//.test(picker.source.uri || "") ? decodeURIComponent(picker.source.uri.slice("sioul:contact/".length)) : ""
+    // The agendas offered to that card, as `together::card_view` gives them ({place, name, linked}).
+    property var agendas: []
+    readonly property string agendasAsked: picker.cardUid !== "" ? JSON.stringify({ uid: picker.cardUid }) : ""
     // The kinds beside the results, else above them (a phone held upright).
     readonly property bool wide: picker.width >= 520
     // A kind's row: a fingertip tall on a touch screen, a line's height with a mouse.
@@ -38,13 +44,44 @@ SafeDialog {
         picker.source = source
         picker.kind = kind || ""
         query.text = ""
+        picker.readAgendas()
         picker.search()
         picker.open()
         query.forceActiveFocus()
     }
 
     function search() {
-        picker.found = picker.source ? JSON.parse(picker.sioul.searchThings(query.text, picker.kind, picker.source.uri)) : []
+        const things = picker.source && picker.kind !== "agenda" ? JSON.parse(picker.sioul.searchThings(query.text, picker.kind, picker.source.uri)) : []
+        picker.found = picker.agendasFound().concat(things)
+    }
+
+    // The agendas whose names hold the words typed, as rows, when all or « Agendas » is looked among.
+    function agendasFound() {
+        if (picker.cardUid === "" || (picker.kind !== "" && picker.kind !== "agenda"))
+            return []
+        const words = query.text.trim().toLowerCase()
+        return picker.agendas.filter(a => words === "" || a.name.toLowerCase().indexOf(words) >= 0).map(a => ({ kind: "agenda", uri: "", place: a.place, title: a.name, detail: "", when: "", linked: a.linked }))
+    }
+
+    function readAgendas() {
+        if (picker.agendasAsked === "" || typeof picker.sioul.ask !== "function") {
+            picker.agendas = []
+            return
+        }
+        const kept = picker.sioul.ask("card-agendas", picker.agendasAsked)
+        picker.agendas = kept !== "" ? (JSON.parse(kept).agendas || []) : []
+    }
+
+    readonly property Connections agendasRead: Connections {
+        target: picker.sioul
+        ignoreUnknownSignals: true
+
+        function onAnswered(key, answer) {
+            if (picker.agendasAsked !== "" && key === "card-agendas " + picker.agendasAsked) {
+                picker.agendas = JSON.parse(answer).agendas || []
+                picker.search()
+            }
+        }
     }
 
     // A new reading in place (`ties_read`, said with each plan, the first one too): open in
@@ -89,7 +126,11 @@ SafeDialog {
         }
         if (item.linked || picker.source === null)
             return
-        picker.sioul.linkThings(picker.source.uri, item.uri)
+        // An agenda: its address written in the card, said with Undo (`attachAgenda`).
+        if (item.kind === "agenda")
+            picker.sioul.attachAgenda(item.place, "sioul:contact/" + picker.cardUid)
+        else
+            picker.sioul.linkThings(picker.source.uri, item.uri)
         picker.close()
     }
 

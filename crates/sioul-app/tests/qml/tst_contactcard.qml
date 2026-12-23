@@ -80,8 +80,12 @@ Item {
         signal personsChanged
         signal placesChanged
         signal hoursFound(string key, string found)
+        signal answered(string key, string answer)
 
         property string status: ""
+        // The card's calendar lines and the agendas « Lier à… » offers (`ask("card-agendas")`).
+        property var calendars: ({ lines: [], agendas: [] })
+        function ask(kind, json) { return kind === "card-agendas" ? JSON.stringify(mock.calendars) : "" }
         // How many things the card is tied to.
         property int ties: 1
         // The address books, read only ones too, as the view lists them.
@@ -165,6 +169,11 @@ Item {
         function openInvoiceDraft(draft) {}
         function linkFrom(source) {}
         function cardRef(person) { return "" }
+        // « Lire » and an agenda's line, as asked of the window.
+        property var subscribed: []
+        property var agendasOpened: []
+        function subscribeTo(url, owner) { shell.subscribed = shell.subscribed.concat([{ url: url, owner: owner }]) }
+        function openAgendaSetup(place) { shell.agendasOpened = shell.agendasOpened.concat([place]) }
     }
 
     Component {
@@ -221,6 +230,9 @@ Item {
             mock.copied = []
             mock.status = ""
             mock.filters = []
+            mock.calendars = { lines: [], agendas: [] }
+            shell.subscribed = []
+            shell.agendasOpened = []
         }
 
         // The page with a card open, laid out.
@@ -389,6 +401,37 @@ Item {
         // pressed: the card closed, its deletion asked of the backend (which waits ten seconds
         // with Undo in the status line, as the row menu's Delete does). A card of a book you
         // only read keeps Delete's place, greyed, and has no Edit.
+        // « Disponibilités » on the card (shared availability §3.2): nothing when the card has
+        // no calendar line; an address an agenda here reads opens that agenda; another shows its
+        // domain with « Lire », which opens « S'abonner à un agenda… » with it filled in.
+        function test_the_card_s_calendar_lines() {
+            const plain = opened(root.jeanne)
+            wait(0)
+            verify(!shown(plain, "contactCalendarsTitle"), "no line: no heading")
+            mock.calendars = {
+                lines: [
+                    { url: "https://cloud.example.org/jeanne/busy", domain: "cloud.example.org", busy: true, place: "cloud/jeanne", name: "Jeanne's busy time", said: "" },
+                    { url: "https://agenda.example.net/x", domain: "agenda.example.net", busy: true, place: "", name: "", said: "together-unread" }
+                ],
+                agendas: []
+            }
+            const page = opened(root.jeanne)
+            tryVerify(() => shown(page, "contactCalendarsTitle") !== undefined, 2000, "the heading")
+            const known = shown(page, "contactCalendar:cloud.example.org")
+            const other = shown(page, "contactCalendar:agenda.example.net")
+            verify(known && other, "both lines")
+            verify(says(known, "Jeanne's busy time"), "an agenda here by its name")
+            verify(!shown(known, "contactCalendarRead"), "no « Lire » for an agenda read here")
+            verify(says(other, "agenda.example.net"), "another by its domain")
+            within(other)
+            const read = shown(other, "contactCalendarRead")
+            verify(read, "« Lire »")
+            mouseClick(read)
+            compare(shell.subscribed, [{ url: "https://agenda.example.net/x", owner: "Jeanne Exemple" }])
+            mouseClick(shown(known, "contactCalendarOpen"))
+            compare(shell.agendasOpened, ["cloud/jeanne"])
+        }
+
         function test_delete_on_the_card() {
             const page = opened(root.jeanne)
             const remove = shown(page, "thingDelete")

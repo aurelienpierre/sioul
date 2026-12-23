@@ -36,6 +36,15 @@ Item {
 
         property var kinds: ["task", "event", "mail", "draft", "note", "contact", "person", "budget", "project", "paper", "contract", "letter", "invoice", "movement", "client", "site", "call", "bookmark", "supply", "text"]
         property var made: []
+        // « Lier à… » on a contact card: the agendas offered (`ask("card-agendas")`), and those tied.
+        signal answered(string key, string answer)
+        property var attached: []
+        property var linked: []
+        function ask(kind, json) {
+            return kind === "card-agendas" ? JSON.stringify({ lines: [], agendas: [{ place: "cloud/sam", name: "Sam's busy time", linked: true }, { place: "subscribed/club", name: "Club", linked: false }] }) : ""
+        }
+        function attachAgenda(place, words) { mock.attached = mock.attached.concat([[place, words]]) }
+        function linkThings(from, to) { mock.linked = mock.linked.concat([[from, to]]) }
 
         function text(key) {
             return key
@@ -148,7 +157,31 @@ Item {
             mock.kinds = ["task", "event", "mail", "draft", "note", "contact", "person", "budget", "project", "paper", "contract", "letter", "invoice", "movement", "client", "site", "call", "bookmark", "supply", "text"]
             mock.made = []
             mock.asked = []
+            mock.attached = []
+            mock.linked = []
             testTheme.touch = false
+        }
+
+        // « Lier à… » on a contact card (shared availability §3.3): agendas too, as their own
+        // kind; one chosen is that card's (`attachAgenda`, by the card's UID), never a tie;
+        // the one the card names already says so. Another card offers no agenda.
+        function test_a_contact_s_link_to_lists_agendas() {
+            const picker = createTemporaryObject(pickerComponent, root)
+            picker.show({ uri: "sioul:contact/sam%2F1", kind: "contact", key: "x", title: "Sam" }, "")
+            tryCompare(picker, "opened", true)
+            compare(chips(picker).slice(-1), ["agenda"], "agendas at the end of the kinds")
+            compare(picker.found.map(f => f.title), ["Sam's busy time", "Club"])
+            verify(picker.found[0].linked, "the card's own agenda said")
+            picker.type("clu")
+            compare(picker.found.filter(f => f.kind === "agenda").map(f => f.title), ["Club"], "by its name")
+            picker.chooseKind("agenda")
+            picker.chooseFirst()
+            compare(mock.attached, [["subscribed/club", "sioul:contact/sam/1"]])
+            compare(mock.linked, [], "an agenda is never a tie")
+            const other = createTemporaryObject(pickerComponent, root)
+            other.show(source("task"), "")
+            tryCompare(other, "opened", true)
+            verify(chips(other).indexOf("agenda") < 0, "a task's Link to offers no agenda")
         }
 
         function test_link_to_offers_every_kind_from_every_card() {

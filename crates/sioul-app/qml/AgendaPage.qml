@@ -732,9 +732,12 @@ Item {
     }
 
     // "Subscribe to a calendar…" asked from elsewhere (Settings ▸ Hours ▸ Vacations and
-    // holidays): Agenda ⚙ opened at Your agendas, its form open once the panel holds it.
-    function askSubscribe() {
+    // holidays), or a contact card's « Lire » with its `url` and `owner` (shared availability,
+    // design §3.2): Agenda ⚙ opened at Your agendas, its form open once the panel holds it.
+    function askSubscribe(url, owner) {
         page.openSettings(true, "agendas")
+        subscribeTries.url = url || ""
+        subscribeTries.owner = owner || ""
         subscribeTries.tries = 0
         subscribeTries.start()
     }
@@ -742,13 +745,15 @@ Item {
         id: subscribeTries
 
         property int tries: 0
+        property string url: ""
+        property string owner: ""
 
         interval: 60
         repeat: true
         onTriggered: {
             const setup = (page.narrow ? agendaSettingsNarrow : agendaSettings).part("agendasSetup")
             if (setup !== null) {
-                setup.askSubscribe()
+                setup.askSubscribe(subscribeTries.url, subscribeTries.owner)
                 stop()
             } else if (++tries > 20) {
                 stop()

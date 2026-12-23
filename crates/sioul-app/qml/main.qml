@@ -537,6 +537,19 @@ SioulWindow {
         cardHost.show({ kind: "task", owner: uid })
     }
 
+    // A contact card's « Lire »: « S'abonner à un agenda… » in Agenda ⚙, its address filled in.
+    function subscribeTo(url, owner) {
+        window.page = 4
+        agendaPage.askSubscribe(url, owner)
+    }
+
+    // A contact card's line of an agenda read here: that agenda's card in Agenda ⚙ ▸ Your agendas.
+    function openAgendaSetup(place) {
+        window.page = 4
+        agendaPage.openSettings(true, "agendas")
+        Qt.callLater(() => agendaPage.openAgendaLine(place))
+    }
+
     // Today in the agenda's Day: what Tasks ▸ The day opens (the unified agenda, part 2).
     function showAgendaDay() {
         window.page = 4

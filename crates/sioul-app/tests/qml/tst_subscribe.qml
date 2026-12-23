@@ -387,6 +387,26 @@ Item {
             verify(!form.visible && root.one(setup, "agendaSubscribe").visible)
         }
 
+        // A contact card's « Lire » (shared availability §3.2): the form opens with the card's
+        // address and someone else's name filled in, never your busy time; Subscribe sends them.
+        function test_a_card_s_address_fills_the_form() {
+            const setup = made()
+            setup.askSubscribe("https://agenda.example.net/sam/busy", "Sam Exemple")
+            waitForRendering(setup)
+            const form = root.one(setup, "subscribeForm")
+            verify(form.visible, "the form open")
+            compare(root.one(form, "subscribeAddress").text, "https://agenda.example.net/sam/busy")
+            compare(root.one(form, "subscribeName").text, "Sam Exemple")
+            compare(form.whose, "someone")
+            mouseClick(root.one(form, "subscribeMake"))
+            const asked = mock.calls.filter(c => c[0] === "subscribe")[0][1]
+            compare([asked.url, asked.whose, asked.person, asked.engagements], ["https://agenda.example.net/sam/busy", "someone", "Sam Exemple", false])
+            // Opened afresh from its own button: nothing of the card left.
+            setup.askSubscribe("", "")
+            compare(root.one(form, "subscribeAddress").text, "")
+            compare(form.whose, "yours")
+        }
+
         function test_a_subscribed_agenda_s_line_data() {
             return [{ tag: "computer", width: 1344 }, { tag: "phone", width: 412 }]
         }

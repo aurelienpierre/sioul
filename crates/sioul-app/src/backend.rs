@@ -4256,6 +4256,7 @@ pub mod qobject {
         /// "day-offer" (its buttons' words: {date, words}, `daypage::offers`),
         /// "prepare-sheet" (« Préparer ce qu'il faut »: {for}, `work::prepare_sheet`),
         /// "find-time" (« Trouver un moment… »: {with, minutes, from, to, …}, `together::find_view`).
+        /// "card-agendas" (a contact card's calendar lines and the agendas « Lier à… » offers: {uid}, `together::card_view`).
         #[qinvokable]
         fn ask(self: &Sioul, kind: &QString, json: &QString) -> QString;
         /// As `ask`, its answer said by `answered` even when unchanged: a page
@@ -12664,6 +12665,11 @@ impl qobject::Sioul {
             "find-time" => {
                 let (shared, asked) = (self.shared(), json.clone());
                 Arc::new(move || crate::together::find_view(&shared, &asked))
+            }
+            // A contact card's « Disponibilités » and the agendas its « Lier à… » offers (`together::card_view`).
+            "card-agendas" => {
+                let (shared, asked) = (self.shared(), json.clone());
+                Arc::new(move || crate::together::card_view(&shared, &asked))
             }
             // « La journée »: a day's page and the earlier written days (`daypage::view`).
             "day-page" => {

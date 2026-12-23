@@ -88,6 +88,17 @@ ColumnLayout {
         address.forceActiveFocus()
     }
 
+    // Opened from a contact card's « Lire » (shared availability, design §3.2): its address
+    // filled in, and someone else's, by the card's name; a copy on this device, nothing on a server.
+    function fill(url, owner) {
+        form.begin()
+        address.text = url
+        name.text = owner
+        form.whose = "someone"
+        form.personName = owner
+        name.forceActiveFocus()
+    }
+
     // Another country's calendars: none chosen until one is, the person's own among the countries.
     function showCountry(code) {
         form.country = code

@@ -262,6 +262,7 @@ QtObject {
             "night": "weather-clear-night",
             "date": "milestone",
             "day-off": "view-calendar",
+            "agenda": "view-calendar",
             "other": "insert-link"
         })
 

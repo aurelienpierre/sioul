@@ -196,6 +196,27 @@ Item {
     Component.onCompleted: page.takeShown()
     property string openKey: ""
     property var person: null
+    // Its calendar lines and the agendas its « Lier à… » offers (`together::card_view`, shared
+    // availability §3.2–3.3), read off the window's thread each time the card is read.
+    property var calendars: ({ lines: [], agendas: [] })
+    readonly property string calendarsAsked: page.person && page.person.uid ? JSON.stringify({ uid: page.person.uid }) : ""
+    function readCalendars() {
+        if (page.calendarsAsked === "") {
+            page.calendars = { lines: [], agendas: [] }
+            return
+        }
+        const kept = page.sioul.ask("card-agendas", page.calendarsAsked)
+        page.calendars = kept !== "" ? JSON.parse(kept) : { lines: [], agendas: [] }
+    }
+    Connections {
+        target: page.sioul
+        ignoreUnknownSignals: true
+
+        function onAnswered(key, answer) {
+            if (page.calendarsAsked !== "" && key === "card-agendas " + page.calendarsAsked)
+                page.calendars = JSON.parse(answer)
+        }
+    }
     // The open contact as a client: its profile ({exists, summary, …}), read with it.
     property var clientProfile: null
     readonly property string clientRef: page.person && page.person.uid ? "sioul:contact/" + encodeURIComponent(page.person.uid) : ""
@@ -337,6 +358,8 @@ Item {
     onPersonChanged: {
         if (page.person !== null)
             page.cardMade = true
+        // Once its address (`calendarsAsked`) follows the card read.
+        Qt.callLater(page.readCalendars)
     }
 
     // The contact form, made now if it was not.
@@ -1161,6 +1184,73 @@ Item {
                                             onLookUpAsked: shown => (hoursLookup.now() as OpeningHoursLookup).begin(page.openKey, shown)
                                             onCalledBack: answer => page.problem = answer.error || ""
                                             onMarked: answer => page.problem = answer.error || ""
+                                        }
+                                    }
+                                }
+
+                                // « Disponibilités » (shared availability §3.2): each calendar line of the card;
+                                // one an agenda here reads opens it, another shows its domain with « Lire ».
+                                Label {
+                                    objectName: "contactCalendarsTitle"
+                                    visible: page.person !== null && page.calendars.lines.length > 0
+                                    Layout.topMargin: 4
+                                    text: page.sioul.text("together-card-title")
+                                    font.weight: Font.DemiBold
+                                    color: page.theme.muted
+                                    Accessible.role: Accessible.Heading
+                                }
+                                Repeater {
+                                    model: page.person !== null ? page.calendars.lines : []
+
+                                    delegate: RowLayout {
+                                        id: line
+
+                                        required property var modelData
+
+                                        objectName: "contactCalendar:" + line.modelData.domain
+                                        Layout.fillWidth: true
+                                        spacing: 8
+
+                                        Icon {
+                                            iconName: "view-calendar"
+                                            size: 16
+                                        }
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 0
+
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: line.modelData.name !== "" ? line.modelData.name : line.modelData.domain
+                                                textFormat: Text.PlainText
+                                                elide: Text.ElideRight
+                                                color: page.theme.text
+                                            }
+                                            Label {
+                                                Layout.fillWidth: true
+                                                visible: text !== ""
+                                                text: [line.modelData.name !== "" ? line.modelData.domain : "", line.modelData.said].filter(t => t !== "").join("  ·  ")
+                                                textFormat: Text.PlainText
+                                                elide: Text.ElideRight
+                                                font.pixelSize: 12
+                                                color: page.theme.muted
+                                            }
+                                        }
+                                        Button {
+                                            objectName: "contactCalendarOpen"
+                                            visible: line.modelData.place !== ""
+                                            flat: true
+                                            icon.name: "go-next"
+                                            icon.color: page.theme.text
+                                            display: AbstractButton.IconOnly
+                                            Accessible.name: line.modelData.name
+                                            onClicked: page.window.openAgendaSetup(line.modelData.place)
+                                        }
+                                        Button {
+                                            objectName: "contactCalendarRead"
+                                            visible: line.modelData.place === ""
+                                            text: page.sioul.text("together-read")
+                                            onClicked: page.window.subscribeTo(line.modelData.url, page.person ? page.person.name : "")
                                         }
                                     }
                                 }
