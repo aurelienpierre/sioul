@@ -1405,6 +1405,11 @@ fn register(account: &str, listed: &[Listed]) -> Result<usize, SyncError> {
             if collection.kind == Kind::Contacts {
                 state.writers = collection.writers.clone();
                 state.writers_known = collection.writers_known;
+            }
+            // Whom it is shared with, readers included, for every kind (shared ties A3: a tie goes
+            // in the end fewer people see; review 25 R25-1): only when the server answered
+            // `oc:invite`, what it said before kept when it says nothing now.
+            if collection.writers_known {
                 state.shared_with = collection.shared_with.clone();
             }
             state.save(&path).map_err(SyncError::Disk)
@@ -4867,6 +4872,44 @@ mod tests {
         assert_eq!(report.conflicts.len(), 1, "{report:?}");
         assert!(unfolded(&std::fs::read_to_string(&file).unwrap()).contains("- [-] Passport"));
         assert!(unfolded(&std::fs::read_to_string(&report.conflicts[0]).unwrap()).contains("- [ ] Passport"));
+    }
+
+    /// Regression (review 25 R25-1: `shared_with` was saved for address books
+    /// alone, so every calendar and list counted one person): a calendar and
+    /// a task list listed with their sharees, through `register`, count them
+    /// in their audience; a listing that does not answer `oc:invite` keeps
+    /// what was known.
+    #[test]
+    fn a_shared_calendar_s_audience_comes_from_its_listing() {
+        home();
+        let account = "a3-register";
+        let listed = |id: &str, component: &str, known: bool, sharees: &[&str]| Listed {
+            kind: Kind::Calendars,
+            url: format!("https://dav.example.org/cal/{id}/"),
+            id: id.into(),
+            name: id.into(),
+            color: None,
+            read_only: false,
+            ctag: None,
+            sync_token: None,
+            components: vec![component.into()],
+            transparent: false,
+            transp_known: false,
+            owned: Some(true),
+            writers: Vec::new(),
+            writers_known: known,
+            shared_with: sharees.iter().map(|s| (*s).to_string()).collect(),
+        };
+        sioul_core::config::stand_ins_only();
+        register(account, &[listed("family", "VEVENT", true, &["sam@example.org"]), listed("errands", "VTODO", true, &["sam@example.org", "kim@example.org"]), listed("mine", "VTODO", true, &[])]).unwrap();
+        let audience = |id: &str| vdir::collections(Kind::Calendars).into_iter().find(|c| c.account == account && c.id == id).unwrap().audience();
+        assert_eq!((audience("family"), audience("errands"), audience("mine")), (2, 3, 1));
+        // The next listing says nothing of its sharees: what was known stays.
+        register(account, &[listed("family", "VEVENT", false, &[])]).unwrap();
+        assert_eq!(audience("family"), 2);
+        // It says the sharing ended: one again.
+        register(account, &[listed("family", "VEVENT", true, &[])]).unwrap();
+        assert_eq!(audience("family"), 1);
     }
 
     /// Two people, one shared task (merge by lines, 23 December 2026): a tie
