@@ -257,7 +257,7 @@ pub fn uid_in(path: &Path) -> String {
 /// the agents' one way, 25 October 2026): the event `edit` in `target`, the
 /// task and `blocks` (its time blocks to come, the one it was opened from)
 /// going. Refused for a task that can only be read, done, or with steps.
-pub fn task_to_event(task: &Task, others: &[Task], blocks: &[PathBuf], edit: &EventEdit, target: &Collection, zone: &TimeZone) -> Result<Replacement, Refused> {
+pub fn task_to_event(task: &Task, others: &[Task], blocks: &[PathBuf], edit: &EventEdit, target: &Collection, held: &dyn Fn(&Path, &str) -> bool, zone: &TimeZone) -> Result<Replacement, Refused> {
     if task.read_only {
         return Err(Refused::Word("task-read-only"));
     }
@@ -291,7 +291,7 @@ pub fn task_to_event(task: &Task, others: &[Task], blocks: &[PathBuf], edit: &Ev
             gone.push(path.clone());
         }
     }
-    Ok(Replacement { gone, made: Vec::new(), to: kept_place(Path::new(&task.key), &task.uid, &target.dir, || crate::agenda::new_path(target))?, text })
+    Ok(Replacement { gone, made: Vec::new(), to: kept_place(Path::new(&task.key), &task.uid, &target.dir, held, || crate::agenda::new_path(target))?, text })
 }
 
 /// Where a converted item goes (shared ties A1): in the collection it is in,
@@ -301,11 +301,11 @@ pub fn task_to_event(task: &Task, others: &[Task], blocks: &[PathBuf], edit: &Ev
 /// item of another collection already holds the UID under any file name
 /// (review 25 R25-5: a UID is unique per collection, and its server would
 /// refuse the second, RFC 4791 §5.3.2.1).
-fn kept_place(from: &Path, uid: &str, dir: &Path, fresh: impl FnOnce() -> PathBuf) -> Result<PathBuf, Refused> {
+fn kept_place(from: &Path, uid: &str, dir: &Path, held: &dyn Fn(&Path, &str) -> bool, fresh: impl FnOnce() -> PathBuf) -> Result<PathBuf, Refused> {
     if from.parent() == Some(dir) {
         return Ok(from.to_path_buf());
     }
-    if holds_uid(dir, uid) {
+    if held(dir, uid) {
         return Err(Refused::Word("convert-uid-there"));
     }
     let plain = !uid.is_empty() && uid.len() <= 200 && uid.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '@')) && !uid.starts_with('.');
@@ -313,19 +313,19 @@ fn kept_place(from: &Path, uid: &str, dir: &Path, fresh: impl FnOnce() -> PathBu
     Ok(if plain && !named.exists() { named } else { fresh() })
 }
 
-/// Whether an item of the collection at `dir` holds `uid`.
-fn holds_uid(dir: &Path, uid: &str) -> bool {
-    let Ok(entries) = crate::files::read_dir(dir) else { return false };
-    entries.filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "ics")).any(|p| {
-        crate::files::read_to_string(&p).is_ok_and(|text| crate::lines::unfold(&text).iter().any(|l| crate::lines::name(l) == "UID" && crate::lines::value(l).trim() == uid))
-    })
+/// Whether an item of the collection at `dir` holds `uid`, answered from
+/// the tasks and events already in memory (their files and UIDs), never by
+/// reading the collection: the conversions run on the window's thread
+/// (review 26 R26-7).
+pub fn held_in<'a>(tasks: &'a [Task], events: &'a [crate::agenda::EventRef]) -> impl Fn(&Path, &str) -> bool + 'a {
+    move |dir: &Path, uid: &str| tasks.iter().map(|t| (t.key.as_str(), t.uid.as_str())).chain(events.iter().map(|e| (e.key.as_str(), e.uid.as_str()))).any(|(key, id)| id == uid && Path::new(key).parent() == Some(dir))
 }
 
 /// An event made a task in `list`, planned, nothing written: its file
 /// `path`; its time, still to come and not repeating, the task's block, in
 /// the calendar `place` gives for it (`alarm`: the block's own reminder).
 /// Refused for an invitation, a block, a repeat a task cannot say.
-pub fn event_to_task(path: &Path, list: &Collection, place: &dyn Fn(&Task) -> Result<Collection, String>, alarm: bool, now: &Zoned) -> Result<Replacement, Refused> {
+pub fn event_to_task(path: &Path, list: &Collection, place: &dyn Fn(&Task) -> Result<Collection, String>, alarm: bool, held: &dyn Fn(&Path, &str) -> bool, now: &Zoned) -> Result<Replacement, Refused> {
     use crate::lines;
     let text = crate::files::read_to_string(path).map_err(|_| Refused::Word("agenda-gone"))?;
     if block_of(&text, "") {
@@ -370,7 +370,7 @@ pub fn event_to_task(path: &Path, list: &Collection, place: &dyn Fn(&Task) -> Re
     // Its UID kept (shared ties A1).
     let uid = unfolded.iter().find(|l| lines::name(l) == "UID").map(|l| lines::value(l).trim().to_string()).filter(|u| !u.is_empty()).unwrap_or_else(crate::vdir::new_name);
     let mut task_text = crate::tasks::new_task(&edit, &uid, &zone, now)?;
-    let task_path = kept_place(path, &uid, &list.dir, || list.dir.join(format!("{}.ics", crate::vdir::new_name())))?;
+    let task_path = kept_place(path, &uid, &list.dir, held, || list.dir.join(format!("{}.ics", crate::vdir::new_name())))?;
     let mut made = Vec::new();
     let at = |text: &str| text.parse::<DateTime>().ok().and_then(|d| d.to_zoned(zone.clone()).ok()).map(|z| z.timestamp().as_second());
     if !event.all_day
@@ -452,7 +452,7 @@ mod tests {
         let other = "BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nUID:other\r\nRELATED-TO;RELTYPE=DEPENDS-ON:old\r\nLINK;LINKREL=related;VALUE=URI:sioul:task/old\r\nLINK;LINKREL=related;VALUE=UID:old\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
         let as_event = retarget(other, "old", "new", true, &now).unwrap();
         assert!(!as_event.contains("RELATED-TO") && as_event.contains("sioul:event/new") && as_event.contains("VALUE=UID:new") && !as_event.contains("old\r\n"), "{as_event}");
-        let as_task = retarget(other, "old", "new", false, &now).unwrap();
+        let as_task = retarget(other, "old", "new", false, &|_, _| false, &now).unwrap();
         assert!(as_task.contains("RELATED-TO;RELTYPE=DEPENDS-ON:new") && as_task.contains("sioul:task/new"), "{as_task}");
         assert!(retarget(other, "nobody", "new", true, &now).is_none());
     }
@@ -468,7 +468,7 @@ mod tests {
         std::fs::write(&path, crate::agenda::new_event(&edit, &zone()).unwrap()).unwrap();
         let list = Collection { kind: crate::vdir::Kind::Calendars, account: "local".into(), id: "tasks".into(), dir: dir.clone(), name: "Tasks".into(), color: None, read_only: false, components: Vec::new() };
         let now: Zoned = "2099-11-01T12:00[Europe/Paris]".parse().unwrap();
-        let plan = event_to_task(&path, &list, &|_| Ok(list.clone()), false, &now).unwrap();
+        let plan = event_to_task(&path, &list, &|_| Ok(list.clone()), false, &|_, _| false, &now).unwrap();
         assert!(plan.text.contains("DTSTART;VALUE=DATE:20991105") || plan.text.contains("DTSTART:20991105"), "its day in Paris, 5 November: {}", plan.text);
         let block = &plan.made[0].1;
         assert!(block.contains("DTSTART:20991104T233000Z") && block.contains("DTEND:20991105T003000Z"), "{block}");
@@ -488,17 +488,21 @@ mod tests {
         std::fs::write(&path, crate::agenda::new_event_with_uid(&edit, "bank-uid", &zone()).unwrap()).unwrap();
         let now: Zoned = "2099-11-01T12:00[Europe/Paris]".parse().unwrap();
         let both = Collection { kind: crate::vdir::Kind::Calendars, account: "local".into(), id: "both".into(), dir: dir.clone(), name: "Both".into(), color: None, read_only: false, components: Vec::new() };
-        let here = event_to_task(&path, &both, &|_| Ok(both.clone()), false, &now).unwrap();
+        let here = event_to_task(&path, &both, &|_| Ok(both.clone()), false, &|_, _| false, &now).unwrap();
         assert_eq!(here.to, path, "in place, same address");
         assert_eq!(crate::tasks::task_of_text(&here.text, &zone()).unwrap().uid, "bank-uid");
         let apart = Collection { dir: other.clone(), id: "other".into(), ..both.clone() };
-        let there = event_to_task(&path, &apart, &|_| Ok(apart.clone()), false, &now).unwrap();
+        let there = event_to_task(&path, &apart, &|_| Ok(apart.clone()), false, &|_, _| false, &now).unwrap();
         assert_eq!(there.to, other.join("bank-uid.ics"));
-        assert_eq!(kept_place(&path, "odd/uid", &other, || other.join("fresh.ics")).unwrap(), other.join("fresh.ics"), "a UID that is no plain name");
+        assert_eq!(kept_place(&path, "odd/uid", &other, &|_, _| false, || other.join("fresh.ics")).unwrap(), other.join("fresh.ics"), "a UID that is no plain name");
         // Regression (review 25 R25-5): an item of the other collection holds the UID under another name: refused.
         std::fs::write(other.join("someone-else.ics"), crate::agenda::new_event_with_uid(&edit, "bank-uid", &zone()).unwrap()).unwrap();
-        assert_eq!(event_to_task(&path, &apart, &|_| Ok(apart.clone()), false, &now).err(), Some(Refused::Word("convert-uid-there")));
-        assert_eq!(event_to_task(&path, &both, &|_| Ok(both.clone()), false, &now).map(|r| r.to).ok(), Some(path.clone()), "in place: its own file, whatever the other collection holds");
+        // Answered from what is in memory (review 26 R26-7): the item there, as loaded, holds it.
+        let events = vec![crate::agenda::EventRef { uid: "bank-uid".into(), key: other.join("someone-else.ics").to_string_lossy().into_owned(), ..Default::default() }];
+        let held = held_in(&[], &events);
+        assert!(held(&other, "bank-uid") && !held(&dir, "bank-uid") && !held(&other, "another"));
+        assert_eq!(event_to_task(&path, &apart, &|_| Ok(apart.clone()), false, &held, &now).err(), Some(Refused::Word("convert-uid-there")));
+        assert_eq!(event_to_task(&path, &both, &|_| Ok(both.clone()), false, &|_, _| false, &now).map(|r| r.to).ok(), Some(path.clone()), "in place: its own file, whatever the other collection holds");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

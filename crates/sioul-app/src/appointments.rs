@@ -98,7 +98,8 @@ pub(crate) fn task_losses(key: &str) -> String {
 /// Returns what went wrong, else "".
 pub(crate) fn task_to_event(qt: &QtThread, shared: &Arc<Shared>, uid: &str, block: &str, edit: &str, calendar: &str) -> String {
     let loaded = work::loaded(shared);
-    let made = work::find_task(shared, uid).and_then(|task| make_event(&task, &loaded.tasks, block, edit, calendar));
+    let held = appointments::held_in(&loaded.tasks, &loaded.events);
+    let made = work::find_task(shared, uid).and_then(|task| make_event(&task, &loaded.tasks, block, edit, calendar, &held));
     match made {
         Ok((gone, made, name)) => {
             // Kept (a task with steps, paired with the event): nothing to tie again.
@@ -117,7 +118,7 @@ pub(crate) fn task_to_event(qt: &QtThread, shared: &Arc<Shared>, uid: &str, bloc
 /// file, and the calendar's name. A task with open steps stays, paired with
 /// the event it prepares (`pairs::appointment_for`, docs/tasks.md, "An
 /// appointment and its steps").
-fn make_event(task: &Task, others: &[Task], block: &str, edit: &str, calendar: &str) -> Result<(Vec<PathBuf>, PathBuf, String), String> {
+fn make_event(task: &Task, others: &[Task], block: &str, edit: &str, calendar: &str, held: &dyn Fn(&std::path::Path, &str) -> bool) -> Result<(Vec<PathBuf>, PathBuf, String), String> {
     let uid = task.uid.as_str();
     let edit: EventEdit = serde_json::from_str(edit).map_err(|e| e.to_string())?;
     let target = vdir::collections(Kind::Calendars)
@@ -136,7 +137,7 @@ fn make_event(task: &Task, others: &[Task], block: &str, edit: &str, calendar: &
     // Never a block given a guest: a meeting with others now, it stays as it is (`agenda::may_change`).
     let opened = pim::ours(block).filter(|p| crate::files::read_to_string(p).is_ok_and(|t| appointments::block_of(&t, uid) && !agenda::with_others(&t)) && pim::collection_of(p).is_some_and(|c| !c.read_only));
     let blocks: Vec<PathBuf> = opened.into_iter().chain(crate::blocks::with_task(uid).into_iter().map(|(_, p)| p)).collect();
-    let plan = appointments::task_to_event(task, others, &blocks, &edit, &target, &sioul_core::zone::current()).map_err(|r| r.said(tr()))?;
+    let plan = appointments::task_to_event(task, others, &blocks, &edit, &target, held, &sioul_core::zone::current()).map_err(|r| r.said(tr()))?;
     plan.write()?;
     Ok((plan.gone, plan.to, target.label(&load_config(), tr())))
 }
@@ -262,7 +263,9 @@ pub(crate) fn pairing(shared: &Shared, key: &str) -> String {
 /// Returns what went wrong, else "".
 pub(crate) fn event_to_task(qt: &QtThread, shared: &Arc<Shared>, key: &str) -> String {
     let old = pim::ours(key).map(|p| appointments::uid_in(&p)).unwrap_or_default();
-    match work::target_list("").and_then(|list| make_task(key, &list)) {
+    let loaded = work::loaded(shared);
+    let held = appointments::held_in(&loaded.tasks, &loaded.events);
+    match work::target_list("").and_then(|list| make_task(key, &list, &held)) {
         Ok((gone, made, list, busy)) => {
             let retied = if old.is_empty() { Vec::new() } else { appointments::retie(&work::loaded(shared).tasks, &old, &appointments::uid_in(&made[0]), false, &sioul_core::zone::now()) };
             nudge_all(shared, &[vec![gone], made, retied].concat());
@@ -278,13 +281,13 @@ pub(crate) fn event_to_task(qt: &QtThread, shared: &Arc<Shared>, key: &str) -> S
 /// The event `key` made a task in `list`: the event's file, what was written
 /// (the task, its block), the list's name, and whether the task is busy, as
 /// the event was (`appointments::task_of`).
-fn make_task(key: &str, list: &Collection) -> Result<(PathBuf, Vec<PathBuf>, String, bool), String> {
+fn make_task(key: &str, list: &Collection, held: &dyn Fn(&std::path::Path, &str) -> bool) -> Result<(PathBuf, Vec<PathBuf>, String, bool), String> {
     let path = pim::ours(key).ok_or_else(|| tr().text("agenda-gone", None))?;
     if pim::collection_of(&path).is_none_or(|c| c.read_only) {
         return Err(tr().text("agenda-read-only", None));
     }
     let busy = crate::files::read_to_string(&path).ok().and_then(|text| sioul_core::agenda::edit_of_text(&text, &sioul_core::zone::current())).is_some_and(|e| sioul_core::appointments::task_of(&e).busy);
-    let plan = appointments::event_to_task(&path, list, &crate::blocks::calendar_for, load_config().tasks.block_alarms, &sioul_core::zone::now()).map_err(|r| r.said(tr()))?;
+    let plan = appointments::event_to_task(&path, list, &crate::blocks::calendar_for, load_config().tasks.block_alarms, held, &sioul_core::zone::now()).map_err(|r| r.said(tr()))?;
     plan.write()?;
     let written: Vec<PathBuf> = std::iter::once(plan.to.clone()).chain(plan.made.iter().map(|(p, _)| p.clone())).collect();
     Ok((path, written, list.label(&load_config(), tr()), busy))
@@ -356,7 +359,7 @@ mod tests {
         let original = std::fs::read_to_string(&task_path).unwrap();
         let block_text = std::fs::read_to_string(&block_path).unwrap();
         let step = Task { uid: "s".into(), relations: vec![tasks::Relation { kind: "PARENT".into(), uid: "t-kinds".into(), gap: 0, months: 0, ..Default::default() }], ..Task::default() };
-        let (gone, made, _) = make_event(&task, &[task.clone(), step], block_path.to_str().unwrap(), &edit, &calendar).unwrap();
+        let (gone, made, _) = make_event(&task, &[task.clone(), step], block_path.to_str().unwrap(), &edit, &calendar, &|_, _| false).unwrap();
         assert!(gone.is_empty() && task_path.exists(), "the task stays");
         // F14: the block whose time the form took is the appointment's time now: it goes.
         assert!(!block_path.exists(), "no block beside the appointment at the same time");
@@ -369,13 +372,13 @@ mod tests {
 
         // Done, it stays a task: the record of work done (F5).
         let done = Task { status: tasks::Status::Completed, ..task.clone() };
-        assert!(make_event(&done, std::slice::from_ref(&done), block_path.to_str().unwrap(), &edit, &calendar).is_err());
+        assert!(make_event(&done, std::slice::from_ref(&done), block_path.to_str().unwrap(), &edit, &calendar, &|_, _| false).is_err());
         // A task that waits for it, and links it: its links follow, its wait goes (F5).
         let waiting_path = list.dir.join("w-kinds.ics");
         std::fs::write(&waiting_path, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:w-kinds\r\nSUMMARY:Pay\r\nRELATED-TO;RELTYPE=DEPENDS-ON:t-kinds\r\nLINK;LINKREL=related;VALUE=URI:sioul:task/t-kinds\r\nEND:VTODO\r\nEND:VCALENDAR\r\n").unwrap();
         let waiting = tasks::read(&waiting_path, &list, &zone).unwrap();
         assert_eq!(waiting_for(std::slice::from_ref(&waiting), "t-kinds"), 1);
-        let (gone, made, _) = make_event(&task, std::slice::from_ref(&task), block_path.to_str().unwrap(), &edit, &calendar).unwrap();
+        let (gone, made, _) = make_event(&task, std::slice::from_ref(&task), block_path.to_str().unwrap(), &edit, &calendar, &|_, _| false).unwrap();
         assert_eq!(appointments::retie(std::slice::from_ref(&waiting), "t-kinds", &appointments::uid_in(&made), true, &Zoned::now()), [waiting_path.clone()]);
         // Unfolded: a link under Sioul's own name may pass a line's 75 octets.
         let retied = sioul_core::lines::unfold(&std::fs::read_to_string(&waiting_path).unwrap()).join("\r\n");
@@ -391,7 +394,7 @@ mod tests {
         // Back: a task in the list, an hour, its time its block's; its links with it.
         let linked = std::fs::read_to_string(&made).unwrap().replace("END:VEVENT", "LINK;LINKREL=via;VALUE=URI:mid:letter@example.org\r\nEND:VEVENT");
         std::fs::write(&made, linked).unwrap();
-        let (gone, written, _, busy) = make_task(made.to_str().unwrap(), &list).unwrap();
+        let (gone, written, _, busy) = make_task(made.to_str().unwrap(), &list, &|_, _| false).unwrap();
         // An appointment with a time, its file saying no TRANSP: busy, and said so (review B14).
         assert!(busy, "busy as the event was");
         assert!(std::fs::read_to_string(&written[0]).unwrap().contains("mid:letter@example.org"), "the event's links go along");
@@ -404,16 +407,16 @@ mod tests {
         assert_eq!(uid, "t-kinds", "back a task, still the same UID (shared ties A1)");
         assert!(block.contains(&format!("X-SIOUL-TASK:{uid}")) && block.contains("DTSTART:20991023T130000Z") && task_text.contains("time-block"), "{block}\n{task_text}");
         assert_eq!(holding(account, "Dentist").len(), 2, "the task and its block, nothing else");
-        assert!(make_task(written[1].to_str().unwrap(), &list).is_err(), "a block is a task already");
+        assert!(make_task(written[1].to_str().unwrap(), &list, &|_, _| false).is_err(), "a block is a task already");
 
         // An invitation stays an event; a repeat the task cannot say is never lost.
         let invited = personal.dir.join("i-kinds.ics");
         std::fs::write(&invited, "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:i\r\nDTSTART:20991024T090000Z\r\nDTEND:20991024T100000Z\r\nSUMMARY:Meeting\r\nORGANIZER:mailto:boss@example.org\r\nATTENDEE;PARTSTAT=ACCEPTED:mailto:me@example.org\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n").unwrap();
         // An invitation names you among its guests (an organizer alone tells nobody: no meeting, 26 October 2026).
-        assert!(make_task(invited.to_str().unwrap(), &list).is_err() && invited.exists());
+        assert!(make_task(invited.to_str().unwrap(), &list, &|_, _| false).is_err() && invited.exists());
         let odd = personal.dir.join("o-kinds.ics");
         std::fs::write(&odd, "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:o\r\nDTSTART:20991024T090000Z\r\nDTEND:20991024T100000Z\r\nSUMMARY:Odd\r\nRRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=TU\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n").unwrap();
-        assert!(make_task(odd.to_str().unwrap(), &list).is_err() && odd.exists());
+        assert!(make_task(odd.to_str().unwrap(), &list, &|_, _| false).is_err() && odd.exists());
         let _ = std::fs::remove_dir_all(Kind::Calendars.root().join(account));
     }
 }

@@ -2195,7 +2195,7 @@ pub fn task_to_event(s: &Session, args: &Args) -> Result<Answer, String> {
         let falls = for_you_line(s, &edit.start, &edit.end, &edit.clock);
         return Ok(Answer { text: format!("{line}\n<{}>{}", links::event_uri(&new_uid), if falls.is_empty() { String::new() } else { format!("\n{falls}") }), data: json!({ "uri": links::event_uri(&new_uid), "task": links::task_uri(&task.uid), "kept": true, "sent": false, "for_you_line": falls }) });
     }
-    let plan = appointments::task_to_event(&task, &desk.loaded.tasks, &blocks, &edit, &target, &zone).map_err(|r| r.said(&s.tr))?;
+    let plan = appointments::task_to_event(&task, &desk.loaded.tasks, &blocks, &edit, &target, &appointments::held_in(&desk.loaded.tasks, &desk.loaded.events), &zone).map_err(|r| r.said(&s.tr))?;
     let mut before = before_of(&plan);
     let tied = naming(&desk.loaded.tasks, &task.uid);
     plan.write()?;
@@ -2224,7 +2224,7 @@ pub fn event_to_task(s: &Session, args: &Args) -> Result<Answer, String> {
     };
     let now = sioul_core::zone::now();
     let place = |task: &Task| sioul_core::blocks::calendar_of(&s.config, task, &s.tr);
-    let plan = appointments::event_to_task(&found.path, &list, &place, s.config.tasks.block_alarms, &now).map_err(|r| r.said(&s.tr))?;
+    let plan = appointments::event_to_task(&found.path, &list, &place, s.config.tasks.block_alarms, &appointments::held_in(&loaded.tasks, &loaded.events), &now).map_err(|r| r.said(&s.tr))?;
     let mut before = before_of(&plan);
     let tied = naming(&loaded.tasks, &found.uid);
     plan.write()?;
