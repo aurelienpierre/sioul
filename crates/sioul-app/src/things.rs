@@ -1272,7 +1272,11 @@ mod tests {
         assert_eq!(fresh["kind"], "other", "« Autre » until said");
         let source = include_str!("things.rs").split("#[cfg(test)]").next().unwrap().to_string();
         let write = source.split("fn write(").nth(1).unwrap().split("\n}\n").next().unwrap();
-        assert!(write.contains("\"for\"") && write.contains("papers::save_made("), "whom it is for written as persons");
+        assert!(write.contains("papers::save_made(&paper_edit(record)"), "the paper written through its edit: {write}");
+        // Whom it is for: the persons go to `for` (their ties written), the words that name nobody
+        // stay `texts` as read (review 34 R34-3), the tags as typed.
+        let edit = paper_edit(&json!({ "title": "Passport", "holder": ["me"], "texts": ["Mamie"], "tags": ["travel", "id"] }));
+        assert_eq!((edit["for"].clone(), edit["texts"].clone(), edit["tags"].clone(), edit.get("holder").is_none()), (json!(["me"]), json!(["Mamie"]), json!("travel, id"), true), "whom it is for written as persons: {edit}");
         let read = source.split("fn read(").nth(1).unwrap().split("\n}\n").next().unwrap();
         for spot in sheet.spots {
             assert!(read.contains(&format!("\"{}\"", spot.field)), "“{}” is read", spot.field);
