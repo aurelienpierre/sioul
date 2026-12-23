@@ -1627,6 +1627,27 @@ pub fn made_here(state: &State, path: &Path) -> bool {
 }
 
 impl State {
+    /// Whether the list or calendar this state is for (its id, as
+    /// `Collection::id`) is seen by the person alone: theirs, shared with
+    /// nobody (`Collection::audience` 1).
+    pub fn alone(&self, id: &str) -> bool {
+        let theirs = self.owned == Some(false) || (self.owned.is_none() && owner_named(id).is_some());
+        !theirs && self.shared_with.is_empty()
+    }
+
+    /// Every item marked made by the person's own devices (`ItemState::made`)
+    /// while the list is theirs alone (`alone`): nobody else writes in it, so
+    /// what it holds is theirs, from any of their devices, those synced
+    /// before the mark existed included (review 30 R30-5). Once shared, the
+    /// marks stay as they are and new pulls are not marked.
+    pub fn mark_alone(&mut self, id: &str) {
+        if self.alone(id) {
+            for item in &mut self.items {
+                item.made = true;
+            }
+        }
+    }
+
     pub fn load(path: &Path) -> State {
         State::load_in(path, &crate::files::Pass::new())
     }
@@ -2609,4 +2630,22 @@ mod tests {
         let names: std::collections::BTreeSet<String> = (0..1000).map(|_| new_name()).collect();
         assert_eq!(names.len(), 1000, "never the same name twice");
     }
+    /// A list read while it is the person's alone marks every item theirs, pulled ones and
+    /// those synced before the mark existed (review 30 R30-5); a list shared, or someone
+    /// else's, marks nothing.
+    #[test]
+    fn a_list_read_alone_marks_its_items_made() {
+        let items = vec![ItemState { file: "a.ics".into(), ..ItemState::default() }, ItemState { file: "b.ics".into(), made: true, ..ItemState::default() }];
+        let mut alone = State { url: "https://dav.example.org/tasks/".into(), items: items.clone(), ..State::default() };
+        alone.mark_alone("tasks");
+        assert!(alone.items.iter().all(|i| i.made));
+        assert!(made_here(&alone, Path::new("/x/tasks/a.ics")));
+        let mut shared = State { url: "https://dav.example.org/tasks/".into(), items: items.clone(), shared_with: vec!["Lou".into()], ..State::default() };
+        shared.mark_alone("tasks");
+        assert!(!shared.items[0].made && shared.items[1].made, "shared: as it was");
+        let mut theirs = State { url: "https://dav.example.org/tasks/".into(), items, owned: Some(false), ..State::default() };
+        theirs.mark_alone("tasks");
+        assert!(!theirs.items[0].made, "someone else's list: nothing marked");
+    }
+
 }

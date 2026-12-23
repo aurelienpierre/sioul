@@ -3087,6 +3087,8 @@ fn pull(client: &Client, dir: &Path, listed: &Listed, state: &mut State, state_p
             let etag = if etag.is_empty() { listed_etags.get(&key(&href)).cloned().unwrap_or_default() } else { etag };
             store(dir, listed.kind, state, &listed.url, (&href, &etag, &data), report)?;
         }
+        // A list nobody else sees: everything in it is the person's own (review 30 R30-5).
+        state.mark_alone(&dir.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default());
         // Kept as it goes: cut short, the next sync goes on from here.
         state.save(state_path).map_err(SyncError::Disk)?;
         at += batch.len();

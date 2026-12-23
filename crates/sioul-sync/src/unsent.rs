@@ -72,6 +72,17 @@ pub fn file_of(entry: &Entry) -> Option<PathBuf> {
     kind_of(entry.place).map(|kind| kind.root().join(&entry.account).join(&entry.collection).join(&entry.file))
 }
 
+/// An account's sync lock held (`hold_sync`): no sync of its calendars and
+/// lists runs while it is kept; let go when it goes.
+pub struct SyncHeld(#[allow(dead_code)] crate::files::File);
+
+/// `account`'s sync lock, taken within `wait`; none while its sync runs (a
+/// list being pulled, its sync record not written yet: review 30 R30-5).
+pub fn hold_sync(account: &str, wait: Duration) -> Option<SyncHeld> {
+    let lock = state_dir().join("dav").join(format!("{account}.lock"));
+    crate::fetch::lock_within(&lock, wait).map(SyncHeld)
+}
+
 /// `f` under the account's sync lock (a calendar's or an address book's),
 /// or at once for plain files (their step reads the log once, at its start).
 fn locked<T>(entry: &Entry, f: impl FnOnce() -> Result<T, Refused>) -> Result<T, Refused> {

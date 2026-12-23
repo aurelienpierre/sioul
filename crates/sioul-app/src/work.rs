@@ -1719,6 +1719,18 @@ fn keep_off_newly_shared(qt: &QtThread, shared: &Arc<Shared>, loaded: &sioul_cor
     let noted = sioul_core::pairs::swept_path();
     let swept = sioul_core::pairs::swept_lists(&noted);
     let lists: Vec<(String, usize)> = tasks::lists().into_iter().filter(|c| !c.read_only).map(|c| (format!("{}/{}", c.account, c.id), c)).filter(|(id, _)| !swept.contains(id)).map(|(id, c)| (id, c.audience())).filter(|(_, audience)| *audience > 1).collect();
+    // Never while a list's account syncs (review 30 R30-5): a task just pulled has no line in its
+    // record yet and would read as made here. Its accounts' sync held through the sweep; a list
+    // whose account is busy waits for the next pass.
+    let mut held = std::collections::BTreeMap::new();
+    for (id, _) in &lists {
+        let account = id.split('/').next().unwrap_or_default().to_string();
+        if !held.contains_key(&account) {
+            let lock = sioul_sync::unsent::hold_sync(&account, std::time::Duration::from_secs(1));
+            held.insert(account, lock);
+        }
+    }
+    let lists: Vec<(String, usize)> = lists.into_iter().filter(|(id, _)| held.get(id.split('/').next().unwrap_or_default()).is_some_and(Option::is_some)).collect();
     if lists.is_empty() {
         return;
     }
