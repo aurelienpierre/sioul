@@ -521,6 +521,7 @@ Item {
                 compare(mock.asked.length, 1)
                 const sent = JSON.parse(mock.asked[0])
                 compare([sent.name, sent.place, sent.france], ["Mairie de Exempleville", "99999 Exempleville", true])
+                compare(sent.reference, "", "no place of the map's: asked by its words")
                 // Another card's answer, late: ignored; an earlier press's too.
                 mock.hoursFound("/books/other.vcf", JSON.stringify({ press: sent.press, found: [{ name: "Elsewhere" }], failed: [] }))
                 mock.hoursFound("/books/hall.vcf", JSON.stringify({ press: sent.press - 1, found: [{ name: "Earlier" }], failed: [] }))
@@ -535,6 +536,26 @@ Item {
                 compare(holder.found.length, 0)
                 holder.close()
             }
+        }
+
+        // A place made from the map (places §4): « Les chercher à nouveau… », asked by its reference alone.
+        function test_a_place_from_the_map_is_asked_again_by_its_reference() {
+            init()
+            const bakery = Object.assign({}, root.hall, { reference: "W125551910" })
+            mock.section = JSON.stringify(bakery)
+            const section = createTemporaryObject(sectionComponent, root, { width: 1000 })
+            mock.contactsChanged()
+            waitForRendering(section)
+            compare(root.named(section, "openingHoursLookUp").text, mock.text("hours-look-up-again"))
+            const holder = createTemporaryObject(lookupComponent, root, {})
+            holder.begin("/books/hall.vcf", bakery)
+            holder.width = 1000
+            tryVerify(() => holder.opened, 2000)
+            waitForRendering(holder.contentItem)
+            holder.ask()
+            compare(mock.asked.length, 1)
+            compare(JSON.parse(mock.asked[0]).reference, "W125551910")
+            holder.close()
         }
 
         // Who is asked, as it is: the map set to None, the directory alone; nobody, Look up off.

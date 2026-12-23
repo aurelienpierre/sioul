@@ -69,7 +69,8 @@ SafeDialog {
             return
         lookup.press += 1
         lookup.step = "asking"
-        const asked = { name: words.text.trim(), place: place.text.trim(), france: lookup.shown && lookup.shown.asked ? lookup.shown.asked.france === true : false, press: lookup.press }
+        // A place from the map is asked again by its reference alone (places §4).
+        const asked = { name: words.text.trim(), place: place.text.trim(), france: lookup.shown && lookup.shown.asked ? lookup.shown.asked.france === true : false, press: lookup.press, reference: lookup.shown ? lookup.shown.reference || "" : "" }
         lookup.sioul.lookUpHours(lookup.key, JSON.stringify(asked))
     }
 

@@ -189,6 +189,8 @@ pub(crate) fn contact_hours(key: &str) -> String {
         "map_name": map_name(),
         "holidays_known": holidays_known(),
         "offline": offline(),
+        // OpenStreetMap's reference of the place its hours come from: « Les chercher à nouveau… » asks by it.
+        "reference": contact.hours.open.as_ref().filter(|h| h.source == opening::MAP).and_then(|h| hourslookup::osm_reference_of(&h.reference)).unwrap_or_default(),
     })
     .to_string()
 }
@@ -491,6 +493,10 @@ struct Press {
     asked: Asked,
     #[serde(default)]
     press: u64,
+    /// The card's OpenStreetMap reference (« Les chercher à nouveau… »): the
+    /// map is asked by it alone (`/lookup`), never by the words.
+    #[serde(default)]
+    reference: String,
 }
 
 /// What a press may ask, on the card as it is now: refused for a card that
@@ -526,6 +532,8 @@ pub(crate) fn look_up(qt: &QtThread, key: &str, typed: &str) {
         Err(e) => return answer(qt, key, serde_json::json!({ "press": press, "found": [], "failed": [e] })),
     };
     let map_stopped = sioul_sync::geocode::stopped_now();
+    // Asked again by its reference (places §4): the map's lookup, its reference alone.
+    let reference = serde_json::from_str::<Press>(typed).ok().and_then(|p| hourslookup::osm_reference_of(&p.reference));
     let qt = qt.clone();
     crate::spawn_named("offices", move || {
         let language = tr().text("qt-locale", None).replace('_', "-");
@@ -553,7 +561,11 @@ pub(crate) fn look_up(qt: &QtThread, key: &str, typed: &str) {
             });
             let map = map_stopped.is_none().then(|| {
                 let asked = asked.clone();
-                crate::spawn_named("offices", move || sioul_sync::hours::map(&asked, &language))
+                let reference = reference.clone();
+                crate::spawn_named("offices", move || match reference {
+                    Some(reference) => sioul_sync::hours::look_again(&reference, &language, &[]).map(|found| found.into_iter().map(|p| p.found).collect()),
+                    None => sioul_sync::hours::map(&asked, &language),
+                })
             });
             if let Some(directory) = directory {
                 said("service-public.gouv.fr", directory.join().unwrap_or_else(|_| Err(sioul_sync::SyncError::Server("?".into()))));

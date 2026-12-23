@@ -322,7 +322,8 @@ Section {
             objectName: "openingHoursLookUp"
             // Only on a card that says it is an organisation's or holds hours, and that can be written.
             visible: hours.writable && hours.shown.asked !== null
-            text: hours.sioul.text(hours.stale ? "hours-look-up-again" : "hours-look-up")
+            // From the map with its reference, or old: asked again (places §4).
+            text: hours.sioul.text(hours.stale || (hours.shown !== null && (hours.shown.reference || "") !== "") ? "hours-look-up-again" : "hours-look-up")
             icon.name: "edit-find"
             icon.color: hours.theme.text
             onClicked: hours.lookUpAsked(hours.shown)
