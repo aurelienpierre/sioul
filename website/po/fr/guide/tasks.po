@@ -993,8 +993,8 @@ msgstr "Les notes d’une tâche, ou d’un événement, peuvent tenir une liste
 
 #. item
 #: docs/guide/tasks.md:311
-msgid "**Tick it where you read it**: in the task's details, or the event's under **More**, a tap on a box ticks it, and another takes the tick away. Its menu (right click, or a long press on a touch screen) also says **Not needed this time**, which is neither done nor missed."
-msgstr "**Cochez-la là où vous la lisez** : dans les détails de la tâche, ou sous **Plus** pour un événement, un appui sur une case la coche, un autre la décoche. Son menu (clic droit, ou appui long sur un écran tactile) propose aussi **Pas besoin cette fois**, qui n’est ni fait ni manqué."
+msgid "**Tick it where you read it**: in the task's details, or the event's under **More**, a tap on a box, or anywhere on its item's words, ticks it, and another takes the tick away; a link inside the item still opens. Its menu (right click, or a long press on a touch screen) also says **Not needed this time**, which is neither done nor missed."
+msgstr "**Cochez-la là où vous la lisez** : dans les détails de la tâche, ou sous **Plus** pour un événement, un appui sur une case, ou n’importe où sur les mots de sa ligne, la coche, un autre la décoche ; un lien dans la ligne s’ouvre toujours. Son menu (clic droit, ou appui long sur un écran tactile) propose aussi **Pas besoin cette fois**, qui n’est ni fait ni manqué."
 
 #. item
 #: docs/guide/tasks.md:312
