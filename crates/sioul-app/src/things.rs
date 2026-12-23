@@ -455,7 +455,7 @@ fn options(shared: &Shared, sheet: &Sheet, record: &Value) -> Value {
             "presets" => load_config()
                 .records_root()
                 .and_then(|root| sioul_core::budget::Ledger::load(&root).ok())
-                .map(|ledger| ledger.presets.iter().filter(|p| p.amount.cents() < 0 && !p.estimate).filter_map(|p| Some(json!({ "value": p.id.clone()?, "word": p.label })).collect())
+                .map(|ledger| ledger.presets.iter().filter(|p| p.amount.cents() < 0 && !p.estimate).filter_map(|p| Some(json!({ "value": p.id.clone()?, "word": p.label }))).collect())
                 .unwrap_or_default(),
             "papers" => crate::papers::wallet().map(|wallet| wallet.papers.iter().map(|p| json!({ "value": p.id, "word": p.title })).collect()).unwrap_or_default(),
             "projects" => crate::projects::store().map(|store| store.projects.iter().filter(|p| p.state() == sioul_core::projects::State::Open).map(|p| json!({ "value": p.id, "word": p.title })).collect()).unwrap_or_default(),
