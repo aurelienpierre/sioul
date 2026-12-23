@@ -65,9 +65,41 @@ fn item_of(step: &Step) -> String {
 fn step_of_item(text: &str) -> Step {
     let text = text.trim();
     match text.strip_suffix('>').and_then(|t| t.rsplit_once(" <")) {
-        Some((words, open)) if !open.contains(char::is_whitespace) => Step { open: open.to_string(), ..parse_step(words) },
-        _ => parse_step(text),
+        Some((words, open)) if !open.contains(char::is_whitespace) => Step { open: open.to_string(), ..item_step(words) },
+        _ => item_step(text),
     }
+}
+
+/// A checklist item's words as a step: minutes only from a duration said
+/// first with its unit (« 10 min … », « 10min … », « 1 h … », the form
+/// `item_of` writes), never from a bare number, at the start or at the end
+/// (« Relire le chapitre 3 », « Appeler le 15 »: review 24 R24-15).
+fn item_step(line: &str) -> Step {
+    let words: Vec<&str> = line.split_whitespace().collect();
+    let unit = |w: &str| matches!(w.to_lowercase().as_str(), "min" | "mn" | "minutes" | "minute" | "h" | "heure" | "heures" | "hour" | "hours");
+    let said = |number: &str, unit_word: &str| -> Option<u32> {
+        let n: u32 = number.trim_start_matches('~').parse().ok()?;
+        if matches!(unit_word.to_lowercase().as_str(), "h" | "heure" | "heures" | "hour" | "hours") { n.checked_mul(60) } else { Some(n) }
+    };
+    if let Some(first) = words.first() {
+        let bare = first.trim_start_matches('~');
+        let digits: String = bare.chars().take_while(char::is_ascii_digit).collect();
+        let rest = &bare[digits.len()..];
+        let found = if !digits.is_empty() && !rest.is_empty() && unit(rest) {
+            said(&digits, rest).map(|m| (m, 1))
+        } else if !digits.is_empty() && rest.is_empty() && words.get(1).is_some_and(|w| unit(w)) {
+            said(&digits, words[1]).map(|m| (m, 2))
+        } else {
+            None
+        };
+        if let Some((minutes, skip)) = found {
+            let title = words[skip.min(words.len())..].join(" ");
+            if !title.is_empty() {
+                return Step { title, minutes, open: String::new() };
+            }
+        }
+    }
+    Step { title: line.to_string(), minutes: 0, open: String::new() }
 }
 
 /// A sequence « Pas à pas » as the routine it becomes (chores-routines §7,
@@ -848,6 +880,11 @@ mod tests {
         let steps: Vec<(&str, u32, &str)> = got.steps.iter().map(|s| (s.title.as_str(), s.minutes, s.open.as_str())).collect();
         assert_eq!(steps, [("Lancer la machine", 0, "sioul:task/s1"), ("Trier", 10, ""), ("Étendre", 0, "")], "open steps first, then the open items, timed as a sequence's lines");
         assert!(played(&Task { notes: "- [x] fait".into(), ..wash.clone() }, &[]).is_none(), "nothing open: no ▶");
+        // Review 24 R24-15: a number that is no duration said first never becomes minutes.
+        let free = Task { notes: "- [ ] Relire le chapitre 3\n- [ ] Appeler le 15\n- [ ] 3 pommes\n- [ ] 1 h Repasser\n- [ ] 5min Arroser <porch>".into(), ..wash.clone() };
+        let got = played(&free, &[]).expect("something to play");
+        let steps: Vec<(&str, u32, &str)> = got.steps.iter().map(|s| (s.title.as_str(), s.minutes, s.open.as_str())).collect();
+        assert_eq!(steps, [("Relire le chapitre 3", 0, ""), ("Appeler le 15", 0, ""), ("3 pommes", 0, ""), ("Repasser", 60, ""), ("Arroser", 5, "porch")]);
     }
 
     #[test]
