@@ -916,10 +916,24 @@ fn made_in(root: &std::path::Path, device: &str, now: i64, record: &serde_json::
     Ok(id)
 }
 
-/// Supply `id` taken out of the list (the Undo of its making), its table given back.
+/// Supply `id` taken back (the Undo of its making): what was done, as Delete says it.
 pub(crate) fn take(id: &str) -> Result<String, String> {
     let root = root().ok_or_else(|| tr().text("error-no-store", None))?;
-    supplies::take_supply(&root, id).map_err(|refused| refused.sentence(tr()))
+    take_in(&root, &device(), id)
+}
+
+/// `take` in `root`, this device being `device`: its first count, the one line its making
+/// wrote, taken back first; then put away as Delete does, archived when a history remains
+/// (items, other lines, a device's file that does not read), else taken out (review 36 R36-8).
+fn take_in(root: &std::path::Path, device: &str, id: &str) -> Result<String, String> {
+    let moves = supplies::read_moves(root, device);
+    let lines: Vec<&supplies::Move> = moves.lines.iter().filter(|line| line.supply == id).collect();
+    if let [first] = lines.as_slice()
+        && first.kind == Kind::Count
+    {
+        supplies::unrecord(root, device, &first.id)?;
+    }
+    put_away_in(root, device, id).map(|done| done.to_string())
 }
 
 /// Supply `id` put away by its side card's Delete: archived when it has a history, since a
@@ -1335,6 +1349,14 @@ mod tests {
         assert_eq!(fields_before(&serde_json::json!({ "size": "A5" }), &serde_json::json!({ "size": "A4", "colour": "red" })), serde_json::json!({ "size": "A5", "colour": "" }));
         let card = made_in(&root, "dev-a", 1_300, &serde_json::json!({ "name": "Tape", "category": ["Post"], "stock": 3.0 })).unwrap();
         assert_eq!((List::load(&root).unwrap().get(&card).map(|s| s.category.clone()), stock(&card)), (Some("Post".to_string()), Qty::parse("3").unwrap()), "its first count is a count");
+        // Review 36 R36-8: the Undo of its making takes its first count back, then the supply out.
+        take_in(&root, "dev-a", &card).unwrap();
+        assert!(List::load(&root).unwrap().get(&card).is_none() && stock(&card) == Qty::ZERO, "made, then taken back: nothing left");
+        // Counted since on this device: a history, so archived, its lines kept.
+        let glue = made_in(&root, "dev-a", 1_400, &serde_json::json!({ "name": "Glue", "stock": 2.0 })).unwrap();
+        supplies::record(&root, "dev-a", &[supplies::by_hand(&glue, Kind::Count, Qty::parse("1").unwrap(), 1_500)], &[]).unwrap();
+        take_in(&root, "dev-a", &glue).unwrap();
+        assert!(List::load(&root).unwrap().get(&glue).is_some_and(|s| s.archived), "a history: archived, never deleted");
         let _ = std::fs::remove_dir_all(&root);
     }
 
