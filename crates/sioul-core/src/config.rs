@@ -962,12 +962,16 @@ pub struct TaskSettings {
 /// `min_temperature` °C, gusts under `gusts` km/h (`conditions::DryLimits`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
 pub struct DrySettings {
+    /// The chance of rain must be under it, percent (30 when unsaid).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rain_chance: Option<u8>,
+    /// The rain falling in an hour must be at most this, mm (0 when unsaid).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rain_mm: Option<u32>,
+    /// The temperature must be at least this, °C (3 when unsaid).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_temperature: Option<i32>,
+    /// The gusts must be under this, km/h (40 when unsaid).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gusts: Option<u32>,
 }
