@@ -27,6 +27,10 @@ pub(crate) struct PersonShown {
     pub on: bool,
     /// What their time rests on, in one or two words: "" read today, « lu hier », « non lu ».
     pub said: String,
+    /// Their cards' mail addresses, lower case: what tells an event's guests
+    /// among them (« Trouver un moment… » ticks the event's own people;
+    /// review 29 R29-7).
+    pub addresses: Vec<String>,
 }
 
 /// The people and the layers over `window`, for the people ticked
@@ -67,7 +71,13 @@ pub(crate) fn made(all: &[Occurrence], window: (i64, i64), ticked: &[String], co
             known.push(theirs);
             chosen.push(colour.clone());
         }
-        people.push(PersonShown { id, name: name_of(who), colour, on, said });
+        let cards: Vec<&str> = match who {
+            Who::Person(id) => persons.get(id).map(|p| p.cards.iter().map(String::as_str).collect()).unwrap_or_default(),
+            Who::Card(uid) => vec![uid.as_str()],
+            Who::Me => Vec::new(),
+        };
+        let addresses: Vec<String> = loaded.contacts.iter().filter(|c| cards.contains(&c.uid.as_str())).flat_map(|c| c.emails.iter().map(|e| e.value.trim().to_lowercase())).filter(|a| !a.is_empty()).collect();
+        people.push(PersonShown { id, name: name_of(who), colour, on, said, addresses });
     }
     (people, together::layers(&known, &chosen, window))
 }

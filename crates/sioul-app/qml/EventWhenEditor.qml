@@ -41,6 +41,8 @@ Popup {
     // « Trouver un moment… » (shared availability §5): the other people with an agenda here;
     // none, no line. An action: a rounded button under the hours.
     property var findPeople: []
+    // A work thing: searched inside work hours first (`together::Request::work`).
+    property bool findForWork: false
 
     readonly property var repeats: ["", "daily", "weekly", "monthly", "yearly"]
     readonly property var endings: ["", "until", "count"]
@@ -257,12 +259,13 @@ Popup {
             id: findButton
 
             objectName: "eventFindTime"
-            visible: editor.writable && !allDay.checked && editor.findPeople.length > 0
+            // Only when the event names someone with an agenda here (review 29 R29-7).
+            visible: editor.writable && !allDay.checked && editor.findPeople.some(p => p.on)
             text: editor.sioul.text("together-find")
             onClicked: {
                 const times = editor.times()
                 const length = times && times.start && times.end ? Math.round((new Date(times.end) - new Date(times.start)) / 60000) : 60
-                finder.begin(editor.findPeople, length > 0 ? length : 60, editor.event ? editor.event.uid || "" : "")
+                finder.begin(editor.findPeople, length > 0 ? length : 60, editor.event ? editor.event.uid || "" : "", editor.findForWork)
             }
         }
         Head {

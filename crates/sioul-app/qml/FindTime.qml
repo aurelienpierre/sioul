@@ -38,7 +38,11 @@ Dialog {
     // A time chosen: its start and end, Unix seconds.
     signal picked(real start, real end)
 
-    function begin(people, minutes, ignore) {
+    // A work thing (its domain work alone): searched inside work hours first.
+    property bool work: false
+
+    function begin(people, minutes, ignore, work) {
+        finder.work = work === true
         finder.people = people || []
         finder.asking = finder.people.filter(p => p.on).map(p => p.id)
         finder.minutes = Math.max(5, minutes || 60)
@@ -50,7 +54,7 @@ Dialog {
     }
 
     function key() {
-        return JSON.stringify({ with: finder.asking, minutes: finder.minutes, from: finder.from, to: finder.to, ignore: finder.ignore })
+        return JSON.stringify({ with: finder.asking, minutes: finder.minutes, from: finder.from, to: finder.to, ignore: finder.ignore, work: finder.work })
     }
 
     function search() {

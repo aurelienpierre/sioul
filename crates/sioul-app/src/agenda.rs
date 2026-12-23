@@ -602,6 +602,8 @@ pub(crate) fn new_event_whole(shared: &Shared, asked: &str) -> String {
         "calendars": serde_json::from_str::<serde_json::Value>(&pim::calendars()).unwrap_or_default(),
         "categories": crate::work::categories_in_use(shared),
         "reminder": {},
+        // « Trouver un moment… » on a new event too (review 29 R29-7): the people with an agenda here.
+        "find_time": crate::together::people(shared),
     })
     .to_string()
 }

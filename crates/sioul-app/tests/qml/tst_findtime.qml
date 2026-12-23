@@ -79,7 +79,7 @@ Item {
             tryVerify(() => finder.opened)
             waitForRendering(finder.contentItem)
             wait(100)
-            compare(mock.asked[0], { with: ["person:sam"], minutes: 45, from: 0, to: 0, ignore: "zz-uid" }, "the people ticked, the event's length, never itself")
+            compare(mock.asked[0], { with: ["person:sam"], minutes: 45, from: 0, to: 0, ignore: "zz-uid", work: false }, "the people ticked, the event's length, never itself")
             const lines = [0, 1, 2].map(i => root.named(finder.contentItem, "findTime:" + i)[0])
             verify(lines.every(l => l && l.visible))
             verify(lines[1].text.endsWith("vous · Lou non lu") && lines[2].text.indexOf("pendant le travail") > 0)
@@ -89,6 +89,15 @@ Item {
             mouseClick(lines[0])
             compare(chosen, [1800000000, 1800003600], "given back; nothing saved here")
             verify(!finder.opened)
+        }
+
+        // Review 29 R29-7: a work thing is asked as one, searched inside work hours first.
+        function test_a_work_thing_is_asked_as_one() {
+            const finder = createTemporaryObject(finderComponent, root)
+            finder.begin([{ id: "person:sam", name: "Sam", on: true }], 30, "", true)
+            tryVerify(() => finder.opened)
+            compare(mock.asked[0].work, true)
+            finder.close()
         }
 
         function test_a_person_unticked_searches_again() {

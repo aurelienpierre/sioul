@@ -173,10 +173,12 @@ Item {
             if (!card)
                 return JSON.stringify({ card: {} })
             const prepared = asked.key === "garage" ? { line: "Partir à 15:35", rid: "", to_do_before: [{ uid: "g1", title: "Retrouver la carte grise" }, { uid: "g2", title: "Vérifier la pression des pneus" }], before_tasks: [{ uid: "g1", title: "Retrouver la carte grise", done: false, read_only: false, steps: [{ uid: "g1a", title: "Chercher dans la boîte à gants" }] }, { uid: "g2", title: "Vérifier la pression des pneus", done: false, read_only: true, steps: [{ uid: "g2a", title: "Trouver le manomètre" }] }] } : asked.key === "full" ? { line: "Partir à 13:10 (bus 24).", to_do_before: [{ uid: "f1", title: "Découper les cartons de couverture" }, { uid: "f2", title: "Emporter le fil de lin" }], getting_there: [{ uid: "bus", key: "bus", title: "Bus 24, arrêt Halles", start: 1, end: 2, when: "13:10 – 13:35", unconfirmed: false }] } : {}
-            const answer = JSON.stringify({ card: card, form: { edit: { title: card.summary, repeat: card.recurring ? "weekly" : "", every: 1, ends: "", demands: {}, remind: "" }, calendar: "local/" + card.calendar }, calendars: ["Personnel", "Loisirs", "Travail"].map(n => ({ id: "local/" + n, name: n, color: null })), categories: ["Banque", "Chorale", "Impression", "Logement", "Reliure", "Santé", "Véhicule"], reminds: card.task !== "" ? null : [{ value: "", label: "Comme d’habitude (30 minutes)" }, { value: "none", label: "Pas pour celui-ci" }, { value: "15", label: "15 minutes avant" }], reminder: { line: "", remind: asked.key === "full" ? "15" : "", writable: true, free: false }, pairing: { task: null, adoptable: [], can: true }, appointment: prepared, invitation: asked.key === "theirs" ? "/mail/invite.eml" : "", invitation_line: null, refused: null, gathering: asked.key === "dinner" ? mock.gathering : null })
+            const answer = JSON.stringify({ card: card, form: { edit: { title: card.summary, repeat: card.recurring ? "weekly" : "", every: 1, ends: "", demands: {}, remind: "" }, calendar: "local/" + card.calendar }, calendars: ["Personnel", "Loisirs", "Travail"].map(n => ({ id: "local/" + n, name: n, color: null })), categories: ["Banque", "Chorale", "Impression", "Logement", "Reliure", "Santé", "Véhicule"], reminds: card.task !== "" ? null : [{ value: "", label: "Comme d’habitude (30 minutes)" }, { value: "none", label: "Pas pour celui-ci" }, { value: "15", label: "15 minutes avant" }], reminder: { line: "", remind: asked.key === "full" ? "15" : "", writable: true, free: false }, pairing: { task: null, adoptable: [], can: true }, appointment: prepared, invitation: asked.key === "theirs" ? "/mail/invite.eml" : "", invitation_line: null, refused: null, gathering: asked.key === "dinner" ? mock.gathering : null, find_time: mock.findTime })
             mock.answered(kind + " " + json, answer)
             return answer
         }
+        // « Trouver un moment… »'s people (`find_time`): who has an agenda here, by their cards' addresses.
+        property var findTime: []
         // The open tasks a field finds by their words (`searchTasks`).
         // Those `except` names (one a line) left out, as the backend leaves them out before counting.
         property string searchedExcept: ""
@@ -366,6 +368,19 @@ Item {
                 save(data.tag + "-" + key)
                 host.destroy()
             }
+        }
+
+        // Review 29 R29-7: « Trouver un moment… » ticks the event's own people (by their cards'
+        // addresses), shows only when it names one of them, and says whether it is work.
+        function test_find_time_ticks_the_event_s_people() {
+            mock.findTime = [{ id: "person:dom", name: "Dominique", colour: "#0072b2", on: false, said: "", addresses: ["dominique.lefèvre@example.org"] }, { id: "card:kim", name: "Kim", colour: "#e69f00", on: true, said: "", addresses: ["kim@example.org"] }]
+            const full = open("full").eventCard
+            compare(full.findPeople.map(p => [p.id, p.on]), [["person:dom", true], ["card:kim", false]], "the event's people ticked, the planner's choice aside")
+            verify(!full.findForWork)
+            const garage = open("garage").eventCard
+            verify(!garage.findPeople.some(p => p.on), "nobody named: the line stays hidden")
+            verify(open("mine").eventCard.findForWork, "a work thing")
+            mock.findTime = []
         }
 
         function test_an_event_of_yours_edits_each_field_in_place() {

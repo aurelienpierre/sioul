@@ -52,8 +52,14 @@ CardFrame {
     // When it is reminded, and its own choice: {line, remind, writable}.
     property var reminder: ({})
     property var reminds: []
-    // « Trouver un moment… »: the other people with an agenda here (`find_time`); none: no line.
-    property var findPeople: []
+    // « Trouver un moment… »: the other people with an agenda here (`find_time`), each ticked
+    // when the event names them among its people (review 29 R29-7: by their cards' addresses,
+    // as the people change in the form); nobody named: no line.
+    property var findAll: []
+    readonly property var eventPeople: card.event && card.event.people ? card.event.people : []
+    readonly property var findPeople: card.findAll.map(p => Object.assign({}, p, { on: (p.addresses || []).some(a => card.eventPeople.some(q => !q.you && String(q.address || "").toLowerCase() === a)) }))
+    // A work thing is searched inside work hours first (its domain work alone).
+    readonly property bool findForWork: card.event !== null && String(card.event.area || "") === "work"
     // Its form's fields, the agendas it can go to, the categories in use, the reminder's choices.
     property var form: null
     property var calendars: []
@@ -313,6 +319,7 @@ CardFrame {
         card.calendars = whole.calendars || []
         card.categories = whole.categories || []
         card.reminder = whole.reminder || ({})
+        card.findAll = whole.find_time || []
         card.reminds = []
         card.invitation = ""
         card.refused = null
@@ -622,7 +629,7 @@ CardFrame {
         card.calendars = whole.calendars || []
         card.categories = whole.categories || []
         card.reminds = card.reminder.writable && whole.reminds ? whole.reminds : []
-        card.findPeople = whole.find_time || []
+        card.findAll = whole.find_time || []
         pairing.shown = card.there && !card.isTask && whole.pairing !== undefined ? whole.pairing : null
         part.shown = card.there && !card.isTask ? whole.appointment || ({}) : null
         card.invitation = card.there && card.event.with_others === true ? whole.invitation || "" : ""
@@ -2655,6 +2662,7 @@ CardFrame {
                 formOffered: card.mine
                 why: card.reason
                 findPeople: card.findPeople
+                findForWork: card.findForWork
                 onTimesChanged: times => card.setTimes(times)
                 onRepeatChanged: fields => card.edits(fields, null)
                 onRemindChosen: value => {
