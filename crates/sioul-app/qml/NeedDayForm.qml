@@ -27,6 +27,9 @@ SafeDialog {
     property string kind: "meal"
     property string problem: ""
     readonly property bool night: form.item !== null && form.item.kind === "sleep"
+    // One time alone: « Move to », or the night's bedtime or waking said afterwards (health in the plan).
+    readonly property bool oneTime: form.mode === "move" || form.mode === "down" || form.mode === "up"
+    readonly property string fromWords: form.mode === "move" ? "need-move-to" : form.mode === "down" ? "need-form-down" : form.mode === "up" ? "need-form-up" : "need-form-from"
     readonly property string shownKind: form.mode === "add" ? form.kind : form.item ? form.item.kind : "meal"
 
     // Saved: the page reads its days again.
@@ -108,7 +111,8 @@ SafeDialog {
             const pad = n => n < 10 ? "0" + n : String(n)
             return pad(Math.floor(minutes / 60) % 24) + ":" + pad(minutes % 60)
         }
-        from.text = item ? item.from : hm(start)
+        // The night's bedtime and waking said afterwards: as the night is now, bed then its end.
+        from.text = item ? (mode === "down" ? item.at : mode === "up" ? item.to : item.from) : hm(start)
         to.text = item ? item.to : hm(start + 30)
         bed.text = item && item.kind === "sleep" ? item.at : ""
         name.text = ""
@@ -230,7 +234,7 @@ SafeDialog {
 
         // From, as the row says it: getting it ready, winding down included.
         Label {
-            text: form.sioul.text(form.mode === "move" ? "need-move-to" : "need-form-from")
+            text: form.sioul.text(form.fromWords)
             color: form.theme.muted
         }
         ClockField {
@@ -239,7 +243,7 @@ SafeDialog {
             theme: form.theme
             sioul: form.sioul
             inputMethodHints: Qt.ImhTime
-            Accessible.name: form.sioul.text(form.mode === "move" ? "need-move-to" : "need-form-from")
+            Accessible.name: form.sioul.text(form.fromWords)
             onAccepted: form.save()
         }
         // The night: bedtime between winding down and waking.
@@ -258,7 +262,7 @@ SafeDialog {
             Accessible.name: form.sioul.text("needs-bed")
         }
         Label {
-            visible: form.mode !== "move"
+            visible: !form.oneTime
             text: form.sioul.text(form.night ? "needs-wake" : "need-form-to")
             color: form.theme.muted
         }
@@ -267,7 +271,7 @@ SafeDialog {
             // An end: Up stops at 23:55 (ClockField's `end`).
             end: form.item === null || form.item.kind !== "sleep"
 
-            visible: form.mode !== "move"
+            visible: !form.oneTime
             theme: form.theme
             sioul: form.sioul
             inputMethodHints: Qt.ImhTime
@@ -276,7 +280,7 @@ SafeDialog {
         }
         // A meal's minutes to get it ready, a nap's to come back: kept free with it.
         Label {
-            visible: form.mode !== "move" && form.shownKind === "meal"
+            visible: !form.oneTime && form.shownKind === "meal"
             text: form.sioul.text("needs-prep")
             color: form.theme.muted
         }
@@ -284,7 +288,7 @@ SafeDialog {
             id: before
 
             objectName: "needBefore"
-            visible: form.mode !== "move" && form.shownKind === "meal"
+            visible: !form.oneTime && form.shownKind === "meal"
             from: 0
             to: 180
             stepSize: 5
@@ -292,14 +296,14 @@ SafeDialog {
             Accessible.name: form.sioul.text("needs-prep")
         }
         Label {
-            visible: form.mode !== "move" && form.shownKind === "nap"
+            visible: !form.oneTime && form.shownKind === "nap"
             text: form.sioul.text("needs-after")
             color: form.theme.muted
         }
         SpinBox {
             id: after
 
-            visible: form.mode !== "move" && form.shownKind === "nap"
+            visible: !form.oneTime && form.shownKind === "nap"
             from: 0
             to: 180
             stepSize: 5

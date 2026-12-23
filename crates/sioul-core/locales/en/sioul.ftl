@@ -7462,6 +7462,10 @@ need-off-limit = not today: past its time limit
 need-why-follows-waking = follows waking
 need-why-follows-meal = follows the meal before
 need-why-spacing = moved with the meal before
+need-form-down = Bed
+need-form-up = Up
+need-card-down = Bed at
+need-card-up = Up at
 agent-need-said = An AI agent said “{ $what }” at { $time }, as you asked.
 agent-day-changed = An AI agent changed that day's meals, naps or night ({ $day }), as you asked.
 # Free time's menu in the status line, and coming back from it.

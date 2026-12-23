@@ -118,6 +118,22 @@ CardFrame {
             text: card.sioul.text("need-move-to") + "…"
             onClicked: card.edit("move")
         },
+        // The night's bedtime and waking, said afterwards (health in the plan): « Je vais me
+        // coucher » or « Je me lève » forgotten, typed now; never its alarm.
+        Button {
+            objectName: "needCardDown"
+            visible: card.item !== null && card.item.kind === "sleep" && !card.item.off
+            flat: true
+            text: card.sioul.text("need-card-down") + "…"
+            onClicked: card.edit("down")
+        },
+        Button {
+            objectName: "needCardUp"
+            visible: card.item !== null && card.item.kind === "sleep" && !card.item.off
+            flat: true
+            text: card.sioul.text("need-card-up") + "…"
+            onClicked: card.edit("up")
+        },
         // No notice that day, kept free all the same; or back.
         Button {
             visible: card.changeable && !card.item.off && card.item.kind !== "sleep"

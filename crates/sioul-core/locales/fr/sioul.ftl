@@ -7493,6 +7493,10 @@ need-off-limit = pas aujourd’hui : après son heure limite
 need-why-follows-waking = suit le lever
 need-why-follows-meal = suit le repas d’avant
 need-why-spacing = décalé avec le repas d’avant
+need-form-down = Coucher
+need-form-up = Lever
+need-card-down = Coucher à
+need-card-up = Lever à
 agent-need-said = Un agent IA a dit « { $what } » à { $time }, à votre demande.
 agent-day-changed = Un agent IA a changé les repas, les siestes ou la nuit du { $day }, à votre demande.
 # Le menu du temps libre dans la ligne d’état, et le retour.

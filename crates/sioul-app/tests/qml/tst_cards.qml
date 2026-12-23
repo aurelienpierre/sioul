@@ -1298,6 +1298,34 @@ Item {
             verify(!root.find(card, "needCardLater").visible)
         }
 
+        // Health in the plan: the night's bedtime and waking said afterwards, from its card, one
+        // time each in the day's form, sent as that night's « down » and « up »; a meal has neither.
+        function test_the_night_s_bed_and_waking_typed_afterwards() {
+            const host = makeHost()
+            host.show({ kind: "night", srcDate: "2096-10-01", srcKey: "sleep" })
+            wait(20)
+            verify(root.find(host.needCard, "needCardDown").visible && root.find(host.needCard, "needCardUp").visible)
+            const form = createTemporaryObject(needFormComponent, root, { keeper: keeper })
+            const day = { date: "2096-10-01", title: "Monday", today: true }
+            const night = JSON.parse(mock.needItem("2096-10-01", "sleep")).item
+            form.edit("down", day, night)
+            verify(form.oneTime)
+            compare(form.fromWords, "need-form-down")
+            mock.calls = []
+            // The one time field shown: « Coucher » (the hidden ones, waking and bedtime, are not).
+            const from = root.all(form.contentItem, c => c.inputMethodHints === Qt.ImhTime && c.visible)[0]
+            verify(from !== undefined)
+            from.text = "1:30"
+            form.save()
+            compare(mock.calls.length, 1, JSON.stringify(mock.calls))
+            compare([mock.calls[0].edit.key, mock.calls[0].edit.action, mock.calls[0].edit.from].join(" "), "sleep down 01:30")
+            form.edit("up", day, night)
+            compare(form.fromWords, "need-form-up")
+            host.show({ kind: "meal", srcDate: "2096-10-01", srcKey: "meal:1" })
+            wait(20)
+            verify(!root.find(host.needCard, "needCardDown").visible)
+        }
+
         // The alarm at the end of a night or of a nap, that one alone: a switch in its card and its
         // menu, on when it rings that day; pressed, that day's writer is asked the other way
         // (`changeNeed`, "alarm" or "no-alarm"), for the card's own day; a meal has none.
