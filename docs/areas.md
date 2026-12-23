@@ -8,10 +8,12 @@ They meet in one place, mail: everyone's mail comes at the times ticked for thei
 
 This is a health matter before it is a filter. Work that reaches the evening keeps people from recovering, and detaching from work after hours is what recovery needs most (Sonnentag & Fritz 2007, 2015). The risk is highest for people who work from home or for themselves, for whom nothing else marks the end of the day. Admin left to spread over every evening weighs too, even when nobody is working.
 
-## Areas: three switches
+## Areas: three switches, and « Ménage »
 A source or a task is for **work**, for **your own admin** (bills, letters, offices, health errands), or for **leisure** (friends, family, chats, what you enjoy). These are switches, not a choice of one: an address for everything personal is for admin and leisure; a freelancer's bank account, used for both, is for work and admin; a chat used for work and for friends is for both.
 
 `sioul_core::areas::Area`, written in files as `work`, `admin`, `leisure`, joined by `+` (`admin+leisure`). The older words still read: `personal` is admin and leisure, `mixed` is work and admin.
+
+**A fourth kind, « Ménage »** (`household`, journeys-chores part B, step M1, 23 December 2026): the home's chores (cooking, the dishes, the wash, tidying, repairs), written in their order `work`, `admin`, `household`, `leisure` (`admin+household`; « ménage » reads too). A task says it by its own area, or by its categories: a fourth list of words, `[tasks] household` in the words' packs (ménage, cuisine, vaisselle, lessive, rangement, réparations, bricolage; never « courses », which Sioul says for health's errands). **Until « Ménage » has hours of its own (step M2), nothing changes**: a thing for it comes at any hour and is laid in any hours, as a thing that says no area (`Area::until_household_hours`, in `TaskAreas::of` and the views' filters). An older Sioul reads `household` alone as nothing said (a task: every area) and `admin+household` as admin, and keeps the line unless the area is changed there. Its switch in the window (`AreaSwitches`, `AreaDrop`, `AreaFilter`), its hours, its colour and the disc's centre come with steps M2 and M4.
 
 | Thing | Where its area is set | Unsaid |
 |---|---|---|

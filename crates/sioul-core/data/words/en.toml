@@ -411,6 +411,8 @@ work = ["work", "pro", "client"]
 leisure = ["joy", "family", "friends", "leisure", "fun"]
 # Categories that are yours, outside work, before your settings are read (areas.rs).
 usual_personal = ["personal", "health"]
+# Categories that are « Ménage », the home's chores (areas.rs; never the shopping).
+household = ["household", "chores", "cooking", "dishes", "laundry", "tidying", "repairs", "diy"]
 # A notes folder of these names holds the Pause's sounds.
 sounds_folders = ["sounds"]
 

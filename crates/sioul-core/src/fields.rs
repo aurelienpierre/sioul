@@ -1836,7 +1836,7 @@ mod tests {
             clipboard: true,
             discard: true,
             announced_by: vec!["bank.example".into()],
-            area: crate::areas::Area { work: false, admin: true, leisure: false },
+            area: crate::areas::Area { work: false, admin: true, leisure: false, household: false },
             personal: true,
         };
         check("site", serde_json::to_value(&site).unwrap());

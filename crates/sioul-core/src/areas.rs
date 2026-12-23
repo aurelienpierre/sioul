@@ -28,18 +28,24 @@ pub struct Area {
     pub admin: bool,
     /// What gives back: friends, family, chats, what you enjoy.
     pub leisure: bool,
+    /// The home's chores, « Ménage » (journeys-chores part B, M1): cooking,
+    /// the dishes, the wash, tidying, repairs. Written `household`; an older
+    /// Sioul reads `household` alone as nothing said, `admin+household` as admin.
+    pub household: bool,
 }
 
 impl Area {
-    pub const WORK: Area = Area { work: true, admin: false, leisure: false };
-    pub const ADMIN: Area = Area { work: false, admin: true, leisure: false };
-    pub const LEISURE: Area = Area { work: false, admin: false, leisure: true };
+    pub const WORK: Area = Area { work: true, admin: false, leisure: false, household: false };
+    pub const ADMIN: Area = Area { work: false, admin: true, leisure: false, household: false };
+    pub const LEISURE: Area = Area { work: false, admin: false, leisure: true, household: false };
+    /// The home's chores, « Ménage » (M1).
+    pub const HOUSEHOLD: Area = Area { work: false, admin: false, leisure: false, household: true };
     /// Yours, admin or leisure.
-    pub const PERSONAL: Area = Area { work: false, admin: true, leisure: true };
+    pub const PERSONAL: Area = Area { work: false, admin: true, leisure: true, household: false };
     /// Work and your own admin.
-    pub const MIXED: Area = Area { work: true, admin: true, leisure: false };
+    pub const MIXED: Area = Area { work: true, admin: true, leisure: false, household: false };
     /// Every kind: hours open to anything (no hours set).
-    pub const ALL: Area = Area { work: true, admin: true, leisure: true };
+    pub const ALL: Area = Area { work: true, admin: true, leisure: true, household: true };
 
     /// "work", "admin", "leisure", joined by "+" or ","; "personal" is admin
     /// and leisure, "mixed" work and admin; French words too. None when it says none.
@@ -50,6 +56,7 @@ impl Area {
                 "work" | "travail" | "pro" => area.work = true,
                 "admin" | "démarches" | "demarches" => area.admin = true,
                 "leisure" | "loisirs" | "fun" | "rest" => area.leisure = true,
+                "household" | "ménage" | "menage" => area.household = true,
                 "personal" | "perso" | "personnel" => (area.admin, area.leisure) = (true, true),
                 // A creative or artistic project: your own time, leisure's hours, unless work is said too
                 // (decided 3 December 2026: a project is what you say it is).
@@ -61,43 +68,52 @@ impl Area {
         (!area.is_empty()).then_some(area)
     }
 
-    /// As written in files: "work", "admin+leisure"; "" for none.
+    /// As written in files, in their order (Travail, Vos démarches, Ménage,
+    /// Loisirs): "work", "admin+household"; "" for none.
     pub fn id(self) -> String {
-        [(self.work, "work"), (self.admin, "admin"), (self.leisure, "leisure")].iter().filter(|(on, _)| *on).map(|(_, w)| *w).collect::<Vec<_>>().join("+")
+        [(self.work, "work"), (self.admin, "admin"), (self.household, "household"), (self.leisure, "leisure")].iter().filter(|(on, _)| *on).map(|(_, w)| *w).collect::<Vec<_>>().join("+")
     }
 
     pub fn is_empty(self) -> bool {
-        !(self.work || self.admin || self.leisure)
+        !(self.work || self.admin || self.leisure || self.household)
     }
 
     /// Both together.
     pub fn with(self, other: Area) -> Area {
-        Area { work: self.work || other.work, admin: self.admin || other.admin, leisure: self.leisure || other.leisure }
+        Area { work: self.work || other.work, admin: self.admin || other.admin, leisure: self.leisure || other.leisure, household: self.household || other.household }
     }
 
     /// Whether the two share a kind.
     pub fn meets(self, other: Area) -> bool {
-        (self.work && other.work) || (self.admin && other.admin) || (self.leisure && other.leisure)
+        (self.work && other.work) || (self.admin && other.admin) || (self.leisure && other.leisure) || (self.household && other.household)
     }
 
-    /// How many kinds it holds, none to three.
+    /// How many kinds it holds, none to four.
     pub fn count(self) -> u32 {
-        u32::from(self.work) + u32::from(self.admin) + u32::from(self.leisure)
+        u32::from(self.work) + u32::from(self.admin) + u32::from(self.leisure) + u32::from(self.household)
     }
 
     /// The kinds both hold.
     pub fn both(self, other: Area) -> Area {
-        Area { work: self.work && other.work, admin: self.admin && other.admin, leisure: self.leisure && other.leisure }
+        Area { work: self.work && other.work, admin: self.admin && other.admin, leisure: self.leisure && other.leisure, household: self.household && other.household }
     }
 
     /// Its kinds that `other` does not hold.
     pub fn but(self, other: Area) -> Area {
-        Area { work: self.work && !other.work, admin: self.admin && !other.admin, leisure: self.leisure && !other.leisure }
+        Area { work: self.work && !other.work, admin: self.admin && !other.admin, leisure: self.leisure && !other.leisure, household: self.household && !other.household }
     }
 
     /// Each kind it holds, alone, in their order.
     pub fn each(self) -> impl Iterator<Item = Area> {
-        [(self.work, Area::WORK), (self.admin, Area::ADMIN), (self.leisure, Area::LEISURE)].into_iter().filter(|(on, _)| *on).map(|(_, one)| one)
+        [(self.work, Area::WORK), (self.admin, Area::ADMIN), (self.household, Area::HOUSEHOLD), (self.leisure, Area::LEISURE)].into_iter().filter(|(on, _)| *on).map(|(_, one)| one)
+    }
+
+    /// Until « Ménage » has hours of its own (journeys-chores B3, step M2),
+    /// a thing for it comes at any hour and is laid in any hours, as a thing
+    /// with no domain: its other kinds and every other one (M1). Nothing
+    /// changes for an area without it.
+    pub fn until_household_hours(self) -> Area {
+        if self.household { Area::ALL } else { self }
     }
 }
 
@@ -110,7 +126,7 @@ impl Serialize for Area {
 impl<'de> serde::Deserialize<'de> for Area {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Area, D::Error> {
         let text = String::deserialize(deserializer)?;
-        Area::parse(&text).ok_or_else(|| serde::de::Error::custom(format!("{text}: work, admin, leisure, joined by +")))
+        Area::parse(&text).ok_or_else(|| serde::de::Error::custom(format!("{text}: work, admin, household, leisure, joined by +")))
     }
 }
 
@@ -234,8 +250,8 @@ impl Week {
 /// brings.
 pub fn brought(time: Time, week: Week) -> Area {
     match time {
-        Time::Work => Area { work: true, admin: !week.admin_hours, leisure: false },
-        Time::Admin => Area { work: !week.work_hours, admin: true, leisure: false },
+        Time::Work => Area { work: true, admin: !week.admin_hours, leisure: false, household: false },
+        Time::Admin => Area { work: !week.work_hours, admin: true, leisure: false, household: false },
         Time::Leisure | Time::Meals | Time::Sleep => Area::LEISURE,
         Time::Any => Area::ALL,
         Time::Several(open) => {
@@ -629,6 +645,10 @@ pub struct TaskAreas {
     pub work_categories: Vec<String>,
     pub leisure_categories: Vec<String>,
     pub personal_categories: Vec<String>,
+    /// The categories that say « Ménage » (journeys-chores B4, M3): ménage,
+    /// cuisine, vaisselle, lessive, rangement, réparations, bricolage; never
+    /// « courses » (Sioul says « courses de santé » for admin).
+    pub household_categories: Vec<String>,
     /// The projects that give their tasks an area, by id, with that area
     /// (`Project::area_of`): those whose record says one, and those for a
     /// client, work's while unsaid (with the older box, work's and the box's).
@@ -648,6 +668,7 @@ impl TaskAreas {
             work_categories: words.work.clone(),
             leisure_categories: words.leisure.clone(),
             personal_categories: words.usual_personal.clone(),
+            household_categories: words.household.clone(),
             projects: Vec::new(),
         }
     }
@@ -680,7 +701,8 @@ impl TaskAreas {
     /// 2026), and a task in no project that says nothing (B67, 4 December
     /// 2026; your own admin before).
     pub fn of(&self, task: &crate::tasks::Task) -> Area {
-        Area::parse(&task.area).unwrap_or_else(|| self.by_tags(task))
+        // « Ménage » has no hours of its own yet (M2): any hours, every view (M1).
+        Area::parse(&task.area).unwrap_or_else(|| self.by_tags(task)).until_household_hours()
     }
 
     /// What a task's categories, projects and list say, when they say anything
@@ -729,6 +751,9 @@ impl TaskAreas {
         }
         if has(&self.personal_categories) {
             area = area.with(Area::PERSONAL);
+        }
+        if has(&self.household_categories) {
+            area = area.with(Area::HOUSEHOLD);
         }
         // A category named as an area ("admin", "démarches", "work"): that area. It said admin
         // only by default until B67 (4 December 2026) made a task that says nothing every area.
@@ -932,7 +957,7 @@ mod tests {
     /// Every area, every time (working and admin hours at once in each of
     /// their combinations too) and every week: what the tests below walk.
     fn every() -> (Vec<Area>, Vec<Time>, Vec<Week>) {
-        let bits = |n: u8| Area { work: n & 1 != 0, admin: n & 2 != 0, leisure: n & 4 != 0 };
+        let bits = |n: u8| Area { work: n & 1 != 0, admin: n & 2 != 0, leisure: n & 4 != 0, household: false };
         let areas: Vec<Area> = (0..8).map(bits).collect();
         let times: Vec<Time> = Time::STATES.into_iter().chain([Time::Any]).chain(areas.iter().map(|open| Time::Several(*open))).collect();
         let weeks: Vec<Week> = (0..16u8).map(|n| Week { work_hours: n & 1 != 0, admin_hours: n & 2 != 0, meals: n & 4 != 0, sleep: n & 8 != 0 }).collect();
@@ -1453,5 +1478,34 @@ mod tests {
         assert_eq!(areas.of(&task(&[], "")), Area::ALL, "in no project, saying nothing: every area (B67, 4 December 2026)");
         assert_eq!(areas.of(&task(&["client", "famille"], "")), Area::WORK.with(Area::LEISURE), "together");
         assert_eq!(areas.of(&task(&["client"], "leisure")), Area::LEISURE, "its own first");
+    }
+
+    /// Journeys-chores M1: « Ménage » is a fourth kind, written `household`, in its order
+    /// (Travail, Vos démarches, Ménage, Loisirs); `admin+household` reads back the same; French
+    /// words too; until it has hours (M2), a thing for it is for every kind (any hours, every
+    /// view); a task with the category « lessive » says it, one that says work keeps work.
+    #[test]
+    fn household_is_a_fourth_kind() {
+        let both = Area::parse("admin+household").unwrap();
+        assert_eq!((both.admin, both.household, both.work, both.leisure), (true, true, false, false));
+        assert_eq!(both.id(), "admin+household");
+        assert_eq!(Area::parse("Ménage").unwrap(), Area::HOUSEHOLD);
+        assert_eq!(Area::parse("leisure+household+work").unwrap().id(), "work+household+leisure", "in their order");
+        assert_eq!(Area::HOUSEHOLD.count(), 1);
+        assert_eq!(Area::ALL.count(), 4);
+        assert_eq!(Area::HOUSEHOLD.each().collect::<Vec<_>>(), [Area::HOUSEHOLD]);
+        assert!(Area::HOUSEHOLD.meets(Area::ALL) && !Area::HOUSEHOLD.meets(Area::LEISURE));
+        assert_eq!(serde_json::to_string(&both).unwrap(), "\"admin+household\"");
+        assert_eq!(serde_json::from_str::<Area>("\"household\"").unwrap(), Area::HOUSEHOLD);
+        assert_eq!(Area::HOUSEHOLD.until_household_hours(), Area::ALL);
+        assert_eq!(Area::WORK.until_household_hours(), Area::WORK, "nothing changes without it");
+        let areas = TaskAreas::usual_in(&crate::words::Words::builtin().tasks);
+        let wash = crate::tasks::Task { categories: vec!["Lessive".into()], ..crate::tasks::Task::default() };
+        assert!(areas.by_tags(&wash).household, "the category says « Ménage »");
+        assert_eq!(areas.of(&wash), Area::ALL, "any hours until it has its own");
+        let said = crate::tasks::Task { area: "work".into(), ..wash.clone() };
+        assert_eq!(areas.of(&said), Area::WORK, "what was said is never replaced");
+        let shopping = crate::tasks::Task { categories: vec!["courses".into()], ..crate::tasks::Task::default() };
+        assert!(!areas.by_tags(&shopping).household, "« courses » is not among its words");
     }
 }

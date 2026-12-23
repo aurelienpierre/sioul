@@ -570,7 +570,7 @@ fn by_hours(windows: &[AdminWindow], days_off: &DaysOff, overrides: &Overrides, 
     // Working and admin hours open now; both at once bring all they bring, until the first of them closes.
     let (at_work, at_admin) = (window::current(&work, now), window::current(&admin, now));
     let closing = [&at_work, &at_admin].into_iter().flatten().map(|(_, c)| c.clone()).min_by_key(Zoned::timestamp);
-    match Time::of(Area { work: at_work.is_some(), admin: at_admin.is_some(), leisure: false }) {
+    match Time::of(Area { work: at_work.is_some(), admin: at_admin.is_some(), leisure: false, household: false }) {
         Time::Admin => made(Time::Admin, Reason::AdminTime, closing),
         Time::Leisure => {
             // Today's end of work moved by free time (docs/pauses.md): work from

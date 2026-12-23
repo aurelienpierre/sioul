@@ -119,7 +119,7 @@ impl Site {
             discard: account.discard,
             realtime: account.realtime,
             muted: account.muted,
-            personal: area.admin || area.leisure,
+            personal: area.admin || area.leisure || area.household,
             area,
             categories: account.categories.iter().map(|c| c.trim().to_string()).filter(|c| !c.is_empty()).collect(),
             url,

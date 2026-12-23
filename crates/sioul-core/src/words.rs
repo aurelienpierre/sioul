@@ -601,6 +601,8 @@ pub struct TaskWords {
     pub leisure: Vec<String>,
     /// Yours, outside work, before your settings are read (`areas`).
     pub usual_personal: Vec<String>,
+    /// The home's chores, « Ménage » (`areas`, journeys-chores B4, M3).
+    pub household: Vec<String>,
     /// A notes folder of these names holds the Pause's sounds.
     pub sounds_folders: Vec<String>,
 }

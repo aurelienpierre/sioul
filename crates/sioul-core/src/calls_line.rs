@@ -121,8 +121,8 @@ impl Profile {
     /// Professional; admin or leisure without work, Personal; else Both.
     pub fn offered(area: Option<Area>) -> Profile {
         match area {
-            Some(area) if area.work && !area.admin && !area.leisure => Profile::Professional,
-            Some(area) if !area.work && (area.admin || area.leisure) => Profile::Personal,
+            Some(area) if area.work && !area.admin && !area.leisure && !area.household => Profile::Professional,
+            Some(area) if !area.work && (area.admin || area.leisure || area.household) => Profile::Personal,
             _ => Profile::Both,
         }
     }

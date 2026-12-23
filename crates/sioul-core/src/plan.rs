@@ -550,7 +550,7 @@ impl Settings {
         if task.office_hours && area.admin && !area.work {
             return Area::MIXED;
         }
-        Area { work: in_view(area, Time::Work, self.hours), admin: in_view(area, Time::Admin, self.hours), leisure: in_view(area, Time::Leisure, self.hours) }
+        Area { work: in_view(area, Time::Work, self.hours), admin: in_view(area, Time::Admin, self.hours), leisure: in_view(area, Time::Leisure, self.hours), household: area.household }
     }
 
     /// Whether a task that follows its place's card (`opening::Whose::Card`,

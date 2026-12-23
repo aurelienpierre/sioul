@@ -989,7 +989,7 @@ pub(super) fn area_given(value: &Value) -> Result<String, String> {
     if words.trim().is_empty() {
         return Ok(String::new());
     }
-    sioul_core::areas::Area::parse(words).filter(|a| !a.is_empty()).map(|a| a.id()).ok_or_else(|| format!("“area” is work, admin, leisure or several joined by +; not “{}”.", one_line(words)))
+    sioul_core::areas::Area::parse(words).filter(|a| !a.is_empty()).map(|a| a.id()).ok_or_else(|| format!("“area” is work, admin, household, leisure or several joined by +; not “{}”.", one_line(words)))
 }
 
 impl EventAsked {

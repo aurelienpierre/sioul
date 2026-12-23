@@ -24,7 +24,8 @@ use serde::{Deserialize, Serialize};
 /// it keeps back, for the filter's "?".
 pub fn hours_say(mode: &Mode) -> Area {
     let one = |area: Area| mode.brings(area);
-    Area { work: one(Area::WORK), admin: one(Area::ADMIN), leisure: one(Area::LEISURE) }
+    // « Ménage » has no hours yet (M2): what is for it comes at any hour (M1).
+    Area { work: one(Area::WORK), admin: one(Area::ADMIN), leisure: one(Area::LEISURE), household: true }
 }
 
 /// The longest the person's ticks hold: a day.

@@ -433,7 +433,7 @@ pub fn of_project(project: &crate::projects::Project) -> Item {
     fields.insert("type", vec![if own { "your-own" } else { "for-a-client" }.to_string()]);
     fields.insert("client", project.client.as_deref().map(one).unwrap_or_default());
     let area = project.area_of();
-    fields.insert("area", area.map(|a| [(a.work, "work"), (a.admin, "admin"), (a.leisure, "leisure")].into_iter().filter(|(on, _)| *on).map(|(_, id)| id.to_string()).collect()).unwrap_or_default());
+    fields.insert("area", area.map(|a| [(a.work, "work"), (a.admin, "admin"), (a.household, "household"), (a.leisure, "leisure")].into_iter().filter(|(on, _)| *on).map(|(_, id)| id.to_string()).collect()).unwrap_or_default());
     let state = state_of(project);
     fields.insert("state", vec![state.clone()]);
     fields.retain(|_, v| !v.is_empty());

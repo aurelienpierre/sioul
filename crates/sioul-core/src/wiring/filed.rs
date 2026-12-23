@@ -295,7 +295,7 @@ pub fn contract_happened(item: &Item, _: Option<&Mark>, moment: &Moment) -> Vec<
 /// What a site is for, as the rules' areas say it.
 fn areas_of(site: &crate::sites::Site) -> Vec<String> {
     let area = &site.area;
-    let mut out: Vec<String> = [(area.work, "work"), (area.admin, "admin"), (area.leisure, "leisure"), (site.personal, "personal")].into_iter().filter(|(on, _)| *on).map(|(_, id)| id.to_string()).collect();
+    let mut out: Vec<String> = [(area.work, "work"), (area.admin, "admin"), (area.household, "household"), (area.leisure, "leisure"), (site.personal, "personal")].into_iter().filter(|(on, _)| *on).map(|(_, id)| id.to_string()).collect();
     out.dedup();
     out
 }

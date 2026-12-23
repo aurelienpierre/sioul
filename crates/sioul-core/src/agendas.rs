@@ -433,7 +433,7 @@ impl Agenda {
 
     /// For work alone: it follows the work hours.
     pub fn for_work(&self) -> bool {
-        self.area.work && !self.area.admin && !self.area.leisure
+        self.area.work && !self.area.admin && !self.area.leisure && !self.area.household
     }
 
     /// When it reaches you: a work agenda in work hours; a personal one all
@@ -499,7 +499,7 @@ pub fn place(collection: &Collection) -> String {
 /// account of the same address says so (a mail address left unsaid counts
 /// for nothing here: an agenda left unsaid stays yours, all day).
 fn work_account(config: &Config, account: &str) -> bool {
-    let only_work = |area: Option<&str>| area.and_then(Area::parse).is_some_and(|a| a.work && !a.admin && !a.leisure);
+    let only_work = |area: Option<&str>| area.and_then(Area::parse).is_some_and(|a| a.work && !a.admin && !a.leisure && !a.household);
     let Some(own) = config.every_account().find(|a| a.id == account) else { return false };
     if only_work(own.area.as_deref()) {
         return true;
