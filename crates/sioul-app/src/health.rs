@@ -4507,6 +4507,12 @@ fn no_room_tick(hours: &crate::hours::Hours, health: &Health, now: &Zoned) {
     if chain.no_room.is_empty() {
         return;
     }
+    // Asked only when it comes now: in a pause, sleep or do-not-disturb the notice would be
+    // dropped, while `told` marks it given on every device and none would ask again (review 35
+    // R35-4). It is asked at a later tick, once it comes.
+    if crate::hours::level(hours, sioul_core::attention::Kind::Needs) != sioul_core::attention::Level::Now {
+        return;
+    }
     let stamp = now.timestamp().as_second();
     let path = sioul_core::needs::Today::default_path();
     let mut today = sioul_core::needs::Today::load(&path, now.date());
@@ -9086,6 +9092,17 @@ mod tests {
     /// offers its statement first, « Options… » after; the heads-up none;
     /// the question « no room left » is told once across devices (`told`
     /// in the days' file), saying what holds the time, « Not today » first.
+    /// Review 35 R35-4: « no room left » is marked told (on every device) only when its notice
+    /// comes now; while needs' notices wait (a pause, sleep, do-not-disturb), nothing is marked.
+    #[test]
+    fn no_room_is_marked_told_only_when_it_comes_now() {
+        // The function itself comes first in the file, before this test.
+        let tick = include_str!("health.rs").split("fn no_room_tick(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        let comes = tick.find("crate::hours::level(hours, sioul_core::attention::Kind::Needs) != sioul_core::attention::Level::Now").expect("the moment read");
+        let told = tick.find("told_once(").expect("told marked");
+        assert!(comes < told, "the moment is read before told is marked");
+    }
+
     #[test]
     fn the_statement_comes_first_and_no_room_is_told_once() {
         sioul_core::config::stand_ins_only();
