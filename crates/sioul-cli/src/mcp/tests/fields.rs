@@ -219,6 +219,8 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         "repeat": "weekly",
         "every": 2,
         "rhythm": "since-done",
+        // A delay that follows the season: four in winter, two in summer (the amendment of 23 December 2026).
+        "every_winter": 4,
         "tight": "skips",
         "meaning": "care",
         "estimate_long": 45,

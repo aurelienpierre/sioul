@@ -2197,6 +2197,13 @@ Item {
             rhythm.activated(1)
             compare(saved().pop().rhythm, "since-done")
             compare(root.find(panel, "taskWhen").word, "repeat-since-done", "said in words on its pill")
+            // A delay that follows the season (the amendment of 23 December 2026): ticked, its winter value.
+            const season = root.find(editor.contentItem, "taskSeason")
+            tryVerify(() => season.visible, 2000, "by a delay: the season offered")
+            mock.calls = []
+            root.find(season, "taskSeasonOn").clicked()
+            compare(saved().pop().every_winter, 28, "twice the summer one to begin with")
+            tryVerify(() => root.find(season, "taskSeasonWinter").visible)
             mock.calls = []
             unit.currentIndex = 1
             unit.activated(1)

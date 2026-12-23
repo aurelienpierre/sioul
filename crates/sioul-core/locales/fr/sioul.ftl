@@ -1545,6 +1545,8 @@ task-repeat-every = Revient tous les (0 : jamais)
 task-rhythm = Compté
 task-rhythm-fixed = À dates fixes
 task-rhythm-since-done = Depuis la dernière fois
+task-rhythm-season = Selon la saison
+task-rhythm-winter = En hiver
 # Une série qui finit, et qui fait une pause (18 novembre 2026, docs/client.md).
 event-repeat-ends = Fin
 event-repeat-ends-never = Jamais

@@ -4313,6 +4313,36 @@ Panel {
                         Accessible.name: panel.sioul.text("task-rhythm")
                         onActivated: index => panel.change("rhythm", choices[index])
                     }
+                    // A delay since the last time that follows the season (the amendment of 23 December
+                    // 2026): ticked, a second number, the winter one; the first is the summer one.
+                    Item {
+                        visible: panel.repeats && !!panel.edit && panel.edit.rhythm === "since-done"
+                        implicitWidth: 1
+                    }
+                    RowLayout {
+                        objectName: "taskSeason"
+                        readonly property int winter: panel.edit ? panel.edit.every_winter || 0 : 0
+                        visible: panel.repeats && !!panel.edit && panel.edit.rhythm === "since-done"
+                        Layout.fillWidth: true
+
+                        CheckBox {
+                            objectName: "taskSeasonOn"
+                            text: panel.sioul.text("task-rhythm-season")
+                            checked: parent.winter > 0
+                            enabled: panel.canEdit
+                            onClicked: panel.change("every_winter", parent.winter > 0 ? 0 : Math.max(1, (panel.edit.every || 1) * 2))
+                        }
+                        SpinBox {
+                            objectName: "taskSeasonWinter"
+                            visible: parent.winter > 0
+                            from: 1
+                            to: 365
+                            value: Math.max(1, parent.winter)
+                            enabled: panel.canEdit
+                            Accessible.name: panel.sioul.text("task-rhythm-winter")
+                            onValueModified: panel.change("every_winter", value)
+                        }
+                    }
                     // If it is not done that day (TODO 15g, chores-routines §4.5, `X-SIOUL-TIGHT`), for a
                     // task that comes back: its turn waits (unsaid, as before), is skipped once its day
                     // is over, or adds up to the next time (its length grows; never days).
