@@ -1915,7 +1915,7 @@ ColumnLayout {
                 for (const kind of stretch.kind.split("+"))
                     if (seen.indexOf(kind) < 0)
                         seen.push(kind)
-            return ["work", "admin", "leisure"].filter(k => seen.indexOf(k) >= 0)
+            return ["work", "admin", "household", "leisure"].filter(k => seen.indexOf(k) >= 0)
         }
 
         visible: legend.kinds.length > 1
@@ -1950,8 +1950,10 @@ ColumnLayout {
         }
     }
 
+    // Work, admin and leisure the chart's first three colours; « Ménage » its fifth, the farthest in
+    // hue from the three (journeys-chores B2, M4: the Week's band).
     function areaColor(kind) {
-        return planning.theme.chartColors[Math.max(0, ["work", "admin", "leisure"].indexOf(kind))]
+        return kind === "household" ? planning.theme.chartColors[4] : planning.theme.chartColors[Math.max(0, ["work", "admin", "leisure"].indexOf(kind))]
     }
 
     function tint(color, alpha) {

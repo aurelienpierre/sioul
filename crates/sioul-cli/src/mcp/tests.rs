@@ -629,7 +629,7 @@ pub(crate) fn home_lock() -> std::sync::MutexGuard<'static, ()> {
 /// test that forgets it fails here.
 #[test]
 fn every_test_that_writes_the_shared_home_holds_its_lock() {
-    const TOOLS: [&str; 60] = [
+    const TOOLS: [&str; 61] = [
         "add_task", "update_task", "delete_task", "complete_task", "call_template", "call_routine", "put_off", "task_to_event", "event_to_task", "convert_item", "move_step", "add_steps", "set_checklist", "check_item", "link", "unlink",
         "add_letter", "update_letter", "add_paper", "update_paper", "draft_letter", "update_letter_draft", "render_letter", "set_project_state", "edit_config", "update_profile",
         // The records Sioul keeps (step 4 of the plan of 12 December 2026): time, the timer, routines, reminders' marks, calendars, projects.

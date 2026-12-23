@@ -207,6 +207,13 @@ Item {
             return planning
         }
 
+        // M4, the Week's band: « Ménage » takes the chart's fifth colour, the three others theirs.
+        function test_agenda_household_hours_take_their_own_colour() {
+            const planning = makeWeek()
+            compare(planning.areaColor("household"), testTheme.chartColors[4])
+            compare([planning.areaColor("work"), planning.areaColor("admin"), planning.areaColor("leisure")], testTheme.chartColors.slice(0, 3))
+        }
+
         // A date asked at the head of its day (the unified agenda, part 4): a
         // diamond, filled within seven days and outlined beyond; in the Day its
         // words with it, in the Week its title alone; a tap opens its card.

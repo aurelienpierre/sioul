@@ -443,7 +443,9 @@ pub fn form_area(area: Option<&str>) -> Option<Area> {
 /// `kinds` for a project): work, your admin, personal. Creative and leisure,
 /// offered until 12 December 2026, read as personal (`kind_of`) and are
 /// written so at the file's next write (`kinds_migrated`).
-pub const KINDS: [&str; 3] = ["work", "admin", "personal"];
+/// « Ménage » (`household`, M4) comes after admin: a project of the home's
+/// (a move, a renovation); an older Sioul reads it alone as nothing said.
+pub const KINDS: [&str; 4] = ["work", "admin", "household", "personal"];
 
 /// A word of a project's `area` as its kind (`KINDS`), French and older
 /// words read as theirs: "creative", "leisure" and their words as personal;
@@ -452,6 +454,7 @@ fn kind_of(word: &str) -> Option<&'static str> {
     match word.trim().to_lowercase().as_str() {
         "work" | "travail" | "pro" => Some("work"),
         "admin" | "démarches" | "demarches" => Some("admin"),
+        "household" | "ménage" | "menage" => Some("household"),
         "personal" | "perso" | "personnel" => Some("personal"),
         // Kinds of their own until 12 December 2026: one personal kind now, your own time.
         "creative" | "créatif" | "creatif" | "créative" | "artistic" | "artistique" | "leisure" | "loisirs" | "fun" | "rest" => Some("personal"),
@@ -2002,7 +2005,9 @@ mod tests {
     #[test]
     fn creative_and_leisure_become_personal() {
         use crate::areas::Area;
-        assert_eq!(KINDS, ["work", "admin", "personal"]);
+        assert_eq!(KINDS, ["work", "admin", "household", "personal"]);
+        // M4: « Ménage » a kind of its own, read and written as the others.
+        assert_eq!((area_words(Some("household+work")), area_words(Some("Ménage")), form_area(Some("household"))), ("work+household".into(), "household".into(), Some(Area::HOUSEHOLD)));
         for (was, now) in [("creative", Some("personal")), ("leisure", Some("personal")), ("admin+leisure", Some("admin+personal")), ("work+creative", Some("work+personal")), ("creative+leisure", Some("personal")), ("personal+loisirs", Some("personal")), ("Travail, créatif", Some("Travail+personal")), ("leisure+someday", Some("personal+someday")), ("work", None), ("personal", None), ("someday", None), ("", None)] {
             assert_eq!(kind_migrated(was).as_deref(), now, "{was}");
         }

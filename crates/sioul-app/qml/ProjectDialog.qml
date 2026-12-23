@@ -329,7 +329,8 @@ SafeDialog {
                 objectName: "projectArea"
                 Layout.fillWidth: true
                 sioul: dialog.sioul
-                kinds: ["work", "admin", "personal"]
+                // « Ménage » too (M4): a project of the home's, as `projects::KINDS` says.
+                kinds: ["work", "admin", "household", "personal"]
                 value: dialog.area
                 onPicked: value => dialog.area = value
             }
