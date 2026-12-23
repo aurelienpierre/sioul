@@ -338,3 +338,20 @@ fn two_devices_write_the_same_bytes() {
     assert_eq!(std::fs::read_to_string(&made[0].path).unwrap(), first);
     let _ = std::fs::remove_dir_all(&shop.dir);
 }
+
+/// Review 26 R26-3: a route's task in a list others see carries no `X-SIOUL-ORIGIN` (the
+/// message's address stays in the local file's tie, `MADE`); in the person's own list it does.
+#[test]
+fn a_route_s_task_in_a_shared_list_names_no_message() {
+    let route = Route { id: "r1".into(), makes: "send".into(), ..shop_route() };
+    let model = Model { id: "send".into(), name: "Send a gift card".into(), list: "local/work".into(), prefix: String::new(), business_days: Some(3), estimate: Some(15), supplies: Vec::new() };
+    let project = Project { id: "gift-cards".into(), title: "Gift cards".into(), ..Project::default() };
+    let taker = Taker { project: &project, route: &route, model: &model };
+    let zone = jiff::tz::TimeZone::UTC;
+    let now = "2026-11-23T12:00".parse::<jiff::civil::DateTime>().unwrap().to_zoned(zone.clone()).unwrap();
+    let origin = "mid:sale-1@example.org";
+    let mine = task_text(&taker, "[New sale] Gift card", day("2026-11-25"), "zz-route", origin, false, Vec::new(), &zone, &now).unwrap();
+    assert!(mine.contains(ORIGIN) && mine.contains("sale-1@example.org"), "{mine}");
+    let shared = task_text(&taker, "[New sale] Gift card", day("2026-11-25"), "zz-route", origin, true, Vec::new(), &zone, &now).unwrap();
+    assert!(!shared.contains(ORIGIN) && !shared.contains("sale-1@example.org"), "{shared}");
+}

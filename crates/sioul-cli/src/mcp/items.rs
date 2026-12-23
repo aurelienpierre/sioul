@@ -1698,6 +1698,9 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
     // A supply line new to the task, in a list someone shares with the person, names them, unless the
     // agent named its owner (review-2 S6); a line it had keeps its own (`supplies::owned`).
     edit.supplies = sioul_core::supplies::owned_in(&edit.supplies, &task.supplies, &task.list_id, sioul_core::supplies::Stocks::here);
+    // A mail's tie, a card's and the people named, new to a task of a list others see, go to the local file (review 26 R26-3).
+    let audience = tasks::lists().into_iter().find(|c| format!("{}/{}", c.account, c.id) == task.list_id).map_or(1, |c| c.audience());
+    let apart = links::kept_off_shared(&mut edit, Some(&task), audience);
     let mut text = tasks::apply(&current, &edit, &zone, &now)?;
     // Finished by this change: its supplies follow once it is written (docs/supplies.md).
     let mut finished = false;
@@ -1810,6 +1813,7 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
         files.push(FileChange::of(Path::new(&task.key), Some(current.clone())));
         used = crate::tasks::supplies_after(s, &task, &text, finished);
     }
+    files.extend(super::write::tied_apart(&task.uid, &apart)?);
     let mut line = s.say("agent-task-changed", &[("title", one_line(&edit.title))]);
     if !used.is_empty() {
         line = format!("{line} {}", one_line(&used));

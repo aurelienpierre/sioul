@@ -1731,11 +1731,15 @@ fn create_as(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, target: &Coll
         edit.sort_order = Some(tasks::next_in_sequence(tasks::steps_of(&all, &edit.parent), &now));
     }
     let appointment = held_appointment(&mut edit);
+    // A mail's tie, a card's and the people named stay off a list others see, whatever made the
+    // task (a message's « Ajouter… », the form): the local file holds them (review 26 R26-3).
+    let private = links::kept_off_shared(&mut edit, None, target.audience());
     let text = tasks::new_task(&edit, &uid, &zone, &now)?;
     // Its ties held on its card before it was made (« Lier à… »): its own lines, in the one
     // write; a client's in the local file once it is (`links::Loaded::task_tie_lines`).
     // A card's or a mail's tie stays off a list others see (review 25 R25-9): the local file holds it.
-    let (tie_lines, apart) = loaded(shared).task_tie_lines(&uid, ties, target.audience());
+    let (tie_lines, mut apart) = loaded(shared).task_tie_lines(&uid, ties, target.audience());
+    apart.extend(private.into_iter().filter(|p| !apart.contains(p)).collect::<Vec<_>>());
     let text = if tie_lines.is_empty() { text } else { tasks::add_lines(&text, &tie_lines, &now)? };
     // A wait that would close a loop, either way, is refused before anything is written, as
     // `set_waits` and MCP refuse it (review 8 R8-2): the task read as it will be, among the others.
@@ -2791,6 +2795,10 @@ pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &s
         Ok(task) => owned_supplies(edit, &task.supplies, &task.list_id),
         Err(_) => edit,
     };
+    // A list others see: a mail's or a card's tie and a person named, new on the card, go to the
+    // local file, never into the task (review 26 R26-3).
+    let audience = find(shared, uid).ok().and_then(|t| tasks::lists().into_iter().find(|c| format!("{}/{}", c.account, c.id) == t.list_id)).map_or(1, |c| c.audience());
+    let mut kept_apart: Vec<String> = Vec::new();
     serde_json::from_str::<TaskEdit>(edit).map_err(|e| e.to_string()).map(|edit| owned(carded(shared, edit))).and_then(|edit| {
         // The notes as the file held them and as they were written, and its title, for that Undo.
         let mut notes_changed: Option<(String, String, String)> = None;
@@ -2837,6 +2845,7 @@ pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &s
                     None => notes_over = true,
                 }
             }
+            kept_apart = links::kept_off_shared(&mut edit, was.as_ref(), audience);
             // Its dates changed, a date asked its start would make refused: said, nothing written.
             if was.as_ref().is_none_or(|w| w.start != edit.start || w.due != edit.due)
                 && let Some(word) = tasks::dates_refusal(&edit.start, &edit.due)
@@ -2868,6 +2877,12 @@ pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &s
             }
             Ok(applied)
         })?;
+        if !kept_apart.is_empty() {
+            let edges: Vec<links::Edge> = kept_apart.iter().map(|to| links::Edge { from: links::task_uri(uid), to: to.clone(), how: "link".into() }).collect();
+            if let Err(e) = LocalLinks::add_all(&LocalLinks::default_path(), &edges) {
+                tell(qt, shared, e);
+            }
+        }
         // Past Undo too, the notes before can be put back: the file as it was, kept among this
         // device's earlier versions (never shared). Not kept, the save stands, said in the log.
         if let Some(before) = notes_file_before

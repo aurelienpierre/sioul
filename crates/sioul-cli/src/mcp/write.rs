@@ -432,6 +432,19 @@ fn tie_in_task(edit: &mut TaskEdit, world: &World, uri: &str) {
     }
 }
 
+/// The ties a task in a list others see does not carry (`links::kept_off_shared`, review 26
+/// R26-3), written in the local file, tied to it: its change, for Undo; None when there are none.
+pub(super) fn tied_apart(uid: &str, apart: &[String]) -> Result<Option<FileChange>, String> {
+    if apart.is_empty() {
+        return Ok(None);
+    }
+    let path = LocalLinks::default_path();
+    let was = crate::files::read_to_string(&path).ok();
+    let edges: Vec<links::Edge> = apart.iter().map(|to| links::Edge { from: links::task_uri(uid), to: to.clone(), how: "link".into() }).collect();
+    LocalLinks::add_all(&path, &edges)?;
+    Ok(Some(FileChange::of(&path, was)))
+}
+
 /// The list a new task goes into: the one named ("account/id"), else the first made for tasks.
 pub(super) fn target_list(s: &Session, named: Option<&str>) -> Result<Collection, String> {
     match named {
@@ -534,6 +547,8 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let zone = sioul_core::zone::current();
     let now = sioul_core::zone::now();
     let uid = vdir::new_name();
+    // A mail's tie, a card's and the people named stay off a list others see: the local file holds them (review 26 R26-3).
+    let apart = links::kept_off_shared(&mut edit, None, list.audience());
     // A supply line in a list someone shares with the person names them, unless the agent named its owner (review-2 S6).
     let list_id = format!("{}/{}", list.account, list.id);
     edit.supplies = sioul_core::supplies::owned_in(&edit.supplies, &[], &list_id, sioul_core::supplies::Stocks::here);
@@ -619,6 +634,7 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
     super::items::other_ends_checked(s, &consent, &loaded.events, &uid, &text, &path.display().to_string(), &format!("{}/{}", list.account, list.id), &asked)?;
     vdir::write_item(&path, &text)?;
     let mut files = vec![FileChange { path: path.clone(), before: None, after: Some(text.clone()) }];
+    files.extend(tied_apart(&uid, &apart)?);
     let mut planned = serde_json::Value::Null;
     let mut said = String::new();
     if let Some(plan) = pin {

@@ -780,3 +780,47 @@ fn a_task_that_gathers_says_what_people_have() {
     }
     let _ = std::fs::remove_file(&file);
 }
+
+/// Review 26 R26-3 through MCP: a card named on a task of a list someone
+/// shares (add_task, then update_task) is never written into it: its tie is
+/// in the local file, said with the change's Undo; in the person's own list
+/// it is the task's `CONTACT`, as before.
+#[test]
+fn a_shared_list_s_task_names_no_card_through_mcp() {
+    use sioul_core::vdir::{self, Kind};
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let id = format!("zz-shared-ties-{}", std::process::id());
+    vdir::prepare(Kind::Calendars, vdir::LOCAL, &id, "Zz shared ties", None).unwrap();
+    let list = vdir::every_collection(Kind::Calendars).into_iter().find(|c| c.account == vdir::LOCAL && c.id == id).unwrap();
+    let mut state = vdir::State::load(&list.state_path());
+    state.shared_with = vec!["sam@example.org".into()];
+    state.save(&list.state_path()).unwrap();
+    let card = call(&mut server, "add_contact", json!({ "fields": { "name": "Zz Shared Ties Person" } }));
+    assert_eq!(card["isError"], false, "{card}");
+    let card_uri = card["structuredContent"]["uri"].as_str().unwrap().to_string();
+    let contacts = json!([{ "name": "Zz Shared Ties Person", "uri": card_uri }]);
+    let made = call(&mut server, "add_task", json!({ "title": "Zz shared ties", "list": format!("local/{id}"), "fields": { "contacts": contacts } }));
+    assert_eq!(made["isError"], false, "{made}");
+    let uid = made["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let file = list.dir.join(format!("{uid}.ics"));
+    let text = std::fs::read_to_string(&file).unwrap();
+    assert!(!text.contains("CONTACT") && !text.contains("Zz Shared Ties Person"), "{text}");
+    let local = sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path());
+    assert!(local.links.iter().any(|e| e.from == sioul_core::links::task_uri(&uid) && e.to == card_uri), "the tie is the local file's");
+    assert!(said_about("Zz shared ties").files.iter().any(|f| f.path == sioul_core::links::LocalLinks::default_path()), "with the change's Undo");
+    // In the person's own list, the card is the task's own line.
+    let own = call(&mut server, "add_task", json!({ "title": "Zz own ties" }));
+    let own_uid = own["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let changed = call(&mut server, "update_task", json!({ "task": own_uid, "fields": { "contacts": contacts } }));
+    assert_eq!(changed["isError"], false, "{changed}");
+    let own_file = std::path::PathBuf::from(own["structuredContent"]["file"].as_str().unwrap());
+    assert!(std::fs::read_to_string(&own_file).unwrap().contains("CONTACT"), "a list the person alone sees");
+    // update_task on the shared one: still none written.
+    let again = call(&mut server, "update_task", json!({ "task": uid, "fields": { "contacts": contacts } }));
+    assert_eq!(again["isError"], false, "{again}");
+    assert!(!std::fs::read_to_string(&file).unwrap().contains("CONTACT"));
+    let _ = std::fs::remove_file(&own_file);
+    let _ = std::fs::remove_dir_all(&list.dir);
+}

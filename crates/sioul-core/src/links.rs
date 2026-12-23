@@ -338,6 +338,39 @@ fn private_tie(kind: Kind) -> bool {
     matches!(kind, Kind::Contact | Kind::Mail)
 }
 
+/// What a task written into a list others see (`audience` over 1) never
+/// carries (review 25 R25-9, extended to every writer by review 26 R26-3):
+/// a tie to a mail or to a card, and a person named by `CONTACT`, which the
+/// task did not hold before (`had`: what was there stays where it is). They
+/// are taken out of `edit`; the addresses returned go to the local file
+/// (`LocalLinks`), tied to the task. A `CONTACT` naming no card goes with no
+/// tie: its words are a person's name and address. Nothing in a list the
+/// person alone sees.
+pub fn kept_off_shared(edit: &mut crate::tasks::TaskEdit, had: Option<&crate::tasks::Task>, audience: usize) -> Vec<String> {
+    let mut apart = Vec::new();
+    if audience <= 1 {
+        return apart;
+    }
+    let (had_links, had_contacts) = had.map_or((&[][..], &[][..]), |t| (t.links.as_slice(), t.contacts.as_slice()));
+    edit.links.retain(|l| {
+        let private = private_tie(kind_of(l.uri.trim())) && !had_links.iter().any(|h| h.uri == l.uri);
+        if private {
+            apart.push(l.uri.trim().to_string());
+        }
+        !private
+    });
+    edit.contacts.retain(|c| {
+        let new = !had_contacts.contains(c);
+        if new && !c.uri.trim().is_empty() {
+            let id = c.uri.trim().strip_prefix("urn:uuid:").map_or_else(|| id_of(c.uri.trim()), str::to_string);
+            apart.push(contact_uri(&id));
+        }
+        !new
+    });
+    apart.dedup();
+    apart
+}
+
 /// The id an address of a kind carries: "sioul:task/abc" → "abc".
 pub fn id_of(uri: &str) -> String {
     let rest = uri.strip_prefix("sioul:").and_then(|r| r.split_once('/')).map_or(uri, |(_, id)| id);
@@ -2266,6 +2299,36 @@ mod tests {
         for dir in [&shared.dir, &mine.dir, &theirs.dir] {
             let _ = std::fs::remove_dir_all(dir);
         }
+    }
+
+    /// Review 26 R26-3: every writer's one door. A task in a list others see
+    /// keeps no tie to a mail or a card, nor a person named, new to it: they
+    /// come back as the local file's ties (a card by its address, a name with
+    /// no card with none); what it held before stays; a list the person alone
+    /// sees keeps them all.
+    #[test]
+    fn a_shared_list_s_task_keeps_no_mail_nor_person() {
+        use crate::tasks::{ContactRef, Link, TaskEdit};
+        let link = |uri: &str| Link { uri: uri.into(), label: String::new(), rel: "via".into() };
+        let edit = TaskEdit {
+            links: vec![link("mid:zz@example.org"), link("sioul:mail/home/0a1b"), link("https://example.org/form"), link("uid:other-task")],
+            contacts: vec![ContactRef { name: "Zz Card".into(), uri: "sioul:contact/zz-card".into() }, ContactRef { name: "Zz <zz@example.org>".into(), uri: String::new() }, ContactRef { name: "Zz Other".into(), uri: "urn:uuid:zz-other".into() }],
+            ..TaskEdit::default()
+        };
+        let mut mine = edit.clone();
+        assert!(kept_off_shared(&mut mine, None, 1).is_empty());
+        assert_eq!(mine, edit, "a list the person alone sees keeps all");
+        let mut shared = edit.clone();
+        let apart = kept_off_shared(&mut shared, None, 2);
+        assert_eq!(apart, ["mid:zz@example.org", "sioul:mail/home/0a1b", "sioul:contact/zz-card", "sioul:contact/zz-other"]);
+        assert_eq!(shared.links.iter().map(|l| l.uri.as_str()).collect::<Vec<_>>(), ["https://example.org/form", "uid:other-task"]);
+        assert!(shared.contacts.is_empty(), "a name with no card goes too: {:?}", shared.contacts);
+        // What the task held before stays where it is.
+        let had = Task { links: vec![link("mid:zz@example.org")], contacts: vec![edit.contacts[0].clone()], ..Task::default() };
+        let mut again = edit.clone();
+        let apart = kept_off_shared(&mut again, Some(&had), 3);
+        assert_eq!(apart, ["sioul:mail/home/0a1b", "sioul:contact/zz-other"]);
+        assert!(again.links.iter().any(|l| l.uri == "mid:zz@example.org") && again.contacts == vec![edit.contacts[0].clone()]);
     }
 
     /// Shared ties A1: an address names a UID, its type word a hint. A task made
