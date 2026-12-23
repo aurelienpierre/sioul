@@ -394,9 +394,11 @@ impl Narrow {
 
 /// The tab « Routines » made from `tasks` on `today` (`estimate`: the
 /// settings' estimate for one that says none), in `tr`'s words, narrowed as
-/// its head asks (`narrow`, the domains of each read by `of`).
+/// its head asks (`narrow`, the domains of each read by `of`). What waits of
+/// a routine is counted as every reader counts it (`amount::now_of`, the
+/// minutes worked in `sessions` off; review 23 R23-10).
 #[allow(clippy::too_many_arguments)]
-pub fn view(tasks: &[crate::tasks::Task], tr: &crate::i18n::Translator, today: jiff::civil::Date, estimate: u32, zone: &jiff::tz::TimeZone, narrow: &Narrow, of: &crate::areas::TaskAreas) -> View {
+pub fn view(tasks: &[crate::tasks::Task], sessions: &[crate::timelog::Session], tr: &crate::i18n::Translator, today: jiff::civil::Date, estimate: u32, zone: &jiff::tz::TimeZone, narrow: &Narrow, of: &crate::areas::TaskAreas) -> View {
     use crate::tasks::Status;
     let say = |id: &str, args: &[(&str, String)]| {
         let mut a = crate::i18n::args();
@@ -440,7 +442,7 @@ pub fn view(tasks: &[crate::tasks::Task], tr: &crate::i18n::Translator, today: j
         }
         if open_today {
             let usual = crate::amount::usual_of(t, estimate, today);
-            let (minutes, said) = match crate::amount::of(t, usual, &|_| 0, today) {
+            let (minutes, said) = match crate::amount::now_of(t, estimate, sessions, today, zone) {
                 Some(amount) => {
                     let (m, roughly) = crate::amount::rounded(&amount);
                     about |= roughly;
@@ -636,7 +638,7 @@ mod tests {
         let once = Task { uid: "o".into(), title: "Ampoule".into(), ..Task::default() };
         let tasks = [dishes, sheets, wash, gone, once];
         let of = crate::areas::TaskAreas::usual();
-        let v = view(&tasks, &fr, today, 30, &zone, &Narrow::default(), &of);
+        let v = view(&tasks, &[], &fr, today, 30, &zone, &Narrow::default(), &of);
         assert_eq!(v.today.iter().map(|r| (r.title.as_str(), r.length.as_str(), r.minutes)).collect::<Vec<_>>(), [("Vaisselle", "environ 30 min", 30)]);
         assert_eq!(v.today_said, "Aujourd’hui · environ 30 min");
         assert_eq!(v.resting.iter().map(|r| (r.title.as_str(), r.word.as_str())).collect::<Vec<_>>(), [("Draps", "revient demain"), ("Lessive", "quand je veux")]);
@@ -647,7 +649,7 @@ mod tests {
         assert_eq!(v.offered.iter().find(|o| o.id == "kefir").unwrap().said, "5 ou 10 min · tous les 2 à 4 jours, selon la saison");
         assert!(v.offered.iter().all(|o| o.id != "dishes"));
         // The head's search, domain, category and state (R5): what they leave out is gone.
-        let narrowed = |json: &str| view(&tasks, &fr, today, 30, &zone, &Narrow::of_json(json, crate::areas::Area::ALL), &of);
+        let narrowed = |json: &str| view(&tasks, &[], &fr, today, 30, &zone, &Narrow::of_json(json, crate::areas::Area::ALL), &of);
         let titles = |rows: &[Row]| rows.iter().map(|r| r.title.clone()).collect::<Vec<_>>();
         let found = narrowed(r#"{"words":"lessi"}"#);
         assert_eq!((titles(&found.today), titles(&found.resting)), (vec![], vec!["Lessive".to_string()]));
@@ -655,18 +657,18 @@ mod tests {
         let mut household = tasks.to_vec();
         household[0].area = "household".into();
         household[1].area = "admin".into();
-        let home = view(&household, &fr, today, 30, &zone, &Narrow::of_json(r#"{"areas":["household"]}"#, crate::areas::Area::ALL), &of);
+        let home = view(&household, &[], &fr, today, 30, &zone, &Narrow::of_json(r#"{"areas":["household"]}"#, crate::areas::Area::ALL), &of);
         assert_eq!((titles(&home.today), titles(&home.resting)), (vec!["Vaisselle".to_string()], vec!["Lessive".to_string()]), "a routine that says no domain is of every domain");
         assert!(home.offered.iter().all(|o| shipped().iter().find(|p| p.id == o.id).is_some_and(|p| p.area.is_empty() || p.area.contains("household"))));
         assert_eq!(narrowed(r#"{"areas":["work","admin","household","leisure"]}"#), v, "every domain ticked: nothing left out");
         let mut tagged = tasks.to_vec();
         tagged[1].categories = vec!["Linge".into()];
-        let linen = view(&tagged, &fr, today, 30, &zone, &Narrow::of_json(r#"{"categories":["linge","none"]}"#, crate::areas::Area::ALL), &of);
+        let linen = view(&tagged, &[], &fr, today, 30, &zone, &Narrow::of_json(r#"{"categories":["linge","none"]}"#, crate::areas::Area::ALL), &of);
         assert_eq!((titles(&linen.today), titles(&linen.resting)), (vec!["Vaisselle".to_string()], vec!["Draps".to_string(), "Lessive".to_string()]), "categories combine with OR, « none » for none");
         assert!(linen.offered.is_empty(), "the offer carries no category");
         let resting = narrowed(r#"{"states":["resting"]}"#);
         assert!(resting.today.is_empty() && resting.resting.len() == 2 && resting.stopped.len() == 1, "the stopped are listed whatever the state says");
-        let hours = view(&household, &fr, today, 30, &zone, &Narrow::of_json(r#"{"hours":true,"areas":null}"#, crate::areas::Area::ADMIN), &of);
+        let hours = view(&household, &[], &fr, today, 30, &zone, &Narrow::of_json(r#"{"hours":true,"areas":null}"#, crate::areas::Area::ADMIN), &of);
         assert_eq!(titles(&hours.resting), vec!["Draps".to_string(), "Lessive".to_string()], "« Selon vos heures »: the domains the hours admit");
     }
 }

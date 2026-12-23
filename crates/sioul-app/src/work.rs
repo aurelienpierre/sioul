@@ -2042,7 +2042,7 @@ pub(crate) fn task(shared: &Shared, uid: &str) -> String {
     let Some(fresh) = from_its_file(known) else { return String::new() };
     let task = &fresh;
     let related = loaded.world().related(&links::task_uri(uid));
-    let mut detail = taskview::detail(&desk.context(), task, &desk.sessions, &related);
+    let mut detail = taskview::detail(&desk.context(), task, &desk.sessions, &related, desk.settings.default_estimate);
     detail.ratio_line = crate::capacity::ratio_line(task);
     // Its area as its tags say, read as the plan reads it (your words and its projects', `TaskAreas::of_config`).
     detail.area_tags = desk.settings.areas.by_tags(task).id();
@@ -3172,7 +3172,7 @@ fn routines_shown(shared: &Shared, desk: &Desk, display: &sioul_core::viewdispla
     let own = crate::viewdisplays::now(shared, ROUTINES_VIEW);
     let narrow = sioul_core::routines::Narrow { words: words.to_string(), areas: ticked.filter(|a| *a != Area::ALL), categories: display.categories.clone(), states: own.states.unwrap_or_default() };
     let now = sioul_core::zone::now();
-    sioul_core::routines::view(&desk.loaded.tasks, tr(), now.date(), desk.settings.default_estimate, now.time_zone(), &narrow, areas)
+    sioul_core::routines::view(&desk.loaded.tasks, &desk.sessions, tr(), now.date(), desk.settings.default_estimate, now.time_zone(), &narrow, areas)
 }
 
 /// A routine Sioul offers taken (« Proposées » ▸ « Ajouter », R5;

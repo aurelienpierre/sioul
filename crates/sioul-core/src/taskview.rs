@@ -1933,7 +1933,9 @@ fn relative_day(cx: &Context, day: Date) -> String {
     }
 }
 
-pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], related: &[Related]) -> DetailView {
+/// `estimate`: the settings' length for a task that says none, which what
+/// waits of a routine counts by (`amount::now_of`, one count for every reader).
+pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], related: &[Related], estimate: u32) -> DetailView {
     // Its steps in their sequence, those done in their place: the order you gave them (`tasks::steps_of`).
     let steps: Vec<&Task> = crate::tasks::steps_of(cx.tasks, &task.uid).into_iter().filter(|t| t.status != Status::Cancelled).collect();
     let total: u32 = steps.iter().fold(0u32, |sum, t| sum.saturating_add(t.estimate));
@@ -1960,7 +1962,8 @@ pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], r
         fixed: waits_for.iter().filter(|w| crate::tasks::wait_fixed(cx.tasks, &task.uid, &w.0)).map(|w| w.0.clone()).chain(frees.iter().filter(|f| crate::tasks::wait_fixed(cx.tasks, &f.0, &task.uid)).map(|f| f.0.clone())).collect(),
         meaning_now: task.meaning_for(cx.today).word().to_string(),
         long_now: task.long_for(cx.today),
-        amount_said: crate::amount::of(task, crate::amount::usual_of(task, 30, cx.today), &|_| cx.spent.get(&task.uid).copied().unwrap_or(0), cx.today)
+        // One count for every reader (review 23 R23-10): the settings' estimate, the minutes worked since the day of the person's word.
+        amount_said: crate::amount::now_of(task, estimate, sessions, cx.today, &crate::zone::current())
             .map(|a| {
                 let (minutes, about) = crate::amount::rounded(&a);
                 let said = short_minutes(cx, minutes);
@@ -2626,7 +2629,7 @@ mod tests {
             let tr = Translator::new(language);
             let everything = Filter::default();
             let cx = Context { filter: &everything, offices: Offices::always(), tasks: &tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
-            let view = detail(&cx, &tasks[2], &[], &[]);
+            let view = detail(&cx, &tasks[2], &[], &[], 30);
             for (uid, words) in said {
                 let wait = view.waits_for.iter().find(|w| w.0 == uid).unwrap_or_else(|| panic!("{uid} in {:?}", view.waits_for));
                 assert_eq!(wait.2, words, "{language} {uid}");
@@ -2702,7 +2705,7 @@ mod tests {
         let tr = Translator::new("en");
         let cx = Context { filter: &Filter::default(), offices: Offices::always(), tasks: &tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
         let said = |t: &Task| {
-            let view = detail(&cx, t, &[], &[]);
+            let view = detail(&cx, t, &[], &[], 30);
             (view.meaning_now, view.long_now)
         };
         assert_eq!(said(&tasks[0]), ("care".to_string(), true), "self-care today: the long version");
@@ -2749,10 +2752,10 @@ mod tests {
             let tr = Translator::new(language);
             let everything = Filter::default();
             let cx = Context { filter: &everything, offices: Offices::always(), tasks: &tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
-            let view = detail(&cx, &tasks[1], &[], &[]);
+            let view = detail(&cx, &tasks[1], &[], &[], 30);
             assert_eq!(view.card.waits, said, "{language}");
             assert_eq!(view.given_up, ["wash"]);
-            assert!(detail(&cx, &tasks[3], &[], &[]).given_up.is_empty(), "set aside by its appointment: not given up");
+            assert!(detail(&cx, &tasks[3], &[], &[], 30).given_up.is_empty(), "set aside by its appointment: not given up");
         }
     }
 
@@ -2832,6 +2835,37 @@ mod tests {
         }
     }
 
+    /// Review 23 R23-10, one count: what waits of a routine reads the same on
+    /// its card, in the tab « Routines », and for MCP and the rules
+    /// (`amount::now_of`): the settings' estimate for one that says none, the
+    /// minutes worked off, those before the day of the person's word aside.
+    #[test]
+    fn what_waits_is_one_count_for_the_card_the_tab_and_mcp() {
+        use crate::timelog::Session;
+        let today: Date = "2026-10-05".parse().unwrap();
+        let at = |when: &str| when.parse::<Timestamp>().unwrap().as_second();
+        let dishes = Task { repeat: "daily".into(), every: 1, start: "2026-10-03".into(), estimate: 0, tight: crate::tasks::Tight::Adds, ..task("dishes", "Dishes") };
+        let worded = Task { amount_on: Some(("2026-10-04".parse().unwrap(), 60)), ..dishes.clone() };
+        let sessions = vec![
+            Session { task: "dishes".into(), start: at("2026-10-04T12:00:00Z"), minutes: 10, ..Session::default() },
+            Session { task: "dishes".into(), start: at("2026-10-05T12:00:00Z"), minutes: 20, ..Session::default() },
+        ];
+        let tr = Translator::new("en");
+        let everything = Filter::default();
+        let zone = crate::zone::current();
+        for routine in [dishes, worded] {
+            let tasks = vec![routine.clone()];
+            let plan = plan(&tasks, today, &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
+            let cx = Context { filter: &everything, offices: Offices::always(), tasks: &tasks, plan: &plan, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+            let counted = crate::amount::now_of(&routine, 12, &sessions, today, &zone).expect("it adds up");
+            let (minutes, _) = crate::amount::rounded(&counted);
+            let card = detail(&cx, &routine, &sessions, &[], 12).amount_said;
+            assert!(card.contains(&minutes.to_string()), "the card: {card}, counted {minutes}");
+            let tab = crate::routines::view(&tasks, &sessions, &tr, today, 12, &zone, &crate::routines::Narrow::default(), &crate::areas::TaskAreas::usual());
+            assert_eq!(tab.today.first().map(|r| r.minutes), Some(counted.minutes), "the tab");
+        }
+    }
+
     /// The time spent after a card's title (the light cards, 15 December
     /// 2026): every session of a task done once, its steps' added; on a task
     /// that comes back, today's turn alone (TODO 15k); nothing spent, no
@@ -2866,20 +2900,20 @@ mod tests {
             assert_eq!(spent_said(&cx, &idle, &[], &sessions), "", "nothing spent: no label");
             let hour = [Session { task: "idle".into(), start: at("2026-10-05T09:00:00Z"), minutes: 65, ..Session::default() }];
             assert_eq!(spent_said(&cx, &idle, &[], &hour), long);
-            assert_eq!(detail(&cx, &once, &sessions, &[]).spent_said, spent, "its card's view says it");
+            assert_eq!(detail(&cx, &once, &sessions, &[], 30).spent_said, spent, "its card's view says it");
             // A routine whose turns add up (chores-routines R6): its length pill says what waits.
             let dishes = Task { repeat: "daily".into(), every: 1, start: "2026-10-03".into(), estimate: 10, tight: crate::tasks::Tight::Adds, ..task("dishes", "Dishes") };
             let about = if language == "en" { "about 30 min" } else { "environ 30 min" };
-            assert_eq!((detail(&cx, &dishes, &[], &[]).amount_said.as_str(), detail(&cx, &once, &[], &[]).amount_said.as_str()), (about, ""));
+            assert_eq!((detail(&cx, &dishes, &[], &[], 30).amount_said.as_str(), detail(&cx, &once, &[], &[], 30).amount_said.as_str()), (about, ""));
             // What was done in a round (16z): beside its round, newest first; a round that says
             // nothing adds no line.
             let mut said = sessions.clone();
             said[0].did = "packed the shoes".into();
             said.push(Session { task: "valise".into(), start: at("2026-10-05T10:00:00Z"), minutes: 3, did: " closed it ".into(), ..Session::default() });
-            let rounds = detail(&cx, &once, &said, &[]).rounds;
+            let rounds = detail(&cx, &once, &said, &[], 30).rounds;
             assert_eq!(rounds.iter().map(|r| r.did.as_str()).collect::<Vec<_>>(), ["closed it", "packed the shoes"]);
-            assert_eq!(rounds[1].said, detail(&cx, &once, &sessions, &[]).sessions[0], "said as its round is");
-            assert!(detail(&cx, &idle, &said, &[]).rounds.is_empty(), "nothing said: nothing listed");
+            assert_eq!(rounds[1].said, detail(&cx, &once, &sessions, &[], 30).sessions[0], "said as its round is");
+            assert!(detail(&cx, &idle, &said, &[], 30).rounds.is_empty(), "nothing said: nothing listed");
             // What Put off… reads of a task on Now and on its card: not negotiable, and coming back.
             let firm = Task { non_negotiable: true, ..once.clone() };
             assert_eq!((card(&cx, &firm).non_negotiable, card(&cx, &firm).repeats), (true, false));

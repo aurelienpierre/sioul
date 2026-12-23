@@ -497,7 +497,7 @@ fn show(s: &Session, wanted: &str) -> Result<(), String> {
     let desk = Desk::read(s);
     let task = desk.find(s, wanted)?;
     let related = desk.loaded.world().related(&links::task_uri(&task.uid));
-    let view = taskview::detail(&desk.context(s), task, &desk.sessions, &related);
+    let view = taskview::detail(&desk.context(s), task, &desk.sessions, &related, desk.settings.default_estimate);
     print_card(&view.card, 0);
     if !task.notes.is_empty() {
         println!("\n{}", plain_lines(&task.notes));
