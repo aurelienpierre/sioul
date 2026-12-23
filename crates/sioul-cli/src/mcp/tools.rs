@@ -1142,6 +1142,30 @@ pub const TOOLS: &[Tool] = &[
         run: records::now,
     },
     Tool {
+        name: "find_time",
+        title: "Find a time with people",
+        description: "When the person and the people asked are free at once (shared availability), read only: with a length (`minutes`), up to three times in the window, sure ones first, then near the weekday and minute given (`near`), then the earliest, never inside the person's meals, naps, night or times for you, never in the past nor within two hours when someone else is asked; a personal thing outside the person's work hours first (`hours`: work searches inside them first); none free for everyone: the times with the fewest people busy, each naming who cannot come, and a wider window. Without a length: the free stretches of the window. Each answer says whom it rests on (read, not read, kept from you); never anyone's busy blocks, titles or agenda. A person closed to agents (their own switch) and a card that is none of the person's people are not read: named as kept from you, the times resting on the others alone. Nothing is written: add_event makes an event from a time.",
+        writes: false,
+        idempotent: true,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "who": { "type": "array", "items": { "type": "string" }, "description": "me, people (sioul:person/<id>) and cards (sioul:contact/<UID>); with a length, me among them." },
+                    "from": { "type": "string", "description": "The window's start, local: 2026-12-15 or 2026-12-15T09:00." },
+                    "to": { "type": "string", "description": "The window's end, local; at most sixty days after its start." },
+                    "minutes": { "type": "integer", "description": "How long; left out: the free stretches of the window." },
+                    "before": { "type": "integer", "description": "Minutes kept free for the person before it (getting ready, getting there)." },
+                    "after": { "type": "integer", "description": "Minutes kept free for the person after it (coming back)." },
+                    "near": { "type": "array", "items": { "type": "string" }, "description": "[weekday from 0 for Monday, minute of the day]: the time agreed last time, put first." },
+                    "hours": { "type": "string", "description": "work: a work thing, searched inside the person's work hours first; else a personal thing, outside them first." }
+                }),
+                &["who", "from", "to"],
+            )
+        },
+        run: super::together::find_time,
+    },
+    Tool {
         name: "weather",
         title: "The weather and the air",
         description: "The weather and the air quality at the place the person chose for Sioul's weather, as the window last fetched them (every half hour while it runs; nothing is asked of Open-Meteo here): every field kept, the forecast's hours (temperature, chance of rain, WMO code, day or night) and days, the air hour by hour (the European Air Quality Index, its band from good to extremely poor, each pollutant's concentration in µg/m³ and own index, the one that sets it, the desert dust in µg/m³, the alder, birch, grass, mugwort, olive and ragweed pollens in grains/m³ where CAMS's European model gives them), and the window's words: each hour's and part of a day's weather and air, and the line for effort outdoors over the rows shown, said only when something is high (\"Outdoor effort: high grass pollen this afternoon.\"). Whether the air, pollens and dust are asked for is `[weather] air_quality`, read and changed with `edit_config`. Cheap, read-only.",

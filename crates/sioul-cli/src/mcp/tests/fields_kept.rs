@@ -815,6 +815,42 @@ fn free_together_s_people_and_colours_are_read_and_written_through_mcp() {
     let _ = std::fs::remove_dir_all(&collection.dir);
 }
 
+/// `find_time` (shared availability, step 9): refused before anything is
+/// computed for a window longer than sixty days or wholly past, someone who
+/// is nobody here, a length without the person; the person alone: times in
+/// the window, read only; without a length, the free stretches; a card that
+/// is none of the person's people is not read, and said so.
+#[test]
+fn find_time_answers_times_alone_and_refuses_before_computing() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let day = |n: i64| sioul_core::zone::now().date().checked_add(jiff::Span::new().days(n)).unwrap().to_string();
+    for (asked, said) in [
+        (json!({ "who": ["me"], "from": day(1), "to": day(70), "minutes": 30 }), "at most 60 days"),
+        (json!({ "who": ["me"], "from": day(-10), "to": day(-5), "minutes": 30 }), "wholly past"),
+        (json!({ "who": ["me", "sioul:person/nobody-here"], "from": day(1), "to": day(3), "minutes": 30 }), "nobody here"),
+        (json!({ "who": ["sioul:contact/nobody-here"], "from": day(1), "to": day(3) }), "nobody here"),
+        (json!({ "who": ["someone"], "from": day(1), "to": day(3) }), "takes me"),
+    ] {
+        let refused = call(&mut server, "find_time", asked.clone());
+        assert!(refused["isError"] == true && text(&refused).contains(said), "{asked}: {refused}");
+    }
+    let card = call(&mut server, "add_contact", json!({ "fields": { "name": "Zz Find Lou" } }));
+    let lou = card["structuredContent"]["uri"].as_str().unwrap().to_string();
+    let alone = call(&mut server, "find_time", json!({ "who": [lou.clone()], "from": day(1), "to": day(3), "minutes": 30 }));
+    assert!(alone["isError"] == true && text(&alone).contains("holds me"), "{alone}");
+    let found = call(&mut server, "find_time", json!({ "who": ["me", lou.clone()], "from": day(1), "to": day(3), "minutes": 30 }));
+    assert_eq!(found["isError"], false, "{found}");
+    let times = found["structuredContent"]["times"].as_array().unwrap();
+    assert!(!times.is_empty() && times.len() <= 3, "{found}");
+    assert_eq!(found["structuredContent"]["rests_on"], json!([{ "who": lou, "rests": "kept from you" }]), "a card that is none of the person's people is not read");
+    assert!(!found.to_string().contains("busy\"") && !found.to_string().contains("summary"), "never anyone's blocks nor titles");
+    let free = call(&mut server, "find_time", json!({ "who": ["me"], "from": day(1), "to": day(2) }));
+    assert_eq!(free["isError"], false, "{free}");
+    assert!(free["structuredContent"]["free"].as_array().is_some_and(|f| !f.is_empty()), "{free}");
+}
+
 /// A tie's label and relation: written by `link` in the task's LINK line
 /// that holds it, read whole through `links`, changed again and put back by
 /// Undo; a tie kept in Sioul's own file takes none, and the pairing's own

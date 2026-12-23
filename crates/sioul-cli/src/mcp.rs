@@ -103,6 +103,8 @@ mod spam;
 mod tools;
 mod transport;
 mod weather;
+// together: `find_time`, when the person and others are free at once (shared availability).
+mod together;
 mod write;
 mod written;
 

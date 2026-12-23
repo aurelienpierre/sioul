@@ -859,7 +859,7 @@ fn unreadable_lines_are_said() {
 
 const READING: &[&str] = &[
     "porch", "search_mail", "mailbox", "read_message", "get_draft", "list_tasks", "get_task", "agenda", "get_event", "search_contacts", "get_contact", "look_up_hours", "find_places", "budgets", "movements", "get_movement", "money_mail", "search_notes", "read_note", "day", "list_projects", "get_project", "list_rules", "links", "find", "phone_messages", "papers", "persons", "profile", "contracts",
-    "letters", "get_paper", "get_letter", "get_contract", "supplies", "get_supply", "supplies_for", "time", "invoices", "external_invoices", "books", "get_invoice", "money_records", "clients", "reminders", "routines", "routine_presets", "now", "weather", "docs", "check_address", "pdf_form",
+    "letters", "get_paper", "get_letter", "get_contract", "supplies", "get_supply", "supplies_for", "time", "invoices", "external_invoices", "books", "get_invoice", "money_records", "clients", "reminders", "routines", "routine_presets", "now", "find_time", "weather", "docs", "check_address", "pdf_form",
 ];
 /// The command line and the agents run on a computer only: what they say
 /// names "this computer", never "this device" (docs/i18n.md; decided 3
