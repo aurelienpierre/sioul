@@ -5277,6 +5277,64 @@ fn an_offered_routine_is_listed_and_taken() {
     let _ = call(&mut server, "delete_task", json!({ "task": uri }));
 }
 
+/// The bins through MCP (trash days step 3): routine_presets says their form;
+/// add_routine `preset: "bins"` needs `collections` (each field read: streams'
+/// name, weekday, fortnight, next_week, at; out_from, back_by, fine), refused
+/// before anything is written while a field does not read, while “Turn rules
+/// on” is closed, or, with `fine`, while “Reminders that ring” is; made whole
+/// once open (a local agenda with its events, two routines, two rules by an
+/// agent), the bins then taken; one Undo takes it back.
+#[test]
+fn the_bins_are_set_up_through_their_form() {
+    let _home = home_lock();
+    let config = home().config.clone();
+    let mut server = server();
+    let listed = call(&mut server, "routine_presets", json!({}));
+    let bins = listed["structuredContent"]["presets"].as_array().unwrap().iter().find(|p| p["preset"] == "bins").cloned().unwrap();
+    assert_eq!((bins["form"].as_str(), bins["rhythm"].as_str()), (Some("collections"), Some("when-wanted")), "{bins}");
+    let rules_path = sioul_core::wiring::store::path();
+    let rules_before = std::fs::read_to_string(&rules_path).ok();
+    let form = json!({ "streams": [{ "name": "Zz recycling", "weekday": 2 }, { "name": "Zz trash", "weekday": 2, "fortnight": true, "next_week": true, "at": "05:30" }], "out_from": "18:30", "back_by": "09:00" });
+    for (asked, why) in [
+        (json!({ "preset": "bins" }), "collections"),
+        (json!({ "preset": "bins", "collections": { "streams": [{ "name": "", "weekday": 2 }] } }), "name"),
+        (json!({ "preset": "bins", "collections": { "streams": [{ "name": "Zz", "weekday": 9 }] } }), "day of the week"),
+        (json!({ "preset": "bins", "collections": { "streams": [{ "name": "Zz", "weekday": 2, "at": "4h" }] } }), "19:00"),
+        (json!({ "preset": "bins", "collections": { "feed": "https://town.example/bins.ics", "streams": [{ "name": "Zz", "weekday": 2 }] } }), "not both"),
+        (json!({ "preset": "bins", "collections": form.clone() }), "Turn rules on"),
+        (json!({ "preset": "laundry", "collections": form.clone() }), "collections"),
+    ] {
+        let refused = call(&mut server, "add_routine", asked.clone());
+        assert!(refused["isError"] == true && text(&refused).contains(why), "{asked}: {refused}");
+        assert_eq!(std::fs::read_to_string(&rules_path).ok(), rules_before, "nothing written: {asked}");
+    }
+    let open = home().root.join("config/sioul/bins-rules.toml");
+    write_config_with(&open, &std::fs::read_to_string(&config).unwrap(), "mcp.rules_on", "true");
+    let mut opened = Server::new(&open, "en");
+    let fined = call(&mut opened, "add_routine", json!({ "preset": "bins", "collections": { "streams": [{ "name": "Zz", "weekday": 2 }], "fine": true } }));
+    assert!(fined["isError"] == true && text(&fined).contains("Reminders that ring"), "{fined}");
+    let (_, journal) = sioul_core::agentwrites::since(u64::MAX);
+    let made = call(&mut opened, "add_routine", json!({ "preset": "bins", "collections": form }));
+    assert_eq!(made["isError"], false, "{made}");
+    let data = &made["structuredContent"];
+    assert_eq!((data["events"].as_u64(), data["tasks"].as_array().map(Vec::len), data["rules"].as_array().map(Vec::len)), (Some(2), Some(2), Some(2)), "{made}");
+    let rules = sioul_core::wiring::store::Rules::load(&rules_path).unwrap();
+    for id in data["rules"].as_array().unwrap() {
+        let rule = rules.get(id.as_str().unwrap()).unwrap();
+        assert_eq!((rule.by.as_str(), rule.then.action.as_str(), rule.when.conditions[0].value[0].as_str()), (sioul_core::wiring::store::BY_AGENT, "call-template", data["agenda"].as_str().unwrap()));
+    }
+    let out = call(&mut opened, "get_task", json!({ "task": data["tasks"][0] }));
+    assert_eq!((out["structuredContent"]["fields"]["preset"].as_str(), out["structuredContent"]["fields"]["area"].as_str()), (Some("bins"), Some("household")), "{out}");
+    let twice = call(&mut opened, "add_routine", json!({ "preset": "bins", "collections": { "streams": [{ "name": "Zz", "weekday": 3 }] } }));
+    assert_eq!(twice["isError"], true, "taken once: {twice}");
+    let (said, _) = sioul_core::agentwrites::since(journal);
+    assert!(said.into_iter().last().expect("said in the window").put_back(), "Undo");
+    assert_eq!(std::fs::read_to_string(&rules_path).ok(), rules_before, "the rules as they were");
+    let gone = call(&mut server, "get_task", json!({ "task": data["tasks"][0] }));
+    assert_eq!(gone["isError"], true, "the routine taken back: {gone}");
+    let _ = std::fs::remove_file(open);
+}
+
 /// Part E4: a leg added beside an appointment (never as a step's time yet),
 /// listed by get_event; moved with it by update_event (or kept where it is,
 /// asked), deleted with it by delete_event, each under the window's one Undo;

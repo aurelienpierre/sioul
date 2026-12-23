@@ -236,6 +236,8 @@ pub struct Places<'a> {
     pub config_path: &'a Path,
     pub config: &'a crate::config::Config,
     pub rules_path: &'a Path,
+    /// Who writes the rules: "" the person, `store::BY_AGENT` an agent.
+    pub by: &'a str,
 }
 
 /// The form made, all or nothing (never on the window's thread): the agenda
@@ -290,7 +292,7 @@ pub fn make(form: &Form, places: &Places<'_>, tr: &crate::i18n::Translator, take
         made.files.push(FileChange { path, before: None, after: Some(text) });
     }
     made.tasks = [out_uid.clone(), back_uid.clone()];
-    let rules = rules(form, &agenda, &out_uid, &back_uid);
+    let rules = rules(form, &agenda, &out_uid, &back_uid).map(|r| Rule { by: places.by.to_string(), ..r });
     let at = now.timestamp().as_second();
     let put = crate::wiring::store::Rules::change(places.rules_path, |list| rules.iter().map(|r| list.put(r.clone(), at)).collect::<Result<Vec<String>, String>>()).and_then(|r| r);
     match put {
@@ -464,7 +466,7 @@ mod tests {
         let list = crate::vdir::create_fresh(crate::vdir::Kind::Calendars, crate::vdir::LOCAL, "Bins chores", None, &["VTODO"]).unwrap();
         let (config_path, rules_path) = (dir.join("config.toml"), dir.join("rules.toml"));
         let config = crate::config::Config::default();
-        let places = Places { list: &list, config_path: &config_path, config: &config, rules_path: &rules_path };
+        let places = Places { list: &list, config_path: &config_path, config: &config, rules_path: &rules_path, by: "" };
         let tr = crate::i18n::Translator::new("en");
         let now = "2026-12-16T12:00".parse::<jiff::civil::DateTime>().unwrap().to_zoned(TimeZone::UTC).unwrap();
         let mut n = 0;

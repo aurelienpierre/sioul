@@ -257,7 +257,7 @@ pub fn routine_presets(s: &Session, _args: &Args) -> Result<Answer, String> {
             "preset": preset.id, "title": title, "group": preset.group, "group_title": word(format!("routine-group-{}", preset.group)),
             "rhythm": preset.rhythm, "every": preset.every, "since_done": preset.since_done, "every_winter": preset.winter,
             "tight": if preset.tight.is_empty() { "waits" } else { preset.tight.as_str() }, "minutes": preset.minutes, "long": preset.long,
-            "home": preset.home, "home_steps": preset.home_steps, "area": preset.area, "daylight": preset.daylight, "steps": steps, "items": items, "list": preset.list, "taken": is_taken,
+            "home": preset.home, "home_steps": preset.home_steps, "area": preset.area, "daylight": preset.daylight, "steps": steps, "items": items, "list": preset.list, "form": preset.form, "taken": is_taken,
         }));
     }
     Ok(Answer { text: lines.join("\n"), data: json!({ "presets": out }) })
@@ -268,7 +268,7 @@ pub fn routine_presets(s: &Session, _args: &Args) -> Result<Answer, String> {
 /// list new tasks go to), each step waiting for the one before by a written
 /// wait; said in the window with Undo. Refused, nothing written, when no such
 /// routine is offered or things in no project are closed to agents.
-fn take_preset(s: &Session, id: &str, list: Option<&str>) -> Result<Answer, String> {
+fn take_preset(s: &Session, id: &str, list: Option<&str>, collections: Option<&Value>) -> Result<Answer, String> {
     let preset = sioul_core::routines::shipped().into_iter().find(|p| p.id == id.trim()).ok_or_else(|| format!("No routine “{}” is offered: routine_presets gives their ids. Nothing was written.", one_line(id)))?;
     let loaded = Loaded::read(&s.config);
     let consent = super::access::of(s, &loaded);
@@ -276,6 +276,12 @@ fn take_preset(s: &Session, id: &str, list: Option<&str>) -> Result<Answer, Stri
     // Taken once (review 23 R23-8): a second take would write a second routine and its steps.
     if let Some(taken) = loaded.tasks.iter().find(|t| t.preset == preset.id && t.parent().is_none() && consent.allows(&links::task_uri(&t.uid))) {
         return Err(format!("“{}” is taken already: {}. Nothing was written.", one_line(&s.tr.text(&format!("routine-preset-{}", preset.id), None)), links::task_uri(&taken.uid)));
+    }
+    if preset.form == sioul_core::bins::FORM {
+        return take_bins(s, list, collections);
+    }
+    if collections.is_some() {
+        return Err(format!("“collections” is for the routine “{}” alone. Nothing was written.", sioul_core::bins::PRESET));
     }
     let list = super::write::target_list(s, list)?;
     let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
@@ -300,10 +306,51 @@ fn take_preset(s: &Session, id: &str, list: Option<&str>) -> Result<Answer, Stri
     Ok(Answer { text: format!("{}  [{uid}]  <{uri}>, {} steps.", title, files.len() - 1), data: json!({ "preset": preset.id, "uid": uid, "uri": uri, "list": format!("{}/{}", list.account, list.id), "steps": files[1..].iter().map(|(u, _)| links::task_uri(u)).collect::<Vec<_>>() }) })
 }
 
+/// The bins taken through their form « Collectes » (`bins::make`): the
+/// collection days (a feed's address, or each stream by hand) make an agenda,
+/// the two routines and the two rules that call them; refused before anything
+/// is written when the form lacks something, while "Turn rules on" is closed
+/// (the two rules are on), or, with `fine`, while "Reminders that ring" is.
+/// Said in the window with one Undo (the files, the rules, the settings).
+fn take_bins(s: &Session, list: Option<&str>, collections: Option<&Value>) -> Result<Answer, String> {
+    use sioul_core::agents::{Access, Protection};
+    let given = collections.ok_or("The bins need “collections”: either {feed: the town's calendar address} or {streams: [{name, weekday 1–7, fortnight, next_week, at \"04:00\"}]}, with out_from (\"19:00\", the day before), back_by (\"10:00\") and fine (a reminder that rings « Rentrer » 30 min before). Nothing was written.")?;
+    let form: sioul_core::bins::Form = serde_json::from_value(given.clone()).map_err(|e| format!("“collections” does not read: {e}. Nothing was written."))?;
+    if let Some(word) = form.refusal() {
+        return Err(format!("{} Nothing was written.", s.tr.text(word, None)));
+    }
+    let access = Access::of(&s.config);
+    if !access.opens(Protection::RulesOn) {
+        return Err(super::reach::closed(Protection::RulesOn) + " The bins are called by two rules. Nothing was written.");
+    }
+    if form.fine && !access.opens(Protection::Ring) {
+        return Err(super::reach::closed(Protection::Ring) + " Nothing was written.");
+    }
+    let list = super::write::target_list(s, list)?;
+    let config_path = super::settings::writable_config(s)?;
+    let rules_path = sioul_core::wiring::store::path();
+    let (rules_before, config_before) = (crate::files::read_to_string(&rules_path).ok(), crate::files::read_to_string(&config_path).ok());
+    let places = sioul_core::bins::Places { list: &list, config_path: &config_path, config: &s.config, rules_path: &rules_path, by: sioul_core::wiring::store::BY_AGENT };
+    let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
+    let made = sioul_core::bins::make(&form, &places, &s.tr, false, &mut sioul_core::vdir::new_name, &zone, &now).map_err(|e| format!("{e} Nothing was kept."))?;
+    let mut files = made.files.clone();
+    files.push(sioul_core::agentwrites::FileChange::of(&rules_path, rules_before));
+    if !made.subscribed.is_empty() {
+        files.push(sioul_core::agentwrites::FileChange::of(&config_path, config_before));
+    }
+    super::items::say_in_window(s.tr.text("bins-made", None), files);
+    let agenda = if made.agenda.is_empty() { format!("{}/{}", sioul_core::subscribed::ACCOUNT, made.subscribed) } else { made.agenda.clone() };
+    let tasks: Vec<String> = made.tasks.iter().map(|u| links::task_uri(u)).collect();
+    Ok(Answer {
+        text: format!("{} Agenda {agenda}; tasks {}; rules {}.", s.tr.text("bins-made", None), tasks.join(", "), made.rules.join(", ")),
+        data: json!({ "preset": sioul_core::bins::PRESET, "agenda": agenda, "subscribed": made.subscribed, "tasks": tasks, "rules": made.rules, "events": made.files.len().saturating_sub(2) }),
+    })
+}
+
 /// Adds a routine, every field in `fields`; or one Sioul offers (`preset`).
 pub fn add_routine(s: &Session, args: &Args) -> Result<Answer, String> {
     if let Some(preset) = args.text("preset")? {
-        return take_preset(s, &preset, args.text("list")?.as_deref());
+        return take_preset(s, &preset, args.text("list")?.as_deref(), args.raw("collections"));
     }
     let given = super::fields::given(args)?.ok_or("add_routine needs “fields”: its title, and its steps (step), each {title, minutes, open}.")?;
     let asked = asked(s, None, Some(&given))?;

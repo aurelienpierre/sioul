@@ -1114,7 +1114,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "routine_presets",
         title: "Routines Sioul offers",
-        description: "The routines Sioul offers (Tasks ▸ Routines ▸ « Proposées »), each whole: its id, title, group, rhythm (when-wanted, or daily, weekly, monthly with every; since_done counted from the last time; every_winter its winter delay), what an undone turn does (tight: waits, skips, adds), its short and long minutes, home, area, daylight, its steps (title, minutes, the wait before the next one and its longest), its checklist's items, and whether a task already carries it (taken). add_routine with preset takes one. Read-only.",
+        description: "The routines Sioul offers (Tasks ▸ Routines ▸ « Proposées »), each whole: its id, title, group, rhythm (when-wanted, or daily, weekly, monthly with every; since_done counted from the last time; every_winter its winter delay), what an undone turn does (tight: waits, skips, adds), its short and long minutes, home, area, daylight, its steps (title, minutes, the wait before the next one and its longest), its checklist's items, its form (\"collections\" for the bins: add_routine needs `collections` then) and whether a task already carries it (taken). add_routine with preset takes one. Read-only.",
         writes: false,
         idempotent: true,
         open_world: false,
@@ -2590,6 +2590,23 @@ pub const TOOLS: &[Tool] = &[
                     "fields": super::fields::schema_read_by("routine", "routines"),
                     "preset": { "type": "string", "description": "A routine Sioul offers, by its id (routine_presets)." },
                     "list": { "type": "string", "description": "With preset: the task list it goes into, \"account/id\"; else the list new tasks go to." },
+                    "collections": {
+                        "type": "object",
+                        "description": "With preset \"bins\" (form \"collections\"), needed: the collection days. Either `feed`, the town's calendar address (subscribed as an agenda), or `streams` by hand (a local agenda « Collectes » made on this device, never on a server). Makes the two routines « Sortir les bacs » and « Rentrer les bacs » and the two rules that call them for each collection day (needs “Turn rules on”; `fine` needs “Reminders that ring”).",
+                        "properties": {
+                            "feed": { "type": "string", "description": "The town's calendar address (https:// or webcal://); or leave it out and give streams." },
+                            "streams": { "type": "array", "items": { "type": "object", "properties": {
+                                "name": { "type": "string", "description": "Its name (« Recyclage »), a box of the day's turns." },
+                                "weekday": { "type": "integer", "minimum": 1, "maximum": 7, "description": "1 Monday … 7 Sunday." },
+                                "fortnight": { "type": "boolean", "description": "Every other week." },
+                                "next_week": { "type": "boolean", "description": "Every other week, from the next week (else this one)." },
+                                "at": { "type": "string", "description": "Its hour, \"04:00\" unsaid." }
+                            }, "required": ["name", "weekday"] } },
+                            "out_from": { "type": "string", "description": "Out from this hour the day before; \"19:00\" unsaid." },
+                            "back_by": { "type": "string", "description": "Back in by this hour of the collection's day; \"10:00\" unsaid." },
+                            "fine": { "type": "boolean", "description": "A fine applies: « Rentrer » rings 30 minutes before its time." }
+                        }
+                    },
                 }),
                 &[],
             )
