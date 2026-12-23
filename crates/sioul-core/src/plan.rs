@@ -876,6 +876,16 @@ pub struct Planned {
     /// says why once.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub lent_hours: bool,
+    /// Dated today (tasks-availability rule 2): its nearest date asked up its
+    /// chain is today, its hour still to come, or a task so dated waits for
+    /// it. Laid today before its hour in the hours left, whatever the
+    /// budgets; what the hours cannot hold stays today, never a later day.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub dated_today: bool,
+    /// Laid today past the day's budgets (its weather, its costs, its heavy
+    /// count) because it is dated today: its card may say so once.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub budget_waived: bool,
 }
 
 /// Whether a task's own tags make it optional (`words.tasks.optional`, the
@@ -1638,6 +1648,42 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     // Laid as not negotiable: a step (or a task without steps) with an edge, not pinned to a
     // block (its block holds it already), its appointment here.
     let firm_laid: Vec<bool> = (0..n).map(|i| edge[i].is_some() && open_steps[i] == 0 && pins[i].is_none() && !parked[i]).collect();
+    // Dated today (tasks-availability rule 2): an open task whose nearest date asked up its chain
+    // is today, its hour still to come; the value, that hour (i64::MAX for the day alone). Not what
+    // is not negotiable (laid above, firmer), an optional task, a routine's turn (its routine
+    // decides: it waits, is skipped or adds up), a parked preparation, a task held by others.
+    let dated_ok = |i: usize| open[i] && edge[i].is_none() && !parked[i] && !held_by_others[i] && !optional[i] && !tasks[i].comes_back();
+    let mut dated: Vec<Option<i64>> = (0..n)
+        .map(|i| {
+            if !dated_ok(i) {
+                return None;
+            }
+            let holder = tasks[std::iter::once(i).chain(graph.ancestors(i)).find(|&j| tasks[j].due_date().is_some())?];
+            let (date, at) = (holder.due_date()?, holder.due_at(&plan_zone));
+            (date == today && !holder.tie_passed(moment, &plan_zone) && at.is_none_or(|at| at > moment)).then_some(at.unwrap_or(i64::MAX))
+        })
+        .collect();
+    // What a task dated today waits for is today's too, before the earliest of their hours.
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for i in 0..n {
+            let Some(at) = dated[i] else { continue };
+            for &(p, _) in &preds[i] {
+                if dated_ok(p) && waits_on(i, p) && dated[p].is_none_or(|h| h > at) {
+                    dated[p] = Some(at);
+                    changed = true;
+                }
+            }
+        }
+    }
+    // Laid by rule 2: a step (or a task without steps), not pinned to a block (its block holds it).
+    let dated_first: Vec<usize> = {
+        let mut list: Vec<usize> = order.iter().copied().filter(|&i| dated[i].is_some() && open_steps[i] == 0 && pins[i].is_none() && !pinned[i] && !firm_laid[i]).collect();
+        // The earliest hour first, so that the room before it is counted for it; the plan's order within one hour.
+        list.sort_by_key(|&i| dated[i]);
+        list
+    };
     // A tight day (TODO 15g; the person's answers of 16 December 2026): what gives way
     // first is a turn the person said can be skipped, then a turn said to wait; a long version shortens to its short one before its turn moves. Only a turn
     // that is a task of its own, with nothing waiting for it and no time or tie of its own,
@@ -1683,7 +1729,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         let mut loaded: BTreeMap<Date, Load> = BTreeMap::new();
         // The minutes laid each day, summed and squared: what its free time grows with.
         let mut sums: BTreeMap<Date, (f32, f32)> = BTreeMap::new();
-        let mut out = Layout { start: vec![None; n], finish: vec![None; n], on_start: vec![0; n], days: BTreeMap::new(), left: BTreeMap::new(), eased: BTreeSet::new(), yields_on: vec![None; n], shortened: vec![false; n], sky_waived: vec![None; n] };
+        let mut out = Layout { start: vec![None; n], finish: vec![None; n], on_start: vec![0; n], days: BTreeMap::new(), left: BTreeMap::new(), eased: BTreeSet::new(), yields_on: vec![None; n], shortened: vec![false; n], sky_waived: vec![None; n], dated: vec![false; n], dated_tight: vec![false; n], budget_waived: vec![false; n] };
         // The kinds of hours and the heavy steps what is not negotiable holds on each day.
         let mut firm_kinds: BTreeMap<Date, Area> = BTreeMap::new();
         let mut firm_heavy: BTreeSet<Date> = BTreeSet::new();
@@ -1736,11 +1782,90 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             *kinds = kinds.with(usable[i]);
             (out.start[i], out.finish[i], out.on_start[i]) = (Some(day), Some(day), minutes);
         }
+        // Dated today, next (tasks-availability rule 2): today, before its hour, the earliest hour
+        // first. The budgets give way (the day's weather, its costs, its heavy count, the free time
+        // kept, the slot for you), as the sky gives way on its date (`sky_waived`); the hours never:
+        // its own kinds' hours left before its hour, else any of your hours left before it. What
+        // they cannot hold stays today all the same, laid at no time by the day (`DayView::unlaid`),
+        // never on a later day while today lasts; a day closed lays nothing. Its minutes and costs
+        // come out of today, so that the rest of today is lighter.
+        let mut dated_used: u32 = 0;
+        for &i in &dated_first {
+            // What it waits for, laid on a later day or not yet: the usual pass decides.
+            let mut earliest = not_before[i].unwrap_or(today).max(today);
+            for &(p, gap) in &preds[i] {
+                if let Some(end) = out.finish[p] {
+                    earliest = earliest.max(gap.after(end));
+                }
+            }
+            if earliest > today || preds[i].iter().any(|&(p, _)| open[p] && waits_on(i, p) && out.finish[p].is_none_or(|f| f > today)) {
+                continue;
+            }
+            out.dated[i] = true;
+            if settings.closed.contains(&today) {
+                out.dated_tight[i] = true;
+                continue;
+            }
+            let minutes = if in_run[i] { laid[i] } else { laid[i].max(SHORTEST) };
+            let until = dated[i].unwrap_or(i64::MAX);
+            let room = settings.room_on(today);
+            let taken = used.entry(today).or_insert_with(|| vec![0; room.0.len()]);
+            // The hours of `kinds` left before its hour: from now, meals and times for you aside,
+            // what the events and what is laid already took out (`room_on`).
+            let left_before = |kinds: Area, taken: &[u32]| -> u32 {
+                let mut kept = settings.kept_on(today, &plan_zone, today);
+                kept.push((i64::MIN, moment));
+                kept.push((until, i64::MAX));
+                let runs = less(&settings.hours_on(today, &plan_zone).into_iter().filter(|h| h.2.meets(kinds)).collect::<Vec<_>>(), &kept);
+                let before = u32::try_from(runs.iter().map(|r| (r.1 - r.0) / 60).sum::<i64>()).unwrap_or(0).saturating_sub(dated_used);
+                let free: u32 = (0..room.0.len()).filter(|&k| room.0[k].0.meets(kinds)).map(|k| room.0[k].1.saturating_sub(taken[k])).sum();
+                before.min(free)
+            };
+            // Its office's or its place's hours still bind it (places §5): laid while open, or kept
+            // today unlaid. Its sky gives way on its date (`sky_waived`), said once.
+            let weekday = today.weekday().to_monday_zero_offset() as usize;
+            let shut = tasks[i].office_hours && (!office_days[i][weekday] || office_closed(i, today));
+            let at_place = (!shut && by_minutes[i]).then(|| place_room(i, today, true, false));
+            let place_holds = !shut && at_place.is_none_or(|m| m >= minutes);
+            if sky_asked(i) && place_room(i, today, false, true) < minutes {
+                out.sky_waived[i] = Some(today);
+            }
+            let own = place_holds && left_before(usable[i], &taken[..]) >= minutes;
+            let fits = own || (place_holds && !tasks[i].office_hours && !by_minutes[i] && left_before(Area::ALL, &taken[..]) >= minutes);
+            let kinds = if own || !fits { usable[i] } else { Area::ALL };
+            // Past the budgets: the day's weather, its costs, its heavy count.
+            let percent = settings.today_percent;
+            let free_today: u32 = (0..room.0.len()).filter(|&k| room.0[k].0.meets(kinds)).map(|k| (room.0[k].1 * percent / 100).saturating_sub(taken[k])).sum();
+            let mut waived = free_today < minutes || (heavy[i] && heavy_used.get(&today).copied().unwrap_or(0) >= settings.heavy_today);
+            if let Some(limit) = capacity.day_limit(today, percent as f32 / 100.0) {
+                let mut held = capacity.held.get(&today).copied().unwrap_or([0.0; 5]);
+                crate::capacity::add(&mut held, &loaded.get(&today).copied().unwrap_or([0.0; 5]));
+                let load = rates[i].load(minutes);
+                waived |= (0..5).any(|s| load[s] > 0.0 && held[s] + load[s] > limit[s] + 1e-3);
+            }
+            let mut owed = minutes + settings.pause;
+            for k in (0..room.0.len()).filter(|&k| room.0[k].0.meets(kinds)) {
+                let take = room.0[k].1.saturating_sub(taken[k]).min(owed);
+                taken[k] += take;
+                owed -= take;
+            }
+            if heavy[i] {
+                *heavy_used.entry(today).or_insert(0) += 1;
+            }
+            crate::capacity::add(loaded.entry(today).or_insert([0.0; 5]), &rates[i].load(minutes));
+            let sum = sums.entry(today).or_insert((0.0, 0.0));
+            (sum.0, sum.1) = (sum.0 + minutes as f32, sum.1 + (minutes as f32).powi(2));
+            out.days.entry(today).or_default().push((i, minutes));
+            (out.start[i], out.finish[i], out.on_start[i]) = (Some(today), Some(today), minutes);
+            dated_used += minutes + settings.pause;
+            out.budget_waived[i] = fits && waived;
+            out.dated_tight[i] = !fits;
+        }
         // What gives way first is laid last (`tight_group`), the plan's order kept within each.
         let mut laying: Vec<usize> = order.clone();
         laying.sort_by_key(|&i| tight_group(i));
         for &i in &laying {
-            if firm_laid[i] {
+            if firm_laid[i] || out.dated[i] {
                 continue;
             }
             let mut earliest = not_before[i].unwrap_or(today).max(today);
@@ -2025,7 +2150,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             slack.insert(date, kept);
         }
     }
-    let Layout { start, finish, on_start, days: mut placed_days, eased, yields_on, shortened, sky_waived, .. } = placed;
+    let Layout { start, finish, on_start, days: mut placed_days, eased, yields_on, shortened, sky_waived, dated: dated_laid, dated_tight, budget_waived, .. } = placed;
     // "Not now": last of today, when today holds it; else where the plan laid it.
     if let Some(steps) = placed_days.get_mut(&today) {
         steps.sort_by_key(|&(i, _)| later(i));
@@ -2034,7 +2159,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     let depth = |i: usize| graph.ancestors(i).len();
     let mut items = BTreeMap::new();
     for i in 0..n {
-        let tight = open[i] && matches!((finish[i], due_by[i]), (Some(f), Some(d)) if f > d);
+        let tight = open[i] && (dated_tight[i] || matches!((finish[i], due_by[i]), (Some(f), Some(d)) if f > d));
         items.insert(
             tasks[i].uid.clone(),
             Planned {
@@ -2067,6 +2192,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 others: tasks[i].for_others,
                 sky_waived: sky_waived[i],
                 lent_hours: open[i] && settings.lent_hours(tasks[i], settings.own_kinds(tasks[i])),
+                dated_today: dated_laid[i],
+                budget_waived: budget_waived[i],
             },
         );
     }
@@ -2103,6 +2230,12 @@ struct Layout {
     shortened: Vec<bool>,
     /// Laid on its date asked with its conditions set aside (`Planned::sky_waived`).
     sky_waived: Vec<Option<Date>>,
+    /// Taken by rule 2, dated today (`Planned::dated_today`): laid today, or kept today unlaid.
+    dated: Vec<bool>,
+    /// Dated today and more than today's hours hold before its hour, or today closed.
+    dated_tight: Vec<bool>,
+    /// Laid today past its budgets (`Planned::budget_waived`).
+    budget_waived: Vec<bool>,
 }
 
 /// The part of a step worth starting in `free` minutes: the whole rest; for a
@@ -3394,7 +3527,9 @@ mod tests {
         let plain = Task { non_negotiable: false, ..leave.clone() };
         let tasks: Vec<Task> = queue(&plain).into_iter().chain([started.clone(), report.clone()]).collect();
         let loose = plan(&tasks, monday, &foggy, &BTreeMap::new(), &BTreeSet::new());
-        assert!(["dress", "windows"].iter().all(|u| loose.items[*u].start > Some(monday)), "{:?}", loose.days);
+        // Dated today all the same (tasks-availability rule 2): kept today, never a later day; its
+        // hour comes before the hours open, so it is tight, laid at no time by the day.
+        assert!(["dress", "windows"].iter().all(|u| loose.items[*u].start == Some(monday) && loose.items[*u].dated_today && loose.items[*u].tight), "{:?}", loose.days);
         assert!(loose.items["bags"].optional, "someday, unmarked");
         assert!(loose.firm.is_empty() && loose.eased.is_empty());
         assert_ne!(loose.next.as_deref(), Some("dress"));
@@ -3426,6 +3561,106 @@ mod tests {
         let made = plan(&[form, waiting], monday, &settings, &BTreeMap::new(), &BTreeSet::new());
         assert_eq!(made.items["canteen"].start, Some(wednesday));
         assert_eq!(made.items["canteen"].column, Column::Waiting);
+    }
+
+    /// Tasks-availability rule 2, her day of 23 December: the events hold the whole budget
+    /// (nine of them, about 8 h), four tasks are asked for today at 19:00. Before the rule
+    /// the plan laid them on a later day; now each is laid today, its budget waived and
+    /// said, while a task with no date still goes to a later day. Fog and a heavy count of
+    /// none give way the same.
+    #[test]
+    fn a_day_whose_events_hold_its_budget_still_lays_what_is_dated_today() {
+        let monday = day("2026-10-05");
+        let mut settings = with_budget(4.0);
+        settings.capacity.held.insert(monday, [10.0; 5]);
+        (settings.today_percent, settings.heavy_today) = (30, 0);
+        let dated = |uid: &str, cognitive: u8| Task { due: "2026-10-05T19:00".into(), ..rated(uid, 30, cognitive) };
+        let tasks = vec![dated("shop", 2), dated("pack", 2), dated("water", 2), dated("bins", 8), rated("other", 30, 2)];
+        let made = plan(&tasks, monday, &settings, &BTreeMap::new(), &BTreeSet::new());
+        for uid in ["shop", "pack", "water", "bins"] {
+            let item = &made.items[uid];
+            assert_eq!((item.start, item.finish), (Some(monday), Some(monday)), "{uid}: {item:?}");
+            assert!(item.dated_today && item.budget_waived && !item.tight, "{uid}: {item:?}");
+            assert!(made.days[&monday].iter().any(|(u, _)| u == uid), "{uid} in today's steps");
+        }
+        let other = &made.items["other"];
+        assert!(other.start > Some(monday) && !other.dated_today, "no date: the budget holds as before: {other:?}");
+        // The same day without the events' weight: laid today, nothing waived.
+        let mut light = with_budget(40.0);
+        light.capacity.held.clear();
+        let made = plan(&tasks[..1], monday, &light, &BTreeMap::new(), &BTreeSet::new());
+        assert!(made.items["shop"].dated_today && !made.items["shop"].budget_waived, "{:?}", made.items["shop"]);
+    }
+
+    /// Rule 2: what is dated today takes its room first, so the rest of today is lighter; what
+    /// the hours cannot hold before its hour stays today, tight, never on a later day.
+    #[test]
+    fn what_is_dated_today_makes_the_rest_of_today_lighter() {
+        let monday = day("2026-10-05");
+        let settings = Settings::flat([120; 7]);
+        let asked = Task { due: "2026-10-05".into(), ..task("asked", 90) };
+        let filler = Task { due: "2026-10-09".into(), ..task("filler", 60) };
+        let made = plan(&[filler.clone(), asked], monday, &settings, &BTreeMap::new(), &BTreeSet::new());
+        assert_eq!(made.items["asked"].start, Some(monday));
+        assert!(made.items["filler"].start > Some(monday), "{:?}", made.days);
+        // Hours too short (9:00 to 17:00, asked before 10:00 for two hours): today all the same, tight.
+        let long = Task { due: "2026-10-05T10:00".into(), ..task("long", 120) };
+        let made = plan(&[long], monday, &Settings::flat([480; 7]), &BTreeMap::new(), &BTreeSet::new());
+        let item = &made.items["long"];
+        assert_eq!((item.start, item.finish), (Some(monday), Some(monday)), "nothing dated today is laid on a later day: {item:?}");
+        assert!(item.dated_today && item.tight && !item.budget_waived, "{item:?}");
+    }
+
+    /// Rule 2 leaves out an optional task (listed, never laid), a routine's turn (its routine
+    /// decides), a day closed (nothing laid, kept today), a task put off until tomorrow (its
+    /// start), and an hour already past (an ordinary task again).
+    #[test]
+    fn rule_two_leaves_out_what_is_not_its_own() {
+        let monday = day("2026-10-05");
+        let mut full = with_budget(4.0);
+        full.capacity.held.insert(monday, [10.0; 5]);
+        let joy = Task { due: "2026-10-05".into(), categories: vec!["joy".into()], ..task("joy", 30) };
+        let turn = Task { due: "2026-10-05".into(), repeat: "FREQ=DAILY".into(), tight: Tight::Skips, ..rated("turn", 30, 2) };
+        let tomorrow = Task { due: "2026-10-05".into(), start: "2026-10-06".into(), ..rated("tomorrow", 30, 2) };
+        let made = plan(&[joy, turn, tomorrow], monday, &full, &BTreeMap::new(), &BTreeSet::new());
+        assert_eq!((made.items["joy"].start, made.items["joy"].dated_today), (None, false), "an optional task is never laid");
+        assert!(!made.items["turn"].dated_today && !made.items["turn"].budget_waived, "{:?}", made.items["turn"]);
+        assert_eq!(made.items["tomorrow"].start, Some(day("2026-10-06")), "« Pas aujourd'hui » wins over its date");
+        assert!(!made.items["tomorrow"].dated_today);
+        // A day closed: laid nowhere, kept as today's.
+        let mut closed = Settings::flat([480; 7]);
+        closed.closed.insert(monday);
+        let asked = Task { due: "2026-10-05".into(), ..task("asked", 30) };
+        let made = plan(std::slice::from_ref(&asked), monday, &closed, &BTreeMap::new(), &BTreeSet::new());
+        let item = &made.items["asked"];
+        assert_eq!((item.start, item.dated_today, item.tight), (None, true, true), "{item:?}");
+        // Its hour past: an ordinary task.
+        let zone = crate::zone::current();
+        let past = Task { due: "2026-10-05T08:00".into(), ..task("past", 30) };
+        let late = Settings { now: Some(midnight_of(monday, &zone) + 9 * 3600), ..Settings::flat([480; 7]) };
+        let made = plan(&[past], monday, &late, &BTreeMap::new(), &BTreeSet::new());
+        assert!(!made.items["past"].dated_today);
+    }
+
+    /// Rule 2 reaches up and down a chain: what a task dated today waits for is today's too,
+    /// and a step takes its bigger task's date.
+    #[test]
+    fn what_a_task_dated_today_waits_for_is_today_s_too() {
+        let monday = day("2026-10-05");
+        let mut full = with_budget(4.0);
+        full.capacity.held.insert(monday, [10.0; 5]);
+        let form = rated("form", 20, 2);
+        let send = waits(Task { due: "2026-10-05T18:00".into(), ..rated("send", 15, 2) }, "form");
+        let leave = Task { due: "2026-10-05".into(), ..task("leave", 0) };
+        let step = Task { relations: vec![Relation { kind: "PARENT".into(), uid: "leave".into(), gap: 0, months: 0, ..Default::default() }], ..rated("bags", 20, 2) };
+        let made = plan(&[form, send, leave, step], monday, &full, &BTreeMap::new(), &BTreeSet::new());
+        for uid in ["form", "send", "bags"] {
+            assert_eq!(made.items[uid].start, Some(monday), "{uid}: {:?}", made.items[uid]);
+            assert!(made.items[uid].dated_today, "{uid}");
+        }
+        let laid: Vec<&str> = made.days[&monday].iter().map(|(u, _)| u.as_str()).collect();
+        let at = |uid: &str| laid.iter().position(|u| *u == uid).unwrap();
+        assert!(at("form") < at("send"), "what it waits for first: {laid:?}");
     }
 
     /// A card with its hours, for the places' tests.

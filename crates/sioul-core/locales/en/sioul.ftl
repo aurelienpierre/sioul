@@ -1980,6 +1980,7 @@ capacity-reason-before-heavy = Today holds a little less: { $title } is tomorrow
 capacity-reason-after-heavy = Today holds a little less, after { $title } yesterday.
 capacity-reason-more = Days hold a little more than two weeks ago: the days went well.
 capacity-reason-less = Days hold less than two weeks ago.
+capacity-reason-events = Today holds less: its events already count.
 capacity-said-tomorrow-less = Tomorrow holds a little less: today was too much after a full day.
 capacity-said-held = What a day holds stays as it is for a while: several days were too much.
 capacity-scale-cognitive = thinking

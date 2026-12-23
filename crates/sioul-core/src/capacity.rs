@@ -1251,7 +1251,7 @@ impl Record {
 
     /// Why today holds what it holds, in at most two lines (`reasons`).
     pub fn reasons(&self, today: Date, tr: &Translator) -> Vec<String> {
-        reasons(&self.learned, today, &self.planning.lightened, self.heavy_near.as_ref().map(|(t, before)| (t.as_str(), *before)), tr)
+        reasons(&self.learned, today, &self.planning.lightened, self.heavy_near.as_ref().map(|(t, before)| (t.as_str(), *before)), events_hold_the_day(&self.planning, today), tr)
     }
 }
 
@@ -1340,8 +1340,21 @@ pub fn balance(record: &DayRecord, learned: &Learned, after: Option<&Learned>, t
 /// yesterday after a bad day that followed a full one; a heavy event the day
 /// before or after; a change against two weeks ago once it passes 30 %
 /// (criterion 48). Nothing when nothing changed the day.
-pub fn reasons(learned: &Learned, today: Date, lightened: &BTreeSet<Date>, heavy_event: Option<(&str, bool)>, tr: &Translator) -> Vec<String> {
+/// Whether `date`'s events alone already hold what the day holds, in total
+/// (`Planning::held` against its limit, its weather aside): the plan gives
+/// that day no other step, but what is dated that day (tasks-availability
+/// rule 2), and the day says why (`reasons`).
+pub fn events_hold_the_day(planning: &Planning, date: Date) -> bool {
+    planning.day_limit(date, 1.0).zip(planning.held.get(&date)).is_some_and(|(limit, held)| held[TOTAL] > 0.0 && held[TOTAL] >= limit[TOTAL])
+}
+
+/// Why today holds what it holds, in at most two lines: `events_hold` when
+/// its events alone hold the day (`events_hold_the_day`), said first.
+pub fn reasons(learned: &Learned, today: Date, lightened: &BTreeSet<Date>, heavy_event: Option<(&str, bool)>, events_hold: bool, tr: &Translator) -> Vec<String> {
     let mut out = Vec::new();
+    if events_hold {
+        out.push(tr.text("capacity-reason-events", None));
+    }
     let yesterday = today.yesterday().unwrap_or(today);
     if learned.changes.iter().any(|c| c.date == yesterday && c.factor < 1.0) {
         out.push(tr.text("capacity-reason-after-bad", None));

@@ -2002,6 +2002,7 @@ capacity-reason-before-heavy = Aujourd’hui tient un peu moins : { $title } e
 capacity-reason-after-heavy = Aujourd’hui tient un peu moins, après { $title } hier.
 capacity-reason-more = Les journées tiennent un peu plus qu’il y a deux semaines : les jours se sont bien passés.
 capacity-reason-less = Les journées tiennent moins qu’il y a deux semaines.
+capacity-reason-events = Aujourd’hui tient moins : ses évènements comptent déjà.
 capacity-said-tomorrow-less = Demain tiendra un peu moins : aujourd’hui était trop après une journée pleine.
 capacity-said-held = Ce que tient une journée reste tel quel pour un temps : plusieurs jours ont été trop.
 capacity-scale-cognitive = réflexion
