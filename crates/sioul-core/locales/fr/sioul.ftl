@@ -7488,6 +7488,11 @@ need-line-night-going = Nuit depuis { $time }
 need-line-no-room = { $name } : plus de place
 need-no-room-title = { $name } : plus de place avant la nuit
 need-no-room-blocked = Pris de { $from } à { $to }.
+need-off-spacing = pas aujourd’hui : trop près du repas suivant
+need-off-limit = pas aujourd’hui : après son heure limite
+need-why-follows-waking = suit le lever
+need-why-follows-meal = suit le repas d’avant
+need-why-spacing = décalé avec le repas d’avant
 agent-need-said = Un agent IA a dit « { $what } » à { $time }, à votre demande.
 agent-day-changed = Un agent IA a changé les repas, les siestes ou la nuit du { $day }, à votre demande.
 # Le menu du temps libre dans la ligne d’état, et le retour.

@@ -1611,6 +1611,13 @@ impl Needs {
             "quiet" | "loud" => days.change(date, key, |b| b.quiet = edit.action == "quiet"),
             "off" if added => days.forget(date, key),
             "off" => days.change(date, key, |b| b.off = true),
+            // Put back: one taken out that day, as usual; one the day's chain took out (too close
+            // to the next meal, past a nap's limit), at its place, as set by hand that day (design §6.3).
+            "on" if !days.get(date, key).is_some_and(|b| b.off) && chain.is_off(key) => {
+                let Some(k) = current else { return Ok(()) };
+                let at = clock(k.at, &zone);
+                days.change(date, key, |b| b.at = at);
+            }
             "on" => days.change(date, key, |b| b.off = false),
             "usual" => {
                 if !added {
@@ -3336,6 +3343,20 @@ mod tests {
         assert_eq!(at("2026-10-07T12:35", true), None, "during « It's too much », nothing");
         let evening = at("2026-10-07T21:00", false).unwrap();
         assert!(evening.rest.contains(&"to-bed") || evening.first.contains(&"to-bed"), "{evening:?}");
+    }
+
+    /// « Put back » of a meal the chain took out sets it at its place by
+    /// hand that day: the chain keeps it there.
+    #[test]
+    fn a_meal_the_chain_took_out_is_put_back_in_one_press() {
+        let needs = usual().with_chain(ChainRules::shipped());
+        let (night, today) = (jiff::civil::date(2026, 10, 6), jiff::civil::date(2026, 10, 7));
+        let mut days = Days::default();
+        days.change(night, "sleep", |b| b.up = "12:15".into());
+        assert!(needs.chain_on(today, &zone(), &days, &[], &needs.chain.0).is_off("meal:1"));
+        assert_eq!(say(&needs, &mut days, "meal:1", "on", "2026-10-07T12:20"), Ok(()));
+        assert_eq!(days.get(today, "meal:1").map(|b| (b.at.as_str(), b.off)), Some(("12:30", false)));
+        assert!(!needs.chain_on(today, &zone(), &days, &[], &needs.chain.0).is_off("meal:1"), "set by hand: kept");
     }
 
     /// The doses' reading of sleep is the night as planned, a night said or

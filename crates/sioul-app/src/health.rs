@@ -1043,8 +1043,19 @@ fn day_view(health: &Health, state: &HealthState, records: &DoseRecords, knowled
             rings: waking.is_some_and(|w| w.rings),
         }
     };
+    // As the day's chain lays it (health in the plan): a block it took out is muted, said why,
+    // with « Put back »; a block it moved says what it follows.
+    let chain = needs.chain_on(date, &zone, days, &(around.held)(), &chain_rules());
+    let pushed_said = tr().text("need-pushed", None);
     for k in needs.blocks_of(date, &zone, days, &shift) {
-        items.push((minute(k.start), block_item(&k, date, false)));
+        let mut item = block_item(&k, date, chain.is_off(&k.key));
+        match (chain.off.get(&k.key), chain.why.get(&k.key)) {
+            (Some(sioul_core::needs::Off::Spacing(_)), _) => item.note = tr().text("need-off-spacing", None),
+            (Some(sioul_core::needs::Off::NapLimit), _) => item.note = tr().text("need-off-limit", None),
+            (None, Some(why)) if *why != "pushed" && item.note == pushed_said => item.note = tr().text(&format!("need-why-{why}"), None),
+            _ => {}
+        }
+        items.push((minute(k.start), item));
     }
     // Taken out that day: in the list still, to put back; its time is free.
     let usual = needs.blocks_of(date, &zone, &Days::default(), &|_| 0);
@@ -9349,6 +9360,25 @@ mod tests {
     /// alike); a card asked for by date shows that day's own; the night going on
     /// is not past on its own day's list either. The question's rows say the
     /// night going on (`needs_today`).
+    /// Health's list follows the day's chain (health in the plan): up at
+    /// 12:15, breakfast says it follows waking and lunch is muted, too close
+    /// to dinner, with « Put back »; the nap stays where it was.
+    #[test]
+    fn health_s_list_says_what_the_chain_did() {
+        sioul_core::config::stand_ins_only();
+        let needs = Needs { meals_on: true, naps_on: true, sleep_on: true, ..Needs::default() };
+        let health = Health { needs, ..Health::default() };
+        let knowledge = Knowledge { record_lost: None, peers: Vec::new() };
+        let mut days = Days::default();
+        days.change(jiff::civil::date(2026, 10, 6), "sleep", |b| b.up = "12:15".into());
+        let now: Zoned = "2026-10-07T12:20[Europe/Paris]".parse().unwrap();
+        let view = day_view(&health, &HealthState::default(), &DoseRecords::default(), &knowledge, &days, &Around { events: &[], held: &Vec::new, tonight: false }, now.date(), &now);
+        let row = |key: &str| view.items.iter().find(|i| i.key == key && i.kind != "dose").map(|i| (i.at.clone(), i.off, i.note.clone()));
+        assert_eq!(row("meal:0"), Some(("13:15".to_string(), false, tr().text("need-why-follows-waking", None))));
+        assert_eq!(row("meal:1").map(|(_, off, note)| (off, note)), Some((true, tr().text("need-off-spacing", None))));
+        assert_eq!(row("nap:0").map(|(at, off, _)| (at, off)), Some(("14:00".to_string(), false)));
+    }
+
     #[test]
     fn today_s_list_holds_the_night_going_on() {
         let mut needs = Needs { sleep_on: true, ..Needs::default() };

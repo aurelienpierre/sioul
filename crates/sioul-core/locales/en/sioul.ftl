@@ -7457,6 +7457,11 @@ need-line-night-going = Night since { $time }
 need-line-no-room = { $name }: no room left
 need-no-room-title = { $name }: no room left before the night
 need-no-room-blocked = Held from { $from } to { $to }.
+need-off-spacing = not today: too close to the next meal
+need-off-limit = not today: past its time limit
+need-why-follows-waking = follows waking
+need-why-follows-meal = follows the meal before
+need-why-spacing = moved with the meal before
 agent-need-said = An AI agent said “{ $what }” at { $time }, as you asked.
 agent-day-changed = An AI agent changed that day's meals, naps or night ({ $day }), as you asked.
 # Free time's menu in the status line, and coming back from it.
