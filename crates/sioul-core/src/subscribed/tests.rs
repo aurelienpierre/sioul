@@ -749,3 +749,29 @@ fn twice_refused_and_a_stopped_place_forgotten() {
     assert!(!text.contains("subscribed/forget-test") && text.contains("local/home|local/work") && text.contains("local/home") && text.contains("local/work"), "{text}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Shared availability, step 4: a free/busy document (`VFREEBUSY`, the `.ifb`
+/// a card's `FBURL` names) reads as busy times of that copy: each busy period
+/// an event, a tentative one tentative, a free one left out, its end a
+/// tentative year « not known »; the same names at each reading; the caps
+/// hold as for events.
+#[test]
+fn a_free_busy_document_reads_as_busy_times() {
+    let ifb = include_str!("../../tests/fixtures/freebusy/sam.ifb");
+    let feed = read(ifb.as_bytes()).unwrap();
+    assert_eq!(feed.items.len(), 5, "four busy periods and the end of what is known: {:?}", feed.items);
+    let texts: Vec<&str> = feed.items.iter().map(|(_, t)| t.as_str()).collect();
+    let with = |needle: &str| texts.iter().filter(|t| t.contains(needle)).count();
+    assert_eq!(with("DTSTART:20261222T090000Z"), 1);
+    assert_eq!(with("DURATION:PT1H30M"), 1, "a period given by its length");
+    assert!(texts.iter().any(|t| t.contains("DTSTART:20261223T080000Z") && t.contains("STATUS:TENTATIVE")), "tentative");
+    assert_eq!(with("DTSTART:20261223T120000Z"), 0, "a free period left out");
+    assert!(texts.iter().any(|t| t.contains("DTSTART:20270220T000000Z") && t.contains("DURATION:P366D") && t.contains("STATUS:TENTATIVE")), "past its end, not known");
+    assert_eq!(read(ifb.as_bytes()).unwrap().items, feed.items, "the same names and texts at each reading");
+    // The caps: a document of too many periods is refused, as a calendar of too many events.
+    let periods: Vec<String> = (0..=MOST_EVENTS).map(|n| format!("2026{:02}{:02}T{:02}0000Z/PT1H", 1 + n % 12, 1 + n % 28, n % 24)).collect();
+    let many = format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VFREEBUSY\r\nFREEBUSY:{}\r\nEND:VFREEBUSY\r\nEND:VCALENDAR\r\n", periods.join(","));
+    assert!(read(many.as_bytes()).is_err(), "too many");
+    // A calendar without free/busy is read as before.
+    assert_eq!(freebusy_as_events(MOODLE), None);
+}

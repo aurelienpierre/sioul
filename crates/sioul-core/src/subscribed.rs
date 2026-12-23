@@ -513,6 +513,16 @@ pub fn read(bytes: &[u8]) -> Result<Feed, Problem> {
         }
         return Err(Problem::NotCalendar);
     }
+    // A free/busy document (`VFREEBUSY`, the `.ifb` of a card's `FBURL`): its busy times read as
+    // events of that copy (shared availability, design §2.2), so that every reader takes them alike.
+    let converted;
+    let text: &str = match freebusy_as_events(text) {
+        Some(events) => {
+            converted = events;
+            &converted
+        }
+        None => text,
+    };
     // A whole calendar, its events counted as the reader reads them (F8, F9).
     let Some(events) = shape(text) else { return Err(Problem::Cut) };
     if events > MOST_EVENTS {
@@ -577,6 +587,73 @@ pub fn read(bytes: &[u8]) -> Result<Feed, Problem> {
     items.dedup_by(|a, b| a.0 == b.0);
     let hash = steady(&items);
     Ok(Feed { items, name, refresh: refresh.or(ttl), hash })
+}
+
+/// A calendar holding free/busy components (`VFREEBUSY`, RFC 5545
+/// §3.6.4), written again with each busy period as an event: `FREEBUSY`
+/// periods (`start/end` or `start/duration`, UTC) busy unless `FBTYPE=FREE`
+/// (left out); `BUSY-TENTATIVE` tentative; `BUSY-UNAVAILABLE` busy. Each
+/// event's UID is made of its period, the same at each reading; no title of
+/// its own (an agenda read for its availability shows its name). Where the
+/// document stops (its `DTEND`), one tentative block of a year: what is past
+/// it is not known (`availability::not_known`, design Q5). The calendar's
+/// other components and its own lines stay as they are. None when it holds
+/// no `VFREEBUSY`.
+pub fn freebusy_as_events(text: &str) -> Option<String> {
+    let lines = crate::lines::unfold(text);
+    if !lines.iter().any(|l| crate::lines::name(l) == "BEGIN" && crate::lines::value(l).trim().eq_ignore_ascii_case("VFREEBUSY")) {
+        return None;
+    }
+    let event = |uid: String, start: &str, end: &str, tentative: bool| -> Vec<String> {
+        let mut out = vec!["BEGIN:VEVENT".to_string(), format!("UID:{uid}"), format!("DTSTAMP:{start}"), format!("DTSTART:{start}")];
+        out.push(if end.trim_start_matches(['+', '-']).starts_with('P') { format!("DURATION:{end}") } else { format!("DTEND:{end}") });
+        if tentative {
+            out.push("STATUS:TENTATIVE".to_string());
+        }
+        out.extend(["TRANSP:OPAQUE".to_string(), "END:VEVENT".to_string()]);
+        out
+    };
+    let mut out: Vec<String> = Vec::new();
+    let mut inside = false;
+    let mut end_of_document: Option<String> = None;
+    for line in &lines {
+        let name = crate::lines::name(line);
+        let value = crate::lines::value(line).trim().to_string();
+        if name == "BEGIN" && value.eq_ignore_ascii_case("VFREEBUSY") {
+            inside = true;
+            continue;
+        }
+        if inside && name == "END" && value.eq_ignore_ascii_case("VFREEBUSY") {
+            inside = false;
+            if let Some(end) = end_of_document.take() {
+                out.extend(event(format!("freebusy-not-known-{end}"), &end, "P366D", true));
+            }
+            continue;
+        }
+        if !inside {
+            out.push(line.clone());
+            continue;
+        }
+        match name.as_str() {
+            "DTEND" if !value.is_empty() => end_of_document = Some(value),
+            "FREEBUSY" => {
+                let kind = crate::lines::param(line, "FBTYPE").unwrap_or_default().to_ascii_uppercase();
+                if kind == "FREE" {
+                    continue;
+                }
+                for period in value.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+                    let Some((start, end)) = period.split_once('/') else { continue };
+                    let (start, end) = (start.trim(), end.trim());
+                    if start.is_empty() || end.is_empty() || !start.chars().all(|c| c.is_ascii_alphanumeric()) || !end.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-')) {
+                        continue;
+                    }
+                    out.extend(event(format!("freebusy-{start}-{end}"), start, end, kind == "BUSY-TENTATIVE"));
+                }
+            }
+            _ => {}
+        }
+    }
+    Some(crate::lines::fold(&out))
 }
 
 /// The most of a server's words said (F16), and of a calendar's own name.
