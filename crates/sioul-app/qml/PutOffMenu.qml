@@ -46,6 +46,12 @@ SioulMenu {
     property bool canGiveUp: true
     // Its open steps: Give up gives them up too, and its line says how many.
     property int openSteps: 0
+    // A routine (chores-routines §4.5, R6): its second line reads the turn, « Pas aujourd'hui » or,
+    // once some minutes were spent on it, « Assez pour aujourd'hui », its right side saying what
+    // its undone turn does (`tight`: "waits", "skips", "adds"); its last line stops the routine.
+    property bool routine: false
+    property bool worked: false
+    property string tight: ""
 
     signal notNow
     signal notToday
@@ -93,8 +99,9 @@ SioulMenu {
         objectName: "taskNotToday"
         visible: !putOff.firm
         height: visible ? implicitHeight : 0
-        word: putOff.sioul.text("task-not-today")
-        means: putOff.repeats && putOff.skippable ? putOff.sioul.text("task-skip-turn-said") : putOff.sioul.text("task-not-today-said")
+        word: putOff.sioul.text(putOff.routine && putOff.worked ? "task-enough-today" : "task-not-today")
+        means: putOff.routine ? putOff.sioul.text((putOff.worked ? "task-enough-" : "task-not-today-") + (putOff.tight === "skips" || putOff.tight === "adds" ? putOff.tight : "waits"))
+                              : putOff.repeats && putOff.skippable ? putOff.sioul.text("task-skip-turn-said") : putOff.sioul.text("task-not-today-said")
         onTriggered: putOff.notToday()
     }
     SaidItem {
@@ -106,8 +113,8 @@ SioulMenu {
     MenuSeparator {}
     SaidItem {
         objectName: "taskGiveUp"
-        word: putOff.sioul.text("task-give-up")
-        means: putOff.openSteps > 0 ? putOff.sioul.textCounted("task-give-up-said-steps", putOff.openSteps) : putOff.repeats ? putOff.sioul.text("task-give-up-said-repeat") : putOff.sioul.text("task-give-up-said-once")
+        word: putOff.sioul.text(putOff.routine ? "task-stop-routine" : "task-give-up")
+        means: putOff.routine ? putOff.sioul.text("task-stop-routine-said") : putOff.openSteps > 0 ? putOff.sioul.textCounted("task-give-up-said-steps", putOff.openSteps) : putOff.repeats ? putOff.sioul.text("task-give-up-said-repeat") : putOff.sioul.text("task-give-up-said-once")
         enabled: putOff.canGiveUp
         onTriggered: putOff.giveUp()
     }

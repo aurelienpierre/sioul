@@ -507,11 +507,12 @@ Item {
             blank.area_from = "preset"
             return JSON.stringify(blank)
         }
-        // The templates the line offers (TODO 15z): "Piano" for "pi…" or nothing typed.
+        // The routines the line offers (TODO 15z; chores-routines R6): "Piano" for "pi…", nothing
+        // while nothing is typed (the five most used left the line: the tab « Routines » holds them).
         property bool hasTemplates: false
         function templates(typed) {
             const t = typed.trim().toLowerCase()
-            return JSON.stringify(mock.hasTemplates && (t === "" || "piano".startsWith(t)) && t.length !== 1 ? [{ uid: "t-piano", title: "Piano" }] : [])
+            return JSON.stringify(mock.hasTemplates && t.length > 1 && "piano".startsWith(t) ? [{ uid: "t-piano", title: "Piano" }] : [])
         }
         // A typed line read as the core reads it (`capture`), for the words these tests type:
         // "tomorrow" a day to start, "~20m" a length, "#client" the project, "#word" a category.
@@ -1721,8 +1722,9 @@ Item {
             verify(!panel.making, "the card is the task's now")
         }
 
-        // A template (« Quand je veux », TODO 15z): the empty line offers it, a typed beginning of
-        // its title too; Enter, or its pill, calls it for today instead of making a new task.
+        // A routine « quand je veux » (TODO 15z): the empty line offers nothing (chores-routines R6),
+        // a typed beginning of its title does; Enter, or its chip, calls it for today instead of
+        // making a new task.
         function test_the_line_calls_a_template() {
             const host = makeHost()
             mock.hasTemplates = true
@@ -1732,7 +1734,7 @@ Item {
             const panel = host.taskPanel
             const title = root.find(panel, "taskTitle")
             const offers = root.find(panel, "taskLineTemplates")
-            verify(offers !== null && offers.visible, "the empty line offers the template used most")
+            verify(offers === null || !offers.visible, "the empty line offers nothing")
             title.text = "Pia"
             wait(10)
             verify(root.find(panel, "taskLineTemplate:t-piano") !== null, "a beginning of its title")
@@ -4000,14 +4002,17 @@ Item {
             root.find(menu.contentItem, "taskNotToday").triggered()
             root.find(menu.contentItem, "taskGiveUp").triggered()
             compare(mock.calls.map(c => c.what + " " + c.uid + (c.status ? " " + c.status : "")), ["notNow t62", "notToday t62", "setTaskStatus t62 cancelled"])
-            // A task that comes back: Give up says it will not; its time spent is today's.
+            // A routine (chores-routines R6): its last line stops it, to be resumed; minutes spent on
+            // its turn, its second line reads « Assez pour aujourd'hui » and what its undone turn does.
             host.show({ kind: "step", owner: "t61" })
             wait(50)
             panel = host.taskPanel
             menu = panel.menu("putOff")
-            compare(means("taskGiveUp"), "task-give-up-said-repeat")
-            compare(means("taskNotToday"), "task-not-today-said", "no task can be skipped yet (the next branch)")
+            compare(root.find(menu.contentItem, "taskGiveUp").word, "task-stop-routine")
+            compare(means("taskGiveUp"), "task-stop-routine-said")
             compare(panel.spentShown, "8 min today")
+            compare(root.find(menu.contentItem, "taskNotToday").word, "task-enough-today", "eight minutes spent on its turn")
+            compare(means("taskNotToday"), "task-enough-waits")
             compare(root.find(panel, "taskWhen").word, "repeat-every-daily", "the repeat in the date's place, in words (TODO 15y)")
             // A task with steps: Give up says it takes its open steps along (review 5).
             host.show({ kind: "step", owner: "t3" })

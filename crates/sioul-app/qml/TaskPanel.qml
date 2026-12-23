@@ -204,6 +204,8 @@ Panel {
     // A repeating task that can be skipped on a tight day loses its turn with « Not today »
     // (the next branch, chores-model, says it; none can yet).
     readonly property bool skippable: false
+    // A routine: whatever comes back, by a rhythm or « quand je veux » (chores-routines §4.1).
+    readonly property bool comesBack: panel.edit !== null && ((panel.edit.repeat || "") !== "" || panel.edit.rhythm === "when-wanted")
     // The lists that keep tasks: its list's pill is hidden when there is one only.
     readonly property int listCount: panel.detail && panel.detail.lists ? panel.detail.lists.filter(l => l.tasks).length : 0
     // The timer running, as Sioul keeps it (`focusSession`: {task, start, planned, paused_at,
@@ -1321,6 +1323,11 @@ Panel {
     }
 
     function notToday() {
+        // « Assez pour aujourd'hui » on a turn that is skipped: this time ends here, done with its minutes (§4.5).
+        if (panel.comesBack && panel.edit.tight === "skips" && panel.detail !== null && (panel.detail.spent_said || "") !== "") {
+            panel.sioul.setTaskStatus(panel.uid, "completed")
+            return
+        }
         if (typeof panel.sioul.notToday === "function")
             panel.sioul.notToday(panel.uid)
         else
@@ -3749,6 +3756,9 @@ Panel {
                 skippable: panel.skippable
                 canGiveUp: panel.canEdit && !panel.busy
                 openSteps: panel.openSteps().length
+                routine: panel.comesBack
+                worked: panel.detail !== null && (panel.detail.spent_said || "") !== ""
+                tight: panel.edit ? panel.edit.tight || "" : ""
                 onNotNow: panel.notNow()
                 onNotToday: panel.notToday()
                 onDoAt: doAt.now().ask()

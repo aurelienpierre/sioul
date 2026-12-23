@@ -1622,8 +1622,9 @@ pub mod qobject {
         #[qinvokable]
         fn set_task_turn(self: Pin<&mut Sioul>, uid: &QString, what: &QString, value: &QString);
 
-        /// The templates the new-task line offers for what is typed, or the five used
-        /// most when nothing is (TODO 15z): [{uid, title}], as JSON; no file read.
+        /// The routines the new-task line offers for what is typed, two letters at
+        /// least, the five used most first (TODO 15z; chores-routines R6):
+        /// [{uid, title}], as JSON; no file read.
         #[qinvokable]
         fn templates(self: &Sioul, typed: &QString) -> QString;
 

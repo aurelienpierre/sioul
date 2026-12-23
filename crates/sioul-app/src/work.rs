@@ -3124,13 +3124,14 @@ pub(crate) fn turn_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, what: &s
 
 /// The templates the new-task line offers (TODO 15z): those at rest whose
 /// title starts with what is typed (folded: capitals and accents aside), at
-/// least two letters; with nothing typed, the five used most
+/// least two letters, the five used most first; nothing while fewer are typed
 /// (`Shared::template_uses`). Read from what is loaded: no file. As JSON:
 /// [{uid, title}].
 pub(crate) fn templates_offered(shared: &Shared, typed: &str) -> String {
     let fold = |t: &str| sioul_core::text::fold(t.trim()).into_iter().collect::<String>();
     let typed = fold(typed);
-    if typed.chars().count() == 1 {
+    // Two letters at least: the five most used left the empty line, the tab « Routines » holds them (R6).
+    if typed.chars().count() < 2 {
         return "[]".into();
     }
     let all = loaded(shared);
