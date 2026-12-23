@@ -1011,7 +1011,10 @@ const EVENT_ARGUMENTS: &[&str] = &["calendar"];
 /// event's, with no record): the form's fields merged in and checked as the
 /// window and the named arguments check them; `calendar` returned as an
 /// argument; its status, categories and projects returned as asked.
-pub(super) fn event_fields(s: &Session, consent: &Consent, record: Option<&Map<String, Value>>, given: &Map<String, Value>, args: &Args, edit: &mut EventEdit) -> Result<(Map<String, Value>, EventAsked), String> {
+/// `journey`: whether the event changed is a journey, read from its own file (review 21,
+/// R21-13.3: never from the record, which hides the tie of an appointment kept from agents);
+/// None for a new event, a journey when made with “anchor”.
+pub(super) fn event_fields(s: &Session, consent: &Consent, record: Option<&Map<String, Value>>, journey: Option<bool>, given: &Map<String, Value>, args: &Args, edit: &mut EventEdit) -> Result<(Map<String, Value>, EventAsked), String> {
     let empty = Map::new();
     let changed = changed("event", record.unwrap_or(&empty), given)?;
     let mut arguments = Map::new();
@@ -1037,9 +1040,12 @@ pub(super) fn event_fields(s: &Session, consent: &Consent, record: Option<&Map<S
             "area" => asked.area = Some(area_given(value)?),
             // A journey's way (journeys J1): its own line, only on a journey.
             "way" => {
-                let journey = record.map_or(args.text("anchor")?.is_some_and(|a| !a.trim().is_empty()), |r| r.get("leg_of").is_some_and(|l| !l.is_null()));
+                let journey = match journey {
+                    Some(journey) => journey,
+                    None => args.text("anchor")?.is_some_and(|a| !a.trim().is_empty()),
+                };
                 if !journey {
-                    return Err("“way” is a journey's: an event made with “anchor”, before or after its appointment (leg_of).".into());
+                    return Err("“way” is said on a journey alone: an event tied before or after its appointment (made with “anchor”).".into());
                 }
                 let word: String = if value.is_null() { String::new() } else { read("way", value)? };
                 asked.way = Some(if word.trim().is_empty() {

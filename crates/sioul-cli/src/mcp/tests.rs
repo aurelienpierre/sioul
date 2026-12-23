@@ -5162,6 +5162,29 @@ fn an_appointment_and_its_legs_go_together_or_not_at_all() {
     assert!(dentist.exists() && open.exists() && blocked.exists(), "everything as it was");
 }
 
+/// Journeys J1 through MCP (review 21, R21-8): a journey of an appointment in an agenda
+/// someone else shares with the person goes into the person's own calendar for new events,
+/// never into the shared one, as the window does.
+#[test]
+fn a_journey_of_a_shared_agenda_goes_to_the_person_s_own_calendar() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let theirs = vdir::create(Kind::Calendars, vdir::LOCAL, "Theirs", None, &["VEVENT"]).unwrap();
+    let mut state = vdir::State::load(&theirs.state_path());
+    state.owned = Some(false);
+    state.save(&theirs.state_path()).unwrap();
+    assert!(theirs.shared_by().is_some());
+    let dinner = theirs.dir.join("dinner.ics");
+    std::fs::write(&dinner, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:shared-dinner\r\nDTSTAMP:20991001T000000Z\r\nDTSTART:20991125T190000Z\r\nDTEND:20991125T210000Z\r\nSUMMARY:Dinner\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n").unwrap();
+    let made = call(&mut server, "add_event", json!({ "title": "Bike", "start": "2099-11-25T18:40", "end": "2099-11-25T19:00", "anchor": "sioul:event/shared-dinner", "way": "bike" }));
+    assert_eq!(made["isError"], false, "{made}");
+    let calendar = made["structuredContent"]["calendar"].as_str().unwrap();
+    assert_ne!(calendar, format!("{}/{}", theirs.account, theirs.id), "never into the shared agenda: {made}");
+    assert_eq!(std::fs::read_dir(&theirs.dir).unwrap().filter_map(Result::ok).filter(|f| f.path().extension().is_some_and(|x| x == "ics")).count(), 1, "the shared agenda holds the dinner alone");
+    let _ = std::fs::remove_dir_all(&theirs.dir);
+}
+
 /// Part E4: a leg added beside an appointment (never as a step's time yet),
 /// listed by get_event; moved with it by update_event (or kept where it is,
 /// asked), deleted with it by delete_event, each under the window's one Undo;
@@ -5175,26 +5198,7 @@ fn legs_move_and_go_with_their_appointment() {
     let uri = added["structuredContent"]["uri"].as_str().unwrap().to_string();
     let doctor = PathBuf::from(added["structuredContent"]["file"].as_str().unwrap());
     let refused = call(&mut server, "add_event", json!({ "title": "Bus 24", "start": "2099-11-24T13:10", "end": "2099-11-24T13:35", "anchor": uri, "step": "some-step" }));
-    assert_eq!(refused["isError"], true, "a step's time waits: {refused}");
-    // Every device keeping such a leg (as the window found it, part 7): the leg is the step's
-    // time, the step pinned to it, in one change.
-    let prep = call(&mut server, "add_task", json!({ "title": "Going to the doctor" }));
-    let prep_uid = prep["structuredContent"]["uid"].as_str().unwrap().to_string();
-    assert_eq!(call(&mut server, "attach_to_event", json!({ "task": prep_uid, "event": uri }))["isError"], false);
-    let steps = call(&mut server, "add_steps", json!({ "task": prep_uid, "steps": ["Take the walk"] }));
-    let step_uid = steps["structuredContent"]["steps"][0]["uid"].as_str().map(String::from).unwrap_or_else(|| panic!("{steps}"));
-    // Not every device keeps such a leg: refused for that alone, nothing written.
-    let waits = call(&mut server, "add_event", json!({ "title": "Walk to the stop", "start": "2099-11-24T13:00", "end": "2099-11-24T13:08", "anchor": uri, "step": step_uid }));
-    assert!(waits["isError"] == true && text(&waits).contains("waits"), "{waits}");
-    sioul_core::anchors::say_steps_offered(true);
-    let walk = call(&mut server, "add_event", json!({ "title": "Walk to the stop", "start": "2099-11-24T13:00", "end": "2099-11-24T13:08", "anchor": uri, "step": step_uid }));
-    sioul_core::anchors::say_steps_offered(false);
-    assert_eq!(walk["isError"], false, "{walk}");
-    let walk_file = event_file_of(walk["structuredContent"]["uid"].as_str().unwrap());
-    assert!(std::fs::read_to_string(&walk_file).unwrap().contains(&format!("X-SIOUL-TASK:{step_uid}")), "the step's time");
-    let step_task = tasks::all(&jiff::tz::TimeZone::system()).into_iter().find(|t| t.uid == step_uid).unwrap();
-    assert!(step_task.links.iter().any(sioul_core::blocks::is_block_link), "the step pinned to it");
-    let _ = std::fs::remove_file(&walk_file);
+    assert!(refused["isError"] == true && text(&refused).contains("never a step's time"), "a journey is an event of its own (review 21, R21-13.2): {refused}");
     let leg = call(&mut server, "add_event", json!({ "title": "Bus 24", "start": "2099-11-24T13:10", "end": "2099-11-24T13:35", "anchor": uri, "timetable": true, "way": "bus" }));
     assert_eq!(leg["isError"], false, "{leg}");
     let bus = event_file_of(leg["structuredContent"]["uid"].as_str().unwrap());
@@ -5211,7 +5215,7 @@ fn legs_move_and_go_with_their_appointment() {
     let rocket = call(&mut server, "update_event", json!({ "event": leg_uri, "fields": { "way": "rocket" } }));
     assert!(rocket["isError"] == true && text(&rocket).contains("“way” is walk"), "{rocket}");
     let not_a_journey = call(&mut server, "update_event", json!({ "event": uri, "fields": { "way": "car" } }));
-    assert!(not_a_journey["isError"] == true && text(&not_a_journey).contains("journey's"), "{not_a_journey}");
+    assert!(not_a_journey["isError"] == true && text(&not_a_journey).contains("on a journey alone"), "{not_a_journey}");
     let back = call(&mut server, "update_event", json!({ "event": leg_uri, "fields": { "way": "bus" } }));
     assert_eq!(back["isError"], false, "{back}");
     let (doctor_before, bus_before) = (std::fs::read_to_string(&doctor).unwrap(), std::fs::read_to_string(&bus).unwrap());

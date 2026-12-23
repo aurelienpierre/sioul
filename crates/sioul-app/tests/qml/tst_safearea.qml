@@ -56,9 +56,6 @@ Item {
         function reminderChoices(current) {
             return "[]"
         }
-        function legSteps(key) {
-            return "{}"
-        }
         function calendarFileKnown(calendar) {
             return "[]"
         }

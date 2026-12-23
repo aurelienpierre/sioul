@@ -450,27 +450,6 @@ pub fn new_leg(edit: &agenda::EventEdit, appointment: &Followed, projects: &[Str
     agenda::add_lines(&text, &added).ok_or_else(|| "leg-times".to_string())
 }
 
-/// A new leg made a step's time (composed tasks §4.2, the unified agenda's
-/// part 7): the leg the step's time block (`blocks::TASK` and its
-/// `block-of` link), the step pinned to it (`blocks::task_pinned`, its other
-/// blocks' links out): the leg and the step's text, for one change. Owned by
-/// its step, the leg is never moved by the plan nor taken out when the step
-/// is done (`blocks::upkeep` leaves a leg alone). Only once every device
-/// keeps such a leg (`steps_offered`). Refused for a step done or read only.
-pub fn leg_for_step(leg: &str, step: &crate::tasks::Task, step_text: &str, now: &Zoned) -> Result<(String, String), String> {
-    if !step.status.is_open() {
-        return Err("leg-step-done".into());
-    }
-    if step.read_only {
-        return Err("leg-step-read-only".into());
-    }
-    let uid = agenda::event_ref(leg, "", now.time_zone()).map(|r| r.uid).ok_or("leg-times")?;
-    let block_of = crate::tasks::link_line(&crate::tasks::Link { uri: format!("uid:{}", step.uid), label: String::new(), rel: crate::blocks::BLOCK_OF.to_string() });
-    let leg = agenda::add_lines(leg, &[format!("{}:{}", crate::blocks::TASK, step.uid), block_of]).ok_or("leg-times")?;
-    let pinned = crate::blocks::task_pinned(step_text, Some(&uid), now)?;
-    Ok((leg, pinned))
-}
-
 /// Whether a leg may be a step's time here, as the window last found it
 /// (the sharing's devices: `sioul_sync::share::legs_as_steps`), written for
 /// `sioul mcp` too: no word written, not yet (an older Sioul on another
@@ -641,6 +620,26 @@ pub fn journey_targets<'a>(of: &EventRef, events: &'a [EventRef], zone: &TimeZon
     near.sort_by_key(|e| (distance(e), e.start));
     rest.sort_by_key(|e| e.start);
     near.into_iter().chain(rest).collect()
+}
+
+/// The calendar a journey of the appointment in `appointment` (its file's
+/// calendar) goes into, for the window and MCP alike (journeys J1; review
+/// 21, R21-8): that one when it can be written, takes events, is no Google
+/// calendar (`google`) and is nobody else's shared with the person (the
+/// person's drive to a dinner in a shared agenda would show in the other
+/// person's day as theirs); else the calendar for new events (`default`) on
+/// the same terms; else the first of `all` that is. None when none is.
+pub fn leg_calendar(appointment: &crate::vdir::Collection, default: Option<crate::vdir::Collection>, all: &[crate::vdir::Collection], google: &dyn Fn(&crate::vdir::Collection) -> bool) -> Option<crate::vdir::Collection> {
+    let fits = |c: &crate::vdir::Collection| leg_stays_in(c.read_only, c.takes("VEVENT"), google(c), c.shared_by().is_some());
+    if fits(appointment) {
+        return Some(appointment.clone());
+    }
+    default.filter(|c| fits(c)).or_else(|| all.iter().find(|c| fits(c)).cloned())
+}
+
+/// Whether a journey may go into a calendar (`leg_calendar`).
+pub fn leg_stays_in(read_only: bool, takes_events: bool, google: bool, shared_with_me: bool) -> bool {
+    !read_only && takes_events && !google && !shared_with_me
 }
 
 /// The legs of the appointment `uid` among `events`.

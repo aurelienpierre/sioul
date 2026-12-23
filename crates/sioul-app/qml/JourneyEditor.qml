@@ -5,8 +5,8 @@
 // « Trajet » opens this in place, under the card's « + » (a sheet's width on a
 // phone): « Y aller » or « En revenir »; lengths to press, which set « Départ »
 // and « Arrivée » from the event's start (or its end); the two hours to type
-// for a bus or a train; « Aller et retour », on for walk, bike and car unless
-// changed. The journey is made as soon as its way is chosen (no « Enregistrer »),
+// for a bus or a train; « Aller et retour », half-ticked (on for walk, bike and
+// car) until the person ticks or unticks it, for any way. The journey is made as soon as its way is chosen (no « Enregistrer »),
 // as an event of its own tied to this one, said with Undo (`save_journey`).
 // No letter key: Tab and the arrows walk it.
 
@@ -43,6 +43,7 @@ Popup {
         editor.end = end
         editor.side = "before"
         editor.both = null
+        bothBox.checkState = Qt.PartiallyChecked
         editor.problem = ""
         editor.setLength(20)
         editor.parent = pill
@@ -69,15 +70,27 @@ Popup {
         arrive.text = editor.wall(from + minutes * 60).slice(11)
     }
 
-    // The way chosen: the journey made at once, with what the editor shows.
+    // The day after `day` ("2026-12-24" → "2026-12-25").
+    function nextDay(day) {
+        const at = new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)) + 1)
+        return at.getFullYear() + "-" + editor.two(at.getMonth() + 1) + "-" + editor.two(at.getDate())
+    }
+
+    // The way chosen: the journey made at once, with what the editor shows. Its departure's day
+    // is the day of the length's departure (the evening before for an appointment at 00:10);
+    // an arrival earlier than the departure is the next day (review 21, R21-12).
     function choose(way) {
-        const day = editor.wall(editor.side === "before" ? editor.start : editor.end).slice(0, 10)
+        const from = editor.side === "before" ? editor.start - editor.minutes * 60 : editor.end
+        const day = editor.wall(from).slice(0, 10)
+        const leaves = leave.text.trim()
+        const arrives = arrive.text.trim()
+        const arrival = arrives < leaves ? editor.nextDay(day) : day
         const wanted = ["walk", "bike", "car"].indexOf(way) >= 0
         const both = editor.both === null ? wanted : editor.both === true
         // The return as long as the way there, from the event's end (or, after, before its start).
         const length = editor.minutes * 60
         const back = editor.side === "before" ? [editor.end, editor.end + length] : [editor.start - length, editor.start]
-        const asked = { side: editor.side, way: way, start: day + "T" + leave.text.trim(), end: day + "T" + arrive.text.trim(), both: both, return_start: editor.wall(back[0]), return_end: editor.wall(back[1]) }
+        const asked = { side: editor.side, way: way, start: day + "T" + leaves, end: arrival + "T" + arrives, both: both, return_start: editor.wall(back[0]), return_end: editor.wall(back[1]) }
         const said = editor.sioul.saveJourney(editor.key, JSON.stringify(asked))
         if (said !== "") {
             editor.problem = said
@@ -134,7 +147,7 @@ Popup {
                     objectName: "journeyLength" + modelData
                     checkable: true
                     checked: editor.minutes === modelData
-                    text: modelData < 60 ? editor.sioul.textWith("task-minutes-short", "minutes", String(modelData)) : editor.sioul.textWith("task-dry-after-hours", "hours", "1")
+                    text: modelData < 60 ? editor.sioul.textWith("task-minutes-short", "minutes", String(modelData)) : editor.sioul.text("journey-length-hour")
                     onClicked: editor.setLength(modelData)
                 }
             }
@@ -166,11 +179,18 @@ Popup {
                 Accessible.name: editor.sioul.text("journey-arrive")
             }
         }
+        // Half-ticked until the person says: then the way decides (on for walk, bike and car);
+        // ticked, the return is made for any way, a bus or a train too (review 21, R21-12).
         CheckBox {
+            id: bothBox
+
             objectName: "journeyBoth"
-            checked: editor.both === null ? true : editor.both
+            checkState: Qt.PartiallyChecked
+            nextCheckState: function () {
+                return editor.both === true ? Qt.Unchecked : Qt.Checked
+            }
             text: editor.sioul.text("journey-both")
-            onClicked: editor.both = checked
+            onClicked: editor.both = bothBox.checkState === Qt.Checked
         }
         // The ways: choosing one makes the journey.
         Flow {

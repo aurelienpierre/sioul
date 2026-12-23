@@ -75,40 +75,10 @@ SafeDialog {
     // 2026): its UID, and the file of the time block it was opened from.
     property string taskUid: ""
     property string taskBlock: ""
-    // A leg of the appointment in `legOf` (part E5: "Add a ride or a walk…"),
-    // `legTitle` from `legAt` to `legUntil` (Unix seconds), from a timetable or
-    // not. Its side is its times': after the appointment once it starts from its
-    // end, else before (review of ab7daa4, later 7); `legLine` says it ("Before
-    // Doctor (14:00)").
-    property string legOf: ""
-    property string legTitle: ""
-    property real legAt: 0
-    property real legUntil: 0
-    property bool legTimetable: false
-    // The steps the leg may be the time of (part 7): {offered, steps: [{uid, title}], why}; the one chosen, "" for none.
-    property var legSteps: ({ offered: false, steps: [], why: "" })
-    property string legStep: ""
-    readonly property string legSide: dialog.legOf !== "" && dialog.legStart() >= dialog.legUntil ? "after" : "before"
-    readonly property string legLine: dialog.legOf === "" ? "" : dialog.sioul.textArgs(dialog.legSide === "after" ? "leg-after" : "leg-before", JSON.stringify({ appointment: dialog.legTitle, time: dialog.clockOf(dialog.legSide === "after" ? dialog.legUntil : dialog.legAt) }))
-
     // An instant (ms) as a date whose own clock reads the time zone Sioul shows
     // (`zone::current`, Settings ▸ Hours ▸ Time zone; `zoneOffset`, JavaScript's own offset back).
     function wall(ms) {
         return new Date(ms + (typeof dialog.sioul.zoneOffset === "function" ? dialog.sioul.zoneOffset(ms / 1000) + new Date(ms).getTimezoneOffset() * 60000 : 0))
-    }
-
-    // The start typed, in Unix seconds, on the form's clock: the time zone Sioul shows,
-    // or the one a leg's form is on (review of 4e065b1, L1); NaN while it does not read.
-    function legStart() {
-        if (dialog.clock !== "" && typeof dialog.sioul.wallInstant === "function")
-            return dialog.sioul.wallInstant(startDay.date + "T" + startTime.text, dialog.clock)
-        const typed = new Date(startDay.date + "T" + startTime.text).getTime()
-        return (typed - (dialog.wall(typed).getTime() - typed)) / 1000
-    }
-
-    function clockOf(seconds) {
-        const d = dialog.wall(seconds * 1000)
-        return dialog.pad(d.getHours()) + ":" + dialog.pad(d.getMinutes())
     }
 
     // How long the event lasts, in minutes as the form's clock reads them: what a moved
@@ -213,7 +183,7 @@ SafeDialog {
     property string countSaid: ""
     // Not offered on a meeting with others, a meeting you organize or one given guests:
     // each date left out would be sent to every guest.
-    readonly property bool pausable: dialog.legOf === "" && repeat.currentIndex > 0 && !dialog.withOthers && !dialog.organized && dialog.guests.length === 0 && dialog.pauseChoices.length > 0
+    readonly property bool pausable: repeat.currentIndex > 0 && !dialog.withOthers && !dialog.organized && dialog.guests.length === 0 && dialog.pauseChoices.length > 0
     readonly property var marginMinutes: [0, 5, 10, 15, 20, 30, 45, 60, 90, 120]
     // The choices, with the event's own when another program wrote one not
     // among them: what it keeps always shows, never as "unsaid" (22 October 2026).
@@ -375,13 +345,6 @@ SafeDialog {
     // Opens on an event, or on a new one on `day` ("2026-10-05"), at `hour` or the next full hour.
     function edit(key, day, hour) {
         dialog.key = key
-        dialog.legOf = ""
-        dialog.legTitle = ""
-        dialog.legAt = 0
-        dialog.legUntil = 0
-        dialog.legTimetable = false
-        dialog.legSteps = ({ offered: false, steps: [], why: "" })
-        dialog.legStep = ""
         dialog.taskUid = ""
         dialog.taskBlock = ""
         dialog.losses = ""
@@ -563,41 +526,6 @@ SafeDialog {
         dialog.moreShown = made.notes !== "" || made.repeat !== "" || dialog.around.before > 0 || dialog.around.after > 0
     }
 
-    // A leg of the appointment in `key` (part E5), `title` from `at` to `until`
-    // (Unix seconds), its own times given ("YYYY-MM-DD", "HH:MM"). Saved, it
-    // moves with it. No repeat, no calendar to choose: the appointment's.
-    function makeLeg(key, title, at, until, day, from, to) {
-        dialog.edit("", day)
-        dialog.legOf = key
-        dialog.legSteps = JSON.parse(dialog.sioul.legSteps(key) || "{}")
-        dialog.legTitle = title
-        dialog.legAt = at
-        dialog.legUntil = until
-        startDay.date = day
-        endDay.date = day
-        startTime.text = from
-        endTime.text = to
-        dialog.measureLength()
-    }
-
-    // The leg put on one side of its appointment, its length kept: ending five minutes
-    // before the appointment starts ("before", to get there), or starting five minutes
-    // after it ends ("after", to come back), as "Add a ride or a walk…" first places it.
-    // Its side stays its times' (`legSide`): this only moves them there.
-    function placeLeg(side) {
-        const minutes = dialog.keptLength > 0 ? dialog.keptLength : 25
-        const begin = side === "after" ? dialog.legUntil + 5 * 60 : dialog.legAt - 5 * 60 - minutes * 60
-        const from = dialog.wall(begin * 1000)
-        const to = dialog.wall((begin + minutes * 60) * 1000)
-        const day = d => d.getFullYear() + "-" + dialog.pad(d.getMonth() + 1) + "-" + dialog.pad(d.getDate())
-        const clock = d => dialog.pad(d.getHours()) + ":" + dialog.pad(d.getMinutes())
-        startDay.date = day(from)
-        startTime.text = clock(from)
-        endDay.date = day(to)
-        endTime.text = clock(to)
-        dialog.measureLength()
-    }
-
     // For the window's pictures: the repeat's end and its pauses in view.
     function showRepeat() {
         Qt.callLater(() => {
@@ -631,7 +559,7 @@ SafeDialog {
         const offered = dialog.calendars.length > 0 ? dialog.calendars[Math.max(0, calendar.currentIndex)].id : ""
         const where = dialog.key !== "" && dialog.calendars.findIndex(c => c.id === dialog.currentCalendar) < 0 ? dialog.currentCalendar : offered
         // Guests invited, taken off, or told of a change: said first, saved on Save.
-        if (dialog.legOf === "" && dialog.taskUid === "" && !dialog.inviteConfirmed && typeof dialog.sioul.inviteSaid === "function") {
+        if (dialog.taskUid === "" && !dialog.inviteConfirmed && typeof dialog.sioul.inviteSaid === "function") {
             const said = JSON.parse(dialog.sioul.inviteSaid(dialog.key, JSON.stringify(dialog.form()), where) || "{}")
             if (said.ask) {
                 inviteAsk.ask(dialog.sioul.text("invite-guests"), said.ask, dialog.sioul.text("invite-save"))
@@ -639,7 +567,7 @@ SafeDialog {
             }
         }
         dialog.inviteConfirmed = false
-        const problem = dialog.legOf !== "" ? dialog.sioul.saveLeg(dialog.legOf, JSON.stringify(dialog.form()), dialog.legSide, dialog.legTimetable, dialog.legStep) : dialog.taskUid !== "" ? dialog.sioul.taskToEvent(dialog.taskUid, dialog.taskBlock, JSON.stringify(dialog.form()), offered) : dialog.sioul.saveEvent(dialog.key, JSON.stringify(dialog.form()), where)
+        const problem = dialog.taskUid !== "" ? dialog.sioul.taskToEvent(dialog.taskUid, dialog.taskBlock, JSON.stringify(dialog.form()), offered) : dialog.sioul.saveEvent(dialog.key, JSON.stringify(dialog.form()), where)
         if (problem) {
             dialog.problem = problem
             return
@@ -694,7 +622,7 @@ SafeDialog {
     // Taller than the window, every detail unfolded: the form scrolls, its buttons stay.
     height: Math.min(implicitHeight, dialog.roomHeight - 32)
     // A meeting with others: your own time around it alone, kept in your own file (decision 18).
-    title: dialog.legOf !== "" ? dialog.sioul.text("appointment-add-leg") : dialog.taskUid !== "" ? dialog.sioul.text("agenda-make-appointment") : dialog.key && dialog.withOthers ? dialog.sioul.text("event-own-time") : dialog.key ? dialog.sioul.text("ui-edit-event") : dialog.sioul.text("ui-new-event")
+    title: dialog.taskUid !== "" ? dialog.sioul.text("agenda-make-appointment") : dialog.key && dialog.withOthers ? dialog.sioul.text("event-own-time") : dialog.key ? dialog.sioul.text("ui-edit-event") : dialog.sioul.text("ui-new-event")
 
     // For the window's tests: the question asked before saving.
     readonly property alias inviteQuestion: inviteAsk
@@ -754,71 +682,6 @@ SafeDialog {
                 wrapMode: Text.Wrap
                 color: dialog.theme.muted
             }
-            // A leg: which appointment, which side of it, and whether its time is a timetable's.
-            ColumnLayout {
-                objectName: "eventLeg"
-                visible: dialog.legOf !== ""
-                Layout.fillWidth: true
-                spacing: 4
-
-                // Which way: to get there, or to come back. A press moves the leg to that side of
-                // its appointment; the one that shows as chosen is the side its times say now.
-                RowLayout {
-                    spacing: 6
-
-                    Repeater {
-                        model: ["before", "after"]
-
-                        delegate: Button {
-                            required property string modelData
-
-                            objectName: "legSide-" + modelData
-                            highlighted: dialog.legSide === modelData
-                            text: dialog.sioul.text(modelData === "after" ? "leg-side-after" : "leg-side-before")
-                            Accessible.checkable: true
-                            Accessible.checked: dialog.legSide === modelData
-                            onClicked: dialog.placeLeg(modelData)
-                        }
-                    }
-                }
-                Label {
-                    Layout.fillWidth: true
-                    text: dialog.legLine
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    color: dialog.theme.muted
-                }
-                CheckBox {
-                    objectName: "legTimetable"
-                    text: dialog.sioul.text("leg-timetable")
-                    checked: dialog.legTimetable
-                    onToggled: dialog.legTimetable = checked
-                }
-                // Its step (part 7): the leg is that step's time, once every device keeps such a leg.
-                Label {
-                    visible: dialog.legSteps.offered === true
-                    text: dialog.sioul.text("leg-step")
-                    textFormat: Text.PlainText
-                    color: dialog.theme.muted
-                }
-                PlainComboBox {
-                    objectName: "legStep"
-                    visible: dialog.legSteps.offered === true
-                    Layout.fillWidth: true
-                    model: [dialog.sioul.text("leg-step-none")].concat((dialog.legSteps.steps || []).map(s => dialog.theme.plain(s.title)))
-                    currentIndex: Math.max(0, (dialog.legSteps.steps || []).findIndex(s => s.uid === dialog.legStep) + 1)
-                    onActivated: index => dialog.legStep = index > 0 ? dialog.legSteps.steps[index - 1].uid : ""
-                }
-                Label {
-                    objectName: "legStepWhy"
-                    visible: !!dialog.legSteps.why
-                    Layout.fillWidth: true
-                    text: dialog.legSteps.why || ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    color: dialog.theme.muted
-                }
-            }
             Label {
                 objectName: "event-losses"
                 visible: dialog.losses !== ""
@@ -854,7 +717,6 @@ SafeDialog {
                 id: busySwitch
 
                 objectName: "eventBusy"
-                visible: dialog.legOf === ""
                 enabled: !dialog.withOthers
                 text: dialog.sioul.text("busy")
                 checked: dialog.busy
@@ -878,7 +740,6 @@ SafeDialog {
                 id: forYouMark
 
                 objectName: "eventForYouMark"
-                visible: dialog.legOf === ""
                 text: dialog.sioul.text("event-for-you")
                 checked: dialog.forYou
                 onToggled: dialog.forYou = forYouMark.checked
@@ -955,7 +816,7 @@ SafeDialog {
             // or another zone found by its name; on another, its times here beside.
             RowLayout {
                 objectName: "eventClockRow"
-                visible: !allDay.checked && dialog.legOf === ""
+                visible: !allDay.checked
                 enabled: !dialog.withOthers
                 Layout.fillWidth: true
                 spacing: 8
@@ -982,7 +843,7 @@ SafeDialog {
             }
             ZonePicker {
                 objectName: "eventZone"
-                visible: dialog.clockOther && !allDay.checked && dialog.legOf === ""
+                visible: dialog.clockOther && !allDay.checked
                 enabled: !dialog.withOthers
                 Layout.fillWidth: true
                 sioul: dialog.sioul
@@ -1157,8 +1018,8 @@ SafeDialog {
                 id: invite
 
                 objectName: "eventInvite"
-                // Not a meeting someone else organizes, a leg or a task being made an appointment.
-                readonly property bool shown: !dialog.withOthers && dialog.legOf === "" && dialog.taskUid === ""
+                // Not a meeting someone else organizes, nor a task being made an appointment.
+                readonly property bool shown: !dialog.withOthers && dialog.taskUid === ""
                 visible: invite.shown
                 Layout.fillWidth: true
                 placeholderText: dialog.sioul.text("invite-field")
@@ -1219,8 +1080,6 @@ SafeDialog {
             // details": folded there, it was never found (22 October 2026).
             GridLayout {
                 objectName: "event-calendar-row"
-                // A leg goes with its appointment, said once saved.
-                visible: dialog.legOf === ""
                 Layout.fillWidth: true
                 columns: 2
                 columnSpacing: 8
@@ -1352,7 +1211,6 @@ SafeDialog {
                     }
                 }
                 Label {
-                    visible: dialog.legOf === ""
                     text: dialog.sioul.text("event-repeat")
                     color: dialog.theme.muted
                 }
@@ -1360,21 +1218,19 @@ SafeDialog {
                     id: repeat
 
                     objectName: "eventRepeat"
-                    // A leg happens once: one that repeated would count other days as before it.
-                    visible: dialog.legOf === ""
                     enabled: !dialog.withOthers
                     Layout.fillWidth: true
                     model: dialog.repeats.map(r => dialog.sioul.text("repeat-" + (r || "none")))
                 }
                 // Every how many of them, from its first day: every other day is 2.
                 Label {
-                    visible: dialog.legOf === "" && repeat.currentIndex > 0
+                    visible: repeat.currentIndex > 0
                     text: dialog.sioul.textArgs("event-repeat-every", JSON.stringify({ unit: dialog.repeats[repeat.currentIndex] }))
                     textFormat: Text.PlainText
                     color: dialog.theme.muted
                 }
                 RowLayout {
-                    visible: dialog.legOf === "" && repeat.currentIndex > 0
+                    visible: repeat.currentIndex > 0
                     spacing: 6
 
                     SpinBox {
@@ -1395,12 +1251,12 @@ SafeDialog {
                 }
                 // How it ends: never, on a day, after a number of times (the rule's UNTIL, COUNT).
                 Label {
-                    visible: dialog.legOf === "" && repeat.currentIndex > 0
+                    visible: repeat.currentIndex > 0
                     text: dialog.sioul.text("event-repeat-ends")
                     color: dialog.theme.muted
                 }
                 Flow {
-                    visible: dialog.legOf === "" && repeat.currentIndex > 0
+                    visible: repeat.currentIndex > 0
                     Layout.fillWidth: true
                     // Its choices one under the other on a phone: never wider than the form.
                     Layout.preferredWidth: 0

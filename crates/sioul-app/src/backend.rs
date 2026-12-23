@@ -2008,20 +2008,10 @@ pub mod qobject {
         #[qinvokable]
         fn bring_back(self: Pin<&mut Sioul>, uid: &QString) -> QString;
 
-        /// A leg added beside the appointment in `key` (part E5): the event
-        /// form, "before" or "after", from a timetable or not; the time of
-        /// the step `step` (its UID, part 7), or of none (""). What went wrong, else "".
-        #[qinvokable]
-        fn save_leg(self: Pin<&mut Sioul>, key: &QString, edit: &QString, side: &QString, timetable: bool, step: &QString) -> QString;
-
         /// Journeys made from the event's card (journeys J2, « + » ▸ « Trajet »): JSON
         /// {side, way, start, end, both, return_start, return_end}; what went wrong, else "".
         #[qinvokable]
         fn save_journey(self: Pin<&mut Sioul>, key: &QString, journey: &QString) -> QString;
-
-        /// The steps a new leg of the appointment in `key` may be the time of (part 7), as JSON {offered, steps, why}.
-        #[qinvokable]
-        fn leg_steps(self: &Sioul, key: &QString) -> QString;
 
         /// The leg in `key` untied from its appointment (part E5). What went wrong, else "".
         #[qinvokable]
@@ -10576,16 +10566,8 @@ impl qobject::Sioul {
         QString::from(&work::set_step_after(&self.qt_thread(), &self.shared(), &uid.to_string(), after))
     }
 
-    fn save_leg(self: Pin<&mut Self>, key: &QString, edit: &QString, side: &QString, timetable: bool, step: &QString) -> QString {
-        QString::from(&pim::save_leg(&self.qt_thread(), &self.shared(), &key.to_string(), &edit.to_string(), &side.to_string(), timetable, &step.to_string()))
-    }
-
     fn save_journey(self: Pin<&mut Self>, key: &QString, journey: &QString) -> QString {
         QString::from(&pim::save_journey(&self.qt_thread(), &self.shared(), &key.to_string(), &journey.to_string()))
-    }
-
-    fn leg_steps(&self, key: &QString) -> QString {
-        QString::from(&pim::leg_steps(&self.shared(), &key.to_string()))
     }
 
     fn untie_leg(self: Pin<&mut Self>, key: &QString) -> QString {

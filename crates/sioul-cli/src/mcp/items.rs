@@ -428,7 +428,7 @@ fn update_event_fields(s: &Session, args: &Args, loaded: &Loaded, consent: &Cons
     edit.clock = own_clock;
     // Every field (`fields`), merged over it; `calendar` given as its argument.
     let (more, asked) = match &given {
-        Some(given) => super::fields::event_fields(s, consent, Some(record), given, args, &mut edit)?,
+        Some(given) => super::fields::event_fields(s, consent, Some(record), Some(sioul_core::anchors::parse(&found.text).is_some()), given, args, &mut edit)?,
         None => (serde_json::Map::new(), super::fields::EventAsked::default()),
     };
     let joined = args.joined(more);

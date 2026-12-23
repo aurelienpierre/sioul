@@ -311,16 +311,6 @@ Item {
             mock.calls.push({ what: "saveJourney", key: key, journey: JSON.parse(journey) })
             return ""
         }
-        function saveLeg(key, edit, side, timetable, step) {
-            mock.calls.push({ what: "saveLeg", key: key, edit: JSON.parse(edit), side: side, timetable: timetable, step: step })
-            return ""
-        }
-        // The steps a leg may be the time of (part 7): offered once every device keeps such a leg.
-        property bool stepsOffered: false
-        function legSteps(key) {
-            const steps = [{ uid: "s1", title: "Take the bus" }]
-            return JSON.stringify(mock.stepsOffered ? { offered: true, steps: steps, why: "" } : { offered: false, steps: [], why: "leg-step-not-yet" })
-        }
         function untieLeg(key) {
             mock.calls.push({ what: "untieLeg", key: key })
             return ""
@@ -3333,7 +3323,7 @@ Item {
         // its invitation is in your mail.
         // Part E's legs on an appointment's card: Getting there and Coming back in time
         // order, a doubt said, the steps after it and another task tied to it; "Add a ride
-        // or a walk…" opens the event form as a leg, saved through `saveLeg`; a leg's own
+        // or a walk…" opens the journey's editor in place (`saveJourney`); a leg's own
         // card says what it is to its appointment, and × unties it.
         function test_an_appointment_s_legs() {
             mock.withLegs = true
@@ -3379,6 +3369,26 @@ Item {
             mock.calls = []
             root.find(editor.contentItem, "journeyWay:bus").clicked()
             compare(mock.calls.filter(c => c.what === "saveJourney")[0].journey.both, false)
+            // Review 21, R21-12: « Aller et retour » half-ticked until said; ticked, a bus makes both.
+            add.triggered()
+            wait(20)
+            const box = root.find(editor.contentItem, "journeyBoth")
+            compare(box.checkState, Qt.PartiallyChecked, "the way decides until the person says")
+            mouseClick(box)
+            compare(box.checkState, Qt.Checked)
+            mock.calls = []
+            root.find(editor.contentItem, "journeyWay:bus").clicked()
+            compare(mock.calls.filter(c => c.what === "saveJourney")[0].journey.both, true, "a bus and its return")
+            // A journey across midnight: its arrival the next day.
+            add.triggered()
+            wait(20)
+            root.find(editor.contentItem, "journeyLeave").text = "23:55"
+            root.find(editor.contentItem, "journeyArrive").text = "00:15"
+            mock.calls = []
+            root.find(editor.contentItem, "journeyWay:car").clicked()
+            const night = mock.calls.filter(c => c.what === "saveJourney")[0].journey
+            compare(night.end.slice(11), "00:15")
+            compare(night.end.slice(0, 10), editor.nextDay(night.start.slice(0, 10)), "the next day: " + JSON.stringify(night))
             // The leg's own card.
             host.show({ kind: "leg", srcKey: "/c/bus.ics", srcStart: 3999997800 })
             wait(20)

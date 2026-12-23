@@ -2422,11 +2422,6 @@ pub(crate) fn vault() -> Option<(String, Option<(PathBuf, [u8; 32])>)> {
 }
 
 #[cfg(test)]
-thread_local! {
-    /// The reads of the sharing's devices for the gate (`legs_as_steps`), on this thread.
-    pub(crate) static LEGS_READS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
-}
-
 /// Whether a leg may be a step's time (the unified agenda's part 7), read
 /// from the sharing's folder: every other device that counts says its Sioul
 /// keeps such a leg (`share::legs_as_steps`); no sharing set up, no other
@@ -2435,8 +2430,6 @@ thread_local! {
 /// window's thread: its answer kept for the window and `sioul mcp`
 /// (`anchors::say_steps_offered`), which read it with `legs_offered`.
 pub(crate) fn legs_as_steps() -> bool {
-    #[cfg(test)]
-    LEGS_READS.with(|n| n.set(n.get() + 1));
     let offered = match vault() {
         None => true,
         Some((_, None)) => false,

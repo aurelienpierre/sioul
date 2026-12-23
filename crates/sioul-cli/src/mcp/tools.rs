@@ -1521,7 +1521,6 @@ pub const TOOLS: &[Tool] = &[
                     "side": { "type": "string", "enum": ["before", "after"], "description": "A leg: before the appointment (getting there; the default) or after it (coming back)." },
                     "timetable": { "type": "boolean", "description": "A leg whose time was read from a timetable: once moved with its appointment, said as not checked." },
                     "way": { "type": "string", "enum": ["walk", "bike", "car", "bus", "train", "other"], "description": "A leg's way of travelling (X-SIOUL-WAY), with anchor: its icon and its first title in the window." },
-                    "step": { "type": "string", "description": "The leg as the time of one of the preparation's open steps (its UID or address), once every device runs a Sioul that keeps such a leg; refused until then." },
                     "fields": super::fields::schema("event"),
                     "for_you": { "type": "boolean", "description": "It counts as time for you (a guided meditation, a lesson the person enjoys): an appointment all the same, its reminders and guests as they are; while it lasts, work and admin wait. Only when the person said so." },
                 }),
