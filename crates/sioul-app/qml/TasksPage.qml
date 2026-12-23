@@ -548,7 +548,7 @@ Item {
                     theme: page.theme
                     shown: page.display.areas === null ? ({ work: true, admin: true, household: true, leisure: true }) : ({ work: page.display.areas.indexOf("work") >= 0, admin: page.display.areas.indexOf("admin") >= 0, household: page.display.areas.indexOf("household") >= 0, leisure: page.display.areas.indexOf("leisure") >= 0 })
                     hours: page.display.hours
-                    onTicked: areas => page.choose({ areas: areas === "work+admin+leisure" ? null : areas.split("+").filter(a => a !== "") })
+                    onTicked: areas => page.choose({ areas: areas === "work+admin+household+leisure" ? null : areas.split("+").filter(a => a !== "") })
                     onHoursTicked: on => page.choose({ hours: on })
                 }
                 // Those tasks have, and « Sans catégorie »; one kept shows even when no task has it.

@@ -323,6 +323,13 @@ mod tests {
         assert_eq!(filter.shown(said, 1_799_990_001), Area::WORK, "« Ménage » unticked: held so");
         filter.hold(Area::ALL, Area::ALL);
         assert_eq!(filter, AreaFilter::default(), "the four on a full list: every area");
+        // Review 23 R23-9: « Tout afficher » ticks the four, the usual state; the three leave « Ménage » out.
+        filter.tick(Area::ALL, Area::ALL, None, 1_799_990_000);
+        assert_eq!(filter, AreaFilter::default(), "tick(ALL) under ALL: nothing kept");
+        filter.hold(Area { household: false, ..Area::ALL }, Area::ALL);
+        assert_eq!(filter.ticked.as_deref(), Some("work+admin+leisure"), "the three: « Ménage » kept out");
+        filter.hold(Area::parse("work+admin+household+leisure").unwrap(), Area::ALL);
+        assert_eq!(filter, AreaFilter::default(), "the four's words: every area");
         let en = Translator::new("en");
         assert_eq!(label(&en, Area::ALL), en.text("area-filter-all", None));
         assert_eq!(label(&en, Area { household: false, ..Area::ALL }), "Work · Admin · Leisure");

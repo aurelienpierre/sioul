@@ -1578,7 +1578,7 @@ Item {
                     for (const one of (page.box ? page.box.addresses : []))
                         if (one.on === false)
                             page.sioul.switchMailAddress(one.account, true)
-                    page.sioul.tickMailAreas("work+admin+leisure")
+                    page.sioul.tickMailAreas("work+admin+household+leisure")
                     page.filterAgain()
                 }
                 // Where you are, the folders behind it, while a message leaves them no column.

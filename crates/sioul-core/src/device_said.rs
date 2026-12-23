@@ -603,7 +603,7 @@ mod tests {
         assert!(set_name(&path, " ", "Nobody").is_err());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
         // Every area said is kept as said, not read as unsaid.
-        set_area(&path, PHONE, "work+admin+leisure").unwrap();
+        set_area(&path, PHONE, "work+admin+household+leisure").unwrap();
         assert_eq!(said_area(&Config::load(&path).unwrap(), PHONE), Some(Area::ALL));
         // A long name is cut to a line of a card.
         set_name(&path, PHONE, &"n".repeat(200)).unwrap();

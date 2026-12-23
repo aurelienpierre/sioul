@@ -3796,7 +3796,7 @@ mod tests {
         // "Selon vos heures" ticked in Domaine: the hours' areas, your ticks aside.
         sioul_core::viewdisplay::set_field_in(&path.with_file_name("view-display.toml"), "mail", "areas", "all").unwrap();
         switch_mailbox_address_in(&path, "home", true);
-        tick_mailbox_areas_in(&path, "work+admin+leisure", &at_work, now + 120);
+        tick_mailbox_areas_in(&path, "work+admin+household+leisure", &at_work, now + 120);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "chip = \"all\"\naccount = \"\"\n", "ticked as it shows by itself: nothing kept");
         sioul_core::viewdisplay::set_field_in(&path.with_file_name("view-display.toml"), "mail", "hours", "yes").unwrap();
         assert_eq!(mailbox_filter_in(&path, &at_work, now + 180).0.areas, Area::WORK);

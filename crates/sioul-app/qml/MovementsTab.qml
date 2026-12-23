@@ -233,7 +233,7 @@ Item {
             onShowAll: {
                 head.searchText = ""
                 tab.asked = { text: "", from: "", to: "", account: [], budget: "", way: "", at_least: null, at_most: null, told_by: [] }
-                tab.sioul.tickBudgetAreas("work+admin+leisure")
+                tab.sioul.tickBudgetAreas("work+admin+household+leisure")
                 tab.read(0)
             }
             moreActions: tab.shown.declares.length > 0 ? [declarationAct] : []

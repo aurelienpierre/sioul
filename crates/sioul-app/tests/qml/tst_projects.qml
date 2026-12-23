@@ -267,7 +267,7 @@ Item {
             sort.picked("name")
             compare(listed(page), ["Community garden"])
             compare(mock.displays.projects.sort, "name", "the order kept")
-            mock.ticked = "work+admin+leisure"
+            mock.ticked = "work+admin+household+leisure"
             page.reload()
             compare(listed(page), ["Community garden", "Studio Lumen site", "Tax return"], "by name")
             sort.reversed(true)
@@ -305,7 +305,7 @@ Item {
             verify(filter.shown.own, "your ticks hold")
             // « Tout montrer »: every area again, the list's usual state (a full list never follows the hours).
             named(page, "projectsHead").showAll()
-            compare(mock.ticks[mock.ticks.length - 1], "work+admin+leisure")
+            compare(mock.ticks[mock.ticks.length - 1], "work+admin+household+leisure")
             compare(listed(page), ["Studio Lumen site", "Community garden", "Tax return"], "every area's current projects")
         }
 
@@ -394,7 +394,7 @@ Item {
             // The pictures' way: every area ticked.
             page.project = ""
             page.showAll()
-            compare(mock.ticks[mock.ticks.length - 1], "work+admin+leisure")
+            compare(mock.ticks[mock.ticks.length - 1], "work+admin+household+leisure")
         }
 
         // Temps has the views' one head, on one line on a wide computer: the tabs, the
@@ -456,7 +456,7 @@ Item {
         // Closed and archived projects leave the default view, one choice away each; the
         // search finds every project, whatever its state and the areas ticked.
         function test_closed_and_archived_are_one_choice_away_and_searched() {
-            mock.ticked = "work+admin+leisure"
+            mock.ticked = "work+admin+household+leisure"
             const page = createTemporaryObject(pageComponent, root)
             waitForRendering(page)
             compare(listed(page), ["Studio Lumen site", "Community garden", "Tax return"], "the current ones")
@@ -487,7 +487,7 @@ Item {
         // how many tasks are open; leaving them is the default, completing or moving them a choice.
         function test_the_row_menu_closes_with_each_choice_for_open_tasks() {
             shell.compact = false
-            mock.ticked = "work+admin+leisure"
+            mock.ticked = "work+admin+household+leisure"
             const page = createTemporaryObject(pageComponent, root)
             waitForRendering(page)
             const row = rowOf(page, "Community garden")
@@ -519,7 +519,7 @@ Item {
 
         // On a phone: a long press opens the same menu; Archive… a closed project, then Reopen.
         function test_a_long_press_opens_the_menu_on_a_phone() {
-            mock.ticked = "work+admin+leisure"
+            mock.ticked = "work+admin+household+leisure"
             const page = createTemporaryObject(pageComponent, root)
             waitForRendering(page)
             named(page, "filter:state").parent.picked(["closed"])
@@ -594,7 +594,7 @@ Item {
         // project keeps its outcome and its record alone; a row says it waits or it is time
         // to look at it again.
         function test_where_things_stand_with_little_said() {
-            mock.ticked = "work+admin+leisure"
+            mock.ticked = "work+admin+household+leisure"
             mock.standings = {
                 taxes: { outcome: "", next: null, blocker: { title: "The tax office's answer", detail: "project-look-now", kind: "", uri: "", key: "", date: "", when: 0 }, waiting: true, waiting_for: "The tax office's answer", look_again: "2099-01-05", look_now: true, next_date: null, record: null, others: [] },
                 move: { outcome: "Moved in.", next: null, blocker: null, waiting: false, waiting_for: "", look_again: "", look_now: false, next_date: null, record: null, others: [] }

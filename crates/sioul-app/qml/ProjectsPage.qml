@@ -248,7 +248,7 @@ Item {
     // Every area ticked, whatever the hour (the window's pictures): what the
     // projects' filter keeps until the hours change, as a tick of yours.
     function showAll() {
-        page.sioul.tickProjectAreas("work+admin+leisure")
+        page.sioul.tickProjectAreas("work+admin+household+leisure")
         page.reload()
     }
 
@@ -389,7 +389,7 @@ Item {
                     page.views = ["current"]
                     page.hours = false
                     page.keepDisplay()
-                    page.sioul.tickProjectAreas("work+admin+leisure")
+                    page.sioul.tickProjectAreas("work+admin+household+leisure")
                     page.reload()
                 }
 

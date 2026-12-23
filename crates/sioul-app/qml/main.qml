@@ -2720,7 +2720,7 @@ SioulWindow {
                 () => grabber.saveWindow("mailbox-filter"),
                 // Every area ticked (the resting address's mail too), then the first message of each address chosen.
                 () => mailPage.foldAreas(),
-                () => mailPage.tickAreas("work+admin+leisure"),
+                () => mailPage.tickAreas("work+admin+household+leisure"),
                 () => {},
                 () => {
                     mailPage.chooseAcross()

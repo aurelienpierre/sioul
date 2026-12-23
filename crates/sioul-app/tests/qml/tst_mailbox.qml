@@ -109,7 +109,7 @@ Item {
         const ticked = mock.ticked === null ? "work" : mock.ticked
         const areas = ticked === "" ? [] : ticked.split("+")
         const words = { work: "Work", admin: "Admin", leisure: "Leisure" }
-        return { work: areas.indexOf("work") >= 0, admin: areas.indexOf("admin") >= 0, leisure: areas.indexOf("leisure") >= 0, label: areas.length ? areas.map(a => words[a]).join(" · ") : "Nothing ticked", own: mock.ticked !== null }
+        return { work: areas.indexOf("work") >= 0, admin: areas.indexOf("admin") >= 0, household: areas.indexOf("household") >= 0, leisure: areas.indexOf("leisure") >= 0, label: areas.length ? areas.map(a => words[a]).join(" · ") : "Nothing ticked", own: mock.ticked !== null }
     }
     function addressShown(account) {
         const filter = root.shownFilter()
@@ -512,8 +512,8 @@ Item {
             compare(all(page, i => i.objectName === "mailboxResting" || i.objectName === "mailboxShowResting").length, 0, "no resting line")
             verify(lastAsk().account === undefined && lastAsk().shown_resting === undefined, "the filter is Rust's: never asked")
             // Admin and leisure ticked too: home's mail in, the list asked anew.
-            page.tickAreas("work+admin+leisure")
-            compare(mock.ticked, "work+admin+leisure")
+            page.tickAreas("work+admin+household+leisure")
+            compare(mock.ticked, "work+admin+household+leisure")
             verify(lastAsk().fresh)
             compare(page.listItems.map(r => r.subject), ["On both lists", "Quote for the cooperative", "Sent to Iris", "Dinner on Friday"])
             verify(!areas.isSet, "every area: Domaine at rest, its name")
@@ -585,7 +585,7 @@ Item {
             // « Tout montrer »: every address on, every area ticked.
             find(page, "mailHead").showAll()
             compare(mock.off, [])
-            compare(mock.ticked, "work+admin+leisure")
+            compare(mock.ticked, "work+admin+household+leisure")
             compare(page.listItems.map(r => r.subject), ["On both lists", "Quote for the cooperative", "Sent to Iris", "Dinner on Friday"])
         }
 
@@ -867,7 +867,7 @@ Item {
         // dragged onto a folder, as from a search.
         function test_a_selection_across_addresses_acted_on_and_dragged() {
             const page = made()
-            page.tickAreas("work+admin+leisure")
+            page.tickAreas("work+admin+household+leisure")
             const items = page.listItems
             const workRow = items.findIndex(r => r.subject === "Quote for the cooperative")
             const homeRow = items.findIndex(r => r.subject === "Dinner on Friday")
@@ -939,7 +939,7 @@ Item {
             compare(mock.acted[mock.acted.length - 1], { keys: [both], action: "trash" })
             tryVerify(() => page.listItems.every(r => r.subject !== "On both lists"))
             // One copy: acted on once, by its key.
-            page.tickAreas("work+admin+leisure")
+            page.tickAreas("work+admin+household+leisure")
             openMenu(page, "Dinner on Friday")
             tryVerify(() => menuItem(page, "ui-trash") !== null)
             const before = mock.acted.length
@@ -1043,7 +1043,7 @@ Item {
         // The quick search, typed, asks Rust across every address after a pause.
         function test_the_quick_search_asks_across_addresses() {
             const page = made()
-            page.tickAreas("work+admin+leisure")
+            page.tickAreas("work+admin+household+leisure")
             const field = all(find(page, "mailHead"), i => i.objectName === "viewSearch" && i.visible)[0]
             verify(field, "the search field in sight")
             field.text = "dinner"
@@ -1480,7 +1480,7 @@ Item {
             mock.fr = words
             mock.topicsText = JSON.stringify([{ id: "bills", name: "Factures" }, { id: "school", name: "École" }])
             // At rest: every domain ticked, every address on, « Tout montrer » not offered.
-            mock.ticked = "work+admin+leisure"
+            mock.ticked = "work+admin+household+leisure"
             try {
                 const page = made()
                 // 1600 less the rail's 216 points.

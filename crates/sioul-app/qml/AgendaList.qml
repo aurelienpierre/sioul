@@ -361,7 +361,7 @@ Item {
                 // The hours shape « Ce qui vient » alone: a full list never follows them.
                 extras: []
                 extraShown: ""
-                onTicked: areas => list.choose({ areas: areas === "work+admin+leisure" ? null : areas.split("+").filter(a => a !== "") })
+                onTicked: areas => list.choose({ areas: areas === "work+admin+household+leisure" ? null : areas.split("+").filter(a => a !== "") })
             }
             // The events' categories and « Sans catégorie »; one kept shows even when no event has it.
             FilterDrop {

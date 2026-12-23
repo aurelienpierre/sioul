@@ -266,6 +266,17 @@ Item {
             save("tasks-routines")
         }
 
+        // Review 23 R23-9: « Ménage » unticked holds (three domains kept), the four ticked are the
+        // usual state (nothing kept).
+        function test_household_unticked_holds() {
+            const page = open("list")
+            const drop = root.all(page, i => i.objectName === "taskAreas")[0]
+            drop.ticked("work+admin+leisure")
+            compare(last("display").display.areas, ["work", "admin", "leisure"], "« Ménage » left out, kept so")
+            drop.ticked("work+admin+household+leisure")
+            compare(last("display").display.areas, null, "every domain: the usual state")
+        }
+
         // One line of tools, in the paradigm's order, the list at 148 points under the page's top.
         function test_the_list_s_line() {
             const page = open("list")

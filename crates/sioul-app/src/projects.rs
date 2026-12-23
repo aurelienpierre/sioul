@@ -1092,7 +1092,7 @@ mod tests {
         assert!(std::fs::read_to_string(&path).unwrap().contains("ticked = \"work\""));
         assert_eq!(filter_in(&path, &mode(Time::Sleep), now + 7 * 86_400).0, Area::WORK, "never brought back by the hours");
         // Every area ticked again: the usual state, nothing kept.
-        tick_areas_in(&path, "work+admin+leisure", &mode(Time::Work), now);
+        tick_areas_in(&path, "work+admin+household+leisure", &mode(Time::Work), now);
         assert!(!std::fs::read_to_string(&path).unwrap().contains("ticked"));
         // "Selon vos heures" ticked in Domaine: the hours' areas.
         sioul_core::viewdisplay::set_field_in(&path.with_file_name("view-display.toml"), "projects", "hours", "yes").unwrap();

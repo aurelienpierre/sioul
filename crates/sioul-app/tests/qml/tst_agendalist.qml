@@ -282,7 +282,7 @@ Item {
             named(list.head, "agendaListAreas").ticked("work")
             compare(last("display").display.areas, ["work"])
             tryVerify(() => JSON.stringify(uids(list)) === JSON.stringify(["chantier", "point"]), 2000, uids(list).join(","))
-            named(list.head, "agendaListAreas").ticked("work+admin+leisure")
+            named(list.head, "agendaListAreas").ticked("work+admin+household+leisure")
             compare(last("display").display.areas, null, "every domain: none kept")
             named(list.head, "agendaListProject").picked(["atelier"])
             tryVerify(() => JSON.stringify(uids(list)) === JSON.stringify(["chantier", "point"]), 2000, uids(list).join(","))
