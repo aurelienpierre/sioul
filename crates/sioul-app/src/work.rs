@@ -6656,7 +6656,8 @@ mod tests {
         let read = || -> Vec<Task> { files.iter().map(|(uid, _)| { let key = calendar.dir.join(format!("{uid}.ics")); Task { key: key.to_string_lossy().into_owned(), ..tasks::task_of_text(&std::fs::read_to_string(&key).unwrap(), &zone).unwrap() } }).collect() };
         let now = jiff::civil::date(2026, 12, 23).at(9, 0, 0, 0).to_zoned(zone.clone()).unwrap();
         let cutoff = tasks::RepairCutoff { since: now.timestamp().as_second() - 14 * 86_400 };
-        assert_eq!(routines_closed_elsewhere(&read(), &cutoff, now.date()), ["r2-dishes", "r2-rinse"].map(String::from), "the 2024 series, the counted one and the stopped one are left");
+        // The routine alone: its step, no routine itself, is opened by its routine's repair below.
+        assert_eq!(routines_closed_elsewhere(&read(), &cutoff, now.date()), ["r2-dishes"].map(String::from), "the 2024 series, the counted one and the stopped one are left");
         // The routine set right as its queued order does it; its step is opened with it.
         let all = read();
         let (changed, completed) = repair_one(&all[0], &all, &cutoff, &now).unwrap().expect("set right");

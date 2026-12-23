@@ -1109,8 +1109,9 @@ mod tests {
         assert!(!std::fs::read_to_string(&path).unwrap().contains("ticked"));
         // "Selon vos heures" ticked in Domaine: the hours' areas.
         sioul_core::viewdisplay::set_field_in(&path.with_file_name("view-display.toml"), "projects", "hours", "yes").unwrap();
-        assert_eq!(filter_in(&path, &mode(Time::Work), now).0, Area::WORK, "at work, work's projects");
-        assert_eq!(filter_in(&path, &mode(Time::Leisure), now).0, Area::LEISURE);
+        // « Ménage » with no hours of its own comes at any hour (`areas::brought`, M1).
+        assert_eq!(filter_in(&path, &mode(Time::Work), now).0, Area::WORK.with(Area::HOUSEHOLD), "at work, work's projects");
+        assert_eq!(filter_in(&path, &mode(Time::Leisure), now).0, Area::LEISURE.with(Area::HOUSEHOLD));
         // The rows: each with whether it shows, in their order.
         let row = |id: &str, area: &str| projectview::ProjectRow { id: id.into(), title: id.into(), for_client: false, status: String::new(), state: "open".into(), client: String::new(), open_tasks: 0, unbilled: String::new(), area: area.into(), ai: false, waiting: false, look_now: false, created: String::new(), changed: String::new() };
         let rows = || vec![row("lumen", "work"), row("garden", "admin+leisure"), row("choir", "leisure"), row("old", "")];

@@ -600,6 +600,9 @@ mod tests {
         assert_eq!((alone.again.len(), alone.dropped.len()), (2, 0), "not shared, the same file: both asked again");
         write_kept(&at, &[plain, list.clone()]);
         let shared = take_kept(&path, &config, true, |_| false);
+        // An empty list shown comes back from the file as JSON's `[]`, read as numbers: the empty
+        // list of the current kind to `settings::rebase`, as the window's own `[]` is.
+        let list = Order { shown: Some(SettingValue::Ints(Vec::new())), ..list };
         assert_eq!(shared.again, [list], "the list's change alone, set over the file as it is now");
         assert_eq!(shared.dropped.iter().map(|o| o.key.as_str()).collect::<Vec<_>>(), ["theme"], "the plain value said, never written");
         assert!(path.exists(), "read, kept on disk until what it holds is written (review 12 R12-10)");

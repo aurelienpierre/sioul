@@ -353,8 +353,9 @@ mod tests {
         write_view(&path, &view);
         assert_eq!(budget_filter_in(&path, &mode(Time::Work), now).0, Area::ALL);
         sioul_core::viewdisplay::set_field_in(&path.with_file_name("view-display.toml"), "budgets", "hours", "yes").unwrap();
-        assert_eq!(budget_filter_in(&path, &mode(Time::Work), now).0, Area::WORK);
-        assert_eq!(budget_filter_in(&path, &mode(Time::Sleep), now).0, Area::LEISURE, "at night, leisure's: never nothing");
+        // « Ménage » with no hours of its own comes at any hour (`areas::brought`, M1).
+        assert_eq!(budget_filter_in(&path, &mode(Time::Work), now).0, Area::WORK.with(Area::HOUSEHOLD));
+        assert_eq!(budget_filter_in(&path, &mode(Time::Sleep), now).0, Area::LEISURE.with(Area::HOUSEHOLD), "at night, leisure's: never nothing");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

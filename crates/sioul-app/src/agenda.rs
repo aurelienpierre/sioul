@@ -1551,9 +1551,12 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
     let read_all = occurrences_between_with(read_from, read_to, &removed, &skipped, &tasks, current.as_deref());
     // « Temps libre commun » (the Day and the Week): every agenda's events, before the agendas'
     // filter or the search take any out; the people ticked on this device (`together::made`).
+    // Their cards from the reading already made (the plan's, or the pages'): this job never
+    // reads everything itself, which writes the mail's index (review of 1880bce, L9); before
+    // any reading, the layer waits for the plan, which shows the agenda again.
     let (together, layers) = if drawn {
         let view = read_view();
-        crate::together::made(&read_all, (from, to), &view.together, &view.together_colours, &crate::work::loaded(shared), stamp)
+        crate::together::made(&read_all, (from, to), &view.together, &view.together_colours, &crate::work::loaded_known(shared).unwrap_or_default(), stamp)
     } else {
         (Vec::new(), Vec::new())
     };

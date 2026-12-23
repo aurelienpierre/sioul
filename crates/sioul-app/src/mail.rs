@@ -3799,7 +3799,8 @@ mod tests {
         tick_mailbox_areas_in(&path, "work+admin+household+leisure", &at_work, now + 120);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "chip = \"all\"\naccount = \"\"\n", "ticked as it shows by itself: nothing kept");
         sioul_core::viewdisplay::set_field_in(&path.with_file_name("view-display.toml"), "mail", "hours", "yes").unwrap();
-        assert_eq!(mailbox_filter_in(&path, &at_work, now + 180).0.areas, Area::WORK);
+        // « Ménage » with no hours of its own comes at any hour (`areas::brought`, M1).
+        assert_eq!(mailbox_filter_in(&path, &at_work, now + 180).0.areas, Area::WORK.with(Area::HOUSEHOLD));
         assert_eq!(mailbox_filter_in(&path, &night, now + 180).0.areas, Area::default());
         let _ = std::fs::remove_dir_all(&fresh);
     }

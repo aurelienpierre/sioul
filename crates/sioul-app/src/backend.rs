@@ -13740,8 +13740,11 @@ mod tests {
                 assert!(!said.contains(writer), "{head}: {writer} on the window's thread");
             }
         }
+        // Closing writes the drafts' last saves on their writer, three seconds at most, the rest
+        // kept for the next start (review 11 R11-3: `settle_drafts`).
         let flush = body("fn flush(self: Pin<&mut Self>) {");
-        assert!(flush.contains("drafts_writer"), "closing writes the drafts' last saves");
+        let settle = source.split("\nfn settle_drafts(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(flush.contains("settle_drafts(") && settle.contains("drafts_writer.flush(") && settle.contains("keep_saves("), "closing writes the drafts' last saves");
         let outside = include_str!("outside.rs");
         let take = outside.split("pub(crate) fn take(sioul: Pin<&mut Sioul>) {").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(take.contains("Order::Take") && !take.contains("Incoming::here") && !take.contains("load_config"), "what was handed is read on the drafts' writer");
