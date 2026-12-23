@@ -4011,6 +4011,10 @@ pub struct EventRef {
     /// B1); the person's own for an event that may not be written are read
     /// beside it (`supplyneeds::event_needs`).
     pub needs: Vec<crate::supplyneeds::Need>,
+    /// What it needs in the person's own words for it (`own-time.toml`), read
+    /// with the events by `links::Loaded::read`, off the window's thread, so
+    /// that a card reads no file (review 27 R27-8); empty for none.
+    pub own_needs: Vec<crate::supplyneeds::Need>,
     /// Its guests' addresses (ATTENDEE), the organizer aside.
     pub guests: Vec<String>,
     /// The addresses of the cards it is with (`CONTACT;ALTREP=…`, RFC 5545

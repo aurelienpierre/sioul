@@ -2294,11 +2294,10 @@ pub(crate) fn gathered_of(task: &Task, loaded: &sioul_core::links::Loaded) -> se
     if !task.gathers {
         return serde_json::Value::Null;
     }
-    let own = sioul_core::own_time::current();
+    // The person's own needs came with the events (`EventRef::own_needs`): no file read here (review 27 R27-8).
     let event = |uid: &str| -> Option<Source> {
         let e = loaded.events.iter().find(|e| e.uid == uid)?;
-        let mine = own.events.get(uid).filter(|o| !o.needs.is_empty());
-        let needs = mine.map_or_else(|| e.needs.clone(), |o| o.needs.iter().filter_map(|n| needs::parse(n)).collect());
+        let needs = if e.own_needs.is_empty() { e.needs.clone() } else { e.own_needs.clone() };
         Some(Source { uri: links::event_uri(uid), title: e.summary.clone(), when: e.start, needs })
     };
     let (sources, _) = needs::sources_of(task, &loaded.tasks, event, |_| true);
@@ -6018,14 +6017,18 @@ mod tests {
         sioul_core::config::stand_ins_only();
         let meal = sioul_core::agenda::EventRef { uid: "zz-meal".into(), summary: "Zz dinner".into(), start: 1, key: "/nowhere/zz-meal.ics".into(), needs: vec![sioul_core::supplyneeds::parse("250 g Beurre").unwrap(), sioul_core::supplyneeds::parse("2 Beurre").unwrap()], ..Default::default() };
         let shop = Task { uid: "zz-shop".into(), title: "Zz shopping".into(), gathers: true, links: vec![Link { uri: links::event_uri("zz-meal"), label: String::new(), rel: sioul_core::pairs::APPOINTMENT.into() }], ..Task::default() };
-        let loaded = sioul_core::links::Loaded { tasks: vec![shop.clone()], events: vec![meal], ..Default::default() };
+        let loaded = sioul_core::links::Loaded { tasks: vec![shop.clone()], events: vec![meal.clone()], ..Default::default() };
         let shown = gathered_of(&shop, &loaded);
         let rows = shown["rows"].as_array().unwrap();
         assert_eq!(rows.len(), 2, "{shown}");
         let keys: Vec<&str> = rows.iter().map(|r| r["key"].as_str().unwrap()).collect();
         assert_eq!(keys, ["Beurre\tg", "Beurre\t"], "two lines of one name, two keys");
         assert_eq!(shown["things"][0]["title"], "Zz dinner");
-        assert!(gathered_of(&Task { gathers: false, ..shop }, &loaded).is_null());
+        assert!(gathered_of(&Task { gathers: false, ..shop.clone() }, &loaded).is_null());
+        // The person's own needs for the event came with it (review 27 R27-8): read in their place, no file.
+        let own = sioul_core::links::Loaded { tasks: vec![shop.clone()], events: vec![sioul_core::agenda::EventRef { own_needs: vec![sioul_core::supplyneeds::parse("3 Pain").unwrap()], ..meal }], ..Default::default() };
+        let shown = gathered_of(&shop, &own);
+        assert_eq!(shown["rows"].as_array().unwrap().iter().map(|r| r["name"].as_str().unwrap()).collect::<Vec<_>>(), ["Pain"], "{shown}");
     }
 
     /// « Attend » or « Libère » refused at once from the tasks in memory (review 10 R10-8): a

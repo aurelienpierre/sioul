@@ -1732,7 +1732,14 @@ impl Loaded {
         timed(&mut times.ledger, &mut step);
         let tasks = crate::tasks::all(&zone);
         timed(&mut times.tasks, &mut step);
-        let events = crate::agenda::event_refs();
+        let mut events = crate::agenda::event_refs();
+        // The person's own needs for each event, read here with them (review 27 R27-8): never by a card.
+        let own = crate::own_time::load(&crate::own_time::default_path());
+        for event in &mut events {
+            if let Some(mine) = own.events.get(&event.uid) {
+                event.own_needs = mine.needs.iter().filter_map(|n| crate::supplyneeds::parse(n)).collect();
+            }
+        }
         timed(&mut times.events, &mut step);
         let contacts = crate::contacts::all();
         timed(&mut times.contacts, &mut step);
