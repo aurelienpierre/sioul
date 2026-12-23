@@ -535,8 +535,10 @@ pub struct Narrow {
 }
 
 impl Narrow {
-    /// The head's choices as the window sends them: {words, areas: ["work", …] or null, hours, categories, states}.
-    /// `hours`: « Selon vos heures » ticked, the domains being those the hours admit now (`said`).
+    /// The head's choices as JSON, {words, areas: ["work", …] or null, hours, categories, states},
+    /// for the tests alone: the window builds its `Narrow` from the view's display (`work::routines_shown`;
+    /// review 24 R24-17). `hours`: « Selon vos heures » ticked, the domains being those the hours admit now (`said`).
+    #[cfg(test)]
     pub fn of_json(text: &str, said: crate::areas::Area) -> Narrow {
         #[derive(Deserialize, Default)]
         #[serde(default)]

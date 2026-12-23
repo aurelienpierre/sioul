@@ -4037,6 +4037,7 @@ Item {
             compare(mock.calls.map(c => c.what + " " + c.uid + (c.status ? " " + c.status : "")), ["notNow t62", "notToday t62", "setTaskStatus t62 cancelled"])
             const plainMore = panel.menu("more")
             verify(root.find(plainMore.contentItem, "taskMakeRoutine").offered && !root.find(plainMore.contentItem, "taskMakePlain").offered, "a plain task: « En faire une routine »")
+            verify(!root.find(plainMore.contentItem, "taskPlayAuto").offered, "« Enchaîner les étapes » is a routine's alone")
             // A routine (chores-routines R6): its last line stops it, to be resumed; minutes spent on
             // its turn, its second line reads « Assez pour aujourd'hui » and what its undone turn does.
             host.show({ kind: "step", owner: "t61" })
@@ -4048,6 +4049,13 @@ Item {
             // ⋮: a routine made a plain task again; a plain task made a routine (chores-routines R6).
             const more = panel.menu("more")
             verify(root.find(more.contentItem, "taskMakePlain").offered && !root.find(more.contentItem, "taskMakeRoutine").offered)
+            // Review 24 R24-17: « Enchaîner les étapes » in a routine's ⋮, written as the card's own change.
+            const auto = root.find(more.contentItem, "taskPlayAuto")
+            verify(auto.offered, "in a routine's ⋮")
+            const changedBefore = panel.edit.play_auto === true
+            auto.toggle()
+            auto.triggered()
+            compare(panel.edit.play_auto, !changedBefore)
             compare(means("taskGiveUp"), "task-stop-routine-said")
             compare(panel.spentShown, "8 min today")
             compare(root.find(menu.contentItem, "taskNotToday").word, "task-enough-today", "eight minutes spent on its turn")

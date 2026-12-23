@@ -4483,6 +4483,17 @@ Panel {
                     text: panel.sioul.text("routine-make")
                     onTriggered: panel.change("rhythm", "when-wanted")
                 }
+                // « Moves on by itself » (`play_auto`): ▶'s next step starts when a step's time is up (review 24 R24-17).
+                MenuItem {
+                    objectName: "taskPlayAuto"
+                    readonly property bool offered: !panel.making && panel.canEdit && panel.comesBack && panel.edit !== null
+                    visible: offered
+                    height: visible ? implicitHeight : 0
+                    checkable: true
+                    checked: panel.edit !== null && panel.edit.play_auto === true
+                    text: panel.sioul.text("routine-play-auto")
+                    onTriggered: panel.change("play_auto", checked)
+                }
                 MenuItem {
                     objectName: "taskMakePlain"
                     readonly property bool offered: !panel.making && panel.canEdit && panel.comesBack
