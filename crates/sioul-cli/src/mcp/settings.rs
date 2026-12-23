@@ -669,6 +669,7 @@ pub(super) fn agenda_settings(s: &Session, args: &Args) -> Result<Answer, String
     if action == "list" {
         let mut lines = Vec::new();
         let mut out = Vec::new();
+        let owners = super::calendars::owners(s);
         for agenda in &open {
             let whose = match agenda.whose_words(&s.tr) {
                 words if words.is_empty() => agenda.whose.id().to_string(),
@@ -691,7 +692,7 @@ pub(super) fn agenda_settings(s: &Session, args: &Args) -> Result<Answer, String
                 "area": agenda.area.id(),
                 "busy_time": { "counts": agenda.busy_time.counts, "from": agenda.busy_time.from, "changeable": busy_changeable(agenda), "server_keeps": agenda.busy_time.server_keeps, "pending": agenda.busy_time.pending },
                 // Every field (the standing rule of 12 December 2026), as update_calendar takes them.
-                "fields": super::calendars::calendar_fields(s, agenda),
+                "fields": super::calendars::calendar_fields(s, agenda, &owners),
             }));
         }
         if open.is_empty() {

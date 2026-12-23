@@ -32,8 +32,9 @@ fn collection_of(place: &str) -> Option<Collection> {
 /// A calendar's or a task list's whole record, as `agenda_settings` gives
 /// it in `fields`: what the person said of it (`agendas::Said`), its place,
 /// name, colour, what it takes, and where it is kept.
-pub(super) fn calendar_record(s: &Session, agenda: &Agenda, collection: &Collection) -> Map<String, Value> {
+pub(super) fn calendar_record(s: &Session, agenda: &Agenda, collection: &Collection, owners: &Owners) -> Map<String, Value> {
     let mut record = object_of(&agenda.said);
+    record.insert("owner".into(), owners.0.get(&agenda.id).map_or(Value::Null, |uid| json!(sioul_core::links::contact_uri(uid))));
     record.insert("place".into(), json!(agenda.id));
     record.insert("display_name".into(), json!(collection.name));
     record.insert("colour".into(), json!(collection.color));
@@ -44,8 +45,93 @@ pub(super) fn calendar_record(s: &Session, agenda: &Agenda, collection: &Collect
 }
 
 /// The record of the agenda at `place`, as it reads now; none when gone.
-pub(super) fn calendar_fields(s: &Session, agenda: &Agenda) -> Value {
-    collection_of(&agenda.id).map_or(Value::Null, |c| Value::Object(calendar_record(s, agenda, &c)))
+pub(super) fn calendar_fields(s: &Session, agenda: &Agenda, owners: &Owners) -> Value {
+    collection_of(&agenda.id).map_or(Value::Null, |c| Value::Object(calendar_record(s, agenda, &c, owners)))
+}
+
+/// Whose each agenda is as a card, by place (shared availability, design
+/// §3): the card whose `FBURL` or `CALURI` line names the agenda's address,
+/// among the cards agents may see; read once for a whole answer.
+pub(super) struct Owners(BTreeMap<String, String>);
+
+pub(super) fn owners(s: &Session) -> Owners {
+    let loaded = sioul_core::links::Loaded::read(&s.config);
+    let consent = super::access::of(s, &loaded);
+    owners_in(s, &loaded.contacts, &consent)
+}
+
+fn owners_in(s: &Session, contacts: &[sioul_core::contacts::Contact], consent: &sioul_core::consent::Consent) -> Owners {
+    use sioul_core::contacts::address_key;
+    let mut by_key: BTreeMap<String, String> = BTreeMap::new();
+    for card in contacts.iter().filter(|c| consent.allows(&sioul_core::links::contact_uri(&c.uid))) {
+        for url in card.busy_urls.iter().chain(&card.calendar_urls) {
+            by_key.entry(address_key(url)).or_insert_with(|| card.uid.clone());
+        }
+    }
+    let addresses = agendas::addresses(&vdir::collections(Kind::Calendars), &s.config);
+    Owners(addresses.iter().filter_map(|(place, url)| by_key.get(&address_key(url)).map(|uid| (place.clone(), uid.clone()))).collect())
+}
+
+/// The cards written so that `agenda` is `wanted`'s (`sioul:contact/<UID>`,
+/// its UID, or null for nobody): the line (`FBURL` for an agenda read for
+/// its availability, else `CALURI`) added in that card, and taken out of any
+/// other card that names the agenda. Checked whole before anything is
+/// written: refused for one of your own agendas or a mirror (an agent never
+/// shares your availability), an agenda with no address (kept on this device
+/// only), a card unknown or kept from agents, a card in an address book that
+/// cannot be written.
+fn owner_change(s: &Session, agenda: &Agenda, wanted: &Value) -> Result<sioul_core::composed::Change, String> {
+    use sioul_core::contacts::{self, CalendarLine, address_key};
+    if agenda.mirror || (agenda.whose == Whose::Yours && !agenda.read_only()) {
+        return Err("“owner” is for another person's agenda: this one is yours (or a calendar of busy blocks Sioul keeps for your availability), and an agent never writes your own agenda's address into a card. Nothing was changed.".into());
+    }
+    let wanted = text_of("owner", wanted)?;
+    let addresses = agendas::addresses(&vdir::collections(Kind::Calendars), &s.config);
+    let address = addresses.get(&agenda.id).cloned().ok_or("“owner”: this agenda has no address to write in a card (it is kept on this device only). Nothing was changed.")?;
+    let loaded = sioul_core::links::Loaded::read(&s.config);
+    let consent = super::access::of(s, &loaded);
+    let card_of = |uid: &str| -> Result<(sioul_core::contacts::Contact, PathBuf, String), String> {
+        let uri = if uid.starts_with("sioul:contact/") { uid.to_string() } else { sioul_core::links::contact_uri(uid) };
+        let card = contacts::card_named(&loaded.contacts, &uri).cloned().ok_or_else(|| format!("“owner”: no contact “{}” here; search_contacts gives contacts' addresses (sioul:contact/…).", one_line(uid)))?;
+        if !consent.allows(&sioul_core::links::contact_uri(&card.uid)) {
+            return Err(super::access::kept("This contact"));
+        }
+        let path = PathBuf::from(&card.key);
+        if card.read_only || vdir::address_book_read_only(&path) == Some(true) {
+            return Err(s.tr.text("contact-read-only", None));
+        }
+        let text = crate::files::read_to_string(&path).map_err(|e| e.to_string())?;
+        Ok((card, path, text))
+    };
+    let key = address_key(&address);
+    let new = if wanted.is_empty() { None } else { Some(card_of(&wanted)?) };
+    let mut change = sioul_core::composed::Change::default();
+    for card in loaded.contacts.iter().filter(|c| c.busy_urls.iter().chain(&c.calendar_urls).any(|u| address_key(u) == key)) {
+        if new.as_ref().is_some_and(|(n, ..)| n.uid == card.uid) {
+            continue;
+        }
+        let (_, path, text) = card_of(&card.uid)?;
+        let mut out = text.clone();
+        for line in [CalendarLine::Busy, CalendarLine::Calendar] {
+            for url in card.busy_urls.iter().chain(&card.calendar_urls).filter(|u| address_key(u) == key) {
+                out = contacts::with_calendar_line(&out, line, url, false).unwrap_or(out);
+            }
+        }
+        change.written.push((path, out));
+    }
+    if let Some((card, path, text)) = new {
+        let line = CalendarLine::for_access(agenda.access);
+        let other = if line == CalendarLine::Busy { CalendarLine::Calendar } else { CalendarLine::Busy };
+        // The other line of the same address goes: one agenda is read one way.
+        let mut out = text;
+        for url in card.busy_urls.iter().chain(&card.calendar_urls).filter(|u| address_key(u) == key) {
+            out = contacts::with_calendar_line(&out, other, url, false).unwrap_or(out);
+        }
+        out = contacts::with_calendar_line(&out, line, &address, true).unwrap_or(out);
+        change.written.push((path, out));
+    }
+    change.written.retain(|(path, text)| crate::files::read_to_string(path).ok().as_deref() != Some(text.as_str()));
+    Ok(change)
 }
 
 /// Whether its name and colour are the person's to change, as Agenda ⚙'s
@@ -233,11 +319,14 @@ pub(super) fn update_calendar_with(s: &Session, args: &Args, config: impl FnOnce
         return Err(if kept.contains(&place) { super::access::kept(&place) } else { format!("Sioul has no agenda “{}”; agenda_settings gives them by their place (account/id).", one_line(&place)) });
     };
     let collection = collection_of(&place).ok_or_else(|| format!("No calendar nor task list at “{}” any more; nothing was changed.", one_line(&place)))?;
-    let record = calendar_record(s, agenda, &collection);
-    let changed = super::fields::changed("calendar", &record, &given)?;
+    let owners = owners(s);
+    let record = calendar_record(s, agenda, &collection, &owners);
+    let mut changed = super::fields::changed("calendar", &record, &given)?;
     if changed.is_empty() {
         return Ok(Answer { text: super::settings::told(None), data: json!({ "calendar": place, "changed": false, "fields": record }) });
     }
+    // Whose it is as a card: the lines in the cards, checked whole before anything is written.
+    let owner = changed.remove("owner").map(|wanted| owner_change(s, agenda, &wanted)).transpose()?;
     let asked = asked(agenda, &persons, &changed)?;
     if (asked.name.is_some() || asked.colour.is_some()) && !own(agenda, &collection) {
         return Err(format!("{} Nothing was changed.", s.tr.text("agenda-not-yours-to-change", None)));
@@ -254,6 +343,9 @@ pub(super) fn update_calendar_with(s: &Session, args: &Args, config: impl FnOnce
         vdir::recolour_collection(&collection, colour)?;
     }
     let mut files: Vec<FileChange> = watched.iter().zip(before).map(|(path, was)| FileChange::of(path, was)).collect();
+    if let Some(owner) = owner.filter(|c| !c.is_empty()) {
+        files.extend(owner.write()?);
+    }
     if let Some(path) = &path {
         let was = crate::files::read_to_string(path).ok();
         let mut written = asked.said.iter().try_for_each(|change| agenda_written(s, path, &agenda.id, change)).and_then(|()| asked.standing.iter().try_for_each(|(kind, who)| agendas::set_standing(path, &agenda.id, *kind, *who)));
@@ -293,7 +385,7 @@ pub(super) fn update_calendar_with(s: &Session, args: &Args, config: impl FnOnce
         text.push_str(" This agenda is now kept from agents: it names no one of the household open to agents. It reaches agents again once the person names whose it is (person) and opens that person to agents on their page.");
         return Ok(Answer { text, data: json!({ "calendar": place, "changed": true, "kept_from_agents": true, "fields": Value::Null }) });
     };
-    let fields = collection_of(&place).map_or(Value::Null, |c| Value::Object(calendar_record(s, agenda, &c)));
+    let fields = collection_of(&place).map_or(Value::Null, |c| Value::Object(calendar_record(s, agenda, &c, &super::calendars::owners(s))));
     Ok(Answer { text, data: json!({ "calendar": place, "changed": true, "kept_from_agents": false, "fields": fields }) })
 }
 
@@ -334,6 +426,6 @@ pub fn add_calendar(s: &Session, args: &Args) -> Result<Answer, String> {
     // Said, with no Undo: a calendar made is taken out in Agenda ⚙, as one the person made.
     super::items::say_in_window(line.clone(), Vec::new());
     let where_kept = if account == vdir::LOCAL { "It is kept on this computer only.".to_string() } else { "Its account's next sync makes it on its server.".to_string() };
-    let fields = calendar_fields(s, &agendas::agenda_of(&made, &s.config));
+    let fields = calendar_fields(s, &agendas::agenda_of(&made, &s.config), &owners(s));
     Ok(Answer { text: format!("{line} {where_kept}"), data: json!({ "calendar": place, "changed": true, "fields": fields }) })
 }

@@ -80,12 +80,54 @@ fn edit_of(contact: &Contact) -> ContactEdit {
         parts: Some(NameParts { prefix: contact.prefix.clone(), given: contact.given.clone(), family: contact.family.clone(), suffix: contact.suffix.clone(), additional: Some(contact.additional.clone()) }),
         book: Some(contact.place.clone()),
         geo: Some(contact.geo.clone()),
+        busy_urls: Some(contact.busy_urls.clone()),
+        calendar_urls: Some(contact.calendar_urls.clone()),
     }
+}
+
+/// A card's calendar addresses as an agent reads them: each by its domain
+/// alone while sign-in links are masked (an address by link is a key to what
+/// it shows), whole once the person opened them (Settings ▸ AI agents).
+fn addresses_shown(list: &[String], mask: super::mask::Mask) -> Vec<String> {
+    if mask.numbers { list.iter().map(|u| contacts::address_domain(u)).collect() } else { list.to_vec() }
+}
+
+/// The calendar addresses an agent asks for a card (`key`: busy_urls or
+/// calendar_urls), checked before anything is written: each one it read by
+/// its domain alone is the card's own address again (one for one, in order);
+/// a new one is a calendar's address (https or webcal), and never the
+/// address of one of your own agendas or mirrors: an agent never shares your
+/// availability by writing it into someone's card.
+fn addresses_asked(s: &Session, key: &str, given: &[String], was: &[String]) -> Result<Vec<String>, String> {
+    let mut used: Vec<usize> = Vec::new();
+    let mut out: Vec<String> = Vec::new();
+    let mut new: Vec<String> = Vec::new();
+    for url in given.iter().map(|u| one_line(u.trim()).trim().to_string()).filter(|u| !u.is_empty()) {
+        if let Some(i) = (0..was.len()).find(|i| !used.contains(i) && (was[*i] == url || contacts::address_domain(&was[*i]) == url)) {
+            used.push(i);
+            out.push(was[i].clone());
+            continue;
+        }
+        if !contacts::calendar_address_reads(&url) {
+            return Err(format!("“{key}” holds calendars' addresses (https://… or webcal://…), as get_contact gives them; not “{url}”."));
+        }
+        new.push(url.clone());
+        out.push(url);
+    }
+    if !new.is_empty() {
+        let collections = vdir::collections(Kind::Calendars);
+        let addresses = sioul_core::agendas::addresses(&collections, &s.config);
+        let own: Vec<String> = sioul_core::agendas::all(&s.config).into_iter().filter(|a| a.mirror || (a.whose == sioul_core::agendas::Whose::Yours && !a.read_only())).filter_map(|a| addresses.get(&a.id).map(|u| contacts::address_key(u))).collect();
+        if let Some(url) = new.iter().find(|u| own.contains(&contacts::address_key(u))) {
+            return Err(format!("“{key}”: {} is one of your own agendas; an agent never writes your own agenda's address into a card, which would share your time. Nothing was changed.", contacts::address_domain(url)));
+        }
+    }
+    Ok(out)
 }
 
 /// The lines a card's fields are read from, or that Sioul writes itself:
 /// every other line is given as it is (`other_lines`).
-const READ_LINES: &[&str] = &["BEGIN", "END", "VERSION", "PRODID", "REV", "UID", "FN", "N", "EMAIL", "TEL", "ORG", "TITLE", "ADR", "BDAY", "NOTE", "URL", "CATEGORIES", "PHOTO", "KIND", "X-ABSHOWAS", "GEO", opening::OPEN, opening::PHONE, opening::NOTE, opening::OTHER];
+const READ_LINES: &[&str] = &["BEGIN", "END", "VERSION", "PRODID", "REV", "UID", "FN", "N", "EMAIL", "TEL", "ORG", "TITLE", "ADR", "BDAY", "NOTE", "URL", "CATEGORIES", "PHOTO", "KIND", "X-ABSHOWAS", "GEO", "FBURL", "CALURI", opening::OPEN, opening::PHONE, opening::NOTE, opening::OTHER];
 
 /// The card's other lines as written (another program's, vCard 4.0's
 /// GENDER or RELATED…), its picture's left out: kept byte for byte by every write.
@@ -122,10 +164,14 @@ fn record(s: &Session, store: &Persons, card: &Card) -> Map<String, Value> {
         };
         record.insert(field.name, value);
     }
-    match super::mask::json_as(Value::Object(record), super::mask::of(s)) {
+    let mask = super::mask::of(s);
+    let mut record = match super::mask::json_as(Value::Object(record), mask) {
         Value::Object(map) => map,
         _ => Map::new(),
-    }
+    };
+    record.insert("busy_urls".into(), json!(addresses_shown(&contact.busy_urls, mask)));
+    record.insert("calendar_urls".into(), json!(addresses_shown(&contact.calendar_urls, mask)));
+    record
 }
 
 /// What a card's `fields` ask: its form as merged (`ContactEdit`), its
@@ -216,6 +262,11 @@ fn asked(s: &Session, record: &Map<String, Value>, base: &ContactEdit, given: &M
             "book" => {
                 let place = value.as_str().map(str::trim).filter(|p| !p.is_empty()).ok_or("“book” is an address book, as account/id (get_contact gives a card's).")?;
                 out.book = Some(place.to_string());
+            }
+            "busy_urls" | "calendar_urls" => {
+                let list: Vec<String> = if value.is_null() { Vec::new() } else { serde_json::from_value(value.clone()).map_err(|_| format!("“{key}” is a list of calendars' addresses (https://…), or [] for none."))? };
+                let was = if key == "busy_urls" { &base.busy_urls } else { &base.calendar_urls };
+                patch.insert(key.clone(), json!(addresses_asked(s, key, &list, was.as_deref().unwrap_or_default())?));
             }
             _ => {
                 patch.insert(key.clone(), value.clone());

@@ -434,6 +434,7 @@ const CALENDAR_FACTS: &[Fact] = &[
     ("read_only", ReadOnly, "bool", "Its server lets it be read only.", "Its server's: a calendar that can only be read is never written.", ""),
     ("components", ReadOnly, "Vec<String>", "What it takes: VEVENT (events), VTODO (tasks); [] when its server does not say.", "Said when it is made (add_calendar's events and tasks), then its server's.", ""),
     ("kept", ReadOnly, "String", "Where it is kept: \"\" kept here only, else its server's domain (example.org).", "Its account's: chosen when it is made (add_calendar's account).", ""),
+    ("owner", ReadWrite, "Option<String>", "Whose it is as a card (shared availability): the contact (sioul:contact/<UID>) whose FBURL or CALURI line names its address; null when none, or when that card is kept from agents. A card's line wins over person.", "", "As a line in that card, through the card's writer with Undo: FBURL for an agenda read for its availability, else CALURI; another card's line naming it taken out; null takes it out. Refused for your own agendas and Sioul's mirrors, an agenda kept on this device only, a card kept from agents or in an address book that cannot be written."),
 ];
 
 /// The calendar's read fields (`vdir::Collection`) under another name in the record.

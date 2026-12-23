@@ -658,7 +658,8 @@ fn every_field_of_a_calendar_is_read_and_written_through_mcp() {
     every.insert("display_name".into(), json!("Zz kept agenda"));
     every.insert("colour".into(), json!("#336699"));
     // Apart: the child's other parent as a person (the fixture has none open to agents; refused below).
-    every_writable_field_in("calendar", &every, &["parent_person"]);
+    // And whose it is as a card (owner): a line in a card, its own test (`an_agenda_s_owner_is_a_line_in_a_card_through_mcp`).
+    every_writable_field_in("calendar", &every, &["parent_person", "owner"]);
     for (key, value) in child.as_object().unwrap().iter().chain(own.as_object().unwrap()) {
         let expected = match key.as_str() {
             "person" => json!("p-tilda"),
@@ -694,6 +695,84 @@ fn every_field_of_a_calendar_is_read_and_written_through_mcp() {
             let _ = std::fs::remove_file(made.state_path());
             let _ = std::fs::remove_dir_all(&made.dir);
         }
+    }
+}
+
+/// Whose an agenda is as a card (shared availability, design §3.3, §7.1):
+/// `owner` written through `update_calendar` as a `CALURI` line in that card
+/// (the agenda read with its events), every other line kept; read back by
+/// `agenda_settings`; moved to another card, the first card's line taken
+/// out; null takes it out; Undo puts the cards back. Refused, nothing
+/// written: one of your own agendas, a card unknown, an agenda kept on this
+/// device only. A card's line read back through `get_contact` too, by its
+/// domain alone while links are masked; an agent asking the card for your
+/// own agenda's address refused.
+#[test]
+fn an_agenda_s_owner_is_a_line_in_a_card_through_mcp() {
+    let _home = home_lock();
+    let _persons = super::persons_lock();
+    let home = home();
+    let mut server = server();
+    let made = |server: &mut super::super::protocol::Server, name: &str| call(server, "add_calendar", json!({ "name": name, "account": "local" }))["structuredContent"]["calendar"].as_str().unwrap().to_string();
+    let theirs = made(&mut server, "Zz owner, Sam's busy times");
+    let mine = made(&mut server, "Zz owner, mine");
+    let collection = |place: &str| sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars).into_iter().find(|c| sioul_core::agendas::place(c) == place).unwrap();
+    let address = "https://cloud.example.org/remote.php/dav/calendars/sam/busy/";
+    for (place, url) in [(&theirs, address), (&mine, "https://cloud.example.org/remote.php/dav/calendars/me/personal/")] {
+        let c = collection(place);
+        let mut state = sioul_core::vdir::State::load(&c.state_path());
+        state.url = url.to_string();
+        state.save(&c.state_path()).unwrap();
+    }
+    let path = home.root.join("config/sioul/config-owner-agendas.toml");
+    write_config_with(&path, &std::fs::read_to_string(&home.config).unwrap(), "language", "\"en\"");
+    let update = |at: &str, fields: &Value| {
+        let arguments = json!({ "calendar": at, "fields": fields });
+        let owned = path.clone();
+        super::super::calendars::update_calendar_with(&session_on(&path), &super::super::tools::Args::of(arguments.as_object().unwrap()), move |_| Ok(owned))
+    };
+    update(&theirs, &json!({ "whose": "shared" })).unwrap();
+    let card_of = |server: &mut super::super::protocol::Server, name: &str| call(server, "add_contact", json!({ "fields": { "name": name } }))["structuredContent"]["uri"].as_str().unwrap().to_string();
+    let sam = card_of(&mut server, "Zz Owner Sam");
+    let alex = card_of(&mut server, "Zz Owner Alex");
+    let file_of = |uri: &str| sioul_core::vdir::collections(sioul_core::vdir::Kind::Contacts).into_iter().flat_map(|b| b.items()).find(|p| std::fs::read_to_string(p).is_ok_and(|t| t.contains(&format!("UID:{}\r\n", uri.trim_start_matches("sioul:contact/"))))).unwrap();
+    let (sam_before, alex_before) = (std::fs::read_to_string(file_of(&sam)).unwrap(), std::fs::read_to_string(file_of(&alex)).unwrap());
+    let owner = |place: &str| {
+        let listed = super::super::settings::agenda_settings(&session_on(&path), &super::super::tools::Args::of(json!({ "action": "list" }).as_object().unwrap())).unwrap();
+        listed.data["agendas"].as_array().unwrap().iter().find(|a| a["agenda"] == place).map(|a| a["fields"]["owner"].clone()).unwrap()
+    };
+    assert_eq!(owner(&theirs), Value::Null, "nobody's yet");
+    update(&theirs, &json!({ "owner": sam })).unwrap();
+    assert_eq!(owner(&theirs), json!(sam), "read back");
+    let written = std::fs::read_to_string(file_of(&sam)).unwrap();
+    assert!(sioul_core::lines::unfold(&written).contains(&format!("CALURI:{address}")), "{written}");
+    let read = complete(&call(&mut server, "get_contact", json!({ "contact": sam }))["structuredContent"]["fields"], "contact");
+    assert_eq!(read["calendar_urls"], json!(["cloud.example.org"]), "its domain alone: {read:?}");
+    // Another card: the first one's line taken out, in one change.
+    update(&theirs, &json!({ "owner": alex })).unwrap();
+    assert_eq!(owner(&theirs), json!(alex));
+    assert!(!std::fs::read_to_string(file_of(&sam)).unwrap().contains("CALURI"), "the first card's line taken out");
+    update(&theirs, &json!({ "owner": null })).unwrap();
+    assert_eq!(owner(&theirs), Value::Null, "taken out");
+    assert!(said_about("changed the agenda “Zz owner, Sam's busy times”").put_back(), "Undo");
+    assert_eq!(owner(&theirs), json!(alex), "Undo puts the line back");
+    // Refused, nothing written.
+    let alex_now = std::fs::read_to_string(file_of(&alex)).unwrap();
+    for (at, fields, said) in [(&mine, json!({ "owner": sam }), "this one is yours"), (&theirs, json!({ "owner": "sioul:contact/no-such-card" }), "no contact")] {
+        let refused = update(at, &fields);
+        assert!(refused.as_ref().is_err_and(|e| e.contains(said)), "{fields}: {:?}", refused.as_ref().err());
+    }
+    let refused = call(&mut server, "update_contact", json!({ "contact": sam, "fields": { "busy_urls": ["https://cloud.example.org/remote.php/dav/calendars/me/personal"] } }));
+    assert!(refused["isError"] == true && text(&refused).contains("one of your own agendas"), "{refused}");
+    assert_eq!(std::fs::read_to_string(file_of(&alex)).unwrap(), alex_now, "nothing written");
+    assert_ne!(sam_before, alex_before);
+    let _ = std::fs::remove_file(file_of(&sam));
+    let _ = std::fs::remove_file(file_of(&alex));
+    let _ = std::fs::remove_file(&path);
+    for gone in [theirs.as_str(), mine.as_str()] {
+        let c = collection(gone);
+        let _ = std::fs::remove_file(c.state_path());
+        let _ = std::fs::remove_dir_all(&c.dir);
     }
 }
 

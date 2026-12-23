@@ -928,6 +928,9 @@ fn every_field_of_a_contact_is_read_and_written_through_mcp() {
         "kind": "org",
         // Its point (places design §2.1).
         "geo": "45.764000;4.835700",
+        // Whose agendas it owns (shared availability §3): read back by their domain alone while links are masked.
+        "busy_urls": ["https://cloud.example.org/remote.php/dav/calendars/camille/busy/"],
+        "calendar_urls": ["webcal://cloud.example.org/camille.ics"],
     });
     let changed = changed.as_object().unwrap().clone();
     for name in fields::writable("contact") {
@@ -940,8 +943,16 @@ fn every_field_of_a_contact_is_read_and_written_through_mcp() {
     assert_eq!(answer["isError"], false, "{answer}");
     assert!(!file.exists() && other.items().len() == 1, "moved once, through the journal");
     let second = record(&call(&mut server, "get_contact", json!({ "contact": uri })), "contact");
-    reads_as_written(&second, &changed, "the card");
+    let mut plain = changed.clone();
+    for key in ["busy_urls", "calendar_urls"] {
+        plain.remove(key);
+        assert_eq!(second[key], json!(["cloud.example.org"]), "{key}: its domain alone while links are masked: {second:?}");
+    }
+    reads_as_written(&second, &plain, "the card");
     let moved = std::fs::read_to_string(&other.items()[0]).unwrap();
+    for line in ["https://cloud.example.org/remote.php/dav/calendars/camille/busy/", "CALURI", "webcal://cloud.example.org/camille.ics"] {
+        assert!(moved.contains(line), "{line} written:\n{moved}");
+    }
     for line in ["PRODID:-//Example//Phone 1.0//EN", "NICKNAME:Cam", "X-OTHER-APP;X-PARAM=1:keep me", "PHOTO;ENCODING=b;TYPE=PNG:aGVsbG8=", "item1.EMAIL;TYPE=INTERNET:camille.club@example.net", "item1.X-ABLabel:club"] {
         assert!(sioul_core::lines::unfold(&moved).contains(&line.to_string()), "{line} kept byte for byte:\n{moved}");
     }
@@ -993,6 +1004,8 @@ fn contact_fields_refuse_what_they_cannot_write_and_add_what_they_can() {
         (json!({ "book": "local/no-such-book" }), "no longer here"),
         (json!({ "colour": "red" }), "takes no field “colour”"),
         (json!({ "notes": "The code is [code hidden]" }), "what Sioul hides from agents"),
+        (json!({ "busy_urls": ["cloud.example.org"] }), "calendars' addresses"),
+        (json!({ "calendar_urls": ["mailto:someone@example.org"] }), "calendars' addresses"),
     ] {
         let refused = call(&mut server, "update_contact", json!({ "contact": uri, "fields": asked }));
         assert_eq!(refused["isError"], true, "{asked}: {refused}");

@@ -789,6 +789,24 @@ pub fn address_key(url: &str) -> String {
     if scheme.is_empty() { joined } else { format!("{scheme}://{joined}") }
 }
 
+/// A calendar's address shown by its domain alone ("cloud.example.org"), as
+/// agents read it while sign-in links are masked: an address by link is a key
+/// to what it shows. "" for an address with no host.
+pub fn address_domain(url: &str) -> String {
+    let rest = url.trim().split_once("://").map_or(url.trim(), |(_, r)| r);
+    let host = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host = host.rsplit_once('@').map_or(host, |(_, h)| h);
+    host.to_ascii_lowercase()
+}
+
+/// Whether a text reads as a calendar's address a card may hold: http(s) or
+/// webcal(s), a host, on one line, not too long.
+pub fn calendar_address_reads(url: &str) -> bool {
+    let url = url.trim();
+    let scheme = url.split_once("://").map(|(s, _)| s.to_ascii_lowercase());
+    matches!(scheme.as_deref(), Some("https" | "http" | "webcal" | "webcals")) && !address_domain(url).is_empty() && !url.contains(char::is_whitespace) && url.len() <= 2048
+}
+
 /// A card's `line` lines made `wanted`: a line whose address reads the same
 /// (`address_key`) kept byte for byte, the others taken out, each new one
 /// added in the card's version's form (4.0: `;MEDIATYPE=text/calendar`; 3.0
@@ -1815,6 +1833,8 @@ mod tests {
 
     #[test]
     fn calendar_addresses_compare_once_normalised() {
+        assert_eq!(address_domain("https://user@Cloud.Example.org/remote.php/dav?x=1"), "cloud.example.org");
+        assert!(calendar_address_reads("webcal://cloud.example.org/cal") && !calendar_address_reads("cloud.example.org") && !calendar_address_reads("https://a b/") && !calendar_address_reads("mailto:x@example.org"));
         assert_eq!(address_key("webcal://Cloud.Example.org/cal/"), address_key("https://cloud.example.org/cal"));
         assert_ne!(address_key("https://cloud.example.org/Cal"), address_key("https://cloud.example.org/cal"));
         assert_eq!(address_key("  "), "");
