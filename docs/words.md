@@ -37,6 +37,10 @@ CAF = ["caisse d allocations familiales", "caf"]
 - Words are matched whole, capitals and accents aside, unless the list's comment says otherwise. Pack words mostly keep the code's old spelling, without accents; accents may be added, since both sides are folded. The voicemail's `caller_leads` ("du", "de :") and a site's call words (`[calls]`: "vous appelle" rings, never inside "vous appellerez") are matched as whole words, a letter or a digit on neither side (`words::holds_word`), so a word you add there, trimmed as every addition is, works as the shipped ones do.
 - Every comment says what the list does, in one line, for the person reading the pack to translate it.
 
+## A place's handles
+
+`capture.place_words` (places design §2.3, in the five packs: `home` and `work`, each a list) are the words « @ » reads as the home or the work of whoever does a task: « @maison », « @domicile », « @chezmoi », « @travail », « @bureau », « @boulot » in French; « @home », « @work », « @office » in English; « @zuhause », « @daheim », « @arbeit », « @büro »; « @casa », « @trabajo », « @oficina »; « @casa », « @lavoro », « @ufficio ». Compared folded (capitals, accents and hyphens aside), after a day and a type of task (`@demain` stays a day, `@courses` a type) and before the person's own labels and the cards whose names a word starts (`capture::places_named`). Changed in Settings ▸ Words like any list. On an event, a label is written by the id of the person's place it names (`capture::for_event`), as an event's pointer holds one address.
+
 ## Your changes
 ```toml
 [words]

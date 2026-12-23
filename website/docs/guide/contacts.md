@@ -100,6 +100,16 @@ An office's hours are written once, on its card, beside the number you call, and
 - **An office abroad**: its hours are read on your device's clock, and the public holidays are those of your own calendars of public holidays; for an office in another country or time zone, type its hours as they fall on your clock, and its closing days in the free line.
 - **Where they are kept**: on the card, in lines of Sioul's own that other programs and an older Sioul keep as they are. A card of an address book you can only read shows its hours, and says they cannot be written there. Google's address books may not keep them: moving such a card there says so first.
 
+## Look for a place {#look-for-a-place}
+
+A shop, a restaurant or an office you go to is a card like any other, made from the map in one press: **New ▸ A contact ▸ Look for a place…**, or the last line of a place's **@** list on a task or an appointment.
+
+- Two fields, **What** (a name, or "bakery") and **Where** (the town of your first place on the You page, never its street), and one line saying what goes and to whom. Nothing leaves before **Search**; then one question goes to the map's search service (OpenStreetMap's, or the one you chose in the Contacts settings), asking for places rather than streets.
+- Each place found shows its address and what is true now ("Open until 19:30"), or "No hours there.". A place you have already says **Already in your contacts**, and choosing it takes that card.
+- **Choose** makes its card in the book new contacts go into: an organisation's card with its name, address, number, site, its point on the map and its hours, "From OpenStreetMap (© OpenStreetMap contributors), checked on…", with **Undo**. Opened from a place's field, the same press makes it that task's or appointment's place.
+- A card made so is looked up again by OpenStreetMap's own reference of the place: **Look them up again…** asks for that one place alone, never by its words.
+- The same question asked twice the same day is answered from the day's answers kept on this device, and the whole device asks the map one question a second at most, whatever asks it (the window, an AI agent, the command line). An AI agent may ask it 30 times a day.
+
 ## How they reach you {#how-they-reach-you}
 
 Everyone is on one list, and the same list holds for their mail, their calls and their messages in other apps:

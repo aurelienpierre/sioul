@@ -124,7 +124,7 @@ msgid "**What it cannot do alone.** An office has to send encrypted mail for it 
 msgstr "**Ce qu’il ne peut pas faire seul.** Un organisme doit envoyer des courriels chiffrés pour qu’ils arrivent chiffrés. Certains en reçoivent ou en envoient déjà : le CERT-FR, l’équipe nationale de réponse aux incidents informatiques, publie sa clé OpenPGP ; en 2019, une caisse d’épargne allemande laissait ses clients choisir entre son portail et des courriels S/MIME ou OpenPGP, lus directement dans leur propre boîte (avec un logiciel de courriel, pas avec une messagerie web) ; en 2019 aussi, l’administration judiciaire de Basse-Saxe expliquait comment elle échange des courriels S/MIME et PGP pour les affaires administratives. Le chiffrement cache ce que dit un courrier, pas qui a écrit à qui ni quand, ni, dans Sioul comme dans la plupart des logiciels de courriel, son objet. Une clé perdue sans sauvegarde emporte avec elle de quoi ouvrir les anciens messages. Et votre clé OpenPGP sur une clé de sécurité n’a été essayée avec une vraie clé que sur un ordinateur sous Linux ; sur Android, tenue contre lui ou branchée, seulement avec une carte de remplacement."
 
 #. title
-#: docs/guide/privacy-security.md:41 docs/guide/privacy-security.md:372
+#: docs/guide/privacy-security.md:41 docs/guide/privacy-security.md:373
 msgid "Sources"
 msgstr "Sources"
 
@@ -930,1586 +930,1604 @@ msgstr "seulement quand vous appuyez sur **Carte** dans sa fiche, et seulement q
 #. cell
 #: docs/guide/privacy-security.md:229
 msgctxt "column: To"
+msgid "OpenStreetMap's Nominatim (or the map's search service you chose instead)"
+msgstr "Nominatim d’OpenStreetMap (ou le service de recherche de la carte que vous avez choisi à la place)"
+
+#. cell
+#: docs/guide/privacy-security.md:229
+msgctxt "column: What"
+msgid "what and where (a town) you typed in **Look for a place**, once, with Sioul's name and version and the window's language; for a card made so, OpenStreetMap's reference of that place alone"
+msgstr "le quoi et le où (une ville) tapés dans **Chercher un lieu**, une fois, avec le nom et la version de Sioul et la langue de la fenêtre ; pour une fiche créée ainsi, la seule référence OpenStreetMap de ce lieu"
+
+#. cell
+#: docs/guide/privacy-security.md:229
+msgctxt "column: When"
+msgid "only when you press **Search**, or **Look them up again…** on such a card; the same question answered from the day's kept answers; an AI agent at most 30 a day"
+msgstr "seulement quand vous appuyez sur **Chercher**, ou sur **Les chercher à nouveau…** sur une telle fiche ; la même question reçoit la réponse du jour gardée ; un agent d’IA 30 fois par jour au plus"
+
+#. cell
+#: docs/guide/privacy-security.md:230
+msgctxt "column: To"
 msgid "OpenStreetMap's map images, or those you chose"
 msgstr "Les images de carte d’OpenStreetMap, ou celles que vous avez choisies"
 
 #. cell
-#: docs/guide/privacy-security.md:229
+#: docs/guide/privacy-security.md:230
 msgctxt "column: What"
 msgid "which part of the map is shown"
 msgstr "quelle partie de la carte est montrée"
 
 #. cell
-#: docs/guide/privacy-security.md:229
+#: docs/guide/privacy-security.md:230
 msgctxt "column: When"
 msgid "while the map is open"
 msgstr "tant que la carte est ouverte"
 
 #. cell
-#: docs/guide/privacy-security.md:230
+#: docs/guide/privacy-security.md:231
 msgctxt "column: To"
 msgid "The administration's directory (service-public.gouv.fr), for an office in France, and OpenStreetMap's Nominatim (or the map's search service you chose instead)"
 msgstr "L’annuaire de l’administration (service-public.gouv.fr), pour un bureau en France, et Nominatim d’OpenStreetMap (ou le service de recherche de la carte que vous avez choisi à sa place)"
 
 #. cell
-#: docs/guide/privacy-security.md:230
+#: docs/guide/privacy-security.md:231
 msgctxt "column: What"
 msgid "an office's name and where it is, as the dialog shows them, once each, with Sioul's name and version, and the window's language to the map; never a person's name"
 msgstr "le nom d’un bureau et où il est, tels que la fenêtre les montre, une fois chacun, avec le nom et la version de Sioul, et la langue de la fenêtre vers la carte ; jamais le nom d’une personne"
 
 #. cell
-#: docs/guide/privacy-security.md:230
+#: docs/guide/privacy-security.md:231
 msgctxt "column: When"
 msgid "only when you press **Look up** in **Look them up…** on its card, offered only on a card that says it is an organisation's or already holds opening hours"
 msgstr "seulement quand vous appuyez sur **Chercher** dans **Les chercher…** sur sa fiche, proposé seulement sur une fiche qui dit être celle d’une organisation ou qui a déjà des horaires d’ouverture"
 
 #. cell
-#: docs/guide/privacy-security.md:231
+#: docs/guide/privacy-security.md:232
 msgctxt "column: To"
 msgid "The Base Adresse Nationale (France), or Photon (komoot) elsewhere"
 msgstr "La Base Adresse Nationale (France), ou Photon (komoot) ailleurs"
 
 #. cell
-#: docs/guide/privacy-security.md:231
+#: docs/guide/privacy-security.md:232
 msgctxt "column: What"
 msgid "what you type in an event's place, three characters at least, never its title"
 msgstr "ce que vous tapez dans le lieu d’un événement, trois caractères au moins, jamais son titre"
 
 #. cell
-#: docs/guide/privacy-security.md:231
+#: docs/guide/privacy-security.md:232
 msgctxt "column: When"
 msgid "as you type a place, after a pause, while **Suggest addresses as you type** is on (the Agenda's ⚙)"
 msgstr "pendant que vous tapez un lieu, après une pause, tant que **Suggérer des adresses pendant la saisie** est activé (le ⚙ de l’Agenda)"
 
 #. cell
-#: docs/guide/privacy-security.md:232
+#: docs/guide/privacy-security.md:233
 msgctxt "column: To"
 msgid "The maps app or page you open"
 msgstr "L’application ou la page de cartes que vous ouvrez"
 
 #. cell
-#: docs/guide/privacy-security.md:232
+#: docs/guide/privacy-security.md:233
 msgctxt "column: What"
 msgid "an event's place, and its point when known"
 msgstr "le lieu d’un événement, et son point quand il est connu"
 
 #. cell
-#: docs/guide/privacy-security.md:232
+#: docs/guide/privacy-security.md:233
 msgctxt "column: When"
 msgid "only when you press **Directions**"
 msgstr "seulement quand vous appuyez sur **Itinéraire**"
 
 #. cell
-#: docs/guide/privacy-security.md:233
+#: docs/guide/privacy-security.md:234
 msgctxt "column: To"
 msgid "Your guests"
 msgstr "Vos invités"
 
 #. cell
-#: docs/guide/privacy-security.md:233
+#: docs/guide/privacy-security.md:234
 msgctxt "column: What"
 msgid "an invitation to a meeting you organise: its title, times, place, notes and who else is invited, never your time around it, its costs, your reminder, what ties it to your messages, notes and projects, nor who takes a child's event; later its changes, or its cancellation"
 msgstr "l’invitation à une réunion que vous organisez : son titre, ses heures, son lieu, ses notes et qui d’autre est invité, jamais votre temps autour, ses coûts, votre rappel, ce qui la lie à vos courriels, vos notes et vos projets, ni qui prend l’événement d’un enfant ; plus tard ses changements, ou son annulation"
 
 #. cell
-#: docs/guide/privacy-security.md:233
+#: docs/guide/privacy-security.md:234
 msgctxt "column: When"
 msgid "when you save it with guests, move it, give it a status, or delete it or one time of it: for a meeting made in Sioul, by you, from your drafts; for one made elsewhere, by your calendar's server when it schedules meetings itself, else by you ([Agenda](agenda.md#inviting-people))"
 msgstr "quand vous l’enregistrez avec des invités, la déplacez, lui donnez un statut, ou la supprimez, elle ou une seule de ses fois : pour une réunion faite dans Sioul, par vous, depuis vos brouillons ; pour une réunion faite ailleurs, par le serveur de votre agenda quand il planifie lui-même les réunions, sinon par vous ([Agenda](agenda.md#inviting-people))"
 
 #. cell
-#: docs/guide/privacy-security.md:234
+#: docs/guide/privacy-security.md:235
 msgctxt "column: To"
 msgid "Your calendar server"
 msgstr "Le serveur de votre agenda"
 
 #. cell
-#: docs/guide/privacy-security.md:234
+#: docs/guide/privacy-security.md:235
 msgctxt "column: What"
 msgid "a question: whether it schedules meetings itself, and by which addresses it knows you"
 msgstr "une question : s’il planifie lui-même les réunions, et par quelles adresses il vous connaît"
 
 #. cell
-#: docs/guide/privacy-security.md:234
+#: docs/guide/privacy-security.md:235
 msgctxt "column: When"
 msgid "once a day, during a sync"
 msgstr "une fois par jour, pendant une synchronisation"
 
 #. cell
-#: docs/guide/privacy-security.md:235
+#: docs/guide/privacy-security.md:236
 msgctxt "column: To"
 msgid "Your calendar server, or Google, and through it those you share with"
 msgstr "Le serveur de votre agenda, ou Google, et par lui les personnes avec qui vous partagez"
 
 #. cell
-#: docs/guide/privacy-security.md:235
+#: docs/guide/privacy-security.md:236
 msgctxt "column: What"
 msgid "an agenda you share, with whom; of an availability, your busy times alone, never what fills them; your working hours, to a Nextcloud"
 msgstr "un agenda que vous partagez, et avec qui ; de vos disponibilités, vos heures prises seulement, jamais ce qui les remplit ; vos heures de travail, à un Nextcloud"
 
 #. cell
-#: docs/guide/privacy-security.md:235
+#: docs/guide/privacy-security.md:236
 msgctxt "column: When"
 msgid "only once you share an agenda or an availability (Agenda ⚙), until you stop; your working hours only while **Send my working hours** is on ([Agenda](agenda.md#your-availability))"
 msgstr "seulement une fois que vous partagez un agenda ou des disponibilités (Agenda ⚙), jusqu’à ce que vous arrêtiez ; vos heures de travail seulement tant que **Envoyer mes heures de travail** est activé ([Agenda](agenda.md#your-availability))"
 
 #. cell
-#: docs/guide/privacy-security.md:236
+#: docs/guide/privacy-security.md:237
 msgctxt "column: To"
 msgid "Their domain's Web Key Directory, then keys.openpgp.org"
 msgstr "Le Web Key Directory du domaine des destinataires, puis keys.openpgp.org"
 
 #. cell
-#: docs/guide/privacy-security.md:236
+#: docs/guide/privacy-security.md:237
 msgctxt "column: What"
 msgid "the addresses you write to"
 msgstr "les adresses auxquelles vous écrivez"
 
 #. cell
-#: docs/guide/privacy-security.md:236
+#: docs/guide/privacy-security.md:237
 msgctxt "column: When"
 msgid "only when you choose **Look for their keys**"
 msgstr "seulement quand vous choisissez **Chercher leurs clés**"
 
 #. cell
-#: docs/guide/privacy-security.md:237
+#: docs/guide/privacy-security.md:238
 msgctxt "column: To"
 msgid "The address written on your security key, your domain's key directory, then keys.openpgp.org"
 msgstr "L’adresse écrite sur votre clé de sécurité, l’annuaire de clés de votre domaine, puis keys.openpgp.org"
 
 #. cell
-#: docs/guide/privacy-security.md:237
+#: docs/guide/privacy-security.md:238
 msgctxt "column: What"
 msgid "your security key's fingerprint; to your domain's key directory, your addresses"
 msgstr "l’empreinte de votre clé de sécurité ; à l’annuaire de clés de votre domaine, vos adresses"
 
 #. cell
-#: docs/guide/privacy-security.md:237
+#: docs/guide/privacy-security.md:238
 msgctxt "column: When"
 msgid "only when you choose **Look for it** or **Look for a newer version**"
 msgstr "seulement quand vous choisissez **La chercher** ou **Chercher une version plus récente**"
 
 #. cell
-#: docs/guide/privacy-security.md:238
+#: docs/guide/privacy-security.md:239
 msgctxt "column: To"
 msgid "keys.openpgp.org"
 msgstr "keys.openpgp.org"
 
 #. cell
-#: docs/guide/privacy-security.md:238
+#: docs/guide/privacy-security.md:239
 msgctxt "column: What"
 msgid "your public key, with the addresses it names; keys.openpgp.org then mails each of them a link to confirm"
 msgstr "votre clé publique, avec les adresses qu’elle nomme ; keys.openpgp.org envoie ensuite à chacune un lien à confirmer"
 
 #. cell
-#: docs/guide/privacy-security.md:238
+#: docs/guide/privacy-security.md:239
 msgctxt "column: When"
 msgid "only when you choose **Send it to keys.openpgp.org**"
 msgstr "seulement quand vous choisissez **L’envoyer à keys.openpgp.org**"
 
 #. cell
-#: docs/guide/privacy-security.md:239
+#: docs/guide/privacy-security.md:240
 msgctxt "column: To"
 msgid "Each site you pin"
 msgstr "Chaque site que vous épinglez"
 
 #. cell
-#: docs/guide/privacy-security.md:239
+#: docs/guide/privacy-security.md:240
 msgctxt "column: What"
 msgid "a request for its own icon"
 msgstr "une demande de sa propre icône"
 
 #. cell
-#: docs/guide/privacy-security.md:239
+#: docs/guide/privacy-security.md:240
 msgctxt "column: When"
 msgid "about once a week"
 msgstr "environ une fois par semaine"
 
 #. cell
-#: docs/guide/privacy-security.md:240
+#: docs/guide/privacy-security.md:241
 msgctxt "column: To"
 msgid "The address of each calendar you subscribe to; for France's ready-made holidays, Etalab's files (on GitHub Pages) and the Ministry of Education's open data (on Opendatasoft); for the United Kingdom's, GOV.UK"
 msgstr "L’adresse de chaque agenda auquel vous vous abonnez ; pour les jours fériés et les vacances scolaires de France prêts à l’emploi, les fichiers d’Etalab (sur GitHub Pages) et les données ouvertes du ministère de l’Éducation nationale (sur Opendatasoft) ; pour les jours fériés du Royaume-Uni, GOV.UK"
 
 #. cell
-#: docs/guide/privacy-security.md:240
+#: docs/guide/privacy-security.md:241
 msgctxt "column: What"
 msgid "a request for the calendar's file, with nothing of yours"
 msgstr "une demande du fichier de l’agenda, sans rien de vous"
 
 #. cell
-#: docs/guide/privacy-security.md:240
+#: docs/guide/privacy-security.md:241
 msgctxt "column: When"
 msgid "once you subscribe to it (Agenda ⚙): then when Sioul opens and every three hours on a computer, a few times a day on a phone; a calendar of holidays once a day"
 msgstr "une fois abonné (⚙ de l’Agenda) : puis à l’ouverture de Sioul et toutes les trois heures sur un ordinateur, quelques fois par jour sur un téléphone ; un agenda de jours fériés ou de vacances, une fois par jour"
 
 #. cell
-#: docs/guide/privacy-security.md:241
+#: docs/guide/privacy-security.md:242
 msgctxt "column: To"
 msgid "The server a contact's card names for its photo"
 msgstr "Le serveur que la fiche d’un contact donne pour sa photo"
 
 #. cell
-#: docs/guide/privacy-security.md:241
+#: docs/guide/privacy-security.md:242
 msgctxt "column: What"
 msgid "a request for the picture, with nothing of yours"
 msgstr "une demande de l’image, sans rien de vous"
 
 #. cell
-#: docs/guide/privacy-security.md:241
+#: docs/guide/privacy-security.md:242
 msgctxt "column: When"
 msgid "only when you press **Load the photo** on that card, once"
 msgstr "seulement quand vous appuyez sur **Charger la photo** sur cette fiche, une fois"
 
 #. cell
-#: docs/guide/privacy-security.md:242
+#: docs/guide/privacy-security.md:243
 msgctxt "column: To"
 msgid "Gravatar"
 msgstr "Gravatar"
 
 #. cell
-#: docs/guide/privacy-security.md:242
+#: docs/guide/privacy-security.md:243
 msgctxt "column: What"
 msgid "the SHA-256 hash of a sender's address"
 msgstr "l’empreinte SHA-256 de l’adresse d’un expéditeur"
 
 #. cell
-#: docs/guide/privacy-security.md:242
+#: docs/guide/privacy-security.md:243
 msgctxt "column: When"
 msgid "once a week at most for each sender, while a list of mail shows it; never for spam, forged or hostile mail, nor Junk or Trash ([Mail](mail.md))"
 msgstr "une fois par semaine au plus pour chaque expéditeur, quand une liste de courriels le montre ; jamais pour les indésirables, le courrier usurpé ou hostile, ni les Indésirables ou la Corbeille ([Courriel](mail.md))"
 
 #. cell
-#: docs/guide/privacy-security.md:243
+#: docs/guide/privacy-security.md:244
 msgctxt "column: To"
 msgid "A sender's company's site; when it gives none, the site its home leads to, then for a verified sender the site its message's links point to most"
 msgstr "Le site de l’entreprise d’un expéditeur ; quand il n’en donne pas, le site auquel mène son accueil, puis, pour un expéditeur vérifié, le site vers lequel pointent le plus les liens de son courriel"
 
 #. cell
-#: docs/guide/privacy-security.md:243
+#: docs/guide/privacy-security.md:244
 msgctxt "column: What"
 msgid "a request for its icon, with nothing of your mail"
 msgstr "une demande de son icône, sans rien de votre courrier"
 
 #. cell
-#: docs/guide/privacy-security.md:243
+#: docs/guide/privacy-security.md:244
 msgctxt "column: When"
 msgid "once a week at most for each site, on the same terms"
 msgstr "une fois par semaine au plus pour chaque site, aux mêmes conditions"
 
 #. cell
-#: docs/guide/privacy-security.md:244
+#: docs/guide/privacy-security.md:245
 msgctxt "column: To"
 msgid "Anthropic"
 msgstr "Anthropic"
 
 #. cell
-#: docs/guide/privacy-security.md:244
+#: docs/guide/privacy-security.md:245
 msgctxt "column: What"
 msgid "the subject and the first 4,000 characters of the text of each message in an address you protect, codes and account numbers masked"
 msgstr "l’objet et les 4 000 premiers caractères du texte de chaque courriel d’une adresse que vous protégez, codes et numéros de compte masqués"
 
 #. cell
-#: docs/guide/privacy-security.md:244
+#: docs/guide/privacy-security.md:245
 msgctxt "column: When"
 msgid "only with **Let the AI read it first**, and your own key"
 msgstr "seulement avec **Laisser l’IA le lire d’abord**, et votre propre clé"
 
 #. cell
-#: docs/guide/privacy-security.md:245
+#: docs/guide/privacy-security.md:246
 msgctxt "column: To"
 msgid "The AI agent you connect, and its provider"
 msgstr "L’agent d’IA que vous connectez, et son fournisseur"
 
 #. cell
-#: docs/guide/privacy-security.md:245
+#: docs/guide/privacy-security.md:246
 msgctxt "column: What"
 msgid "what it reads"
 msgstr "ce qu’il lit"
 
 #. cell
-#: docs/guide/privacy-security.md:245
+#: docs/guide/privacy-security.md:246
 msgctxt "column: When"
 msgid "only if you connect one ([Using an AI agent](ai-agent.md))"
 msgstr "seulement si vous en connectez un ([Avec un agent d’IA](ai-agent.md))"
 
 #. cell
-#: docs/guide/privacy-security.md:246
+#: docs/guide/privacy-security.md:247
 msgctxt "column: To"
 msgid "GitHub, through its extension"
 msgstr "GitHub, par son extension"
 
 #. cell
-#: docs/guide/privacy-security.md:246
+#: docs/guide/privacy-security.md:247
 msgctxt "column: What"
 msgid "your token; searches for your issues and pull requests"
 msgstr "votre jeton ; des recherches de vos tickets et pull requests"
 
 #. cell
-#: docs/guide/privacy-security.md:246
+#: docs/guide/privacy-security.md:247
 msgctxt "column: When"
 msgid "only if you enable the GitHub extension"
 msgstr "seulement si vous activez l’extension GitHub"
 
 #. cell
-#: docs/guide/privacy-security.md:247
+#: docs/guide/privacy-security.md:248
 msgctxt "column: To"
 msgid "Your Bitwarden server, and its own security-key page when your key is your second step"
 msgstr "Votre serveur Bitwarden, et sa propre page de clé de sécurité quand votre clé est votre deuxième étape"
 
 #. cell
-#: docs/guide/privacy-security.md:247
+#: docs/guide/privacy-security.md:248
 msgctxt "column: What"
 msgid "your login, to open your vault"
 msgstr "votre connexion, pour ouvrir votre coffre"
 
 #. cell
-#: docs/guide/privacy-security.md:247
+#: docs/guide/privacy-security.md:248
 msgctxt "column: When"
 msgid "when you unlock your vault"
 msgstr "quand vous déverrouillez votre coffre"
 
 #. cell
-#: docs/guide/privacy-security.md:248
+#: docs/guide/privacy-security.md:249
 msgctxt "column: To"
 msgid "Your Nextcloud (Murena's included)"
 msgstr "Votre Nextcloud (celui de Murena compris)"
 
 #. cell
-#: docs/guide/privacy-security.md:248
+#: docs/guide/privacy-security.md:249
 msgctxt "column: What"
 msgid "the sharing folder's sealed files; to join through its sign-in, the questions of its login flow, then the app password it gave, given back when you cancel or stop sharing"
 msgstr "les fichiers scellés du dossier de partage ; pour rejoindre vos appareils par sa connexion, les questions de sa procédure de connexion, puis le mot de passe d’application qu’il a donné, rendu quand vous annulez ou arrêtez le partage"
 
 #. cell
-#: docs/guide/privacy-security.md:248
+#: docs/guide/privacy-security.md:249
 msgctxt "column: When"
 msgid "only if Sioul keeps that folder in step itself, or fetches it from there as a backup; when you choose **Sign in to Murena** or **Sign in to another Nextcloud**"
 msgstr "seulement si Sioul tient ce dossier à jour lui-même, ou va l’y chercher en secours ; quand vous choisissez **Se connecter à Murena** ou **Se connecter à un autre Nextcloud**"
 
 #. cell
-#: docs/guide/privacy-security.md:249
+#: docs/guide/privacy-security.md:250
 msgctxt "column: To"
 msgid "ClamAV's update servers"
 msgstr "Les serveurs de mise à jour de ClamAV"
 
 #. cell
-#: docs/guide/privacy-security.md:249
+#: docs/guide/privacy-security.md:250
 msgctxt "column: What"
 msgid "a request for virus signatures"
 msgstr "une demande de signatures de virus"
 
 #. cell
-#: docs/guide/privacy-security.md:249
+#: docs/guide/privacy-security.md:250
 msgctxt "column: When"
 msgid "once a day, only when your system keeps none of its own"
 msgstr "une fois par jour, seulement quand votre système n’en garde aucune lui-même"
 
 #. paragraph
-#: docs/guide/privacy-security.md:251
+#: docs/guide/privacy-security.md:252
 msgid "Sioul has no analytics, no advertising and no update checks, and sends no crash reports: the report it leaves on your device when it stops on an error goes nowhere unless you copy it yourself."
 msgstr "Sioul n’a ni mesure d’audience, ni publicité, ni vérification de mise à jour, et n’envoie aucun rapport de plantage : le rapport qu’il laisse sur votre appareil quand il s’arrête sur une erreur ne va nulle part si vous ne le copiez pas vous-même."
 
 #. heading
-#: docs/guide/privacy-security.md:253
+#: docs/guide/privacy-security.md:254
 msgid "What Sioul cannot protect"
 msgstr "Ce que Sioul ne peut pas protéger"
 
 #. paragraph
-#: docs/guide/privacy-security.md:255
+#: docs/guide/privacy-security.md:256
 msgid "Saying where protection stops is part of it:"
 msgstr "Dire où la protection s’arrête en fait partie :"
 
 #. item
-#: docs/guide/privacy-security.md:257
+#: docs/guide/privacy-security.md:258
 msgid "**Your mailbox stays at your provider.** Sioul is a mail program: your mail, calendars, tasks and contacts stay on your providers' servers, and what those servers can read depends on them. Only the mail you encrypt with OpenPGP is unreadable to them, its subject aside. Choose a provider you trust."
 msgstr "**Votre boîte de courriel reste chez votre fournisseur.** Sioul est un logiciel de courriel : vos courriels, vos agendas, vos tâches et vos contacts restent sur les serveurs de vos fournisseurs, et ce que ces serveurs peuvent lire dépend d’eux. Seuls les courriels que vous chiffrez avec OpenPGP leur sont illisibles, leur objet mis à part. Choisissez un fournisseur en qui vous avez confiance."
 
 #. item
-#: docs/guide/privacy-security.md:258
+#: docs/guide/privacy-security.md:259
 msgid "**Patients' data and the law.** For a health professional, where you work the law may ask that whoever keeps your patients' data on their servers be certified for it, even when Sioul seals them: in France it does. Sioul cannot be certified itself; it can send all it keeps off your devices to a host that is ([Health data and a certified host](health-data.md))."
 msgstr "**Les données des patients et la loi.** Pour un professionnel de santé, là où vous exercez, la loi peut demander que qui garde les données de vos patients sur ses serveurs soit certifié pour cela, même quand Sioul les scelle : en France, c’est le cas. Sioul ne peut pas être certifié lui-même ; il peut envoyer tout ce qu’il garde hors de vos appareils chez un hébergeur qui l’est ([Données de santé et hébergeur certifié](health-data.md))."
 
 #. item
-#: docs/guide/privacy-security.md:259
+#: docs/guide/privacy-security.md:260
 msgid "**Your device is protected by your system.** On a computer, Sioul seals its own files on the disk; your notes, papers and letters stay plain files, so that you and other programs can read them, and your system's disk encryption and your session's password keep others out of them. On a phone, Sioul's files are in its private storage, which other apps cannot open, and sealed there too if you turn it on."
 msgstr "**Votre appareil est protégé par votre système.** Sur un ordinateur, Sioul scelle ses propres fichiers sur le disque ; vos notes, vos papiers et vos courriers restent de simples fichiers, pour que vous et d’autres programmes puissiez les lire, et le chiffrement du disque de votre système et le mot de passe de votre session en gardent les autres dehors. Sur un téléphone, les fichiers de Sioul sont dans son stockage privé, que les autres applications ne peuvent pas ouvrir, et scellés là aussi si vous l’activez."
 
 #. item
-#: docs/guide/privacy-security.md:260
+#: docs/guide/privacy-security.md:261
 msgid "**What a disk keeps of a file replaced.** Until 19 October 2026, answering an encrypted message kept its decrypted text with the draft, on each device the draft reached. Sioul now encrypts those copies again and overwrites each old copy it replaces itself; the earlier copies the sharing replaced on your other devices are freed as any deleted file is, without being overwritten. SSDs, phones and some filesystems (Btrfs, APFS) keep the old blocks until they are reused, and backups keep what they saved: your system's disk encryption is what makes those unreadable ([Your data stays yours](#what-stays-on-your-computer)). The folder between your devices and its server keep the old copies too, sealed with your sharing's key, until Sioul takes their files out of the folder and the server forgets them (its file versions, its trash): anyone holding your sharing's passphrase could open them meanwhile."
 msgstr "**Ce qu’un disque garde d’un fichier remplacé.** Jusqu’au 19 octobre 2026, répondre à un courriel chiffré gardait son texte déchiffré avec le brouillon, sur chaque appareil où le brouillon arrivait. Sioul chiffre maintenant ces copies à nouveau et écrase chaque ancienne copie qu’il remplace lui-même ; les copies plus anciennes que le partage a remplacées sur vos autres appareils sont libérées comme tout fichier supprimé, sans être écrasées. Les SSD, les téléphones et certains systèmes de fichiers (Btrfs, APFS) gardent les anciens blocs jusqu’à leur réemploi, et les sauvegardes gardent ce qu’elles ont pris : c’est le chiffrement du disque de votre système qui les rend illisibles ([Vos données restent à vous](#what-stays-on-your-computer)). Le dossier entre vos appareils et son serveur gardent aussi les anciennes copies, scellées avec la clé de votre partage, jusqu’à ce que Sioul retire leurs fichiers du dossier et que le serveur les oublie (ses versions de fichiers, sa corbeille) : quiconque détient la phrase de passe de votre partage pourrait les ouvrir d’ici là."
 
 #. item
-#: docs/guide/privacy-security.md:261
+#: docs/guide/privacy-security.md:262
 msgid "**Attachments, crashes and swap.** An attachment you open is written to Sioul's cache for the program that opens it, decrypted when its message was encrypted; Sioul overwrites it when it goes: at once when you save it, the next day when a program opened it. A crash leaves no copy of Sioul's memory on the disk, where your system would keep one (`SIOUL_CORE_DUMP=1` allows one, to debug it). Your system may still write memory to its swap, or all of it when a laptop hibernates: your disk encryption covers that when the swap is on the encrypted disk, as encrypted installs set it up ([Technical details](../dev/client.md#what-a-disk-keeps))."
 msgstr "**Pièces jointes, plantages et mémoire d’échange.** Une pièce jointe que vous ouvrez est écrite dans le cache de Sioul pour le programme qui l’ouvre, déchiffrée quand son courriel était chiffré ; Sioul l’écrase quand elle s’en va : tout de suite quand vous l’enregistrez, le lendemain quand un programme l’a ouverte. Un plantage ne laisse aucune copie de la mémoire de Sioul sur le disque, là où votre système en garderait une (`SIOUL_CORE_DUMP=1` en permet une, pour l’étudier). Votre système peut encore écrire de la mémoire dans sa mémoire d’échange (swap), ou toute la mémoire quand un portable se met en veille prolongée : le chiffrement de votre disque la couvre quand la mémoire d’échange est sur le disque chiffré, comme les installations chiffrées la placent ([Détails techniques, en anglais](../dev/client.md#what-a-disk-keeps))."
 
 #. item
-#: docs/guide/privacy-security.md:262
+#: docs/guide/privacy-security.md:263
 msgid "**The folder between your devices tells a little.** Its server sees which device wrote, when and how much ([details](sharing.md#what-it-protects-and-what-it-cannot-hide))."
 msgstr "**Le dossier entre vos appareils en dit un peu.** Son serveur voit quel appareil a écrit, quand et combien ([le détail](sharing.md#what-it-protects-and-what-it-cannot-hide))."
 
 #. item
-#: docs/guide/privacy-security.md:263
+#: docs/guide/privacy-security.md:264
 msgid "**Android has fewer protections.** There is no antivirus Sioul can call to check attachments, sites get no security key or passkey inside Sioul, what Sioul keeps is sealed on a phone only once you choose it, the doses' alarms, the wake-up list and the call screening's table staying outside, and a security key serves your encrypted mail alone, not your Bitwarden vault."
 msgstr "**Android a moins de protections.** Il n’y a pas d’antivirus que Sioul puisse appeler pour vérifier les pièces jointes, les sites n’ont ni clé de sécurité ni clé d’accès dans Sioul, ce que Sioul garde n’est scellé sur un téléphone qu’une fois que vous le choisissez, les alarmes des médicaments, la liste des réveils et la table du filtrage des appels restant à part, et une clé de sécurité ne sert qu’à vos courriels chiffrés, pas à votre coffre Bitwarden."
 
 #. item
-#: docs/guide/privacy-security.md:264
+#: docs/guide/privacy-security.md:265
 msgid "**Look-alike domains are not caught yet**, only borrowed names, and the list of brands is short: mostly French services and large platforms, to which you can add your own in **Settings ▸ Words**, under **Borrowed names**."
 msgstr "**Les domaines qui en imitent d’autres ne sont pas encore repérés**, seulement les noms empruntés, et la liste des marques est courte : surtout des services français et de grandes plateformes, auxquels vous pouvez ajouter les vôtres dans **Paramètres ▸ Mots**, sous **Noms empruntés**."
 
 #. item
-#: docs/guide/privacy-security.md:265
+#: docs/guide/privacy-security.md:266
 msgid "**An AI agent you connect reads what you open to it** on that device (the projects and the people you open, and things in no project only if you open them), never passwords, codes, account numbers, medicines and doses, and the company behind it receives what it reads. It cannot send mail or texts, make payments or issue invoices; any changes or deletions of your events, tasks or financial records need your request and can be undone."
 msgstr "**Un agent d’IA que vous connectez lit ce que vous lui ouvrez** sur cet appareil (les projets et les proches que vous ouvrez, et ce qui n’est dans aucun projet sauf si vous le fermez), jamais les mots de passe, les codes, les numéros de compte, les médicaments et ce que vous en avez pris, et l’entreprise derrière lui reçoit ce qu’il lit."
 
 #. item
-#: docs/guide/privacy-security.md:266
+#: docs/guide/privacy-security.md:267
 msgid "**The AI reading of a protected address sends each message's start to Anthropic**: its subject and first 4,000 characters, codes, sign-in links and account and card numbers masked, the rest of its words as they are."
 msgstr "**La lecture par l’IA d’une adresse protégée envoie le début de chaque courriel à Anthropic** : son objet et ses 4 000 premiers caractères, les codes, les liens de connexion et les numéros de compte et de carte masqués, le reste de ses mots tels quels."
 
 #. item
-#: docs/guide/privacy-security.md:267
+#: docs/guide/privacy-security.md:268
 msgid "**Some protections are not yet tried on real hardware**: the antivirus on Windows; security keys in the sites and for your Bitwarden vault; your OpenPGP key on a security key on Windows, on macOS and on Android (it was tried with a real key on Linux; on Android, against a stand-in card) ([For technical readers](#for-technical-readers))."
 msgstr "**Certaines protections n’ont pas encore été essayées sur du vrai matériel** : l’antivirus sous Windows ; les clés de sécurité dans les sites et pour votre coffre Bitwarden ; votre clé OpenPGP sur une clé de sécurité sous Windows, sous macOS et sur Android (elle a été essayée avec une vraie clé sous Linux ; sur Android, avec une carte de remplacement) ([Côté technique](#for-technical-readers))."
 
 #. item
-#: docs/guide/privacy-security.md:268
+#: docs/guide/privacy-security.md:269
 msgid "**The Windows and macOS packages are not signed yet**: your system warns the first time ([Install](install.md))."
 msgstr "**Les paquets pour Windows et macOS ne sont pas encore signés** : votre système avertit la première fois ([Installer](install.md))."
 
 #. heading
-#: docs/guide/privacy-security.md:270
+#: docs/guide/privacy-security.md:271
 msgid "This website"
 msgstr "Ce site web"
 
 #. paragraph
-#: docs/guide/privacy-security.md:272
+#: docs/guide/privacy-security.md:273
 msgid "This website has no analytics, no advertising and no cookies, and loads nothing from other sites. It is hosted by GitHub Pages, which keeps its own server logs, under [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)."
 msgstr "Ce site web n’a ni mesure d’audience, ni publicité, ni cookies, et ne charge rien depuis d’autres sites. Il est hébergé par GitHub Pages, qui garde ses propres journaux de serveur, selon [la déclaration de confidentialité de GitHub (en anglais)](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)."
 
 #. heading
-#: docs/guide/privacy-security.md:274
+#: docs/guide/privacy-security.md:275
 msgid "Reporting a problem"
 msgstr "Signaler un problème"
 
 #. paragraph
-#: docs/guide/privacy-security.md:276
+#: docs/guide/privacy-security.md:277
 msgid "A security problem: report it privately through GitHub's form, [Report a vulnerability](https://github.com/aurelienpierre/sioul/security/advisories/new), never in a public issue. Anything else that worries you: [GitHub issues](https://github.com/aurelienpierre/sioul/issues)."
 msgstr "Un problème de sécurité : signalez-le en privé par le formulaire de GitHub, [Report a vulnerability](https://github.com/aurelienpierre/sioul/security/advisories/new), jamais dans un ticket public. Tout ce qui vous inquiète d’autre : [les tickets GitHub](https://github.com/aurelienpierre/sioul/issues)."
 
 #. heading
-#: docs/guide/privacy-security.md:278
+#: docs/guide/privacy-security.md:279
 msgid "Compared with other apps"
 msgstr "Comparé à d’autres applications"
 
 #. paragraph
-#: docs/guide/privacy-security.md:280
+#: docs/guide/privacy-security.md:281
 msgid "As of October 2026, from each app's own documentation."
 msgstr "En octobre 2026, d’après la documentation de chaque application."
 
 #. paragraph
-#: docs/guide/privacy-security.md:282
+#: docs/guide/privacy-security.md:283
 msgid "✓ documented · partly, with a note · ✗ not found in the app's own documentation (for Sioul: not built) · ? not confirmed · — not applicable."
 msgstr "✓ documenté · en partie, avec une note · ✗ introuvable dans la documentation de l’application (pour Sioul : pas fait) · ? pas confirmé · — sans objet."
 
 #. paragraph
-#: docs/guide/privacy-security.md:284
+#: docs/guide/privacy-security.md:285
 msgid "Each column is a whole set of tools: Thunderbird with Firefox and its password manager; Google, Gmail and Workspace with Chrome and Google Password Manager; Microsoft, Outlook and Microsoft 365 with Edge and Defender for Office 365; Proton, its Mail, Calendar, Drive and Pass with Bridge; Nextcloud, Nextcloud Hub with Mail and Calendar. The mail programs alone are compared on [the Mail page](mail.md#compared-with-other-apps)."
 msgstr "Chaque colonne est tout un ensemble d’outils : Thunderbird avec Firefox et son gestionnaire de mots de passe ; Google, Gmail et Workspace avec Chrome et le Gestionnaire de mots de passe de Google ; Microsoft, Outlook et Microsoft 365 avec Edge et Defender pour Office 365 ; Proton, ses Mail, Calendar, Drive et Pass avec Bridge ; Nextcloud, Nextcloud Hub avec Mail et Calendar. Les logiciels de courriel seuls sont comparés sur [la page Courriels](mail.md#compared-with-other-apps)."
 
 #. paragraph
-#: docs/guide/privacy-security.md:286
+#: docs/guide/privacy-security.md:287
 msgid "=== \"Everyday\""
 msgstr "=== \"Au quotidien\""
 
 #. cell
-#: docs/guide/privacy-security.md:288 docs/guide/privacy-security.md:341
+#: docs/guide/privacy-security.md:289 docs/guide/privacy-security.md:342
 msgctxt "table: "
 msgid "Sioul"
 msgstr "Sioul"
 
 #. cell
-#: docs/guide/privacy-security.md:288 docs/guide/privacy-security.md:341
+#: docs/guide/privacy-security.md:289 docs/guide/privacy-security.md:342
 msgctxt "table: "
 msgid "Thunderbird"
 msgstr "Thunderbird"
 
 #. cell
-#: docs/guide/privacy-security.md:288 docs/guide/privacy-security.md:341
+#: docs/guide/privacy-security.md:289 docs/guide/privacy-security.md:342
 msgctxt "table: "
 msgid "Google"
 msgstr "Google"
 
 #. cell
-#: docs/guide/privacy-security.md:288 docs/guide/privacy-security.md:341
+#: docs/guide/privacy-security.md:289 docs/guide/privacy-security.md:342
 msgctxt "table: "
 msgid "Microsoft"
 msgstr "Microsoft"
 
 #. cell
-#: docs/guide/privacy-security.md:288 docs/guide/privacy-security.md:341
+#: docs/guide/privacy-security.md:289 docs/guide/privacy-security.md:342
 msgctxt "table: "
 msgid "Proton"
 msgstr "Proton"
 
 #. cell
-#: docs/guide/privacy-security.md:288 docs/guide/privacy-security.md:341
+#: docs/guide/privacy-security.md:289 docs/guide/privacy-security.md:342
 msgctxt "table: "
 msgid "Nextcloud"
 msgstr "Nextcloud"
 
 #. cell
-#: docs/guide/privacy-security.md:290
+#: docs/guide/privacy-security.md:291
 msgid "No telemetry by default"
 msgstr "Aucune télémétrie par défaut"
 
 #. cell
-#: docs/guide/privacy-security.md:290
+#: docs/guide/privacy-security.md:291
 msgctxt "column: Nextcloud"
 msgid "partly⁵"
 msgstr "en partie⁵"
 
 #. cell
-#: docs/guide/privacy-security.md:291
+#: docs/guide/privacy-security.md:292
 msgid "Each sender's authentication checked and shown"
 msgstr "L’authentification de chaque expéditeur vérifiée et affichée"
 
 #. cell
-#: docs/guide/privacy-security.md:291
+#: docs/guide/privacy-security.md:292
 msgctxt "column: Google"
 msgid "partly⁸"
 msgstr "en partie⁸"
 
 #. cell
-#: docs/guide/privacy-security.md:291
+#: docs/guide/privacy-security.md:292
 msgctxt "column: Microsoft"
 msgid "partly⁹"
 msgstr "en partie⁹"
 
 #. cell
-#: docs/guide/privacy-security.md:291
+#: docs/guide/privacy-security.md:292
 msgctxt "column: Proton"
 msgid "partly¹⁰"
 msgstr "en partie¹⁰"
 
 #. cell
-#: docs/guide/privacy-security.md:292
+#: docs/guide/privacy-security.md:293
 msgid "Borrowed names and look-alike domains caught"
 msgstr "Noms empruntés et domaines qui en imitent d’autres repérés"
 
 #. cell
-#: docs/guide/privacy-security.md:292
+#: docs/guide/privacy-security.md:293
 msgctxt "column: Sioul"
 msgid "partly¹¹"
 msgstr "en partie¹¹"
 
 #. cell
-#: docs/guide/privacy-security.md:292
+#: docs/guide/privacy-security.md:293
 msgctxt "column: Google"
 msgid "partly¹³"
 msgstr "en partie¹³"
 
 #. cell
-#: docs/guide/privacy-security.md:292
+#: docs/guide/privacy-security.md:293
 msgctxt "column: Microsoft"
 msgid "partly¹⁴"
 msgstr "en partie¹⁴"
 
 #. cell
-#: docs/guide/privacy-security.md:292
+#: docs/guide/privacy-security.md:293
 msgctxt "column: Proton"
 msgid "partly¹⁵"
 msgstr "en partie¹⁵"
 
 #. cell
-#: docs/guide/privacy-security.md:292 docs/guide/privacy-security.md:346
+#: docs/guide/privacy-security.md:293 docs/guide/privacy-security.md:347
 msgctxt "column: Nextcloud"
 msgid "partly¹⁶"
 msgstr "en partie¹⁶"
 
 #. cell
-#: docs/guide/privacy-security.md:293
+#: docs/guide/privacy-security.md:294
 msgid "Remote content blocked by default"
 msgstr "Contenu distant bloqué par défaut"
 
 #. cell
-#: docs/guide/privacy-security.md:293
+#: docs/guide/privacy-security.md:294
 msgctxt "column: Google"
 msgid "partly¹⁸"
 msgstr "en partie¹⁸"
 
 #. cell
-#: docs/guide/privacy-security.md:293
+#: docs/guide/privacy-security.md:294
 msgctxt "column: Microsoft"
 msgid "partly¹⁹"
 msgstr "en partie¹⁹"
 
 #. cell
-#: docs/guide/privacy-security.md:293
+#: docs/guide/privacy-security.md:294
 msgctxt "column: Proton"
 msgid "partly²⁰"
 msgstr "en partie²⁰"
 
 #. cell
-#: docs/guide/privacy-security.md:294
+#: docs/guide/privacy-security.md:295
 msgid "Attachments checked for malware"
 msgstr "Pièces jointes analysées contre les logiciels malveillants"
 
 #. cell
-#: docs/guide/privacy-security.md:294
+#: docs/guide/privacy-security.md:295
 msgctxt "column: Thunderbird"
 msgid "partly²²"
 msgstr "en partie²²"
 
 #. cell
-#: docs/guide/privacy-security.md:294
+#: docs/guide/privacy-security.md:295
 msgctxt "column: Proton"
 msgid "partly²⁵"
 msgstr "en partie²⁵"
 
 #. cell
-#: docs/guide/privacy-security.md:294
+#: docs/guide/privacy-security.md:295
 msgctxt "column: Nextcloud"
 msgid "partly²⁶"
 msgstr "en partie²⁶"
 
 #. cell
-#: docs/guide/privacy-security.md:295
+#: docs/guide/privacy-security.md:296
 msgid "What syncs between your devices is end-to-end encrypted"
 msgstr "Ce qui se synchronise entre vos appareils est chiffré de bout en bout"
 
 #. cell
-#: docs/guide/privacy-security.md:295
+#: docs/guide/privacy-security.md:296
 msgctxt "column: Thunderbird"
 msgid "partly²⁸"
 msgstr "en partie²⁸"
 
 #. cell
-#: docs/guide/privacy-security.md:295
+#: docs/guide/privacy-security.md:296
 msgctxt "column: Google"
 msgid "partly²⁹"
 msgstr "en partie²⁹"
 
 #. cell
-#: docs/guide/privacy-security.md:295
+#: docs/guide/privacy-security.md:296
 msgctxt "column: Microsoft"
 msgid "partly³⁰"
 msgstr "en partie³⁰"
 
 #. cell
-#: docs/guide/privacy-security.md:295
+#: docs/guide/privacy-security.md:296
 msgctxt "column: Nextcloud"
 msgid "partly³²"
 msgstr "en partie³²"
 
 #. cell
-#: docs/guide/privacy-security.md:296
+#: docs/guide/privacy-security.md:297
 msgid "Where your data lives"
 msgstr "Où vivent vos données"
 
 #. cell
-#: docs/guide/privacy-security.md:296
+#: docs/guide/privacy-security.md:297
 msgctxt "column: Sioul"
 msgid "your devices³³"
 msgstr "vos appareils³³"
 
 #. cell
-#: docs/guide/privacy-security.md:296
+#: docs/guide/privacy-security.md:297
 msgctxt "column: Thunderbird"
 msgid "your computer³⁴"
 msgstr "votre ordinateur³⁴"
 
 #. cell
-#: docs/guide/privacy-security.md:296
+#: docs/guide/privacy-security.md:297
 msgctxt "column: Google"
 msgid "Google"
 msgstr "Google"
 
 #. cell
-#: docs/guide/privacy-security.md:296
+#: docs/guide/privacy-security.md:297
 msgctxt "column: Microsoft"
 msgid "Microsoft³⁵"
 msgstr "Microsoft³⁵"
 
 #. cell
-#: docs/guide/privacy-security.md:296
+#: docs/guide/privacy-security.md:297
 msgctxt "column: Proton"
 msgid "Proton³⁶"
 msgstr "Proton³⁶"
 
 #. cell
-#: docs/guide/privacy-security.md:296
+#: docs/guide/privacy-security.md:297
 msgctxt "column: Nextcloud"
 msgid "your server³⁷"
 msgstr "votre serveur³⁷"
 
 #. cell
-#: docs/guide/privacy-security.md:297
+#: docs/guide/privacy-security.md:298
 msgid "Open source"
 msgstr "Code ouvert"
 
 #. cell
-#: docs/guide/privacy-security.md:297
+#: docs/guide/privacy-security.md:298
 msgctxt "column: Proton"
 msgid "partly³⁹"
 msgstr "en partie³⁹"
 
 #. item
-#: docs/guide/privacy-security.md:299
+#: docs/guide/privacy-security.md:300
 msgid "Thunderbird and Firefox send technical and interaction data until you turn it off."
 msgstr "Thunderbird et Firefox envoient des données techniques et d’usage tant que vous ne le désactivez pas."
 
 #. item
-#: docs/guide/privacy-security.md:300
+#: docs/guide/privacy-security.md:301
 msgid "Google collects activity, device information and crash reports, as its privacy policy says."
 msgstr "Google recueille l’activité, des informations sur l’appareil et les rapports de plantage, comme le dit sa politique de confidentialité."
 
 #. item
-#: docs/guide/privacy-security.md:301
+#: docs/guide/privacy-security.md:302
 msgid "Microsoft 365 sends optional diagnostic data until an administrator changes it, and required service data always."
 msgstr "Microsoft 365 envoie des données de diagnostic facultatives tant qu’un administrateur ne le change pas, et des données de service obligatoires toujours."
 
 #. item
-#: docs/guide/privacy-security.md:302
+#: docs/guide/privacy-security.md:303
 msgid "Proton Mail, Drive, Calendar and Bridge share usage diagnostics until you turn them off."
 msgstr "Proton Mail, Drive, Calendar et Bridge partagent des diagnostics d’usage tant que vous ne les désactivez pas."
 
 #. item
-#: docs/guide/privacy-security.md:303
+#: docs/guide/privacy-security.md:304
 msgid "A Nextcloud server checks for updates by default, sending its version; the usage survey is a separate app."
 msgstr "Un serveur Nextcloud vérifie les mises à jour par défaut, en envoyant sa version ; l’enquête d’usage est une application à part."
 
 #. item
-#: docs/guide/privacy-security.md:304
+#: docs/guide/privacy-security.md:305
 msgid "Sioul checks SPF, DKIM, DMARC, ARC and reverse DNS itself, as each message arrives, and says on every message whether it is verified, not verified or forged."
 msgstr "Sioul vérifie lui-même SPF, DKIM, DMARC, ARC et le DNS inverse, à l’arrivée de chaque courriel, et dit sur chaque courriel s’il est vérifié, non vérifié ou falsifié."
 
 #. item
-#: docs/guide/privacy-security.md:305
+#: docs/guide/privacy-security.md:306
 msgid "Thunderbird: only through an add-on."
 msgstr "Thunderbird : seulement par une extension."
 
 #. item
-#: docs/guide/privacy-security.md:306
+#: docs/guide/privacy-security.md:307
 msgid "Gmail: a question mark on mail that is not authenticated; \"Mailed by\" and \"Signed by\" in a message's details, on a computer and on Android."
 msgstr "Gmail : un point d’interrogation sur les courriels qui ne sont pas authentifiés ; « Envoyé par » et « Signé par » dans les détails d’un courriel, sur un ordinateur et sur Android."
 
 #. item
-#: docs/guide/privacy-security.md:307
+#: docs/guide/privacy-security.md:308
 msgid "Outlook: a \"?\" when it cannot verify the sender, and \"via\" when the real sender differs."
 msgstr "Outlook : un « ? » quand il ne peut pas vérifier l’expéditeur, et « via » quand l’expéditeur réel est un autre."
 
 #. item
-#: docs/guide/privacy-security.md:308
+#: docs/guide/privacy-security.md:309
 msgid "Proton Mail: a warning on mail that fails its domain's checks; nothing is said when it passes."
 msgstr "Proton Mail : un avertissement sur les courriels qui échouent aux vérifications de leur domaine ; rien n’est dit quand ils les passent."
 
 #. item
-#: docs/guide/privacy-security.md:309
+#: docs/guide/privacy-security.md:310
 msgid "Sioul: the names of about fifty brands and public services, and your own domains, even written with look-alike letters; look-alike domains are not caught yet."
 msgstr "Sioul : les noms d’une cinquantaine de marques et de services publics, et vos propres domaines, même écrits avec des lettres qui se ressemblent ; les domaines qui en imitent d’autres ne sont pas encore repérés."
 
 #. item
-#: docs/guide/privacy-security.md:310
+#: docs/guide/privacy-security.md:311
 msgid "Thunderbird flags deceptive links, not borrowed names."
 msgstr "Thunderbird signale les liens trompeurs, pas les noms empruntés."
 
 #. item
-#: docs/guide/privacy-security.md:311
+#: docs/guide/privacy-security.md:312
 msgid "In Workspace, set by the administrator: domains that look like the company's, and its people's names; in Gmail, a look-alike of a known sender's address is one reason for spam."
 msgstr "Dans Workspace, réglé par l’administrateur : les domaines qui ressemblent à celui de l’entreprise, et les noms de ses membres ; dans Gmail, une adresse qui imite celle d’un expéditeur connu est l’une des raisons d’un indésirable."
 
 #. item
-#: docs/guide/privacy-security.md:312
+#: docs/guide/privacy-security.md:313
 msgid "In Defender for Office 365, for the people and domains an administrator lists."
 msgstr "Dans Defender pour Office 365, pour les personnes et les domaines qu’un administrateur liste."
 
 #. item
-#: docs/guide/privacy-security.md:313
+#: docs/guide/privacy-security.md:314
 msgid "Proton Mail: PhishGuard flags potentially spoofed addresses; link confirmation warns of look-alike letters in links."
 msgstr "Proton Mail : PhishGuard signale les adresses peut-être usurpées ; la confirmation des liens avertit des lettres qui se ressemblent dans les liens."
 
 #. item
-#: docs/guide/privacy-security.md:314
+#: docs/guide/privacy-security.md:315
 msgid "Nextcloud Mail: a sender whose address differs from the one in your address book, a Reply-To that differs, a link that leads elsewhere than its text."
 msgstr "Nextcloud Mail : un expéditeur dont l’adresse diffère de celle de votre carnet d’adresses, un Répondre à qui diffère, un lien qui mène ailleurs que son texte."
 
 #. item
-#: docs/guide/privacy-security.md:315
+#: docs/guide/privacy-security.md:316
 msgid "Never loaded: no setting loads it."
 msgstr "Jamais chargé : aucun réglage ne le charge."
 
 #. item
-#: docs/guide/privacy-security.md:316
+#: docs/guide/privacy-security.md:317
 msgid "Gmail: shown at once, through Google's servers, which hide your device and location; a setting makes it ask first."
 msgstr "Gmail : affiché tout de suite, par les serveurs de Google, qui cachent votre appareil et l’endroit où vous êtes ; un réglage le fait demander d’abord."
 
 #. item
-#: docs/guide/privacy-security.md:317
+#: docs/guide/privacy-security.md:318
 msgid "Classic Outlook blocks pictures by default; Outlook.com loads them through Microsoft's proxy."
 msgstr "Outlook classique bloque les images par défaut ; Outlook.com les charge par le relais de Microsoft."
 
 #. item
-#: docs/guide/privacy-security.md:318
+#: docs/guide/privacy-security.md:319
 msgid "Proton Mail: trackers removed and images loaded through Proton's proxy, shown at once."
 msgstr "Proton Mail : les traqueurs retirés et les images chargées par le relais de Proton, affichées tout de suite."
 
 #. item
-#: docs/guide/privacy-security.md:319
+#: docs/guide/privacy-security.md:320
 msgid "By your system's antivirus (ClamAV, Microsoft Defender) before an attachment opens; programs never open. Not on Android."
 msgstr "Par l’antivirus de votre système (ClamAV, Microsoft Defender) avant qu’une pièce jointe s’ouvre ; les programmes ne s’ouvrent jamais. Pas sur les téléphones."
 
 #. item
-#: docs/guide/privacy-security.md:320
+#: docs/guide/privacy-security.md:321
 msgid "Thunderbird lets your system's antivirus quarantine new messages; it has no scanner of its own."
 msgstr "Thunderbird laisse l’antivirus de votre système mettre les nouveaux courriels en quarantaine ; il n’a pas d’analyseur à lui."
 
 #. item
-#: docs/guide/privacy-security.md:321
+#: docs/guide/privacy-security.md:322
 msgid "Executable files blocked and attachments scanned; a sandbox in Business Standard and above."
 msgstr "Les fichiers exécutables bloqués et les pièces jointes analysées ; un bac à sable à partir de Business Standard."
 
 #. item
-#: docs/guide/privacy-security.md:322
+#: docs/guide/privacy-security.md:323
 msgid "On by default for every mailbox; detonation in Defender for Office 365."
 msgstr "Activé par défaut pour chaque boîte ; l’exécution dans un bac à sable avec Defender pour Office 365."
 
 #. item
-#: docs/guide/privacy-security.md:323
+#: docs/guide/privacy-security.md:324
 msgid "Proton Mail: on its servers, for mail that is not end-to-end encrypted; Proton Drive checks files against a list of known malicious ones."
 msgstr "Proton Mail : sur ses serveurs, pour les courriels qui ne sont pas chiffrés de bout en bout ; Proton Drive compare les fichiers à une liste de fichiers malveillants connus."
 
 #. item
-#: docs/guide/privacy-security.md:324
+#: docs/guide/privacy-security.md:325
 msgid "Files uploaded to Nextcloud, with its antivirus app; not mail attachments."
 msgstr "Les fichiers déposés sur Nextcloud, avec son application antivirus ; pas les pièces jointes des courriels."
 
 #. item
-#: docs/guide/privacy-security.md:325
+#: docs/guide/privacy-security.md:326
 msgid "What Sioul carries between your devices, with no server of Sioul's; your mail, calendars, tasks and contacts travel through your own providers, as with any mail program."
 msgstr "Ce que Sioul transporte entre vos appareils, sans serveur de Sioul ; vos courriels, vos agendas, vos tâches et vos contacts passent par vos propres fournisseurs, comme avec n’importe quel logiciel de courriel."
 
 #. item
-#: docs/guide/privacy-security.md:326
+#: docs/guide/privacy-security.md:327
 msgid "Firefox Sync is end to end; Thunderbird has no sync of its own."
 msgstr "Firefox Sync est de bout en bout ; Thunderbird n’a pas de synchronisation à lui."
 
 #. item
-#: docs/guide/privacy-security.md:327
+#: docs/guide/privacy-security.md:328
 msgid "Not Gmail or Drive; client-side encryption in Enterprise Plus, Education Standard and Plus, Frontline Plus; passwords once on-device encryption is set up."
 msgstr "Ni Gmail ni Drive ; le chiffrement côté client dans Enterprise Plus, Education Standard et Plus, Frontline Plus ; les mots de passe une fois le chiffrement sur l’appareil mis en place."
 
 #. item
-#: docs/guide/privacy-security.md:328
+#: docs/guide/privacy-security.md:329
 msgid "Microsoft holds the keys, except with Double Key Encryption (Microsoft 365 E5); Edge encrypts passwords before syncing them."
 msgstr "Microsoft détient les clés, sauf avec le Double Key Encryption (Microsoft 365 E5) ; Edge chiffre les mots de passe avant de les synchroniser."
 
 #. item
-#: docs/guide/privacy-security.md:329
+#: docs/guide/privacy-security.md:330
 msgid "Mail, calendar, Drive and Pass; subjects and addresses are not end to end."
 msgstr "Mail, Calendar, Drive et Pass ; les objets et les adresses ne sont pas de bout en bout."
 
 #. item
-#: docs/guide/privacy-security.md:330
+#: docs/guide/privacy-security.md:331
 msgid "Chosen empty folders, from the desktop and mobile apps; not calendars, contacts or mail."
 msgstr "Des dossiers vides choisis, depuis les applications de bureau et mobiles ; ni les agendas, ni les contacts, ni les courriels."
 
 #. item
-#: docs/guide/privacy-security.md:331
+#: docs/guide/privacy-security.md:332
 msgid "In ordinary files and open formats, Sioul's own sealed on a computer's disk, and on a phone if you turn it on; your mail also at your provider; the sharing folder sealed, on the cloud you choose."
 msgstr "Dans des fichiers ordinaires et des formats ouverts, ceux de Sioul scellés sur le disque d’un ordinateur, et sur un téléphone si vous l’activez ; vos courriels aussi chez votre fournisseur ; le dossier de partage scellé, dans le cloud que vous choisissez."
 
 #. item
-#: docs/guide/privacy-security.md:332
+#: docs/guide/privacy-security.md:333
 msgid "Thunderbird's profile; your mail at your provider; Firefox Sync's data at Mozilla, encrypted."
 msgstr "Le profil de Thunderbird ; vos courriels chez votre fournisseur ; les données de Firefox Sync chez Mozilla, chiffrées."
 
 #. item
-#: docs/guide/privacy-security.md:333
+#: docs/guide/privacy-security.md:334
 msgid "The EU Data Boundary for organisations signed up in the EU or EFTA."
 msgstr "La frontière des données de l’UE pour les organisations inscrites dans l’UE ou l’AELE."
 
 #. item
-#: docs/guide/privacy-security.md:334
+#: docs/guide/privacy-security.md:335
 msgid "Proton AG, in Switzerland."
 msgstr "Proton AG, en Suisse."
 
 #. item
-#: docs/guide/privacy-security.md:335
+#: docs/guide/privacy-security.md:336
 msgid "Or your provider's; your mail at your mail provider."
 msgstr "Ou celui de votre hébergeur ; vos courriels chez votre fournisseur de courriel."
 
 #. item
-#: docs/guide/privacy-security.md:336
+#: docs/guide/privacy-security.md:337
 msgid "Chromium, which Chrome is built on, is open source."
 msgstr "Chromium, sur lequel Chrome est construit, est ouvert."
 
 #. item
-#: docs/guide/privacy-security.md:337
+#: docs/guide/privacy-security.md:338
 msgid "Its apps, independently audited; not its servers."
 msgstr "Ses applications, auditées par des tiers ; pas ses serveurs."
 
 #. paragraph
-#: docs/guide/privacy-security.md:339
+#: docs/guide/privacy-security.md:340
 msgid "=== \"Technical\""
 msgstr "=== \"Technique\""
 
 #. cell
-#: docs/guide/privacy-security.md:343
+#: docs/guide/privacy-security.md:344
 msgid "Your mail key on a security key or smart card"
 msgstr "Votre clé de courriel sur une clé de sécurité ou une carte à puce"
 
 #. cell
-#: docs/guide/privacy-security.md:343
+#: docs/guide/privacy-security.md:344
 msgctxt "column: Sioul"
 msgid "partly¹"
 msgstr "en partie¹"
 
 #. cell
-#: docs/guide/privacy-security.md:343
+#: docs/guide/privacy-security.md:344
 msgctxt "column: Thunderbird"
 msgid "partly²"
 msgstr "en partie²"
 
 #. cell
-#: docs/guide/privacy-security.md:343
+#: docs/guide/privacy-security.md:344
 msgctxt "column: Google"
 msgid "partly³"
 msgstr "en partie³"
 
 #. cell
-#: docs/guide/privacy-security.md:344
+#: docs/guide/privacy-security.md:345
 msgid "OpenPGP built in"
 msgstr "OpenPGP intégré"
 
 #. cell
-#: docs/guide/privacy-security.md:344
+#: docs/guide/privacy-security.md:345
 msgctxt "column: Nextcloud"
 msgid "partly⁸"
 msgstr "en partie⁸"
 
 #. cell
-#: docs/guide/privacy-security.md:345
+#: docs/guide/privacy-security.md:346
 msgid "Security keys and passkeys to sign in"
 msgstr "Clés de sécurité et clés d’accès pour se connecter"
 
 #. cell
-#: docs/guide/privacy-security.md:345
+#: docs/guide/privacy-security.md:346
 msgctxt "column: Sioul"
 msgid "partly⁹"
 msgstr "en partie⁹"
 
 #. cell
-#: docs/guide/privacy-security.md:346
+#: docs/guide/privacy-security.md:347
 msgid "Password manager"
 msgstr "Gestionnaire de mots de passe"
 
 #. cell
-#: docs/guide/privacy-security.md:347
+#: docs/guide/privacy-security.md:348
 msgid "S/MIME"
 msgstr "S/MIME"
 
 #. cell
-#: docs/guide/privacy-security.md:347
+#: docs/guide/privacy-security.md:348
 msgctxt "column: Google"
 msgid "partly¹⁷"
 msgstr "en partie¹⁷"
 
 #. cell
-#: docs/guide/privacy-security.md:348
+#: docs/guide/privacy-security.md:349
 msgid "Stored mail unreadable to the provider"
 msgstr "Courriels stockés illisibles pour le fournisseur"
 
 #. cell
-#: docs/guide/privacy-security.md:348
+#: docs/guide/privacy-security.md:349
 msgctxt "column: Sioul"
 msgid "partly¹⁸"
 msgstr "en partie¹⁸"
 
 #. cell
-#: docs/guide/privacy-security.md:348
+#: docs/guide/privacy-security.md:349
 msgctxt "column: Thunderbird"
 msgid "partly¹⁸"
 msgstr "en partie¹⁸"
 
 #. cell
-#: docs/guide/privacy-security.md:348
+#: docs/guide/privacy-security.md:349
 msgctxt "column: Google"
 msgid "partly¹⁹"
 msgstr "en partie¹⁹"
 
 #. cell
-#: docs/guide/privacy-security.md:348
+#: docs/guide/privacy-security.md:349
 msgctxt "column: Microsoft"
 msgid "partly²⁰"
 msgstr "en partie²⁰"
 
 #. cell
-#: docs/guide/privacy-security.md:348
+#: docs/guide/privacy-security.md:349
 msgctxt "column: Nextcloud"
 msgid "partly¹⁸"
 msgstr "en partie¹⁸"
 
 #. item
-#: docs/guide/privacy-security.md:350
+#: docs/guide/privacy-security.md:351
 msgid "Sioul: an OpenPGP card (YubiKey, Nitrokey) signs and opens, its PIN held in memory only, never written or logged; on computers, and on phones and tablets held against them (NFC) or plugged in (USB-C), where the PIN is typed for each use; tried with a real key, a YubiKey 5, on Linux (8 October 2026), on Android against a stand-in card only."
 msgstr "Sioul : une carte OpenPGP (YubiKey, Nitrokey) signe et ouvre, son code PIN gardé en mémoire seulement, jamais écrit ni journalisé ; sur les ordinateurs, et sur les téléphones, tenue contre eux (NFC) ou branchée (USB-C), où le code PIN est tapé à chaque usage ; essayée avec une vraie clé, une YubiKey 5, sous Linux (8 octobre 2026), sur Android avec une carte de remplacement seulement."
 
 #. item
-#: docs/guide/privacy-security.md:351
+#: docs/guide/privacy-security.md:352
 msgid "Thunderbird: through GnuPG, which you install and set up yourself."
 msgstr "Thunderbird : par GnuPG, que vous installez et réglez vous-même."
 
 #. item
-#: docs/guide/privacy-security.md:352
+#: docs/guide/privacy-security.md:353
 msgid "Google: a PIV smart card holds the S/MIME key, with client-side encryption, on Windows, in the top Workspace editions with Assured Controls."
 msgstr "Google : une carte à puce PIV garde la clé S/MIME, avec le chiffrement côté client, sous Windows, dans les éditions les plus hautes de Workspace avec Assured Controls."
 
 #. item
-#: docs/guide/privacy-security.md:353
+#: docs/guide/privacy-security.md:354
 msgid "Microsoft: a smart card for Outlook's S/MIME is not confirmed on the pages read."
 msgstr "Microsoft : une carte à puce pour le S/MIME d’Outlook n’est pas confirmée dans les pages lues."
 
 #. item
-#: docs/guide/privacy-security.md:354
+#: docs/guide/privacy-security.md:355
 msgid "Proton: its key documentation mentions no smart card or security key."
 msgstr "Proton : sa documentation sur les clés ne mentionne aucune carte à puce ni clé de sécurité."
 
 #. item
-#: docs/guide/privacy-security.md:355
+#: docs/guide/privacy-security.md:356
 msgid "Sioul: with Autocrypt (keys taken from verified mail only) and the Web Key Directory."
 msgstr "Sioul : avec Autocrypt (clés prises seulement dans les courriels vérifiés) et le Web Key Directory."
 
 #. item
-#: docs/guide/privacy-security.md:356
+#: docs/guide/privacy-security.md:357
 msgid "Thunderbird: keys found by WKD and keys.openpgp.org; Autocrypt in part."
 msgstr "Thunderbird : clés trouvées par WKD et keys.openpgp.org ; Autocrypt en partie."
 
 #. item
-#: docs/guide/privacy-security.md:357
+#: docs/guide/privacy-security.md:358
 msgid "Nextcloud: through the Mailvelope browser extension."
 msgstr "Nextcloud : par l’extension de navigateur Mailvelope."
 
 #. item
-#: docs/guide/privacy-security.md:358
+#: docs/guide/privacy-security.md:359
 msgid "Sioul: security keys, and the passkeys kept on them, in the sites you keep and to open your Bitwarden vault, from the Sites page or from Accounts; on computers; built on Chromium's WebAuthn and not yet tried with a real key; passkeys kept in a phone or in the system do not work on Linux and macOS."
 msgstr "Sioul : les clés de sécurité, et les clés d’accès qu’elles gardent, dans les sites que vous gardez et pour ouvrir votre coffre Bitwarden, depuis la page Sites ou depuis Comptes ; sur les ordinateurs ; fondé sur le WebAuthn de Chromium et pas encore essayé avec une vraie clé ; les clés d’accès gardées dans un téléphone ou dans le système ne fonctionnent pas sous Linux et macOS."
 
 #. item
-#: docs/guide/privacy-security.md:359
+#: docs/guide/privacy-security.md:360
 msgid "Firefox: USB keys with their PIN, and passkeys; the Mozilla account itself takes authenticator codes."
 msgstr "Firefox : les clés USB avec leur code PIN, et les clés d’accès ; le compte Mozilla lui-même accepte les codes d’une application d’authentification."
 
 #. item
-#: docs/guide/privacy-security.md:360
+#: docs/guide/privacy-security.md:361
 msgid "Google: passkeys, security keys, and Advanced Protection."
 msgstr "Google : clés d’accès, clés de sécurité, et la Protection avancée."
 
 #. item
-#: docs/guide/privacy-security.md:361
+#: docs/guide/privacy-security.md:362
 msgid "Proton: security keys as the account's second step; passkeys saved in Proton Pass."
 msgstr "Proton : les clés de sécurité comme deuxième étape du compte ; les clés d’accès gardées dans Proton Pass."
 
 #. item
-#: docs/guide/privacy-security.md:362
+#: docs/guide/privacy-security.md:363
 msgid "Nextcloud: WebAuthn login, and FIDO2 keys as a second step."
 msgstr "Nextcloud : la connexion WebAuthn, et les clés FIDO2 comme deuxième étape."
 
 #. item
-#: docs/guide/privacy-security.md:363
+#: docs/guide/privacy-security.md:364
 msgid "Sioul: reads your Bitwarden vault, without ever writing to it, and fills logins and their codes."
 msgstr "Sioul : lit votre coffre Bitwarden, sans jamais y écrire, et remplit les identifiants et leurs codes."
 
 #. item
-#: docs/guide/privacy-security.md:364
+#: docs/guide/privacy-security.md:365
 msgid "Proton Pass, with passkeys."
 msgstr "Proton Pass, avec les clés d’accès."
 
 #. item
-#: docs/guide/privacy-security.md:365
+#: docs/guide/privacy-security.md:366
 msgid "Nextcloud: a community app in its app store."
 msgstr "Nextcloud : une application de la communauté dans son magasin d’applications."
 
 #. item
-#: docs/guide/privacy-security.md:366
+#: docs/guide/privacy-security.md:367
 msgid "Google: in Workspace; the editions were not confirmed on the page read."
 msgstr "Google : dans Workspace ; les éditions n’étaient pas confirmées sur la page lue."
 
 #. item
-#: docs/guide/privacy-security.md:367
+#: docs/guide/privacy-security.md:368
 msgid "Only the mail you encrypt (OpenPGP, or S/MIME where offered); the rest stays as your provider keeps it."
 msgstr "Seulement les courriels que vous chiffrez (OpenPGP, ou S/MIME là où il est proposé) ; le reste demeure comme votre fournisseur le garde."
 
 #. item
-#: docs/guide/privacy-security.md:368
+#: docs/guide/privacy-security.md:369
 msgid "Google: client-side encryption in some Workspace editions; not Gmail otherwise."
 msgstr "Google : le chiffrement côté client dans certaines éditions de Workspace ; pas Gmail sinon."
 
 #. item
-#: docs/guide/privacy-security.md:369
+#: docs/guide/privacy-security.md:370
 msgid "Microsoft: S/MIME, and Double Key Encryption in Microsoft 365 E5."
 msgstr "Microsoft : S/MIME, et le Double Key Encryption dans Microsoft 365 E5."
 
 #. item
-#: docs/guide/privacy-security.md:370
+#: docs/guide/privacy-security.md:371
 msgid "Proton: zero-access encryption of every stored message."
 msgstr "Proton : le chiffrement à accès zéro de chaque courriel stocké."
 
 #. paragraph
-#: docs/guide/privacy-security.md:373
+#: docs/guide/privacy-security.md:374
 msgid "Mozilla's help articles were read in the Internet Archive's copies, since support.mozilla.org refused automated reading that day."
 msgstr "Les articles d’aide de Mozilla ont été lus dans les copies de l’Internet Archive, support.mozilla.org refusant ce jour-là la lecture automatique."
 
 #. item
-#: docs/guide/privacy-security.md:375
+#: docs/guide/privacy-security.md:376
 msgid "Thunderbird, OpenPGP and smart cards: <https://support.mozilla.org/en-US/kb/openpgp-thunderbird-howto-and-faq>, read 8 October 2026."
 msgstr "Thunderbird, OpenPGP et cartes à puce : <https://support.mozilla.org/en-US/kb/openpgp-thunderbird-howto-and-faq>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:376
+#: docs/guide/privacy-security.md:377
 msgid "Thunderbird, remote content: <https://support.mozilla.org/en-US/kb/remote-content-in-messages>, read 8 October 2026."
 msgstr "Thunderbird, contenu distant : <https://support.mozilla.org/en-US/kb/remote-content-in-messages>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:377
+#: docs/guide/privacy-security.md:378
 msgid "Thunderbird, scam detection: <https://support.mozilla.org/en-US/kb/thunderbirds-scam-detection>, read 8 October 2026."
 msgstr "Thunderbird, détection des escroqueries : <https://support.mozilla.org/en-US/kb/thunderbirds-scam-detection>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:378
+#: docs/guide/privacy-security.md:379
 msgid "Thunderbird, security panel (antivirus, passwords): <https://support.mozilla.org/en-US/kb/security-panel-settings-in-thunderbird>, read 8 October 2026."
 msgstr "Thunderbird, réglages de sécurité (antivirus, mots de passe) : <https://support.mozilla.org/en-US/kb/security-panel-settings-in-thunderbird>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:379
+#: docs/guide/privacy-security.md:380
 msgid "Firefox, Sync: <https://support.mozilla.org/en-US/kb/sync>, read 8 October 2026."
 msgstr "Firefox, Sync : <https://support.mozilla.org/en-US/kb/sync>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:380
+#: docs/guide/privacy-security.md:381
 msgid "Firefox, password manager: <https://support.mozilla.org/en-US/kb/password-manager-remember-delete-edit-logins>, read 8 October 2026."
 msgstr "Firefox, gestionnaire de mots de passe : <https://support.mozilla.org/en-US/kb/password-manager-remember-delete-edit-logins>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:381
+#: docs/guide/privacy-security.md:382
 msgid "Mozilla account, two-step authentication: <https://support.mozilla.org/en-US/kb/secure-mozilla-account-two-step-authentication>, read 8 October 2026."
 msgstr "Compte Mozilla, authentification en deux étapes : <https://support.mozilla.org/en-US/kb/secure-mozilla-account-two-step-authentication>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:382
+#: docs/guide/privacy-security.md:383
 msgid "Thunderbird, privacy notice (telemetry): <https://www.mozilla.org/en-US/privacy/thunderbird/>, read 8 October 2026."
 msgstr "Thunderbird, avis de confidentialité (télémétrie) : <https://www.mozilla.org/en-US/privacy/thunderbird/>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:383
+#: docs/guide/privacy-security.md:384
 msgid "Firefox, privacy notice (telemetry): <https://www.mozilla.org/en-US/privacy/firefox/>, read 8 October 2026."
 msgstr "Firefox, avis de confidentialité (télémétrie) : <https://www.mozilla.org/en-US/privacy/firefox/>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:384
+#: docs/guide/privacy-security.md:385
 msgid "Firefox 114, release notes (FIDO2): <https://www.firefox.com/en-US/firefox/114.0/releasenotes/>, read 8 October 2026."
 msgstr "Firefox 114, notes de version (FIDO2) : <https://www.firefox.com/en-US/firefox/114.0/releasenotes/>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:385
+#: docs/guide/privacy-security.md:386
 msgid "Firefox 122, release notes (passkeys): <https://www.firefox.com/en-US/firefox/122.0/releasenotes/>, read 8 October 2026."
 msgstr "Firefox 122, notes de version (clés d’accès) : <https://www.firefox.com/en-US/firefox/122.0/releasenotes/>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:386
+#: docs/guide/privacy-security.md:387
 msgid "Mozilla, licensing: <https://www.mozilla.org/en-US/foundation/licensing/>, read 8 October 2026."
 msgstr "Mozilla, licences : <https://www.mozilla.org/en-US/foundation/licensing/>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:387
+#: docs/guide/privacy-security.md:388
 msgid "Firefox Sync's server (licence): <https://github.com/mozilla-services/syncstorage-rs>, read 8 October 2026."
 msgstr "Le serveur de Firefox Sync (licence) : <https://github.com/mozilla-services/syncstorage-rs>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:388
+#: docs/guide/privacy-security.md:389
 msgid "Thunderbird, downloads (platforms): <https://www.thunderbird.net/en-US/download/>, read 8 October 2026."
 msgstr "Thunderbird, téléchargements (plateformes) : <https://www.thunderbird.net/en-US/download/>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:389
+#: docs/guide/privacy-security.md:390
 msgid "Gmail, TLS and S/MIME: <https://support.google.com/mail/answer/6330403>, read 8 October 2026."
 msgstr "Gmail, TLS et S/MIME : <https://support.google.com/mail/answer/6330403>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:390
+#: docs/guide/privacy-security.md:391
 msgid "Google Workspace, client-side encryption: <https://knowledge.workspace.google.com/admin/security/about-client-side-encryption>, read 8 October 2026."
 msgstr "Google Workspace, chiffrement côté client : <https://knowledge.workspace.google.com/admin/security/about-client-side-encryption>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:391
+#: docs/guide/privacy-security.md:392
 msgid "Google Workspace, hardware key encryption: <https://knowledge.workspace.google.com/admin/security/gmail-only-set-up-and-manage-hardware-key-encryption>, read 8 October 2026."
 msgstr "Google Workspace, chiffrement par clé matérielle : <https://knowledge.workspace.google.com/admin/security/gmail-only-set-up-and-manage-hardware-key-encryption>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:392
+#: docs/guide/privacy-security.md:393
 msgid "Google Password Manager, on-device encryption: <https://support.google.com/accounts/answer/11350823>, read 8 October 2026."
 msgstr "Gestionnaire de mots de passe de Google, chiffrement sur l’appareil : <https://support.google.com/accounts/answer/11350823>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:393
+#: docs/guide/privacy-security.md:394
 msgid "Google Workspace, data regions: <https://knowledge.workspace.google.com/admin/compliance/choose-a-geographic-location-for-your-data>, read 8 October 2026."
 msgstr "Google Workspace, régions des données : <https://knowledge.workspace.google.com/admin/compliance/choose-a-geographic-location-for-your-data>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:394
+#: docs/guide/privacy-security.md:395
 msgid "Gmail, authentication shown: <https://support.google.com/mail/answer/180707> and <https://support.google.com/mail/answer/1311182>, read 8 October 2026."
 msgstr "Gmail, authentification affichée : <https://support.google.com/mail/answer/180707> et <https://support.google.com/mail/answer/1311182>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:395
+#: docs/guide/privacy-security.md:396
 msgid "Gmail, spam and the reasons shown: <https://support.google.com/mail/answer/1366858>, read 8 October 2026."
 msgstr "Gmail, indésirables et raisons affichées : <https://support.google.com/mail/answer/1366858>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:396
+#: docs/guide/privacy-security.md:397
 msgid "Google Workspace, impersonation and malware protection: <https://knowledge.workspace.google.com/admin/gmail/advanced/advanced-phishing-and-malware-protection>, read 8 October 2026."
 msgstr "Google Workspace, protection contre l’usurpation et les logiciels malveillants : <https://knowledge.workspace.google.com/admin/gmail/advanced/advanced-phishing-and-malware-protection>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:397
+#: docs/guide/privacy-security.md:398
 msgid "Gmail, blocked files: <https://support.google.com/mail/answer/6590>, read 8 October 2026."
 msgstr "Gmail, fichiers bloqués : <https://support.google.com/mail/answer/6590>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:398
+#: docs/guide/privacy-security.md:399
 msgid "Google Workspace, attachment sandbox: <https://knowledge.workspace.google.com/admin/gmail/advanced/set-up-rules-to-detect-harmful-attachments>, read 8 October 2026."
 msgstr "Google Workspace, bac à sable des pièces jointes : <https://knowledge.workspace.google.com/admin/gmail/advanced/set-up-rules-to-detect-harmful-attachments>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:399
+#: docs/guide/privacy-security.md:400
 msgid "Gmail, images: <https://support.google.com/mail/answer/145919>, read 8 October 2026."
 msgstr "Gmail, images : <https://support.google.com/mail/answer/145919>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:400
+#: docs/guide/privacy-security.md:401
 msgid "Google, passkeys: <https://support.google.com/accounts/answer/13548313>, read 8 October 2026."
 msgstr "Google, clés d’accès : <https://support.google.com/accounts/answer/13548313>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:401
+#: docs/guide/privacy-security.md:402
 msgid "Google, Advanced Protection: <https://landing.google.com/advancedprotection/>, read 8 October 2026."
 msgstr "Google, Protection avancée : <https://landing.google.com/advancedprotection/>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:402
+#: docs/guide/privacy-security.md:403
 msgid "Google, privacy policy: <https://policies.google.com/privacy>, read 8 October 2026."
 msgstr "Google, règles de confidentialité : <https://policies.google.com/privacy>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:403
+#: docs/guide/privacy-security.md:404
 msgid "Chrome, crash reports: <https://support.google.com/chrome/answer/96817>, read 8 October 2026."
 msgstr "Chrome, rapports de plantage : <https://support.google.com/chrome/answer/96817>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:404
+#: docs/guide/privacy-security.md:405
 msgid "Chromium: <https://www.chromium.org/chromium-projects/>, read 8 October 2026."
 msgstr "Chromium : <https://www.chromium.org/chromium-projects/>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:405
+#: docs/guide/privacy-security.md:406
 msgid "Microsoft, anti-phishing policies (impersonation): <https://learn.microsoft.com/en-us/defender-office-365/anti-phishing-policies-about>, read 8 October 2026."
 msgstr "Microsoft, politiques anti-hameçonnage (usurpation) : <https://learn.microsoft.com/en-us/defender-office-365/anti-phishing-policies-about>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:406
+#: docs/guide/privacy-security.md:407
 msgid "Microsoft, spoofing protection: <https://learn.microsoft.com/en-us/defender-office-365/anti-phishing-protection-spoofing-about>, read 8 October 2026."
 msgstr "Microsoft, protection contre l’usurpation : <https://learn.microsoft.com/en-us/defender-office-365/anti-phishing-protection-spoofing-about>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:407
+#: docs/guide/privacy-security.md:408
 msgid "Outlook, phishing and suspicious behaviour (\"?\", \"via\"): <https://support.microsoft.com/en-us/outlook/mail/phishing-and-suspicious-behavior-in-outlook>, read 8 October 2026."
 msgstr "Outlook, hameçonnage et comportements suspects (« ? », « via ») : <https://support.microsoft.com/en-us/outlook/mail/phishing-and-suspicious-behavior-in-outlook>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:408
+#: docs/guide/privacy-security.md:409
 msgid "Microsoft, anti-malware protection: <https://learn.microsoft.com/en-us/defender-office-365/anti-malware-protection-about>, read 8 October 2026."
 msgstr "Microsoft, protection contre les logiciels malveillants : <https://learn.microsoft.com/en-us/defender-office-365/anti-malware-protection-about>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:409
+#: docs/guide/privacy-security.md:410
 msgid "Outlook, picture downloads: <https://support.microsoft.com/en-us/office/block-or-unblock-automatic-picture-downloads-in-email-messages-15e08854-6808-49b1-9a0a-50b81f2d617a>, read 8 October 2026."
 msgstr "Outlook, téléchargement des images : <https://support.microsoft.com/en-us/office/block-or-unblock-automatic-picture-downloads-in-email-messages-15e08854-6808-49b1-9a0a-50b81f2d617a>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:410
+#: docs/guide/privacy-security.md:411
 msgid "Outlook.com, external image protection: <https://support.microsoft.com/en-us/office/external-image-protection-in-outlook-com-43c0c17e-8fd1-41c6-93fe-ffe54638e82b>, read 8 October 2026."
 msgstr "Outlook.com, protection des images externes : <https://support.microsoft.com/en-us/office/external-image-protection-in-outlook-com-43c0c17e-8fd1-41c6-93fe-ffe54638e82b>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:411
+#: docs/guide/privacy-security.md:412
 msgid "Exchange Online, S/MIME: <https://learn.microsoft.com/en-us/exchange/security-and-compliance/smime-exo/smime-exo>, read 8 October 2026."
 msgstr "Exchange Online, S/MIME : <https://learn.microsoft.com/en-us/exchange/security-and-compliance/smime-exo/smime-exo>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:412
+#: docs/guide/privacy-security.md:413
 msgid "Microsoft, Double Key Encryption: <https://learn.microsoft.com/en-us/purview/double-key-encryption>, read 8 October 2026."
 msgstr "Microsoft, Double Key Encryption : <https://learn.microsoft.com/en-us/purview/double-key-encryption>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:413
+#: docs/guide/privacy-security.md:414
 msgid "Microsoft, EU Data Boundary: <https://learn.microsoft.com/en-us/privacy/eudb/eu-data-boundary-learn>, read 8 October 2026."
 msgstr "Microsoft, frontière des données de l’UE : <https://learn.microsoft.com/en-us/privacy/eudb/eu-data-boundary-learn>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:414
+#: docs/guide/privacy-security.md:415
 msgid "Microsoft, passkeys and FIDO2: <https://learn.microsoft.com/en-us/entra/identity/authentication/how-to-enable-passkey-fido2> and <https://www.microsoft.com/en-us/security/blog/2025/05/01/pushing-passkeys-forward-microsofts-latest-updates-for-simpler-safer-sign-ins/>, read 8 October 2026."
 msgstr "Microsoft, clés d’accès et FIDO2 : <https://learn.microsoft.com/en-us/entra/identity/authentication/how-to-enable-passkey-fido2> et <https://www.microsoft.com/en-us/security/blog/2025/05/01/pushing-passkeys-forward-microsofts-latest-updates-for-simpler-safer-sign-ins/>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:415
+#: docs/guide/privacy-security.md:416
 msgid "Edge, password manager security: <https://learn.microsoft.com/en-us/deployedge/microsoft-edge-security-password-manager-security>, read 8 October 2026."
 msgstr "Edge, sécurité du gestionnaire de mots de passe : <https://learn.microsoft.com/en-us/deployedge/microsoft-edge-security-password-manager-security>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:416
+#: docs/guide/privacy-security.md:417
 msgid "Microsoft 365 Apps, diagnostic data: <https://learn.microsoft.com/en-us/microsoft-365-apps/privacy/overview-privacy-controls>, read 8 October 2026."
 msgstr "Applications Microsoft 365, données de diagnostic : <https://learn.microsoft.com/en-us/microsoft-365-apps/privacy/overview-privacy-controls>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:417
+#: docs/guide/privacy-security.md:418
 msgid "Outlook, digital IDs: <https://support.microsoft.com/en-us/office/get-a-digital-id-0eaa0ab9-b8a2-4a7e-828b-9bded6370b7b>, read 8 October 2026."
 msgstr "Outlook, identifiants numériques : <https://support.microsoft.com/en-us/office/get-a-digital-id-0eaa0ab9-b8a2-4a7e-828b-9bded6370b7b>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:418
+#: docs/guide/privacy-security.md:419
 msgid "Proton Mail, encryption: <https://proton.me/support/proton-mail-encryption-explained>, read 8 October 2026."
 msgstr "Proton Mail, chiffrement : <https://proton.me/support/proton-mail-encryption-explained>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:419
+#: docs/guide/privacy-security.md:420
 msgid "Proton Mail, authentication warning: <https://proton.me/support/email-has-failed-its-domains-authentication-requirements-warning>, read 8 October 2026."
 msgstr "Proton Mail, avertissement d’authentification : <https://proton.me/support/email-has-failed-its-domains-authentication-requirements-warning>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:420
+#: docs/guide/privacy-security.md:421
 msgid "Proton Mail, security features (PhishGuard): <https://proton.me/mail/security>, read 8 October 2026."
 msgstr "Proton Mail, fonctions de sécurité (PhishGuard) : <https://proton.me/mail/security>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:421
+#: docs/guide/privacy-security.md:422
 msgid "Proton Mail, homograph links: <https://proton.me/support/homograph-attacks>, read 8 October 2026."
 msgstr "Proton Mail, liens homographes : <https://proton.me/support/homograph-attacks>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:422
+#: docs/guide/privacy-security.md:423
 msgid "Proton Mail, reporting phishing: <https://proton.me/support/report-phishing>, read 8 October 2026."
 msgstr "Proton Mail, signaler l’hameçonnage : <https://proton.me/support/report-phishing>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:423
+#: docs/guide/privacy-security.md:424
 msgid "Proton Mail, link confirmation: <https://proton.me/support/link-confirmation>, read 8 October 2026."
 msgstr "Proton Mail, confirmation des liens : <https://proton.me/support/link-confirmation>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:424
+#: docs/guide/privacy-security.md:425
 msgid "Proton Mail, privacy policy (virus scanning): <https://proton.me/mail/privacy-policy>, read 8 October 2026."
 msgstr "Proton Mail, politique de confidentialité (analyse antivirus) : <https://proton.me/mail/privacy-policy>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:425
+#: docs/guide/privacy-security.md:426
 msgid "Proton Drive, malware protection: <https://proton.me/support/proton-drive-malware-protection>, read 8 October 2026."
 msgstr "Proton Drive, protection contre les logiciels malveillants : <https://proton.me/support/proton-drive-malware-protection>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:426
+#: docs/guide/privacy-security.md:427
 msgid "Proton Mail, tracker protection: <https://proton.me/support/email-tracker-protection>, read 8 October 2026."
 msgstr "Proton Mail, protection contre les traqueurs : <https://proton.me/support/email-tracker-protection>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:427
+#: docs/guide/privacy-security.md:428
 msgid "Proton Mail, images: <https://proton.me/support/protonmail-images>, read 8 October 2026."
 msgstr "Proton Mail, images : <https://proton.me/support/protonmail-images>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:428
+#: docs/guide/privacy-security.md:429
 msgid "Proton Mail, PGP: <https://proton.me/support/how-to-use-pgp>, read 8 October 2026."
 msgstr "Proton Mail, PGP : <https://proton.me/support/how-to-use-pgp>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:429
+#: docs/guide/privacy-security.md:430
 msgid "Proton, encryption keys: <https://proton.me/support/account/security-privacy/encryption-keys> and <https://proton.me/support/openpgp-keys-security>, read 8 October 2026."
 msgstr "Proton, clés de chiffrement : <https://proton.me/support/account/security-privacy/encryption-keys> et <https://proton.me/support/openpgp-keys-security>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:430
+#: docs/guide/privacy-security.md:431
 msgid "Proton, security keys: <https://proton.me/support/2fa-security-key>, read 8 October 2026."
 msgstr "Proton, clés de sécurité : <https://proton.me/support/2fa-security-key>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:431
+#: docs/guide/privacy-security.md:432
 msgid "Proton Pass, passkeys: <https://proton.me/support/pass-use-passkeys>, read 8 October 2026."
 msgstr "Proton Pass, clés d’accès : <https://proton.me/support/pass-use-passkeys>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:432
+#: docs/guide/privacy-security.md:433
 msgid "Proton, usage statistics: <https://proton.me/support/share-usage-statistics>, read 8 October 2026."
 msgstr "Proton, statistiques d’usage : <https://proton.me/support/share-usage-statistics>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:433
+#: docs/guide/privacy-security.md:434
 msgid "Proton, privacy policy: <https://proton.me/legal/privacy>, read 8 October 2026."
 msgstr "Proton, politique de confidentialité : <https://proton.me/legal/privacy>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:434
+#: docs/guide/privacy-security.md:435
 msgid "Proton, open source: <https://proton.me/community/open-source>, read 8 October 2026."
 msgstr "Proton, code ouvert : <https://proton.me/community/open-source>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:435
+#: docs/guide/privacy-security.md:436
 msgid "Proton Mail, desktop app: <https://proton.me/support/mail-desktop-app>, read 8 October 2026."
 msgstr "Proton Mail, application de bureau : <https://proton.me/support/mail-desktop-app>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:436
+#: docs/guide/privacy-security.md:437
 msgid "Nextcloud, server-side encryption: <https://docs.nextcloud.com/server/latest/admin_manual/configuration_files/encryption_configuration.html>, read 8 October 2026."
 msgstr "Nextcloud, chiffrement côté serveur : <https://docs.nextcloud.com/server/latest/admin_manual/configuration_files/encryption_configuration.html>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:437
+#: docs/guide/privacy-security.md:438
 msgid "Nextcloud, end-to-end encryption: <https://docs.nextcloud.com/server/latest/user_manual/en/files/using_e2ee.html>, read 8 October 2026."
 msgstr "Nextcloud, chiffrement de bout en bout : <https://docs.nextcloud.com/server/latest/user_manual/en/files/using_e2ee.html>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:438
+#: docs/guide/privacy-security.md:439
 msgid "Nextcloud Mail, phishing detection: <https://docs.nextcloud.com/server/latest/user_manual/en/groupware/mail.html>, read 8 October 2026."
 msgstr "Nextcloud Mail, détection de l’hameçonnage : <https://docs.nextcloud.com/server/latest/user_manual/en/groupware/mail.html>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:439
+#: docs/guide/privacy-security.md:440
 msgid "Nextcloud, antivirus: <https://docs.nextcloud.com/server/latest/admin_manual/configuration_server/antivirus_configuration.html>, read 8 October 2026."
 msgstr "Nextcloud, antivirus : <https://docs.nextcloud.com/server/latest/admin_manual/configuration_server/antivirus_configuration.html>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:440
+#: docs/guide/privacy-security.md:441
 msgid "Nextcloud Mail, blocked images: <https://github.com/nextcloud/mail/blob/main/src/components/BlockedContentWarning.vue>, read 8 October 2026."
 msgstr "Nextcloud Mail, images bloquées : <https://github.com/nextcloud/mail/blob/main/src/components/BlockedContentWarning.vue>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:441
+#: docs/guide/privacy-security.md:442
 msgid "Nextcloud Mail, Mailvelope and S/MIME: <https://github.com/nextcloud/mail/blob/main/README.md>, read 8 October 2026."
 msgstr "Nextcloud Mail, Mailvelope et S/MIME : <https://github.com/nextcloud/mail/blob/main/README.md>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:442
+#: docs/guide/privacy-security.md:443
 msgid "Nextcloud, two-factor authentication and WebAuthn: <https://docs.nextcloud.com/server/latest/user_manual/en/user_2fa.html>, read 8 October 2026."
 msgstr "Nextcloud, authentification à deux facteurs et WebAuthn : <https://docs.nextcloud.com/server/latest/user_manual/en/user_2fa.html>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:443
+#: docs/guide/privacy-security.md:444
 msgid "Nextcloud, Passwords app: <https://apps.nextcloud.com/apps/passwords>, read 8 October 2026."
 msgstr "Nextcloud, application Passwords : <https://apps.nextcloud.com/apps/passwords>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:444
+#: docs/guide/privacy-security.md:445
 msgid "Nextcloud, update check: <https://docs.nextcloud.com/server/latest/admin_manual/configuration_server/config_sample_php_parameters.html>, read 8 October 2026."
 msgstr "Nextcloud, vérification des mises à jour : <https://docs.nextcloud.com/server/latest/admin_manual/configuration_server/config_sample_php_parameters.html>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:445
+#: docs/guide/privacy-security.md:446
 msgid "Nextcloud, usage survey: <https://github.com/nextcloud/survey_client>, read 8 October 2026."
 msgstr "Nextcloud, enquête d’usage : <https://github.com/nextcloud/survey_client>, lu le 8 octobre 2026."
 
 #. item
-#: docs/guide/privacy-security.md:446
+#: docs/guide/privacy-security.md:447
 msgid "Nextcloud Mail, licence: <https://github.com/nextcloud/mail/blob/main/appinfo/info.xml>, read 8 October 2026."
 msgstr "Nextcloud Mail, licence : <https://github.com/nextcloud/mail/blob/main/appinfo/info.xml>, lu le 8 octobre 2026."
 
 #. heading
-#: docs/guide/privacy-security.md:448
+#: docs/guide/privacy-security.md:449
 msgid "For technical readers"
 msgstr "Côté technique"
 
 #. item
-#: docs/guide/privacy-security.md:450
+#: docs/guide/privacy-security.md:451
 msgid "**Sender checks**: Stalwart's `mail-auth`, at arrival, through the system's resolver: SPF (RFC 7208) on the hop where the message entered your provider, DKIM (RFC 6376), DMARC (RFC 7489), ARC (RFC 8617), iprev. Results are prepended as `Authentication-Results` (RFC 8601) under an authserv-id unique to the installation (`sioul-….invalid`); a provider's own results count only under its id, learned from its mail. Verified: DMARC pass, else a valid DKIM signature of the From domain. Forged: DMARC fail, unless the domain's policy is `p=none` or a mailing list that rewrites what it relays answers for it. Not authenticated: SPF and DKIM fail, no DMARC pass, no ARC sealed by your provider or your domains; such a sender is a stranger for every rule of the Porch. More: [Mail, how a sender is checked](mail.md#how-a-sender-is-checked)."
 msgstr "**La vérification des expéditeurs** : `mail-auth`, de Stalwart, à l’arrivée, par le résolveur du système : SPF (RFC 7208) sur le saut où le courriel est entré chez votre fournisseur, DKIM (RFC 6376), DMARC (RFC 7489), ARC (RFC 8617), iprev. Les résultats sont ajoutés en tête comme `Authentication-Results` (RFC 8601) sous un authserv-id propre à l’installation (`sioul-….invalid`) ; les résultats d’un fournisseur ne comptent que sous son identifiant, appris dans ses courriels. Vérifié : DMARC passe, sinon une signature DKIM valide du domaine de De. Falsifié : DMARC échoue, sauf si la politique du domaine est `p=none` ou si une liste de diffusion qui réécrit ce qu’elle relaie en répond. Non authentifié : SPF et DKIM échouent, DMARC ne passe pas, aucun ARC scellé par votre fournisseur ou vos domaines ; un tel expéditeur est un inconnu pour chaque règle du Porche. Plus de détails : [Courriels, comment un expéditeur est vérifié](mail.md#how-a-sender-is-checked)."
 
 #. item
-#: docs/guide/privacy-security.md:451
+#: docs/guide/privacy-security.md:452
 msgid "**Borrowed names**: Unicode confusable skeletons (UTS #39), against the brands and public services of **Settings ▸ Words** (about fifty for France and international ones) and your own domains."
 msgstr "**Les noms empruntés** : les squelettes de confusables d’Unicode (UTS #39), comparés aux marques et aux services publics de **Paramètres ▸ Mots** (une cinquantaine pour la France et les internationaux) et à vos propres domaines."
 
 #. item
-#: docs/guide/privacy-security.md:452
+#: docs/guide/privacy-security.md:453
 msgid "**HTML**: an ammonia allow-list of text tags; `href` the only attribute; http, https and mailto the only schemes; relative links refused; no `<img>`, no style, no script. A link's site is read after any `name@` put before it to mislead."
 msgstr "**Le HTML** : une liste d’ammonia des balises de texte permises ; `href` seul attribut ; http, https et mailto seuls schémas ; les liens relatifs refusés ; pas de `<img>`, de style ni de script. Le site d’un lien est lu après tout `nom@` placé devant pour tromper."
 
 #. item
-#: docs/guide/privacy-security.md:453
+#: docs/guide/privacy-security.md:454
 msgid "**Attachments**: ClamAV (`clamdscan --fdpass`, else `clamscan`; signatures refreshed daily with `freshclam` when the system keeps none), or on Windows AMSI, then the attachment service (`IAttachmentExecute::Save`), neither linked at start, with Windows Security Center saying which antivirus is there; programs only saved; names cleaned of folders, and on Windows of device names and streams; the Mark of the Web (`Zone.Identifier`, ZoneId=3) and `com.apple.quarantine` on what is opened or saved."
 msgstr "**Les pièces jointes** : ClamAV (`clamdscan --fdpass`, sinon `clamscan` ; les signatures rafraîchies chaque jour avec `freshclam` quand le système n’en garde aucune), ou sous Windows AMSI, puis le service des pièces jointes (`IAttachmentExecute::Save`), aucun lié au démarrage, le Centre de sécurité Windows disant quel antivirus est là ; les programmes seulement enregistrés ; les noms débarrassés de tout dossier, et sous Windows des noms de périphériques et des flux ; la Mark of the Web (`Zone.Identifier`, ZoneId=3) et `com.apple.quarantine` sur ce qui est ouvert ou enregistré."
 
 #. item
-#: docs/guide/privacy-security.md:454
+#: docs/guide/privacy-security.md:455
 msgid "**Transport**: rustls with *ring*, TLS 1.2 and 1.3. For IMAP, SMTP and finding a server, the system's root certificates checked by webpki (Mozilla's when a system has none), and on Windows and macOS the system's own verifier (rustls-platform-verifier: revocation, the system's distrust); for HTTPS (ureq), Mozilla's roots built in (webpki-roots). IMAP and SMTP over TLS from the first byte (RFC 8314) or STARTTLS, with no clear-text option, and a server without STARTTLS refused; CalDAV, CardDAV, Bitwarden and key lookups over HTTPS only. SMTP greets as `[127.0.0.1]`, so that your computer's name stays out of `Received` lines. Google: OAuth 2.0 for native apps (RFC 8252) on a random loopback port, PKCE S256 (RFC 7636), the state compared in constant time; the refresh token in the keyring, the access token in memory."
 msgstr "**Le transport** : rustls avec *ring*, TLS 1.2 et 1.3. Pour IMAP, SMTP et la recherche d’un serveur, les certificats racines du système vérifiés par webpki (ceux de Mozilla quand un système n’en a pas), et sous Windows et macOS le vérificateur du système lui-même (rustls-platform-verifier : la révocation, la défiance du système) ; pour HTTPS (ureq), les racines de Mozilla intégrées (webpki-roots). IMAP et SMTP en TLS dès le premier octet (RFC 8314) ou en STARTTLS, sans option en clair, et un serveur sans STARTTLS refusé ; CalDAV, CardDAV, Bitwarden et les recherches de clés en HTTPS seulement. SMTP se présente comme `[127.0.0.1]`, pour que le nom de votre ordinateur reste hors des lignes `Received`. Google : OAuth 2.0 pour les applications natives (RFC 8252) sur un port local tiré au hasard, PKCE S256 (RFC 7636), l’état comparé en temps constant ; le jeton de renouvellement dans le trousseau, le jeton d’accès en mémoire."
 
 #. item
-#: docs/guide/privacy-security.md:455
+#: docs/guide/privacy-security.md:456
 msgid "**Sharing**: XChaCha20-Poly1305 with a random 192-bit nonce per record, each bound to its device, round, place and clock as associated data. The key comes from Argon2id (64 MiB, 3 passes, a 16-byte salt), and each device's keyring keeps the key, not the passphrase. Notes and papers are gzip-compressed and sealed in 1 MiB pieces under an HKDF-SHA-256 sub-key, named by an HMAC-SHA-256 of their content. Details: [Sharing, for technical readers](sharing.md#for-technical-readers)."
 msgstr "**Le partage** : XChaCha20-Poly1305 avec un nonce aléatoire de 192 bits par enregistrement, chacun lié à son appareil, son tour, sa place et son horloge comme données associées. La clé vient d’Argon2id (64 Mio, 3 passes, un sel de 16 octets), et le trousseau de chaque appareil garde la clé, pas la phrase de passe. Les notes et les papiers sont compressés en gzip et scellés en morceaux de 1 Mio sous une sous-clé HKDF-SHA-256, nommés par un HMAC-SHA-256 de leur contenu. Le détail : [Le partage, côté technique](sharing.md#for-technical-readers)."
 
 #. item
-#: docs/guide/privacy-security.md:456
+#: docs/guide/privacy-security.md:457
 msgid "**OpenPGP**: Sequoia, pure-Rust cryptography, standard policy; RFC 9580, PGP/MIME (RFC 3156), inline read. New keys are version 4 on Curve25519 (EdDSA, ECDH), valid three years. Encrypted mail is signed inside, to every recipient and to you. Autocrypt sends your key and takes keys from verified mail only. \"Look for their keys\" asks the Web Key Directory, then keys.openpgp.org, over HTTPS. Tested both ways with GnuPG 2.4."
 msgstr "**OpenPGP** : Sequoia, cryptographie en pur Rust, politique standard ; RFC 9580, PGP/MIME (RFC 3156), le PGP en ligne lu. Les nouvelles clés sont en version 4 sur Curve25519 (EdDSA, ECDH), valables trois ans. Les courriels chiffrés sont signés à l’intérieur, pour chaque destinataire et pour vous. Autocrypt envoie votre clé et ne prend de clés que dans les courriels vérifiés. « Chercher leurs clés » interroge le Web Key Directory, puis keys.openpgp.org, en HTTPS. Essayé dans les deux sens avec GnuPG 2.4."
 
 #. item
-#: docs/guide/privacy-security.md:457
+#: docs/guide/privacy-security.md:458
 msgid "**OpenPGP on a security key**: OpenPGP card 3.4 (YubiKey, Nitrokey) over PC/SC, in shared mode, one transaction per operation, the card reset after. Each signature is verified with the certificate before use, and a certificate is accepted only if it holds the card's own public keys. The PIN is held in memory only (Sequoia's `Password`), forgotten after 15 minutes without use, when the key is pulled out, or at close. No logger is installed, and logging is capped as each program starts, so that the card library's traces, which would include the PIN, are never written. Never the Admin PIN; nothing is written to the card. On Android, the same card over NFC (Android's IsoDep) or USB-C (CCID, its smart card interface alone): the PIN typed for each use and never kept, the screen kept from captures meanwhile, and the PIN's checks undone after each use (VERIFY reset, OpenPGP card 3.4.1 §7.2.2)."
 msgstr "**OpenPGP sur une clé de sécurité** : carte OpenPGP 3.4 (YubiKey, Nitrokey) par PC/SC, en mode partagé, une transaction par opération, la carte remise à zéro ensuite. Chaque signature est vérifiée avec le certificat avant usage, et un certificat n’est accepté que s’il contient les propres clés publiques de la carte. Le code PIN est gardé en mémoire seulement (le `Password` de Sequoia), oublié après 15 minutes sans usage, quand la clé est retirée, ou à la fermeture. Aucun journal n’est installé, et la journalisation est plafonnée au démarrage de chaque programme, pour que les traces de la bibliothèque de la carte, qui contiendraient le code PIN, ne soient jamais écrites. Jamais le code PIN d’administration ; rien n’est écrit sur la carte. Sur Android, la même carte par NFC (IsoDep d’Android) ou par USB-C (CCID, sa seule interface de carte à puce) : le code PIN tapé à chaque usage et jamais gardé, l’écran tenu à l’écart des captures pendant ce temps, et les vérifications du code PIN défaites après chaque usage (VERIFY remis à zéro, carte OpenPGP 3.4.1 §7.2.2)."
 
 #. item
-#: docs/guide/privacy-security.md:458
+#: docs/guide/privacy-security.md:459
 msgid "**Sites**: Qt WebEngine's Chromium WebAuthn (FIDO2, CTAP2 over USB, passkeys on the key), with Sioul's own dialog for the account and the PIN; a profile of its own; location, local fonts and pointer lock refused; no certificate error ever accepted by Sioul."
 msgstr "**Les sites** : le WebAuthn de Chromium dans Qt WebEngine (FIDO2, CTAP2 par USB, clés d’accès sur la clé), avec la boîte de dialogue de Sioul pour le compte et le code PIN ; un profil à lui ; la position, les polices locales et le verrouillage du pointeur refusés ; aucune erreur de certificat jamais acceptée par Sioul."
 
 #. item
-#: docs/guide/privacy-security.md:459
+#: docs/guide/privacy-security.md:460
 msgid "**Bitwarden**: Sioul's own client, read only. PBKDF2-SHA256 or Argon2id as your account says, held to Bitwarden's own bounds so that a server cannot make your password cheaper to guess; the login sends a hash, never the password; HKDF stretching, AES-256-CBC with HMAC-SHA256 (the MAC checked first, in constant time) or COSE, organisation keys through RSA-OAEP. Keys live in zeroizing memory, and the keyring keeps only the device's token. The second step can be a FIDO2 key, through Bitwarden's own security-key page; passkey login uses the WebAuthn PRF extension; one-time codes follow RFC 6238."
 msgstr "**Bitwarden** : le client propre à Sioul, en lecture seule. PBKDF2-SHA256 ou Argon2id selon ce que dit votre compte, tenus dans les limites de Bitwarden lui-même pour qu’un serveur ne puisse pas rendre votre mot de passe moins coûteux à deviner ; la connexion envoie une empreinte, jamais le mot de passe ; étirement par HKDF, AES-256-CBC avec HMAC-SHA256 (le MAC vérifié d’abord, en temps constant) ou COSE, les clés d’organisation par RSA-OAEP. Les clés vivent dans une mémoire effacée après usage, et le trousseau ne garde que le jeton de l’appareil. La deuxième étape peut être une clé FIDO2, par la page de clé de sécurité de Bitwarden lui-même ; la connexion par clé d’accès utilise l’extension PRF de WebAuthn ; les codes à usage unique suivent la RFC 6238."
 
 #. item
-#: docs/guide/privacy-security.md:460
+#: docs/guide/privacy-security.md:461
 msgid "**Keyring**: the Secret Service, the Windows Credential Manager, the macOS Keychain, Android's KeyStore (AES-GCM, the key never leaving the KeyStore)."
 msgstr "**Le trousseau** : le Secret Service, le Gestionnaire d’identification de Windows, le Trousseau d’accès de macOS, le KeyStore d’Android (AES-GCM, la clé ne quittant jamais le KeyStore)."
 
 #. item
-#: docs/guide/privacy-security.md:461
+#: docs/guide/privacy-security.md:462
 msgid "**Files**: Sioul's folders 0700, made or narrowed so as Sioul starts, and its sensitive files 0600, on Linux and macOS."
 msgstr "**Les fichiers** : les dossiers de Sioul en 0700, créés ou resserrés ainsi au démarrage de Sioul, et ses fichiers sensibles en 0600, sous Linux et macOS."
 
 #. item
-#: docs/guide/privacy-security.md:462
+#: docs/guide/privacy-security.md:463
 msgid "**AI agents**: MCP over standard input and output only, so no network port is opened. Codes, sign-in links, IBANs (mod 97), card numbers (Luhn) and French social security numbers are masked; mail and notes come framed as data; each call is logged by its addresses and length, never its words. More: [Using an AI agent](ai-agent.md#for-technical-readers)."
 msgstr "**Les agents d’IA** : MCP par l’entrée et la sortie standard seulement, donc sans port réseau ouvert. Les codes, les liens de connexion, les IBAN (mod 97), les numéros de carte (Luhn) et les numéros de sécurité sociale français sont masqués ; les courriels et les notes arrivent encadrés comme des données ; chaque appel est noté par ses adresses et sa longueur, jamais par ses mots. Plus de détails : [Avec un agent d’IA](ai-agent.md#for-technical-readers)."
 
 #. item
-#: docs/guide/privacy-security.md:463
+#: docs/guide/privacy-security.md:464
 msgid "**The shield's AI**: Claude Haiku 4.5 through Anthropic's API, with your key from the keyring; the subject and the first 4,000 characters of each message to that address, with the agents' masks; no redirect followed, so that the key goes to Anthropic alone."
 msgstr "**L’IA du bouclier** : Claude Haiku 4.5 par l’API d’Anthropic, avec votre clé tirée du trousseau ; l’objet et les 4 000 premiers caractères de chaque courriel reçu à cette adresse, avec les masques des agents ; aucune redirection suivie, pour que la clé n’aille qu’à Anthropic."
 
 #. item
-#: docs/guide/privacy-security.md:464
+#: docs/guide/privacy-security.md:465
 msgid "**No telemetry**: no analytics or update-check code exists, and no code sends a crash report (the crash log stays on the device: [Technical details](../dev/crash-log.md)). The only network destinations in the code are those of the table above."
 msgstr "**Aucune télémétrie** : aucun code de mesure d’audience ni de vérification de mise à jour n’existe, et aucun code n’envoie de rapport de plantage (le journal de plantage reste sur l’appareil : [Détails techniques](../dev/crash-log.md)). Les seules destinations réseau du code sont celles du tableau plus haut."
 
 #. item
-#: docs/guide/privacy-security.md:465
+#: docs/guide/privacy-security.md:466
 msgid "**As tested**: the antivirus on Windows (AMSI, the attachment service, the Security Center) follows Microsoft's documentation, its decisions tested on every system, and is built by the project's automatic builds, but has not yet run on Windows; the OpenPGP security key is tested against a software card, and was tried with a real key, a YubiKey 5, on Linux on 8 October 2026 (set up, renewed through GnuPG, signing and encrypting at Send, opening encrypted mail); on Android, by NFC and USB-C, it is tested against an emulated card only; security keys in sites are not yet tried with a real key; Google's sign-in is tried against stand-ins of Google only."
 msgstr "**Ce qui a été essayé** : l’antivirus sous Windows (AMSI, le service des pièces jointes, le Centre de sécurité) suit la documentation de Microsoft, ses décisions essayées sur chaque système, et est construit par les compilations automatiques du projet, mais n’a pas encore tourné sous Windows ; la clé de sécurité OpenPGP est essayée avec une carte logicielle, et a été essayée avec une vraie clé, une YubiKey 5, sous Linux le 8 octobre 2026 (mise en place, renouvelée par GnuPG, signature et chiffrement à l’envoi, ouverture de courriels chiffrés) ; sur Android, par NFC et USB-C, elle n’est essayée qu’avec une carte émulée ; les clés de sécurité dans les sites n’ont pas encore été essayées avec une vraie clé ; la connexion à Google n’a été essayée qu’avec des doublures de Google."
 
 #. item
-#: docs/guide/privacy-security.md:466
+#: docs/guide/privacy-security.md:467
 msgid "**The code** is free software, under the GPL-3.0-or-later licence, so that all of this can be checked: [github.com/aurelienpierre/sioul](https://github.com/aurelienpierre/sioul). The Android package is signed with Sioul's own key; the Windows installer is not signed yet, and the macOS image is not notarised yet."
 msgstr "**Le code** est un logiciel libre, sous licence GPL-3.0-or-later, pour que tout cela puisse être vérifié : [github.com/aurelienpierre/sioul](https://github.com/aurelienpierre/sioul). Le paquet Android est signé avec la propre clé de Sioul ; l’installateur Windows n’est pas encore signé, et l’image macOS pas encore notariée."
 

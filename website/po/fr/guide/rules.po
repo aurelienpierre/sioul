@@ -930,246 +930,251 @@ msgstr "Les préréglages sont les règles qui viennent avec Sioul. Ils n’ont 
 
 #. paragraph
 #: docs/guide/rules.md:270
+msgid "Three more follow places ([Contacts](contacts.md#look-for-a-place)): **a task follows its place's opening hours** (on): a task whose place, or the office a call or an outing is tied to, is a card with hours is ticked **Only while it is open**, once for that card, so that an untick holds; **a place's words follow its card** (on): when a card's name or address changes, the open tasks and the appointments to come that point to it get its new words, which every other program reads, never a meeting with others; **tell me when the dry weather forecast for a task goes** (off until you turn it on): when a new forecast leaves a task **In dry weather** no dry slot in the next three days, said once that day, though the plan moves it by itself anyway. The card of a public service the State's directory gives a task or an appointment also becomes its place, beside its own words (a call keeps it as its contact)."
+msgstr "Trois autres suivent les lieux ([Contacts](contacts.md#look-for-a-place)) : **une tâche suit les horaires de son lieu** (allumé) : une tâche dont le lieu, ou l’organisme auquel un appel ou une sortie est relié, est une fiche avec des horaires est cochée **Seulement quand c’est ouvert**, une fois pour cette fiche, pour qu’une case décochée le reste ; **les mots d’un lieu suivent sa fiche** (allumé) : quand le nom ou l’adresse d’une fiche change, les tâches ouvertes et les rendez-vous à venir qui la désignent prennent ses nouveaux mots, que tous les autres programmes lisent, jamais une réunion avec d’autres ; **me dire quand le temps sec prévu pour une tâche disparaît** (éteint tant que vous ne l’allumez pas) : quand une nouvelle prévision ne laisse plus de créneau sec dans les trois jours à une tâche **Par temps sec**, dit une fois ce jour-là, même si le plan la déplace de lui-même. La fiche d’un service public que l’annuaire de l’État donne à une tâche ou à un rendez-vous devient aussi son lieu, à côté de ses propres mots (un appel la garde comme contact)."
+
+#. paragraph
+#: docs/guide/rules.md:272
 msgid "Four more hold on every device at once rather than act once, and their rows say so: **do-not-disturb during a pause or Free time** (on), **while you sleep** and **during a busy stretch** (off until you turn them on), whose switches stay in What reaches you ▸ Do-not-disturb, where their row leads ([Do not disturb on every device](notifications.md#do-not-disturb-on-every-device)); and **a series paused on holidays** (on). Turned off, no new session of your classes and clubs is paused; the sessions it already left out stay left out, and a device that has not been updated keeps pausing them. Every preset that replaces something Sioul did by itself is on, as it was: after an upgrade, one is off only where you had turned its old switch off. The away reply stays off until you want it."
 msgstr "Quatre autres tiennent sur tous vos appareils à la fois au lieu d’agir une fois, et leur ligne le dit : **« Ne pas déranger » pendant une pause ou du temps libre** (allumé), **pendant votre sommeil** et **pendant une période occupée** (éteints tant que vous ne les allumez pas), dont les interrupteurs restent dans Ce qui vous joint ▸ « Ne pas déranger », où mène leur ligne ([Ne pas déranger sur tous vos appareils](notifications.md#do-not-disturb-on-every-device)) ; et **une série suspendue pendant les congés** (allumé). Éteint, plus aucune nouvelle séance de vos cours et de vos clubs n’est suspendue ; les séances qu’il a déjà retirées restent retirées, et un appareil qui n’a pas encore été mis à jour continue de les suspendre. Chaque préréglage qui remplace ce que Sioul faisait de lui-même est allumé, comme avant : après une mise à jour, l’un d’eux n’est éteint que là où vous aviez éteint son ancien interrupteur. La réponse d’absence reste éteinte tant que vous ne la voulez pas."
 
 #. heading
-#: docs/guide/rules.md:272
+#: docs/guide/rules.md:274
 msgid "Calls"
 msgstr "Les appels"
 
 #. paragraph
-#: docs/guide/rules.md:274
+#: docs/guide/rules.md:276
 msgid "A call of your phones is a thing of its own ([Calls](calls.md#call-card)), and a rule can start from it: **When a call is missed** (one of theirs nobody answered, or one of yours that did not reach them) or **is answered** (you spoke), with conditions on whom it was with (someone in your address books, their circle, their number), which way, whether it was answered, how long it lasted, its day and time, and the phone. What follows a missed call: **make a task to call them back** (one for each person, each new call's time added to it); what follows a call in which you spoke: **mark their task done**. What they did shows under the rule, with **Undo** for a task made or done. Two presets do this for you, on unless you turn them off: a missed call from someone you know makes \"Call back …\", and a call of yours that did not reach them \"Call … again\" (in the preset's card, tick which calls; it also leads to the voicemail threshold); the task is done once you spoke with them. Duplicate one to make your own with conditions of yours: saved, it runs in the preset's place, and the preset turns off (with Undo). A rule about calls runs on the phone that had the call, once, as it reads its history: your other devices never write the task again. A rule can also start when **a call comes in** (any call of theirs, once it ended) or when **a voicemail is left** (where your phone's voicemail app writes it in the call history), and **tell you** or **make a task from a model** after any of them, with someone in your address books or not. A task a rule makes of a call is kept from AI agents unless you let them see texts and calls (Settings ▸ AI agents), as the calls themselves are. Declining a call is your phone's screening's own, decided before it rings: it is set on each phone's card, under Calls ([Calls](calls.md))."
 msgstr "Un appel de vos téléphones est une chose à part entière ([Les appels](calls.md#call-card)), et une règle peut partir de lui : **Quand un appel est manqué** (un des siens que personne n’a pris, ou un des vôtres qui ne l’a pas jointe) ou **est pris** (vous vous êtes parlé), avec des conditions sur la personne (quelqu’un de vos carnets d’adresses, son cercle, son numéro), son sens, s’il a été pris, sa durée, son jour et son heure, et le téléphone. Ce qui suit un appel manqué : **créer une tâche pour la rappeler** (une par personne, l’heure de chaque nouvel appel y étant ajoutée) ; ce qui suit un appel où vous vous êtes parlé : **marquer sa tâche comme faite**. Ce qu’elles ont fait se lit sous la règle, avec **Annuler** pour une tâche créée ou faite. Deux préréglages le font pour vous, actifs tant que vous ne les désactivez pas : un appel manqué d’une personne que vous connaissez crée « Rappeler … », et un de vos appels qui ne l’a pas jointe « Réessayer d’appeler … » (dans la fiche du préréglage, cochez quels appels ; elle mène aussi au seuil de la messagerie vocale) ; la tâche se fait une fois que vous vous êtes parlé. Dupliquez-en un pour en faire le vôtre, avec vos conditions : enregistré, il tourne à la place du préréglage, qui se désactive (avec Annuler). Une règle sur les appels tourne sur le téléphone qui a eu l’appel, une fois, quand il lit son historique : vos autres appareils n’écrivent jamais la tâche une seconde fois. Une règle peut aussi partir quand **un appel arrive** (tout appel de la personne, une fois fini) ou quand **un message vocal est laissé** (là où l’application de messagerie vocale du téléphone l’écrit dans l’historique des appels), et **vous le dire** ou **créer une tâche d’après un modèle** après chacun, avec une personne de vos carnets d’adresses ou non. Une tâche qu’une règle fait d’un appel est tenue à l’écart des agents d’IA tant que vous ne leur laissez pas voir les SMS et les appels (Paramètres ▸ Agents d’IA), comme les appels eux-mêmes. Refuser un appel est l’affaire du filtrage de votre téléphone, décidé avant qu’il ne sonne : il se règle sur la carte de chaque téléphone, sous Appels ([Les appels](calls.md))."
 
 #. heading
-#: docs/guide/rules.md:276
+#: docs/guide/rules.md:278
 msgid "Accessibility"
 msgstr "Accessibilité"
 
 #. paragraph
-#: docs/guide/rules.md:278
+#: docs/guide/rules.md:280
 msgid "What exists: everything in the table and in a rule's card can be done with the keyboard alone (see [The table](#the-list)), and no letter key does anything there, whatever your keyboard's layout; on a phone, the table folds into two lines a row and the card's steps give way to one another; the table, its rows and switches, and the card's fields carry names for screen readers. The window's automated tests go through the table and make a rule with the keyboard alone, and lay the page out at a phone's width ([How Sioul is tested](testing.md#accessibility))."
 msgstr "Ce qui existe : tout ce que font le tableau et la fiche d’une règle se fait au clavier seul (voir [Le tableau](#the-list)), et aucune touche de lettre n’y fait rien, quelle que soit la disposition de votre clavier ; sur un téléphone, le tableau se replie en deux lignes par règle et les étapes de la fiche se laissent la place l’une à l’autre ; le tableau, ses lignes et ses interrupteurs, et les champs de la fiche portent des noms pour les lecteurs d’écran. Les tests automatiques de la fenêtre parcourent le tableau et font une règle au clavier seul, et disposent la page à la largeur d’un téléphone ([Comment Sioul est testé](testing.md#accessibility))."
 
 #. paragraph
-#: docs/guide/rules.md:280
+#: docs/guide/rules.md:282
 msgid "What is not on record yet: no trial with assistive technologies (a screen reader, switch or voice control, magnification), nor with disabled users. Nothing more is claimed until there is one."
 msgstr "Ce qui n’est pas encore consigné : aucun essai avec des technologies d’assistance (un lecteur d’écran, un contrôle par contacteur ou par la voix, un agrandissement de l’écran), ni avec des personnes handicapées. Rien de plus n’est affirmé tant qu’il n’y en a pas."
 
 #. heading
-#: docs/guide/rules.md:282
+#: docs/guide/rules.md:284
 msgid "Why it works this way"
 msgstr "Pourquoi c’est ainsi"
 
 #. item
-#: docs/guide/rules.md:284
+#: docs/guide/rules.md:286
 msgid "**In the bar with Accounts and Settings.** Rules hold no thing of their own, only what Sioul does between your things, so they are not among the places of things; they are one step away at the foot of the places, right after Accounts, rather than inside the settings. What Sioul does by itself is at the heart of Sioul, not a preference."
 msgstr "**Dans la barre avec Comptes et Paramètres.** Les règles ne tiennent aucune chose à elles, seulement ce que Sioul fait entre vos choses : elles ne sont donc pas parmi les places des choses ; elles sont à un pas au pied des places, juste après Comptes, plutôt que dans les paramètres."
 
 #. item
-#: docs/guide/rules.md:285
+#: docs/guide/rules.md:287
 msgid "**Across standards, not inside one.** A mail filter moves a message inside your mailbox. A rule acts across: a call makes a task, a message goes to its project or brings its task. That is why a rule starts from any kind of thing, and why what it did in Sioul can be undone."
 msgstr "**À travers les standards, pas dans un seul.** Un filtre de courriel déplace un courriel dans votre boîte. Une règle agit à travers : un appel fait une tâche, un courriel va à son projet ou apporte sa tâche. C’est pourquoi une règle part de n’importe quel type de chose, et pourquoi ce qu’elle a fait dans Sioul peut être annulé."
 
 #. item
-#: docs/guide/rules.md:286
+#: docs/guide/rules.md:288
 msgid "**On your devices.** A service that runs your rules on its servers has to read your mail and know your contacts. Sioul runs them where your data already is, and what travels between your devices is sealed first."
 msgstr "**Sur vos appareils.** Un service qui fait tourner vos règles sur ses serveurs doit lire vos courriels et connaître vos contacts. Sioul les fait tourner là où sont déjà vos données, et ce qui voyage entre vos appareils est d’abord scellé."
 
 #. item
-#: docs/guide/rules.md:287
+#: docs/guide/rules.md:289
 msgid "**A new rule asks what happens first, on anything.** Rules are not only about mail: starting from a card full of a message's fields made every rule look like a mail filter. Asking first what happens, on any thing Sioul keeps, then showing that thing's own fields, keeps the card short and lets new kinds of things join the list by declaring what can happen to them."
 msgstr "**Une nouvelle règle demande d’abord ce qui arrive, sur n’importe quoi.** Les règles ne portent pas que sur les courriels : partir d’une fiche pleine des champs d’un courriel donnait à chaque règle l’air d’un filtre de courriel. Demander d’abord ce qui arrive, sur n’importe quelle chose que Sioul garde, puis montrer les champs propres à cette chose, garde la fiche courte et laisse de nouvelles sortes de choses rejoindre la liste en déclarant ce qui peut leur arriver."
 
 #. item
-#: docs/guide/rules.md:288
+#: docs/guide/rules.md:290
 msgid "**Every thing declares itself.** Each kind of thing says what can happen to it, what can be read on it and what can be done to it, with its Undo; the same piece of Sioul runs every rule on every kind. A kind added to Sioul appears in a new rule's card by declaring itself, with nothing written for it in the card."
 msgstr "**Chaque chose se déclare elle-même.** Chaque sorte de chose dit ce qui peut lui arriver, ce qu’on peut y lire et ce qu’on peut lui faire, avec son Annuler ; la même partie de Sioul fait tourner chaque règle sur chaque sorte. Une sorte ajoutée à Sioul apparaît dans la fiche d’une nouvelle règle en se déclarant, sans rien écrire pour elle dans la fiche."
 
 #. item
-#: docs/guide/rules.md:289
+#: docs/guide/rules.md:291
 msgid "**What you keep needs no condition.** \"Any message\" would touch hundreds a day; \"any task done\" is yours, and few. So a rule about mail or calls asks at least one condition, and a rule about what you keep asks none."
 msgstr "**Ce que vous gardez n’a pas besoin de condition.** « N’importe quel courriel » en toucherait des centaines par jour ; « n’importe quelle tâche faite », ce sont les vôtres, et peu nombreuses. Une règle sur le courrier ou les appels demande donc au moins une condition, une règle sur ce que vous gardez aucune."
 
 #. item
-#: docs/guide/rules.md:290
+#: docs/guide/rules.md:292
 msgid "**A rule never mistakes its own work for yours.** What it changed is remembered as it left it, so its own change never starts another rule, while a change of yours does."
 msgstr "**Une règle ne prend jamais son propre travail pour le vôtre.** Ce qu’elle a changé est retenu tel qu’elle l’a laissé, si bien que son propre changement ne lance jamais une autre règle, alors qu’un changement de votre part, si."
 
 #. item
-#: docs/guide/rules.md:291
+#: docs/guide/rules.md:293
 msgid "**Several at once, one Undo.** Turning off or removing a dozen rules one by one is a dozen chances to slip; one choice, one question, one Undo is one."
 msgstr "**Plusieurs à la fois, un seul Annuler.** Éteindre ou retirer une douzaine de règles une à une, c’est une douzaine d’occasions de se tromper ; un choix, une question, un Annuler, c’est une seule."
 
 #. item
-#: docs/guide/rules.md:292
+#: docs/guide/rules.md:294
 msgid "**Sections by what starts a rule.** Every rule of yours used to sit in one long list, among dozens Sioul ships that begin with the same words. Sections put what Sioul does by itself apart from what you set, keep notifications together, and let you open only the kind of thing you are looking at. Empty cells under a row saying the same thing make a long list read as a few blocks, and the search works across every section because you look for a rule by what it says, not by where it sits."
 msgstr "**Des sections selon ce qui déclenche une règle.** Chacune de vos règles était dans une longue liste, parmi des dizaines que Sioul fournit et qui commencent par les mêmes mots. Les sections mettent à part ce que Sioul fait de lui-même et ce que vous avez réglé, gardent les notifications ensemble, et vous laissent n’ouvrir que le type de chose que vous regardez. Des cases vides sous une ligne qui dit la même chose font d’une longue liste quelques blocs, et la recherche porte sur toutes les sections parce qu’on cherche une règle par ce qu’elle dit, non par l’endroit où elle se trouve."
 
 #. item
-#: docs/guide/rules.md:293
+#: docs/guide/rules.md:295
 msgid "**A table you can sort and search.** Rules grow in number; a table with one row each, sorted by what happens or by what it does, and a search over their words, finds one rule among dozens without reading them all. A row opens a card, where everything about one rule is, so that the table itself stays calm."
 msgstr "**Un tableau qu’on trie et où l’on cherche.** Les règles deviennent nombreuses ; un tableau d’une ligne chacune, trié par ce qui arrive ou par ce qu’elle fait, et une recherche dans leurs mots, trouvent une règle parmi des dizaines sans les lire toutes. Une ligne ouvre une fiche, où se trouve tout ce qui concerne une règle, pour que le tableau lui-même reste calme."
 
 #. item
-#: docs/guide/rules.md:294
+#: docs/guide/rules.md:296
 msgid "**Presets fill a rule; they are not a second list.** A second tab of presets showed the same kind of thing twice. A preset is now what it is, a starting point: it fills a new rule, and the mark says whether a rule still is what its preset says."
 msgstr "**Les préréglages remplissent une règle ; ils ne sont pas une seconde liste.** Un second onglet de préréglages montrait deux fois le même type de chose. Un préréglage est maintenant ce qu’il est, un point de départ : il remplit une nouvelle règle, et la marque dit si une règle est encore ce que son préréglage dit."
 
 #. item
-#: docs/guide/rules.md:295
+#: docs/guide/rules.md:297
 msgid "**One list instead of six places.** Before rules, \"when such mail comes, do that\" was said in six places, each with its own way of saying \"which mail\" (a project's routes, a budget's mail rules, Mail's filters, a topic's senders, the routes that make tasks, the money read from mail). One list, one sentence for each, shows the whole truth of what happens by itself; the places that kept them still keep them until every one of your devices knows rules."
 msgstr "**Une seule liste au lieu de six endroits.** Avant les règles, « quand tel courriel arrive, faire cela » se disait en six endroits, chacun avec sa propre façon de dire « quels courriels » (les routes d’un projet, les règles de courriel d’un budget, les filtres des courriels, les expéditeurs d’un thème, les routes qui font des tâches, l’argent lu dans les courriels). Une seule liste, une phrase pour chacune, montre toute la vérité de ce qui se fait de lui-même ; les endroits qui les gardaient les gardent encore tant que chacun de vos appareils ne connaît pas les règles."
 
 #. item
-#: docs/guide/rules.md:296
+#: docs/guide/rules.md:298
 msgid "**One engine, several faces.** A project's mail card and the Rules page show the same rules: the card draws those it can say as blocks of chips, the page draws them all as sentences, and a change in one is the change in the other. Nothing is kept twice, so the two can never disagree, and what the card cannot say is shown on it as a sentence rather than hidden."
 msgstr "**Un moteur, plusieurs visages.** La fiche des courriels d’un projet et la page Règles montrent les mêmes règles : la fiche dessine en blocs de pastilles celles qu’elle sait dire, la page les dessine toutes en phrases, et un changement dans l’une est le changement dans l’autre. Rien n’est gardé deux fois, donc les deux ne peuvent jamais se contredire, et ce que la fiche ne sait pas dire y est montré par sa phrase plutôt que caché."
 
 #. item
-#: docs/guide/rules.md:297
+#: docs/guide/rules.md:299
 msgid "**One sentence per rule.** A rule you can read aloud is a rule you can check. The same words in the table, the editor and the status line mean nothing is said two ways."
 msgstr "**Une phrase par règle.** Une règle qu’on peut lire à voix haute est une règle qu’on peut vérifier. Les mêmes mots dans le tableau, l’éditeur et la ligne d’état : rien n’est dit de deux façons."
 
 #. item
-#: docs/guide/rules.md:298
+#: docs/guide/rules.md:300
 msgid "**One action per rule.** One thing happens, one thing is done, one Undo. Rules that share a \"when\" are shown together, so that \"When a message from your phone company brings a bill\" reads once above everything it does."
 msgstr "**Une action par règle.** Une chose arrive, une chose est faite, un seul Annuler. Les règles qui partagent un « quand » sont montrées ensemble, pour que « Quand un courriel de votre opérateur apporte une facture » se lise une fois au-dessus de tout ce qu’elle fait."
 
 #. item
-#: docs/guide/rules.md:299
+#: docs/guide/rules.md:301
 msgid "**From now on, with the past shown first.** A rule that acted on years of mail at once would surprise you; showing what it would have done in the last 30 days, and leaving the choice unticked, keeps the surprise on your side."
 msgstr "**Désormais, avec le passé montré d’abord.** Une règle qui agirait d’un coup sur des années de courriels vous surprendrait ; montrer ce qu’elle aurait fait ces 30 derniers jours, et laisser le choix non coché, garde la surprise de votre côté."
 
 #. item
-#: docs/guide/rules.md:300
+#: docs/guide/rules.md:302
 msgid "**Made to converge, not to fire.** A rule is checked as a state to reach (for each message that matches, its result exists), so that a device that was asleep catches up, and two devices never do it twice."
 msgstr "**Faite pour converger, pas pour se déclencher.** Une règle est vérifiée comme un état à atteindre (pour chaque courriel qui y répond, son résultat existe), pour qu’un appareil endormi rattrape son retard, et que deux appareils ne le fassent jamais deux fois."
 
 #. item
-#: docs/guide/rules.md:301
+#: docs/guide/rules.md:303
 msgid "**A rule changed is the same rule.** Its history, its Undo and what it did stay with it; it acts from the moment it changed, as a new rule would. A rule a newer version needs says so in its own line, so that an older Sioul on another device keeps it as written and never runs it, rather than switching it off."
 msgstr "**Une règle changée reste la même règle.** Son historique, son Annuler et ce qu’elle a fait restent avec elle ; elle agit dès qu’elle change, comme une règle nouvelle. Une règle qu’il faut à une version plus récente le dit dans une ligne à elle, pour qu’un Sioul plus ancien sur un autre appareil la garde telle qu’écrite et ne la fasse jamais tourner, plutôt que de l’éteindre."
 
 #. item
-#: docs/guide/rules.md:302
+#: docs/guide/rules.md:304
 msgid "**Two suggested rules are on.** A refused payment that waited six months unseen, and tasks left open after their message was sent, are what costs most; a task to pay again and a task closed are each one press from Undo, so they are on, never asked."
 msgstr "**Deux règles suggérées sont allumées.** Un paiement refusé resté six mois sans être vu, et des tâches laissées ouvertes après l’envoi de leur courriel, sont ce qui coûte le plus ; une tâche pour payer de nouveau et une tâche fermée sont chacune à un appui d’Annuler : elles sont allumées, jamais demandées."
 
 #. item
-#: docs/guide/rules.md:303
+#: docs/guide/rules.md:305
 msgid "**A sign-in notice is never hidden.** It may be the only sign that someone else used a code you typed into a fake page: it is shown with the code before it, each saying the other, never folded under it."
 msgstr "**Une alerte de connexion n’est jamais cachée.** Elle peut être le seul signe que quelqu’un d’autre a utilisé un code que vous avez tapé sur une fausse page : elle s’affiche avec le code d’avant, chacun disant l’autre, jamais repliée sous lui."
 
 #. item
-#: docs/guide/rules.md:304
+#: docs/guide/rules.md:306
 msgid "**A delivery report is the one held message a rule may read.** Your provider's reports come from addresses you never let in, so the screener holds them; when something proves who sent one, it is said on the message you sent (a tie, nothing else), and a forged one never is. That message then reads **Not delivered** in the lists and on the message itself, and those words open the report. A report that only says delivery is delayed is no failure: the message may still arrive, and it stays unmarked."
 msgstr "**Un avis de non-remise est le seul courriel retenu qu’une règle peut lire.** Les avis de votre fournisseur viennent d’adresses que vous n’avez jamais laissées entrer, si bien que le filtre des nouveaux expéditeurs les retient ; quand quelque chose prouve qui l’a envoyé, il est dit sur le message que vous avez envoyé (un lien, rien d’autre), et jamais un avis falsifié. Ce message porte alors **Non remis** dans les listes et sur le message lui-même, et ces mots ouvrent l’avis. Un avis qui dit seulement que la remise est retardée n’est pas un échec : le message peut encore arriver, et il reste sans marque."
 
 #. item
-#: docs/guide/rules.md:305
+#: docs/guide/rules.md:307
 msgid "**A move is seen by each device.** Each device remembers the start it saw of each event; what a move makes is named from the move, so that two devices seeing it act once."
 msgstr "**Chaque appareil voit un changement d’heure.** Chaque appareil se souvient de l’heure qu’il a vue de chaque événement ; ce qu’un changement fait est nommé d’après lui, pour que deux appareils qui le voient agissent une fois."
 
 #. item
-#: docs/guide/rules.md:306
+#: docs/guide/rules.md:308
 msgid "**A file is checked before it is kept.** A scan or a site's file kept as a paper goes through the antivirus first, as an attachment does; where none can be asked, the paper says so until a device with one reads it. A file refused is never kept, and never tried again."
 msgstr "**Un fichier est vérifié avant d’être gardé.** Un scan ou le fichier d’un site gardé comme papier passe d’abord par l’antivirus, comme une pièce jointe ; là où aucun ne peut être interrogé, le papier le dit jusqu’à ce qu’un appareil qui en a un le lise. Un fichier refusé n’est jamais gardé, ni retenté."
 
 #. item
-#: docs/guide/rules.md:307
+#: docs/guide/rules.md:309
 msgid "**Renewal told when renewing starts, by the paper's type.** An identity card or a passport takes weeks to get an appointment and make; a residence permit is asked from four months before it ends; a protection measure's review must be asked of the judge before its end, or it lapses (service-public.gouv.fr F2120). So each type has its own lead, and the notice comes on the first day it is useful, once."
 msgstr "**Le renouvellement dit quand il commence, selon le type du papier.** Une carte d’identité ou un passeport demandent des semaines pour un rendez-vous et leur fabrication ; un titre de séjour se demande dès quatre mois avant sa fin ; le renouvellement d’une mesure de protection doit être demandé au juge avant sa fin, sinon elle tombe (service-public.gouv.fr F2120). Chaque type a donc son avance, et l’avis vient le premier jour où il sert, une fois."
 
 #. item
-#: docs/guide/rules.md:308
+#: docs/guide/rules.md:310
 msgid "**A notice moved into the rules is told once.** The renewal and notice reminders now run as rules; what the reminders told before this device ran them is never told again, so moving them changes nothing you see."
 msgstr "**Un avis passé dans les règles est dit une fois.** Les rappels de renouvellement et de préavis tournent maintenant comme des règles ; ce que les rappels ont dit avant que cet appareil les fasse tourner n’est jamais redit, si bien que ce passage ne change rien de ce que vous voyez."
 
 #. item
-#: docs/guide/rules.md:309
+#: docs/guide/rules.md:311
 msgid "**A letter's project is yours once you chose it.** The project Sioul guessed from a letter's words may be corrected by a rule; one you chose never is."
 msgstr "**Le projet d’une lettre est le vôtre dès que vous l’avez choisi.** Le projet que Sioul a deviné d’après les mots d’une lettre peut être corrigé par une règle ; celui que vous avez choisi, jamais."
 
 #. item
-#: docs/guide/rules.md:310
+#: docs/guide/rules.md:312
 msgid "**A site's file asks you where it goes first.** A file a site offers may be anything; the card asks where it goes, and only then can a rule keep it as a paper too, which is why that preset is off until you want it."
 msgstr "**Le fichier d’un site vous demande d’abord où il va.** Un fichier proposé par un site peut être n’importe quoi ; la fiche demande où il va, et seulement ensuite une règle peut aussi le garder comme papier : c’est pourquoi ce préréglage est éteint tant que vous ne le voulez pas."
 
 #. item
-#: docs/guide/rules.md:311
+#: docs/guide/rules.md:313
 msgid "**A rule keeps your accounts, it never pays.** Planning a movement, saying two are the same, placing one in a budget are records of yours, each with its Undo; paying, sending an invoice or saying it paid stay yours, and your bank's lines are read, never written, so the amount the bank gave is the amount you see."
 msgstr "**Une règle tient vos comptes, elle ne paie jamais.** Prévoir un mouvement, dire que deux sont le même, en placer un dans un budget sont des traces à vous, chacune avec son Annuler ; payer, envoyer une facture ou dire qu’elle est payée restent à vous, et les lignes de votre banque sont lues, jamais écrites : le montant que la banque a donné est celui que vous voyez."
 
 #. item
-#: docs/guide/rules.md:312
+#: docs/guide/rules.md:314
 msgid "**A planned line is written once.** Its mark comes from the rule and what triggered it, so your phone and your computer, acting at the same moment, write one line, and the second finds it."
 msgstr "**Une ligne prévue est écrite une fois.** Sa marque vient de la règle et de ce qui l’a déclenchée : votre téléphone et votre ordinateur, agissant au même moment, écrivent une ligne, et le second la trouve."
 
 #. item
-#: docs/guide/rules.md:313
+#: docs/guide/rules.md:315
 msgid "**An invoice for a client with a health mark is named by its number.** Its client and its lines are health: no rule reads them, no notice quotes them, no AI agent sees the invoice."
 msgstr "**Une facture pour un client avec une mention de santé est nommée par son numéro.** Son client et ses lignes relèvent de la santé : aucune règle ne les lit, aucun avis ne les cite, aucun agent d’IA ne voit la facture."
 
 #. item
-#: docs/guide/rules.md:314
+#: docs/guide/rules.md:316
 msgid "**A text is the same text on every device.** It is named by what it is (its people, its words, its second), never by the phone that holds it, so moving to a new phone or reading it on a computer never makes a rule act twice."
 msgstr "**Un texto est le même texto sur chaque appareil.** Il est nommé par ce qu’il est (ses personnes, ses mots, sa seconde), jamais par le téléphone qui le tient : changer de téléphone ou le lire sur un ordinateur ne fait jamais agir une règle deux fois."
 
 #. item
-#: docs/guide/rules.md:315
+#: docs/guide/rules.md:317
 msgid "**A sender's name proves nothing.** Anyone can send a text under a name or a short code; only a whole phone number is read as someone, as a hidden number is no one for a call."
 msgstr "**Le nom d’un expéditeur ne prouve rien.** N’importe qui peut envoyer un texto sous un nom ou un numéro court ; seul un numéro de téléphone entier se lit comme quelqu’un, comme un numéro masqué n’est personne pour un appel."
 
 #. item
-#: docs/guide/rules.md:316
+#: docs/guide/rules.md:318
 msgid "**A moment's rule waits for the moment.** A pause and a do-not-disturb hold every notice of the rules, so a rule about the clock cannot be a way around them."
 msgstr "**La règle d’un moment attend le moment.** Une pause et un « Ne pas déranger » retiennent chaque avis des règles : une règle sur l’horloge ne peut pas servir à les contourner."
 
 #. item
-#: docs/guide/rules.md:317
+#: docs/guide/rules.md:319
 msgid "**Do-not-disturb and a paused series are states, not acts.** They hold on every device at once, worked out alike by each from your reasons and your presses; nothing is recorded, so a rule's history offers no Undo for them: your own press is the undo. Their switches stay where you set them, one place each."
 msgstr "**« Ne pas déranger » et une série suspendue sont des états, pas des actes.** Ils tiennent sur tous vos appareils à la fois, établis de la même façon par chacun à partir de vos raisons et de vos appuis ; rien n’est noté, si bien que l’historique d’une règle n’offre pas d’Annuler pour eux : votre propre appui est l’annulation. Leurs interrupteurs restent là où vous les réglez, une place chacun."
 
 #. item
-#: docs/guide/rules.md:318
+#: docs/guide/rules.md:320
 msgid "**The latest act wins.** A press of yours stands: do-not-disturb ended by hand during a pause stays off until the next pause, and a session of a series you put back stays put back. A rule's Undo acts only while things are as the rule left them, and a rule never says its state again until its next start."
 msgstr "**Le dernier acte l’emporte.** Un appui de vous tient : « Ne pas déranger » coupé à la main pendant une pause reste coupé jusqu’à la pause suivante, et une séance d’une série que vous avez remise reste remise. L’Annuler d’une règle n’agit que tant que les choses sont comme la règle les a laissées, et une règle ne redit jamais son état avant son prochain début."
 
 #. item
-#: docs/guide/rules.md:319
+#: docs/guide/rules.md:321
 msgid "**Presets that replace what Sioul did are on.** Moving a behaviour into the rules must change nothing you see: what ran by itself still runs, and what you had turned off stays off."
 msgstr "**Les préréglages qui remplacent ce que Sioul faisait sont allumés.** Faire passer un comportement dans les règles ne doit rien changer à ce que vous voyez : ce qui tournait de lui-même tourne encore, et ce que vous aviez éteint reste éteint."
 
 #. item
-#: docs/guide/rules.md:320
+#: docs/guide/rules.md:322
 msgid "**What follows your tasks and appointments is a rule too.** A bigger task closing with its last step, or a preparation set aside after its appointment, used to happen only in the window's own planning, so the phone and the command line did not do it, and each place did it its own way. As rules, they happen once for each change, on whichever device sees it first, with the same result on every device, and each can be turned off and undone in one place."
 msgstr "**Ce qui suit vos tâches et vos rendez-vous est aussi une règle.** Une tâche plus grande close avec sa dernière étape, ou une préparation mise de côté après son rendez-vous, ne se faisaient que dans la planification de la fenêtre : le téléphone et la ligne de commande ne le faisaient pas, et chaque endroit le faisait à sa façon. En règles, elles se font une fois pour chaque changement, sur l’appareil qui le voit le premier, avec le même résultat sur chaque appareil, et chacune s’éteint et s’annule en un seul endroit."
 
 #. item
-#: docs/guide/rules.md:321
+#: docs/guide/rules.md:323
 msgid "**A rule never makes a folder.** Filing a bookmark goes into a folder you made; one you chose for a bookmark is never changed."
 msgstr "**Une règle ne crée jamais de dossier.** Ranger un signet se fait dans un dossier que vous avez fait ; celui que vous avez choisi pour un signet n’est jamais changé."
 
 #. item
-#: docs/guide/rules.md:322
+#: docs/guide/rules.md:324
 msgid "**What Sioul decides counts until you correct it.** No queue of suggestions to approve: a rule acts, and its Undo, wherever it can take back, and **Not for this one** are one press away."
 msgstr "**Ce que Sioul décide compte jusqu’à ce que vous le corrigiez.** Pas de file de suggestions à approuver : une règle agit, et son Annuler, partout où il peut reprendre, et **Pas pour celui-ci** sont à un appui."
 
 #. item
-#: docs/guide/rules.md:323
+#: docs/guide/rules.md:325
 msgid "**On the server, as filters were.** Moving, marking, the trash and a reply act on a message on its server, as it arrives, once, from one device: the same way filters always did, so a filter becomes a rule that acts as it did, with one difference on purpose: a rule never puts in the trash mail the Porch holds. Rules that act on the server never act on mail already here: an automatic reply sent to last month's mail could not be taken back."
 msgstr "**Sur le serveur, comme les filtres.** Déplacer, marquer, la corbeille et une réponse agissent sur un courriel sur son serveur, à son arrivée, une fois, depuis un appareil : comme les filtres l’ont toujours fait, si bien qu’un filtre devient une règle qui agit comme lui, à une différence près, voulue : une règle ne met jamais à la corbeille un courriel que le Porche retient. Les règles qui agissent sur le serveur n’agissent jamais sur les courriels déjà là : une réponse automatique envoyée aux courriels du mois dernier ne se reprendrait pas."
 
 #. item
-#: docs/guide/rules.md:324
+#: docs/guide/rules.md:326
 msgid "**One device answers, and it says so first.** Two of your devices that fetch mail from the same person within the same few minutes could each answer them. So before answering, a device writes in your shared folder which person it intends to answer, and waits until each of your other devices that is on has read it and said so in the folder; the one that said so first answers, the others leave that person alone. Your shared folder is a folder, not a referee, and a sync app may carry a file late: waiting for each device's word, rather than for a fixed time, is what lets your devices agree through it however slow it is. A device asleep or offline holds the others back for three quarters of an hour at most; the device that takes over sends the reply it owed. The mail server settles the last case: just before answering, a device marks the message there, and one that finds it marked does not answer it again, so a device that answered and then fell silent (its battery out, your shared folder unreachable from it) is never answered for twice."
 msgstr "**Un seul appareil répond, et il le dit d’abord.** Deux de vos appareils qui relèvent dans les mêmes minutes le courrier d’une même personne pourraient lui répondre chacun. Avant de répondre, un appareil écrit donc dans votre dossier partagé à quelle personne il compte répondre, et attend que chacun de vos autres appareils allumés l’ait lu et l’ait dit dans le dossier ; celui qui l’a dit le premier répond, les autres laissent cette personne tranquille. Votre dossier partagé est un dossier, pas un arbitre, et une application de synchronisation peut porter un fichier en retard : attendre la parole de chaque appareil, plutôt qu’un temps fixe, permet à vos appareils de s’accorder à travers lui, aussi lent soit-il. Un appareil endormi ou hors ligne retient les autres trois quarts d’heure au plus ; l’appareil qui prend la suite envoie la réponse qu’il devait. Le serveur de messagerie tranche le dernier cas : juste avant de répondre, un appareil y marque le courriel, et celui qui le trouve marqué n’y répond pas à nouveau, si bien qu’après un appareil qui a répondu puis s’est tu (sa batterie vide, votre dossier partagé injoignable pour lui), personne ne reçoit une seconde réponse."
 
 #. item
-#: docs/guide/rules.md:325
+#: docs/guide/rules.md:327
 msgid "**An automatic reply follows the standard for them** (RFC 3834): it answers a person, not a robot or a list, at most once in several days, says it is automatic, and marks itself so that other automatic replies do not answer it. Newsletters and spam are never answered either: a reply tells their sender that your address reads mail."
 msgstr "**Une réponse automatique suit la norme qui les décrit** (RFC 3834) : elle répond à une personne, pas à un robot ni à une liste, au plus une fois en plusieurs jours, dit qu’elle est automatique, et se marque pour que d’autres réponses automatiques n’y répondent pas. Les lettres d’information et les pourriels n’ont jamais de réponse non plus : une réponse dirait à leur expéditeur que votre adresse lit ses courriels."
 
