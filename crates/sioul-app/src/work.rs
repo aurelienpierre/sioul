@@ -3188,10 +3188,16 @@ pub(crate) fn take_routine(qt: &QtThread, shared: &Arc<Shared>, id: &str) {
             let config = load_config();
             let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
             let files = sioul_core::routines::take(&preset, tr(), &mut vdir::new_name, tasks::south_of(&config), now.date(), &zone, &now)?;
-            let mut written = Vec::new();
+            let mut written: Vec<sioul_core::agentwrites::FileChange> = Vec::new();
             for (uid, text) in &files {
                 let path = target.dir.join(format!("{uid}.ics"));
-                vdir::write_item(&path, text)?;
+                if let Err(e) = vdir::write_item(&path, text) {
+                    // A failure halfway takes back what was written (review 23 R23-8): all or nothing.
+                    for done in &written {
+                        let _ = crate::files::remove_file(&done.path);
+                    }
+                    return Err(e);
+                }
                 written.push(sioul_core::agentwrites::FileChange { path, before: None, after: Some(text.clone()) });
             }
             Ok((tr().text(&format!("routine-preset-{}", preset.id), None), written, target.account.clone()))

@@ -173,7 +173,7 @@ pub fn routine_presets(s: &Session, _args: &Args) -> Result<Answer, String> {
             "preset": preset.id, "title": title, "group": preset.group, "group_title": word(format!("routine-group-{}", preset.group)),
             "rhythm": preset.rhythm, "every": preset.every, "since_done": preset.since_done, "every_winter": preset.winter,
             "tight": if preset.tight.is_empty() { "waits" } else { preset.tight.as_str() }, "minutes": preset.minutes, "long": preset.long,
-            "home": preset.home, "area": preset.area, "daylight": preset.daylight, "steps": steps, "items": items, "taken": is_taken,
+            "home": preset.home, "home_steps": preset.home_steps, "area": preset.area, "daylight": preset.daylight, "steps": steps, "items": items, "list": preset.list, "taken": is_taken,
         }));
     }
     Ok(Answer { text: lines.join("\n"), data: json!({ "presets": out }) })
@@ -189,14 +189,24 @@ fn take_preset(s: &Session, id: &str, list: Option<&str>) -> Result<Answer, Stri
     let loaded = Loaded::read(&s.config);
     let consent = super::access::of(s, &loaded);
     super::write::may_write(&consent, &[])?;
+    // Taken once (review 23 R23-8): a second take would write a second routine and its steps.
+    if let Some(taken) = loaded.tasks.iter().find(|t| t.preset == preset.id && t.parent().is_none() && consent.allows(&links::task_uri(&t.uid))) {
+        return Err(format!("“{}” is taken already: {}. Nothing was written.", one_line(&s.tr.text(&format!("routine-preset-{}", preset.id), None)), links::task_uri(&taken.uid)));
+    }
     let list = super::write::target_list(s, list)?;
     let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
     let south = sioul_core::tasks::south_of(&s.config);
     let files = sioul_core::routines::take(&preset, &s.tr, &mut sioul_core::vdir::new_name, south, now.date(), &zone, &now)?;
-    let mut written = Vec::new();
+    let mut written: Vec<sioul_core::agentwrites::FileChange> = Vec::new();
     for (_, text) in &files {
         let path = super::write::free_item(sioul_core::tasks::new_path(&list), || sioul_core::tasks::new_path(&list));
-        sioul_core::vdir::write_item(&path, text)?;
+        if let Err(e) = sioul_core::vdir::write_item(&path, text) {
+            // A failure halfway takes back what was written (review 23 R23-8): all or nothing.
+            for done in &written {
+                let _ = crate::files::remove_file(&done.path);
+            }
+            return Err(format!("{e} Nothing was kept."));
+        }
         written.push(sioul_core::agentwrites::FileChange { path, before: None, after: Some(text.clone()) });
     }
     let title = s.tr.text(&format!("routine-preset-{}", preset.id), None);

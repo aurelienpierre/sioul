@@ -5244,6 +5244,10 @@ fn an_offered_routine_is_listed_and_taken() {
     assert_eq!((laundry["rhythm"].as_str(), laundry["every"].as_u64(), laundry["tight"].as_str(), laundry["steps"].as_array().map(Vec::len)), (Some("weekly"), Some(1), Some("waits"), Some(3)), "{laundry}");
     let kefir = listed["structuredContent"]["presets"].as_array().unwrap().iter().find(|p| p["preset"] == "kefir").cloned().unwrap();
     assert_eq!((kefir["every"].as_u64(), kefir["every_winter"].as_u64(), kefir["since_done"].as_bool()), (Some(2), Some(4), Some(true)));
+    // Review 23 R23-8: every field, which steps are at home and its checklist's own heading.
+    let shopping = listed["structuredContent"]["presets"].as_array().unwrap().iter().find(|p| p["preset"] == "shopping").cloned().unwrap();
+    assert_eq!((shopping["home_steps"].clone(), shopping["list"].clone()), (json!([1]), json!(true)), "{shopping}");
+    assert_eq!(laundry["list"], false);
     let taken_before = laundry["taken"].as_bool().unwrap();
     let made = call(&mut server, "add_routine", json!({ "preset": "laundry" }));
     assert_eq!(made["isError"], false, "{made}");
@@ -5255,6 +5259,10 @@ fn an_offered_routine_is_listed_and_taken() {
     assert!(again["structuredContent"]["presets"].as_array().unwrap().iter().any(|p| p["preset"] == "laundry" && p["taken"] == true), "taken (before: {taken_before})");
     let refused = call(&mut server, "add_routine", json!({ "preset": "none-such" }));
     assert_eq!(refused["isError"], true, "{refused}");
+    // Taken once: a second take is refused, saying where it is, nothing written (review 23 R23-8).
+    let twice = call(&mut server, "add_routine", json!({ "preset": "laundry" }));
+    assert_eq!(twice["isError"], true, "{twice}");
+    assert!(twice.to_string().contains(&uri), "{twice}");
     for step in made["structuredContent"]["steps"].as_array().unwrap() {
         let _ = call(&mut server, "delete_task", json!({ "task": step }));
     }
