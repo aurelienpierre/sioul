@@ -277,35 +277,33 @@ pub(crate) fn with_layers(hours: &Hours, mut holds: Holds) -> Holds {
 /// Whether a dose's reminder waits now: the matrix's doses row, whose only
 /// cells that may hold it are sleep's and the pause's, your choice. Never
 /// without it: a dose at 05:00 is meant to wake you.
+///
+/// The night as lived (`blocks`): what was said of it (« I'm going to bed » late, « I'm getting
+/// up ») moves the doses' silence and their « at waking » with it, as the owner decided on 23
+/// December 2026 (« a dose taken in the morning is often tied to a meal, so move it with the
+/// night »; review 35 R35-1 reversed). The alarm never moves: it reads the night as planned
+/// (`needs::Needs::alarm_of`), never this.
 pub(crate) fn doses_silent(hours: &Hours) -> bool {
-    !comes(hours, Kind::Doses)
+    doses_silent_at(hours, &attention(), &sioul_core::zone::now())
 }
 
-/// The blocks as the doses read them: the nights as planned, no chain
-/// (`quiet::Blocks::planned`). What is said of a night (« I'm going to bed »,
-/// « I'm getting up ») never changes what the doses do during sleep: their
-/// code reads sleep from here alone (`waking`, `woken`). Read whole, nothing kept.
-fn planned_blocks(hours: &Hours, now: &Zoned) -> Blocks {
-    let needs = crate::health::needs();
-    let (spans, marked) = held(hours, now);
-    let changes = Overrides::load(&Overrides::default_path()).for_you;
-    Blocks::planned(&needs, &sioul_core::needs::Days::load(&sioul_core::needs::Days::default_path()), &spans, now).with_for_you(&load_config().for_you, &changes, &marked, now)
-}
-
-/// What now is for by the nights as planned (`planned_blocks`): the doses' reading.
-fn planned_mode_at(hours: &Hours, now: &Zoned) -> Mode {
-    let config = load_config();
-    let overrides = Overrides::load(&Overrides::default_path());
-    quiet::mode(&config.day_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &planned_blocks(hours, now), now)
+/// `doses_silent` at `now`, by the matrix `attention` (what `comes` reads).
+fn doses_silent_at(hours: &Hours, attention: &Attention, now: &Zoned) -> bool {
+    attention.level(Row::Own(Kind::Doses), &attention_at(hours, &hours_mode_at(hours, now), now)) != Level::Now
 }
 
 /// When this sleep ends (Unix seconds), while asleep: waking, or a nap's end;
 /// while paused, in five minutes: the pause ends when you come back. The
-/// night as planned (`planned_mode_at`).
+/// night as lived (`hours_mode_at`), as the doses read it (`doses_silent`).
 pub(crate) fn waking(hours: &Hours) -> Option<i64> {
-    let mode = planned_mode_at(hours, &sioul_core::zone::now());
+    waking_at(hours, &sioul_core::zone::now())
+}
+
+/// `waking` at `now`.
+fn waking_at(hours: &Hours, now: &Zoned) -> Option<i64> {
+    let mode = hours_mode_at(hours, now);
     if mode.paused() {
-        return Some(sioul_core::zone::now().timestamp().as_second() + 5 * 60);
+        return Some(now.timestamp().as_second() + 5 * 60);
     }
     let sleeps = mode.sleeps();
     mode.until.filter(|_| sleeps).map(|until| until.timestamp().as_second())
@@ -332,8 +330,8 @@ pub(crate) fn woken(hours: &Hours) -> Option<(i64, i64)> {
     if !held_in(Column::Sleep) {
         return paused;
     }
-    // The nights as planned: the doses' reading (`planned_blocks`).
-    let blocks = planned_blocks(hours, &now);
+    // The nights as lived, as `doses_silent` reads them.
+    let blocks = blocks(hours, &now);
     // Not while a next one goes on (a nap right after the night).
     if blocks.at(stamp, &["sleep", "nap"]).is_some() {
         return None;
@@ -383,36 +381,58 @@ mod tests {
         }
     }
 
-    /// The doses read the night as planned (« Doses during sleep », the
-    /// dose code untouched by health in the plan): a night said, late to bed
-    /// and late up, changes nothing of what they read.
+    /// The owner's word of 23 December 2026 (review 35 R35-1 reversed): with « Doses during sleep:
+    /// stay silent », the doses follow the night as lived. Planned 23:00–07:00, no alarm. To bed
+    /// at 01:30 and up at 09:30 said: the morning's doses stay silent until 09:30 and « at
+    /// waking » is 09:30. « Je me lève » at 06:10: a 06:15 dose rings. Nothing said: every
+    /// reading is the night as planned, as before health in the plan.
     #[test]
-    fn the_doses_read_the_night_as_planned_whatever_was_said() {
+    fn the_doses_follow_the_night_as_lived() {
         sioul_core::config::stand_ins_only();
         let _health = crate::health::health_files_held();
         let _files = crate::everywhere::FILES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let health = sioul_core::health::Health::default_path();
         std::fs::create_dir_all(health.parent().unwrap()).unwrap();
-        std::fs::write(&health, "[needs]\nsleep_on = true\nnaps_on = true\nmeals_on = true\n").unwrap();
+        std::fs::write(&health, "[needs]\nsleep_on = true\n[needs.sleep]\nbed = \"23:00\"\nwake = \"07:00\"\n").unwrap();
         let days = sioul_core::needs::Days::default_path();
         let _ = std::fs::remove_file(&days);
-        let reads = || {
-            within_a_minute(|| {
-                let hours = Hours::default();
-                (doses_silent(&hours), waking(&hours), woken(&hours), woke_from(&hours), night_set(&hours), planned_blocks(&hours, &sioul_core::zone::now()))
-            })
-        };
-        let unsaid = reads();
+        // « Doses during sleep: stay silent » (the stand-in settings let them ring).
+        let silent = Attention::of(&toml::from_str::<sioul_core::config::Config>("[attention]\ndoses = [\"sleep:later\"]\n").unwrap());
+        let zone = sioul_core::zone::current();
         let today = sioul_core::zone::now().date();
-        let mut said = sioul_core::needs::Days::default();
-        for night in [today.yesterday().unwrap(), today] {
+        let night = today.yesterday().unwrap();
+        let at = |h: i8, m: i8| today.at(h, m, 0, 0).to_zoned(zone.clone()).unwrap();
+        let instants = [at(6, 0), at(6, 15), at(7, 30), at(9, 0), at(9, 45)];
+        let silences = || instants.iter().map(|t| doses_silent_at(&Hours::default(), &silent, t)).collect::<Vec<bool>>();
+        let said = |down: &str, up: &str| {
+            let mut said = sioul_core::needs::Days::default();
             said.change(night, "sleep", |b| {
-                b.down = "01:30".into();
-                b.up = "09:40".into();
+                b.down = down.into();
+                b.up = up.into();
             });
+            said.save(&days, today).unwrap();
+        };
+        // Nothing said: the night as planned, read as before health in the plan (`Blocks::planned`, no chain).
+        let before = |now: &Zoned| {
+            let (spans, marked) = held(&Hours::default(), now);
+            let blocks = Blocks::planned(&crate::health::needs(), &sioul_core::needs::Days::load(&days), &spans, now).with_for_you(&load_config().for_you, &Overrides::load(&Overrides::default_path()).for_you, &marked, now);
+            let config = load_config();
+            let mode = quiet::mode(&config.day_hours(), &sioul_core::vacations::DaysOff::of(&config), &Overrides::load(&Overrides::default_path()), &blocks, now);
+            let sleeps = mode.sleeps();
+            (silent.level(Row::Own(Kind::Doses), &attention_at(&Hours::default(), &mode, now)) != Level::Now, mode.until.clone().filter(|_| sleeps).map(|u| u.timestamp().as_second()))
+        };
+        for t in &instants {
+            assert_eq!((doses_silent_at(&Hours::default(), &silent, t), waking_at(&Hours::default(), t)), before(t), "nothing said, at {t}: as before");
         }
-        said.save(&days, today).unwrap();
-        assert_eq!(reads(), unsaid, "a night said changes nothing the doses read");
+        assert_eq!(silences(), [true, true, false, false, false], "nothing said: silent until 07:00");
+        // To bed at 01:30, up at 09:30: silent until 09:30, « at waking » 09:30.
+        said("01:30", "09:30");
+        assert_eq!(silences(), [true, true, true, true, false], "to bed 01:30, up 09:30");
+        assert_eq!(waking_at(&Hours::default(), &at(7, 30)), Some(at(9, 30).timestamp().as_second()), "the dose « at waking » comes at 09:30");
+        // Up at 06:10: a 06:15 dose rings.
+        said("", "06:10");
+        assert_eq!(silences(), [true, false, false, false, false], "up at 06:10");
+        assert_eq!(waking_at(&Hours::default(), &at(6, 15)), None, "awake");
         let _ = std::fs::remove_file(&days);
     }
 

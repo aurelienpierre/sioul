@@ -3419,11 +3419,12 @@ mod tests {
         assert!(!needs.chain_on(today, &zone(), &days, &[], &needs.chain.0).is_off("meal:1"), "set by hand: kept");
     }
 
-    /// The doses' reading of sleep is the night as planned, a night said or
-    /// not: what now is for, read with those blocks, is the same at every
-    /// quarter of an hour of the day (the dose code is frozen).
+    /// A night said moves the night as lived, which the doses read (the owner's word of 23
+    /// December 2026, review 35 R35-1 reversed: « move it with the night »), and never the night
+    /// as planned (`Blocks::planned`, what the alarm's night reads): to bed at 01:30 and up at
+    /// 09:40, the morning sleeps on past the planned waking, then not.
     #[test]
-    fn the_doses_read_the_same_with_a_night_said_and_without() {
+    fn a_night_said_moves_the_lived_night_and_never_the_planned_one() {
         let needs = Needs { sleep: Sleep { alarm: [true; 7], ..Sleep::default() }, ..usual() };
         let mut said = Days::default();
         said.change(jiff::civil::date(2026, 10, 6), "sleep", |b| {
@@ -3431,13 +3432,16 @@ mod tests {
             b.up = "09:40".into();
         });
         said.change(jiff::civil::date(2026, 10, 7), "sleep", |b| b.down = "21:05".into());
-        let mode = |days: &Days, now: &Zoned| crate::quiet::mode(&[], &crate::vacations::DaysOff::default(), &crate::quiet::Overrides::default(), &crate::quiet::Blocks::planned(&needs, days, &[], now), now);
-        let mut now = instant("2026-10-06T20:00");
+        let mode = |blocks: crate::quiet::Blocks, now: &Zoned| crate::quiet::mode(&[], &crate::vacations::DaysOff::default(), &crate::quiet::Overrides::default(), &blocks, now);
+        let (mut moved, mut now) = (false, instant("2026-10-06T20:00"));
         while now < instant("2026-10-08T12:00") {
-            let (with, without) = (mode(&said, &now), mode(&Days::default(), &now));
-            assert_eq!((with.sleeps(), with.until.clone()), (without.sleeps(), without.until.clone()), "{now}");
-            assert_eq!(crate::quiet::Blocks::planned(&needs, &said, &[], &now), crate::quiet::Blocks::planned(&needs, &Days::default(), &[], &now), "{now}");
+            assert_eq!(crate::quiet::Blocks::planned(&needs, &said, &[], &now), crate::quiet::Blocks::planned(&needs, &Days::default(), &[], &now), "the planned night never moves: {now}");
+            let (with, without) = (mode(crate::quiet::Blocks::of(&needs, &said, &[], &now), &now), mode(crate::quiet::Blocks::of(&needs, &Days::default(), &[], &now), &now));
+            moved |= with.sleeps() != without.sleeps();
             now = now.checked_add(jiff::Span::new().minutes(15)).unwrap();
         }
+        assert!(moved, "the lived night moved with what was said");
+        let lived = |at: &str| mode(crate::quiet::Blocks::of(&needs, &said, &[], &instant(at)), &instant(at)).sleeps();
+        assert!(lived("2026-10-07T09:30") && !lived("2026-10-07T09:45"), "asleep until 09:40, as said");
     }
 }
