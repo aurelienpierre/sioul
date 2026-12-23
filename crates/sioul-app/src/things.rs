@@ -480,7 +480,7 @@ mod tests {
         assert_eq!(value_for(spot("project", "kind"), &json!(true)).unwrap(), json!("project"));
         assert_eq!(value_for(spot("project", "kind"), &json!(false)).unwrap(), json!(""));
         assert_eq!(value_for(spot("project", "ai"), &json!(true)).unwrap(), json!(false), "kept from agents");
-        assert_eq!(value_for(spot("project", "ai"), &json!(false)).unwrap(), Value::Null, "as the profile says");
+        assert_eq!(value_for(spot("project", "ai"), &json!(false)).unwrap(), json!(true), "unticked: open to agents, whatever the profile says (R31-3)");
         assert_eq!(value_for(spot("project", "area"), &json!(["work", "admin"])).unwrap(), json!("work+admin"));
         assert_eq!(value_for(spot("paper", "tags"), &json!("car, home")).unwrap(), json!(["car", "home"]));
     }

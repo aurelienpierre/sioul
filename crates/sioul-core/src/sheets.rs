@@ -116,11 +116,12 @@ impl Spot {
         }
     }
 
-    /// A flag's value when not ticked: false for true, unsaid for false (the profile's own
-    /// word then holds), "" for words; null for any other editor.
+    /// A flag's value when not ticked: the other boolean for a boolean (unticking « Gardé
+    /// des agents d'IA » opens the thing, whatever the profile's default; review 31 R31-3),
+    /// "" for words; null for any other editor.
     pub fn off(&self) -> Value {
         match self.on() {
-            Value::Bool(true) => Value::Bool(false),
+            Value::Bool(on) => Value::Bool(!on),
             Value::String(_) => json!(""),
             _ => Value::Null,
         }
@@ -584,7 +585,7 @@ mod tests {
         let project = sheet("project").unwrap().view(&tr, true);
         let flag = |field: &str| project["spots"].as_array().unwrap().iter().find(|s| s["field"] == field).cloned().unwrap();
         assert_eq!((flag("kind")["on"].clone(), flag("kind")["off"].clone()), (json!("project"), json!("")));
-        assert_eq!((flag("ai")["on"].clone(), flag("ai")["off"].clone()), (json!(false), Value::Null), "unticked: as the profile says");
+        assert_eq!((flag("ai")["on"].clone(), flag("ai")["off"].clone()), (json!(false), json!(true)), "unticked: open to agents, whatever the profile says");
         assert_eq!(flag("title")["on"], Value::Null);
     }
 }
