@@ -215,12 +215,22 @@ pub(crate) fn save_later(qt: &QtThread, shared: &Arc<Shared>, token: String, id:
     queue.put(
         "formwrites",
         Box::new(move || {
-            let answer = save(&qt, &shared, &id, &edit);
-            let saved = crate::backend::saved_id(&id, &answer);
-            work::tie_made(&qt, &shared, &edit, &saved.map(|id| sioul_core::links::project_uri(&id)).unwrap_or_default());
+            let answer = answered(|| {
+                let answer = save(&qt, &shared, &id, &edit);
+                let saved = crate::backend::saved_id(&id, &answer);
+                work::tie_made(&qt, &shared, &edit, &saved.map(|id| sioul_core::links::project_uri(&id)).unwrap_or_default());
+                answer
+            });
             let _ = qt.queue(move |mut sioul| sioul.as_mut().project_saved(cxx_qt_lib::QString::from(&token), cxx_qt_lib::QString::from(&answer)));
         }),
     );
+}
+
+/// A form's save run to its answer: what `save` answers, or, when it breaks
+/// (a panic on bad data), a failure said, so that the form is always told and
+/// its « Enregistrer » never stays greyed with nothing said (review 17 R17-7).
+fn answered(save: impl FnOnce() -> String) -> String {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(save)).unwrap_or_else(|_| serde_json::json!({ "error": tr().text("task-save-failed-unknown", None) }).to_string())
 }
 
 /// Saves a project from its form (a new one when `id` is empty); returns {"id"} or {"error"}.
@@ -987,6 +997,17 @@ mod tests {
         assert!(!invokable.contains("projects::save(") && !invokable.contains("tie_made("), "nothing written there: {invokable}");
         let later = include_str!("projects.rs").split("pub(crate) fn save_later(").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(later.contains("form_writes") && later.contains("save(&qt") && later.contains("project_saved("), "{later}");
+    }
+
+    /// Review 17 R17-7: a project's save that breaks still answers the form, with a failure
+    /// said; one that works answers what it saved.
+    #[test]
+    fn a_save_that_breaks_still_answers_the_form() {
+        let broke: serde_json::Value = serde_json::from_str(&answered(|| panic!("a malformed tie"))).unwrap();
+        assert_eq!(broke["error"].as_str(), Some(tr().text("task-save-failed-unknown", None).as_str()));
+        assert_eq!(answered(|| r#"{"id":"p1"}"#.to_string()), r#"{"id":"p1"}"#);
+        let later = include_str!("projects.rs").split("pub(crate) fn save_later(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(later.find("answered(").is_some_and(|at| at < later.find("project_saved(").unwrap()), "the answer made under the catch, then told");
     }
 
     /// The forms' saves run in the order asked, after one another, off the asking thread.

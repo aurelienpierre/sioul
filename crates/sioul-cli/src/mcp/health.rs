@@ -75,6 +75,10 @@ fn kept_by_features(mut health: Health, config: &sioul_core::config::Config) -> 
     if !sioul_core::features::on(config, sioul_core::features::Feature::Health) {
         health.medicines.clear();
         health.prescriptions.clear();
+        // Nor what speaks of medicines: those taken away (ids and times) and where the pharmacy's
+        // tasks go (review 17 R17-8). Read only: this answer is never written back.
+        health.removed.clear();
+        health.errands_list.clear();
     }
     health
 }
@@ -175,13 +179,14 @@ mod tests {
     /// `health` tool; the frame (the pause to move, meals, nights) stays.
     #[test]
     fn health_off_leaves_the_medicines_out() {
-        let health: Health = toml::from_str("[[prescription]]\nid = \"p\"\ntitle = \"Ordonnance\"\n\n[[medicine]]\nid = \"m\"\nname = \"Morning\"\n[medicine.schedule]\nevery = \"day\"\ntimes = [\"08:00\"]\n").unwrap();
+        let health: Health = toml::from_str("errands_list = \"local/pharmacy\"\n\n[removed]\nold = 1700000000\n\n[[prescription]]\nid = \"p\"\ntitle = \"Ordonnance\"\n\n[[medicine]]\nid = \"m\"\nname = \"Morning\"\n[medicine.schedule]\nevery = \"day\"\ntimes = [\"08:00\"]\n").unwrap();
         let on: sioul_core::config::Config = toml::from_str("").unwrap();
         let off: sioul_core::config::Config = toml::from_str("[features]\nhealth = false\n").unwrap();
         let kept = kept_by_features(health.clone(), &on);
         assert_eq!((kept.medicines.len(), kept.prescriptions.len()), (1, 1), "on: whole");
         let kept = kept_by_features(health.clone(), &off);
         assert!(kept.medicines.is_empty() && kept.prescriptions.is_empty(), "off: none");
+        assert!(kept.removed.is_empty() && kept.errands_list.is_empty(), "off: nothing that speaks of medicines (R17-8)");
         assert_eq!(kept.movement, health.movement, "the frame stays");
         let said = answer_of(&kept, &Days::default());
         assert!(!said.text.contains("Morning") && !said.text.contains("Ordonnance"), "{}", said.text);

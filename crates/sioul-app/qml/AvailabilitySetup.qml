@@ -487,7 +487,12 @@ ColumnLayout {
             Button {
                 objectName: "availabilitySave"
                 text: avail.sioul.text("ui-save")
+                // Waits while a save is on its way: a second press would make a second
+                // availability (review 17 R17-7).
+                enabled: Object.keys(avail.saves).length === 0
                 onClicked: {
+                    if (Object.keys(avail.saves).length > 0)
+                        return
                     const agendas = Object.keys(form.picked).filter(k => form.picked[k])
                     avail.save({ name: formName.text.trim(), agendas: agendas, words: form.words }, answer => {
                         if (answer.problem)

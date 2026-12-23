@@ -246,6 +246,22 @@ Item {
             verify(!setup.making)
         }
 
+        // Review 17 R17-7: « Enregistrer » waits while its save is on its way; a second press
+        // (or a second click before the answer) makes no second availability.
+        function test_a_double_press_makes_one_availability() {
+            const setup = make()
+            mouseClick(root.named(setup, "availabilityNew")[0])
+            test.waitForRendering(setup)
+            root.named(setup, "availabilityNewName")[0].text = "Public"
+            const button = root.named(setup, "availabilitySave")[0]
+            button.clicked()
+            button.clicked()
+            compare(calls("save").length, 1, "one save asked")
+            compare(button.enabled, false, "it waits to be told")
+            tryCompare(setup, "asking", "new1", 2000)
+            compare(calls("save").length, 1, "still one")
+        }
+
         // A save refused (no name…): said on the card once told, the form kept with what was typed.
         function test_a_refused_save_keeps_the_form() {
             const setup = make()

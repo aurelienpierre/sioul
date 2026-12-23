@@ -40,6 +40,9 @@ SafeDialog {
     // Sioul's own thread for forms, never the window's: the form waits, then closes or says why.
     property string saving: ""
     property int savings: 0
+    // Closed while a save waits (Cancel, Escape): its late answer is no longer this form's, so
+    // it never opens the project after the person cancelled (review 17 R17-8).
+    onClosed: dialog.saving = ""
     // The notes' chooser of its main note (for the window's tests).
     readonly property var noteChooser: notePicker
 

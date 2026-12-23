@@ -395,6 +395,8 @@ mod tests {
         let source = include_str!("eventwrites.rs");
         let code = source.split("#[cfg(test)]").next().unwrap();
         assert!(!code.contains("static QUEUE") && !code.contains("QUEUE."), "the queue lives in Shared");
+        // Any static at all, whatever its name (review 17 R17-8).
+        assert!(!code.lines().any(|l| l.trim_start().starts_with("static ") || l.contains(" static ") && !l.trim_start().starts_with("//")), "no static in the queue's code");
     }
 
     /// A new event's held busy and reminder go into its one save; its held ties become the

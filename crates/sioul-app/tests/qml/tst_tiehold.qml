@@ -156,6 +156,24 @@ Item {
             verify(find(dialog.footer, "projectSave").enabled, "pressable again")
         }
 
+        // Review 17 R17-8: cancelled while its save waits, the late answer opens nothing.
+        function test_a_cancelled_project_form_ignores_its_late_answer() {
+            const dialog = createTemporaryObject(projectMade, root)
+            let made = ""
+            dialog.saved.connect(id => made = id)
+            dialog.edit("", null, { title: "Cuisine" })
+            tryVerify(() => dialog.opened, 2000)
+            dialog.save()
+            const token = dialog.saving
+            verify(token !== "")
+            dialog.reject()
+            tryVerify(() => !dialog.opened, 2000)
+            compare(dialog.saving, "", "closed: no save waits for this form")
+            mock.projectSaved(token, JSON.stringify({ id: "p9" }))
+            wait(50)
+            compare(made, "", "the late answer opens nothing")
+        }
+
         // A form's « Lier à… » beside its buttons; what it holds goes with « Enregistrer ».
         function test_a_project_is_saved_with_what_it_holds() {
             const dialog = createTemporaryObject(projectMade, root)
