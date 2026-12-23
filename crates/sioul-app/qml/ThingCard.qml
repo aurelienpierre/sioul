@@ -430,7 +430,8 @@ CardFrame {
     // The pills shown: those always there, then the details that say something or were asked.
     readonly property var pillSpots: card.spots.filter(s => s.place === "pill" || (s.place === "detail" && s.editor !== "own" && (card.hasValue(s) || card.added[s.field] === true)))
     // The blocks shown: those that say something or were asked, every one with « Tous les détails ».
-    readonly property var blockSpots: card.spots.filter(s => s.place === "block" && (card.hasValue(s) || card.added[s.field] === true || card.allDetails))
+    // A supply's own fields asked by « + Détail » show as a block too (their pill would say nothing).
+    readonly property var blockSpots: card.spots.filter(s => (s.place === "block" && (card.hasValue(s) || card.added[s.field] === true || card.allDetails)) || (s.editor === "own" && card.added[s.field] === true && !card.allDetails))
     // « Tous les détails »: every detail with nothing said yet, as a field under its name.
     // A supply's own fields among them (`own`): every field ready, the inventory's precision.
     readonly property var allSpots: card.allDetails ? card.spots.filter(s => s.place === "detail" && (s.editor === "own" || (!card.hasValue(s) && card.added[s.field] !== true))) : []
