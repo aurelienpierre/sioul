@@ -946,6 +946,12 @@ fn a_rotation_s_every_field_is_read_and_written_through_mcp() {
     let place = call(&mut server, "add_calendar", json!({ "name": "Zz turns", "account": "local" }))["structuredContent"]["calendar"].as_str().unwrap().to_string();
     let path = home.root.join("config/sioul/config-rotation.toml");
     write_config_with(&path, &std::fs::read_to_string(&home.config).unwrap(), "language", "\"en\"");
+    // A mirror of an availability: never laid in by an agent (review 30 R30-7).
+    let mirror = call(&mut server, "add_calendar", json!({ "name": "Zz turns mirror", "account": "local" }))["structuredContent"]["calendar"].as_str().unwrap().to_string();
+    let (mirror_account, mirror_id) = mirror.split_once('/').unwrap();
+    let mut text = std::fs::read_to_string(&path).unwrap();
+    text.push_str(&format!("\n[[agenda.availabilities]]\nid = \"zz-mirror\"\nname = \"Zz\"\nagendas = []\n\n[[agenda.availabilities.mirrors]]\naccount = \"{mirror_account}\"\ncalendar = \"{mirror_id}\"\n"));
+    std::fs::write(&path, text).unwrap();
     let update = |args: Value| {
         let owned = path.clone();
         update_rotation_with(&session_on(&path), &Args::of(args.as_object().unwrap()), move |_| Ok(owned))
@@ -960,6 +966,7 @@ fn a_rotation_s_every_field_is_read_and_written_through_mcp() {
         (json!({ "preset": "nope", "holders": holders, "calendar": place, "pattern": { "start": monday } }), "No preset"),
         (json!({ "preset": "every-other-weekend", "holders": [{ "name": "Zz alone", "address": "zz@example.org" }], "calendar": place, "pattern": { "start": monday } }), "two holders"),
         (json!({ "preset": "every-other-weekend", "holders": holders, "calendar": "local/no-such", "pattern": { "start": monday } }), "no agenda"),
+        (json!({ "preset": "every-other-weekend", "holders": holders, "calendar": mirror, "pattern": { "start": monday } }), "no agenda"),
     ] {
         let refused = update(json!({ "rotation": "new", "fields": fields }));
         assert!(refused.as_ref().is_err_and(|e| e.contains(said)), "{fields}: {:?}", refused.as_ref().err());
@@ -994,8 +1001,11 @@ fn a_rotation_s_every_field_is_read_and_written_through_mcp() {
     assert!(said_about("changed the rotation “Zz the dog”").put_back(), "Undo");
     assert_eq!(read().data["rotations"][0]["fields"]["about"], json!("Zz children"), "put back");
     let _ = std::fs::remove_file(&path);
-    if let Some(c) = sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars).into_iter().find(|c| sioul_core::agendas::place(c) == place) {
-        let _ = std::fs::remove_file(c.state_path());
-        let _ = std::fs::remove_dir_all(&c.dir);
+    for gone in [place.as_str(), mirror.as_str()] {
+        if let Some(c) = sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars).into_iter().find(|c| sioul_core::agendas::place(c) == gone) {
+            assert!(gone != mirror || c.items().is_empty(), "nothing laid in the mirror");
+            let _ = std::fs::remove_file(c.state_path());
+            let _ = std::fs::remove_dir_all(&c.dir);
+        }
     }
 }

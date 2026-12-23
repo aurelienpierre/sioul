@@ -84,21 +84,18 @@ pub(crate) fn save(qt: &QtThread, shared: &Arc<Shared>, rotation: Rotation) {
         let mut files = vec![FileChange::of(&path, before)];
         let zone = sioul_core::zone::current();
         let writes = rotation::writes(&rotation, &calendar, sioul_core::zone::now().timestamp().as_second(), &zone, tr());
-        let count = writes.iter().filter(|(_, t)| t.contains(rotation::TURN_CONCEPT)).count();
-        for (file, text) in writes {
-            match sioul_core::vdir::write_item(&file, &text) {
-                Ok(()) => files.push(FileChange { path: file, before: None, after: Some(text) }),
-                Err(problem) => {
-                    set_status(&qt, problem);
-                    break;
-                }
-            }
-        }
+        // Only the turns written are counted; a write that fails stops the lay, what was
+        // written still offered back with its Undo, the problem said first (review 30 R30-8).
+        let (written, cut) = laid_files(writes, &|file, text| sioul_core::vdir::write_item(file, text));
+        let count = written.iter().filter(|f| f.after.as_deref().is_some_and(|t| t.contains(rotation::TURN_CONCEPT))).count();
+        files.extend(written);
         let mut args = sioul_core::i18n::args();
         args.set("count", count);
         args.set("calendar", calendar.label(&load_config(), tr()));
+        let laid = tr().text("rotation-laid", Some(&args));
+        let line = cut.map_or(laid.clone(), |problem| format!("{problem} {laid}"));
         let said = sioul_core::agentwrites::Said { at: 0, line: String::new(), files };
-        crate::mail::offer_back(&qt, &shared, tr().text("rotation-laid", Some(&args)), move |qt, shared| {
+        crate::mail::offer_back(&qt, &shared, line, move |qt, shared| {
             if said.put_back() {
                 crate::agenda::show_agenda(qt, shared);
                 String::new()
@@ -108,6 +105,19 @@ pub(crate) fn save(qt: &QtThread, shared: &Arc<Shared>, rotation: Rotation) {
         });
         crate::agenda::show_agenda(&qt, &shared);
     });
+}
+
+/// The files a lay wrote, in order, until a write failed (`write`): each as
+/// written, and what stopped it, if anything (review 30 R30-8).
+fn laid_files(writes: Vec<(std::path::PathBuf, String)>, write: &dyn Fn(&std::path::Path, &str) -> Result<(), String>) -> (Vec<FileChange>, Option<String>) {
+    let mut out = Vec::new();
+    for (file, text) in writes {
+        if let Err(problem) = write(&file, &text) {
+            return (out, Some(problem));
+        }
+        out.push(FileChange { path: file, before: None, after: Some(text) });
+    }
+    (out, None)
 }
 
 /// A turn's part of its event card (design §8): whose it is until when,
@@ -190,6 +200,18 @@ pub(crate) fn change_turn(qt: &QtThread, shared: &Arc<Shared>, key: String, inde
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A lay cut short by a write that fails keeps what it wrote, in order, and says why:
+    /// only what was written is counted and offered back (review 30 R30-8).
+    #[test]
+    fn a_lay_cut_short_keeps_what_it_wrote() {
+        let writes: Vec<(std::path::PathBuf, String)> = (0..5).map(|n| (std::path::PathBuf::from(format!("/nowhere/{n}.ics")), format!("turn {n}"))).collect();
+        let (written, cut) = laid_files(writes.clone(), &|file, _| if file.ends_with("3.ics") { Err("full".into()) } else { Ok(()) });
+        assert_eq!(written.iter().map(|f| f.after.clone().unwrap()).collect::<Vec<_>>(), ["turn 0", "turn 1", "turn 2"]);
+        assert_eq!(cut.as_deref(), Some("full"));
+        let (all, none) = laid_files(writes, &|_, _| Ok(()));
+        assert_eq!((all.len(), none), (5, None));
+    }
 
     /// The form's rotation: a preset gives its pattern, keeping the first
     /// Monday and the school's times; an id is made; empty holders dropped;

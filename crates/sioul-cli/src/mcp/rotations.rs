@@ -22,21 +22,35 @@ fn open(rotation: &Rotation, persons: &sioul_core::persons::Persons) -> bool {
     rotation.persons.iter().all(|id| persons.get(id).is_some_and(|p| p.agents))
 }
 
-/// The calendar a rotation lays its turns in, when it may be written.
-fn calendar_of(place: &str) -> Option<sioul_core::vdir::Collection> {
+/// The calendar a rotation lays its turns in, when it may be written and
+/// agents reach it: one of the agendas open to them (`access::open_agendas`),
+/// never a mirror of the person's availability nor a closed person's agenda
+/// (review 30 R30-7).
+fn calendar_of(s: &Session, place: &str) -> Option<sioul_core::vdir::Collection> {
+    if closed_place(s, place) {
+        return None;
+    }
     sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars).into_iter().find(|c| format!("{}/{}", c.account, c.id) == place && !c.read_only && c.takes("VEVENT"))
+}
+
+/// Whether `place` is an agenda here that agents do not reach: a mirror, a
+/// closed person's. One not here (on another device) is not said closed.
+fn closed_place(s: &Session, place: &str) -> bool {
+    let here = sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars).iter().any(|c| format!("{}/{}", c.account, c.id) == place);
+    here && !super::access::open_agendas(s).0.iter().any(|a| a.id == place)
 }
 
 pub fn rotations(s: &Session, args: &Args) -> Result<Answer, String> {
     let persons = sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path());
     let zone = sioul_core::zone::current();
-    let (shown, kept): (Vec<&Rotation>, Vec<&Rotation>) = s.config.rotations.iter().partition(|r| open(r, &persons));
+    // Left out and counted: one about a closed person, or laid in an agenda agents do not reach (R30-7).
+    let (shown, kept): (Vec<&Rotation>, Vec<&Rotation>) = s.config.rotations.iter().partition(|r| open(r, &persons) && !closed_place(s, &r.calendar));
     let days = args.number("days", 31, 0, 400)?;
     let now = sioul_core::zone::now().timestamp().as_second();
     let mut lines = Vec::new();
     let mut out = Vec::new();
     for r in shown {
-        let turns: Vec<Value> = calendar_of(&r.calendar)
+        let turns: Vec<Value> = calendar_of(s, &r.calendar)
             .map(|c| {
                 rotation::turns_in(r, &c, &zone)
                     .into_iter()
@@ -114,21 +128,29 @@ pub(super) fn update_rotation_with(s: &Session, args: &Args, config: impl FnOnce
     if !open(&rotation, &persons) {
         return Err(super::access::kept("A rotation about this person"));
     }
-    let calendar = calendar_of(&rotation.calendar).ok_or_else(|| format!("“calendar”: no agenda “{}” here takes events and may be written (account/id, as agenda_settings gives them). Nothing was changed.", one_line(&rotation.calendar)))?;
+    let calendar = calendar_of(s, &rotation.calendar).ok_or_else(|| format!("“calendar”: no agenda “{}” here takes events and may be written (account/id, as agenda_settings gives them). Nothing was changed.", one_line(&rotation.calendar)))?;
     let path = config(s)?;
     let before = crate::files::read_to_string(&path).ok();
     rotation::save_in(&path, &rotation, false)?;
     let mut files = vec![FileChange::of(&path, before)];
     let mut laid = 0;
+    let mut cut = None;
     if args.flag("lay")? {
         let zone = sioul_core::zone::current();
         for (file, text) in rotation::writes(&rotation, &calendar, sioul_core::zone::now().timestamp().as_second(), &zone, &s.tr) {
+            // A write that fails stops the lay: what was written still said with Undo (R30-8).
+            if let Err(e) = sioul_core::vdir::write_item(&file, &text) {
+                cut = Some(e.to_string());
+                break;
+            }
             laid += usize::from(text.contains(rotation::TURN_CONCEPT));
-            sioul_core::vdir::write_item(&file, &text)?;
             files.push(FileChange { path: file, before: None, after: Some(text) });
         }
     }
     let line = s.say("agent-rotation-changed", &[("name", one_line(&rotation.about))]);
     super::items::say_in_window(line.clone(), files);
+    if let Some(problem) = cut {
+        return Err(format!("{problem} The rotation was saved and {laid} turns laid before it stopped; Sioul's window says so, with Undo."));
+    }
     Ok(Answer { text: format!("{line} Sioul's window says so, with Undo.{}", if laid > 0 { format!(" {laid} turns laid.") } else { String::new() }), data: json!({ "rotation": rotation.id, "fields": serde_json::to_value(&rotation).unwrap_or_default(), "laid": laid }) })
 }
