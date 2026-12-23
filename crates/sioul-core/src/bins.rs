@@ -341,7 +341,7 @@ pub fn unmake(made: &Made, places: &Places<'_>) -> Result<bool, String> {
         let as_written = crate::files::read_to_string(&file.path).ok() == file.after;
         if as_written {
             crate::vdir::remove_item(&file.path)?;
-        } else if file.path.exists() {
+        } else if crate::files::exists(&file.path) {
             whole = false;
         }
     }

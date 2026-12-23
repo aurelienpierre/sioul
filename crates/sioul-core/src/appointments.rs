@@ -323,7 +323,7 @@ fn kept_place(from: &Path, uid: &str, dir: &Path, held: &dyn Fn(&Path, &str) -> 
     }
     let plain = !uid.is_empty() && uid.len() <= 200 && uid.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '@')) && !uid.starts_with('.');
     let named = dir.join(format!("{uid}.ics"));
-    Ok(if plain && !named.exists() { named } else { fresh() })
+    Ok(if plain && !crate::files::exists(&named) { named } else { fresh() })
 }
 
 /// Whether an item of the collection at `dir` holds `uid`, answered from

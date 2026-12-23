@@ -27,7 +27,7 @@ pub fn cache_in(state: &Path) -> PathBuf {
 /// The forecast kept at `path` (`cache_in`), as last fetched; None when
 /// there is none or it does not read. Read off the window's thread.
 pub fn read_kept(path: &Path) -> Option<Forecast> {
-    std::fs::read_to_string(path).ok().and_then(|text| serde_json::from_str(&text).ok())
+    crate::files::read_to_string(path).ok().and_then(|text| serde_json::from_str(&text).ok())
 }
 
 /// One hour of forecast.

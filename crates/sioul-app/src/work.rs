@@ -3550,7 +3550,7 @@ fn converted_once(qt: &QtThread, shared: &Arc<Shared>) {
     for sequence in &waiting {
         let Ok((uid, text)) = sioul_core::routines::sequence_task(sequence, &zone, &now) else { continue };
         let path = target.dir.join(format!("{uid}.ics"));
-        if !known.contains(&uid) && !path.exists() {
+        if !known.contains(&uid) && !path.present() {
             if let Err(e) = vdir::write_item(&path, &text) {
                 eprintln!("sioul: a sequence is not made a routine: {e}");
                 continue;

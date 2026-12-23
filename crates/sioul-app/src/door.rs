@@ -70,7 +70,8 @@ pub(crate) fn read_alone(folders: &sioul_core::sealed::Folders, path: &Path, key
         let store = std::sync::Arc::new(sioul_core::sealed::Store::open(folders, &key, sioul_core::sealed::Options::for_profile("usb")).map_err(|e| io::Error::other(e.to_string()))?);
         sioul_core::sealed::files::read_with(&store, path)
     } else {
-        std::fs::read(path)
+        // In clear: the door leaves it to the system's file, as its own reads do (check-store-door).
+        crate::files::read(path)
     };
     match read {
         Ok(bytes) => Ok(Some(bytes)),

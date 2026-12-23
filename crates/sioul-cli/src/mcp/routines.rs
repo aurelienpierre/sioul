@@ -103,7 +103,7 @@ pub(super) fn add_converted(s: &Session, path: &Path, asked: Asked) -> Result<(O
     let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
     let (uid, text) = sioul_core::routines::sequence_task(&routine, &zone, &now)?;
     let file = list.dir.join(format!("{uid}.ics"));
-    let wrote = !file.exists();
+    let wrote = !crate::files::exists(&file);
     if wrote {
         sioul_core::vdir::write_item(&file, &text).map_err(|e| format!("{e} Nothing was written."))?;
     }
