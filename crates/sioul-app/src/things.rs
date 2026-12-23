@@ -1272,7 +1272,7 @@ mod tests {
         assert_eq!(fresh["kind"], "other", "« Autre » until said");
         let source = include_str!("things.rs").split("#[cfg(test)]").next().unwrap().to_string();
         let write = source.split("fn write(").nth(1).unwrap().split("\n}\n").next().unwrap();
-        assert!(write.contains("papers::save_made(&paper_edit(record)"), "the paper written through its edit: {write}");
+        assert!(write.contains("papers::save_made(id, &paper_edit(record)"), "the paper written through its edit");
         // Whom it is for: the persons go to `for` (their ties written), the words that name nobody
         // stay `texts` as read (review 34 R34-3), the tags as typed.
         let edit = paper_edit(&json!({ "title": "Passport", "holder": ["me"], "texts": ["Mamie"], "tags": ["travel", "id"] }));

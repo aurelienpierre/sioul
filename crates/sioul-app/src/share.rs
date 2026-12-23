@@ -4763,13 +4763,13 @@ mod tests {
         let id = shown["rows"][0]["id"].as_str().unwrap().to_string();
         // Work, admin and leisure from these hours; meals and sleep only as Health says them, which
         // another test of this process may have set in the shared stand-ins (a night or a nap said:
-        // CI 51356874484 drew « Sleep »), so they are allowed after the three, never before.
-        let times = shown["grid"]["times"].as_array().cloned().unwrap_or_default();
-        assert!(times.len() >= 3 && times[..3] == [serde_json::json!("Work"), serde_json::json!("Admin"), serde_json::json!("Leisure")] && times[3..].iter().all(|t| t == "Meals" || t == "Sleep"), "{shown}");
+        // CI 51356874484 drew « Sleep »), so they are allowed after the three, never before. By
+        // the cells' ids, never their words (the running language's).
         let cells = |view: &serde_json::Value| view["rows"][0]["cells"].as_array().cloned().unwrap_or_default();
-        assert_eq!(cells(&shown).len(), times.len(), "a cell per time the week has");
+        let ids: Vec<String> = cells(&shown).iter().map(|cell| cell["time"].as_str().unwrap_or_default().to_string()).collect();
+        assert!(ids.len() >= 3 && ids[..3] == ["work", "admin", "leisure"] && ids[3..].iter().all(|t| t == "meals" || t == "sleep"), "{shown}");
+        assert_eq!(shown["grid"]["times"].as_array().map(Vec::len), Some(ids.len()), "a cell per time the week has: {shown}");
         assert!(shown["rows"][0]["follows"] == true && cells(&shown).iter().all(|cell| cell["own"] == false), "{shown}");
-        assert_eq!(cells(&shown).iter().take(3).map(|cell| cell["time"].as_str().unwrap_or_default().to_string()).collect::<Vec<_>>(), ["work", "admin", "leisure"]);
         assert_eq!(shown["grid"]["unheld"], "", "nothing said of any device: nothing to say");
         assert!(shown["grid"]["never"].as_str().is_some_and(|never| !never.is_empty()));
         // A cell said: written, shown at once, marked.
