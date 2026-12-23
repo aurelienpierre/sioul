@@ -85,7 +85,6 @@ pub fn write_day(s: &Session, args: &Args) -> Result<Answer, String> {
     let consent = access::of(s, &loaded);
     readable(&consent, &note)?;
     may_write(&consent, &consent.note_projects(&note).into_iter().collect::<Vec<_>>())?;
-    let path = dir.join(format!("{day}.md"));
     // Every check made on the page as it reads (conflict copies joined in memory), before
     // anything is written: a refused call joins nothing and deletes nothing (review 27 R27-2).
     let before = Some(days::day_text(&dir, day)).filter(|t| !t.is_empty());
@@ -127,14 +126,14 @@ pub fn write_day(s: &Session, args: &Args) -> Result<Answer, String> {
         other => return Err(format!("“action” is add, change, strike, unstrike, tie or remove; not “{}”.", one_line(other))),
     };
     crate::files::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    // Read again, changed and written under the file's lock, as the window writes the page: a line
-    // the window wrote meanwhile is kept, and one changed since refuses the change.
-    let written: Result<(Option<String>, String, Vec<FileChange>), String> = sioul_core::filelock::with_lock(&path, || {
-        // The copies joined in under the page's lock, then the edit: one act, one Undo.
-        let had = crate::files::read_to_string(&path).ok();
-        let (joined, mut copies) = days::join_copies(&dir, day);
-        copies.retain(|c| c.path != path);
-        let now = Some(joined).filter(|t| !t.is_empty());
+    // Read again, changed and written under the notes' lock (the one every writer of notes and the
+    // plain sync take; review 28 R28-2), as the window writes the page: a line the window wrote
+    // meanwhile is kept, and one changed since refuses the change. The copies are joined in memory,
+    // every check made, and only then the page written once and the copies it holds taken out
+    // (R28-3): a refusal joins nothing and removes nothing.
+    let changes: Result<Vec<FileChange>, String> = sioul_core::notes::with_lock_in(&sioul_core::config::state_dir(), || {
+        let join = days::join_of(&dir, day);
+        let now = Some(join.text.clone()).filter(|t| !t.is_empty());
         if now != before {
             let refreshed = days::page_of(now.as_deref().unwrap_or_default());
             let moved = |at: usize| page.lines.iter().find(|(i, _)| *i == at).map(|(_, l)| l.text()) != refreshed.lines.iter().find(|(i, _)| *i == at).map(|(_, l)| l.text());
@@ -146,14 +145,11 @@ pub fn write_day(s: &Session, args: &Args) -> Result<Answer, String> {
             days::Refused::Stale => format!("That line of {day} changed since: read the day again. Nothing was written."),
             days::Refused::Empty => "Nothing to write: the words are empty.".to_string(),
         })?;
-        crate::files::write(&path, &after).map_err(|e| format!("{}: {e}", path.display()))?;
-        Ok((had, after, copies))
+        days::write_join(&dir, day, &join, &after)
     });
-    let (before, after, copies) = written?;
-    let line = s.say("agent-day-written", &[("day", day.to_string())]);
     // The page as it was before the join and the edit, and each copy taken out: Undo puts all back.
-    let mut changes = vec![FileChange { path: path.clone(), before, after: Some(after) }];
-    changes.extend(copies);
+    let changes = changes?;
+    let line = s.say("agent-day-written", &[("day", day.to_string())]);
     say_in_window(line.clone(), changes);
     Ok(Answer { text: line, data: json!({ "date": day.to_string(), "note": note, "sent": false }) })
 }

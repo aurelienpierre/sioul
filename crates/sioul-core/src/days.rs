@@ -394,74 +394,109 @@ pub fn is_conflict_copy(name: &str, day: jiff::civil::Date) -> bool {
     false
 }
 
-/// A day's conflict copies in `dir`, in their names' order (the same join on every device).
-fn copies_of(dir: &Path, day: jiff::civil::Date) -> Vec<PathBuf> {
-    let mut copies: Vec<PathBuf> = crate::files::read_dir(dir).into_iter().flatten().filter_map(Result::ok).map(|e| e.path()).filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| is_conflict_copy(n, day))).collect();
+/// The names in a days' folder, read once (review 28 R28-15: the day's page
+/// reads several days at a time, each looking for its copies).
+pub fn names_in(dir: &Path) -> Vec<String> {
+    crate::files::read_dir(dir).into_iter().flatten().filter_map(Result::ok).filter_map(|e| e.file_name().to_str().map(str::to_string)).collect()
+}
+
+/// A day's conflict copies among `names` of `dir`, in their names' order (the same join on every device).
+fn copies_among(dir: &Path, names: &[String], day: jiff::civil::Date) -> Vec<PathBuf> {
+    let mut copies: Vec<PathBuf> = names.iter().filter(|n| is_conflict_copy(n, day)).map(|n| dir.join(n)).collect();
     copies.sort();
     copies
 }
 
-/// A day's file as it is, its conflict copies with their texts, and its
-/// text with their lines joined in.
-fn gathered(dir: &Path, day: jiff::civil::Date) -> (String, Vec<(PathBuf, String)>, String) {
-    let text = crate::files::read_to_string(dir.join(format!("{day}.md"))).unwrap_or_default();
-    let copies: Vec<(PathBuf, String)> = copies_of(dir, day).into_iter().filter_map(|p| crate::files::read_to_string(&p).ok().map(|t| (p, t))).collect();
-    let mut together = text.clone();
+/// A day's page and its conflict copies, read: the page as it is (`page`),
+/// each copy with its text, and the page with their lines joined in
+/// (`text`), nothing written.
+#[derive(Debug, Clone, Default)]
+pub struct Join {
+    pub page: String,
+    pub copies: Vec<(PathBuf, String)>,
+    pub text: String,
+}
+
+/// `Join` of `day` in `dir`, its copies among `names` (`names_in`).
+pub fn join_among(dir: &Path, names: &[String], day: jiff::civil::Date) -> Join {
+    let page = crate::files::read_to_string(dir.join(format!("{day}.md"))).unwrap_or_default();
+    let copies: Vec<(PathBuf, String)> = copies_among(dir, names, day).into_iter().filter_map(|p| crate::files::read_to_string(&p).ok().map(|t| (p, t))).collect();
+    let mut text = page.clone();
     for (_, other) in &copies {
-        let base = if together.trim().is_empty() { new_text(day) } else { together.clone() };
+        let base = if text.trim().is_empty() { new_text(day) } else { text.clone() };
         let next = joined(&base, other);
         if next != base {
-            together = next;
+            text = next;
         }
     }
-    (text, copies, together)
+    Join { page, copies, text }
+}
+
+/// `Join` of `day` in `dir`.
+pub fn join_of(dir: &Path, day: jiff::civil::Date) -> Join {
+    join_among(dir, &names_in(dir), day)
 }
 
 /// A day's page as it reads with its conflict copies joined in, nothing
 /// written (an agent's reading): "" for a day nobody wrote on.
 pub fn day_text(dir: &Path, day: jiff::civil::Date) -> String {
-    gathered(dir, day).2
+    join_of(dir, day).text
+}
+
+/// A join (`join`, read under the notes' lock) written with the page made
+/// `page` (the joined text, or the joined text edited): the page written once,
+/// when it changed; then each copy taken out only once every line it held is
+/// in that page (review 27 R27-1), else it stays as it is, an ordinary note.
+/// All the checks that may refuse come before this (review 28 R28-3): what
+/// is written here is all in the changes, for one Undo (the page as it was
+/// before, then each copy taken out: its text before, none after). Refused
+/// when the page cannot be written: nothing removed.
+pub fn write_join(dir: &Path, day: jiff::civil::Date, join: &Join, page: &str) -> Result<Vec<crate::agentwrites::FileChange>, String> {
+    let path = dir.join(format!("{day}.md"));
+    let mut changes = Vec::new();
+    if page != join.page {
+        crate::files::write(&path, page).map_err(|e| format!("{}: {e}", path.display()))?;
+        changes.push(crate::agentwrites::FileChange { path, before: (!join.page.is_empty()).then(|| join.page.clone()), after: Some(page.to_string()) });
+    }
+    for (copy, held) in &join.copies {
+        if holds_all(page, held) && crate::files::remove_file(copy).is_ok() {
+            changes.push(crate::agentwrites::FileChange { path: copy.clone(), before: Some(held.clone()), after: None });
+        }
+    }
+    Ok(changes)
 }
 
 /// A day's conflict copies joined into its page; to be called with the
-/// page's lock held (`read_day` takes it; a writer that edits the page next
-/// takes it around both). The page written only when a copy added a line;
-/// a copy taken out only once every line it held is in the page (review 27
-/// R27-1), else it stays as it is, an ordinary note. Its text ("" for a day
-/// nobody wrote on) and what was changed, for an Undo: the page, then each
-/// copy taken out (its text before, none after).
+/// notes' lock held (`read_day` takes it). Its text ("" for a day nobody
+/// wrote on) and what was changed, for an Undo.
 pub fn join_copies(dir: &Path, day: jiff::civil::Date) -> (String, Vec<crate::agentwrites::FileChange>) {
-    let (text, copies, together) = gathered(dir, day);
-    let mut changes = Vec::new();
-    if copies.is_empty() {
-        return (text, changes);
+    let join = join_of(dir, day);
+    if join.copies.is_empty() {
+        return (join.page, Vec::new());
     }
-    let path = dir.join(format!("{day}.md"));
-    if together != text {
-        if crate::files::write(&path, &together).is_err() {
-            return (text, changes);
-        }
-        changes.push(crate::agentwrites::FileChange { path, before: (!text.is_empty()).then_some(text), after: Some(together.clone()) });
+    match write_join(dir, day, &join, &join.text) {
+        Ok(changes) => (join.text, changes),
+        Err(_) => (join.page, Vec::new()),
     }
-    for (copy, held) in copies {
-        if holds_all(&together, &held) && crate::files::remove_file(&copy).is_ok() {
-            changes.push(crate::agentwrites::FileChange { path: copy, before: Some(held), after: None });
-        }
-    }
-    (together, changes)
 }
 
 /// A day's page read from its folder (`dir`), its conflict copies joined in
-/// first under the page's lock (`join_copies`; review 27 R27-2: a line
-/// another writer adds meanwhile is never written over). Its text ("" for a
-/// day nobody wrote on) and whether anything was written. On a worker's
-/// thread: it reads and writes the notes folder.
-pub fn read_day(dir: &Path, day: jiff::civil::Date) -> (String, bool) {
+/// first under the notes' lock (`notes::with_lock_in(state)`, the lock every
+/// writer of notes and the plain sync take; review 28 R28-2: never a lock
+/// file in the notes folder). Its text ("" for a day nobody wrote on) and
+/// whether anything was written. On a worker's thread: it reads and writes
+/// the notes folder.
+pub fn read_day(state: &Path, dir: &Path, day: jiff::civil::Date) -> (String, bool) {
+    read_day_among(state, dir, &names_in(dir), day)
+}
+
+/// `read_day`, the folder's names read once (`names_in`).
+pub fn read_day_among(state: &Path, dir: &Path, names: &[String], day: jiff::civil::Date) -> (String, bool) {
     let path = dir.join(format!("{day}.md"));
-    if copies_of(dir, day).is_empty() {
+    if copies_among(dir, names, day).is_empty() {
         return (crate::files::read_to_string(&path).unwrap_or_default(), false);
     }
-    let joined: Result<(String, bool), crate::filelock::LockRefused> = crate::filelock::with_lock(&path, || {
+    let joined: Result<(String, bool), crate::filelock::LockRefused> = crate::notes::with_lock_in(state, || {
         let (text, changes) = join_copies(dir, day);
         Ok((text, !changes.is_empty()))
     });
@@ -470,12 +505,12 @@ pub fn read_day(dir: &Path, day: jiff::civil::Date) -> (String, bool) {
 
 /// The days written in `dir`, each by its date, the latest last.
 pub fn written_days(dir: &Path) -> Vec<jiff::civil::Date> {
-    let mut out: Vec<jiff::civil::Date> = crate::files::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .filter_map(Result::ok)
-        .filter_map(|e| e.file_name().to_str().and_then(|n| n.strip_suffix(".md")).and_then(|d| d.parse().ok()))
-        .collect();
+    written_days_among(&names_in(dir))
+}
+
+/// `written_days`, from the folder's names read once (`names_in`).
+pub fn written_days_among(names: &[String]) -> Vec<jiff::civil::Date> {
+    let mut out: Vec<jiff::civil::Date> = names.iter().filter_map(|n| n.strip_suffix(".md")).filter_map(|d| d.parse().ok()).collect();
     out.sort();
     out.dedup();
     out
@@ -597,6 +632,13 @@ mod tests {
         jiff::civil::date(2026, 12, 15)
     }
 
+    /// A state folder beside a test's notes folder, never in it: the notes' lock lives there.
+    fn state_of(dir: &Path) -> PathBuf {
+        let state = dir.with_extension("state");
+        std::fs::create_dir_all(&state).unwrap();
+        state
+    }
+
     /// A line reads and writes back: plain, struck, tied to a task.
     #[test]
     fn a_line_reads_and_writes_back() {
@@ -662,20 +704,49 @@ mod tests {
     fn a_conflict_copy_is_joined_at_the_next_reading_and_a_blank_day_makes_nothing() {
         let dir = std::env::temp_dir().join(format!("sioul-days-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(dir.with_extension("state"));
         std::fs::create_dir_all(&dir).unwrap();
-        assert_eq!(read_day(&dir, day()), (String::new(), false));
+        assert_eq!(read_day(&state_of(&dir), &dir, day()), (String::new(), false));
         assert!(written_days(&dir).is_empty(), "a day nobody wrote on: no file");
         std::fs::write(dir.join("2026-12-15.md"), "---\ndate: 2026-12-15\n---\n- ici\n").unwrap();
         std::fs::write(dir.join("2026-12-15 (conflict 2026-12-15 16.05).md"), "---\ndate: 2026-12-15\n---\n- là-bas\n").unwrap();
         std::fs::write(dir.join("2026-12-15.sync-conflict-20261215-160502-ABC.md"), "---\ndate: 2026-12-15\n---\n- ailleurs\n").unwrap();
         std::fs::write(dir.join("2026-12-16 (conflict 2026-12-16 09.00).md"), "- un autre jour\n").unwrap();
-        let (text, written) = read_day(&dir, day());
+        let (text, written) = read_day(&state_of(&dir), &dir, day());
         assert!(written);
         assert_eq!(page_of(&text).lines.len(), 3, "{text}");
         assert!(!dir.join("2026-12-15 (conflict 2026-12-15 16.05).md").exists() && dir.join("2026-12-16 (conflict 2026-12-16 09.00).md").exists());
-        assert_eq!(read_day(&dir, day()), (text, false), "read again: nothing written");
+        assert_eq!(read_day(&state_of(&dir), &dir, day()), (text, false), "read again: nothing written");
         assert_eq!(written_days(&dir), [day()]);
+        // Review 28 R28-2: the notes' own lock, in the state folder; no lock file left in the notes.
+        assert!(!names_in(&dir).iter().any(|n| n.starts_with('.')), "{:?}", names_in(&dir));
         assert!(is_conflict_copy("2026-12-15 (conflicted copy 2026-12-15 160502).md", day()) && !is_conflict_copy("2026-12-15.md", day()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Review 28 R28-3: a join read and then refused writes nothing and
+    /// removes nothing; written, the page once and the copy it holds taken
+    /// out, both in the changes for Undo.
+    #[test]
+    fn a_join_is_read_first_and_written_only_with_its_edit() {
+        let dir = std::env::temp_dir().join(format!("sioul-days-join-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let page = "---\ndate: 2026-12-15\n---\n- ici\n";
+        let copy = dir.join("2026-12-15 (conflict, Phone, 2026-12-15 16.05).md");
+        std::fs::write(dir.join("2026-12-15.md"), page).unwrap();
+        std::fs::write(&copy, "---\ndate: 2026-12-15\n---\n- là-bas\n").unwrap();
+        let join = join_of(&dir, day());
+        assert_eq!(join.copies.len(), 1);
+        // The edit refused: nothing was written by reading the join.
+        assert!(edited(&join.text, day(), &Edit::Change { at: 99, was: "nowhere".into(), words: "x".into() }).is_err());
+        assert_eq!(std::fs::read_to_string(dir.join("2026-12-15.md")).unwrap(), page);
+        assert!(copy.exists(), "the copy stays while the edit is refused");
+        let after = edited(&join.text, day(), &Edit::Add(Line::of("encore").unwrap())).unwrap();
+        let changes = write_join(&dir, day(), &join, &after).unwrap();
+        assert_eq!(changes.len(), 2, "the page and the copy, for one Undo");
+        assert_eq!(std::fs::read_to_string(dir.join("2026-12-15.md")).unwrap(), after);
+        assert!(!copy.exists() && after.contains("là-bas") && after.contains("encore"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -744,7 +815,7 @@ mod tests {
         std::fs::write(dir.join("2026-12-15.md"), "---\ndate: 2026-12-15\n---\n- ici\n").unwrap();
         let copy = format!("---\ndate: 2026-12-15\ntags: [journal]\n---\n- ici\n  - un détail\n\tencore un\n\n## Le soir\n\nDeux phrases d'un paragraphe.\nSa suite.\n{long}\n");
         std::fs::write(dir.join("2026-12-15 (conflict 2026-12-15 16.05).md"), &copy).unwrap();
-        let (text, written) = read_day(&dir, day());
+        let (text, written) = read_day(&state_of(&dir), &dir, day());
         assert!(written);
         for held in ["tags: [journal]", "  - un détail", "\tencore un", "## Le soir", "Deux phrases d'un paragraphe.", "Sa suite.", long.as_str()] {
             assert!(text.lines().any(|l| l == held), "{held:?} kept in {text}");
@@ -786,7 +857,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("2026-12-15.md"), "---\ndate: 2026-12-15\n---\n- ici\n").unwrap();
         std::fs::write(dir.join("2026-12-15 (conflicts avec la banque).md"), "- appeler la banque\n").unwrap();
-        assert_eq!(read_day(&dir, day()), ("---\ndate: 2026-12-15\n---\n- ici\n".to_string(), false));
+        assert_eq!(read_day(&state_of(&dir), &dir, day()), ("---\ndate: 2026-12-15\n---\n- ici\n".to_string(), false));
         assert!(dir.join("2026-12-15 (conflicts avec la banque).md").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }

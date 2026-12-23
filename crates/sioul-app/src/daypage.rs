@@ -179,11 +179,14 @@ pub(crate) fn view(shared: &Shared, asked: &str) -> String {
     if !page.folder_said {
         page.proposed = config.notes_root_path().map(|root| days::proposed_folder(&root)).unwrap_or_else(|| days::FOLDER.to_string());
     }
-    page.lines = rows(&days::read_day(&dir, date).0, &loaded.tasks, &loaded.events);
-    let before: Vec<jiff::civil::Date> = days::written_days(&dir).into_iter().filter(|d| *d < date).collect();
+    // The folder listed once for every day shown (review 28 R28-15); the notes' lock in the state folder (R28-2).
+    let state = sioul_core::config::state_dir();
+    let names = days::names_in(&dir);
+    page.lines = rows(&days::read_day_among(&state, &dir, &names, date).0, &loaded.tasks, &loaded.events);
+    let before: Vec<jiff::civil::Date> = days::written_days_among(&names).into_iter().filter(|d| *d < date).collect();
     page.more = before.len() > earlier;
     for day in before.iter().skip(before.len().saturating_sub(earlier)) {
-        let lines = rows(&days::read_day(&dir, *day).0, &loaded.tasks, &loaded.events);
+        let lines = rows(&days::read_day_among(&state, &dir, &names, *day).0, &loaded.tasks, &loaded.events);
         if !lines.is_empty() {
             page.earlier.push(DayRow { date: day.to_string(), title: day_title(*day, today), lines });
         }
@@ -283,26 +286,23 @@ pub(crate) fn event_form(made: &Made, minutes: i64) -> serde_json::Value {
     }
 }
 
-/// One line of a day written under the file's lock: the day's conflict
-/// copies joined in first (`days::join_copies`), then the page read again,
-/// changed, written; what changed, for its Undo (the page as it was before
+/// One line of a day written under the notes' lock (`notes::with_lock_in`,
+/// the one every writer of notes and the plain sync take; review 28 R28-2):
+/// the day's conflict copies joined in memory first (`days::join_of`), the
+/// edit checked on that text, and only then the page written once and the
+/// copies it holds taken out (`days::write_join`; R28-3: a refusal joins and
+/// removes nothing). What changed, for its Undo (the page as it was before
 /// both, and each copy taken out). Refused when the line changed since the
 /// page showed it (another device, an agent, another program).
-pub(crate) fn write_line(dir: &Path, day: jiff::civil::Date, edit: &Edit) -> Result<Vec<FileChange>, String> {
+pub(crate) fn write_line(state: &Path, dir: &Path, day: jiff::civil::Date, edit: &Edit) -> Result<Vec<FileChange>, String> {
     crate::files::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let path = dir.join(format!("{day}.md"));
-    sioul_core::filelock::with_lock(&path, || {
-        let had = crate::files::read_to_string(&path).ok();
-        let (joined, mut copies) = days::join_copies(dir, day);
-        copies.retain(|c| c.path != path);
-        let after = days::edited(&joined, day, edit).map_err(|refused| match refused {
+    sioul_core::notes::with_lock_in(state, || {
+        let join = days::join_of(dir, day);
+        let after = days::edited(&join.text, day, edit).map_err(|refused| match refused {
             days::Refused::Stale => tr().text("day-line-changed", None),
             days::Refused::Empty => tr().text("day-line-empty", None),
         })?;
-        crate::files::write(&path, &after).map_err(|e| format!("{}: {e}", path.display()))?;
-        let mut changes = vec![FileChange { path: path.clone(), before: had, after: Some(after) }];
-        changes.extend(copies);
-        Ok(changes)
+        days::write_join(dir, day, &join, &after)
     })
 }
 
@@ -367,18 +367,19 @@ fn written(qt: &QtThread, shared: &Arc<Shared>, order: &Order) -> Result<(), Str
     let date: jiff::civil::Date = order.date.get(..10).and_then(|d| d.parse().ok()).unwrap_or(today);
     let config = load_config();
     let dir = days_dir(&config, &order.folder).ok_or_else(|| tr().text("error-no-store", None))?;
+    let state = sioul_core::config::state_dir();
     // The folder said at the first line: kept in the settings, by their writer (the window sent it too).
     let at = usize::try_from(order.at).ok();
     let target = || at.ok_or_else(|| tr().text("day-line-changed", None));
     let mut files: Vec<FileChange> = Vec::new();
     let mark = crate::mail::pending_mark(shared);
     match order.action.as_str() {
-        "add" => files.extend(write_line(&dir, date, &Edit::Add(Line::of(&order.words).ok_or_else(|| tr().text("day-line-empty", None))?))?),
-        "change" => files.extend(write_line(&dir, date, &Edit::Change { at: target()?, was: order.was.clone(), words: order.words.clone() })?),
-        "strike" | "unstrike" => files.extend(write_line(&dir, date, &Edit::Strike { at: target()?, was: order.was.clone(), on: order.action == "strike" })?),
-        "remove" => files.extend(write_line(&dir, date, &Edit::Remove { at: target()?, was: order.was.clone() })?),
+        "add" => files.extend(write_line(&state, &dir, date, &Edit::Add(Line::of(&order.words).ok_or_else(|| tr().text("day-line-empty", None))?))?),
+        "change" => files.extend(write_line(&state, &dir, date, &Edit::Change { at: target()?, was: order.was.clone(), words: order.words.clone() })?),
+        "strike" | "unstrike" => files.extend(write_line(&state, &dir, date, &Edit::Strike { at: target()?, was: order.was.clone(), on: order.action == "strike" })?),
+        "remove" => files.extend(write_line(&state, &dir, date, &Edit::Remove { at: target()?, was: order.was.clone() })?),
         // « Reprendre aujourd'hui »: the line written again on today's page; the old one stays.
-        "again" => files.extend(write_line(&dir, today, &Edit::Add(Line::of(&order.words).ok_or_else(|| tr().text("day-line-empty", None))?))?),
+        "again" => files.extend(write_line(&state, &dir, today, &Edit::Add(Line::of(&order.words).ok_or_else(|| tr().text("day-line-empty", None))?))?),
         "task" => {
             let made = made_of(shared, &order.words, date, today);
             if made.task.title.trim().is_empty() {
@@ -393,7 +394,7 @@ fn written(qt: &QtThread, shared: &Arc<Shared>, order: &Order) -> Result<(), Str
                 Some(at) => Edit::Link { at, was: order.was.clone(), link, title: made.task.title.clone() },
                 None => Edit::Add(Line { words: days::plain(&made.task.title), link, struck: false }),
             };
-            match write_line(&dir, date, &tie) {
+            match write_line(&state, &dir, date, &tie) {
                 Ok(changes) => files.extend(changes),
                 // The task stays made: said, its line left as it was.
                 Err(problem) => crate::backend::set_status(qt, problem),
@@ -414,7 +415,7 @@ fn written(qt: &QtThread, shared: &Arc<Shared>, order: &Order) -> Result<(), Str
                     Some(at) => Edit::Link { at, was: order.was.clone(), link, title: made.event_title.clone() },
                     None => Edit::Add(Line { words: days::plain(&made.event_title), link, struck: false }),
                 };
-                match write_line(&dir, date, &tie) {
+                match write_line(&state, &dir, date, &tie) {
                     Ok(changes) => files.extend(changes),
                     Err(problem) => crate::backend::set_status(qt, problem),
                 }
@@ -497,13 +498,16 @@ mod tests {
     fn a_line_is_written_under_the_lock_and_undone() {
         let dir = std::env::temp_dir().join(format!("sioul-daypage-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let first = write_line(&dir, day(), &Edit::Add(Line::of("Le plombier").unwrap())).unwrap();
+        // The notes' lock in a state folder beside the notes, never in them (review 28 R28-2).
+        let state = dir.with_extension("state");
+        std::fs::create_dir_all(&state).unwrap();
+        let first = write_line(&state, &dir, day(), &Edit::Add(Line::of("Le plombier").unwrap())).unwrap();
         assert_eq!(first[0].before, None, "a first line makes the day's file");
         let text = std::fs::read_to_string(dir.join("2026-12-15.md")).unwrap();
         assert_eq!(text, "---\ndate: 2026-12-15\n---\n- Le plombier\n");
-        let struck = write_line(&dir, day(), &Edit::Strike { at: 3, was: "- Le plombier".into(), on: true }).unwrap();
+        let struck = write_line(&state, &dir, day(), &Edit::Strike { at: 3, was: "- Le plombier".into(), on: true }).unwrap();
         assert_eq!(struck[0].before.as_deref(), Some(text.as_str()));
-        assert!(write_line(&dir, day(), &Edit::Remove { at: 3, was: "- Le plombier".into() }).is_err(), "changed since: refused");
+        assert!(write_line(&state, &dir, day(), &Edit::Remove { at: 3, was: "- Le plombier".into() }).is_err(), "changed since: refused");
         assert!(std::fs::read_to_string(dir.join("2026-12-15.md")).unwrap().contains("~~Le plombier~~"), "nothing written on a refusal");
         let said = Said { at: 0, line: String::new(), files: struck };
         assert!(said.put_back());
@@ -512,7 +516,7 @@ mod tests {
         // both put back by one Undo (review 27 R27-1, R27-2).
         std::fs::write(dir.join("2026-12-15 (conflict 2026-12-15 16.05).md"), "---\ndate: 2026-12-15\n---\n- Le plombier\n\nUn paragraphe écrit ailleurs.\n").unwrap();
         let before = std::fs::read_to_string(dir.join("2026-12-15.md")).unwrap();
-        let joined = write_line(&dir, day(), &Edit::Add(Line::of("Encore").unwrap())).unwrap();
+        let joined = write_line(&state, &dir, day(), &Edit::Add(Line::of("Encore").unwrap())).unwrap();
         let page = std::fs::read_to_string(dir.join("2026-12-15.md")).unwrap();
         assert!(page.contains("Un paragraphe écrit ailleurs.") && page.contains("- Encore"), "{page}");
         assert!(!dir.join("2026-12-15 (conflict 2026-12-15 16.05).md").exists());
@@ -520,7 +524,14 @@ mod tests {
         assert!(Said { at: 0, line: String::new(), files: joined }.put_back());
         assert_eq!(std::fs::read_to_string(dir.join("2026-12-15.md")).unwrap(), before);
         assert!(dir.join("2026-12-15 (conflict 2026-12-15 16.05).md").exists(), "the copy put back");
+        // Refused beside a copy (review 28 R28-3): the copy stays, the page as it was.
+        let page = std::fs::read_to_string(dir.join("2026-12-15.md")).unwrap();
+        assert!(write_line(&state, &dir, day(), &Edit::Remove { at: 3, was: "- Someone else's words".into() }).is_err());
+        assert!(dir.join("2026-12-15 (conflict 2026-12-15 16.05).md").exists(), "a refusal joins nothing and removes nothing");
+        assert_eq!(std::fs::read_to_string(dir.join("2026-12-15.md")).unwrap(), page);
+        assert!(!days::names_in(&dir).iter().any(|n| n.starts_with('.')), "no lock file in the notes");
         let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&state);
     }
 
     /// The head of a day: today and tomorrow named, another day with a capital.
