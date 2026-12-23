@@ -45,6 +45,19 @@ fn rests_on(found: &[(Who, Basis)], uri: &dyn Fn(&Who) -> String) -> Vec<Value> 
         .collect()
 }
 
+/// A kept event's time as agents' answers count it: from the hour it starts
+/// in to the hour after it ends.
+pub(super) fn widened(start: i64, end: i64) -> (i64, i64) {
+    (start.div_euclid(3600) * 3600, (end + 3599).div_euclid(3600) * 3600)
+}
+
+/// A free stretch as agents read it: rounded inward to quarters of an hour,
+/// none when less than half an hour is left.
+pub(super) fn rounded(span: together::Span) -> Option<together::Span> {
+    let (start, end) = ((span.start + 899).div_euclid(900) * 900, span.end.div_euclid(900) * 900);
+    (end - start >= 1800).then_some(together::Span { start, end, ..span })
+}
+
 pub fn find_time(s: &Session, args: &Args) -> Result<Answer, String> {
     let zone = sioul_core::zone::current();
     let now = sioul_core::zone::now();
@@ -62,14 +75,16 @@ pub fn find_time(s: &Session, args: &Args) -> Result<Answer, String> {
     let minutes = if args.has("minutes") { Some(args.number("minutes", 60, 5, 24 * 60)?) } else { None };
     // Everyone named is known here, before anything is read.
     let loaded = sioul_core::links::Loaded::read(&s.config);
+    let consent = super::access::of(s, &loaded);
     let persons = sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path());
     let mut asked: Vec<Who> = Vec::new();
     for text in &who {
         let found = Who::parse(text).ok_or_else(|| format!("“who” takes me, people (sioul:person/<id>) and cards (sioul:contact/<UID>); not “{}”.", one_line(text)))?;
+        // A card kept from agents answers as one that is not here (review 29 R29-15).
         let known = match &found {
             Who::Me => true,
             Who::Person(id) => persons.get(id).is_some(),
-            Who::Card(uid) => loaded.contacts.iter().any(|c| c.uid == *uid),
+            Who::Card(uid) => loaded.contacts.iter().any(|c| c.uid == *uid) && consent.allows(&sioul_core::links::contact_uri(uid)),
         };
         if !known {
             return Err(format!("“{}” is nobody here; persons and search_contacts give their addresses.", one_line(text)));
@@ -78,11 +93,23 @@ pub fn find_time(s: &Session, args: &Args) -> Result<Answer, String> {
             asked.push(found);
         }
     }
-    if minutes.is_some() && !asked.contains(&Who::Me) {
-        return Err("With a length, “who” holds me: a time is found for the person and the others.".into());
+    // The person and at least one other (review 29 R29-5): one person's free stretches alone would be
+    // the exact shape of their busy time.
+    if !asked.contains(&Who::Me) || asked.len() < 2 {
+        return Err("“who” holds me and at least one other person: times are found for the person with others, never for one person alone.".into());
     }
     let read_from = from.min(stamp) - 86_400;
-    let all = sioul_core::agenda::occurrences(read_from, to + 86_400);
+    // The person's own events kept from agents still hold their time, widened to whole hours, so that
+    // no answer gives their times (review 29 R29-5).
+    let all: Vec<sioul_core::agenda::Occurrence> = sioul_core::agenda::occurrences(read_from, to + 86_400)
+        .into_iter()
+        .map(|mut o| {
+            if !consent.allows(&sioul_core::links::event_uri(&o.uid)) {
+                (o.start, o.end) = widened(o.start, o.end);
+            }
+            o
+        })
+        .collect();
     let collections = sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars);
     let agendas: Vec<sioul_core::agendas::Agenda> = sioul_core::agendas::all(&s.config).into_iter().map(|a| a.with_persons(&persons)).collect();
     let owners = together::owners(&agendas, &sioul_core::agendas::addresses(&collections, &s.config), &loaded.contacts, &persons);
@@ -113,7 +140,8 @@ pub fn find_time(s: &Session, args: &Args) -> Result<Answer, String> {
     let others: Vec<(Who, Basis)> = known.iter().filter(|k| k.who != Who::Me).map(|k| (k.who.clone(), k.basis)).collect();
     let Some(minutes) = minutes else {
         // The free stretches of the window: the time free for everyone counted.
-        let free = together::free(&known, (from.max(stamp), to));
+        // Rounded inward to quarters, under half an hour left out (review 29 R29-5).
+        let free: Vec<together::Span> = together::free(&known, (from.max(stamp), to)).into_iter().filter_map(rounded).collect();
         let lines: Vec<String> = free.iter().map(|f| format!("{} – {}{}", local(f.start, &zone), local(f.end, &zone), if f.sure { "" } else { " (not sure)" })).collect();
         let text = if lines.is_empty() { "No time free for everyone in that window.".to_string() } else { lines.join("\n") };
         return Ok(Answer { text, data: json!({ "free": free.iter().map(|f| json!({ "start": local(f.start, &zone), "end": local(f.end, &zone), "sure": f.sure })).collect::<Vec<_>>(), "rests_on": rests_on(&others, &uri) }) });

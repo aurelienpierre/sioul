@@ -831,7 +831,7 @@ fn free_together_s_people_and_colours_are_read_and_written_through_mcp() {
 
 /// `find_time` (shared availability, step 9): refused before anything is
 /// computed for a window longer than sixty days or wholly past, someone who
-/// is nobody here, a length without the person; the person alone: times in
+/// is nobody here, the person alone or no person; with another: times in
 /// the window, read only; without a length, the free stretches; a card that
 /// is none of the person's people is not read, and said so.
 #[test]
@@ -860,9 +860,30 @@ fn find_time_answers_times_alone_and_refuses_before_computing() {
     assert!(!times.is_empty() && times.len() <= 3, "{found}");
     assert_eq!(found["structuredContent"]["rests_on"], json!([{ "who": lou, "rests": "kept from you" }]), "a card that is none of the person's people is not read");
     assert!(!found.to_string().contains("busy\"") && !found.to_string().contains("summary"), "never anyone's blocks nor titles");
-    let free = call(&mut server, "find_time", json!({ "who": ["me"], "from": day(1), "to": day(2) }));
+    // Review 29 R29-5: never one person alone, even without a length; stretches on quarters, half an hour at least.
+    let one = call(&mut server, "find_time", json!({ "who": ["me"], "from": day(1), "to": day(2) }));
+    assert!(one["isError"] == true && text(&one).contains("at least one other person"), "{one}");
+    let free = call(&mut server, "find_time", json!({ "who": ["me", lou.clone()], "from": day(1), "to": day(2) }));
     assert_eq!(free["isError"], false, "{free}");
-    assert!(free["structuredContent"]["free"].as_array().is_some_and(|f| !f.is_empty()), "{free}");
+    let stretches = free["structuredContent"]["free"].as_array().unwrap();
+    assert!(!stretches.is_empty(), "{free}");
+    for stretch in stretches {
+        let (start, end) = (stretch["start"].as_str().unwrap(), stretch["end"].as_str().unwrap());
+        assert!([start, end].iter().all(|t| ["00", "15", "30", "45"].contains(&&t[t.len() - 2..])), "on quarters: {stretch}");
+    }
+    let kept = call(&mut server, "find_time", json!({ "who": ["me", "sioul:contact/zeugma-ltd"], "from": day(1), "to": day(2) }));
+    let missing = call(&mut server, "find_time", json!({ "who": ["me", "sioul:contact/zeugma-ltd-not-here"], "from": day(1), "to": day(2) }));
+    assert_eq!(text(&kept).replace("zeugma-ltd", ""), text(&missing).replace("zeugma-ltd-not-here", ""), "a kept card answers as one that is not here (R29-15)");
+}
+
+/// Review 29 R29-5: a kept event's time counts for whole hours; a stretch is
+/// rounded inward to quarters and left out under half an hour.
+#[test]
+fn find_time_widens_kept_events_and_rounds_stretches() {
+    assert_eq!(super::super::together::widened(9 * 3600 + 10 * 60, 10 * 3600 + 20 * 60), (9 * 3600, 11 * 3600));
+    let span = |start: i64, end: i64| sioul_core::together::Span { start, end, sure: true };
+    assert_eq!(super::super::together::rounded(span(100, 3700)).map(|s| (s.start, s.end)), Some((900, 3600)));
+    assert_eq!(super::super::together::rounded(span(100, 2600)), None, "under half an hour once rounded");
 }
 
 /// A tie's label and relation: written by `link` in the task's LINK line
