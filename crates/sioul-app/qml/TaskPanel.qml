@@ -859,6 +859,9 @@ Panel {
     // The length pill's words: « Courte, 20 min » or « Longue, 45 min » with two versions
     // (the one that holds today), else its length, else « Durée ».
     function lengthWords() {
+        // A routine that adds up: what waits of its turn, « environ 30 min » (chores-routines §4.6, R6).
+        if (!panel.form && panel.detail !== null && (panel.detail.amount_said || "") !== "")
+            return panel.detail.amount_said
         if (!panel.edit || !(panel.edit.estimate > 0))
             return panel.sioul.text("task-pill-length-empty")
         if (!panel.twoLengths())

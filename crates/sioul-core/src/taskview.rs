@@ -1669,6 +1669,11 @@ pub struct DetailView {
     pub meaning_now: String,
     /// The long version holds today (`Task::long_for`): what the length pill says.
     pub long_now: bool,
+    /// What waits of a routine whose undone turns add up, as its length pill
+    /// says it (chores-routines §4.6, R6): « 10 min » on its own day, then
+    /// « environ 30 min »; "" for any other task (`amount::of`, the minutes
+    /// worked on its turn off).
+    pub amount_said: String,
     /// "Thursday 1 October: 25 minutes", newest first.
     pub sessions: Vec<String>,
     /// The rounds that say what was done in them (« Ce qui a été fait »,
@@ -1933,6 +1938,13 @@ pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], r
         fixed: waits_for.iter().filter(|w| crate::tasks::wait_fixed(cx.tasks, &task.uid, &w.0)).map(|w| w.0.clone()).chain(frees.iter().filter(|f| crate::tasks::wait_fixed(cx.tasks, &f.0, &task.uid)).map(|f| f.0.clone())).collect(),
         meaning_now: task.meaning_for(cx.today).word().to_string(),
         long_now: task.long_for(cx.today),
+        amount_said: crate::amount::of(task, crate::amount::usual_of(task, 30, cx.today), &|_| cx.spent.get(&task.uid).copied().unwrap_or(0), cx.today)
+            .map(|a| {
+                let (minutes, about) = crate::amount::rounded(&a);
+                let said = short_minutes(cx, minutes);
+                if about { cx.say("routine-tab-about", &[("length", said)]) } else { said }
+            })
+            .unwrap_or_default(),
         waits_for,
         frees,
         sessions,
@@ -2831,6 +2843,10 @@ mod tests {
             let hour = [Session { task: "idle".into(), start: at("2026-10-05T09:00:00Z"), minutes: 65, ..Session::default() }];
             assert_eq!(spent_said(&cx, &idle, &[], &hour), long);
             assert_eq!(detail(&cx, &once, &sessions, &[]).spent_said, spent, "its card's view says it");
+            // A routine whose turns add up (chores-routines R6): its length pill says what waits.
+            let dishes = Task { repeat: "daily".into(), every: 1, start: "2026-10-03".into(), estimate: 10, tight: crate::tasks::Tight::Adds, ..task("dishes", "Dishes") };
+            let about = if language == "en" { "about 30 min" } else { "environ 30 min" };
+            assert_eq!((detail(&cx, &dishes, &[], &[]).amount_said.as_str(), detail(&cx, &once, &[], &[]).amount_said.as_str()), (about, ""));
             // What was done in a round (16z): beside its round, newest first; a round that says
             // nothing adds no line.
             let mut said = sessions.clone();
