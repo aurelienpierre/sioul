@@ -491,7 +491,12 @@ Item {
             verify(find(card.contentItem, "supplyEan").visible, "the EAN first")
             verify(find(card.contentItem, "supplyPackaging").visible, "the packaging first")
             verify(!labels(card.contentItem, []).some(t => t === "supplies-field-buy-vat"), "prices behind More")
-            mouseClick(find(card.contentItem, "supplyMore"))
+            // At a phone's height « More » sits below the fold: scrolled to, as a finger would.
+            const more = find(card.contentItem, "supplyMore")
+            const flick = card.contentItem.contentItem
+            flick.contentY = Math.max(0, Math.min(more.mapToItem(flick.contentItem, 0, 0).y - 40, flick.contentHeight - flick.height))
+            waitForRendering(card.contentItem)
+            mouseClick(more)
             waitForRendering(card.contentItem)
             const shown = labels(card.contentItem, [])
             verify(shown.indexOf("supplies-field-buy-vat") >= 0 && shown.indexOf("supplies-field-sku") >= 0 && shown.indexOf("Colour") >= 0, shown.join(" | "))
