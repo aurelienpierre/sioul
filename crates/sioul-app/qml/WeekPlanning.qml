@@ -761,6 +761,8 @@ ColumnLayout {
     // Overlaps (design B): side by side while each card keeps this width; cascaded under it.
     readonly property int sideLeast: 80
     readonly property int cascadeStep: 14
+    // The least width a cascaded card keeps, however many overlap.
+    readonly property int cascadeLeast: 36
     function cascades(row) {
         return row.columns > 1 && planning.slotWidth / row.columns < planning.sideLeast
     }
@@ -778,9 +780,12 @@ ColumnLayout {
         // Things that overlap share the lane side by side while each keeps `sideLeast`; narrower
         // (a phone's week), each later one is drawn over the one before, `cascadeStep` further
         // right, from its own start (agenda-views design B, §3 "Overlaps").
+        // The step shrinks so that the last card keeps `cascadeLeast` (review 25 R25-15: the 8th of a
+        // phone's week had none).
         const cascade = planning.cascades(row)
-        const slot = cascade ? planning.slotWidth - row.column * planning.cascadeStep : planning.slotWidth / Math.max(1, row.columns)
-        const x = left + planning.lane + 2 + row.column * (cascade ? planning.cascadeStep : slot)
+        const step = cascade ? Math.min(planning.cascadeStep, Math.max(0, (planning.slotWidth - planning.cascadeLeast) / Math.max(1, row.columns - 1))) : 0
+        const slot = cascade ? planning.slotWidth - row.column * step : planning.slotWidth / Math.max(1, row.columns)
+        const x = left + planning.lane + 2 + row.column * (cascade ? step : slot)
         if (row.edge !== "") {
             const h = planning.cardLeast
             return { x: x, y: row.edge === "top" ? 0 : planning.yOf(planning.frame.to) - h, width: slot - 2, height: h }
@@ -2273,27 +2278,13 @@ ColumnLayout {
                         color: card.hue
                         opacity: card.certainty === "unconfirmed" ? 0.45 : 0.9
                     }
-                    // A cascaded card's edge in the ground's colour, so that it reads apart from the one
-                    // under it (design B); made only there (the timeline's budget of objects).
-                    Loader {
-                        active: card.cascaded && card.column > 0 && !card.isQuiet && !card.isLeg && !card.isNight
-                        x: -1.5
-                        y: -1.5
-                        width: parent.width + 3
-                        height: parent.height + 3
-
-                        sourceComponent: Component {
-                            Rectangle {
-                                objectName: "planning-cascade-edge"
-                                radius: 5
-                                color: "transparent"
-                                border.width: 1.5
-                                border.color: planning.theme.background
-                            }
-                        }
-                    }
                     Rectangle {
                         readonly property bool asCard: !card.isNight && !card.isNeed
+                        // A cascaded card's edge in the ground's colour, so that it reads apart from
+                        // the one under it (design B): its own border, no object of its own (review 25
+                        // R25-16); a card chosen, taken, under way or focused keeps its accent.
+                        readonly property bool cascadeEdge: asCard && card.cascaded && card.column > 0 && !card.chosen && !card.taken && !card.underWay && !card.focused
+                        objectName: cascadeEdge ? "planning-cascade-edge" : ""
 
                         visible: !card.isQuiet && !card.isLeg
                         x: card.isNeed ? 1 : 0
@@ -2304,8 +2295,8 @@ ColumnLayout {
                         // The plan's proposal outlined, never a promise; the next one filled; a busy time a quiet fill.
                         color: card.busy ? planning.tint(card.hue, 0.16) : card.isNight ? planning.tint(card.hue, 0.12) : card.isNeed ? planning.tint(card.hue, card.tone === "quiet" ? 0.14 : 0.28) : card.isStep && !card.pinned ? (card.comingNext ? planning.tint(planning.theme.accent, 0.16) : planning.theme.background) : card.chosen ? planning.theme.line : planning.theme.background
                         // A tentative event's outline is dashed (`tentativeOutlines`), drawn over it.
-                        border.width: !asCard || (card.tentative && !card.chosen && !card.taken && !card.focused) ? 0 : card.chosen || card.taken || card.underWay || card.focused ? 2 : 1
-                        border.color: card.taken || card.chosen || card.underWay || card.comingNext ? planning.theme.accent : card.focused ? planning.theme.focus : card.done || card.busy ? planning.theme.line : card.kind === "event" || card.kind === "block" ? card.hue : planning.theme.accent
+                        border.width: cascadeEdge ? 1.5 : !asCard || (card.tentative && !card.chosen && !card.taken && !card.focused) ? 0 : card.chosen || card.taken || card.underWay || card.focused ? 2 : 1
+                        border.color: cascadeEdge ? planning.theme.background : card.taken || card.chosen || card.underWay || card.comingNext ? planning.theme.accent : card.focused ? planning.theme.focus : card.done || card.busy ? planning.theme.line : card.kind === "event" || card.kind === "block" ? card.hue : planning.theme.accent
                     }
                     // Its calendar's colour, as a bar: an appointment, a block (a busy time's fill says it).
                     Rectangle {

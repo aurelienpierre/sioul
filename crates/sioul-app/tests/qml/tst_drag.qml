@@ -1270,6 +1270,26 @@ Item {
             return days.slice(0, 7)
         }
 
+        // Review 25 R25-20: a pinch whose fingers start on a card (10:00 to 11:00, the common case
+        // on a phone, where cards cover most of the column) zooms, as one on the empty room does.
+        function test_a_pinch_that_starts_on_a_card_zooms() {
+            mock.numbers = {}
+            const planning = makeWeek({ workingHours: 10, days: [week()[1]] })
+            const flick = root.flickIn(planning)
+            wait(50)
+            planning.zoomTo(160)
+            flick.contentY = planning.yOf(600)
+            wait(50)
+            const onCard = planningPoint(planning, 0, 630)
+            const seq = touchEvent(planning)
+            seq.press(0, planning, onCard.x - 10, onCard.y - 70).press(1, planning, onCard.x + 10, onCard.y + 70).commit()
+            for (let i = 1; i <= 6; i++)
+                seq.move(0, planning, onCard.x - 10, onCard.y - 70 + i * 5).move(1, planning, onCard.x + 10, onCard.y + 70 - i * 5).commit()
+            seq.release(0, planning, onCard.x - 10, onCard.y - 40).release(1, planning, onCard.x + 10, onCard.y + 40).commit()
+            verify(planning.hourHeight < 160, "pinched on a card: farther " + planning.hourHeight)
+            mock.numbers = {}
+        }
+
         // Design B's grid (agenda-views §6 items 10, 12, 13): the Day's column no wider than a
         // line reads (668 points); overlaps side by side while each keeps 80 points, else each
         // later card 14 points further right, from its own start; « now » under the cards, its dot.
@@ -1283,6 +1303,10 @@ Item {
             verify(phone.cascades(row(1, 2)), "a phone's week: cascaded")
             compare(phone.boxOf(row(1, 2)).x - phone.boxOf(row(0, 2)).x, 14)
             verify(phone.boxOf(row(1, 2)).width >= 60, "the later card keeps its room: " + phone.boxOf(row(1, 2)).width)
+            // Regression (review 25 R25-15): eight that overlap on a phone's week, the last keeps its least width.
+            const last = phone.boxOf(row(7, 8))
+            verify(last.width >= phone.cascadeLeast - 2, "the 8th keeps " + last.width)
+            verify(last.x + last.width <= phone.boxOf(row(0, 8)).x + phone.slotWidth + 0.5, "inside its day")
             const line = root.find(phone, "nowLine")
             verify(line.z < 2, "« now » passes under the cards")
             verify(root.find(line, "nowDot") !== null, "its dot")
@@ -1318,13 +1342,13 @@ Item {
     // Measured on the busy week above, 28 October 2026; again 6 December 2026, with the
     // zoom's − and +, the gutter's masks over the heads and the sideways bar (and a phone's
     // Week a day planner, no longer a list); again 23 December 2026, design B: one loader a card
-    // (a leg's words, a cascaded card's edge) and « now »'s dot.
+    // (a leg's words) and « now »'s dot, the cascaded card's edge its own border (review 25 R25-16).
     QtObject {
         id: timelineBudget
 
-        readonly property int computerDay: 233
-        readonly property int computerWeek: 976
-        readonly property int phoneDay: 233
-        readonly property int phoneWeek: 998
+        readonly property int computerDay: 224
+        readonly property int computerWeek: 911
+        readonly property int phoneDay: 224
+        readonly property int phoneWeek: 933
     }
 }
