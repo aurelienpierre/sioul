@@ -15758,3 +15758,4 @@ thing-person-until = Until
 thing-new-routine = New sequence
 thing-routine-auto = Each step starts by itself
 thing-gone = This is no longer here, or it cannot be changed here.
+thing-own-page = Its page

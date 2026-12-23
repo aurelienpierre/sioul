@@ -1,0 +1,374 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// The one side card of every type moved to it (ThingCard.qml, the side
+// cards' design of 23 December 2026), in its host (CardHost.qml), on a
+// stand-in for Sioul that answers as `things::card` and `things::new_card`
+// do: a new project opens where you are, the caret in its name, its domain
+// preset, no client; what is set before its name is held and made with it at
+// Enter, once, with its held ties; closed with nothing typed, nothing is
+// made; « + Détail » lists what it lacks, « Tous les détails » first, which
+// shows every field at once; a project's field changed is one order of that
+// field, shown at once; pills are reached by Tab; nothing is wider than the
+// card at a phone's 412 points in French. Fiction only. Run by tools/qml-test.sh.
+
+import QtQuick
+import QtQuick.Controls.Basic
+import QtTest
+import "../../qml"
+
+Item {
+    id: root
+
+    readonly property var theme: testTheme
+    property bool compact: false
+    property var opened: []
+    property var thingShown: null
+
+    function openThing(item, fromCard) { root.opened.push(item) }
+    function openProject(id) { root.opened.push({ kind: "project-page", id: id }) }
+    function linkFrom(source) {}
+    function openChain(source) {}
+
+    width: 100
+    height: 100
+
+    ApplicationWindow {
+        id: win
+
+        width: 520
+        height: 800
+        visible: true
+        color: testTheme.background
+    }
+
+    Theme {
+        id: testTheme
+    }
+
+    // The project's table as `sheets::Sheet::view` gives it (sheets.rs), its words French.
+    function spots(making) {
+        const w = mock.text
+        const all = [
+            { field: "title", place: "asked", editor: "line", word: w("project-field-title"), from: "", only_new: false, on: null, off: null },
+            { field: "area", place: "pill", editor: "area", word: w("project-field-area"), from: "", only_new: false, on: null, off: null },
+            { field: "outcome", place: "detail", editor: "line", word: w("project-field-outcome"), from: "", only_new: false, on: null, off: null },
+            { field: "record", place: "detail", editor: "line", word: w("project-field-record"), from: "", only_new: false, on: null, off: null },
+            { field: "status", place: "detail", editor: "choice", word: w("project-field-status"), from: "project-status", only_new: false, on: null, off: null },
+            { field: "waiting_for", place: "detail", editor: "line", word: w("project-field-waiting-for"), from: "", only_new: false, on: null, off: null },
+            { field: "look_again", place: "detail", editor: "day", word: w("project-field-look-again"), from: "", only_new: false, on: null, off: null },
+            { field: "kind", place: "detail", editor: "flag", word: w("thing-project-for-client"), from: "project", only_new: false, on: "project", off: "" },
+            { field: "client", place: "detail", editor: "line", word: w("project-field-client"), from: "", only_new: false, on: null, off: null },
+            { field: "rate", place: "detail", editor: "amount", word: w("project-field-rate"), from: "", only_new: false, on: null, off: null },
+            { field: "budget", place: "detail", editor: "choice", word: w("project-field-budget"), from: "budgets", only_new: false, on: null, off: null },
+            { field: "ai", place: "detail", editor: "flag", word: w("thing-project-kept-from-agents"), from: "false", only_new: true, on: false, off: null }
+        ]
+        return all.filter(s => making || !s.only_new)
+    }
+
+    function options() {
+        return {
+            "areas": ["work", "admin", "leisure", "household"].map(a => ({ value: a, word: mock.text("area-" + a) })),
+            "project-status": [{ value: "", word: mock.text("project-status-open") }, { value: "waiting", word: mock.text("project-status-waiting") }],
+            "budgets": [{ value: "b1", word: "Atelier" }]
+        }
+    }
+
+    QtObject {
+        id: mock
+
+        property var words: ({})
+        property string status: ""
+        property var asked: []
+        property var changes: []
+        property var makes: []
+        property string makeProblem: ""
+        property var removed: []
+        // The projects as Sioul keeps them.
+        property var projects: ({})
+
+        signal answered(string key, string answer)
+        signal thingWritten(string token, string answer)
+        signal thingMade(string token, string answer)
+        signal linksChanged
+        signal tiesRead
+        signal tasksChanged
+
+        function text(key) { return mock.words[key] || key }
+        function textWith(key, name, value) { return mock.text(key).replace("{ $" + name + " }", value) }
+        function textArgs(key, args) { return mock.text(key) }
+        function textCounted(key, n) { return mock.text(key) }
+        function zoneOffset(seconds) { return 0 }
+        function related(uri) { return "[]" }
+        function firstTime(which) { return false }
+
+        function shownOf(record) {
+            const out = {}
+            for (const s of root.spots(false)) {
+                const v = record[s.field]
+                if (s.editor === "flag")
+                    out[s.field] = v === s.on && v !== null ? s.word : ""
+                else if (s.editor === "area")
+                    out[s.field] = String(v || "").split("+").filter(a => a !== "").map(a => mock.text("area-" + a)).join(", ")
+                else if (s.field === "status")
+                    out[s.field] = v === "waiting" ? mock.text("project-status-waiting") : ""
+                else
+                    out[s.field] = v === null || v === undefined || v === 0 ? "" : String(v)
+            }
+            return out
+        }
+
+        function ask(kind, json) {
+            const asked = JSON.parse(json)
+            mock.asked = mock.asked.concat([{ kind: kind, args: asked }])
+            if (kind === "new-thing") {
+                const record = Object.assign({ status: "", kind: "", area: "admin", ai: true }, asked.fill || {})
+                return JSON.stringify({ kind: asked.kind, id: "", uri: "", title: record.title || "", sheet: { kind: "project", "new": mock.text("thing-new-project"), spots: root.spots(true), presets: { status: "", kind: "" }, blocks: [] }, shown: mock.shownOf(record), record: record, options: root.options(), making: true })
+            }
+            if (kind === "thing-card") {
+                const record = mock.projects[asked.id]
+                if (!record)
+                    return JSON.stringify({ kind: asked.kind, id: asked.id, problem: mock.text("thing-gone") })
+                return JSON.stringify({ kind: "project", id: asked.id, uri: "sioul:project/" + asked.id, title: record.title, sheet: { kind: "project", "new": mock.text("thing-new-project"), spots: root.spots(false), presets: {}, blocks: [] }, shown: mock.shownOf(record), record: record, options: root.options(), making: false })
+            }
+            return ""
+        }
+
+        // Written by the forms' thread, told a moment later.
+        function changeThing(token, kind, id, field, value) {
+            mock.changes = mock.changes.concat([{ kind: kind, id: id, field: field, value: JSON.parse(value) }])
+            Qt.callLater(() => mock.thingWritten(token, JSON.stringify({ kind: kind, id: id, field: field, problem: "" })))
+        }
+        function makeThing(token, kind, edit, ties) {
+            mock.makes = mock.makes.concat([{ kind: kind, edit: JSON.parse(edit), ties: JSON.parse(ties) }])
+            const problem = mock.makeProblem
+            if (problem === "")
+                mock.projects = Object.assign({}, mock.projects, { "p-new": Object.assign({ status: "", kind: "", area: "admin", rate: 0, client: "", budget: "", outcome: "" }, JSON.parse(edit)) })
+            Qt.callLater(() => mock.thingMade(token, JSON.stringify({ kind: kind, id: problem === "" ? "p-new" : "", uri: problem === "" ? "sioul:project/p-new" : "", problem: problem })))
+        }
+        function removeProject(id) {
+            mock.removed = mock.removed.concat([id])
+            return ""
+        }
+    }
+
+    Component {
+        id: hostComponent
+
+        CardHost {
+            sioul: mock
+            theme: testTheme
+            window: root
+            anchors.fill: parent
+        }
+    }
+
+    function find(item, name) {
+        if (!item)
+            return null
+        if (item.objectName === name)
+            return item
+        for (const kid of item.children || []) {
+            const found = root.find(kid, name)
+            if (found)
+                return found
+        }
+        return item.contentItem && item.contentItem !== item ? root.find(item.contentItem, name) : null
+    }
+
+    function all(item, test) {
+        const out = []
+        const walk = it => {
+            if (!it)
+                return
+            if (test(it))
+                out.push(it)
+            for (const kid of it.children || [])
+                walk(kid)
+            if (it.contentItem && it.contentItem !== it)
+                walk(it.contentItem)
+        }
+        walk(item)
+        return out.filter((x, i) => out.indexOf(x) === i)
+    }
+
+    TestCase {
+        name: "ThingCard"
+        when: windowShown
+
+        function initTestCase() {
+            const file = new XMLHttpRequest()
+            file.open("GET", Qt.resolvedUrl("../../../sioul-core/locales/fr/sioul.ftl"), false)
+            file.send()
+            const words = {}
+            for (const line of file.responseText.split("\n")) {
+                const said = /^([a-z][a-z0-9-]*) = (.+)$/.exec(line)
+                if (said)
+                    words[said[1]] = said[2]
+            }
+            verify(Object.keys(words).length > 1000, "the French words read")
+            words["qt-locale"] = "fr_FR"
+            mock.words = words
+        }
+
+        function init() {
+            mock.asked = []
+            mock.changes = []
+            mock.makes = []
+            mock.makeProblem = ""
+            mock.removed = []
+            mock.projects = { "p1": { title: "Atelier de reliure", status: "", kind: "", area: "leisure", rate: 0, client: "", budget: "", outcome: "", waiting_for: "", look_again: "", record: "", ai: true } }
+            root.opened = []
+            root.compact = false
+            win.width = 520
+            win.height = 800
+        }
+
+        function newProject(fill) {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.startNew("project", fill || ({})))
+            tryVerify(() => host.thingCard !== null && host.thingCard.making && host.thingCard.there, 5000)
+            waitForRendering(host)
+            return host
+        }
+
+        function shownPills(card) {
+            return root.all(card, c => (c.objectName || "").startsWith("thingPill-") && c.visible).map(p => p.objectName.slice("thingPill-".length))
+        }
+
+        // A new project where you are: its name asked, the caret in it; its domain preset, no
+        // client; what is set before its name held and made with it at Enter, once, with its ties.
+        function test_a_new_project_is_made_at_enter_with_what_it_held() {
+            const host = newProject({ tie: "mid:devis@example.org" })
+            const card = host.thingCard
+            compare(mock.asked[0].kind, "new-thing")
+            compare(mock.asked[0].args.kind, "project")
+            compare(root.find(card, "cardTypeWord").text, "Nouveau projet")
+            const field = root.find(card, "cardTitleField")
+            verify(field.visible, "its name a field")
+            tryVerify(() => field.focus, 5000, "the caret in it")
+            compare(shownPills(card), ["area"], "one pill as it opens: its domain")
+            compare(root.find(card, "thingPill-area").word, "Vos démarches")
+            verify(root.find(card, "thingAddDetail").visible)
+            compare(card.heldTies.length, 1, "Add…'s tie held")
+            // « + Détail » ▸ « Une fois fini »: its pill, its editor; held, nothing written.
+            card.addDetail("outcome")
+            tryVerify(() => root.find(card, "thingPill-outcome") !== null)
+            card.change(card.spots.find(s => s.field === "outcome"), "Un toit")
+            compare(root.find(card, "thingPill-outcome").word, "Une fois fini Un toit", "shown at once")
+            compare(mock.changes.length, 0, "nothing written before it is made")
+            compare(mock.makes.length, 0)
+            field.text = "Abri de jardin"
+            field.accepted()
+            compare(mock.makes.length, 1, "made once")
+            compare(mock.makes[0].edit.title, "Abri de jardin")
+            compare(mock.makes[0].edit.outcome, "Un toit")
+            verify(mock.makes[0].edit.kind === undefined, "nothing said of a client: none")
+            compare(mock.makes[0].ties, ["mid:devis@example.org"])
+            tryVerify(() => host.ref !== null && host.ref.itemId === "p-new" && !host.ref.making, 5000, "the card goes on as the project's")
+            tryVerify(() => card.there && card.thing.id === "p-new", 5000)
+            verify(!card.making)
+            field.accepted()
+            compare(mock.makes.length, 1, "never twice")
+        }
+
+        // Closed with nothing typed: nothing is made. Left with a name typed: made.
+        function test_closed_empty_makes_nothing_left_with_a_name_makes_it() {
+            let host = newProject()
+            host.close()
+            wait(20)
+            compare(mock.makes.length, 0)
+            host = newProject()
+            const field = root.find(host.thingCard, "cardTitleField")
+            field.text = "Cuisine"
+            host.close()
+            compare(mock.makes.length, 1, "made as the card was left")
+            compare(mock.makes[0].edit.title, "Cuisine")
+        }
+
+        // « Tous les détails », the first line of « + Détail »: every field shown at once, as
+        // a field under its name; filled, it is a pill; nothing remembered for the next card.
+        function test_all_the_details_show_every_field() {
+            const host = newProject()
+            const card = host.thingCard
+            verify(card.missing.length > 0, "« + Détail » lists what it lacks")
+            card.addDetail("")
+            verify(card.allDetails)
+            const details = card.spots.filter(s => s.place === "detail")
+            for (const spot of details)
+                tryVerify(() => root.find(card, "thingAll-" + spot.field) !== null, 2000, spot.field + " shown as a field")
+            verify(!root.find(card, "thingAddDetail").visible, "nothing left behind « + Détail »")
+            card.change(details.find(s => s.field === "client"), "Imprimerie du Port")
+            tryVerify(() => root.find(card, "thingPill-client") !== null, 2000, "filled: a pill")
+            host.close()
+            const again = newProject()
+            verify(!again.thingCard.allDetails, "the next card opens short")
+        }
+
+        // A project's card: each change is one order of that field, shown at once; « Pour un
+        // client » only once said; « Sa page » opens its page.
+        function test_a_project_s_field_changed_in_place() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            host.show({ kind: "project", itemId: "p1" })
+            tryVerify(() => host.thingCard !== null && host.thingCard.there, 5000)
+            const card = host.thingCard
+            compare(card.title, "Atelier de reliure")
+            verify(!card.making)
+            compare(shownPills(card), ["area"], "a detail with no value waits in « + Détail »")
+            verify(card.missing.some(s => s.field === "kind"), "« Pour un client » offered, not ticked")
+            verify(!card.spots.some(s => s.field === "ai"), "its switch for agents lives in Settings")
+            card.change(card.spots.find(s => s.field === "kind"), true)
+            compare(mock.changes.length, 1)
+            compare(mock.changes[0].field, "kind")
+            compare(mock.changes[0].value, true)
+            compare(mock.changes[0].id, "p1")
+            compare(card.thing.record.kind, "project", "shown at once")
+            card.change(card.spots.find(s => s.field === "area"), ["work", "admin"])
+            compare(mock.changes[1].value, ["work", "admin"])
+            compare(root.find(card, "thingPill-area").word, "Travail, Vos démarches")
+            card.change(card.askedSpot, "Reliure")
+            compare(mock.changes[2].field, "title")
+            const page = root.find(card, "thingPage")
+            verify(page.visible)
+            page.clicked()
+            compare(root.opened[0].id, "p1")
+            verify(card.deletable)
+            card.deleteAsked()
+            compare(mock.removed, ["p1"])
+        }
+
+        // Pills are reached by Tab (the card's keys, §2.7); a click leaves the caret where it is.
+        function test_pills_take_the_focus_by_tab() {
+            const host = newProject()
+            const card = host.thingCard
+            card.addDetail("outcome")
+            tryVerify(() => root.find(card, "thingPill-outcome") !== null)
+            for (const name of ["thingPill-area", "thingPill-outcome", "thingAddDetail"])
+                compare(root.find(card, name).focusPolicy, Qt.TabFocus, name)
+        }
+
+        // At a phone's 412 points in French, every detail shown: nothing wider than the card.
+        function test_nothing_wider_than_the_card_on_a_phone() {
+            win.width = 412
+            win.height = 891
+            root.compact = true
+            const host = newProject()
+            const card = host.thingCard
+            card.addDetail("")
+            for (const spot of card.spots.filter(s => s.place === "pill" || s.place === "detail"))
+                card.change(spot, spot.editor === "flag" ? true : spot.editor === "area" ? ["work", "admin", "leisure", "household"] : spot.editor === "amount" ? "120" : spot.editor === "day" ? "2027-01-15" : spot.editor === "choice" ? (spot.from === "budgets" ? "b1" : "waiting") : "Une phrase assez longue pour remplir la pastille et voir si elle déborde de la fiche")
+            card.allDetails = false
+            waitForRendering(card)
+            const edge = card.mapToItem(null, card.width, 0).x
+            for (const pill of root.all(card, c => (c.objectName || "").startsWith("thingPill-") && c.visible))
+                verify(pill.mapToItem(null, pill.width, 0).x <= edge + 0.5, pill.objectName + " ends inside the card")
+        }
+
+        // Its words: every word the card says is in the French catalogue.
+        function test_its_words_are_french() {
+            for (const key of ["thing-add-detail", "thing-all-details", "thing-new-project", "thing-project-for-client", "thing-own-page", "thing-add-line"])
+                verify(mock.words[key] !== undefined, key)
+            compare(mock.words["thing-all-details"], "Tous les détails")
+        }
+    }
+}

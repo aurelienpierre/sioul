@@ -11,7 +11,8 @@
 // (EventCard), a task's (the window's one TaskPanel: a step, a time block
 // and a task done open their task), a meal's, a nap's or the night's
 // (NeedCard), a date asked's (DatedCard; a task's date opens its task), a call's (CallCard),
-// a text's (TextCard), a dose's (DoseCard: the doses due at one minute, marked there; Health a link away).
+// a text's (TextCard), a dose's (DoseCard: the doses due at one minute, marked there; Health a link away),
+// and every other type's one side card (ThingCard: a project, a paper… as `thingKinds` says, side cards 2026-12-23).
 // It keeps the card you came from, one level deep (`follow`,
 // `back`); Back and Escape close it first, and on a phone a place opened
 // closes it (`leave`).
@@ -28,7 +29,7 @@ Item {
     required property var theme
     required property var window
 
-    // The card open: {card: "event" | "task" | "need" | "dated" | "call" | "text" | "dose", kind, srcKey,
+    // The card open: {card: "event" | "task" | "need" | "dated" | "call" | "text" | "dose" | "thing", kind, srcKey,
     // srcStart, srcDate, owner, date, itemId, title, when, at, until, certainty, making,
     // keys (a dose's: those due at its minute)}; else null.
     property var ref: null
@@ -45,6 +46,9 @@ Item {
     readonly property NeedCard needCard: needLoader.item as NeedCard
     readonly property DatedCard datedCard: datedLoader.item as DatedCard
     readonly property DoseCard doseCard: doseLoader.item as DoseCard
+    readonly property ThingCard thingCard: thingLoader.item as ThingCard
+    // The types whose card is the one side card (ThingCard.qml), as `things::MOVED` says them.
+    readonly property var thingKinds: ["project"]
     // A card naming health is open (a dose's, a prescription's date, an errand's task): the
     // phone's Recents keep Sioul's picture out meanwhile (RecentsGuard.qml, main.qml).
     readonly property bool healthShown: host.open && (host.ref.card === "dose"
@@ -66,6 +70,9 @@ Item {
 
     // The card a reference opens, by its kind; "" for none here.
     function cardOf(ref) {
+        // Every type moved to the one side card (side cards, 23 December 2026): by its id, or new.
+        if (host.thingKinds.indexOf(ref.kind) >= 0)
+            return (ref.itemId || ref.srcKey || ref.key || "") !== "" || ref.making === true ? "thing" : ""
         // A leg (part E) is an event of its own: its card says what it is to its appointment.
         if (ref.kind === "event" || ref.kind === "leg" || (ref.kind === "block" && (ref.owner || "") === ""))
             return "event"
@@ -123,6 +130,8 @@ Item {
             certainty: ref.certainty || "",
             datedKind: ref.datedKind || "",
             making: ref.making === true,
+            fill: ref.fill || null,
+            details: ref.details === true,
             keys: ref.kind === "dose" ? host.keysOf(ref) : []
         }
     }
@@ -149,7 +158,7 @@ Item {
         // the task's card, once made, as the Tasks page kept its panel (made
         // again, some 700 items, at every tap on a step: review of 590eb18, later 1).
         if (host.window.compact) {
-            for (const other of ["event", "need", "dated", "call", "text", "dose"]) {
+            for (const other of ["event", "need", "dated", "call", "text", "dose", "thing"]) {
                 if (other !== card && (host.previous === null || host.previous.card !== other))
                     made[other] = false
             }
@@ -162,6 +171,28 @@ Item {
         if (card === "task")
             host.readChoices()
         return true
+    }
+
+    // The side card shows the thing the reference names, or a new one of its type.
+    function thingFollows() {
+        Qt.callLater(() => {
+            if (host.ref === null || host.ref.card !== "thing" || !host.thingCard)
+                return
+            // Once for each opening: a reference renamed, or followed by the card itself, keeps it.
+            if (host.thingCard.openedAt === host.opened)
+                return
+            host.thingCard.openedAt = host.opened
+            if (host.ref.making)
+                host.thingCard.startNew(host.ref.kind, host.ref.fill || ({}), host.ref.details === true)
+            else if (host.thingCard.kind !== host.ref.kind || host.thingCard.thingId !== (host.ref.itemId || host.ref.srcKey) || host.thingCard.making)
+                host.thingCard.show(host.ref.kind, host.ref.itemId || host.ref.srcKey, host.ref.details === true)
+        })
+    }
+
+    // A new thing's side card where you are (side cards §2.3): `kind` one of `thingKinds`;
+    // `fill` its title, a tie (`tie`), its fields; `details` every field shown at once.
+    function startNew(kind, fill, details) {
+        return host.place({ kind: kind, making: true, fill: fill || ({}), details: details === true }, false)
     }
 
     // Each opening counted: a card's late answer is for the one it was asked of.
@@ -187,6 +218,8 @@ Item {
         if (host.kind === "task" && host.taskPanel && host.taskPanel.stepBack())
             return
         if (host.kind === "event" && host.eventCard && host.eventCard.stepBack())
+            return
+        if (host.kind === "thing" && host.thingCard && host.thingCard.stepBack())
             return
         if (host.previous !== null) {
             host.leaveTask()
@@ -235,6 +268,9 @@ Item {
         // An appointment's title or notes being written: saved first, for the event shown.
         if (host.ref !== null && host.ref.card === "event" && host.eventCard)
             host.eventCard.leave()
+        // A new thing with a title typed: made as the card is left; a title being typed, kept.
+        if (host.ref !== null && host.ref.card === "thing" && host.thingCard)
+            host.thingCard.leave()
         if (host.ref === null || host.ref.card !== "task" || !host.taskPanel)
             return
         if (host.ref.making)
@@ -271,7 +307,10 @@ Item {
             host.taskPanel.uid = host.ref.owner
     }
 
-    onRefChanged: host.taskFollows()
+    onRefChanged: {
+        host.taskFollows()
+        host.thingFollows()
+    }
 
     // An appointment's menu (a right click, a long press), from any view.
     function eventMenu(ref) {
@@ -570,6 +609,26 @@ Item {
                 date: host.kind === "dose" ? host.ref.srcDate || host.ref.date : ""
                 keys: host.kind === "dose" ? host.ref.keys : []
                 at: host.kind === "dose" ? host.ref.when : ""
+            }
+        }
+    }
+
+    // Every other type's one side card (ThingCard.qml), made the first time one opens.
+    Loader {
+        id: thingLoader
+
+        anchors.fill: parent
+        anchors.margins: 0
+        active: host.made.thing === true
+        visible: host.kind === "thing"
+        onLoaded: host.thingFollows()
+
+        sourceComponent: Component {
+            ThingCard {
+                sioul: host.sioul
+                theme: host.theme
+                window: host.window
+                host: host
             }
         }
     }

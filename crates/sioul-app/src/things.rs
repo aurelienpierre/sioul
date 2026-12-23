@@ -125,15 +125,9 @@ fn with_field(record: &Value, field: &str, value: Value) -> Value {
     sioul_core::fields::merged(record, &patch)
 }
 
-/// A flag's value when ticked, and when not: true and false, or the words its sheet names
-/// ("project" and "", "org" and ""), or false and unsaid (a project kept from agents, else as
-/// the profile says).
+/// A flag's value when ticked, and when not (`Spot::on`, `Spot::off`).
 pub(crate) fn flag_values(spot: &Spot) -> (Value, Value) {
-    match spot.from {
-        "" => (Value::Bool(true), Value::Bool(false)),
-        "false" => (Value::Bool(false), Value::Null),
-        word => (json!(word), json!("")),
-    }
+    (spot.on(), spot.off())
 }
 
 /// What the card sent for `spot`, as its record keeps it: an amount or a number read from
@@ -220,13 +214,9 @@ fn words_of(spot: &Spot, value: &Value, options: &Value) -> String {
             _ => String::new(),
         },
         Editor::Day => text.parse::<jiff::civil::Date>().map(|d| tr().day(d)).unwrap_or_default(),
-        Editor::Choice => {
-            // A choice whose first value is "" (a project open) says it; any other "" is none.
-            if text.is_empty() && spot.from != "project-status" {
-                return String::new();
-            }
-            chosen(text).unwrap_or_else(|| text.to_string())
-        }
+        // "" is none: a project open says nothing (its state shows once it waits or is closed).
+        Editor::Choice if text.is_empty() => String::new(),
+        Editor::Choice => chosen(text).unwrap_or_else(|| text.to_string()),
         Editor::Area => text.split('+').filter(|a| !a.trim().is_empty()).map(|a| tr().text(&format!("area-{}", a.trim()), None)).collect::<Vec<_>>().join(", "),
         Editor::Choices | Editor::Category | Editor::Lines => value.as_array().map(|list| list.iter().filter_map(|v| v.as_str().map(|s| chosen(s).unwrap_or_else(|| s.to_string()))).collect::<Vec<_>>().join(", ")).unwrap_or_default(),
         Editor::Own => String::new(),
@@ -476,13 +466,13 @@ mod tests {
     }
 
     /// Words of a field for its pill: none for nothing said; a flag its name when ticked; a
-    /// choice its word; a project open says so.
+    /// choice its word; a project open says nothing, its state behind « + Détail ».
     #[test]
     fn a_pill_says_its_value_in_words() {
         sioul_core::config::stand_ins_only();
         let options = json!({ "project-status": [{ "value": "", "word": "Open" }, { "value": "waiting", "word": "Waiting" }], "budgets": [{ "value": "b1", "word": "Studio" }] });
         assert_eq!(words_of(spot("project", "status"), &json!("waiting"), &options), "Waiting");
-        assert_eq!(words_of(spot("project", "status"), &json!(""), &options), "Open");
+        assert_eq!(words_of(spot("project", "status"), &json!(""), &options), "", "open: nothing to say");
         assert_eq!(words_of(spot("project", "budget"), &json!("b1"), &options), "Studio");
         assert_eq!(words_of(spot("project", "budget"), &json!(""), &options), "");
         assert_eq!(words_of(spot("project", "kind"), &json!(""), &options), "");
@@ -507,6 +497,18 @@ mod tests {
             assert!(body.contains("form_writes") && body.contains("queue.put("), "{public}: {body}");
         }
         assert!(backend.contains("\"thing-card\" =>") && backend.contains("\"new-thing\" =>"), "read through ask");
+    }
+
+    /// The window's card host opens the one side card for the types moved here, and those only.
+    #[test]
+    fn the_host_knows_the_types_moved() {
+        let host = include_str!("../qml/CardHost.qml");
+        let line = host.split("readonly property var thingKinds: ").nth(1).unwrap().lines().next().unwrap();
+        let listed: Vec<String> = serde_json::from_str(line).unwrap();
+        assert_eq!(listed, MOVED.iter().map(|k| k.to_string()).collect::<Vec<_>>());
+        for kind in MOVED {
+            assert!(sheets::sheet(kind).is_some(), "{kind} has its table");
+        }
     }
 
     /// The record a project's card holds is what the project's own writer takes

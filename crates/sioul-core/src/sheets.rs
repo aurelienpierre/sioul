@@ -104,6 +104,29 @@ const fn block(field: &'static str, editor: Editor, word: &'static str) -> Spot 
     spot(field, Place::Block, editor, word, "", false)
 }
 
+impl Spot {
+    /// A flag's value when ticked: true for "", false for "false", else the words its sheet
+    /// names ("project", "org"); null for any other editor.
+    pub fn on(&self) -> Value {
+        match (self.editor, self.from) {
+            (Editor::Flag, "") => Value::Bool(true),
+            (Editor::Flag, "false") => Value::Bool(false),
+            (Editor::Flag, word) => json!(word),
+            _ => Value::Null,
+        }
+    }
+
+    /// A flag's value when not ticked: false for true, unsaid for false (the profile's own
+    /// word then holds), "" for words; null for any other editor.
+    pub fn off(&self) -> Value {
+        match self.on() {
+            Value::Bool(true) => Value::Bool(false),
+            Value::String(_) => json!(""),
+            _ => Value::Null,
+        }
+    }
+}
+
 /// One type's card.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct Sheet {
@@ -453,7 +476,7 @@ impl Sheet {
             .spots
             .iter()
             .filter(|s| making || !s.only_new)
-            .map(|s| json!({ "field": s.field, "place": s.place, "editor": s.editor, "word": tr.text(s.word, None), "from": s.from, "only_new": s.only_new }))
+            .map(|s| json!({ "field": s.field, "place": s.place, "editor": s.editor, "word": tr.text(s.word, None), "from": s.from, "only_new": s.only_new, "on": s.on(), "off": s.off() }))
             .collect();
         json!({ "kind": self.kind, "new": tr.text(self.new_word, None), "spots": spots, "presets": Value::Object(self.preset()), "blocks": self.blocks })
     }
@@ -558,5 +581,10 @@ mod tests {
         assert_eq!(view["spots"][0]["place"], "asked");
         assert_eq!(view["spots"][0]["editor"], "line");
         assert!(view["blocks"].as_array().unwrap().iter().any(|b| b == "supply-lots"));
+        let project = sheet("project").unwrap().view(&tr, true);
+        let flag = |field: &str| project["spots"].as_array().unwrap().iter().find(|s| s["field"] == field).cloned().unwrap();
+        assert_eq!((flag("kind")["on"].clone(), flag("kind")["off"].clone()), (json!("project"), json!("")));
+        assert_eq!((flag("ai")["on"].clone(), flag("ai")["off"].clone()), (json!(false), Value::Null), "unticked: as the profile says");
+        assert_eq!(flag("title")["on"], Value::Null);
     }
 }
