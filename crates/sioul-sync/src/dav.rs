@@ -3172,6 +3172,9 @@ fn fetch(client: &Client, kind: Kind, url: &str, hrefs: &[String]) -> Result<Vec
 /// different items) is merged instead, every tick kept, and the merge goes
 /// back to the server at the next sync (`checklist::merge_calendar`,
 /// docs/tasks.md, "Checklists"): nothing is set aside, no tick is lost.
+/// With the version both last agreed on, two people's changes to different
+/// lines of one thing merge too (`linemerge`, docs/tasks.md, "Two people,
+/// one thing"); never a repeat, never a meeting with others.
 fn store(dir: &Path, kind: Kind, state: &mut State, url: &str, (href, etag, data): (&str, &str, &str), report: &mut Report) -> Result<(), SyncError> {
     let key = path_key(&absolute(url, href));
     let position = state.items.iter().position(|i| path_key(&absolute(url, &i.href)) == key);
@@ -4864,6 +4867,59 @@ mod tests {
         assert_eq!(report.conflicts.len(), 1, "{report:?}");
         assert!(unfolded(&std::fs::read_to_string(&file).unwrap()).contains("- [-] Passport"));
         assert!(unfolded(&std::fs::read_to_string(&report.conflicts[0]).unwrap()).contains("- [ ] Passport"));
+    }
+
+    /// Two people, one shared task (merge by lines, 23 December 2026): a tie
+    /// added here, another there with a new title: both ties and the new
+    /// title kept, nothing set aside, the merge sent back once. A repeating
+    /// task changed both ways is still set aside, and so is a change made
+    /// without a kept version (a file written by another program).
+    #[test]
+    fn two_people_s_lines_merge_and_a_repeat_is_still_set_aside() {
+        home();
+        let (dav, home) = Dav::start(&["shared"]);
+        let task = |stamp: &str, title: &str, extra: &[&str]| {
+            let mut text = format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sioul//tests//EN\r\nBEGIN:VTODO\r\nUID:shop\r\nDTSTAMP:{stamp}\r\nLAST-MODIFIED:{stamp}\r\nSUMMARY:{title}\r\n");
+            for line in extra {
+                text.push_str(line);
+                text.push_str("\r\n");
+            }
+            text + "END:VTODO\r\nEND:VCALENDAR\r\n"
+        };
+        let (one, two) = ("X-SIOUL-LINK;LINKREL=related;VALUE=UID:meal-1", "X-SIOUL-LINK;LINKREL=related;VALUE=UID:meal-2");
+        dav.put("shared", "shop.ics", &task("20261223T080000Z", "Courses", &[]));
+        let client = client();
+        sync_one(&client, "lines", &home, "shared").unwrap();
+        let file = folder("lines", "shared").join("shop.ics");
+        let unfolded = |text: &str| sioul_core::lines::unfold(text);
+        vdir::write_item(&file, &task("20261223T090000Z", "Courses", &[one])).unwrap();
+        dav.put("shared", "shop.ics", &task("20261223T091000Z", "Courses du samedi", &[two]));
+        let report = sync_one(&client, "lines", &home, "shared").unwrap();
+        assert!(report.conflicts.is_empty(), "{report:?}");
+        let here = unfolded(&std::fs::read_to_string(&file).unwrap());
+        for line in [one, two, "SUMMARY:Courses du samedi"] {
+            assert!(here.iter().any(|l| l == line), "{line}: {here:?}");
+        }
+        let report = sync_one(&client, "lines", &home, "shared").unwrap();
+        assert_eq!(report.sent, 1, "{report:?}");
+        let there = unfolded(&dav.items("shared")["shop.ics"]);
+        assert!(there.iter().any(|l| l == one) && there.iter().any(|l| l == two), "{there:?}");
+        // A repeat: a tie here, a title there: set aside, as before.
+        let weekly = "RRULE:FREQ=WEEKLY";
+        dav.put("shared", "shop.ics", &task("20261223T100000Z", "Courses", &[weekly]));
+        sync_one(&client, "lines", &home, "shared").unwrap();
+        vdir::write_item(&file, &task("20261223T110000Z", "Courses", &[weekly, one])).unwrap();
+        dav.put("shared", "shop.ics", &task("20261223T111000Z", "Courses B", &[weekly]));
+        let report = sync_one(&client, "lines", &home, "shared").unwrap();
+        assert_eq!(report.conflicts.len(), 1, "a repeat is never merged: {report:?}");
+        assert!(unfolded(&std::fs::read_to_string(&file).unwrap()).iter().any(|l| l == "SUMMARY:Courses B"));
+        // Without a kept version (written behind Sioul's back): set aside, as before.
+        dav.put("shared", "shop.ics", &task("20261223T120000Z", "Courses", &[]));
+        sync_one(&client, "lines", &home, "shared").unwrap();
+        std::fs::write(&file, task("20261223T130000Z", "Courses", &[one])).unwrap();
+        dav.put("shared", "shop.ics", &task("20261223T131000Z", "Courses C", &[]));
+        let report = sync_one(&client, "lines", &home, "shared").unwrap();
+        assert_eq!(report.conflicts.len(), 1, "no base, no merge: {report:?}");
     }
 
     /// A meeting you organize (decision 7 of the event card, 5 November

@@ -1663,22 +1663,21 @@ fn bases_dir() -> PathBuf {
 /// Days a base stays: past them, a change here not yet synced merges as before.
 const BASE_DAYS: u64 = 60;
 
-/// An item of an account's calendar about to be written here, its notes
-/// holding a checklist: the file as it is kept by its hash (`content_hash`),
-/// on this device only. The first write since a sync keeps the version its
-/// server last agreed on: a later sync that finds the item changed on both
-/// sides merges from it (`synced_base`, `checklist::merge_calendar_from`;
-/// 16 December 2026: without a base, a box unticked here came back ticked).
-/// Bases older than 60 days go. Nothing kept never stops the write.
+/// An item of an account's calendar about to be written here: the file as
+/// it is kept by its hash (`content_hash`), on this device only. The first
+/// write since a sync keeps the version its server last agreed on: a later
+/// sync that finds the item changed on both sides merges from it
+/// (`synced_base`, `checklist::merge_calendar_from`; 16 December 2026:
+/// without a base, a box unticked here came back ticked). Since 23 December
+/// 2026 every item keeps it, not only one holding a checklist: two people's
+/// changes to different lines merge by lines (`linemerge`). Bases older than
+/// 60 days go. Nothing kept never stops the write.
 fn keep_base(path: &Path) {
     let Ok(rest) = path.strip_prefix(Kind::Calendars.root()) else { return };
     if rest.components().next().is_none_or(|c| c.as_os_str() == LOCAL) {
         return;
     }
     let Ok(bytes) = crate::files::read(path) else { return };
-    if !bytes.windows(3).any(|w| w == b"- [" || w == b"* [") {
-        return;
-    }
     let dir = bases_dir();
     let target = dir.join(content_hash(&bytes));
     if target.present_file() || crate::files::create_dir_all(&dir).is_err() {

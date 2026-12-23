@@ -698,10 +698,20 @@ pub fn merge_notes(base: &str, mine: &str, theirs: &str, mine_newer: bool) -> (S
 /// what it gave up said (`Lost`), for the caller to keep. Without a base, as
 /// `merge_calendar` does. None when they differ otherwise.
 pub fn merge_calendar_from(base: Option<&str>, mine: &str, theirs: &str) -> Option<(String, Lost)> {
+    merge_calendar_at(base, mine, theirs, &jiff::Timestamp::now().strftime("%Y%m%dT%H%M%SZ").to_string())
+}
+
+/// `merge_calendar_from` at `now` (UTC, `YYYYMMDDTHHMMSSZ`): with a base,
+/// when the two versions differ by more than their notes, merged by their
+/// lines (`linemerge::merge`, 23 December 2026): two people who changed
+/// different lines of one shared thing keep both. None where that may not
+/// merge either (a repeat, a meeting, the same whole lines changed on both
+/// sides): then one version is set aside, as before.
+pub fn merge_calendar_at(base: Option<&str>, mine: &str, theirs: &str, now: &str) -> Option<(String, Lost)> {
     let Some(base) = base else { return merge_calendar(mine, theirs).map(|merged| (merged, Lost::Nothing)) };
     let (old, ours, others) = (crate::lines::unfold(base), crate::lines::unfold(mine), crate::lines::unfold(theirs));
     if shaped(&ours, false) != shaped(&others, false) {
-        return None;
+        return crate::linemerge::merge(base, mine, theirs, now);
     }
     let notes = |lines: &[String]| -> Vec<String> { lines.iter().filter(|l| crate::lines::name(l) == "DESCRIPTION").map(|l| crate::lines::unescape(crate::lines::value(l))).collect() };
     let (o, a, b) = (notes(&old), notes(&ours), notes(&others));
@@ -942,8 +952,11 @@ mod tests {
         assert!(merged.contains("LAST-MODIFIED:20261216T085000Z"), "the server's lines, its notes merged");
         // Without a base: as before, the stronger mark (no worse than before).
         assert_eq!(notes(&merge_calendar_from(None, &here, &there).unwrap().0), "Bring:\n- [x] Passport\n- [x] Tickets\n- [ ] Charger");
-        // Another field changed: no merge, as before.
-        assert!(merge_calendar_from(Some(old.as_str()), &here, &there.replace("SUMMARY:Going to the doctor", "SUMMARY:Doctor")).is_none());
+        // Another field changed there alone: merged by lines since 23 December 2026 (its title, the notes both).
+        let (merged, _) = merge_calendar_from(Some(old.as_str()), &here, &there.replace("SUMMARY:Going to the doctor", "SUMMARY:Doctor")).unwrap();
+        assert!(merged.contains("SUMMARY:Doctor") && notes(&merged) == "Bring:\n- [ ] Passport\n- [x] Tickets\n- [ ] Charger", "{merged}");
+        // Changed on both sides: no merge, as before.
+        assert!(merge_calendar_from(Some(old.as_str()), &here.replace("SUMMARY:Going to the doctor", "SUMMARY:GP"), &there.replace("SUMMARY:Going to the doctor", "SUMMARY:Doctor")).is_none());
     }
 
     #[test]
