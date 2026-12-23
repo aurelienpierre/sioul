@@ -155,6 +155,21 @@ Item {
             verify(!shows("fade") && !shows("chevronAfter"), "nothing says more")
         }
 
+        // The Agenda's five views in a phone's window bar (agenda-views design B: 412 points less
+        // ☰ and the bar's margins, 352), in French and in English, on a phone's theme: no scrolling.
+        function test_the_agenda_s_tabs_fit_a_phone_s_bar() {
+            tabs.theme = fingerTheme
+            tabs.width = 352
+            for (const names of [["Ce qui vient", "Jour", "Semaine", "Mois", "Liste"], ["What comes", "Day", "Week", "Month", "List"]]) {
+                tabs.model = names.map((n, i) => ({ id: "v" + i, text: n }))
+                tabs.current = "v1"
+                waitForRendering(tabs)
+                verify(!tabs.scrolls, names[0] + ": " + tabs.fit)
+            }
+            tabs.theme = testTheme
+            tabs.width = 600
+        }
+
         function test_longer_names_keep_their_width_and_fill_the_row() {
             tabs.model = [{ id: "a", text: "Display" }, { id: "b", text: "Your folder and sharing, and a long tail" }, { id: "c", text: "AI" }]
             tabs.current = "a"
