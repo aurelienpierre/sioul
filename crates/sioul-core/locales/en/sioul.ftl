@@ -11462,6 +11462,7 @@ hours-source-other = From { $source }
 hours-source-other-on = From { $source }, checked on { $date }
 hours-own-name = Its own hours
 hours-usual-name = Offices' usual hours
+hours-unknown-name = Hours unknown
 hours-title = Opening hours
 hours-none = No opening hours on this card yet.
 hours-phone-title = By phone

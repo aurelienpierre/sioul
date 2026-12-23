@@ -11928,6 +11928,7 @@ hours-source-other = De { $source }
 hours-source-other-on = De { $source }, vérifiés le { $date }
 hours-own-name = Ses propres horaires
 hours-usual-name = Horaires habituels des bureaux
+hours-unknown-name = Horaires inconnus
 hours-title = Horaires d’ouverture
 hours-none = Pas encore d’horaires d’ouverture sur cette fiche.
 hours-phone-title = Au téléphone

@@ -815,6 +815,9 @@ pub enum Whose {
     Card { uid: String, name: String, key: String, number: String, phone: bool },
     /// The usual hours of Tasks ⚙ ("When offices are open").
     Usual,
+    /// Its place is a card that says no hours (places design §2.4): nothing
+    /// held back, never the usual office hours (« Horaires inconnus »).
+    Unknown,
 }
 
 /// The hours a task follows, and whose.
@@ -845,22 +848,43 @@ impl Followed {
 }
 
 /// The hours a task that needs an open office follows, the most specific
-/// first: its own; else the first office it involves whose card has hours
-/// (the phone's for a call, when the card has them); else `usual`. Every
-/// reader asks here: the plan, the day, Now, the task's panel.
+/// first (places design §2.4): its own (older tasks; still followed); else,
+/// but for a call, the card of its place (`Task::place`, a shop or an office
+/// it goes to); else the first office it involves whose card has hours (the
+/// phone's for a call, when the card has them); else, when its place is a
+/// card that says no hours, nothing held back (`Whose::Unknown`: a shop
+/// never takes the usual office hours); else `usual`. Every reader asks
+/// here: the plan, the day, Now, the task's panel.
 pub fn hours_for(task: &crate::tasks::Task, cards: &Cards, usual: &[AdminWindow]) -> Followed {
     let own = window::parse_ranges(&task.office_times);
     if !own.is_empty() {
         return Followed { windows: own, holidays_off: true, whose: Whose::Own };
     }
     let call = task.kind == "call";
+    let place = task.place.contact.trim();
+    if !call
+        && !place.is_empty()
+        && let Some(office) = cards.get(place)
+        && let Some((hours, phone)) = office.hours.followed(false)
+    {
+        let parsed = hours.read();
+        return Followed { windows: parsed.windows, holidays_off: hours.holidays_off(), whose: Whose::Card { uid: office.uid.clone(), name: office.name.clone(), key: office.key.clone(), number: office.phone.clone(), phone } };
+    }
     for office in task.contacts.iter().filter_map(|c| cards.get(&c.uri)) {
         if let Some((hours, phone)) = office.hours.followed(call) {
             let parsed = hours.read();
             return Followed { windows: parsed.windows, holidays_off: hours.holidays_off(), whose: Whose::Card { uid: office.uid.clone(), name: office.name.clone(), key: office.key.clone(), number: office.phone.clone(), phone } };
         }
     }
+    if !place.is_empty() && !call {
+        return Followed { windows: whole_week(), holidays_off: false, whose: Whose::Unknown };
+    }
     Followed { windows: usual.to_vec(), holidays_off: true, whose: Whose::Usual }
+}
+
+/// Every day, all day: what a place whose hours are unknown holds back (nothing).
+fn whole_week() -> Vec<AdminWindow> {
+    ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"].into_iter().map(|day| AdminWindow { day: day.into(), start: "00:00".into(), end: Some("23:59".into()), minutes: 0, kind: None }).collect()
 }
 
 /// The kinds of task that need their office open when it has hours: a call, going out.
@@ -1219,6 +1243,27 @@ mod tests {
             ..crate::contacts::Contact::default()
         };
         Cards::of(&[office("tax", "Mo-Fr 09:00-12:00", "Mo-Th 14:00-16:00"), office("odd", "by appointment", ""), office("hall", "Sa 09:00-12:00", ""), office("line", "", "Mo-Fr 09:00-17:00")])
+    }
+
+    /// Places design §2.4 and §10 row 3: the hours a task follows read its
+    /// place's card second, after hours typed on it (still followed); a call
+    /// follows its contact's phone hours, never its place's; a place whose
+    /// card says no hours holds nothing back and never takes the usual hours.
+    #[test]
+    fn a_task_follows_its_place_s_card() {
+        let at = |kind: &str, place: &str, uids: &[&str], own: &str| Task { place: crate::location::Place { contact: place.into(), ..crate::location::Place::default() }, ..involving(kind, uids, own) };
+        let usual = vec![AdminWindow { day: "monday".into(), start: "09:00".into(), end: Some("17:00".into()), minutes: 0, kind: None }];
+        let whose = |t: &Task| match hours_for(t, &cards(), &usual).whose {
+            Whose::Card { uid, .. } => uid,
+            other => format!("{other:?}"),
+        };
+        assert_eq!(whose(&at("out", "urn:uuid:hall", &["tax"], "")), "hall", "its place first, before the office it involves");
+        assert_eq!(whose(&at("out", "sioul:contact/hall", &[], "")), "hall", "Sioul's own address of the card too");
+        assert_eq!(whose(&at("call", "urn:uuid:hall", &["tax"], "")), "tax", "a call follows its contact's phone hours");
+        assert_eq!(hours_for(&at("out", "urn:uuid:hall", &[], "mo-fr 08:00-09:00"), &cards(), &usual).whose, Whose::Own, "typed hours still followed");
+        let unknown = hours_for(&at("out", "urn:uuid:baker-without-hours", &[], ""), &cards(), &usual);
+        assert_eq!((unknown.whose, unknown.windows.len(), unknown.holidays_off), (Whose::Unknown, 7, false), "nothing held back, never the usual hours");
+        assert_eq!(hours_for(&involving("out", &[], ""), &cards(), &usual).whose, Whose::Usual, "no place, no card: as before");
     }
 
     fn involving(kind: &str, uids: &[&str], own: &str) -> Task {

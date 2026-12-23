@@ -1687,7 +1687,12 @@ pub fn office_view(cx: &Context, task: &Task) -> Option<OfficeView> {
         crate::opening::Whose::Own => ("own", cx.tr.text("hours-own-name", None), String::new(), String::new(), false),
         crate::opening::Whose::Card { name, key, number, phone, .. } => ("card", name.clone(), key.clone(), number.clone(), *phone),
         crate::opening::Whose::Usual => ("usual", cx.tr.text("hours-usual-name", None), String::new(), String::new(), false),
+        crate::opening::Whose::Unknown => ("unknown", cx.tr.text("hours-unknown-name", None), String::new(), String::new(), false),
     };
+    // Hours unknown: nothing to say of now, no lines (« Horaires inconnus »).
+    if followed.whose == crate::opening::Whose::Unknown {
+        return Some(OfficeView { from, name, key, number, phone, now: String::new(), lines: Vec::new(), follows: task.office_hours });
+    }
     let said = crate::opening::now_line(&followed, &cx.offices.holidays, &now, Some(name.as_str()), cx.tr);
     Some(OfficeView { from, name, key, number, phone, now: said, lines: crate::opening::day_lines(&followed.windows, cx.tr), follows: task.office_hours })
 }
