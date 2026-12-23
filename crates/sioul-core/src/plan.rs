@@ -583,11 +583,17 @@ impl Settings {
     /// The longest run of a usual week (any week: Monday 1 January 2024, on
     /// the clock) where `followed` is open inside your hours of `kinds`, in
     /// minutes: what one step done in one go can find there on its best day.
+    /// The usual day's meals, naps and times for you are taken out first, as
+    /// `place_room` takes them out of a real day (review 21, R21-1: an errand
+    /// cut by lunch every day was judged by an hour it never has).
     pub fn week_best(&self, followed: &crate::opening::Followed, kinds: Area) -> i64 {
         (0..7)
             .map(|d| {
                 let date = Date::constant(2024, 1, 1 + d as i8);
-                let hours: Vec<(i64, i64, Area)> = stretches(&self.windows, date, &TimeZone::UTC, self.anything).into_iter().filter(|h| h.2.meets(kinds)).collect();
+                let usual = crate::needs::Days::default();
+                let mut kept: Vec<(i64, i64)> = self.needs.kept_with(date, &TimeZone::UTC, &usual, &|_| 0).into_iter().map(|k| (k.start, k.end)).collect();
+                kept.extend(self.for_you_on(date, &TimeZone::UTC).into_iter().map(|k| (k.start, k.end)));
+                let hours: Vec<(i64, i64, Area)> = less(&stretches(&self.windows, date, &TimeZone::UTC, self.anything).into_iter().filter(|h| h.2.meets(kinds)).collect::<Vec<_>>(), &kept);
                 let open: Vec<(i64, i64)> = crate::window::spans_on(&followed.windows, date, &TimeZone::UTC).iter().map(|(o, c)| (o.timestamp().as_second(), c.timestamp().as_second())).collect();
                 longest_run(&within(&hours, &open)) / 60
             })
@@ -1793,6 +1799,10 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             // With margins and longer than any day's room: a day of its own.
             let alone = margins && minutes > biggest;
             let per_hour = rates[i].per_hour();
+            // Its place's minutes are tested until `minutes_until`; when no day of the window held
+            // it, it starts again from its first day with the weekday's test alone (review 21,
+            // R21-1), never past the window.
+            let mut by_minutes_here = by_minutes[i];
             for _ in 0..3 * 366 {
                 let weekday = day.weekday().to_monday_zero_offset() as usize;
                 // A day full of heavy tasks takes no other; the days around a heavy event, one fewer.
@@ -1809,7 +1819,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 let need = if whole { minutes } else { minutes.min(SHORTEST) };
                 // The cheap tests first; the minutes only on a day they leave open, within the window.
                 let cheap_shut = heavy_full || settings.closed.contains(&day) || (tasks[i].office_hours && (!office_days[i][weekday] || office_closed(i, day)));
-                let at_place = (!cheap_shut && by_minutes[i] && day <= minutes_until).then(|| place_room(i, day, waive_sky, whole && !alone));
+                let at_place = (!cheap_shut && by_minutes_here && day <= minutes_until).then(|| place_room(i, day, waive_sky, whole && !alone));
                 let place_shut = at_place.is_some_and(|m| m < need && !alone) || (alone && at_place == Some(0));
                 if !(cheap_shut || place_shut) {
                     let room = settings.room_on(day);
@@ -1947,6 +1957,10 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                     }
                 }
                 day = add_days(day, 1);
+                if by_minutes_here && day > minutes_until && out.start[i].is_none() {
+                    by_minutes_here = false;
+                    day = earliest;
+                }
             }
             if out.yields_on[i].is_some() {
                 continue;
@@ -3412,7 +3426,7 @@ mod tests {
     /// card lends when other hours of the person's hold it; and no day past `MINUTES_DAYS`
     /// is tested by its minutes.
     #[test]
-    fn a_place_never_open_long_enough_in_her_hours_is_laid_within_the_week() {
+    fn a_place_never_open_long_enough_in_the_person_s_hours_is_laid_within_the_week() {
         let mut windows: Vec<_> = ["monday", "tuesday", "wednesday", "thursday", "friday"].iter().map(|d| window(d, "12:45", "13:30", "admin")).collect();
         windows.push(window("saturday", "14:00", "18:00", "admin"));
         let mut settings = Settings::of_hours(&windows, TaskAreas::usual());
@@ -3428,6 +3442,18 @@ mod tests {
         let lending = Settings { cards: settings.cards.clone(), ..Settings::of_hours(&windows, TaskAreas::usual()) };
         assert!(lending.lent_hours(&bread, lending.own_kinds(&bread)), "a quarter of an hour a day lends nothing no more");
         assert_eq!(longest_run(&[(0, 600, Area::ALL), (600, 1200, Area::ALL), (1800, 2000, Area::ALL)]), 1200, "runs back to back are one");
+        // Review 21, R21-1: lunch (12:10–13:00 with its getting ready) cuts the hours 11:30–13:30
+        // every day: the best run is 40 minutes, not 90, and a 45-minute errand is laid within
+        // the week by its weekdays, never eight weeks out.
+        let weekdays: Vec<_> = ["monday", "tuesday", "wednesday", "thursday", "friday"].iter().map(|d| window(d, "11:30", "13:30", "admin")).collect();
+        let needs = crate::needs::Needs { meals_on: true, ..crate::needs::Needs::default() };
+        let mut lunch = Settings::of_hours(&weekdays, TaskAreas::usual()).with_needs(&needs, BTreeMap::new());
+        lunch.cards = crate::opening::Cards::of(&[shop("bakery", "Tu-Sa 07:00-13:00")]);
+        let cake = errand("cake", 45, "bakery");
+        assert_eq!(lunch.week_best(&lunch.office_for(&cake), Area::ALL), 40, "the meal taken out");
+        let made = plan(std::slice::from_ref(&cake), thursday, &lunch, &BTreeMap::new(), &BTreeSet::new());
+        let start = made.items["cake"].start.expect("laid");
+        assert!(start <= day("2026-10-08"), "within the week: {start}");
     }
 
     /// Review 20, R20-4: a 45-minute step done in one go needs 45 minutes in a row. Monday's
