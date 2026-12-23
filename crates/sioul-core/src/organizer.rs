@@ -779,6 +779,9 @@ pub fn for_guests(text: &str) -> String {
                 out.push(line.clone());
             }
             (Some(_), _) if event => {
+                // A place's pointer is the person's filing, never the guests': the words alone
+                // (`location::plain`); the pointer goes aside (`aside_of`).
+                let line = &if lines::name(line) == "LOCATION" { crate::location::plain(line) } else { line.clone() };
                 if !sioul_own(line)
                     && let Some(kept) = without_sioul_links(line)
                 {
@@ -843,6 +846,12 @@ pub fn aside_of(text: &str) -> Aside {
                 _ if nested > 0 => {}
                 // Another line naming one of Sioul's addresses (a contact by its address): kept as it is.
                 _ if !sioul_own(line) => {
+                    // A place's pointer (`location`): kept as its own line, the words left to the guests.
+                    if lines::name(line) == "LOCATION"
+                        && let Some(pointer) = crate::location::aside_line(line)
+                    {
+                        aside.lines.push((time.clone(), pointer));
+                    }
                     if without_sioul_links(line).is_none() {
                         aside.lines.push((time.clone(), line.clone()));
                     }
@@ -1115,6 +1124,8 @@ fn as_sent(block: &[String]) -> Vec<String> {
             _ if nested > 0 => continue,
             _ if !shared(line) => continue,
             "ATTENDEE" | "ORGANIZER" => out.push(with_params(line, &["SCHEDULE-AGENT", "SCHEDULE-STATUS", "SCHEDULE-FORCE-SEND"], &[])),
+            // A place's words alone: its pointer is the person's filing (`location::plain`).
+            "LOCATION" => out.extend(without_sioul_links(&crate::location::plain(line))),
             _ => out.extend(without_sioul_links(line)),
         }
     }
@@ -2740,6 +2751,23 @@ mod tests {
     /// stand-in of a child's event given a guest sends no `sioul:` address,
     /// in its file nor in a draft, its details kept (the probe
     /// `probe2_child_event_loses_holder_and_kind` turned).
+    /// Places design §2.2: a meeting's place pointer (a card's address) is
+    /// the person's filing: its guests read the words alone, in the file
+    /// and in the drafts; the pointer goes to the person's own store as
+    /// `X-SIOUL-PLACE`, and read back through it.
+    #[test]
+    fn a_meeting_s_place_pointer_never_reaches_its_guests() {
+        let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:place-1\r\nDTSTAMP:20991101T090000Z\r\nDTSTART:20991110T090000Z\r\nDTEND:20991110T100000Z\r\nSUMMARY:Board\r\nLOCATION;ALTREP=\"urn:uuid:c-1\";X-SIOUL-ADR=work:3 rue Haute\r\nORGANIZER:mailto:me@example.org\r\nATTENDEE:mailto:guest@example.net\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        let guests = for_guests(text);
+        assert!(guests.contains("LOCATION:3 rue Haute") && !guests.contains("urn:uuid:c-1") && !guests.contains("X-SIOUL-ADR"), "{guests}");
+        let aside = aside_of(text);
+        assert!(aside.lines.iter().any(|(time, line)| time.is_empty() && line == "X-SIOUL-PLACE;X-SIOUL-ADR=work:urn:uuid:c-1"), "{:?}", aside.lines);
+        let put_back = format!("{}X-SIOUL-PLACE;X-SIOUL-ADR=work:urn:uuid:c-1\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", guests.split("END:VEVENT").next().unwrap());
+        assert_eq!(crate::agenda::place_of(&put_back).contact, "urn:uuid:c-1", "read back from the person's own line");
+        let invitation = request(text).unwrap();
+        assert!(!invitation.contains("urn:uuid:c-1") && invitation.contains("3 rue Haute"), "{invitation}");
+    }
+
     #[test]
     fn a_child_s_holder_and_kind_are_kept_aside() {
         let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:child-1\r\nDTSTAMP:20261001T000000Z\r\nDTSTART:20991110T090000Z\r\nDTEND:20991110T100000Z\r\nSUMMARY:Tom: dentist\r\nX-SIOUL-CONCEPT:tag:aurelienpierre.com,2026:sioul/child-kind/health\r\nX-SIOUL-TAKEN-BY;CN=Sam;PARTSTAT=ACCEPTED;SINCE=20261103T090000Z:mailto:sam@example.org\r\nORGANIZER;CN=Camille:mailto:me@example.org\r\nATTENDEE;SCHEDULE-AGENT=CLIENT:mailto:dr@example.net\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";

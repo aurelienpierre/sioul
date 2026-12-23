@@ -1608,8 +1608,8 @@ pub struct TaskEdit {
     /// person's places ("home", "work": whoever does it; "me/<id>": one of
     /// the person's own, by id), alternatives; or `contact`, a card
     /// (`sioul:contact/<UID>`), with `address`, its address's label. Never
-    /// both. Left out (None), kept as the task has it while `location`'s
-    /// words stay the same; new words without it drop the card's pointer.
+    /// both. Left out (None), kept as the task has it; new words with the
+    /// same pointer drop the card's pointer (they name another place).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub place: Option<crate::location::Place>,
     /// "needs-action", "in-process", "completed" or "cancelled" (STATUS).
@@ -2694,10 +2694,15 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
     if edit.errand.is_none() {
         edit.errand = old.errand.clone();
     }
-    // Its place left out of the edit: as the file has it, but for a card's
-    // pointer when the words changed (they name another place now).
+    // Its place left out of the edit: as the file has it. New words with the
+    // same card's pointer name another place now: the pointer goes, the
+    // person's own places stay (a form that knows nothing of pointers keeps
+    // none that no longer holds).
     if edit.place.is_none() {
-        edit.place = old.place.clone().map(|p| if edit.location == old.location { p } else { crate::location::Place { contact: String::new(), address: String::new(), ..p } }).filter(|p| !p.is_empty());
+        edit.place = old.place.clone();
+    }
+    if edit.location != old.location && edit.place == old.place {
+        edit.place = edit.place.take().map(|p| crate::location::Place { contact: String::new(), address: String::new(), ..p }).filter(|p| !p.is_empty());
     }
     // Its own reminders left out of the edit stay as the file has them.
     if edit.also_remind.is_none() {
@@ -3679,6 +3684,50 @@ mod tests {
     /// when the task is written (`a_task_s_contact_is_written_as_a_card_s_urn`).
     fn letter_now() -> String {
         LETTER.replace("ALTREP=\"sioul:contact/tax-office\"", "ALTREP=\"urn:uuid:tax-office\"")
+    }
+
+    /// Places step 1 (places design §2.2, §10 row 1): a card's address is
+    /// written beside the words (`LOCATION;ALTREP;X-SIOUL-ADR`) and read back;
+    /// a form that leaves the place out keeps it; new words with the same
+    /// pointer drop it, the words written; the person's places are concept
+    /// lines, alternatives, taken off as they came; a task with words alone
+    /// (as 0.1.0 and other programs write it, or one that dropped ALTREP)
+    /// reads as words alone and is written back as it was.
+    #[test]
+    fn a_task_s_place_is_written_by_pointer_and_kept() {
+        use crate::location::Place;
+        let (zone, now) = (paris(), now());
+        let card = Place { contact: "sioul:contact/c-1".into(), address: "work".into(), mine: Vec::new() };
+        let edit = TaskEdit { title: "Bread".into(), location: "Boulangerie, 3 rue Haute".into(), place: Some(card), ..TaskEdit::default() };
+        let text = new_task(&edit, "t-place", &zone, &now).unwrap();
+        assert!(lines::unfold(&text).contains(&"LOCATION;ALTREP=\"urn:uuid:c-1\";X-SIOUL-ADR=work:Boulangerie\\, 3 rue Haute".to_string()), "{text}");
+        let task = task_of_text(&text, &zone).unwrap();
+        assert_eq!((task.location.as_str(), task.place.contact.as_str(), task.place.address.as_str()), ("Boulangerie, 3 rue Haute", "urn:uuid:c-1", "work"));
+        // A form that knows nothing of pointers: the place kept.
+        let unknowing = TaskEdit { place: None, title: "Bread and milk".into(), ..TaskEdit::of(&task) };
+        let kept = apply(&text, &unknowing, &zone, &now).unwrap();
+        assert_eq!(task_of_text(&kept, &zone).unwrap().place, task.place, "{kept}");
+        // New words, the same pointer: they name another place now, the pointer goes.
+        let moved = apply(&text, &TaskEdit { location: "Market".into(), ..TaskEdit::of(&task) }, &zone, &now).unwrap();
+        let read = task_of_text(&moved, &zone).unwrap();
+        assert!(read.place.is_empty() && read.location == "Market" && lines::unfold(&moved).contains(&"LOCATION:Market".to_string()), "{moved}");
+        // The person's places: concept lines, alternatives; the card's pointer goes with them (never both).
+        let mine = Place { mine: vec!["home".into(), "me/ab1".into()], ..Place::default() };
+        let at_home = apply(&text, &TaskEdit { place: Some(mine.clone()), ..TaskEdit::of(&task) }, &zone, &now).unwrap();
+        let read = task_of_text(&at_home, &zone).unwrap();
+        assert_eq!(read.place, mine, "{at_home}");
+        let unfolded = lines::unfold(&at_home).join("\n");
+        assert!(unfolded.contains("sioul/needs/place/home") && unfolded.contains("sioul/needs/place/me/ab1") && !unfolded.contains("ALTREP"), "{at_home}");
+        assert_eq!(read.location, "Boulangerie, 3 rue Haute", "the words stay");
+        let none = apply(&at_home, &TaskEdit { place: Some(Place::default()), ..TaskEdit::of(&read) }, &zone, &now).unwrap();
+        assert!(!lines::unfold(&none).join("\n").contains("needs/place/") && task_of_text(&none, &zone).unwrap().place.is_empty(), "{none}");
+        // Words alone, as 0.1.0 writes them or a program that dropped ALTREP: read so, written back as they were.
+        let plain = task_of_text(LETTER, &zone).unwrap();
+        assert!(plain.place.is_empty());
+        let dropped = text.replace("LOCATION;ALTREP=\"urn:uuid:c-1\";X-SIOUL-ADR=work:", "LOCATION:");
+        let read = task_of_text(&dropped, &zone).unwrap();
+        assert!(read.place.is_empty() && read.location == "Boulangerie, 3 rue Haute");
+        assert_eq!(apply(&dropped, &TaskEdit::of(&read), &zone, &now).unwrap(), dropped, "nothing changed, nothing written");
     }
 
     #[test]

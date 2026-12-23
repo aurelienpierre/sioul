@@ -9849,6 +9849,7 @@ agent-profile-changed = An AI agent changed { $who }, as you asked.
 agent-profile-yours = your details
 agent-task-made = An AI agent added the task “{ $title }”.
 agent-event-made = An AI agent added the event “{ $title }”.
+agent-meeting-place = An AI agent set where the meeting “{ $title }” is: kept in your own file, never in the meeting.
 agent-own-time-changed = An AI agent set your own time around the meeting “{ $title }”: kept in your own file, never in the meeting.
 agent-tied = An AI agent tied “{ $from }” to “{ $to }”.
 agent-external-invoice = An AI agent changed { $what } of “{ $title }”.

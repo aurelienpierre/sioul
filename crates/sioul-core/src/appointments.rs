@@ -59,6 +59,8 @@ pub fn event_of(task: &Task, time: Option<(i64, i64)>, today: Date, zone: &TimeZ
     EventEdit {
         title: task.title.clone(),
         location: task.location.clone(),
+        // A card's address goes along; the person's places by label (a task's) name no one address.
+        place: Some(crate::location::Place { mine: task.place.mine.iter().filter(|t| crate::location::id_of(t).is_some()).take(1).cloned().collect(), ..task.place.clone() }.tidy()).filter(|p| !p.is_empty()),
         notes: task.notes.clone(),
         start,
         end,
@@ -99,6 +101,8 @@ pub fn task_of(event: &EventEdit) -> TaskEdit {
         title: event.title.clone(),
         notes: event.notes.clone(),
         location: event.location.clone(),
+        // Its place's pointer goes along (a card's address, or one of the person's places by id).
+        place: event.place.clone().filter(|p| !p.is_empty()),
         status: Status::NeedsAction,
         start: event.start.get(..10).unwrap_or_default().to_string(),
         estimate: u32::try_from(estimate).unwrap_or(0),

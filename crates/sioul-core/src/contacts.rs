@@ -78,6 +78,10 @@ pub struct Contact {
     /// "person" for a person's, "" when it says neither (a card made in the
     /// form, its name line Sioul's guess).
     pub card: &'static str,
+    /// Where the place is (`GEO`, RFC 6350 §6.5.2): "48.856600;2.352200",
+    /// read from vCard 4.0's `geo:` URI or 3.0's two numbers; "" for none.
+    /// What a map, the way there and the day's light read (places design §2.1).
+    pub geo: String,
     /// When the card was last changed, as its REV says it ("20261003T120000Z",
     /// or "2026-10-03T12:00:00Z"); "" when it says none. Every write of Sioul
     /// renews it; the list sorts by it (`changed_key`). A vCard has no date of creation.
@@ -138,6 +142,10 @@ pub struct ContactEdit {
     /// its card's chooser moves it.
     #[serde(default)]
     pub book: Option<String>,
+    /// Where the place is (`GEO`): "48.8566;2.3522"; "" takes it off; None
+    /// (a form or a tool that does not know it) keeps the card's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub geo: Option<String>,
 }
 
 /// The parts of a name the form gives, as `N` writes them: the title
@@ -397,8 +405,22 @@ fn contact_with(card: &[String], path: &Path, book: &Collection, photos: bool) -
             crate::titles::Card::Person => "person",
             crate::titles::Card::Unknown => "",
         },
+        geo: card.iter().find(|l| lines::name(l) == "GEO").and_then(|l| geo_of_value(lines::value(l))).map(|(lat, lon)| crate::agenda::geo_value(lat, lon)).unwrap_or_default(),
         changed: first("REV"),
     }
+}
+
+/// A `GEO` value read: vCard 4.0's `geo:48.85,2.35` (its `;u=` and other
+/// parameters after it left), or 3.0's `48.85;2.35`, or "48.85;2.35" as Sioul
+/// gives it; None outside the globe.
+pub fn geo_of_value(value: &str) -> Option<(f64, f64)> {
+    let value = value.trim();
+    let bare = value.get(..4).filter(|p| p.eq_ignore_ascii_case("geo:")).map_or(value, |_| &value[4..]);
+    let bare = if bare.len() < value.len() { bare.split(';').next().unwrap_or_default() } else { bare };
+    let (lat, lon) = bare.split_once([',', ';'])?;
+    let lon = lon.split([',', ';']).next().unwrap_or(lon);
+    let (lat, lon) = (lat.trim().parse::<f64>().ok()?, lon.trim().parse::<f64>().ok()?);
+    ((-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon)).then_some((lat, lon))
 }
 
 /// `N`'s five parts as the card holds them, unescaped: family, given,
@@ -685,6 +707,10 @@ pub fn apply(text: &str, edit: &ContactEdit) -> String {
     if let Some(wanted) = &edit.categories {
         changed |= set_categories(&original, &mut out, &mut added, wanted);
     }
+    // Its point (`GEO`), when given: in its version's own form; the same point keeps its line.
+    if let Some(wanted) = &edit.geo {
+        changed |= set_geo(&original, &mut out, &mut added, wanted);
+    }
     if !changed {
         return text.to_string();
     }
@@ -694,6 +720,39 @@ pub fn apply(text: &str, edit: &ContactEdit) -> String {
     let end = kept.iter().rposition(|l| lines::name(l) == "END").unwrap_or(kept.len());
     kept.splice(end..end, added);
     lines::fold(&kept)
+}
+
+/// The card's point made `wanted` ("48.8566;2.3522", "" for none): its
+/// `GEO` line kept when it says the same point, else one line in the card's
+/// version's form (4.0: `GEO:geo:48.856600,2.352200`; 3.0: two numbers).
+/// A value that reads as no point changes nothing. Whether anything changed.
+fn set_geo(original: &[String], out: &mut [Option<String>], added: &mut Vec<String>, wanted: &str) -> bool {
+    let point = geo_of_value(wanted);
+    if !wanted.trim().is_empty() && point.is_none() {
+        return false;
+    }
+    let present: Vec<usize> = original.iter().enumerate().filter(|(_, l)| lines::name(l) == "GEO").map(|(i, _)| i).collect();
+    let current = present.first().and_then(|&i| geo_of_value(lines::value(&original[i])));
+    let same = match (current, point) {
+        (Some(a), Some(b)) => (a.0 - b.0).abs() < 1e-6 && (a.1 - b.1).abs() < 1e-6,
+        (None, None) => present.is_empty(),
+        _ => false,
+    };
+    if same {
+        return false;
+    }
+    for &i in &present {
+        out[i] = None;
+    }
+    if let Some((lat, lon)) = point {
+        let four = original.iter().any(|l| l.trim().eq_ignore_ascii_case("VERSION:4.0"));
+        let line = if four { format!("GEO:geo:{lat:.6},{lon:.6}") } else { format!("GEO:{lat:.6};{lon:.6}") };
+        match present.first() {
+            Some(&i) => out[i] = Some(line),
+            None => added.push(line),
+        }
+    }
+    true
 }
 
 /// The card's categories made these (`category_key` once each): its CATEGORIES
@@ -1659,6 +1718,7 @@ mod tests {
             categories: Some(c.categories.clone()),
             parts: Some(NameParts { prefix: c.prefix.clone(), given: c.given.clone(), family: c.family.clone(), suffix: c.suffix.clone(), additional: None }),
             book: None,
+            geo: None,
         };
         assert_eq!(apply(MIXED, &same), MIXED);
         let compact = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:A\r\nBDAY;VALUE=DATE:19840512\r\nEND:VCARD\r\n";
@@ -1765,6 +1825,34 @@ mod tests {
         assert_eq!(by_address(&contacts, "JANE@example.net").map(|c| c.name.as_str()), Some("Jane Exemple"));
     }
 
+    /// Places design §2.1: a card's point (`GEO`) read from vCard 4.0's
+    /// `geo:` URI and from 3.0's two numbers; written in its version's own
+    /// form; the same point keeps its line byte for byte; "" takes it off; a
+    /// value that is no point changes nothing; left out, the card's kept.
+    #[test]
+    fn a_card_s_point_is_read_and_written_in_its_version_s_form() {
+        let four = "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:g4\r\nFN:Boulangerie\r\nN:Boulangerie;;;;\r\nGEO:geo:45.764,4.8357;u=10\r\nEND:VCARD\r\n";
+        let three = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:g3\r\nFN:Boulangerie\r\nN:Boulangerie;;;;\r\nEND:VCARD\r\n";
+        let card = |text: &str| contact(&lines::unfold(text), Path::new("/tmp/g.vcf"), &book());
+        assert_eq!(card(four).geo, "45.764000;4.835700");
+        assert_eq!(card(three).geo, "");
+        assert_eq!(geo_of_value("48.85;2.35"), Some((48.85, 2.35)));
+        assert_eq!(geo_of_value("geo:91,0"), None, "outside the globe");
+        let given = |c: &Contact, geo: Option<&str>| ContactEdit { geo: geo.map(str::to_string), ..edit_of(c) };
+        // The same point: nothing changes. Left out: the card's kept.
+        assert_eq!(apply(four, &given(&card(four), Some("45.764;4.8357"))), four);
+        assert_eq!(apply(four, &given(&card(four), None)), four);
+        // A new point, in each version's form.
+        let moved = apply(four, &given(&card(four), Some("45.75;4.85")));
+        assert!(lines::unfold(&moved).contains(&"GEO:geo:45.750000,4.850000".to_string()), "{moved}");
+        let added = apply(three, &given(&card(three), Some("45.75;4.85")));
+        assert!(lines::unfold(&added).contains(&"GEO:45.750000;4.850000".to_string()), "{added}");
+        assert_eq!(card(&added).geo, "45.750000;4.850000");
+        // Taken off; a value that is no point changes nothing.
+        assert!(!apply(four, &given(&card(four), Some(""))).contains("GEO"));
+        assert_eq!(apply(four, &given(&card(four), Some("somewhere"))), four);
+    }
+
     /// The form's values for a contact, nothing changed.
     fn edit_of(c: &Contact) -> ContactEdit {
         ContactEdit {
@@ -1780,6 +1868,7 @@ mod tests {
             categories: Some(c.categories.clone()),
             parts: Some(NameParts { prefix: c.prefix.clone(), given: c.given.clone(), family: c.family.clone(), suffix: c.suffix.clone(), additional: None }),
             book: None,
+            geo: None,
         }
     }
 

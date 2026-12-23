@@ -170,6 +170,8 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         // A line naming whose stock it is (`by`), read back as written (review-2 N1).
         supplies: vec![sioul_core::supplies::Use { by: "sam@example.net".into(), ..sioul_core::supplies::Use::of("paper", sioul_core::supplies::Qty::whole(2)) }],
         also_remind: Some(vec![sioul_core::ownremind::Own { when: sioul_core::ownremind::When::DaysBefore { days: 1, at: 19 * 60 }, how: sioul_core::reminders::How::Tell }]),
+        // Its place by pointer (places design §2.2): a card's address, by its label.
+        place: Some(sioul_core::location::Place { contact: "sioul:contact/alex-fields".into(), address: "work".into(), mine: Vec::new() }),
         ..TaskEdit::default()
     };
     let uid = "zz-fields-task";
@@ -227,6 +229,8 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         "supplies": [{ "id": "stamps", "quantity": 1, "by": "kim@example.net" }],
         // Its own reminders, telling (one that rings asks the special permission).
         "also_remind": [{ "when": "before", "minutes": 120, "how": "tell" }],
+        // The person's places instead of a card's address: the home or the work of whoever does it.
+        "place": { "mine": ["home", "work"] },
         "list": other_list_id,
     });
     changed["wait_gaps"] = Value::Object(Map::from_iter([(waited_b.clone(), json!(2880))]));
@@ -389,6 +393,7 @@ fn every_field_of_an_event_is_read_and_written_through_mcp() {
         for_you: false,
         remind_rings: Some(true),
         also_remind: Some(vec![sioul_core::ownremind::Own { when: sioul_core::ownremind::When::DaysBefore { days: 1, at: 19 * 60 }, how: sioul_core::reminders::How::Tell }]),
+        place: Some(sioul_core::location::Place { contact: "sioul:contact/zz-fields-school".into(), address: String::new(), mine: Vec::new() }),
     };
     let text = agenda::new_event(&sample, &zone).unwrap();
     let text = agenda::with_lists(&text, Some(&["Music".to_string()][..]), Some(&["zz-fields".to_string()][..])).unwrap();
@@ -434,6 +439,8 @@ fn every_field_of_an_event_is_read_and_written_through_mcp() {
         "also_remind": [{ "when": "before", "minutes": 90, "how": "tell" }, { "when": "leave", "how": "tell" }],
         "clock": clock,
         "geo": "40.712800;-74.006000",
+        // One of the person's places, by its id (an event happens at one address).
+        "place": { "mine": ["me/zz-fields-hall"] },
         "busy": true,
         "for_you": true,
         "status": "confirmed",
@@ -535,6 +542,9 @@ fn fields_refuse_what_they_cannot_write_and_add_what_they_can() {
         (json!({ "task": uid, "fields": { "waits_for": ["zeugma-pay"] } }), "names no task an agent may see"),
         (json!({ "task": uid, "fields": { "projects": ["taxes"] } }), "closed to agents"),
         (json!({ "task": uid, "fields": { "energy": "huge" } }), "“energy” is light, heavy, rest"),
+        (json!({ "task": uid, "fields": { "place": { "mine": ["home"], "contact": "sioul:contact/alex-fields" } } }), "never both"),
+        (json!({ "task": uid, "fields": { "place": { "mine": ["my flat"] } } }), "“place” is"),
+        (json!({ "task": uid, "fields": { "place": { "contact": "sioul:contact/nobody-here" } } }), "Sioul knows nothing"),
         (json!({ "task": uid, "fields": { "wait_gaps": { "nobody": 60 } } }), "speak of a task waited for"),
         (json!({ "task": uid, "fields": { "wait_at_most": { "nobody": 60 } } }), "speak of a task waited for"),
         (json!({ "task": uid, "fields": { "meaning_on": ["2030-01-01", "fun"] } }), "“meaning_on” says"),
@@ -830,6 +840,8 @@ fn every_field_of_a_contact_is_read_and_written_through_mcp() {
             "note": "By appointment"
         },
         "kind": "org",
+        // Its point (places design §2.1).
+        "geo": "45.764000;4.835700",
     });
     let changed = changed.as_object().unwrap().clone();
     for name in fields::writable("contact") {
@@ -890,6 +902,7 @@ fn contact_fields_refuse_what_they_cannot_write_and_add_what_they_can() {
         (json!({ "other_lines": ["X-NEW:1"] }), "is read only"),
         (json!({ "kind": "person" }), "written “org” alone"),
         (json!({ "birthday": "someday" }), "“birthday” is a day"),
+        (json!({ "geo": "somewhere" }), "“geo” is a point"),
         (json!({ "name": "", "parts": { "prefix": "", "given": "", "family": "", "suffix": "", "additional": "" }, "emails": [] }), "needs a name or an address"),
         (json!({ "book": "local/no-such-book" }), "no longer here"),
         (json!({ "colour": "red" }), "takes no field “colour”"),

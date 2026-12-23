@@ -164,6 +164,10 @@ pub(super) fn event_shown<'a>(s: &Session, loaded: &'a Loaded, consent: &Consent
     {
         (edit.margins, edit.demands, edit.remind, edit.for_you) = (own.margins(), own.demands, own.remind.clone(), own.for_you);
     }
+    // A meeting's place pointer: in the person's own store (`meeting_lines`), never in the meeting.
+    if agenda::with_others(&found.text) {
+        edit.place = Some(agenda::place_of(&sioul_core::meeting_lines::merged(&found.text))).filter(|p| !p.is_empty());
+    }
     // Its time kept before and after from the legs the agent may see (part E3, `anchors::mark`),
     // else its own (D18): a leg kept from agents counts for nothing here (review of 4d7bab4, later 13).
     let reference = loaded.events.iter().find(|e| e.uid == found.uid);
@@ -599,6 +603,20 @@ fn own_time_of_meeting(s: &Session, args: &Args, found: &Found, record: &serde_j
     // As the person's own file holds it, else as an older Sioul wrote it into the meeting.
     let mut own = sioul_core::own_time::current().events.get(&found.uid).cloned().unwrap_or_else(|| sioul_core::own_time::Own { before: file.margins.before, after: file.margins.after, demands: file.demands, remind: file.remind.clone(), for_you: false, ..sioul_core::own_time::Own::default() });
     let first = own.clone();
+    // Its place's pointer (places design §2.2): the person's own store, never the meeting.
+    let mut place_files: Vec<FileChange> = Vec::new();
+    if let Some(value) = given.and_then(|g| g.get("place")).filter(|v| record.get("place") != Some(*v)) {
+        let mut place: Option<sioul_core::location::Place> = if value.is_null() { None } else { Some(serde_json::from_value(value.clone()).map_err(|e| format!("“place”: {e}"))?) };
+        let loaded = Loaded::read(&s.config);
+        let consent = access::of(s, &loaded);
+        super::fields::place_checked(&loaded.world(), &consent, &mut place, true)?;
+        let store = sioul_core::meeting_lines::default_path();
+        let was = crate::files::read_to_string(&store).ok();
+        let merged = sioul_core::meeting_lines::merged(&found.text);
+        if sioul_core::meeting_lines::set_from(&store, &found.uid, &agenda::with_own_place(&merged, &place.unwrap_or_default()))? {
+            place_files.push(FileChange::of(&store, was));
+        }
+    }
     let remind_of = |remind: &str| -> Result<String, String> {
         let remind = remind.trim();
         if remind.is_empty() || remind == "usual" {
@@ -610,7 +628,7 @@ fn own_time_of_meeting(s: &Session, args: &Args, found: &Found, record: &serde_j
         }
     };
     for (key, value) in given.into_iter().flatten() {
-        if record.get(key) == Some(value) {
+        if record.get(key) == Some(value) || key == "place" {
             continue;
         }
         if !super::fields::OWN_TIME.contains(&key.as_str()) {
@@ -658,11 +676,17 @@ fn own_time_of_meeting(s: &Session, args: &Args, found: &Found, record: &serde_j
     let path = sioul_core::own_time::default_path();
     let was = crate::files::read_to_string(&path).ok();
     let own = if own == sioul_core::own_time::Own::default() { None } else { Some(own) };
-    if !sioul_core::own_time::set(&path, &found.uid, own)? {
+    let own_changed = sioul_core::own_time::set(&path, &found.uid, own)?;
+    if !own_changed && place_files.is_empty() {
         return Ok(Answer { text: "Nothing changed: the person's own time around this meeting says so already.".into(), data: json!({ "uri": links::event_uri(&found.uid), "changed": false }) });
     }
+    let words = if own_changed { words } else { "agent-meeting-place" };
     let line = s.say(words, &[("title", one_line(&file.title))]);
-    say_in_window(line.clone(), vec![FileChange::of(&path, was)]);
+    let mut files = place_files;
+    if own_changed {
+        files.push(FileChange::of(&path, was));
+    }
+    say_in_window(line.clone(), files);
     Ok(Answer { text: line, data: json!({ "uri": links::event_uri(&found.uid), "changed": true, "own_time": true, "for_you": for_you, "sent": false }) })
 }
 

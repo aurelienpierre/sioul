@@ -80,12 +80,13 @@ fn edit_of(contact: &Contact) -> ContactEdit {
         categories: Some(contact.categories.clone()),
         parts: Some(NameParts { prefix: contact.prefix.clone(), given: contact.given.clone(), family: contact.family.clone(), suffix: contact.suffix.clone(), additional: Some(contact.additional.clone()) }),
         book: Some(contact.place.clone()),
+        geo: Some(contact.geo.clone()),
     }
 }
 
 /// The lines a card's fields are read from, or that Sioul writes itself:
 /// every other line is given as it is (`other_lines`).
-const READ_LINES: &[&str] = &["BEGIN", "END", "VERSION", "PRODID", "REV", "UID", "FN", "N", "EMAIL", "TEL", "ORG", "TITLE", "ADR", "BDAY", "NOTE", "URL", "CATEGORIES", "PHOTO", "KIND", "X-ABSHOWAS", opening::OPEN, opening::PHONE, opening::NOTE, opening::OTHER];
+const READ_LINES: &[&str] = &["BEGIN", "END", "VERSION", "PRODID", "REV", "UID", "FN", "N", "EMAIL", "TEL", "ORG", "TITLE", "ADR", "BDAY", "NOTE", "URL", "CATEGORIES", "PHOTO", "KIND", "X-ABSHOWAS", "GEO", opening::OPEN, opening::PHONE, opening::NOTE, opening::OTHER];
 
 /// The card's other lines as written (another program's, vCard 4.0's
 /// GENDER or RELATED…), its picture's left out: kept byte for byte by every write.
@@ -230,6 +231,15 @@ fn asked(s: &Session, record: &Map<String, Value>, base: &ContactEdit, given: &M
         next.birthday = one_line(next.birthday.trim()).trim().to_string();
         if !birthday_reads(&next.birthday) {
             return Err(format!("“birthday” is a day, as 1984-05-12, or --05-12 without the year, or \"\"; not “{}”.", one_line(&next.birthday)));
+        }
+        // Its point: two numbers that read as one on the globe, or "" to take it off (places design §2.1).
+        if let Some(geo) = next.geo.as_mut() {
+            *geo = one_line(geo.trim()).trim().to_string();
+            match contacts::geo_of_value(geo) {
+                Some((lat, lon)) => *geo = sioul_core::agenda::geo_value(lat, lon),
+                None if geo.is_empty() => {}
+                None => return Err(format!("“geo” is a point, latitude then longitude, as \"48.8566;2.3522\" (or geo:48.8566,2.3522), or \"\" for none; not “{}”.", one_line(geo))),
+            }
         }
         next.notes = super::tools::text_lines(&next.notes).trim_end().to_string();
         (next.emails, next.phones, next.addresses) = (tidied(&next.emails, false), tidied(&next.phones, false), tidied(&next.addresses, true));

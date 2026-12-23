@@ -45,7 +45,7 @@ fn shape_schema(field: &Field) -> Value {
         "Option<u32>" | "Option<i64>" => json!({ "type": ["integer", "null"] }),
         "Vec<String>" | "Option<Vec<String>>" => json!({ "type": "array", "items": { "type": "string" } }),
         other if other.starts_with("Vec<") => json!({ "type": "array" }),
-        other if other.starts_with("BTreeMap<") || other.ends_with("Margins") || other.ends_with("Demands") || other.ends_with("CardHours") || other.ends_with("NameParts>") || other.ends_with("Holder>") => json!({ "type": "object" }),
+        other if other.starts_with("BTreeMap<") || other.ends_with("Margins") || other.ends_with("Demands") || other.ends_with("CardHours") || other.ends_with("NameParts>") || other.ends_with("Holder>") || other.ends_with("Place>") => json!({ "type": "object" }),
         _ => json!({}),
     };
     let words: String = table::described(field).chars().take(240).collect();
@@ -603,6 +603,7 @@ fn check_task(s: &Session, loaded: &Loaded, consent: &Consent, was: &TaskEdit, n
                 }
             }
             "location" => next.location = one_line(&next.location),
+            "place" => place_checked(&world, consent, &mut next.place, false)?,
             "notes" => next.notes = super::tools::text_lines(&next.notes).trim_end().to_string(),
             "categories" => next.categories = next.categories.iter().map(|c| one_line(c)).filter(|c| !c.trim().is_empty()).collect(),
             "kind" if !next.kind.trim().is_empty() => {
@@ -676,6 +677,31 @@ fn check_task(s: &Session, loaded: &Loaded, consent: &Consent, was: &TaskEdit, n
             _ => {}
         }
     }
+    Ok(())
+}
+
+/// A place given in `fields` (places design §8), checked before anything is
+/// written: the person's places each "home", "work" (a task's, whoever does
+/// it) or "me/<id>" (one of the person's, by its id: `profile` gives them;
+/// an event's place is by id, one); or a card the agent may see, as
+/// `sioul:contact/<UID>` or `urn:uuid:<UID>`, with its address's label;
+/// never both. Tidied as it is written (`location::Place::tidy`).
+pub(super) fn place_checked(world: &World, consent: &Consent, place: &mut Option<sioul_core::location::Place>, event: bool) -> Result<(), String> {
+    let Some(given) = place.as_ref() else { return Ok(()) };
+    let shape = "“place” is {\"mine\": [\"home\", \"work\" or \"me/<id>\"]} for the person's own places, or {\"contact\": \"sioul:contact/<UID>\", \"address\": \"<its label>\"} for a card's address; never both";
+    if !given.mine.is_empty() && !given.contact.trim().is_empty() {
+        return Err(format!("{shape}."));
+    }
+    if let Some(wrong) = given.mine.iter().find(|t| !sioul_core::location::is_mine(t.trim())) {
+        return Err(format!("{shape}; not “{}”.", one_line(wrong)));
+    }
+    if event && (given.mine.len() > 1 || given.mine.iter().any(|t| sioul_core::location::id_of(t.trim()).is_none())) {
+        return Err("An event's own place is one of the person's places by its id, {\"mine\": [\"me/<id>\"]} (profile gives the ids): an event happens at one address.".into());
+    }
+    if !given.contact.trim().is_empty() {
+        super::write::known(world, consent, &super::items::contact_address(&given.contact))?;
+    }
+    *place = Some(given.tidy()).filter(|p| !p.is_empty());
     Ok(())
 }
 
@@ -961,6 +987,10 @@ pub(super) fn event_fields(s: &Session, consent: &Consent, record: Option<&Map<S
         let base = serde_json::to_value(&*edit).map_err(|e| e.to_string())?;
         let mut next: EventEdit = read("fields", &table::merged(&base, &Value::Object(patch.clone())))?;
         check_event(s, &mut next, &patch)?;
+        if patch.contains_key("place") {
+            let loaded = Loaded::read(&s.config);
+            place_checked(&loaded.world(), consent, &mut next.place, true)?;
+        }
         *edit = next;
     }
     Ok((arguments, asked))

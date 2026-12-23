@@ -1943,6 +1943,15 @@ pub struct EventEdit {
     /// Where it is (LOCATION).
     #[serde(default)]
     pub location: String,
+    /// Where it is, by pointer (places design §2.2): `contact`, a card
+    /// (`sioul:contact/<UID>`) with `address`, its address's label; or
+    /// `mine`, one of the person's places by id ("me/<id>", `LOCATION`'s
+    /// `ALTREP`). A meeting with others keeps it in the person's own store
+    /// (`meeting_lines`, `X-SIOUL-PLACE`), never in the meeting. Left out
+    /// (None), kept as the event has it; new words with the same pointer
+    /// drop it (they name another place).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<crate::location::Place>,
     /// More words, its checklist with them (DESCRIPTION).
     #[serde(default)]
     pub notes: String,
@@ -2232,6 +2241,8 @@ pub fn edit_of_text(text: &str, zone: &TimeZone) -> Option<EventEdit> {
     Some(EventEdit {
         title: lines::unescape(&text_of(master, &ICalendarProperty::Summary)),
         location: lines::unescape(&text_of(master, &ICalendarProperty::Location)),
+        // None: none to keep, so that an event without one reads back as written.
+        place: Some(place_of(text)).filter(|p| !p.is_empty()),
         notes: lines::unescape(&text_of(master, &ICalendarProperty::Description)),
         start: if all_day { start.date().to_string() } else { start.strftime("%Y-%m-%dT%H:%M").to_string() },
         // A whole-day event ends the morning after its last day.
@@ -2264,6 +2275,36 @@ pub fn geo_of(text: &str) -> Option<(f64, f64)> {
     let (lat, lon) = lines::value(line).trim().split_once([';', ','])?;
     let (lat, lon) = (lat.trim().parse::<f64>().ok()?, lon.trim().parse::<f64>().ok()?);
     ((-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon)).then_some((lat, lon))
+}
+
+/// An event's place by pointer (`location::of_event_lines`): its main
+/// event's `LOCATION` pointer, else a meeting's own line put back.
+pub fn place_of(text: &str) -> crate::location::Place {
+    let source = lines::unfold(text);
+    master_range(&source).map(|range| crate::location::of_event_lines(&source[range])).unwrap_or_default()
+}
+
+/// A meeting's text (its own lines put back, `meeting_lines::merged`) with
+/// its place's pointer as its own line (`X-SIOUL-PLACE`, `location::place_line`)
+/// in its main event, the one there before replaced; none for words alone.
+/// What `meeting_lines::set_from` then keeps in the person's own store: the
+/// meeting itself is never written (places design §2.2).
+pub fn with_own_place(text: &str, place: &crate::location::Place) -> String {
+    let source = lines::unfold(text);
+    let Some(range) = master_range(&source) else { return text.to_string() };
+    let mut out: Vec<String> = Vec::with_capacity(source.len() + 1);
+    for (i, line) in source.iter().enumerate() {
+        if range.contains(&i) && lines::name(line) == crate::location::PLACE_LINE {
+            continue;
+        }
+        if i + 1 == range.end
+            && let Some(own) = crate::location::place_line(place)
+        {
+            out.push(own);
+        }
+        out.push(line.clone());
+    }
+    lines::fold(&out)
 }
 
 /// A point as `GEO` writes it: "48.856600;2.352200", six decimals (about 10 cm).
@@ -2804,8 +2845,10 @@ fn content_lines(edit: &EventEdit, changed: Changed, old_rule: Option<&str>, sta
     if changed.title {
         out.push(format!("SUMMARY:{}", lines::escape(edit.title.trim())));
     }
-    if changed.location && !edit.location.trim().is_empty() {
-        out.push(format!("LOCATION:{}", lines::escape(edit.location.trim())));
+    if changed.location
+        && let Some(line) = crate::location::location_line(&edit.location, &edit.place.clone().unwrap_or_default(), true)
+    {
+        out.push(line);
     }
     if changed.notes && !edit.notes.trim().is_empty() {
         out.push(format!("DESCRIPTION:{}", lines::escape(edit.notes.trim())));
@@ -2905,7 +2948,16 @@ pub fn apply(text: &str, edit: &EventEdit, zone: &TimeZone) -> Result<String, St
     // Your own reminders unsaid (an older window, an agent that does not name them): as the file says them.
     let remind_rings = edit.remind_rings.or_else(|| before.as_ref().and_then(|b| b.remind_rings));
     let also_remind = edit.also_remind.clone().or_else(|| before.as_ref().and_then(|b| b.also_remind.clone()));
-    let edit = &settled_repeat(&EventEdit { every: if edit.repeat.is_empty() { 1 } else { edit.every.max(1) }, busy, remind_rings, also_remind, ..edit.clone() });
+    // Its place unsaid: as the file has it. New words with the same pointer name another
+    // place now: the pointer goes (a form that knows nothing of pointers keeps none that no longer holds).
+    let was = before.as_ref().and_then(|b| b.place.clone());
+    let place = match &edit.place {
+        Some(place) => Some(place.tidy()).filter(|p| !p.is_empty()),
+        None => was.clone(),
+    };
+    let moved = before.as_ref().is_some_and(|b| !same_field(&b.location, &edit.location));
+    let place = if moved && place == was { None } else { place };
+    let edit = &settled_repeat(&EventEdit { every: if edit.repeat.is_empty() { 1 } else { edit.every.max(1) }, busy, remind_rings, also_remind, place, ..edit.clone() });
     // Nothing changed: nothing is written, not even the stamps.
     if before.as_ref() == Some(edit) {
         return Ok(text.to_string());
@@ -2923,7 +2975,7 @@ pub fn apply(text: &str, edit: &EventEdit, zone: &TimeZone) -> Result<String, St
     };
     let changed = match &before {
         Some(b) => {
-            let location = !same_field(&b.location, &edit.location);
+            let location = !same_field(&b.location, &edit.location) || b.place != edit.place;
             // Its place changed without a point: the one it had no longer holds, and goes.
             let geo = b.geo.trim() != edit.geo.trim() || (location && !b.geo.trim().is_empty() && edit.geo.trim() == b.geo.trim());
             // A title, a place or notes as the form gives them back (a no-break space as a
@@ -2956,7 +3008,7 @@ pub fn apply(text: &str, edit: &EventEdit, zone: &TimeZone) -> Result<String, St
             || ((times_changed || rule_changed) && TIMES.contains(&name))
             || (rule_changed && name == "RRULE")
             || (changed.title && name == "SUMMARY")
-            || (changed.location && name == "LOCATION")
+            || (changed.location && (name == "LOCATION" || name == crate::location::PLACE_LINE))
             || (changed.notes && name == "DESCRIPTION")
             || (changed.margins && (name == crate::demands::BEFORE || name == crate::demands::AFTER))
             || (changed.demands && (name == crate::demands::COST || name == crate::demands::GAIN))
@@ -5160,6 +5212,45 @@ mod tests {
 
     fn paris() -> TimeZone {
         TimeZone::get("Europe/Paris").unwrap()
+    }
+
+    /// Places step 1 (places design §2.2): an event's place by pointer,
+    /// a card's address or one of the person's places by id, written on
+    /// `LOCATION` beside the words and read back; a form that leaves it out
+    /// keeps it; new words with the same pointer drop it; a meeting's own
+    /// line (`X-SIOUL-PLACE`, put back from the person's store) reads as its
+    /// place, and `with_own_place` sets or takes it off, the meeting's own
+    /// lines left as they were.
+    #[test]
+    fn an_event_s_place_is_written_by_pointer_and_kept() {
+        use crate::location::Place;
+        let zone = paris();
+        let mine = Place { mine: vec!["me/p1".into()], ..Place::default() };
+        let edit = EventEdit { title: "Dinner".into(), location: "12 rue des Lilas".into(), place: Some(mine.clone()), start: "2099-03-01T19:00".into(), end: "2099-03-01T21:00".into(), ..EventEdit::default() };
+        let text = new_event(&edit, &zone).unwrap();
+        assert!(lines::unfold(&text).contains(&"LOCATION;ALTREP=\"sioul:person/me/place/p1\":12 rue des Lilas".to_string()), "{text}");
+        let read = edit_of_text(&text, &zone).unwrap();
+        assert_eq!(read.place, Some(mine.clone()));
+        // Left out by a form: kept; the title alone changed.
+        let kept = apply(&text, &EventEdit { place: None, title: "Dinner, early".into(), ..read.clone() }, &zone).unwrap();
+        assert_eq!(edit_of_text(&kept, &zone).unwrap().place, Some(mine.clone()), "{kept}");
+        // New words, the same pointer: it goes.
+        let moved = apply(&text, &EventEdit { location: "Café du Port".into(), ..read.clone() }, &zone).unwrap();
+        assert_eq!(edit_of_text(&moved, &zone).unwrap().place, None, "{moved}");
+        assert!(lines::unfold(&moved).contains(&"LOCATION:Café du Port".to_string()), "{moved}");
+        // A card's address, by its label.
+        let card = Place { contact: "sioul:contact/c-1".into(), address: "home".into(), mine: Vec::new() };
+        let at_card = apply(&text, &EventEdit { place: Some(card), ..read.clone() }, &zone).unwrap();
+        assert_eq!(place_of(&at_card), Place { contact: "urn:uuid:c-1".into(), address: "home".into(), mine: Vec::new() });
+        // A meeting's own line, put back from the person's store, and set or taken off there.
+        let meeting = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:m-place\r\nDTSTAMP:20991101T090000Z\r\nDTSTART:20991110T090000Z\r\nDTEND:20991110T100000Z\r\nSUMMARY:Board\r\nLOCATION:3 rue Haute\r\nX-SIOUL-TAKEN-BY;CN=Sam:mailto:sam@example.org\r\nORGANIZER:mailto:me@example.org\r\nATTENDEE:mailto:guest@example.net\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        assert!(place_of(meeting).is_empty());
+        let set = with_own_place(meeting, &Place { contact: "urn:uuid:c-9".into(), address: "work".into(), mine: Vec::new() });
+        assert_eq!(place_of(&set).contact, "urn:uuid:c-9", "{set}");
+        assert!(set.contains("X-SIOUL-TAKEN-BY;CN=Sam") && set.contains("LOCATION:3 rue Haute"), "the rest as it was: {set}");
+        let again = with_own_place(&set, &Place { contact: "urn:uuid:c-2".into(), ..Place::default() });
+        assert_eq!(lines::unfold(&again).iter().filter(|l| lines::name(l) == crate::location::PLACE_LINE).count(), 1, "replaced, never twice: {again}");
+        assert!(place_of(&with_own_place(&set, &Place::default())).is_empty(), "taken off");
     }
 
     /// A whole day lasts one day in a zone without a name whose offset never

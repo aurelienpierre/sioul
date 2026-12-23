@@ -9913,6 +9913,7 @@ agent-profile-changed = Un agent d’IA a changé { $who }, comme vous l’avez 
 agent-profile-yours = vos coordonnées
 agent-task-made = Un agent d’IA a ajouté la tâche « { $title } ».
 agent-event-made = Un agent d’IA a ajouté l’événement « { $title } ».
+agent-meeting-place = Un agent d’IA a noté le lieu de la réunion « { $title } » : gardé dans votre propre fichier, jamais dans la réunion.
 agent-own-time-changed = Un agent d’IA a réglé votre temps autour de la réunion « { $title } » : gardé dans votre propre fichier, jamais dans la réunion.
 agent-tied = Un agent d’IA a lié « { $from } » à « { $to } ».
 agent-external-invoice = Un agent d’IA a changé { $what } de « { $title } ».
