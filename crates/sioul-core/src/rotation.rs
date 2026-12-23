@@ -28,8 +28,9 @@
 //!   its hours, a first sentence in its notes saying what changed; its UID
 //!   and what the pattern had laid stay, so the change shows (`changed`).
 //!
-//! Plain functions over what their callers read: nothing here opens a file
-//! but `save_in`, which writes the settings under their lock.
+//! Plain functions over what their callers read, but `turns_in` and
+//! `writes`, which read the rotation's calendar, and `save_in`, which writes
+//! the settings under their lock: called off the window's thread.
 
 use crate::holders::{self, Answer, NAMESPACE, uuid_v5};
 use crate::lines;
@@ -456,6 +457,67 @@ pub fn rewrite(text: &str, holder: &Holder, hours: Option<(i64, i64)>, title: &s
     Some(lines::fold(&out))
 }
 
+/// Whether an event's title reads as one of `rotation`'s turns where its
+/// mark was dropped: « <about>: … » in any language Sioul speaks (`about`
+/// then the turn title's own colon).
+pub fn titled_for<'a>(rotation: &'a Rotation) -> impl Fn(&str) -> bool + 'a {
+    move |title: &str| {
+        let about = rotation.about.trim();
+        !about.is_empty() && title.trim_start().strip_prefix(about).is_some_and(|rest| rest.trim_start_matches(['\u{202f}', ' ']).starts_with(':'))
+    }
+}
+
+/// The turns `rotation`'s calendar holds now, each with its file, in the
+/// calendar's order (the files' names'). Reads its files.
+pub fn turns_in(rotation: &Rotation, calendar: &crate::vdir::Collection, zone: &TimeZone) -> Vec<(std::path::PathBuf, ReadTurn)> {
+    let titled = titled_for(rotation);
+    calendar.items().into_iter().filter_map(|path| crate::files::read_to_string(&path).ok().and_then(|text| read_turn(&text, zone, &titled)).map(|t| (path, t))).collect()
+}
+
+/// What laying `rotation` writes in `calendar` now (design §3.3): its
+/// pattern's event when the calendar does not hold it yet, and the turns
+/// `to_lay` gives, each as (file, text), files named after their UIDs.
+/// Titles and words from `tr`. Reads the calendar.
+pub fn writes(rotation: &Rotation, calendar: &crate::vdir::Collection, now: i64, zone: &TimeZone, tr: &crate::i18n::Translator) -> Vec<(std::path::PathBuf, String)> {
+    let existing: Vec<ReadTurn> = turns_in(rotation, calendar, zone).into_iter().map(|(_, t)| t).collect();
+    let name_of = |i: usize| rotation.holders.get(i).map(|h| h.name.clone()).unwrap_or_default();
+    let say = |id: &str, pairs: &[(&str, String)]| {
+        let mut args = crate::i18n::args();
+        for (k, v) in pairs {
+            args.set(*k, v.clone());
+        }
+        tr.text(id, Some(&args))
+    };
+    let mut out = Vec::new();
+    let pattern_uid = pattern_uid(&rotation.id, &rotation.pattern.start);
+    let pattern_path = calendar.dir.join(format!("{pattern_uid}.ics"));
+    let held = calendar.items().iter().any(|p| *p == pattern_path) || calendar.items().iter().any(|p| crate::files::read_to_string(p).is_ok_and(|t| t.contains(&format!("UID:{pattern_uid}"))));
+    if !held && let Some(first) = rotation.pattern.first() {
+        let day = format!("{} {}", tr.day_month(first), first.year());
+        let turns: Vec<String> = rotation
+            .pattern
+            .turns
+            .iter()
+            .map(|t| say("rotation-turn-in-words", &[("week", t.from.week.to_string()), ("name", name_of(t.holder)), ("from", format!("{} {}", weekday(t.from.day, tr), t.from.time)), ("to", format!("{} {}", weekday(t.to.day, tr), t.to.time))]))
+            .collect();
+        let words = say("rotation-pattern-words", &[("weeks", rotation.pattern.weeks.to_string()), ("day", day.clone()), ("turns", turns.join(" ")), ("rest", name_of(rotation.pattern.rest))]);
+        if let Some(text) = pattern_text(rotation, &say("rotation-pattern-title", &[("about", rotation.about.clone()), ("day", day)]), &words, now) {
+            out.push((pattern_path, text));
+        }
+    }
+    for turn in to_lay(rotation, &existing, now, zone) {
+        let title = say("rotation-turn-title", &[("about", rotation.about.clone()), ("name", name_of(turn.holder))]);
+        out.push((calendar.dir.join(format!("{}.ics", turn.uid)), turn_text(rotation, &turn, &title, "", zone, now)));
+    }
+    out
+}
+
+/// A weekday's short name, Monday 0.
+fn weekday(day: u8, tr: &crate::i18n::Translator) -> String {
+    // 2026-11-30 is a Monday.
+    jiff::civil::date(2026, 11, 30).checked_add(jiff::Span::new().days(i64::from(day.min(6)))).map(|d| tr.weekday_short(d)).unwrap_or_default()
+}
+
 /// The rotations as the settings' file says them (`[[rotation]]`), read
 /// leniently: an entry that does not read is passed over.
 pub fn lenient<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Vec<Rotation>, D::Error> {
@@ -581,6 +643,30 @@ mod tests {
         assert!(read_turn(plain, &paris(), &|t: &str| t.starts_with("Children:")).is_some_and(|t| !t.marked));
         let turns = vec![read, after];
         assert_eq!(holder_at(&turns, turn.start + 60).map(|t| t.holder.as_str()), Some("a@example.org"), "the later of two that overlap");
+    }
+
+    /// Laying into a calendar: the pattern's event once, the turns once;
+    /// laid again, nothing more; a turn's title read back where its mark was
+    /// dropped.
+    #[test]
+    fn laying_writes_the_pattern_once_and_each_turn_once() {
+        let dir = std::env::temp_dir().join(format!("sioul-rotation-lay-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let calendar = crate::vdir::Collection { kind: crate::vdir::Kind::Calendars, account: "local".into(), id: "turns".into(), dir: dir.clone(), name: "Turns".into(), color: None, read_only: false, components: vec!["VEVENT".into()] };
+        let tr = crate::i18n::Translator::new("en");
+        let r = rotation();
+        let now = at(2026, 12, 23, 12, 0);
+        let first = writes(&r, &calendar, now, &paris(), &tr);
+        assert!(first.iter().any(|(_, t)| t.contains(PATTERN_CONCEPT)), "the pattern's event");
+        assert!(first.iter().filter(|(_, t)| t.contains(TURN_CONCEPT)).count() > 40, "a year of turns: {}", first.len());
+        assert!(first.iter().any(|(_, t)| t.contains("SUMMARY:Children: with Parent B")));
+        for (path, text) in &first {
+            std::fs::write(path, text).unwrap();
+        }
+        assert!(writes(&r, &calendar, now, &paris(), &tr).is_empty(), "laid again: nothing more");
+        assert!(titled_for(&r)("Children: with Parent A") && titled_for(&r)("Children\u{202f}: avec Parent A") && !titled_for(&r)("Childrens day"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// The pattern's event: a whole day on its first Monday, the pattern
