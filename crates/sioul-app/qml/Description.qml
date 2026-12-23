@@ -173,6 +173,8 @@ ColumnLayout {
     SioulMenu {
         id: boxActions
 
+        objectName: "descriptionBoxMenu"
+
         MenuItem {
             text: notes.sioul.text("checklist-done")
             onTriggered: notes.check(notes.menuLine, "done")

@@ -89,6 +89,12 @@ Item {
             notes.tickable = false
             stand.written = []
             checked.clear()
+            // A box's menu a test left open (its choice made by `check`, not by a tap) is closed,
+            // so that the next test's taps reach the words beneath it.
+            const menu = findChild(notes, "descriptionBoxMenu")
+            verify(menu !== null, "the box's menu")
+            menu.close()
+            tryVerify(() => !menu.visible, 2000, "the box's menu closed")
         }
 
         // TODO 16af, the owner's word: a tap on an item's words, away from its tiny box (on any of
