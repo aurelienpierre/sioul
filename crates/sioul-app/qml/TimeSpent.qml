@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// « Temps passé » (tasks-availability §4.5, §6.5): opened from the minutes
+// « Fait » says on the status line (« environ 20 min »). « − 5 », the minutes,
+// « + 5 »; the line « Ce qui a été fait » (16z's line, the same field);
+// « Garder ». A pop-up on a computer, a sheet on a phone (LinePopup.qml).
+// Nothing is written until « Garder »: then `correctDone`, off the window's
+// thread, writes one stretch noted by hand, or the timer's corrected.
+//
+// Keys, none a letter (BÉPO): Enter keeps, Escape leaves, Tab goes from one
+// control to the next.
+
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+
+LinePopup {
+    id: spent
+
+    required property var sioul
+    // The task, and the minutes « Fait » said of it.
+    property string uid: ""
+    property int minutes: 0
+    // The minutes as they stand in the pop-up.
+    property int shown: 0
+
+    objectName: "timeSpent"
+    wanted: 320
+
+    // Opened for `uid` with the minutes said; the line empty.
+    function ask(uid, minutes) {
+        spent.uid = uid
+        spent.minutes = minutes
+        spent.shown = Math.max(5, minutes)
+        didField.text = ""
+        spent.open()
+        didField.forceActiveFocus()
+    }
+
+    function keep() {
+        if (spent.uid === "")
+            return
+        spent.sioul.correctDone(spent.uid, spent.shown, didField.text.trim())
+        spent.close()
+    }
+
+    Label {
+        text: spent.sioul.text("done-time-title")
+        textFormat: Text.PlainText
+        font.bold: true
+    }
+    RowLayout {
+        spacing: 8
+
+        Button {
+            objectName: "timeSpentLess"
+            text: "− 5"
+            Accessible.name: "− 5"
+            enabled: spent.shown > 5
+            onClicked: spent.shown = Math.max(5, spent.shown - 5)
+        }
+        Label {
+            objectName: "timeSpentMinutes"
+            Layout.minimumWidth: 64
+            horizontalAlignment: Text.AlignHCenter
+            text: spent.sioul.textWith("done-minutes-measured", "minutes", String(spent.shown))
+            textFormat: Text.PlainText
+        }
+        Button {
+            objectName: "timeSpentMore"
+            text: "+ 5"
+            Accessible.name: "+ 5"
+            enabled: spent.shown < 1440
+            onClicked: spent.shown = Math.min(1440, spent.shown + 5)
+        }
+    }
+    TextField {
+        id: didField
+
+        objectName: "timeSpentDid"
+        Layout.fillWidth: true
+        placeholderText: spent.sioul.text("thing-time-did")
+        onAccepted: spent.keep()
+        Keys.onEscapePressed: spent.close()
+    }
+    Button {
+        objectName: "timeSpentKeep"
+        Layout.alignment: Qt.AlignRight
+        text: spent.sioul.text("focus-keep")
+        highlighted: true
+        onClicked: spent.keep()
+    }
+}

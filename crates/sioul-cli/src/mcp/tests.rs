@@ -7348,6 +7348,36 @@ fn the_day_s_tasks_are_read_with_their_facts_through_mcp() {
     assert_eq!(call(&mut server, "delete_task", json!({ "task": uid }))["isError"], false);
 }
 
+/// Tasks-availability T6 (§7.4): `complete_task` takes `minutes` and `did`. Without them no
+/// minute is written for a task done once; with them one stretch noted by hand ends at the tick,
+/// done, with its line; a second call replaces it; `did` alone, with nothing measured, is refused
+/// before anything is written.
+#[test]
+fn complete_task_takes_minutes_and_what_was_done() {
+    let _home = home_lock();
+    let mut server = server();
+    let made = call(&mut server, "add_task", json!({ "title": "Zz minutes said", "estimate": 20 }));
+    let uid = made["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let typed = || sioul_core::timelog::sessions().into_iter().filter(|x| x.task == uid).collect::<Vec<_>>();
+    let refused = call(&mut server, "complete_task", json!({ "task": uid, "did": "the bread" }));
+    assert_eq!(refused["isError"], true, "{refused}");
+    assert!(typed().is_empty());
+    let bad = call(&mut server, "complete_task", json!({ "task": uid, "minutes": 0 }));
+    assert_eq!(bad["isError"], true, "{bad}");
+    let done = call(&mut server, "complete_task", json!({ "task": uid, "minutes": 25, "did": "the bread and the milk" }));
+    assert_eq!(done["isError"], false, "{done}");
+    let one = typed();
+    assert_eq!(one.len(), 1, "{one:?}");
+    assert_eq!((one[0].minutes, one[0].kind, one[0].done, one[0].did.as_str()), (25, Some(sioul_core::timelog::Kind::Typed), true, "the bread and the milk"));
+    let again = call(&mut server, "complete_task", json!({ "task": uid, "minutes": 30 }));
+    assert_eq!(again["isError"], false, "{again}");
+    let two = typed();
+    assert_eq!((two.len(), two[0].minutes, two[0].did.as_str()), (1, 30, "the bread and the milk"), "replaced, its line kept");
+    let keys: Vec<String> = two.iter().map(sioul_core::timelog::Session::key).collect();
+    sioul_core::timelog::remove_in(&sioul_core::timelog::folder(), &keys).unwrap();
+    assert_eq!(call(&mut server, "delete_task", json!({ "task": uid }))["isError"], false);
+}
+
 /// The rows of the task `uid` in Today, as `list_tasks today` gives them: (kind, start, end).
 fn today_rows(server: &mut Server, uid: &str) -> Vec<(String, String, String)> {
     let day = call(server, "list_tasks", json!({ "view": "today" }));

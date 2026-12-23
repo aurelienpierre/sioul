@@ -765,10 +765,40 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let said = s.tr.text("task-done-said", None);
     let now = sioul_core::zone::now();
     let done_at = done_on(args, &now)?;
+    // « Temps passé » (tasks-availability §4.5, T6), checked before anything is written.
+    let minutes = if args.has("minutes") { Some(u32::try_from(args.number("minutes", 0, 1, 1440)?).unwrap_or(1)) } else { None };
+    let did = one_line(&args.text("did")?.unwrap_or_default()).chars().take(500).collect::<String>();
+    let at = done_at.clone().unwrap_or_else(|| now.clone());
+    let day_from = at.date().to_zoned(at.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());
+    let measured = sioul_core::timelog::measured_between(&sioul_core::timelog::sessions(), &task.uid, day_from, at.timestamp().as_second()).is_some();
+    if minutes.is_none() && !did.trim().is_empty() && !measured {
+        return Err("“did” goes with “minutes” when the timer measured nothing that day: say the minutes too. Nothing was written.".into());
+    }
+    // The minutes said: the day's measured stretches corrected, else one typed stretch ending at the
+    // tick (a second call replaces it); a routine's turn takes them too (`turns::correct_in`). Never
+    // a new kind of minutes. A task done already: at the tick it has.
+    let say_minutes = |ticked: i64| -> Result<(), String> {
+        if let Some(m) = minutes {
+            sioul_core::timelog::correct_done_in(&sioul_core::timelog::folder(), &task.uid, day_from, ticked, m, &did)?;
+            if task.comes_back() {
+                sioul_core::turns::correct_in(&sioul_core::turns::folder(), &task.uid, day_from, m)?;
+            }
+        } else if !did.trim().is_empty() {
+            let last = sioul_core::timelog::sessions().into_iter().filter(|x| x.task == task.uid && x.start >= day_from && sioul_core::timelog::Kind::timed(x.kind)).last();
+            if let Some(last) = last {
+                sioul_core::timelog::say_round_in(&sioul_core::timelog::folder(), &task.uid, last.start, &did)?;
+            }
+        }
+        Ok(())
+    };
     // Done already, and not one that comes back (a repeat or « quand je veux », review 18 R18-9): nothing
     // to write, unless its day done is set right (`done_on`).
     if task.status == Status::Completed && !task.comes_back() {
         let Some(at) = done_at.filter(|at| task.completed != Some(at.timestamp().as_second())) else {
+            if minutes.is_some() || !did.trim().is_empty() {
+                say_minutes(task.completed.unwrap_or_else(|| now.timestamp().as_second()))?;
+                return Ok(Answer { text: format!("{said} {}  [{}]", one_line(&task.title), task.uid), data: json!({ "uid": task.uid, "changed": true, "minutes": minutes, "did": did }) });
+            }
             return Ok(Answer { text: format!("{said} {}  [{}]", one_line(&task.title), task.uid), data: json!({ "uid": task.uid, "changed": false }) });
         };
         let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
@@ -817,8 +847,9 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
         (None, None) => taskview::done_effect(&after.context(s), &desk.plan, &task.uid),
     };
     let comes_back = task.comes_back();
+    say_minutes(at.timestamp().as_second())?;
     let text = [said, format!("{}  [{}]", one_line(&task.title), task.uid), one_line(&effect), one_line(&used)].into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n");
-    Ok(Answer { text, data: json!({ "uid": task.uid, "changed": true, "comes_back": comes_back, "effect": effect, "used": used }) })
+    Ok(Answer { text, data: json!({ "uid": task.uid, "changed": true, "comes_back": comes_back, "effect": effect, "used": used, "minutes": minutes, "did": did }) })
 }
 
 /// A template called for a day (« Quand je veux », TODO 15z), as the new-task

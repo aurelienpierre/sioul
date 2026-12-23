@@ -1543,11 +1543,11 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "complete_task",
         title: "Mark a task done",
-        description: "Marks one task done in its file (STATUS:COMPLETED); a repeating task moves to its next turn instead. `done_on` says when it was done, for what was done before (an import): that day, never later than now; a task done on a past day stays out of Today. On a task done already, `done_on` changes only its day done. Only that task changes; the next sync sends the change, and the person can open it again in Sioul's Tasks page. Says what finishing it frees.",
+        description: "Marks one task done in its file (STATUS:COMPLETED); a repeating task moves to its next turn instead. `done_on` says when it was done, for what was done before (an import): that day, never later than now; a task done on a past day stays out of Today. On a task done already, `done_on` changes only its day done. Only that task changes; the next sync sends the change, and the person can open it again in Sioul's Tasks page. Says what finishing it frees. `minutes` says the time it took, as « Temps passé » after « Fait » does in the window: the timer's stretches of that day are corrected, else one stretch noted by hand ends when it was done (a second call replaces it); `did` is the line « Ce qui a été fait » with it. Without `minutes`, no minute is written for a task done once: its estimate counts as estimated, never billed.",
         writes: true,
         idempotent: false,
         open_world: false,
-        schema: || object(json!({ "task": { "type": "string", "description": "Its UID (best), or words of its title that match it alone." }, "done_on": { "type": "string", "description": "When it was done: a day (2026-10-05; a past day counts at noon, today now) or a day and a time; now when unsaid." } }), &["task"]),
+        schema: || object(json!({ "task": { "type": "string", "description": "Its UID (best), or words of its title that match it alone." }, "done_on": { "type": "string", "description": "When it was done: a day (2026-10-05; a past day counts at noon, today now) or a day and a time; now when unsaid." }, "minutes": { "type": "integer", "minimum": 1, "maximum": 1440, "description": "The minutes it took, said by the person (« Temps passé »)." }, "did": { "type": "string", "description": "What was done, one line (« Ce qui a été fait »); with `minutes`, or on the timer's last stretch of that day." } }), &["task"]),
         run: write::complete_task,
     },
     Tool {

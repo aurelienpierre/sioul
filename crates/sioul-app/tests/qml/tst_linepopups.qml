@@ -79,6 +79,10 @@ Item {
         property string lastDone: ""
         property string lastDoneSaid: ""
         property var lastDoneSupplies: null
+        property var lastDoneMinutes: null
+        property var asked: []
+        function timeSpent(anchor, uid, minutes) { shell.asked = shell.asked.concat([[uid, minutes]]) }
+        function howWasIt(uid) {}
         property string freeSaid: ""
         property var menuAt: null
         function setFreeTime(on) {}
@@ -137,6 +141,38 @@ Item {
                 verify(top >= line.y + line.height - 0.5, what + ": under the title bar")
             }
             verify(popup.height > 100, what + ": its height " + popup.height)
+        }
+
+        // Tasks-availability T6 (§4.5): « Fait » says its minutes on the line, « environ 20 min »
+        // from its estimate, « 25 min » measured, « Noter le temps… » with none; a press opens
+        // « Temps passé » for that task; nothing is asked.
+        function test_done_says_its_minutes_measured_or_about() {
+            const line = made(false)
+            const all = (item, out) => {
+                out = out || []
+                for (let i = 0; i < (item.children || []).length; ++i) {
+                    out.push(item.children[i])
+                    all(item.children[i], out)
+                }
+                return out
+            }
+            mock.status = "task-done-said"
+            shell.lastDoneSaid = "task-done-said"
+            shell.lastDoneMinutes = { uid: "zz-shop", minutes: 20, measured: false }
+            shell.lastDone = "zz-shop"
+            const button = () => all(line).filter(i => i.objectName === "lineDoneMinutes")[0]
+            tryVerify(() => button() && button().visible, 2000, "the minutes beside « Fait »")
+            compare(button().text, "done-minutes-about: 20")
+            button().chosen()
+            compare(shell.asked, [["zz-shop", 20]])
+            shell.lastDoneMinutes = { uid: "zz-shop", minutes: 25, measured: true }
+            compare(button().text, "done-minutes-measured: 25")
+            shell.lastDoneMinutes = { uid: "zz-shop", minutes: 0, measured: false }
+            compare(button().text, "done-minutes-note", "no estimate: the time to note")
+            shell.lastDone = ""
+            shell.lastDoneMinutes = null
+            mock.status = ""
+            shell.asked = []
         }
 
         function test_the_weather_s_pop_up_lies_inside_the_window() {

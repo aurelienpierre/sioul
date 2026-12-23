@@ -128,6 +128,21 @@ Item {
                 text: line.sioul.text("felt-ask")
                 onChosen: line.window.howWasIt(line.window.lastDone)
             }
+            // « Fait » says its minutes (tasks-availability §4.5): « 25 min » measured, « environ
+            // 20 min » from its estimate, « Noter le temps… » with none; a press corrects them.
+            LineButton {
+                id: minutesButton
+
+                readonly property var said: line.window.lastDoneMinutes || null
+
+                objectName: "lineDoneMinutes"
+                visible: howButton.visible && minutesButton.said !== null && minutesButton.said.uid === line.window.lastDone
+                theme: line.theme
+                compact: line.compact
+                icon.name: "chronometer"
+                text: minutesButton.said === null ? "" : minutesButton.said.minutes <= 0 ? line.sioul.text("done-minutes-note") : line.sioul.textWith(minutesButton.said.measured ? "done-minutes-measured" : "done-minutes-about", "minutes", String(minutesButton.said.minutes))
+                onChosen: line.window.timeSpent(minutesButton, minutesButton.said.uid, minutesButton.said.minutes)
+            }
             // What it used of your supplies, applied with no question: changed in one optional
             // press ("Change…"); for a task that planned none, "Supplies used…", once you keep some.
             LineButton {

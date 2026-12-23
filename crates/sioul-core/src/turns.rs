@@ -376,6 +376,24 @@ pub fn forget(task: &str, at: i64) -> Result<(), String> {
     forget_in(&folder(), task, at)
 }
 
+/// « Temps passé » after « Fait » (tasks-availability §4.5, §7.3): the last
+/// turn of `task` that ended done from `from` on takes `minutes`, known as
+/// typed by hand (`TYPED`). Its other fields stay. Whether one was found.
+pub fn correct_in(dir: &Path, task: &str, from: i64, minutes: u32) -> Result<bool, String> {
+    let Some(turn) = all_in(dir).into_iter().filter(|t| t.task == task && t.at >= from && t.how == "done").max_by_key(|t| t.at) else { return Ok(false) };
+    let year = jiff::Timestamp::from_second(turn.at).map(|t| t.to_zoned(jiff::tz::TimeZone::UTC).year()).unwrap_or(1970);
+    let path = dir.join(format!("{year}.toml"));
+    crate::filelock::with_lock(&path, || -> Result<bool, String> {
+        let mut kept: Year = toml::from_str(&crate::files::read_to_string(&path).unwrap_or_default()).map_err(|e| format!("{}: {e}", path.display()))?;
+        let Some(found) = kept.turns.iter_mut().find(|t| t.task == task && t.at == turn.at) else { return Ok(false) };
+        found.minutes = Some(minutes);
+        found.known = TYPED.to_string();
+        let text = toml::to_string(&kept).map_err(|e| e.to_string())?;
+        crate::files::write_whole(&path, &path.with_extension("toml.new"), text).map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok(true)
+    })
+}
+
 /// Every turn kept in `dir`, the oldest first.
 pub fn all_in(dir: &Path) -> Vec<Ended> {
     let Ok(entries) = crate::files::read_dir(dir) else { return Vec::new() };
@@ -551,6 +569,23 @@ mod tests {
         let none = skipped_from(&tasks, &tasks[0], today, &mut |_: &Task| None);
         assert_eq!(none, ["hang"]);
         assert!(skipped_from(&[wash.clone(), hang], &wash, today, &mut |t: &Task| Some(skipped(t))).is_empty(), "nothing skipped");
+    }
+
+    /// Tasks-availability T6: the minutes said after « Fait » go into that turn's record, typed.
+    #[test]
+    fn a_turn_s_minutes_are_corrected_after_the_tick() {
+        let dir = std::env::temp_dir().join(format!("sioul-turns-correct-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let done = Ended { task: "wash".into(), day: "2026-03-02".into(), how: "done".into(), at: 1_772_442_000, minutes: Some(10), known: ESTIMATED.into(), ..Ended::default() };
+        let older = Ended { at: 1_772_355_600, day: "2026-03-01".into(), ..done.clone() };
+        record_in(&dir, &older).unwrap();
+        record_in(&dir, &done).unwrap();
+        assert!(correct_in(&dir, "wash", 1_772_442_000 - 3600, 25).unwrap());
+        let all = all_in(&dir);
+        assert_eq!((all[1].minutes, all[1].known.as_str()), (Some(25), TYPED));
+        assert_eq!(all[0], older, "an earlier turn untouched");
+        assert!(!correct_in(&dir, "hang", 0, 5).unwrap(), "no turn: nothing");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// A turn taken out of the record (a skip undone) leaves the others.

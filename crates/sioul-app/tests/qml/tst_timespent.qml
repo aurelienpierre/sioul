@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// « Temps passé » (TimeSpent.qml; tasks-availability §4.5, §6.5), on a
+// stand-in for Sioul: opened from the minutes « Fait » said, « + 5 » and
+// « − 5 » change them, Enter keeps them with the line « Ce qui a été fait »
+// (`correctDone`, off the window's thread), Escape leaves and writes nothing.
+
+import QtQuick
+import QtQuick.Controls.Basic
+import QtTest
+import "../../qml" as App
+
+Item {
+    id: root
+
+    width: 900
+    height: 700
+
+    App.Theme {
+        id: testTheme
+    }
+
+    QtObject {
+        id: mock
+
+        property var kept: []
+
+        function text(key) { return key }
+        function textWith(key, name, value) { return key + ":" + value }
+        function correctDone(uid, minutes, did) { mock.kept = mock.kept.concat([[uid, minutes, did]]) }
+    }
+
+    Rectangle {
+        id: anchorItem
+
+        x: 20
+        y: 600
+        width: 80
+        height: 28
+    }
+
+    Component {
+        id: spentComponent
+
+        App.TimeSpent {
+            sioul: mock
+            theme: testTheme
+            anchor: anchorItem
+        }
+    }
+
+    TestCase {
+        name: "TimeSpent"
+        when: windowShown
+
+        function init() {
+            mock.kept = []
+        }
+
+        function child(item, name) {
+            if (!item)
+                return null
+            if (item.objectName === name)
+                return item
+            for (let i = 0; i < (item.children || []).length; ++i) {
+                const found = child(item.children[i], name)
+                if (found)
+                    return found
+            }
+            return null
+        }
+
+        function test_enter_keeps_the_minutes_and_the_line() {
+            const spent = createTemporaryObject(spentComponent, root)
+            spent.ask("zz-shop", 20)
+            tryVerify(() => spent.opened)
+            compare(child(spent.column, "timeSpentMinutes").text, "done-minutes-measured:20")
+            child(spent.column, "timeSpentMore").clicked()
+            child(spent.column, "timeSpentMore").clicked()
+            child(spent.column, "timeSpentLess").clicked()
+            compare(spent.shown, 25)
+            const did = child(spent.column, "timeSpentDid")
+            did.forceActiveFocus()
+            did.text = "Zz bread and milk"
+            keyClick(Qt.Key_Return)
+            compare(mock.kept, [["zz-shop", 25, "Zz bread and milk"]])
+            tryVerify(() => !spent.opened)
+        }
+
+        function test_escape_writes_nothing() {
+            const spent = createTemporaryObject(spentComponent, root)
+            spent.ask("zz-call", 0)
+            tryVerify(() => spent.opened)
+            compare(spent.shown, 5, "no estimate: five minutes to start from")
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !spent.opened)
+            compare(mock.kept, [], "nothing written")
+        }
+    }
+}

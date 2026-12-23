@@ -3411,10 +3411,48 @@ pub(crate) fn set_status_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, st
     let used = before.loaded.tasks.iter().find(|t| t.uid == uid).map(|was| crate::supplies::finished(was, after.loaded.tasks.iter().find(|t| t.uid == uid))).unwrap_or_default();
     let line = if used.is_empty() { line } else { format!("{line} {used}") };
     tell(qt, shared, line.clone());
+    // « Fait » says its minutes (tasks-availability §4.5, T6): those the timer measured on it
+    // today, else about its estimate, the minutes a link that corrects them; nothing is written.
+    let (minutes, measured) = done_minutes(before.loaded.tasks.iter().find(|t| t.uid == uid), uid);
+    let done = uid.to_string();
+    let _ = qt.queue(move |mut sioul| sioul.as_mut().done_minutes(QString::from(&done), i32::try_from(minutes).unwrap_or(0), measured));
     // "How was it?" offered on the status line, after the line that says it is done.
     let done = uid.to_string();
     let _ = qt.queue(move |mut sioul| sioul.as_mut().task_done(QString::from(&done)));
     Ok(line)
+}
+
+/// The minutes « Fait » says of `task` ticked now (tasks-availability §4.5): those the timer
+/// measured on it today (true), else its estimate for today (false: « environ »), 0 with none.
+fn done_minutes(task: Option<&Task>, uid: &str) -> (u32, bool) {
+    let now = sioul_core::zone::now();
+    let from = now.date().to_zoned(now.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());
+    match timelog::measured_between(&timelog::sessions(), uid, from, now.timestamp().as_second()) {
+        Some(minutes) => (minutes, true),
+        None => (task.map_or(0, |t| t.estimate_for(now.date())), false),
+    }
+}
+
+/// « Temps passé » kept (tasks-availability §4.5, T6): `minutes` and what was done (`did`) for
+/// the task `uid` ticked today, on a thread of its own: the day's measured stretches corrected,
+/// else one stretch noted by hand ending at the tick (a second correction replaces it); a
+/// routine's turn takes the minutes too. Never a new kind of minutes; said once.
+pub(crate) fn correct_done(qt: &QtThread, shared: &Arc<Shared>, uid: &str, minutes: u32, did: &str) {
+    let now = sioul_core::zone::now();
+    let from = now.date().to_zoned(now.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());
+    let task = find(shared, uid).ok();
+    let ticked = task.as_ref().and_then(|t| t.completed).filter(|at| *at >= from).unwrap_or_else(|| now.timestamp().as_second());
+    let result = timelog::correct_done_in(&timelog::folder(), uid, from, ticked, minutes, did).and_then(|()| {
+        if task.as_ref().is_some_and(Task::comes_back) {
+            sioul_core::turns::correct_in(&sioul_core::turns::folder(), uid, from, minutes).map(|_| ())
+        } else {
+            Ok(())
+        }
+    });
+    match result {
+        Ok(()) => tell(qt, shared, say("done-minutes-kept", &[("minutes", minutes.max(1).to_string())])),
+        Err(e) => tell(qt, shared, e),
+    }
 }
 
 /// How a task was, felt ("How was it?"): today's rating, JSON {cognitive,

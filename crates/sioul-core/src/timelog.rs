@@ -242,6 +242,46 @@ pub fn change_in(dir: &Path, key: &str, change: impl Fn(&mut Session)) -> Result
     Ok(true)
 }
 
+/// The minutes the timer measured on `task` between `from` and `to` (Unix
+/// seconds): its measured and corrected stretches begun then; None with none.
+/// What « Fait » says, « Fait · 25 min » (tasks-availability §4.5).
+pub fn measured_between(sessions: &[Session], task: &str, from: i64, to: i64) -> Option<u32> {
+    let found: Vec<&Session> = sessions.iter().filter(|s| s.task == task && s.start >= from && s.start <= to && Kind::timed(s.kind)).collect();
+    (!found.is_empty()).then(|| found.iter().map(|s| s.minutes).sum())
+}
+
+/// « Temps passé » after « Fait » (tasks-availability §4.5, §7.2): `minutes`
+/// said for `task`, ticked done at `done_at`, with what was done (`did`, ""
+/// keeps what is there). The stretches the timer measured on it from `from`
+/// on are kept, the last one taking the difference (`Kind::Corrected`). With
+/// none, one stretch noted by hand (`Kind::Typed`) that ends at the tick,
+/// marked done; a second correction replaces it. Never a new kind: an older
+/// Sioul reads the month as it is.
+pub fn correct_done_in(dir: &Path, task: &str, from: i64, done_at: i64, minutes: u32, did: &str) -> Result<(), String> {
+    let minutes = minutes.max(1);
+    let all = sessions_in(dir);
+    let measured: Vec<&Session> = all.iter().filter(|s| s.task == task && s.start >= from && s.start <= done_at && Kind::timed(s.kind)).collect();
+    if let Some(last) = measured.last() {
+        let others: u32 = measured.iter().take(measured.len() - 1).map(|s| s.minutes).sum();
+        let own = minutes.saturating_sub(others).max(1);
+        let did = did.trim().to_string();
+        change_in(dir, &last.key(), |s| {
+            s.set_minutes(own);
+            s.done = true;
+            if !did.is_empty() {
+                s.did = did.clone();
+            }
+        })?;
+        return Ok(());
+    }
+    // A typed stretch of an earlier correction, ending at this tick: replaced.
+    let earlier: Vec<String> = all.iter().filter(|s| s.task == task && s.kind == Some(Kind::Typed) && s.done && s.start + i64::from(s.minutes) * 60 == done_at).map(Session::key).collect();
+    let was_did = all.iter().find(|s| earlier.contains(&s.key())).map(|s| s.did.clone()).unwrap_or_default();
+    remove_in(dir, &earlier)?;
+    let did = if did.trim().is_empty() { was_did } else { did.trim().to_string() };
+    record_in(dir, &Session { task: task.to_string(), start: done_at - i64::from(minutes) * 60, minutes, done: true, did, kind: Some(Kind::Typed), ..Session::default() })
+}
+
 /// Takes out the sessions `keys` names (time noted by mistake).
 pub fn remove_in(dir: &Path, keys: &[String]) -> Result<usize, String> {
     let Ok(entries) = crate::files::read_dir(dir) else { return Ok(0) };
@@ -575,6 +615,36 @@ pub fn press_in(dir: &Path, stopped: &Path, press: Press, now: i64) -> Result<bo
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Tasks-availability T6: « Fait » without a timer writes nothing; « Temps passé » writes
+    /// one stretch noted by hand that ends at the tick, a second correction replacing it; with
+    /// measured stretches, the last takes the difference, corrected; never a new kind.
+    #[test]
+    fn a_correction_writes_one_typed_stretch_ending_at_the_tick() {
+        let dir = std::env::temp_dir().join(format!("sioul-time-done-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let tick = 1_798_020_000;
+        assert_eq!(measured_between(&sessions_in(&dir), "shop", tick - 86_400, tick), None);
+        correct_done_in(&dir, "shop", tick - 36_000, tick, 20, "bread and milk").unwrap();
+        let one = sessions_in(&dir);
+        assert_eq!(one.len(), 1);
+        assert_eq!((one[0].start + 20 * 60, one[0].minutes, one[0].kind, one[0].done, one[0].did.as_str()), (tick, 20, Some(Kind::Typed), true, "bread and milk"));
+        // A second correction replaces the first, its line kept when none is said.
+        correct_done_in(&dir, "shop", tick - 36_000, tick, 35, "").unwrap();
+        let two = sessions_in(&dir);
+        assert_eq!(two.len(), 1, "{two:?}");
+        assert_eq!((two[0].minutes, two[0].did.as_str()), (35, "bread and milk"));
+        // Measured: the timer's stretches stay, the last takes the difference, corrected.
+        let timed = |start: i64, minutes: u32| Session { task: "call".into(), start, minutes, kind: Some(Kind::Measured), ..Session::default() };
+        record_in(&dir, &timed(tick - 7200, 10)).unwrap();
+        record_in(&dir, &timed(tick - 1800, 15)).unwrap();
+        assert_eq!(measured_between(&sessions_in(&dir), "call", tick - 36_000, tick), Some(25));
+        correct_done_in(&dir, "call", tick - 36_000, tick, 40, "").unwrap();
+        let calls: Vec<Session> = sessions_in(&dir).into_iter().filter(|s| s.task == "call").collect();
+        assert_eq!(calls.iter().map(|s| (s.minutes, s.kind)).collect::<Vec<_>>(), [(10, Some(Kind::Measured)), (30, Some(Kind::Corrected))]);
+        assert!(calls.iter().all(|s| s.kind != Some(Kind::Typed)), "no typed stretch beside the timer's");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn a_stretch_changed_in_place_or_moved_to_its_month() {
