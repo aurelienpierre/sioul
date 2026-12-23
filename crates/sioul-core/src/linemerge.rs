@@ -100,6 +100,15 @@ fn split(text: &str) -> Option<Split> {
     (part == 2).then_some(out)
 }
 
+/// The most lines, and the most categories, a thing merged by lines may have.
+const MOST: usize = 2_000;
+
+/// Whether a thing is past `MOST` lines or categories.
+fn too_big(text: &str) -> bool {
+    let unfolded = lines::unfold(text);
+    unfolded.len() > MOST || unfolded.iter().filter(|l| lines::name(l) == "CATEGORIES").map(|l| category_values(lines::value(l)).len()).sum::<usize>() > MOST
+}
+
 /// What a line of a thing's own is, for the merge.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Role {
@@ -128,13 +137,16 @@ fn role(kind: &str, line: &str) -> Role {
             if reltype.is_empty() || reltype == "PARENT" { Role::Fact("RELATED-TO;PARENT".into()) } else { Role::Fact(format!("RELATED-TO;{reltype};{}", value.trim())) }
         }
         "LINK" => Role::Fact(format!("LINK;{}", value.trim())),
+        // A task's type is one fact, whatever it names: changed on both sides, one is kept (review 26 R26-9).
+        "CONCEPT" if crate::tasks::kind_of_concept(value).is_some() => Role::Fact("CONCEPT;task-type".into()),
         "CONCEPT" => Role::Fact(format!("CONCEPT;{}", value.trim())),
-        // A need is one fact by its name and unit: its quantity changed on both sides is one
-        // change, the newer kept (another program's comma list: by its words).
+        // A need is one fact by its name and what its unit measures: its quantity or its unit
+        // changed on both sides is one change, the newer kept (« 250 g » here, « 0,25 kg » there:
+        // one line, never two; review 26 R26-9); another program's comma list: by its words.
         "RESOURCES" => {
             let needs = crate::supplyneeds::of_value(value);
             match needs.as_slice() {
-                [one] => Role::Fact(format!("RESOURCES;{};{}", crate::supplyneeds::key(&one.name), one.unit)),
+                [one] => Role::Fact(format!("RESOURCES;{};{}", crate::supplyneeds::key(&one.name), crate::supplyneeds::dimension_of(&one.unit))),
                 _ => Role::Fact(format!("RESOURCES;{}", lines::unescape(value).trim().to_lowercase())),
             }
         }
@@ -257,6 +269,11 @@ fn later_word(mine: &[String], theirs: &[String], now: &str) -> Vec<String> {
 /// their order, facts the other side added at its end. None when it may not
 /// merge, or both changed its whole lines.
 pub fn merge(base: &str, mine: &str, theirs: &str, now: &str) -> Option<(String, Lost)> {
+    // A thing past `MOST` lines, or categories, is set aside as before, never merged: the merge
+    // compares lines with lines, and one crafted by a sharee would stall the sync (review 26 R26-8).
+    if [base, mine, theirs].iter().any(|text| too_big(text)) {
+        return None;
+    }
     let (b, m, t) = (split(base)?, split(mine)?, split(theirs)?);
     if b.kind != m.kind || m.kind != t.kind || ![&b, &m, &t].iter().all(|x| mergeable(x)) {
         return None;
@@ -581,6 +598,31 @@ mod tests {
         assert_eq!(lost, Lost::Theirs);
         assert!(has(&merged, "RESOURCES:300 g Beurre") && !merged.contains("400 g"), "{merged}");
         assert!(has(&merged, "RESOURCES:6 Œufs") && has(&merged, "RESOURCES:Champagne"), "{merged}");
+    }
+
+    /// Review 26 R26-9: a need whose unit changed on one side and whose
+    /// quantity changed on the other is one fact (never two lines, doubling
+    /// the sum); a task's type changed on both sides is one type. R26-8: a
+    /// thing past the most lines or categories is never merged.
+    #[test]
+    fn one_fact_stays_one_and_a_huge_thing_is_set_aside() {
+        let base = task(&["SUMMARY:Courses", "RESOURCES:250 g Beurre", "LAST-MODIFIED:20261220T100000Z"]);
+        let mine = task(&["SUMMARY:Courses", "RESOURCES:0.25 kg Beurre", "LAST-MODIFIED:20261221T100000Z"]);
+        let theirs = task(&["SUMMARY:Courses", "RESOURCES:300 g Beurre", "LAST-MODIFIED:20261221T090000Z"]);
+        let (merged, _) = merge(&base, &mine, &theirs, NOW).unwrap();
+        assert_eq!(merged.matches("RESOURCES:").count(), 1, "{merged}");
+        assert!(has(&merged, "RESOURCES:0.25 kg Beurre"), "the newer: {merged}");
+        let kind = |k: &str| format!("CONCEPT:{}{k}", crate::tasks::KIND_CONCEPT);
+        let base = task(&["SUMMARY:Appeler", "LAST-MODIFIED:20261220T100000Z"]);
+        let mine = task(&["SUMMARY:Appeler", &kind("call"), "LAST-MODIFIED:20261221T100000Z"]);
+        let theirs = task(&["SUMMARY:Appeler", &kind("write"), "LAST-MODIFIED:20261221T090000Z"]);
+        let (merged, _) = merge(&base, &mine, &theirs, NOW).unwrap();
+        assert_eq!(merged.matches("task-type/").count(), 1, "one type: {merged}");
+        let many: Vec<String> = (0..2_100).map(|i| format!("X-SIOUL-LINK;LINKREL=related;VALUE=UID:t-{i}")).collect();
+        let crafted = task(&many.iter().map(String::as_str).collect::<Vec<_>>());
+        assert!(merge(&base, &crafted, &theirs, NOW).is_none());
+        let values = (0..2_100).map(|i| format!("c{i}")).collect::<Vec<_>>().join(",");
+        assert!(merge(&base, &task(&[&format!("CATEGORIES:{values}")]), &theirs, NOW).is_none());
     }
 
     /// An alarm is part of the whole: added on one side, kept with the other's tie.

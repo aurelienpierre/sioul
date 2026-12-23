@@ -175,6 +175,17 @@ pub fn parse(text: &str) -> Option<Need> {
     Need { name: words.join(" "), quantity, unit }.cleaned()
 }
 
+/// What a need's unit measures, as two lines of a thing compare it: "mass",
+/// "volume", or "" for a count or no unit (a unit Sioul does not convert is
+/// in the name). « 250 g » and « 0,25 kg » of one thing are one line.
+pub fn dimension_of(unit: &str) -> &'static str {
+    match unit_of(unit) {
+        Some((Dim::Mass, _)) => "mass",
+        Some((Dim::Volume, _)) => "volume",
+        None => "",
+    }
+}
+
 /// A name as the sum compares it: trimmed, its spaces made one, lowercase,
 /// without its accents (`words::folded`). « Œuf » and « Œufs » are two.
 pub fn key(name: &str) -> String {

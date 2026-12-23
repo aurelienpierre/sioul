@@ -581,7 +581,7 @@ pub fn is_kind_id(kind: &str) -> bool {
 }
 
 /// The kind a concept names, when it is one of Sioul's.
-fn kind_of_concept(value: &str) -> Option<String> {
+pub(crate) fn kind_of_concept(value: &str) -> Option<String> {
     let kind = value.trim().strip_prefix(KIND_CONCEPT)?;
     is_kind_id(kind).then(|| kind.to_string())
 }
