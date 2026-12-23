@@ -2216,6 +2216,8 @@ Item {
             every.value = 0
             every.valueModified()
             compare(saved().pop().repeat, "", "0: it no longer comes back")
+            // A task that no longer comes back: no « quand je veux » in its window (chores-routines R6).
+            tryVerify(() => unit.model.length === 4, 1000, "four units on a plain task")
             // « quand je veux »: a template (TODO 15z), its number hidden, its pill saying so.
             mock.calls = []
             unit.currentIndex = 4

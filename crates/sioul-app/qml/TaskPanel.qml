@@ -4299,7 +4299,10 @@ Panel {
 
                             objectName: "taskRepeatUnit"
                             Layout.fillWidth: true
-                            model: [panel.sioul.textCounted("task-waits-gap-days", repeatEvery.value), panel.sioul.textCounted("task-waits-gap-weeks", repeatEvery.value), panel.sioul.textCounted("task-waits-gap-months", repeatEvery.value), panel.sioul.textCounted("task-repeat-unit-years", repeatEvery.value), panel.sioul.text("task-repeat-unit-when-wanted")]
+                            // « quand je veux » only in a routine's own window: a task given a repeat here
+                            // becomes a routine with a rhythm; one « quand je veux » is made as a routine,
+                            // in the tab « Routines » (chores-routines §4.2, R6).
+                            model: [panel.sioul.textCounted("task-waits-gap-days", repeatEvery.value), panel.sioul.textCounted("task-waits-gap-weeks", repeatEvery.value), panel.sioul.textCounted("task-waits-gap-months", repeatEvery.value), panel.sioul.textCounted("task-repeat-unit-years", repeatEvery.value)].concat(panel.comesBack ? [panel.sioul.text("task-repeat-unit-when-wanted")] : [])
                             currentIndex: panel.template ? panel.repeatUnits.length : panel.edit ? Math.max(0, panel.repeatUnits.indexOf(panel.edit.repeat || "")) : 0
                             Accessible.name: panel.sioul.text("task-field-repeat")
                             onActivated: index => {
