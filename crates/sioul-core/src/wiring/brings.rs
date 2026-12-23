@@ -65,10 +65,11 @@ pub fn before_this(object: &str, tasks: &[Task]) -> Vec<String> {
 /// What people said they have, for a list to bring: the latest word of each
 /// person on each thing (the later `SINCE`, then the larger line, the same
 /// choice on every device) in every open task that gathers for the list's
-/// first thing.
-pub fn held_for(list: &Task, tasks: &[Task]) -> Vec<Held> {
+/// first thing and that `seen` keeps (for a shared list, those everyone
+/// sharing it sees: review 27 R27-3).
+pub fn held_for(list: &Task, tasks: &[Task], seen: impl Fn(&Task) -> bool) -> Vec<Held> {
     let Some(first) = needs::set_of(list, tasks).into_iter().next() else { return Vec::new() };
-    let mut gathering: Vec<&Task> = tasks.iter().filter(|t| t.gathers && t.status.is_open() && t.uid != list.uid && needs::set_of(t, tasks).contains(&first)).collect();
+    let mut gathering: Vec<&Task> = tasks.iter().filter(|t| t.gathers && t.status.is_open() && t.uid != list.uid && seen(t) && needs::set_of(t, tasks).contains(&first)).collect();
     gathering.sort_by(|a, b| a.uid.cmp(&b.uid));
     let mut out: Vec<Held> = Vec::new();
     for held in gathering.iter().flat_map(|t| t.supplies_held.iter()) {
@@ -79,6 +80,41 @@ pub fn held_for(list: &Task, tasks: &[Task]) -> Vec<Held> {
         }
     }
     out
+}
+
+/// What a list to bring is written from: its things' needs and what people
+/// have. A list several people see (`shared`) reads only what all of them
+/// see, so that every person's Sioul writes the same bytes and nothing
+/// private reaches it (review 27 R27-3): the events and tasks whose files
+/// `seen` keeps (in a calendar or a list shared too), the events' own lines
+/// alone (never the person's own words for them, `own`), and the tasks that
+/// gather among those seen. A list the person alone sees reads everything.
+pub fn list_state(list: &Task, shared: bool, tasks: &[Task], events: &[crate::agenda::EventRef], own: impl Fn(&str) -> Option<Vec<needs::Need>>, seen: impl Fn(&str) -> bool) -> (Vec<Source>, Vec<Held>) {
+    let seen_task = |t: &Task| !shared || seen(&t.key);
+    let event = |e_uid: &str| -> Option<Source> {
+        let found = events.iter().find(|ev| ev.uid == e_uid)?;
+        let needs = if shared { found.needs.clone() } else { own(e_uid).filter(|n| !n.is_empty()).unwrap_or_else(|| found.needs.clone()) };
+        Some(Source { uri: links::event_uri(e_uid), title: found.summary.clone(), when: found.start, needs })
+    };
+    let allowed = |uri: &str| {
+        if !shared {
+            return true;
+        }
+        let id = links::id_of(uri);
+        match links::kind_of(uri) {
+            links::Kind::Event => events.iter().find(|e| e.uid == id).is_some_and(|e| seen(&e.key)),
+            links::Kind::Task => tasks.iter().find(|t| t.uid == id).is_some_and(|t| seen(&t.key)),
+            _ => false,
+        }
+    };
+    let (sources, _) = needs::sources_of(list, tasks, event, allowed);
+    (sources, held_for(list, tasks, seen_task))
+}
+
+/// The folders of the lists and calendars several people see: what a shared
+/// list to bring may read (`list_state`'s `seen`, by a file's folder).
+fn shared_folders(lists: &[crate::vdir::Collection]) -> std::collections::BTreeSet<std::path::PathBuf> {
+    lists.iter().chain(crate::vdir::collections(crate::vdir::Kind::Calendars).iter()).filter(|c| c.audience() > 1).map(|c| c.dir.clone()).collect()
 }
 
 /// The group « À trouver : » for `notes`: the one the list has in any
@@ -113,8 +149,8 @@ pub fn followed_notes(list: &Task, sources: &[Source], held: &[Held], tr: &crate
 /// The action `task/write-bring-list` (preset `bring-list-follows`, B.13 to
 /// B.15): each list to bring before the object (`before_this`) kept up
 /// (`followed_notes`), every file read before any is written. A list in a
-/// list you may only read refuses them all; one with nothing new records an
-/// act that wrote nothing. Nothing before the object: nothing recorded.
+/// list you may only read is left as it is, the others written (review 27
+/// R27-9); one with nothing new records an act that wrote nothing. Nothing before the object: nothing recorded.
 pub fn run_write_bring_list(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
     let Some(item) = c.subject.item() else { return Ok(Vec::new()) };
     let tasks = super::kept::every_task(e);
@@ -126,26 +162,25 @@ pub fn run_write_bring_list(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<
     let own = crate::own_time::current();
     let at = e.stamp(c.at);
     let mut planned = Vec::new();
+    let mut folders: Option<std::collections::BTreeSet<std::path::PathBuf>> = None;
     for uid in uids {
         let Some((list, path)) = super::kept::task_here(e, &uid) else { continue };
+        // A list someone shares with the person to read only: left as it is, the others
+        // written (review 27 R27-9); the act says it in its line, never a refusal of all.
         if list.read_only {
-            return Err("rules-refused-read-only");
+            continue;
         }
         let Ok(text) = crate::files::read_to_string(&path) else { continue };
         let Some(task) = crate::tasks::task_of_text(&text, &e.zone) else { continue };
         if !task.brings || !task.status.is_open() || crate::health::is_errand(&task, &objects::recorded_errands()) {
             continue;
         }
-        // Shared: the events' own lines alone, which every person's Sioul reads alike.
+        // Shared: what everyone sharing it sees alone, which every person's Sioul reads alike.
         let shared = list.audience() > 1;
-        let event = |e_uid: &str| -> Option<Source> {
-            let found = events.iter().find(|ev| ev.uid == e_uid)?;
-            let mine = (!shared).then(|| own.events.get(e_uid).filter(|o| !o.needs.is_empty())).flatten();
-            let needs = mine.map_or_else(|| found.needs.clone(), |o| o.needs.iter().filter_map(|n| needs::parse(n)).collect());
-            Some(Source { uri: links::event_uri(e_uid), title: found.summary.clone(), when: found.start, needs })
-        };
-        let (sources, _) = needs::sources_of(&task, &tasks, event, |_| true);
-        let held = held_for(&task, &tasks);
+        let seen_in = if shared { folders.get_or_insert_with(|| shared_folders(&(e.all_lists)())).clone() } else { Default::default() };
+        let seen = |key: &str| std::path::Path::new(key).parent().is_some_and(|d| seen_in.contains(d));
+        let mine = |e_uid: &str| own.events.get(e_uid).map(|o| o.needs.iter().filter_map(|n| needs::parse(n)).collect::<Vec<_>>());
+        let (sources, held) = list_state(&task, shared, &tasks, &events, mine, seen);
         let changed = followed_notes(&task, &sources, &held, c.tr);
         planned.push((uid, format!("{}/{}", list.account, list.id), path, text, task, changed));
     }

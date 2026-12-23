@@ -208,7 +208,41 @@ fn the_tasks_before_this_are_the_lists_to_bring_before_it() {
     let mut two = tasks.clone();
     two[4].supplies_held = vec![said("20261123T100000Z", 6)];
     two.push(crate::tasks::Task { uid: "shop2".into(), supplies_held: vec![said("20261123T110000Z", 8)], ..at("shop2", false, true, true) });
-    let held = crate::wiring::brings::held_for(&two[0], &two);
+    let held = crate::wiring::brings::held_for(&two[0], &two, |_| true);
     assert_eq!(held.len(), 1);
     assert_eq!(held[0].quantity, Some(crate::supplies::Qty::whole(8)), "the later word");
+}
+
+/// A shared list to bring reads only what everyone sharing it sees (review 27 R27-3): on the
+/// device that also sees a private task waiting for the list, with its own need, and a private
+/// shopping with a word of its own, the list is written with the same bytes as on the device
+/// that sees neither; a private list reads them all.
+#[test]
+fn a_shared_list_reads_only_what_everyone_sees() {
+    let tr = Translator::new("en");
+    let meal = |uid: &str| Link { uri: crate::links::event_uri(uid), label: String::new(), rel: crate::pairs::APPOINTMENT.into() };
+    let task = |uid: &str, dir: &str| crate::tasks::Task { uid: uid.into(), key: format!("/{dir}/{uid}.ics"), status: crate::tasks::Status::NeedsAction, ..crate::tasks::Task::default() };
+    let list = crate::tasks::Task { brings: true, links: vec![meal("zz-meal")], notes: "To find:\n- [ ] 250 g Beurre".into(), ..task("zz-bring", "shared") };
+    let shop = crate::tasks::Task { gathers: true, links: vec![meal("zz-meal")], supplies_held: vec![Held { by: "noe@example.org".into(), name: "Beurre".into(), quantity: Some(crate::supplies::Qty::whole(100)), since: "20261123T100000Z".into(), ..Held::default() }], ..task("zz-shop", "shared") };
+    // Only on one device: a task waiting for the list (in a list that person alone sees), and a shopping of their own.
+    let waiting = crate::tasks::Task { relations: vec![crate::tasks::Relation { kind: "DEPENDS-ON".into(), uid: "zz-bring".into(), ..Default::default() }], supplies_needed: vec![needs::parse("1 Doliprane").unwrap()], ..task("zz-pharmacy", "mine") };
+    let own_shop = crate::tasks::Task { gathers: true, links: vec![meal("zz-meal")], supplies_held: vec![Held { by: "me@example.org".into(), name: "Beurre".into(), quantity: Some(crate::supplies::Qty::whole(250)), since: "20261123T120000Z".into(), ..Held::default() }], ..task("zz-own-shop", "mine") };
+    let shared_meal = crate::agenda::EventRef { uid: "zz-meal".into(), key: "/agenda/zz-meal.ics".into(), summary: "Zz dinner".into(), start: 1, needs: vec![needs::parse("250 g Beurre").unwrap()], ..crate::agenda::EventRef::default() };
+    let seen = |key: &str| !key.starts_with("/mine/");
+    let own = |_: &str| Some(vec![needs::parse("2 Bougies").unwrap()]);
+    let one = vec![list.clone(), shop.clone(), waiting, own_shop];
+    let other = vec![list.clone(), shop];
+    let notes = |tasks: &[crate::tasks::Task]| {
+        let (sources, held) = crate::wiring::brings::list_state(&list, true, tasks, std::slice::from_ref(&shared_meal), own, seen);
+        assert!(sources.iter().all(|s| s.uri != "sioul:task/zz-pharmacy"), "no private task's needs: {sources:?}");
+        assert!(held.iter().all(|h| h.by != "me@example.org"), "no private shopping's words");
+        crate::wiring::brings::followed_notes(&list, &sources, &held, &tr)
+    };
+    let (a, b) = (notes(&one), notes(&other));
+    assert_eq!(a, b, "the same bytes on both devices");
+    assert!(!a.unwrap_or_default().contains("Doliprane"));
+    // The person's own list reads everything they see, their own words for the meal included.
+    let (sources, held) = crate::wiring::brings::list_state(&list, false, &one, std::slice::from_ref(&shared_meal), own, seen);
+    assert!(sources.iter().any(|s| s.uri == "sioul:task/zz-pharmacy") && sources.iter().any(|s| s.needs.iter().any(|n| n.name == "Bougies")));
+    assert!(held.iter().any(|h| h.by == "me@example.org"));
 }
