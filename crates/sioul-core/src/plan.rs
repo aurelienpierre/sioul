@@ -554,8 +554,11 @@ impl Settings {
     }
 
     /// Whether a task that follows its place's card (`opening::Whose::Card`,
-    /// asked open) takes any of your hours because the card is never open in
-    /// those of its own kinds (`own`) over a usual week, though it is in others.
+    /// asked open) takes any of your hours because the card is never open long
+    /// enough for its step (`place_need`) in those of its own kinds (`own`) on
+    /// any day of a usual week, though it is in others (review 20, R20-3: a
+    /// quarter of an hour a day in its own hours lent nothing, and the errand
+    /// went three years out).
     pub fn lent_hours(&self, task: &Task, own: Area) -> bool {
         if !task.office_hours || self.anything {
             return false;
@@ -564,21 +567,34 @@ impl Settings {
         if !matches!(followed.whose, crate::opening::Whose::Card { .. }) {
             return false;
         }
-        self.week_overlap(&followed, own) == 0 && self.week_overlap(&followed, Area::ALL) > 0
+        let need = i64::from(self.place_need(task));
+        self.week_best(&followed, own) < need && self.week_best(&followed, Area::ALL) >= need
     }
 
-    /// The minutes of a usual week (any week: Monday 1 January 2024, on
-    /// the clock) where `followed` is open inside your hours of `kinds`.
-    fn week_overlap(&self, followed: &crate::opening::Followed, kinds: Area) -> i64 {
+    /// The minutes a step needs on one day at its place: its estimate (and
+    /// its margins) when it is done in one go (an hour or less, or with
+    /// margins), else a piece of `SHORTEST`.
+    pub fn place_need(&self, task: &Task) -> u32 {
+        let estimate = if task.estimate > 0 { task.estimate } else { self.default_estimate };
+        let minutes = estimate + task.margins.before + task.margins.after;
+        if minutes <= WHOLE || !task.margins.is_empty() { minutes } else { SHORTEST }
+    }
+
+    /// The longest run of a usual week (any week: Monday 1 January 2024, on
+    /// the clock) where `followed` is open inside your hours of `kinds`, in
+    /// minutes: what one step done in one go can find there on its best day.
+    pub fn week_best(&self, followed: &crate::opening::Followed, kinds: Area) -> i64 {
         (0..7)
             .map(|d| {
                 let date = Date::constant(2024, 1, 1 + d as i8);
                 let hours: Vec<(i64, i64, Area)> = stretches(&self.windows, date, &TimeZone::UTC, self.anything).into_iter().filter(|h| h.2.meets(kinds)).collect();
                 let open: Vec<(i64, i64)> = crate::window::spans_on(&followed.windows, date, &TimeZone::UTC).iter().map(|(o, c)| (o.timestamp().as_second(), c.timestamp().as_second())).collect();
-                within(&hours, &open).iter().map(|h| h.1 - h.0).sum::<i64>() / 60
+                longest_run(&within(&hours, &open)) / 60
             })
-            .sum()
+            .max()
+            .unwrap_or(0)
     }
+
 
     /// The stretches of `runs` a task may take on `date` by its place and its
     /// conditions (places §5, conditions §2): while its place is open when it
@@ -588,9 +604,15 @@ impl Settings {
     /// `waive_sky`, its conditions are set aside: its date asked came with no
     /// good hour before it (`Planned::sky_waived`).
     pub fn open_to(&self, task: &Task, date: Date, zone: &TimeZone, runs: &[(i64, i64, Area)], waive_sky: bool) -> Vec<(i64, i64, Area)> {
+        self.open_in(task, &self.office_for(task), date, zone, runs, waive_sky)
+    }
+
+    /// `open_to` with the hours the task follows read already (`office_for`):
+    /// the plan reads them once per task, never once per day (review 20, R20-3).
+    pub fn open_in(&self, task: &Task, followed: &crate::opening::Followed, date: Date, zone: &TimeZone, runs: &[(i64, i64, Area)], waive_sky: bool) -> Vec<(i64, i64, Area)> {
         let mut runs = runs.to_vec();
         if task.office_hours {
-            let open: Vec<(i64, i64)> = self.office_for(task).spans_on(&self.holidays, date, zone).iter().map(|(o, c)| (o.timestamp().as_second(), c.timestamp().as_second())).collect();
+            let open: Vec<(i64, i64)> = followed.spans_on(&self.holidays, date, zone).iter().map(|(o, c)| (o.timestamp().as_second(), c.timestamp().as_second())).collect();
             runs = within(&runs, &open);
         }
         if !waive_sky && (task.daylight || task.dry) {
@@ -610,6 +632,32 @@ impl Settings {
         std::array::from_fn(|d| self.week[d].total() == 0)
     }
 }
+
+/// The longest stretch `runs` make once those that touch are joined (two
+/// kinds of hours back to back are one stretch), in seconds.
+pub fn longest_run(runs: &[(i64, i64, Area)]) -> i64 {
+    let mut spans: Vec<(i64, i64)> = runs.iter().map(|r| (r.0, r.1)).collect();
+    spans.sort_unstable();
+    let mut best = 0;
+    let mut current: Option<(i64, i64)> = None;
+    for (from, to) in spans {
+        current = match current {
+            Some((start, end)) if from <= end => Some((start, end.max(to))),
+            Some((start, end)) => {
+                best = best.max(end - start);
+                Some((from, to))
+            }
+            None => Some((from, to)),
+        };
+    }
+    current.map_or(best, |(start, end)| best.max(end - start))
+}
+
+/// How many days ahead the plan tests a day by the minutes of its place and
+/// its sky (review 20, R20-3): eight weeks, the plan's window; past it, the
+/// weekday's test alone, so that a step no day's minutes can hold is never
+/// carried years out.
+pub const MINUTES_DAYS: i64 = 56;
 
 /// `runs` inside the `open` spans: each run cut to what of it they cover.
 pub fn within(runs: &[(i64, i64, Area)], open: &[(i64, i64)]) -> Vec<(i64, i64, Area)> {
@@ -1544,16 +1592,22 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     // weather, goes on a day only when the minutes where its place is open, its conditions hold
     // and its hours are free (meals and times for you aside, today from now) hold its step. A place
     // never open in any of your hours keeps the weekday's test alone, as before.
-    let by_minutes: Vec<bool> = (0..n).map(|i| tasks[i].daylight || tasks[i].dry || (tasks[i].office_hours && settings.week_overlap(&followed[i], Area::ALL) > 0)).collect();
+    // A place whose best day in your hours never holds the step keeps the weekday's test alone too
+    // (review 20, R20-3), and no day past `MINUTES_DAYS` is tested by its minutes.
+    let by_minutes: Vec<bool> = (0..n).map(|i| tasks[i].daylight || tasks[i].dry || (tasks[i].office_hours && settings.week_best(&followed[i], usable[i]) >= i64::from(settings.place_need(tasks[i])))).collect();
+    let minutes_until = today.checked_add(jiff::Span::new().days(MINUTES_DAYS)).unwrap_or(today);
     let sky_asked = |i: usize| tasks[i].daylight || tasks[i].dry;
-    let place_room = |i: usize, day: Date, waive_sky: bool| -> u32 {
+    // The minutes its place and its sky leave on `day`: their sum, or for a step done in one go
+    // (`whole`) the longest of them, which alone can hold it (review 20, R20-4).
+    let place_room = |i: usize, day: Date, waive_sky: bool, whole: bool| -> u32 {
         let mut kept = settings.kept_on(day, &plan_zone, today);
         if day == today {
             kept.push((i64::MIN, moment));
         }
         let runs: Vec<(i64, i64, Area)> = less(&settings.hours_on(day, &plan_zone).into_iter().filter(|h| h.2.meets(usable[i])).collect::<Vec<_>>(), &kept);
-        let open = settings.open_to(tasks[i], day, &plan_zone, &runs, waive_sky);
-        u32::try_from(open.iter().map(|r| (r.1 - r.0) / 60).sum::<i64>()).unwrap_or(0)
+        let open = settings.open_in(tasks[i], &followed[i], day, &plan_zone, &runs, waive_sky);
+        let minutes = if whole { longest_run(&open) / 60 } else { open.iter().map(|r| (r.1 - r.0) / 60).sum::<i64>() };
+        u32::try_from(minutes).unwrap_or(0)
     };
     // Pinned to a time (a block, `blocks`): on the block's day, its time held there already (`with_pins`).
     let pins: Vec<Option<&crate::blocks::Pin>> = tasks.iter().map(|t| settings.pins.get(&t.uid).filter(|_| t.status.is_open())).collect();
@@ -1767,9 +1821,11 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 // (conditions §2: laid on that day at its least bad hour, said once).
                 let waive_sky = sky_asked(i) && due_by[i].is_some_and(|due| day >= due);
                 let need = if whole { minutes } else { minutes.min(SHORTEST) };
-                let at_place = by_minutes[i].then(|| place_room(i, day, waive_sky));
+                // The cheap tests first; the minutes only on a day they leave open, within the window.
+                let cheap_shut = heavy_full || settings.closed.contains(&day) || (tasks[i].office_hours && (!office_days[i][weekday] || office_closed(i, day)));
+                let at_place = (!cheap_shut && by_minutes[i] && day <= minutes_until).then(|| place_room(i, day, waive_sky, whole && !alone));
                 let place_shut = at_place.is_some_and(|m| m < need && !alone) || (alone && at_place == Some(0));
-                if !(heavy_full || settings.closed.contains(&day) || (tasks[i].office_hours && (!office_days[i][weekday] || office_closed(i, day))) || place_shut) {
+                if !(cheap_shut || place_shut) {
                     let room = settings.room_on(day);
                     let percent = if day == today { settings.today_percent } else { 100 };
                     let taken = used.entry(day).or_insert_with(|| vec![0; room.0.len()]);
@@ -3362,6 +3418,42 @@ mod tests {
     /// An errand at a card's address, asked open (places §2.4).
     fn errand(uid: &str, minutes: u32, card: &str) -> Task {
         Task { office_hours: true, place: crate::location::Place { contact: crate::links::contact_uri(card), ..Default::default() }, ..task(uid, minutes) }
+    }
+
+    /// Review 20, R20-3: a bakery open Tuesday to Saturday 7:00–13:00 and admin hours that meet
+    /// it a quarter of an hour a weekday never hold a 30-minute errand on any day: the errand
+    /// keeps the weekday's test (laid within the week, never years out), or takes the hours a
+    /// card lends when other hours of the person's hold it; and no day past `MINUTES_DAYS`
+    /// is tested by its minutes.
+    #[test]
+    fn a_place_never_open_long_enough_in_her_hours_is_laid_within_the_week() {
+        let mut windows: Vec<_> = ["monday", "tuesday", "wednesday", "thursday", "friday"].iter().map(|d| window(d, "12:45", "13:30", "admin")).collect();
+        windows.push(window("saturday", "14:00", "18:00", "admin"));
+        let mut settings = Settings::of_hours(&windows, TaskAreas::usual());
+        settings.cards = crate::opening::Cards::of(&[shop("bakery", "Tu-Sa 07:00-13:00")]);
+        let thursday = day("2026-10-01");
+        let bread = errand("bread", 30, "bakery");
+        assert_eq!(settings.week_best(&settings.office_for(&bread), Area::ALL), 15);
+        let made = plan(std::slice::from_ref(&bread), thursday, &settings, &BTreeMap::new(), &BTreeSet::new());
+        let start = made.items["bread"].start.expect("laid");
+        assert!(start <= day("2026-10-08"), "within the week, never years out: {start}");
+        // Hours of another kind that hold it on its best day: lent, and laid in them.
+        windows.push(window("friday", "08:00", "12:00", "leisure"));
+        let lending = Settings { cards: settings.cards.clone(), ..Settings::of_hours(&windows, TaskAreas::usual()) };
+        assert!(lending.lent_hours(&bread, lending.own_kinds(&bread)), "a quarter of an hour a day lends nothing no more");
+        assert_eq!(longest_run(&[(0, 600, Area::ALL), (600, 1200, Area::ALL), (1800, 2000, Area::ALL)]), 1200, "runs back to back are one");
+    }
+
+    /// Review 20, R20-4: a 45-minute step done in one go needs 45 minutes in a row. Monday's
+    /// half hour before the shop's lunch and twenty minutes after make 50 in all but hold it
+    /// nowhere; Tuesday's hour does.
+    #[test]
+    fn a_whole_step_needs_one_run_long_enough() {
+        let windows = vec![window("monday", "11:30", "12:00", "admin"), window("monday", "14:00", "14:20", "admin"), window("tuesday", "14:00", "15:00", "admin")];
+        let mut settings = Settings::of_hours(&windows, TaskAreas::usual());
+        settings.cards = crate::opening::Cards::of(&[shop("bakery", "Mo-Sa 09:00-12:00,14:00-19:00")]);
+        let made = plan(&[errand("cake", 45, "bakery")], day("2026-10-04"), &settings, &BTreeMap::new(), &BTreeSet::new());
+        assert_eq!(made.items["cake"].start, Some(day("2026-10-06")), "{:?}", made.items["cake"]);
     }
 
     /// Places §5, §10 row 3: the day's test by minutes. A shop open on Saturday from 9:00 to
