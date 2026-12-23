@@ -12109,7 +12109,6 @@ supplies-quantity = Combien
 supplies-not-done = Cette tâche n’est pas faite : ce qu’elle a utilisé se dit une fois qu’elle l’est.
 supplies-not-yours = Ce que cette tâche apporte va dans le stock d’une autre personne : son Sioul dit combien en sont arrivés.
 supplies-unreadable = La liste des stocks n’a pas pu être lue, et rien n’a été écrit par-dessus : { $what }
-supplies-household-later = « Ménage » s’écrit là une fois cette version ouverte une première fois ; rien n’a été écrit : { $what }
 supplies-locked = Sioul n’a pas pu s’assurer que rien d’autre n’écrit la liste des stocks en même temps, et rien n’a été écrit : { $what }. Réessayez dans un moment.
 supplies-moves-unreadable = Les mouvements de stocks de cet appareil n’ont pas pu être lus, et rien n’y est écrit : { $what }
 supplies-name-needed = Un article a besoin d’un nom.

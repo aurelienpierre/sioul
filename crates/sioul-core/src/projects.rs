@@ -759,8 +759,6 @@ fn entry_mut<'d>(doc: &'d mut DocumentMut, id: &str) -> Option<&'d mut Table> {
 /// projects' file (`file_in`): a file not there yet is made.
 pub fn save_project(file: &Path, id: &str, edit: &ProjectEdit) -> Result<String, String> {
     look_again_checked(edit.look_again.as_deref())?;
-    // « Ménage » only once the settings are in format 6 (`areas::household_held`), read before the lock.
-    crate::config::household_held_by(&crate::config::default_path(), &edit.area).map_err(|e| format!("{}: {e}", file.display()))?;
     instant_checked("created", edit.created.as_deref())?;
     instant_checked("changed", edit.changed.as_deref())?;
     // Read, changed and written under the file's lock, which the sharing takes too.

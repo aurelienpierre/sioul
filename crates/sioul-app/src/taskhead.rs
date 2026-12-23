@@ -61,7 +61,8 @@ fn areas(display: &Display, said: Area) -> Option<Area> {
     let ticked = if display.hours {
         said
     } else {
-        Area::parse(&display.areas.as_ref()?.join("+")).unwrap_or_default()
+        // « Ménage » has no checkbox until M4: always shown (review 22 R22-20).
+        Area { household: true, ..Area::parse(&display.areas.as_ref()?.join("+")).unwrap_or_default() }
     };
     (ticked != Area::ALL).then_some(ticked)
 }
@@ -70,7 +71,7 @@ fn areas(display: &Display, said: Area) -> Option<Area> {
 /// domains (`TaskAreas::of`; one that says nothing is of every domain).
 fn out_of_areas(display: &Display, said: Area, tasks: &[Task], of: &TaskAreas) -> BTreeSet<String> {
     let Some(shown) = areas(display, said) else { return BTreeSet::new() };
-    let common = |a: Area| (a.work && shown.work) || (a.admin && shown.admin) || (a.leisure && shown.leisure);
+    let common = |a: Area| a.meets(shown);
     tasks.iter().filter(|t| !common(of.of(t))).map(|t| t.uid.clone()).collect()
 }
 

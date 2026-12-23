@@ -865,7 +865,8 @@ pub(crate) fn step_areas() -> sioul_core::areas::Area {
 pub(crate) fn set_step_areas(areas: Option<sioul_core::areas::Area>) -> String {
     sioul_core::filelock::with_lock_said(&view_path(), || {
         let mut view = read_view();
-        let wanted = areas.filter(|a| *a != sioul_core::areas::Area::ALL).map(sioul_core::areas::Area::id);
+        // « Ménage » has no checkbox until M4: always shown (review 22 R22-20).
+        let wanted = areas.map(|a| sioul_core::areas::Area { household: true, ..a }).filter(|a| *a != sioul_core::areas::Area::ALL).map(sioul_core::areas::Area::id);
         if view.step_areas == wanted {
             return String::new();
         }
@@ -880,7 +881,7 @@ pub(crate) fn set_step_areas(areas: Option<sioul_core::areas::Area>) -> String {
 /// that "As the hours say" is offered.
 fn steps_filter(ticked: sioul_core::areas::Area, mode: &sioul_core::quiet::Mode) -> sioul_core::areafilter::Shown {
     let label = sioul_core::areafilter::label(tr(), ticked);
-    sioul_core::areafilter::Shown { work: ticked.work, admin: ticked.admin, leisure: ticked.leisure, label, own: ticked != sioul_core::areafilter::hours_say(mode), device: String::new() }
+    sioul_core::areafilter::Shown { work: ticked.work, admin: ticked.admin, leisure: ticked.leisure, label, own: sioul_core::areafilter::carried(ticked, sioul_core::areas::Area::default()) != sioul_core::areafilter::carried(sioul_core::areafilter::hours_say(mode), sioul_core::areas::Area::default()), device: String::new() }
 }
 
 /// The agenda filter as it stands now (several agendas): every agenda, work's

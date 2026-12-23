@@ -1457,10 +1457,6 @@ pub fn untie_person(path: &Path, person: &str) -> Result<usize, String> {
 /// Makes a budget (`id` empty) or changes one, in place, its comments and
 /// its other fields kept; returns its id.
 pub fn save_budget(path: &Path, id: &str, edit: &BudgetEdit) -> Result<String, String> {
-    // « Ménage » only once the settings are in format 6 (`areas::household_held`), read before the lock.
-    if let Some(area) = edit.area.as_deref() {
-        crate::config::household_held_by(&crate::config::default_path(), area).map_err(|e| format!("{}: {e}", path.display()))?;
-    }
     // Read, changed and written under the file's lock, which the sharing takes too.
     crate::filelock::with_lock(path, || {
         let fail = |e: String| format!("{}: {e}", path.display());

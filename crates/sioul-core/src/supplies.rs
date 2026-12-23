@@ -750,10 +750,6 @@ impl From<crate::filelock::LockRefused> for Refused {
 /// not read. Returns its id.
 pub fn change(root: &Path, id: &str, change: &Change) -> Result<String, Refused> {
     let file = file_in(root);
-    // « Ménage » only once the settings are in format 6 (`areas::household_held`), read before the lock.
-    if let Some(area) = change.area.as_deref() {
-        crate::config::household_held_by(&crate::config::default_path(), area).map_err(|e| Refused::new("supplies-household-later", e))?;
-    }
     crate::filelock::with_lock(&file, || {
         let text = match crate::files::read_list(&file) {
             Ok(Some(text)) => text,
