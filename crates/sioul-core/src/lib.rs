@@ -358,6 +358,8 @@ pub mod meeting_lines;
 pub mod moves;
 pub mod movements;
 pub mod needs;
+// sleep: the nights and naps as said, the record of health in the plan (made, not written yet).
+pub mod sleep;
 pub mod ongoing;
 // opening: an office's opening hours on its card, and the hours a task that needs an open office follows.
 pub mod opening;
