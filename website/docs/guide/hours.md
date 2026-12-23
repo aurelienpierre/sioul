@@ -15,7 +15,7 @@ This is a matter of health before it is a filter. Work that reaches the evening 
 
 ## What each thing is for
 
-A source or a task is for **work**, for **your admin** (bills, letters, offices, health errands), or for **leisure** (friends, family, chats, what you enjoy). These are switches, not a single choice: an address for everything personal is for admin and leisure; a freelancer's bank account, used for both, is for work and admin; a chat used with colleagues and with friends is for both.
+A source or a task is for **work**, for **your admin** (bills, letters, offices, health errands), for **household** (cooking, the dishes, the wash, tidying, repairs), or for **leisure** (friends, family, chats, what you enjoy). These are switches, not a single choice: an address for everything personal is for admin and leisure; a freelancer's bank account, used for both, is for work and admin; a chat used with colleagues and with friends is for both.
 
 | Thing | Where you say what it is for | When you have not said |
 |---|---|---|
@@ -45,7 +45,9 @@ The hour before bed is sleep's: Health keeps it free, and nothing should keep th
 
 ## The hours
 
-In [Settings ▸ Hours](settings.md#hours), two weeks: **Working hours** and **Hours for your admin**, then the times you keep for yourself ([Time for you](time-for-you.md)). Each day of each is on or off, with one range of hours or several (09:00–12:00 and 14:00–17:00, a lunch between). **Vacations and holidays**, below them, takes your vacations and sick leave, and the calendars of public or school holidays you subscribe to ([below](#vacations-and-holidays)). There is no leisure to set: it is every other time. Between the two, **Meals, rest and sleep** sets your usual meals, naps and night ([Health](health.md#meals-rest-and-sleep) says what they do).
+In [Settings ▸ Hours](settings.md#hours), three weeks: **Working hours**, **Hours for your admin** and **Hours for household chores**, then the times you keep for yourself ([Time for you](time-for-you.md)). Each day of each is on or off, with one range of hours or several (09:00–12:00 and 14:00–17:00, a lunch between). **Vacations and holidays**, below them, takes your vacations and sick leave, and the calendars of public or school holidays you subscribe to ([below](#vacations-and-holidays)). There is no leisure to set: it is every other time. Between the weeks, **Meals, rest and sleep** sets your usual meals, naps and night ([Health](health.md#meals-rest-and-sleep) says what they do).
+
+**Hours for household chores** say when the home's chores are laid: a routine or a task for household goes into them, never into your working hours. Until you set some, household things come at any hour, as a thing that says nothing does. They count only beside working or admin hours: with neither set, every hour is open to everything, so their row stays greyed. For who may reach you, and for the rules, household hours are leisure's time.
 
 ## Vacations and holidays {#vacations-and-holidays}
 

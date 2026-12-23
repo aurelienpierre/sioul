@@ -43,7 +43,7 @@ The day of the week is yours. What matters is that the planning time comes back 
     - "Plan the week": *Empty my head*, *Read what waits on the Porch*, *Look at the week's appointments*, *Cut what is too big*, *Give dates and an order*, *Pin two or three steps to a time*, *Look at the week again*, *Stop here*.
     - "Today's course": *Say how today is*, *Look at the day*, *Start the first step*.
 
-    The agent can write them for you: "Write me a step-by-step sequence called Plan the week with these steps: …" [Step by step](tasks.md#routines)
+    The agent can write them for you: "Make me a routine called Plan the week with these steps: …" [Routines](tasks.md#routines)
 
 ## The weekly planning time {#the-weekly-planning-time}
 

@@ -215,8 +215,8 @@ msgstr "« Le cap du jour » : *Dire comment est aujourd’hui*, *Regarder
 
 #. paragraph
 #: docs/guide/for-adhd.md:46
-msgid "The agent can write them for you: \"Write me a step-by-step sequence called Plan the week with these steps: …\" [Step by step](tasks.md#routines)"
-msgstr "L’agent peut les écrire pour vous : « Écrivez-moi une suite pas à pas appelée Planifier la semaine, avec ces étapes : … » [Pas à pas](tasks.md#routines)"
+msgid "The agent can write them for you: \"Make me a routine called Plan the week with these steps: …\" [Routines](tasks.md#routines)"
+msgstr "L’agent peut les écrire pour vous : « Faites-moi une routine appelée Planifier la semaine, avec ces étapes : … » [Routines](tasks.md#routines)"
 
 #. heading
 #: docs/guide/for-adhd.md:48

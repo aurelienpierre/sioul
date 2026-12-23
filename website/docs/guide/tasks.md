@@ -370,18 +370,39 @@ The plan also learns, from your own days, how much a day holds for you: in think
 
 How each rule is set, which numbers come from research and which are guesses still to check: [What a day holds](../dev/capacity.md).
 
-### Step by step {#routines}
+### Routines {#routines}
 
-**Step by step** (once called Routines) is for when starting is the hard part, or keeping the order in mind: Sioul shows one step at a time and says the next. You press Play, and nothing starts by itself. Nothing is counted, nothing is planned or late, and you can stop at any step. Autistic adults who find starting and switching hard name such sequences among what helps, "so that I don't have to think about it quite so hard" (Buckle et al. 2021).
+A task ends: **Done** closes it. A **routine** comes back: the dishes, the wash, the rent, the piano. **Done** ends today's turn, and the routine rests until its next one. Nothing closes it but you, with **Stop this routine**.
 
-- **A task with steps** has **Go through it step by step** on its card: its open steps play in their order, each with **Open** to its step, nothing to write again and no timer. Done in the player moves on; it does not tick the step.
-- **A sequence of your own** (getting ready to go out, starting the work day): **Step by step**, at the top of the Tasks page, lists them; a new one is written one step a line. Give a step minutes only if you want a timer for it: "10 min Open the Porch", "Make tea".
+- **The tab Routines**, the third of Tasks, lists them: **Today**, with the sum of what today's turns ask, each ticked done in one press; **At rest**, each saying when it comes back ("back tomorrow", "when I want, last time Saturday"), brought to today by its arrows; the stopped ones, folded; and **Suggested**, the routines Sioul offers, each taken with **Add**. With no routine yet, the suggestions are the whole page. Its head has the search, the list's Domain and Category, and a State of its own (To do, At rest, Stopped).
+- **Its rhythm**: every so many days, weeks or months, on fixed dates or since the last time; or **when I want**. A delay can follow the season: "every 2 to 4 days, by the season" for a ferment.
+- **Not done on its day**, a routine does what you said once: it **waits** (the same turn stays open), it is **skipped** (when its day is over it goes, and nothing is written or said: a shower not taken is not owed the next day), or it **adds up** (its turn grows with each day that passes: "about 30 min", never "three days late", up to a ceiling, and you correct it with one touch).
+- **Enough for today**: once you worked on a turn, **Not today** in **Put off…** reads **Enough for today**, and what is left waits, adds up or goes, as the routine says.
+- **Do it again**: a routine done today offers **Do it again**, one more turn today (two washes); its rhythm does not move.
+- **▶ Step by step**: a routine or a task with steps or a list to tick plays them one at a time in a small window on top: the step, "Then: …", **Done**, **Open**, **Skip**, **Stop**. A line with minutes ("10 min Open the Porch") has a timer; a line without has none. **The admin hours' sequence**, made from what is there each time, is under **Your admin** in the tab, with ▶ alone.
+- **Its time**: the minutes of each turn, and a turn ticked without a timer counts its usual length, marked estimated. The [Time page](projects.md) gives the routines' time by domain, household first.
+- A routine has no project unless you give it one: its domain stands for it. Sequences made before are routines now, their steps as a list to tick, said once with **Undo**.
 
-It plays in a small window on top (on a phone, over the page, at its bottom right corner, stepping aside while you write a message): the step, "Then: …", and the sequence as dots; **Done**, **Open** (what the step opens), **Skip**, **Stop**. A step with minutes has its time draining in a neutral colour, with **+5 min** and **Pause**; when its time is up, the next one starts by itself only if the sequence says so, otherwise it waits and asks without a sound: "Its time is up: done, or a few more minutes?" A step without minutes has no timer at all: **Done** moves on.
+#### Why it works this way {#routines-why}
 
-**The admin window** is a sequence made from what is there now: the Porch, the plan's next step, and a line to come back to.
+- Work that comes back is a different kind of work: it is used up as it is done and never ends. A list that marks it as late counts what was not done, and a count of misses makes people stop (Silverman & Barasch 2023); one missed day does not harm a habit (Lally et al. 2010). So nothing is late, nothing is counted against you, and what waits is said as work to plan, in minutes, with "about".
+- Keeping track is work people drop (Epstein et al. 2015): the time comes from the tick, never from a duty to start a timer.
+- That a growing length in minutes is felt as calm was not tested: a design choice of Sioul's, which you can turn off on each routine.
 
-Step by step is not [Time for you](time-for-you.md): a sequence says how to get through something; a time for you says when nothing else may take the time.
+#### Compared with other apps {#routines-compared}
+
+As read on 23 December 2026, from each app's own pages unless said.
+
+| | Sioul | Tody | Sweepy | Habitica | Todoist |
+|---|---|---|---|---|---|
+| One open turn, never a pile | ✓ | ✓ | ? | — | ✓ |
+| Counted from the last time done | ✓ | ✓ | ? | ✗ | ✓ ("every!") |
+| What an undone turn does, said per routine (waits, skipped, adds up) | ✓ | ✗ | ✗ | ✗ | ✗ |
+| Late said as days or a colour | ✗ (never) | ✓ ("5 days overdue", red) | partly (indicators) | ✓ (health lost) | ✓ (overdue) |
+| Streaks, points or a leaderboard | ✗ (never) | ✓ (leaderboard) | ✓ (points, streaks) | ✓ | partly (karma) |
+| Time per turn, estimated when not timed | ✓ | ✗ | ✗ | ✗ | ✗ |
+
+Sources: todyapp.com and sweepy.com (pages read, 23 December 2026); Habitica's wiki and Todoist's help on recurring dates, through a search summary (23 December 2026).
 
 ### Sounds {#sounds}
 
@@ -469,7 +490,7 @@ Some things must be done before a time, however the day goes: before leaving hom
 
 Watering the plants, the bins, the laundry: a task that comes back is one task with many turns. Ticked done, it comes back at its next turn, open again.
 
-- **When you want: a template.** Piano, ironing, the laundry: a task you do now and then, never on a schedule. In the editor of its date, choose **when I want** as its unit. It rests out of your plan and your lists; in the new-task line, type the beginning of its title and Enter calls it for today (with nothing typed, the line offers the five you do most). Done, it rests again. Its card says how long it usually takes and the last time: "35 min usually, last time Saturday".
+- **When you want.** Piano, ironing, a wash: a [routine](#routines) you do now and then, never on a schedule, made in the tab **Routines**. It rests out of your plan and your lists; its arrows in the tab, or its first letters in the new-task line (**Routine: …**), call it for today. Done, it rests again. Its card says how long it usually takes and the last time: "35 min usually, last time Saturday".
 - **How often, and from when.** In the editor of its date, **Comes back** takes a number and a unit: every day, every 14 days, every 2 weeks, every month, every year; 0, it does not come back. Beside it, **Counted** says from when: **On fixed dates** (the bins on Tuesdays, the rent on the 5th) or **Since the last time** (the sheets, the sourdough: done two days late, the next turn comes 14 days after that). The pill of the date says it in words: "Every 14 days, since the last time".
 
 - **On its day of the month.** A task asked for the 31st comes on the 28th in February, and on the 31st again in March: each turn is counted from the day the series began, never from the turn before. A task on 29 February comes on the 28th, and on the 29th again in a leap year. Change its dates or how it comes back, and the series starts again from the day you give.

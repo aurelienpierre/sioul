@@ -130,8 +130,8 @@ msgstr "**C’est trop**, préparé maintenant plutôt qu’au moment où il en 
 
 #. item
 #: docs/guide/for-autistic-people.md:35
-msgid "**Step by step** (**new in 0.6.0** under that name), at the top of the Tasks page, for a sequence you go through often (opening your admin hours, getting ready to go out, looking at the week): written once, a step a line, with minutes only where you want a timer; then played one step at a time, the next one said before it comes, nothing counted. [Step by step](tasks.md#routines)"
-msgstr "**Pas à pas** (**nouveau dans la 0.6.0** sous ce nom), en haut de la page Tâches, pour une suite que vous parcourez souvent (ouvrir vos heures de démarches, vous préparer à sortir, regarder la semaine) : écrite une fois, une étape par ligne, avec des minutes seulement là où vous voulez un minuteur ; puis jouée une étape à la fois, la suivante dite avant qu’elle vienne, rien de compté. [Pas à pas](tasks.md#routines)"
+msgid "**Routines** (**new in 0.6.0**), the third tab of Tasks, for what comes back and for a sequence you go through often (opening your admin hours, getting ready to go out, looking at the week): written once, a step a line in its list to tick, with minutes only where you want a timer; then played one step at a time with ▶, the next one said before it comes, nothing counted. [Routines](tasks.md#routines)"
+msgstr "**Routines** (**nouveau dans la 0.6.0**), le troisième onglet des Tâches, pour ce qui revient et pour une suite que vous parcourez souvent (ouvrir vos heures de démarches, vous préparer à sortir, regarder la semaine) : écrite une fois, une étape par ligne dans sa liste à cocher, avec des minutes seulement là où vous voulez un minuteur ; puis jouée une étape à la fois avec ▶, la suivante dite avant qu’elle vienne, rien de compté. [Routines](tasks.md#routines)"
 
 #. heading
 #: docs/guide/for-autistic-people.md:37

@@ -71,7 +71,7 @@ An agent connected to Sioul is told, with what now is for, that this time is you
 
 ## Step by step {#step-by-step}
 
-Step by step (once called Routines) is something else: it shows the steps of a sequence one at a time, for when starting is the hard part ([Tasks](tasks.md#routines)). A time for you is never played as timed steps; its words may open a sequence, if you want a run-up of your own.
+Step by step (▶ on a routine) is something else: it shows the steps of a routine one at a time, for when starting is the hard part ([Tasks](tasks.md#routines)). A time for you is never played as timed steps; its words may open a sequence, if you want a run-up of your own.
 
 ## Why it works this way {#why-it-works-this-way}
 
