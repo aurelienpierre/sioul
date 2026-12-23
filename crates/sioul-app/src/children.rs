@@ -721,6 +721,11 @@ fn proposal(agenda: &Agenda, text: &str, kind: Option<Kind>, config: &Config, zo
     }
     let Some((start, _)) = sioul_core::agenda::first_times(text, zone) else { return (None, String::new()) };
     let Ok(day) = jiff::Timestamp::from_second(start).map(|t| t.to_zoned(zone.clone()).date()) else { return (None, String::new()) };
+    // A rotation about this child (custody phase 1): the turn at the event's hour says who has them
+    // (design §9, "Who holds, read"); the whole days' titles stay the fallback.
+    if let Some(who) = turn_at(agenda, config, start, zone) {
+        return (Some(who), say("holder-why-turn", &[("child", child_name(agenda)), ("who", who_name(who))]));
+    }
     let Some(collection) = vdir::collections(vdir::Kind::Calendars).into_iter().find(|c| agendas::place(c) == agenda.id) else { return (None, String::new()) };
     let midnight = day.to_zoned(zone.clone()).map_or(start, |z| z.timestamp().as_second());
     let whole: Vec<String> = collection.items().iter().flat_map(|p| sioul_core::agenda::file_occurrences(p, &collection, midnight, midnight + 86_400, zone)).filter(|o| o.all_day && !o.cancelled).map(|o| o.summary).collect();
@@ -734,6 +739,19 @@ fn proposal(agenda: &Agenda, text: &str, kind: Option<Kind>, config: &Config, zo
         Some(who) => (Some(who), say("holder-why-custody", &[("child", child_name(agenda)), ("who", who_name(who))])),
         None => (None, String::new()),
     }
+}
+
+/// Who holds the child of `agenda` at `at` by a rotation about them
+/// (`rotation::holder_at` over its turns): you when the turn's holder is
+/// one of your addresses, else the other parent; none without a rotation
+/// about them or a turn then. Reads the rotation's calendar.
+fn turn_at(agenda: &Agenda, config: &Config, at: i64, zone: &jiff::tz::TimeZone) -> Option<Who> {
+    let rotation = config.rotations.iter().find(|r| !agenda.person_id.is_empty() && r.persons.contains(&agenda.person_id))?;
+    let calendar = vdir::collections(vdir::Kind::Calendars).into_iter().find(|c| agendas::place(c) == rotation.calendar)?;
+    let turns: Vec<sioul_core::rotation::ReadTurn> = sioul_core::rotation::turns_in(rotation, &calendar, zone).into_iter().map(|(_, t)| t).collect();
+    let turn = sioul_core::rotation::holder_at(&turns, at).filter(|t| !t.holder.is_empty())?;
+    let own = sioul_core::agenda::own_addresses();
+    Some(if own.iter().any(|a| a.trim().eq_ignore_ascii_case(turn.holder.trim())) { Who::Me } else { Who::Other })
 }
 
 /// The questions due now, as JSON (asked once, research/agendas.md §6,

@@ -6375,6 +6375,7 @@ holder-back-same = Ramené·e par la même personne
 holder-said-back = « { $title } » de { $child }, { $when } : qui ramène { $child } est dit.
 holder-why-standing = D’habitude, { $who }.
 holder-why-custody = { $child } est avec { $who } ce jour-là.
+holder-why-turn = { $child } est avec { $who } à ce moment-là : c’est son tour.
 holder-busy = { $who } est occupé·e à ce moment-là.
 holder-you-take = Vous
 holder-you-asked = Vous, sollicité·e

@@ -6344,6 +6344,7 @@ holder-back-same = Brought back by the same
 holder-said-back = { $child }'s “{ $title }”, { $when }: who brings { $child } back is said.
 holder-why-standing = Usually { $who }.
 holder-why-custody = { $child } is with { $who } that day.
+holder-why-turn = { $child } is with { $who } then: their turn.
 holder-busy = { $who } is busy then.
 holder-you-take = You
 holder-you-asked = You, asked
