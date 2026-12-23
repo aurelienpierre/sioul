@@ -1089,7 +1089,9 @@ impl Kept {
             self.dirty_drafts = false;
         }
 
-        let (tasks, events) = self.made_tasks.clone().unwrap_or_default();
+        let (tasks, mut events) = self.made_tasks.clone().unwrap_or_default();
+        // The person's own needs for each event, from their file as it is now (review 27 R27-8).
+        crate::own_time::fill_own_needs(&mut events);
         let me = crate::persons::Persons::load(&crate::persons::Persons::default_path()).me;
         Loaded {
             tasks,
@@ -1107,6 +1109,7 @@ impl Kept {
             // The person's places for « @ » (`capture::places_of`), read with the rest off the window's thread.
             my_places: crate::capture::places_of(&me),
             my_place_ids: crate::capture::label_ids(&me),
+            days_folder: crate::days::folder_of(config.days_folder.as_deref().unwrap_or_default()).to_string_lossy().replace('\\', "/"),
         }
     }
 

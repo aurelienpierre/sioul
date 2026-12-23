@@ -175,6 +175,16 @@ fn stamp_of(path: &Path, meta: Option<&crate::files::Metadata>) -> Stamp {
     Stamp { writes: WRITES.load(std::sync::atomic::Ordering::SeqCst), modified: meta.and_then(|m| m.modified().ok()), len: meta.map_or(0, crate::files::Metadata::len), identity }
 }
 
+/// Each event's own needs (`EventRef::own_needs`) from the person's own file
+/// as it is now, read here (a loader's thread): what a card shows without
+/// reading a file (review 27 R27-8).
+pub fn fill_own_needs(events: &mut [crate::agenda::EventRef]) {
+    let own = load(&default_path());
+    for event in events.iter_mut() {
+        event.own_needs = own.events.get(&event.uid).map(|mine| mine.needs.iter().filter_map(|n| crate::supplyneeds::parse(n)).collect()).unwrap_or_default();
+    }
+}
+
 /// The file as it is now, read again only when it changed (`Stamp`): the
 /// expander asks it once per calendar file, a stat each time.
 pub fn current() -> Arc<OwnTime> {

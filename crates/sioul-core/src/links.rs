@@ -1282,6 +1282,10 @@ pub struct Loaded {
     pub my_places: Vec<(String, String, String)>,
     /// Their labels' place ids (`capture::label_ids`): what an event's « @ » writes.
     pub my_place_ids: Vec<(String, String)>,
+    /// The days' folder in the notes (`Config::days_folder`, `days::folder_of`),
+    /// with "/" between folders: where « La journée »'s pages are, so that
+    /// Notes finds a day's page from memory (bullet journal phase 2).
+    pub days_folder: String,
 }
 
 /// Whether a line of a task or an event points at `other` (a canonical
@@ -1734,12 +1738,7 @@ impl Loaded {
         timed(&mut times.tasks, &mut step);
         let mut events = crate::agenda::event_refs();
         // The person's own needs for each event, read here with them (review 27 R27-8): never by a card.
-        let own = crate::own_time::load(&crate::own_time::default_path());
-        for event in &mut events {
-            if let Some(mine) = own.events.get(&event.uid) {
-                event.own_needs = mine.needs.iter().filter_map(|n| crate::supplyneeds::parse(n)).collect();
-            }
-        }
+        crate::own_time::fill_own_needs(&mut events);
         timed(&mut times.events, &mut step);
         let contacts = crate::contacts::all();
         timed(&mut times.contacts, &mut step);
@@ -1769,6 +1768,7 @@ impl Loaded {
             read_at,
             my_places: crate::capture::places_of(&me),
             my_place_ids: crate::capture::label_ids(&me),
+            days_folder: crate::days::folder_of(config.days_folder.as_deref().unwrap_or_default()).to_string_lossy().replace('\\', "/"),
         };
         timed(&mut times.rest, &mut step);
         times.total = began.elapsed();
