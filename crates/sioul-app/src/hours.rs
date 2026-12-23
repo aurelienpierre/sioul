@@ -155,7 +155,7 @@ pub(crate) fn blocks(hours: &Hours, now: &Zoned) -> Blocks {
 pub(crate) fn hours_mode_at(hours: &Hours, now: &Zoned) -> Mode {
     let config = load_config();
     let overrides = Overrides::load(&Overrides::default_path());
-    quiet::mode(&config.week_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &blocks(hours, now), now)
+    quiet::mode(&config.day_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &blocks(hours, now), now)
 }
 
 /// What now is for by the hours, the overrides and time off alone, meals and
@@ -164,7 +164,7 @@ pub(crate) fn hours_mode_at(hours: &Hours, now: &Zoned) -> Mode {
 pub(crate) fn time_without_breaks(now: &Zoned) -> sioul_core::areas::Time {
     let config = load_config();
     let overrides = Overrides::load(&Overrides::default_path());
-    quiet::mode(&config.week_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &Blocks::default(), now).time
+    quiet::mode(&config.day_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &Blocks::default(), now).time
 }
 
 /// What now is for, and until when, on this device: the time as the hours

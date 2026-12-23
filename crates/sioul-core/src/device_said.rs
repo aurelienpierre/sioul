@@ -462,7 +462,7 @@ mod tests {
         assert_eq!((phone.cell(Time::Sleep), phone.cell(Time::Admin), phone.cell(Time::Leisure)), (None, None, None), "no text, no word that reads, unsaid");
         let line = phone.line();
         assert_eq!(line, Line::for_area(Area::PERSONAL).with_cell(Time::Work, Some(Area::WORK.with(Area::LEISURE))).with_cell(Time::Meals, Some(Area::default())));
-        let week = crate::areas::Week { work_hours: true, admin_hours: true, meals: true, sleep: true };
+        let week = crate::areas::Week { work_hours: true, admin_hours: true, meals: true, sleep: true, household_hours: false };
         assert_eq!(Time::STATES.map(|time| line.cell(time, week).id()), ["work+leisure", "admin", "leisure", "", "leisure"]);
         // An `at` that is no table: nothing said, and the rest of the file reads.
         assert!(config.devices[DESK].at.is_empty() && config.devices[DESK].line().says_nothing());

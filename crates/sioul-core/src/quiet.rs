@@ -51,6 +51,8 @@ pub enum Reason {
     DoneForTheDay,
     /// Hours set for your own admin.
     AdminTime,
+    /// Hours set for « Ménage » (M2): the home's chores and leisure come.
+    HouseholdTime,
     /// A meal, from getting it ready to its end.
     Meal,
     /// The night, from bedtime to waking.
@@ -545,7 +547,7 @@ struct ByHours {
 /// admin, leisure outside them. Meals and sleep come after (`mode`).
 fn by_hours(windows: &[AdminWindow], days_off: &DaysOff, overrides: &Overrides, now: &Zoned) -> ByHours {
     let of = |kind: &str| -> Vec<AdminWindow> { windows.iter().filter(|w| w.kind() == kind).cloned().collect() };
-    let (work, admin) = (of("work"), of("admin"));
+    let (work, admin, household) = (of("work"), of("admin"), of("household"));
     let at = |seconds: i64| jiff::Timestamp::from_second(seconds).ok().map(|t| t.to_zoned(now.time_zone().clone()));
     let made = |time: Time, reason: Reason, until: Option<Zoned>| ByHours { time, reason, until, label: String::new() };
     let stamp = now.timestamp().as_second();
@@ -567,11 +569,14 @@ fn by_hours(windows: &[AdminWindow], days_off: &DaysOff, overrides: &Overrides, 
     if windows.is_empty() {
         return made(Time::Any, Reason::NoHours, None);
     }
-    // Working and admin hours open now; both at once bring all they bring, until the first of them closes.
-    let (at_work, at_admin) = (window::current(&work, now), window::current(&admin, now));
-    let closing = [&at_work, &at_admin].into_iter().flatten().map(|(_, c)| c.clone()).min_by_key(Zoned::timestamp);
-    match Time::of(Area { work: at_work.is_some(), admin: at_admin.is_some(), leisure: false, household: false }) {
+    // Working, admin and « Ménage » hours open now; several at once bring all they bring, until the
+    // first of them closes (the hours of « Ménage » come only beside work's or admin's: `Config::day_hours`).
+    let (at_work, at_admin, at_household) = (window::current(&work, now), window::current(&admin, now), window::current(&household, now));
+    let closing = [&at_work, &at_admin, &at_household].into_iter().flatten().map(|(_, c)| c.clone()).min_by_key(Zoned::timestamp);
+    match Time::of(Area { work: at_work.is_some(), admin: at_admin.is_some(), leisure: false, household: at_household.is_some() }) {
         Time::Admin => made(Time::Admin, Reason::AdminTime, closing),
+        Time::Household => made(Time::Household, Reason::HouseholdTime, closing),
+        Time::Several(open) if !open.work => made(Time::Several(open), if open.admin { Reason::AdminTime } else { Reason::HouseholdTime }, closing),
         Time::Leisure => {
             // Today's end of work moved by free time (docs/pauses.md): work from
             // the usual end until then; Sioul ends it.
@@ -612,7 +617,7 @@ fn earliest(a: Option<Zoned>, b: Option<Zoned>) -> Option<Zoned> {
 /// (`Config::week_hours`): an older Sioul's free time is left aside.
 pub fn mode(windows: &[AdminWindow], days_off: &DaysOff, overrides: &Overrides, blocks: &Blocks, now: &Zoned) -> Mode {
     let windows: Vec<AdminWindow> = windows.iter().filter(|w| w.kind() != "leisure").cloned().collect();
-    let week = Week { work_hours: windows.iter().any(|w| w.kind() == "work"), admin_hours: windows.iter().any(|w| w.kind() == "admin"), meals: blocks.meals, sleep: blocks.sleep };
+    let week = Week { work_hours: windows.iter().any(|w| w.kind() == "work"), admin_hours: windows.iter().any(|w| w.kind() == "admin"), meals: blocks.meals, sleep: blocks.sleep, household_hours: windows.iter().any(|w| w.kind() == "household") };
     let at = |seconds: i64| jiff::Timestamp::from_second(seconds).ok().map(|t| t.to_zoned(now.time_zone().clone()));
     let stamp = now.timestamp().as_second();
     let hours = by_hours(&windows, days_off, overrides, now);
@@ -661,7 +666,7 @@ pub fn mode(windows: &[AdminWindow], days_off: &DaysOff, overrides: &Overrides, 
     // The hours' own end, or the next meal or night when it comes first; an
     // override and time off say their own time; working late stops where a
     // time for you begins, which then shows.
-    let cut = matches!(hours.reason, Reason::Working | Reason::AdminTime | Reason::Evening | Reason::DayOff | Reason::NoHours | Reason::Extended);
+    let cut = matches!(hours.reason, Reason::Working | Reason::AdminTime | Reason::HouseholdTime | Reason::Evening | Reason::DayOff | Reason::NoHours | Reason::Extended);
     let until = if cut {
         earliest(hours.until.clone(), blocks.next_start(stamp).and_then(at))
     } else if hours.reason == Reason::WorkingLate {
@@ -762,7 +767,7 @@ impl Situation {
     /// contacts), which the tasks that involve them follow.
     pub fn now(config: &crate::config::Config, overrides: &Overrides, blocks: &Blocks, now: &Zoned, tr: &crate::i18n::Translator, projects: &[crate::projects::Project], cards: &crate::opening::Cards) -> Situation {
         let days_off = DaysOff::of(config);
-        let mode = mode(&config.week_hours(), &days_off, overrides, blocks, now);
+        let mode = mode(&config.day_hours(), &days_off, overrides, blocks, now);
         let office = config.office_hours();
         // Offices are closed on the public holidays Sioul knows, from yesterday (a night's window) to the plan's year.
         let holidays = crate::opening::public_holidays(config, now.time_zone(), now.date().yesterday().unwrap_or(now.date()), now.date().checked_add(Span::new().days(400)).unwrap_or(now.date()));
@@ -1005,6 +1010,43 @@ mod tests {
         assert!(!toml::to_string(&Overrides::default()).unwrap().contains("for_you"), "none written while none");
     }
 
+    /// « Ménage »'s hours (M2, journeys-chores B3): a time of their own beside
+    /// work's, bringing what is for the home and leisure, work and admin
+    /// waiting; overlapping work's, both; outside them chores wait; with no
+    /// such hours, chores come at any hour, as before; with no hours of work
+    /// or admin at all, nothing changes either (`Config::day_hours`).
+    #[test]
+    fn the_hours_of_household_chores_are_a_time_of_their_own() {
+        let config: crate::config::Config = toml::from_str(
+            "[[window]]\nday = \"friday\"\nstart = \"09:00\"\nend = \"17:00\"\n\n[[household_window]]\nday = \"friday\"\nstart = \"16:00\"\nend = \"19:30\"\n",
+        )
+        .unwrap();
+        assert!(config.household_hours() && config.week_hours().len() == 1, "never among the week's working hours");
+        let (none, off) = (Overrides::default(), crate::vacations::DaysOff::default());
+        let at_ = |when: &str| mode(&config.day_hours(), &off, &none, &self::none(), &at(when));
+        let evening = at_("2026-10-02T18:00[Europe/Paris]");
+        assert_eq!((evening.time, evening.reason, evening.week.household_hours), (Time::Household, Reason::HouseholdTime, true));
+        assert_eq!(evening.until.as_ref().map(|u| u.time().to_string()), Some("19:30:00".to_string()));
+        assert!(evening.brings(Area::HOUSEHOLD) && evening.brings(Area::LEISURE) && !evening.brings(Area::WORK) && !evening.brings(Area::ADMIN));
+        let both = at_("2026-10-02T16:30[Europe/Paris]");
+        assert_eq!((both.time, both.reason), (Time::Several(Area::WORK.with(Area::HOUSEHOLD)), Reason::Working));
+        assert!(both.brings(Area::HOUSEHOLD) && both.brings(Area::WORK));
+        let morning = at_("2026-10-02T10:00[Europe/Paris]");
+        assert!(morning.brings(Area::WORK) && !morning.brings(Area::HOUSEHOLD), "chores wait outside their hours");
+        let late = at_("2026-10-02T21:00[Europe/Paris]");
+        assert!(late.time == Time::Leisure && !late.brings(Area::HOUSEHOLD));
+        assert_eq!(Time::parse("ménage"), Some(Time::Household));
+        assert_eq!((Time::Household.id(), Time::Several(Area::WORK.with(Area::HOUSEHOLD)).id(), Time::Several(Area::MIXED).id()), ("household", "work+household", "work+admin"));
+        // No such hours: chores at any hour, as before M2.
+        let before: crate::config::Config = toml::from_str("[[window]]\nday = \"friday\"\nstart = \"09:00\"\nend = \"17:00\"\n").unwrap();
+        let work = mode(&before.day_hours(), &off, &none, &self::none(), &at("2026-10-02T10:00[Europe/Paris]"));
+        assert!(work.brings(Area::HOUSEHOLD) && !work.week.household_hours);
+        // Chores' hours alone, no hours of work or admin: every time open to everything, as before.
+        let alone: crate::config::Config = toml::from_str("[[household_window]]\nday = \"friday\"\nstart = \"16:00\"\nend = \"19:30\"\n").unwrap();
+        assert!(!alone.household_hours() && alone.day_hours().is_empty());
+        assert_eq!(mode(&alone.day_hours(), &off, &none, &self::none(), &at("2026-10-02T18:00[Europe/Paris]")).time, Time::Any);
+    }
+
     #[test]
     fn old_leisure_windows_read_and_left_aside() {
         // An older Sioul's free time on Saturdays: read without a word, kept in the file, never a time.
@@ -1016,7 +1058,7 @@ mod tests {
         assert_eq!(config.week_hours().iter().map(|w| w.kind()).collect::<Vec<_>>(), ["work", "admin"]);
         let none = Overrides::default();
         let saturday = at("2026-10-03T11:00[Europe/Paris]");
-        let m = mode(&config.week_hours(), &crate::vacations::DaysOff::default(), &none, &self::none(), &saturday);
+        let m = mode(&config.day_hours(), &crate::vacations::DaysOff::default(), &none, &self::none(), &saturday);
         assert_eq!((m.time, m.reason), (Time::Leisure, Reason::DayOff));
         // Given all the same, they change nothing.
         let m = mode(&config.windows, &crate::vacations::DaysOff::default(), &none, &self::none(), &saturday);

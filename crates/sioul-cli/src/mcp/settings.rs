@@ -68,7 +68,7 @@ pub(super) fn told(said: Option<String>) -> String {
 
 /// The kinds of hours a week holds in Settings ▸ Hours: work, and the
 /// person's own admin. Leisure is every other time (docs/areas.md).
-const KINDS: [&str; 2] = ["work", "admin"];
+const KINDS: [&str; 3] = ["work", "admin", "household"];
 
 /// The days of the week, in its order, as the hours write them.
 const DAYS: [&str; 7] = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
@@ -76,12 +76,18 @@ const DAYS: [&str; 7] = ["monday", "tuesday", "wednesday", "thursday", "friday",
 /// The setting that holds a kind's week, as Settings ▸ Hours writes it
 /// (`config::set_value`: one kind's week at once, the others' kept).
 fn week_key(kind: &str) -> &'static str {
-    if kind == "admin" { "window.admin" } else { "window" }
+    match kind {
+        "admin" => "window.admin",
+        // « Ménage »'s own list (`[[household_window]]`, M2).
+        "household" => "window.household",
+        _ => "window",
+    }
 }
 
 /// A kind's week as Settings ▸ Hours shows it: each range of each day, with its end.
-fn week(config: &Config, kind: &str) -> Vec<WindowValue> {
-    config.windows.iter().filter(|w| w.kind() == kind).map(|w| WindowValue { day: w.day.clone(), start: w.start.clone(), end: w.end_text(), minutes: 0 }).collect()
+pub(super) fn week(config: &Config, kind: &str) -> Vec<WindowValue> {
+    let list = if kind == "household" { &config.household_windows } else { &config.windows };
+    list.iter().filter(|w| kind == "household" || w.kind() == kind).map(|w| WindowValue { day: w.day.clone(), start: w.start.clone(), end: w.end_text(), minutes: 0 }).collect()
 }
 
 /// A day's place in the week; a day that does not read comes last.
@@ -104,7 +110,11 @@ fn week_json(week: &[WindowValue]) -> Value {
 /// changed or taken out that is not there, a day of several ranges changed
 /// without saying which.
 pub(super) fn hours_after(week: &[WindowValue], action: &str, kind: &str, day: &str, was: Option<&str>, hours: Option<(String, String)>) -> Result<Vec<WindowValue>, String> {
-    let words = if kind == "admin" { "admin hours" } else { "working hours" };
+    let words = match kind {
+        "admin" => "admin hours",
+        "household" => "household hours",
+        _ => "working hours",
+    };
     let mut after: Vec<WindowValue> = week.to_vec();
     let of_day: Vec<usize> = after.iter().enumerate().filter(|(_, w)| sioul_core::window::day_name(&w.day) == Some(day)).map(|(at, _)| at).collect();
     // The range meant: the one that starts at `was`, else the day's only one.
@@ -166,7 +176,11 @@ pub(super) fn hours(s: &Session, args: &Args) -> Result<Answer, String> {
         for kind in KINDS {
             let rows = week(&s.config, kind);
             let said: Vec<String> = rows.iter().map(|w| format!("{} {}–{}", w.day, w.start, w.end)).collect();
-            let title = if kind == "admin" { "Admin hours (the person's own admin)" } else { "Working hours" };
+            let title = match kind {
+                "admin" => "Admin hours (the person's own admin)",
+                "household" => "Household hours (« Ménage »: chores are laid in them alone once set; none, they come at any hour)",
+                _ => "Working hours",
+            };
             lines.push(format!("{title}: {}.", if said.is_empty() { "none".to_string() } else { said.join(", ") }));
             data.insert(kind.to_string(), week_json(&rows));
         }
@@ -188,7 +202,7 @@ pub(super) fn hours(s: &Session, args: &Args) -> Result<Answer, String> {
         return Err(format!("action {action} is for the times for you (kind for_you). Nothing was changed."));
     }
     if !KINDS.contains(&kind.as_str()) {
-        return Err("kind is work, admin or for_you: leisure is every other time.".into());
+        return Err("kind is work, admin, household or for_you: leisure is every other time.".into());
     }
     let asked = args.needed("day")?;
     let day = sioul_core::window::day_name(&asked).ok_or_else(|| format!("“{}” is not a day: monday to sunday. Nothing was changed.", one_line(&asked)))?;

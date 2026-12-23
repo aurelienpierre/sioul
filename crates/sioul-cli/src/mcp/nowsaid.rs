@@ -34,7 +34,7 @@ fn instant(seconds: i64, now: &Zoned) -> String {
 
 /// What now is for with these overrides, by the hours alone (as the window's card reads it).
 fn moment_with<'a>(config: &'a Config, blocks: &'a Blocks, now: &'a Zoned) -> impl Fn(&Overrides) -> Mode + 'a {
-    move |o: &Overrides| quiet::mode(&config.week_hours(), &sioul_core::vacations::DaysOff::of(config), o, blocks, now)
+    move |o: &Overrides| quiet::mode(&config.day_hours(), &sioul_core::vacations::DaysOff::of(config), o, blocks, now)
 }
 
 /// Whether what the person says holds on every device: sharing set up and its time part shared.

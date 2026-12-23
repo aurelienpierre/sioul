@@ -7090,9 +7090,12 @@ site-by-hand = Ou à la main :
 site-later = Autres heures : { $count }
 link-kind-site = Sites
 mode-admin = Temps des démarches jusqu’à { $until } : organismes, factures, courriers.
+mode-household = Ménage jusqu’à { $until } : cuisine, vaisselle, lessive, rangement.
 mode-leisure = Loisirs jusqu’à { $until } : ce qui vous plaît.
 set-windows-admin = Heures pour vos démarches
 set-windows-admin-help = Vos démarches viennent alors : organismes, factures, courriers, courses de santé. Une fois ces heures réglées, les démarches ne viennent plus pendant les heures de travail, sauf les appels à un bureau, qui gardent les heures de bureau.
+set-windows-household = Heures pour le ménage
+set-windows-household-help = Cuisine, vaisselle, ménage, rangement, réparations : le plan les pose dans ces heures. Sans heures, elles viennent à toute heure.
 set-reminders-gather = Notifications des sites regroupées
 set-reminders-gather-help = Ce que vos sites notifient attend, puis vient en une seule notification aux heures de regroupement, pour les sites de ces heures-là. Un site en temps réel, et un appel, viennent tout de suite, aux moments où leurs lignes les laissent passer.
 set-reminders-gathered = Regroupées à
@@ -9912,10 +9915,12 @@ agent-brand-reset = Un agent d’IA a remis la marque « { $name } » telle 
 agent-brands-reset = Un agent d’IA a remis les marques telles que Sioul les livre.
 agent-hours-set = Un agent d’IA a réglé vos { $kind ->
         [admin] heures pour vos démarches
+        [household] heures pour le ménage
        *[work] heures de travail
     } du { $day } de { $start } à { $end }.
 agent-hours-taken-out = Un agent d’IA a retiré vos { $kind ->
         [admin] heures pour vos démarches
+        [household] heures pour le ménage
        *[work] heures de travail
     } du { $day }.
 agent-changes-while-closed = Pendant que Sioul était fermé, un agent d’IA a fait { $count } { $n ->

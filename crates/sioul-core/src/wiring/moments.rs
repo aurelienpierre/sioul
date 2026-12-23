@@ -208,7 +208,8 @@ pub fn moments_of(mode: &crate::quiet::Mode) -> Vec<&'static str> {
     match mode.time {
         Time::Work => vec!["work"],
         Time::Admin => vec!["admin"],
-        Time::Leisure => vec!["leisure"],
+        // The hours of « Ménage » are leisure's for who may reach the person, and for the rules (M2).
+        Time::Leisure | Time::Household => vec!["leisure"],
         Time::Meals => vec!["meals"],
         Time::Sleep => vec!["sleep"],
         Time::Several(_) => vec!["work", "admin"],

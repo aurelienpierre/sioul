@@ -312,9 +312,13 @@ impl Settings {
     pub fn of_hours(windows: &[AdminWindow], areas: TaskAreas) -> Settings {
         // Leisure is every other time: an older Sioul's free-time hours give no room.
         let windows: Vec<AdminWindow> = windows.iter().filter(|w| w.kind() != "leisure").cloned().collect();
-        let anything = windows.is_empty();
+        // No hours of work or admin: offices' usual hours for everything, as before; the hours of
+        // « Ménage » count only beside them (`Config::day_hours`, M2).
+        let anything = !windows.iter().any(|w| matches!(w.kind(), "work" | "admin"));
         let windows = if anything { crate::window::default_office_hours() } else { windows };
-        let hours = Week { work_hours: windows.iter().any(|w| w.kind() == "work"), admin_hours: windows.iter().any(|w| w.kind() == "admin"), ..Week::default() };
+        let hours = Week { work_hours: windows.iter().any(|w| w.kind() == "work"), admin_hours: windows.iter().any(|w| w.kind() == "admin"), household_hours: windows.iter().any(|w| w.kind() == "household"), ..Week::default() };
+        // What « Ménage » is laid in follows these hours: any hours until they are set (`TaskAreas::of`).
+        let areas = TaskAreas { household_hours: hours.household_hours, ..areas };
         // Any week will do: Monday 1 January 2024 to Sunday the 7th.
         let week = std::array::from_fn(|d| Room::of(&stretches(&windows, Date::constant(2024, 1, 1 + d as i8), &TimeZone::UTC, anything)));
         Settings {
@@ -768,7 +772,7 @@ pub fn settings_from(inputs: Inputs) -> Settings {
     let overrides = crate::quiet::Overrides::load(&crate::quiet::Overrides::default_path());
     let day = crate::pause::Day::of(config, hour_blocks, &events);
     let extension = crate::pause::moved_today(&overrides, &day.evening(), now, config.free_time.moves);
-    let mut settings = Settings::of_hours(&config.week_hours(), TaskAreas::of_config(config, projects)).with_needs(needs, pushed).with_days(days).with_for_you(&config.for_you, &overrides.for_you).with_extension(extension).with_pins(pins).with_events(now, &events);
+    let mut settings = Settings::of_hours(&config.day_hours(), TaskAreas::of_config(config, projects)).with_needs(needs, pushed).with_days(days).with_for_you(&config.for_you, &overrides.for_you).with_extension(extension).with_pins(pins).with_events(now, &events);
     // The plan's own instant: a wait counted to the minute ends against it (TODO 15ad).
     settings.now = Some(now.timestamp().as_second());
     settings.default_estimate = config.tasks.estimate.unwrap_or(settings.default_estimate);
@@ -3458,6 +3462,29 @@ mod tests {
         let made = plan(std::slice::from_ref(&cake), thursday, &lunch, &BTreeMap::new(), &BTreeSet::new());
         let start = made.items["cake"].start.expect("laid");
         assert!(start <= day("2026-10-08"), "within the week: {start}");
+    }
+
+    /// « Ménage »'s hours (M2): once set beside work's, a chore takes them
+    /// alone, a work task never; a task that says nothing takes any; before
+    /// they are set, a chore takes any hours, as before.
+    #[test]
+    fn a_chore_is_laid_in_the_hours_of_household_alone() {
+        let window = |day: &str, start: &str, end: &str, kind: Option<&str>| AdminWindow { day: day.into(), start: start.into(), end: Some(end.into()), minutes: 0, kind: kind.map(str::to_string) };
+        let words = crate::words::Words::builtin();
+        let chore = Task { categories: vec!["vaisselle".into()], ..Task::default() };
+        let work = Task { area: "work".into(), ..Task::default() };
+        let set = Settings::of_hours(&[window("monday", "09:00", "17:00", None), window("monday", "18:00", "20:00", Some("household"))], TaskAreas::usual_in(&words.tasks));
+        assert!(set.hours.household_hours);
+        assert_eq!((set.usable(&chore), set.usable(&work)), (Area::HOUSEHOLD, Area::WORK));
+        assert_eq!(set.usable(&Task::default()), Area::ALL, "a task that says nothing: any hours");
+        let monday = Date::constant(2026, 12, 21);
+        let kinds: Vec<Area> = set.hours_on(monday, &TimeZone::UTC).into_iter().map(|h| h.2).collect();
+        assert_eq!(kinds, [Area::WORK, Area::HOUSEHOLD]);
+        let before = Settings::of_hours(&[window("monday", "09:00", "17:00", None)], TaskAreas::usual_in(&words.tasks));
+        assert!(before.usable(&chore).work && !before.hours.household_hours, "any hours until they are set");
+        // Chores' hours with no hours of work or admin: offices' usual hours for everything, as before.
+        let alone = Settings::of_hours(&[window("monday", "18:00", "20:00", Some("household"))], TaskAreas::usual_in(&words.tasks));
+        assert!(alone.anything && !alone.hours.household_hours);
     }
 
     /// Chores-routines R3: a turn that adds up is laid at what waits of it: Monday's dishes (10

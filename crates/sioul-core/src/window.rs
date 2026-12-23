@@ -27,17 +27,20 @@ pub struct AdminWindow {
     pub end: Option<String>,
     #[serde(default)]
     pub minutes: u32,
-    /// What the hours are for: "work" when unsaid, "admin" or "leisure" (docs/areas.md).
+    /// What the hours are for: "work" when unsaid, "admin" or "leisure"
+    /// (docs/areas.md); "household" only in memory, for the hours of
+    /// « Ménage » kept in a list of their own (`Config::day_hours`).
     #[serde(default)]
     pub kind: Option<String>,
 }
 
 impl AdminWindow {
-    /// What its hours are for: "work", "admin" or "leisure".
+    /// What its hours are for: "work", "admin", "leisure" or "household".
     pub fn kind(&self) -> &str {
         match self.kind.as_deref().map(str::trim) {
             Some("admin") => "admin",
             Some("leisure") => "leisure",
+            Some("household") => "household",
             _ => "work",
         }
     }

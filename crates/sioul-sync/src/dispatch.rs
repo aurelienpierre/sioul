@@ -276,7 +276,7 @@ mod tests {
     }
 
     fn hours() -> Week {
-        Week { work_hours: true, admin_hours: true, meals: true, sleep: true }
+        Week { work_hours: true, admin_hours: true, meals: true, sleep: true, household_hours: false }
     }
 
     /// The devices that count: this one, always; another while it is heard

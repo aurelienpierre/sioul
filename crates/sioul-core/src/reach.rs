@@ -176,7 +176,7 @@ impl Clock {
     /// and each day's changes, the events' spans with their margins (`plan::event_spans`).
     pub fn new(config: &Config, overrides: Overrides, needs: Needs, days: Days, held: Vec<(i64, i64)>) -> Clock {
         let nothing = crate::pause::nothing_now(&overrides, &config.free_time);
-        Clock { windows: config.week_hours(), days_off: crate::vacations::DaysOff::of(config), overrides, needs, days, held, nothing, lines: crate::areas::Lines::default(), for_you: config.for_you.clone(), marked: Vec::new() }
+        Clock { windows: config.day_hours(), days_off: crate::vacations::DaysOff::of(config), overrides, needs, days, held, nothing, lines: crate::areas::Lines::default(), for_you: config.for_you.clone(), marked: Vec::new() }
     }
 
     /// The same clock with the events that count as time for you (`for_you::of_events`).

@@ -2263,7 +2263,7 @@ mod tests {
         struct Work;
         impl appnotes::TimeSource for Work {
             fn mode(&self, _: &Zoned) -> sioul_core::quiet::Mode {
-                let week = sioul_core::areas::Week { work_hours: true, admin_hours: true, meals: true, sleep: true };
+                let week = sioul_core::areas::Week { work_hours: true, admin_hours: true, meals: true, sleep: true, household_hours: false };
                 sioul_core::quiet::Mode { quiet: false, time: sioul_core::areas::Time::Work, week, reason: sioul_core::quiet::Reason::Working, until: None, back: None, label: String::new(), here: sioul_core::areas::Here::default() }
             }
             fn starts(&self, _: &Zoned, _: &Zoned) -> Vec<Zoned> {

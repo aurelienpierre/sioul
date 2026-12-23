@@ -349,6 +349,7 @@ pub fn kind_of(mode: &Mode) -> &'static str {
         Reason::ForYou => "for-you",
         Reason::TimeOff => "time-off",
         Reason::AdminTime => "admin",
+        Reason::HouseholdTime => "household",
         Reason::Evening | Reason::DayOff | Reason::DoneForTheDay => "leisure",
         Reason::NoHours => "any",
         Reason::Working if mode.time == Time::Admin => "admin",

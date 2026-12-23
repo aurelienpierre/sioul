@@ -4535,7 +4535,7 @@ mod tests {
     fn an_address_nobody_classified_is_read_here_only_on_a_device_not_for_work() {
         use sioul_core::areas::{Area, Line, Lines, Time, Week};
         use sioul_core::quiet::{Mode, Reason};
-        let week = Week { work_hours: true, admin_hours: true, meals: true, sleep: true };
+        let week = Week { work_hours: true, admin_hours: true, meals: true, sleep: true, household_hours: false };
         let at = |time: Time, lines: &Lines| Mode { quiet: time != Time::Work, time, week, reason: if time == Time::Work { Reason::Working } else { Reason::Evening }, until: None, back: None, label: String::new(), here: Default::default() }.on(lines);
         let (desk, phone) = (Line::for_area(Area::WORK), Line::for_area(Area::PERSONAL));
         let account = |area: Option<&str>| {

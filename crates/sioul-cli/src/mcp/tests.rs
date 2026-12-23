@@ -6171,10 +6171,10 @@ fn an_agent_changes_the_hours_a_day_at_a_time() {
     let mut server = server();
     let listed = call(&mut server, "hours", json!({ "action": "list" }));
     assert_eq!(listed["isError"], false, "{listed}");
-    assert!(listed["structuredContent"]["work"].is_array() && listed["structuredContent"]["admin"].is_array(), "{listed}");
+    assert!(listed["structuredContent"]["work"].is_array() && listed["structuredContent"]["admin"].is_array() && listed["structuredContent"]["household"].is_array(), "{listed}");
     let before = std::fs::read(&home.config).unwrap();
     for (arguments, said) in [
-        (json!({ "action": "add", "kind": "leisure", "day": "monday", "start": "9", "end": "17" }), "kind is work, admin or for_you"),
+        (json!({ "action": "add", "kind": "leisure", "day": "monday", "start": "9", "end": "17" }), "kind is work, admin, household or for_you"),
         (json!({ "action": "add", "kind": "work", "day": "someday", "start": "9", "end": "17" }), "is not a day"),
         (json!({ "action": "add", "kind": "work", "day": "monday", "start": "25:00", "end": "17" }), "is a time of the day"),
         (json!({ "action": "add", "kind": "work", "day": "monday", "start": "9", "end": "9:00" }), "the same time"),
@@ -6216,6 +6216,14 @@ fn an_agent_changes_the_hours_a_day_at_a_time() {
     let entry = journal.into_iter().find(|s| s.line == line).expect("said in the window");
     assert!(entry.put_back(), "Undo puts it back");
     assert!(std::fs::read_to_string(&path).unwrap().contains("start = \"09:00\""));
+    // « Ménage »'s hours (M2): a list of their own, never `kind = "household"` in `[[window]]`,
+    // read back by `hours` under their kind, the work's and admin's kept.
+    write_week(&path, "household", &[row("saturday", "10:00", "12:00")], "household".into()).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("[[household_window]]") && !text.contains("kind = \"household\""), "{text}");
+    let config = sioul_core::config::Config::load(&path).unwrap();
+    assert_eq!(super::settings::week(&config, "household"), [row("saturday", "10:00", "12:00")]);
+    assert!(config.windows.iter().any(|w| w.kind() == "admin") && config.household_hours());
     let _ = std::fs::remove_file(path);
 }
 

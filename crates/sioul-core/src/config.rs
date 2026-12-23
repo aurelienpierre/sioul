@@ -247,6 +247,14 @@ pub struct Config {
     /// Your working windows (`[[window]]`), used to plan tasks and reminders.
     #[serde(rename = "window", default)]
     pub windows: Vec<AdminWindow>,
+    /// The hours for « Ménage » (`[[household_window]]`: day, start, end;
+    /// journeys-chores B3, M2), a list of their own, never `kind =
+    /// "household"` in `[[window]]`, which a build of before would read as
+    /// working hours. Unset, nothing changes: chores come at any hour. Set,
+    /// the plan lays chores in them alone, and they are a time of their own
+    /// (`areas::Time::Household`). A build of before passes over the list.
+    #[serde(rename = "household_window", default)]
+    pub household_windows: Vec<AdminWindow>,
     /// Time for you (`[[for_you]]`, `for_you::ForYou`, docs/areas.md): hours
     /// you keep for what you enjoy, from an hour to an hour on the days
     /// ticked, with a few words of your own if you want. The plan lays nothing
@@ -693,14 +701,36 @@ impl Config {
     /// every other time: the free time an older Sioul set as hours is read
     /// and left aside, kept in the file.
     pub fn week_hours(&self) -> Vec<AdminWindow> {
-        self.windows.iter().filter(|w| w.end.is_some() && w.kind() != "leisure").cloned().collect()
+        self.windows.iter().filter(|w| w.end.is_some() && matches!(w.kind(), "work" | "admin")).cloned().collect()
+    }
+
+    /// The week's hours of every kind that makes a time (`quiet::mode`,
+    /// `quiet::frames`, the plan's room): work's and admin's
+    /// (`week_hours`), and those for « Ménage » (`[[household_window]]`)
+    /// marked `household` in memory alone, never so in the file. Read where
+    /// the time now and the plan's room are made; every other reader of the
+    /// week's hours (working days, the end of work, the Porch) keeps
+    /// `week_hours`, where chores' hours are no working hours.
+    pub fn day_hours(&self) -> Vec<AdminWindow> {
+        let mut hours = self.week_hours();
+        if self.household_hours() {
+            hours.extend(self.household_windows.iter().filter(|w| w.end.is_some()).cloned().map(|w| AdminWindow { kind: Some("household".into()), ..w }));
+        }
+        hours
+    }
+
+    /// Whether « Ménage » has hours of its own that make a time: its list,
+    /// and hours of work or admin beside it (with none, every time is open
+    /// to everything, as before any hours were set: `quiet::by_hours`).
+    pub fn household_hours(&self) -> bool {
+        self.household_windows.iter().any(|w| w.end.is_some()) && !self.week_hours().is_empty()
     }
 
     /// The hours that open the Porch: work's and admin's, older admin
     /// windows (a start and minutes) among them. Leisure never opens it, as it
     /// is never among the week's hours (`week_hours`).
     pub fn porch_windows(&self) -> Vec<AdminWindow> {
-        self.windows.iter().filter(|w| w.kind() != "leisure").cloned().collect()
+        self.windows.iter().filter(|w| matches!(w.kind(), "work" | "admin")).cloned().collect()
     }
 
     /// When offices are open: the configuration's, else Monday to Friday 9:00–17:00.
@@ -3876,7 +3906,7 @@ pub fn set_value(path: &Path, key: &str, setting: &SettingValue) -> Result<(), S
             set_for_you(&mut doc, list)?;
             return write_document(path, &doc);
         }
-        if key == "window" || key == "window.admin" || key == "window.leisure" || key == "office_hours" {
+        if key == "window" || key == "window.admin" || key == "window.leisure" || key == "window.household" || key == "office_hours" {
             let windows: &[WindowValue] = match setting {
                 SettingValue::Windows(windows) => windows,
                 // An empty list reads as the first kind of list it fits, numbers: none.
@@ -3888,6 +3918,8 @@ pub fn set_value(path: &Path, key: &str, setting: &SettingValue) -> Result<(), S
                 "window.admin" => ("window", "admin"),
                 "window.leisure" => ("window", "leisure"),
                 "window" => ("window", "work"),
+                // « Ménage »'s hours are a list of their own (`[[household_window]]`), whole, no kind written.
+                "window.household" => ("household_window", ""),
                 other => (other, ""),
             };
             let kind_of = |t: &Table| match t.get("kind").and_then(Item::as_str) {

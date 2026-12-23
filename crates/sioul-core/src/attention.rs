@@ -822,7 +822,8 @@ impl Now {
             match mode.time {
                 Time::Work => vec![Column::Work],
                 Time::Admin => vec![Column::Admin],
-                Time::Leisure => vec![Column::Leisure],
+                // The hours of « Ménage » read leisure's column: no column of their own (M2).
+                Time::Leisure | Time::Household => vec![Column::Leisure],
                 Time::Meals => vec![Column::Meals],
                 Time::Sleep => vec![Column::Sleep],
                 Time::Several(open) if open.work != open.admin => vec![if open.work { Column::Work } else { Column::Admin }],
@@ -865,7 +866,7 @@ impl Now {
             Column::Sleep | Column::Pause => Time::Sleep,
             _ => Time::Leisure,
         };
-        let week = Week { work_hours: true, admin_hours: true, meals: true, sleep: true };
+        let week = Week { work_hours: true, admin_hours: true, meals: true, sleep: true, household_hours: false };
         Now { times: vec![column], time, week, here: Here::default(), slot: false, dnd: false, nothing: false, span: (i64::MIN, i64::MAX), gathering: false, realtime: false, through: false, reachable: false, silenced: false, holds: Holds::default() }
     }
 
@@ -3062,7 +3063,7 @@ mod tests {
     use crate::quiet::Reason;
 
     fn mode(time: Time, reason: Reason) -> Mode {
-        Mode { quiet: !(time.works() || time == Time::Any), time, week: Week { work_hours: true, admin_hours: true, meals: true, sleep: true }, reason, until: None, back: None, label: String::new(), here: crate::areas::Here::default() }
+        Mode { quiet: !(time.works() || time == Time::Any), time, week: Week { work_hours: true, admin_hours: true, meals: true, sleep: true, household_hours: false }, reason, until: None, back: None, label: String::new(), here: crate::areas::Here::default() }
     }
 
     /// Every time `quiet::mode` gives, each with its reason.
@@ -3524,7 +3525,7 @@ mod tests {
         use crate::porch::{SenderList, Senders};
         let usual = Attention::usual();
         let senders = Senders { safe: SenderList::parse("jane@example.org"), restricted: SenderList::parse("*@company.example"), ..Senders::default() };
-        let set = Week { work_hours: true, admin_hours: true, meals: true, sleep: true };
+        let set = Week { work_hours: true, admin_hours: true, meals: true, sleep: true, household_hours: false };
         let nobody = crate::everywhere::People::default();
         let at = |time: Time, week: Week| Now::of(&Mode { quiet: false, time, week, reason: if time == Time::Sleep { Reason::Sleep } else { Reason::Working }, until: None, back: None, label: String::new(), here: crate::areas::Here::default() });
         let comes_in = |t: &crate::porch::Triaged, matrix: &Attention, account: Area, time: Time, week: Week| matrix.mail(t, &senders, &nobody, Some(account), crate::words::Words::builtin_ref(), &at(time, week)).shown;
@@ -3739,7 +3740,7 @@ mod tests {
         // Nothing waits for good between a row's times and the devices' cells: nothing comes on the phone
         // during work, admin has no hours of its own, and an office's mail to the personal address is let
         // through in work's hours alone. No device is for it then: none keeps it back.
-        let lent = |mine: Line, other: Line| Now::of(&Mode { week: Week { work_hours: true, admin_hours: false, meals: true, sleep: true }, ..mode(Time::Work, Reason::Working) }.on(&Lines::of(mine, &[other])));
+        let lent = |mine: Line, other: Line| Now::of(&Mode { week: Week { work_hours: true, admin_hours: false, meals: true, sleep: true, household_hours: false }, ..mode(Time::Work, Reason::Working) }.on(&Lines::of(mine, &[other])));
         let silent = phone.with_cell(Time::Work, Some(Area::default()));
         for now in [lent(computer, silent), lent(silent, computer)] {
             let out = mail(Area::PERSONAL, Who::Neutral, false, &now);

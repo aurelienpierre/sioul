@@ -706,7 +706,7 @@ mod tests {
             "first": { "key": "/cal/home/a.ics", "start": 1_794_000_000, "title": "Dentist", "when": "14:00 – 15:00" },
             "second": { "key": "/cal/home/b.ics", "start": 1_794_001_800, "title": "Swimming", "when": "14:30 – 15:30" },
             "gap": 0, "needed": 0, "at_once": true, "tentative": false, "answers": ["move", "keep"], "source": "" });
-        let week = Week { work_hours: true, admin_hours: true, meals: false, sleep: false };
+        let week = Week { work_hours: true, admin_hours: true, meals: false, sleep: false, household_hours: false };
         let mine = |_: &str| false;
         let (shown, current) = agenda_rows_in(vec![pair.clone()], &now, &|area| sioul_core::areas::in_view(area, Time::Admin, week), &States::default(), &mine, &tr);
         let id = rules::agenda_id(pair["key"].as_str().unwrap());

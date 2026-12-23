@@ -108,13 +108,6 @@ impl Area {
         [(self.work, Area::WORK), (self.admin, Area::ADMIN), (self.household, Area::HOUSEHOLD), (self.leisure, Area::LEISURE)].into_iter().filter(|(on, _)| *on).map(|(_, one)| one)
     }
 
-    /// Until « Ménage » has hours of its own (journeys-chores B3, step M2),
-    /// a thing for it comes at any hour and is laid in any hours, as a thing
-    /// with no domain: its other kinds and every other one (M1). Nothing
-    /// changes for an area without it.
-    pub fn until_household_hours(self) -> Area {
-        if self.household { Area::ALL } else { self }
-    }
 }
 
 /// The settings' format from which `household` may be written where a
@@ -174,6 +167,11 @@ pub enum Time {
     Meals,
     /// The night, from winding down to waking, and naps (Health): nothing disturbs.
     Sleep,
+    /// The hours for « Ménage » (`[[household_window]]`, journeys-chores B3,
+    /// M2): what is for the home and what is for leisure come; work and admin
+    /// wait. Who may reach the person then is as in leisure: no column of its
+    /// own in the matrices, nor in a device's line (`slot`).
+    Household,
     /// No working or admin hours set at all: everything comes, as before any
     /// were set (meals and sleep still keep their time).
     #[default]
@@ -194,6 +192,7 @@ impl Time {
             "leisure" | "loisirs" | "free" | "rest" | "personal" | "perso" => Some(Time::Leisure),
             "meals" | "meal" | "repas" => Some(Time::Meals),
             "sleep" | "sommeil" | "night" | "nuit" => Some(Time::Sleep),
+            "household" | "ménage" | "menage" => Some(Time::Household),
             "any" => Some(Time::Any),
             several if several.contains('+') => Area::parse(several).map(Time::of),
             _ => None,
@@ -207,20 +206,26 @@ impl Time {
             Time::Leisure => "leisure",
             Time::Meals => "meals",
             Time::Sleep => "sleep",
+            Time::Household => "household",
             Time::Any => "any",
-            // Only work and admin have hours: they are the ones to overlap.
+            // Hours that overlap: work's and admin's, or either with those of « Ménage ».
+            Time::Several(open) if open.household && open.work && open.admin => "work+admin+household",
+            Time::Several(open) if open.household && open.work => "work+household",
+            Time::Several(open) if open.household => "admin+household",
             Time::Several(_) => "work+admin",
         }
     }
 
-    /// The time when the hours of `open` are open: work's, admin's, or both
-    /// at once; neither is leisure. Only work and admin have hours.
+    /// The time when the hours of `open` are open: work's, admin's, those of
+    /// « Ménage », or several at once; none is leisure. Leisure has no hours.
     pub fn of(open: Area) -> Time {
-        match (open.work, open.admin) {
-            (false, false) => Time::Leisure,
-            (true, false) => Time::Work,
-            (false, true) => Time::Admin,
-            (true, true) => Time::Several(Area::MIXED),
+        let open = Area { leisure: false, ..open };
+        match (open.work, open.admin, open.household) {
+            (false, false, false) => Time::Leisure,
+            (true, false, false) => Time::Work,
+            (false, true, false) => Time::Admin,
+            (false, false, true) => Time::Household,
+            _ => Time::Several(open),
         }
     }
 
@@ -237,7 +242,8 @@ impl Time {
 
 /// Which times your week holds: work and admin when they have hours (until
 /// admin has hours of its own, it comes in work time as it always did; until
-/// work has some, it comes in admin's), meals and sleep when Health sets them.
+/// work has some, it comes in admin's), meals and sleep when Health sets them,
+/// « Ménage » when it has hours of its own (`Config::household_hours`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Week {
     pub work_hours: bool,
@@ -246,6 +252,9 @@ pub struct Week {
     pub meals: bool,
     /// A night or naps are set (Health).
     pub sleep: bool,
+    /// « Ménage » has hours of its own (M2): until then what is for it comes
+    /// at any hour, as a thing with no domain (`brought`).
+    pub household_hours: bool,
 }
 
 impl Week {
@@ -256,8 +265,9 @@ impl Week {
             Time::Admin => self.admin_hours,
             Time::Meals => self.meals,
             Time::Sleep => self.sleep,
+            Time::Household => self.household_hours,
             Time::Leisure | Time::Any => true,
-            Time::Several(open) => (open.work && self.work_hours) || (open.admin && self.admin_hours),
+            Time::Several(open) => (open.work && self.work_hours) || (open.admin && self.admin_hours) || (open.household && self.household_hours),
         }
     }
 
@@ -277,14 +287,18 @@ impl Week {
 /// at all: everything. Working and admin hours at once: what each of them
 /// brings.
 pub fn brought(time: Time, week: Week) -> Area {
+    // Until « Ménage » has hours of its own, what is for it comes whatever the time (M1).
+    let household = !week.household_hours;
     match time {
-        Time::Work => Area { work: true, admin: !week.admin_hours, leisure: false, household: false },
-        Time::Admin => Area { work: !week.work_hours, admin: true, leisure: false, household: false },
-        Time::Leisure | Time::Meals | Time::Sleep => Area::LEISURE,
+        Time::Work => Area { work: true, admin: !week.admin_hours, leisure: false, household },
+        Time::Admin => Area { work: !week.work_hours, admin: true, leisure: false, household },
+        Time::Leisure | Time::Meals | Time::Sleep => Area { household, ..Area::LEISURE },
+        // Its hours: the home's chores and leisure; work and admin wait (journeys-chores B3).
+        Time::Household => Area::HOUSEHOLD.with(Area::LEISURE),
         Time::Any => Area::ALL,
         Time::Several(open) => {
             let at = |on: bool, time: Time| if on { brought(time, week) } else { Area::default() };
-            at(open.work, Time::Work).with(at(open.admin, Time::Admin))
+            at(open.work, Time::Work).with(at(open.admin, Time::Admin)).with(at(open.household, Time::Household))
         }
     }
 }
@@ -404,6 +418,8 @@ impl Line {
 
 /// Where one of the five times sits in `Time::STATES`.
 fn slot(time: Time) -> Option<usize> {
+    // The hours of « Ménage » read leisure's cell: no cell of their own (journeys-chores B3).
+    let time = if time == Time::Household { Time::Leisure } else { time };
     Time::STATES.iter().position(|t| *t == time)
 }
 
@@ -677,6 +693,11 @@ pub struct TaskAreas {
     /// cuisine, vaisselle, lessive, rangement, réparations, bricolage; never
     /// « courses » (Sioul says « courses de santé » for admin).
     pub household_categories: Vec<String>,
+    /// Whether « Ménage » has hours of its own (`Config::household_hours`,
+    /// M2). Until then a thing for it comes at any hour and is laid in any
+    /// hours, as a thing that says no area (`of`): every view, filter and
+    /// count reads it as before.
+    pub household_hours: bool,
     /// The projects that give their tasks an area, by id, with that area
     /// (`Project::area_of`): those whose record says one, and those for a
     /// client, work's while unsaid (with the older box, work's and the box's).
@@ -697,6 +718,7 @@ impl TaskAreas {
             leisure_categories: words.leisure.clone(),
             personal_categories: words.usual_personal.clone(),
             household_categories: words.household.clone(),
+            household_hours: false,
             projects: Vec::new(),
         }
     }
@@ -713,6 +735,7 @@ impl TaskAreas {
             leisure_categories,
             personal_categories,
             household_categories: words.tasks.household.clone(),
+            household_hours: config.household_hours(),
             projects: TaskAreas::of_projects(projects),
         }
     }
@@ -730,8 +753,9 @@ impl TaskAreas {
     /// 2026), and a task in no project that says nothing (B67, 4 December
     /// 2026; your own admin before).
     pub fn of(&self, task: &crate::tasks::Task) -> Area {
-        // « Ménage » has no hours of its own yet (M2): any hours, every view (M1).
-        Area::parse(&task.area).unwrap_or_else(|| self.by_tags(task)).until_household_hours()
+        let area = Area::parse(&task.area).unwrap_or_else(|| self.by_tags(task));
+        // Until « Ménage » has hours of its own (M2): any hours, every view, as a thing that says none (M1).
+        if area.household && !self.household_hours { Area::ALL } else { area }
     }
 
     /// What a task's categories, projects and list say, when they say anything
@@ -846,6 +870,7 @@ impl Time {
             Time::Work => Area::WORK,
             Time::Admin => Area::ADMIN,
             Time::Several(open) => open,
+            Time::Household => Area::HOUSEHOLD,
             Time::Leisure | Time::Meals | Time::Sleep => Area::LEISURE,
             Time::Any => Area::default(),
         }
@@ -932,6 +957,7 @@ mod tests {
             leisure_categories: vec!["leisure".into()],
             personal_categories: vec!["health".into()],
             household_categories: Vec::new(),
+            household_hours: false,
             projects: vec![("choir".into(), Area::PERSONAL), ("lumen".into(), Area::WORK)],
         };
         let task = |categories: &[&str], projects: &[&str], own: &str| crate::tasks::Task {
@@ -957,7 +983,7 @@ mod tests {
 
     #[test]
     fn what_comes_when() {
-        let set = Week { work_hours: true, admin_hours: true, meals: true, sleep: true };
+        let set = Week { work_hours: true, admin_hours: true, meals: true, sleep: true, household_hours: false };
         assert!(in_view(Area::WORK, Time::Work, set));
         assert!(!in_view(Area::WORK, Time::Leisure, set), "never in leisure");
         assert!(!in_view(Area::WORK, Time::Meals, set) && !in_view(Area::WORK, Time::Sleep, set), "nor while you eat or sleep");
@@ -997,7 +1023,7 @@ mod tests {
         let bits = |n: u8| Area { work: n & 1 != 0, admin: n & 2 != 0, leisure: n & 4 != 0, household: false };
         let areas: Vec<Area> = (0..8).map(bits).collect();
         let times: Vec<Time> = Time::STATES.into_iter().chain([Time::Any]).chain(areas.iter().map(|open| Time::Several(*open))).collect();
-        let weeks: Vec<Week> = (0..16u8).map(|n| Week { work_hours: n & 1 != 0, admin_hours: n & 2 != 0, meals: n & 4 != 0, sleep: n & 8 != 0 }).collect();
+        let weeks: Vec<Week> = (0..16u8).map(|n| Week { work_hours: n & 1 != 0, admin_hours: n & 2 != 0, meals: n & 4 != 0, sleep: n & 8 != 0, household_hours: false }).collect();
         (areas, times, weeks)
     }
 
@@ -1026,6 +1052,8 @@ mod tests {
             Time::Work => area.work || (!week.admin_hours && area.admin),
             Time::Admin => area.admin || (!week.work_hours && area.work),
             Time::Leisure | Time::Meals | Time::Sleep => area.leisure,
+            // Not a time before M2; never walked here (`every` holds the three kinds of before).
+            Time::Household => area.household || area.leisure,
             Time::Any => true,
             Time::Several(open) => (open.work && as_before(area, Time::Work, week)) || (open.admin && as_before(area, Time::Admin, week)),
         }
@@ -1055,7 +1083,7 @@ mod tests {
         }
         assert_eq!(walked, 8 * 14 * 16);
         // In words, once.
-        let set = Week { work_hours: true, admin_hours: true, meals: true, sleep: true };
+        let set = Week { work_hours: true, admin_hours: true, meals: true, sleep: true, household_hours: false };
         assert_eq!((brought(Time::Work, set), brought(Time::Work, Week::default())), (Area::WORK, Area::MIXED));
         assert_eq!((brought(Time::Admin, set), brought(Time::Admin, Week { admin_hours: true, ..Week::default() })), (Area::ADMIN, Area::MIXED));
         assert_eq!(Time::STATES.map(|t| brought(t, set))[2..], [Area::LEISURE; 3]);
@@ -1097,7 +1125,7 @@ mod tests {
     /// leisure, a device nothing is said of; then cells the person changed.
     #[test]
     fn a_device_brings_what_its_cells_say() {
-        let own = Week { work_hours: true, admin_hours: true, meals: true, sleep: true };
+        let own = Week { work_hours: true, admin_hours: true, meals: true, sleep: true, household_hours: false };
         let lent = Week { admin_hours: false, ..own };
         let (computer, phone, unsaid) = (Line::for_area(Area::WORK), Line::for_area(Area::PERSONAL), Line::default());
         let cells = |line: Line, week: Week| Time::STATES.map(|t| line.cell(t, week).id());
@@ -1158,7 +1186,7 @@ mod tests {
                 }
             }
         }
-        let own = Week { work_hours: true, admin_hours: true, meals: false, sleep: true };
+        let own = Week { work_hours: true, admin_hours: true, meals: false, sleep: true, household_hours: false };
         // A phone for leisure alone beside it: admin is for no device, and comes as the hours say on both.
         let leisure_phone = Line::for_area(Area::LEISURE);
         let (on_computer, on_phone) = (among(computer, &[leisure_phone], own), among(leisure_phone, &[computer], own));
@@ -1189,7 +1217,7 @@ mod tests {
     #[test]
     fn only_the_times_the_week_has_hold_an_area() {
         let (computer, phone) = (Line::for_area(Area::WORK), Line::for_area(Area::PERSONAL));
-        let lent = Week { work_hours: true, admin_hours: false, meals: true, sleep: true };
+        let lent = Week { work_hours: true, admin_hours: false, meals: true, sleep: true, household_hours: false };
         let friends = phone.with_cell(Time::Work, Some(Area::LEISURE));
         assert_eq!(friends.holds(lent), Area::LEISURE, "its admin cell is in force at no time of this week");
         let (on_computer, on_phone) = (among(computer, &[friends], lent), among(friends, &[computer], lent));
@@ -1212,7 +1240,7 @@ mod tests {
     /// unknown words passed over.
     #[test]
     fn a_device_says_its_cells_and_is_read_by_them() {
-        let own = Week { work_hours: true, admin_hours: true, meals: false, sleep: true };
+        let own = Week { work_hours: true, admin_hours: true, meals: false, sleep: true, household_hours: false };
         let phone = Line::for_area(Area::PERSONAL).with_cell(Time::Work, Some(Area::LEISURE));
         let words = Cells::Line(phone).words(own);
         assert_eq!(words.iter().map(|(t, c)| format!("{t}={c}")).collect::<Vec<_>>(), ["admin=admin", "any=admin+leisure", "leisure=leisure", "sleep=leisure", "work=leisure"]);
@@ -1249,7 +1277,7 @@ mod tests {
     /// entry says, even with words this Sioul does not know.
     #[test]
     fn another_device_holds_a_thing_only_once_it_acts_on_these_cells() {
-        let week = Week { work_hours: true, admin_hours: true, meals: true, sleep: true };
+        let week = Week { work_hours: true, admin_hours: true, meals: true, sleep: true, household_hours: false };
         let (computer, phone) = (Line::for_area(Area::WORK), Line::for_area(Area::PERSONAL));
         let key = Cells::key(&Cells::Line(computer).words(week));
         let with = |acts_on: Option<&str>| Lines { mine: Cells::Line(computer), key: None, others: vec![Other { cells: Cells::Line(phone), acts_on: acts_on.map(str::to_string) }] }.here(week);
@@ -1560,12 +1588,13 @@ mod tests {
         assert!(Area::HOUSEHOLD.meets(Area::ALL) && !Area::HOUSEHOLD.meets(Area::LEISURE));
         assert_eq!(serde_json::to_string(&both).unwrap(), "\"admin+household\"");
         assert_eq!(serde_json::from_str::<Area>("\"household\"").unwrap(), Area::HOUSEHOLD);
-        assert_eq!(Area::HOUSEHOLD.until_household_hours(), Area::ALL);
-        assert_eq!(Area::WORK.until_household_hours(), Area::WORK, "nothing changes without it");
         let areas = TaskAreas::usual_in(&crate::words::Words::builtin().tasks);
         let wash = crate::tasks::Task { categories: vec!["Lessive".into()], ..crate::tasks::Task::default() };
         assert!(areas.by_tags(&wash).household, "the category says « Ménage »");
-        assert_eq!(areas.of(&wash), Area::ALL, "any hours until it has its own");
+        assert_eq!(areas.of(&wash), Area::ALL, "any hours, every view until it has its own");
+        let none = Week { work_hours: true, admin_hours: true, ..Week::default() };
+        assert!(Time::STATES.iter().all(|t| in_view(Area::HOUSEHOLD, *t, none)), "and what the hours bring holds it then");
+        assert_eq!(TaskAreas { household_hours: true, ..areas.clone() }.of(&wash), Area::HOUSEHOLD, "its own once it has hours");
         let said = crate::tasks::Task { area: "work".into(), ..wash.clone() };
         assert_eq!(areas.of(&said), Area::WORK, "what was said is never replaced");
         let shopping = crate::tasks::Task { categories: vec!["courses".into()], ..crate::tasks::Task::default() };

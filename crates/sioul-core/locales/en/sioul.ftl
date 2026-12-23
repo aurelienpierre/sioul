@@ -7059,9 +7059,12 @@ site-by-hand = Or by hand:
 site-later = Other hours: { $count }
 link-kind-site = Sites
 mode-admin = Admin time until { $until }: offices, bills, letters.
+mode-household = Household until { $until }: cooking, dishes, washing, tidying.
 mode-leisure = Leisure until { $until }: what you enjoy.
 set-windows-admin = Hours for your admin
 set-windows-admin-help = Your own admin comes forward then: offices, bills, letters, health errands. Once these are set, admin no longer comes in working hours, except calls to an office, which keep office hours.
+set-windows-household = Hours for household chores
+set-windows-household-help = Cooking, dishes, cleaning, tidying, repairs: the plan lays them in these hours. Without hours, they come at any hour.
 set-reminders-gather = Sites' notifications gathered
 set-reminders-gather-help = What your sites notify waits, then comes in one notification at the gathered times, for the sites of those hours. A site in real time, and a call, come at once, at the times their rows let them.
 set-reminders-gathered = Gathered at
@@ -9848,10 +9851,12 @@ agent-brand-reset = An AI agent put the brand “{ $name }” back as Sioul ship
 agent-brands-reset = An AI agent put the brands back as Sioul ships them.
 agent-hours-set = An AI agent set your { $kind ->
         [admin] admin hours
+        [household] household hours
        *[work] working hours
     } on { $day } to { $start }–{ $end }.
 agent-hours-taken-out = An AI agent took out your { $kind ->
         [admin] admin hours
+        [household] household hours
        *[work] working hours
     } on { $day }.
 agent-changes-while-closed = While Sioul was closed, an AI agent made { $count } { $n ->

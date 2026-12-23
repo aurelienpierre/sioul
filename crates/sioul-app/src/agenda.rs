@@ -914,7 +914,7 @@ fn filter_now_with(view: &View) -> FilterNow {
     let agendas = sioul_core::agendas::all(&config);
     // The set Sioul's own time brings now (work, admin, leisure, as the hours say, Free time and the pause aside).
     let overrides = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path());
-    let time = sioul_core::quiet::mode(&config.week_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &sioul_core::quiet::Blocks::default(), &zoned).time;
+    let time = sioul_core::quiet::mode(&config.day_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &sioul_core::quiet::Blocks::default(), &zoned).time;
     let sets = config.agenda.sets.clone();
     let by_time = sioul_core::agendas::set_of_time(&sets, time.id()).map(|(name, _)| name.clone());
     let mut out = kept.clone();
@@ -1995,7 +1995,7 @@ fn dressed(days: &mut [timeline::Day], items: &[timeline::Item], plan: Option<&w
     let hours = |date: jiff::civil::Date| -> Vec<sioul_core::dayview::Stretch> {
         let stretches = match settings {
             Some(settings) => settings.hours_on(date, &zone),
-            None => sioul_core::plan::Settings::of_hours(&config.week_hours(), sioul_core::areas::TaskAreas::usual()).hours_on(date, &zone),
+            None => sioul_core::plan::Settings::of_hours(&config.day_hours(), sioul_core::areas::TaskAreas::usual()).hours_on(date, &zone),
         };
         stretches.into_iter().map(|(start, end, area)| sioul_core::dayview::Stretch { start, end, kind: area.id() }).collect()
     };
@@ -2127,7 +2127,7 @@ fn head_frames(items: &[timeline::Item], plan: Option<&work::PlanShown>, occurre
     let overrides = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path());
     let held = work::held_by_plan(today, now).unwrap_or_else(|| sioul_core::plan::event_spans(occurrences, 0));
     let blocks = sioul_core::quiet::Blocks::of(&needs, &days, &held, now);
-    let moments: Vec<(i64, i64, sioul_core::quiet::Mode)> = sioul_core::quiet::frames(&config.week_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &blocks, &[], now, &next_midnight, &[], 48)
+    let moments: Vec<(i64, i64, sioul_core::quiet::Mode)> = sioul_core::quiet::frames(&config.day_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &blocks, &[], now, &next_midnight, &[], 48)
         .into_iter()
         .map(|(from, until, mode)| (from.timestamp().as_second(), until.timestamp().as_second(), mode))
         .collect();

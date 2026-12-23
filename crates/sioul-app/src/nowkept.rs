@@ -244,7 +244,7 @@ mod tests {
     fn an_end_before_the_next_minute_is_waited_for() {
         let now: jiff::Zoned = "2026-10-05T16:59:30[Europe/Paris]".parse().unwrap();
         let config = sioul_core::config::Config::default();
-        let mut mode = sioul_core::quiet::mode(&config.week_hours(), &sioul_core::vacations::DaysOff::of(&config), &Overrides::default(), &sioul_core::quiet::Blocks::default(), &now);
+        let mut mode = sioul_core::quiet::mode(&config.day_hours(), &sioul_core::vacations::DaysOff::of(&config), &Overrides::default(), &sioul_core::quiet::Blocks::default(), &now);
         let mut at = |until: &str| {
             mode.until = Some(until.parse().unwrap());
             Moment { json: String::new(), mode: mode.clone(), made: now.timestamp().as_second() }

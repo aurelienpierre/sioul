@@ -679,7 +679,7 @@ mod tests {
     }
 
     fn mode(time: Time, reason: Why) -> Mode {
-        Mode { quiet: false, time, week: Week { work_hours: true, admin_hours: false, meals: true, sleep: true }, reason, until: None, back: None, label: String::new(), here: crate::areas::Here::default() }
+        Mode { quiet: false, time, week: Week { work_hours: true, admin_hours: false, meals: true, sleep: true, household_hours: false }, reason, until: None, back: None, label: String::new(), here: crate::areas::Here::default() }
     }
 
     /// The phone's rounds at night (14 December 2026, B79: every hour,
@@ -1087,7 +1087,7 @@ mod tests {
         let on_computer = sort(&[ana.clone()], &Ledger::default(), false, crate::words::Words::builtin_ref(), fate(evening(Lines::of(computer, &[phone]))));
         assert_eq!((on_computer.now.len(), on_computer.later.clone(), on_computer.never.len()), (0, vec![key(&ana)], 0), "it waits there, shown on the Porch");
         // The computer read as the phone, which keeps the notices: told there now, so claimed here.
-        let week = Week { work_hours: true, admin_hours: false, meals: true, sleep: true };
+        let week = Week { work_hours: true, admin_hours: false, meals: true, sleep: true, household_hours: false };
         let as_phone = Lines { mine: Cells::of(phone, week), key: None, others: vec![Other { cells: Cells::Line(computer), acts_on: None }] };
         assert_eq!(sort(&[ana.clone()], &Ledger::default(), false, crate::words::Words::builtin_ref(), fate(evening(as_phone))).now.len(), 1);
         // It never comes on the computer while it is for work alone: no time of its week tells it.

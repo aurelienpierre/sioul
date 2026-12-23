@@ -129,7 +129,7 @@ pub(crate) fn day_balance(date: Date) -> DayBalance {
     let background = sioul_core::background::stretches_of(&tasks, jiff::Timestamp::now().as_second());
     let record = last().unwrap_or_else(|| {
         let config = load_config();
-        let settings = Settings::of_hours(&config.week_hours(), sioul_core::areas::TaskAreas::usual());
+        let settings = Settings::of_hours(&config.day_hours(), sioul_core::areas::TaskAreas::usual());
         let own = |from: i64, to: i64| sioul_core::blocks::without_blocks(events(from, to), &tasks);
         Arc::new(capacity::gather(&tasks, &sessions, &background, &settings, &config.planning, &own, &sioul_core::zone::now()))
     });

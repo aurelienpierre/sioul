@@ -37,7 +37,7 @@ LineButton {
     // What now is for: with the need that follows where there is room, its few words on a phone.
     readonly property string timeWords: door.compact ? (door.now.short || "") : (door.now.then || door.now.short || "")
     // The time's icon, by its kind.
-    readonly property var kindIcons: ({ work: "chronometer", admin: "x-office-document", leisure: "love", "time-off": "transport-mode-flight", meal: "food", nap: "system-suspend", night: "system-suspend", "for-you": "emblem-favorite", free: "flower-shape", hold: "sioul-too-much", any: "clock" })
+    readonly property var kindIcons: ({ work: "chronometer", admin: "x-office-document", household: "go-home", leisure: "love", "time-off": "transport-mode-flight", meal: "food", nap: "system-suspend", night: "system-suspend", "for-you": "emblem-favorite", free: "flower-shape", hold: "sioul-too-much", any: "clock" })
     readonly property string kindIcon: door.kindIcons[door.now.kind] || "clock"
     // The reach state's bell, as the card's states say it.
     readonly property string bellIcon: door.dnd.on === true ? "notification-disabled" : door.dnd.state === "reachable" ? "notification-active" : "notification-inactive"

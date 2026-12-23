@@ -597,7 +597,7 @@ pub(super) fn moment_read(s: &Session) -> Moment {
     let overrides = Overrides::load(&Overrides::default_path());
     // The times for you of this server's own settings (docs/areas.md, "Time for you").
     let blocks = quiet::Blocks::read_now_with(&now, &config.for_you);
-    let mode = quiet::mode(&config.week_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &blocks, &now);
+    let mode = quiet::mode(&config.day_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &blocks, &now);
     let until = mode.until.as_ref().map(|z| quiet::until_text(&s.tr, z, &now)).unwrap_or_default();
     let mut args = sioul_core::i18n::args();
     args.set("until", until.clone());
@@ -614,6 +614,7 @@ pub(super) fn moment_read(s: &Session) -> Moment {
         Reason::WorkingLate => s.tr.text("mode-working-late", Some(&args)),
         Reason::WorkNow => s.tr.text("mode-work-now-line", Some(&args)),
         Reason::AdminTime => s.tr.text("mode-admin", Some(&args)),
+        Reason::HouseholdTime => s.tr.text("mode-household", Some(&args)),
         Reason::DoneForTheDay => s.tr.text("mode-quiet", Some(&args)),
         Reason::Evening | Reason::DayOff => s.tr.text("mode-leisure", Some(&args)),
         Reason::Meal => s.tr.text("mode-meal", Some(&args)),
@@ -622,7 +623,7 @@ pub(super) fn moment_read(s: &Session) -> Moment {
         Reason::Sleep => s.tr.text("mode-sleep", Some(&args)),
         // A time for you: its words, and its end only when something else begins then.
         Reason::ForYou => {
-            let after = mode.until.as_ref().map(|until| quiet::mode(&config.week_hours(), &sioul_core::vacations::DaysOff::of(config), &overrides, &blocks, until));
+            let after = mode.until.as_ref().map(|until| quiet::mode(&config.day_hours(), &sioul_core::vacations::DaysOff::of(config), &overrides, &blocks, until));
             quiet::for_you_line(&s.tr, &mode, after.as_ref(), &now)
         }
     };

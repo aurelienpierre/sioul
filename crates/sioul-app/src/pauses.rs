@@ -199,7 +199,7 @@ pub(crate) fn work_now(sioul: Pin<&mut Sioul>) {
 /// What now is for with these overrides, by the hours alone (the plan's and
 /// the card's offers read this, never what this device is for).
 fn moment_with<'a>(config: &'a sioul_core::config::Config, blocks: &'a sioul_core::quiet::Blocks, now: &'a Zoned) -> impl Fn(&Overrides) -> sioul_core::quiet::Mode + 'a {
-    move |o: &Overrides| sioul_core::quiet::mode(&config.week_hours(), &sioul_core::vacations::DaysOff::of(config), o, blocks, now)
+    move |o: &Overrides| sioul_core::quiet::mode(&config.day_hours(), &sioul_core::vacations::DaysOff::of(config), o, blocks, now)
 }
 
 /// What an agent or the window is told when a statement cannot be said now; nothing changed.
@@ -239,7 +239,7 @@ pub(crate) fn now_json(hours: &crate::hours::Hours, config: &sioul_core::config:
     // What comes after this time, in the card: its own line with its need.
     // Health's blocks around now hold today and tomorrow: read once, never again for the end.
     let next = mode.until.as_ref().filter(|_| !mode.paused()).map(|until| {
-        let after = sioul_core::quiet::mode(&config.week_hours(), &sioul_core::vacations::DaysOff::of(config), overrides, &blocks, until);
+        let after = sioul_core::quiet::mode(&config.day_hours(), &sioul_core::vacations::DaysOff::of(config), overrides, &blocks, until);
         statements::line(tr(), &after, &blocks, until, &meal_name).then
     });
     // « Je mange »: the meal a press starts, until its usual length ends.

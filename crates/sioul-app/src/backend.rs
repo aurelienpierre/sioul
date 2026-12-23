@@ -6050,6 +6050,7 @@ pub(crate) fn mode_json_of(hours: &crate::hours::Hours, now: &jiff::Zoned, mode:
         Reason::WorkingLate => tr().text("mode-working-late", Some(&args)),
         Reason::WorkNow => tr().text("mode-work-now-line", Some(&args)),
         Reason::AdminTime => tr().text("mode-admin", Some(&args)),
+        Reason::HouseholdTime => tr().text("mode-household", Some(&args)),
         // A day closed early: when work comes back.
         Reason::DoneForTheDay => tr().text("mode-quiet", Some(&args)),
         // Evenings, days without hours: leisure, until the next change.

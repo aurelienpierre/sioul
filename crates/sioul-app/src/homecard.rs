@@ -751,7 +751,7 @@ fn timeline(m: &Moment, hours: &[(Zoned, sioul_core::agendas::Hours)]) -> Vec<(Z
     // One way of cutting the time ahead, for the card and the agenda's head line (`quiet::frames`),
     // each frame's time on this device: the card shows what comes forward on it then.
     let lines = crate::dispatch::lines();
-    quiet::frames(&m.config.week_hours(), &sioul_core::vacations::DaysOff::of(&m.config), m.overrides, m.blocks, &m.config.porch_windows(), m.now, &horizon, &ends, FRAMES).into_iter().map(|(from, until, mode)| (from, until, mode.on(&lines))).collect()
+    quiet::frames(&m.config.day_hours(), &sioul_core::vacations::DaysOff::of(&m.config), m.overrides, m.blocks, &m.config.porch_windows(), m.now, &horizon, &ends, FRAMES).into_iter().map(|(from, until, mode)| (from, until, mode.on(&lines))).collect()
 }
 
 /// What a frame is, for Java's colours and tests: the time's word, or the pause's.
@@ -778,6 +778,7 @@ fn status(m: &Moment, mode: &Mode, at: &Zoned) -> String {
         Reason::WorkingLate => "mode-working-late",
         Reason::WorkNow => "mode-work-now-line",
         Reason::AdminTime => "mode-admin",
+        Reason::HouseholdTime => "mode-household",
         Reason::DoneForTheDay => "mode-quiet",
         Reason::Evening | Reason::DayOff => "mode-leisure",
         Reason::Meal => "mode-meal",
@@ -786,7 +787,7 @@ fn status(m: &Moment, mode: &Mode, at: &Zoned) -> String {
         Reason::Sleep => "mode-sleep",
         // Its words, and its end only when something else begins then (docs/areas.md, "Time for you").
         Reason::ForYou => {
-            let after = mode.until.as_ref().map(|until| quiet::mode(&m.config.week_hours(), &sioul_core::vacations::DaysOff::of(&m.config), m.overrides, m.blocks, until));
+            let after = mode.until.as_ref().map(|until| quiet::mode(&m.config.day_hours(), &sioul_core::vacations::DaysOff::of(&m.config), m.overrides, m.blocks, until));
             return quiet::for_you_line(m.tr, mode, after.as_ref(), at);
         }
     };

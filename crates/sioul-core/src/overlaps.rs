@@ -353,7 +353,7 @@ mod tests {
         let matrix = crate::agendas::Matrix::default();
         let meeting = Occurrence { agenda: "a/home".into(), ..event("meeting", 36_000, 39_600, none) };
         let invited = |start: i64, accepted: bool| Occurrence { with_others: true, invited: true, accepted, agenda: "a/home".into(), ..event("invited", start, start + 3_600, none) };
-        let week = Week { work_hours: true, admin_hours: true, meals: false, sleep: false };
+        let week = Week { work_hours: true, admin_hours: true, meals: false, sleep: false, household_hours: false };
         let look = |notices: &mut Notices, events: &[Occurrence], now: i64| {
             let found = conflicts(events, 0, &matrix);
             notices.look(events, &found, now);

@@ -183,7 +183,7 @@ mod tests {
     use sioul_core::quiet::Reason;
 
     fn mode(time: Time, reason: Reason, until: Option<&str>, lines: &Lines) -> Mode {
-        let week = Week { work_hours: true, admin_hours: true, meals: true, sleep: true };
+        let week = Week { work_hours: true, admin_hours: true, meals: true, sleep: true, household_hours: false };
         Mode { quiet: !time.works(), time, week, reason, until: until.map(|u| u.parse().unwrap()), back: None, label: String::new(), here: sioul_core::areas::Here::default() }.on(lines)
     }
 
@@ -212,7 +212,7 @@ mod tests {
     fn the_grid_says_each_cell_in_words() {
         let english = Translator::new("en");
         let said_of = said(&[("desk", "work", &[]), ("phone", "admin+leisure", &[("work", "work+leisure"), ("meals", "none")]), ("tablet", "leisure", &[])]);
-        let week = Week { work_hours: true, admin_hours: true, meals: true, sleep: true };
+        let week = Week { work_hours: true, admin_hours: true, meals: true, sleep: true, household_hours: false };
         let known = Known { me: "desk".into(), mine: said_of["desk"].line(), others: [("phone".to_string(), seen_by(&said_of, "phone", "desk", week))].into(), older: vec!["tablet".into()] };
         let at: jiff::Zoned = "2026-10-02T19:00[Europe/Paris]".parse().unwrap();
         let evening = mode(Time::Leisure, Reason::Evening, Some("2026-10-02T22:00[Europe/Paris]"), &known.lines());
@@ -294,7 +294,7 @@ mod tests {
     fn a_time_the_week_lacks_has_no_cell() {
         let english = Translator::new("en");
         let at: jiff::Zoned = "2026-10-02T10:00[Europe/Paris]".parse().unwrap();
-        let lent = Week { work_hours: true, admin_hours: false, meals: true, sleep: true };
+        let lent = Week { work_hours: true, admin_hours: false, meals: true, sleep: true, household_hours: false };
         let said_of = said(&[("desk", "work", &[]), ("phone", "admin+leisure", &[("work", "leisure")])]);
         let known = Known { me: "desk".into(), mine: said_of["desk"].line(), others: [("phone".to_string(), seen_by(&said_of, "phone", "desk", lent))].into(), older: Vec::new() };
         let mode = Mode { quiet: false, time: Time::Work, week: lent, reason: Reason::Working, until: None, back: None, label: String::new(), here: sioul_core::areas::Here::default() }.on(&known.lines());

@@ -345,7 +345,7 @@ fn fresh_lines(hours: &crate::hours::Hours, tasks: &[Task], quiet: Option<&sioul
             let config = load_config();
             let overrides = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path());
             let horizon = now.checked_add(jiff::Span::new().days(7)).unwrap_or_else(|_| now.clone());
-            sioul_core::quiet::frames(&config.week_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &crate::hours::blocks(hours, &now), &config.porch_windows(), &now, &horizon, &[], 400)
+            sioul_core::quiet::frames(&config.day_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &crate::hours::blocks(hours, &now), &config.porch_windows(), &now, &horizon, &[], 400)
         }
         _ => Vec::new(),
     };
