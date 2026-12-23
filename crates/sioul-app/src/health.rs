@@ -4544,10 +4544,13 @@ fn no_room_notice(block: &Kept, room: &sioul_core::needs::NoRoom, now: &Zoned) -
     let zone = now.time_zone().clone();
     let about = address::need(&block.key);
     let body = room.blocked_by.first().map(|&(from, to)| say("need-no-room-blocked", &[("from", clock(from, &zone)), ("to", clock(to, &zone))])).unwrap_or_default();
-    Notice::new(about.clone(), Kind::Own(sioul_core::attention::Kind::Needs), say("need-no-room-title", &[("name", name_of(block))]), body)
-        .relevant(Some(block.at))
-        .action(tr().text("need-say-not-today", None), Act::Verb(format!("{NEED_VERB}not-today:{}", block.key)))
-        .action(tr().text("need-open", None), Act::Open { address: about, hint: String::new() })
+    let notice = Notice::new(about.clone(), Kind::Own(sioul_core::attention::Kind::Needs), say("need-no-room-title", &[("name", name_of(block))]), body).relevant(Some(block.at));
+    // « Shorter » first, when the chain found a gap; then « Not today », « Options… ».
+    let notice = match shorter_of(room, &zone) {
+        Some((text, key)) => notice.action(text, Act::Verb(format!("{NEED_VERB}shorter:{key}"))),
+        None => notice,
+    };
+    notice.action(tr().text("need-say-not-today", None), Act::Verb(format!("{NEED_VERB}not-today:{}", block.key))).action(tr().text("need-open", None), Act::Open { address: about, hint: String::new() })
 }
 
 /// When the night's own notice may come in the next nights, for a phone's
@@ -5136,6 +5139,12 @@ fn statement_edit(action: &str, key: &str, today: &[Kept], stamp: i64) -> Option
         "nap" if !key.is_empty() => edit(key, "now"),
         "nap" => today.iter().filter(|k| k.kind == "nap" && k.end > stamp).min_by_key(|k| (k.at - stamp).abs()).and_then(|k| edit(&k.key, "now")),
         "later" if !key.is_empty() => edit(key, "later"),
+        // A way out of « no room » (`shorter_of`): "meal:2@22:15-22:30", eaten shorter in the gap left.
+        "shorter" => {
+            let (block, times) = key.split_once('@')?;
+            let (from, to) = times.split_once('-')?;
+            Some(DayEdit { key: block.to_string(), action: "times".into(), from: from.to_string(), to: to.to_string(), before: Some(0), ..DayEdit::default() })
+        }
         "not-today" if !key.is_empty() => edit(key, "off"),
         _ => None,
     }
@@ -5233,14 +5242,27 @@ pub(crate) fn need_moment(hours: &crate::hours::Hours, now: &Zoned) -> serde_jso
     let needs = needs().with_chain(chain_rules());
     let days = days();
     let chain = needs.chain_on(now.date(), now.time_zone(), &days, &held_today(now), &needs.chain.0);
-    let no_room: Vec<String> = chain.no_room.iter().map(|n| n.key.clone()).collect();
     let paused = crate::hours::hours_mode_at(hours, now).paused();
-    need_moment_of(&needs, &days, &crate::hours::blocks(hours, now).kept, &no_room, now, paused)
+    need_moment_of(&needs, &days, &crate::hours::blocks(hours, now).kept, &chain.no_room, now, paused)
 }
 
-/// `need_moment` from the needs, the days and the blocks laid around now: pure.
-fn need_moment_of(needs: &Needs, days: &Days, kept: &[Kept], no_room: &[String], now: &Zoned, paused: bool) -> serde_json::Value {
-    let Some(moment) = needs.moment(days, kept, no_room, now, paused) else { return serde_json::json!({}) };
+/// The way out « Shorter » of a block with no room (design §7.2), when the
+/// chain found one: its words, and the key `need_said`'s "shorter" takes
+/// ("meal:2@22:15-22:30").
+fn shorter_of(room: &sioul_core::needs::NoRoom, zone: &TimeZone) -> Option<(String, String)> {
+    room.ways.iter().find_map(|way| match way {
+        sioul_core::needs::Way::Shorter { minutes, at } => {
+            let (from, to) = (clock(*at, zone), clock(at + i64::from(*minutes) * 60, zone));
+            Some((say("need-way-shorter", &[("minutes", minutes.to_string()), ("time", from.clone())]), format!("{}@{from}-{to}", room.key)))
+        }
+        _ => None,
+    })
+}
+
+/// `need_moment` from the needs, the days and the blocks laid around now (`rooms`: those with no room left): pure.
+fn need_moment_of(needs: &Needs, days: &Days, kept: &[Kept], rooms: &[sioul_core::needs::NoRoom], now: &Zoned, paused: bool) -> serde_json::Value {
+    let no_room: Vec<String> = rooms.iter().map(|n| n.key.clone()).collect();
+    let Some(moment) = needs.moment(days, kept, &no_room, now, paused) else { return serde_json::json!({}) };
     let zone = now.time_zone().clone();
     let name = block_name(moment.kind, &moment.key, &moment.name);
     let night = moment.kind == "sleep";
@@ -5254,6 +5276,13 @@ fn need_moment_of(needs: &Needs, days: &Days, kept: &[Kept], no_room: &[String],
         _ => String::new(),
     };
     let words = |list: &[&'static str]| list.iter().map(|action| serde_json::json!({ "action": action, "text": tr().text(&format!("need-say-{action}"), None) })).collect::<Vec<_>>();
+    // No room: « Shorter » first, with its time, when the chain found a gap (design §7.2).
+    let mut first = words(&moment.first);
+    if moment.state == "no-room"
+        && let Some((text, key)) = rooms.iter().find(|r| r.key == moment.key).and_then(|room| shorter_of(room, &zone))
+    {
+        first.insert(0, serde_json::json!({ "action": "shorter", "text": text, "key": key }));
+    }
     serde_json::json!({
         "key": moment.key,
         "kind": moment.kind,
@@ -5263,7 +5292,7 @@ fn need_moment_of(needs: &Needs, days: &Days, kept: &[Kept], no_room: &[String],
         "since": clock(moment.since, &zone),
         "until": clock(moment.until, &zone),
         "line": line,
-        "first": words(&moment.first),
+        "first": first,
         "rest": words(&moment.rest),
     })
 }
@@ -9074,6 +9103,13 @@ mod tests {
         assert_eq!(notice.title, say("need-no-room-title", &[("name", name_of(&dinner))]));
         assert_eq!(notice.body, say("need-no-room-blocked", &[("from", "18:15".into()), ("to", "22:30".into())]));
         assert_eq!(notice.actions.first().map(|a| a.act.clone()), Some(sioul_core::notice::Act::Verb("need:not-today:meal:2".into())));
+        // A gap found: « Shorter » first, its time said, pressed as that day's times of the meal.
+        let gap = sioul_core::needs::NoRoom { ways: vec![sioul_core::needs::Way::Shorter { minutes: 15, at: at(22, 15) }, sioul_core::needs::Way::NotToday], ..room.clone() };
+        let shorter = no_room_notice(&dinner, &gap, &now);
+        assert_eq!(shorter.actions.iter().map(|a| a.act.clone()).collect::<Vec<_>>()[..2], [sioul_core::notice::Act::Verb("need:shorter:meal:2@22:15-22:30".into()), sioul_core::notice::Act::Verb("need:not-today:meal:2".into())]);
+        assert_eq!(shorter.actions[0].label, say("need-way-shorter", &[("minutes", "15".into()), ("time", "22:15".into())]));
+        assert_eq!(statement_edit("shorter", "meal:2@22:15-22:30", &[], 0), Some(DayEdit { key: "meal:2".into(), action: "times".into(), from: "22:15".into(), to: "22:30".into(), before: Some(0), ..DayEdit::default() }));
+        assert_eq!(statement_edit("shorter", "meal:2", &[], 0), None);
         let path = sioul_core::config::state_dir().join("no-room-told-test.toml");
         let _ = std::fs::remove_file(&path);
         assert!(told_once(&path, now.date(), "meal:2"), "the first device tells it");

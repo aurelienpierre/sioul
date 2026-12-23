@@ -7488,6 +7488,7 @@ need-line-night-going = Nuit depuis { $time }
 need-line-no-room = { $name } : plus de place
 need-no-room-title = { $name } : plus de place avant la nuit
 need-no-room-blocked = Pris de { $from } à { $to }.
+need-way-shorter = Plus court : { $minutes } min, à { $time }
 need-off-spacing = pas aujourd’hui : trop près du repas suivant
 need-off-limit = pas aujourd’hui : après son heure limite
 need-why-follows-waking = suit le lever

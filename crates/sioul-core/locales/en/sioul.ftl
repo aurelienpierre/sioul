@@ -7457,6 +7457,7 @@ need-line-night-going = Night since { $time }
 need-line-no-room = { $name }: no room left
 need-no-room-title = { $name }: no room left before the night
 need-no-room-blocked = Held from { $from } to { $to }.
+need-way-shorter = Shorter: { $minutes } min, at { $time }
 need-off-spacing = not today: too close to the next meal
 need-off-limit = not today: past its time limit
 need-why-follows-waking = follows waking

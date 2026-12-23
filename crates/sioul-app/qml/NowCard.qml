@@ -288,7 +288,7 @@ Popup {
                             objectName: "now-need-" + modelData.action
                             width: Math.min(implicitWidth, backRow.width)
                             text: modelData.text
-                            onClicked: card.sioul.sayNeed(modelData.action, card.need.key || "")
+                            onClicked: card.sioul.sayNeed(modelData.action, modelData.key || card.need.key || "")
                         }
                     }
                     Button {
