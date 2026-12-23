@@ -221,6 +221,8 @@ pub fn edited(text: &str, day: jiff::civil::Date, edit: &Edit) -> Result<String,
 
 /// A file's lines, its line breaks taken off (a last empty line dropped).
 fn raw_lines(text: &str) -> Vec<String> {
+    // A byte order mark before the front matter is no part of its first line (review 28 R28-13).
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut out: Vec<String> = text.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l).to_string()).collect();
     if out.last().is_some_and(String::is_empty) {
         out.pop();
@@ -237,9 +239,46 @@ fn front_end(lines: &[String]) -> Option<usize> {
     lines.iter().enumerate().skip(1).find(|(_, l)| l.trim() == "---").map(|(i, _)| i)
 }
 
-/// A line as two versions are compared: its text, trailing spaces aside.
+/// A line as two versions are compared: its text as written, trailing
+/// spaces included (review 28 R28-13: two trailing spaces are a Markdown
+/// line break, kept).
 fn key_of(line: &str) -> String {
-    line.trim_end().to_string()
+    line.to_string()
+}
+
+/// The lines that hold something: not blank, and not the two `---` marks of
+/// the front matter (a `---` in the body is a thematic break, and counts:
+/// review 28 R28-13).
+fn holding(lines: &[String]) -> impl Iterator<Item = &String> {
+    let end = front_end(lines);
+    lines.iter().enumerate().filter(move |(i, l)| !l.trim().is_empty() && !(end.is_some() && (*i == 0 || Some(*i) == end))).map(|(_, l)| l)
+}
+
+/// A front matter line's key and value (`tags: [a, b]` → ("tags", "[a, b]")):
+/// top level alone, never a comment, a list item or an indented line.
+fn yaml_pair(line: &str) -> Option<(&str, &str)> {
+    if line.starts_with([' ', '\t', '#', '-']) {
+        return None;
+    }
+    let (key, value) = line.split_once(':')?;
+    (!key.trim().is_empty() && (value.is_empty() || value.starts_with(' '))).then(|| (key.trim(), value.trim()))
+}
+
+/// A flow list's items (`[a, b]` → ["a", "b"]); none for any other value.
+fn flow_list(value: &str) -> Option<Vec<String>> {
+    let inner = value.strip_prefix('[')?.strip_suffix(']')?;
+    Some(inner.split(',').map(|i| i.trim().to_string()).filter(|i| !i.is_empty()).collect())
+}
+
+/// Whether `page`'s front matter holds `line` of a copy's front matter in
+/// another way than as written: its key's flow list holds every item, or it
+/// stands under its key as a comment (`joined`'s single key).
+fn front_holds(page: &[String], line: &str) -> bool {
+    let Some(end) = front_end(page) else { return false };
+    let Some((key, value)) = yaml_pair(line) else { return false };
+    let front = &page[1..end];
+    front.iter().any(|l| l.trim_start().strip_prefix('#').map(str::trim_start) == Some(line.trim_start()))
+        || flow_list(value).is_some_and(|items| front.iter().filter_map(|l| yaml_pair(l)).filter(|(k, _)| *k == key).any(|(_, v)| flow_list(v).is_some_and(|have| items.iter().all(|i| have.contains(i)))))
 }
 
 /// Two versions of one day joined (two devices that wrote on the same page
@@ -250,16 +289,19 @@ fn key_of(line: &str) -> String {
 /// before it in `other` (at the start of the body when none is in `main`),
 /// with the blank line before it when `other` had one; a front matter line
 /// goes into `main`'s front matter (under the text when `main` has none).
-/// Lines compare by their text, trailing spaces aside, each counted (two
-/// equal lines on one side stay two); blank lines and the `---` marks hold
-/// nothing and are not matched. A line changed on both sides appears twice.
+/// Lines compare by their text as written, each counted (two
+/// equal lines on one side stay two); blank lines and the front matter's
+/// two `---` marks hold nothing and are not matched (a `---` in the body is
+/// a break, and is). A line changed on both sides appears twice, but a
+/// property of the front matter, which stays one key: two flow lists joined,
+/// else the page's value with the other under it as a comment (R28-13).
 /// `main` when `other` adds nothing.
 pub fn joined(main: &str, other: &str) -> String {
     let mut out = raw_lines(main);
     let theirs = raw_lines(other);
     // How many of each line `main` has, taken as `other`'s are matched.
     let mut left: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
-    for line in out.iter().filter(|l| !l.trim().is_empty() && l.trim() != "---") {
+    for line in holding(&out) {
         *left.entry(key_of(line)).or_default() += 1;
     }
     let mut take = |line: &str| -> bool {
@@ -277,8 +319,25 @@ pub fn joined(main: &str, other: &str) -> String {
     let mut tail: Vec<String> = Vec::new();
     if let Some(end) = their_end {
         for line in theirs[1..end].iter().filter(|l| !l.trim().is_empty()) {
-            if take(line) {
+            if take(line) || front_holds(&out, line) {
                 continue;
+            }
+            // A property changed on both sides stays one key (review 28 R28-13): two flow lists
+            // joined, else the page's value and the other one as a comment under it.
+            if let (Some(at_end), Some((key, value))) = (front_end(&out), yaml_pair(line)) {
+                let same = (1..at_end).find(|i| yaml_pair(&out[*i]).is_some_and(|(k, v)| k == key && !v.is_empty())).filter(|_| !value.is_empty());
+                if let Some(i) = same {
+                    let mine = yaml_pair(&out[i]).map(|(_, v)| v.to_string()).unwrap_or_default();
+                    match (flow_list(&mine), flow_list(value)) {
+                        (Some(mut items), Some(more)) => {
+                            items.extend(more.into_iter().filter(|m| !items.contains(m)).collect::<Vec<_>>());
+                            out[i] = format!("{key}: [{}]", items.join(", "));
+                        }
+                        _ => out.insert(i + 1, format!("# {}", line.trim_start())),
+                    }
+                    added = true;
+                    continue;
+                }
             }
             match front_end(&out) {
                 Some(at) => out.insert(at, line.clone()),
@@ -293,8 +352,8 @@ pub fn joined(main: &str, other: &str) -> String {
     let start = front_end(&out).map_or(0, |e| e + 1);
     let mut blank_before = false;
     for line in &theirs[body_from..] {
-        if line.trim().is_empty() || line.trim() == "---" {
-            blank_before = line.trim().is_empty();
+        if line.trim().is_empty() {
+            blank_before = true;
             continue;
         }
         let key = key_of(line);
@@ -321,18 +380,23 @@ pub fn joined(main: &str, other: &str) -> String {
 }
 
 /// Whether every line of `copy` that holds anything is in `page` as many
-/// times (trailing spaces aside): only then may the copy go.
+/// times (a front matter property also when the page holds it as one key:
+/// `front_holds`): only then may the copy go.
 pub fn holds_all(page: &str, copy: &str) -> bool {
+    let page = raw_lines(page);
     let mut have: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
-    for line in raw_lines(page).iter().filter(|l| !l.trim().is_empty() && l.trim() != "---") {
+    for line in holding(&page) {
         *have.entry(key_of(line)).or_default() += 1;
     }
-    raw_lines(copy).iter().filter(|l| !l.trim().is_empty() && l.trim() != "---").all(|line| match have.get_mut(&key_of(line)).filter(|n| **n > 0) {
+    let copy = raw_lines(copy);
+    let front = front_end(&copy).unwrap_or(0);
+    let in_front = |line: &String| copy.iter().take(front).any(|l| std::ptr::eq(l, line));
+    holding(&copy).all(|line| match have.get_mut(&key_of(line)).filter(|n| **n > 0) {
         Some(n) => {
             *n -= 1;
             true
         }
-        None => false,
+        None => in_front(line) && front_holds(&page, line),
     })
 }
 
@@ -854,6 +918,27 @@ mod tests {
         assert_eq!(joined(&text, &copy), text, "joined again: nothing more");
         assert!(!holds_all("---\n---\n- ici\n", "- ici\nAutre chose\n"), "a line missing: the copy stays");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Review 28 R28-13: a byte order mark before the front matter, a `---`
+    /// break in the body, a line's two trailing spaces (a line break), and a
+    /// property changed on both sides (one key: two lists joined, else the
+    /// other value as a comment under the page's); the copy goes only once
+    /// the page holds all of it.
+    #[test]
+    fn a_copy_s_breaks_spaces_mark_and_properties_are_kept() {
+        let page = "\u{feff}---\ndate: 2026-12-15\ntags: [a]\nmood: calme\n---\n- ici\n";
+        let copy = "\u{feff}---\ndate: 2026-12-15\ntags: [a, b]\nmood: fatigué\n---\n- ici\n\n---\n\nLa fin  \nde la ligne\n";
+        let together = joined(page, copy);
+        let lines: Vec<&str> = together.lines().collect();
+        assert_eq!(lines[0], "---", "the mark no part of the front matter: {together:?}");
+        assert_eq!(lines.iter().filter(|l| l.starts_with("tags:")).count(), 1, "one key: {together}");
+        assert!(lines.contains(&"tags: [a, b]") && lines.contains(&"mood: calme") && lines.contains(&"# mood: fatigué"), "{together}");
+        assert!(lines.iter().skip(6).any(|l| *l == "---"), "the break kept in the body: {together}");
+        assert!(lines.contains(&"La fin  "), "its two trailing spaces kept: {together:?}");
+        assert!(holds_all(&together, copy), "{together}");
+        assert!(!holds_all(page, copy));
+        assert_eq!(joined(&together, copy), together, "joined again: nothing more");
     }
 
     /// Review 28 R28-1: Sioul's own plain-files sync names a copy by its
