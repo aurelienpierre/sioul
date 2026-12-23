@@ -2551,7 +2551,8 @@ fn with_your_own_health_open_the_household_s_health_stays_kept() {
     }
     for query in ["dentist", "Quorvelle", "Vellichor"] {
         let found = call(&mut server, "find", json!({ "query": query }));
-        let said = found.to_string();
+        // The query said back (« Nothing matches “Vellichor” ») is no finding (L8 of the final pass).
+        let said = found.to_string().replace(&format!("“{query}”"), "");
         assert!(!said.contains("Cindervale") && !said.contains("Brightmere") && !said.contains("Vellichor") && !said.contains("Mirrowvale"), "{query}: {found}");
     }
     // The household's health papers stay their persons' (Odile's health card, Odile's switch unset).
