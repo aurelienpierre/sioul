@@ -1950,6 +1950,14 @@ pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], r
         let day = Timestamp::from_second(s.start).map(|t| cx.tr.day(t.to_zoned(crate::zone::current()).date())).unwrap_or_default();
         minutes_text(cx.tr, "task-session-time", s.minutes, Some(day))
     };
+    // One count for every reader (review 23 R23-10): the settings' estimate, the minutes worked since the day of the person's word.
+    let amount_said = crate::amount::now_of(task, estimate, sessions, cx.today, &crate::zone::current())
+            .map(|a| {
+                let (minutes, about) = crate::amount::rounded(&a);
+                let said = short_minutes(cx, minutes);
+                if about { cx.say("routine-tab-about", &[("length", said)]) } else { said }
+            })
+            .unwrap_or_default();
     let sessions: Vec<String> = mine.iter().take(8).map(|s| said_of(s)).collect();
     let rounds: Vec<Round> = mine.iter().filter(|s| !s.did.trim().is_empty()).take(8).map(|s| Round { said: said_of(s), did: s.did.trim().to_string() }).collect();
     DetailView {
@@ -1962,14 +1970,7 @@ pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], r
         fixed: waits_for.iter().filter(|w| crate::tasks::wait_fixed(cx.tasks, &task.uid, &w.0)).map(|w| w.0.clone()).chain(frees.iter().filter(|f| crate::tasks::wait_fixed(cx.tasks, &f.0, &task.uid)).map(|f| f.0.clone())).collect(),
         meaning_now: task.meaning_for(cx.today).word().to_string(),
         long_now: task.long_for(cx.today),
-        // One count for every reader (review 23 R23-10): the settings' estimate, the minutes worked since the day of the person's word.
-        amount_said: crate::amount::now_of(task, estimate, sessions, cx.today, &crate::zone::current())
-            .map(|a| {
-                let (minutes, about) = crate::amount::rounded(&a);
-                let said = short_minutes(cx, minutes);
-                if about { cx.say("routine-tab-about", &[("length", said)]) } else { said }
-            })
-            .unwrap_or_default(),
+        amount_said,
         done_today: crate::tasks::done_today(task, &crate::zone::current(), cx.today),
         worked: crate::turns::worked_on_turn(task, cx.spent.get(&task.uid).copied().unwrap_or(0)),
         waits_for,
