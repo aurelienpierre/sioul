@@ -1579,6 +1579,53 @@ pub fn remove_budget(path: &Path, id: &str) -> Result<(), String> {
     })
 }
 
+/// Budget `id` taken out of the ledger, as `remove_budget`, its table given back as the file
+/// held it (its ties, every key a newer Sioul wrote), so that its Undo puts back the same budget
+/// under the same id (`put_budget_back`; review 34 R34-12: written back by its form, it lost
+/// every key the form does not know).
+pub fn take_budget(path: &Path, id: &str) -> Result<String, String> {
+    crate::filelock::with_lock(path, || {
+        let fail = |e: String| format!("{}: {e}", path.display());
+        let text = crate::files::read_to_string(path).map_err(|e| fail(e.to_string()))?;
+        let mut doc: DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| fail(e.to_string()))?;
+        let budgets = doc.get_mut("budget").and_then(Item::as_array_of_tables_mut).ok_or_else(|| fail(format!("no budget {id}")))?;
+        let at = budgets.iter().position(|t| t.get("id").and_then(Item::as_str) == Some(id)).ok_or_else(|| fail(format!("no budget {id}")))?;
+        let table = budgets.get(at).cloned().ok_or_else(|| fail(format!("no budget {id}")))?;
+        budgets.remove(at);
+        write_ledger(path, &doc)?;
+        let mut kept = DocumentMut::new();
+        let mut one = ArrayOfTables::new();
+        one.push(table);
+        kept.insert("budget", Item::ArrayOfTables(one));
+        Ok(kept.to_string())
+    })
+}
+
+/// A budget taken out (`take_budget`) put back whole after the ledger's last table, under its
+/// own id; its id. Refused when a budget of that id is there again.
+pub fn put_budget_back(path: &Path, kept: &str) -> Result<String, String> {
+    let fail = |e: String| format!("{}: {e}", path.display());
+    let read: DocumentMut = kept.parse().map_err(|e: toml_edit::TomlError| fail(e.to_string()))?;
+    let mut table = read.get("budget").and_then(Item::as_array_of_tables).and_then(|list| list.get(0)).cloned().ok_or_else(|| fail("no budget to put back".into()))?;
+    // The kept text's places would print it among the ledger's own tables (review 34 R34-1).
+    crate::rotation::unplaced(&mut table);
+    let id = table.get("id").and_then(Item::as_str).ok_or_else(|| fail("a budget with no id".into()))?.to_string();
+    crate::filelock::with_lock(path, || {
+        let text = match crate::files::read_to_string(path) {
+            Ok(text) => text,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+            Err(e) => return Err(fail(e.to_string())),
+        };
+        let mut doc: DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| fail(e.to_string()))?;
+        if doc.get("budget").and_then(Item::as_array_of_tables).is_some_and(|list| list.iter().any(|t| t.get("id").and_then(Item::as_str) == Some(id.as_str()))) {
+            return Err(fail(format!("budget {id} is there again")));
+        }
+        doc.entry("budget").or_insert(Item::ArrayOfTables(ArrayOfTables::new())).as_array_of_tables_mut().ok_or_else(|| fail("`budget` is not a list of tables".into()))?.push(table);
+        write_ledger(path, &doc)?;
+        Ok(id)
+    })
+}
+
 /// A line of the file as the page showed it, to find it again: lines are named
 /// by their place among the lines (`sioul:budget/<budget>/<place>`), and the
 /// file may have changed since the page was made (a line added or taken out
@@ -2427,6 +2474,28 @@ fn change_linked<T>(path: &Path, link: &str, change: impl FnOnce(&mut Table) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Review 34 R34-12: a budget taken out and put back (its card's Delete, then « Annuler »)
+    /// is the same budget: every key, a newer Sioul's included, its ties; the lines stay; put
+    /// back twice, refused.
+    #[test]
+    fn a_budget_taken_out_comes_back_whole() {
+        let path = std::env::temp_dir().join(format!("sioul-budget-take-back-{}.toml", std::process::id()));
+        std::fs::write(&path, "# mine\n[[budget]]\nid = \"food\"\ntitle = \"Food\"\nperiod = \"month\"\nlinks = [\"sioul:project/home\"]\nlater = \"a newer Sioul's\"\n\n[[budget]]\nid = \"holidays\"\ntitle = \"Holidays\"\nperiod = \"year\"\n\n[[line]]\nbudget = \"food\"\ndate = 2026-10-01\namount = -12.5\nlabel = \"Market\"\n").unwrap();
+        let before = Ledger::load_file(&path).unwrap();
+        let kept = take_budget(&path, "food").unwrap();
+        assert!(Ledger::load_file(&path).unwrap().budgets.iter().all(|b| b.id != "food"), "taken out");
+        assert!(take_budget(&path, "food").is_err(), "no such budget now");
+        assert_eq!(put_budget_back(&path, &kept).unwrap(), "food");
+        let after = Ledger::load_file(&path).unwrap();
+        let food = |l: &Ledger| l.budgets.iter().find(|b| b.id == "food").map(|b| (b.title.clone(), b.links.clone()));
+        assert_eq!(food(&after), food(&before));
+        assert_eq!(after.lines.len(), before.lines.len(), "its lines stay");
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.starts_with("# mine") && text.contains("later = \"a newer Sioul's\""), "{text}");
+        assert!(put_budget_back(&path, &kept).is_err(), "there again: refused");
+        std::fs::remove_file(&path).unwrap();
+    }
 
     /// An invoice paid, then not paid after all ("Undo", or Not paid): its
     /// line planned again on the day it had, where it was in the file; the

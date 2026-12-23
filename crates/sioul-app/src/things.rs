@@ -940,16 +940,11 @@ fn taken(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> Result<Va
             }
             serde_json::to_value(&session).map_err(|e| e.to_string())
         }
-        // Its record and its ties, whole.
+        // Its table as the ledger held it: its ties and every key a newer Sioul wrote (review 34 R34-12).
         "budget" => {
-            let ledger = sioul_core::budget::Ledger::load(&records_root()?)?;
-            let b = ledger.budgets.iter().find(|b| b.id == id).ok_or_else(|| tr().text("thing-gone", None))?;
-            let kept = json!({ "record": budget_record(b), "links": b.links });
-            let problem = crate::projects::remove_budget(qt, shared, id);
-            if !problem.is_empty() {
-                return Err(problem);
-            }
-            Ok(kept)
+            let raw = sioul_core::budget::take_budget(&records_root()?.join(sioul_core::budget::LEDGER), id)?;
+            crate::backend::show(qt, shared);
+            Ok(json!({ "raw": raw }))
         }
         // Archived when it has a history (never deleted then), else its table as the list held it.
         "supply" => crate::supplies::put_away(id),
@@ -1001,12 +996,11 @@ fn put_whole(qt: &QtThread, shared: &Arc<Shared>, kind: &str, kept: &Value) -> R
             crate::work::refresh(qt, shared);
             Ok(time_id(&session))
         }
-        // Under its own id, with its ties as they were (`links`, which the card never writes).
+        // Under its own id, whole: its ties as they were, which the card never writes.
         "budget" => {
-            let id = kept["record"]["id"].as_str().unwrap_or_default().to_string();
-            let mut edit = kept["record"].clone();
-            edit["links"] = kept["links"].clone();
-            write(qt, shared, "budget", &id, &edit)
+            let id = sioul_core::budget::put_budget_back(&records_root()?.join(sioul_core::budget::LEDGER), kept["raw"].as_str().unwrap_or_default())?;
+            crate::backend::show(qt, shared);
+            Ok(id)
         }
         "paper" => {
             let paper: sioul_core::papers::Paper = serde_json::from_value(kept["paper"].clone()).map_err(|e| e.to_string())?;
