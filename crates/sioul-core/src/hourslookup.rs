@@ -156,6 +156,86 @@ impl Asked {
     }
 }
 
+/// How many places one search gives (places §4).
+pub const PLACES_MOST: usize = 8;
+
+/// A search for places (places §4, « Chercher un lieu »): what (a name, or
+/// « boulangerie ») and where (a town: the home's, never its street). One
+/// question per press, to the map's search service, with `layer=poi` so
+/// that shops come before streets.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PlaceSearch {
+    pub what: String,
+    pub r#where: String,
+}
+
+impl PlaceSearch {
+    /// The question: only the two fields, on one line each, nothing else of the person's.
+    pub fn query(&self) -> Option<Vec<(&'static str, String)>> {
+        let one = |t: &str| t.split_whitespace().collect::<Vec<_>>().join(" ");
+        let (what, at) = (one(&self.what), one(&self.r#where));
+        if what.is_empty() {
+            return None;
+        }
+        let q = if at.is_empty() { what } else { format!("{what}, {at}") };
+        Some(vec![("q", q), ("format", "jsonv2".into()), ("layer", "poi".into()), ("extratags", "1".into()), ("addressdetails", "1".into()), ("limit", PLACES_MOST.to_string())])
+    }
+}
+
+/// A place found by a search: what an office's lookup finds, and its point
+/// and its OpenStreetMap reference (« N123 », « W125551910 », « R45 »), which
+/// a refresh asks again by (`/lookup?osm_ids=`).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct PlaceFound {
+    #[serde(flatten)]
+    pub found: Found,
+    pub lat: Option<f64>,
+    pub lon: Option<f64>,
+    /// The card already holding it, by its UID (« Déjà dans vos contacts »); "" for none.
+    #[serde(default)]
+    pub known: String,
+}
+
+/// OpenStreetMap's reference of a place in an answer: its type's letter and its id.
+fn osm_reference(place: &serde_json::Value) -> String {
+    let letter = match text_of(place, "osm_type").as_str() {
+        "node" | "N" => "N",
+        "way" | "W" => "W",
+        "relation" | "R" => "R",
+        _ => return String::new(),
+    };
+    let id = place.get("osm_id").and_then(|v| v.as_u64().map(|n| n.to_string()).or_else(|| v.as_str().map(str::to_string))).unwrap_or_default();
+    if id.is_empty() || !id.chars().all(|c| c.is_ascii_digit()) { String::new() } else { format!("{letter}{id}") }
+}
+
+/// A search's answer read (`PlaceSearch::query`): each place as an office's
+/// lookup reads it, with its point, its reference and its site; a card of
+/// `contacts` already holding it named (its reference in its hours' source,
+/// else its name and the first line of its address).
+pub fn places_answer(json: &str, contacts: &[crate::contacts::Contact]) -> Result<Vec<PlaceFound>, String> {
+    let answer: Vec<serde_json::Value> = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    let fold = |t: &str| crate::text::fold(t).into_iter().filter(|c| c.is_alphanumeric()).collect::<String>();
+    Ok(answer
+        .iter()
+        .take(PLACES_MOST)
+        // Each place read as an office's lookup reads it; one with no name is left.
+        .filter_map(|place| map_answer(&serde_json::Value::Array(vec![place.clone()]).to_string()).ok().and_then(|mut one| one.pop()).map(|found| (place, found)))
+        .map(|(place, mut found)| {
+            let tags = place.get("extratags").cloned().unwrap_or(serde_json::Value::Null);
+            found.reference = osm_reference(place);
+            found.site = [text_of(&tags, "website"), text_of(&tags, "contact:website")].into_iter().find(|w| web_address(w)).unwrap_or_default();
+            let number = |key: &str| place.get(key).and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(|t| t.parse().ok())));
+            let first_line = found.address.lines().next().unwrap_or_default().to_string();
+            let known = contacts
+                .iter()
+                .find(|c| (!found.reference.is_empty() && c.hours.open.as_ref().is_some_and(|h| h.reference.trim() == found.reference)) || (fold(&c.name) == fold(&found.name) && c.addresses.iter().any(|a| !first_line.is_empty() && fold(&a.value).contains(&fold(&first_line)))))
+                .map(|c| c.uid.clone())
+                .unwrap_or_default();
+            PlaceFound { lat: number("lat"), lon: number("lon"), known, found }
+        })
+        .collect())
+}
+
 /// Whether an office at `place` is in France: a line with a five-digit
 /// postal code and "France" last; or the postal code's line last and the
 /// person's region France (Germany, Italy, Spain and Finland write five
@@ -468,5 +548,28 @@ mod tests {
         // A source that gives public holidays hours of their own: "Open on public holidays" ticked (review 4).
         let open = Found { source: crate::opening::MAP.into(), hours: "Mo-Su 08:00-20:00".into(), holidays_open: true, ..Found::default() };
         assert!(!picked(&typed, &open, today).open.unwrap().holidays_off());
+    }
+
+    /// Places §4, §10 row 4: a search sends only its two fields, with `layer=poi`; nothing
+    /// without « what »; the answer (invented) reads each place's point, its reference, its
+    /// site and its hours, and names the card already holding it.
+    #[test]
+    fn a_search_for_places_asks_two_fields_and_reads_points_and_references() {
+        let search = PlaceSearch { what: "boulangerie ".into(), r#where: " Exempleville\n".into() };
+        let query = search.query().unwrap();
+        assert_eq!(query[0], ("q", "boulangerie, Exempleville".to_string()));
+        assert!(query.contains(&("layer", "poi".to_string())) && query.len() == 6, "{query:?}");
+        assert_eq!(PlaceSearch { what: " ".into(), r#where: "Exempleville".into() }.query(), None);
+        let json = r#"[
+            {"osm_type":"way","osm_id":125551910,"lat":"45.1","lon":"4.2","name":"Boulangerie des Exemples","display_name":"Boulangerie des Exemples, 3 Rue Haute, Exempleville","address":{"house_number":"3","road":"Rue Haute","postcode":"99999","city":"Exempleville"},"extratags":{"opening_hours":"Tu-Sa 07:00-19:30","website":"https://bakery.example.org"}},
+            {"osm_type":"node","osm_id":"42","lat":"45.2","lon":"4.3","name":"Fournil du Port","display_name":"Fournil du Port, Quai Bas, Exempleville","address":{"road":"Quai Bas","city":"Exempleville"},"extratags":{}}
+        ]"#;
+        let mut known = crate::contacts::Contact { uid: "c-fournil".into(), name: "Fournil du Port".into(), ..Default::default() };
+        known.addresses = vec![crate::contacts::Labeled { label: String::new(), value: "Quai Bas\nExempleville".into() }];
+        let found = places_answer(json, &[known]).unwrap();
+        assert_eq!(found.len(), 2);
+        assert_eq!((found[0].found.reference.as_str(), found[0].lat, found[0].lon, found[0].found.site.as_str()), ("W125551910", Some(45.1), Some(4.2), "https://bakery.example.org"));
+        assert!(!found[0].found.hours.is_empty() && found[0].known.is_empty());
+        assert_eq!((found[1].found.reference.as_str(), found[1].known.as_str()), ("N42", "c-fournil"), "« Déjà dans vos contacts »");
     }
 }

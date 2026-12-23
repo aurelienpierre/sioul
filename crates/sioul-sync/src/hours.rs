@@ -65,6 +65,27 @@ pub(crate) fn map_at(endpoint: &str, question: &Asked, language: &str, state: &P
     hourslookup::map_answer(&text).map_err(SyncError::Server)
 }
 
+/// Places found for a search (places §4, « Chercher un lieu »), on the
+/// person's press or an agent's request, one question each: only its two
+/// fields go, with `layer=poi`, to the map's search service (`map.search`),
+/// its turn waited for (one a second for the whole program); none asked
+/// when the service is set to none or refused today (403, 429: until the
+/// next local day). `contacts` names the cards already holding a place.
+pub fn find_places(search: &sioul_core::hourslookup::PlaceSearch, language: &str, contacts: &[sioul_core::contacts::Contact]) -> Result<Vec<sioul_core::hourslookup::PlaceFound>, SyncError> {
+    let endpoint = crate::geocode::search_address()?;
+    crate::geocode::wait_turn();
+    find_places_at(&endpoint, search, language, contacts, &sioul_core::config::state_dir())
+}
+
+pub(crate) fn find_places_at(endpoint: &str, search: &sioul_core::hourslookup::PlaceSearch, language: &str, contacts: &[sioul_core::contacts::Contact], state: &Path) -> Result<Vec<sioul_core::hourslookup::PlaceFound>, SyncError> {
+    let Some(query) = search.query() else { return Ok(Vec::new()) };
+    let (status, text) = asked(endpoint, &query, Some(language))?;
+    if let Some(refused) = crate::geocode::refusal(endpoint, status, state) {
+        return Err(refused);
+    }
+    sioul_core::hourslookup::places_answer(&text, contacts).map_err(SyncError::Server)
+}
+
 // ---------------------------------------------------------------- public services, by themselves
 
 /// At most this many questions are asked at each step (each one or two

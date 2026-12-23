@@ -57,6 +57,8 @@ pub const GATES: &[(&str, Gate)] = &[
     ("get_contact", Gate::Type(&["contacts"])),
     // A public service's hours, read from the device's book of the State's directory, written nowhere.
     ("look_up_hours", Gate::Type(&["contacts"])),
+    // Places on the map, at the agent's request, written nowhere (places §8).
+    ("find_places", Gate::Type(&["contacts"])),
     ("budgets", Gate::Type(&["money"])),
     ("movements", Gate::Type(&["money"])),
     ("get_movement", Gate::Type(&["money"])),

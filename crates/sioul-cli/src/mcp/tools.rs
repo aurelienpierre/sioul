@@ -583,6 +583,24 @@ pub const TOOLS: &[Tool] = &[
         },
         run: super::contacts::look_up_hours,
     },
+    Tool {
+        name: "find_places",
+        title: "Find places on the map",
+        description: "Shops, restaurants and offices found on OpenStreetMap (through the map's search service the person chose, Nominatim by default), asked once now at the agent's request, as the person's « Chercher un lieu… » would: only “what” (a name, or a kind of place: “boulangerie”) and “where” (a town, never a street) leave the device. Gives each place's name, address, number, its hours as OpenStreetMap has them (its syntax), its site, its point, its OpenStreetMap reference, and the card already holding it (« known »). Nothing is written: add_contact makes a card from one. Refused when the person set the map's search service to none, or it refused Sioul today.",
+        writes: false,
+        idempotent: true,
+        open_world: true,
+        schema: || {
+            object(
+                json!({
+                    "what": { "type": "string", "description": "A name, or a kind of place (“boulangerie”, “pharmacie”)." },
+                    "where": { "type": "string", "description": "The town; unsaid, the person's home town (never its street)." }
+                }),
+                &["what"],
+            )
+        },
+        run: super::contacts::find_places,
+    },
     // Money.
     Tool {
         name: "budgets",

@@ -858,7 +858,7 @@ fn unreadable_lines_are_said() {
 }
 
 const READING: &[&str] = &[
-    "porch", "search_mail", "mailbox", "read_message", "get_draft", "list_tasks", "get_task", "agenda", "get_event", "search_contacts", "get_contact", "look_up_hours", "budgets", "movements", "get_movement", "money_mail", "search_notes", "read_note", "list_projects", "get_project", "list_rules", "links", "find", "phone_messages", "papers", "persons", "profile", "contracts",
+    "porch", "search_mail", "mailbox", "read_message", "get_draft", "list_tasks", "get_task", "agenda", "get_event", "search_contacts", "get_contact", "look_up_hours", "find_places", "budgets", "movements", "get_movement", "money_mail", "search_notes", "read_note", "list_projects", "get_project", "list_rules", "links", "find", "phone_messages", "papers", "persons", "profile", "contracts",
     "letters", "get_paper", "get_letter", "get_contract", "supplies", "get_supply", "time", "invoices", "external_invoices", "books", "get_invoice", "money_records", "clients", "reminders", "routines", "now", "weather", "docs", "check_address", "pdf_form",
 ];
 /// The command line and the agents run on a computer only: what they say
@@ -940,7 +940,7 @@ fn the_tools_listed() {
         }
         let hints = &tool["annotations"];
         // Only the corpus's download, a message read or answered that is not on this device (your mail servers, read-only), and a message's change asked of the window (its server, after its Undo), reach beyond this computer.
-        assert_eq!((hints["destructiveHint"].as_bool(), hints["openWorldHint"].as_bool()), (Some(name.starts_with("delete_")), Some(matches!(name, "spam_fetch" | "read_message" | "draft_reply" | "update_message" | "delete_message" | "look_up_hours" | "change_folder"))), "{name}");
+        assert_eq!((hints["destructiveHint"].as_bool(), hints["openWorldHint"].as_bool()), (Some(name.starts_with("delete_")), Some(matches!(name, "spam_fetch" | "read_message" | "draft_reply" | "update_message" | "delete_message" | "look_up_hours" | "find_places" | "change_folder"))), "{name}");
         let writes = WRITING.contains(&name) || FOLDERS_WRITING.contains(&name) || SPAM_WRITING.contains(&name) || BOOKMARKS_WRITING.contains(&name) || SHARED_WRITING.contains(&name);
         assert_eq!(hints["readOnlyHint"].as_bool(), Some(!writes), "{name}");
         assert!(!tool["title"].as_str().unwrap().is_empty());
@@ -2944,6 +2944,8 @@ fn health_never_reaches_an_agent() {
         ("search_contacts", json!({ "query": "Thistlewick" }), Answers),
         ("get_contact", json!({ "contact": "sioul:contact/none-such" }), Refused),
         ("look_up_hours", json!({ "contact": "sioul:contact/none-such" }), Refused),
+        // Nothing to look for: refused before anything is asked of the map.
+        ("find_places", json!({ "what": " " }), Refused),
         ("add_contact", json!({ "fields": { "emails": [] } }), Refused),
         ("update_contact", json!({ "contact": "sioul:contact/none-such", "fields": { "notes": "x" } }), Refused),
         ("budgets", json!({}), Answers),

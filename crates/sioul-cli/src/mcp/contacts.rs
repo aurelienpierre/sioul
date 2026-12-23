@@ -281,6 +281,35 @@ fn labelled(value: &Labeled) -> String {
     value.value.replace('\n', ", ")
 }
 
+/// `find_places` (places §8): places found on the map at the agent's
+/// request, one question to the map's search service, only “what” and
+/// “where” sent (the person's home town when “where” is unsaid, never its
+/// street); the cards already holding one named among those the agent may
+/// see. Nothing written.
+pub fn find_places(s: &Session, args: &Args) -> Result<Answer, String> {
+    let what = args.needed_line("what")?;
+    let at = match args.line("where")? {
+        Some(town) if !town.trim().is_empty() => town,
+        _ => sioul_core::persons::Persons::load(&Persons::default_path()).me.places_in_order().first().map(|p| p.city.trim().to_string()).unwrap_or_default(),
+    };
+    let search = sioul_core::hourslookup::PlaceSearch { what, r#where: at };
+    if search.query().is_none() {
+        return Err("“what” is a name or a kind of place, not empty.".into());
+    }
+    let loaded = Loaded::read(&s.config);
+    let consent = access::of(s, &loaded);
+    let seen: Vec<sioul_core::contacts::Contact> = loaded.contacts.iter().filter(|c| find(&loaded, &consent, &c.uid).is_ok()).cloned().collect();
+    let language = s.tr.text("qt-locale", None).replace('_', "-");
+    let found = sioul_sync::hours::find_places(&search, &language, &seen).map_err(|e| format!("The map's search service did not answer: {e}"))?;
+    let lines: Vec<String> = found.iter().map(|p| {
+        let open = if p.found.hours.is_empty() { "no hours there".to_string() } else { format!("hours {}", p.found.hours) };
+        let known = if p.known.is_empty() { String::new() } else { format!(" (already in the contacts: sioul:contact/{})", p.known) };
+        format!("{} · {} · {open}{known}", p.found.name, p.found.address.replace('\n', ", "))
+    }).collect();
+    let text = if lines.is_empty() { "Nothing found.".to_string() } else { lines.join("\n") };
+    Ok(Answer { text, data: json!({ "places": found, "credit": "© OpenStreetMap contributors (ODbL)" }) })
+}
+
 /// `look_up_hours` (decided 15 December 2026, point 16): an office's hours
 /// looked up in the State's directory at the agent's request, as a press of
 /// "Look up" would, whatever the automatic switch says: for a card (an
