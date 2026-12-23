@@ -229,12 +229,25 @@ pub struct Replacement {
     pub made: Vec<(PathBuf, String)>,
     pub to: PathBuf,
     pub text: String,
+    /// Ties kept off a list others see (`links::kept_off_shared`, review 27
+    /// R27-4): written in this device's own `links.toml`, in the same act.
+    pub ties: Vec<crate::links::Edge>,
 }
 
 impl Replacement {
-    /// Written, never twice, never lost (`vdir::replace_items`).
+    /// Written, never twice, never lost (`vdir::replace_items`); the ties kept
+    /// off a shared list first, put back if the files' write fails.
     pub fn write(&self) -> Result<(), String> {
-        crate::vdir::replace_items(&self.gone, &self.made, &self.to, &self.text)
+        if self.ties.is_empty() {
+            return crate::vdir::replace_items(&self.gone, &self.made, &self.to, &self.text);
+        }
+        let path = crate::links::LocalLinks::default_path();
+        let was = crate::files::read_to_string(&path).ok();
+        crate::links::LocalLinks::add_all(&path, &self.ties)?;
+        let change = crate::agentwrites::FileChange::of(&path, was);
+        crate::vdir::replace_items(&self.gone, &self.made, &self.to, &self.text).inspect_err(|_| {
+            crate::agentwrites::Said { at: 0, line: String::new(), files: vec![change] }.put_back();
+        })
     }
 
     /// Every file it touches: to tell their accounts.
@@ -291,7 +304,7 @@ pub fn task_to_event(task: &Task, others: &[Task], blocks: &[PathBuf], edit: &Ev
             gone.push(path.clone());
         }
     }
-    Ok(Replacement { gone, made: Vec::new(), to: kept_place(Path::new(&task.key), &task.uid, &target.dir, held, || crate::agenda::new_path(target))?, text })
+    Ok(Replacement { gone, made: Vec::new(), to: kept_place(Path::new(&task.key), &task.uid, &target.dir, held, || crate::agenda::new_path(target))?, text, ties: Vec::new() })
 }
 
 /// Where a converted item goes (shared ties A1): in the collection it is in,
@@ -369,6 +382,8 @@ pub fn event_to_task(path: &Path, list: &Collection, place: &dyn Fn(&Task) -> Re
     edit.links = unfolded.iter().filter(|l| lines::name(l) == "LINK").map(|l| crate::tasks::link_of(l)).filter(|l| !crate::blocks::is_block_link(l) && !crate::pairs::is_pair_link(l)).collect();
     // Its UID kept (shared ties A1).
     let uid = unfolded.iter().find(|l| lines::name(l) == "UID").map(|l| lines::value(l).trim().to_string()).filter(|u| !u.is_empty()).unwrap_or_else(crate::vdir::new_name);
+    // Into a list others see: its mail and card ties stay on this device (review 27 R27-4).
+    let ties: Vec<crate::links::Edge> = crate::links::kept_off_shared(&mut edit, None, list.audience()).into_iter().map(|to| crate::links::Edge { from: crate::links::task_uri(&uid), to, how: "link".into() }).collect();
     let mut task_text = crate::tasks::new_task(&edit, &uid, &zone, now)?;
     let task_path = kept_place(path, &uid, &list.dir, held, || list.dir.join(format!("{}.ics", crate::vdir::new_name())))?;
     let mut made = Vec::new();
@@ -387,7 +402,7 @@ pub fn event_to_task(path: &Path, list: &Collection, place: &dyn Fn(&Task) -> Re
         made.push((calendar.dir.join(format!("{block_uid}.ics")), block));
         task_text = crate::blocks::task_pinned(&task_text, Some(&block_uid), now)?;
     }
-    Ok(Replacement { gone: vec![path.to_path_buf()], made, to: task_path, text: task_text })
+    Ok(Replacement { gone: vec![path.to_path_buf()], made, to: task_path, text: task_text, ties })
 }
 
 /// The other tasks that named `old` now name `new` (an appointment when
@@ -472,6 +487,32 @@ mod tests {
         assert!(plan.text.contains("DTSTART;VALUE=DATE:20991105") || plan.text.contains("DTSTART:20991105"), "its day in Paris, 5 November: {}", plan.text);
         let block = &plan.made[0].1;
         assert!(block.contains("DTSTART:20991104T233000Z") && block.contains("DTEND:20991105T003000Z"), "{block}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Review 27 R27-4: an appointment made a task in a list others see leaves
+    /// its mail's tie on this device (the change's `ties`), its other links in
+    /// the task; in a list the person alone sees, everything goes along.
+    #[test]
+    fn an_appointment_made_a_task_in_a_shared_list_keeps_its_mail_here() {
+        crate::config::stand_ins_only();
+        let dir = std::env::temp_dir().join(format!("sioul-shared-conversion-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let edit = EventEdit { title: "Zz reply".into(), start: "2099-11-04T10:00".into(), end: "2099-11-04T11:00".into(), ..EventEdit::default() };
+        let path = dir.join("zz-reply.ics");
+        let text = crate::agenda::new_event_with_uid(&edit, "zz-reply", &zone()).unwrap().replace("END:VEVENT", "LINK;LINKREL=via;VALUE=URI:mid:zz@example.org\r\nLINK;LINKREL=related;VALUE=URI:https://example.org/form\r\nEND:VEVENT");
+        std::fs::write(&path, &text).unwrap();
+        let now: Zoned = "2099-11-01T12:00[Europe/Paris]".parse().unwrap();
+        let list = Collection { kind: crate::vdir::Kind::Calendars, account: "local".into(), id: format!("zz-shared-conv-{}", std::process::id()), dir: dir.clone(), name: "Zz".into(), color: None, read_only: false, components: Vec::new() };
+        let mine = event_to_task(&path, &list, &|_| Ok(list.clone()), false, &|_, _| false, &now).unwrap();
+        assert!(mine.text.contains("mid:zz@example.org") && mine.ties.is_empty(), "the person's own list: all goes along");
+        let mut state = crate::vdir::State::load(&list.state_path());
+        state.shared_with = vec!["sam@example.org".into()];
+        state.save(&list.state_path()).unwrap();
+        let shared = event_to_task(&path, &list, &|_| Ok(list.clone()), false, &|_, _| false, &now).unwrap();
+        assert!(!shared.text.contains("mid:zz@example.org") && shared.text.contains("https://example.org/form"), "{}", shared.text);
+        assert_eq!(shared.ties, [crate::links::Edge { from: "sioul:task/zz-reply".into(), to: "mid:zz@example.org".into(), how: "link".into() }]);
+        let _ = std::fs::remove_file(list.state_path());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

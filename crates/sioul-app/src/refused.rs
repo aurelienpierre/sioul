@@ -337,7 +337,8 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, key: &str, way: &str, arg
         Way::Move => {
             let Some(to) = targets(&entry, &load_config()).into_iter().find(|c| sioul_core::agendas::place(c) == arg) else { return say("refused-not-here", &[]) };
             let Some(from) = unsent::file_of(&entry) else { return say("refused-not-here", &[]) };
-            let moved = if entry.what == "task" { vdir::move_item(&from, &sioul_core::tasks::new_path(&to)) } else { crate::pim::move_event_file(&from, &to).map(|_| ()) };
+            // A task into a list others see: its mail and card ties stay on this device (review 27 R27-4).
+            let moved = if entry.what == "task" { moved_task(&from, &to) } else { crate::pim::move_event_file(&from, &to).map(|_| ()) };
             match moved {
                 Ok(()) => {
                     sync_soon(qt, shared, &entry);
@@ -353,6 +354,16 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, key: &str, way: &str, arg
         // Opened by the window itself (`openThing`).
         Way::Open => String::new(),
     }
+}
+
+/// A refused task moved into `to` as a change (`composed::Change`): into a
+/// list others see, rewritten without its private ties, those kept in this
+/// device's own `links.toml` (`pairs::kept_off_text`).
+fn moved_task(from: &std::path::Path, to: &vdir::Collection) -> Result<(), String> {
+    let text = crate::files::read_to_string(from).map_err(|e| e.to_string())?;
+    let (text, ties) = sioul_core::pairs::kept_off_text(&text, to.audience(), &sioul_core::zone::now())?;
+    let change = sioul_core::composed::Change { moved: vec![(from.to_path_buf(), sioul_core::tasks::new_path(to), text)], ties, ..sioul_core::composed::Change::default() };
+    change.write().map(drop)
 }
 
 #[cfg(test)]

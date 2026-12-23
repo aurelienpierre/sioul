@@ -95,11 +95,15 @@ pub struct Change {
     pub made: Vec<(PathBuf, String)>,
     /// Taken out.
     pub gone: Vec<PathBuf>,
+    /// Ties kept off a list others see (`links::kept_off_shared`, review 27
+    /// R27-4: a task moved into a shared list): added to this device's own
+    /// `links.toml` in the same change, last, put back with the rest.
+    pub ties: Vec<crate::links::Edge>,
 }
 
 impl Change {
     pub fn is_empty(&self) -> bool {
-        self.written.is_empty() && self.moved.is_empty() && self.made.is_empty() && self.gone.is_empty()
+        self.written.is_empty() && self.moved.is_empty() && self.made.is_empty() && self.gone.is_empty() && self.ties.is_empty()
     }
 
     /// Every file it touches, for the syncs to send and Undo to put back.
@@ -153,6 +157,13 @@ impl Change {
             let Ok(before) = crate::files::read_to_string(path) else { continue };
             vdir::remove_item(path)?;
             out.push(FileChange { path: path.clone(), before: Some(before), after: None });
+        }
+        if !self.ties.is_empty() {
+            let path = crate::links::LocalLinks::default_path();
+            let before = crate::files::read_to_string(&path).ok();
+            if crate::links::LocalLinks::add_all(&path, &self.ties)? {
+                out.push(FileChange::of(&path, before));
+            }
         }
         Ok(())
     }

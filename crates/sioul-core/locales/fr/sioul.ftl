@@ -16090,3 +16090,6 @@ day-earlier = Jours précédents
 
 # La réponse à un agent : ce qui reste sur les appareils de la personne, hors d’une liste que d’autres voient (review 27 R27-5).
 agent-kept-off-shared = Gardé sur vos appareils, hors de la liste que d’autres voient : { $what }.
+
+# Une liste désormais partagée : les liens de ses tâches vers des messages et des fiches gardés sur cet appareil (review 27 R27-4).
+shared-ties-kept-here = Liens vers des messages et des fiches d’une liste désormais partagée, gardés sur cet appareil.

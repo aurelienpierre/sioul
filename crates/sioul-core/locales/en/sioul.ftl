@@ -15621,3 +15621,6 @@ day-earlier = Earlier days
 
 # An agent's answer: what stays on the person's own devices, off a list others see (review 27 R27-5).
 agent-kept-off-shared = Kept on your own devices, out of the list others see: { $what }.
+
+# A list now shared: the ties to mail and cards of its tasks moved to this device (review 27 R27-4).
+shared-ties-kept-here = Mail and card ties of a list now shared kept on this device.

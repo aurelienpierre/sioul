@@ -669,7 +669,12 @@ fn call_back(hours: &crate::hours::Hours, fresh: &[rules::Logged], here: &str, c
     for write in ran.writes {
         let (uid, done) = match write {
             Write::New { uid, text } => {
-                let done = crate::work::target_list("").and_then(|list| sioul_core::vdir::write_item(&list.dir.join(format!("{uid}.ics")), &text).map(|()| format!("{}/{}", list.account, list.id)));
+                // Into a list others see: the card stays on this device, the task names a digest (review 27 R27-4).
+                let done = crate::work::target_list("").and_then(|list| {
+                    let (text, ties) = sioul_core::callback::for_list(&text, list.audience(), &sioul_core::zone::now())?;
+                    let change = sioul_core::composed::Change { made: vec![(list.dir.join(format!("{uid}.ics")), text)], ties, ..sioul_core::composed::Change::default() };
+                    change.write().map(|_| format!("{}/{}", list.account, list.id))
+                });
                 (uid, done)
             }
             Write::Changed { file, text } => {

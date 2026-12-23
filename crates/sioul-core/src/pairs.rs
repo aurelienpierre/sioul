@@ -313,9 +313,12 @@ pub fn untied_for_list(task: &Task, events: &[EventRef], now: &Zoned) -> Change 
 /// (`untied_for_list`), so that a move that fails unties nothing (review of
 /// ab7daa4, later 5). Those already there stay. `to_list` ("account/id")
 /// and `stocks` keep each supply line in the stock it was in
-/// (`supplies::kept_on_move`, review-2 S5).
+/// (`supplies::kept_on_move`, review-2 S5). Into a list others see, a mail's
+/// or a card's tie and a person named leave the task for this device's own
+/// `links.toml`, in the same change (`links::kept_off_shared`, review 27 R27-4).
 pub fn moved_into(family: &[&Task], target: &Path, to_list: &str, stocks: &crate::supplies::Stocks, events: &[EventRef], untie: bool, now: &Zoned) -> Result<Change, String> {
     let mut change = Change::default();
+    let mut audience: Option<usize> = None;
     for task in family {
         let from = PathBuf::from(&task.key);
         if from.parent() == Some(target) {
@@ -331,8 +334,77 @@ pub fn moved_into(family: &[&Task], target: &Path, to_list: &str, stocks: &crate
                 }
             }
         }
-        let text = crate::supplies::kept_on_move(&text, task, to_list, stocks, now)?;
+        let mut text = crate::supplies::kept_on_move(&text, task, to_list, stocks, now)?;
+        let audience = *audience.get_or_insert_with(|| crate::vdir::collections(crate::vdir::Kind::Calendars).into_iter().find(|c| c.dir == target).map_or(1, |c| c.audience()));
+        let ties;
+        (text, ties) = kept_off_text(&text, audience, now)?;
+        change.ties.extend(ties);
         change.moved.push((from, target.join(format!("{}.ics", crate::vdir::new_name())), text));
+    }
+    Ok(change)
+}
+
+/// A task's text as it goes into a list `audience` people see: over one, its
+/// mail's and card's ties and the people it names taken out
+/// (`links::kept_off_shared` with nothing kept from before: the whole task
+/// arrives there), and the ties for this device's own `links.toml`. The
+/// text as it is, and none, for a list the person alone sees (review 27 R27-4).
+pub fn kept_off_text(text: &str, audience: usize, now: &Zoned) -> Result<(String, Vec<crate::links::Edge>), String> {
+    if audience <= 1 {
+        return Ok((text.to_string(), Vec::new()));
+    }
+    let Some(read) = crate::tasks::task_of_text(text, now.time_zone()) else { return Ok((text.to_string(), Vec::new())) };
+    let mut edit = crate::tasks::TaskEdit::of(&read);
+    let apart = crate::links::kept_off_shared(&mut edit, None, audience);
+    if apart.is_empty() {
+        return Ok((text.to_string(), Vec::new()));
+    }
+    let text = crate::tasks::apply(text, &edit, now.time_zone(), now)?;
+    Ok((text, apart.into_iter().map(|to| crate::links::Edge { from: crate::links::task_uri(&read.uid), to, how: "link".into() }).collect()))
+}
+
+/// Where this device notes the lists others see whose tasks it swept once
+/// (`kept_off_lists`): one "account/id" a line, never shared.
+pub fn swept_path() -> PathBuf {
+    crate::config::state_dir().join("shared-lists-swept.txt")
+}
+
+/// The lists noted as swept (`swept_path`).
+pub fn swept_lists(path: &Path) -> std::collections::BTreeSet<String> {
+    crate::files::read_to_string(path).map(|t| t.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect()).unwrap_or_default()
+}
+
+/// `ids` noted as swept, beside those noted before.
+pub fn note_swept(path: &Path, ids: &[String]) -> Result<(), String> {
+    let mut all = swept_lists(path);
+    all.extend(ids.iter().cloned());
+    let text: String = all.into_iter().map(|id| format!("{id}\n")).collect();
+    crate::files::create_dir_all(path.parent().unwrap_or(Path::new("."))).map_err(|e| e.to_string())?;
+    crate::files::write(path, &text).map_err(|e| e.to_string())
+}
+
+/// A list now seen by several people (`audience` over one) that this device
+/// has not swept yet: the tasks it held before were written while only the
+/// person saw it, their mail's and card's ties and their people in them.
+/// Each such task rewritten without them, the ties kept in this device's own
+/// `links.toml`, in one change (review 27 R27-4: « a list that becomes shared
+/// later »). `lists`: each list's "account/id" and audience, those swept
+/// already left out by the caller. Tasks that can only be read are left.
+pub fn kept_off_lists(tasks: &[Task], lists: &[(String, usize)], now: &Zoned) -> Result<Change, String> {
+    let mut change = Change::default();
+    for task in tasks.iter().filter(|t| !t.read_only) {
+        let Some((_, audience)) = lists.iter().find(|(id, _)| *id == task.list_id) else { continue };
+        let private = task.contacts.iter().any(|c| !c.name.trim().is_empty() || !c.uri.trim().is_empty()) || task.links.iter().any(|l| matches!(crate::links::kind_of(l.uri.trim()), crate::links::Kind::Mail | crate::links::Kind::Contact));
+        if !private {
+            continue;
+        }
+        let path = PathBuf::from(&task.key);
+        let Ok(text) = crate::files::read_to_string(&path) else { continue };
+        let (after, ties) = kept_off_text(&text, *audience, now)?;
+        if !ties.is_empty() && after != text {
+            change.written.push((path, after));
+            change.ties.extend(ties);
+        }
     }
     Ok(change)
 }
@@ -3419,5 +3491,43 @@ mod tests {
         change.write().unwrap();
         let made = desk.tasks().into_iter().find(|t| t.uid == uid).unwrap();
         assert_eq!((made.title.as_str(), appointment_of(&made).as_deref(), made.due.as_str()), ("Doctor", Some("dentist"), "2026-10-29T14:00"));
+    }
+
+    /// Review 27 R27-4: a task going into a list others see leaves its mail's
+    /// and card's ties and its people on this device (`kept_off_text`), moved
+    /// or swept once when its list becomes shared (`kept_off_lists`); a list
+    /// the person alone sees keeps all.
+    #[test]
+    fn a_task_into_a_shared_list_keeps_its_private_ties_here() {
+        let zone = jiff::tz::TimeZone::UTC;
+        let now = "2026-12-23T12:00".parse::<jiff::civil::DateTime>().unwrap().to_zoned(zone.clone()).unwrap();
+        let edit = crate::tasks::TaskEdit {
+            title: "Zz reply".into(),
+            links: vec![crate::tasks::Link { uri: "mid:zz@example.org".into(), label: String::new(), rel: "via".into() }, crate::tasks::Link { uri: "https://example.org/form".into(), label: String::new(), rel: "related".into() }],
+            contacts: vec![crate::tasks::ContactRef { name: "Zz Noé".into(), uri: String::new() }],
+            ..crate::tasks::TaskEdit::default()
+        };
+        let text = crate::tasks::new_task(&edit, "zz-move", &zone, &now).unwrap();
+        assert_eq!(kept_off_text(&text, 1, &now).unwrap(), (text.clone(), Vec::new()), "a list the person alone sees");
+        let (shared, ties) = kept_off_text(&text, 2, &now).unwrap();
+        assert!(!shared.contains("mid:zz@example.org") && !shared.contains("Zz Noé") && shared.contains("https://example.org/form"), "{shared}");
+        assert_eq!(ties.iter().map(|e| (e.from.as_str(), e.to.as_str())).collect::<Vec<_>>(), [("sioul:task/zz-move", "mid:zz@example.org"), ("sioul:task/zz-move", "name:Zz%20Noé")]);
+        // Swept once when its list becomes shared.
+        let dir = std::env::temp_dir().join(format!("sioul-kept-off-lists-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("zz-move.ics");
+        std::fs::write(&path, &text).unwrap();
+        let mut task = crate::tasks::task_of_text(&text, &zone).unwrap();
+        (task.key, task.list_id) = (path.display().to_string(), "local/zz".into());
+        let plain = Task { uid: "zz-plain".into(), key: dir.join("zz-plain.ics").display().to_string(), list_id: "local/zz".into(), ..Task::default() };
+        let change = kept_off_lists(&[task.clone(), plain], &[("local/zz".into(), 2)], &now).unwrap();
+        assert_eq!(change.written.len(), 1, "only the task with private ties");
+        assert_eq!(change.ties.len(), 2);
+        assert!(kept_off_lists(std::slice::from_ref(&task), &[("local/other".into(), 2)], &now).unwrap().is_empty(), "another list: nothing");
+        let noted = dir.join("swept.txt");
+        note_swept(&noted, &["local/zz".into()]).unwrap();
+        note_swept(&noted, &["local/b".into()]).unwrap();
+        assert_eq!(swept_lists(&noted).into_iter().collect::<Vec<_>>(), ["local/b", "local/zz"]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

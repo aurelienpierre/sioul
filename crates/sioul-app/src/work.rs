@@ -1207,6 +1207,8 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         for uid in routines_closed_elsewhere(&desk.loaded.tasks, &cutoff, now.date()) {
             crate::taskwrites::reopen(&qt, &shared, &uid);
         }
+        // A list that became shared: its tasks' mail and card ties kept on this device, once (review 27 R27-4).
+        keep_off_newly_shared(&qt, &shared, &desk.loaded.tasks, &now);
         let blocks_in = upkeeping.elapsed();
         let viewing = std::time::Instant::now();
         // The one agenda filter of every view (several agendas): a list it leaves out now is in no view here.
@@ -1705,6 +1707,41 @@ pub(crate) fn new_form(shared: &Shared, from: &str, key: &str, start: f64, list:
 fn create(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, list: &str) -> Result<String, String> {
     let target = target_list(list)?;
     create_as(qt, shared, edit, &target, &vdir::new_name(), &[])
+}
+
+/// The lists others see now that this device has not swept yet
+/// (`pairs::swept_path`): their tasks' mail's and card's ties and people
+/// moved into this device's own `links.toml` (`pairs::kept_off_lists`), one
+/// change said with Undo; then each noted as swept, so that an Undo stays.
+/// On the Tasks job's thread.
+fn keep_off_newly_shared(qt: &QtThread, shared: &Arc<Shared>, tasks: &[Task], now: &Zoned) {
+    let noted = sioul_core::pairs::swept_path();
+    let swept = sioul_core::pairs::swept_lists(&noted);
+    let lists: Vec<(String, usize)> = tasks::lists().into_iter().filter(|c| !c.read_only).map(|c| (format!("{}/{}", c.account, c.id), c)).filter(|(id, _)| !swept.contains(id)).map(|(id, c)| (id, c.audience())).filter(|(_, audience)| *audience > 1).collect();
+    if lists.is_empty() {
+        return;
+    }
+    let ids: Vec<String> = lists.iter().map(|(id, _)| id.clone()).collect();
+    match sioul_core::pairs::kept_off_lists(tasks, &lists, now).and_then(|change| change.write()) {
+        Ok(files) => {
+            if let Err(e) = sioul_core::pairs::note_swept(&noted, &ids) {
+                eprintln!("sioul: the shared lists swept: {e}");
+            }
+            if !files.is_empty() {
+                let said = sioul_core::agentwrites::Said { at: 0, line: String::new(), files };
+                mail::offer_back(qt, shared, tr().text("shared-ties-kept-here", None), move |qt, shared| {
+                    if said.put_back() {
+                        show_work(qt, shared);
+                        String::new()
+                    } else {
+                        tr().text("undo-too-late", None)
+                    }
+                });
+                show_work(qt, shared);
+            }
+        }
+        Err(e) => eprintln!("sioul: the ties of a list now shared: {e}"),
+    }
 }
 
 /// Makes a task from its form in the usual list (« La journée »'s « Tâche »,

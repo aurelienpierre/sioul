@@ -238,7 +238,33 @@ impl Book {
 /// card's `urn:uuid:` as well, as a task's `CONTACT` holds it since 26
 /// November 2026.
 fn same_person(person: &str, contact: &str) -> bool {
-    person.trim() == contact.trim() || crate::contacts::same_card(person, contact)
+    person.trim() == contact.trim() || crate::contacts::same_card(person, contact) || person.trim() == person_digest(contact)
+}
+
+/// How a task in a list others see names whom it is for (`PERSON`): a digest
+/// of their card (`digest:<hex>`, the same for both forms of its address),
+/// never the card's address (review 27 R27-4); the rule finds it again by it.
+pub fn person_digest(contact: &str) -> String {
+    let key = crate::contacts::card_key(contact).unwrap_or_else(|| contact.trim().to_string());
+    format!("digest:{}", crate::notices::digest(&key))
+}
+
+/// A call-back task's text as it goes into the list `audience` people see:
+/// over one, its card's tie and its `CONTACT` out (kept in this device's own
+/// `links.toml`: the ties returned) and its `PERSON` line a digest
+/// (`person_digest`). As it is for a list the person alone sees.
+pub fn for_list(text: &str, audience: usize, now: &Zoned) -> Result<(String, Vec<crate::links::Edge>), String> {
+    let (text, ties) = crate::pairs::kept_off_text(text, audience, now)?;
+    if audience <= 1 {
+        return Ok((text, ties));
+    }
+    let Some(person) = lines::unfold(&text).iter().find(|l| lines::name(l) == PERSON).map(|l| lines::unescape(lines::value(l).trim())) else { return Ok((text, ties)) };
+    if person.starts_with("digest:") {
+        return Ok((text, ties));
+    }
+    let hidden = person_digest(&person);
+    let text = tasks::replace_lines(&text, |l| lines::name(l) == PERSON, vec![format!("{PERSON}:{hidden}")], now)?;
+    Ok((text, ties))
 }
 
 /// A call's start in `zone`.
