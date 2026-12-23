@@ -300,12 +300,36 @@ pub struct ReadTurn {
     pub marked: bool,
 }
 
+/// What a rotation wrote an item as: its turn (`TURN_CONCEPT`) or its
+/// pattern (`PATTERN_CONCEPT`), by its concept; none for any other item.
+/// (`X-SIOUL-CONCEPT` reads as `CONCEPT`, as every name of Sioul's own:
+/// `lines::OWN_NAMES`. Compared with `CONCEPT` itself, no turn was ever read
+/// as marked.)
+pub fn concept_of(text: &str) -> Option<&'static str> {
+    lines::unfold(text).iter().filter(|l| lines::name(l) == "CONCEPT").find_map(|l| match lines::value(l).trim() {
+        v if v == TURN_CONCEPT => Some(TURN_CONCEPT),
+        v if v == PATTERN_CONCEPT => Some(PATTERN_CONCEPT),
+        _ => None,
+    })
+}
+
+/// A rotation's turn or its pattern: its holder line says who has the
+/// child then, never who takes an appointment (review 30 R30-6).
+pub fn of_rotation(text: &str) -> bool {
+    concept_of(text).is_some()
+}
+
 /// A turn read from its event's text: one marked as a turn, else one whose
-/// title reads "<about>: with <name>" (`titled`); none otherwise.
+/// title reads "<about>: with <name>" (`titled`); none otherwise, and never
+/// the pattern's own event (review 30 R30-3).
 pub fn read_turn(text: &str, zone: &TimeZone, titled: &dyn Fn(&str) -> bool) -> Option<ReadTurn> {
+    let concept = concept_of(text);
+    if concept == Some(PATTERN_CONCEPT) {
+        return None;
+    }
     let lines = lines::unfold(text);
     let in_event = |name: &str| lines.iter().skip_while(|l| !l.eq_ignore_ascii_case("BEGIN:VEVENT")).find(|l| lines::name(l) == name).cloned();
-    let marked = lines.iter().any(|l| lines::name(l) == CONCEPT && lines::value(l).trim() == TURN_CONCEPT);
+    let marked = concept == Some(TURN_CONCEPT);
     let summary = in_event("SUMMARY").map(|l| lines::value(&l).to_string()).unwrap_or_default();
     if !marked && !titled(&summary) {
         return None;
@@ -727,6 +751,45 @@ mod tests {
         assert!(read_turn(plain, &paris(), &|t: &str| t.starts_with("Children:")).is_some_and(|t| !t.marked));
         let turns = vec![read, after];
         assert_eq!(holder_at(&turns, turn.start + 60).map(|t| t.holder.as_str()), Some("a@example.org"), "the later of two that overlap");
+    }
+
+    /// Turns and the pattern laid in a child's agenda (review 30 R30-6): a turn's holder says
+    /// who has the child, not who takes an appointment, so the children's upkeep makes no
+    /// stand-in of it in your own agenda, and nothing asks who takes a turn or the pattern,
+    /// a holder with no address included. The pattern's event is never read as a turn.
+    #[test]
+    fn turns_in_a_child_s_agenda_make_no_stand_in_and_ask_nothing() {
+        use crate::holders::{self, Act, ChildItem, Context, Kind, Target};
+        let zone = paris();
+        let r = rotation();
+        let own = vec!["a@example.org".to_string()];
+        let collection = crate::vdir::Collection { kind: crate::vdir::Kind::Calendars, account: "family".into(), id: "tom".into(), dir: std::path::PathBuf::from("/nowhere/family/tom"), name: "Tom".into(), color: None, read_only: false, components: vec!["VEVENT".into()] };
+        let said = crate::agendas::Said { whose: Some("child".into()), name: Some("Tom".into()), ..Default::default() };
+        let tom = crate::agendas::Agenda::of(&collection, &said, &crate::config::Config::default(), false, &|| true);
+        let mine = Target { place: "me/personal".into(), dir: std::path::PathBuf::from("/nowhere/me/personal"), work: false };
+        let target = |_: Option<Kind>| Some(mine.clone());
+        let details = |_: &crate::agendas::Agenda| "Details: Tom's agenda".to_string();
+        let follow_up = |_: &crate::agendas::Agenda, _: Kind| None;
+        let now = at(2026, 12, 23, 12, 0);
+        let cx = Context { own: &own, target: &target, details: &details, away: "Away", follow_up: &follow_up, now, zone: &zone };
+        let laid = r.pattern.laid(&r.id, jiff::civil::date(2027, 1, 4), jiff::civil::date(2027, 1, 15), &zone);
+        let ours = laid.iter().find(|t| t.holder == 0 && t.start > now).unwrap();
+        let text = turn_text(&r, ours, "Children: with Parent A", "", &zone, now);
+        assert_eq!(concept_of(&text), Some(TURN_CONCEPT));
+        assert!(holders::taken(&text, None, &zone).to.is_some_and(|h| h.among(&own) && h.takes()), "the turn names you as its holder: {text}");
+        let path = std::path::PathBuf::from("/nowhere/family/tom/turn.ics");
+        let acts = holders::upkeep(&[ChildItem { path: &path, text: &text, agenda: &tom }], &[], &cx);
+        assert!(!acts.iter().any(|a| matches!(a, Act::Made { .. })), "no stand-in: {acts:?}");
+        assert_eq!(holders::asking(&text, &own, &zone), None);
+        // A holder with no address: no holder line, and still no question.
+        let nameless = Rotation { holders: vec![Holder { name: "Parent A".into(), ..Holder::default() }, r.holders[1].clone()], ..r.clone() };
+        let plain = turn_text(&nameless, ours, "Children: with Parent A", "", &zone, now);
+        assert_eq!(holders::asking(&plain, &own, &zone), None, "{plain}");
+        let pattern = pattern_text(&r, "Children: pattern from 30 November 2026", "Two weeks.", now).unwrap();
+        assert_eq!(concept_of(&pattern), Some(PATTERN_CONCEPT));
+        assert_eq!(holders::asking(&pattern, &own, &zone), None);
+        assert!(read_turn(&pattern, &zone, &|_: &str| true).is_none(), "the pattern is no turn");
+        assert!(!holders::upkeep(&[ChildItem { path: &path, text: &pattern, agenda: &tom }], &[], &cx).iter().any(|a| matches!(a, Act::Made { .. })));
     }
 
     /// Laying into a calendar: the pattern's event once, the turns once;

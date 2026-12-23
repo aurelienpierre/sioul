@@ -852,6 +852,11 @@ pub fn upkeep(children: &[ChildItem], mine: &[Mine], cx: &Context) -> Vec<Act> {
     let known: std::collections::BTreeSet<String> = children.iter().filter_map(|c| uid_of(c.text)).collect();
     let mut acts = Vec::new();
     for child in children {
+        // A rotation's turn or pattern: who has the child then, never an appointment to take
+        // (review 30 R30-6: each turn made an opaque stand-in in your own agenda).
+        if crate::rotation::of_rotation(child.text) {
+            continue;
+        }
         let Some(uid) = event_uid(child.text) else { continue };
         let taken = taken(child.text, None, cx.zone);
         let kind = kind_of(child.text);
@@ -929,6 +934,10 @@ pub enum Asking {
 /// time to (open again). One you take, or that the other parent was asked
 /// and has not answered, asks nothing.
 pub fn asking(text: &str, own: &[String], zone: &TimeZone) -> Option<Asking> {
+    // A rotation's turn or pattern asks nothing: its holder is who has the child (R30-6).
+    if crate::rotation::of_rotation(text) {
+        return None;
+    }
     let taken = taken(text, None, zone);
     match taken.to {
         None => Some(Asking::Nobody),
