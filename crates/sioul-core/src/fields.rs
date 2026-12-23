@@ -1414,7 +1414,7 @@ mod tests {
         check("timer", serde_json::to_value(crate::timelog::Running { task: "t-1".into(), start: 1, planned: 25, paused_at: Some(2), paused: 3, busy: true }).unwrap());
         check("background", serde_json::to_value(crate::background::Held { since: 1, back_at: Some(2), line: "the build runs".into(), planned: 10, asks: "2 decisions".into(), asked_by: "agent".into(), asked_at: Some(3) }).unwrap());
         check("background-stretch", serde_json::to_value(crate::background::Stretch { task: "t-1".into(), start: 1, minutes: 15, ended: "hand".into(), corrected: true }).unwrap());
-        check("routine", serde_json::to_value(crate::routines::Routine { id: "morning".into(), title: "Morning".into(), auto: true, steps: vec![crate::routines::Step { title: "Water".into(), minutes: 5, open: "porch".into() }] }).unwrap());
+        check("routine", serde_json::to_value(crate::routines::Routine { id: "morning".into(), title: "Morning".into(), auto: true, steps: vec![crate::routines::Step { title: "Water".into(), minutes: 5, open: "porch".into() }], ..Default::default() }).unwrap());
         check("project", serde_json::to_value(crate::projects::ProjectEdit { title: "Garden".into(), kind: "project".into(), status: "waiting".into(), client: "Someone".into(), rate: 40.0, budget: "home".into(), area: "admin".into(), ai: Some(true), outcome: Some("Planted".into()), waiting_for: Some("The council".into()), look_again: Some("2030-01-15".into()), record: Some("Garden/plan.md".into()), created: Some("2029-01-01T09:00:00Z".into()), changed: Some("2029-06-01T09:00:00Z".into()) }).unwrap());
         let said = Some("x".to_string());
         let calendar = crate::agendas::Said {

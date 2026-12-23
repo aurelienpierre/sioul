@@ -223,6 +223,8 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         "every_winter": 4,
         // The seasons of the south, as the agent says them: kept, never replaced by the weather's place (review 23).
         "south": true,
+        // Played step by step, each step moving on by itself (chores-routines R7).
+        "play_auto": true,
         "tight": "skips",
         "meaning": "care",
         "estimate_long": 45,

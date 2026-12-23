@@ -39,7 +39,50 @@ pub struct Routine {
     /// The ordered timed steps in this routine (`[[routine.step]]`).
     #[serde(default, rename = "step")]
     pub steps: Vec<Step>,
+    /// The routine (a task « quand je veux ») this sequence became (chores-routines
+    /// R7, `sequence_task`), by its UID; "" while it is not converted. The entry is
+    /// kept for a device of the sharing that runs an older Sioul, which plays it
+    /// still; a newer one lists the routine instead.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub converted: String,
 }
+
+/// The UID of the routine a sequence becomes (R7): made from the sequence's
+/// id alone, so that two devices converting it make one task.
+pub fn sequence_uid(id: &str) -> String {
+    let safe: String = id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c.to_ascii_lowercase() } else { '-' }).collect();
+    format!("sioul-sequence-{safe}")
+}
+
+/// A checklist item as a sequence's step reads (`parse_steps`'s form), what it
+/// opens at its end between angle brackets: « 10 min Ouvrir le Porche <porch> ».
+fn item_of(step: &Step) -> String {
+    let words = steps_text(std::slice::from_ref(step));
+    if step.open.is_empty() { words } else { format!("{words} <{}>", step.open) }
+}
+
+/// A step read from a checklist item (`item_of`'s form).
+fn step_of_item(text: &str) -> Step {
+    let text = text.trim();
+    match text.strip_suffix('>').and_then(|t| t.rsplit_once(" <")) {
+        Some((words, open)) if !open.contains(char::is_whitespace) => Step { open: open.to_string(), ..parse_step(words) },
+        _ => parse_step(text),
+    }
+}
+
+/// A sequence « Pas à pas » as the routine it becomes (chores-routines §7,
+/// R7): a task « quand je veux », at rest, its steps its checklist one line a
+/// step (minutes kept as the line's words, what it opens at its end), « moves
+/// on by itself » as `PLAY_AUTO_CONCEPT`, its UID `sequence_uid`. Stamped at
+/// `now`.
+pub fn sequence_task(routine: &Routine, zone: &jiff::tz::TimeZone, now: &jiff::Zoned) -> Result<(String, String), String> {
+    let notes = routine.steps.iter().map(|s| format!("- [ ] {}", item_of(s))).collect::<Vec<_>>().join("\n");
+    let minutes: u32 = routine.steps.iter().map(|s| s.minutes).sum();
+    let edit = crate::tasks::TaskEdit { title: routine.title.clone(), notes, rhythm: crate::tasks::Rhythm::WhenWanted, play_auto: routine.auto, estimate: minutes, ..crate::tasks::TaskEdit::default() };
+    let uid = sequence_uid(&routine.id);
+    Ok((uid.clone(), crate::tasks::new_task(&edit, &uid, zone, now)?))
+}
+
 
 /// "10 min Open the Porch", "Open the Porch 10", "Open the Porch ~10m", "Make tea (5)": one step a line.
 pub fn parse_steps(text: &str) -> Vec<Step> {
@@ -139,6 +182,9 @@ fn save_locked(config_path: &std::path::Path, routines: &[Routine]) -> Result<()
             table["title"] = toml_edit::value(&routine.title);
             if routine.auto {
                 table["auto"] = toml_edit::value(true);
+            }
+            if !routine.converted.is_empty() {
+                table["converted"] = toml_edit::value(&routine.converted);
             }
             let mut steps = toml_edit::ArrayOfTables::new();
             for step in &routine.steps {
@@ -333,8 +379,8 @@ pub struct View {
 /// Ranger le salon »: ten minutes on its timer). None when nothing is open.
 pub fn played(task: &crate::tasks::Task, tasks: &[crate::tasks::Task]) -> Option<Routine> {
     let mut steps: Vec<Step> = crate::tasks::steps_of(tasks, &task.uid).into_iter().filter(|s| s.status.is_open()).map(|s| Step { title: s.title.clone(), minutes: 0, open: format!("sioul:task/{}", s.uid) }).collect();
-    steps.extend(crate::checklist::items(&task.notes).into_iter().filter(|i| i.mark == crate::checklist::Mark::Open).map(|i| parse_step(&i.text)));
-    (!steps.is_empty()).then(|| Routine { id: format!("task:{}", task.uid), title: task.title.clone(), auto: false, steps })
+    steps.extend(crate::checklist::items(&task.notes).into_iter().filter(|i| i.mark == crate::checklist::Mark::Open).map(|i| step_of_item(&i.text)));
+    (!steps.is_empty()).then(|| Routine { id: format!("task:{}", task.uid), title: task.title.clone(), auto: task.play_auto, steps, converted: String::new() })
 }
 
 /// What the tab's head asks (chores-routines §5.1): the search's words, the
@@ -508,7 +554,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("config.toml");
         std::fs::write(&path, "# mine\nlanguage = \"fr\"\n").unwrap();
-        let routine = Routine { id: "morning".into(), title: "Morning".into(), auto: true, steps: parse_steps("5 min Water\n10 min Stretch") };
+        let routine = Routine { id: "morning".into(), title: "Morning".into(), auto: true, steps: parse_steps("5 min Water\n10 min Stretch"), ..Routine::default() };
         save(&path, std::slice::from_ref(&routine)).unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.starts_with("# mine\nlanguage = \"fr\""), "{text}");
@@ -523,6 +569,34 @@ mod tests {
             assert_eq!(std::fs::read(&path).unwrap(), broken);
         }
         assert_eq!(parse_steps("Rest 99999999h"), vec![Step { title: "Rest 99999999h".into(), minutes: 0, open: String::new() }], "too long: no time read, no timer");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Chores-routines R7: a sequence becomes a routine « quand je veux » whose checklist is its
+    /// steps, minutes and what each opens kept in the lines, « moves on by itself » kept; its UID
+    /// is made from the sequence's id (two devices make one task); ▶ plays it as the sequence
+    /// played; the mark `converted` is written and read back in the settings.
+    #[test]
+    fn a_sequence_becomes_a_routine_played_alike() {
+        let zone = jiff::tz::TimeZone::UTC;
+        let now: jiff::Zoned = "2026-12-23T09:00[UTC]".parse().unwrap();
+        let sequence = Routine { id: "Morning admin".into(), title: "Morning admin".into(), auto: true, steps: vec![Step { title: "Open the Porch".into(), minutes: 10, open: "porch".into() }, Step { title: "Make tea".into(), minutes: 0, open: String::new() }], ..Routine::default() };
+        let (uid, text) = sequence_task(&sequence, &zone, &now).unwrap();
+        assert_eq!(uid, "sioul-sequence-morning-admin");
+        assert_eq!(sequence_task(&sequence, &zone, &now).unwrap(), (uid.clone(), text.clone()), "two devices, one task");
+        let task = crate::tasks::task_of_text(&text, &zone).unwrap();
+        assert!(task.resting() && task.play_auto && task.comes_back(), "{text}");
+        assert_eq!(task.notes, "- [ ] 10 min Open the Porch <porch>\n- [ ] Make tea");
+        let played = played(&task, std::slice::from_ref(&task)).expect("its steps");
+        assert_eq!((played.auto, played.steps.clone()), (true, sequence.steps.clone()), "played as the sequence was");
+        // The mark, in the settings.
+        let dir = std::env::temp_dir().join(format!("sioul-r7-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        let marked = Routine { converted: uid.clone(), ..sequence.clone() };
+        save(&path, std::slice::from_ref(&marked)).unwrap();
+        let config: crate::config::Config = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(config.routines, vec![marked]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

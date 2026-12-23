@@ -910,7 +910,7 @@ pub(crate) fn routines(shared: &Shared) -> String {
         steps.push(Step { title: say("routine-admin-next", &[("title", next.title.clone())]), minutes: desk.plan.items.get(&next.uid).map_or(25, |p| p.left.clamp(5, 45)), open: links::task_uri(&next.uid) });
     }
     steps.push(Step { title: tr().text("routine-admin-stop", None), minutes: 3, open: String::new() });
-    let admin = Routine { id: "admin".into(), title: tr().text("routine-admin", None), auto: false, steps };
+    let admin = Routine { id: "admin".into(), title: tr().text("routine-admin", None), auto: false, steps, ..Routine::default() };
     let mut out = vec![Shown { text: steps_text(&admin.steps), routine: admin, builtin: true }];
     out.extend(load_config().routines.into_iter().map(|r| Shown { text: steps_text(&r.steps), routine: r, builtin: false }));
     crate::backend::json(&out)
@@ -934,7 +934,7 @@ pub(crate) fn save_routine(id: &str, title: &str, text: &str, auto: bool) -> Str
         } else {
             id.to_string()
         };
-        let routine = sioul_core::routines::Routine { id: id.clone(), title: title.to_string(), auto, steps };
+        let routine = sioul_core::routines::Routine { id: id.clone(), title: title.to_string(), auto, steps, ..sioul_core::routines::Routine::default() };
         match routines.iter_mut().find(|r| r.id == id) {
             Some(place) => *place = routine,
             None => routines.push(routine),

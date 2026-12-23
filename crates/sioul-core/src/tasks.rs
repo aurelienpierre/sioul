@@ -569,6 +569,11 @@ pub const OFFICE_CONCEPT: &str = "tag:aurelienpierre.com,2026:sioul/needs/office
 /// hour, whatever the room, the budgets, the day's weather or the heavy count.
 pub const NON_NEGOTIABLE_CONCEPT: &str = "tag:aurelienpierre.com,2026:sioul/plan/non-negotiable";
 
+/// Played step by step, each step moves on by itself when its time is up
+/// (« Pas à pas », chores-routines R7: what a sequence's `auto` was). A
+/// concept line, kept and ignored by what does not know it.
+pub const PLAY_AUTO_CONCEPT: &str = "tag:aurelienpierre.com,2026:sioul/routine/play-auto";
+
 /// Whether a word can name a kind: lowercase letters, digits and hyphens, as
 /// Sioul's own kinds and those you add ("errand", "rendez-vous").
 pub fn is_kind_id(kind: &str) -> bool {
@@ -842,6 +847,8 @@ pub struct Task {
     /// their order, on its date asked and before its hour, whatever the day
     /// holds (`plan`, docs/tasks.md, "Not negotiable").
     pub non_negotiable: bool,
+    /// Played step by step, each step moves on by itself (`PLAY_AUTO_CONCEPT`, R7).
+    pub play_auto: bool,
     /// Its office's own opening hours (`X-SIOUL-OFFICE-HOURS`), as
     /// `window::parse_ranges` reads them: "mo-fr 09:00-12:00, 14:00-17:00";
     /// "" for offices' usual hours.
@@ -1429,6 +1436,9 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
                 if value.trim() == NON_NEGOTIABLE_CONCEPT {
                     task.non_negotiable = true;
                 }
+                if value.trim() == PLAY_AUTO_CONCEPT {
+                    task.play_auto = true;
+                }
                 if let Some(mine) = crate::location::mine_of_concept(value)
                     && !task.place.mine.contains(&mine)
                 {
@@ -1702,6 +1712,9 @@ pub struct TaskEdit {
     /// date asked and before its hour, whatever the day holds.
     #[serde(default)]
     pub non_negotiable: bool,
+    /// Played step by step, each step moves on by itself when its time is up (R7).
+    #[serde(default)]
+    pub play_auto: bool,
     /// Its office's opening hours: "mo-fr 09:00-17:00"; "" for the usual.
     #[serde(default)]
     pub office_times: String,
@@ -1901,6 +1914,7 @@ impl TaskEdit {
             kind: task.kind.clone(),
             office_hours: task.office_hours,
             non_negotiable: task.non_negotiable,
+            play_auto: task.play_auto,
             office_times: task.office_times.clone(),
             area: task.area.clone(),
             billable: task.billable,
@@ -2474,6 +2488,7 @@ struct Changed {
     kind: bool,
     office: bool,
     non_negotiable: bool,
+    play_auto: bool,
     office_times: bool,
     area: bool,
     billable: bool,
@@ -2508,6 +2523,7 @@ impl Changed {
             kind: old.kind != new.kind,
             office: old.office_hours != new.office_hours,
             non_negotiable: old.non_negotiable != new.non_negotiable,
+            play_auto: old.play_auto != new.play_auto,
             office_times: old.office_times != new.office_times || old.office_hours != new.office_hours,
             area: old.area != new.area,
             billable: old.billable != new.billable,
@@ -2526,7 +2542,7 @@ impl Changed {
         }
     }
 
-    const ALL: Changed = Changed { title: true, notes: true, location: true, mine: true, conditions: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, non_negotiable: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, meaning: true, estimate_long: true, supplies: true, errand: true, also_remind: true };
+    const ALL: Changed = Changed { title: true, notes: true, location: true, mine: true, conditions: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, non_negotiable: true, play_auto: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, meaning: true, estimate_long: true, supplies: true, errand: true, also_remind: true };
 
     /// Whether a line of this name is written again.
     fn rewrites(&self, name: &str) -> bool {
@@ -2623,6 +2639,9 @@ fn field_lines(edit: &TaskEdit, changed: Changed, zone: &TimeZone, now: &Zoned) 
     }
     if changed.non_negotiable && edit.non_negotiable {
         out.push(concept_line(NON_NEGOTIABLE_CONCEPT));
+    }
+    if changed.play_auto && edit.play_auto {
+        out.push(concept_line(PLAY_AUTO_CONCEPT));
     }
     if changed.office_times && edit.office_hours && !edit.office_times.is_empty() {
         out.push(format!("X-SIOUL-OFFICE-HOURS:{}", lines::escape(&edit.office_times)));
@@ -2870,6 +2889,7 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
                 !((changed.kind && kind_of_concept(value).is_some())
                     || (changed.office && value.trim() == OFFICE_CONCEPT)
                     || (changed.non_negotiable && value.trim() == NON_NEGOTIABLE_CONCEPT)
+                    || (changed.play_auto && value.trim() == PLAY_AUTO_CONCEPT)
                     || (changed.mine && crate::location::mine_of_concept(value).is_some())
                     || (changed.conditions && [crate::conditions::DAYLIGHT_CONCEPT, crate::conditions::DRY_CONCEPT].contains(&value.trim())))
             }
@@ -3835,6 +3855,22 @@ mod tests {
         // A task the person tags "health" is never marked.
         let own = new_task(&TaskEdit { title: "Send the letter to the health insurer".into(), categories: vec!["health".into()], ..TaskEdit::default() }, "own-1", &zone, &now).unwrap();
         assert!(!own.contains("X-SIOUL-ERRAND") && !crate::health::is_errand(&task_of_text(&own, &zone).unwrap(), &lost), "{own}");
+    }
+
+    /// Chores-routines R7: « moves on by itself » (a sequence's `auto`) is a concept line of its
+    /// own on a routine, written, read back, kept when another field changes, taken off alone.
+    #[test]
+    fn played_by_itself_is_a_concept_of_its_own() {
+        let (zone, now) = (TimeZone::UTC, Zoned::now());
+        let edit = TaskEdit { title: "Morning".into(), rhythm: Rhythm::WhenWanted, play_auto: true, non_negotiable: true, ..TaskEdit::default() };
+        let made = new_task(&edit, "m", &zone, &now).unwrap();
+        let task = task_of_text(&made, &zone).unwrap();
+        assert!(task.play_auto && TaskEdit::of(&task).play_auto, "{made}");
+        let retitled = apply(&made, &TaskEdit { title: "Mornings".into(), ..TaskEdit::of(&task) }, &zone, &now).unwrap();
+        assert_eq!(lines::unfold(&retitled).iter().filter(|l| l.ends_with(PLAY_AUTO_CONCEPT)).count(), 1, "{retitled}");
+        let off = apply(&retitled, &TaskEdit { play_auto: false, ..TaskEdit::of(&task_of_text(&retitled, &zone).unwrap()) }, &zone, &now).unwrap();
+        let read = task_of_text(&off, &zone).unwrap();
+        assert!(!read.play_auto && read.non_negotiable, "{off}");
     }
 
     /// Not negotiable (docs/tasks.md, "Not negotiable"): a concept line of its
