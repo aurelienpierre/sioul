@@ -104,7 +104,7 @@ fn notes_of(tasks: &crate::vdir::Collection, uid: &str) -> String {
 
 /// Design §4.6 and B5: the meal's needs change, the list to bring follows once (a quantity on a
 /// line not ticked, a new thing added, a ticked line untouched), said with Undo; then Noé says they
-/// has the eggs in the shopping, and the list gets his group; a plain preparation's checklist is
+/// have the eggs in the shopping, and the list gets their group; a plain preparation's checklist is
 /// never written; Undo puts the notes back; two homes write the same bytes from the same state.
 #[test]
 fn a_list_to_bring_follows_its_meal_and_what_people_have() {
