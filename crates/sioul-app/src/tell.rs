@@ -356,6 +356,17 @@ fn verb(qt: &QtThread, word: &str) {
     if let Some(code) = word.strip_prefix("read-language:") {
         crate::languages::read_also(qt, code);
     }
+    // A statement of the moment pressed on a need's notice ("need:eat:meal:1"): said as the
+    // card « Now » says it, on a thread of its own (`health::need_said`).
+    if let Some(said) = word.strip_prefix(crate::health::NEED_VERB) {
+        let (action, key) = said.split_once(':').unwrap_or((said, ""));
+        let (action, key, qt_then) = (action.to_string(), key.to_string(), qt.clone());
+        let _ = qt.queue(move |sioul| {
+            let shared = sioul.shared();
+            crate::spawn_named("backend", move || crate::health::need_said(&qt_then, &shared, &action, &key));
+        });
+        return;
+    }
     // A task in the background that asked for you (the rules' preset background-asks-told):
     // « Y retourner » takes it back in hand, « Encore 10 min » calls you back once more then.
     let (back, more) = (word.strip_prefix(sioul_core::background::VERB_BACK), word.strip_prefix(sioul_core::background::VERB_MORE));

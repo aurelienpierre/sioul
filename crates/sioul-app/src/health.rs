@@ -4439,6 +4439,7 @@ fn needs_tick(hours: &crate::hours::Hours, health: &Health, now: &Zoned) {
     for (block, heads_up) in needs_now(hours, health, now) {
         crate::tell::tell_as(hours, need_notice(&block, heads_up, now), sioul_core::notice::told(Some(sioul_core::attention::Kind::Needs)), None);
     }
+    no_room_tick(hours, health, now);
 }
 
 /// A need's notice, as both devices make it (`needs_tick`, a phone's
@@ -4467,7 +4468,75 @@ fn need_notice(block: &Kept, heads_up: bool, now: &Zoned) -> sioul_core::notice:
     }
     let (title, body) = if heads_up { (tr().text("need-heads-up", None), say("need-at", &[("name", name), ("time", hm(block.start))])) } else { (name, hm(block.start)) };
     let relevant = (!heads_up).then_some(block.end);
-    Notice::new(about.clone(), Kind::Own(sioul_core::attention::Kind::Needs), title, body).relevant(relevant).action(tr().text("need-open", None), Act::Open { address: about, hint: String::new() })
+    let notice = Notice::new(about.clone(), Kind::Own(sioul_core::attention::Kind::Needs), title, body).relevant(relevant);
+    // At its time, on a computer, the statement first (health in the plan): « I'm eating »,
+    // « I'm having a nap »; « Options… » stays. A phone's card is its own (docs/android.md).
+    let notice = match (heads_up || cfg!(target_os = "android"), block.kind) {
+        (false, "meal") => notice.action(tr().text("need-say-eat", None), Act::Verb(format!("{NEED_VERB}eat:{}", block.key))),
+        (false, "nap") => notice.action(tr().text("need-say-nap", None), Act::Verb(format!("{NEED_VERB}nap:{}", block.key))),
+        _ => notice,
+    };
+    notice.action(tr().text("need-open", None), Act::Open { address: about, hint: String::new() })
+}
+
+/// A notice's verb that says a statement of the moment (`need_said`):
+/// "need:<action>:<block>" ("need:eat:meal:1").
+pub(crate) const NEED_VERB: &str = "need:";
+
+/// The question « no room left » (design §7): told once per block and day,
+/// for today only, before the block's time, by the computer that tells the
+/// needs' notices (`needs_tick`): what holds the time, « Not today » and
+/// « Options… »; `told` written in the days' file first, so that no other
+/// device tells it again (`told_once`), and marked given here. Nothing is
+/// written when it is not answered.
+fn no_room_tick(hours: &crate::hours::Hours, health: &Health, now: &Zoned) {
+    let needs = health.needs.clone().with_chain(chain_rules());
+    let read = days();
+    let chain = needs.chain_on(now.date(), now.time_zone(), &read, &held_today(now), &needs.chain.0);
+    if chain.no_room.is_empty() {
+        return;
+    }
+    let stamp = now.timestamp().as_second();
+    let path = sioul_core::needs::Today::default_path();
+    let mut today = sioul_core::needs::Today::load(&path, now.date());
+    let blocks = needs.blocks_of(now.date(), now.time_zone(), &read, &|_| 0);
+    for room in &chain.no_room {
+        let Some(block) = blocks.iter().find(|k| k.key == room.key) else { continue };
+        let mark = format!("{}:no-room", room.key);
+        if block.at <= stamp || today.sent.contains(&mark) || !told_once(&Days::default_path(), now.date(), &room.key) {
+            continue;
+        }
+        today.sent.insert(mark);
+        crate::tell::tell_as(hours, no_room_notice(block, room, now), sioul_core::notice::told(Some(sioul_core::attention::Kind::Needs)), None);
+    }
+    let _ = today.save(&path);
+}
+
+/// `key`'s question « no room left » marked told on `date` in the days'
+/// file (`path`, under its lock): whether this device is the one to tell it
+/// (no device had yet).
+fn told_once(path: &std::path::Path, date: Date, key: &str) -> bool {
+    Days::change_file(path, date, |days| {
+        if days.get(date, key).is_some_and(|b| b.told) {
+            return false;
+        }
+        days.change(date, key, |b| b.told = true);
+        true
+    })
+    .unwrap_or(false)
+}
+
+/// The notice « no room left » of `block` (`room`, `Needs::chain_on`): its
+/// name, what holds the time, « Not today » first, « Options… » after.
+fn no_room_notice(block: &Kept, room: &sioul_core::needs::NoRoom, now: &Zoned) -> sioul_core::notice::Notice {
+    use sioul_core::notice::{Act, Kind, Notice, address};
+    let zone = now.time_zone().clone();
+    let about = address::need(&block.key);
+    let body = room.blocked_by.first().map(|&(from, to)| say("need-no-room-blocked", &[("from", clock(from, &zone)), ("to", clock(to, &zone))])).unwrap_or_default();
+    Notice::new(about.clone(), Kind::Own(sioul_core::attention::Kind::Needs), say("need-no-room-title", &[("name", name_of(block))]), body)
+        .relevant(Some(block.at))
+        .action(tr().text("need-say-not-today", None), Act::Verb(format!("{NEED_VERB}not-today:{}", block.key)))
+        .action(tr().text("need-open", None), Act::Open { address: about, hint: String::new() })
 }
 
 /// When the night's own notice may come in the next nights, for a phone's
@@ -8970,6 +9039,35 @@ mod tests {
         assert_eq!(moment["first"][0]["text"], tr().text("need-say-eat", None));
         assert_eq!(moment["line"], say("need-line-time", &[("name", block_name("meal", "meal:1", ""))]));
         assert_eq!(need_moment_of(&needs, &Days::default(), &kept, &[], &noon, true), serde_json::json!({}), "nothing during « It's too much »");
+        let _ = std::fs::remove_file(&path);
+    }
+
+    /// Health in the plan (H4): a meal's or a nap's notice at its time
+    /// offers its statement first, « Options… » after; the heads-up none;
+    /// the question « no room left » is told once across devices (`told`
+    /// in the days' file), saying what holds the time, « Not today » first.
+    #[test]
+    fn the_statement_comes_first_and_no_room_is_told_once() {
+        sioul_core::config::stand_ins_only();
+        let zone = TimeZone::get("Europe/Paris").unwrap();
+        let now = jiff::civil::date(2026, 10, 7).at(12, 30, 0, 0).to_zoned(zone.clone()).unwrap();
+        let at = |h: i8, m: i8| jiff::civil::date(2026, 10, 7).at(h, m, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
+        let lunch = Kept { key: "meal:1".into(), kind: "meal", index: 1, start: at(12, 10), at: at(12, 30), end: at(13, 0), notices: true, ..Kept::default() };
+        let told = need_notice(&lunch, false, &now);
+        assert_eq!(told.actions.first().map(|a| (a.label.clone(), a.act.clone())), Some((tr().text("need-say-eat", None), sioul_core::notice::Act::Verb("need:eat:meal:1".into()))));
+        assert_eq!(told.actions.len(), 2, "« Options… » stays");
+        assert_eq!(need_notice(&lunch, true, &now).actions.len(), 1, "the heads-up: « Options… » alone");
+        let dinner = Kept { key: "meal:2".into(), kind: "meal", index: 2, start: at(19, 0), at: at(19, 30), end: at(20, 0), notices: true, ..Kept::default() };
+        let room = sioul_core::needs::NoRoom { key: "meal:2".into(), blocked_by: vec![(at(18, 15), at(22, 30))], ways: vec![sioul_core::needs::Way::NotToday] };
+        let notice = no_room_notice(&dinner, &room, &now);
+        assert_eq!(notice.title, say("need-no-room-title", &[("name", name_of(&dinner))]));
+        assert_eq!(notice.body, say("need-no-room-blocked", &[("from", "18:15".into()), ("to", "22:30".into())]));
+        assert_eq!(notice.actions.first().map(|a| a.act.clone()), Some(sioul_core::notice::Act::Verb("need:not-today:meal:2".into())));
+        let path = sioul_core::config::state_dir().join("no-room-told-test.toml");
+        let _ = std::fs::remove_file(&path);
+        assert!(told_once(&path, now.date(), "meal:2"), "the first device tells it");
+        assert!(!told_once(&path, now.date(), "meal:2"), "no other device tells it again");
+        assert!(Days::load(&path).get(now.date(), "meal:2").is_some_and(|b| b.told));
         let _ = std::fs::remove_file(&path);
     }
 
