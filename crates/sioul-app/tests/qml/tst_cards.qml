@@ -420,7 +420,7 @@ Item {
                 const detail = mock.taskDetail(uid, "Courses : Dîner chez Sam")
                 detail.edit.gathers = true
                 detail.edit.supplies_needed = [{ name: "Sacs-poubelle", quantity: null }]
-                detail.gathered = { things: [{ uri: "sioul:event/dinner", title: "Dîner chez Sam", missing: 1 }], rows: [{ name: "Beurre doux", needed: "250\u00a0g", missing: "manque 150\u00a0g", done: false, held: "Camille 100\u00a0g" }, { name: "Œufs", needed: "6", missing: "", done: true, held: "Noé 6" }], to_buy: 1, there: 1 }
+                detail.gathered = { things: [{ uri: "sioul:event/dinner", title: "Dîner chez Sam", missing: 1 }], rows: [{ name: "Beurre doux", key: "Beurre doux\tg", needed: "250\u00a0g", missing: "manque 150\u00a0g", done: false, held: "Camille 100\u00a0g" }, { name: "Œufs", needed: "6", missing: "", done: true, held: "Noé 6" }], to_buy: 1, there: 1 }
                 return JSON.stringify(detail)
             }
             if (uid === "t13") {
@@ -2356,7 +2356,7 @@ Item {
             mock.calls = []
             butter.toggle()
             butter.toggled()
-            compare(mock.calls.filter(c => c.what === "tickNeed"), [{ what: "tickNeed", uid: "t40", name: "Beurre doux", on: true }])
+            compare(mock.calls.filter(c => c.what === "tickNeed"), [{ what: "tickNeed", uid: "t40", name: "Beurre doux\tg", on: true }])
             compare(root.find(panel, "needLine:0").text, "Sacs-poubelle")
             mock.calls = []
             const add = root.find(section, "needAdd")
