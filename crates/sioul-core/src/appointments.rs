@@ -452,7 +452,7 @@ mod tests {
         let other = "BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nUID:other\r\nRELATED-TO;RELTYPE=DEPENDS-ON:old\r\nLINK;LINKREL=related;VALUE=URI:sioul:task/old\r\nLINK;LINKREL=related;VALUE=UID:old\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
         let as_event = retarget(other, "old", "new", true, &now).unwrap();
         assert!(!as_event.contains("RELATED-TO") && as_event.contains("sioul:event/new") && as_event.contains("VALUE=UID:new") && !as_event.contains("old\r\n"), "{as_event}");
-        let as_task = retarget(other, "old", "new", false, &|_, _| false, &now).unwrap();
+        let as_task = retarget(other, "old", "new", false, &now).unwrap();
         assert!(as_task.contains("RELATED-TO;RELTYPE=DEPENDS-ON:new") && as_task.contains("sioul:task/new"), "{as_task}");
         assert!(retarget(other, "nobody", "new", true, &now).is_none());
     }
