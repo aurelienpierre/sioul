@@ -602,7 +602,9 @@ pub fn followed(notes: &str, fresh: &str, to_find: &str) -> Option<String> {
             inserted.entry(end).or_default().push(entry);
             continue;
         }
-        let name = if item.group.is_empty() { String::new() } else { header_of(&fresh_lines, item).map(|h| fresh_lines[h].trim().to_string()).unwrap_or_else(|| format!("{}\u{a0}:", item.group)) };
+        // The group's line as `fresh` writes it (the language's words, `supplies-group`): `bring_notes` always
+        // writes one; a `fresh` with none gives the group's name alone, never a colon of another language (R27-11).
+        let name = if item.group.is_empty() { String::new() } else { header_of(&fresh_lines, item).map_or_else(|| item.group.clone(), |h| fresh_lines[h].trim().to_string()) };
         match groups.iter_mut().find(|(n, _)| group_key(n) == group) {
             Some((_, items)) => items.push(entry),
             None => groups.push((name, vec![entry])),
