@@ -259,7 +259,8 @@ pub(super) fn task_record(s: &Session, loaded: &Loaded, consent: &Consent, task:
             "put_back" => {
                 let today = sioul_core::today::Today::load(&sioul_core::today::Today::default_path(), sioul_core::zone::now().date());
                 match today.until.get(&task.uid).cloned().filter(|_| today.later.contains(&task.uid)) {
-                    Some(until) => json!({ "after": until.after, "from": until.from, "put": until.put }),
+                    // An event or a task kept from agents is never named (review 32 R32-4): its hour alone.
+                    Some(until) => json!({ "after": if super::read::after_shown(consent, &until.after) { until.after } else { String::new() }, "from": until.from, "put": until.put }),
                     None if today.later.contains(&task.uid) => json!({ "after": "", "from": 0, "put": 0 }),
                     None => Value::Null,
                 }

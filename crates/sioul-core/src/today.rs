@@ -299,12 +299,19 @@ pub fn with_open_steps(tasks: &[crate::tasks::Task], uid: &str) -> Vec<String> {
 /// Now (`taskview::now`), so that they agree.
 pub fn put_back_in<T: Clone>(order: &[T], later: impl Fn(&T) -> bool, of_day: impl Fn(&T) -> bool) -> Vec<T> {
     let keep: Vec<T> = order.iter().filter(|t| !later(t)).cloned().collect();
-    let cut = keep.iter().rposition(&of_day).map_or(0, |p| p + 1);
     let (back_day, back_other): (Vec<T>, Vec<T>) = order.iter().filter(|t| later(t)).cloned().partition(&of_day);
     let mut out = Vec::with_capacity(order.len());
-    out.extend_from_slice(&keep[..cut]);
-    out.extend(back_day);
-    out.extend_from_slice(&keep[cut..]);
+    if back_day.is_empty() {
+        // Nothing of the day put back: the order as it was, what is put back last.
+        out.extend(keep);
+    } else {
+        // The day's tasks, then the day's put back, then every other day's (review 32 R32-1:
+        // a task of another day between the day's tasks never comes before one put back).
+        let (keep_day, keep_other): (Vec<T>, Vec<T>) = keep.into_iter().partition(&of_day);
+        out.extend(keep_day);
+        out.extend(back_day);
+        out.extend(keep_other);
+    }
     out.extend(back_other);
     out
 }

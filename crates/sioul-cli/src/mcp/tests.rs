@@ -4110,8 +4110,21 @@ fn an_agent_puts_a_task_off_later_today_or_until_tomorrow() {
     let why = |language: &str| sioul_core::i18n::Translator::new(language).text("task-not-today-firm", None);
     assert!(refused["isError"] == true && (text(&refused).contains(&why("en")) || text(&refused).contains(&why("fr"))), "{refused}");
     assert_eq!(call(&mut server, "put_off", json!({ "task": uid }))["isError"], false);
-    // Left as found for the other tests: today's choices, and the task.
+    // Put back after an event kept from agents (an errand's appointment, health): its address and
+    // its title never given, its hour alone (review 32 R32-4).
     let path = sioul_core::today::Today::default_path();
+    let mut today = sioul_core::today::Today::load(&path, sioul_core::zone::now().date());
+    let soon = sioul_core::zone::now().timestamp().as_second() + 3600;
+    today.put_back_until(&uid, sioul_core::today::Until { put: soon - 3600, after: "sioul:event/errand-appointment".into(), from: soon, ..Default::default() });
+    today.save(&path).unwrap();
+    let now = call(&mut server, "list_tasks", json!({ "view": "now" }));
+    let back = now["structuredContent"]["put_back"].as_array().and_then(|l| l.iter().find(|b| b["uid"].as_str() == Some(uid.as_str())).cloned()).expect("listed as put back");
+    assert_eq!(back["after"], "", "{back}");
+    assert!(!now.to_string().contains("errand-appointment"), "{now}");
+    let got = call(&mut server, "get_task", json!({ "task": uid }));
+    assert_eq!(got["structuredContent"]["fields"]["put_back"]["after"], "", "{got}");
+    assert!(!got.to_string().contains("errand-appointment"), "{got}");
+    // Left as found for the other tests: today's choices, and the task.
     let mut today = sioul_core::today::Today::load(&path, sioul_core::zone::now().date());
     today.later.remove(&uid);
     today.aside.remove(&uid);

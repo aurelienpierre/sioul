@@ -894,6 +894,10 @@ pub struct Planned {
     /// count) because it is dated today: its card may say so once.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub budget_waived: bool,
+    /// Dated today: the hour it is laid before (Unix seconds), its own or one up its chain or
+    /// of what waits for it, as rule 2 read it; None for none or the day alone (review 32 R32-3).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dated_by: Option<i64>,
 }
 
 /// Whether a task's own tags make it optional (`words.tasks.optional`, the
@@ -1671,8 +1675,9 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     // Dated today (tasks-availability rule 2): an open task whose nearest date asked up its chain
     // is today, its hour still to come; the value, that hour (i64::MAX for the day alone). Not what
     // is not negotiable (laid above, firmer), an optional task, a routine's turn (its routine
-    // decides: it waits, is skipped or adds up), a parked preparation, a task held by others.
-    let dated_ok = |i: usize| open[i] && edge[i].is_none() && !parked[i] && !held_by_others[i] && !optional[i] && !tasks[i].comes_back();
+    // decides: it waits, is skipped or adds up), a parked preparation, a task held by others; nor
+    // what was said « Pas aujourd'hui » today, nor its stream (review 32 R32-5).
+    let dated_ok = |i: usize| open[i] && edge[i].is_none() && !parked[i] && !held_by_others[i] && !optional[i] && !tasks[i].comes_back() && !set_aside.contains(&tasks[i].uid) && !aside_streams.contains(&stream[i]);
     let mut dated: Vec<Option<i64>> = (0..n)
         .map(|i| {
             if !dated_ok(i) {
@@ -2214,6 +2219,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 lent_hours: open[i] && settings.lent_hours(tasks[i], settings.own_kinds(tasks[i])),
                 dated_today: dated_laid[i],
                 budget_waived: budget_waived[i],
+                dated_by: dated[i].filter(|at| dated_laid[i] && *at < i64::MAX),
             },
         );
     }
@@ -3585,8 +3591,8 @@ mod tests {
         assert_eq!(made.items["canteen"].column, Column::Waiting);
     }
 
-    /// Tasks-availability rule 2, the day of 23 December that asked for it: the events hold the whole budget
-    /// (nine of them, about 8 h), four tasks are asked for today at 19:00. Before the rule
+    /// Tasks-availability rule 2: the day's events hold the whole budget and four tasks are
+    /// asked for today at 19:00. Before the rule
     /// the plan laid them on a later day; now each is laid today, its budget waived and
     /// said, while a task with no date still goes to a later day. Fog and a heavy count of
     /// none give way the same.
@@ -3662,6 +3668,13 @@ mod tests {
         let late = Settings { now: Some(midnight_of(monday, &zone) + 9 * 3600), ..Settings::flat([480; 7]) };
         let made = plan(&[past], monday, &late, &BTreeMap::new(), &BTreeSet::new());
         assert!(!made.items["past"].dated_today);
+        // « Pas aujourd'hui » pressed today (`Today::aside`, its date unchanged): never laid today
+        // by the rule, its budget never waived (review 32 R32-5).
+        let aside = Task { due: "2026-10-05T19:00".into(), ..rated("aside", 30, 2) };
+        let made = plan(std::slice::from_ref(&aside), monday, &full, &BTreeMap::new(), &["aside".to_string()].into());
+        let item = &made.items["aside"];
+        assert!(!item.dated_today && !item.budget_waived, "{item:?}");
+        assert!(!made.days.get(&monday).is_some_and(|d| d.iter().any(|(u, _)| u == "aside")), "not in today's steps: {:?}", made.days);
     }
 
     /// Rule 2 reaches up and down a chain: what a task dated today waits for is today's too,

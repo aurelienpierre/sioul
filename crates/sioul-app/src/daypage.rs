@@ -498,7 +498,7 @@ mod tests {
         jiff::civil::date(2026, 12, 15)
     }
 
-    /// The owner's word of 23 December 2026: a written line that starts with an
+    /// The decision of 23 December 2026: a written line that starts with an
     /// hour (« 15:00 appeler la banque », « 9h30 dentiste ») sits among the timed
     /// rows at that hour; a line without one, or with an hour further in, stays
     /// below; a line changed to another hour moves; the file is never rewritten.
@@ -518,6 +518,13 @@ mod tests {
         with_hours(&mut lines, day(), &zone);
         assert_eq!(lines[0].hour, at(10, 15));
         assert!(changed.contains("- 10:15 appeler la banque\n") && changed.contains("- 9h30 dentiste\n"), "the file holds the lines as written: {changed}");
+        // As French writes an hour, over two or three words (review 32 R32-9); a length is no hour.
+        let read = |words: &str| days::hour_first(words);
+        assert_eq!((read("9 h 30 dentiste"), read("9 h 30 dentiste"), read("9 h dentiste")), (Some((9, 30)), Some((9, 30)), Some((9, 0))));
+        for length in ["2h de ménage", "3h30 de route", "1h pour le dossier", "2 h d’attente", "45 min", "1h of reading"] {
+            assert_eq!(read(length), None, "{length}");
+        }
+        assert_eq!((read("15:00 appeler la banque"), read("rappeler à 16h"), read("14:00-15:00 réunion")), (Some((15, 0)), None, None));
     }
 
     /// A day's lines as the page shows them: a tied line says its task's

@@ -22,7 +22,7 @@
 
 use crate::agenda::Occurrence;
 use crate::areas::Area;
-use crate::plan::{Plan, SHORTEST, Settings, WHOLE};
+use crate::plan::{Plan, Planned, SHORTEST, Settings, WHOLE};
 use crate::tasks::Task;
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -650,9 +650,11 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
     let mut joined: Option<i64> = None;
     // Done by an hour of that day (`Task::due_at`): first, the earliest hour first, so that the room
     // before it is still there, unless it waits for a step of the day; never a slot, it goes where it fits.
-    let due_at = |task: &Task| task.due_at(&zone).filter(|at| *at > start_at && *at < next_midnight);
-    let (mut by_hour, others): (Vec<Step>, Vec<Step>) = others.into_iter().partition(|s| due_at(s.task).is_some() && s.planned.waits_for.iter().all(|w| laid.contains_key(w.as_str()) || (!is_today && !of_the_day.contains(w.as_str()))));
-    by_hour.sort_by_key(|s| due_at(s.task));
+    // Its own hour, else the one the plan laid it before (a step of a bigger task asked by an hour,
+    // what a task asked by an hour waits for: `Planned::dated_by`, review 32 R32-3).
+    let due_at = |task: &Task, planned: &Planned| task.due_at(&zone).or(planned.dated_by).filter(|at| *at > start_at && *at < next_midnight);
+    let (mut by_hour, others): (Vec<Step>, Vec<Step>) = others.into_iter().partition(|s| due_at(s.task, s.planned).is_some() && s.planned.waits_for.iter().all(|w| laid.contains_key(w.as_str()) || (!is_today && !of_the_day.contains(w.as_str()))));
+    by_hour.sort_by_key(|s| due_at(s.task, s.planned));
     for step in by_hour.into_iter().chain(spread_out(others)) {
         let (task, planned) = (step.task, step.planned);
         // What it waits for comes first: when that is not laid that day, neither is it (another
@@ -667,8 +669,10 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         // Dated today (tasks-availability rule 2): when the hours of its own kinds left before its
         // hour cannot hold it, any of your hours before it (never outside them).
         let kinds = if planned.dated_today && is_today {
-            let until = due_at(task).unwrap_or(next_midnight);
-            let left: i64 = hours.iter().filter(|h| h.2.meets(kinds)).map(|h| (h.1.min(until) - h.0.max(start_at)).max(0)).sum();
+            let until = due_at(task, planned).unwrap_or(next_midnight);
+            // What its kinds' hours still hold before it: less the appointments, meals and steps laid.
+            let own: Vec<(i64, i64, Area)> = hours.iter().filter(|h| h.2.meets(kinds)).map(|h| (h.0.max(start_at), h.1.min(until), h.2)).filter(|h| h.1 > h.0).collect();
+            let left: i64 = crate::plan::less(&own, &busy).iter().map(|h| h.1 - h.0).sum();
             if left < i64::from(step.minutes) * 60 { Area::ALL } else { kinds }
         } else {
             kinds
@@ -752,7 +756,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
             }
         };
         // Before its hour while the gaps there hold it; else where it fits, as any step (the plan says it is tight).
-        let before_hour: Vec<(i64, i64)> = due_at(task).map(|at| free.iter().filter(|(from, _)| *from < at).map(|&(from, to)| (from, to.min(at))).collect()).unwrap_or_default();
+        let before_hour: Vec<(i64, i64)> = due_at(task, planned).map(|at| free.iter().filter(|(from, _)| *from < at).map(|&(from, to)| (from, to.min(at))).collect()).unwrap_or_default();
         let early = fitted(&before_hour);
         let mut pieces = if early.is_empty() { fitted(&free) } else { early };
         // Its conditions set aside on its date asked: whole, at its least bad hour (conditions §2).

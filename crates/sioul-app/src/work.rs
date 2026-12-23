@@ -3995,7 +3995,6 @@ pub(crate) fn not_now(qt: &QtThread, shared: &Arc<Shared>, uid: &str) {
     put_off(qt, shared, uid, false);
 }
 
-/// "Not today": a task and its stream put off until tomorrow (`Today::put_off`).
 /// The turns that are skipped once their day is over (« Ça saute »,
 /// chores-routines §4.5, R3), on the re-plan's thread: each open routine that
 /// says so, its day past, goes to its next turn silently (`tasks::lapsed`):
@@ -4022,6 +4021,7 @@ fn lapse_turns(tasks: &[Task], today: Date) -> Vec<PathBuf> {
     written
 }
 
+/// "Not today": a task and its stream put off until tomorrow (`Today::put_off`).
 pub(crate) fn not_today(qt: &QtThread, shared: &Arc<Shared>, uid: &str) {
     put_off(qt, shared, uid, true);
 }
@@ -4114,7 +4114,7 @@ fn put_off(qt: &QtThread, shared: &Arc<Shared>, uid: &str, until_tomorrow: bool)
     let line = crate::backend::state_saved(&Today::default_path(), saved, said);
     if kept {
         // « Annuler » on the status line (tasks-availability §4.4): offered again now, as it was.
-        mail::offer_back_quietly(qt, shared, line, move |qt, shared| resume_now_all(qt, shared, &each, false));
+        mail::offer_back_quietly(qt, shared, line, move |qt, shared| resumed_off_thread(qt, shared, &each));
     } else {
         tell(qt, shared, line);
     }
@@ -4125,10 +4125,11 @@ fn put_off(qt: &QtThread, shared: &Arc<Shared>, uid: &str, until_tomorrow: bool)
 /// when the steps are more than the room, no word added (§4.6); "" without one.
 pub(crate) fn hour_budget_line(by: Option<sioul_core::days::ByHour>) -> String {
     let Some(by) = by else { return String::new() };
+    // A narrow no-break space, as the words' files write it: « 1 h 35 » never breaks across a wrap.
     let span = |minutes: u32| match (minutes / 60, minutes % 60) {
-        (0, m) => format!("{m} min"),
-        (h, 0) => format!("{h} h"),
-        (h, m) => format!("{h} h {m:02}"),
+        (0, m) => format!("{m}\u{202f}min"),
+        (h, 0) => format!("{h}\u{202f}h"),
+        (h, m) => format!("{h}\u{202f}h\u{202f}{m:02}"),
     };
     let hour = Timestamp::from_second(by.at).map(|t| t.to_zoned(sioul_core::zone::current()).strftime("%H:%M").to_string()).unwrap_or_default();
     say("time-budget-hour", &[("hour", hour), ("need", span(by.need)), ("room", span(by.room))])
@@ -4168,7 +4169,7 @@ pub(crate) fn not_now_until(qt: &QtThread, shared: &Arc<Shared>, uid: &str, unti
     let kept = saved.as_ref().is_ok_and(Option::is_none);
     let line = crate::backend::state_saved(&Today::default_path(), saved, said);
     if kept {
-        mail::offer_back_quietly(qt, shared, line, move |qt, shared| resume_now_all(qt, shared, &each, false));
+        mail::offer_back_quietly(qt, shared, line, move |qt, shared| resumed_off_thread(qt, shared, &each));
     } else {
         tell(qt, shared, line);
     }
@@ -4206,6 +4207,19 @@ pub(crate) fn resume_now(qt: &QtThread, shared: &Arc<Shared>, uid: &str) {
     if !problem.is_empty() {
         tell(qt, shared, problem);
     }
+}
+
+/// The Undo of « Pas maintenant » and « Pas aujourd'hui »: `resume_now_all` on a thread of its
+/// own, never the window's, where « Annuler » runs (review 32 R32-6); a problem said once known.
+fn resumed_off_thread(qt: &QtThread, shared: &Arc<Shared>, each: &[String]) -> String {
+    let (qt, shared, each) = (qt.clone(), Arc::clone(shared), each.to_vec());
+    crate::spawn_named("backend", move || {
+        let problem = resume_now_all(&qt, &shared, &each, false);
+        if !problem.is_empty() {
+            tell(&qt, &shared, problem);
+        }
+    });
+    String::new()
 }
 
 /// `resume_now` for `each` (a task and its open steps); `said`: the line says so. The problem, or "".
@@ -7617,7 +7631,8 @@ mod tests {
     /// the whole series in silence. Now the line says it, a task that comes
     /// back says it will not, and Undo opens it again as it was, only while
     /// it is still given up. "Not now" and "Not today" (item J) go to
-    /// `Today::put_back` and `Today::put_off`, each with its own line.
+    /// `Today::put_back_until` (what holds the person now, else later today, T7) and
+    /// `Today::put_off`, each with its own line.
     #[test]
     fn giving_up_is_said_with_undo_and_not_now_is_later_today() {
         let source = std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src").join("work.rs")).unwrap();
@@ -7626,7 +7641,7 @@ mod tests {
         assert!(body.contains("\"task-given-up\"") && body.contains("\"task-given-up-repeat\"") && body.contains("mail::offer_back_quietly(") && body.contains("now.status == Status::Cancelled"), "{body}");
         let at = source.find("fn put_off(").unwrap();
         let body = source[at..].split("\n}\n").next().unwrap();
-        assert!(body.contains("today.put_off(&each)") && body.contains("today.put_back(&each)") && body.contains("with_open_steps(") && body.contains("\"task-not-today-firm\"") && body.contains("\"task-set-later\""), "{body}");
+        assert!(body.contains("today.put_off(one)") && body.contains("today.put_back_until(one,") && body.contains("with_open_steps(") && body.contains("\"task-not-today-firm\"") && body.contains("\"task-set-later\""), "{body}");
         // A bigger task given up gives up its open steps, under one Undo that puts the time blocks back (review 4 and 5).
         let at = source.find("pub(crate) fn set_status_said(").unwrap();
         let body = source[at..].split("\n}\n").next().unwrap();

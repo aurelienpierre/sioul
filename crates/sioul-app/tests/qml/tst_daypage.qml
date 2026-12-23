@@ -149,7 +149,7 @@ Item {
             compare(find(page, "dayField").placeholderText, "day-write")
         }
 
-        // Tasks-availability §6.1 and the owner's word of 23 December 2026: one list by time.
+        // Tasks-availability §6.1 and the decision of 23 December 2026: one list by time.
         // A task at the hour the day lays it, an appointment between two tasks, a written line
         // that starts with an hour among them, then the task the hours do not hold (« – »),
         // then the other lines; a task dated today has its diamond and « avant 19:00 »; a line
@@ -219,9 +219,15 @@ Item {
             mouseClick(tick)
             compare(mock.statuses, [["zz-bin", "completed"]])
             compare(shell.opened.length, 0, "no card opened")
-            page.taskMenuFor(page.rows.find(r => r.key === "zz-bin"), page)
+            const bin = page.rows.find(r => r.key === "zz-bin")
+            page.taskMenuFor(bin, page)
+            verify(find(page, "dayTaskNotToday").visible, "« Pas aujourd'hui » on a task that can wait")
             find(page, "dayTaskNotNow").triggered()
             compare(mock.statuses[1], ["zz-bin", "not-now"])
+            // « Non négociable »: no « Pas aujourd'hui » (review 32 R32-13).
+            page.taskMenuFor(Object.assign({}, bin, { firm: true }), page)
+            verify(!find(page, "dayTaskNotToday").visible, "never on a task that cannot wait")
+            verify(find(page, "dayTaskNotNow").visible)
         }
 
         // Enter writes a plain line on the day shown, and the page reads itself again once told.

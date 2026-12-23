@@ -1209,12 +1209,18 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
 /// A task put back's moment in words (tasks-availability §4.4): what it waits for and when,
 /// an hour chosen, or after the day's other steps.
 pub fn put_back_words(cx: &Context, uid: &str) -> String {
+    put_back_words_as(cx, uid, true)
+}
+
+/// The same, naming what it waits for only when `named` (an agent never reads the title of an
+/// event kept from it, review 32 R32-4): else its hour alone, « à partir de 14:45 ».
+pub fn put_back_words_as(cx: &Context, uid: &str, named: bool) -> String {
     let zone = cx.offices.now.as_ref().map_or_else(crate::zone::current, |z| z.time_zone().clone());
     let now = cx.offices.now.as_ref().map_or_else(|| Timestamp::now().as_second(), |z| z.timestamp().as_second());
     match cx.plan.later_from.get(uid).copied().filter(|at| *at > now) {
         Some(at) => {
             let time = Timestamp::from_second(at).map(|t| t.to_zoned(zone).strftime("%H:%M").to_string()).unwrap_or_default();
-            match cx.plan.later_after.get(uid).filter(|t| !t.is_empty()) {
+            match cx.plan.later_after.get(uid).filter(|t| named && !t.is_empty()) {
                 Some(title) => cx.say("task-back-after", &[("title", title.clone()), ("time", time)]),
                 None => cx.say("task-back-from", &[("time", time)]),
             }

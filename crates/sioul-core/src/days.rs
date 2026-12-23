@@ -623,13 +623,34 @@ pub fn written_days_among(names: &[String]) -> Vec<jiff::civil::Date> {
     out
 }
 
-/// The hour a line starts with (« 15:00 appeler la banque », « 9h30 … »):
-/// its first word read as `time_in` reads an hour; None when the line starts
-/// otherwise (an hour further in does not count). The page puts such a
-/// line among its timed rows (tasks-availability T3, the owner's word of 23
-/// December 2026); the line is never rewritten.
+/// The hour a line starts with (« 15:00 appeler la banque », « 9h30 … »,
+/// « 9 h 30 … », « 9 h … »): its first word read as `time_in` reads an hour,
+/// or its first two or three words as French writes an hour; None when the
+/// line starts otherwise (an hour further in does not count), or with a
+/// length (« 2h de ménage », « 3h30 de route », « 1h pour le dossier »:
+/// the next word « de », « d'… », « of », « pour » or « min », review 32
+/// R32-9). The page puts such a line among its timed rows (tasks-availability
+/// T3, the decision of 23 December 2026); the line is never rewritten.
 pub fn hour_first(words: &str) -> Option<(i8, i8)> {
-    words.split_whitespace().next().and_then(|first| time_in(first).1)
+    let parts: Vec<&str> = words.split_whitespace().collect();
+    let first = *parts.first()?;
+    let digits = |w: &str, most: usize| !w.is_empty() && w.len() <= most && w.chars().all(|c| c.is_ascii_digit());
+    // « 9 h 30 », « 9 h »: the hour over two or three words (a narrow space splits them too).
+    let spaced = || -> Option<((i8, i8), usize)> {
+        let hour: i8 = Some(first).filter(|w| digits(w, 2))?.parse().ok().filter(|h| *h < 24)?;
+        parts.get(1).filter(|w| w.eq_ignore_ascii_case("h"))?;
+        match parts.get(2).filter(|w| digits(w, 2) && w.len() == 2).and_then(|w| w.parse::<i8>().ok()).filter(|m| *m < 60) {
+            Some(minute) => Some(((hour, minute), 3)),
+            None => Some(((hour, 0), 2)),
+        }
+    };
+    let (hour, used) = match time_in(first).1 {
+        Some(hour) => (hour, 1),
+        None => spaced()?,
+    };
+    let next = parts.get(used).map(|w| w.to_lowercase()).unwrap_or_default();
+    let length = ["de", "of", "pour", "min"].contains(&next.as_str()) || next.starts_with("d'") || next.starts_with("d’");
+    (!length).then_some(hour)
 }
 
 /// An hour said in a line (« 14:00 », « 14h », « 14h30 », « 9h05 »): the
@@ -698,6 +719,9 @@ pub struct Placed {
     /// the window from the plan (`taskview::put_back_words`); "" otherwise.
     #[serde(default)]
     pub put_back_said: String,
+    /// A task « Non négociable »: its menu has no « Pas aujourd'hui » (review 32 R32-13).
+    #[serde(default)]
+    pub firm: bool,
 }
 
 /// A task of the day with its facts (tasks-availability §4.1, T2): an open
@@ -725,6 +749,25 @@ pub struct OfDay {
     pub put_back: bool,
     /// Done (or given up) that day, kept in view.
     pub done: bool,
+    /// Left out of « D'ici … » (`by_the_hour`, review 32 R32-8): an optional task, one assigned
+    /// to others alone, or a bigger task whose open steps count instead.
+    pub uncounted: bool,
+}
+
+/// Whether `task` or a bigger task up its chain is optional (`plan::is_optional`).
+fn optional_up_chain(task: &crate::tasks::Task, tasks: &[crate::tasks::Task]) -> bool {
+    let mut at = Some(task);
+    let mut seen: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
+    while let Some(t) = at {
+        if !seen.insert(t.uid.as_str()) {
+            break;
+        }
+        if crate::plan::is_optional(t) {
+            return true;
+        }
+        at = t.parent().and_then(|p| tasks.iter().find(|o| o.uid == p));
+    }
+    false
 }
 
 /// The nearest date asked up `task`'s chain and its hour: its own, else its
@@ -763,7 +806,8 @@ pub fn of_the_day(day: jiff::civil::Date, zone: &jiff::tz::TimeZone, laid: Optio
         }
         let asked = asked_up_chain(task, tasks, zone).filter(|(date, _)| *date == day);
         let minutes = if at > 0 && end > at { u32::try_from((end - at) / 60).unwrap_or(0) } else { task.estimate };
-        out.push(OfDay { uid: task.uid.clone(), at, end, by: asked.and_then(|(_, by)| by).unwrap_or(0), dated_today: asked.is_some(), fits, minutes, put_back: later.contains(&task.uid), done: done || !task.status.is_open() });
+        let uncounted = task.not_yours || optional_up_chain(task, tasks) || crate::tasks::steps_of(tasks, &task.uid).iter().any(|s| s.status.is_open());
+        out.push(OfDay { uid: task.uid.clone(), at, end, by: asked.and_then(|(_, by)| by).unwrap_or(0), dated_today: asked.is_some(), fits, minutes, put_back: later.contains(&task.uid), done: done || !task.status.is_open(), uncounted });
     };
     if let Some(laid) = laid {
         for block in laid.blocks.iter().filter(|b| b.kind == "task" || b.kind == "done") {
@@ -800,7 +844,7 @@ pub struct ByHour {
 
 /// `ByHour` from today's layout (`laid`) and its tasks' facts (`of_the_day`).
 pub fn by_the_hour(laid: &crate::dayview::DayView, facts: &[OfDay], now: i64) -> Option<ByHour> {
-    let open: Vec<&OfDay> = facts.iter().filter(|f| !f.done && f.dated_today && f.by > now).collect();
+    let open: Vec<&OfDay> = facts.iter().filter(|f| !f.done && !f.uncounted && f.dated_today && f.by > now).collect();
     let at = open.iter().map(|f| f.by).max()?;
     let need: u32 = open.iter().filter(|f| f.by <= at).map(|f| f.minutes).sum();
     let busy: Vec<(i64, i64)> = laid.blocks.iter().filter(|b| !matches!(b.kind, "task" | "done" | "gain" | "slack")).map(|b| (b.start, b.end)).collect();
@@ -836,7 +880,7 @@ pub fn placed(day: jiff::civil::Date, zone: &jiff::tz::TimeZone, laid: Option<&c
         .collect();
     for of in of_the_day(day, zone, laid, tasks, later) {
         let Some(task) = tasks.iter().find(|t| t.uid == of.uid) else { continue };
-        out.push(Placed { kind: "task", uri: crate::links::task_uri(&task.uid), key: task.uid.clone(), title: task.title.clone(), start: of.at, end: of.end, all_day: false, done: of.done, by: of.by, dated: of.dated_today, minutes: of.minutes, put_back: of.put_back, fits: of.fits, put_back_said: String::new() });
+        out.push(Placed { kind: "task", uri: crate::links::task_uri(&task.uid), key: task.uid.clone(), title: task.title.clone(), start: of.at, end: of.end, all_day: false, done: of.done, by: of.by, dated: of.dated_today, minutes: of.minutes, put_back: of.put_back, fits: of.fits, put_back_said: String::new(), firm: task.non_negotiable });
     }
     // Whole days, then by time, then at no time; the sort keeps the day's order within each.
     out.sort_by_key(|p| match (p.all_day, p.start > 0) {
@@ -1103,6 +1147,15 @@ mod tests {
         let keys: Vec<&str> = placed.iter().map(|p| p.key.as_str()).collect();
         assert_eq!(keys, ["call", "/c/doctor.ics", "shop", "bags", "unfit"], "{placed:?}");
         assert!(placed[2].dated && placed[2].put_back && placed[2].by == at(19) && !placed[4].fits);
+        // What « D'ici … » leaves out (review 32 R32-8): the bigger task beside its open step, an
+        // optional task, a task assigned to others alone; the step and an ordinary task count.
+        let joy = crate::tasks::Task { categories: vec!["joy".into()], ..task("joy", "2026-12-15T19:00") };
+        let theirs = crate::tasks::Task { not_yours: true, ..task("theirs", "2026-12-15T19:00") };
+        let all = [&tasks[..], &[joy, theirs]].concat();
+        let facts = of_the_day(day(), &zone, Some(&laid), &all, &later);
+        let uncounted = |uid: &str| facts.iter().find(|f| f.uid == uid).map(|f| f.uncounted);
+        assert_ne!(uncounted("leave"), Some(false), "the bigger task, when listed, beside its step: {facts:?}");
+        assert_eq!((uncounted("bags"), uncounted("shop"), uncounted("joy"), uncounted("theirs")), (Some(false), Some(false), Some(true), Some(true)), "{facts:?}");
     }
 
     /// Tasks-availability T8 (§4.6): « D'ici 18:15 : environ 1 h 35 d'étapes, 2 h 40 de place. »
@@ -1119,6 +1172,9 @@ mod tests {
         let facts = [fact("pack", at(18, 15), 60), fact("water", at(18, 15), 35), fact("early", at(11, 0), 20), OfDay { done: true, ..fact("done", at(18, 15), 30) }, OfDay { dated_today: false, ..fact("other", 0, 45) }];
         let line = by_the_hour(&laid, &facts, at(14, 0)).unwrap();
         assert_eq!(line, ByHour { at: at(18, 15), need: 95, room: 255 - 60 }, "from 14:00 to 18:15 less the appointment");
+        // An optional task, another's, a bigger task beside its steps: not counted (review 32 R32-8).
+        let more = [&facts[..], &[OfDay { uncounted: true, ..fact("joy", at(18, 15), 40) }]].concat();
+        assert_eq!(by_the_hour(&laid, &more, at(14, 0)).unwrap().need, 95, "the optional one left out");
         let morning = by_the_hour(&laid, &facts, at(9, 0)).unwrap();
         assert_eq!((morning.need, morning.room), (115, 555 - 60 - 60), "the early one too; the meal and the appointment out");
         assert_eq!(by_the_hour(&laid, &facts[4..], at(9, 0)), None, "no task dated today with an hour: no line");

@@ -9950,11 +9950,15 @@ impl qobject::Sioul {
     }
 
     fn not_now(self: Pin<&mut Self>, uid: &QString) {
-        work::not_now(&self.qt_thread(), &self.shared(), &uid.to_string());
+        let (qt, shared, uid) = (self.qt_thread(), self.shared(), uid.to_string());
+        // Today's file read and written on a thread of its own, never the window's (review 32 R32-6).
+        crate::spawn_named("backend", move || work::not_now(&qt, &shared, &uid));
     }
 
     fn not_today(self: Pin<&mut Self>, uid: &QString) {
-        work::not_today(&self.qt_thread(), &self.shared(), &uid.to_string());
+        let (qt, shared, uid) = (self.qt_thread(), self.shared(), uid.to_string());
+        // Today's file read and written on a thread of its own, never the window's (review 32 R32-6).
+        crate::spawn_named("backend", move || work::not_today(&qt, &shared, &uid));
     }
 
     fn not_now_until(self: Pin<&mut Self>, uid: &QString, until: &QString) {
@@ -13721,6 +13725,21 @@ mod tests {
         assert!(source.contains("settingswriter::take_kept(&settings_kept_path(), &config_path(), settings_shared, kept_locally)"), "asked again at the start, over the same configuration");
         let start = source.split("crate::spawn_named(\"backend\", move || {\n                // The settings the last run").nth(1).unwrap();
         assert!(start.find("take_kept(").unwrap() < start.find("migrate_at_start();").unwrap(), "taken before the migrations write the file (review 12 R12-1)");
+    }
+
+    /// « Pas maintenant » and « Pas aujourd'hui » read and write today's file on a thread of their
+    /// own, never the window's, and so does their « Annuler » (review 32 R32-6).
+    #[test]
+    fn not_now_and_not_today_write_off_the_window_s_thread() {
+        let source = include_str!("backend.rs");
+        for head in ["    fn not_now(self: Pin<&mut Self>, uid: &QString) {", "    fn not_today(self: Pin<&mut Self>, uid: &QString) {"] {
+            let body = source.split(head).nth(1).unwrap().split("\n    }\n").next().unwrap();
+            assert!(body.contains("crate::spawn_named(") && !body.contains("Today::"), "{head}: {body}");
+        }
+        let work = include_str!("work.rs");
+        let undo = work.split("\nfn resumed_off_thread(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(undo.contains("crate::spawn_named(") && undo.contains("resume_now_all("), "{undo}");
+        assert_eq!(work.matches("offer_back_quietly(qt, shared, line, move |qt, shared| resumed_off_thread(qt, shared, &each))").count(), 2, "both Undos");
     }
 
     /// The drafts' saves, files attached or taken off, a draft closed and what

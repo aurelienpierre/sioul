@@ -750,7 +750,8 @@ Item {
         }
         MenuItem {
             objectName: "dayTaskNotToday"
-            visible: taskMenu.row !== null && !taskMenu.row.done && page.shown !== null && page.shown.today
+            // Never on a task « Non négociable », as Now's menu (review 32 R32-13).
+            visible: taskMenu.row !== null && !taskMenu.row.done && taskMenu.row.firm !== true && page.shown !== null && page.shown.today
             height: visible ? implicitHeight : 0
             text: page.sioul.text("task-not-today")
             onTriggered: page.sioul.notToday(taskMenu.row.key)

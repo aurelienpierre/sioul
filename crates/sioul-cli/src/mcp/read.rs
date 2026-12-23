@@ -961,6 +961,12 @@ fn tasks_now(s: &Session, desk: &Desk) -> Answer {
         cards.retain(|card| desk.allows(&card.uid));
         closed += before - cards.len();
     }
+    // A task put back after an event or a task kept from agents: its hour alone, never their title.
+    for card in &mut view.put_back {
+        if !put_back_after_shown(desk, &card.uid) {
+            card.waits = taskview::put_back_words_as(&cx, &card.uid, false);
+        }
+    }
     match &view.now {
         Some(_) if kept_now => lines.push("The next step is one the person keeps from agents (a project not opened to them, or health): nothing of it is given here. Ask the person if it matters.".into()),
         Some(card) => {
@@ -1004,11 +1010,25 @@ fn tasks_now(s: &Session, desk: &Desk) -> Answer {
         .map(|uid| {
             let until = desk.today.until.get(uid).cloned().unwrap_or_default();
             let from = cx.plan.later_from.get(uid).copied().unwrap_or(0);
-            json!({ "uid": uid, "after": until.after, "from": if from > 0 { instant(from) } else { String::new() }, "said": taskview::put_back_words(&cx, uid) })
+            let shown = put_back_after_shown(desk, uid);
+            let after = if shown { until.after } else { String::new() };
+            json!({ "uid": uid, "after": after, "from": if from > 0 { instant(from) } else { String::new() }, "said": taskview::put_back_words_as(&cx, uid, shown) })
         })
         .collect::<Vec<_>>());
     data["kept_from_agents"] = json!(closed);
     Answer { text: rows(&lines), data }
+}
+
+/// Whether what a task put back waits for (`today::Until::after`) may be named to an agent: a
+/// meal or a nap (`need:…`), nothing, or an event or a task open to agents (review 32 R32-4).
+pub(super) fn put_back_after_shown(desk: &Desk, uid: &str) -> bool {
+    desk.today.until.get(uid).is_none_or(|until| after_shown(&desk.consent, &until.after))
+}
+
+/// Whether `after`, what a task put back waits for, may be named to an agent.
+pub(super) fn after_shown(consent: &sioul_core::consent::Consent, after: &str) -> bool {
+    let after = after.trim();
+    after.is_empty() || after.starts_with("need:") || consent.allows(after)
 }
 
 /// Today laid out, as the Today page shows it: events at their times, the
