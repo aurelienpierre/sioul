@@ -1300,6 +1300,7 @@ mod tests {
     /// moves with its start and minutes; one an older Sioul recorded without an id goes by its key.
     #[test]
     fn a_time_s_record_is_its_form() {
+        sioul_core::config::stand_ins_only();
         let sheet = sheets::sheet("time").unwrap();
         let session = sioul_core::timelog::Session { id: "t1".into(), project: "garden".into(), start: 1_766_000_000, minutes: 45, note: "Call".into(), did: "Quote sent".into(), done: true, ..Default::default() };
         let record = time_record(&session);
