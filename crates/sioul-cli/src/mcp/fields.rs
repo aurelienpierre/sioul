@@ -502,6 +502,14 @@ pub(super) fn task_fields(s: &Session, loaded: &Loaded, consent: &Consent, recor
                     Some(found.uid)
                 });
             }
+            // « @maison », « @Boulangerie » (places §8): read as the window reads it, its address the words.
+            "place" if value.is_string() => {
+                let (place, words) = place_by_handle(s, &loaded.world(), consent, value.as_str().unwrap_or_default(), false)?;
+                patch.insert(key.clone(), place);
+                if !changed.contains_key("location") {
+                    patch.insert("location".into(), Value::String(words));
+                }
+            }
             _ => {
                 patch.insert(key.clone(), value.clone());
             }
@@ -725,6 +733,45 @@ pub(super) fn place_checked(world: &World, consent: &Consent, place: &mut Option
     }
     *place = Some(given.tidy());
     Ok(())
+}
+
+/// A place named by a handle (places §8: `"@maison"`, `"@Boulangerie"`), as
+/// the window's « @ » reads it (`capture::places_named`): the person's
+/// places (an event's by their id), then the cards with an address the agent
+/// may see. One match: its place and its address; none or several refused,
+/// the several listed, never guessed.
+fn place_by_handle(s: &Session, world: &World, consent: &Consent, text: &str, event: bool) -> Result<(Value, String), String> {
+    let word = text.trim().trim_start_matches('@').trim();
+    if word.is_empty() {
+        return Err("“place” as a text is a handle: \"@maison\", \"@travail\", or the start of a card's name after « @ ».".into());
+    }
+    let me = sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path()).me;
+    let mine = if event {
+        let mut places: Vec<(&String, &sioul_core::persons::Place)> = me.places.iter().filter(|(_, p)| !p.is_empty()).collect();
+        places.sort_by_key(|(_, p)| p.order);
+        // An event's own place is one address: by its id, its label kept for the words of « @ ».
+        let labelled = sioul_core::capture::places_of(&me);
+        places.into_iter().map(|(id, p)| {
+            let token = sioul_core::location::mine_by_id(id);
+            let label = labelled.iter().find(|(_, _, a)| *a == p.one_line()).map_or_else(|| p.label.clone(), |(t, l, _)| if sioul_core::location::LABELS.contains(&t.as_str()) { t.clone() } else { l.clone() });
+            (token, label, p.one_line())
+        }).collect()
+    } else {
+        sioul_core::capture::places_of(&me)
+    };
+    let seen: Vec<sioul_core::contacts::Contact> = world.contacts.iter().filter(|c| super::write::known(world, consent, &links::contact_uri(c.uid.trim())).is_ok()).cloned().collect();
+    let book = sioul_core::capture::PlaceBook::of(&mine, &seen);
+    let words = sioul_core::words::Words::of(&s.config);
+    let found = sioul_core::capture::places_named(&words.capture, word, &book);
+    match found.as_slice() {
+        [one] => Ok((serde_json::to_value(&one.place).map_err(|e| e.to_string())?, one.address.clone())),
+        [] => Err(format!("“place” “@{}” names none of the person's places nor a card with an address an agent may see.", one_line(word))),
+        several => Err(format!(
+            "“place” “@{}” names several places: {}; give one as {{\"contact\": …, \"address\": …}} or {{\"mine\": [\"me/<id>\"]}}.",
+            one_line(word),
+            several.iter().map(|c| format!("{} ({})", c.name, serde_json::to_string(&c.place).unwrap_or_default())).collect::<Vec<_>>().join("; ")
+        )),
+    }
 }
 
 /// A day ("2026-10-05"), a day and a time ("2026-10-05T09:00"), or nothing.
@@ -999,6 +1046,15 @@ pub(super) fn event_fields(s: &Session, consent: &Consent, record: Option<&Map<S
             // A reminder that rings, newly asked: the special permission (`agents::Protection::Ring`).
             "remind_rings" | "also_remind" if rings_asked(key, value, record) && !sioul_core::agents::Access::of(&s.config).opens(sioul_core::agents::Protection::Ring) => {
                 return Err(super::reach::closed(sioul_core::agents::Protection::Ring));
+            }
+            // « @maison », « @Boulangerie » (places §8): an event's own place by its id, a card's address.
+            "place" if value.is_string() => {
+                let loaded = Loaded::read(&s.config);
+                let (place, words) = place_by_handle(s, &loaded.world(), consent, value.as_str().unwrap_or_default(), true)?;
+                patch.insert(key.clone(), place);
+                if !changed.contains_key("location") {
+                    patch.insert("location".into(), Value::String(words));
+                }
             }
             _ => {
                 patch.insert(key.clone(), value.clone());

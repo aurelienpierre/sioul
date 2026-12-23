@@ -1103,6 +1103,8 @@ impl Kept {
             local: self.local.value.clone(),
             sites: crate::sites::sites(config),
             read_at: Some(read_at),
+            // The person's places for « @ » (`capture::places_of`), read with the rest off the window's thread.
+            my_places: crate::capture::places_of(&crate::persons::Persons::load(&crate::persons::Persons::default_path()).me),
         }
     }
 

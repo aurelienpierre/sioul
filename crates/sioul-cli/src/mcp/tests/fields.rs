@@ -607,6 +607,19 @@ fn fields_refuse_what_they_cannot_write_and_add_what_they_can() {
     let read_back = record(&call(&mut server, "get_task", json!({ "task": uid })), "task");
     let words = read_back.get("location").and_then(Value::as_str).unwrap_or_default().to_string();
     assert!(words.starts_with("Zz Bakery") && words.contains("3 Example Street"), "the words every other program reads: {read_back:?}");
+    // Places §8: a handle, read as the window reads « @ »: the home of whoever does it; a card by
+    // its name, its address the words; a handle naming nothing refused, nothing written.
+    let at_home = call(&mut server, "update_task", json!({ "task": uid, "fields": { "place": "@maison" } }));
+    assert_eq!(at_home["isError"], false, "{at_home}");
+    assert!(std::fs::read_to_string(&file).unwrap().contains("needs/place/home"));
+    let at_bakery = call(&mut server, "update_task", json!({ "task": uid, "fields": { "place": "@Zz Bakery" } }));
+    assert_eq!(at_bakery["isError"], false, "{at_bakery}");
+    let read_back = record(&call(&mut server, "get_task", json!({ "task": uid })), "task");
+    assert!(read_back.get("place").and_then(|p| p.get("contact")).and_then(Value::as_str).is_some_and(|c| c.ends_with("zz-fields-bakery")), "{read_back:?}");
+    let bytes = std::fs::read(&file).unwrap();
+    let nowhere = call(&mut server, "update_task", json!({ "task": uid, "fields": { "place": "@zz-nowhere" } }));
+    assert!(nowhere["isError"] == true && text(&nowhere).contains("names none"), "{nowhere}");
+    assert_eq!(std::fs::read(&file).unwrap(), bytes, "refused: nothing written");
     let _ = std::fs::remove_file(&card);
     let _ = std::fs::remove_file(&file);
     // A new event with its categories, status and costs; a project closed to agents refused.
