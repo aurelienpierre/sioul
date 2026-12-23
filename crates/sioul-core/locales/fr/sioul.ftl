@@ -15892,3 +15892,48 @@ routine-preset-tomorrow-bag = Préparer le sac du lendemain
 routine-preset-child-bag = Le sac de l’enfant
 routine-preset-child-bag-list = Le sac habituel :
 routine-preset-music = Musique
+
+## The tab « Routines » (chores-routines §5.1, step R5).
+task-mode-routines = Routines
+routine-tab-when-wanted = quand je veux
+routine-tab-every-daily = { $every ->
+        [1] chaque jour
+       *[other] tous les { $every } jours
+    }
+routine-tab-every-weekly = { $every ->
+        [1] chaque semaine
+       *[other] toutes les { $every } semaines
+    }
+routine-tab-every-monthly = { $every ->
+        [1] chaque mois
+       *[other] tous les { $every } mois
+    }
+routine-tab-every-yearly = { $every ->
+        [1] chaque année
+       *[other] tous les { $every } ans
+    }
+routine-tab-since-daily = tous les { $every } jours depuis la dernière fois
+routine-tab-since-weekly = toutes les { $every } semaines depuis la dernière fois
+routine-tab-since-monthly = tous les { $every } mois depuis la dernière fois
+routine-tab-since-yearly = tous les { $every } ans depuis la dernière fois
+routine-tab-since-daily-season = tous les { $every } à { $winter } jours, selon la saison
+routine-tab-since-weekly-season = toutes les { $every } à { $winter } semaines, selon la saison
+routine-tab-since-monthly-season = tous les { $every } à { $winter } mois, selon la saison
+routine-tab-since-yearly-season = tous les { $every } à { $winter } ans, selon la saison
+routine-tab-last = la dernière fois { $day }
+routine-tab-back-tomorrow = revient demain
+routine-tab-back-on = revient { $day }
+routine-tab-about = environ { $length }
+routine-tab-today = Aujourd’hui · { $length }
+routine-tab-today-about = Aujourd’hui · environ { $length }
+routine-tab-lengths = { $short } ou { $long } min
+routine-tab-tight-skips = saute
+routine-tab-tight-adds = s’ajoute
+routine-tab-resting = Au repos
+routine-tab-offered = Proposées · { $count }
+routine-tab-stopped = Arrêtées
+routine-tab-add = Ajouter
+routine-tab-added = ajoutée
+routine-tab-new = Nouvelle routine
+routine-tab-do-today = Faire aujourd’hui
+routine-tab-taken = « { $title } » ajoutée.

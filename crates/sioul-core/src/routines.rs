@@ -220,7 +220,7 @@ pub fn shipped() -> Vec<Shipped> {
 
 /// The ids of the offered routines already taken among `tasks` (`tasks::PRESET`).
 pub fn taken(tasks: &[crate::tasks::Task]) -> std::collections::BTreeSet<String> {
-    tasks.iter().filter(|t| !t.preset.is_empty() && t.parent.is_empty()).map(|t| t.preset.clone()).collect()
+    tasks.iter().filter(|t| !t.preset.is_empty() && t.parent().is_none()).map(|t| t.preset.clone()).collect()
 }
 
 /// A routine offered, as the person's own (chores-routines §4.9): the
@@ -279,6 +279,135 @@ pub fn take(preset: &Shipped, tr: &crate::i18n::Translator, uid: &mut dyn FnMut(
         before = Some((out.len() - 1, *step));
     }
     Ok(out)
+}
+
+// ---------------------------------------------------------------- the tab « Routines »
+
+/// One routine's row in the tab « Routines » (chores-routines §5.1, step R5).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct Row {
+    pub uid: String,
+    pub title: String,
+    /// What its open turn asks, said: « 10 min », « environ 30 min »; "" at rest.
+    pub length: String,
+    /// The minutes of that (0 at rest).
+    pub minutes: u32,
+    /// A word on it: its rhythm today; at rest when it comes back (« revient
+    /// demain », « quand je veux · la dernière fois samedi »).
+    pub word: String,
+    /// It has steps or a checklist: ▶ plays them.
+    pub steps: bool,
+}
+
+/// One routine Sioul offers, as « Proposées » lists it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct Offered {
+    pub id: String,
+    pub title: String,
+    pub group: String,
+    /// What it will do, before it is taken: « 10 ou 20 min · chaque jour · s'ajoute ».
+    pub said: String,
+}
+
+/// The tab « Routines » as it reads now: today's open turns (the plan's
+/// order is the caller's), those at rest, those stopped, and what Sioul
+/// offers that is not taken; the sum of today's. Read from the tasks loaded
+/// and the offered list, no file: what the window's thread may make.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct View {
+    pub today: Vec<Row>,
+    /// « Aujourd'hui · environ 1 h 05 »: the heading, with its sum.
+    pub today_said: String,
+    pub resting: Vec<Row>,
+    pub stopped: Vec<Row>,
+    pub offered: Vec<Offered>,
+}
+
+/// The tab « Routines » made from `tasks` on `today` (`estimate`: the
+/// settings' estimate for one that says none), in `tr`'s words.
+pub fn view(tasks: &[crate::tasks::Task], tr: &crate::i18n::Translator, today: jiff::civil::Date, estimate: u32, zone: &jiff::tz::TimeZone) -> View {
+    use crate::tasks::Status;
+    let say = |id: &str, args: &[(&str, String)]| {
+        let mut a = crate::i18n::args();
+        for (k, v) in args {
+            // A count chooses its variant as a number (« chaque jour », « tous les 2 jours »).
+            match v.parse::<i64>() {
+                Ok(n) if matches!(*k, "every" | "winter" | "count") => a.set(*k, n),
+                _ => a.set(*k, v.clone()),
+            }
+        }
+        tr.text(id, Some(&a))
+    };
+    let length = |minutes: u32| match (minutes / 60, minutes % 60) {
+        (0, m) => say("task-minutes-short", &[("minutes", m.to_string())]),
+        (h, 0) => say("task-hours-short", &[("hours", h.to_string())]),
+        (h, m) => say("task-hours-minutes-short", &[("hours", h.to_string()), ("minutes", format!("{m:02}"))]),
+    };
+    let has_steps = |t: &crate::tasks::Task| tasks.iter().any(|s| s.parent() == Some(t.uid.as_str())) || !crate::checklist::done_items(&t.notes).is_empty() || t.notes.contains("- [ ]");
+    let rhythm = |t: &crate::tasks::Task| match (t.repeat.as_str(), t.every.max(1)) {
+        ("", _) => tr.text("routine-tab-when-wanted", None),
+        (unit, every) => say(&format!("routine-tab-every-{unit}"), &[("every", every.to_string())]),
+    };
+    let last = |t: &crate::tasks::Task| t.turn.and_then(|turn| jiff::Timestamp::from_second(turn.at).ok()).map(|at| say("routine-tab-last", &[("day", tr.day_short(at.to_zoned(zone.clone()).date()))]));
+    let mut out = View::default();
+    let mut total = 0u32;
+    let mut about = false;
+    let mut routines: Vec<&crate::tasks::Task> = tasks.iter().filter(|t| t.comes_back() && t.parent().is_none()).collect();
+    routines.sort_by(|a, b| a.title.to_lowercase().cmp(&b.title.to_lowercase()));
+    for t in routines {
+        if t.status == Status::Cancelled {
+            out.stopped.push(Row { uid: t.uid.clone(), title: t.title.clone(), word: rhythm(t), ..Row::default() });
+            continue;
+        }
+        if !t.status.is_open() {
+            continue;
+        }
+        let day = crate::tasks::turn_day(t);
+        let open_today = !t.resting() && day.is_none_or(|d| d <= today);
+        if open_today {
+            let usual = crate::amount::usual_of(t, estimate, today);
+            let (minutes, said) = match crate::amount::of(t, usual, &|_| 0, today) {
+                Some(amount) => {
+                    let (m, roughly) = crate::amount::rounded(&amount);
+                    about |= roughly;
+                    (amount.minutes, if roughly { say("routine-tab-about", &[("length", length(m))]) } else { length(m) })
+                }
+                None => (usual, length(usual)),
+            };
+            total += minutes;
+            out.today.push(Row { uid: t.uid.clone(), title: t.title.clone(), length: said, minutes, word: rhythm(t), steps: has_steps(t) });
+        } else {
+            let word = if t.resting() {
+                last(t).map_or_else(|| tr.text("routine-tab-when-wanted", None), |l| format!("{} · {l}", tr.text("routine-tab-when-wanted", None)))
+            } else {
+                match day {
+                    Some(d) if d == today.tomorrow().unwrap_or(today) => tr.text("routine-tab-back-tomorrow", None),
+                    Some(d) => say("routine-tab-back-on", &[("day", tr.day_short(d))]),
+                    None => rhythm(t),
+                }
+            };
+            out.resting.push(Row { uid: t.uid.clone(), title: t.title.clone(), word, steps: has_steps(t), ..Row::default() });
+        }
+    }
+    let sum = length(total);
+    out.today_said = if about { say("routine-tab-today-about", &[("length", sum)]) } else { say("routine-tab-today", &[("length", sum)]) };
+    let taken = taken(tasks);
+    for preset in shipped().into_iter().filter(|p| !taken.contains(&p.id)) {
+        let title = tr.text(&format!("routine-preset-{}", preset.id), None);
+        let lengths = if preset.long > 0 { say("routine-tab-lengths", &[("short", preset.minutes.to_string()), ("long", preset.long.to_string())]) } else { length(preset.minutes) };
+        let rhythm = match (preset.rhythm.as_str(), preset.since_done, preset.winter) {
+            ("when-wanted", _, _) => tr.text("routine-tab-when-wanted", None),
+            (unit, true, w) if w > 0 => say(&format!("routine-tab-since-{unit}-season"), &[("every", preset.every.max(1).to_string()), ("winter", w.to_string())]),
+            (unit, true, _) => say(&format!("routine-tab-since-{unit}"), &[("every", preset.every.max(1).to_string())]),
+            (unit, false, _) => say(&format!("routine-tab-every-{unit}"), &[("every", preset.every.max(1).to_string())]),
+        };
+        let mut parts = vec![lengths, rhythm];
+        if matches!(preset.tight.as_str(), "skips" | "adds") {
+            parts.push(tr.text(&format!("routine-tab-tight-{}", preset.tight), None));
+        }
+        out.offered.push(Offered { id: preset.id.clone(), title, group: tr.text(&format!("routine-group-{}", preset.group), None), said: parts.join(" · ") });
+    }
+    out
 }
 
 #[cfg(test)]
@@ -355,7 +484,7 @@ mod tests {
             assert_eq!(taken(std::slice::from_ref(&routine)), std::collections::BTreeSet::from([preset.id.clone()]), "taken, it is said so");
             for (step, (_, text)) in preset.steps.iter().zip(&files[1..]) {
                 let read = task_of_text(text, &zone).unwrap();
-                assert_eq!((read.parent.as_str(), read.estimate), (routine.uid.as_str(), step[0]), "{}", preset.id);
+                assert_eq!((read.parent(), read.estimate), (Some(routine.uid.as_str()), step[0]), "{}", preset.id);
             }
         }
         let read = |id: &str| {
@@ -391,5 +520,31 @@ mod tests {
         let kefir_preset = all.iter().find(|p| p.id == "kefir").unwrap();
         let south = take(kefir_preset, &en, &mut || "k".into(), true, today, &zone, &now).unwrap();
         assert!(south[0].1.contains("SUMMARY:Bottle the kefir") && south[0].1.contains("X-SIOUL-SOUTH=1"), "{}", south[0].1);
+    }
+
+    /// Chores-routines R5: the tab's sections from the tasks loaded: today's open turns with what
+    /// they ask (« environ » once it adds up), the sum in the heading; those at rest saying when
+    /// they come back; those stopped; the offered ones not taken, each saying what it will do.
+    #[test]
+    fn the_tab_says_today_s_turns_those_at_rest_and_what_is_offered() {
+        use crate::tasks::{Rhythm, Status, Task, Tight};
+        let fr = crate::i18n::Translator::new("fr");
+        let today: jiff::civil::Date = "2026-12-23".parse().unwrap();
+        let zone = jiff::tz::TimeZone::UTC;
+        let dishes = Task { uid: "d".into(), title: "Vaisselle".into(), repeat: "daily".into(), every: 1, start: "2026-12-21".into(), estimate: 10, tight: Tight::Adds, preset: "dishes".into(), ..Task::default() };
+        let sheets = Task { uid: "s".into(), title: "Draps".into(), repeat: "weekly".into(), every: 1, start: "2026-12-24".into(), estimate: 30, ..Task::default() };
+        let wash = Task { uid: "w".into(), title: "Lessive".into(), rhythm: Rhythm::WhenWanted, estimate: 25, ..Task::default() };
+        let gone = Task { uid: "g".into(), title: "Piano".into(), repeat: "daily".into(), every: 1, start: "2026-12-01".into(), status: Status::Cancelled, ..Task::default() };
+        let once = Task { uid: "o".into(), title: "Ampoule".into(), ..Task::default() };
+        let v = view(&[dishes, sheets, wash, gone, once], &fr, today, 30, &zone);
+        assert_eq!(v.today.iter().map(|r| (r.title.as_str(), r.length.as_str(), r.minutes)).collect::<Vec<_>>(), [("Vaisselle", "environ 30 min", 30)]);
+        assert_eq!(v.today_said, "Aujourd’hui · environ 30 min");
+        assert_eq!(v.resting.iter().map(|r| (r.title.as_str(), r.word.as_str())).collect::<Vec<_>>(), [("Draps", "revient demain"), ("Lessive", "quand je veux")]);
+        assert_eq!(v.stopped.iter().map(|r| r.title.as_str()).collect::<Vec<_>>(), ["Piano"]);
+        assert_eq!(v.offered.len(), 49, "the dishes taken");
+        let laundry = v.offered.iter().find(|o| o.id == "laundry").unwrap();
+        assert_eq!((laundry.title.as_str(), laundry.group.as_str(), laundry.said.as_str()), ("Lessive", "Linge", "25 min · chaque semaine"));
+        assert_eq!(v.offered.iter().find(|o| o.id == "kefir").unwrap().said, "5 ou 10 min · tous les 2 à 4 jours, selon la saison");
+        assert!(v.offered.iter().all(|o| o.id != "dishes"));
     }
 }

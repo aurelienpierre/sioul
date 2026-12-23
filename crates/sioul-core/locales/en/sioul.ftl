@@ -15423,3 +15423,48 @@ routine-preset-tomorrow-bag = Pack tomorrow's bag
 routine-preset-child-bag = The child's bag
 routine-preset-child-bag-list = The usual bag:
 routine-preset-music = Practise an instrument
+
+## The tab « Routines » (chores-routines §5.1, step R5).
+task-mode-routines = Routines
+routine-tab-when-wanted = when I want
+routine-tab-every-daily = { $every ->
+        [1] every day
+       *[other] every { $every } days
+    }
+routine-tab-every-weekly = { $every ->
+        [1] every week
+       *[other] every { $every } weeks
+    }
+routine-tab-every-monthly = { $every ->
+        [1] every month
+       *[other] every { $every } months
+    }
+routine-tab-every-yearly = { $every ->
+        [1] every year
+       *[other] every { $every } years
+    }
+routine-tab-since-daily = every { $every } days since the last time
+routine-tab-since-weekly = every { $every } weeks since the last time
+routine-tab-since-monthly = every { $every } months since the last time
+routine-tab-since-yearly = every { $every } years since the last time
+routine-tab-since-daily-season = every { $every } to { $winter } days, by the season
+routine-tab-since-weekly-season = every { $every } to { $winter } weeks, by the season
+routine-tab-since-monthly-season = every { $every } to { $winter } months, by the season
+routine-tab-since-yearly-season = every { $every } to { $winter } years, by the season
+routine-tab-last = last time { $day }
+routine-tab-back-tomorrow = back tomorrow
+routine-tab-back-on = back on { $day }
+routine-tab-about = about { $length }
+routine-tab-today = Today · { $length }
+routine-tab-today-about = Today · about { $length }
+routine-tab-lengths = { $short } or { $long } min
+routine-tab-tight-skips = skipped
+routine-tab-tight-adds = adds up
+routine-tab-resting = At rest
+routine-tab-offered = Suggested · { $count }
+routine-tab-stopped = Stopped
+routine-tab-add = Add
+routine-tab-added = added
+routine-tab-new = New routine
+routine-tab-do-today = Do today
+routine-tab-taken = “{ $title }” added.
