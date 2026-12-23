@@ -1208,7 +1208,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             crate::taskwrites::reopen(&qt, &shared, &uid);
         }
         // A list that became shared: its tasks' mail and card ties kept on this device, once (review 27 R27-4).
-        keep_off_newly_shared(&qt, &shared, &desk.loaded.tasks, &now);
+        keep_off_newly_shared(&qt, &shared, &desk.loaded, &now);
         let blocks_in = upkeeping.elapsed();
         let viewing = std::time::Instant::now();
         // The one agenda filter of every view (several agendas): a list it leaves out now is in no view here.
@@ -1714,7 +1714,8 @@ fn create(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, list: &str) -> R
 /// moved into this device's own `links.toml` (`pairs::kept_off_lists`), one
 /// change said with Undo; then each noted as swept, so that an Undo stays.
 /// On the Tasks job's thread.
-fn keep_off_newly_shared(qt: &QtThread, shared: &Arc<Shared>, tasks: &[Task], now: &Zoned) {
+fn keep_off_newly_shared(qt: &QtThread, shared: &Arc<Shared>, loaded: &sioul_core::links::Loaded, now: &Zoned) {
+    let tasks = &loaded.tasks;
     let noted = sioul_core::pairs::swept_path();
     let swept = sioul_core::pairs::swept_lists(&noted);
     let lists: Vec<(String, usize)> = tasks::lists().into_iter().filter(|c| !c.read_only).map(|c| (format!("{}/{}", c.account, c.id), c)).filter(|(id, _)| !swept.contains(id)).map(|(id, c)| (id, c.audience())).filter(|(_, audience)| *audience > 1).collect();
@@ -1722,7 +1723,14 @@ fn keep_off_newly_shared(qt: &QtThread, shared: &Arc<Shared>, tasks: &[Task], no
         return;
     }
     let ids: Vec<String> = lists.iter().map(|(id, _)| id.clone()).collect();
-    match sioul_core::pairs::kept_off_lists(tasks, &lists, now).and_then(|change| change.write()) {
+    // Only the person's own (review 28 R28-4): tasks their own Sioul wrote, ties that resolve on their devices.
+    let own = sioul_core::agenda::own_addresses();
+    let mine = |uri: &str| match sioul_core::links::kind_of(uri) {
+        sioul_core::links::Kind::Mail => loaded.mail.get(uri).is_some(),
+        sioul_core::links::Kind::Contact => sioul_core::contacts::card_named(&loaded.contacts, uri).is_some(),
+        _ => false,
+    };
+    match sioul_core::pairs::kept_off_lists(tasks, &lists, now, &own, &mine).and_then(|change| change.write()) {
         Ok(files) => {
             if let Err(e) = sioul_core::pairs::note_swept(&noted, &ids) {
                 eprintln!("sioul: the shared lists swept: {e}");
