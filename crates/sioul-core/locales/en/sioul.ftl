@@ -15476,5 +15476,7 @@ routine-tab-stopped = Stopped
 routine-tab-add = Add
 routine-tab-added = added
 routine-tab-new = New routine
+routine-mark = Routine
+routine-resume = Resume
 routine-tab-do-today = Do today
 routine-tab-taken = “{ $title }” added.

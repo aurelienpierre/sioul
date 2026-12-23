@@ -1441,6 +1441,9 @@ Panel {
                 sioul: panel.sioul
                 theme: panel.theme
                 typeKind: "task"
+                // A routine's mark: two arrows in a circle, « Routine » (chores-routines §5.3, R6).
+                typeWord: panel.comesBack && !panel.making ? panel.sioul.text("routine-mark") : ""
+                iconName: panel.comesBack && !panel.making ? "view-refresh" : ""
                 compact: panel.theme.compact
                 backShown: panel.making || panel.backTitle !== ""
                 backText: panel.making ? panel.sioul.text("task-new-back") : panel.backTitle !== "" ? panel.backTitle : panel.sioul.text("task-back")
@@ -1543,7 +1546,8 @@ Panel {
                     Button {
                         objectName: "taskOpenAgain"
                         visible: panel.done
-                        text: panel.sioul.text("task-open-again")
+                        // A routine stopped: « Reprendre » (chores-routines §4.4, R6).
+                        text: panel.sioul.text(panel.comesBack ? "routine-resume" : "task-open-again")
                         enabled: panel.canEdit && !panel.busy
                         onClicked: panel.sioul.setTaskStatus(panel.uid, "needs-action")
                     }

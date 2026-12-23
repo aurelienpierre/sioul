@@ -4009,6 +4009,7 @@ Item {
             panel = host.taskPanel
             menu = panel.menu("putOff")
             compare(root.find(menu.contentItem, "taskGiveUp").word, "task-stop-routine")
+            compare(root.find(panel, "cardTypeIcon").iconName, "view-refresh", "a routine's mark")
             compare(means("taskGiveUp"), "task-stop-routine-said")
             compare(panel.spentShown, "8 min today")
             compare(root.find(menu.contentItem, "taskNotToday").word, "task-enough-today", "eight minutes spent on its turn")
