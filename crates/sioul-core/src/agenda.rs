@@ -4107,8 +4107,21 @@ pub fn event_ref(text: &str, key: &str, zone: &TimeZone) -> Option<EventRef> {
 }
 
 /// The ties of every event, in every calendar.
+///
+/// Never the calendars of busy blocks Sioul keeps for your availabilities
+/// (`availability::mirror_places`): their events are your own events again,
+/// so every list, search and picker built on these (the links' world, the
+/// Agenda's « Liste », « Lier à… », the agents' `find`, the rules) would show
+/// each of your events twice, the second as « Occupé » (the owner's bug of
+/// 23 December 2026). They are never offered in a filter either
+/// (`agendas::in_filter`).
 pub fn event_refs() -> Vec<EventRef> {
-    event_refs_of(&vdir::collections(Kind::Calendars))
+    event_refs_of(&without_mirrors(vdir::collections(Kind::Calendars), &crate::availability::mirror_places()))
+}
+
+/// `calendars` but the mirrors among them (`mirrors`: (account, folder id)).
+pub fn without_mirrors(calendars: Vec<Collection>, mirrors: &[(String, String)]) -> Vec<Collection> {
+    calendars.into_iter().filter(|c| !mirrors.iter().any(|(account, id)| c.account == *account && c.id == *id)).collect()
 }
 
 /// The ties of every event of `calendars` alone.
@@ -5159,6 +5172,34 @@ fn with_categories(text: &str, added: &[String]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The owner's bug of 23 December 2026: the busy blocks Sioul writes into
+    /// an availability's mirror showed in the Agenda's « Liste » beside each of
+    /// the person's own events, as « Occupé ». The events every list and search read
+    /// (`event_refs`) come from every calendar but the mirrors, as the Day and
+    /// the Week's do (`occurrences_in`).
+    #[test]
+    fn a_mirror_s_busy_blocks_are_in_no_list_of_events() {
+        let dir = std::env::temp_dir().join(format!("sioul-agenda-mirrors-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let calendar = |account: &str, id: &str, summary: &str| {
+            let folder = dir.join(account).join(id);
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::write(folder.join(format!("{id}.ics")), format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:{id}-1\r\nDTSTART:20261223T070000Z\r\nDTEND:20261223T080000Z\r\nSUMMARY:{summary}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")).unwrap();
+            Collection { kind: Kind::Calendars, account: account.into(), id: id.into(), dir: folder, name: id.into(), color: None, read_only: false, components: vec!["VEVENT".into()] }
+        };
+        let own = calendar("cloud", "personal", "Dentist");
+        let mirror = calendar("cloud", "busy-mirror", "Busy");
+        let same_id_elsewhere = calendar("other", "busy-mirror", "Club");
+        let mirrors = vec![("cloud".to_string(), "busy-mirror".to_string())];
+        let kept = without_mirrors(vec![own, mirror, same_id_elsewhere], &mirrors);
+        assert_eq!(kept.iter().map(|c| format!("{}/{}", c.account, c.id)).collect::<Vec<_>>(), ["cloud/personal", "other/busy-mirror"], "a mirror by its account and folder, never by its name alone");
+        let refs = event_refs_of(&kept);
+        let mut titles: Vec<&str> = refs.iter().map(|e| e.summary.as_str()).collect();
+        titles.sort_unstable();
+        assert_eq!(titles, ["Club", "Dentist"], "no « Occupé » block among the events: {refs:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// The event card (5 November 2026): its own status read and set, its
     /// changed times untouched; its place's point read, written when the form
