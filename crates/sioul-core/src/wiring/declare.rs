@@ -3162,7 +3162,10 @@ mod tests {
                 ("event", "make"),
                 ("event", "move"),
                 ("event", "give-category"),
+                // « Trouver un moment » for a rule, and a journey added to an appointment (the batch's own).
+                ("event", "propose-times"),
                 ("event", "end"),
+                ("event", "add-journey"),
                 ("note", "tag"),
                 ("contact", "add-to-group"),
                 ("contact", "look-up-hours"),
