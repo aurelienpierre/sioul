@@ -151,6 +151,8 @@ const SETTINGS: &[Setting] = &[
     row("site", How::Element, "[[site]]\nid = \"s1\"\nname = \"Bank\"\nurl = \"https://bank.example.org\"\n"),
     row("site_order", How::Whole, "site_order = [\"s1\"]\n"),
     row("window", How::Whole, "[[window]]\nday = \"mon\"\nstart = \"09:00\"\nend = \"10:00\"\n"),
+    // The hours of « Ménage » (M2, settings' format 6): a list that travels whole, as the windows (review 23 R23-1).
+    row("household_window", How::Whole, "[[household_window]]\nday = \"sat\"\nstart = \"10:00\"\nend = \"12:00\"\n"),
     row("office_hours", How::Whole, "[[office_hours]]\nday = \"tue\"\nstart = \"14:00\"\nend = \"16:00\"\n"),
     row("time_off", How::Element, "[[time_off]]\nfrom = \"2026-12-24\"\nuntil = \"2026-12-26\"\n"),
     row("vacations", How::Entry, "[vacations]\nwhose = \"mine\"\n"),
