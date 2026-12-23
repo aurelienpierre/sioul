@@ -1233,25 +1233,11 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     let parked: Vec<bool> = appointment.iter().map(|a| matches!(a, Some(None))).collect();
     // Its appointment gone, a preparation waits for a date: nothing holds it.
     let edge: Vec<Option<Firm>> = edge.into_iter().zip(&parked).map(|(firm, &parked)| firm.filter(|_| !parked)).collect();
-    let mut preds: Vec<Vec<(usize, Gap)>> = (0..n).map(|i| graph.predecessors(i)).collect();
-    // The pantry step (places §6): a step at a card's address (a shop) waits for the steps before
-    // it in its sequence that are done at one of your places (« Vérifier ce qu'il reste » at
-    // home): it is never offered before them, and the day lays them first.
-    for children in &graph.children {
-        let mut steps = children.clone();
-        steps.sort_by(|&a, &b| crate::tasks::in_sequence(tasks[a], tasks[b]));
-        for (k, &errand) in steps.iter().enumerate() {
-            if tasks[errand].place.contact.trim().is_empty() {
-                continue;
-            }
-            for &check in &steps[..k] {
-                if !tasks[check].place.mine.is_empty() && tasks[check].place.contact.trim().is_empty() && !preds[errand].iter().any(|&(p, _)| p == check) {
-                    preds[errand].push((check, Gap::default()));
-                }
-            }
-        }
-    }
-    let preds = preds;
+    let preds: Vec<Vec<(usize, Gap)>> = (0..n).map(|i| graph.predecessors(i)).collect();
+    // The pantry step (places §6) is no tie of the plan's own (review 20, R20-6: written nowhere,
+    // it could not be untied and a cancelled check held the shop for good): the shop's step waits
+    // for the check only through a wait written in the task (`RELATED-TO`), by its template, the
+    // shopping task the supplies make (D2), or the person.
     // A routine at rest (« Quand je veux ») that an open task waits for (review 18 R18-4, the
     // reviewer's recommendation adopted): offered as that task's prerequisite, as if called,
     // and written nowhere; a firm waiter's day then holds it too (below). Done, it rests again.
@@ -3501,7 +3487,7 @@ mod tests {
         assert_eq!((made.items["paper"].start, made.items["paper"].lent_hours), (Some(day("2026-10-05")), false));
     }
 
-    /// Places §6, §10 row 3: the pantry step. « Vérifier ce qu'il reste » at home comes before «
+    /// Places §6, §10 row 3, review 20 R20-6: the pantry step, by a wait written in the task. « Vérifier ce qu'il reste » at home comes before «
     /// Acheter ce qui manque » at the shop: the shop's step waits for it, never offered first;
     /// once it is done, the shop's step is free. A step at home after the shop's waits for nothing.
     #[test]
@@ -3510,12 +3496,17 @@ mod tests {
         let check = parent(Task { place: crate::location::Place { mine: vec!["home".into()], ..Default::default() }, ..task("check", 10) }, 100);
         let buy = parent(errand("buy", 30, "bakery"), 200);
         let put_away = parent(Task { place: crate::location::Place { mine: vec!["home".into()], ..Default::default() }, ..task("put-away", 10) }, 300);
-        let tasks = vec![task("shopping", 0), buy.clone(), check.clone(), put_away];
+        // Review 20, R20-6: no wait of the plan's own between a step at home and one at a card.
+        let tasks = vec![task("shopping", 0), buy.clone(), check.clone(), put_away.clone()];
+        let made = plan(&tasks, today(), &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
+        assert!(made.items["buy"].waits_for.is_empty(), "{:?}", made.items["buy"]);
+        // The wait written in the task (its template, the supplies' shopping task, the person): followed.
+        let tasks = vec![task("shopping", 0), waits(buy.clone(), "check"), check.clone(), put_away];
         let made = plan(&tasks, today(), &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
         assert_eq!(made.items["buy"].waits_for, vec!["check".to_string()]);
         assert!(!made.ready.contains(&"buy".to_string()), "{:?}", made.ready);
         assert!(made.items["put-away"].waits_for.is_empty());
-        let done = vec![task("shopping", 0), buy, Task { status: Status::Completed, ..check }];
+        let done = vec![task("shopping", 0), waits(buy, "check"), Task { status: Status::Completed, ..check }];
         let made = plan(&done, today(), &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
         assert!(made.items["buy"].waits_for.is_empty());
     }
