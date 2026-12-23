@@ -620,7 +620,13 @@ impl Here {
             Cells::Line(line) => line,
             Cells::Said { .. } => Line::default(),
         };
-        Here { line, mine, somewhere, unheld: Area::ALL.but(held) }
+        // « Ménage » without hours of its own is no area of its own yet (M1): what is for it
+        // reads as a thing with no domain (`TaskAreas::of`), so no device's cell is bypassed for
+        // it. Counted as unheld, it came through every cell, one set to nothing included
+        // (CI 51373292242: an unsaid office call rang on a phone whose work cell says nothing).
+        let unheld = Area::ALL.but(held);
+        let unheld = if week.household_hours { unheld } else { Area { household: false, ..unheld } };
+        Here { line, mine, somewhere, unheld }
     }
 
     /// This device alone: no other counts.
