@@ -979,6 +979,11 @@ pub struct Task {
     /// on the child's page with its holder's name, never in your plan nor your Next.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub elsewhere: bool,
+    /// A step that says no domain of its own: its bigger task's (`mark_all`;
+    /// review 24 R24-9), read by `areas::TaskAreas::of` in its place, never
+    /// written. "" for any other.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub parent_area: String,
     /// Assigned to others alone (`mark_given`): it names people and none of
     /// them is you, or it is a step naming nobody of such a task. Never in
     /// your plan (`plan::plan`), out of your task views unless you ask
@@ -3579,6 +3584,7 @@ pub fn mark_all(tasks: &mut [Task]) {
     for task in tasks.iter_mut() {
         task.elsewhere = false;
     }
+    mark_parent_areas(tasks);
     // A child's task is in your plan when you take it (several agendas, part 3).
     let config = crate::agendas::read_config();
     let children: std::collections::BTreeSet<String> = config.agenda.calendars.iter().filter(|(_, said)| said.whose_word() == Some(crate::agendas::Whose::Child)).map(|(place, _)| place.clone()).collect();
@@ -3590,6 +3596,17 @@ pub fn mark_all(tasks: &mut [Task]) {
     // Nor one assigned to nobody in a list someone else shares with you.
     let shared: std::collections::BTreeSet<String> = lists().iter().filter(|l| shared_with_you(l)).map(|l| format!("{}/{}", l.account, l.id)).collect();
     mark_yours(tasks, &shared, &children);
+}
+
+/// Each step that says no domain reads its bigger task's (review 24 R24-9):
+/// a step made from a checklist item, by the command line or by an older
+/// Sioul is laid in its routine's hours, and follows a later change of it.
+/// Made anew at each reading, never written in the step's file.
+pub fn mark_parent_areas(tasks: &mut [Task]) {
+    let areas: std::collections::BTreeMap<String, String> = tasks.iter().filter(|t| !t.area.is_empty()).map(|t| (t.uid.clone(), t.area.clone())).collect();
+    for task in tasks.iter_mut() {
+        task.parent_area = if task.area.is_empty() { task.parent().and_then(|p| areas.get(p)).cloned().unwrap_or_default() } else { String::new() };
+    }
 }
 
 /// Whether a list is someone else's, shared with you: its server says its

@@ -753,7 +753,8 @@ impl TaskAreas {
     /// 2026), and a task in no project that says nothing (B67, 4 December
     /// 2026; your own admin before).
     pub fn of(&self, task: &crate::tasks::Task) -> Area {
-        let area = Area::parse(&task.area).unwrap_or_else(|| self.by_tags(task));
+        // A step that says none: its bigger task's (`tasks::mark_parent_areas`, review 24 R24-9).
+        let area = Area::parse(&task.area).or_else(|| Area::parse(&task.parent_area)).unwrap_or_else(|| self.by_tags(task));
         // Until « Ménage » has hours of its own (M2): any hours, every view, as a thing that says none (M1).
         if area.household && !self.household_hours { Area::ALL } else { area }
     }
@@ -822,7 +823,7 @@ impl TaskAreas {
     /// a personal project leans to leisure); else every area it is in.
     pub fn leaning(&self, task: &crate::tasks::Task) -> Area {
         let whole = self.of(task);
-        if Area::parse(&task.area).is_some() {
+        if Area::parse(&task.area).is_some() || Area::parse(&task.parent_area).is_some() {
             return whole;
         }
         let said = self.by_categories(task).both(whole);
@@ -1605,5 +1606,23 @@ mod tests {
         assert_eq!(areas.of(&said), Area::WORK, "what was said is never replaced");
         let shopping = crate::tasks::Task { categories: vec!["courses".into()], ..crate::tasks::Task::default() };
         assert!(!areas.by_tags(&shopping).household, "« courses » is not among its words");
+    }
+
+    /// Review 24 R24-9: a step that says no domain (made from a checklist item,
+    /// by the command line, by an older Sioul) reads its bigger task's, and
+    /// follows a change of it; one that says its own keeps it.
+    #[test]
+    fn a_step_says_its_bigger_task_s_domain_when_it_says_none() {
+        use crate::tasks::{Relation, Task, mark_parent_areas};
+        let areas = TaskAreas { household_hours: true, ..TaskAreas::usual_in(&crate::words::Words::builtin().tasks) };
+        let under = |uid: &str, area: &str| Task { uid: uid.into(), area: area.into(), relations: vec![Relation { kind: "PARENT".into(), uid: "wash".into(), ..Relation::default() }], ..Task::default() };
+        let mut tasks = vec![Task { uid: "wash".into(), area: "household".into(), ..Task::default() }, under("hang", ""), under("call", "admin")];
+        mark_parent_areas(&mut tasks);
+        assert_eq!(areas.of(&tasks[1]), Area::HOUSEHOLD, "laid in « Ménage »'s hours");
+        assert_eq!(areas.of(&tasks[2]), Area::ADMIN, "its own kept");
+        assert!(tasks[1].area.is_empty(), "never written: read anew each time");
+        tasks[0].area = "leisure".into();
+        mark_parent_areas(&mut tasks);
+        assert_eq!(areas.of(&tasks[1]), Area::LEISURE, "follows a change of its bigger task");
     }
 }
