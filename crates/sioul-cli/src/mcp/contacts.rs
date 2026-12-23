@@ -281,6 +281,37 @@ fn labelled(value: &Labeled) -> String {
     value.value.replace('\n', ", ")
 }
 
+/// `add_contact` with `from_place`: the place's card (`hourslookup::place_card`:
+/// an organisation's, its point, its hours from OpenStreetMap with their
+/// reference), in the book `fields.book` names, else the one new contacts go
+/// into; the card already holding it (« Déjà dans vos contacts », `known`, one
+/// the agent may see) given back and nothing written. Only `book` may be
+/// given beside it: the rest is changed after, with update_contact.
+fn add_place(s: &Session, args: &Args, loaded: &Loaded, consent: &Consent, place: &sioul_core::hourslookup::PlaceFound) -> Result<Answer, String> {
+    let given = super::fields::given(args)?.unwrap_or_default();
+    if let Some(other) = given.keys().find(|k| k.as_str() != "book") {
+        return Err(format!("With “from_place”, “fields” takes “book” alone, not “{other}”: change the card after, with update_contact."));
+    }
+    if !place.known.is_empty() && find(loaded, consent, &place.known).is_ok() {
+        let uid = place.known.clone();
+        return Ok(Answer { text: format!("Already in the contacts: {}; nothing written.", links::contact_uri(&uid)), data: json!({ "uri": links::contact_uri(&uid), "uid": uid, "changed": false, "sent": false }) });
+    }
+    let writable: Vec<String> = contacts::writable_books().iter().map(|b| format!("{}/{}", b.account, b.id)).collect();
+    let place_of_book = match given.get("book").and_then(Value::as_str).map(str::trim).filter(|b| !b.is_empty()) {
+        Some(book) => book.to_string(),
+        None => contacts::book_for_new(&writable, &[], "", s.config.contacts.book.as_deref().unwrap_or_default()).ok_or_else(|| s.tr.text("dav-no-book", None))?,
+    };
+    let book = book_named(s, &place_of_book)?;
+    let uid = sioul_core::vdir::new_name();
+    let text = sioul_core::hourslookup::place_card(place, &uid, sioul_core::zone::now().date());
+    let path = book.dir.join(format!("{uid}.vcf"));
+    let change = sioul_core::composed::Change { made: vec![(path, text)], ..sioul_core::composed::Change::default() };
+    let files = change.write()?;
+    let line = s.say("agent-contact-made", &[("name", one_line(&place.found.name))]);
+    super::items::say_in_window(line.clone(), files);
+    Ok(Answer { text: format!("{line} Its hours come from OpenStreetMap (© OpenStreetMap contributors). Sioul's window says so, with Undo; the next sync sends it."), data: json!({ "uri": links::contact_uri(&uid), "uid": uid, "book": place_of_book, "changed": true, "sent": false }) })
+}
+
 /// `find_places` (places §8): places found on the map at the agent's
 /// request, one question to the map's search service, only “what” and
 /// “where” sent (the person's home town when “where” is unsaid, never its
@@ -533,7 +564,12 @@ pub fn add_contact(s: &Session, args: &Args) -> Result<Answer, String> {
     if !consent.outside {
         return Err(access::OUTSIDE_CLOSED.into());
     }
-    let given = super::fields::given(args)?.ok_or("“fields” is needed: the new card's fields, as get_contact gives a card's in its own “fields” (name, emails, phones…).")?;
+    // A place of `find_places` (places §8): its card made as the window makes it, read again, never trusted.
+    let from_place = args.raw("from_place").map(sioul_core::hourslookup::place_given).transpose().map_err(|e| format!("“from_place” is one place of find_places' answer: {e}"))?;
+    if let Some(place) = &from_place {
+        return add_place(s, args, &loaded, &consent, place);
+    }
+    let given = super::fields::given(args)?.ok_or("“fields” is needed: the new card's fields, as get_contact gives a card's in its own “fields” (name, emails, phones…), or “from_place”.")?;
     let asked = asked(s, &Map::new(), &ContactEdit::default(), &given, true)?;
     let edit = asked.edit.clone().unwrap_or_default();
     if edit.name_or_parts().is_empty() && edit.emails.is_empty() {

@@ -1005,6 +1005,22 @@ fn contact_fields_refuse_what_they_cannot_write_and_add_what_they_can() {
     // Undo of the new card takes it away; a new card refused while things in no project are closed.
     assert!(made_said.put_back(), "Undo of the new card");
     assert!(!path.exists(), "the new card gone");
+    // A place of find_places made a card (places §8): its point, its hours from the map with their
+    // reference, an organisation's; read again, never trusted; a place known gives its card back.
+    let place = json!({ "name": "Zz Fields Bakery", "address": "3 Rue Haute\n99999 Exempleville", "hours": "Tu-Sa 07:00-19:30", "source": "typed", "reference": "W125551910", "site": "javascript:x", "lat": 45.1, "lon": 4.2, "known": "" });
+    let refused = call(&mut server, "add_contact", json!({ "from_place": place, "fields": { "name": "Other" } }));
+    assert!(refused["isError"] == true && text(&refused).contains("takes “book” alone"), "{refused}");
+    let bakery = call(&mut server, "add_contact", json!({ "from_place": place }));
+    assert_eq!(bakery["isError"], false, "{bakery}");
+    let bakery_uri = bakery["structuredContent"]["uri"].as_str().unwrap().to_string();
+    let card = record(&call(&mut server, "get_contact", json!({ "contact": bakery_uri })), "contact");
+    assert_eq!((card["kind"].as_str(), card["geo"].as_str(), card["urls"].clone()), (Some("org"), Some("45.100000;4.200000"), json!([])), "{card:?}");
+    assert_eq!((card["hours"]["open"]["source"].as_str(), card["hours"]["open"]["reference"].as_str()), (Some("openstreetmap.org"), Some("W125551910")), "{card:?}");
+    let known = call(&mut server, "add_contact", json!({ "from_place": { "name": "Zz Fields Bakery", "known": bakery["structuredContent"]["uid"] } }));
+    assert_eq!((known["isError"].as_bool(), known["structuredContent"]["changed"].as_bool(), known["structuredContent"]["uri"].as_str()), (Some(false), Some(false), Some(bakery_uri.as_str())), "{known}");
+    let bakery_said = said_about("Zz Fields Bakery");
+    assert!(bakery_said.put_back(), "Undo of the place's card");
+    assert!(!bakery_said.files[0].path.exists(), "the place's card gone");
     let closed = home.root.join("config/sioul/zz-fields-outside-closed.toml");
     write_config_with(&closed, &std::fs::read_to_string(&home.config).unwrap(), "mcp.outside_projects", "false");
     let mut closed_server = super::super::protocol::Server::new(&closed, "en");

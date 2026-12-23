@@ -2728,11 +2728,11 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "add_contact",
         title: "Add a contact",
-        description: "Adds a contact card, as Sioul's form writes a new one (vCard 3.0, its own UID), into the address book `fields.book` names (account/id), else the one new contacts go into. Every field in `fields`, as get_contact gives a card's: a name or an e-mail address at least. Nothing else changes. Said in Sioul's window with Undo; the next sync sends it to its server. Only when the person asked for it, and while things in no project are open to agents.",
+        description: "Adds a contact card, as Sioul's form writes a new one (vCard 3.0, its own UID), into the address book `fields.book` names (account/id), else the one new contacts go into. Every field in `fields`, as get_contact gives a card's: a name or an e-mail address at least. Nothing else changes. Said in Sioul's window with Undo; the next sync sends it to its server. Or `from_place`, one place of find_places' answer, given back as it came: its card is made as Sioul's window makes it (an organisation's card with its point, address, number, site and hours from OpenStreetMap with their reference), `fields.book` alone beside it; a place already in the contacts (its `known`) gives that card back and writes nothing. Only when the person asked for it, and while things in no project are open to agents.",
         writes: true,
         idempotent: false,
         open_world: false,
-        schema: || object(json!({ "fields": super::fields::schema("contact") }), &["fields"]),
+        schema: || object(json!({ "fields": super::fields::schema("contact"), "from_place": { "type": "object", "description": "One place of find_places' answer (its “places” list), given back whole." } }), &[]),
         run: super::contacts::add_contact,
     },
     Tool {
