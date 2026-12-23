@@ -917,7 +917,8 @@ pub fn put_off(s: &Session, args: &Args) -> Result<Answer, String> {
     let until = args.text("until")?.unwrap_or_else(|| "later".to_string());
     // An hour of today (« 16:00 », tasks-availability T7): later today, from that hour.
     let now = sioul_core::zone::now();
-    let hour = sioul_core::days::hour_first(&until).filter(|_| until.split_whitespace().count() == 1).map(|(h, m)| now.date().at(h, m, 0, 0).to_zoned(now.time_zone().clone()).map_or(0, |z| z.timestamp().as_second()));
+    // « 16:00 », « 9 h 30 » (review 33 R33-6): the hour and nothing beyond it.
+    let hour = sioul_core::days::hour_first_words(&until).filter(|(_, used)| *used == until.split_whitespace().count()).map(|((h, m), _)| now.date().at(h, m, 0, 0).to_zoned(now.time_zone().clone()).map_or(0, |z| z.timestamp().as_second()));
     if hour.is_none() && !matches!(until.as_str(), "later" | "tomorrow" | "now") {
         return Err("“until” is “later” (later today), an hour of today (“16:00”), “tomorrow”, or “now” (offered again now).".into());
     }

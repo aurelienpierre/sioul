@@ -632,6 +632,12 @@ pub fn written_days_among(names: &[String]) -> Vec<jiff::civil::Date> {
 /// R32-9). The page puts such a line among its timed rows (tasks-availability
 /// T3, the decision of 23 December 2026); the line is never rewritten.
 pub fn hour_first(words: &str) -> Option<(i8, i8)> {
+    hour_first_words(words).map(|(hour, _)| hour)
+}
+
+/// `hour_first`, with how many words the hour took (1 to 3): what reads an hour alone
+/// (put_off's `until`) refuses words beyond it.
+pub fn hour_first_words(words: &str) -> Option<((i8, i8), usize)> {
     let parts: Vec<&str> = words.split_whitespace().collect();
     let first = *parts.first()?;
     let digits = |w: &str, most: usize| !w.is_empty() && w.len() <= most && w.chars().all(|c| c.is_ascii_digit());
@@ -639,7 +645,8 @@ pub fn hour_first(words: &str) -> Option<(i8, i8)> {
     let spaced = || -> Option<((i8, i8), usize)> {
         let hour: i8 = Some(first).filter(|w| digits(w, 2))?.parse().ok().filter(|h| *h < 24)?;
         parts.get(1).filter(|w| w.eq_ignore_ascii_case("h"))?;
-        match parts.get(2).filter(|w| digits(w, 2) && w.len() == 2).and_then(|w| w.parse::<i8>().ok()).filter(|m| *m < 60) {
+        // « 9 h 5 » is 9:05 (review 33 R33-6), as « 9h5 » is.
+        match parts.get(2).filter(|w| digits(w, 2)).and_then(|w| w.parse::<i8>().ok()).filter(|m| *m < 60) {
             Some(minute) => Some(((hour, minute), 3)),
             None => Some(((hour, 0), 2)),
         }
@@ -650,7 +657,7 @@ pub fn hour_first(words: &str) -> Option<(i8, i8)> {
     };
     let next = parts.get(used).map(|w| w.to_lowercase()).unwrap_or_default();
     let length = ["de", "of", "pour", "min"].contains(&next.as_str()) || next.starts_with("d'") || next.starts_with("d’");
-    (!length).then_some(hour)
+    (!length).then_some((hour, used))
 }
 
 /// An hour said in a line (« 14:00 », « 14h », « 14h30 », « 9h05 »): the

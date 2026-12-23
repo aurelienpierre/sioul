@@ -525,6 +525,9 @@ mod tests {
             assert_eq!(read(length), None, "{length}");
         }
         assert_eq!((read("15:00 appeler la banque"), read("rappeler à 16h"), read("14:00-15:00 réunion")), (Some((15, 0)), None, None));
+        // Review 33 R33-6: « 9 h 5 » is 9:05; what reads an hour alone knows how many words it took.
+        assert_eq!(read("9 h 5 dentiste"), Some((9, 5)));
+        assert_eq!((days::hour_first_words("9 h 30"), days::hour_first_words("16:00"), days::hour_first_words("9 h 30 dentiste")), (Some(((9, 30), 3)), Some(((16, 0), 1)), Some(((9, 30), 3))));
     }
 
     /// A day's lines as the page shows them: a tied line says its task's
