@@ -1369,5 +1369,26 @@ fn a_place_on_a_kept_card_is_neither_read_nor_overwritten() {
     let back = call(&mut server, "update_task", json!({ "task": uid, "fields": { "place": null, "location": "" }, "title": "Zz kept place, the meeting again" }));
     assert_eq!(back["isError"], false, "{back}");
     assert!(std::fs::read_to_string(&path).unwrap().contains("Zeugma"), "its words kept");
+    // Review 36 R36-2: an event at that card, soon: the agenda and today's list say its title, never the card's words.
+    let soon = sioul_core::zone::now().checked_add(jiff::Span::new().minutes(30)).unwrap();
+    let later = soon.checked_add(jiff::Span::new().minutes(30)).unwrap();
+    let visit = EventEdit {
+        title: "Zz kept place visit".into(),
+        location: "Zeugma Ltd, 1 Zz street".into(),
+        start: soon.strftime("%Y-%m-%dT%H:%M").to_string(),
+        end: later.strftime("%Y-%m-%dT%H:%M").to_string(),
+        place: Some(sioul_core::location::Place { contact: "sioul:contact/zeugma-ltd".into(), address: String::new(), mine: Vec::new() }),
+        ..EventEdit::default()
+    };
+    let calendar = vdir::collections(Kind::Calendars).into_iter().find(|c| c.name == "Agenda").unwrap();
+    let event_path = calendar.dir.join("zz-kept-place-visit.ics");
+    vdir::write_item(&event_path, &agenda::new_event(&visit, &zone).unwrap()).unwrap();
+    let agenda_read = call(&mut server, "agenda", json!({ "days": 3 }));
+    assert!(agenda_read.to_string().contains("Zz kept place visit"), "the event is listed: {agenda_read}");
+    let today = call(&mut server, "list_tasks", json!({ "view": "today" }));
+    for read in [&agenda_read, &today] {
+        assert!(!read.to_string().contains("Zz street"), "no kept card's words: {read}");
+    }
+    let _ = std::fs::remove_file(&event_path);
     let _ = std::fs::remove_file(&path);
 }

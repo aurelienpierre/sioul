@@ -1047,8 +1047,9 @@ pub(super) fn tasks_today(s: &Session, desk: &Desk) -> Answer {
     // A step's weight as the day lays it (`capacity::Planning::rates_of`).
     let energy: BTreeMap<String, String> = desk.loaded.tasks.iter().map(|t| (t.uid.clone(), desk.settings.capacity.rates_of(t).level().energy().to_string())).collect();
     let location = |item: &timeline::Item| match &item.source {
-        timeline::Source::Calendar { key, start, .. } => occurrences.iter().find(|o| &o.key == key && o.start == *start).map(|o| o.location.clone()).unwrap_or_default(),
-        _ => desk.loaded.tasks.iter().find(|t| t.uid == item.owner).map(|t| t.location.clone()).unwrap_or_default(),
+        // A place whose card is kept from agents: its words neither (review 36 R36-2).
+        timeline::Source::Calendar { key, start, .. } => occurrences.iter().find(|o| &o.key == key && o.start == *start).map(|o| super::fields::location_shown(&desk.consent, o.place.as_ref(), &o.location)).unwrap_or_default(),
+        _ => desk.loaded.tasks.iter().find(|t| t.uid == item.owner).map(|t| super::fields::location_shown(&desk.consent, Some(&t.place), &t.location)).unwrap_or_default(),
     };
     let mut all_day: Vec<String> = Vec::new();
     let mut planned: Vec<Value> = Vec::new();
@@ -1368,10 +1369,12 @@ pub fn agenda(s: &Session, args: &Args) -> Result<Answer, String> {
                 continue;
             }
             let summary = if event.summary.is_empty() { s.tr.text("agenda-untitled", None) } else { event.summary.clone() };
+            // A place whose card is kept from agents: its words neither (review 36 R36-2).
+            let location = super::fields::location_shown(&desk.consent, event.place.as_ref(), &event.location);
             let uri = links::event_uri(&event.uid);
             let (whose_id, whose_said) = whose.get(&event.agenda).map(|(w, said)| (w.id(), said.clone())).unwrap_or(("", String::new()));
             if !in_blocks.contains(&(event.key.clone(), event.start)) {
-                let place = if event.location.is_empty() { String::new() } else { format!(" · {}", event.location) };
+                let place = if location.is_empty() { String::new() } else { format!(" · {location}") };
                 let gone = if event.cancelled { "× " } else { "" };
                 let when = if listed.both.is_empty() { &listed.when } else { &listed.both };
                 // Another person's: said so, not the person's own appointment.
@@ -1380,7 +1383,7 @@ pub fn agenda(s: &Session, args: &Args) -> Result<Answer, String> {
             }
             let (_, notes) = mask::message_as(&words, "", &event.notes, mask::of(s));
             events.push(json!({
-                "uri": uri, "uid": event.uid, "when": listed.when, "start": instant(event.start), "end": instant(event.end), "ongoing": listed.ongoing, "clock": event.clock, "summary": summary, "location": event.location,
+                "uri": uri, "uid": event.uid, "when": listed.when, "start": instant(event.start), "end": instant(event.end), "ongoing": listed.ongoing, "clock": event.clock, "summary": summary, "location": location,
                 "notes": notes, "calendar": event.calendar, "all_day": listed.all_day, "recurring": event.recurring, "cancelled": event.cancelled,
                 "tentative": event.tentative, "organizer": event.organizer, "attendees": event.attendees,
                 "whose": whose_id, "whose_said": whose_said, "another_persons": event.another_persons(),

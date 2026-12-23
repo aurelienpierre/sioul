@@ -128,6 +128,11 @@ pub struct Occurrence {
     /// A leg's anchor to its appointment (`anchors`), read with its file; none for any other event.
     #[serde(skip)]
     pub anchor: Option<crate::anchors::Anchor>,
+    /// Its place's pointer beside its words (`place_of`: a card's address, the person's own
+    /// place), read with its file; none for words alone and for an availability's band. What
+    /// keeps a card's words from agents when the card is kept from them (review 36 R36-2).
+    #[serde(skip)]
+    pub place: Option<crate::location::Place>,
     /// A leg whose appointment was read with it (`anchors::mark`): that appointment's UID.
     #[serde(skip)]
     pub leg_of: String,
@@ -780,6 +785,8 @@ fn read_occurrences_in(path: &Path, calendar: &Collection, marks: &crate::agenda
         Vec::new()
     };
     let anchor = if busy { None } else { crate::anchors::parse(&text) };
+    // Its place's pointer, read once for the file (an availability's band says no place).
+    let place = if busy { None } else { Some(place_of(&text)).filter(|p| !p.is_empty()) };
     let stands_for = if text.contains("latest-version") { crate::holders::stands_for(&text).unwrap_or_default() } else { String::new() };
     // Its own clock, said beside its time when it is another than the one
     // shown (none for UTC on a device showing UTC); never a task's time
@@ -879,6 +886,7 @@ fn read_occurrences_in(path: &Path, calendar: &Collection, marks: &crate::agenda
                 answering_as: answering_as.clone(),
                 list: String::new(),
                 anchor: anchor.clone(),
+                place: place.clone(),
                 leg_of: String::new(),
                 legs_doubt: false,
                 clock: if all_day { String::new() } else { clock.clone() },
