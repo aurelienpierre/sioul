@@ -4257,9 +4257,12 @@ Item {
         // 253 until 22 December 2026; « À faire avant » (creation design §4) adds its field's
         // and its ×'s loaders, made only where they act. 23 December 2026, « Ce qu'il faut »
         // (shared supplies B4): its loader, made only on an event that needs something, and its
-        // line in « + »: 282 measured (event 257, both 282).
-        readonly property int event: 257
-        readonly property int both: 282
+        // line in « + »: 282 measured (event 257, both 282). Measured again the same day: the
+        // event 282, both 309 at that commit (the note's two figures were one step behind). With
+        // the side card's loader in the host and a rotation's turn made only on a turn (custody
+        // phase 1): event 284, both 311.
+        readonly property int event: 284
+        readonly property int both: 311
         readonly property int phoneWithTask: 677
     }
 }
