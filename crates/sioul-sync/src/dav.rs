@@ -1400,6 +1400,11 @@ fn register(account: &str, listed: &[Listed]) -> Result<usize, SyncError> {
         let color = if before.recoloured { read("color") } else { collection.color.clone() };
         let made = vdir::prepare(collection.kind, account, &collection.id, &name, color.as_deref()).map_err(|e| SyncError::Disk(e.to_string())).and_then(|_| {
             let mut state = State::load(&path);
+            // A list nobody else saw until now: everything in it is the person's own, marked on
+            // every sync, even one that pulls nothing (its ctag unchanged), and before what the
+            // server says now of its sharing, so that the sync where it becomes shared still
+            // marks what it held alone (review 31 R31-2).
+            state.mark_alone(&collection.id);
             state.url = collection.url.clone();
             state.read_only = collection.read_only;
             state.components = collection.components.clone();
@@ -4931,6 +4936,50 @@ mod tests {
         // It says the sharing ended: one again.
         register(account, &[listed("family", "VEVENT", true, &[])]).unwrap();
         assert_eq!(audience("family"), 1);
+    }
+
+    /// Regression (review 31 R31-2: `mark_alone` ran only when a pull fetched something): a
+    /// task list of the person alone, its items synced before the mark existed, its ctag
+    /// unchanged, has every item marked by the next listing; shared from that listing on, what
+    /// it held alone stays marked and what comes later is not.
+    #[test]
+    fn a_quiet_list_s_items_are_marked_on_the_next_sync() {
+        home();
+        let account = "r31-quiet";
+        let listed = |sharees: &[&str]| Listed {
+            kind: Kind::Calendars,
+            url: "https://dav.example.org/cal/quiet/".into(),
+            id: "quiet".into(),
+            name: "quiet".into(),
+            color: None,
+            read_only: false,
+            ctag: Some("same".into()),
+            sync_token: None,
+            components: vec!["VTODO".into()],
+            transparent: false,
+            transp_known: false,
+            owned: Some(true),
+            writers: Vec::new(),
+            writers_known: true,
+            shared_with: sharees.iter().map(|s| (*s).to_string()).collect(),
+        };
+        sioul_core::config::stand_ins_only();
+        register(account, &[listed(&[])]).unwrap();
+        let path = vdir::state_path(account, Kind::Calendars, "quiet");
+        let mut state = State::load(&path);
+        state.items = vec![vdir::ItemState { href: "/cal/quiet/a.ics".into(), file: "a.ics".into(), ..Default::default() }];
+        state.save(&path).unwrap();
+        assert!(!State::load(&path).items[0].made, "synced before the mark");
+        // Shared with someone at this listing: what it held alone is still the person's.
+        register(account, &[listed(&["sam@example.org"])]).unwrap();
+        let state = State::load(&path);
+        assert!(state.items[0].made, "marked though nothing was pulled");
+        assert!(!state.alone("quiet"), "shared from now on");
+        let mut state = state;
+        state.items.push(vdir::ItemState { href: "/cal/quiet/b.ics".into(), file: "b.ics".into(), ..Default::default() });
+        state.save(&path).unwrap();
+        register(account, &[listed(&["sam@example.org"])]).unwrap();
+        assert!(!State::load(&path).items[1].made, "shared: a later item is not marked");
     }
 
     /// Shared ties A1 on the stand-in server (review 25 R25-3): a task made an
