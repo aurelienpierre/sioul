@@ -91,6 +91,18 @@ Item {
             verify(!finder.opened)
         }
 
+        // Review 29 R29-9: the fewest-busy times shown, « Élargir » stays in sight.
+        function test_wider_stays_with_the_fallback() {
+            mock.answer = JSON.stringify({ people: [], kept: false, none: "", wider: { from: 100, to: 400 }, times: [{ start: 1800000000, end: 1800003600, sure: true, in_work_hours: false, said: "vous · Sam ne peut pas" }] })
+            const finder = createTemporaryObject(finderComponent, root)
+            finder.begin([{ id: "person:sam", name: "Sam", on: true }], 60, "")
+            tryVerify(() => finder.opened)
+            waitForRendering(finder.contentItem)
+            verify(root.named(finder.contentItem, "findTime:0")[0].visible)
+            verify(root.named(finder.contentItem, "findTimeWider")[0].visible, "a wider window offered beside the fallback")
+            finder.close()
+        }
+
         // Review 29 R29-7: a work thing is asked as one, searched inside work hours first.
         function test_a_work_thing_is_asked_as_one() {
             const finder = createTemporaryObject(finderComponent, root)

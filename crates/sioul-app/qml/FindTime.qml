@@ -150,7 +150,8 @@ Dialog {
         }
         Button {
             objectName: "findTimeWider"
-            visible: finder.found !== null && !!finder.found.wider && finder.found.times.length === 0
+            // Whenever no time suits everyone, the fewest-busy times shown or none (review 29 R29-9).
+            visible: finder.found !== null && !!finder.found.wider
             text: finder.sioul.text("together-wider")
             onClicked: {
                 finder.from = finder.found.wider.from
