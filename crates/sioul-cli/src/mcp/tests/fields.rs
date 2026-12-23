@@ -518,7 +518,7 @@ fn every_field_of_an_event_is_read_and_written_through_mcp() {
     let uid = fourth["uid"].as_str().unwrap().to_string();
     assert_eq!(sioul_core::own_time::load(&sioul_core::own_time::default_path()).events.get(&uid).map(|o| o.area.clone()), Some(wanted.to_string()));
     let wrong = call(&mut server, "update_event", json!({ "event": uri, "fields": { "area": "sometimes" } }));
-    assert!(wrong["isError"] == true && super::text(&wrong).contains("“area” is work, admin, leisure"), "{wrong}");
+    assert!(wrong["isError"] == true && super::text(&wrong).contains("“area” is work, admin, household, leisure"), "{wrong}");
     // Refused for the rest of the call: the person's own file as it was (review 6, R6-2).
     let own_path = sioul_core::own_time::default_path();
     let own_before = std::fs::read(&own_path).ok();

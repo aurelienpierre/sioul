@@ -2967,7 +2967,8 @@ fn health_never_reaches_an_agent() {
         // Nothing to look for: refused before anything is asked of the map.
         ("find_places", json!({ "what": " " }), Refused),
         // Free together and the rotations: times and turns, never what holds a time.
-        ("find_time", json!({ "who": ["me"], "from": today.to_string(), "to": tomorrow.to_string() }), Answers),
+        // For the person alone: refused before anything is read (times are found with others).
+        ("find_time", json!({ "who": ["me"], "from": today.to_string(), "to": tomorrow.to_string() }), Refused),
         ("rotations", json!({}), Answers),
         ("update_rotation", json!({ "rotation": "none-such", "fields": { "about": "x" } }), Refused),
         // « La journée »: the day's page leaves health out; a line that is not there, refused.

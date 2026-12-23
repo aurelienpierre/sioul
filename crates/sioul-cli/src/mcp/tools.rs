@@ -1545,7 +1545,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "call_template",
         title: "Call a template for a day",
-        description: "Only when the person asked for it: opens a turn of a routine. A template (a task that comes back when wanted, `rhythm` \"when-wanted\": it rests out of the plan and the lists until called), as the new-task line calls it: its start set to `day` (today unsaid), so that the plan lays it then; called already, it keeps its turn. A routine with a rhythm (`repeat`), today only: its next turn brought to today (« Faire aujourd'hui »), or one more turn today once its turn was done today (« Refaire », `done_today`), its rhythm kept. Done (complete_task), it rests again, its turn kept. Said in Sioul's window with Undo.",
+        description: "Only when the person asked for it: opens a turn of a routine. A template (a task that comes back when wanted, `rhythm` \"when-wanted\": it rests out of the plan and the lists until called), as the new-task line calls it: its start set to `day` (today unsaid), so that the plan lays it then; called already, it keeps its turn. A routine with a rhythm (`repeat`), today only: its next turn brought to today (« Faire aujourd'hui »), or one more turn today once its turn was done today (« Refaire », `done_today`), its rhythm kept. Done (complete_task), it rests again, its turn kept. It changes the task's start (or its turn) in its file; said in Sioul's window with Undo.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1555,7 +1555,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "call_routine",
         title: "Open a routine's turn",
-        description: "Only when the person asked for it: opens a turn of a routine. A template (a task that comes back when wanted, `rhythm` \"when-wanted\": it rests out of the plan and the lists until called), as the new-task line calls it: its start set to `day` (today unsaid), so that the plan lays it then; called already, it keeps its turn. A routine with a rhythm (`repeat`), today only: its next turn brought to today (« Faire aujourd'hui »), or one more turn today once its turn was done today (« Refaire », `done_today`), its rhythm kept. Done (complete_task), it rests again, its turn kept. Said in Sioul's window with Undo.",
+        description: "Only when the person asked for it: opens a turn of a routine. A template (a task that comes back when wanted, `rhythm` \"when-wanted\": it rests out of the plan and the lists until called), as the new-task line calls it: its start set to `day` (today unsaid), so that the plan lays it then; called already, it keeps its turn. A routine with a rhythm (`repeat`), today only: its next turn brought to today (« Faire aujourd'hui »), or one more turn today once its turn was done today (« Refaire », `done_today`), its rhythm kept. Done (complete_task), it rests again, its turn kept. It changes the task's start (or its turn) in its file; said in Sioul's window with Undo.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -1844,7 +1844,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "write_day",
         title: "Write a line on a day's page",
-        description: "« La journée »: one line written on a day's page (date, today when left out), as the window writes it. action add: a new line at the end (words). change: the line's words (line, was, words). strike, unstrike: the line struck out or not (line, was). tie: the line tied to a task or an appointment (line, was, link: sioul:task/… or sioul:event/…), its words becoming its title. remove: the line taken out (line, was). line is its number as day gives it; was its words as day read them: a line changed since is refused, nothing written. Said in Sioul's window with Undo. Only when the person asked for it.",
+        description: "« La journée »: one line written on a day's page (date, today when left out), as the window writes it. action add: a new line at the end (words). change: the line's words (line, was, words). strike, unstrike: the line struck out or not (line, was). tie: the line tied to a task or an appointment (line, was, link: sioul:task/… or sioul:event/…), its words becoming its title. remove: the line taken out (line, was). line is its number as day gives it; was its words as day read them: a line changed since is refused, nothing written. Said in Sioul's window with Undo. Only when the person asked for it. It changes the day's page, a Markdown file of the notes.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -2318,7 +2318,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "prepare_supplies",
         title: "Prepare what things need",
-        description: "What the card's « Préparer… » does (shared supplies B5): for events and tasks (`for`, their addresses, the earlier first), makes « Les courses » (what: shopping), a task that gathers their needs, before the first event and tied to the others; or « La liste à emporter » (what: bring), a task before the first event whose notes hold a checklist, one group per person who said they have something and « À trouver : » for the rest. assigned_to: the people it is assigned to, by address (the person alone when left out). list: the task list (the usual one when left out). Sioul makes no list on a server. Said in Sioul's window with Undo. Only when the person asked for it.",
+        description: "What the card's « Préparer… » does (shared supplies B5): for events and tasks (`for`, their addresses, the earlier first), makes « Les courses » (what: shopping), a task that gathers their needs, before the first event and tied to the others; or « La liste à emporter » (what: bring), a task before the first event whose notes hold a checklist, one group per person who said they have something and « À trouver : » for the rest. assigned_to: the people it is assigned to, by address (the person alone when left out). list: the task list (the usual one when left out). Sioul makes no list on a server. Said in Sioul's window with Undo. Only when the person asked for it. It changes the task lists: a task made, or one that gathers changed.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -2677,7 +2677,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "add_routine",
         title: "Add a routine",
-        description: "Only when the person asked for it: adds a routine. With `preset` (an id routine_presets gives), takes a routine Sioul offers, as Tasks ▸ Routines ▸ « Proposées » does: the routine and its steps written as tasks in `list` (else the list new tasks go to), each step waiting for the one before by a written wait, its rhythm starting today; said in Sioul's window with Undo. Else, a sequence of steps as the Routines page makes one: `fields` as routines gives one (title; step, its steps in order, each {title, minutes, open}; auto, each step starting by itself), its id made from its title, written in the default profile's configuration, in the sealed store.",
+        description: "Only when the person asked for it: adds a routine. With `preset` (an id routine_presets gives), takes a routine Sioul offers, as Tasks ▸ Routines ▸ « Proposées » does: the routine and its steps written as tasks in `list` (else the list new tasks go to), each step waiting for the one before by a written wait, its rhythm starting today; said in Sioul's window with Undo. Else, a sequence of steps as the Routines page makes one: `fields` as routines gives one (title; step, its steps in order, each {title, minutes, open}; auto, each step starting by itself), its id made from its title, written in the default profile's configuration, in the sealed store. It changes the task lists (the routine and its steps) and, with the bins, the rules and an agenda of this computer.",
         writes: true,
         idempotent: false,
         open_world: false,
@@ -2689,7 +2689,7 @@ pub const TOOLS: &[Tool] = &[
                     "list": { "type": "string", "description": "With preset: the task list it goes into, \"account/id\"; else the list new tasks go to." },
                     "collections": {
                         "type": "object",
-                        "description": "With preset \"bins\" (form \"collections\"), needed: the collection days. Either `feed`, the town's calendar address (subscribed as an agenda), or `streams` by hand (a local agenda « Collectes » made on this device, never on a server). Makes the two routines « Sortir les bacs » and « Rentrer les bacs » and the two rules that call them for each collection day (needs “Turn rules on”; `fine` needs “Reminders that ring”).",
+                        "description": "With preset \"bins\" (form \"collections\"), needed: the collection days. Either `feed`, the town's calendar address (subscribed as an agenda), or `streams` by hand (a local agenda « Collectes » made on this computer, never on a server). Makes the two routines « Sortir les bacs » and « Rentrer les bacs » and the two rules that call them for each collection day (needs “Turn rules on”; `fine` needs “Reminders that ring”).",
                         "properties": {
                             "feed": { "type": "string", "description": "The town's calendar address (https:// or webcal://); or leave it out and give streams." },
                             "streams": { "type": "array", "items": { "type": "object", "properties": {
@@ -2798,7 +2798,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "update_rotation",
         title: "Change or make a rotation",
-        description: "Writes any field of a rotation (`rotation`: its id, or new), as rotations gives them: about, persons, calendar (account/id of an agenda that takes events and may be written), holders ([{name, address, person, colour}]), pattern ({weeks, start: a Monday, turns: [{name, holder, from: {week, day, time}, to}], rest, through_place, drop, pick}), months; or `preset` (one of rotations' presets, from pattern.start). Checked whole before anything is written. With `lay`: its pattern's event and its turns written in its calendar up to its horizon, never over a turn that exists nor in the past. Said in Sioul's window with Undo. Refused for a rotation about a person kept from you.",
+        description: "Writes any field of a rotation (`rotation`: its id, or new), as rotations gives them: about, persons, calendar (account/id of an agenda that takes events and may be written), holders ([{name, address, person, colour}]), pattern ({weeks, start: a Monday, turns: [{name, holder, from: {week, day, time}, to}], rest, through_place, drop, pick}), months; or `preset` (one of rotations' presets, from pattern.start). Checked whole before anything is written. With `lay`: its pattern's event and its turns written in its calendar up to its horizon, never over a turn that exists nor in the past. Said in Sioul's window with Undo. Refused for a rotation about a person kept from you. It changes the rotation and, when asked, the turns laid in its agenda.",
         writes: true,
         idempotent: false,
         open_world: false,
