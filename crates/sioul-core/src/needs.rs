@@ -469,7 +469,7 @@ pub struct Today {
 /// added that day only ("added-…"), its kind said (docs/health.md, "Meals,
 /// rest and sleep"). Times on the clock and as set: a usual time changed
 /// later moves the usual days, never this one.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct DayBlock {
     /// One added that day: "meal" or "nap"; "" for a usual one.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -536,7 +536,16 @@ pub struct DayBlock {
     /// some device: no other device gives it again (design §7.3).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub told: bool,
+    /// What a later version writes in a block, kept as it is and written back unchanged (review
+    /// 35 R35-5: a 0.5 device, which has no such catch-all, drops `down`, `up` and `told` of
+    /// every day each time it writes the file; from 0.6 on, what is not known stays).
+    #[serde(flatten)]
+    pub other: toml::Table,
 }
+
+// A later version's values are TOML values, compared as they read; none is a float that is not
+// a number in what Sioul writes.
+impl Eq for DayBlock {}
 
 /// One of a day's meals that "I'm eating now" may start (`Needs::meal_choices`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -3322,6 +3331,35 @@ mod tests {
         assert!(!older["2026-10-06"]["sleep"].quiet);
         let newer: Days = toml::from_str(&format!("{text}later = 3\n")).unwrap();
         assert_eq!(newer.get(jiff::civil::date(2026, 10, 6), "sleep").map(|b| (b.down.as_str(), b.up.as_str(), b.told)), Some(("01:30", "09:40", true)));
+    }
+
+    /// Review 35 R35-5: what a later version writes in a day's block is kept and written back
+    /// unchanged, on every day of the file, through a change of another day (`change_file`).
+    #[test]
+    fn a_later_version_s_keys_in_a_day_s_block_are_kept() {
+        let dir = std::env::temp_dir().join(format!("sioul-needs-later-keys-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("health-days.toml");
+        let today = jiff::civil::date(2026, 10, 7);
+        std::fs::write(&path, "[2026-10-06.sleep]\ndown = \"01:30\"\nslept = 412\nmood = \"calm\"\n\n[2026-10-06.sleep.noted]\nby = \"phone\"\n\n[2026-10-07.\"meal:1\"]\nquiet = true\nlater = [1, 2]\n").unwrap();
+        let read = Days::load(&path);
+        let night = read.get(jiff::civil::date(2026, 10, 6), "sleep").unwrap();
+        assert_eq!((night.down.as_str(), night.other.get("slept").and_then(toml::Value::as_integer), night.other.get("mood").and_then(toml::Value::as_str)), ("01:30", Some(412), Some("calm")));
+        assert_eq!(night.other.get("noted").and_then(toml::Value::as_table).and_then(|t| t.get("by")).and_then(toml::Value::as_str), Some("phone"));
+        // Another day changed: every day's own keys stay.
+        Days::change_file(&path, today, |days| days.change(today, "nap:0", |b| b.quiet = true)).unwrap();
+        let again = Days::load(&path);
+        assert_eq!(again.get(jiff::civil::date(2026, 10, 6), "sleep"), Some(night), "the night's keys written back");
+        assert_eq!(again.get(today, "meal:1").and_then(|b| b.other.get("later")), Some(&toml::Value::Array(vec![toml::Value::Integer(1), toml::Value::Integer(2)])));
+        assert!(again.get(today, "nap:0").is_some_and(|b| b.quiet && b.other.is_empty()));
+        // A block holding nothing but a later version's keys is no empty block: kept.
+        let mut days = Days::default();
+        days.change(today, "nap:0", |b| {
+            b.other.insert("slept".into(), toml::Value::Integer(20));
+        });
+        assert!(days.get(today, "nap:0").is_some());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// What may be said at an instant: the night said, only « I'm getting up »
