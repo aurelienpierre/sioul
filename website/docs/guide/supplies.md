@@ -85,6 +85,13 @@ A code never holds a name or a price. Codes a shop prints itself (starting with 
 - **A task that comes back** (every week) takes what it plans at each turn done; **Change…** puts that turn right.
 - **In a list someone shares with you** (a household's, a partner's), a supply on a task is one person's stock alone, never both: a line you add there is yours; one the list's owner added, or one written before, is theirs. Ticked done, it is taken out of that person's stock only, though each of you keeps a supply of the same name. Anyone who can write in a shared list can plan and use supplies in it, and that moves its owner's stock: sharing a list to write is trusting with that stock. A stricter rule may come later.
 
+## What a meal or an outing needs {#what-it-needs}
+
+- **What it needs**, on an event's card or a task's (**+** ▸ **What it needs**): a line each, its quantity then its name, typed in one go: "250 g butter", "6 eggs", "Champagne". Press a line to change it; empty it to take it away. It moves no stock: these are words, which other calendar programs keep and some show. A meeting someone else organizes keeps them in your own file, never in the meeting.
+- **Prepare…**, beside the heading of an event that needs something, makes one of two tasks before it, in your list for new tasks, for you alone: **Shopping**, a task that gathers what the event needs; or **List to bring**, a plain checklist, one group per person who said they have something and **To find:** for the rest, ticked from any calendar program. Undo takes it away.
+- **A task that gathers** shows its working list under **What it needs**: what the events it is before need, summed (200 g and 250 g of the same butter make 450 g; grams and kilograms, millilitres and litres convert; other units stay apart), then its own lines. Each line has its box, what is missing at its right, and under it what each person said they have. Tick a line to say "I got the rest": it counts as bought by you. Untick it to take that back. The event's card then says "2 missing", or "all there", and opens the task.
+- **Between people**: what each person has is a line of the task, stamped; anyone who can write in the list may say what someone else has ("Noé told me he has six"), and the later word wins, on every device, without setting anything aside.
+
 ## When one runs low {#when-one-runs-low}
 
 When what is left of a supply is at or under its **Low at**, and no task to resupply it is open, one is made, once: "Resupply: Stamps", tagged `supplies`, for what the supply is for, in its project when it has one, in the list of **Tasks to resupply go to**. The status line says where it went. The plan lays it in the hours of its kind, as any task. Deleted, it is not made again until the next count or arrival.
@@ -94,12 +101,14 @@ Ticked done here, it asks **How many came in?**, filled with **Usually bought by
 ## Going further {#going-further}
 
 - **By hand, if you like**: the list is a readable file, `sioul-supplies.toml`; its form is [below](#for-technical-readers).
-- **An AI agent you connect** ([Using an AI agent](ai-agent.md)) reads what a task plans to use and what it used, where it reads the task; marking a task done there takes its supplies out as here. It has no tool of its own for supplies.
+- **An AI agent you connect** ([Using an AI agent](ai-agent.md)) reads what a task plans to use and what it used, where it reads the task; marking a task done there takes its supplies out as here. It reads and writes what an event or a task needs and what people have, sums any set of them, and prepares the shopping or the list to bring as **Prepare…** does.
 - **On a device not updated yet**: the supplies travel only once every one of your devices has a Sioul that knows them; until then each device keeps its own. A Sioul older than items (0.1) shows each product with its right total and no items, EAN or new fields, and keeps them as they are; what it receives becomes an item of its own on the updated devices.
 
 ## Why it works this way {#why-it-works-this-way}
 
 A number kept by hand goes wrong in silence, and checking it becomes one more chore. So Sioul keeps what happened (what came in, what each task used, each count) and works the number out of it: every number is explained by its history, one task set back to open gives its supplies back, and two devices that each use some never write over each other. Low is said of what is left once planned tasks have theirs, so that the warning comes when the orders come in, not when the last card is gone. And it is said as a word, never a red number to fight: the task to resupply goes into the plan, where it is done in its time.
+
+What a meal needs is not a stock: it is said on the meal, in the standard line calendars already have for it (RFC 5545's `RESOURCES`), so that it reaches whoever shares the calendar and other programs keep it. The sum is never stored: it is worked out from the events as they stand, so a menu changed changes the shopping of everyone who shares it. Each person's word is a line of its own, stamped, so that two phones ticking the same minute never write over each other. Nothing anyone writes in a shared list moves your own stock.
 
 A product and its items are apart because a box bought in March and one bought in June are the same product with two expiry dates: the product holds what never changes (its EAN, its prices, when it is low), each item what came in that day. What a task uses is taken from the item that expires first, as a careful shelf would be. Your supplies kept before items each became one item, which holds their count.
 
