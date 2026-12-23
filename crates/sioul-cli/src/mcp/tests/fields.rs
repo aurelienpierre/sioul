@@ -630,7 +630,9 @@ fn fields_refuse_what_they_cannot_write_and_add_what_they_can() {
     assert!(words.starts_with("Zz Bakery") && words.contains("3 Example Street"), "the words every other program reads: {read_back:?}");
     // Places §8: a handle, read as the window reads « @ »: the home of whoever does it; a card by
     // its name, its address the words; a handle naming nothing refused, nothing written.
-    let at_home = call(&mut server, "update_task", json!({ "task": uid, "fields": { "place": "@maison" } }));
+    // In the words the tests' settings read, English: « @home » (« @maison » in French; a local
+    // run at 321967627 answered « names none » to « @maison »).
+    let at_home = call(&mut server, "update_task", json!({ "task": uid, "fields": { "place": "@home" } }));
     assert_eq!(at_home["isError"], false, "{at_home}");
     assert!(unfolded(&file).contains("needs/place/home"), "{}", unfolded(&file));
     // Review 20, R20-9.8: a card given as an object with no words writes the card's words over the old ones.
