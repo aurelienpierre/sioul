@@ -1051,6 +1051,18 @@ pub(crate) fn share_availability(qt: &QtThread, shared: &Arc<Shared>, text: &str
     }
 }
 
+/// `save_availability` run to its answer (review 18 R18-8): when it breaks
+/// (a panic on bad data), a problem said instead, so that the card is always
+/// told and its « Enregistrer » never stays greyed, as a project's form
+/// (`projects::answered`).
+pub(crate) fn save_availability_answered(text: &str) -> String {
+    answered(|| save_availability(text))
+}
+
+fn answered(save: impl FnOnce() -> String) -> String {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(save)).unwrap_or_else(|_| json(&serde_json::json!({ "id": "", "problem": tr().text("task-save-failed-unknown", None) })))
+}
+
 /// An availability's name, agendas and words written (`text`, JSON: id, or
 /// none for a new one; name, agendas, words; the placeholders' words of an
 /// agenda, `not_busy`; how far ahead, `horizon`). JSON {id, problem}.
@@ -1156,6 +1168,15 @@ pub(crate) fn availability_upkeep(qt: &QtThread, shared: &Arc<Shared>) {
 
 #[cfg(test)]
 mod tests {
+    /// Review 18 R18-8: a save that breaks still answers the card, with a
+    /// problem said, so that its « Enregistrer » is enabled again.
+    #[test]
+    fn an_availability_save_that_breaks_still_answers_the_card() {
+        let answer: serde_json::Value = serde_json::from_str(&answered(|| panic!("bad data"))).unwrap();
+        assert!(!answer["problem"].as_str().unwrap_or_default().is_empty(), "{answer}");
+        assert_eq!(answered(|| "{\"id\":\"a\"}".to_string()), "{\"id\":\"a\"}", "an answer as it is");
+    }
+
     use super::*;
 
     /// Whose an agenda is comes from its server, never its role: a child's

@@ -5535,7 +5535,8 @@ fn write_setting(qt: &QtThread, shared: &Arc<Shared>, order: crate::settingswrit
         // window's token, told as the servers' answers are; a refusal said there, on the card,
         // once (not in the status line too).
         (AVAILABILITY_SAVE, config::SettingValue::Text(text)) => {
-            let answer: serde_json::Value = serde_json::from_str(&crate::servers::save_availability(&text)).unwrap_or_default();
+            // Under catch_unwind: a save that breaks still answers the card (review 18 R18-8).
+            let answer: serde_json::Value = serde_json::from_str(&crate::servers::save_availability_answered(&text)).unwrap_or_default();
             let told = json(&serde_json::json!({ "token": order.raw, "id": answer["id"].as_str().unwrap_or_default(), "problem": answer["problem"].as_str().unwrap_or_default() }));
             let _ = qt.queue(move |mut sioul| sioul.as_mut().agenda_shared(QString::from("availability-saved"), QString::from(&told)));
             Ok(())
@@ -13343,10 +13344,10 @@ mod tests {
         let source = include_str!("backend.rs");
         let invokable = source.split("    fn save_availability(self: Pin<&mut Self>").nth(1).unwrap().split("\n    }\n").next().unwrap();
         assert!(invokable.contains("settings_writer.ask(") && invokable.contains("AVAILABILITY_SAVE"), "{invokable}");
-        assert!(!invokable.contains("servers::save_availability("), "nothing written there");
+        assert!(!invokable.contains("servers::save_availability"), "nothing written there");
         let written = source.split("\nfn write_setting(").nth(1).unwrap().split("\n}\n").next().unwrap();
         let arm = written.split("(AVAILABILITY_SAVE, config::SettingValue::Text(text)) => {").nth(1).unwrap().split("\n        }\n").next().unwrap();
-        assert!(arm.contains("servers::save_availability(&text)") && arm.contains("\"availability-saved\"") && arm.contains("\"token\": order.raw"), "{arm}");
+        assert!(arm.contains("servers::save_availability_answered(&text)") && arm.contains("\"availability-saved\"") && arm.contains("\"token\": order.raw"), "{arm}");
     }
 
     /// A setting changed from the window is written by the settings' writer (io-threads #5, the
