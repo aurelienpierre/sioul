@@ -662,10 +662,6 @@ Item {
         function projectRows() { return "[]" }
         function taskChoices(keep) { return JSON.stringify([{ uid: "t1", title: "Write to the bank", project: "" }]) }
         function zoneOffset(seconds) { return 0 }
-        function noteTime(json) {
-            mock.calls.push({ what: "noteTime", fields: JSON.parse(json) })
-            return ""
-        }
         // What the task card's top bar and Put off… ask (the light cards): recorded.
         function setTaskStatus(uid, status) {
             mock.calls.push({ what: "setTaskStatus", uid: uid, status: status })

@@ -38,11 +38,6 @@ Item {
             return JSON.stringify([{ uri: "sioul:note/devis.md", kind: "note", title: "Devis" }, { uri: "sioul:project/p1", kind: "project", title: "Lui-même" }])
         }
         function linkThings(a, b) { return "" }
-        // As the window's backend: written by another thread, told a moment later.
-        function savePaper(id, edit) {
-            mock.saved.push({ what: "paper", id: id, edit: JSON.parse(edit) })
-            return ""
-        }
         function papers() { return JSON.stringify({ kinds: [{ id: "id", name: "Pièce d'identité" }], persons: [] }) }
         function household() { return "{}" }
         function chosenName(url) { return url }
