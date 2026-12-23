@@ -412,6 +412,11 @@ fn a_feature_off_closes_its_tools() {
         "update_text", "update_text_draft", "update_call", "update_phone_message", "update_note", "sites", "add_site", "update_site",
         // « La journée » (bullet journal 15o): the day's page, a note per written day.
         "day", "write_day",
+        // A place found on the map, as « Chercher un lieu… » does, beside look_up_hours.
+        "find_places",
+        // What events and tasks need (« Ce qu'il faut », shared supplies B2, B5): their cards'
+        // whatever Supplies says, as the cards show it.
+        "supplies_for", "prepare_supplies",
         // Its meals, naps and nights are the frame's (decision 2); with Health off it gives no medicine nor prescription.
         "health",
     ];

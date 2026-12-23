@@ -222,6 +222,8 @@ pub(super) fn task_record(s: &Session, loaded: &Loaded, consent: &Consent, task:
     // What waits for it (« Libère »), read from every task: those kept from agents left out.
     record.insert("frees".into(), json!(tasks::frees_of(&loaded.tasks, &task.uid).into_iter().filter(|uid| allows(uid)).collect::<Vec<_>>()));
     record.insert("errand".into(), json!(edit.errand));
+    // Its place by pointer, null when unsaid (serde leaves it out); a card kept from agents: unsaid to them.
+    record.insert("place".into(), json!(edit.place.as_ref().filter(|p| shows_contact(consent, &p.contact))));
     record.insert("also_remind".into(), json!(edit.also_remind.clone().unwrap_or_default()));
     record.insert("sort_order".into(), json!(task.sort_order));
     let (at, minutes) = super::items::planned_of(s, task);
@@ -632,7 +634,12 @@ pub(super) fn task_fields(s: &Session, loaded: &Loaded, consent: &Consent, recor
     }
     let own_waits = edit.waits_for.clone();
     if !patch.is_empty() {
-        let base = serde_json::to_value(&*edit).map_err(|e| e.to_string())?;
+        let mut base = serde_json::to_value(&*edit).map_err(|e| e.to_string())?;
+        // A place given is the whole place, never joined with the one there (a card's and the
+        // person's own at once); `{}` takes it off.
+        if patch.contains_key("place") && let Value::Object(base) = &mut base {
+            base.remove("place");
+        }
         let mut next: TaskEdit = read("fields", &table::merged(&base, &Value::Object(patch.clone())))?;
         // What the merge does not write: a new step's place, the waits (below).
         (next.sort_order, next.waits_for, next.wait_gaps, next.wait_months) = (edit.sort_order, edit.waits_for.clone(), edit.wait_gaps.clone(), edit.wait_months.clone());
@@ -996,6 +1003,8 @@ pub(super) fn event_record(s: &Session, consent: &Consent, world: &World, found:
     record.insert("busy".into(), json!(shown.busy));
     // Said false too: its form writes it only when true.
     record.insert("for_you".into(), json!(shown.for_you));
+    // Its place by pointer, null when unsaid (serde leaves it out); a card kept from agents: unsaid to them.
+    record.insert("place".into(), json!(shown.place.as_ref().filter(|p| shows_contact(consent, &p.contact))));
     let zone = sioul_core::zone::current();
     let reference = agenda::event_ref(&found.text, &found.path.display().to_string(), &zone).unwrap_or_default();
     for field in table::table("event").unwrap_or_default().into_iter().filter(|f| !f.in_form && f.access != Access::Internal) {
@@ -1244,7 +1253,11 @@ pub(super) fn event_fields(s: &Session, consent: &Consent, record: Option<&Map<S
         }
     }
     if !patch.is_empty() {
-        let base = serde_json::to_value(&*edit).map_err(|e| e.to_string())?;
+        let mut base = serde_json::to_value(&*edit).map_err(|e| e.to_string())?;
+        // A place given is the whole place, never joined with the one there; `{}` takes it off.
+        if patch.contains_key("place") && let Value::Object(base) = &mut base {
+            base.remove("place");
+        }
         let mut next: EventEdit = read("fields", &table::merged(&base, &Value::Object(patch.clone())))?;
         check_event(s, &mut next, &patch)?;
         if patch.contains_key("place") {

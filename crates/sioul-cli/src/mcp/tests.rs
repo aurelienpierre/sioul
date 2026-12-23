@@ -930,7 +930,7 @@ fn the_agents_texts_say_this_computer() {
     }
 }
 
-const WRITING: &[&str] = &["write_day", "edit_config", "hours", "meal_now", "say_now", "agenda_settings", "devices", "view_display", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "call_template", "call_routine", "put_off", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "prepare_supplies", "add_movement", "update_movement", "delete_movement", "same_movement", "update_money_record", "add_money_record", "update_invoice", "invoice_paid", "update_client", "add_client", "client_template", "update_external_invoice", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "add_project", "update_project", "update_profile", "add_contact", "update_contact", "fill_pdf_form", "brands"];
+const WRITING: &[&str] = &["edit_config", "hours", "meal_now", "say_now", "agenda_settings", "devices", "view_display", "edit_rule", "preview_rule", "add_task", "draft_invoice", "add_steps", "complete_task", "call_template", "call_routine", "put_off", "add_event", "update_event", "delete_event", "update_task", "move_step", "check_item", "set_checklist", "convert_item", "delete_task", "task_to_event", "attach_to_event", "detach_from_event", "event_to_task", "add_note", "write_day", "draft_reply", "draft_message", "update_message", "delete_message", "update_draft", "delete_draft", "link", "unlink", "add_paper", "update_paper", "add_letter", "update_letter", "draft_letter", "update_letter_draft", "render_letter", "add_contract", "update_contract", "add_supply", "update_supply", "supply_stock", "prepare_supplies", "add_movement", "update_movement", "delete_movement", "same_movement", "update_money_record", "add_money_record", "update_invoice", "invoice_paid", "update_client", "add_client", "client_template", "update_external_invoice", "set_project_state", "add_time", "update_time", "delete_time", "timer", "add_routine", "update_routine", "delete_routine", "update_reminder", "update_calendar", "add_calendar", "update_rotation", "add_project", "update_project", "update_profile", "add_contact", "update_contact", "fill_pdf_form", "brands"];
 /// The bookmarks', listed after the general ones; those that write them (step 8 of the plan of 12 December 2026).
 const BOOKMARKS: &[&str] = &["bookmarks", "read_bookmark", "search_bookmarks", "add_bookmark", "update_bookmark", "update_capture"];
 const BOOKMARKS_WRITING: &[&str] = &["add_bookmark", "update_bookmark", "update_capture"];
@@ -2966,6 +2966,16 @@ fn health_never_reaches_an_agent() {
         ("look_up_hours", json!({ "contact": "sioul:contact/none-such" }), Refused),
         // Nothing to look for: refused before anything is asked of the map.
         ("find_places", json!({ "what": " " }), Refused),
+        // Free together and the rotations: times and turns, never what holds a time.
+        ("find_time", json!({ "who": ["me"], "from": today.to_string(), "to": tomorrow.to_string() }), Answers),
+        ("rotations", json!({}), Answers),
+        ("update_rotation", json!({ "rotation": "none-such", "fields": { "about": "x" } }), Refused),
+        // « La journée »: the day's page leaves health out; a line that is not there, refused.
+        ("day", json!({}), Answers),
+        ("day", json!({ "date": tomorrow.to_string() }), Answers),
+        ("write_day", json!({ "action": "change", "line": 99, "was": "none such", "words": "x" }), Refused),
+        // What an errand's appointment needs is health's: kept, nothing made.
+        ("prepare_supplies", json!({ "for": ["sioul:event/errand-appointment"], "what": "shopping" }), Kept),
         ("add_contact", json!({ "fields": { "emails": [] } }), Refused),
         ("update_contact", json!({ "contact": "sioul:contact/none-such", "fields": { "notes": "x" } }), Refused),
         ("budgets", json!({}), Answers),

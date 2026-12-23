@@ -329,6 +329,15 @@ pub fn put_back(path: &Path, before: Option<&str>, after: Option<&str>) -> Resul
                 None => all.events.remove(&uid),
             };
         }
+        // No file before the change, and nothing else kept since: no file again, as it was.
+        if before.is_none() && all.events.is_empty() {
+            match crate::files::remove_file(path) {
+                Ok(()) => crate::changes::said(crate::changes::Kind::Calendars),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(e.to_string()),
+            }
+            return Ok(true);
+        }
         write(path, &all)?;
         Ok(true)
     })

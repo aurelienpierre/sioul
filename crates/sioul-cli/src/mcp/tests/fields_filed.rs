@@ -882,13 +882,18 @@ fn an_event_s_own_needs_are_written_only_once_every_field_is_checked() {
 #[test]
 fn a_day_s_page_is_read_and_written_line_by_line() {
     let _home = home_lock();
-    home();
-    let mut server = server();
-    let set = call(&mut server, "edit_config", json!({ "action": "set", "key": "days_folder", "value": "Zz jours" }));
-    assert_eq!(set["isError"], false, "{set}");
-    let enter = call(&mut server, "edit_config", json!({ "action": "set", "key": "days_enter", "value": "task" }));
-    assert_eq!(enter["isError"], false, "{enter}");
-    let config = sioul_core::config::Config::load(&home().config).unwrap();
+    let home = home();
+    // Its two settings written as edit_config writes them, into a configuration of the test's
+    // own (the home keeps no sealed store, where edit_config writes the person's own).
+    let path = home.root.join("config/sioul/config-days.toml");
+    std::fs::write(&path, std::fs::read_to_string(&home.config).unwrap()).unwrap();
+    let s = crate::Session { config: sioul_core::config::Config::load(&path).unwrap(), config_path: path.clone(), tr: sioul_core::i18n::Translator::new("en") };
+    for (key, value) in [("days_folder", "Zz jours"), ("days_enter", "task")] {
+        let asked = json!({ "key": key, "value": value }).as_object().cloned().unwrap();
+        super::super::sections::set_in(&s, &path, &super::super::tools::Args::of(&asked)).unwrap_or_else(|e| panic!("{key}: {e}"));
+    }
+    let mut server = super::super::protocol::Server::new(&path, "en");
+    let config = sioul_core::config::Config::load(&path).unwrap();
     assert_eq!((config.days_folder.as_deref(), config.days_enter.as_deref()), (Some("Zz jours"), Some("task")));
     let dir = config.days_dir().unwrap();
     let empty = call(&mut server, "day", json!({ "date": "2099-02-03" }));
@@ -935,4 +940,5 @@ fn a_day_s_page_is_read_and_written_line_by_line() {
     assert!(said.files.iter().any(|f| f.path == file && f.before.as_deref() == Some(page_before.as_str())), "the page as it was before the join");
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_file(super::fields::task_file(&uri.trim_start_matches("sioul:task/").to_string()));
+    let _ = std::fs::remove_file(&path);
 }
