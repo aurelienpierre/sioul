@@ -15491,5 +15491,6 @@ routine-take-up = Resume
 routine-again = Do it again
 routine-again-said = { $title }: one more time today.
 routine-sequences-converted = Now routines: { $titles }.
+time-routine-estimated = { $time } · of which { $estimated } estimated
 routine-tab-do-today = Do today
 routine-tab-taken = “{ $title }” added.

@@ -104,7 +104,7 @@ impl StretchAreas {
 /// (`estimates_by_area`).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct AreaEstimate {
-    /// "work", "admin", "leisure".
+    /// "work", "admin", "household", "leisure".
     pub area: &'static str,
     pub spent_minutes: u32,
     pub estimated_minutes: u32,
@@ -123,7 +123,7 @@ pub struct AreaEstimate {
 /// so that each task counts once. An area with no such task has no line.
 pub fn estimates_by_area(entries: &[Entry], tasks: &[Task], area_of: &dyn Fn(&Task) -> crate::areas::Area, counts: &dyn Fn(&Task) -> bool, from: Date, to: Date, zone: &TimeZone) -> Vec<AreaEstimate> {
     let time = crate::capacity::TaskTime::of(tasks, entries.iter().map(|e| (e.task.as_str(), e.minutes, e.minutes as f32)));
-    let mut sums = [(0u32, 0u32); 3];
+    let mut sums = [(0u32, 0u32); 4];
     let mut seen: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
     for task in tasks.iter().filter(|t| t.status == crate::tasks::Status::Completed && t.parent().is_none() && counts(t) && seen.insert(t.uid.as_str())) {
         let Some(done) = task.completed.and_then(|at| jiff::Timestamp::from_second(at).ok()).map(|t| t.to_zoned(zone.clone()).date()) else { continue };
@@ -133,11 +133,12 @@ pub fn estimates_by_area(entries: &[Entry], tasks: &[Task], area_of: &dyn Fn(&Ta
             continue;
         }
         let area = area_of(task);
-        let slot = if area.work { 0 } else if area.admin { 1 } else { 2 };
+        // « Ménage » is the fourth series (M4): after work and admin, before leisure.
+        let slot = if area.work { 0 } else if area.admin { 1 } else if area.household { 2 } else { 3 };
         sums[slot].0 += minutes;
         sums[slot].1 += estimate;
     }
-    ["work", "admin", "leisure"].into_iter().zip(sums).filter(|(_, (spent, _))| *spent > 0).map(|(area, (spent, estimated))| AreaEstimate { area, spent_minutes: spent, estimated_minutes: estimated, spent: duration(spent), estimated: duration(estimated) }).collect()
+    ["work", "admin", "household", "leisure"].into_iter().zip(sums).filter(|(_, (spent, _))| *spent > 0).map(|(area, (spent, estimated))| AreaEstimate { area, spent_minutes: spent, estimated_minutes: estimated, spent: duration(spent), estimated: duration(estimated) }).collect()
 }
 
 /// What `minutes` at `rate` an hour come to, to the cent.
@@ -152,6 +153,76 @@ pub fn duration(minutes: u32) -> String {
         (h, 0) => format!("{h} h"),
         (h, m) => format!("{h} h {m:02}"),
     }
+}
+
+/// One routine's time in the period (chores-routines §5.5, R8).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct RoutineTime {
+    pub uid: String,
+    pub title: String,
+    /// Its minutes, measured and estimated together.
+    pub minutes: u32,
+    /// Of which estimated: turns ticked done without a timer, counted at their length.
+    pub estimated: u32,
+    /// « 1 h 10 · dont 40 min estimées », « 25 min ».
+    pub said: String,
+}
+
+/// One domain's routines in the period: its total, then a line a routine.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct DomainTime {
+    /// "household", "work", "admin", "leisure".
+    pub area: &'static str,
+    pub minutes: u32,
+    pub estimated: u32,
+    pub said: String,
+    pub routines: Vec<RoutineTime>,
+}
+
+/// The routines' time from `from` to `to`, by domain (chores-routines §5.5,
+/// R8): for each routine (a task that comes back), the stretches on it and
+/// on its steps (`entries`, those the page shows), and the turns of the
+/// record ticked done without a timer (`turns`, `known` "estimated"),
+/// counted at the length they were written with, said apart (« dont 40 min
+/// estimées »). Each routine once, under the first of its domains in the
+/// order « Ménage », work, admin, leisure (`area_of`). Quiet lines: no
+/// comparison, no arrow. A domain with no time has no line.
+pub fn routines_by_domain(entries: &[&Entry], turns: &[crate::turns::Ended], tasks: &[Task], area_of: &dyn Fn(&Task) -> crate::areas::Area, from: Date, to: Date, tr: &Translator) -> Vec<DomainTime> {
+    let said = |minutes: u32, estimated: u32| {
+        if estimated == 0 {
+            return duration(minutes);
+        }
+        let mut args = crate::i18n::args();
+        args.set("time", duration(minutes));
+        args.set("estimated", duration(estimated));
+        tr.text("time-routine-estimated", Some(&args))
+    };
+    let order = ["household", "work", "admin", "leisure"];
+    let mut out: Vec<DomainTime> = order.iter().map(|a| DomainTime { area: *a, minutes: 0, estimated: 0, said: String::new(), routines: Vec::new() }).collect();
+    for task in tasks.iter().filter(|t| t.comes_back() && t.parent().is_none()) {
+        let steps: Vec<&str> = crate::tasks::steps_of(tasks, &task.uid).into_iter().map(|s| s.uid.as_str()).collect();
+        let measured: u32 = entries.iter().filter(|e| e.day >= from && e.day <= to && (e.task == task.uid || steps.contains(&e.task.as_str()))).map(|e| e.minutes).sum();
+        let estimated: u32 = turns
+            .iter()
+            .filter(|t| t.task == task.uid && t.known == "estimated" && t.day.parse::<Date>().is_ok_and(|d| d >= from && d <= to))
+            .filter_map(|t| t.minutes)
+            .sum();
+        if measured + estimated == 0 {
+            continue;
+        }
+        let area = area_of(task);
+        let slot = if area.household { 0 } else if area.work { 1 } else if area.admin { 2 } else { 3 };
+        let minutes = measured + estimated;
+        out[slot].minutes += minutes;
+        out[slot].estimated += estimated;
+        out[slot].routines.push(RoutineTime { uid: task.uid.clone(), title: task.title.clone(), minutes, estimated, said: said(minutes, estimated) });
+    }
+    out.retain(|d| d.minutes > 0);
+    for domain in &mut out {
+        domain.said = said(domain.minutes, domain.estimated);
+        domain.routines.sort_by(|a, b| b.minutes.cmp(&a.minutes).then_with(|| a.title.cmp(&b.title)));
+    }
+    out
 }
 
 /// One project's time.
@@ -439,6 +510,45 @@ pub fn view(all: &[Entry], projects: &[Project], sessions_by_hand: &dyn Fn(&str)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Chores-routines R8 (§5.5) and M4's fourth series: the routines' time by domain, « Ménage »
+    /// first, a line a routine, its steps' stretches counted with it, the turns ticked without a
+    /// timer said apart as estimated; a task done once is no routine; « Ménage » is a series of
+    /// the comparison by area too.
+    #[test]
+    fn the_routines_time_is_by_domain_with_its_estimated_part() {
+        use crate::areas::Area;
+        let zone = TimeZone::UTC;
+        let at = |d: &str, h: i8| d.parse::<Date>().unwrap().at(h, 0, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
+        let dishes = Task { uid: "dishes".into(), title: "Dishes".into(), repeat: "daily".into(), every: 1, area: "household".into(), ..Task::default() };
+        let rinse = Task { uid: "rinse".into(), title: "Rinse".into(), relations: vec![crate::tasks::Relation { kind: "PARENT".into(), uid: "dishes".into(), ..Default::default() }], ..Task::default() };
+        let piano = Task { uid: "piano".into(), title: "Piano".into(), rhythm: crate::tasks::Rhythm::WhenWanted, area: "leisure".into(), ..Task::default() };
+        let letter = Task { uid: "letter".into(), title: "Letter".into(), area: "admin".into(), ..Task::default() };
+        let tasks = vec![dishes, rinse, piano, letter];
+        let sessions = vec![
+            Session { task: "dishes".into(), start: at("2026-10-05", 20), minutes: 20, ..Session::default() },
+            Session { task: "rinse".into(), start: at("2026-10-06", 20), minutes: 10, ..Session::default() },
+            Session { task: "piano".into(), start: at("2026-10-06", 18), minutes: 30, ..Session::default() },
+            Session { task: "letter".into(), start: at("2026-10-06", 9), minutes: 15, ..Session::default() },
+        ];
+        let all = entries(&sessions, &tasks, &[], &zone);
+        let shown: Vec<&Entry> = all.iter().collect();
+        let turn = |day: &str, minutes: u32, known: &str| crate::turns::Ended { task: "dishes".into(), day: day.into(), how: "done".into(), minutes: Some(minutes), known: known.into(), ..Default::default() };
+        let turns = vec![turn("2026-10-07", 40, "estimated"), turn("2026-10-05", 20, "measured"), turn("2026-09-01", 99, "estimated")];
+        let tr = Translator::new("en");
+        let (from, to) = bounds("week", "2026-10-07".parse().unwrap());
+        let by = routines_by_domain(&shown, &turns, &tasks, &|t| Area::parse(&t.area).unwrap_or(Area::ALL), from, to, &tr);
+        assert_eq!(by.iter().map(|d| (d.area, d.minutes, d.estimated)).collect::<Vec<_>>(), [("household", 70, 40), ("leisure", 30, 0)], "« Ménage » first; the letter is no routine");
+        assert_eq!(by[0].routines.iter().map(|r| (r.title.as_str(), r.minutes)).collect::<Vec<_>>(), [("Dishes", 70)], "its step's time with it");
+        assert!(by[0].said.contains("40 min") && by[0].said != duration(70), "the estimated part said: {}", by[0].said);
+        assert_eq!(by[1].said, duration(30));
+        // The comparison by area has « Ménage » as its own series.
+        let done = |uid: &str, area: &str| Task { uid: uid.into(), title: uid.into(), area: area.into(), estimate: 20, estimate_first: Some(20), status: crate::tasks::Status::Completed, completed: Some(at("2026-10-06", 21)), ..Task::default() };
+        let finished = vec![done("wash", "household"), done("taxes", "admin")];
+        let spent = vec![Session { task: "wash".into(), start: at("2026-10-06", 19), minutes: 25, ..Session::default() }, Session { task: "taxes".into(), start: at("2026-10-06", 9), minutes: 30, ..Session::default() }];
+        let rows = estimates_by_area(&entries(&spent, &finished, &[], &zone), &finished, &|t| Area::parse(&t.area).unwrap_or(Area::ALL), &|_| true, from, to, &zone);
+        assert_eq!(rows.iter().map(|r| r.area).collect::<Vec<_>>(), ["admin", "household"]);
+    }
 
     /// Time for every area (the owner's word, 18 November 2026): time
     /// noted on an admin task with no project and on a leisure task in a

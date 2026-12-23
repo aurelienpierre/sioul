@@ -435,6 +435,49 @@ Item {
                 }
             }
 
+            // The routines' time by domain, « Ménage » first, a line a routine under it, what was
+            // ticked without a timer said apart (chores-routines §5.5, R8). Quiet: no comparison.
+            ColumnLayout {
+                objectName: "timeRoutines"
+                visible: page.shown !== null && (page.shown.routines || []).length > 0
+                Layout.fillWidth: true
+                Layout.maximumWidth: 520
+                Layout.bottomMargin: 12
+                spacing: 2
+
+                Label {
+                    text: page.sioul.text("task-mode-routines")
+                    textFormat: Text.PlainText
+                    font.weight: Font.DemiBold
+                    color: page.theme.text
+                }
+                Repeater {
+                    model: page.shown ? (page.shown.routines || []).reduce((rows, d) => rows.concat([{ text: page.sioul.text("area-filter-" + d.area), said: d.said, under: false }]).concat(d.routines.map(r => ({ text: r.title, said: r.said, under: true }))), []) : []
+
+                    delegate: RowLayout {
+                        required property var modelData
+
+                        objectName: "timeRoutineLine"
+                        Layout.fillWidth: true
+
+                        Label {
+                            Layout.fillWidth: true
+                            leftPadding: modelData.under ? 16 : 0
+                            text: modelData.text
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            font.weight: modelData.under ? Font.Normal : Font.DemiBold
+                            color: page.theme.text
+                        }
+                        Label {
+                            text: modelData.said
+                            textFormat: Text.PlainText
+                            color: modelData.under ? page.theme.muted : page.theme.text
+                        }
+                    }
+                }
+            }
+
             // Each project: its time, and what is left to bill (under the
             // title on a phone).
             Repeater {

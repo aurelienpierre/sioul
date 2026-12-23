@@ -513,6 +513,11 @@ pub(crate) fn time(shared: &Shared, period: &str, anchor: &str, project: &str) -
     let counts = |t: &sioul_core::tasks::Task| if project.is_empty() { task_areas.of(t).meets(ticked) } else { t.projects.iter().any(|p| p == project) };
     let leans = |t: &sioul_core::tasks::Task| table_area(&task_areas, t, project, ticked);
     let by_area = timereport::estimates_by_area(&all, &loaded.tasks, &leans, &counts, from, to, &sioul_core::zone::current());
+    // The routines' time by domain, « Ménage » first, a line a routine, the turns ticked without a timer
+    // said apart (chores-routines §5.5, R8): from the stretches the page shows and the turns' record.
+    let turns = sioul_core::turns::all_in(&sioul_core::turns::folder());
+    let shown: Vec<&Entry> = all.iter().filter(|e| shows(e)).collect();
+    let routines = if project.is_empty() { timereport::routines_by_domain(&shown, &turns, &loaded.tasks, &|t| task_areas.of(t), from, to, tr()) } else { Vec::new() };
     #[derive(serde::Serialize)]
     struct Shown {
         #[serde(flatten)]
@@ -521,8 +526,10 @@ pub(crate) fn time(shared: &Shared, period: &str, anchor: &str, project: &str) -
         filter: sioul_core::areafilter::Shown,
         /// Time spent beside first estimates, by area, for the tasks done in the period.
         by_area: Vec<timereport::AreaEstimate>,
+        /// The routines' time by domain (R8).
+        routines: Vec<timereport::DomainTime>,
     }
-    json(&Shown { view, filter, by_area })
+    json(&Shown { view, filter, by_area, routines })
 }
 
 /// A project's billable time from `from` to `to`, written as a spreadsheet at

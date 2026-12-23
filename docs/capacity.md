@@ -155,6 +155,7 @@ R: G6 (median of the last five after-ratings), CB6 (after-task ratings for learn
   - R: TE25–26 (Kluger & DeNisi 1996, Hattie & Timperley 2007). G: 5, 15 %.
 
 - **Where the person sees it**: the Time page's "Done in this period, by area" (`timereport::estimates_by_area`): for the tasks done in the period that the page shows, the time spent on them with their steps' (`TaskTime`, as the ratio reads it) beside their own first estimate (else the current one), summed per area, each task once, under the area it leans to (`TaskAreas::leaning`: its own area; else, among its areas, those its categories say, so that a leisure task in a personal project counts as leisure; the first of them, work, then admin, then leisure), steps of a bigger task left out as here; three lines at most, one line of help, never a ratio or a grade (§11).
+- **« Ménage », the fourth series** (M4): the comparison by area has a line for « Ménage » between admin and leisure. **The routines' time** (chores-routines §5.5, R8; `timereport::routines_by_domain`): under it, the Time page lists the routines' time of the period by domain, « Ménage » first, a line a routine under its domain, a routine's steps counted with it, and the turns ticked done without a timer (the turns' record, `known` "estimated", counted at the length they were written with) said apart: « 1 h 10 · dont 40 min estimées ». Quiet lines: no arrow, no comparison with another period. Shown while no single project is chosen.
 
 ## 6. The day's free time
 

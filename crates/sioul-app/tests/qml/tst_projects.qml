@@ -124,7 +124,7 @@ Item {
         function showTimePage(period, anchor, project) {
             mock.asked = mock.asked.concat([project])
             const shown = JSON.parse(mock.projectsPage())
-            mock.timeView = JSON.stringify({ title: "", sentence: "", total: "1 h", total_line: "1 h in all", most: 0, bars: [], entries: [], projects: [], filter: shown.filter, by_area: [{ area: "work", spent: "1 h 30", estimated: "1 h", spent_minutes: 90, estimated_minutes: 60 }, { area: "leisure", spent: "40 min", estimated: "45 min", spent_minutes: 40, estimated_minutes: 45 }] })
+            mock.timeView = JSON.stringify({ title: "", sentence: "", total: "1 h", total_line: "1 h in all", most: 0, bars: [], entries: [], projects: [], filter: shown.filter, by_area: [{ area: "work", spent: "1 h 30", estimated: "1 h", spent_minutes: 90, estimated_minutes: 60 }, { area: "leisure", spent: "40 min", estimated: "45 min", spent_minutes: 40, estimated_minutes: 45 }], routines: [{ area: "household", minutes: 70, estimated: 40, said: "1 h 10 · of which 40 min estimated", routines: [{ uid: "dishes", title: "Dishes", minutes: 70, estimated: 40, said: "1 h 10 · of which 40 min estimated" }] }] })
         }
         signal projectSaved(string token, string answer)
         function saveProject(token, id, edit) {
@@ -380,6 +380,11 @@ Item {
             const words = all(table, i => i.text !== undefined && i.visible).map(i => i.text)
             verify(words.indexOf("area-filter-work") >= 0 && words.indexOf("1 h 30") >= 0 && words.indexOf("1 h") >= 0 && words.indexOf("area-filter-leisure") >= 0 && words.indexOf("45 min") >= 0, words.join(" | "))
             verify(words.indexOf("area-filter-admin") < 0, "no line for an area with nothing done")
+            // R8: the routines' time by domain, a line a routine under it, the estimated part said.
+            const routines = named(page, "timeRoutines")
+            verify(routines !== null && routines.visible, "the routines by domain")
+            const said = all(routines, i => i.text !== undefined && i.visible).map(i => i.text)
+            verify(said.indexOf("area-filter-household") >= 0 && said.indexOf("Dishes") >= 0 && said.indexOf("1 h 10 · of which 40 min estimated") >= 0, said.join(" | "))
             compare(all(page, i => i.text === "ui-show-anyway").length, 0, "no cover, no Show anyway")
             const reads = mock.asked.length
             filter.toggle("work", true)
