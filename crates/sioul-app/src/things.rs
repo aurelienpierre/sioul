@@ -1320,6 +1320,19 @@ mod tests {
         }
     }
 
+    /// Review 34 R34-7: the status line names each card's type (`chain-kind-<kind>`, made with
+    /// `format!`, which check-messages cannot see) in both languages: time spent and sequences said
+    /// their raw id.
+    #[test]
+    fn every_card_s_type_is_named_in_both_languages() {
+        let (en, fr) = (include_str!("../../sioul-core/locales/en/sioul.ftl"), include_str!("../../sioul-core/locales/fr/sioul.ftl"));
+        for sheet in sheets::SHEETS {
+            for (language, words) in [("en", en), ("fr", fr)] {
+                assert!(words.contains(&format!("\nchain-kind-{} = ", sheet.kind)), "chain-kind-{} in {language}", sheet.kind);
+            }
+        }
+    }
+
     /// Review 34 R34-4: an older stretch (no id of its own, its key made from its start, task or
     /// project, and minutes) changed on its card answers its key as written, which its card and
     /// its Undo follow; one with an id keeps it.
