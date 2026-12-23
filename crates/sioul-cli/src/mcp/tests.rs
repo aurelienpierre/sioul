@@ -7378,6 +7378,39 @@ fn complete_task_takes_minutes_and_what_was_done() {
     assert_eq!(call(&mut server, "delete_task", json!({ "task": uid }))["isError"], false);
 }
 
+/// Tasks-availability T7 (§7.4): `put_off` takes an hour of today and `after`; the moment is
+/// read in `get_task`'s `fields.put_back` and in `list_tasks` now's `put_back`; an hour passed,
+/// or an `after` that is no address, is refused before anything is written; "now" takes it off.
+#[test]
+fn a_moment_is_read_and_written_through_mcp() {
+    let _home = home_lock();
+    let mut server = server();
+    let made = call(&mut server, "add_task", json!({ "title": "Zz a moment", "estimate": 15 }));
+    let uid = made["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let refused = call(&mut server, "put_off", json!({ "task": uid, "until": "00:00" }));
+    assert_eq!(refused["isError"], true, "an hour passed: {refused}");
+    let refused = call(&mut server, "put_off", json!({ "task": uid, "after": "the oven" }));
+    assert_eq!(refused["isError"], true, "{refused}");
+    let field = |server: &mut Server| call(server, "get_task", json!({ "task": uid }))["structuredContent"]["fields"]["put_back"].clone();
+    assert!(field(&mut server).is_null(), "not put back");
+    let now = sioul_core::zone::now();
+    if now.hour() < 23 {
+        let put = call(&mut server, "put_off", json!({ "task": uid, "until": "23:30" }));
+        assert_eq!(put["isError"], false, "{put}");
+        let from = now.date().at(23, 30, 0, 0).to_zoned(now.time_zone().clone()).unwrap().timestamp().as_second();
+        assert_eq!(field(&mut server)["from"].as_i64(), Some(from), "{}", field(&mut server));
+        let listed = call(&mut server, "list_tasks", json!({ "view": "now" }));
+        let row = listed["structuredContent"]["put_back"].as_array().unwrap().iter().find(|r| r["uid"] == uid.as_str()).cloned().unwrap_or_else(|| panic!("{listed}"));
+        assert!(row["from"].as_str().is_some_and(|f| f.contains("T23:30")), "{row}");
+    }
+    let plain = call(&mut server, "put_off", json!({ "task": uid }));
+    assert_eq!(plain["isError"], false, "{plain}");
+    assert_eq!(field(&mut server)["from"].as_i64(), Some(0), "after the day's other steps");
+    assert_eq!(call(&mut server, "put_off", json!({ "task": uid, "until": "now" }))["isError"], false);
+    assert!(field(&mut server).is_null(), "offered again now: no moment");
+    assert_eq!(call(&mut server, "delete_task", json!({ "task": uid }))["isError"], false);
+}
+
 /// The rows of the task `uid` in Today, as `list_tasks today` gives them: (kind, start, end).
 fn today_rows(server: &mut Server, uid: &str) -> Vec<(String, String, String)> {
     let day = call(server, "list_tasks", json!({ "view": "today" }));

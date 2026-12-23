@@ -287,6 +287,12 @@ pub struct Settings {
     /// still laid today, after the day's other steps, so that the next step
     /// comes from the others; offered again once nothing else is free.
     pub later: BTreeSet<String>,
+    /// The moment each task put back waits for, Unix seconds, by UID
+    /// (`today::moments`, tasks-availability T7): not proposed and laid no
+    /// earlier until then, as a wait counted to the minute (`Planned::not_before_at`).
+    pub later_from: BTreeMap<String, i64>,
+    /// What each waits for, in words (an event's or a task's title), by UID: Now says it.
+    pub later_after: BTreeMap<String, String>,
     /// The instant the plan is made at, Unix seconds; None: the clock's, on
     /// `today` (`moment_of`). What a wait counted to the minute is compared
     /// with (TODO 15ad), given by whoever makes the plan rather than read
@@ -354,6 +360,8 @@ impl Settings {
             later: BTreeSet::new(),
             now: None,
             sky: crate::conditions::Sky::default(),
+            later_from: BTreeMap::new(),
+            later_after: BTreeMap::new(),
         }
     }
 
@@ -944,6 +952,12 @@ pub struct Plan {
     /// The tasks put back for later today ("Not now", `Settings::later`): Now
     /// proposes them after the others, by name (`taskview::now`).
     pub later: BTreeSet<String>,
+    /// Their moments and what they wait for, in words (`Settings::later_from`,
+    /// `Settings::later_after`), for Now's « Plus tard aujourd'hui ».
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub later_from: BTreeMap<String, i64>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub later_after: BTreeMap<String, String>,
 }
 
 /// The time budget until a date asked (Shovel's "cushion"): what must be done
@@ -1427,6 +1441,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 })
                 .filter(|end| *end > moment)
                 .max()
+                // Put back until a moment (« Pas maintenant », tasks-availability T7): the same wait.
+                .max(settings.later_from.get(&tasks[i].uid).copied().filter(|at| *at > moment && settings.later.contains(&tasks[i].uid)))
         })
         .collect();
     for (from, end) in not_before.iter_mut().zip(&until) {
@@ -2215,6 +2231,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         offered_at_rest: wanted_at_rest.iter().map(|&p| tasks[p].uid.clone()).collect(),
         eased,
         later: settings.later.iter().filter(|uid| index.contains_key(uid.as_str())).cloned().collect(),
+        later_from: settings.later_from.iter().filter(|(uid, _)| index.contains_key(uid.as_str()) && settings.later.contains(*uid)).map(|(u, at)| (u.clone(), *at)).collect(),
+        later_after: settings.later_after.iter().filter(|(uid, _)| index.contains_key(uid.as_str()) && settings.later.contains(*uid)).map(|(u, w)| (u.clone(), w.clone())).collect(),
     }
 }
 
@@ -3665,6 +3683,27 @@ mod tests {
         let laid: Vec<&str> = made.days[&monday].iter().map(|(u, _)| u.as_str()).collect();
         let at = |uid: &str| laid.iter().position(|u| *u == uid).unwrap();
         assert!(at("form") < at("send"), "what it waits for first: {laid:?}");
+    }
+
+    /// Tasks-availability T7: a task put back until a moment is not proposed and laid no earlier
+    /// than it, as a wait counted to the minute; dated today, it stays today; the moment past,
+    /// it is free again.
+    #[test]
+    fn a_put_back_task_waits_for_its_moment() {
+        let monday = day("2026-10-05");
+        let zone = crate::zone::current();
+        let nine = midnight_of(monday, &zone) + 9 * 3600;
+        let shop = Task { due: "2026-10-05T19:00".into(), ..task("shop", 30) };
+        let settings = Settings { now: Some(nine), later: ["shop".to_string()].into(), later_from: [("shop".to_string(), nine + 3600)].into(), ..Settings::flat([480; 7]) };
+        let made = plan(&[shop.clone(), task("other", 30)], monday, &settings, &BTreeMap::new(), &BTreeSet::new());
+        let item = &made.items["shop"];
+        assert_eq!((item.not_before_at, item.start), (Some(nine + 3600), Some(monday)), "{item:?}");
+        assert!(!made.ready.iter().any(|u| u == "shop"), "not proposed before its moment");
+        assert_eq!(made.later_from.get("shop"), Some(&(nine + 3600)));
+        let past = Settings { now: Some(nine + 7200), ..settings };
+        let made = plan(&[shop], monday, &past, &BTreeMap::new(), &BTreeSet::new());
+        assert_eq!(made.items["shop"].not_before_at, None);
+        assert!(made.ready.iter().any(|u| u == "shop"), "its moment past: free again");
     }
 
     /// A card with its hours, for the places' tests.

@@ -666,6 +666,8 @@ impl Desk {
         // As the window plans: today's order as first planned, in a steady plan (docs/tasks.md).
         settings.kept = today.kept_for(&s.config.planning);
         settings.later = today.later.clone();
+        // As the window plans: a task put back waits for its moment (tasks-availability T7).
+        (settings.later_from, settings.later_after) = sioul_core::today::moments(&today, &read, &loaded.tasks);
         let plan = plan::plan(&loaded.tasks, now.date(), &settings, &spent, &today.aside);
         let filter = Filter { quiet: situation.quiet_tasks(), ..Filter::default() };
         let seen: Vec<sioul_core::agenda::EventRef> = loaded.events.iter().filter(|e| consent.allows(&links::event_uri(&e.uid))).cloned().collect();
@@ -954,7 +956,7 @@ fn tasks_now(s: &Session, desk: &Desk) -> Answer {
             closed += 1;
         }
     }
-    for cards in [&mut view.others, &mut view.started, &mut view.done_week, &mut view.joy] {
+    for cards in [&mut view.others, &mut view.started, &mut view.done_week, &mut view.joy, &mut view.put_back] {
         let before = cards.len();
         cards.retain(|card| desk.allows(&card.uid));
         closed += before - cards.len();
@@ -992,6 +994,19 @@ fn tasks_now(s: &Session, desk: &Desk) -> Answer {
     // off until tomorrow; those open to agents only.
     data["later"] = json!(desk.today.later.iter().filter(|uid| desk.allows(uid)).collect::<Vec<_>>());
     data["aside"] = json!(desk.today.aside.iter().filter(|uid| desk.allows(uid)).collect::<Vec<_>>());
+    // Each task put back with its moment (tasks-availability §7.4): what it waits for, from when,
+    // and the words Now says; those open to agents only.
+    data["put_back"] = json!(desk
+        .today
+        .later
+        .iter()
+        .filter(|uid| desk.allows(uid))
+        .map(|uid| {
+            let until = desk.today.until.get(uid).cloned().unwrap_or_default();
+            let from = cx.plan.later_from.get(uid).copied().unwrap_or(0);
+            json!({ "uid": uid, "after": until.after, "from": if from > 0 { instant(from) } else { String::new() }, "said": taskview::put_back_words(&cx, uid) })
+        })
+        .collect::<Vec<_>>());
     data["kept_from_agents"] = json!(closed);
     Answer { text: rows(&lines), data }
 }

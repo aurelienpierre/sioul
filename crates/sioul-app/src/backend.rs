@@ -1765,6 +1765,14 @@ pub mod qobject {
         #[qinvokable]
         fn correct_done(self: Pin<&mut Sioul>, uid: &QString, minutes: i32, did: &QString);
 
+        /// « Après… »: a task put back until a moment chosen, JSON {after, after_start, from, title}.
+        #[qinvokable]
+        fn not_now_until(self: Pin<&mut Sioul>, uid: &QString, until: &QString);
+
+        /// What is still to come today, for « Après… »: JSON [{after, after_start, from, title}].
+        #[qinvokable]
+        fn later_choices(self: &Sioul) -> QString;
+
         /// How today is: "clear", "haze", "fog".
         #[qinvokable]
         fn set_weather(self: Pin<&mut Sioul>, weather: &QString);
@@ -9947,6 +9955,16 @@ impl qobject::Sioul {
 
     fn not_today(self: Pin<&mut Self>, uid: &QString) {
         work::not_today(&self.qt_thread(), &self.shared(), &uid.to_string());
+    }
+
+    fn not_now_until(self: Pin<&mut Self>, uid: &QString, until: &QString) {
+        let (qt, shared, uid, until) = (self.qt_thread(), self.shared(), uid.to_string(), until.to_string());
+        // Today's file read and written on a thread of its own, never the window's.
+        std::thread::spawn(move || work::not_now_until(&qt, &shared, &uid, &until));
+    }
+
+    fn later_choices(&self) -> QString {
+        QString::from(&work::later_choices())
     }
 
     fn correct_done(self: Pin<&mut Self>, uid: &QString, minutes: i32, did: &QString) {

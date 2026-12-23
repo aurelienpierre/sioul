@@ -53,7 +53,12 @@ SioulMenu {
     property bool worked: false
     property string tight: ""
 
+    // « Après… » offered (tasks-availability §6.4): where the place can ask the moment (Now).
+    property bool canAfter: false
+
     signal notNow
+    // « Après… »: the place asks the moment (AfterChooser.qml).
+    signal after
     signal notToday
     signal doAt
     signal giveUp
@@ -93,6 +98,15 @@ SioulMenu {
         word: putOff.sioul.text("task-not-now")
         means: putOff.sioul.text("task-not-now-said")
         onTriggered: putOff.notNow()
+    }
+    // After a moment chosen: what is still to come today, or an hour (§6.4).
+    SaidItem {
+        objectName: "taskAfter"
+        visible: putOff.canAfter
+        height: visible ? implicitHeight : 0
+        word: putOff.sioul.text("task-after")
+        means: putOff.sioul.text("task-after-said")
+        onTriggered: putOff.after()
     }
     // Not today: absent for a task that is not negotiable.
     SaidItem {

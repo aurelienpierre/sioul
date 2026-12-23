@@ -915,8 +915,21 @@ pub fn call_template(s: &Session, args: &Args) -> Result<Answer, String> {
 pub fn put_off(s: &Session, args: &Args) -> Result<Answer, String> {
     let wanted = args.needed("task")?;
     let until = args.text("until")?.unwrap_or_else(|| "later".to_string());
-    if !matches!(until.as_str(), "later" | "tomorrow" | "now") {
-        return Err("“until” is “later” (later today), “tomorrow”, or “now” (offered again now).".into());
+    // An hour of today (« 16:00 », tasks-availability T7): later today, from that hour.
+    let now = sioul_core::zone::now();
+    let hour = sioul_core::days::hour_first(&until).filter(|_| until.split_whitespace().count() == 1).map(|(h, m)| now.date().at(h, m, 0, 0).to_zoned(now.time_zone().clone()).map_or(0, |z| z.timestamp().as_second()));
+    if hour.is_none() && !matches!(until.as_str(), "later" | "tomorrow" | "now") {
+        return Err("“until” is “later” (later today), an hour of today (“16:00”), “tomorrow”, or “now” (offered again now).".into());
+    }
+    if hour.is_some_and(|at| at <= now.timestamp().as_second()) {
+        return Err(format!("{} has passed today: give an hour still to come, or “later”. Nothing was written.", one_line(&until)));
+    }
+    let after = args.text("after")?.unwrap_or_default();
+    if !after.is_empty() && !(after.starts_with("sioul:event/") || after.starts_with("sioul:task/")) {
+        return Err("“after” is what the task waits for the end of: an event's address (sioul:event/…) or a task's (sioul:task/…). Nothing was written.".into());
+    }
+    if !after.is_empty() && matches!(until.as_str(), "tomorrow" | "now") {
+        return Err("“after” goes with “later” or an hour of today. Nothing was written.".into());
     }
     let desk = Desk::read(s);
     // Only the tasks an agent may see are found: one kept from agents is never put off by one.
@@ -936,14 +949,30 @@ pub fn put_off(s: &Session, args: &Args) -> Result<Answer, String> {
         let after = sioul_core::tasks::task_of_text(&text, &sioul_core::zone::current()).unwrap_or_default();
         return Ok(Answer { text: format!("{} {}  [{}]", s.tr.text("task-turn-skipped", None), one_line(&task.title), task.uid), data: json!({ "uid": task.uid, "until": until, "skipped": true, "due": after.due, "start": after.start }) });
     }
+    // What it waits for, an address the agent may see: an event's end today, or a task of the day.
+    let stamp = now.timestamp().as_second();
+    let moment = if after.is_empty() {
+        sioul_core::today::Until { put: stamp, from: hour.unwrap_or(0), ..Default::default() }
+    } else {
+        let known = known(&desk.loaded.world(), &desk.consent, &after)?;
+        let id = sioul_core::links::id_of(&known);
+        if known.starts_with("sioul:event/") {
+            let midnight = now.date().to_zoned(now.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());
+            let found = sioul_core::agenda::occurrences(stamp, midnight + 86_400).into_iter().filter(|o| o.uid == id && !o.cancelled && o.end > stamp).min_by_key(|o| o.start);
+            let Some(event) = found else { return Err("That event does not end later today: give one still to come today, or an hour. Nothing was written.".into()) };
+            sioul_core::today::Until { put: stamp, after: known.clone(), after_start: if event.recurring { event.start } else { 0 }, from: event.end + i64::from(event.margins.after) * 60, ..Default::default() }
+        } else {
+            sioul_core::today::Until { put: stamp, after: known.clone(), from: hour.unwrap_or(0), ..Default::default() }
+        }
+    };
     let path = sioul_core::today::Today::default_path();
-    let mut today = sioul_core::today::Today::load(&path, sioul_core::zone::now().date());
+    let mut today = sioul_core::today::Today::load(&path, now.date());
     // A bigger task: its open steps with it, the ones the plan proposes (5).
     for each in sioul_core::today::with_open_steps(&desk.loaded.tasks, &task.uid) {
         match until.as_str() {
             "tomorrow" => today.put_off(&each),
             "now" => today.bring_back(&each),
-            _ => today.put_back(&each),
+            _ => today.put_back_until(&each, moment.clone()),
         }
     }
     today.save(&path)?;
@@ -955,7 +984,8 @@ pub fn put_off(s: &Session, args: &Args) -> Result<Answer, String> {
         },
         None,
     );
-    Ok(Answer { text: format!("{said} {}  [{}]", one_line(&task.title), task.uid), data: json!({ "uid": task.uid, "until": until, "later": today.later.contains(&task.uid), "aside": today.aside.contains(&task.uid) }) })
+    let put_back = today.until.get(&task.uid).map(|u| json!({ "after": u.after, "from": if u.from > 0 { read::instant(u.from) } else { String::new() } }));
+    Ok(Answer { text: format!("{said} {}  [{}]", one_line(&task.title), task.uid), data: json!({ "uid": task.uid, "until": until, "later": today.later.contains(&task.uid), "aside": today.aside.contains(&task.uid), "put_back": put_back }) })
 }
 
 pub fn add_event(s: &Session, args: &Args) -> Result<Answer, String> {

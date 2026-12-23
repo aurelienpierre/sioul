@@ -253,6 +253,15 @@ pub(super) fn task_record(s: &Session, loaded: &Loaded, consent: &Consent, task:
                 let all: Vec<sioul_core::turns::Ended> = sioul_core::turns::all_in(&sioul_core::turns::folder()).into_iter().filter(|t| t.task == task.uid).collect();
                 json!(all[all.len().saturating_sub(20)..])
             }
+            // Put back for later today (« Pas maintenant », tasks-availability §7.4): its moment, else null.
+            "put_back" => {
+                let today = sioul_core::today::Today::load(&sioul_core::today::Today::default_path(), sioul_core::zone::now().date());
+                match today.until.get(&task.uid).cloned().filter(|_| today.later.contains(&task.uid)) {
+                    Some(until) => json!({ "after": until.after, "from": until.from, "put": until.put }),
+                    None if today.later.contains(&task.uid) => json!({ "after": "", "from": 0, "put": 0 }),
+                    None => Value::Null,
+                }
+            }
             "appointment" => json!(sioul_core::pairs::appointment_of(task).map(|uid| links::event_uri(&uid)).filter(|uri| consent.allows(uri))),
             // A tie to a task kept from agents, left out.
             "relations" => json!(task.relations.iter().filter(|r| !loaded.tasks.iter().any(|t| t.uid == r.uid) || allows(&r.uid)).collect::<Vec<_>>()),

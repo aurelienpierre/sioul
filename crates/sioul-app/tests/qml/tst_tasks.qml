@@ -367,6 +367,7 @@ Item {
             tryVerify(() => menu.visible, 2000, "its menu under it")
             const item = name => all(menu.contentItem, i => i.objectName === name)[0]
             compare(item("taskNotNow").means, "task-not-now-said")
+            verify(item("taskAfter").visible, "« Après… » on Now (tasks-availability §6.4)")
             verify(item("taskNotToday").visible, "Not today for a step that can wait")
             item("taskNotNow").triggered()
             item("taskNotToday").triggered()

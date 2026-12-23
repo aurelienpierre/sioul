@@ -170,6 +170,7 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `done_today` | read only | A routine whose turn was done today and none is open today: `call_template` opens one more turn today (« Refaire »). |
 | `meaning_on` | read and written | Self-care or chore said for one turn, `[day, "care" or "chore"]`, as the card's pill writes it (`X-SIOUL-MEANING;X-SIOUL-ON=<day>`); null takes it off (since 16 December 2026). |
 | `long_on` | read and written | The version chosen for one turn, `[day, true]` for the long one, `[day, false]` for the short; null takes it off. |
+| `put_back` | read only | Put back for later today (« Pas maintenant », `today.toml`'s `[until]`): `{after, from, put}`, what it waits for the end of (an event's or a task's address, `need:<key>` for a meal or a nap, "" for none), the instant it comes back (0: after the day's other steps), when it was said; null when not put back. Written by `put_off` (`until` "later" or an hour of today, with `after`), taken out by `put_off` until "now" or "tomorrow" (tasks-availability T7). |
 | `optional_on` | read and written | The day it is free for (offered, never laid), `YYYY-MM-DD`, null taking it off (`tasks::set_optional_on`); the preset `turn-skipped-frees-first` writes it when what waited for its turn skips its own ([rules.md](rules.md#phase-13-a-turn-skipped-and-what-it-reaches-15-december-2026)). |
 
 #### An event's fields

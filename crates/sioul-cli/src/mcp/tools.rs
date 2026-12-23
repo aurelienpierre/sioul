@@ -1577,7 +1577,7 @@ pub const TOOLS: &[Tool] = &[
         writes: true,
         idempotent: true,
         open_world: false,
-        schema: || object(json!({ "task": { "type": "string", "description": "Its UID (best), or words of its title that match it alone." }, "until": { "type": "string", "enum": ["later", "tomorrow", "now"], "description": "\"later\" (later today, the default), \"tomorrow\", or \"now\" (the way back: offered again now)." } }), &["task"]),
+        schema: || object(json!({ "task": { "type": "string", "description": "Its UID (best), or words of its title that match it alone." }, "until": { "type": "string", "description": "\"later\" (later today, the default: after the day's other steps), an hour of today still to come (\"16:00\": not proposed before it), \"tomorrow\", or \"now\" (the way back: offered again now)." }, "after": { "type": "string", "description": "With \"later\" or an hour: what it waits for the end of, an event's address (sioul:event/…, its end today) or a task's (sioul:task/…)." } }), &["task"]),
         run: write::put_off,
     },
     Tool {

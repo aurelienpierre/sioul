@@ -1174,6 +1174,9 @@ Item {
                                                             worked: nowMenu.task !== null && nowMenu.task.worked === true
                                                             tight: nowMenu.task !== null ? nowMenu.task.undone || "" : ""
                                                             onNotNow: page.sioul.notNow(nowMenu.task.uid)
+                                                            // « Après… »: the moment chosen (tasks-availability §6.4).
+                                                            canAfter: true
+                                                            onAfter: page.askAfter(nowMenu.task.uid, nowPutOff)
                                                             onNotToday: page.sioul.notToday(nowMenu.task.uid)
                                                             // Its card's own "Do at…": the task opened, its time asked there.
                                                             onDoAt: {
@@ -1898,6 +1901,18 @@ Item {
             page.anyway = true
             page.sioul.showTasksAnyway(true)
         }
+    }
+
+    // « Après… » (tasks-availability §6.4): its chooser, made the first time it is asked.
+    function askAfter(uid, anchor) {
+        if (afterChooser.item === null)
+            afterChooser.setSource("AfterChooser.qml", { sioul: page.sioul, theme: page.theme, anchor: anchor })
+        else
+            afterChooser.item.anchor = anchor
+        afterChooser.item.ask(uid)
+    }
+    Loader {
+        id: afterChooser
     }
 
     // A task put back for later today: offered again now, or opened (tasks-availability §4.4).

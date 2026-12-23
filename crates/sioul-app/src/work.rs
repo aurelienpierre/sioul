@@ -419,8 +419,10 @@ impl Desk {
         // A steady plan keeps today's order as first planned (docs/tasks.md, "A steady plan").
         let planning = load_config().planning;
         settings.kept = today.kept_for(&planning);
-        // "Not now": after the day's other steps (docs/tasks.md, principle 3).
+        // "Not now": after the day's other steps (docs/tasks.md, principle 3), or after its moment
+        // (tasks-availability T7), which follows its anchor as the calendars read now.
         settings.later = today.later.clone();
+        (settings.later_from, settings.later_after) = sioul_core::today::moments(&today, &live, &loaded.tasks);
         let plan = plan::plan(&loaded.tasks, date, &settings, &spent, &today.aside);
         // The first plan of the day keeps its order, for every device (today.toml travels).
         let mut today = today;
@@ -4072,16 +4074,26 @@ fn put_off(qt: &QtThread, shared: &Arc<Shared>, uid: &str, until_tomorrow: bool)
         return;
     }
     let mut today = Today::load(&Today::default_path(), now.date());
+    // « Pas maintenant » waits for what holds the person now, an event or a meal under way
+    // (tasks-availability T7), else comes after the day's other steps.
+    let anchor = if until_tomorrow { None } else { holding_now(&now) };
+    let stamp = now.timestamp().as_second();
     // A bigger task: its open steps with it, the ones the plan proposes (review 5).
     let each: Vec<String> = sioul_core::today::with_open_steps(tasks, uid);
     for one in &each {
         if until_tomorrow {
             today.put_off(one);
         } else {
-            today.put_back(one);
+            today.put_back_until(one, anchor.as_ref().map_or_else(|| sioul_core::today::Until { put: stamp, ..Default::default() }, |(until, _)| until.clone()));
         }
     }
-    let said = tr().text(if until_tomorrow { "task-set-aside" } else { "task-set-later" }, None);
+    let said = match &anchor {
+        Some((until, title)) => {
+            let time = Timestamp::from_second(until.from).map(|t| t.to_zoned(now.time_zone().clone()).strftime("%H:%M").to_string()).unwrap_or_default();
+            if title.is_empty() { say("task-set-later-from", &[("time", time)]) } else { say("task-set-later-after", &[("title", title.clone()), ("time", time)]) }
+        }
+        None => tr().text(if until_tomorrow { "task-set-aside" } else { "task-set-later" }, None),
+    };
     // Not saved (its lock refused, the file there not read), its sentence says where it went.
     let saved = today.save(&Today::default_path());
     let kept = saved.as_ref().is_ok_and(Option::is_none);
@@ -4093,6 +4105,69 @@ fn put_off(qt: &QtThread, shared: &Arc<Shared>, uid: &str, until_tomorrow: bool)
         tell(qt, shared, line);
     }
     show_work(qt, shared);
+}
+
+/// What holds the person now (tasks-availability T7): an event under way, read as the plan read
+/// the calendars, or a meal or a nap under way where the plan keeps them; the last to end.
+fn holding_now(now: &Zoned) -> Option<(sioul_core::today::Until, String)> {
+    let shown = plan_shown().filter(|s| s.made_on == now.date())?;
+    let settings = &shown.desk.settings;
+    let kept = settings.needs.kept_with(now.date(), now.time_zone(), &settings.needs_days, &|key: &str| settings.shifts.get(key).copied().unwrap_or(0));
+    sioul_core::today::anchor_now(shown.read(), &kept, now.timestamp().as_second())
+}
+
+/// A moment chosen with « Après… » (tasks-availability §6.4, T7): `uid` (with its open steps)
+/// put back until `until` ({after, after_start, from}), said once with « Annuler ».
+pub(crate) fn not_now_until(qt: &QtThread, shared: &Arc<Shared>, uid: &str, until: &str) {
+    let asked: serde_json::Value = serde_json::from_str(until).unwrap_or_default();
+    let now = sioul_core::zone::now();
+    let until = sioul_core::today::Until {
+        put: now.timestamp().as_second(),
+        after: asked["after"].as_str().unwrap_or_default().to_string(),
+        after_start: asked["after_start"].as_i64().unwrap_or(0),
+        from: asked["from"].as_i64().unwrap_or(0),
+        ..Default::default()
+    };
+    let tasks = loaded(shared).tasks.clone();
+    let each = sioul_core::today::with_open_steps(&tasks, uid);
+    let mut today = Today::load(&Today::default_path(), now.date());
+    for one in &each {
+        today.put_back_until(one, until.clone());
+    }
+    let time = Timestamp::from_second(until.from).map(|t| t.to_zoned(now.time_zone().clone()).strftime("%H:%M").to_string()).unwrap_or_default();
+    let title = asked["title"].as_str().unwrap_or_default().to_string();
+    let said = if title.is_empty() { say("task-set-later-from", &[("time", time)]) } else { say("task-set-later-after", &[("title", title), ("time", time)]) };
+    let saved = today.save(&Today::default_path());
+    let kept = saved.as_ref().is_ok_and(Option::is_none);
+    let line = crate::backend::state_saved(&Today::default_path(), saved, said);
+    if kept {
+        mail::offer_back_quietly(qt, shared, line, move |qt, shared| resume_now_all(qt, shared, &each, false));
+    } else {
+        tell(qt, shared, line);
+    }
+    show_work(qt, shared);
+}
+
+/// What is still to come today, for « Après… » (tasks-availability §6.4): each event that holds
+/// time and the meals and naps, with their end, in time order, as the plan last read them; JSON
+/// [{after, after_start, from, title}]. Read from what the plan holds in memory: no file is read.
+pub(crate) fn later_choices() -> String {
+    let now = sioul_core::zone::now();
+    let stamp = now.timestamp().as_second();
+    let Some(shown) = plan_shown().filter(|s| s.made_on == now.date()) else { return "[]".into() };
+    let next_midnight = now.date().tomorrow().ok().and_then(|d| d.to_zoned(now.time_zone().clone()).ok()).map_or(stamp + 86_400, |z| z.timestamp().as_second());
+    let mut out: Vec<(i64, serde_json::Value)> = Vec::new();
+    for event in shown.read().iter().filter(|e| e.holds_time() && !e.all_day && e.end > stamp && e.start < next_midnight) {
+        let end = event.end + i64::from(event.margins.after) * 60;
+        out.push((end, serde_json::json!({ "after": links::event_uri(&event.uid), "after_start": if event.recurring { event.start } else { 0 }, "from": end, "title": event.summary })));
+    }
+    let settings = &shown.desk.settings;
+    for need in settings.needs.kept_with(now.date(), now.time_zone(), &settings.needs_days, &|key: &str| settings.shifts.get(key).copied().unwrap_or(0)).into_iter().filter(|k| matches!(k.kind, "meal" | "nap") && k.end > stamp) {
+        let title = if need.name.is_empty() { tr().text(if need.kind == "meal" { "later-after-meal" } else { "later-after-nap" }, None) } else { need.name.clone() };
+        out.push((need.end, serde_json::json!({ "after": format!("need:{}", need.key), "after_start": 0, "from": need.end, "title": title })));
+    }
+    out.sort_by_key(|(end, _)| *end);
+    serde_json::to_string(&out.into_iter().map(|(_, v)| v).collect::<Vec<_>>()).unwrap_or_else(|_| "[]".into())
 }
 
 /// « Reprendre maintenant » (tasks-availability §4.4): a task put back for later today, or put off

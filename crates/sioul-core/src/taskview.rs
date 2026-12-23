@@ -1195,9 +1195,32 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
         .filter(|u| cx.plan.later.contains(*u))
         .filter_map(|u| cx.task(u))
         .filter(|t| t.status.is_open() && view.now.as_ref().is_none_or(|n| n.uid != t.uid))
-        .map(|t| card(cx, t))
+        .map(|t| {
+            // Its moment in words, where the row says what it waits for (T7): « après Plombier,
+            // 14:45 », « à partir de 16:00 », else « après les autres étapes du jour ».
+            let mut row = card(cx, t);
+            row.waits = put_back_words(cx, &t.uid);
+            row
+        })
         .collect();
     view
+}
+
+/// A task put back's moment in words (tasks-availability §4.4): what it waits for and when,
+/// an hour chosen, or after the day's other steps.
+pub fn put_back_words(cx: &Context, uid: &str) -> String {
+    let zone = cx.offices.now.as_ref().map_or_else(crate::zone::current, |z| z.time_zone().clone());
+    let now = cx.offices.now.as_ref().map_or_else(|| Timestamp::now().as_second(), |z| z.timestamp().as_second());
+    match cx.plan.later_from.get(uid).copied().filter(|at| *at > now) {
+        Some(at) => {
+            let time = Timestamp::from_second(at).map(|t| t.to_zoned(zone).strftime("%H:%M").to_string()).unwrap_or_default();
+            match cx.plan.later_after.get(uid).filter(|t| !t.is_empty()) {
+                Some(title) => cx.say("task-back-after", &[("title", title.clone()), ("time", time)]),
+                None => cx.say("task-back-from", &[("time", time)]),
+            }
+        }
+        None => cx.tr.text("task-back-steps", None),
+    }
 }
 
 /// Whether the day owns `task` (tasks-availability §4.1), as Now reads it: the plan lays it today

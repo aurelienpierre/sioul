@@ -309,8 +309,12 @@ impl Desk {
         settings.appointments = Some(sioul_core::pairs::appointments_here(&loaded.events, now.time_zone()));
         // As the window plans: today's order as first planned, in a steady plan (docs/tasks.md).
         settings.kept = today.kept_for(&s.config.planning);
-        // As the window plans: "Not now" after the day's other steps.
+        // As the window plans: "Not now" after the day's other steps, or after its moment (T7).
         settings.later = today.later.clone();
+        if !today.until.is_empty() {
+            let midnight = date.to_zoned(now.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());
+            (settings.later_from, settings.later_after) = sioul_core::today::moments(&today, &sioul_core::agenda::occurrences(midnight, midnight + 86_400), &loaded.tasks);
+        }
         let plan = plan::plan(&loaded.tasks, date, &settings, &spent, &today.aside);
         let filter = Filter { quiet: situation.quiet_tasks(), ..Filter::default() };
         let outings = sioul_core::pairs::outings(&loaded.events);

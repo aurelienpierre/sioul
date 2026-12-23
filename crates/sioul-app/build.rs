@@ -90,6 +90,7 @@ fn main() {
         "qml/DayHead.qml",
         "qml/MoreChips.qml",
         "qml/TimeSpent.qml",
+        "qml/AfterChooser.qml",
         "qml/DayPage.qml",
         "qml/PrepareSheet.qml",
         "qml/FindTime.qml",

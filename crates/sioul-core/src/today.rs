@@ -12,6 +12,7 @@
 //! carries over.
 
 use crate::config::{PlanningSettings, state_dir};
+use std::collections::BTreeMap;
 use crate::plan::Plan;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -88,9 +89,99 @@ pub struct Today {
     /// next plan then keeps it.
     #[serde(default)]
     pub kept_at: i64,
+    /// The moment each task put back waits for (tasks-availability §7.1, T7),
+    /// by UID: after what held the person at the press (an event or a meal
+    /// under way), or after a moment chosen (« Après… »). `later` keeps every
+    /// UID all the same, so that a Sioul of 0.6.0 or older still puts them
+    /// last; such a Sioul keeps this table as the file holds it
+    /// (`filelock::save_state_merged`), across midnight too: each entry
+    /// names its `day`, and one of another day is ignored, then taken out at
+    /// the next write by a Sioul that knows it. No version number: the
+    /// change only adds.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub until: BTreeMap<String, Until>,
     /// The file as it was read: saved, only what changed since is written (`filelock::save_merged`).
     #[serde(skip)]
     pub read: crate::filelock::Read,
+}
+
+/// The moment a task put back waits for (`Today::until`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Until {
+    /// The day this holds for, YYYY-MM-DD: another day's entry is ignored.
+    #[serde(default)]
+    pub day: String,
+    /// When it was said, Unix seconds: it orders the tasks put back; two
+    /// devices that put the same task back keep the later.
+    #[serde(default)]
+    pub put: i64,
+    /// What it waits for the end of: `sioul:event/<UID>`, `sioul:task/<UID>`,
+    /// `need:<key>` (a meal or a nap, `needs::Kept::key`), or "" for none.
+    #[serde(default)]
+    pub after: String,
+    /// The start of the one time of a repeating event it waits for; 0 otherwise.
+    #[serde(default)]
+    pub after_start: i64,
+    /// The instant it comes back, Unix seconds, as worked out at the press
+    /// (the end of what held the person) or chosen; 0: after the day's other steps.
+    #[serde(default)]
+    pub from: i64,
+}
+
+/// What holds the person at `now` (tasks-availability §4.4, moment 1): of
+/// the events under way that hold time (not a whole day's) and the meals or
+/// naps under way (`kept`), the last to end, the time kept after an event
+/// counted; with its title ("" for a meal or a nap without a name). None
+/// when nothing holds them: the task goes after the day's other steps.
+pub fn anchor_now(events: &[crate::agenda::Occurrence], kept: &[crate::needs::Kept], now: i64) -> Option<(Until, String)> {
+    let mut best: Option<(Until, String)> = None;
+    let mut take = |after: String, after_start: i64, end: i64, title: &str| {
+        if end > now && best.as_ref().is_none_or(|b| end > b.0.from) {
+            best = Some((Until { day: String::new(), put: now, after, after_start, from: end }, title.to_string()));
+        }
+    };
+    for event in events.iter().filter(|e| e.holds_time() && !e.all_day && e.start <= now) {
+        let end = event.end + i64::from(event.margins.after) * 60;
+        let one_time = if event.recurring { event.start } else { 0 };
+        take(crate::links::event_uri(&event.uid), one_time, end, &event.summary);
+    }
+    for need in kept.iter().filter(|k| matches!(k.kind, "meal" | "nap") && k.start <= now) {
+        take(format!("need:{}", need.key), 0, need.end, &need.name);
+    }
+    best
+}
+
+/// Each task put back's moment as it stands now (tasks-availability §4.4,
+/// T7): the instant it comes back, and the words of what it waits for (an
+/// event's or a task's title; "" for an hour chosen or a meal). A moment
+/// follows its anchor: an event moved ends where it ends now; an anchor gone
+/// (an event deleted or cancelled, a task done) frees the task at once.
+/// Read by whoever makes the plan (`plan::Settings::later_from`).
+pub fn moments(today: &Today, events: &[crate::agenda::Occurrence], tasks: &[crate::tasks::Task]) -> (BTreeMap<String, i64>, BTreeMap<String, String>) {
+    let mut from = BTreeMap::new();
+    let mut said = BTreeMap::new();
+    for (uid, until) in today.until.iter().filter(|(uid, u)| u.day == today.date && today.later.contains(*uid)) {
+        let (at, title) = if let Some(id) = until.after.strip_prefix("sioul:event/") {
+            match events.iter().find(|e| e.uid == id && !e.cancelled && (until.after_start == 0 || e.start == until.after_start)) {
+                Some(event) => (event.end + i64::from(event.margins.after) * 60, event.summary.clone()),
+                None => (0, String::new()),
+            }
+        } else if let Some(id) = until.after.strip_prefix("sioul:task/") {
+            match tasks.iter().find(|t| t.uid == id) {
+                Some(task) if task.status.is_open() => (until.from, task.title.clone()),
+                _ => (0, String::new()),
+            }
+        } else {
+            (until.from, String::new())
+        };
+        if at > 0 {
+            from.insert(uid.clone(), at);
+        }
+        if !title.is_empty() {
+            said.insert(uid.clone(), title);
+        }
+    }
+    (from, said)
 }
 
 impl Today {
@@ -103,7 +194,14 @@ impl Today {
         let text = crate::files::read_to_string(path).unwrap_or_default();
         let saved: Today = toml::from_str(&text).unwrap_or_default();
         let read = crate::filelock::Read::of(&text);
-        if saved.date == today.to_string() { Today { read, ..saved } } else { Today { date: today.to_string(), read, ..Today::default() } }
+        if saved.date == today.to_string() {
+            // A moment of another day (an older Sioul kept the table across midnight): ignored, and
+            // taken out at the next write.
+            let until = saved.until.into_iter().filter(|(_, u)| u.day == saved.date).collect();
+            Today { read, until, ..saved }
+        } else {
+            Today { date: today.to_string(), read, ..Today::default() }
+        }
     }
 
     /// What the plan keeps of today (`plan::Settings::kept`): today's order
@@ -133,9 +231,21 @@ impl Today {
         }
     }
 
+    /// "Not now" with its moment (tasks-availability §4.4, T7): `uid` waits
+    /// for `until` (`anchor_now`, or a moment chosen), for today; a later
+    /// press replaces it. A task put off for today stays put off.
+    pub fn put_back_until(&mut self, uid: &str, until: Until) {
+        if self.aside.contains(uid) {
+            return;
+        }
+        self.later.insert(uid.to_string());
+        self.until.insert(uid.to_string(), Until { day: self.date.clone(), ..until });
+    }
+
     /// "Not today": `uid` and its stream wait for tomorrow; no longer "later".
     pub fn put_off(&mut self, uid: &str) {
         self.later.remove(uid);
+        self.until.remove(uid);
         self.aside.insert(uid.to_string());
     }
 
@@ -143,6 +253,7 @@ impl Today {
     /// (the way back of `put_back` and `put_off`).
     pub fn bring_back(&mut self, uid: &str) {
         self.later.remove(uid);
+        self.until.remove(uid);
         self.aside.remove(uid);
     }
 
@@ -201,6 +312,81 @@ pub fn put_back_in<T: Clone>(order: &[T], later: impl Fn(&T) -> bool, of_day: im
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Tasks-availability T7 (§7.1): the moments are read and written with `later`; an entry
+    /// of another day is ignored and taken out at the next write; a Sioul that does not know
+    /// the table (0.6.0's types and older) reads `later` alone, puts the tasks last, and keeps
+    /// the table as the file holds it.
+    #[test]
+    fn an_older_sioul_keeps_what_was_put_back_last() {
+        let dir = std::env::temp_dir().join(format!("sioul-today-until-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("today.toml");
+        let day: Date = "2027-01-14".parse().unwrap();
+        let mut today = Today::load(&path, day);
+        today.put_back_until("shop", Until { put: 100, after: "sioul:event/oven".into(), after_start: 0, from: 1_799_935_200, ..Until::default() });
+        today.save(&path).unwrap();
+        let again = Today::load(&path, day);
+        assert_eq!(again.until["shop"], Until { day: "2027-01-14".into(), put: 100, after: "sioul:event/oven".into(), after_start: 0, from: 1_799_935_200 });
+        assert!(again.later.contains("shop"));
+        // An older Sioul: its own fields only, the table kept as the file holds it.
+        #[derive(Debug, Default, Serialize, Deserialize)]
+        struct Older {
+            #[serde(default)]
+            date: String,
+            #[serde(default)]
+            aside: BTreeSet<String>,
+            #[serde(default)]
+            later: BTreeSet<String>,
+        }
+        let text = std::fs::read_to_string(&path).unwrap();
+        let older: Older = toml::from_str(&text).unwrap();
+        assert!(older.later.contains("shop"), "an older Sioul puts it last");
+        let mut changed = older;
+        changed.aside.insert("bins".into());
+        crate::filelock::save_state_merged(&path, &crate::filelock::Read::of(&text), &changed).unwrap();
+        let kept = Today::load(&path, day);
+        assert_eq!(kept.until.get("shop").map(|u| u.from), Some(1_799_935_200), "the table kept: {}", std::fs::read_to_string(&path).unwrap());
+        assert!(kept.aside.contains("bins"));
+        // An entry of another day (kept by an older Sioul across midnight): ignored, then taken out.
+        let stale = std::fs::read_to_string(&path).unwrap().replace("day = \"2027-01-14\"", "day = \"2027-01-13\"");
+        std::fs::write(&path, stale).unwrap();
+        let mut read = Today::load(&path, day);
+        assert!(read.until.is_empty());
+        read.aside.insert("letter".into());
+        read.save(&path).unwrap();
+        assert!(!std::fs::read_to_string(&path).unwrap().contains("[until"), "taken out at the next write");
+        // Brought back or put off: no moment left.
+        let mut today = Today::load(&path, day);
+        today.put_back_until("call", Until { from: 5, ..Until::default() });
+        today.bring_back("call");
+        assert!(!today.until.contains_key("call") && !today.later.contains("call"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Tasks-availability T7 (§4.4): « Pas maintenant » while the oven's event runs waits for
+    /// its end, the time kept after it counted; a meal under way that ends later wins; nothing
+    /// under way, none. A moment follows its event moved; its event gone, the task is free.
+    #[test]
+    fn not_now_waits_for_the_event_under_way() {
+        let event = |uid: &str, start: i64, end: i64| crate::agenda::Occurrence { uid: uid.into(), summary: uid.into(), start, end, ..crate::agenda::Occurrence::default() };
+        let now = 1_000_000;
+        let oven = event("oven", now - 1200, now + 1500);
+        let later_one = event("dentist", now + 3600, now + 5400);
+        let (found, title) = anchor_now(&[oven.clone(), later_one.clone()], &[], now).unwrap();
+        assert_eq!((found.after.as_str(), found.from, found.put, title.as_str()), ("sioul:event/oven", now + 1500, now, "oven"));
+        let lunch = crate::needs::Kept { key: "meal:0".into(), kind: "meal", start: now - 600, end: now + 2400, ..crate::needs::Kept::default() };
+        assert_eq!(anchor_now(&[oven.clone()], std::slice::from_ref(&lunch), now).map(|u| u.0.after), Some("need:meal:0".to_string()), "the last to end");
+        assert_eq!(anchor_now(&[later_one], &[], now), None, "nothing under way");
+        let mut today = Today { date: "2026-12-23".into(), ..Today::default() };
+        today.put_back_until("shop", found);
+        let moved = event("oven", now - 1200, now + 2700);
+        let (from, said) = moments(&today, std::slice::from_ref(&moved), &[]);
+        assert_eq!((from.get("shop").copied(), said.get("shop").map(String::as_str)), (Some(now + 2700), Some("oven")), "it follows its event moved");
+        let (from, _) = moments(&today, &[], &[]);
+        assert!(from.is_empty(), "its event gone: free at once");
+    }
 
     /// Tasks-availability T5: put back, a task of the day goes after the day's other tasks and
     /// before another day's; alone in its day it comes back at once; put back and of no day, last.
