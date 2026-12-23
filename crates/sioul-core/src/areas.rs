@@ -684,6 +684,7 @@ impl TaskAreas {
             work_categories: words.tasks.work.clone(),
             leisure_categories,
             personal_categories,
+            household_categories: words.tasks.household.clone(),
             projects: TaskAreas::of_projects(projects),
         }
     }
@@ -895,6 +896,7 @@ mod tests {
             work_categories: vec!["work".into()],
             leisure_categories: vec!["leisure".into()],
             personal_categories: vec!["health".into()],
+            household_categories: Vec::new(),
             projects: vec![("choir".into(), Area::PERSONAL), ("lumen".into(), Area::WORK)],
         };
         let task = |categories: &[&str], projects: &[&str], own: &str| crate::tasks::Task {

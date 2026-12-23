@@ -1053,6 +1053,7 @@ mod tests {
             work_categories: vec!["work".into()],
             leisure_categories: vec!["leisure".into()],
             personal_categories: Vec::new(),
+            household_categories: Vec::new(),
             projects: vec![("choir".into(), Area::PERSONAL)],
         };
         let score = sioul_core::tasks::Task { categories: vec!["leisure".into()], projects: vec!["choir".into()], ..Default::default() };
