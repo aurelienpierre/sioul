@@ -639,6 +639,14 @@ pub const RHYTHM: &str = "X-SIOUL-RHYTHM";
 /// repeat are edited, so that the series starts again from the day then given.
 pub const SERIES_DAY: &str = "X-SIOUL-SERIES-DAY";
 
+/// The day a routine's turn was for before « Refaire » or « Faire
+/// aujourd'hui » brought it to today (`turn_today`; review 24 R24-14,
+/// decided in the person's place): left undone, that extra turn is gone at
+/// the day's end and the turn goes back to that day, silently (`lapsed`);
+/// done, the line goes with the turn. `X-SIOUL-BROUGHT:20261228`. An older
+/// Sioul keeps the line and leaves the turn on today, as before.
+pub const BROUGHT: &str = "X-SIOUL-BROUGHT";
+
 /// The trace of a task's last turn (TODO 15f): how it ended, the day it was
 /// for, and when: `X-SIOUL-TURN-ENDED;X-SIOUL-HOW=DONE;X-SIOUL-DAY=20260302:20260302T080000Z`.
 /// One line, replaced at each turn; the turns before it are kept by `turns`.
@@ -898,6 +906,9 @@ pub struct Task {
     pub south: bool,
     /// The day its series on fixed dates was made for (`SERIES_DAY`), once written.
     pub series_day: Option<Date>,
+    /// The day its turn was for before it was brought to today (`BROUGHT`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub brought: Option<Date>,
     /// Its last turn, once one ended (`TURN_ENDED`).
     pub turn: Option<Turn>,
     /// The offered routine it was taken from, by its id (`PRESET`); "" for none.
@@ -1512,6 +1523,7 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
                 task.south = lines::param(line, SOUTH).is_some_and(|s| s.trim() == "1");
             }
             SERIES_DAY => task.series_day = Date::strptime("%Y%m%d", value.trim()).ok(),
+            BROUGHT => task.brought = Date::strptime("%Y%m%d", value.trim()).ok(),
             TURN_ENDED => task.turn = turn_of(line),
             PRESET => task.preset = value.trim().to_string(),
             TIGHT => task.tight = Tight::parse(value),
@@ -2968,6 +2980,29 @@ pub fn skip_turn(text: &str, zone: &TimeZone, now: &Zoned) -> Result<String, Str
 /// its rule's last turn.
 pub fn lapsed(text: &str, zone: &TimeZone, today: Date) -> Result<Option<String>, String> {
     let task = task_of_text(text, zone).ok_or("no task")?;
+    // A turn brought to a day that passed and left undone goes back to the day it was for (R24-14).
+    if let (Some(back), Some(current)) = (task.brought, turn_day(&task))
+        && current < today
+        && task.status.is_open()
+        && !task.template()
+    {
+        let midnight = today.yesterday().map_err(|e| e.to_string())?.to_zoned(zone.clone()).map_err(|e| e.to_string())?;
+        let shift = (back - current).get_days();
+        let moved = |dated: &str| -> String {
+            let Some(date) = day_of(dated) else { return dated.to_string() };
+            let Some(day) = Span::new().try_days(i64::from(shift)).ok().and_then(|span| date.checked_add(span).ok()) else { return dated.to_string() };
+            format!("{day}{}", dated.get(10..).unwrap_or(""))
+        };
+        let mut edit = TaskEdit::of(&task);
+        edit.start = moved(&task.start);
+        edit.due = moved(&task.due);
+        edit.at = String::new();
+        let back_text = apply_with(text, &edit, zone, &midnight, None)?;
+        // The series' own day stays as it was: the dates moved back are the rhythm's, not a new series.
+        let source = lines::unfold(text);
+        let series: Vec<String> = master_range(&source).map(|r| own_lines(&source, &r).into_iter().map(|i| source[i].clone()).filter(|l| lines::name(l) == SERIES_DAY).collect()).unwrap_or_default();
+        return replace_lines(&back_text, |l| matches!(lines::name(l).as_str(), BROUGHT | SERIES_DAY), series, &midnight).map(Some);
+    }
     if task.tight != Tight::Skips || !task.comes_back() || !task.status.is_open() || !turn_day(&task).is_some_and(|d| d < today) {
         return Ok(None);
     }
@@ -3027,7 +3062,7 @@ fn end_turn(text: &str, task: &Task, how: TurnEnd, at: i64, zone: &TimeZone, now
         added.push(format!("{SERIES_DAY}:{}", day.strftime("%Y%m%d")));
     }
     // What the person said waits of the turn that ended goes with it (chores-routines §4.6).
-    replace_lines(&rolled, |l| matches!(lines::name(l).as_str(), TURN_ENDED | SERIES_DAY | AMOUNT), added, now).map(Some)
+    replace_lines(&rolled, |l| matches!(lines::name(l).as_str(), TURN_ENDED | SERIES_DAY | AMOUNT | BROUGHT), added, now).map(Some)
 }
 
 /// A template's turn ended (TODO 15z): it rests again, its dates taken away,
@@ -3093,6 +3128,8 @@ pub fn turn_today(text: &str, zone: &TimeZone, now: &Zoned) -> Result<String, St
     edit.due = moved(&task.due);
     edit.at = String::new();
     let brought = apply(text, &edit, zone, now)?;
+    // The day it was for, so that an extra turn left undone goes back to it at the day's end (R24-14).
+    let brought = replace_lines(&brought, |l| lines::name(l) == BROUGHT, vec![format!("{BROUGHT}:{}", task.brought.unwrap_or(current).strftime("%Y%m%d"))], now)?;
     // Fixed dates: the series' own day, so that this turn done goes back to the rhythm's next date.
     if task.rhythm == Rhythm::Fixed && task.series_day.is_none_or(|d| d > today) {
         let anchor = task.series_day.filter(|d| *d <= current).unwrap_or(current);
@@ -3119,7 +3156,10 @@ fn previous_of(task: &Task, anchor: Date, today: Date) -> Date {
         .ok()?;
         anchor.checked_add(span).ok()
     };
-    (1..=100_000).find_map(|k| back(k).filter(|d| *d <= today)).unwrap_or(today)
+    // A month or a year back from the 31st (or 29 February) lands on a shorter month's end, which
+    // would become the series' day: only a day that keeps the anchor's own is taken (review 24 R24-14).
+    let keeps = |d: &Date| !matches!(task.repeat.as_str(), "monthly" | "yearly") || d.day() == anchor.day();
+    (1..=100_000).find_map(|k| back(k).filter(|d| *d <= today && keeps(d))).unwrap_or(today)
 }
 
 /// Whether a routine's turn was done today and none is open today (« Refaire »
@@ -4550,6 +4590,36 @@ mod tests {
         let stopped = set_status(&weekly, Status::Cancelled, &zone, &monday(9)).unwrap();
         assert_eq!(turn_today(&stopped, &zone, &monday(10)).unwrap(), stopped);
         assert!(!done_today(&task_of_text(&stopped, &zone).unwrap(), &zone, today));
+    }
+
+    /// Review 24 R24-14 (decided in the person's place): a turn brought to today
+    /// by « Refaire » and left undone is gone at the day's end, the routine back
+    /// on the day its turn was for, silently, its series' day kept; done, it
+    /// keeps no mark. A monthly series on the 31st counted back keeps the 31st.
+    #[test]
+    fn an_extra_turn_left_undone_goes_back_to_its_day() {
+        let zone = paris();
+        let monday = |h: i8| jiff::civil::date(2026, 12, 21).at(h, 0, 0, 0).to_zoned(zone.clone()).unwrap();
+        let edit = TaskEdit { title: "Wash".into(), repeat: "weekly".into(), every: 1, start: "2026-12-21".into(), ..TaskEdit::default() };
+        let wash = new_task(&edit, "wash", &zone, &monday(8)).unwrap();
+        let done = set_status(&wash, Status::Completed, &zone, &monday(9)).unwrap();
+        assert_eq!(task_of_text(&done, &zone).unwrap().start, "2026-12-28");
+        let again = turn_today(&done, &zone, &monday(10)).unwrap();
+        let read = task_of_text(&again, &zone).unwrap();
+        assert_eq!((read.start.as_str(), read.brought), ("2026-12-21", Some(jiff::civil::date(2026, 12, 28))), "{again}");
+        // Tuesday: undone, it goes back to the 28th, the mark gone, nothing recorded.
+        let tuesday = jiff::civil::date(2026, 12, 22);
+        let back = lapsed(&again, &zone, tuesday).unwrap().expect("put back");
+        let read = task_of_text(&back, &zone).unwrap();
+        assert_eq!((read.start.as_str(), read.brought, read.turn), ("2026-12-28", None, task_of_text(&again, &zone).unwrap().turn), "{back}");
+        assert_eq!(read.series_day, task_of_text(&again, &zone).unwrap().series_day, "the rhythm's own day kept");
+        // Done the same day: no mark left.
+        let twice = set_status(&again, Status::Completed, &zone, &monday(12)).unwrap();
+        assert!(!twice.contains(BROUGHT), "{twice}");
+        assert_eq!(task_of_text(&twice, &zone).unwrap().start, "2026-12-28");
+        // The 31st counted back a month keeps the 31st, never a shorter month's end.
+        let rent = Task { repeat: "monthly".into(), every: 1, ..Task::default() };
+        assert_eq!(previous_of(&rent, jiff::civil::date(2027, 3, 31), jiff::civil::date(2027, 3, 10)), jiff::civil::date(2027, 1, 31));
     }
 
     /// TODO 15f and 15r: a turn done leaves its trace in the task (how, the
