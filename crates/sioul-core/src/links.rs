@@ -1224,6 +1224,12 @@ impl World<'_> {
                     out.found = true;
                 }
             }
+            // A person named by words alone, kept off a shared task (`name_uri`): the words as its
+            // title, never opened as an address (review 28 R28-11).
+            Kind::Other if uri.starts_with(NAME_SCHEME) => {
+                out.title = notes::decode(&uri[NAME_SCHEME.len()..]);
+                out.found = true;
+            }
             Kind::Web | Kind::File | Kind::Other => {
                 let file = uri.get(..5).is_some_and(|s| s.eq_ignore_ascii_case("file:"));
                 out.title = if file {
@@ -2070,6 +2076,9 @@ mod tests {
         assert_eq!(world.canonical(&notes::uri_of("Santé/impôts.md")), notes::uri_of("Santé/impôts.md"));
         // Handed to the system only when safe: the web, a file here; not a program's scheme, nor another computer's share.
         assert_eq!(world.describe("https://example.org/a").key, "https://example.org/a");
+        // A person named by words alone (review 28 R28-11): the words read back, never opened.
+        let named = world.describe(&name_uri("Zz Noé"));
+        assert_eq!((named.title.as_str(), named.key.as_str(), named.detail.as_str(), named.found), ("Zz Noé", "", "", true));
         assert_eq!(world.describe("file:///home/a/scan.pdf").key, "file:///home/a/scan.pdf");
         assert!(world.describe("ms-msdt:/id PCWDiagnostic").key.is_empty() && world.describe("file://attacker.example/share/x").key.is_empty());
         // A program on this computer, from a synced task: shown by its name, its folder opens, never it.
