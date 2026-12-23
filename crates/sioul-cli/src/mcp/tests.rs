@@ -2975,8 +2975,9 @@ fn health_never_reaches_an_agent() {
         ("day", json!({}), Answers),
         ("day", json!({ "date": tomorrow.to_string() }), Answers),
         ("write_day", json!({ "action": "change", "line": 99, "was": "none such", "words": "x" }), Refused),
-        // What an errand's appointment needs is health's: kept, nothing made.
-        ("prepare_supplies", json!({ "for": ["sioul:event/errand-appointment"], "what": "shopping" }), Kept),
+        // What an errand's appointment needs is health's: refused as an address it may not see,
+        // never named, nothing made.
+        ("prepare_supplies", json!({ "for": ["sioul:event/errand-appointment"], "what": "shopping" }), Refused),
         ("add_contact", json!({ "fields": { "emails": [] } }), Refused),
         ("update_contact", json!({ "contact": "sioul:contact/none-such", "fields": { "notes": "x" } }), Refused),
         ("budgets", json!({}), Answers),
