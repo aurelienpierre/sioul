@@ -3765,6 +3765,32 @@ pub fn master_retimed(text: &str, start: i64, end: i64, stamp: &str, zone: &Time
     Some(lines::fold(&source))
 }
 
+/// `master_retimed` with its times written as `like` (a DTSTART line of
+/// another file) writes them: its TZID, UTC or no zone (journeys J4: a
+/// journey of a series in the series' own form, so that both rules expand on
+/// one clock across a change of the clocks; review 22 R22-5).
+pub fn master_retimed_like(text: &str, start: i64, end: i64, stamp: &str, like: &str, zone: &TimeZone) -> Option<String> {
+    let (from, to) = (Timestamp::from_second(start).ok()?, Timestamp::from_second(end).ok()?);
+    if to <= from {
+        return None;
+    }
+    let mut source = lines::unfold(text);
+    let master = master_range(&source)?;
+    let block = retimed_stamped(&source[master.clone()], like, from, to, None, &[], zone, Some(stamp));
+    source.splice(master, block);
+    Some(lines::fold(&source))
+}
+
+/// Whether two DTSTART lines write their times alike: the same TZID, or both
+/// in UTC, or both without a zone, or both a day.
+pub fn same_form(a: &str, b: &str) -> bool {
+    let form = |l: &str| {
+        let value = lines::value(l).trim().to_string();
+        (lines::param(l, "TZID").map(|t| t.trim_matches('"').to_string()), value.ends_with('Z') || value.ends_with('z'), value.len() == 8)
+    };
+    form(a) == form(b)
+}
+
 /// A series' text with only the changed times (RECURRENCE-ID) whose instant
 /// `keep` says kept; every other line as it was (journeys J4).
 pub fn keep_overrides(text: &str, keep: &dyn Fn(i64) -> bool, zone: &TimeZone) -> Option<String> {

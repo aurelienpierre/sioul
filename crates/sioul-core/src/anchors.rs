@@ -588,9 +588,18 @@ fn in_series(text: &str, appointment: &Followed, set: &Anchor, zone: &TimeZone) 
         out = agenda::remove_lines(&out, |l| matches!(crate::lines::name(l).as_str(), "RRULE" | "RDATE" | "EXRULE"))?;
         out = agenda::add_lines(&out, &rules)?;
     }
-    // Its first time.
-    if (start, end) != first {
-        out = agenda::master_retimed(&out, first.0, first.1, &appointment.stamp, zone)?;
+    // Its first time, written in the series' own form (its TZID, UTC or none): both rules expand on
+    // one clock, across a change of the clocks too (review 22 R22-5).
+    let series_like = agenda::master_lines(&appointment.text, &["DTSTART"]).pop();
+    let own_like = agenda::master_lines(&out, &["DTSTART"]).pop();
+    match (series_like, own_like) {
+        (Some(like), Some(own)) if !agenda::same_form(&like, &own) && crate::lines::value(&like).trim().len() != 8 => {
+            out = agenda::master_retimed_like(&out, first.0, first.1, &appointment.stamp, &like, zone)?;
+        }
+        _ if (start, end) != first => {
+            out = agenda::master_retimed(&out, first.0, first.1, &appointment.stamp, zone)?;
+        }
+        _ => {}
     }
     // The series' times moved alone or cancelled, by the instant the journey's time is named by.
     let changed: std::collections::BTreeMap<i64, (i64, i64, bool)> = agenda::overrides(&appointment.text, zone)
@@ -1635,6 +1644,18 @@ mod tests {
             _ => moved.clone(),
         };
         assert_eq!(journey_times(&after, "2026-11-18T00:00", "2026-11-20T00:00"), [(t("2026-11-19T14:25"), t("2026-11-19T14:40"))], "the person's move kept");
+    }
+
+    /// Review 22 R22-5: a series written in UTC keeps its journey at the same distance across
+    /// the change of the clocks of 28 March 2027: the journey is written in the series' form.
+    #[test]
+    fn a_journey_follows_a_series_in_utc_across_the_change_of_the_clocks() {
+        let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:call\r\nDTSTAMP:20261020T100000Z\r\nLAST-MODIFIED:20261020T100000Z\r\nDTSTART:20270320T090000Z\r\nDTEND:20270320T100000Z\r\nRRULE:FREQ=WEEKLY\r\nSUMMARY:call\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        let call = Followed::of(text, Path::new("/c/call.ics"), &paris()).unwrap();
+        let edit = agenda::EventEdit { title: "Walk".into(), start: "2027-03-20T09:30".into(), end: "2027-03-20T10:00".into(), ..agenda::EventEdit::default() };
+        let walk = new_leg(&edit, &call, &[], Side::Before, false, &paris()).unwrap();
+        assert!(agenda::master_lines(&walk, &["DTSTART"]).pop().is_some_and(|l| l.ends_with('Z')), "in the series' form: {walk}");
+        assert_eq!(journey_times(&walk, "2027-04-03T00:00", "2027-04-04T00:00"), [(t("2027-04-03T10:30"), t("2027-04-03T11:00"))], "09:00 UTC is 11:00 in Paris after the change");
     }
 
     /// Review 22 R22-6: « never set back » rests on the copies of the series a journey was set
