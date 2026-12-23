@@ -1390,6 +1390,20 @@ mod tests {
         assert_eq!(time_id(&older), older.key());
     }
 
+    /// Review 34 R34-11: a supply's card opened while the inventory's tab shows (a code read,
+    /// « Nouveau ▸ Article », a link) has every field ready, as from the table's own button.
+    #[test]
+    fn a_supply_s_card_shows_every_field_while_the_inventory_shows() {
+        let main = include_str!("../qml/main.qml");
+        let open_card = main.split("    function openCard(").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(open_card.contains("ref.kind === \"supply\" && ref.details !== true && window.inventoryShown()"), "{open_card}");
+        let shown = main.split("    function inventoryShown(").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(shown.contains("window.page === 17") && shown.contains("tab === \"inventory\""), "{shown}");
+        for line in main.lines().filter(|l| l.contains("cardHost.startNew(\"supply\"")) {
+            assert!(line.contains("window.inventoryShown()"), "a new supply from the inventory: {line}");
+        }
+    }
+
     /// « Nouveau » and « Ajouter » keep the page for every type moved to the side card (side
     /// cards, step 11): their branches in the window open the card where you are, never a page.
     #[test]

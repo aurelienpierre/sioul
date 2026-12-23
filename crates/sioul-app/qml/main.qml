@@ -665,7 +665,7 @@ SioulWindow {
                 sioul.status = draft.error
         } else if (kind === "supply") {
             // Its side card where you are, its name and its tie given (side cards, step 9).
-            cardHost.startNew("supply", { name: fill.title || "", tie: fill.tie || "" })
+            cardHost.startNew("supply", { name: fill.title || "", tie: fill.tie || "" }, window.inventoryShown())
         } else if (kind === "bookmark") {
             window.page = 18
             if (window.bookmarksPage)
@@ -725,7 +725,7 @@ SioulWindow {
             else if (draft.error)
                 sioul.status = draft.error
         } else if (kind === "supply") {
-            cardHost.startNew("supply", {})
+            cardHost.startNew("supply", {}, window.inventoryShown())
         } else if (kind === "project") {
             // Its side card where you are, the page unchanged (side cards, step 4).
             cardHost.startNew("project", {})
@@ -1251,12 +1251,20 @@ SioulWindow {
 
     // A thing's card where you are (CardHost.qml): a dose's too, its doses marked there
     // (DoseCard.qml, 14 December 2026); Health is a link away on it (`openHealthDay`).
+    // Whether the supplies' inventory shows now: a supply's card opened then has every field
+    // ready, however it is opened (the owner's precision of 23 December 2026; review 34 R34-11).
+    function inventoryShown() {
+        return window.page === 17 && !!window.suppliesPage && window.suppliesPage.tab === "inventory"
+    }
+
     function openCard(ref, fromCard) {
         // A message: through the one opener, in Mail's reader (decision 5), never a card.
         if (ref.kind === "mail") {
             window.openMail(ref)
             return
         }
+        if (ref.kind === "supply" && ref.details !== true && window.inventoryShown())
+            ref = Object.assign({}, ref, { details: true })
         if (ref.kind === "day-off") {
             window.showParameters("time_off")
         } else if (fromCard === true) {
