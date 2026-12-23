@@ -1984,12 +1984,14 @@ fn needs_items(needs: &sioul_core::needs::Needs, days: &sioul_core::needs::Days,
             let near: Vec<Occurrence> = occurrences.iter().filter(|o| o.end > start - 86_400 && o.start < end + 86_400).cloned().collect();
             work::held_by_plan(date, now).unwrap_or_else(|| work::held_from(date, now, near))
         };
-        // One rule with Health's list (the needs adapter, part 5): today as the plan pushed them.
+        // One rule with Health's list (the needs adapter, part 5): today as the plan pushed them;
+        // as the day's chain lays it, a block it took out not drawn (Health's list keeps it, muted).
+        let chain = needs.chain_on(date, zone, days, &held(), &crate::health::chain_rules());
         let pushed = match (date == today, shifts_today) {
             (true, Some(shifts)) => shifts.clone(),
             _ => crate::health::pushed_on(needs, days, date, now, &held),
         };
-        for kept in needs.blocks_of(date, zone, days, &|key: &str| pushed.get(key).copied().unwrap_or(0)) {
+        for kept in needs.blocks_of(date, zone, days, &|key: &str| pushed.get(key).copied().unwrap_or(0)).into_iter().filter(|k| !chain.is_off(&k.key)) {
             // The day before the first: its night alone, for its morning.
             if Some(date) == before && kept.kind != "sleep" {
                 continue;
