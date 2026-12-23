@@ -42,6 +42,13 @@ pub struct Contact {
     pub birthday: String,
     pub notes: String,
     pub urls: Vec<String>,
+    /// The addresses of its owner's busy times (`FBURL`, RFC 6350 §6.9.1,
+    /// RFC 2739 for 3.0) and of calendars of theirs (`CALURI`, §6.9.3): an
+    /// agenda here at one of them is that card's (`together::owners`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub busy_urls: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub calendar_urls: Vec<String>,
     /// The address book it is in, by its name.
     pub book: String,
     /// Its address book's place, "account/id": what the filters, the book
@@ -125,6 +132,13 @@ pub struct ContactEdit {
     /// Its web addresses (URL).
     #[serde(default)]
     pub urls: Vec<String>,
+    /// Its owner's busy times' addresses (`FBURL`) and calendars' addresses
+    /// (`CALURI`), all of them; None (the form, a tool that does not know
+    /// them) keeps the card's as they are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub busy_urls: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calendar_urls: Option<Vec<String>>,
     /// Its categories, all of them; none (left out: an import, a sender added)
     /// leaves the card's as they are.
     #[serde(default)]
@@ -388,6 +402,8 @@ fn contact_with(card: &[String], path: &Path, book: &Collection, photos: bool) -
         birthday: first("BDAY"),
         notes: all("NOTE").map(|l| shown(l)).filter(|n| !n.is_empty()).collect::<Vec<_>>().join("\n"),
         urls: all("URL").map(|l| shown(l)).filter(|u| !u.is_empty()).collect(),
+        busy_urls: all("FBURL").map(|l| shown(l)).filter(|u| !u.is_empty()).collect(),
+        calendar_urls: all("CALURI").map(|l| shown(l)).filter(|u| !u.is_empty()).collect(),
         categories: categories_of(card),
         book: book.name.clone(),
         place: format!("{}/{}", book.account, book.id),
@@ -703,6 +719,12 @@ pub fn apply(text: &str, edit: &ContactEdit) -> String {
     for (property, wanted) in [("EMAIL", emails), ("TEL", phones), ("ADR", addresses), ("URL", urls)] {
         changed |= merge(&original, &mut out, &mut added, property, &wanted);
     }
+    // The calendar lines, when given: each kept by its address, the others taken out, new ones added.
+    for (line, wanted) in [(CalendarLine::Busy, &edit.busy_urls), (CalendarLine::Calendar, &edit.calendar_urls)] {
+        if let Some(wanted) = wanted {
+            changed |= set_calendar_lines(&original, &mut out, &mut added, line, wanted);
+        }
+    }
     // Categories: as they are, unless the form gives others; then one line.
     if let Some(wanted) = &edit.categories {
         changed |= set_categories(&original, &mut out, &mut added, wanted);
@@ -720,6 +742,115 @@ pub fn apply(text: &str, edit: &ContactEdit) -> String {
     let end = kept.iter().rposition(|l| lines::name(l) == "END").unwrap_or(kept.len());
     kept.splice(end..end, added);
     lines::fold(&kept)
+}
+
+/// One of a card's lines that tie a calendar to its owner (RFC 6350 §6.9,
+/// RFC 2739 for vCard 3.0).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CalendarLine {
+    /// `FBURL`: the owner's busy times alone (an agenda read for its availability).
+    Busy,
+    /// `CALURI`: a calendar of theirs, read with its events.
+    Calendar,
+}
+
+impl CalendarLine {
+    pub fn property(self) -> &'static str {
+        match self {
+            CalendarLine::Busy => "FBURL",
+            CalendarLine::Calendar => "CALURI",
+        }
+    }
+
+    /// The line an agenda read with `access` is tied by.
+    pub fn for_access(access: crate::agendas::Access) -> CalendarLine {
+        if access == crate::agendas::Access::Availability { CalendarLine::Busy } else { CalendarLine::Calendar }
+    }
+}
+
+/// A calendar's address as compared (`together::owners`): `webcal` read as
+/// `https`, the scheme and host in lower case, no trailing slash, no spaces
+/// around. "" for nothing.
+pub fn address_key(url: &str) -> String {
+    let url = url.trim();
+    let (scheme, rest) = match url.split_once("://") {
+        Some((scheme, rest)) => (scheme.to_ascii_lowercase(), rest),
+        None => (String::new(), url),
+    };
+    let scheme = match scheme.as_str() {
+        "webcal" | "webcals" => "https".to_string(),
+        _ => scheme,
+    };
+    let (host, path) = rest.split_once('/').map_or((rest, ""), |(h, p)| (h, p));
+    let path = path.trim_end_matches('/');
+    let host = host.to_ascii_lowercase();
+    let joined = if path.is_empty() { host } else { format!("{host}/{path}") };
+    if scheme.is_empty() { joined } else { format!("{scheme}://{joined}") }
+}
+
+/// A card's `line` lines made `wanted`: a line whose address reads the same
+/// (`address_key`) kept byte for byte, the others taken out, each new one
+/// added in the card's version's form (4.0: `;MEDIATYPE=text/calendar`; 3.0
+/// has no media type). Whether anything changed.
+fn set_calendar_lines(original: &[String], out: &mut [Option<String>], added: &mut Vec<String>, line: CalendarLine, wanted: &[String]) -> bool {
+    let property = line.property();
+    let four = original.iter().any(|l| l.trim().eq_ignore_ascii_case("VERSION:4.0"));
+    let present: Vec<usize> = original.iter().enumerate().filter(|(_, l)| lines::name(l) == property).map(|(i, _)| i).collect();
+    let mut used: Vec<usize> = Vec::new();
+    let mut changed = false;
+    let mut seen: Vec<String> = Vec::new();
+    for url in wanted.iter().map(|u| one_line(u.trim())).filter(|u| !u.is_empty()) {
+        let key = address_key(&url);
+        if seen.contains(&key) {
+            continue;
+        }
+        seen.push(key.clone());
+        match present.iter().copied().find(|i| !used.contains(i) && address_key(&shown(&original[*i])) == key) {
+            Some(i) => used.push(i),
+            None => {
+                changed = true;
+                added.push(if four { format!("{property};MEDIATYPE=text/calendar:{url}") } else { format!("{property}:{url}") });
+            }
+        }
+    }
+    for &i in present.iter().filter(|i| !used.contains(i)) {
+        changed = true;
+        out[i] = None;
+    }
+    changed
+}
+
+/// The card's text with one calendar line added (`add`) or taken out, every
+/// other line byte for byte and `REV` renewed: how an agenda is tied to its
+/// owner (`together::owners`), from the agenda's row or the card. None when
+/// nothing changes (the line is there already, or not there to take out).
+pub fn with_calendar_line(text: &str, line: CalendarLine, url: &str, add: bool) -> Option<String> {
+    let card = lines::unfold(text);
+    let key = address_key(url);
+    if key.is_empty() {
+        return None;
+    }
+    let mut current: Vec<String> = card.iter().filter(|l| lines::name(l) == line.property()).map(|l| shown(l)).collect();
+    let had = current.iter().any(|u| address_key(u) == key);
+    if had == add {
+        return None;
+    }
+    if add {
+        current.push(url.trim().to_string());
+    } else {
+        current.retain(|u| address_key(u) != key);
+    }
+    let mut out: Vec<Option<String>> = card.iter().cloned().map(Some).collect();
+    let mut added: Vec<String> = Vec::new();
+    if !set_calendar_lines(&card, &mut out, &mut added, line, &current) {
+        return None;
+    }
+    let mut kept: Vec<String> = out.into_iter().flatten().filter(|l| lines::name(l) != "REV").collect();
+    added.push(format!("REV:{}", now_stamp()));
+    let end = kept.iter().rposition(|l| lines::name(l) == "END").unwrap_or(kept.len());
+    kept.splice(end..end, added);
+    Some(lines::fold(&kept))
 }
 
 /// The card's point made `wanted` ("48.8566;2.3522", "" for none): its
@@ -1149,7 +1280,8 @@ pub fn as_vcard3(card: &str) -> String {
     if !lines.iter().any(|l| l.eq_ignore_ascii_case("VERSION:4.0")) {
         return card.to_string();
     }
-    const ONLY_4: &[&str] = &["KIND", "GENDER", "ANNIVERSARY", "MEMBER", "RELATED", "LANG", "CLIENTPIDMAP", "XML", "CALADRURI", "CALURI", "FBURL"];
+    // `FBURL`, `CALURI` and `CALADRURI` exist in 3.0 too (RFC 2739): kept, their media type aside.
+    const ONLY_4: &[&str] = &["KIND", "GENDER", "ANNIVERSARY", "MEMBER", "RELATED", "LANG", "CLIENTPIDMAP", "XML"];
     let mut out = Vec::with_capacity(lines.len());
     for line in lines {
         let Some((head, value)) = line.split_once(':') else {
@@ -1171,7 +1303,7 @@ pub fn as_vcard3(card: &str) -> String {
             let upper = param.to_ascii_uppercase();
             if upper.starts_with("PREF=") {
                 kept.push("TYPE=pref".into());
-            } else if !(upper.starts_with("PID=") || upper.starts_with("ALTID=") || upper.starts_with("VALUE=URI") && value.starts_with("data:")) {
+            } else if !(upper.starts_with("PID=") || upper.starts_with("ALTID=") || upper.starts_with("MEDIATYPE=") || upper.starts_with("VALUE=URI") && value.starts_with("data:")) {
                 kept.push(param.to_string());
             }
         }
@@ -1643,6 +1775,51 @@ mod tests {
         assert_eq!(as_vcard3(&three), three);
     }
 
+    /// RFC 2739 defines `FBURL`, `CALURI` and `CALADRURI` for vCard 3.0 too:
+    /// a card sent to a server that takes 3.0 alone keeps them, without the
+    /// 4.0 media type (shared availability, design §3.1).
+    #[test]
+    fn a_card_for_google_keeps_its_calendar_lines() {
+        let card = "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Sam\r\nFBURL;MEDIATYPE=text/calendar:https://cloud.example.org/busy.ifb\r\nCALURI;MEDIATYPE=text/calendar:https://cloud.example.org/cal/\r\nCALADRURI:mailto:sam@example.org\r\nEND:VCARD\r\n";
+        let three = as_vcard3(card);
+        assert_eq!(three, "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Sam\r\nFBURL:https://cloud.example.org/busy.ifb\r\nCALURI:https://cloud.example.org/cal/\r\nCALADRURI:mailto:sam@example.org\r\nEND:VCARD\r\n");
+    }
+
+    /// A card's calendar lines read, written in each version's form, removed,
+    /// and every other line kept byte for byte (design §3.3).
+    #[test]
+    fn a_card_s_calendar_lines_round_trip_in_both_versions() {
+        let four = "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:s4\r\nFN:Sam\r\nX-OTHER:keep me\r\nEND:VCARD\r\n";
+        let three = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:s3\r\nFN:Sam\r\nX-OTHER:keep me\r\nEND:VCARD\r\n";
+        let card = |text: &str| contact(&lines::unfold(text), Path::new("/tmp/s.vcf"), &book());
+        let with = with_calendar_line(four, CalendarLine::Busy, "https://cloud.example.org/busy", true).unwrap();
+        assert!(lines::unfold(&with).contains(&"FBURL;MEDIATYPE=text/calendar:https://cloud.example.org/busy".to_string()), "{with}");
+        assert!(with.contains("X-OTHER:keep me") && with.contains("REV:"));
+        assert_eq!(card(&with).busy_urls, vec!["https://cloud.example.org/busy".to_string()]);
+        // The same address, written otherwise: nothing to add.
+        assert_eq!(with_calendar_line(&with, CalendarLine::Busy, "https://CLOUD.example.org/busy/", true), None);
+        let both = with_calendar_line(&with, CalendarLine::Calendar, "webcal://cloud.example.org/cal", true).unwrap();
+        assert_eq!(card(&both).calendar_urls, vec!["webcal://cloud.example.org/cal".to_string()]);
+        let gone = with_calendar_line(&both, CalendarLine::Busy, "https://cloud.example.org/busy", false).unwrap();
+        assert!(card(&gone).busy_urls.is_empty() && card(&gone).calendar_urls.len() == 1);
+        assert_eq!(with_calendar_line(&gone, CalendarLine::Busy, "https://cloud.example.org/busy", false), None);
+        let older = with_calendar_line(three, CalendarLine::Calendar, "https://cloud.example.org/cal", true).unwrap();
+        assert!(lines::unfold(&older).contains(&"CALURI:https://cloud.example.org/cal".to_string()), "{older}");
+        // The form, which knows nothing of them, keeps them as they are.
+        let edit = edit_of(&card(&both));
+        assert_eq!(apply(&both, &edit), both);
+        // Given whole, through `fields`: kept, taken out.
+        let taken = apply(&both, &ContactEdit { calendar_urls: Some(vec![]), ..edit_of(&card(&both)) });
+        assert!(card(&taken).calendar_urls.is_empty() && card(&taken).busy_urls.len() == 1);
+    }
+
+    #[test]
+    fn calendar_addresses_compare_once_normalised() {
+        assert_eq!(address_key("webcal://Cloud.Example.org/cal/"), address_key("https://cloud.example.org/cal"));
+        assert_ne!(address_key("https://cloud.example.org/Cal"), address_key("https://cloud.example.org/cal"));
+        assert_eq!(address_key("  "), "");
+    }
+
     const CARD: &str = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:jane-1\r\nFN:Jane Exemple\r\nN:Exemple;Jane;;;\r\n\
         EMAIL;TYPE=INTERNET,WORK:jane@example.org\r\nEMAIL;TYPE=HOME:jane@example.net\r\nTEL;TYPE=CELL:+33 6 00 00 00 00\r\n\
         ORG:Exemple SARL\r\nADR;TYPE=WORK:;;1 rue de l'Exemple;Lyon;;69000;France\r\nBDAY:1984-05-12\r\n\
@@ -1719,6 +1896,8 @@ mod tests {
             parts: Some(NameParts { prefix: c.prefix.clone(), given: c.given.clone(), family: c.family.clone(), suffix: c.suffix.clone(), additional: None }),
             book: None,
             geo: None,
+            busy_urls: None,
+            calendar_urls: None,
         };
         assert_eq!(apply(MIXED, &same), MIXED);
         let compact = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:A\r\nBDAY;VALUE=DATE:19840512\r\nEND:VCARD\r\n";
@@ -1869,6 +2048,8 @@ mod tests {
             parts: Some(NameParts { prefix: c.prefix.clone(), given: c.given.clone(), family: c.family.clone(), suffix: c.suffix.clone(), additional: None }),
             book: None,
             geo: None,
+            busy_urls: None,
+            calendar_urls: None,
         }
     }
 

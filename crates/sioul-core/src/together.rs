@@ -200,6 +200,42 @@ pub fn theirs(who: Who, agendas: &[(String, Option<i64>)], events: &[Occurrence]
     Known { who, busy: crate::busy::merged(busy, window.0, window.1), maybe: crate::busy::merged(maybe, window.0, window.1), basis: Basis::Read { as_of, until } }
 }
 
+/// Whose each agenda is, as a person or a card (design §3.2): an agenda whose
+/// address (`addresses`, by place: its collection's address on its server,
+/// or the address a calendar is read by) a card names in an `FBURL` or a
+/// `CALURI` line is that card's, or that card's person's when one of your
+/// people names the card (`Person::cards`); else an agenda whose settings
+/// name one of your people (`Agenda::person_id`, after `with_persons`) is
+/// theirs, as it always was. Where the two name different owners the card's
+/// line wins: it is the newer word. Your own mirrors are never anyone's: they
+/// are made from your own events. Each owner's agendas by place, in order.
+pub fn owners(agendas: &[crate::agendas::Agenda], addresses: &std::collections::BTreeMap<String, String>, contacts: &[crate::contacts::Contact], persons: &crate::persons::Persons) -> std::collections::BTreeMap<Who, Vec<String>> {
+    use crate::contacts::address_key;
+    let mut by_address: std::collections::BTreeMap<String, Who> = std::collections::BTreeMap::new();
+    for card in contacts.iter().filter(|c| !c.uid.is_empty()) {
+        let who = persons.persons.iter().find(|p| p.cards.iter().any(|u| *u == card.uid)).map_or_else(|| Who::Card(card.uid.clone()), |p| Who::Person(p.id.clone()));
+        for url in card.busy_urls.iter().chain(&card.calendar_urls) {
+            let key = address_key(url);
+            if !key.is_empty() {
+                by_address.entry(key).or_insert_with(|| who.clone());
+            }
+        }
+    }
+    let mut out: std::collections::BTreeMap<Who, Vec<String>> = std::collections::BTreeMap::new();
+    for agenda in agendas.iter().filter(|a| !a.mirror && a.events) {
+        let by_card = addresses.get(&agenda.id).map(|u| address_key(u)).filter(|k| !k.is_empty()).and_then(|k| by_address.get(&k).cloned());
+        let by_settings = (!agenda.person_id.is_empty() && agenda.theirs()).then(|| Who::Person(agenda.person_id.clone()));
+        if let Some(who) = by_card.or(by_settings) {
+            out.entry(who).or_default().push(agenda.id.clone());
+        }
+    }
+    for places in out.values_mut() {
+        places.sort();
+        places.dedup();
+    }
+    out
+}
+
 /// The edges of every span given and of the window, in order.
 fn cuts(people: &[Known], window: (i64, i64)) -> Vec<i64> {
     let mut cuts = vec![window.0, window.1];
@@ -427,6 +463,51 @@ mod tests {
                 Crowd { start: 90, end: 100, busy: vec![], maybe: vec![1] },
             ]
         );
+    }
+
+    fn agenda(id: &str, person_id: &str) -> crate::agendas::Agenda {
+        crate::agendas::Agenda {
+            id: id.into(),
+            account: "a".into(),
+            name: id.into(),
+            colour: None,
+            events: true,
+            tasks: false,
+            whose: if person_id.is_empty() { crate::agendas::Whose::Shared } else { crate::agendas::Whose::Partner },
+            person: String::new(),
+            person_id: person_id.into(),
+            area: crate::areas::Area::PERSONAL,
+            reaches: crate::agendas::Reaches::default(),
+            access: crate::agendas::Access::Availability,
+            server_read_only: true,
+            parent: String::new(),
+            parent_address: String::new(),
+            parent_answers: crate::agendas::Answers::default(),
+            parent_person: String::new(),
+            standing: Default::default(),
+            titles: false,
+            in_plan: false,
+            said: crate::agendas::Said::default(),
+            mirror: false,
+            busy_time: crate::agendas::BusyTime::default(),
+        }
+    }
+
+    #[test]
+    fn owners_come_from_the_card_s_line_then_the_settings_and_the_card_wins() {
+        let addresses: std::collections::BTreeMap<String, String> = [("a/sam".to_string(), "https://cloud.example.org/remote.php/dav/calendars/sam/busy/".to_string()), ("a/alex".to_string(), "https://cloud.example.org/alex".to_string()), ("a/mine".to_string(), "https://cloud.example.org/mine".to_string())].into();
+        let sam_card = crate::contacts::Contact { uid: "c-sam".into(), busy_urls: vec!["webcal://Cloud.Example.org/remote.php/dav/calendars/sam/busy".into()], ..crate::contacts::Contact::default() };
+        let lone_card = crate::contacts::Contact { uid: "c-lou".into(), calendar_urls: vec!["https://cloud.example.org/alex/".into()], ..crate::contacts::Contact::default() };
+        let mirror_card = crate::contacts::Contact { uid: "c-me".into(), busy_urls: vec!["https://cloud.example.org/mine".into()], ..crate::contacts::Contact::default() };
+        let mut persons = crate::persons::Persons::default();
+        persons.persons.push(crate::persons::Person { id: "sam".into(), name: "Sam".into(), cards: vec!["c-sam".into()], ..crate::persons::Person::default() });
+        let mirror = crate::agendas::Agenda { mirror: true, ..agenda("a/mine", "") };
+        // a/alex names Sam in its settings, but a card's line says it is Lou's: the card wins.
+        let agendas = [agenda("a/sam", ""), agenda("a/alex", "sam"), mirror, agenda("a/other", "sam")];
+        let owners = owners(&agendas, &addresses, &[sam_card, lone_card, mirror_card], &persons);
+        assert_eq!(owners.get(&Who::Person("sam".into())), Some(&vec!["a/other".to_string(), "a/sam".to_string()]));
+        assert_eq!(owners.get(&Who::Card("c-lou".into())), Some(&vec!["a/alex".to_string()]));
+        assert_eq!(owners.len(), 2, "a mirror is never anyone's: {owners:?}");
     }
 
     #[test]

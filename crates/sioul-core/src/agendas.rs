@@ -495,6 +495,32 @@ pub fn place(collection: &Collection) -> String {
     format!("{}/{}", collection.account, collection.id)
 }
 
+/// Each agenda's address, by place (shared availability, design §3.2): a
+/// calendar on a server, its collection's address as sync knows it
+/// (`vdir::State::url`); a calendar read by its address, that address. What
+/// a card's `FBURL` or `CALURI` line is compared with (`together::owners`).
+/// Reads each calendar's sync state: off the window's thread.
+pub fn addresses(collections: &[Collection], config: &Config) -> BTreeMap<String, String> {
+    let mut out: BTreeMap<String, String> = collections
+        .iter()
+        .filter(|c| c.kind == Kind::Calendars && c.account != vdir::SUBSCRIBED)
+        .filter_map(|c| Some((place(c), Some(vdir::State::load(&c.state_path()).url).filter(|u| !u.trim().is_empty())?)))
+        .collect();
+    out.extend(config.agenda.subscriptions.iter().filter(|(_, s)| !s.url.trim().is_empty()).map(|(id, s)| (crate::subscribed::place(id), s.url.clone())));
+    out
+}
+
+/// When each agenda was last read whole, by place, Unix seconds; none if
+/// never: a calendar on a server as sync knows it (`vdir::State::pulled`), a
+/// calendar read by its address as its last read says (`subscribed::Fetched::as_of`).
+/// What `together::theirs` says an answer rests on. Reads each one's state:
+/// off the window's thread.
+pub fn last_read(collections: &[Collection], config: &Config) -> BTreeMap<String, Option<i64>> {
+    let mut out: BTreeMap<String, Option<i64>> = collections.iter().filter(|c| c.kind == Kind::Calendars && c.account != vdir::SUBSCRIBED).map(|c| (place(c), vdir::State::load(&c.state_path()).pulled)).collect();
+    out.extend(config.agenda.subscriptions.keys().map(|id| (crate::subscribed::place(id), crate::subscribed::Fetched::load(id).as_of())));
+    out
+}
+
 /// Whether an account is for work alone: its own area says so, or the mail
 /// account of the same address says so (a mail address left unsaid counts
 /// for nothing here: an agenda left unsaid stays yours, all day).
