@@ -437,6 +437,7 @@ pub mod stopped;
 pub mod subscribed;
 // Supplies: what is used or sold, their movements, and the tasks that use them (docs/supplies.md).
 pub mod supplies;
+pub mod supplyneeds;
 pub mod taskview;
 pub mod thingsearch;
 // texts: SMS phase (b), read and sent through the phone (docs/texts.md).

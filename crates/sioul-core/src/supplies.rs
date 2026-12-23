@@ -120,6 +120,16 @@ impl Qty {
         self.0 == 0
     }
 
+    /// Times a whole number (a unit's factor: kilograms in milligrams), saturating.
+    pub fn times(self, n: i64) -> Qty {
+        Qty(self.0.saturating_mul(n))
+    }
+
+    /// Divided by a whole number (a unit's factor), to the millionth; itself for 0.
+    pub fn divided(self, n: i64) -> Qty {
+        if n == 0 { self } else { Qty(self.0 / n) }
+    }
+
     pub fn as_f64(self) -> f64 {
         self.0 as f64 / Qty::SCALE as f64
     }
