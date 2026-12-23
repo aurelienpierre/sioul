@@ -648,6 +648,24 @@ fn format(bundle: &Bundle, id: &str, attribute: Option<&str>, args: Option<&Flue
 mod tests {
     use super::*;
 
+    /// Review 23 R23-13: no message is defined twice in a language. Fluent
+    /// keeps the first definition and the bundle's error is passed over, so a
+    /// second one would never be shown (the stopped routine's « Reprendre »
+    /// read the player's « Go on » in English).
+    #[test]
+    fn no_message_is_defined_twice() {
+        for (language, source) in LANGUAGES {
+            let mut seen = std::collections::BTreeSet::new();
+            let twice: Vec<&str> = source
+                .lines()
+                .filter(|l| l.starts_with(|c: char| c.is_ascii_lowercase()))
+                .filter_map(|l| l.split_once('=').map(|(id, _)| id.trim()))
+                .filter(|id| !seen.insert(*id))
+                .collect();
+            assert!(twice.is_empty(), "{language}: defined twice: {twice:?}");
+        }
+    }
+
     /// A sentence that names this device follows what it is (`$form`):
     /// "this tablet", « cette tablette », its agreement too; with no form
     /// said, a phone's words, as every Android had. The process's form is

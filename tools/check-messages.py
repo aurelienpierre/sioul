@@ -16,7 +16,7 @@ Keys built at run time ("area-" + kind) cannot be checked here: they are
 listed as prefixes, for a reader to look at. Exit status 1 when something is
 missing or misspelt, so that it can run in CI.
 
-    tools/check-messages.py [--unused]
+    tools/check-messages.py [--unused | --self-test]
 """
 
 import re
@@ -97,7 +97,27 @@ def french_typography(values):
     return problems
 
 
+def self_test():
+    """The checks' own test (review 23 R23-13): a message defined twice is found, once is not."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as folder:
+        global LOCALES
+        kept, LOCALES = LOCALES, Path(folder)
+        try:
+            (LOCALES / "xx").mkdir()
+            (LOCALES / "xx" / "t.ftl").write_text("one = One\ntwo = Two\n    more\none = Again\n", encoding="utf-8")
+            ids, _, twice = messages("xx")
+            assert ids == {"one", "two"}, ids
+            assert len(twice) == 1 and "one is defined twice" in twice[0], twice
+        finally:
+            LOCALES = kept
+    print("check-messages: self-test passed")
+    return 0
+
+
 def main():
+    if "--self-test" in sys.argv:
+        return self_test()
     show_unused = "--unused" in sys.argv
     languages = sorted(p.name for p in LOCALES.iterdir() if p.is_dir())
     known = {language: messages(language) for language in languages}

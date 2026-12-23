@@ -113,7 +113,7 @@ jobs:
 
       # Every message the code asks for exists in each language (tools/check-messages.py).
       - name: Messages in every language
-        run: python3 tools/check-messages.py
+        run: python3 tools/check-messages.py --self-test && python3 tools/check-messages.py
 
       # No new direct file call outside the sealed store's door: the list of
       # today's only shrinks as stores move (tools/check-store-door.py, docs/store.md).
