@@ -331,7 +331,6 @@ pub fn digest_uri(account: &str, digest: &str) -> String {
     format!("{}{}/{}", crate::mailfind::DIGEST_SCHEME, encode(account), digest.to_ascii_lowercase())
 }
 
-/// The id an address of a kind carries: "sioul:task/abc" → "abc".
 /// The kinds a tie to which stays on the person's own devices when the other
 /// end is shared with others (review 25 R25-9): a card, which carries a
 /// person's name, and a mail, whose address names its sender's domain.
@@ -339,6 +338,7 @@ fn private_tie(kind: Kind) -> bool {
     matches!(kind, Kind::Contact | Kind::Mail)
 }
 
+/// The id an address of a kind carries: "sioul:task/abc" → "abc".
 pub fn id_of(uri: &str) -> String {
     let rest = uri.strip_prefix("sioul:").and_then(|r| r.split_once('/')).map_or(uri, |(_, id)| id);
     let rest = rest.strip_prefix("uid:").unwrap_or(rest);

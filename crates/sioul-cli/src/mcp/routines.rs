@@ -371,7 +371,8 @@ fn take_bins(s: &Session, list: Option<&str>, collections: Option<&Value>) -> Re
     if let Some((account, id)) = made.agenda.split_once('/')
         && let Some(calendar) = sioul_core::vdir::every_collection(sioul_core::vdir::Kind::Calendars).into_iter().find(|c| c.account == account && c.id == id)
     {
-        files.push(sioul_core::agentwrites::FileChange::of(&calendar.state_path(), None));
+        // Marked as made by this change, and only when it is this device's own (review 26 R26-1).
+        files.extend(sioul_core::agentwrites::FileChange::made_collection(&calendar));
     }
     files.push(sioul_core::agentwrites::FileChange::of(&rules_path, rules_before));
     if !made.subscribed.is_empty() {

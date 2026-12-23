@@ -52,6 +52,26 @@ impl FileChange {
     }
 }
 
+/// What a change's `after` says of a collection the change made itself on
+/// this device (the bins' agenda), its path being that collection's sync
+/// state: the one explicit mark Undo deletes a collection by, once empty,
+/// and only one of this device's own (`vdir::LOCAL`), never an account's
+/// (review 26, R26-1: a missing state file is never read as « made »).
+pub const MADE_COLLECTION: &str = "\u{0}made-collection";
+
+impl FileChange {
+    /// The mark of a collection this change made (`MADE_COLLECTION`); None
+    /// for an account's, which no Undo ever deletes.
+    pub fn made_collection(collection: &crate::vdir::Collection) -> Option<FileChange> {
+        (collection.account == crate::vdir::LOCAL).then(|| FileChange { path: collection.state_path(), before: None, after: Some(MADE_COLLECTION.to_string()) })
+    }
+
+    /// Whether it is the mark of a collection the change made, not a file.
+    fn marks_collection(&self) -> bool {
+        self.after.as_deref() == Some(MADE_COLLECTION)
+    }
+}
+
 /// What a change's `after` starts with for a file that is no text, its
 /// SHA-256 following: a text never starts with a NUL.
 pub const DIGEST: &str = "\u{0}sha256:";
@@ -100,16 +120,17 @@ impl Said {
             }
             return Said { at: self.at, line: self.line.clone(), files: self.files.iter().filter(|f| client(f).is_none()).cloned().collect() }.put_back();
         }
-        // A collection this change made (its sync state among its files, none before: the bins' agenda,
-        // review 25 R25-12): its items put back first, then the collection deleted once empty, as the
-        // window's own Undo of it does; its state is never written back as a file.
-        let made_collections: Vec<crate::vdir::Collection> = self.files.iter().filter(|f| f.before.is_none()).filter_map(|f| crate::vdir::collection_of_state(&f.path)).collect();
-        if !made_collections.is_empty() {
-            let rest = Said { at: self.at, line: self.line.clone(), files: self.files.iter().filter(|f| !made_collections.iter().any(|c| c.state_path() == f.path)).cloned().collect() };
+        // A collection this change made, by its explicit mark alone (`FileChange::made_collection`: the
+        // bins' agenda, review 25 R25-12, review 26 R26-1): its items put back first, then the collection
+        // deleted once empty, as the window's own Undo of it does. Only one of this device's own: an
+        // account's collection is never deleted by an Undo (its server would lose it at the next sync).
+        if self.files.iter().any(FileChange::marks_collection) {
+            let made: Vec<crate::vdir::Collection> = self.files.iter().filter(|f| f.marks_collection()).filter_map(|f| crate::vdir::collection_of_state(&f.path)).filter(|c| c.account == crate::vdir::LOCAL).collect();
+            let rest = Said { at: self.at, line: self.line.clone(), files: self.files.iter().filter(|f| !f.marks_collection()).cloned().collect() };
             if !rest.put_back() {
                 return false;
             }
-            for collection in &made_collections {
+            for collection in &made {
                 if !crate::vdir::holds_items(collection) {
                     let _ = crate::vdir::delete_collection(collection);
                 }
@@ -267,6 +288,45 @@ mod tests {
         assert_eq!(found, ["while closed", "also while closed"]);
         assert!(KEPT_MS >= 30 * 86_400_000);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Review 26 R26-1: Undo deletes a collection by its explicit mark alone, and only one of this
+    /// device's own. An account's list whose state file was missing, renamed by an agent as
+    /// `update_calendar` records it (its name, its colour, its state), is put back and never
+    /// deleted nor marked for deletion on its server, empty as it is; no mark is ever made for an
+    /// account's collection; the bins' agenda, made here by the change, goes once empty.
+    #[test]
+    fn undo_deletes_only_a_local_collection_the_change_made() {
+        use crate::vdir::{Kind, LOCAL};
+        crate::config::stand_ins_only();
+        let pid = std::process::id();
+        let found = |account: &str, id: &str| crate::vdir::every_collection(Kind::Calendars).into_iter().find(|c| c.account == account && c.id == id).unwrap();
+        let (account, id) = (format!("acct{pid}"), format!("undo-account-{pid}"));
+        crate::vdir::prepare(Kind::Calendars, &account, &id, "Shared list", None).unwrap();
+        let list = found(&account, &id);
+        let state = list.state_path();
+        let _ = std::fs::remove_file(&state);
+        let watched = [list.dir.join("displayname"), list.dir.join("color"), state.clone()];
+        let before: Vec<Option<String>> = watched.iter().map(|p| std::fs::read_to_string(p).ok()).collect();
+        crate::vdir::rename_collection(&list, "Renamed by an agent").unwrap();
+        let files: Vec<FileChange> = watched.iter().zip(before).map(|(p, was)| FileChange::of(p, was)).collect();
+        assert!(files.iter().any(|f| f.path == state && f.before.is_none() && f.after.is_some()), "the state was written by the rename");
+        assert!(Said { at: 1, line: "renamed".into(), files }.put_back());
+        assert!(list.dir.is_dir(), "an account's collection stays");
+        assert!(!crate::vdir::State::load(&state).deleted, "never marked deleted for its server");
+        assert_eq!(std::fs::read_to_string(list.dir.join("displayname")).unwrap(), "Shared list");
+        assert!(FileChange::made_collection(&list).is_none(), "no mark for an account's");
+        // The bins' agenda, this device's own, made by the change: deleted once its events are put back.
+        let local = format!("undo-local-{pid}");
+        crate::vdir::prepare(Kind::Calendars, LOCAL, &local, "Collections", None).unwrap();
+        let agenda = found(LOCAL, &local);
+        let event = agenda.dir.join("zz-bins.ics");
+        let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:zz-bins\r\nDTSTART:20261201T040000Z\r\nSUMMARY:Zz\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        std::fs::write(&event, text).unwrap();
+        let mark = FileChange::made_collection(&agenda).unwrap();
+        assert!(Said { at: 2, line: "bins".into(), files: vec![FileChange { path: event.clone(), before: None, after: Some(text.into()) }, mark] }.put_back());
+        assert!(!event.exists() && !agenda.dir.exists(), "made here, emptied: gone");
+        let _ = std::fs::remove_dir_all(&list.dir);
     }
 
     /// Put back only while every file is as the agent left it.
