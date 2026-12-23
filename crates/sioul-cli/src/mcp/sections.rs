@@ -83,6 +83,11 @@ pub(super) const RANGES: &[(&str, Takes)] = &[
     ("reading.size", Takes::Whole(8, 40)),
     ("reading.spacing", Takes::Number(1.0, 3.0)),
     ("tasks.estimate", Takes::Whole(1, 600)),
+    // What « Par temps sec » means (Tasks ⚙, conditions §1.2), as the window holds them.
+    ("tasks.dry.rain_chance", Takes::Whole(0, 100)),
+    ("tasks.dry.rain_mm", Takes::Whole(0, 50)),
+    ("tasks.dry.min_temperature", Takes::Whole(-30, 40)),
+    ("tasks.dry.gusts", Takes::Whole(0, 200)),
     ("planning.window_days", Takes::Whole(14, 90)),
     ("planning.pace", Takes::OneOf(&["adaptive", "steady"])),
     ("agenda.day_start", Takes::Whole(0, 23)),

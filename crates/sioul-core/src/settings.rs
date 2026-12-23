@@ -854,6 +854,18 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             b.push("tasks.block_alarms", "task-block-alarms", Kind::Bool, SettingValue::Bool(config.tasks.block_alarms));
             // A wait after a step done told once it is over (docs/reminders.md): its door, the row in Settings ▸ Reminders.
             b.door("reminders.waits", "reminders-waits");
+            // What « Par temps sec » means (conditions §1.2): set once, each unsaid its default.
+            b.group = tr.text("set-dry-group", None);
+            let usual = crate::conditions::DryLimits::default();
+            let dry = &config.tasks.dry;
+            let s = b.push("tasks.dry.rain_chance", "dry-rain-chance", Kind::Int, SettingValue::Int(i64::from(dry.rain_chance.unwrap_or(usual.rain_chance))));
+            Builder::range(s, 0.0, 100.0, 5.0, "%");
+            let s = b.push("tasks.dry.rain_mm", "dry-rain-mm", Kind::Int, SettingValue::Int(i64::from(dry.rain_mm.unwrap_or(usual.rain_mm as u32))));
+            Builder::range(s, 0.0, 50.0, 1.0, "mm");
+            let s = b.push("tasks.dry.min_temperature", "dry-min-temperature", Kind::Int, SettingValue::Int(i64::from(dry.min_temperature.unwrap_or(usual.min_temperature as i32))));
+            Builder::range(s, -30.0, 40.0, 1.0, "°C");
+            let s = b.push("tasks.dry.gusts", "dry-gusts", Kind::Int, SettingValue::Int(i64::from(dry.gusts.unwrap_or(usual.gusts as u32))));
+            Builder::range(s, 0.0, 200.0, 5.0, "km/h");
             // What a day holds, as the plan learns it from your days (docs/capacity.md).
             b.group = tr.text("set-planning-group", None);
             let s = b.push("planning.start", "planning-start", Kind::Choice, SettingValue::Text(config.planning.start.clone().unwrap_or_default()));
@@ -2263,7 +2275,7 @@ mod tests {
         let switch = |key: &str| rows.iter().find(|s| s.key == key).map(|s| s.value.clone());
         assert_eq!((switch("account.f.forged_move"), switch("account.f.mark_phishing")), (Some(SettingValue::Bool(false)), Some(SettingValue::Bool(false))));
         assert_eq!(keys("accounts"), vec!["fetch_minutes", "ai_key"]);
-        assert_eq!(keys("tasks"), vec!["office_hours", "tasks.kind", "tasks.estimate", "tasks.list", "tasks.new_area", "tasks.blocks", "tasks.block_alarms", "door.reminders.waits", "planning.start", "planning.window_days", "planning.even_days", "planning.gain_slots", "planning.pace", "quiet.work", "quiet.personal", "looks.category"]);
+        assert_eq!(keys("tasks"), vec!["office_hours", "tasks.kind", "tasks.estimate", "tasks.list", "tasks.new_area", "tasks.blocks", "tasks.block_alarms", "door.reminders.waits", "tasks.dry.rain_chance", "tasks.dry.rain_mm", "tasks.dry.min_temperature", "tasks.dry.gusts", "planning.start", "planning.window_days", "planning.even_days", "planning.gain_slots", "planning.pace", "quiet.work", "quiet.personal", "looks.category"]);
         assert_eq!(for_view("tasks", &config, &tr, &[("acct/plan".into(), "Plan".into())], None).iter().find(|s| s.key == "tasks.list").unwrap().choices.len(), 2);
         // A lane's help holds no setting: the senders you know are Porch ⚙'s alone, the
         // automatic senders' words Settings ▸ Words'.

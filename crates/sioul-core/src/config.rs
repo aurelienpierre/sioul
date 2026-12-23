@@ -3862,7 +3862,16 @@ pub fn set_value(path: &Path, key: &str, setting: &SettingValue) -> Result<(), S
                     doc[table] = toml_edit::table();
                 }
                 // A table written inline (`reading = { size = 18 }`) is a table too.
-                let section = doc[table].as_table_like_mut().ok_or_else(|| format!("{}: {table} is not a table", path.display()))?;
+                let mut section = doc[table].as_table_like_mut().ok_or_else(|| format!("{}: {table} is not a table", path.display()))?;
+                // A key of a table inside it (`tasks.dry.rain_chance`): each table on the way made when missing.
+                let mut field = field;
+                while let Some((inner, rest)) = field.split_once('.') {
+                    if section.get(inner).is_none() {
+                        section.insert(inner, toml_edit::table());
+                    }
+                    section = section.get_mut(inner).and_then(Item::as_table_like_mut).ok_or_else(|| format!("{}: {inner} is not a table", path.display()))?;
+                    field = rest;
+                }
                 match setting.item() {
                     // In place: the comments above the key stay.
                     Some(item) => match section.get_mut(field) {
@@ -5170,6 +5179,14 @@ reach = \"write\"
         // The window's JSON reads as a list of times for you, never as routes or names.
         let sent: SettingValue = serde_json::from_str(r#"[{"id":"m","name":"Music","from":"18:00","to":"19:30","days":[true,true,true,true,true,true,true],"before":true,"opening":false,"open":""}]"#).unwrap();
         assert_eq!(sent, SettingValue::ForYou(vec![music]));
+        // A key of a table inside a table (Tasks ⚙ ▸ « Par temps sec »): written there, read back,
+        // the table made when missing; an empty value takes it out.
+        set_value(&path, "tasks.dry.rain_chance", &SettingValue::Int(40)).unwrap();
+        set_value(&path, "tasks.dry.gusts", &SettingValue::Int(30)).unwrap();
+        let read = Config::load(&path).unwrap();
+        assert_eq!((read.tasks.dry.rain_chance, read.tasks.dry.gusts, read.tasks.dry_limits().rain_chance), (Some(40), Some(30), 40));
+        set_value(&path, "tasks.dry.gusts", &SettingValue::Text(String::new())).unwrap();
+        assert_eq!(Config::load(&path).unwrap().tasks.dry.gusts, None, "back to its default");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -642,6 +642,11 @@ fn every_setting_is_read_and_written_through_mcp() {
         ("clients.word", json!("patients")),
         ("clients.protect.rules_files", json!(false)),
         ("share_never", json!(["sioul:project/housing"])),
+        // The thresholds of « Par temps sec » (Tasks ⚙, conditions §1.2).
+        ("tasks.dry.rain_chance", json!(40)),
+        ("tasks.dry.rain_mm", json!(1)),
+        ("tasks.dry.min_temperature", json!(5)),
+        ("tasks.dry.gusts", json!(30)),
     ];
     for (key, value) in &written {
         let answer = set(json!({ "key": key, "value": value })).unwrap_or_else(|e| panic!("{key}: {e}"));
@@ -683,6 +688,9 @@ fn every_setting_is_read_and_written_through_mcp() {
         ("reading.size", json!(200), "a whole number from 8 to 40"),
         ("language", json!("klingon"), "one of \"en\", \"fr\""),
         ("reading.family", json!("a\nb"), "on one line"),
+        ("tasks.dry.rain_chance", json!(150), "a whole number from 0 to 100"),
+        ("tasks.dry.gusts", json!(300), "a whole number from 0 to 200"),
+        ("tasks.dry.min_temperature", json!(-40), "a whole number from -30 to 40"),
     ] {
         let refused = set(json!({ "key": key, "value": value })).err().expect("refused");
         assert!(refused.contains(why), "{key}: {refused}");
