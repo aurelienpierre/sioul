@@ -1390,7 +1390,11 @@ pub fn put_project_back(file: &Path, kept: &str) -> Result<String, String> {
     use toml_edit::ArrayOfTables;
     let fail = |e: String| format!("{}: {e}", file.display());
     let read: DocumentMut = kept.parse().map_err(|e: toml_edit::TomlError| fail(e.to_string()))?;
-    let table = read.get(TABLE).and_then(Item::as_array_of_tables).and_then(|list| list.get(0)).cloned().ok_or_else(|| fail("no project to put back".into()))?;
+    let mut table = read.get(TABLE).and_then(Item::as_array_of_tables).and_then(|list| list.get(0)).cloned().ok_or_else(|| fail("no project to put back".into()))?;
+    // Its places (and its models' and routes') were the kept text's: with them it would print
+    // among the file's own tables, and an earlier project's models would come out under it
+    // (review 34 R34-1). Without a place, it prints after the last table.
+    crate::rotation::unplaced(&mut table);
     let id = id_of(&table).ok_or_else(|| fail("a project with no id".into()))?.to_string();
     crate::filelock::with_lock(file, || {
         let mut doc = read_doc(file, true)?;
@@ -1799,6 +1803,26 @@ mod tests {
         assert_eq!((after.title.as_str(), after.files.clone(), after.models.len()), (before.title.as_str(), before.files.clone(), 1));
         assert!(std::fs::read_to_string(&file).unwrap().contains("later = \"a newer Sioul's\""), "every key kept");
         assert!(put_project_back(&file, &kept).is_err(), "there again: refused");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Review 34 R34-1: three projects, the first two with a model and a route each; the
+    /// second taken out and put back: every model and route is still its own project's.
+    #[test]
+    fn a_project_put_back_takes_no_other_project_s_models() {
+        let dir = scratch("project-put-back-models");
+        let file = dir.join(FILE);
+        std::fs::write(&file, "[[project]]\nid = \"a\"\ntitle = \"A\"\n\n[[project.model]]\nid = \"a-model\"\nname = \"A's model\"\n\n[[project.route]]\nid = \"a-route\"\nfrom_domains = [\"a.example\"]\n\n[[project]]\nid = \"b\"\ntitle = \"B\"\n\n[[project.model]]\nid = \"b-model\"\nname = \"B's model\"\n\n[[project.route]]\nid = \"b-route\"\nfrom_domains = [\"b.example\"]\n\n[[project]]\nid = \"c\"\ntitle = \"C\"\n").unwrap();
+        let models = |id: &str| -> Vec<String> { ProjectStore::load(&dir).unwrap().get(id).unwrap().models.iter().map(|m| m.id.clone()).collect() };
+        let routes = |id: &str| -> Vec<String> { ProjectStore::load(&dir).unwrap().get(id).unwrap().routes.iter().map(|r| r.id.clone()).collect() };
+        // B put back while A comes before it, then A put back after B: both orders.
+        for first in ["b", "a"] {
+            let kept = take_project(&file, first).unwrap();
+            assert_eq!(put_project_back(&file, &kept).unwrap(), first);
+            assert_eq!((models("a"), routes("a")), (vec!["a-model".to_string()], vec!["a-route".to_string()]), "A keeps its own, {first} put back");
+            assert_eq!((models("b"), routes("b")), (vec!["b-model".to_string()], vec!["b-route".to_string()]), "B keeps its own, {first} put back");
+            assert!(models("c").is_empty() && routes("c").is_empty(), "C has none, {first} put back");
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -884,7 +884,11 @@ pub fn take_supply(root: &Path, id: &str) -> Result<String, Refused> {
 pub fn put_supply_back(root: &Path, kept: &str) -> Result<String, Refused> {
     let file = file_in(root);
     let read: DocumentMut = kept.parse().map_err(|e: toml_edit::TomlError| Refused::new("supplies-unreadable", e.to_string()))?;
-    let table = read.get(TABLE).and_then(Node::as_array_of_tables).and_then(|list| list.get(0)).cloned().ok_or_else(|| Refused::new("supplies-gone", ""))?;
+    let mut table = read.get(TABLE).and_then(Node::as_array_of_tables).and_then(|list| list.get(0)).cloned().ok_or_else(|| Refused::new("supplies-gone", ""))?;
+    // Its places (and its items' and fields') were the kept text's: with them it would print
+    // among the list's own tables, and an earlier supply's items would come out under it
+    // (review 34 R34-2). Without a place, it prints after the last table.
+    crate::rotation::unplaced(&mut table);
     let id = table.get("id").and_then(Node::as_str).ok_or_else(|| Refused::new("supplies-gone", ""))?.to_string();
     crate::filelock::with_lock(&file, || {
         let text = match crate::files::read_list(&file) {

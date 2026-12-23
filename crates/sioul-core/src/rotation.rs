@@ -625,7 +625,8 @@ pub fn save_in(path: &Path, rotation: &Rotation, remove: bool) -> Result<(), Str
 /// from another document kept that document's places, so that its sub-tables
 /// came out before its own header, among the settings' other tables, and the
 /// file no longer read. Without a place, each prints after the one before it.
-fn unplaced(table: &mut toml_edit::Table) {
+/// Also used by a project's and a supply's Undo of Delete (review 34 R34-1, R34-2).
+pub(crate) fn unplaced(table: &mut toml_edit::Table) {
     table.set_position(None);
     for (_, item) in table.iter_mut() {
         match item {

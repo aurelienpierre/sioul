@@ -1050,3 +1050,26 @@ fn a_supply_taken_out_comes_back_whole_and_a_count_is_taken_back() {
     unrecord(&root, "dev-a", "nowhere").unwrap();
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// Review 34 R34-2: supplies with items and fields of their own, one taken out and put back
+/// (the card's Delete, then « Annuler »): every item and field stays its own supply's, whichever
+/// is put back.
+#[test]
+fn a_supply_put_back_takes_no_other_supply_s_items() {
+    let root = folder("put-back-items");
+    std::fs::write(
+        file_in(&root),
+        "[[supply]]\nid = \"stamps\"\nname = \"Stamps\"\n\n[supply.fields]\ncolour = \"red\"\n\n[[supply.item]]\nid = \"s1\"\nbatch = \"S-1\"\n\n[[supply]]\nid = \"envelopes\"\nname = \"Envelopes\"\n\n[supply.fields]\ncolour = \"white\"\n\n[[supply.item]]\nid = \"e1\"\nbatch = \"E-1\"\n\n[[supply]]\nid = \"cards\"\nname = \"Gift cards\"\n",
+    )
+    .unwrap();
+    let before = List::load(&root).unwrap();
+    for id in ["envelopes", "stamps", "cards"] {
+        let kept = take_supply(&root, id).unwrap();
+        assert_eq!(put_supply_back(&root, &kept).unwrap(), id);
+        let after = List::load(&root).unwrap();
+        for each in ["stamps", "envelopes", "cards"] {
+            assert_eq!(after.get(each), before.get(each), "{each} whole after {id} was put back");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
