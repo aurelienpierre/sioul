@@ -719,6 +719,11 @@ pub struct Plan {
     /// The open tasks that are not negotiable, or steps of one, by UID: the
     /// day and the hour each is kept before (`Firm`).
     pub firm: BTreeMap<String, Firm>,
+    /// The routines at rest offered as the prerequisite of an open task that
+    /// waits for them (review 18 R18-4), by UID: planned as if called, written
+    /// nowhere; the views show them where they show the plan's steps.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub offered_at_rest: BTreeSet<String>,
     /// The days on which what is not negotiable took room that other steps
     /// would have had: they went to later days. Said once, calmly.
     pub eased: BTreeSet<Date>,
@@ -1035,6 +1040,17 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     // Its appointment gone, a preparation waits for a date: nothing holds it.
     let edge: Vec<Option<Firm>> = edge.into_iter().zip(&parked).map(|(firm, &parked)| firm.filter(|_| !parked)).collect();
     let preds: Vec<Vec<(usize, Gap)>> = (0..n).map(|i| graph.predecessors(i)).collect();
+    // A routine at rest (« Quand je veux ») that an open task waits for (review 18 R18-4, the
+    // reviewer's recommendation adopted): offered as that task's prerequisite, as if called,
+    // and written nowhere; a firm waiter's day then holds it too (below). Done, it rests again.
+    let mut open = open;
+    let wanted_at_rest: Vec<usize> = (0..n)
+        .filter(|&p| kept(tasks[p]) && !tasks[p].not_yours && tasks[p].resting())
+        .filter(|&p| (0..n).any(|i| open[i] && preds[i].iter().any(|&(q, _)| q == p) && crate::turns::waits_for_turn(tasks[i], tasks[p], today)))
+        .collect();
+    for &p in &wanted_at_rest {
+        open[p] = true;
+    }
     // What waits for a task that comes back waits for one of its turns, never for the series
     // (`turns::waits_for_turn`, TODO 15m): the last on or before its day, after its own previous
     // turn. A task done once is waited for while it is open, as before.
@@ -1798,6 +1814,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         slack,
         pins: pins.iter().enumerate().filter_map(|(i, pin)| pin.map(|pin| (tasks[i].uid.clone(), pin.clone()))).collect(),
         firm: edge.iter().enumerate().filter_map(|(i, firm)| firm.map(|firm| (tasks[i].uid.clone(), firm))).collect(),
+        offered_at_rest: wanted_at_rest.iter().map(|&p| tasks[p].uid.clone()).collect(),
         eased,
         later: settings.later.iter().filter(|uid| index.contains_key(uid.as_str())).cloned().collect(),
     }
@@ -2021,6 +2038,26 @@ mod tests {
         let made = plan(&[resting, called], today, &Settings::flat([240; 7]), &BTreeMap::new(), &BTreeSet::new());
         assert!(!made.order.iter().any(|u| u == "piano") && !made.ready.iter().any(|u| u == "piano"), "{:?}", made.order);
         assert_eq!(made.items["laundry"].start, Some(today));
+    }
+
+    /// Review 18 R18-4: a routine at rest that a task waits for is offered as
+    /// its prerequisite, written nowhere; a not-negotiable waiter with a firm
+    /// date holds it on or before that date; nothing waiting, it stays out.
+    #[test]
+    fn a_routine_at_rest_is_offered_as_the_prerequisite_of_what_waits() {
+        use crate::tasks::Rhythm;
+        let monday = day("2026-10-05");
+        let wednesday = day("2026-10-07");
+        let laundry = Task { rhythm: Rhythm::WhenWanted, ..task("laundry", 20) };
+        assert!(laundry.resting());
+        let hang = waits(Task { due: "2026-10-07".into(), non_negotiable: true, ..task("hang", 15) }, "laundry");
+        let made = plan(&[laundry.clone(), hang], monday, &Settings::flat([240; 7]), &BTreeMap::new(), &BTreeSet::new());
+        let item = &made.items["laundry"];
+        assert!(item.start.is_some_and(|d| d <= wednesday), "{item:?}");
+        assert_eq!(made.firm.get("laundry"), Some(&Firm { date: wednesday, at: None }), "the firm date holds its prerequisite");
+        assert!(made.offered_at_rest.contains("laundry"));
+        let alone = plan(&[laundry], monday, &Settings::flat([240; 7]), &BTreeMap::new(), &BTreeSet::new());
+        assert!(!alone.order.iter().any(|u| u == "laundry"), "nothing waits: at rest, in no plan");
     }
 
     /// A tight day (TODO 15g; the person's answers of 16 December 2026): a turn
