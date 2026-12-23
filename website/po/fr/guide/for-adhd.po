@@ -10,8 +10,8 @@ msgstr ""
 #. front:description
 #: docs/guide/for-adhd.md:2
 msgctxt "front:description"
-msgid "Sioul for people with ADHD - empty your head to an AI agent, which writes it into Sioul as tasks, appointments, steps of a few minutes and lists to tick; then one next step with its reason, the day laid out and time you can see. What it is not (a treatment), the exact words to say, a day lived with it, and what Sioul will not do."
-msgstr "Sioul pour les personnes avec un TDAH : videz votre tête auprès d’un agent d’IA, qui l’écrit dans Sioul en tâches, rendez-vous, étapes de quelques minutes et listes à cocher ; puis une prochaine étape avec sa raison, la journée posée et le temps que l’on voit. Ce que ce n’est pas (un traitement), les mots exacts à dire, une journée vécue avec, et ce que Sioul ne fera pas."
+msgid "Sioul for people with ADHD - two times kept apart, a weekly time to plan and short daily course corrections, then one step at a time; empty your head to an AI agent at the planning time, and Now gives the next step with its reason while you do. What it is not (a treatment), the exact words to say, a week lived with it, what is planned for version 0.6.0, and what Sioul will not do."
+msgstr "Sioul pour les personnes avec un TDAH : deux temps tenus à part, un temps chaque semaine pour planifier et de courtes corrections de cap chaque jour, puis une étape à la fois ; videz votre tête auprès d’un agent d’IA au moment de planifier, et Maintenant donne l’étape suivante avec sa raison pendant que vous faites. Ce que ce n’est pas (un traitement), les mots exacts à dire, une semaine vécue avec, ce qui est prévu pour la version 0.6.0, et ce que Sioul ne fera pas."
 
 #. heading
 #: docs/guide/for-adhd.md:5
@@ -25,375 +25,661 @@ msgstr "« Tout ce que j’ai à faire est dans ma tête en même temps, sans 
 
 #. paragraph
 #: docs/guide/for-adhd.md:9
-msgid "Sioul cannot put order in a head, and does not try. It gives the jumble a place outside it. You say everything to an AI agent you connect, in your own words and in any order. The agent writes it into Sioul as tasks, appointments, steps of a few minutes and lists to tick, each tied to its project, and Sioul's window shows each change with **Undo**. Sioul then gives you one next step with the reason it comes now, lays out your day around your appointments, and shows time as something you can see. This page strings the places that do it into one setup and one day; each step ends with the page that says the rest."
-msgstr "Sioul ne peut pas mettre d’ordre dans une tête, et n’essaie pas. Il donne au fouillis une place hors d’elle. Vous dites tout à un agent d’IA que vous connectez, avec vos propres mots et dans n’importe quel ordre. L’agent l’écrit dans Sioul en tâches, rendez-vous, étapes de quelques minutes et listes à cocher, chacune liée à son projet, et la fenêtre de Sioul montre chaque changement avec **Annuler**. Sioul vous donne ensuite une prochaine étape avec la raison pour laquelle elle vient maintenant, pose votre journée autour de vos rendez-vous, et montre le temps comme une chose que l’on voit. Cette page relie les places qui le font en une mise en place et une journée ; chaque étape finit par la page qui dit le reste."
+msgid "Many people with ADHD find it easier to plan and to do at different times. Deciding what matters, in what order and by when, asks you to hold the whole picture and weigh it. Doing one step asks you to forget the rest for a while. Sioul keeps the two apart. Once a week, at a time you choose, you empty your head and decide; an AI agent you connect can do the sorting and the typing for you. Each day, a few minutes correct the course. The rest of the time, Sioul shows one step, with the reason it comes now, and nothing asks you to decide again until the next planning time. This page strings the places that do it into one setup and one week; each part ends with the page that says the rest."
+msgstr "Beaucoup de personnes avec un TDAH trouvent plus facile de planifier et de faire à des moments différents. Décider de ce qui compte, dans quel ordre et pour quand, demande de tenir tout le tableau et de le peser. Faire une étape demande d’oublier le reste un moment. Sioul tient les deux à part. Une fois par semaine, à un moment que vous choisissez, vous videz votre tête et vous décidez ; un agent d’IA que vous connectez peut faire le tri et la saisie pour vous. Chaque jour, quelques minutes corrigent le cap. Le reste du temps, Sioul montre une étape, avec la raison pour laquelle elle vient maintenant, et rien ne vous demande de décider à nouveau avant le prochain temps de planification. Cette page relie les places qui le font en une mise en place et une semaine ; chaque partie finit par la page qui dit le reste."
+
+#. title
+#: docs/guide/for-adhd.md:11
+msgid "This page and version 0.6.0"
+msgstr "Cette page et la version 0.6.0"
+
+#. paragraph
+#: docs/guide/for-adhd.md:12
+msgid "This page describes Sioul as it is being developed for version 0.6.0. What is marked **new in 0.6.0** is built and comes with that version; what is under [Planned for version 0.6.0](#planned-for-0-6-0) is not built yet."
+msgstr "Cette page décrit Sioul tel qu’il se construit pour la version 0.6.0. Ce qui est marqué **nouveau dans la 0.6.0** est construit et vient avec cette version ; ce qui est sous [Prévu pour la version 0.6.0](#planned-for-0-6-0) n’est pas encore construit."
 
 #. heading
-#: docs/guide/for-adhd.md:11
+#: docs/guide/for-adhd.md:14
 msgid "Before you start"
 msgstr "Avant de commencer"
 
 #. item
-#: docs/guide/for-adhd.md:13
-msgid "**Sioul is not a treatment.** It diagnoses nothing, treats nothing and replaces no care: ADHD's assessment and care are a clinician's ([NICE NG87](https://www.nice.org.uk/guidance/ng87) in the UK). What it can be is one of the changes around you that NICE calls environmental modifications, which suit one person and not another; whether Sioul suits you, only you can tell."
-msgstr "**Sioul n’est pas un traitement.** Il ne diagnostique rien, ne traite rien et ne remplace aucun soin : l’évaluation et les soins du TDAH reviennent à un clinicien ([NICE NG87](https://www.nice.org.uk/guidance/ng87) au Royaume-Uni). Ce qu’il peut être, c’est l’un des changements autour de vous que le NICE appelle des aménagements de l’environnement, qui conviennent à une personne et pas à une autre ; si Sioul vous convient, vous êtes la seule personne à pouvoir le dire."
+#: docs/guide/for-adhd.md:16
+msgid "**Sioul is not a treatment.** It diagnoses nothing, treats nothing and replaces no care: ADHD's assessment and care are a clinician's ([NICE NG87](https://www.nice.org.uk/guidance/ng87) in the UK). The programmes that help adults with ADHD in trials teach a calendar, a task list, tasks cut small and a regular time to plan; Sioul can be the calendar and the list such a programme asks for, not the programme. Whether Sioul suits you, only you can tell."
+msgstr "**Sioul n’est pas un traitement.** Il ne diagnostique rien, ne traite rien et ne remplace aucun soin : l’évaluation et les soins du TDAH reviennent à un clinicien ([NICE NG87](https://www.nice.org.uk/guidance/ng87) au Royaume-Uni). Les programmes qui aident les adultes avec un TDAH dans les essais enseignent un agenda, une liste de tâches, des tâches découpées petit et un moment régulier pour planifier ; Sioul peut être l’agenda et la liste qu’un tel programme demande, pas le programme. Si Sioul vous convient, vous êtes la seule personne à pouvoir le dire."
 
 #. item
-#: docs/guide/for-adhd.md:14
+#: docs/guide/for-adhd.md:17
 msgid "**Sioul asks nothing about you.** No diagnosis is needed, none is asked, and nothing is inferred from what you do. Everything on this page works for anyone whose head is full."
 msgstr "**Sioul ne vous demande rien sur vous.** Aucun diagnostic n’est nécessaire, aucun n’est demandé, et rien n’est déduit de ce que vous faites. Tout ce qui est sur cette page marche pour quiconque a la tête pleine."
 
 #. item
-#: docs/guide/for-adhd.md:15
-msgid "**The agent is someone else's program.** What it reads goes to the company that runs its model, under your own agreement with that company. Sioul decides what it may read and write: each project as its switch says, and nothing of a project you keep closed ([Before you connect one](ai-agent.md#before-you-connect-one))."
-msgstr "**L’agent est le logiciel de quelqu’un d’autre.** Ce qu’il lit va à l’entreprise qui fait tourner son modèle, selon votre propre accord avec elle. Sioul décide de ce qu’il peut lire et écrire : chaque projet comme le dit son interrupteur, et rien d’un projet que vous gardez fermé ([Avant d’en connecter un](ai-agent.md#before-you-connect-one))."
+#: docs/guide/for-adhd.md:18
+msgid "**The agent is someone else's program.** What it reads goes to the company that runs its model, under your own agreement with that company. Sioul decides what it may read and write, type by type and project by project, and on a new profile nothing reaches it until you open it ([Choosing what an agent sees](ai-agent.md#choosing-what-an-agent-sees))."
+msgstr "**L’agent est le logiciel de quelqu’un d’autre.** Ce qu’il lit va à l’entreprise qui fait tourner son modèle, selon votre propre accord avec elle. Sioul décide de ce qu’il peut lire et écrire, type par type et projet par projet, et sur un nouveau profil rien ne lui parvient tant que vous ne l’avez pas ouvert ([Choisir ce qu’un agent voit](ai-agent.md#choosing-what-an-agent-sees))."
 
 #. item
-#: docs/guide/for-adhd.md:16
+#: docs/guide/for-adhd.md:19
 msgid "**The agent is a shortcut, not a need.** Everything below can be done in Sioul's window; the agent spares you the sorting and the typing."
 msgstr "**L’agent est un raccourci, pas une nécessité.** Tout ce qui suit peut se faire dans la fenêtre de Sioul ; l’agent vous épargne le tri et la saisie."
 
 #. heading
-#: docs/guide/for-adhd.md:18
+#: docs/guide/for-adhd.md:21
+msgid "Two times, kept apart"
+msgstr "Deux temps, tenus à part"
+
+#. cell
+#: docs/guide/for-adhd.md:23
+msgctxt "table: "
+msgid "The planning time"
+msgstr "Le temps pour planifier"
+
+#. cell
+#: docs/guide/for-adhd.md:23
+msgctxt "table: "
+msgid "The doing time"
+msgstr "Le temps pour faire"
+
+#. cell
+#: docs/guide/for-adhd.md:25
+msgid "When"
+msgstr "Quand"
+
+#. cell
+#: docs/guide/for-adhd.md:25
+msgctxt "column: The planning time"
+msgid "Once a week, at a set time (for example, Monday at 09:00), about 45 minutes; and a few minutes each day"
+msgstr "Une fois par semaine, à un moment fixé (par exemple le lundi à 09:00), environ 45 minutes ; et quelques minutes chaque jour"
+
+#. cell
+#: docs/guide/for-adhd.md:25
+msgctxt "column: The doing time"
+msgid "The rest of your working and admin hours"
+msgstr "Le reste de vos heures de travail et de démarches"
+
+#. cell
+#: docs/guide/for-adhd.md:26
+msgid "What you do"
+msgstr "Ce que vous faites"
+
+#. cell
+#: docs/guide/for-adhd.md:26
+msgctxt "column: The planning time"
+msgid "Empty your head, look at the week, decide what matters, cut big tasks into small steps, give dates and order"
+msgstr "Vider votre tête, regarder la semaine, décider de ce qui compte, découper les grosses tâches en petites étapes, donner des dates et un ordre"
+
+#. cell
+#: docs/guide/for-adhd.md:26
+msgctxt "column: The doing time"
+msgid "One step, then the next"
+msgstr "Une étape, puis la suivante"
+
+#. cell
+#: docs/guide/for-adhd.md:27
+msgid "Where in Sioul"
+msgstr "Où dans Sioul"
+
+#. cell
+#: docs/guide/for-adhd.md:27
+msgctxt "column: The planning time"
+msgid "The agent, the Porch, Agenda ▸ Week, Tasks ▸ List, Board and Gantt, each project's page"
+msgstr "L’agent, le Porche, Agenda ▸ Semaine, Tâches ▸ Liste, Tableau et Gantt, la page de chaque projet"
+
+#. cell
+#: docs/guide/for-adhd.md:27
+msgctxt "column: The doing time"
+msgid "Tasks ▸ **Now**, the focus window, **Step by step**"
+msgstr "Tâches ▸ **Maintenant**, la fenêtre de concentration, **Pas à pas**"
+
+#. cell
+#: docs/guide/for-adhd.md:28
+msgid "What you leave aside"
+msgstr "Ce que vous laissez de côté"
+
+#. cell
+#: docs/guide/for-adhd.md:28
+msgctxt "column: The planning time"
+msgid "Doing: a thing you notice becomes a task, done later"
+msgstr "Faire : une chose que vous remarquez devient une tâche, faite plus tard"
+
+#. cell
+#: docs/guide/for-adhd.md:28
+msgctxt "column: The doing time"
+msgid "Deciding again: a new idea becomes one line, sorted at the next planning time"
+msgstr "Décider à nouveau : une idée nouvelle devient une ligne, triée au prochain temps de planification"
+
+#. paragraph
+#: docs/guide/for-adhd.md:30
+msgid "The day of the week is yours. What matters is that the planning time comes back at the same moment, so that you do not have to decide when to decide."
+msgstr "Le jour de la semaine est le vôtre. Ce qui compte, c’est que le temps de planification revienne au même moment, pour ne pas avoir à décider quand décider."
+
+#. heading
+#: docs/guide/for-adhd.md:32
 msgid "Set it up, once"
 msgstr "La mise en place, une fois"
 
 #. item
-#: docs/guide/for-adhd.md:20
-msgid "**The base**: one mail address, your agenda and your tasks, on your computer ([Getting started](getting-started.md)). An agent connects to Sioul on a computer; your phone then shows what it wrote, once you [share between your devices](second-device.md)."
-msgstr "**La base** : une adresse de courriel, votre agenda et vos tâches, sur votre ordinateur ([Pour commencer](getting-started.md)). Un agent se connecte à Sioul sur un ordinateur ; votre téléphone montre ensuite ce qu’il a écrit, une fois que vous [partagez entre vos appareils](second-device.md)."
+#: docs/guide/for-adhd.md:34
+msgid "**The base**: one mail address, your agenda and your tasks, on your computer ([Getting started](getting-started.md)). An agent connects to Sioul on a computer; your phone and your tablet then show what it wrote, once you [share between your devices](second-device.md)."
+msgstr "**La base** : une adresse de courriel, votre agenda et vos tâches, sur votre ordinateur ([Pour commencer](getting-started.md)). Un agent se connecte à Sioul sur un ordinateur ; votre téléphone et votre tablette montrent ensuite ce qu’il a écrit, une fois que vous [partagez entre vos appareils](second-device.md)."
 
 #. item
-#: docs/guide/for-adhd.md:21
-msgid "**Your hours**: when you work, and a time for your own admin. Your admin's steps then come in its hours, and outside them nothing of it presses you. You can ask the agent to set them: \"Set my admin hours to Tuesday and Thursday, 17:00 to 18:00.\" It says the change first, and the window shows it with **Undo**. [Hours](hours.md)"
-msgstr "**Vos heures** : quand vous travaillez, et un temps pour vos propres démarches. Les étapes de vos démarches viennent alors à leurs heures, et en dehors, rien d’elles ne vous presse. Vous pouvez demander à l’agent de les régler : « Réglez mes heures de démarches le mardi et le jeudi, de 17:00 à 18:00. » Il dit d’abord le changement, et la fenêtre le montre avec **Annuler**. [Les heures](hours.md)"
+#: docs/guide/for-adhd.md:35
+msgid "**Your hours**: when you work, and a time for your own admin, in **Settings ▸ Hours**. Your admin's steps then come in its hours, and outside them nothing of it presses you. [Hours](hours.md)"
+msgstr "**Vos heures** : quand vous travaillez, et un temps pour vos propres démarches, dans **Paramètres ▸ Heures**. Les étapes de vos démarches viennent alors à leurs heures, et en dehors, rien d’elles ne vous presse. [Les heures](hours.md)"
 
 #. item
-#: docs/guide/for-adhd.md:22
-msgid "**Connect an agent**: Claude Code or Claude Desktop, with `sioul mcp` ([Connecting](ai-agent.md#connecting)). Then read **Settings ▸ AI agents**: things in no project are open to agents unless you close them ([Choosing what an agent sees](ai-agent.md#choosing-what-an-agent-sees))."
-msgstr "**Connectez un agent** : Claude Code ou Claude Desktop, avec `sioul mcp` ([Le connecter](ai-agent.md#connecting)). Lisez ensuite **Paramètres ▸ Agents d’IA** : ce qui n’est dans aucun projet est ouvert aux agents tant que vous ne le fermez pas ([Choisir ce qu’un agent voit](ai-agent.md#choosing-what-an-agent-sees))."
+#: docs/guide/for-adhd.md:36
+msgid "**The planning time, as an appointment with yourself**: **New ▾ ▸ An event**, \"Plan the week\", on Monday from 09:00 to 09:45 (or the day and hour you choose), repeating every week, with a reminder if you want one. The plan lays no step in an event's time. In an agenda that counts as busy time (Agenda ⚙ ▸ **Your agendas**), and with **While busy** on under **Do not disturb comes on by itself**, nothing but what you always let through reaches you while it lasts. [Events](agenda.md#events), [Busy](notifications.md#busy)"
+msgstr "**Le temps de planification, comme un rendez-vous avec vous-même** : **Nouveau ▾ ▸ Un événement**, « Planifier la semaine », le lundi de 09:00 à 09:45 (ou le jour et l’heure que vous choisissez), répété chaque semaine, avec un rappel si vous en voulez un. Le plan ne pose aucune étape dans le temps d’un événement. Dans un agenda qui compte comme temps occupé (Agenda ⚙ ▸ **Vos agendas**), et avec **Pendant une indisponibilité** activé sous **« Ne pas déranger » se met tout seul**, rien ne vous joint pendant ce temps, sauf ce que vous laissez toujours passer. [Les événements](agenda.md#events), [Occupé](notifications.md#busy)"
 
 #. item
-#: docs/guide/for-adhd.md:23
-msgid "**A few projects**, made in the window: **New ▾ ▸ A project**, a name each (\"Housing\", \"Taxes 2026\", \"The car\"). An agent cannot make a project; it fills the ones you made. A new project is open to agents unless you turn its switch off in its form. Three or four are enough; a task in no project is fine too. [Making a project](projects.md#making-a-project)"
-msgstr "**Quelques projets**, créés dans la fenêtre : **Nouveau ▾ ▸ Un projet**, un nom chacun (« Logement », « Impôts 2026 », « La voiture »). Un agent ne peut pas créer de projet ; il remplit ceux que vous avez créés. Un nouveau projet est ouvert aux agents, sauf si vous éteignez son interrupteur dans son formulaire. Trois ou quatre suffisent ; une tâche sans projet convient aussi. [Créer un projet](projects.md#making-a-project)"
+#: docs/guide/for-adhd.md:37
+msgid "**The daily course correction**: the first ten minutes of your working or admin hours, each day you have some ([below](#each-day)). If you prefer a fixed time, make it an event too, \"Today's course\", ten minutes, repeating on the days you work."
+msgstr "**La correction de cap de chaque jour** : les dix premières minutes de vos heures de travail ou de démarches, chaque jour où vous en avez ([plus bas](#each-day)). Si vous préférez un moment fixe, faites-en aussi un événement, « Le cap du jour », dix minutes, répété les jours où vous travaillez."
 
 #. item
-#: docs/guide/for-adhd.md:24
+#: docs/guide/for-adhd.md:38
+msgid "**Time for you**: in **Settings ▸ Hours ▸ Time for you**, **Keep a time** for an evening or two. The plan lays nothing in it, work and admin wait, and a full week cannot eat it. [Time for you](time-for-you.md)"
+msgstr "**Du temps pour vous** : dans **Paramètres ▸ Heures ▸ Du temps pour vous**, **Garder un moment** pour une soirée ou deux. Le plan n’y met rien, le travail et les démarches attendent, et une semaine pleine ne peut pas le manger. [Du temps pour vous](time-for-you.md)"
+
+#. item
+#: docs/guide/for-adhd.md:39
+msgid "**Connect an agent**, if you want one: Claude Code or Claude Desktop, with `sioul mcp` ([Connecting](ai-agent.md#connecting)). Then open, in **Settings ▸ AI agents**, what it should reach to sort your head: **Tasks, routines and reminders**, **Agenda** and **Projects** in **Read and write**, and **Mail and drafts** in **Read** if it should find the messages things come from."
+msgstr "**Connectez un agent**, si vous en voulez un : Claude Code ou Claude Desktop, avec `sioul mcp` ([Le connecter](ai-agent.md#connecting)). Ouvrez ensuite, dans **Paramètres ▸ Agents d’IA**, ce qu’il doit atteindre pour trier votre tête : **Tâches, routines et rappels**, **Agenda** et **Projets** en **Lecture et écriture**, et **Courriels et brouillons** en **Lecture** s’il doit retrouver les messages d’où viennent les choses."
+
+#. item
+#: docs/guide/for-adhd.md:40
+msgid "**A few projects**: **New ▾ ▸ A project**, a name each (\"Housing\", \"Taxes 2026\", \"The car\"), or ask the agent to make them. Open each to agents in its form, or the agent cannot write into it. Three or four are enough; a task in no project is fine too. [Making a project](projects.md#making-a-project)"
+msgstr "**Quelques projets** : **Nouveau ▾ ▸ Un projet**, un nom chacun (« Logement », « Impôts 2026 », « La voiture »), ou demandez à l’agent de les créer. Ouvrez chacun aux agents dans son formulaire, sinon l’agent ne peut rien y écrire. Trois ou quatre suffisent ; une tâche sans projet convient aussi. [Créer un projet](projects.md#making-a-project)"
+
+#. item
+#: docs/guide/for-adhd.md:41
 msgid "**Where the agent's tasks go**: Tasks ⚙ ▸ **New tasks go into**, the list new tasks from AI agents go into, as yours do. [A new task](tasks.md#a-new-task)"
 msgstr "**Où vont les tâches de l’agent** : ⚙ des tâches ▸ **Les nouvelles tâches vont dans**, la liste où vont les nouvelles tâches des agents d’IA, comme les vôtres. [Une nouvelle tâche](tasks.md#a-new-task)"
 
 #. item
-#: docs/guide/for-adhd.md:25
-msgid "**How today is**, each morning if you like: **Clear**, **Haze** or **Fog**, at the top of the Tasks page. Only you know; a hazy or foggy day holds less, and fog shows only small steps. [How is today?](tasks.md#how-is-today)"
-msgstr "**Comment est aujourd’hui**, chaque matin si vous voulez : **Clair**, **Brume** ou **Brouillard**, en haut de la page Tâches. Personne d’autre ne le sait ; une journée de brume ou de brouillard en tient moins, et le brouillard ne montre que de petites étapes. [Comment est aujourd’hui ?](tasks.md#how-is-today)"
+#: docs/guide/for-adhd.md:42
+msgid "**Two sequences to play** (**Step by step**, at the top of the Tasks page, **new in 0.6.0** under that name), one step a line, so that the order of the planning time is never to remember:"
+msgstr "**Deux suites à jouer** (**Pas à pas**, en haut de la page Tâches, **nouveau dans la 0.6.0** sous ce nom), une étape par ligne, pour que l’ordre du temps de planification ne soit jamais à retenir :"
+
+#. item
+#: docs/guide/for-adhd.md:43
+msgid "\"Plan the week\": *Empty my head*, *Read what waits on the Porch*, *Look at the week's appointments*, *Cut what is too big*, *Give dates and an order*, *Pin two or three steps to a time*, *Look at the week again*, *Stop here*."
+msgstr "« Planifier la semaine » : *Vider ma tête*, *Lire ce qui attend sur le Porche*, *Regarder les rendez-vous de la semaine*, *Découper ce qui est trop gros*, *Donner des dates et un ordre*, *Fixer deux ou trois étapes à une heure*, *Regarder la semaine à nouveau*, *M’arrêter là*."
+
+#. item
+#: docs/guide/for-adhd.md:44
+msgid "\"Today's course\": *Say how today is*, *Look at the day*, *Start the first step*."
+msgstr "« Le cap du jour » : *Dire comment est aujourd’hui*, *Regarder la journée*, *Commencer la première étape*."
+
+#. paragraph
+#: docs/guide/for-adhd.md:46
+msgid "The agent can write them for you: \"Write me a step-by-step sequence called Plan the week with these steps: …\" [Step by step](tasks.md#routines)"
+msgstr "L’agent peut les écrire pour vous : « Écrivez-moi une suite pas à pas appelée Planifier la semaine, avec ces étapes : … » [Pas à pas](tasks.md#routines)"
 
 #. heading
-#: docs/guide/for-adhd.md:27
-msgid "Empty your head"
-msgstr "Videz votre tête"
+#: docs/guide/for-adhd.md:48
+msgid "The weekly planning time"
+msgstr "Le temps de planification de la semaine"
 
 #. paragraph
-#: docs/guide/for-adhd.md:29
-msgid "Say it as it comes. Words like these work, typed into the agent:"
-msgstr "Dites-le comme cela vient. Des mots comme ceux-ci marchent, tapés dans l’agent :"
+#: docs/guide/for-adhd.md:50
+msgid "Play \"Plan the week\" when its event begins. Each part below is one of its steps."
+msgstr "Jouez « Planifier la semaine » quand son événement commence. Chaque partie ci-dessous est l’une de ses étapes."
 
 #. paragraph
-#: docs/guide/for-adhd.md:31
-msgid "> \"I'm going to empty my head into Sioul. Sort it first: tell me what you would write as tasks, what as appointments, and into which of my projects, and ask me when you cannot tell. Write it once I say yes. Here it goes: the tax return before 30 June, I think last year's notice is in a drawer; the dentist for the filling on Tuesday at 10:30; call the insurer back about the car; my sister's birthday on the 20th, a present; the passport runs out in the spring; and the landlord wrote about the radiator, I haven't answered.\""
-msgstr "> « Je vais vider ma tête dans Sioul. Triez d’abord : dites-moi ce que vous écririez en tâches, ce que vous écririez en rendez-vous, et dans lequel de mes projets, et demandez-moi quand vous ne savez pas. Écrivez-le une fois que j’ai dit oui. Voilà : la déclaration d’impôts avant le 30 juin, je crois que l’avis de l’an dernier est dans un tiroir ; le dentiste pour le plombage mardi à 10:30 ; rappeler l’assurance pour la voiture ; l’anniversaire de ma sœur le 20, un cadeau ; le passeport expire au printemps ; et le propriétaire a écrit au sujet du radiateur, je n’ai pas répondu. »"
+#: docs/guide/for-adhd.md:52
+msgid "**Empty your head.** Say everything as it comes, to the agent. Words like these work:"
+msgstr "**Videz votre tête.** Dites tout comme ça vient, à l’agent. Des mots comme ceux-ci marchent :"
 
 #. paragraph
-#: docs/guide/for-adhd.md:33
+#: docs/guide/for-adhd.md:54
+msgid "> \"This is my planning time. I'm going to empty my head into Sioul. Sort it first: tell me what you would write as tasks, what as appointments, and into which of my projects, and ask me when you cannot tell. Write it once I say yes. Here it goes: the tax return before 30 June, I think last year's notice is in a drawer; the dentist for the filling on Tuesday at 10:30; call the insurer back about the car; my sister's birthday on the 20th, a present; the passport runs out in the spring; and the landlord wrote about the radiator, I haven't answered.\""
+msgstr "> « C’est mon temps de planification. Je vais vider ma tête dans Sioul. Triez d’abord : dites-moi ce que vous écririez en tâches, ce que vous écririez en rendez-vous, et dans lequel de mes projets, et demandez-moi quand vous ne savez pas. Écrivez-le une fois que j’ai dit oui. Voilà : la déclaration d’impôts avant le 30 juin, je crois que l’avis de l’an dernier est dans un tiroir ; le dentiste pour le plombage mardi à 10:30 ; rappeler l’assurance pour la voiture ; l’anniversaire de ma sœur le 20, un cadeau ; le passeport expire au printemps ; et le propriétaire a écrit au sujet du radiateur, je n’ai pas répondu. »"
+
+#. paragraph
+#: docs/guide/for-adhd.md:56
 msgid "What the agent then does, with Sioul's own tools:"
 msgstr "Ce que l’agent fait alors, avec les outils de Sioul :"
 
 #. item
-#: docs/guide/for-adhd.md:35
+#: docs/guide/for-adhd.md:58
 msgid "**It looks before it writes**: what now is for (`now`), your projects (`list_projects`), and the tasks you have (`list_tasks`, `find`), so that nothing is written twice."
 msgstr "**Il regarde avant d’écrire** : à quoi sert maintenant (`now`), vos projets (`list_projects`) et les tâches que vous avez (`list_tasks`, `find`), pour que rien ne soit écrit deux fois."
 
 #. item
-#: docs/guide/for-adhd.md:36
-msgid "**It sorts.** Something to do becomes a task (`add_task`); something somewhere at a set time, an appointment (`add_event`). Tasks can have a time too, so when it cannot tell which you mean, Sioul's tools tell it to ask you. A date you said becomes the date asked; a time, an address or a price you did not say is left out, never guessed."
-msgstr "**Il trie.** Une chose à faire devient une tâche (`add_task`) ; une chose quelque part à une heure fixée, un rendez-vous (`add_event`). Les tâches peuvent aussi avoir une heure : quand il ne sait pas ce que vous voulez dire, les outils de Sioul lui disent de vous le demander. Une date que vous avez dite devient la date demandée ; une heure, une adresse ou un prix que vous n’avez pas dits sont laissés de côté, jamais devinés."
+#: docs/guide/for-adhd.md:59
+msgid "**It sorts.** Something to do becomes a task (`add_task`); something somewhere at a set time, an appointment (`add_event`). When it cannot tell which you mean, Sioul's tools tell it to ask you. A date you said becomes the date asked; a time, an address or a price you did not say is left out, never guessed."
+msgstr "**Il trie.** Une chose à faire devient une tâche (`add_task`) ; une chose quelque part à une heure fixée, un rendez-vous (`add_event`). Quand il ne sait pas ce que vous voulez dire, les outils de Sioul lui disent de vous le demander. Une date que vous avez dite devient la date demandée ; une heure, une adresse ou un prix que vous n’avez pas dits sont laissés de côté, jamais devinés."
 
 #. item
-#: docs/guide/for-adhd.md:37
+#: docs/guide/for-adhd.md:60
 msgid "**It cuts the big ones into steps of a few minutes**, one action each, starting with a verb, in the order they happen (`add_steps`): \"Open the drawer and find last year's notice\", \"Sign in to the tax site\", \"Check the amounts it fills in\". A step without an estimate counts five minutes."
 msgstr "**Il coupe les grosses en étapes de quelques minutes**, une action chacune, commençant par un verbe, dans l’ordre où elles viennent (`add_steps`) : « Ouvrir le tiroir et trouver l’avis de l’an dernier », « Se connecter au site des impôts », « Vérifier les montants qu’il remplit ». Une étape sans estimation compte cinq minutes."
 
 #. item
-#: docs/guide/for-adhd.md:38
-msgid "**It ties things together**: a task waits for the one before it; a task that prepares an appointment is tied to it (`attach_to_event`), so that its date follows the appointment; the landlord's message is tied to its task (`search_mail`, `link`), so that one opens the other."
-msgstr "**Il lie les choses entre elles** : une tâche attend celle d’avant ; une tâche qui prépare un rendez-vous lui est liée (`attach_to_event`), pour que sa date suive le rendez-vous ; le message du propriétaire est lié à sa tâche (`search_mail`, `link`), pour que l’un ouvre l’autre."
-
-#. item
-#: docs/guide/for-adhd.md:39
-msgid "**It writes what to carry or check as a list to tick** (`set_checklist`) on the task that prepares an appointment, and the appointment's card lists it under **Bring**: \"Bring: insurance card\", for the dentist. [An appointment and what leads to it](going-further.md#an-appointment-and-its-steps)"
-msgstr "**Il écrit ce qu’il faut emporter ou vérifier en liste à cocher** (`set_checklist`) sur la tâche qui prépare un rendez-vous, et la fiche du rendez-vous la range sous **À emporter** : « À emporter : carte de mutuelle », pour le dentiste. [Un rendez-vous et ce qui y mène](going-further.md#an-appointment-and-its-steps)"
-
-#. item
-#: docs/guide/for-adhd.md:40
-msgid "**It files each into the project it belongs to**, among those you made."
-msgstr "**Il range chacune dans le projet auquel elle appartient**, parmi ceux que vous avez créés."
+#: docs/guide/for-adhd.md:61
+msgid "**It ties things together**: a task waits for the one before it; a task that prepares an appointment is tied to it (`attach_to_event`), so that its date follows the appointment; the landlord's message is tied to its task (`search_mail`, `link`), so that one opens the other; what to carry goes on a list to tick (`set_checklist`), which the appointment's card shows under **Bring**."
+msgstr "**Il lie les choses entre elles** : une tâche attend celle d’avant ; une tâche qui prépare un rendez-vous lui est liée (`attach_to_event`), pour que sa date suive le rendez-vous ; le message du propriétaire est lié à sa tâche (`search_mail`, `link`), pour que l’un ouvre l’autre ; ce qu’il faut emporter va sur une liste à cocher (`set_checklist`), que la fiche du rendez-vous montre sous **À emporter**."
 
 #. paragraph
-#: docs/guide/for-adhd.md:42
-msgid "Each thing written is said once in Sioul's status line, with **Undo**. The next sync sends tasks and appointments to your own calendar server, as any made in the window. [What an agent can prepare](ai-agent.md#what-an-agent-can-prepare)"
-msgstr "Chaque chose écrite est dite une fois dans la ligne d’état de Sioul, avec **Annuler**. La prochaine synchronisation envoie tâches et rendez-vous à votre propre serveur d’agenda, comme tout ce qui est fait dans la fenêtre. [Ce qu’un agent peut préparer](ai-agent.md#what-an-agent-can-prepare)"
+#: docs/guide/for-adhd.md:63
+msgid "Each thing written is said once in Sioul's status line, with **Undo**. [What an agent can prepare](ai-agent.md#what-an-agent-can-prepare)"
+msgstr "Chaque chose écrite est dite une fois dans la ligne d’état de Sioul, avec **Annuler**. [Ce qu’un agent peut préparer](ai-agent.md#what-an-agent-can-prepare)"
 
 #. paragraph
-#: docs/guide/for-adhd.md:44
-msgid "Then ask: **\"What is my next step?\"** The agent reads the same answer as **Now** (`list_tasks`, view `now`): one step, why it comes now, and the one after it. In the evening it may say that your admin waits for its own hours, and it is right to."
-msgstr "Puis demandez : **« Quelle est ma prochaine étape ? »** L’agent lit la même réponse que **Maintenant** (`list_tasks`, vue `now`) : une étape, pourquoi elle vient maintenant, et celle d’après. Le soir, il peut dire que vos démarches attendent leurs propres heures, et il a raison."
+#: docs/guide/for-adhd.md:65
+msgid "Without an agent, **New ▾ ▸ A task** takes one line each, and nothing else needs filling: the sorting is then the next steps' work."
+msgstr "Sans agent, **Nouveau ▾ ▸ Une tâche** prend une ligne chacune, et rien d’autre n’est à remplir : le tri revient alors aux étapes suivantes."
 
 #. paragraph
-#: docs/guide/for-adhd.md:46
-msgid "More words that work, any day:"
-msgstr "D’autres mots qui marchent, n’importe quel jour :"
+#: docs/guide/for-adhd.md:67
+msgid "**Read what waits on the Porch.** What came in during the week and asks something: **Add ▾ ▸ A task** on a message makes its task, tied to it. [The Porch](porch.md)"
+msgstr "**Lisez ce qui attend sur le Porche.** Ce qui est arrivé dans la semaine et demande quelque chose : **Ajouter ▾ ▸ Une tâche** sur un message crée sa tâche, liée à lui. [Le Porche](porch.md)"
 
-#. item
-#: docs/guide/for-adhd.md:48
-msgid "\"Where do I stand on my Housing project?\" (its page: open tasks, and everything dated in it on one line of time)."
-msgstr "« Où en suis-je de mon projet Logement ? » (sa page : les tâches ouvertes, et tout ce qui y est daté sur une seule ligne de temps)."
+#. paragraph
+#: docs/guide/for-adhd.md:69
+msgid "**Look at the week's appointments**, in Agenda ▸ **Week**. For each, ask what it needs before: a task tied to it with **+ ▸ To do before** on its card, and the time to get ready under **Preparation and tidying up** (**new in 0.6.0** under that name). [A task before an event](tasks.md#a-task-before-an-event)"
+msgstr "**Regardez les rendez-vous de la semaine**, dans Agenda ▸ **Semaine**. Pour chacun, demandez-vous ce qu’il lui faut avant : une tâche liée avec **+ ▸ À faire avant** sur sa fiche, et le temps de se préparer sous **Préparation et rangement** (**nouveau dans la 0.6.0** sous ce nom). [Une tâche avant un événement](tasks.md#a-task-before-an-event)"
 
-#. item
-#: docs/guide/for-adhd.md:49
-msgid "\"What does my week look like?\" (your appointments, and the steps the plan gives each day)."
-msgstr "« À quoi ressemble ma semaine ? » (vos rendez-vous, et les étapes que le plan donne à chaque jour)."
+#. paragraph
+#: docs/guide/for-adhd.md:71
+msgid "**Cut what is too big, and give dates and an order**, in Tasks ▸ **List** or **Board**. **Board** shows what is free to start, started, waiting (each card says for what) and done; **Gantt** shows one project over its days, with its dates asked. A step that must wait for another gets a wait; something that cannot wait for a better day, a child's bag before school, gets **Not negotiable** in the pill of its date (**new in 0.6.0**). Each project's page says where it stands: what should be true at the end, its next step, what it waits for and its next date. Ask the agent if you prefer: \"Where do I stand on my Housing project?\" [List, Board, Gantt](tasks.md#list-board-timeline), [Projects](projects.md)"
+msgstr "**Découpez ce qui est trop gros, et donnez des dates et un ordre**, dans Tâches ▸ **Liste** ou **Tableau**. **Tableau** montre ce qui est libre de commencer, commencé, en attente (chaque carte dit de quoi) et fait ; **Gantt** montre un projet sur ses jours, avec ses dates demandées. Une étape qui doit en attendre une autre reçoit une attente ; ce qui ne peut pas attendre un meilleur jour, le sac d’un enfant avant l’école, reçoit **Non négociable** dans la pastille de sa date (**nouveau dans la 0.6.0**). La page de chaque projet dit où il en est : ce qui doit être vrai à la fin, sa prochaine étape, ce qu’il attend et sa prochaine date. Demandez à l’agent si vous préférez : « Où en est mon projet Logement ? » [Liste, Tableau, Gantt](tasks.md#list-board-timeline), [Les projets](projects.md)"
 
-#. item
-#: docs/guide/for-adhd.md:50
-msgid "\"The tax return is too big: cut it into steps of five minutes.\""
-msgstr "« La déclaration d’impôts est trop grosse : coupez-la en étapes de cinq minutes. »"
+#. paragraph
+#: docs/guide/for-adhd.md:73
+msgid "**Pin two or three steps to a time.** For the steps that matter most this week, **Put off… ▸ Do at…** gives a day and an hour: \"Tuesday at 17:00, I open the drawer.\" A step pinned has its block in your calendar, and the plan lays the others around it. Pin few: the plan places the rest by itself. [Pinned to a time](tasks.md#pinned-to-a-time)"
+msgstr "**Fixez deux ou trois étapes à une heure.** Pour les étapes qui comptent le plus cette semaine, **Temporiser… ▸ Faire à…** donne un jour et une heure : « Mardi à 17:00, j’ouvre le tiroir. » Une étape fixée a son bloc dans votre agenda, et le plan pose les autres autour. Fixez-en peu : le plan place le reste de lui-même. [Fixée à une heure](tasks.md#pinned-to-a-time)"
 
-#. item
-#: docs/guide/for-adhd.md:51
-msgid "\"Draft a short answer to the landlord saying a visit on Thursday afternoon suits me. Don't send it.\" (it waits in Drafts; you read it, and send it from the window)."
-msgstr "« Préparez une courte réponse au propriétaire, pour dire qu’une visite jeudi après-midi me convient. Ne l’envoyez pas. » (elle attend dans les Brouillons ; vous la lisez, et l’envoyez depuis la fenêtre)."
+#. paragraph
+#: docs/guide/for-adhd.md:75
+msgid "**Look at the week again**, in Agenda ▸ **Week**: the plan laid the steps in your hours, around your appointments, your meals and your time for you. If a day is too full, a task can wait under **When you say so** (tag it `someday`), or go to the next week by its day to start. When a date will not hold, the task says so once, with what would keep it: doing it sooner, making it smaller or handing it over. [The plan](tasks.md#the-plan)"
+msgstr "**Regardez la semaine à nouveau**, dans Agenda ▸ **Semaine** : le plan a posé les étapes dans vos heures, autour de vos rendez-vous, de vos repas et de votre temps pour vous. Si un jour est trop plein, une tâche peut attendre sous **Quand vous le direz** (étiquette `someday`), ou passer à la semaine suivante par son jour de début. Quand une date ne tiendra pas, la tâche le dit une fois, avec ce qui la tiendrait : la faire plus tôt, la faire plus petite ou la confier. [Le plan](tasks.md#the-plan)"
+
+#. paragraph
+#: docs/guide/for-adhd.md:77
+msgid "**Stop here.** The planning is done until next week. Something you notice now becomes a task, not a start."
+msgstr "**Arrêtez-vous là.** La planification est faite jusqu’à la semaine prochaine. Une chose que vous remarquez maintenant devient une tâche, pas un début."
 
 #. heading
-#: docs/guide/for-adhd.md:53
-msgid "One next step"
-msgstr "Une prochaine étape"
+#: docs/guide/for-adhd.md:79
+msgid "Each day: a short course correction"
+msgstr "Chaque jour : une courte correction de cap"
 
 #. paragraph
-#: docs/guide/for-adhd.md:55
+#: docs/guide/for-adhd.md:81
+msgid "A few minutes, not a second planning time. Play \"Today's course\", or go through it from memory:"
+msgstr "Quelques minutes, pas un second temps de planification. Jouez « Le cap du jour », ou parcourez-le de mémoire :"
+
+#. item
+#: docs/guide/for-adhd.md:83
+msgid "**How is today?** At the top of the Tasks page: **Clear**, **Haze** or **Fog**. Only you know. A hazy day keeps less for today, a foggy one shows only small steps. [How is today?](tasks.md#how-is-today)"
+msgstr "**Comment est aujourd’hui ?** En haut de la page Tâches : **Clair**, **Brume** ou **Brouillard**. Personne d’autre ne le sait. Une journée de brume en garde moins pour aujourd’hui, une journée de brouillard ne montre que de petites étapes. [Comment est aujourd’hui ?](tasks.md#how-is-today)"
+
+#. item
+#: docs/guide/for-adhd.md:84
+msgid "**Look at the day**, in Tasks ▸ **The day**: your appointments at their times and the steps the plan gives today, in the hours meant for them. Drag a step to another time if the day is wrong; it is pinned there. If a plan that moves through the day unsettles you, **Steady** (Tasks ⚙ ▸ **How the plan follows changes**, **new in 0.6.0**) keeps today's order as it was first planned; **Plan again** plans it anew. [The day](tasks.md#the-day), [The plan](tasks.md#the-plan)"
+msgstr "**Regardez la journée**, dans Tâches ▸ **La journée** : vos rendez-vous à leurs heures et les étapes que le plan donne aujourd’hui, dans les heures qui leur reviennent. Glissez une étape à une autre heure si la journée ne va pas ; elle y est fixée. Si un plan qui bouge au fil de la journée vous dérange, **Stable** (Tâches ⚙ ▸ **Comment le plan suit les changements**, **nouveau dans la 0.6.0**) garde l’ordre du jour tel qu’il a été planifié d’abord ; **Refaire le plan** le planifie à nouveau. [La journée](tasks.md#the-day), [Le plan](tasks.md#the-plan)"
+
+#. item
+#: docs/guide/for-adhd.md:85
+msgid "**Start the first step**, from **Now**. From here on, you are doing."
+msgstr "**Commencez la première étape**, depuis **Maintenant**. À partir de là, vous faites."
+
+#. paragraph
+#: docs/guide/for-adhd.md:87
+msgid "What does not belong here: moving next week's tasks, making new projects, reading every task. If the week changed a lot, write one line for the next planning time (\"Housing: the landlord's visit moved everything\") and keep to today."
+msgstr "Ce qui n’a pas sa place ici : déplacer les tâches de la semaine prochaine, créer de nouveaux projets, relire toutes les tâches. Si la semaine a beaucoup changé, écrivez une ligne pour le prochain temps de planification (« Logement : la visite du propriétaire a tout décalé ») et tenez-vous à aujourd’hui."
+
+#. paragraph
+#: docs/guide/for-adhd.md:89
+msgid "**At the end of the day**, **Work done for today**, at the foot of Now, opens a short sheet: how the day felt, whether the mix was too much, about right or too empty, and a note if you like. Then it asks for the first step when work comes back, in your own words: \"After breakfast, open the form\". The next working day opens on it. Every answer is optional, nothing compares what was planned with what was done, and the plan learns from the mix what a day holds for you. [The end of the day](tasks.md#the-end-of-the-day), [What a day holds](tasks.md#what-a-day-holds)"
+msgstr "**À la fin de la journée**, **Travail fini pour aujourd’hui**, au pied de Maintenant, ouvre une courte fiche : comment la journée a semblé, si le mélange était trop plein, à peu près juste ou trop vide, et une note si vous voulez. Puis elle demande la première étape quand le travail reprend, avec vos propres mots : « Après le petit-déjeuner, ouvrir le formulaire ». Le jour de travail suivant s’ouvre sur elle. Chaque réponse est facultative, rien ne compare ce qui était prévu à ce qui a été fait, et le plan apprend du mélange ce qu’une journée tient pour vous. [La fin de la journée](tasks.md#the-end-of-the-day), [Ce qu’une journée tient](tasks.md#what-a-day-holds)"
+
+#. heading
+#: docs/guide/for-adhd.md:91
+msgid "Doing: one step at a time"
+msgstr "Faire : une étape à la fois"
+
+#. paragraph
+#: docs/guide/for-adhd.md:93
 msgid "**Now**, on the Tasks page, shows one step, why it comes now (\"Its date is 30 June: three weeks left.\", \"It frees two other steps.\"), and the one after it. When several steps are equal, Sioul picks one and says so: it does not hand you a choice. [Now](tasks.md#now)"
 msgstr "**Maintenant**, sur la page Tâches, montre une étape, pourquoi elle vient maintenant (« Sa date est le 30 juin : encore trois semaines. », « Elle libère deux autres étapes. »), et celle d’après. Quand plusieurs étapes se valent, Sioul en choisit une et le dit : il ne vous laisse pas un choix à faire. [Maintenant](tasks.md#now)"
 
 #. item
-#: docs/guide/for-adhd.md:57
+#: docs/guide/for-adhd.md:95
 msgid "**Start** offers **Just two minutes** first, then 15, 25 or 45 minutes, or **Without an end**. Stopping after two minutes counts."
 msgstr "**Commencer** propose d’abord **Juste deux minutes**, puis 15, 25 ou 45 minutes, ou **Sans fin fixée**. S’arrêter après deux minutes compte."
 
 #. item
-#: docs/guide/for-adhd.md:58
+#: docs/guide/for-adhd.md:96
+msgid "**The focus window** stays on top while you work elsewhere: a disc that drains in a neutral colour, without ticking and without sound. Two minutes before the end: \"Two minutes left: time to find a stopping point.\" [Starting, and stopping](tasks.md#starting-and-stopping)"
+msgstr "**La fenêtre de concentration** reste au-dessus pendant que vous travaillez ailleurs : un disque qui se vide d’une couleur neutre, sans tic-tac et sans son. Deux minutes avant la fin : « Encore deux minutes : le moment de trouver où s’arrêter. » [Commencer, et s’arrêter](tasks.md#starting-and-stopping)"
+
+#. item
+#: docs/guide/for-adhd.md:97
+msgid "**Busy while I work on it**, on the task's panel: while its timer runs you are busy, and with **While busy** on under **Do not disturb comes on by itself**, do-not-disturb holds on every device. [Busy](notifications.md#busy)"
+msgstr "**Occupé pendant que j’y travaille**, sur le panneau de la tâche : tant que son minuteur tourne, vous êtes occupé, et avec **Pendant une indisponibilité** activé sous **« Ne pas déranger » se met tout seul**, « Ne pas déranger » tient sur tous vos appareils. [Occupé](notifications.md#busy)"
+
+#. item
+#: docs/guide/for-adhd.md:98
 msgid "**What makes it hard?** has five answers (*I do not know how to start*, *It is too big*, *I dread it*, *It is boring*, *No energy today*), each with one help: the details opened, a step added, two minutes offered, a lighter day. [What makes it hard?](tasks.md#what-makes-it-hard)"
 msgstr "**Qu’est-ce qui rend cela difficile ?** a cinq réponses (*Je ne sais pas par où commencer*, *C’est trop gros*, *Cela me pèse*, *C’est ennuyeux*, *Pas d’énergie aujourd’hui*), chacune avec une aide : les détails ouverts, une étape ajoutée, deux minutes proposées, une journée plus légère. [Qu’est-ce qui rend cela difficile ?](tasks.md#what-makes-it-hard)"
 
 #. item
-#: docs/guide/for-adhd.md:59
-msgid "**Not now** puts the step off until tomorrow, with no argument."
-msgstr "**Pas maintenant** remet l’étape à demain, sans discuter."
+#: docs/guide/for-adhd.md:99
+msgid "**Not now** puts the step back for later today; **Not today** puts it off until tomorrow, with no argument."
+msgstr "**Pas maintenant** remet l’étape à plus tard aujourd’hui ; **Pas aujourd’hui** la remet à demain, sans discuter."
 
 #. item
-#: docs/guide/for-adhd.md:60
+#: docs/guide/for-adhd.md:100
 msgid "**Done** says what it freed: \"Done. This frees: Sign in to the tax site.\""
 msgstr "**Fait** dit ce que cela a libéré : « Fait. Cela libère : Se connecter au site des impôts. »"
 
 #. item
-#: docs/guide/for-adhd.md:61
-msgid "Stopping offers one line, **Next time, start by…**, shown when the task comes back. [Starting, and stopping](tasks.md#starting-and-stopping)"
-msgstr "S’arrêter propose une ligne, **La prochaine fois, commencer par…**, montrée quand la tâche revient. [Commencer, et s’arrêter](tasks.md#starting-and-stopping)"
+#: docs/guide/for-adhd.md:101
+msgid "**Stopping** offers two lines, each optional: **What was done this time…** (**new in 0.6.0**) and **Next time, start by…**, shown when the task comes back. **Where I stopped…**, in the card that opens from the status line's door, leaves one line at any time, shown again when you come back."
+msgstr "**S’arrêter** propose deux lignes, chacune facultative : **Ce qui a été fait cette fois…** (**nouveau dans la 0.6.0**) et **La prochaine fois, commencer par…**, montrée quand la tâche revient. **Où j’en suis…**, dans la carte qui s’ouvre depuis la porte de la ligne d’état, laisse une ligne à tout moment, montrée à nouveau quand vous revenez."
+
+#. item
+#: docs/guide/for-adhd.md:102
+msgid "**In the background** (**new in 0.6.0**), beside **Pause** and **Stop**: for a step that goes on without your hands (a washing machine, an answer you wait for). It calls you back once, at the time you chose, and you take another step meanwhile. [In the background](tasks.md#in-the-background)"
+msgstr "**En fond** (**nouveau dans la 0.6.0**), à côté de **Pause** et **Arrêter** : pour une étape qui continue sans vos mains (une machine à laver, une réponse que vous attendez). Elle vous rappelle une fois, à l’heure choisie, et vous prenez une autre étape en attendant. [En fond](tasks.md#in-the-background)"
+
+#. item
+#: docs/guide/for-adhd.md:103
+msgid "**A new idea while you work**: **New ▾ ▸ A task**, one line, and back to the step. It waits for the next planning time; you do not have to sort it now."
+msgstr "**Une idée nouvelle pendant que vous travaillez** : **Nouveau ▾ ▸ Une tâche**, une ligne, et retour à l’étape. Elle attend le prochain temps de planification ; vous n’avez pas à la trier maintenant."
 
 #. paragraph
-#: docs/guide/for-adhd.md:63
+#: docs/guide/for-adhd.md:105
+msgid "Ask the agent, while you do, only one thing: **\"What is my next step?\"** It reads the same answer as **Now** (`list_tasks`, view `now`). In the evening it may say that your admin waits for its own hours, and it is right to."
+msgstr "Pendant que vous faites, ne demandez à l’agent qu’une chose : **« Quelle est ma prochaine étape ? »** Il lit la même réponse que **Maintenant** (`list_tasks`, vue `now`). Le soir, il peut dire que vos démarches attendent leurs propres heures, et il a raison."
+
+#. paragraph
+#: docs/guide/for-adhd.md:107
 msgid "Nothing is overdue. A date asked is said as time left, never in red; a day to start that passed says nothing; no streak, no score, no count of what was put off. **Done this week**, folded under Now, shows what got done. [Nothing is overdue](tasks.md#nothing-is-overdue)"
 msgstr "Rien n’est en retard. Une date demandée se dit en temps restant, jamais en rouge ; un jour pour commencer qui est passé ne dit rien ; aucune série, aucun score, aucun compte de ce qui a été remis. **Faites cette semaine**, replié sous Maintenant, montre ce qui a été fait. [Rien n’est en retard](tasks.md#nothing-is-overdue)"
 
 #. heading
-#: docs/guide/for-adhd.md:65
-msgid "Time you can see"
-msgstr "Le temps que l’on voit"
-
-#. item
-#: docs/guide/for-adhd.md:67
-msgid "**The day** lays out today: your hours by what they are for, your appointments at their times, your meals, and the plan's steps placed in the hours meant for them, with a line where now is and some time kept free, in case steps take longer. It is a layout to look at, never a schedule to keep. [The day](tasks.md#the-day)"
-msgstr "**La journée** pose aujourd’hui : vos heures selon ce à quoi elles servent, vos rendez-vous à leurs heures, vos repas, et les étapes du plan placées dans les heures qui leur sont réservées, avec une ligne là où est maintenant et un peu de temps gardé libre, si des étapes prennent plus longtemps. C’est une mise en page à regarder, jamais un horaire à tenir. [La journée](tasks.md#the-day)"
-
-#. item
-#: docs/guide/for-adhd.md:68
-msgid "**The focus window**, while a step runs: a disc that drains in a neutral colour, without ticking and without sound. Two minutes before the end: \"Two minutes left: time to find a stopping point.\" [Starting, and stopping](tasks.md#starting-and-stopping)"
-msgstr "**La fenêtre de concentration**, pendant qu’une étape court : un disque qui se vide d’une couleur neutre, sans tic-tac et sans son. Deux minutes avant la fin : « Encore deux minutes : le moment de trouver où s’arrêter. » [Commencer, et s’arrêter](tasks.md#starting-and-stopping)"
-
-#. item
-#: docs/guide/for-adhd.md:69
-msgid "**Board** shows where things stand: *Free to start*, *Started*, *Waiting* (each card says for what) and *Done*. **Gantt** shows a project's tasks over their days, with the dates asked. [List, Board, Gantt](tasks.md#list-board-timeline)"
-msgstr "**Tableau** montre où en sont les choses : *Libres de commencer*, *Commencées*, *En attente* (chaque carte dit de quoi) et *Faites*. **Gantt** montre les tâches d’un projet sur leurs jours, avec les dates demandées. [Liste, Tableau, Gantt](tasks.md#list-board-timeline)"
-
-#. item
-#: docs/guide/for-adhd.md:70
-msgid "**The plan** places each step on the first day with room, after what it waits for, around your appointments, meals and rest, and learns how long your tasks really take against your first guess, recent tasks counting most, without ever saying \"late\". [The plan](tasks.md#the-plan), [How the plan learns](time.md#how-the-plan-learns-from-your-time)"
-msgstr "**Le plan** place chaque étape sur le premier jour qui a de la place, après ce qu’elle attend, autour de vos rendez-vous, de vos repas et de votre repos, et apprend combien de temps vos tâches prennent vraiment face à votre première estimation, les tâches récentes comptant le plus, sans jamais dire « en retard ». [Le plan](tasks.md#the-plan), [Comment le plan apprend](time.md#how-the-plan-learns-from-your-time)"
-
-#. item
-#: docs/guide/for-adhd.md:71
-msgid "**Routines**: a sequence you go through often (starting your admin hour, getting ready to go out), written once with its minutes, then played one step at a time, the next one said before it comes. **The admin window** is a routine made from what is there now. [Routines](tasks.md#routines)"
-msgstr "**Routines** : une suite que vous parcourez souvent (commencer votre heure de démarches, vous préparer à sortir), écrite une fois avec ses minutes, puis jouée une étape à la fois, la suivante dite avant qu’elle vienne. **Le créneau des démarches** est une routine faite de ce qui est là maintenant. [Routines](tasks.md#routines)"
-
-#. heading
-#: docs/guide/for-adhd.md:73
-msgid "A day with Sioul"
-msgstr "Une journée avec Sioul"
+#: docs/guide/for-adhd.md:109
+msgid "A week with Sioul"
+msgstr "Une semaine avec Sioul"
 
 #. paragraph
-#: docs/guide/for-adhd.md:75
-msgid "Yanis, invented, works from home in the invented town of Exempleville. Work hours from 09:00 to 17:00; admin from 17:00 to 18:00 on Tuesdays and Thursdays."
-msgstr "Yanis, une personne inventée, travaille chez soi dans la ville inventée d’Exempleville. Heures de travail de 09:00 à 17:00 ; démarches de 17:00 à 18:00 le mardi et le jeudi."
+#: docs/guide/for-adhd.md:111
+msgid "Yanis, invented, works from home in the invented town of Exempleville. Work hours from 09:00 to 17:00; admin from 17:00 to 18:00 on Tuesdays and Thursdays; \"Plan the week\" on Mondays from 09:00 to 09:45."
+msgstr "Yanis, une personne inventée, travaille chez soi dans la ville inventée d’Exempleville. Heures de travail de 09:00 à 17:00 ; démarches de 17:00 à 18:00 le mardi et le jeudi ; « Planifier la semaine » le lundi de 09:00 à 09:45."
 
 #. item
-#: docs/guide/for-adhd.md:77
-msgid "**08:40**, Monday, at the computer. Yanis empties their head to the agent: ten things, in no order. The agent asks one question: \"Is the bank a call to make, or an appointment at the branch?\" It shows its sorting; Yanis says yes. Eight tasks, two appointments, three tasks cut into steps; the status line says each, with **Undo**. Yanis's head has less in it, and nothing was decided yet about doing any of it."
-msgstr "**08:40**, lundi, à l’ordinateur. Yanis vide sa tête auprès de l’agent : dix choses, sans ordre. L’agent pose une question : « La banque, c’est un appel à passer, ou un rendez-vous à l’agence ? » Il montre son tri ; Yanis dit oui. Huit tâches, deux rendez-vous, trois tâches coupées en étapes ; la ligne d’état dit chacune, avec **Annuler**. La tête de Yanis en contient moins, et rien n’est encore décidé sur le moment de faire quoi que ce soit."
+#: docs/guide/for-adhd.md:113
+msgid "**Monday, 09:00.** The event begins; Yanis plays \"Plan the week\". Ten things go to the agent, in no order. The agent asks one question: \"Is the bank a call to make, or an appointment at the branch?\" It shows its sorting; Yanis says yes. Eight tasks, two appointments, three tasks cut into steps; the status line says each, with **Undo**. On the Porch, the landlord's message gets its task. In the Week, the dentist on Tuesday gets \"Bring: insurance card\". Yanis pins \"Open the drawer and find last year's notice\" to Tuesday at 17:00."
+msgstr "**Lundi, 09:00.** L’événement commence ; Yanis joue « Planifier la semaine ». Dix choses vont à l’agent, sans ordre. L’agent pose une question : « La banque, c’est un appel à passer, ou un rendez-vous à l’agence ? » Il montre son tri ; Yanis dit oui. Huit tâches, deux rendez-vous, trois tâches coupées en étapes ; la ligne d’état dit chacune, avec **Annuler**. Sur le Porche, le message du propriétaire reçoit sa tâche. Dans la Semaine, le dentiste de mardi reçoit « À emporter : carte de mutuelle ». Yanis fixe « Ouvrir le tiroir et trouver l’avis de l’an dernier » à mardi, 17:00."
 
 #. item
-#: docs/guide/for-adhd.md:78
-msgid "**09:00–17:00**, work. Nothing of the admin comes up: its steps wait for their hours."
-msgstr "**09:00–17:00**, le travail. Rien des démarches ne remonte : leurs étapes attendent leurs heures."
+#: docs/guide/for-adhd.md:114
+msgid "**09:45.** The sequence says *Stop here*. Work begins; Yanis does not open the tax site, though it is tempting."
+msgstr "**09:45.** La suite dit *M’arrêter là*. Le travail commence ; Yanis n’ouvre pas le site des impôts, même si c’est tentant."
 
 #. item
-#: docs/guide/for-adhd.md:79
-msgid "**Tuesday, 10:30.** The dentist. Its card lists \"Bring: insurance card\", ticked at the desk."
-msgstr "**Mardi, 10:30.** Le dentiste. Sa fiche range « À emporter : carte de mutuelle », cochée à l’accueil."
+#: docs/guide/for-adhd.md:115
+msgid "**Tuesday, 09:00.** Today's course, four minutes: **Haze**; the day shows the dentist at 10:30 and the drawer at 17:00; **Now** gives the first work step."
+msgstr "**Mardi, 09:00.** Le cap du jour, quatre minutes : **Brume** ; la journée montre le dentiste à 10:30 et le tiroir à 17:00 ; **Maintenant** donne la première étape de travail."
 
 #. item
-#: docs/guide/for-adhd.md:80
-msgid "**Tuesday, 17:00**, admin hour. **Now**: \"Open the drawer and find last year's notice\", about five minutes, \"Its date is 30 June: three weeks left.\" **Start ▸ Just two minutes**; the disc drains; Yanis keeps going. **Done**: \"This frees: Sign in to the tax site.\""
-msgstr "**Mardi, 17:00**, l’heure des démarches. **Maintenant** : « Ouvrir le tiroir et trouver l’avis de l’an dernier », environ cinq minutes, « Sa date est le 30 juin : encore trois semaines. » **Commencer ▸ Juste deux minutes** ; le disque se vide ; Yanis continue. **Fait** : « Cela libère : Se connecter au site des impôts. »"
+#: docs/guide/for-adhd.md:116
+msgid "**10:30.** The dentist. Its card lists \"Bring: insurance card\", ticked at the desk."
+msgstr "**10:30.** Le dentiste. Sa fiche range « À emporter : carte de mutuelle », cochée à l’accueil."
 
 #. item
-#: docs/guide/for-adhd.md:81
-msgid "**17:20.** The next step feels too big: **What makes it hard? ▸ It is too big** adds a step before it."
-msgstr "**17:20.** L’étape suivante semble trop grosse : **Qu’est-ce qui rend cela difficile ? ▸ C’est trop gros** ajoute une étape avant elle."
+#: docs/guide/for-adhd.md:117
+msgid "**14:10.** An idea about the car insurance: one line in **New ▾ ▸ A task**, then back to work."
+msgstr "**14:10.** Une idée sur l’assurance de la voiture : une ligne dans **Nouveau ▾ ▸ Une tâche**, puis retour au travail."
 
 #. item
-#: docs/guide/for-adhd.md:82
+#: docs/guide/for-adhd.md:118
+msgid "**17:00**, admin hour. **Now**: \"Open the drawer and find last year's notice\", about five minutes. **Start ▸ Just two minutes**; the disc drains; Yanis keeps going. **Done**: \"This frees: Sign in to the tax site.\""
+msgstr "**17:00**, l’heure des démarches. **Maintenant** : « Ouvrir le tiroir et trouver l’avis de l’an dernier », environ cinq minutes. **Commencer ▸ Juste deux minutes** ; le disque se vide ; Yanis continue. **Fait** : « Cela libère : Se connecter au site des impôts. »"
+
+#. item
+#: docs/guide/for-adhd.md:119
 msgid "**17:58.** \"Two minutes left: time to find a stopping point.\" **Next time, start by…**: \"the amounts on page 2\"."
 msgstr "**17:58.** « Encore deux minutes : le moment de trouver où s’arrêter. » **La prochaine fois, commencer par…** : « les montants de la page 2 »."
 
 #. item
-#: docs/guide/for-adhd.md:83
-msgid "**18:00.** The admin hour ends; what is left keeps its place in the plan. Nothing says what was not done."
-msgstr "**18:00.** L’heure des démarches se termine ; ce qui reste garde sa place dans le plan. Rien ne dit ce qui n’a pas été fait."
+#: docs/guide/for-adhd.md:120
+msgid "**18:00.** **Work done for today**: the mix was about right; first step when work comes back, \"Reply to the client's mail\". Nothing says what was not done."
+msgstr "**18:00.** **Travail fini pour aujourd’hui** : le mélange était à peu près juste ; première étape quand le travail reprend, « Répondre au courriel du client ». Rien ne dit ce qui n’a pas été fait."
 
 #. item
-#: docs/guide/for-adhd.md:84
+#: docs/guide/for-adhd.md:121
 msgid "**Thursday, 17:00.** Now opens on the amounts on page 2, with Tuesday's line above it."
 msgstr "**Jeudi, 17:00.** Maintenant s’ouvre sur les montants de la page 2, avec la ligne de mardi au-dessus."
 
+#. item
+#: docs/guide/for-adhd.md:122
+msgid "**Next Monday, 09:00.** The car insurance line from Tuesday is sorted then, with the rest."
+msgstr "**Lundi suivant, 09:00.** La ligne de mardi sur l’assurance de la voiture est triée à ce moment-là, avec le reste."
+
 #. heading
-#: docs/guide/for-adhd.md:86
+#: docs/guide/for-adhd.md:124
+msgid "Planned for version 0.6.0"
+msgstr "Prévu pour la version 0.6.0"
+
+#. paragraph
+#: docs/guide/for-adhd.md:126
+msgid "Not built yet; planned for version 0.6.0, and named here as they are planned, which may change:"
+msgstr "Pas encore construit ; prévu pour la version 0.6.0, et nommé ici comme c’est prévu, ce qui peut changer :"
+
+#. item
+#: docs/guide/for-adhd.md:128
+msgid "**Household chores in hours of their own**: a fourth kind of time beside work, admin and leisure, so that the dishes, the laundry and the shopping have their room in the plan without taking your admin's. A chore never closes: done for today, it comes back tomorrow."
+msgstr "**Le ménage, avec ses propres heures** : un quatrième type de temps à côté du travail, des démarches et des loisirs, pour que la vaisselle, le linge et les courses aient leur place dans le plan sans prendre celle de vos démarches. Une corvée ne se ferme jamais : faite pour aujourd’hui, elle revient demain."
+
+#. item
+#: docs/guide/for-adhd.md:129
+msgid "**A page for the day**: Tasks ▸ The day becomes a page you write plain lines on, under the day's appointments and steps. A line stays a line until you make it a task or an appointment: a place to put an idea while you do, without sorting it."
+msgstr "**Une page pour la journée** : Tâches ▸ La journée devient une page où vous écrivez des lignes simples, sous les rendez-vous et les étapes du jour. Une ligne reste une ligne tant que vous n’en faites pas une tâche ou un rendez-vous : une place pour poser une idée pendant que vous faites, sans la trier."
+
+#. item
+#: docs/guide/for-adhd.md:130
+msgid "**Places and conditions**: a task planned only while its place is open, by daylight or in dry weather, so that **Now** never offers what cannot be done now."
+msgstr "**Lieux et conditions** : une tâche planifiée seulement quand son lieu est ouvert, de jour ou par temps sec, pour que **Maintenant** ne propose jamais ce qui ne peut pas se faire maintenant."
+
+#. item
+#: docs/guide/for-adhd.md:131
+msgid "**Journeys**: the way to an appointment kept with it, so that the time to get there is in the plan and in the day."
+msgstr "**Trajets** : le chemin vers un rendez-vous gardé avec lui, pour que le temps d’y aller soit dans le plan et dans la journée."
+
+#. item
+#: docs/guide/for-adhd.md:132
+msgid "**Finding a time with others**: when you and the people whose agendas you have are free together."
+msgstr "**Trouver un moment avec d’autres** : quand vous et les personnes dont vous avez les agendas êtes libres en même temps."
+
+#. item
+#: docs/guide/for-adhd.md:133
+msgid "**Reading**: a choice of fonts and of letter and word spacing."
+msgstr "**Lecture** : un choix de polices et d’espacement des lettres et des mots."
+
+#. heading
+#: docs/guide/for-adhd.md:135
 msgid "What Sioul will not do for you"
 msgstr "Ce que Sioul ne fera pas pour vous"
 
 #. item
-#: docs/guide/for-adhd.md:88
+#: docs/guide/for-adhd.md:137
 msgid "Diagnose, treat or coach you, or ask whether you have ADHD."
 msgstr "Vous diagnostiquer, vous traiter ou vous coacher, ni vous demander si vous avez un TDAH."
 
 #. item
-#: docs/guide/for-adhd.md:89
+#: docs/guide/for-adhd.md:138
+msgid "Decide for you when to plan, or plan for you: the planning time, and what it decides, are yours."
+msgstr "Décider pour vous quand planifier, ou planifier à votre place : le temps de planification, et ce qu’il décide, sont à vous."
+
+#. item
+#: docs/guide/for-adhd.md:139
 msgid "Count what you did not do: no streak, no score, no \"overdue\", nothing in red."
 msgstr "Compter ce que vous n’avez pas fait : aucune série, aucun score, aucun « en retard », rien en rouge."
 
 #. item
-#: docs/guide/for-adhd.md:90
+#: docs/guide/for-adhd.md:140
 msgid "Send mail or texts, pay, sign or issue anything: an agent drafts, and you send from the window."
 msgstr "Envoyer des courriels ou des SMS, payer, signer ou émettre quoi que ce soit : un agent prépare un brouillon, et vous envoyez depuis la fenêtre."
 
 #. item
-#: docs/guide/for-adhd.md:91
+#: docs/guide/for-adhd.md:141
 msgid "Let an agent guess a time, an address or a price, or decide on its own whether something is an appointment."
 msgstr "Laisser un agent deviner une heure, une adresse ou un prix, ou décider seul si une chose est un rendez-vous."
 
 #. item
-#: docs/guide/for-adhd.md:92
-msgid "Let an agent make a project, or read or write a project you keep closed."
-msgstr "Laisser un agent créer un projet, ou lire ou écrire dans un projet que vous gardez fermé."
+#: docs/guide/for-adhd.md:142
+msgid "Let an agent read or write a project, or a type of thing, you keep closed."
+msgstr "Laisser un agent lire ou écrire dans un projet, ou un type de choses, que vous gardez fermé."
 
 #. item
-#: docs/guide/for-adhd.md:93
+#: docs/guide/for-adhd.md:143
 msgid "Watch what you do to guess your state: **Clear**, **Haze** or **Fog** is yours to say."
 msgstr "Observer ce que vous faites pour deviner votre état : **Clair**, **Brume** ou **Brouillard**, c’est à vous de le dire."
 
 #. heading
-#: docs/guide/for-adhd.md:95
+#: docs/guide/for-adhd.md:145
 msgid "Not there yet"
 msgstr "Pas encore là"
 
 #. item
-#: docs/guide/for-adhd.md:97
+#: docs/guide/for-adhd.md:147
 msgid "**An agent on a phone or a tablet**: agents connect to Sioul on a computer only."
 msgstr "**Un agent sur un téléphone ou une tablette** : les agents se connectent à Sioul sur un ordinateur seulement."
 
 #. item
-#: docs/guide/for-adhd.md:98
-msgid "**A project made by an agent**: you make projects in the window."
-msgstr "**Un projet créé par un agent** : vous créez les projets dans la fenêtre."
-
-#. item
-#: docs/guide/for-adhd.md:99
+#: docs/guide/for-adhd.md:148
 msgid "**A companion inside Sioul** that keeps you company during an admin session. [Not there yet](ai-agent.md#not-there-yet)"
 msgstr "**Une compagnie dans Sioul**, qui vous tient compagnie pendant une séance de démarches. [Pas encore là](ai-agent.md#not-there-yet)"
 
 #. item
-#: docs/guide/for-adhd.md:100
+#: docs/guide/for-adhd.md:149
 msgid "**Tried with people with ADHD**: the research supports the design, not yet its outcome; no trial with the people it is meant for has been run."
 msgstr "**Essayé avec des personnes avec un TDAH** : la recherche soutient la conception, pas encore son résultat ; aucun essai n’a été mené avec les personnes à qui elle est destinée."
 
 #. heading
-#: docs/guide/for-adhd.md:102
+#: docs/guide/for-adhd.md:151
 msgid "Why it works this way"
 msgstr "Pourquoi cela fonctionne ainsi"
 
 #. item
-#: docs/guide/for-adhd.md:104
-msgid "**Outside the head, at the moment of doing.** For ADHD, the support belongs where the work is done: time, memory and motivation held outside (Barkley 2012). NICE's guideline counts organisation, time management and motivation among what ADHD affects, and names changes to a person's surroundings, chosen for that person, among its first steps, \"reinforcing verbal requests with written instructions\" among its examples (NICE NG87, 2018, updated 2026). So what you say becomes written things with a place and a date."
-msgstr "**Hors de la tête, au moment de faire.** Pour le TDAH, l’aide a sa place là où le travail se fait : le temps, la mémoire et la motivation tenus au-dehors (Barkley 2012). La recommandation du NICE compte l’organisation, la gestion du temps et la motivation parmi ce que le TDAH touche, et nomme parmi ses premières étapes des changements autour de la personne, choisis pour elle, avec pour exemple de « renforcer les demandes orales par des instructions écrites » (NICE NG87, 2018, mise à jour en 2026). Ce que vous dites devient donc des choses écrites, avec une place et une date."
+#: docs/guide/for-adhd.md:153
+msgid "**Planning and doing at different times.** Choosing a goal and carrying it out call on two different states of mind: weighing options asks for open, broad attention; carrying out a step asks for narrow attention on when, where and how, and planning a step \"would suffer from an ongoing reevaluation\" of whether it is worth it (Keller, Bieleke & Gollwitzer 2019, after Heckhausen & Gollwitzer 1987). Each state carries over to what comes next, and people in the second one kept longer at a task that was both wanted and hard, or easy but unwanted, and let go sooner when keeping at it served nothing (Brandstätter & Frank 2002). Adults with ADHD have, on average, a moderate difference in working memory (Alderson et al. 2013, 38 studies), which makes holding the whole picture while acting harder. No study has tested keeping planning and doing apart in ADHD: the step from these findings to a weekly planning time is Sioul's own."
+msgstr "**Planifier et faire à des moments différents.** Choisir un but et le mener à bien font appel à deux états d’esprit différents : peser des options demande une attention ouverte et large ; mener une étape demande une attention étroite sur le quand, le où et le comment, et planifier une étape « souffrirait d’une réévaluation continue » de ce qu’elle vaut (Keller, Bieleke & Gollwitzer 2019, d’après Heckhausen & Gollwitzer 1987). Chaque état déborde sur ce qui vient après, et les personnes dans le second ont persévéré plus longtemps à une tâche à la fois voulue et difficile, ou facile mais non voulue, et ont lâché plus tôt quand persévérer ne servait à rien (Brandstätter & Frank 2002). Les adultes avec un TDAH ont, en moyenne, une différence modérée de mémoire de travail (Alderson et al. 2013, 38 études), ce qui rend plus difficile de tenir tout le tableau en agissant. Aucune étude n’a testé le fait de tenir planification et action à part dans le TDAH : le passage de ces constats à un temps de planification chaque semaine est celui de Sioul."
 
 #. item
-#: docs/guide/for-adhd.md:105
-msgid "**Everything written down, then cut small.** CHADD, the US association of people with ADHD and their families, advises a list where \"you write down every task or project that comes to mind whenever it comes up\", big items broken \"down into separate steps\", and one calendar \"for everything\". Splitting a task makes it startable and its estimate truer (Kruger & Evans 2004). So the agent takes the whole jumble, and cuts it into steps of a few minutes."
-msgstr "**Tout noter, puis couper petit.** Le CHADD, l’association américaine des personnes avec un TDAH et de leurs familles, conseille une liste où « noter chaque tâche ou projet qui vient à l’esprit, dès qu’il vient », les grosses choses découpées « en étapes séparées », et un seul agenda « pour tout ». Découper une tâche la rend plus facile à commencer et son estimation plus juste (Kruger & Evans 2004). L’agent prend donc tout le fouillis, et le coupe en étapes de quelques minutes."
+#: docs/guide/for-adhd.md:154
+msgid "**A regular time to plan.** The programmes that helped adults with ADHD in randomised trials teach a calendar and a task list, tasks cut into manageable pieces and priorities, in weekly sessions where the week's practice is reviewed (Safren et al. 2010; Knouse & Safren 2010; Solanto et al. 2010, whose sessions start with \"mechanics of planner use\"). The evidence for these programmes is encouraging but of low quality, and short-term (Cochrane review, Lopez et al. 2018). CHADD, the US association of people with ADHD and their families, advises to \"set a scheduled time each day to do your daily planning\" and to \"put it on your calendar until it becomes a habit\". So the planning time is an appointment, at the same time each week, and each day has its few minutes."
+msgstr "**Un moment régulier pour planifier.** Les programmes qui ont aidé des adultes avec un TDAH dans des essais randomisés enseignent un agenda et une liste de tâches, des tâches découpées en morceaux faisables et des priorités, en séances chaque semaine où la pratique de la semaine est revue (Safren et al. 2010 ; Knouse & Safren 2010 ; Solanto et al. 2010, dont les séances commencent par « la mécanique de l’agenda »). Les preuves pour ces programmes sont encourageantes mais de faible qualité, et à court terme (revue Cochrane, Lopez et al. 2018). CHADD, l’association américaine des personnes avec un TDAH et de leurs familles, conseille de « fixer un moment chaque jour pour planifier » et de « le mettre dans votre agenda jusqu’à ce que ce soit une habitude ». Le temps de planification est donc un rendez-vous, au même moment chaque semaine, et chaque jour a ses quelques minutes."
 
 #. item
-#: docs/guide/for-adhd.md:106
-msgid "**An AI to sort, with a person to check.** In neurodivergent communities online, people with ADHD used AI chatbots to organise their train of thought, to prioritise and to break tasks into smaller steps; their main worry was false information (Carik et al. 2025). So the agent asks when it cannot tell, guesses nothing, and every change it makes shows in the window with **Undo**."
-msgstr "**Une IA pour trier, une personne pour vérifier.** Dans des communautés neurodivergentes en ligne, des personnes avec un TDAH utilisaient des robots conversationnels pour organiser le fil de leurs pensées, établir des priorités et découper des tâches en plus petites étapes ; leur principale crainte était les informations fausses (Carik et al. 2025). L’agent demande donc quand il ne sait pas, ne devine rien, et chaque changement qu’il fait se montre dans la fenêtre avec **Annuler**."
+#: docs/guide/for-adhd.md:155
+msgid "**A plan with a when.** \"When X, I do Y\" plans raise follow-through (Gollwitzer & Sheeran 2006), with a large effect across people with mental health problems (Toli, Webb & Hardy 2016, 29 experiments), and in children with ADHD (Gawrilow & Gollwitzer 2008). So a few steps are pinned to a time, and the end of the day asks for tomorrow's first step in your words."
+msgstr "**Un plan avec un quand.** Les plans « quand X, je fais Y » augmentent le passage à l’acte (Gollwitzer & Sheeran 2006), avec un grand effet chez des personnes ayant des troubles psychiques (Toli, Webb & Hardy 2016, 29 expériences), et chez des enfants avec un TDAH (Gawrilow & Gollwitzer 2008). Quelques étapes sont donc fixées à une heure, et la fin de la journée demande la première étape de demain, avec vos mots."
 
 #. item
-#: docs/guide/for-adhd.md:107
-msgid "**One step, picked, with its reason.** Too many options weigh when choosing is hard (Chernev, Böckenholt & Goodman 2015); a near, concrete step helps to start (Gollwitzer & Sheeran 2006). So **Now** picks."
-msgstr "**Une étape, choisie, avec sa raison.** Trop d’options pèsent quand choisir est difficile (Chernev, Böckenholt & Goodman 2015) ; une étape proche et concrète aide à commencer (Gollwitzer & Sheeran 2006). **Maintenant** choisit donc."
+#: docs/guide/for-adhd.md:156
+msgid "**Outside the head, at the moment of doing.** For ADHD, the support belongs where the work is done: time, memory and motivation held outside (Barkley 2012). NICE counts organisation and time management among what ADHD affects, and names changes to a person's surroundings, \"reinforcing verbal requests with written instructions\" among them (NICE NG87). So what you say becomes written things with a place and a date, and **Now** gives the step when it is time."
+msgstr "**Hors de la tête, au moment de faire.** Pour le TDAH, l’aide a sa place là où le travail se fait : le temps, la mémoire et la motivation tenus au-dehors (Barkley 2012). Le NICE compte l’organisation et la gestion du temps parmi ce que le TDAH touche, et nomme des changements autour de la personne, dont « renforcer les demandes orales par des instructions écrites » (NICE NG87). Ce que vous dites devient donc des choses écrites, avec une place et une date, et **Maintenant** donne l’étape quand c’est le moment."
 
 #. item
-#: docs/guide/for-adhd.md:108
-msgid "**No criticism.** Adults with ADHD meet more criticism, and lower self-compassion goes with poorer mental health (Beaton, Sirois & Milne 2022). So nothing is overdue, and nothing counts what was not done."
-msgstr "**Aucune critique.** Les adultes avec un TDAH rencontrent plus de critiques, et moins de bienveillance envers soi va avec une moins bonne santé mentale (Beaton, Sirois & Milne 2022). Rien n’est donc en retard, et rien ne compte ce qui n’a pas été fait."
+#: docs/guide/for-adhd.md:157
+msgid "**Everything written down, then cut small.** Splitting a task makes its estimate truer (Kruger & Evans 2004), and the programmes above teach it for tasks too big to start. People with ADHD used AI chatbots to organise their thoughts and break tasks down, and worried most about false information (Carik et al. 2025). So the agent takes the whole jumble, asks when it cannot tell, guesses nothing, and every change shows with **Undo**."
+msgstr "**Tout écrit, puis découpé petit.** Découper une tâche rend son estimation plus juste (Kruger & Evans 2004), et les programmes ci-dessus l’enseignent pour les tâches trop grosses pour être commencées. Des personnes avec un TDAH utilisaient des robots conversationnels pour organiser leurs pensées et découper leurs tâches, et craignaient surtout les informations fausses (Carik et al. 2025). L’agent prend donc tout le fouillis, demande quand il ne sait pas, ne devine rien, et chaque changement se montre avec **Annuler**."
 
 #. item
-#: docs/guide/for-adhd.md:109
-msgid "**Time made visible, without a ticking clock.** Visual timers and day schedules, taught together, helped children with ADHD manage time in a randomised trial (Wennberg et al. 2018)."
-msgstr "**Le temps rendu visible, sans horloge qui fait tic-tac.** Des minuteurs visuels et des emplois du temps de la journée, enseignés ensemble, ont aidé des enfants avec un TDAH à gérer le temps dans un essai randomisé (Wennberg et al. 2018)."
+#: docs/guide/for-adhd.md:158
+msgid "**One step, picked, with its reason.** Too many options weigh when choosing is hard (Chernev, Böckenholt & Goodman 2015). So **Now** picks, and choosing again waits for the planning time."
+msgstr "**Une étape, choisie, avec sa raison.** Trop d’options pèsent quand choisir est difficile (Chernev, Böckenholt & Goodman 2015). **Maintenant** choisit donc, et choisir à nouveau attend le temps de planification."
 
 #. item
-#: docs/guide/for-adhd.md:110
-msgid "**The words on this page.** Most adults with ADHD in a UK survey preferred \"person with ADHD\" to an identity-first term (Cooper et al. 2026), so this page says \"people with ADHD\"."
-msgstr "**Les mots de cette page.** La plupart des adultes avec un TDAH d’une enquête britannique préféraient « person with ADHD » (personne avec un TDAH) à un terme qui met l’identité d’abord (Cooper et al. 2026) ; cette page dit donc « personnes avec un TDAH »."
+#: docs/guide/for-adhd.md:159
+msgid "**Time learned, not guessed.** Timing differs in ADHD on average, in estimating and reproducing durations (Marx et al. 2022), less consistently in adults (Mette 2023). So the plan learns how long your tasks really take, and visual timers stay silent (Wennberg et al. 2018)."
+msgstr "**Le temps appris, pas deviné.** Le rapport au temps diffère dans le TDAH en moyenne, pour estimer et reproduire des durées (Marx et al. 2022), de façon moins constante chez les adultes (Mette 2023). Le plan apprend donc combien de temps vos tâches prennent vraiment, et les minuteurs visuels restent silencieux (Wennberg et al. 2018)."
+
+#. item
+#: docs/guide/for-adhd.md:160
+msgid "**No criticism.** Adults with ADHD meet more criticism, and lower self-compassion goes with poorer mental health (Beaton, Sirois & Milne 2020, 2022). So nothing is overdue, and the end of the day compares nothing."
+msgstr "**Aucune critique.** Les adultes avec un TDAH rencontrent plus de critiques, et moins de bienveillance envers soi va avec une moins bonne santé mentale (Beaton, Sirois & Milne 2020, 2022). Rien n’est donc en retard, et la fin de la journée ne compare rien."
+
+#. item
+#: docs/guide/for-adhd.md:161
+msgid "**The words on this page.** Most adults with ADHD in a UK survey preferred \"person with ADHD\" (Cooper et al. 2026), and \"many people with ADHD\" says that this is common, not true of everyone."
+msgstr "**Les mots de cette page.** La plupart des adultes avec un TDAH d’une enquête britannique préféraient « person with ADHD » (personne avec un TDAH) (Cooper et al. 2026), et « beaucoup de personnes avec un TDAH » dit que c’est courant, pas vrai de tout le monde."
 
 #. paragraph
-#: docs/guide/for-adhd.md:112
-msgid "No study has tested an agent that turns a person's jumble of thoughts into a planner's tasks, nor Sioul itself: the steps from these findings to the design are Sioul's own. More in [what the research says](../dev/research.md), findings 6, 14, 15, 18, 20, 29, 95 and 96."
-msgstr "Aucune étude n’a testé un agent qui change le fouillis de pensées d’une personne en tâches d’un agenda, ni Sioul lui-même : le passage de ces constats à la conception est celui de Sioul. Plus de détails dans [ce que dit la recherche (en anglais)](../dev/research.md), constats 6, 14, 15, 18, 20, 29, 95 et 96."
+#: docs/guide/for-adhd.md:163
+msgid "No study has tested Sioul itself, nor an agent that turns a person's jumble into a planner's tasks: the steps from these findings to the design are Sioul's own. More in [what the research says](../dev/research.md), findings 6, 14, 15, 18, 20, 29, 95, 96, 101 and 102."
+msgstr "Aucune étude n’a testé Sioul lui-même, ni un agent qui change le fouillis d’une personne en tâches d’un agenda : le passage de ces constats à la conception est celui de Sioul. Plus de détails dans [ce que dit la recherche (en anglais)](../dev/research.md), constats 6, 14, 15, 18, 20, 29, 95, 96, 101 et 102."
+
+#~ msgid "Sioul cannot put order in a head, and does not try. It gives the jumble a place outside it. You say everything to an AI agent you connect, in your own words and in any order. The agent writes it into Sioul as tasks, appointments, steps of a few minutes and lists to tick, each tied to its project, and Sioul's window shows each change with **Undo**. Sioul then gives you one next step with the reason it comes now, lays out your day around your appointments, and shows time as something you can see. This page strings the places that do it into one setup and one day; each step ends with the page that says the rest."
+#~ msgstr "Sioul ne peut pas mettre d’ordre dans une tête, et n’essaie pas. Il donne au fouillis une place hors d’elle. Vous dites tout à un agent d’IA que vous connectez, avec vos propres mots et dans n’importe quel ordre. L’agent l’écrit dans Sioul en tâches, rendez-vous, étapes de quelques minutes et listes à cocher, chacune liée à son projet, et la fenêtre de Sioul montre chaque changement avec **Annuler**. Sioul vous donne ensuite une prochaine étape avec la raison pour laquelle elle vient maintenant, pose votre journée autour de vos rendez-vous, et montre le temps comme une chose que l’on voit. Cette page relie les places qui le font en une mise en place et une journée ; chaque étape finit par la page qui dit le reste."
+
+#~ msgid "Empty your head"
+#~ msgstr "Videz votre tête"
+
+#~ msgid "Say it as it comes. Words like these work, typed into the agent:"
+#~ msgstr "Dites-le comme cela vient. Des mots comme ceux-ci marchent, tapés dans l’agent :"
+
+#~ msgid "**It writes what to carry or check as a list to tick** (`set_checklist`) on the task that prepares an appointment, and the appointment's card lists it under **Bring**: \"Bring: insurance card\", for the dentist. [An appointment and what leads to it](going-further.md#an-appointment-and-its-steps)"
+#~ msgstr "**Il écrit ce qu’il faut emporter ou vérifier en liste à cocher** (`set_checklist`) sur la tâche qui prépare un rendez-vous, et la fiche du rendez-vous la range sous **À emporter** : « À emporter : carte de mutuelle », pour le dentiste. [Un rendez-vous et ce qui y mène](going-further.md#an-appointment-and-its-steps)"
+
+#~ msgid "**It files each into the project it belongs to**, among those you made."
+#~ msgstr "**Il range chacune dans le projet auquel elle appartient**, parmi ceux que vous avez créés."
+
+#~ msgid "More words that work, any day:"
+#~ msgstr "D’autres mots qui marchent, n’importe quel jour :"
+
+#~ msgid "\"Where do I stand on my Housing project?\" (its page: open tasks, and everything dated in it on one line of time)."
+#~ msgstr "« Où en suis-je de mon projet Logement ? » (sa page : les tâches ouvertes, et tout ce qui y est daté sur une seule ligne de temps)."
+
+#~ msgid "\"What does my week look like?\" (your appointments, and the steps the plan gives each day)."
+#~ msgstr "« À quoi ressemble ma semaine ? » (vos rendez-vous, et les étapes que le plan donne à chaque jour)."
+
+#~ msgid "\"The tax return is too big: cut it into steps of five minutes.\""
+#~ msgstr "« La déclaration d’impôts est trop grosse : coupez-la en étapes de cinq minutes. »"
+
+#~ msgid "\"Draft a short answer to the landlord saying a visit on Thursday afternoon suits me. Don't send it.\" (it waits in Drafts; you read it, and send it from the window)."
+#~ msgstr "« Préparez une courte réponse au propriétaire, pour dire qu’une visite jeudi après-midi me convient. Ne l’envoyez pas. » (elle attend dans les Brouillons ; vous la lisez, et l’envoyez depuis la fenêtre)."
+
+#~ msgid "One next step"
+#~ msgstr "Une prochaine étape"
+
+#~ msgid "Stopping offers one line, **Next time, start by…**, shown when the task comes back. [Starting, and stopping](tasks.md#starting-and-stopping)"
+#~ msgstr "S’arrêter propose une ligne, **La prochaine fois, commencer par…**, montrée quand la tâche revient. [Commencer, et s’arrêter](tasks.md#starting-and-stopping)"
+
+#~ msgid "Time you can see"
+#~ msgstr "Le temps que l’on voit"
+
+#~ msgid "**The day** lays out today: your hours by what they are for, your appointments at their times, your meals, and the plan's steps placed in the hours meant for them, with a line where now is and some time kept free, in case steps take longer. It is a layout to look at, never a schedule to keep. [The day](tasks.md#the-day)"
+#~ msgstr "**La journée** pose aujourd’hui : vos heures selon ce à quoi elles servent, vos rendez-vous à leurs heures, vos repas, et les étapes du plan placées dans les heures qui leur sont réservées, avec une ligne là où est maintenant et un peu de temps gardé libre, si des étapes prennent plus longtemps. C’est une mise en page à regarder, jamais un horaire à tenir. [La journée](tasks.md#the-day)"
+
+#~ msgid "**Board** shows where things stand: *Free to start*, *Started*, *Waiting* (each card says for what) and *Done*. **Gantt** shows a project's tasks over their days, with the dates asked. [List, Board, Gantt](tasks.md#list-board-timeline)"
+#~ msgstr "**Tableau** montre où en sont les choses : *Libres de commencer*, *Commencées*, *En attente* (chaque carte dit de quoi) et *Faites*. **Gantt** montre les tâches d’un projet sur leurs jours, avec les dates demandées. [Liste, Tableau, Gantt](tasks.md#list-board-timeline)"
+
+#~ msgid "**The plan** places each step on the first day with room, after what it waits for, around your appointments, meals and rest, and learns how long your tasks really take against your first guess, recent tasks counting most, without ever saying \"late\". [The plan](tasks.md#the-plan), [How the plan learns](time.md#how-the-plan-learns-from-your-time)"
+#~ msgstr "**Le plan** place chaque étape sur le premier jour qui a de la place, après ce qu’elle attend, autour de vos rendez-vous, de vos repas et de votre repos, et apprend combien de temps vos tâches prennent vraiment face à votre première estimation, les tâches récentes comptant le plus, sans jamais dire « en retard ». [Le plan](tasks.md#the-plan), [Comment le plan apprend](time.md#how-the-plan-learns-from-your-time)"
+
+#~ msgid "**Routines**: a sequence you go through often (starting your admin hour, getting ready to go out), written once with its minutes, then played one step at a time, the next one said before it comes. **The admin window** is a routine made from what is there now. [Routines](tasks.md#routines)"
+#~ msgstr "**Routines** : une suite que vous parcourez souvent (commencer votre heure de démarches, vous préparer à sortir), écrite une fois avec ses minutes, puis jouée une étape à la fois, la suivante dite avant qu’elle vienne. **Le créneau des démarches** est une routine faite de ce qui est là maintenant. [Routines](tasks.md#routines)"
+
+#~ msgid "**09:00–17:00**, work. Nothing of the admin comes up: its steps wait for their hours."
+#~ msgstr "**09:00–17:00**, le travail. Rien des démarches ne remonte : leurs étapes attendent leurs heures."
+
+#~ msgid "**17:20.** The next step feels too big: **What makes it hard? ▸ It is too big** adds a step before it."
+#~ msgstr "**17:20.** L’étape suivante semble trop grosse : **Qu’est-ce qui rend cela difficile ? ▸ C’est trop gros** ajoute une étape avant elle."
+
+#~ msgid "**A project made by an agent**: you make projects in the window."
+#~ msgstr "**Un projet créé par un agent** : vous créez les projets dans la fenêtre."
+
+#~ msgid "**Everything written down, then cut small.** CHADD, the US association of people with ADHD and their families, advises a list where \"you write down every task or project that comes to mind whenever it comes up\", big items broken \"down into separate steps\", and one calendar \"for everything\". Splitting a task makes it startable and its estimate truer (Kruger & Evans 2004). So the agent takes the whole jumble, and cuts it into steps of a few minutes."
+#~ msgstr "**Tout noter, puis couper petit.** Le CHADD, l’association américaine des personnes avec un TDAH et de leurs familles, conseille une liste où « noter chaque tâche ou projet qui vient à l’esprit, dès qu’il vient », les grosses choses découpées « en étapes séparées », et un seul agenda « pour tout ». Découper une tâche la rend plus facile à commencer et son estimation plus juste (Kruger & Evans 2004). L’agent prend donc tout le fouillis, et le coupe en étapes de quelques minutes."
+
+#~ msgid "**Time made visible, without a ticking clock.** Visual timers and day schedules, taught together, helped children with ADHD manage time in a randomised trial (Wennberg et al. 2018)."
+#~ msgstr "**Le temps rendu visible, sans horloge qui fait tic-tac.** Des minuteurs visuels et des emplois du temps de la journée, enseignés ensemble, ont aidé des enfants avec un TDAH à gérer le temps dans un essai randomisé (Wennberg et al. 2018)."

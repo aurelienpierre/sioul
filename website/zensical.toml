@@ -43,6 +43,7 @@ nav = [
     { "Sioul for…" = [
       { "People with ADHD" = "guide/for-adhd.md" },
       { "Autistic people" = "guide/for-autistic-people.md" },
+      { "When energy is limited" = "guide/for-limited-energy.md" },
       { "Parents" = "guide/for-parents.md" },
       { "Consultants and freelancers" = "guide/clients.md" },
       { "Developers" = "guide/for-developers.md" },

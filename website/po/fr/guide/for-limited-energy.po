@@ -1,0 +1,457 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sioul website\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. front:description
+#: docs/guide/for-limited-energy.md:2
+msgctxt "front:description"
+msgid "Sioul when your energy is limited or changes from day to day - with ME/CFS, long COVID or another illness that limits energy, with depression, or after burnout; the same parts set three ways (a level you can keep, valued activities planned ahead, work kept out of the evening), a short planning time, how today is said in a word, and a plan that learns what a day holds. What it is not (a treatment), a week lived with it, what is planned for version 0.6.0, and what Sioul will not do."
+msgstr "Sioul quand votre énergie est limitée ou change d’un jour à l’autre : avec une EM/SFC, un COVID long ou une autre maladie qui limite l’énergie, avec une dépression, ou après un épuisement professionnel ; les mêmes parties réglées de trois façons (un niveau que vous pouvez tenir, des activités qui comptent prévues à l’avance, le travail tenu hors de la soirée), un court temps de planification, comment est aujourd’hui dit en un mot, et un plan qui apprend ce qu’une journée tient. Ce que ce n’est pas (un traitement), une semaine vécue avec, ce qui est prévu pour la version 0.6.0, et ce que Sioul ne fera pas."
+
+#. heading
+#: docs/guide/for-limited-energy.md:5
+msgid "Sioul when energy is limited"
+msgstr "Sioul quand l’énergie est limitée"
+
+#. paragraph
+#: docs/guide/for-limited-energy.md:7
+msgid "\"Some days I can do three things, some days one, and I never know which in advance.\""
+msgstr "« Certains jours je peux faire trois choses, d’autres une seule, et je ne sais jamais lesquels à l’avance. »"
+
+#. paragraph
+#: docs/guide/for-limited-energy.md:9
+msgid "Sioul plans your admin around what a day can hold, and only you say what that is. You say how today is in one word; the plan keeps less on a hard day and never more because you said so. It learns, from the days you describe, how much a day holds for you, and it keeps time free that no task may take. This page is for people whose energy is limited or changes: with ME/CFS, long COVID or another illness that limits energy, with depression, or coming back after burnout. The parts are the same for all; how to set them differs, and this page says how."
+msgstr "Sioul planifie vos démarches autour de ce qu’une journée peut tenir, et c’est vous qui dites ce que c’est. Vous dites comment est aujourd’hui en un mot ; le plan en garde moins un jour difficile, et jamais plus parce que vous l’avez dit. Il apprend, des journées que vous décrivez, combien une journée tient pour vous, et il garde libre du temps qu’aucune tâche ne peut prendre. Cette page est pour les personnes dont l’énergie est limitée ou change : avec une EM/SFC, un COVID long ou une autre maladie qui limite l’énergie, avec une dépression, ou au retour d’un épuisement professionnel. Les parties sont les mêmes pour tout le monde ; la façon de les régler diffère, et cette page dit comment."
+
+#. title
+#: docs/guide/for-limited-energy.md:11
+msgid "This page and version 0.6.0"
+msgstr "Cette page et la version 0.6.0"
+
+#. paragraph
+#: docs/guide/for-limited-energy.md:12
+msgid "This page describes Sioul as it is being developed for version 0.6.0. What is marked **new in 0.6.0** is built and comes with that version; what is under [Planned for version 0.6.0](#planned-for-0-6-0) is not built yet."
+msgstr "Cette page décrit Sioul tel qu’il se construit pour la version 0.6.0. Ce qui est marqué **nouveau dans la 0.6.0** est construit et vient avec cette version ; ce qui est sous [Prévu pour la version 0.6.0](#planned-for-0-6-0) n’est pas encore construit."
+
+#. heading
+#: docs/guide/for-limited-energy.md:14
+msgid "Before you start"
+msgstr "Avant de commencer"
+
+#. item
+#: docs/guide/for-limited-energy.md:16
+msgid "**Sioul is not a treatment.** It diagnoses nothing, treats nothing and replaces no care. Managing an illness that limits energy is done with a professional who knows it ([NICE NG206](https://www.nice.org.uk/guidance/ng206) for ME/CFS in the UK), and depression and burnout are a clinician's to assess. What Sioul can do is keep your admin inside the limits you set."
+msgstr "**Sioul n’est pas un traitement.** Il ne diagnostique rien, ne traite rien et ne remplace aucun soin. Gérer une maladie qui limite l’énergie se fait avec un professionnel qui la connaît ([NICE NG206](https://www.nice.org.uk/guidance/ng206) pour l’EM/SFC au Royaume-Uni), et une dépression ou un épuisement professionnel reviennent à un clinicien. Ce que Sioul peut faire, c’est garder vos démarches dans les limites que vous fixez."
+
+#. item
+#: docs/guide/for-limited-energy.md:17
+msgid "**Sioul asks nothing about you.** No diagnosis is needed or asked. Nothing is guessed from what you do: how today is, and how much a day holds, come from what you say."
+msgstr "**Sioul ne vous demande rien sur vous.** Aucun diagnostic n’est nécessaire ni demandé. Rien n’est deviné à partir de ce que vous faites : comment est aujourd’hui, et combien une journée tient, viennent de ce que vous dites."
+
+#. item
+#: docs/guide/for-limited-energy.md:18
+msgid "**It measures nothing about your health.** What a day holds is a planning aid: it says how much admin to plan, never how you are."
+msgstr "**Il ne mesure rien de votre santé.** Ce qu’une journée tient est une aide pour planifier : cela dit combien de démarches planifier, jamais comment vous allez."
+
+#. heading
+#: docs/guide/for-limited-energy.md:20
+msgid "One set of parts, three ways to set them"
+msgstr "Les mêmes parties, trois façons de les régler"
+
+#. paragraph
+#: docs/guide/for-limited-energy.md:22
+msgid "The research behind each condition asks different things, and they can pull in opposite directions. Choose the way that matches the advice you follow, or mix them."
+msgstr "Les recherches sur chaque situation demandent des choses différentes, qui peuvent tirer en sens contraire. Choisissez la façon qui correspond aux conseils que vous suivez, ou mélangez-les."
+
+#. cell
+#: docs/guide/for-limited-energy.md:24
+msgctxt "table: "
+msgid "With an illness that limits energy (ME/CFS, long COVID)"
+msgstr "Avec une maladie qui limite l’énergie (EM/SFC, COVID long)"
+
+#. cell
+#: docs/guide/for-limited-energy.md:24
+msgctxt "table: "
+msgid "With depression"
+msgstr "Avec une dépression"
+
+#. cell
+#: docs/guide/for-limited-energy.md:24
+msgctxt "table: "
+msgid "After burnout"
+msgstr "Après un épuisement professionnel"
+
+#. cell
+#: docs/guide/for-limited-energy.md:26
+msgid "What the advice is"
+msgstr "Ce que disent les conseils"
+
+#. cell
+#: docs/guide/for-limited-energy.md:26
+msgctxt "column: With an illness that limits energy (ME/CFS, long COVID)"
+msgid "Stay within the energy you have for any activity, rest regularly, never push through symptoms"
+msgstr "Rester dans l’énergie que vous avez pour toute activité, vous reposer régulièrement, ne jamais forcer malgré les symptômes"
+
+#. cell
+#: docs/guide/for-limited-energy.md:26
+msgctxt "column: With depression"
+msgid "Plan, ahead, activities that matter to you or give you something back, and do them at their time"
+msgstr "Prévoir, à l’avance, des activités qui comptent pour vous ou qui vous apportent quelque chose, et les faire à leur heure"
+
+#. cell
+#: docs/guide/for-limited-energy.md:26
+msgctxt "column: After burnout"
+msgid "Keep work out of the rest of your life, and recover"
+msgstr "Tenir le travail hors du reste de votre vie, et récupérer"
+
+#. cell
+#: docs/guide/for-limited-energy.md:27
+msgid "Where to start the plan"
+msgstr "D’où le plan part"
+
+#. cell
+#: docs/guide/for-limited-energy.md:27
+msgctxt "column: With an illness that limits energy (ME/CFS, long COVID)"
+msgid "Tasks ⚙ ▸ **Start from** ▸ **Much lighter**, and **Even days** on"
+msgstr "Tâches ⚙ ▸ **Partir de** ▸ **Bien plus léger**, et **Des journées égales** activé"
+
+#. cell
+#: docs/guide/for-limited-energy.md:27
+msgctxt "column: With depression"
+msgid "**Lighter**, if days feel heavy"
+msgstr "**Plus léger**, si les journées pèsent"
+
+#. cell
+#: docs/guide/for-limited-energy.md:27
+msgctxt "column: After burnout"
+msgid "**Lighter**, then let the plan learn"
+msgstr "**Plus léger**, puis laisser le plan apprendre"
+
+#. cell
+#: docs/guide/for-limited-energy.md:28
+msgid "What to keep free"
+msgstr "Ce qu’il faut garder libre"
+
+#. cell
+#: docs/guide/for-limited-energy.md:28
+msgctxt "column: With an illness that limits energy (ME/CFS, long COVID)"
+msgid "Naps and rests in **Settings ▸ Hours ▸ Meals, rest and sleep**"
+msgstr "Siestes et repos dans **Paramètres ▸ Heures ▸ Repas, repos et sommeil**"
+
+#. cell
+#: docs/guide/for-limited-energy.md:28
+msgctxt "column: With depression"
+msgid "**Time for you**, at set times, for what you value"
+msgstr "**Du temps pour vous**, à des heures fixées, pour ce qui compte pour vous"
+
+#. cell
+#: docs/guide/for-limited-energy.md:28
+msgctxt "column: After burnout"
+msgid "**Time for you** in the evening, and your hours closed at their end"
+msgstr "**Du temps pour vous** le soir, et vos heures closes à leur fin"
+
+#. cell
+#: docs/guide/for-limited-energy.md:29
+msgid "What to rate on a task"
+msgstr "Ce qu’il faut noter sur une tâche"
+
+#. cell
+#: docs/guide/for-limited-energy.md:29
+msgctxt "column: With an illness that limits energy (ME/CFS, long COVID)"
+msgid "**Body and senses** and **Thinking** (what it costs)"
+msgstr "**Corps et sens** et **Réflexion** (ce qu’elle coûte)"
+
+#. cell
+#: docs/guide/for-limited-energy.md:29
+msgctxt "column: With depression"
+msgid "**Gives back** (what it gives you)"
+msgstr "**Ce que ça apporte** (ce qu’elle vous donne)"
+
+#. cell
+#: docs/guide/for-limited-energy.md:29
+msgctxt "column: After burnout"
+msgid "**Worry** and **Feelings**"
+msgstr "**Inquiétude** et **Émotions**"
+
+#. cell
+#: docs/guide/for-limited-energy.md:30
+msgid "What to turn off"
+msgstr "Ce qu’il faut éteindre"
+
+#. cell
+#: docs/guide/for-limited-energy.md:30
+msgctxt "column: With an illness that limits energy (ME/CFS, long COVID)"
+msgid "Movement offers (Even days turns them off in Free time) and, if you want, the pause to move"
+msgstr "Les propositions de mouvement (Des journées égales les éteint dans le Temps libre) et, si vous voulez, la pause pour bouger"
+
+#. cell
+#: docs/guide/for-limited-energy.md:30
+msgctxt "column: With depression"
+msgid "Nothing at first"
+msgstr "Rien au début"
+
+#. cell
+#: docs/guide/for-limited-energy.md:30
+msgctxt "column: After burnout"
+msgid "Work's mail outside work's hours (it waits by itself)"
+msgstr "Les courriels du travail hors des heures de travail (ils attendent d’eux-mêmes)"
+
+#. heading
+#: docs/guide/for-limited-energy.md:32
+msgid "Set it up, once, on a good day"
+msgstr "La mise en place, une fois, un bon jour"
+
+#. item
+#: docs/guide/for-limited-energy.md:34
+msgid "**Your hours**: when you work, if you do, and a short time for your own admin, in **Settings ▸ Hours**. Short and regular is easier to keep than long and rare. Your admin's steps then come only in its hours. [Hours](hours.md)"
+msgstr "**Vos heures** : quand vous travaillez, si vous travaillez, et un court temps pour vos propres démarches, dans **Paramètres ▸ Heures**. Court et régulier se tient plus facilement que long et rare. Les étapes de vos démarches ne viennent alors qu’à leurs heures. [Les heures](hours.md)"
+
+#. item
+#: docs/guide/for-limited-energy.md:35
+msgid "**Meals, rest and sleep**, in the same place: your meals, a nap or a rest at its time, and the night. The plan lays nothing in them and plans the rest around them. [Meals, rest and sleep](health.md#meals-rest-and-sleep)"
+msgstr "**Repas, repos et sommeil**, au même endroit : vos repas, une sieste ou un repos à son heure, et la nuit. Le plan n’y met rien et planifie le reste autour. [Repas, repos et sommeil](health.md#meals-rest-and-sleep)"
+
+#. item
+#: docs/guide/for-limited-energy.md:36
+msgid "**Where the plan starts**: Tasks ⚙ ▸ **Start from**: **As now**, **Lighter** or **Much lighter**, until your days say more. **Even days**, in the same place, spreads the week's load so that each day holds about the same, rather than full days and empty ones. [What a day holds](tasks.md#what-a-day-holds), [Even days](health.md#even-days)"
+msgstr "**D’où le plan part** : Tâches ⚙ ▸ **Partir de** : **Comme maintenant**, **Plus léger** ou **Bien plus léger**, tant que vos journées n’en disent pas plus. **Des journées égales**, au même endroit, répartit la charge de la semaine pour que chaque journée en tienne à peu près autant, plutôt que des journées pleines et des journées vides. [Ce qu’une journée tient](tasks.md#what-a-day-holds), [Des journées égales](health.md#even-days)"
+
+#. item
+#: docs/guide/for-limited-energy.md:37
+msgid "**Time for you**: **Settings ▸ Hours ▸ Time for you ▸ Keep a time**, the days and hours you keep, and, if you want, a few words on what for. The plan lays nothing in it, work and admin wait, and Sioul says nothing about what you do with it. An appointment you enjoy can count as time for you too. [Time for you](time-for-you.md)"
+msgstr "**Du temps pour vous** : **Paramètres ▸ Heures ▸ Du temps pour vous ▸ Garder un moment**, les jours et les heures que vous gardez, et, si vous voulez, quelques mots sur ce pour quoi. Le plan n’y met rien, le travail et les démarches attendent, et Sioul ne dit rien de ce que vous en faites. Un rendez-vous qui vous plaît peut aussi compter comme du temps pour vous. [Du temps pour vous](time-for-you.md)"
+
+#. item
+#: docs/guide/for-limited-energy.md:38
+msgid "**What gives back**: tag a task `joy` and it is offered under **If you want**, never pushed as the next step. After a heavy step, something that gives back is offered. [If you want](tasks.md#if-you-want-and-when-you-say-so)"
+msgstr "**Ce qui recharge** : étiquetez une tâche `joy` et elle est proposée sous **Si vous en avez envie**, jamais poussée comme prochaine étape. Après une étape lourde, quelque chose qui recharge est proposé. [Si vous en avez envie](tasks.md#if-you-want-and-when-you-say-so)"
+
+#. item
+#: docs/guide/for-limited-energy.md:39
+msgid "**Too much**, set up now rather than when it is needed: **Settings ▸ Pauses**, **What helps you**, a line of your own, and how much lighter the rest of the day is when you come back. [Set it up on a calm day](pauses.md#set-it-up-on-a-calm-day)"
+msgstr "**C’est trop**, préparé maintenant plutôt qu’au moment où il en faut : **Paramètres ▸ Pauses**, **Ce qui vous aide**, une ligne à vous, et combien le reste de la journée est plus léger quand vous revenez. [Le préparer un jour calme](pauses.md#set-it-up-on-a-calm-day)"
+
+#. item
+#: docs/guide/for-limited-energy.md:40
+msgid "**An agent**, if you have one and typing costs you: it can write your tasks from what you say, cut them into steps and rate what they cost, once you open what it should reach in **Settings ▸ AI agents** ([Using an AI agent](ai-agent.md)). Your health reaches it only as **Your own health** says, on the same page."
+msgstr "**Un agent**, si vous en avez un et que taper vous coûte : il peut écrire vos tâches à partir de ce que vous dites, les découper en étapes et noter ce qu’elles coûtent, une fois que vous avez ouvert ce qu’il doit atteindre dans **Paramètres ▸ Agents d’IA** ([Utiliser un agent d’IA](ai-agent.md)). Votre santé ne lui parvient que comme le dit **Votre propre santé**, sur la même page."
+
+#. heading
+#: docs/guide/for-limited-energy.md:42
+msgid "Plan once a week, briefly"
+msgstr "Planifier une fois par semaine, brièvement"
+
+#. paragraph
+#: docs/guide/for-limited-energy.md:44
+msgid "Planning costs energy too. Give it a time of its own, short, on a day and hour that tend to be better for you: an event in your agenda, \"The week\", repeating every week, twenty or thirty minutes. The plan lays no step in an event's time."
+msgstr "Planifier coûte de l’énergie aussi. Donnez-lui un temps à lui, court, un jour et à une heure qui vont plutôt mieux pour vous : un événement dans votre agenda, « La semaine », répété chaque semaine, vingt ou trente minutes. Le plan ne pose aucune étape dans le temps d’un événement."
+
+#. item
+#: docs/guide/for-limited-energy.md:46
+msgid "**Write what comes**, in **New ▾ ▸ A task**, one line each, or say it to the agent."
+msgstr "**Écrivez ce qui vient**, dans **Nouveau ▾ ▸ Une tâche**, une ligne chacune, ou dites-le à l’agent."
+
+#. item
+#: docs/guide/for-limited-energy.md:47
+msgid "**Rate what weighs**: in a task's form, the tiles **Thinking**, **Feelings**, **Worry**, **Body and senses** and **Gives back**, from 0 to 10, as you feel it. One tile is enough; none is needed. [What it costs, and what it gives back](tasks.md#what-it-costs-and-what-it-gives-back)"
+msgstr "**Notez ce qui pèse** : dans le formulaire d’une tâche, les tuiles **Réflexion**, **Émotions**, **Inquiétude**, **Corps et sens** et **Ce que ça apporte**, de 0 à 10, comme vous le sentez. Une tuile suffit ; aucune n’est nécessaire. [Ce qu’elle coûte, et ce qu’elle apporte](tasks.md#what-it-costs-and-what-it-gives-back)"
+
+#. item
+#: docs/guide/for-limited-energy.md:48
+msgid "**Look at the week**, in Agenda ▸ **Week**: the plan laid your steps in your hours, around your appointments, meals and rests. The days before and after a heavy appointment hold less by themselves."
+msgstr "**Regardez la semaine**, dans Agenda ▸ **Semaine** : le plan a posé vos étapes dans vos heures, autour de vos rendez-vous, repas et repos. Les jours avant et après un rendez-vous lourd en tiennent moins d’eux-mêmes."
+
+#. item
+#: docs/guide/for-limited-energy.md:49
+msgid "**Stop when the time is up.** What is not looked at will be next week."
+msgstr "**Arrêtez-vous quand le temps est fini.** Ce qui n’a pas été regardé le sera la semaine prochaine."
+
+#. heading
+#: docs/guide/for-limited-energy.md:51
+msgid "Each day"
+msgstr "Chaque jour"
+
+#. item
+#: docs/guide/for-limited-energy.md:53
+msgid "**Say how today is**, at the top of the Tasks page: **Clear**, **Haze** or **Fog**. A hazy day keeps less for today; a foggy one shows only small steps, and one step is a full day. Saying it can only make the day lighter, never fuller. [How is today?](tasks.md#how-is-today)"
+msgstr "**Dites comment est aujourd’hui**, en haut de la page Tâches : **Clair**, **Brume** ou **Brouillard**. Une journée de brume en garde moins pour aujourd’hui ; une journée de brouillard ne montre que de petites étapes, et une étape est une journée pleine. Le dire ne peut que rendre la journée plus légère, jamais plus pleine. [Comment est aujourd’hui ?](tasks.md#how-is-today)"
+
+#. item
+#: docs/guide/for-limited-energy.md:54
+msgid "**Read the line above the day**, if there is one: it says in words why today holds less (\"Today holds a little less: yesterday was too much after a full day.\"). Never a number, a gauge or red."
+msgstr "**Lisez la ligne au-dessus de la journée**, s’il y en a une : elle dit en mots pourquoi aujourd’hui tient moins (« Aujourd’hui tient un peu moins : hier était trop après une journée pleine. »). Jamais un nombre, une jauge ni du rouge."
+
+#. item
+#: docs/guide/for-limited-energy.md:55
+msgid "**One step at a time**, from **Now**. **Start ▸ Just two minutes** counts as a start; **Not today** puts a step off until tomorrow, with no argument; **What makes it hard? ▸ No energy today** offers a lighter day. [Now](tasks.md#now)"
+msgstr "**Une étape à la fois**, depuis **Maintenant**. **Commencer ▸ Juste deux minutes** compte comme un début ; **Pas aujourd’hui** remet une étape à demain, sans discuter ; **Qu’est-ce qui rend cela difficile ? ▸ Pas d’énergie aujourd’hui** propose une journée plus légère. [Maintenant](tasks.md#now)"
+
+#. item
+#: docs/guide/for-limited-energy.md:56
+msgid "**A good moment**: **Free time**, in the card **Now** behind the status line's door, makes now leisure until you come back. [Free time](pauses.md#free-time)"
+msgstr "**Un bon moment** : **Temps libre**, dans la carte **Maintenant** derrière la porte de la ligne d’état, fait de maintenant un temps de loisir jusqu’à ce que vous reveniez. [Temps libre](pauses.md#free-time)"
+
+#. item
+#: docs/guide/for-limited-energy.md:57
+msgid "**A moment that is too much**: **Too much**, at the end of the status line. Everything waits, nothing is asked, and the rest of the day is lighter. [Too much](pauses.md)"
+msgstr "**Un moment de trop** : **C’est trop**, au bout de la ligne d’état. Tout attend, rien n’est demandé, et le reste de la journée est plus léger. [C’est trop](pauses.md)"
+
+#. paragraph
+#: docs/guide/for-limited-energy.md:59
+msgid "**At the end of the day**, **Work done for today**, or **Day done, before sleep** in the evening, asks how the day felt and whether its mix was too much, about right or too empty, each answer optional. That is what the plan learns from: a day said too much after a full one lowers what a day holds at once; it rises only after a week of days that went well, and slowly. A day you did not describe counts for nothing. [The end of the day](tasks.md#the-end-of-the-day), [Before sleep](health.md#before-sleep)"
+msgstr "**À la fin de la journée**, **Travail fini pour aujourd’hui**, ou **Journée finie, avant de dormir** le soir, demande comment la journée a semblé et si son mélange était trop plein, juste ce qu’il faut ou trop vide, chaque réponse facultative. C’est de là que le plan apprend : une journée dite trop pleine après une journée pleine baisse tout de suite ce qu’une journée tient ; cela ne remonte qu’après une semaine de journées qui se sont bien passées, et lentement. Une journée que vous n’avez pas décrite ne compte pas. [La fin de la journée](tasks.md#the-end-of-the-day), [Avant de dormir](health.md#before-sleep)"
+
+#. heading
+#: docs/guide/for-limited-energy.md:61
+msgid "A week with Sioul"
+msgstr "Une semaine avec Sioul"
+
+#. paragraph
+#: docs/guide/for-limited-energy.md:63
+msgid "Camille, invented, lives with long COVID in the invented town of Exempleville. Admin on Tuesdays and Fridays from 10:00 to 10:45; a rest every day at 14:00; \"The week\" on Mondays at 11:00, twenty minutes. **Much lighter** and **Even days** on."
+msgstr "Camille, une personne inventée, vit avec un COVID long dans la ville inventée d’Exempleville. Démarches le mardi et le vendredi de 10:00 à 10:45 ; un repos chaque jour à 14:00 ; « La semaine » le lundi à 11:00, vingt minutes. **Bien plus léger** et **Des journées égales** activés."
+
+#. item
+#: docs/guide/for-limited-energy.md:65
+msgid "**Monday, 11:00.** Four things written, one line each: the doctor's form, the electricity bill, a call to the insurer, a birthday card. The call gets **Feelings 6**, the form **Thinking 5**. The Week shows them spread over Tuesday and Friday, one heavy thing a day."
+msgstr "**Lundi, 11:00.** Quatre choses écrites, une ligne chacune : le formulaire du médecin, la facture d’électricité, un appel à l’assurance, une carte d’anniversaire. L’appel reçoit **Émotions 6**, le formulaire **Réflexion 5**. La Semaine les montre répartis sur mardi et vendredi, une chose lourde par jour."
+
+#. item
+#: docs/guide/for-limited-energy.md:66
+msgid "**Tuesday, 10:00.** **Haze**. Now gives the bill alone: \"Its date is 30 June: three weeks left.\" Fifteen minutes. **Work done for today**: about right."
+msgstr "**Mardi, 10:00.** **Brume**. Maintenant donne la facture seule : « Sa date est le 30 juin : encore trois semaines. » Quinze minutes. **Travail fini pour aujourd’hui** : juste ce qu’il faut."
+
+#. item
+#: docs/guide/for-limited-energy.md:67
+msgid "**Wednesday.** No admin; nothing of it is shown."
+msgstr "**Mercredi.** Pas de démarches ; rien d’elles n’est montré."
+
+#. item
+#: docs/guide/for-limited-energy.md:68
+msgid "**Friday, 10:00.** **Fog**. Now shows one small step of the form: \"Find the form in the doctor's mail.\" Two minutes, then **Done**. The call waits for next week; nothing says it was not made."
+msgstr "**Vendredi, 10:00.** **Brouillard**. Maintenant montre une petite étape du formulaire : « Trouver le formulaire dans le courriel du médecin. » Deux minutes, puis **Fait**. L’appel attend la semaine prochaine ; rien ne dit qu’il n’a pas été passé."
+
+#. item
+#: docs/guide/for-limited-energy.md:69
+msgid "**Friday, evening.** **Day done, before sleep**: too much. Next week holds a little less, and the line above Monday's day says why."
+msgstr "**Vendredi, le soir.** **Journée finie, avant de dormir** : trop plein. La semaine suivante en tient un peu moins, et la ligne au-dessus de la journée de lundi dit pourquoi."
+
+#. heading
+#: docs/guide/for-limited-energy.md:71
+msgid "Planned for version 0.6.0"
+msgstr "Prévu pour la version 0.6.0"
+
+#. paragraph
+#: docs/guide/for-limited-energy.md:73
+msgid "Not built yet; planned for version 0.6.0, and named here as they are planned, which may change:"
+msgstr "Pas encore construit ; prévu pour la version 0.6.0, et nommé ici comme c’est prévu, ce qui peut changer :"
+
+#. item
+#: docs/guide/for-limited-energy.md:75
+msgid "**Household chores in hours of their own**, beside work, admin and leisure, so that chores have their place in the week and in what a day holds."
+msgstr "**Le ménage, avec ses propres heures**, à côté du travail, des démarches et des loisirs, pour que les corvées aient leur place dans la semaine et dans ce qu’une journée tient."
+
+#. item
+#: docs/guide/for-limited-energy.md:76
+msgid "**Places and conditions**: an errand planned only while its place is open, by daylight or in dry weather, so that an outing is not wasted."
+msgstr "**Lieux et conditions** : une course planifiée seulement quand son lieu est ouvert, de jour ou par temps sec, pour qu’une sortie ne soit pas perdue."
+
+#. item
+#: docs/guide/for-limited-energy.md:77
+msgid "**Journeys**: the way to an appointment kept with it, so that the time and effort to get there are in the day."
+msgstr "**Trajets** : le chemin vers un rendez-vous gardé avec lui, pour que le temps et l’effort d’y aller soient dans la journée."
+
+#. item
+#: docs/guide/for-limited-energy.md:78
+msgid "**A page for the day**: plain lines you write under the day's appointments and steps, with nothing to sort."
+msgstr "**Une page pour la journée** : des lignes simples que vous écrivez sous les rendez-vous et les étapes du jour, sans rien à trier."
+
+#. item
+#: docs/guide/for-limited-energy.md:79
+msgid "**Reading**: a choice of fonts and of letter and word spacing."
+msgstr "**Lecture** : un choix de polices et d’espacement des lettres et des mots."
+
+#. heading
+#: docs/guide/for-limited-energy.md:81
+msgid "What Sioul will not do for you"
+msgstr "Ce que Sioul ne fera pas pour vous"
+
+#. item
+#: docs/guide/for-limited-energy.md:83
+msgid "Diagnose, treat or advise you about your health."
+msgstr "Diagnostiquer, traiter ou vous conseiller sur votre santé."
+
+#. item
+#: docs/guide/for-limited-energy.md:84
+msgid "Raise what a day holds by fixed steps, or push you to do more."
+msgstr "Augmenter ce qu’une journée tient par paliers fixes, ou vous pousser à faire plus."
+
+#. item
+#: docs/guide/for-limited-energy.md:85
+msgid "Count what you did not do: no streak, no score, nothing overdue, nothing in red."
+msgstr "Compter ce que vous n’avez pas fait : pas de série, pas de score, rien en retard, rien en rouge."
+
+#. item
+#: docs/guide/for-limited-energy.md:86
+msgid "Guess how you are from what you do, or from a watch: how today is, and how the day went, are yours to say."
+msgstr "Deviner comment vous allez à partir de ce que vous faites, ou d’une montre : comment est aujourd’hui, et comment la journée s’est passée, sont à vous de le dire."
+
+#. item
+#: docs/guide/for-limited-energy.md:87
+msgid "Ask what you eat, record how you sleep, or say that a meal or a rest was missed."
+msgstr "Demander ce que vous mangez, enregistrer comment vous dormez, ou dire qu’un repas ou un repos a été manqué."
+
+#. heading
+#: docs/guide/for-limited-energy.md:89
+msgid "Not there yet"
+msgstr "Pas encore là"
+
+#. item
+#: docs/guide/for-limited-energy.md:91
+msgid "**Tried with the people it is meant for**: no trial has been run with people living with an illness that limits energy, with depression or after burnout. The research supports the design, not yet its outcome, and most of the plan's thresholds are informed guesses ([What a day holds](../dev/capacity.md))."
+msgstr "**Essayé avec les personnes pour qui c’est fait** : aucun essai n’a été mené avec des personnes vivant avec une maladie qui limite l’énergie, avec une dépression ou après un épuisement professionnel. La recherche appuie la conception, pas encore son résultat, et la plupart des seuils du plan sont des estimations raisonnées ([Ce qu’une journée tient (en anglais)](../dev/capacity.md))."
+
+#. heading
+#: docs/guide/for-limited-energy.md:93
+msgid "Why it works this way"
+msgstr "Pourquoi ça marche ainsi"
+
+#. item
+#: docs/guide/for-limited-energy.md:95
+msgid "**A level you can keep.** For ME/CFS, NICE advises to stay within one's energy limit for any activity, not to push through symptoms, and to balance activity with regular rest; it advises against graded exercise therapy (NICE NG206, 2021, reviewed 2025). So the plan can start much lighter, spreads the week evenly when you ask, rises slowly and falls at once, and never adds by fixed steps. NICE asks to make self-monitoring as easy as possible, with tools the person already uses, and lists as an open question whether it helps: Sioul asks for a word, never a diary. NG206 is for ME/CFS: NICE says its recommendations should not be assumed to apply to post-COVID-19 syndrome, so the week with long COVID above shows the parts set, not NICE's advice."
+msgstr "**Un niveau que vous pouvez tenir.** Pour l’EM/SFC, le NICE conseille de rester dans sa limite d’énergie pour toute activité, de ne pas forcer malgré les symptômes, et d’équilibrer l’activité par des repos réguliers ; il déconseille la thérapie par exercice progressif (NICE NG206, 2021, revue en 2025). Le plan peut donc partir bien plus léger, répartit la semaine également quand vous le demandez, monte lentement et descend tout de suite, et n’ajoute jamais par paliers fixes. Le NICE demande de rendre l’auto-surveillance aussi simple que possible, avec les outils que la personne utilise déjà, et liste comme question ouverte son utilité : Sioul demande un mot, jamais un journal. Le NG206 vaut pour l’EM/SFC : le NICE précise qu’il ne faut pas supposer que ses recommandations s’appliquent au syndrome post-COVID-19 ; la semaine avec un COVID long plus haut montre les réglages, pas les conseils du NICE."
+
+#. item
+#: docs/guide/for-limited-energy.md:96
+msgid "**An average of past load measures habit, not capacity** (finding 25), and the crash after exertion can come a day later (finding 33). So a day said too much after a full one lowers what a day holds at once, and the days around a heavy appointment hold less."
+msgstr "**Une moyenne de la charge passée mesure l’habitude, pas la capacité** (constat 25), et l’effondrement après l’effort peut venir un jour plus tard (constat 33). Une journée dite trop pleine après une journée pleine baisse donc tout de suite ce qu’une journée tient, et les jours autour d’un rendez-vous lourd en tiennent moins."
+
+#. item
+#: docs/guide/for-limited-energy.md:97
+msgid "**Valued activities, planned ahead.** Behavioural activation, which schedules activities that matter to the person, helped depression in randomised trials, better than controls (Ekers et al. 2014, 26 trials, most of low quality), and NICE counts it among the first choices for less severe depression (NICE NG222, 2022). What gives back works as a floor to reach, not a currency (finding 27). So time for you is kept at set times, and what gives back is offered, never counted."
+msgstr "**Des activités qui comptent, prévues à l’avance.** L’activation comportementale, qui programme des activités qui comptent pour la personne, a aidé contre la dépression dans des essais randomisés, mieux que les groupes de contrôle (Ekers et al. 2014, 26 essais, la plupart de faible qualité), et le NICE la compte parmi les premiers choix pour une dépression moins sévère (NICE NG222, 2022). Ce qui recharge fonctionne comme un seuil à atteindre, pas comme une monnaie (constat 27). Le temps pour vous est donc gardé à des heures fixées, et ce qui recharge est proposé, jamais compté."
+
+#. item
+#: docs/guide/for-limited-energy.md:98
+msgid "**Work kept out of the evening.** Detachment from work in the evening goes with less exhaustion (finding 21), and an unfinished task stops pulling once it has a place (finding 22). So work's mail waits for work's hours, and the end of the day says where things are."
+msgstr "**Le travail tenu hors de la soirée.** Se détacher du travail le soir va avec moins d’épuisement (constat 21), et une tâche inachevée cesse de tirer une fois qu’elle a une place (constat 22). Les courriels du travail attendent donc les heures de travail, et la fin de la journée dit où en sont les choses."
+
+#. item
+#: docs/guide/for-limited-energy.md:99
+msgid "**No shame.** Shame, more than guilt, feeds avoidance and goes with depression (finding 23); capacity is lower on some days, and only you know which (finding 19). So nothing is overdue, a hard day is said in one word, and nothing compares what was planned with what was done."
+msgstr "**Pas de honte.** La honte, plus que la culpabilité, nourrit l’évitement et va avec la dépression (constat 23) ; la capacité est plus basse certains jours, et vous êtes la seule personne à savoir lesquels (constat 19). Rien n’est donc en retard, une journée difficile se dit en un mot, et rien ne compare ce qui était prévu à ce qui a été fait."
+
+#. item
+#: docs/guide/for-limited-energy.md:100
+msgid "**Two approaches, not one.** Pacing asks to stay under a limit; behavioural activation asks to schedule what matters. This page keeps them apart rather than merging them into one advice; which suits you is yours, and your clinician's, to say."
+msgstr "**Deux approches, pas une.** Le rythme dosé demande de rester sous une limite ; l’activation comportementale demande de programmer ce qui compte. Cette page les tient à part plutôt que de les fondre en un seul conseil ; laquelle vous convient, c’est à vous, et à votre clinicien, de le dire."
+
+#. paragraph
+#: docs/guide/for-limited-energy.md:102
+msgid "More in [what the research says](../dev/research.md), findings 19, 21 to 28, 33 and 36, in [What a day holds](../dev/capacity.md), and in [Health](health.md#why-it-works-this-way)."
+msgstr "Plus de détails dans [ce que dit la recherche (en anglais)](../dev/research.md), constats 19, 21 à 28, 33 et 36, dans [Ce qu’une journée tient (en anglais)](../dev/capacity.md), et dans [Santé](health.md#why-it-works-this-way)."

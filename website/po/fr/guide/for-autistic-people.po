@@ -10,8 +10,8 @@ msgstr ""
 #. front:description
 #: docs/guide/for-autistic-people.md:2
 msgctxt "front:description"
-msgid "Sioul for autistic people - fewer decisions and less on screen; the presets on from the start; processes said once in words and written as rules by an AI agent, which you read and turn on yourself after seeing what they would have done; days that keep their shape, quiet by default, calls screened and writing before calls. What it is not (a treatment), the exact words to say, a day lived with it, and what Sioul will not do."
-msgstr "Sioul pour les personnes autistes : moins de décisions et moins à l’écran ; les préréglages actifs dès le départ ; des démarches dites une fois en mots et écrites en règles par un agent d’IA, que vous lisez et allumez vous-même après avoir vu ce qu’elles auraient fait ; des journées qui gardent leur forme, le calme par défaut, les appels filtrés et l’écrit avant l’appel. Ce que ce n’est pas (un traitement), les mots exacts à dire, une journée vécue avec, et ce que Sioul ne fera pas."
+msgid "Sioul for autistic people - fewer decisions and less on screen; the presets on from the start; processes said once in words and written as rules by an AI agent, which you read and turn on after seeing what they would have done; a week looked at once, at the same time, and days that keep their shape; quiet by default, calls screened and writing before calls. What it is not (a treatment), the exact words to say, a day lived with it, what is planned for version 0.6.0, and what Sioul will not do."
+msgstr "Sioul pour les personnes autistes : moins de décisions et moins à l’écran ; les préréglages actifs dès le départ ; des démarches dites une fois en mots et écrites en règles par un agent d’IA, que vous lisez et allumez après avoir vu ce qu’elles auraient fait ; une semaine regardée une fois, au même moment, et des journées qui gardent leur forme ; le calme par défaut, les appels filtrés et l’écrit avant l’appel. Ce que ce n’est pas (un traitement), les mots exacts à dire, une journée vécue avec, ce qui est prévu pour la version 0.6.0, et ce que Sioul ne fera pas."
 
 #. heading
 #: docs/guide/for-autistic-people.md:5
@@ -25,370 +25,473 @@ msgstr "« J’arrive à faire mes démarches quand elles viennent chaque fois
 
 #. paragraph
 #: docs/guide/for-autistic-people.md:9
-msgid "Sioul keeps your admin in a few places that keep their shape, shows the least it can, and does the repeated parts by itself, the way you said once. What happens by itself is a rule, written in one sentence, which you read before it acts. An AI agent can write those rules from your own words, but only you turn one on. This page strings the places that do it into one setup and one day; each step ends with the page that says the rest."
-msgstr "Sioul garde vos démarches dans quelques places qui gardent leur forme, montre le moins possible, et fait lui-même les parties qui se répètent, comme vous l’avez dit une fois. Ce qui se fait tout seul est une règle, écrite en une phrase, que vous lisez avant qu’elle agisse. Un agent d’IA peut écrire ces règles à partir de vos propres mots, mais c’est vous qui en allumez une, et personne d’autre. Cette page relie les places qui le font en une mise en place et une journée ; chaque étape finit par la page qui dit le reste."
+msgid "Sioul keeps your admin in a few places that keep their shape, shows the least it can, and does the repeated parts by itself, the way you said once. What happens by itself is a rule, written in one sentence, which you read before it acts. An AI agent can write those rules from your own words, but a rule it writes stays off until you turn it on. This page strings the places that do it into one setup, one week and one day; each part ends with the page that says the rest."
+msgstr "Sioul garde vos démarches dans quelques places qui gardent leur forme, montre le moins possible, et fait lui-même les parties qui se répètent, comme vous l’avez dit une fois. Ce qui se fait tout seul est une règle, écrite en une phrase, que vous lisez avant qu’elle agisse. Un agent d’IA peut écrire ces règles à partir de vos propres mots, mais une règle qu’il écrit reste éteinte tant que vous ne l’allumez pas. Cette page relie les places qui le font en une mise en place, une semaine et une journée ; chaque partie finit par la page qui dit le reste."
+
+#. title
+#: docs/guide/for-autistic-people.md:11
+msgid "This page and version 0.6.0"
+msgstr "Cette page et la version 0.6.0"
+
+#. paragraph
+#: docs/guide/for-autistic-people.md:12
+msgid "This page describes Sioul as it is being developed for version 0.6.0. What is marked **new in 0.6.0** is built and comes with that version; what is under [Planned for version 0.6.0](#planned-for-0-6-0) is not built yet."
+msgstr "Cette page décrit Sioul tel qu’il se construit pour la version 0.6.0. Ce qui est marqué **nouveau dans la 0.6.0** est construit et vient avec cette version ; ce qui est sous [Prévu pour la version 0.6.0](#planned-for-0-6-0) n’est pas encore construit."
 
 #. heading
-#: docs/guide/for-autistic-people.md:11
+#: docs/guide/for-autistic-people.md:14
 msgid "Before you start"
 msgstr "Avant de commencer"
 
 #. item
-#: docs/guide/for-autistic-people.md:13
+#: docs/guide/for-autistic-people.md:16
 msgid "**Sioul is not a treatment**, nor a program about autism. It diagnoses nothing and changes nobody. It tries to keep, for anyone, what NICE asks professionals to keep for autistic adults: \"predictability, clarity, structure and routine\", a calm sensory setting, and few decisions to make ([NICE CG142](https://www.nice.org.uk/guidance/cg142))."
 msgstr "**Sioul n’est pas un traitement**, ni un logiciel sur l’autisme. Il ne diagnostique rien et ne change personne. Il essaie de garder, pour tout le monde, ce que le NICE demande aux professionnels de garder pour les adultes autistes : « la prévisibilité, la clarté, la structure et la routine », un cadre sensoriel calme, et peu de décisions à prendre ([NICE CG142](https://www.nice.org.uk/guidance/cg142))."
 
 #. item
-#: docs/guide/for-autistic-people.md:14
+#: docs/guide/for-autistic-people.md:17
 msgid "**Sioul asks nothing about you.** No diagnosis is needed or asked, and nothing is inferred from what you do: what changes is what you set."
 msgstr "**Sioul ne vous demande rien sur vous.** Aucun diagnostic n’est nécessaire ni demandé, et rien n’est déduit de ce que vous faites : ce qui change, c’est ce que vous réglez."
 
 #. item
-#: docs/guide/for-autistic-people.md:15
+#: docs/guide/for-autistic-people.md:18
 msgid "**The words on this page.** It says \"autistic people\", the term most autistic adults choose in surveys, in English as in French. If you prefer another, Sioul's window calls nobody by a diagnosis anyway."
 msgstr "**Les mots de cette page.** Elle dit « personnes autistes », le terme que choisissent la plupart des adultes autistes dans les enquêtes, en français comme en anglais. Si vous en préférez un autre, la fenêtre de Sioul n’appelle personne par un diagnostic de toute façon."
 
 #. item
-#: docs/guide/for-autistic-people.md:16
-msgid "**The agent is optional, and it is someone else's program.** What it reads goes to the company that runs its model. Sioul decides what it may read and write, project by project ([Before you connect one](ai-agent.md#before-you-connect-one)). Everything below can be done in the window."
-msgstr "**L’agent est facultatif, et c’est le logiciel de quelqu’un d’autre.** Ce qu’il lit va à l’entreprise qui fait tourner son modèle. Sioul décide de ce qu’il peut lire et écrire, projet par projet ([Avant d’en connecter un](ai-agent.md#before-you-connect-one)). Tout ce qui suit peut se faire dans la fenêtre."
+#: docs/guide/for-autistic-people.md:19
+msgid "**The agent is optional, and it is someone else's program.** What it reads goes to the company that runs its model. Sioul decides what it may read and write, type by type and project by project, and on a new profile nothing reaches it until you open it ([Choosing what an agent sees](ai-agent.md#choosing-what-an-agent-sees)). Everything below can be done in the window."
+msgstr "**L’agent est facultatif, et c’est le logiciel de quelqu’un d’autre.** Ce qu’il lit va à l’entreprise qui fait tourner son modèle. Sioul décide de ce qu’il peut lire et écrire, type par type et projet par projet, et sur un nouveau profil rien ne lui parvient tant que vous ne l’avez pas ouvert ([Choisir ce qu’un agent voit](ai-agent.md#choosing-what-an-agent-sees)). Tout ce qui suit peut se faire dans la fenêtre."
 
 #. heading
-#: docs/guide/for-autistic-people.md:18
+#: docs/guide/for-autistic-people.md:21
 msgid "Set it up, once, on a calm day"
 msgstr "La mise en place, une fois, un jour calme"
 
 #. item
-#: docs/guide/for-autistic-people.md:20
-msgid "**Your hours**: when you work, and a time for your own admin, the same each week. The Porch opens only in those hours and says until when (\"Admin time until 11:30: offices, bills, letters.\"); outside them it shows what now is for, and no count of what waits. You can ask the agent: \"Set my admin hours to Monday and Thursday, 10:00 to 11:30.\" [Hours](hours.md), [When it opens](porch.md#when-it-opens)"
-msgstr "**Vos heures** : quand vous travaillez, et un temps pour vos propres démarches, le même chaque semaine. Le Porche n’ouvre qu’à ces heures et dit jusqu’à quand (« Temps des démarches jusqu’à 11:30 : organismes, factures, courriers. ») ; en dehors, il montre à quoi sert maintenant, et aucun nombre de ce qui attend. Vous pouvez le demander à l’agent : « Réglez mes heures de démarches le lundi et le jeudi, de 10:00 à 11:30. » [Les heures](hours.md), [Quand il ouvre](porch.md#when-it-opens)"
-
-#. item
-#: docs/guide/for-autistic-people.md:21
-msgid "**What reaches you**: Settings ▸ What reaches you ▸ **Start from** ▸ **Quieter**. In your leisure and meals, your safe senders' mail is then shown, never told, and your contacts' and groups' messages come at the gathered times; under do-not-disturb, every text is held. Add an exception only where something differs. [Where you start from](notifications.md#presets)"
-msgstr "**Ce qui vous joint** : Paramètres ▸ Ce qui vous joint ▸ **Partir de** ▸ **Plus calme**. Aux loisirs et aux repas, les courriels de vos expéditeurs sûrs sont alors montrés, jamais dits, et les messages de vos contacts et des groupes viennent aux heures de regroupement ; pendant « Ne pas déranger », tous les SMS sont retenus. N’ajoutez une exception que là où quelque chose diffère. [D’où vous partez](notifications.md#presets)"
-
-#. item
-#: docs/guide/for-autistic-people.md:22
-msgid "**Do-not-disturb by itself**: in the same page, **Do not disturb comes on by itself** ▸ **While I sleep**, and during the pauses (on already). [What turns it on](notifications.md#what-turns-it-on-by-itself)"
-msgstr "**« Ne pas déranger » tout seul** : dans la même page, **« Ne pas déranger » se met tout seul** ▸ **Pendant mon sommeil**, et pendant les pauses (déjà actif). [Ce qui l’active](notifications.md#what-turns-it-on-by-itself)"
-
-#. item
 #: docs/guide/for-autistic-people.md:23
+msgid "**Your hours**: when you work, and a time for your own admin, the same each week, in **Settings ▸ Hours**. The Porch opens only in those hours and says until when (\"Admin time until 11:30: offices, bills, letters.\"); outside them it shows what now is for, and no count of what waits. You can ask the agent: \"Set my admin hours to Monday and Thursday, 10:00 to 11:30.\" [Hours](hours.md), [When it opens](porch.md#when-it-opens)"
+msgstr "**Vos heures** : quand vous travaillez, et un temps pour vos propres démarches, le même chaque semaine, dans **Paramètres ▸ Heures**. Le Porche n’ouvre qu’à ces heures et dit jusqu’à quand (« Temps des démarches jusqu’à 11:30 : organismes, factures, courriers. ») ; en dehors, il montre à quoi sert maintenant, et aucun nombre de ce qui attend. Vous pouvez le demander à l’agent : « Réglez mes heures de démarches le lundi et le jeudi, de 10:00 à 11:30. » [Les heures](hours.md), [Quand il ouvre](porch.md#when-it-opens)"
+
+#. item
+#: docs/guide/for-autistic-people.md:24
+msgid "**What reaches you**: **Settings ▸ What reaches you ▸ Start from ▸ Quieter**. In your leisure and meals, your safe senders' mail is then shown, never told, and your contacts' and groups' messages come at the gathered times; under do-not-disturb, every text is held. Add an exception only where something differs. [Where you start from](notifications.md#presets)"
+msgstr "**Ce qui vous joint** : **Paramètres ▸ Ce qui vous joint ▸ Partir de ▸ Plus calme**. Aux loisirs et aux repas, les courriels de vos expéditeurs sûrs sont alors montrés, jamais dits, et les messages de vos contacts et des groupes viennent aux heures de regroupement ; pendant « Ne pas déranger », tous les SMS sont retenus. N’ajoutez une exception que là où quelque chose diffère. [D’où vous partez](notifications.md#presets)"
+
+#. item
+#: docs/guide/for-autistic-people.md:25
+msgid "**Do-not-disturb by itself**: in the same page, **Do not disturb comes on by itself** ▸ **While I sleep**, during the pauses (on already), and **While busy** if you want quiet during the events that keep you busy and the tasks you mark **Busy while I work on it**. [What turns it on](notifications.md#what-turns-it-on-by-itself)"
+msgstr "**« Ne pas déranger » tout seul** : dans la même page, **« Ne pas déranger » se met tout seul** ▸ **Pendant mon sommeil**, pendant les pauses (déjà actif), et **Pendant une indisponibilité** si vous voulez le calme pendant les événements qui vous rendent occupé et les tâches que vous marquez **Occupé pendant que j’y travaille**. [Ce qui l’active](notifications.md#what-turns-it-on-by-itself)"
+
+#. item
+#: docs/guide/for-autistic-people.md:26
 msgid "**Calls**, on a phone: **Settings ▸ Calls**, **Numbers not in your contacts** and **Hidden numbers** ▸ to your voicemail. The Porch says afterwards who called, with **Text back**. When you expect a call from a number you may not know, **Expecting a call** lets it ring. [The call screening](calls.md#the-call-screening), [Expecting a call](calls.md#expecting-a-call)"
 msgstr "**Les appels**, sur un téléphone : **Paramètres ▸ Appels**, **Les numéros absents de vos contacts** et **Les numéros masqués** ▸ sur votre messagerie. Le Porche dit ensuite qui a appelé, avec **Répondre par SMS**. Quand vous attendez un appel d’un numéro que vous ne connaissez peut-être pas, **J’attends un appel** le laisse sonner. [Le filtrage des appels](calls.md#the-call-screening), [J’attends un appel](calls.md#expecting-a-call)"
 
 #. item
-#: docs/guide/for-autistic-people.md:24
-msgid "**The least on screen**:"
-msgstr "**Le moins possible à l’écran** :"
+#: docs/guide/for-autistic-people.md:27
+msgid "**The least on screen**, in **Settings ▸ Display**:"
+msgstr "**Le moins possible à l’écran**, dans **Paramètres ▸ Affichage** :"
 
 #. item
-#: docs/guide/for-autistic-people.md:25
-msgid "Settings ▸ Display ▸ **Show the places' names beside their icons**, if words read more easily than icons; **How text reads** sets the font, its size and the line spacing of long text. [Display](settings.md#display)"
-msgstr "Paramètres ▸ Affichage ▸ **Afficher le nom des lieux à côté de leur icône**, si les mots se lisent plus facilement que les icônes ; **Lecture du texte** règle la police, sa taille et l’interligne des textes longs. [Affichage](settings.md#display)"
+#: docs/guide/for-autistic-people.md:28
+msgid "**Show the places' names beside their icons**, if words read more easily than icons; **How text reads** sets the font, its size and the line spacing of long text. [Display](settings.md#display)"
+msgstr "**Afficher le nom des lieux à côté de leur icône**, si les mots se lisent plus facilement que les icônes ; **Lecture du texte** règle la police, sa taille et l’interligne des textes longs. [Affichage](settings.md#display)"
 
 #. item
-#: docs/guide/for-autistic-people.md:26
+#: docs/guide/for-autistic-people.md:29
+msgid "**Emoji ▸ In black and white** (**new in 0.6.0**), and **Remove emoji from the rows** if they distract in the mail's lists."
+msgstr "**Émojis ▸ En noir et blanc** (**nouveau dans la 0.6.0**), et **Retirer les émojis des lignes** s’ils distraient dans les listes de courriels."
+
+#. item
+#: docs/guide/for-autistic-people.md:30
 msgid "Behind the Sites page's ⚙, **Calmer colours on sites** softens the loud colours of the sites you pin. [Colours](sites.md#colours)"
 msgstr "Derrière le ⚙ de la page Sites, **Couleurs plus calmes sur les sites** adoucit les couleurs criardes des sites que vous épinglez. [Les couleurs](sites.md#colours)"
 
 #. item
-#: docs/guide/for-autistic-people.md:27
-msgid "On a phone, Settings ▸ Display ▸ **Details on the home screen** off: Sioul's cards on the home screen then name nothing."
-msgstr "Sur un téléphone, Paramètres ▸ Affichage ▸ **Détails sur l’écran d’accueil** éteint : les cartes de Sioul sur l’écran d’accueil ne nomment alors plus rien."
-
-#. item
-#: docs/guide/for-autistic-people.md:28
-msgid "**Time for you**, the two half hours the day keeps free, can be turned off in the Tasks ⚙ if empty slots trouble the day's shape. [The day](tasks.md#the-day)"
-msgstr "**Du temps pour vous**, les deux demi-heures que la journée garde libres, s’éteint dans le ⚙ des tâches si des créneaux vides troublent la forme de la journée. [La journée](tasks.md#the-day)"
-
-#. item
-#: docs/guide/for-autistic-people.md:29
-msgid "**The presets, on from the start.** Sioul comes with rules that run until you turn them off: a refused payment becomes a task to pay again, sending a message written from a task marks that task done, a sign-in notice is filed with its code, a site's notices fold into one row on the Porch, a paper to renew and a contract's notice are told once. Each has its row and its switch on the **Rules** page, in the bar with Accounts and Settings; nothing to set. [Presets](rules.md#presets)"
-msgstr "**Les préréglages, actifs dès le départ.** Sioul vient avec des règles qui tournent tant que vous ne les éteignez pas : un paiement refusé devient une tâche pour payer à nouveau, envoyer un message écrit depuis une tâche marque cette tâche faite, un avis de connexion est rangé avec son code, les avis d’un site se replient en une seule ligne sur le Porche, un papier à renouveler et le préavis d’un contrat sont dits une fois. Chacun a sa ligne et son interrupteur dans la page **Règles**, dans la barre avec Comptes et Paramètres ; rien à régler. [Préréglages](rules.md#presets)"
-
-#. item
-#: docs/guide/for-autistic-people.md:30
-msgid "**The Pause**, set up now rather than when it is needed: Settings ▸ Pauses ▸ **What helps you**, a line of your own for the pause screen, and what the rest of the day holds when you come back. **Try the pause screen** shows it. [Set it up on a calm day](pauses.md#set-it-up-on-a-calm-day)"
-msgstr "**La Pause**, préparée maintenant plutôt qu’au moment où il en faut une : Paramètres ▸ Pauses ▸ **Ce qui vous aide**, une ligne à vous pour l’écran de pause, et ce que le reste de la journée tient quand vous revenez. **Essayer l’écran de pause** la montre. [La préparer un jour calme](pauses.md#set-it-up-on-a-calm-day)"
-
-#. item
 #: docs/guide/for-autistic-people.md:31
-msgid "**Routines**, for a sequence you go through often (opening your admin hour, getting ready to go out): written once, a step a line with its minutes, then played one step at a time, the next one said before it comes, nothing counted. [Routines](tasks.md#routines)"
-msgstr "**Routines**, pour une suite que vous parcourez souvent (ouvrir votre heure de démarches, vous préparer à sortir) : écrite une fois, une étape par ligne avec ses minutes, puis jouée une étape à la fois, la suivante dite avant qu’elle vienne, rien de compté. [Routines](tasks.md#routines)"
+msgid "On a phone, **Details on the home screen** off: Sioul's cards on the home screen then name nothing."
+msgstr "Sur un téléphone, **Détails sur l’écran d’accueil** éteint : les cartes de Sioul sur l’écran d’accueil ne nomment alors plus rien."
+
+#. item
+#: docs/guide/for-autistic-people.md:32
+msgid "**A plan that keeps its order**: Tasks ⚙ ▸ **How the plan follows changes** ▸ **Steady** (**new in 0.6.0**). Today's order then stays as it was first planned, on every device; a new task or a step running long changes the days after, not today. **Plan again** plans today anew when you choose. [The plan](tasks.md#the-plan)"
+msgstr "**Un plan qui garde son ordre** : Tâches ⚙ ▸ **Comment le plan suit les changements** ▸ **Stable** (**nouveau dans la 0.6.0**). L’ordre du jour reste alors celui du premier plan, sur tous vos appareils ; une nouvelle tâche ou une étape qui dure plus change les jours suivants, pas aujourd’hui. **Refaire le plan** planifie la journée à nouveau quand vous le choisissez. [Le plan](tasks.md#the-plan)"
+
+#. item
+#: docs/guide/for-autistic-people.md:33
+msgid "**The presets, on from the start.** Sioul comes with rules that run until you turn them off: a refused payment becomes a task to pay again, sending a message written from a task marks that task done, a sign-in notice is filed with its code, a site's notices fold into one row on the Porch, a paper to renew and a contract's notice are told once. Each has its row and its switch on the **Rules** page; nothing to set. [Presets](rules.md#presets)"
+msgstr "**Les préréglages, actifs dès le départ.** Sioul vient avec des règles qui tournent tant que vous ne les éteignez pas : un paiement refusé devient une tâche pour payer à nouveau, envoyer un message écrit depuis une tâche marque cette tâche faite, un avis de connexion est rangé avec son code, les avis d’un site se replient en une seule ligne sur le Porche, un papier à renouveler et le préavis d’un contrat sont dits une fois. Chacun a sa ligne et son interrupteur dans la page **Règles** ; rien à régler. [Préréglages](rules.md#presets)"
+
+#. item
+#: docs/guide/for-autistic-people.md:34
+msgid "**Too much**, set up now rather than when it is needed: **Settings ▸ Pauses**, **What helps you**, a line of your own for its screen, and what the rest of the day holds when you come back. **Try the screen \"Everything is on hold\"** shows it as it will be. [Set it up on a calm day](pauses.md#set-it-up-on-a-calm-day)"
+msgstr "**C’est trop**, préparé maintenant plutôt qu’au moment où il en faut : **Paramètres ▸ Pauses**, **Ce qui vous aide**, une ligne à vous pour son écran, et ce que le reste de la journée tient quand vous revenez. **Essayer l’écran « Tout est en attente »** le montre tel qu’il sera. [Le préparer un jour calme](pauses.md#set-it-up-on-a-calm-day)"
+
+#. item
+#: docs/guide/for-autistic-people.md:35
+msgid "**Step by step** (**new in 0.6.0** under that name), at the top of the Tasks page, for a sequence you go through often (opening your admin hours, getting ready to go out, looking at the week): written once, a step a line, with minutes only where you want a timer; then played one step at a time, the next one said before it comes, nothing counted. [Step by step](tasks.md#routines)"
+msgstr "**Pas à pas** (**nouveau dans la 0.6.0** sous ce nom), en haut de la page Tâches, pour une suite que vous parcourez souvent (ouvrir vos heures de démarches, vous préparer à sortir, regarder la semaine) : écrite une fois, une étape par ligne, avec des minutes seulement là où vous voulez un minuteur ; puis jouée une étape à la fois, la suivante dite avant qu’elle vienne, rien de compté. [Pas à pas](tasks.md#routines)"
 
 #. heading
-#: docs/guide/for-autistic-people.md:33
+#: docs/guide/for-autistic-people.md:37
+msgid "The week, looked at once"
+msgstr "La semaine, regardée une fois"
+
+#. paragraph
+#: docs/guide/for-autistic-people.md:39
+msgid "A week that is looked at once, at the same time, holds fewer surprises. Choose a moment that comes back each week, at the start of your first admin hours for example, and keep it short."
+msgstr "Une semaine regardée une fois, au même moment, réserve moins de surprises. Choisissez un moment qui revient chaque semaine, au début de vos premières heures de démarches par exemple, et gardez-le court."
+
+#. item
+#: docs/guide/for-autistic-people.md:41
+msgid "**Make it an appointment with yourself**: **New ▾ ▸ An event**, \"The week ahead\", repeating every week, half an hour. The plan lays no step in it."
+msgstr "**Faites-en un rendez-vous avec vous-même** : **Nouveau ▾ ▸ Un événement**, « La semaine à venir », répété chaque semaine, une demi-heure. Le plan n’y pose aucune étape."
+
+#. item
+#: docs/guide/for-autistic-people.md:42
+msgid "**Play the same sequence each time**, a **Step by step** of your own: *Read what waits on the Porch*, *Look at the week in the Agenda*, *Check what each appointment needs before*, *Look at the plan's week*, *Stop here*."
+msgstr "**Jouez la même suite chaque fois**, un **Pas à pas** à vous : *Lire ce qui attend sur le Porche*, *Regarder la semaine dans l’Agenda*, *Vérifier ce qu’il faut avant chaque rendez-vous*, *Regarder la semaine du plan*, *M’arrêter là*."
+
+#. item
+#: docs/guide/for-autistic-people.md:43
+msgid "**In Agenda ▸ Week**, each appointment's card says what it needs: the tasks to do before it, under **To do before**, and what to bring, under **Bring**. A change you see here is one you will not meet on the day. [A task before an event](tasks.md#a-task-before-an-event)"
+msgstr "**Dans Agenda ▸ Semaine**, la fiche de chaque rendez-vous dit ce qu’il lui faut : les tâches à faire avant, sous **À faire avant**, et ce qu’il faut emporter, sous **À emporter**. Un changement que vous voyez ici est un changement que vous ne découvrirez pas le jour même. [Une tâche avant un événement](tasks.md#a-task-before-an-event)"
+
+#. item
+#: docs/guide/for-autistic-people.md:44
+msgid "**Afterwards, the days follow what was seen.** With **Steady** on, a day keeps the order it had in the morning; what changes is said in words, above the day."
+msgstr "**Ensuite, les journées suivent ce qui a été vu.** Avec **Stable**, une journée garde l’ordre qu’elle avait le matin ; ce qui change est dit en mots, au-dessus de la journée."
+
+#. heading
+#: docs/guide/for-autistic-people.md:46
 msgid "Rules written for you, read before they act"
 msgstr "Des règles écrites pour vous, lues avant d’agir"
 
 #. paragraph
-#: docs/guide/for-autistic-people.md:35
-msgid "When something keeps coming back and asks the same of you each time, say it once, in plain words, to an agent you connected ([Connecting](ai-agent.md#connecting)). Words like these work:"
-msgstr "Quand une chose revient sans cesse et vous demande chaque fois la même chose, dites-la une fois, en mots simples, à un agent que vous avez connecté ([Le connecter](ai-agent.md#connecting)). Des mots comme ceux-ci marchent :"
+#: docs/guide/for-autistic-people.md:48
+msgid "When something keeps coming back and asks the same of you each time, say it once, in plain words, to an agent you connected ([Connecting](ai-agent.md#connecting)), with **Rules** open to it in **Settings ▸ AI agents**. Words like these work:"
+msgstr "Quand une chose revient sans cesse et vous demande chaque fois la même chose, dites-la une fois, en mots simples, à un agent que vous avez connecté ([Le connecter](ai-agent.md#connecting)), avec **Règles** ouvert pour lui dans **Paramètres ▸ Agents d’IA**. Des mots comme ceux-ci marchent :"
 
 #. paragraph
-#: docs/guide/for-autistic-people.md:37
+#: docs/guide/for-autistic-people.md:50
 msgid "> \"Each month my landlord's rent notice comes into my Housing project. When one arrives, I want a task to pay the rent, from my model *Pay the rent*, due three days later. Write it as a rule, leave it off, and tell me in one sentence what it will do.\""
 msgstr "> « Chaque mois, l’avis de loyer de mon propriétaire arrive dans mon projet Logement. Quand il en arrive un, je veux une tâche pour payer le loyer, faite à partir de mon modèle *Payer le loyer*, pour trois jours plus tard. Écrivez-en une règle, laissez-la éteinte, et dites-moi en une phrase ce qu’elle fera. »"
 
 #. paragraph
-#: docs/guide/for-autistic-people.md:39
+#: docs/guide/for-autistic-people.md:52
 msgid "What happens then:"
 msgstr "Ce qui se passe alors :"
 
 #. item
-#: docs/guide/for-autistic-people.md:41
+#: docs/guide/for-autistic-people.md:54
 msgid "**The agent reads what exists**: your rules (`list_rules`) and what a rule can watch and do (Sioul's catalogue of rules), so that it writes no twin of a rule you have."
 msgstr "**L’agent lit ce qui existe** : vos règles (`list_rules`) et ce qu’une règle peut surveiller et faire (le catalogue des règles de Sioul), pour n’écrire aucune jumelle d’une règle que vous avez."
 
 #. item
-#: docs/guide/for-autistic-people.md:42
+#: docs/guide/for-autistic-people.md:55
 msgid "**It writes the rule, off** (`edit_rule`). A rule an agent writes is saved off and marked as an agent's. It must hold to a project you opened to agents (\"its project is Housing\"), it never changes what reaches you (no mail marked, moved or hidden, no call, no do-not-disturb, no pause), and it stops by itself if you close that project."
 msgstr "**Il écrit la règle, éteinte** (`edit_rule`). Une règle qu’un agent écrit est enregistrée éteinte et marquée comme celle d’un agent. Elle doit se tenir à un projet que vous avez ouvert aux agents (« son projet est Logement »), elle ne change jamais ce qui vous joint (aucun courriel marqué, déplacé ou caché, aucun appel, aucun « Ne pas déranger », aucune pause), et elle s’arrête d’elle-même si vous fermez ce projet."
 
 #. item
-#: docs/guide/for-autistic-people.md:43
+#: docs/guide/for-autistic-people.md:56
 msgid "**It previews it** (`preview_rule`): what the rule would do to the things the agent may see. The full report, everything included, waits for you on the Rules page."
 msgstr "**Il la prévisualise** (`preview_rule`) : ce que la règle ferait aux choses que l’agent peut voir. Le rapport complet, tout compris, vous attend dans la page Règles."
 
 #. item
-#: docs/guide/for-autistic-people.md:44
+#: docs/guide/for-autistic-people.md:57
 msgid "**You read it on the Rules page.** Its row is off. Its card says the rule in one sentence, the same sentence the status line will say, and **What it would have done in the last 30 days**: which messages, and what it would have done with each."
 msgstr "**Vous la lisez dans la page Règles.** Sa ligne est éteinte. Sa fiche dit la règle en une phrase, la même phrase que dira la ligne d’état, et **Ce qu’elle aurait fait ces 30 derniers jours** : quels courriels, et ce qu’elle aurait fait de chacun."
 
 #. item
-#: docs/guide/for-autistic-people.md:45
-msgid "**You turn it on, or you leave it.** The switch **This rule is on** is yours: no agent can turn a rule on, and none can change or turn off a rule you wrote."
-msgstr "**Vous l’allumez, ou vous la laissez.** L’interrupteur **Cette règle est active** est le vôtre : aucun agent ne peut allumer une règle, et aucun ne peut changer ni éteindre une règle que vous avez écrite."
+#: docs/guide/for-autistic-people.md:58
+msgid "**You turn it on, or you leave it.** The switch **This rule is on** is yours. An agent can turn a rule on only if you gave it the special permission **Turn rules on**, in **Settings ▸ AI agents**, off until you turn it on; even then, it does so only when you ask, and the window says it with **Undo**."
+msgstr "**Vous l’allumez, ou vous la laissez.** L’interrupteur **Cette règle est active** est le vôtre. Un agent ne peut allumer une règle que si vous lui avez donné la permission spéciale **Allumer des règles**, dans **Paramètres ▸ Agents d’IA**, éteinte tant que vous ne l’allumez pas ; même alors, il ne le fait que quand vous le demandez, et la fenêtre le dit avec **Annuler**."
 
 #. item
-#: docs/guide/for-autistic-people.md:46
+#: docs/guide/for-autistic-people.md:59
 msgid "**Afterwards**, each thing the rule does is said once in the status line, with **Undo**; its card keeps its last five acts. [Rules](rules.md)"
 msgstr "**Ensuite**, chaque chose que fait la règle est dite une fois dans la ligne d’état, avec **Annuler** ; sa fiche garde ses cinq derniers actes. [Les règles](rules.md)"
 
 #. paragraph
-#: docs/guide/for-autistic-people.md:48
-msgid "Two limits, on purpose. An agent cannot make a model of task, nor write a rule over all your mail or one that files messages into a project: those you make yourself on the Rules page, starting from a preset if you like (**Start from a preset**, at the foot of a new rule's card). [Making a rule](rules.md#making-a-rule), [What an agent can prepare](ai-agent.md#what-an-agent-can-prepare)"
-msgstr "Deux limites, voulues. Un agent ne peut pas créer de modèle de tâche, ni écrire une règle sur tous vos courriels ou une règle qui range des messages dans un projet : ceux-là, vous les faites vous-même dans la page Règles, en partant d’un préréglage si vous voulez (**Partir d’un préréglage**, au pied de la fiche d’une nouvelle règle). [Faire une règle](rules.md#making-a-rule), [Ce qu’un agent peut préparer](ai-agent.md#what-an-agent-can-prepare)"
+#: docs/guide/for-autistic-people.md:61
+msgid "One limit, on purpose: a rule over all your mail, or one that files messages into a project, you make yourself on the Rules page, starting from a preset if you like (**Start from a preset**, at the foot of a new rule's card). An agent's rule acts only inside projects you opened to it. [Making a rule](rules.md#making-a-rule), [What an agent can prepare](ai-agent.md#what-an-agent-can-prepare)"
+msgstr "Une limite, voulue : une règle sur tous vos courriels, ou une règle qui range des messages dans un projet, vous la faites vous-même dans la page Règles, en partant d’un préréglage si vous voulez (**Partir d’un préréglage**, au pied de la fiche d’une nouvelle règle). La règle d’un agent n’agit que dans les projets que vous lui avez ouverts. [Faire une règle](rules.md#making-a-rule), [Ce qu’un agent peut préparer](ai-agent.md#what-an-agent-can-prepare)"
 
 #. paragraph
-#: docs/guide/for-autistic-people.md:50
+#: docs/guide/for-autistic-people.md:63
 msgid "Other sentences that make good rules, each within one of your projects:"
 msgstr "D’autres phrases qui font de bonnes règles, chacune dans l’un de vos projets :"
 
 #. item
-#: docs/guide/for-autistic-people.md:52
+#: docs/guide/for-autistic-people.md:65
 msgid "\"When an appointment of my Association project is over, make a task from my model *Send the minutes*.\""
 msgstr "« Quand un rendez-vous de mon projet Association est terminé, créer une tâche d’après mon modèle *Envoyer le compte rendu*. »"
 
 #. item
-#: docs/guide/for-autistic-people.md:53
+#: docs/guide/for-autistic-people.md:66
 msgid "\"When a supply of my Workshop project runs low, make a task from my model *Order from the supplier*.\""
 msgstr "« Quand une fourniture de mon projet Atelier vient à manquer, créer une tâche d’après mon modèle *Commander au fournisseur*. »"
 
 #. item
-#: docs/guide/for-autistic-people.md:54
+#: docs/guide/for-autistic-people.md:67
 msgid "\"When a task of my Housing project is done, tell me quietly.\""
 msgstr "« Quand une tâche de mon projet Logement est faite, me le dire discrètement. »"
 
 #. heading
-#: docs/guide/for-autistic-people.md:56
+#: docs/guide/for-autistic-people.md:69
 msgid "Days that keep their shape"
 msgstr "Des journées qui gardent leur forme"
 
 #. item
-#: docs/guide/for-autistic-people.md:58
+#: docs/guide/for-autistic-people.md:71
 msgid "**Now** shows one step, why it comes now, and the one after it. When steps are equal, Sioul picks one and says so; the others wait folded under **Other choices**. [Now](tasks.md#now)"
 msgstr "**Maintenant** montre une étape, pourquoi elle vient maintenant, et celle d’après. Quand des étapes se valent, Sioul en choisit une et le dit ; les autres attendent, repliées sous **Autres choix**. [Maintenant](tasks.md#now)"
 
 #. item
-#: docs/guide/for-autistic-people.md:59
+#: docs/guide/for-autistic-people.md:72
 msgid "**The day** lays out today by your hours: your appointments at their times, your meals, the steps placed in the hours meant for them. When something changes what today holds, a line above the day says why, in words. [The day](tasks.md#the-day)"
 msgstr "**La journée** pose aujourd’hui selon vos heures : vos rendez-vous à leurs heures, vos repas, les étapes placées dans les heures qui leur sont réservées. Quand quelque chose change ce qu’aujourd’hui tient, une ligne au-dessus de la journée dit pourquoi, en mots. [La journée](tasks.md#the-day)"
 
 #. item
-#: docs/guide/for-autistic-people.md:60
-msgid "**Transitions are said ahead**: two minutes before a focus session ends, \"Two minutes left: time to find a stopping point.\"; a routine says its next step before it comes; an appointment's **Before**, the time to get ready and get there, is kept free in the plan. [Getting there and back](going-further.md#getting-there-and-back)"
-msgstr "**Les transitions sont dites à l’avance** : deux minutes avant la fin d’une séance de concentration, « Encore deux minutes : le moment de trouver où s’arrêter. » ; une routine dit son étape suivante avant qu’elle vienne ; l’**Avant** d’un rendez-vous, le temps de se préparer et d’y aller, est gardé libre dans le plan. [Y aller, et en revenir](going-further.md#getting-there-and-back)"
+#: docs/guide/for-autistic-people.md:73
+msgid "**Transitions are said ahead**: two minutes before a focus session ends, \"Two minutes left: time to find a stopping point.\"; a sequence says its next step before it comes; an appointment's time to get ready, under **Preparation and tidying up**, is kept free in the plan; a time for you can say \"No new big task\" a quarter of an hour before it begins. [Getting there and back](going-further.md#getting-there-and-back), [Time for you](time-for-you.md)"
+msgstr "**Les transitions sont dites à l’avance** : deux minutes avant la fin d’une séance de concentration, « Encore deux minutes : le moment de trouver où s’arrêter. » ; une suite dit son étape suivante avant qu’elle vienne ; le temps de se préparer à un rendez-vous, sous **Préparation et rangement**, est gardé libre dans le plan ; un temps pour vous peut dire « Pas de nouvelle grosse tâche » un quart d’heure avant de commencer. [Y aller, et en revenir](going-further.md#getting-there-and-back), [Du temps pour vous](time-for-you.md)"
 
 #. item
-#: docs/guide/for-autistic-people.md:61
+#: docs/guide/for-autistic-people.md:74
 msgid "**Where you stopped**: one line, left when something interrupts you, shown again when you come back. [Starting, and stopping](tasks.md#starting-and-stopping)"
 msgstr "**Où vous en étiez** : une ligne, laissée quand quelque chose vous interrompt, montrée de nouveau quand vous revenez. [Commencer, et s’arrêter](tasks.md#starting-and-stopping)"
 
 #. item
-#: docs/guide/for-autistic-people.md:62
+#: docs/guide/for-autistic-people.md:75
 msgid "**A harder day holds less**: **Haze** or **Fog**, at the top of the Tasks page, said by you, never guessed. **Even days**, in the Tasks ⚙, spreads the week so that each day holds about the same, if full days and empty ones are hard. [How is today?](tasks.md#how-is-today), [Even days](health.md#even-days)"
 msgstr "**Une journée plus dure en tient moins** : **Brume** ou **Brouillard**, en haut de la page Tâches, dit par vous, jamais deviné. **Des journées égales**, dans le ⚙ des tâches, étale la semaine pour que chaque jour en tienne à peu près autant, si les jours pleins et les jours vides sont durs. [Comment est aujourd’hui ?](tasks.md#how-is-today), [Des journées égales](health.md#even-days)"
 
 #. item
-#: docs/guide/for-autistic-people.md:63
+#: docs/guide/for-autistic-people.md:76
 msgid "**A meeting with others is never moved by an agent**, and nothing an agent changes happens out of sight: each change is said in the window, with **Undo**."
 msgstr "**Une réunion avec d’autres n’est jamais déplacée par un agent**, et rien de ce qu’un agent change ne se fait hors de votre vue : chaque changement est dit dans la fenêtre, avec **Annuler**."
 
 #. heading
-#: docs/guide/for-autistic-people.md:65
+#: docs/guide/for-autistic-people.md:78
 msgid "Writing instead of calling"
 msgstr "Écrire plutôt qu’appeler"
 
 #. item
-#: docs/guide/for-autistic-people.md:67
+#: docs/guide/for-autistic-people.md:80
 msgid "A call that may not reach you now is declined plainly and goes to your voicemail; the Porch says afterwards who called, with **Text back**. Sioul never answers a call and never listens to one. [Afterwards, on the Porch](calls.md#afterwards-on-the-porch)"
 msgstr "Un appel qui ne peut pas vous joindre maintenant est refusé simplement et va sur votre messagerie ; le Porche dit ensuite qui a appelé, avec **Répondre par SMS**. Sioul ne répond jamais à un appel et n’en écoute jamais un. [Ensuite, sur le Porche](calls.md#afterwards-on-the-porch)"
 
 #. item
-#: docs/guide/for-autistic-people.md:68
+#: docs/guide/for-autistic-people.md:81
 msgid "An agent can draft the message you would rather write than say: \"Draft a reply to the landlord's message: the radiator is still cold, Thursday morning suits me for a visit. Short and plain. Don't send it.\" The draft waits in Drafts; you read it, change what you like, and send it from the window, or delete it. No agent sends anything."
 msgstr "Un agent peut préparer le message que vous préférez écrire plutôt que dire : « Préparez une réponse au message du propriétaire : le radiateur est toujours froid, jeudi matin me convient pour une visite. Court et simple. Ne l’envoyez pas. » Le brouillon attend dans les Brouillons ; vous le lisez, changez ce que vous voulez, et l’envoyez depuis la fenêtre, ou le supprimez. Aucun agent n’envoie rien."
 
 #. heading
-#: docs/guide/for-autistic-people.md:70
+#: docs/guide/for-autistic-people.md:83
 msgid "A day with Sioul"
 msgstr "Une journée avec Sioul"
 
 #. paragraph
-#: docs/guide/for-autistic-people.md:72
-msgid "Elio, invented, lives in the invented town of Exempleville. Work from 09:00 to 17:00; admin on Mondays and Thursdays from 10:00 to 11:30, set the same each week. **Quieter** as the start of what reaches them."
-msgstr "Elio, une personne inventée, vit dans la ville inventée d’Exempleville. Travail de 09:00 à 17:00 ; démarches le lundi et le jeudi de 10:00 à 11:30, réglées pareil chaque semaine. **Plus calme** comme point de départ de ce qui l’atteint."
+#: docs/guide/for-autistic-people.md:85
+msgid "Elio, invented, lives in the invented town of Exempleville. Work from 09:00 to 17:00; admin on Mondays and Thursdays from 10:00 to 11:30, set the same each week; \"The week ahead\" on Mondays at 10:00. **Quieter** as the start of what reaches them, and **Steady** for the plan."
+msgstr "Elio, une personne inventée, vit dans la ville inventée d’Exempleville. Travail de 09:00 à 17:00 ; démarches le lundi et le jeudi de 10:00 à 11:30, réglées pareil chaque semaine ; « La semaine à venir » le lundi à 10:00. **Plus calme** comme point de départ de ce qui l’atteint, et **Stable** pour le plan."
 
 #. item
-#: docs/guide/for-autistic-people.md:74
-msgid "**07:30.** The Porch says what now is for and until when, shows only the mail of the people Elio lets through at that hour, and no count of the rest."
-msgstr "**07:30.** Le Porche dit à quoi sert maintenant et jusqu’à quand, ne montre que les courriels des personnes qu’Elio laisse passer à cette heure, et aucun nombre du reste."
+#: docs/guide/for-autistic-people.md:87
+msgid "**Monday, 10:00.** \"The week ahead\" plays its five steps. The Week shows a visit to the bank on Wednesday; its card says what to bring. Thirty minutes, then admin."
+msgstr "**Lundi, 10:00.** « La semaine à venir » joue ses cinq étapes. La Semaine montre une visite à la banque mercredi ; sa fiche dit ce qu’il faut emporter. Trente minutes, puis les démarches."
 
 #. item
-#: docs/guide/for-autistic-people.md:75
-msgid "**09:40**, a Thursday. A number nobody knows calls; the phone does not ring, and the call goes to voicemail."
-msgstr "**09:40**, un jeudi. Un numéro que personne ne connaît appelle ; le téléphone ne sonne pas, et l’appel va sur la messagerie."
+#: docs/guide/for-autistic-people.md:88
+msgid "**Thursday, 07:30.** The Porch says what now is for and until when, shows only the mail of the people Elio lets through at that hour, and no count of the rest."
+msgstr "**Jeudi, 07:30.** Le Porche dit à quoi sert maintenant et jusqu’à quand, ne montre que les courriels des personnes qu’Elio laisse passer à cette heure, et aucun nombre du reste."
 
 #. item
-#: docs/guide/for-autistic-people.md:76
+#: docs/guide/for-autistic-people.md:89
+msgid "**09:40.** A number nobody knows calls; the phone does not ring, and the call goes to voicemail."
+msgstr "**09:40.** Un numéro que personne ne connaît appelle ; le téléphone ne sonne pas, et l’appel va sur la messagerie."
+
+#. item
+#: docs/guide/for-autistic-people.md:90
 msgid "**10:00**, admin time. The Porch opens: \"Admin time until 11:30: offices, bills, letters.\" Monday's rent notice is in Housing, and the rule Elio turned on last month made \"Pay the rent\", said once in the status line on Monday. **Now** gives it, with its reason. The call of 09:40 waits on the Porch as one line, with **Text back**."
 msgstr "**10:00**, le temps des démarches. Le Porche s’ouvre : « Temps des démarches jusqu’à 11:30 : organismes, factures, courriers. » L’avis de loyer de lundi est dans Logement, et la règle qu’Elio a allumée le mois dernier a fait « Payer le loyer », dit une fois dans la ligne d’état lundi. **Maintenant** la donne, avec sa raison. L’appel de 09:40 attend sur le Porche en une ligne, avec **Répondre par SMS**."
 
 #. item
-#: docs/guide/for-autistic-people.md:77
+#: docs/guide/for-autistic-people.md:91
 msgid "**10:20.** The landlord asked for a date to look at the radiator. Elio asks the agent for a short draft, changes one word, and sends it from the window."
 msgstr "**10:20.** Le propriétaire a demandé une date pour voir le radiateur. Elio demande à l’agent un court brouillon, change un mot, et l’envoie depuis la fenêtre."
 
 #. item
-#: docs/guide/for-autistic-people.md:78
-msgid "**11:30.** The admin time ends, and work's hours go on until 17:00; what is left of the admin keeps its place in the plan, for Monday."
-msgstr "**11:30.** Le temps des démarches se termine, et les heures de travail continuent jusqu’à 17:00 ; ce qui reste des démarches garde sa place dans le plan, pour lundi."
+#: docs/guide/for-autistic-people.md:92
+msgid "**11:30.** The admin time ends, and work's hours go on until 17:00; what is left of the admin keeps its place in the plan, for Monday. Today's order stayed as it was in the morning."
+msgstr "**11:30.** Le temps des démarches se termine, et les heures de travail continuent jusqu’à 17:00 ; ce qui reste des démarches garde sa place dans le plan, pour lundi. L’ordre du jour est resté celui du matin."
 
 #. item
-#: docs/guide/for-autistic-people.md:79
-msgid "**15:10.** An open-plan afternoon is too much. **Pause**: one press, nothing asked, a few lines on the screen. **Come back**, half an hour later: \"You are back. Nothing was lost.\" The rest of the day is lighter, as Elio chose in the settings."
-msgstr "**15:10.** Un après-midi en open space, c’est trop. **Pause** : un appui, rien de demandé, quelques lignes à l’écran. **Revenir**, une demi-heure plus tard : « Vous êtes de retour. Rien n’a été perdu. » Le reste de la journée est plus léger, comme Elio l’a choisi dans les réglages."
+#: docs/guide/for-autistic-people.md:93
+msgid "**15:10.** An open-plan afternoon is too much. **Too much**: one press, nothing asked, a few lines on the screen. **Come back**, half an hour later. The rest of the day is lighter, as Elio chose in the settings."
+msgstr "**15:10.** Un après-midi en open space, c’est trop. **C’est trop** : un appui, rien de demandé, quelques lignes à l’écran. **Revenir**, une demi-heure plus tard. Le reste de la journée est plus léger, comme Elio l’a choisi dans les réglages."
 
 #. item
-#: docs/guide/for-autistic-people.md:80
+#: docs/guide/for-autistic-people.md:94
 msgid "**Evening.** Only the people Elio chose reach them; do-not-disturb comes on by itself at night."
 msgstr "**Le soir.** Seules les personnes qu’Elio a choisies l’atteignent ; « Ne pas déranger » se met tout seul la nuit."
 
 #. heading
-#: docs/guide/for-autistic-people.md:82
+#: docs/guide/for-autistic-people.md:96
+msgid "Planned for version 0.6.0"
+msgstr "Prévu pour la version 0.6.0"
+
+#. paragraph
+#: docs/guide/for-autistic-people.md:98
+msgid "Not built yet; planned for version 0.6.0, and named here as they are planned, which may change:"
+msgstr "Pas encore construit ; prévu pour la version 0.6.0, et nommé ici comme c’est prévu, ce qui peut changer :"
+
+#. item
+#: docs/guide/for-autistic-people.md:100
+msgid "**Places with their hours**: a task tied to a place is planned only while it is open, and its card says when it closes, so that you do not find a closed door."
+msgstr "**Les lieux et leurs horaires** : une tâche liée à un lieu n’est planifiée que quand il est ouvert, et sa fiche dit quand il ferme, pour ne pas trouver porte close."
+
+#. item
+#: docs/guide/for-autistic-people.md:101
+msgid "**Journeys**: the way to an appointment kept with it, by foot, bike, car or public transport, so that the time to get there is in the day and said ahead."
+msgstr "**Trajets** : le chemin vers un rendez-vous gardé avec lui, à pied, à vélo, en voiture ou en transports en commun, pour que le temps d’y aller soit dans la journée et dit à l’avance."
+
+#. item
+#: docs/guide/for-autistic-people.md:102
+msgid "**Household chores in hours of their own**, beside work, admin and leisure, so that chores keep a regular place in the week."
+msgstr "**Le ménage, avec ses propres heures**, à côté du travail, des démarches et des loisirs, pour que les corvées gardent une place régulière dans la semaine."
+
+#. item
+#: docs/guide/for-autistic-people.md:103
+msgid "**Web pages in black and white**: the sites you open in Sioul drawn without colour, if colour is too much."
+msgstr "**Les pages web en noir et blanc** : les sites que vous ouvrez dans Sioul dessinés sans couleur, si la couleur est de trop."
+
+#. item
+#: docs/guide/for-autistic-people.md:104
+msgid "**A page for the day**: plain lines you write under the day's appointments and steps, a line staying a line until you make it something else."
+msgstr "**Une page pour la journée** : des lignes simples que vous écrivez sous les rendez-vous et les étapes du jour, une ligne restant une ligne tant que vous n’en faites pas autre chose."
+
+#. item
+#: docs/guide/for-autistic-people.md:105
+msgid "**Finding a time with others**: when you and the people whose agendas you have are free together, without asking back and forth."
+msgstr "**Trouver un moment avec d’autres** : quand vous et les personnes dont vous avez les agendas êtes libres en même temps, sans allers-retours."
+
+#. item
+#: docs/guide/for-autistic-people.md:106
+msgid "**Reading**: a choice of fonts and of letter and word spacing."
+msgstr "**Lecture** : un choix de polices et d’espacement des lettres et des mots."
+
+#. heading
+#: docs/guide/for-autistic-people.md:108
 msgid "What Sioul will not do for you"
 msgstr "Ce que Sioul ne fera pas pour vous"
 
 #. item
-#: docs/guide/for-autistic-people.md:84
+#: docs/guide/for-autistic-people.md:110
 msgid "Diagnose, treat or change you, or ask whether you are autistic."
 msgstr "Vous diagnostiquer, vous traiter ou vous changer, ni vous demander si vous êtes autiste."
 
 #. item
-#: docs/guide/for-autistic-people.md:85
-msgid "Turn on a rule an agent wrote, or let an agent's rule change what reaches you."
-msgstr "Allumer une règle qu’un agent a écrite, ou laisser une règle d’agent changer ce qui vous joint."
+#: docs/guide/for-autistic-people.md:111
+msgid "Turn on a rule an agent wrote, unless you gave that permission and asked; or let an agent's rule change what reaches you."
+msgstr "Allumer une règle qu’un agent a écrite, sauf si vous avez donné cette permission et l’avez demandé ; ou laisser une règle d’agent changer ce qui vous joint."
 
 #. item
-#: docs/guide/for-autistic-people.md:86
+#: docs/guide/for-autistic-people.md:112
 msgid "Answer or listen to a call, or ring for a stranger at a time you did not allow."
 msgstr "Répondre à un appel ou l’écouter, ou faire sonner un inconnu à une heure que vous n’avez pas permise."
 
 #. item
-#: docs/guide/for-autistic-people.md:87
+#: docs/guide/for-autistic-people.md:113
 msgid "Put a badge, a count or red on new mail. New mail comes without a sound, but for the people you put in Always through."
 msgstr "Mettre un badge, un nombre ou du rouge sur les nouveaux courriels. Les nouveaux courriels viennent sans son, sauf pour les personnes que vous avez mises dans Passent toujours."
 
 #. item
-#: docs/guide/for-autistic-people.md:88
+#: docs/guide/for-autistic-people.md:114
 msgid "Guess how you are from what you do: how today is, and what reaches you, are yours to say."
 msgstr "Deviner comment vous allez d’après ce que vous faites : comment est aujourd’hui, et ce qui vous joint, c’est à vous de le dire."
 
 #. item
-#: docs/guide/for-autistic-people.md:89
+#: docs/guide/for-autistic-people.md:115
 msgid "Send mail or texts, pay or sign: an agent drafts, and you send."
 msgstr "Envoyer des courriels ou des SMS, payer ou signer : un agent prépare un brouillon, et vous envoyez."
 
 #. heading
-#: docs/guide/for-autistic-people.md:91
+#: docs/guide/for-autistic-people.md:117
 msgid "Not there yet"
 msgstr "Pas encore là"
 
 #. item
-#: docs/guide/for-autistic-people.md:93
+#: docs/guide/for-autistic-people.md:119
 msgid "**An agent on a phone or a tablet**: agents connect to Sioul on a computer only."
 msgstr "**Un agent sur un téléphone ou une tablette** : les agents se connectent à Sioul sur un ordinateur seulement."
 
 #. item
-#: docs/guide/for-autistic-people.md:94
-msgid "**A model of task, or a rule over all mail, written by an agent**: you make them on the Rules page."
-msgstr "**Un modèle de tâche, ou une règle sur tous les courriels, écrits par un agent** : vous les faites dans la page Règles."
+#: docs/guide/for-autistic-people.md:120
+msgid "**A rule over all mail, written by an agent**: you make it on the Rules page."
+msgstr "**Une règle sur tous les courriels, écrite par un agent** : vous la faites dans la page Règles."
 
 #. item
-#: docs/guide/for-autistic-people.md:95
+#: docs/guide/for-autistic-people.md:121
 msgid "**Tried with autistic people**: no trial with the people this page is meant for has been run, nor with assistive technologies on the Rules page ([Accessibility](rules.md#accessibility)). The research supports the design, not yet its outcome."
 msgstr "**Essayé avec des personnes autistes** : aucun essai n’a été mené avec les personnes à qui cette page est destinée, ni avec des technologies d’assistance dans la page Règles ([Accessibilité](rules.md#accessibility)). La recherche soutient la conception, pas encore son résultat."
 
 #. heading
-#: docs/guide/for-autistic-people.md:97
+#: docs/guide/for-autistic-people.md:123
 msgid "Why it works this way"
 msgstr "Pourquoi cela fonctionne ainsi"
 
 #. item
-#: docs/guide/for-autistic-people.md:99
-msgid "**Predictability, clarity, few decisions.** NICE asks professionals to take into account the \"increased propensity for elevated anxiety about decision-making in autistic people\" and the \"importance of predictability, clarity, structure and routine\" (NICE CG142, updated 2021); intolerance of uncertainty goes with anxiety in autism (Jenkinson, Milne & Thompson 2020). So days keep their hours, each item says what comes next, and **Now** picks rather than asks."
-msgstr "**Prévisibilité, clarté, peu de décisions.** Le NICE demande aux professionnels de tenir compte de la « propension accrue à une anxiété élevée face aux décisions chez les personnes autistes » et de « l’importance de la prévisibilité, de la clarté, de la structure et de la routine » (NICE CG142, mise à jour en 2021) ; l’intolérance à l’incertitude va avec l’anxiété dans l’autisme (Jenkinson, Milne & Thompson 2020). Les journées gardent donc leurs heures, chaque élément dit ce qui vient ensuite, et **Maintenant** choisit plutôt que de demander."
+#: docs/guide/for-autistic-people.md:125
+msgid "**Predictability, clarity, few decisions.** NICE asks professionals to take into account the \"increased propensity for elevated anxiety about decision-making in autistic people\" and the \"importance of predictability, clarity, structure and routine\" (NICE CG142, updated 2021); intolerance of uncertainty goes with anxiety in autism (Jenkinson, Milne & Thompson 2020). So days keep their hours, each item says what comes next, **Now** picks rather than asks, and a steady plan keeps today's order. The W3C's guidance on cognitive accessibility asks for control over when content changes (W3C 2021); which plan helps whom was not tested."
+msgstr "**Prévisibilité, clarté, peu de décisions.** Le NICE demande aux professionnels de tenir compte de la « propension accrue à une anxiété élevée face aux décisions chez les personnes autistes » et de « l’importance de la prévisibilité, de la clarté, de la structure et de la routine » (NICE CG142, mise à jour en 2021) ; l’intolérance à l’incertitude va avec l’anxiété dans l’autisme (Jenkinson, Milne & Thompson 2020). Les journées gardent donc leurs heures, chaque élément dit ce qui vient ensuite, **Maintenant** choisit plutôt que de demander, et un plan stable garde l’ordre du jour. Les recommandations du W3C sur l’accessibilité cognitive demandent la maîtrise du moment où le contenu change (W3C 2021) ; quel plan aide qui n’a pas été testé."
 
 #. item
-#: docs/guide/for-autistic-people.md:100
-msgid "**Rules made explicit, then seen.** NICE asks for \"making rules explicit and explaining their context\" and for plain English without \"ambiguity and hypothetical situations\" (CG142, 1.6.3). An AI's advice can be questionable even when people prefer it (Jang et al. 2024). So an agent's rule is one plain sentence, shown with what it would have done, and turned on by you alone."
-msgstr "**Des règles explicites, puis vues.** Le NICE demande de « rendre les règles explicites et d’expliquer leur contexte », et un langage simple, sans « ambiguïté ni situations hypothétiques » (CG142, 1.6.3). Les conseils d’une IA peuvent être discutables, même quand on les préfère (Jang et al. 2024). La règle d’un agent est donc une phrase simple, montrée avec ce qu’elle aurait fait, et allumée par vous, par personne d’autre."
+#: docs/guide/for-autistic-people.md:126
+msgid "**The week seen ahead.** The HAS asks to prepare usual transitions with the autistic adult beforehand, with schedules and visual aids (HAS 2017); visual supports are an evidence-based practice in autism, mostly studied in children and young people (Steinbrenner et al. 2020). So the week can be looked at once, at the same time, in the same order. A weekly look was not tested as such: it is Sioul's step from these findings."
+msgstr "**La semaine vue à l’avance.** La HAS demande de préparer avec l’adulte autiste, en amont, les transitions courantes, avec des emplois du temps et des aides visuelles (HAS 2017) ; les supports visuels sont une pratique fondée sur des preuves dans l’autisme, surtout étudiée chez les enfants et les jeunes (Steinbrenner et al. 2020). La semaine peut donc être regardée une fois, au même moment, dans le même ordre. Un regard chaque semaine n’a pas été testé en tant que tel : c’est le pas de Sioul à partir de ces constats."
 
 #. item
-#: docs/guide/for-autistic-people.md:101
+#: docs/guide/for-autistic-people.md:127
+msgid "**Rules made explicit, then seen.** NICE asks for \"making rules explicit and explaining their context\" and for plain English without \"ambiguity and hypothetical situations\" (CG142, 1.6.3). An AI's advice can be questionable even when people prefer it (Jang et al. 2024). So an agent's rule is one plain sentence, shown with what it would have done, and off until you turn it on."
+msgstr "**Des règles explicites, puis vues.** Le NICE demande de « rendre les règles explicites et d’expliquer leur contexte », et un langage simple, sans « ambiguïté ni situations hypothétiques » (CG142, 1.6.3). Les conseils d’une IA peuvent être discutables, même quand on les préfère (Jang et al. 2024). La règle d’un agent est donc une phrase simple, montrée avec ce qu’elle aurait fait, et éteinte tant que vous ne l’allumez pas."
+
+#. item
+#: docs/guide/for-autistic-people.md:128
 msgid "**Automation where executive function is spent.** Tests of executive function show a moderate difference on average in autism, across its domains and across ages (Demetriou et al. 2018); autistic inertia makes acting on an intention hard (Buckle et al. 2021). France's HAS counts administrative procedures among the daily autonomy to assess with autistic adults (HAS 2017). So what repeats is done by a rule, and what is left is one step."
 msgstr "**L’automatisation là où les fonctions exécutives s’épuisent.** Les tests des fonctions exécutives montrent une différence modérée en moyenne dans l’autisme, dans tous leurs domaines et à tous les âges (Demetriou et al. 2018) ; l’inertie autistique rend difficile de passer d’une intention à l’acte (Buckle et al. 2021). En France, la HAS compte les démarches administratives parmi l’autonomie quotidienne à évaluer avec les adultes autistes (HAS 2017). Ce qui se répète est donc fait par une règle, et ce qui reste est une étape."
 
 #. item
-#: docs/guide/for-autistic-people.md:102
-msgid "**A calm setting, and control over it.** NICE names noise, light and \"low-arousal colours\" among what to adapt (CG142, 1.1.8), and the HAS the risk of sensory overload (HAS 2017); autistic adults describe control as central to their sensory experience (MacLennan, O'Brien & Tavassoli 2022). So new mail comes without a sound but from the people you always let through, with no badge and no red; sites' colours can be calmer; and what reaches you is set by you."
-msgstr "**Un cadre calme, et la main dessus.** Le NICE nomme le bruit, la lumière et des « couleurs peu stimulantes » parmi ce qu’il faut adapter (CG142, 1.1.8), et la HAS les risques de surcharge sensorielle (HAS 2017) ; des adultes autistes décrivent le contrôle comme central dans leur expérience sensorielle (MacLennan, O’Brien & Tavassoli 2022). Les nouveaux courriels viennent donc sans son, sauf ceux des personnes que vous laissez toujours passer, sans badge et sans rouge ; les couleurs des sites peuvent être plus calmes ; et ce qui vous joint est réglé par vous."
+#: docs/guide/for-autistic-people.md:129
+msgid "**A calm setting, and control over it.** NICE names noise, light and \"low-arousal colours\" among what to adapt (CG142, 1.1.8), and the HAS the risk of sensory overload (HAS 2017); autistic adults describe control as central to their sensory experience (MacLennan, O'Brien & Tavassoli 2022). So new mail comes without a sound but from the people you always let through, with no badge and no red; emoji and sites' colours can be calmer; and what reaches you is set by you."
+msgstr "**Un cadre calme, et la main dessus.** Le NICE nomme le bruit, la lumière et des « couleurs peu stimulantes » parmi ce qu’il faut adapter (CG142, 1.1.8), et la HAS les risques de surcharge sensorielle (HAS 2017) ; des adultes autistes décrivent le contrôle comme central dans leur expérience sensorielle (MacLennan, O’Brien & Tavassoli 2022). Les nouveaux courriels viennent donc sans son, sauf ceux des personnes que vous laissez toujours passer, sans badge et sans rouge ; les émojis et les couleurs des sites peuvent être plus calmes ; et ce qui vous joint est réglé par vous."
 
 #. item
-#: docs/guide/for-autistic-people.md:103
-msgid "**Transitions prepared ahead.** The HAS asks to prepare usual transitions with the autistic adult beforehand, with schedules and visual aids (HAS 2017). So a routine says its next step before it comes, and a session warns two minutes before it ends."
-msgstr "**Les transitions préparées à l’avance.** La HAS demande de préparer avec l’adulte autiste, en amont, les transitions courantes, avec des emplois du temps et des aides visuelles (HAS 2017). Une routine dit donc son étape suivante avant qu’elle vienne, et une séance prévient deux minutes avant sa fin."
+#: docs/guide/for-autistic-people.md:130
+msgid "**Transitions prepared ahead.** The HAS asks to prepare usual transitions with the autistic adult beforehand (HAS 2017). So a sequence says its next step before it comes, a session warns two minutes before it ends, and a time for you is announced a quarter of an hour before."
+msgstr "**Les transitions préparées à l’avance.** La HAS demande de préparer avec l’adulte autiste, en amont, les transitions courantes (HAS 2017). Une suite dit donc son étape suivante avant qu’elle vienne, une séance prévient deux minutes avant sa fin, et un temps pour vous est annoncé un quart d’heure avant."
 
 #. item
-#: docs/guide/for-autistic-people.md:104
+#: docs/guide/for-autistic-people.md:131
 msgid "**Writing before calls.** Most autistic adults avoid the phone, and many find booking an appointment by phone hard (Doherty et al. 2022); for services they rank e-mail first and the phone last (Howard & Sedgewick 2021). So calls nobody expects are screened, and **Text back** comes first."
 msgstr "**L’écrit avant l’appel.** La plupart des adultes autistes évitent le téléphone, et beaucoup ont du mal à prendre un rendez-vous par téléphone (Doherty et al. 2022) ; pour les services, ils placent le courriel en premier et le téléphone en dernier (Howard & Sedgewick 2021). Les appels que personne n’attend sont donc filtrés, et **Répondre par SMS** vient en premier."
 
 #. item
-#: docs/guide/for-autistic-people.md:105
-msgid "**Less in a hard moment.** Autistic burnout is eased by reduced expectations (Raymaker et al. 2020); in overwhelm, less is shown and nothing is asked (finding 32). So the pause asks nothing, and a hard day holds less."
-msgstr "**Moins, dans un moment dur.** L’épuisement autistique est apaisé par des attentes réduites (Raymaker et al. 2020) ; dans la surcharge, on montre moins et on ne demande rien (constat 32). La pause ne demande donc rien, et une journée dure en tient moins."
+#: docs/guide/for-autistic-people.md:132
+msgid "**Less in a hard moment.** Autistic burnout is eased by reduced expectations (Raymaker et al. 2020); in overwhelm, less is shown and nothing is asked (finding 32). So **Too much** asks nothing, and a hard day holds less."
+msgstr "**Moins, dans un moment dur.** L’épuisement autistique est apaisé par des attentes réduites (Raymaker et al. 2020) ; dans la surcharge, on montre moins et on ne demande rien (constat 32). **C’est trop** ne demande donc rien, et une journée dure en tient moins."
 
 #. item
-#: docs/guide/for-autistic-people.md:106
+#: docs/guide/for-autistic-people.md:133
 msgid "**The words on this page.** Autistic adults in the UK, the US and across English-speaking countries mostly endorse \"autistic\" and \"autistic person\" (Kenny et al. 2016; Taboas, Doepke & Zimmerman 2023; Keating et al. 2023), French-speaking autistic adults « personne autiste » (Geelhand et al. 2023), and the Autistic Self Advocacy Network uses identity-first language. The same studies find no single term everyone accepts, and ask to respect each person's preference."
 msgstr "**Les mots de cette page.** Les adultes autistes du Royaume-Uni, des États-Unis et de pays anglophones approuvent surtout « autistic » et « autistic person » (Kenny et al. 2016 ; Taboas, Doepke & Zimmerman 2023 ; Keating et al. 2023), les adultes autistes francophones « personne autiste » (Geelhand et al. 2023), et l’Autistic Self Advocacy Network emploie des termes qui mettent l’identité d’abord. Les mêmes études ne trouvent aucun terme accepté de tous, et demandent de respecter la préférence de chacun."
 
 #. paragraph
-#: docs/guide/for-autistic-people.md:108
-msgid "No study has tested rules written by an AI agent for an autistic person, nor Sioul itself: the steps from these findings to the design are Sioul's own. More in [what the research says](../dev/research.md), findings 5, 6, 10, 12, 14, 19, 29, 32, 34, 95 and 97."
-msgstr "Aucune étude n’a testé des règles écrites par un agent d’IA pour une personne autiste, ni Sioul lui-même : le passage de ces constats à la conception est celui de Sioul. Plus de détails dans [ce que dit la recherche (en anglais)](../dev/research.md), constats 5, 6, 10, 12, 14, 19, 29, 32, 34, 95 et 97."
+#: docs/guide/for-autistic-people.md:135
+msgid "No study has tested rules written by an AI agent for an autistic person, nor Sioul itself: the steps from these findings to the design are Sioul's own. More in [what the research says](../dev/research.md), findings 5, 6, 10, 12, 13, 14, 19, 29, 32, 34, 95, 97 and 99."
+msgstr "Aucune étude n’a testé des règles écrites par un agent d’IA pour une personne autiste, ni Sioul lui-même : le passage de ces constats à la conception est celui de Sioul. Plus de détails dans [ce que dit la recherche (en anglais)](../dev/research.md), constats 5, 6, 10, 12, 13, 14, 19, 29, 32, 34, 95, 97 et 99."
+
+#~ msgid "**Time for you**, the two half hours the day keeps free, can be turned off in the Tasks ⚙ if empty slots trouble the day's shape. [The day](tasks.md#the-day)"
+#~ msgstr "**Du temps pour vous**, les deux demi-heures que la journée garde libres, s’éteint dans le ⚙ des tâches si des créneaux vides troublent la forme de la journée. [La journée](tasks.md#the-day)"

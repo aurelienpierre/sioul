@@ -97,8 +97,9 @@ New to Sioul? [Getting started](guide/getting-started.md) sets up the base in si
 
 Or find the page for what you do:
 
-- [People with ADHD](guide/for-adhd.md): empty your head to an AI agent, which writes it into tasks and appointments; then one next step, and time you can see.
-- [Autistic people](guide/for-autistic-people.md): fewer decisions and less on screen, rules an agent writes and you turn on, days that keep their shape.
+- [People with ADHD](guide/for-adhd.md): a weekly time to plan, a few minutes each day to correct the course, and one next step in between; an AI agent can empty your head into tasks and appointments.
+- [Autistic people](guide/for-autistic-people.md): fewer decisions and less on screen, rules an agent writes and you turn on, a week looked at once and days that keep their shape.
+- [When energy is limited](guide/for-limited-energy.md): with ME/CFS, long COVID, depression or after burnout, a plan that starts light, learns what a day holds and keeps time free.
 - [Parents](guide/for-parents.md): your children's agendas, the school's timetable, one adult for each event, and two homes.
 - [Consultants and freelancers](guide/clients.md): a project per client, time counted as you work, the invoice made from it.
 - [Developers](guide/for-developers.md): GitHub's issues as tasks, its mail tied to them, your notes beside them.
