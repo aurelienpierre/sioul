@@ -4491,7 +4491,7 @@ fn need_notice(block: &Kept, heads_up: bool, now: &Zoned) -> sioul_core::notice:
 }
 
 /// A notice's verb that says a statement of the moment (`need_said`):
-/// "need:<action>:<block>" ("need:eat:meal:1").
+/// `need:<action>:<block>` (`need:eat:meal:1`).
 pub(crate) const NEED_VERB: &str = "need:";
 
 /// The question « no room left » (design §7): told once per block and day,
