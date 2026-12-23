@@ -297,6 +297,9 @@ pub struct Row {
     pub word: String,
     /// It has steps or a checklist: ▶ plays them.
     pub steps: bool,
+    /// What ▶ plays (`played`): its open steps, then its checklist's open
+    /// items; None when it has neither.
+    pub play: Option<Routine>,
 }
 
 /// One routine Sioul offers, as « Proposées » lists it.
@@ -323,9 +326,76 @@ pub struct View {
     pub offered: Vec<Offered>,
 }
 
+/// What ▶ plays of a routine or a task (« Pas à pas », chores-routines
+/// §4.2): its open steps in their order, each opening its card, then the
+/// open items of its checklist, each read as a sequence's step is (« 10 min
+/// Ranger le salon »: ten minutes on its timer). None when nothing is open.
+pub fn played(task: &crate::tasks::Task, tasks: &[crate::tasks::Task]) -> Option<Routine> {
+    let mut steps: Vec<Step> = crate::tasks::steps_of(tasks, &task.uid).into_iter().filter(|s| s.status.is_open()).map(|s| Step { title: s.title.clone(), minutes: 0, open: format!("sioul:task/{}", s.uid) }).collect();
+    steps.extend(crate::checklist::items(&task.notes).into_iter().filter(|i| i.mark == crate::checklist::Mark::Open).map(|i| parse_step(&i.text)));
+    (!steps.is_empty()).then(|| Routine { id: format!("task:{}", task.uid), title: task.title.clone(), auto: false, steps })
+}
+
+/// What the tab's head asks (chores-routines §5.1): the search's words, the
+/// domains ticked (None: every one), the categories ticked (any of them, or
+/// `taskview::NONE` for none), and the states shown, "today" (« À faire »)
+/// and "resting" (« Au repos »), the usual two when none is said; "stopped"
+/// (« Arrêtées ») unfolds the stopped ones, which are listed whatever it says.
+/// Domain and categories follow « Liste »'s (decided on 22 December 2026, 16o).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Narrow {
+    pub words: String,
+    pub areas: Option<crate::areas::Area>,
+    pub categories: Vec<String>,
+    pub states: Vec<String>,
+}
+
+impl Narrow {
+    /// The head's choices as the window sends them: {words, areas: ["work", …] or null, hours, categories, states}.
+    /// `hours`: « Selon vos heures » ticked, the domains being those the hours admit now (`said`).
+    pub fn of_json(text: &str, said: crate::areas::Area) -> Narrow {
+        #[derive(Deserialize, Default)]
+        #[serde(default)]
+        struct Asked {
+            words: String,
+            areas: Option<Vec<String>>,
+            hours: bool,
+            categories: Vec<String>,
+            states: Vec<String>,
+        }
+        let asked: Asked = serde_json::from_str(text).unwrap_or_default();
+        let areas = if asked.hours { Some(said) } else { asked.areas.map(|a| crate::areas::Area::parse(&a.join("+")).unwrap_or_default()) };
+        Narrow { words: asked.words, areas: areas.filter(|a| *a != crate::areas::Area::ALL), categories: asked.categories, states: asked.states }
+    }
+
+    /// A state shown: the usual two when none is said.
+    fn shows(&self, state: &str) -> bool {
+        if self.states.is_empty() { state != "stopped" } else { self.states.iter().any(|s| s == state) }
+    }
+
+    /// Whether a routine stays: its words, one of its domains ticked (`of`), one of its categories ticked.
+    fn keeps(&self, task: &crate::tasks::Task, of: &crate::areas::TaskAreas) -> bool {
+        let none = crate::taskview::NONE;
+        crate::taskview::holds_words(task, &self.words)
+            && self.areas.is_none_or(|shown| of.of(task).meets(shown))
+            && (self.categories.is_empty() || self.categories.iter().any(|c| (c == none && task.categories.is_empty()) || task.categories.iter().any(|t| t.to_lowercase() == c.to_lowercase())))
+    }
+
+    /// Whether an offered routine stays: its title's words, its domain ticked (one that says none, every one).
+    fn keeps_offered(&self, title: &str, area: &str) -> bool {
+        let fold = |t: &str| crate::text::fold(t).into_iter().collect::<String>();
+        let held = fold(title);
+        self.words.split_whitespace().all(|w| held.contains(fold(w).as_str()))
+            && self.areas.is_none_or(|shown| crate::areas::Area::parse(area).is_none_or(|a| a.meets(shown)))
+            && self.categories.is_empty()
+    }
+}
+
 /// The tab « Routines » made from `tasks` on `today` (`estimate`: the
-/// settings' estimate for one that says none), in `tr`'s words.
-pub fn view(tasks: &[crate::tasks::Task], tr: &crate::i18n::Translator, today: jiff::civil::Date, estimate: u32, zone: &jiff::tz::TimeZone) -> View {
+/// settings' estimate for one that says none), in `tr`'s words, narrowed as
+/// its head asks (`narrow`, the domains of each read by `of`).
+#[allow(clippy::too_many_arguments)]
+pub fn view(tasks: &[crate::tasks::Task], tr: &crate::i18n::Translator, today: jiff::civil::Date, estimate: u32, zone: &jiff::tz::TimeZone, narrow: &Narrow, of: &crate::areas::TaskAreas) -> View {
     use crate::tasks::Status;
     let say = |id: &str, args: &[(&str, String)]| {
         let mut a = crate::i18n::args();
@@ -352,7 +422,7 @@ pub fn view(tasks: &[crate::tasks::Task], tr: &crate::i18n::Translator, today: j
     let mut out = View::default();
     let mut total = 0u32;
     let mut about = false;
-    let mut routines: Vec<&crate::tasks::Task> = tasks.iter().filter(|t| t.comes_back() && t.parent().is_none()).collect();
+    let mut routines: Vec<&crate::tasks::Task> = tasks.iter().filter(|t| t.comes_back() && t.parent().is_none() && narrow.keeps(t, of)).collect();
     routines.sort_by(|a, b| a.title.to_lowercase().cmp(&b.title.to_lowercase()));
     for t in routines {
         if t.status == Status::Cancelled {
@@ -364,6 +434,9 @@ pub fn view(tasks: &[crate::tasks::Task], tr: &crate::i18n::Translator, today: j
         }
         let day = crate::tasks::turn_day(t);
         let open_today = !t.resting() && day.is_none_or(|d| d <= today);
+        if (open_today && !narrow.shows("today")) || (!open_today && !narrow.shows("resting")) {
+            continue;
+        }
         if open_today {
             let usual = crate::amount::usual_of(t, estimate, today);
             let (minutes, said) = match crate::amount::of(t, usual, &|_| 0, today) {
@@ -375,7 +448,7 @@ pub fn view(tasks: &[crate::tasks::Task], tr: &crate::i18n::Translator, today: j
                 None => (usual, length(usual)),
             };
             total += minutes;
-            out.today.push(Row { uid: t.uid.clone(), title: t.title.clone(), length: said, minutes, word: rhythm(t), steps: has_steps(t) });
+            out.today.push(Row { uid: t.uid.clone(), title: t.title.clone(), length: said, minutes, word: rhythm(t), steps: has_steps(t), play: played(t, tasks) });
         } else {
             let word = if t.resting() {
                 last(t).map_or_else(|| tr.text("routine-tab-when-wanted", None), |l| format!("{} · {l}", tr.text("routine-tab-when-wanted", None)))
@@ -386,7 +459,7 @@ pub fn view(tasks: &[crate::tasks::Task], tr: &crate::i18n::Translator, today: j
                     None => rhythm(t),
                 }
             };
-            out.resting.push(Row { uid: t.uid.clone(), title: t.title.clone(), word, steps: has_steps(t), ..Row::default() });
+            out.resting.push(Row { uid: t.uid.clone(), title: t.title.clone(), word, steps: has_steps(t), play: played(t, tasks), ..Row::default() });
         }
     }
     let sum = length(total);
@@ -394,6 +467,9 @@ pub fn view(tasks: &[crate::tasks::Task], tr: &crate::i18n::Translator, today: j
     let taken = taken(tasks);
     for preset in shipped().into_iter().filter(|p| !taken.contains(&p.id)) {
         let title = tr.text(&format!("routine-preset-{}", preset.id), None);
+        if !narrow.keeps_offered(&title, &preset.area) {
+            continue;
+        }
         let lengths = if preset.long > 0 { say("routine-tab-lengths", &[("short", preset.minutes.to_string()), ("long", preset.long.to_string())]) } else { length(preset.minutes) };
         let rhythm = match (preset.rhythm.as_str(), preset.since_done, preset.winter) {
             ("when-wanted", _, _) => tr.text("routine-tab-when-wanted", None),
@@ -526,6 +602,19 @@ mod tests {
     /// they ask (« environ » once it adds up), the sum in the heading; those at rest saying when
     /// they come back; those stopped; the offered ones not taken, each saying what it will do.
     #[test]
+    fn a_routine_plays_its_open_steps_then_its_checklist() {
+        use crate::tasks::{Relation, Rhythm, Status, Task};
+        let wash = Task { uid: "w".into(), title: "Lessive".into(), rhythm: Rhythm::WhenWanted, notes: "Avant :\n- [ ] 10 min Trier\n- [x] Vider les poches\n- [-] Détacher\n- [ ] Étendre".into(), ..Task::default() };
+        let step = |uid: &str, title: &str, status: Status| Task { uid: uid.into(), title: title.into(), status, relations: vec![Relation { kind: "PARENT".into(), uid: "w".into(), ..Relation::default() }], ..Task::default() };
+        let tasks = vec![wash.clone(), step("s1", "Lancer la machine", Status::NeedsAction), step("s2", "Acheter de la lessive", Status::Completed)];
+        let played = played(&wash, &tasks).expect("something to play");
+        assert_eq!((played.id.as_str(), played.title.as_str(), played.auto), ("task:w", "Lessive", false));
+        let steps: Vec<(&str, u32, &str)> = played.steps.iter().map(|s| (s.title.as_str(), s.minutes, s.open.as_str())).collect();
+        assert_eq!(steps, [("Lancer la machine", 0, "sioul:task/s1"), ("Trier", 10, ""), ("Étendre", 0, "")], "open steps first, then the open items, timed as a sequence's lines");
+        assert!(played(&Task { notes: "- [x] fait".into(), ..wash.clone() }, &[]).is_none(), "nothing open: no ▶");
+    }
+
+    #[test]
     fn the_tab_says_today_s_turns_those_at_rest_and_what_is_offered() {
         use crate::tasks::{Rhythm, Status, Task, Tight};
         let fr = crate::i18n::Translator::new("fr");
@@ -536,7 +625,9 @@ mod tests {
         let wash = Task { uid: "w".into(), title: "Lessive".into(), rhythm: Rhythm::WhenWanted, estimate: 25, ..Task::default() };
         let gone = Task { uid: "g".into(), title: "Piano".into(), repeat: "daily".into(), every: 1, start: "2026-12-01".into(), status: Status::Cancelled, ..Task::default() };
         let once = Task { uid: "o".into(), title: "Ampoule".into(), ..Task::default() };
-        let v = view(&[dishes, sheets, wash, gone, once], &fr, today, 30, &zone);
+        let tasks = [dishes, sheets, wash, gone, once];
+        let of = crate::areas::TaskAreas::usual();
+        let v = view(&tasks, &fr, today, 30, &zone, &Narrow::default(), &of);
         assert_eq!(v.today.iter().map(|r| (r.title.as_str(), r.length.as_str(), r.minutes)).collect::<Vec<_>>(), [("Vaisselle", "environ 30 min", 30)]);
         assert_eq!(v.today_said, "Aujourd’hui · environ 30 min");
         assert_eq!(v.resting.iter().map(|r| (r.title.as_str(), r.word.as_str())).collect::<Vec<_>>(), [("Draps", "revient demain"), ("Lessive", "quand je veux")]);
@@ -546,5 +637,27 @@ mod tests {
         assert_eq!((laundry.title.as_str(), laundry.group.as_str(), laundry.said.as_str()), ("Lessive", "Linge", "25 min · chaque semaine"));
         assert_eq!(v.offered.iter().find(|o| o.id == "kefir").unwrap().said, "5 ou 10 min · tous les 2 à 4 jours, selon la saison");
         assert!(v.offered.iter().all(|o| o.id != "dishes"));
+        // The head's search, domain, category and state (R5): what they leave out is gone.
+        let narrowed = |json: &str| view(&tasks, &fr, today, 30, &zone, &Narrow::of_json(json, crate::areas::Area::ALL), &of);
+        let titles = |rows: &[Row]| rows.iter().map(|r| r.title.clone()).collect::<Vec<_>>();
+        let found = narrowed(r#"{"words":"lessi"}"#);
+        assert_eq!((titles(&found.today), titles(&found.resting)), (vec![], vec!["Lessive".to_string()]));
+        assert!(found.offered.iter().all(|o| o.title.to_lowercase().contains("lessi")) && !found.offered.is_empty(), "the offer narrowed by its titles");
+        let mut household = tasks.to_vec();
+        household[0].area = "household".into();
+        household[1].area = "admin".into();
+        let home = view(&household, &fr, today, 30, &zone, &Narrow::of_json(r#"{"areas":["household"]}"#, crate::areas::Area::ALL), &of);
+        assert_eq!((titles(&home.today), titles(&home.resting)), (vec!["Vaisselle".to_string()], vec!["Lessive".to_string()]), "a routine that says no domain is of every domain");
+        assert!(home.offered.iter().all(|o| shipped().iter().find(|p| p.id == o.id).is_some_and(|p| p.area.is_empty() || p.area.contains("household"))));
+        assert_eq!(narrowed(r#"{"areas":["work","admin","household","leisure"]}"#), v, "every domain ticked: nothing left out");
+        let mut tagged = tasks.to_vec();
+        tagged[1].categories = vec!["Linge".into()];
+        let linen = view(&tagged, &fr, today, 30, &zone, &Narrow::of_json(r#"{"categories":["linge","none"]}"#, crate::areas::Area::ALL), &of);
+        assert_eq!((titles(&linen.today), titles(&linen.resting)), (vec!["Vaisselle".to_string()], vec!["Draps".to_string(), "Lessive".to_string()]), "categories combine with OR, « none » for none");
+        assert!(linen.offered.is_empty(), "the offer carries no category");
+        let resting = narrowed(r#"{"states":["resting"]}"#);
+        assert!(resting.today.is_empty() && resting.resting.len() == 2 && resting.stopped.len() == 1, "the stopped are listed whatever the state says");
+        let hours = view(&household, &fr, today, 30, &zone, &Narrow::of_json(r#"{"hours":true,"areas":null}"#, crate::areas::Area::ADMIN), &of);
+        assert_eq!(titles(&hours.resting), vec!["Draps".to_string(), "Lessive".to_string()], "« Selon vos heures »: the domains the hours admit");
     }
 }

@@ -132,6 +132,16 @@ Item {
     readonly property var criteria: page.heldCriteria !== null ? page.heldCriteria : Object.assign({ kind: "", from: "", to: "", dated: "" }, page.shown ? page.shown.criteria || {} : {})
     property var heldCriteria: null
     readonly property var usualStates: ["needs-action", "in-process"]
+    // The tab « Routines »'s states (chores-routines §5.1), kept as the view "routines": as the
+    // Tasks views were made with them, held here once chosen.
+    readonly property var routineStateIds: ["today", "resting", "stopped"]
+    readonly property var routineStates: page.heldRoutineStates !== null ? page.heldRoutineStates : (page.shown && page.shown.routine_states && page.shown.routine_states.length > 0 ? page.shown.routine_states : ["today", "resting"])
+    property var heldRoutineStates: null
+    function chooseRoutineStates(ids) {
+        const usual = ids.length === 0 || (ids.length === 2 && ids.indexOf("today") >= 0 && ids.indexOf("resting") >= 0)
+        page.heldRoutineStates = usual ? ["today", "resting"] : ids
+        page.sioul.setViewDisplay("routines", JSON.stringify({ states: usual ? null : ids }))
+    }
     // Every state: what Tableau and Gantt show while État is not said (review-3 T4).
     readonly property var allStates: ["needs-action", "in-process", "completed", "cancelled"]
     // État not said (kept as none): « Liste » shows its usual two; Tableau and Gantt filter no state.
@@ -221,6 +231,8 @@ Item {
     // « Tout montrer »: the page's usual state, its order kept.
     function showAll() {
         page.choose({ states: null, areas: null, hours: false, categories: [], project: "", own: "" })
+        if (page.mode === "routines")
+            page.chooseRoutineStates([])
         page.ask({ kind: "", from: "", to: "", dated: "" })
         const off = page.lists.filter(l => !l.on).map(l => l.id)
         if (off.length > 0)
@@ -432,9 +444,9 @@ Item {
                 Layout.fillWidth: true
                 sioul: page.sioul
                 theme: page.theme
-                tools: !page.door && page.mode !== "routines"
+                tools: !page.door
                 searchText: page.query
-                filtersSet: [stateDrop, areaDrop, categoryDrop, projectDrop, listsDrop, assigneeDrop].filter(f => f.visible && f.isSet).length + moreDrop.setCount
+                filtersSet: [stateDrop, routineStateDrop, areaDrop, categoryDrop, projectDrop, listsDrop, assigneeDrop].filter(f => f.visible && f.isSet).length + (moreDrop.visible ? moreDrop.setCount : 0)
                 selectable: page.mode === "list" && page.listed > 0
                 selectionCount: page.mode === "list" ? page.pickedList.length : 0
                 selectionTotal: page.listed
@@ -497,6 +509,7 @@ Item {
                 FilterDrop {
                     id: stateDrop
 
+                    visible: page.mode !== "routines"
                     sioul: page.sioul
                     theme: page.theme
                     kind: "state"
@@ -508,6 +521,23 @@ Item {
                     chosen: page.mode !== "list" && page.statesUnsaid ? page.allStates : page.display.states
                     usual: page.mode !== "list" ? page.allStates : page.usualStates
                     onPicked: ids => page.choose({ states: ids })
+                }
+                // The tab « Routines »'s own states (chores-routines §5.1): « À faire » and « Au repos »
+                // at rest, « Arrêtées » unfolds the stopped ones; kept as the view "routines".
+                FilterDrop {
+                    id: routineStateDrop
+
+                    objectName: "routineStates"
+                    visible: page.mode === "routines"
+                    sioul: page.sioul
+                    theme: page.theme
+                    kind: "state"
+                    name: page.sioul.text("view-filter-state")
+                    alwaysValue: true
+                    options: page.routineStateIds.map(id => ({ id: id, text: page.sioul.text("routine-state-" + id) }))
+                    chosen: page.routineStates
+                    usual: ["today", "resting"]
+                    onPicked: ids => page.chooseRoutineStates(ids)
                 }
                 // Every domain until fewer are ticked, at any hour (docs/areas.md).
                 AreaDrop {
@@ -546,6 +576,7 @@ Item {
 
                     readonly property var offered: page.shown ? page.shown.projects : []
 
+                    visible: page.mode !== "routines"
                     sioul: page.sioul
                     theme: page.theme
                     kind: "project"
@@ -560,7 +591,7 @@ Item {
                 FilterDrop {
                     id: listsDrop
 
-                    visible: page.lists.length > 1
+                    visible: page.lists.length > 1 && page.mode !== "routines"
                     sioul: page.sioul
                     theme: page.theme
                     kind: "lists"
@@ -589,7 +620,7 @@ Item {
                     readonly property var offered: page.shown && page.shown.assignees ? page.shown.assignees : []
                     readonly property string who: page.display.own
 
-                    visible: offered.length > 0 || assigneeDrop.who !== "" || (page.shown !== null && page.shown.not_yours > 0)
+                    visible: page.mode !== "routines" && (offered.length > 0 || assigneeDrop.who !== "" || (page.shown !== null && page.shown.not_yours > 0))
                     sioul: page.sioul
                     theme: page.theme
                     kind: "person"
@@ -606,6 +637,7 @@ Item {
                     id: moreDrop
 
                     objectName: "taskMore"
+                    visible: page.mode !== "routines"
                     sioul: page.sioul
                     theme: page.theme
                     setCount: (page.criteria.kind !== "" ? 1 : 0) + (page.criteria.dated !== "" ? 1 : 0) + (page.criteria.from !== "" || page.criteria.to !== "" ? 1 : 0)
@@ -1377,7 +1409,9 @@ Item {
                                 width: parent.width
                                 sioul: page.sioul
                                 theme: page.theme
-                                stamp: page.shown
+                                model: page.shown && page.shown.routines ? page.shown.routines : ({})
+                                stoppedShown: page.routineStates.indexOf("stopped") >= 0
+                                onPlayed: routine => page.window.playRoutine(routine)
                                 onOpened: uid => page.open(uid)
                             }
                         }

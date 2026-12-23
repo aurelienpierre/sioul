@@ -23,7 +23,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// The full views that keep a display, by the name the file gives them.
-pub const VIEWS: &[&str] = &["mail", "tasks", "agenda", "projects", "time", "budgets", "movements", "invoices", "supplies", "letters", "bookmarks", "notes", "papers", "texts", "contacts"];
+pub const VIEWS: &[&str] = &["mail", "tasks", "routines", "agenda", "projects", "time", "budgets", "movements", "invoices", "supplies", "letters", "bookmarks", "notes", "papers", "texts", "contacts"];
 
 /// The fields of a view's display, as the file and the agents name them.
 pub const FIELDS: &[&str] = &["states", "areas", "hours", "categories", "project", "sources_off", "own", "sort", "reverse"];
@@ -159,6 +159,8 @@ pub fn words_of(view: &str, field: &str) -> Option<&'static [&'static str]> {
     match (view, field) {
         ("agenda", "states") => Some(&["confirmed", "tentative", "cancelled"]),
         ("agenda", "sort") => Some(&["", "category"]),
+        // The tab « Routines »'s states (chores-routines §5.1): « À faire », « Au repos », « Arrêtées ».
+        ("routines", "states") => Some(&["today", "resting", "stopped"]),
         _ => None,
     }
 }
@@ -191,6 +193,10 @@ fn in_view_words(view: &str, field: &str, value: &str) -> String {
 /// A word the view does not give that field is refused (`words_of`).
 pub fn set_field_in(path: &Path, view: &str, field: &str, value: &str) -> Result<bool, String> {
     known(view)?;
+    // The tab « Routines » keeps its states alone: its domains and categories are the tasks' view's.
+    if view == "routines" && field != "states" {
+        return Err(format!("The routines' view keeps its states alone (today, resting, stopped); its {field} is the tasks' view's: set it there."));
+    }
     let value = in_view_words(view, field, value);
     view_words(view, field, &value)?;
     let display = with_field(of(path, view), field, &value)?;
@@ -292,6 +298,25 @@ mod tests {
         assert_eq!(field_text(&of(&file, "agenda"), "states"), "confirmed,cancelled");
         assert_eq!(set_field_in(&file, "agenda", "sort", " Category "), Ok(true));
         assert_eq!(of(&file, "agenda").sort, "category");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The tab « Routines » (chores-routines R5): its states in its own words,
+    /// anything else refused with nothing written (its domains and categories
+    /// are the tasks' view's).
+    #[test]
+    fn the_routines_keep_their_states_alone() {
+        let dir = scratch("routines-words");
+        let file = dir.join("view-display.toml");
+        assert_eq!(set_field_in(&file, "routines", "states", "Today, stopped"), Ok(true));
+        assert_eq!(field_text(&of(&file, "routines"), "states"), "today,stopped");
+        let before = std::fs::read_to_string(&file).unwrap();
+        assert!(set_field_in(&file, "routines", "states", "todo").is_err_and(|e| e.contains("resting")));
+        assert!(set_field_in(&file, "routines", "areas", "work").is_err_and(|e| e.contains("tasks")));
+        assert!(set_field_in(&file, "routines", "categories", "Linge").is_err());
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), before, "nothing written on a refusal");
+        assert_eq!(set_field_in(&file, "routines", "states", ""), Ok(true));
+        assert_eq!(of(&file, "routines").states, None, "empty: the usual two");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

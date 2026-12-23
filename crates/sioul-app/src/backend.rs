@@ -1628,12 +1628,6 @@ pub mod qobject {
         #[qinvokable]
         fn templates(self: &Sioul, typed: &QString) -> QString;
 
-        /// The tab « Routines » (chores-routines R5, `routines::view`): today's
-        /// turns, those at rest, those stopped, the routines offered not taken;
-        /// as JSON, read from what is loaded: no file.
-        #[qinvokable]
-        fn routines_view(self: &Sioul) -> QString;
-
         /// A routine Sioul offers taken (« Proposées » ▸ « Ajouter », R5): its
         /// task and its steps written off the window's thread, said with Undo.
         #[qinvokable]
@@ -9710,10 +9704,6 @@ impl qobject::Sioul {
 
     fn templates(&self, typed: &QString) -> QString {
         QString::from(&work::templates_offered(&self.shared(), &typed.to_string()))
-    }
-
-    fn routines_view(&self) -> QString {
-        QString::from(&work::routines_view(&self.shared()))
     }
 
     fn take_routine(self: Pin<&mut Self>, id: &QString) {

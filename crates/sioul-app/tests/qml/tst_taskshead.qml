@@ -121,6 +121,8 @@ Item {
         }
         function setViewDisplay(view, text) {
             mock.calls.push({ what: "display", view: view, display: JSON.parse(text) })
+            if (view !== "tasks")
+                return
             mock.display = JSON.parse(text)
             if (!mock.slow)
                 mock.tell()
@@ -236,6 +238,32 @@ Item {
             verify(named(page, "taskRoutines") === null, "« Pas à pas » left the head")
             compare(root.all(page, i => ["taskNew", "taskNewList", "tasksSelect", "agendaFilter"].indexOf(i.objectName) >= 0).length, 0, "« Nouvelle tâche » and its neighbours are gone")
             save("tasks-now")
+        }
+
+        // The tab « Routines » (chores-routines R5): the search, its own État (« À faire » and « Au
+        // repos » at rest, kept as the view "routines"), « Liste »'s Domaine and Catégorie; none of
+        // the other filters; « Tout montrer » takes its states back to the usual two.
+        function test_the_routines_line() {
+            const page = open("routines")
+            verify(named(page, "viewSearch") !== null, "the search")
+            const states = named(page, "routineStates")
+            verify(states !== null)
+            compare(states.said, ["routine-state-today", "routine-state-resting"].map(k => mock.text(k)).join(" · "))
+            verify(named(page, "filter:areas") !== null && named(page, "filter:category") !== null, "« Liste »'s domain and category")
+            for (const kind of ["project", "lists", "person"])
+                verify(named(page, "filter:" + kind) === null, kind + " is « Liste »'s alone")
+            verify(named(page, "taskMore") === null && named(page, "sort") === null)
+            compare(root.all(page, i => i.objectName === "filter:state" && i.visible).length, 1, "one État, the routines' own")
+            page.chooseRoutineStates(["today", "stopped"])
+            compare(last("display").view, "routines")
+            compare(last("display").display.states, ["today", "stopped"])
+            compare(page.routineStates, ["today", "stopped"])
+            verify(page.filtersSet > 0 || named(page, "tasksHead").filtersSet > 0, "a departure from the usual: « Tout montrer »")
+            page.showAll()
+            compare(last("display").view, "routines")
+            compare(last("display").display.states, null, "the usual two: not said")
+            compare(page.routineStates, ["today", "resting"])
+            save("tasks-routines")
         }
 
         // One line of tools, in the paradigm's order, the list at 148 points under the page's top.

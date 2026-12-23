@@ -831,14 +831,14 @@ Item {
             const page = makePage()
             page.mode = "week"
             mock.stepAreas = []
-            const every = { work: true, admin: true, leisure: true, label: "All areas", own: true }
+            const every = { work: true, admin: true, household: true, leisure: true, label: "All areas", own: true }
             mock.agenda = JSON.stringify({ version: 3, from: "2099-01-05", sentence: "", days: [0, 1, 2, 3, 4, 5, 6].map(n => day(n)), steps_areas: every })
             wait(50)
             const filter = root.find(page, "agendaStepAreas")
             verify(filter !== null && filter.visible, "on the Week's header")
             compare(filter.shown.label, "All areas")
             filter.tick("work", false)
-            compare(mock.stepAreas, ["admin+leisure"], "the three as they then stand")
+            compare(mock.stepAreas, ["admin+household+leisure"], "the three others as they then stand")
             filter.unfold()
             const everything = root.all(filter.Overlay.overlay, o => o.objectName === "areaFilterEverything")[0]
             verify(everything !== undefined && everything.visible && everything.checked, "every area ticked: « Tout » ticked, a state box (R5-9)")

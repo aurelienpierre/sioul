@@ -4,7 +4,8 @@
 // The tab « Routines » (RoutinesView.qml, chores-routines R5): with no routine,
 // the routines Sioul offers are open and are the whole page; « Ajouter » takes
 // one and its row reads « ajoutée »; a tick on today's turn is « Fait » for
-// today; a routine at rest is called for today by its arrows; on a phone of
+// today; a routine at rest is called for today by its arrows; ▶ plays a row
+// that has steps; the stopped unfold by the head's « Arrêtées »; on a phone of
 // 412 points nothing passes the right edge. Run by tools/qml-test.sh.
 
 import QtQuick
@@ -30,16 +31,12 @@ Item {
         id: mock
 
         property var calls: []
-        property string view: "{}"
 
         function text(id) {
             return id
         }
         function textWith(id, name, value) {
             return id + ":" + value
-        }
-        function routinesView() {
-            return mock.view
         }
         function takeRoutine(id) {
             mock.calls = mock.calls.concat([{ what: "take", id: id }])
@@ -53,6 +50,8 @@ Item {
         }
     }
 
+    readonly property var play: ({ id: "task:w", title: "Lessive", auto: false, step: [{ title: "Trier", minutes: 10, open: "" }] })
+    readonly property var two: ({ today: [{ uid: "d", title: "Faire la vaisselle", length: "environ 30 min", minutes: 30, word: "chaque jour", steps: false, play: null }], today_said: "Aujourd’hui · environ 30 min", resting: [{ uid: "w", title: "Lessive", length: "", minutes: 0, word: "quand je veux", steps: true, play: root.play }], stopped: [{ uid: "p", title: "Piano", length: "", minutes: 0, word: "chaque jour", steps: false, play: null }], offered: root.offered })
     readonly property var offered: [{ id: "laundry", title: "Lessive", group: "Linge", said: "25 min · chaque semaine" }, { id: "dishes", title: "Faire la vaisselle", group: "Maison", said: "10 ou 20 min · chaque jour · s'ajoute" }]
 
     Component {
@@ -88,8 +87,7 @@ Item {
 
         function test_with_no_routine_the_offer_is_the_page() {
             mock.calls = []
-            mock.view = JSON.stringify({ today: [], resting: [], stopped: [], offered: root.offered, today_said: "" })
-            const view = createTemporaryObject(made, root)
+            const view = createTemporaryObject(made, root, { model: { today: [], resting: [], stopped: [], offered: root.offered, today_said: "" } })
             waitForRendering(view)
             verify(find(view, "routineOffered_laundry") !== null && find(view, "routineOffered_laundry").visible, "open by itself")
             const add = find(find(view, "routineOffered_laundry"), "routineAdd")
@@ -102,8 +100,7 @@ Item {
 
         function test_a_tick_is_done_for_today_and_the_arrows_call_one_at_rest() {
             mock.calls = []
-            mock.view = JSON.stringify({ today: [{ uid: "d", title: "Faire la vaisselle", length: "environ 30 min", minutes: 30, word: "chaque jour", steps: false }], today_said: "Aujourd’hui · environ 30 min", resting: [{ uid: "w", title: "Lessive", length: "", minutes: 0, word: "quand je veux", steps: true }], stopped: [], offered: root.offered })
-            const view = createTemporaryObject(made, root)
+            const view = createTemporaryObject(made, root, { model: root.two })
             waitForRendering(view)
             compare(find(view, "routinesToday").text, "Aujourd’hui · environ 30 min")
             verify(find(view, "routineOffered_laundry") === null, "something taken: the offer folded")
@@ -114,6 +111,25 @@ Item {
             find(view, "routinesOffered").clicked()
             waitForRendering(view)
             verify(find(view, "routineOffered_dishes") !== null, "unfolded by its heading")
+        }
+
+        // ▶ on a row that has something open to play, none on one that has not; the stopped
+        // folded under their count, unfolded by « Arrêtées » in the head's État.
+        function test_a_row_plays_its_steps_and_the_stopped_unfold() {
+            const view = createTemporaryObject(made, root, { model: root.two })
+            let played = null
+            view.played.connect(r => played = r)
+            waitForRendering(view)
+            verify(!find(find(view, "routineToday_d"), "routinePlay").visible, "nothing to play: no ▶")
+            const play = find(find(view, "routineResting_w"), "routinePlay")
+            verify(play.visible)
+            play.clicked()
+            compare(played, root.play)
+            verify(find(view, "routinesStopped").visible, "the stopped, folded under their count")
+            verify(all(view, i => i.visible && i.text === "Piano").length === 0)
+            view.stoppedShown = true
+            waitForRendering(view)
+            verify(all(view, i => i.visible && i.text === "Piano").length > 0, "« Arrêtées » ticked: unfolded")
         }
     }
 }

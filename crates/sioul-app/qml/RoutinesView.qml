@@ -4,8 +4,10 @@
 // The tab « Routines » of Tasks (chores-routines §5.1, step R5): today's open
 // turns, each ticked done for today in one press; those at rest, each saying
 // when it comes back, called for today by its arrows; those stopped, folded;
-// and the routines Sioul offers, each taken by « Ajouter ». Read from what is
-// loaded (`routinesView`), never a file on the window's thread; every act is
+// and the routines Sioul offers, each taken by « Ajouter »; ▶ on a row that
+// has steps or a checklist plays them one at a time (« Pas à pas »). Made with
+// the Tasks views on the plan's thread (`TasksShown.routines`), narrowed by
+// the head as « Liste » is, never a file on the window's thread; every act is
 // written off it, said with Undo. No count of days, no colour of alert.
 import QtQuick
 import QtQuick.Controls
@@ -17,18 +19,18 @@ ColumnLayout {
     objectName: "routinesView"
     required property var sioul
     required property var theme
-    // Made again when the tasks are (`TasksPage.shown`).
-    property var stamp: null
+    // The tab as the Tasks views were made (`routines::View`): today, resting, stopped, offered.
+    property var model: ({})
+    // « Arrêtées » ticked in the head's État: the stopped ones unfolded.
+    property bool stoppedShown: false
     // A task's card asked for (its UID).
     signal opened(string uid)
+    // ▶: its steps and its checklist, played one at a time (RoutinePanel.qml's sequence).
+    signal played(var routine)
     // The routines taken here meanwhile, until the list says so: « ajoutée ».
     property var added: ({})
     property bool offeredOpen: false
     property bool stoppedOpen: false
-    readonly property var model: {
-        view.stamp
-        return JSON.parse(view.sioul.routinesView() || "{}")
-    }
     readonly property var today: view.model.today || []
     readonly property var resting: view.model.resting || []
     readonly property var stopped: view.model.stopped || []
@@ -37,6 +39,22 @@ ColumnLayout {
     readonly property bool empty: view.today.length === 0 && view.resting.length === 0 && view.stopped.length === 0
 
     spacing: 6
+
+    // ▶ « Pas à pas » on a row: shown only when it has something open to play.
+    component PlayButton: Button {
+        property var play: null
+
+        objectName: "routinePlay"
+        visible: play !== null
+        flat: true
+        icon.name: "media-playback-start"
+        icon.color: view.theme.text
+        display: AbstractButton.IconOnly
+        Accessible.name: view.sioul.text("task-step-by-step")
+        ToolTip.visible: hovered
+        ToolTip.text: view.sioul.text("task-step-by-step")
+        onClicked: view.played(play)
+    }
 
     function take(id) {
         const added = Object.assign({}, view.added)
@@ -90,6 +108,9 @@ ColumnLayout {
                 text: todayRow.modelData.title
                 onClicked: view.opened(todayRow.modelData.uid)
             }
+            PlayButton {
+                play: todayRow.modelData.play || null
+            }
             Label {
                 text: todayRow.modelData.length
                 color: view.theme.text
@@ -126,6 +147,9 @@ ColumnLayout {
                 text: restRow.modelData.title
                 onClicked: view.opened(restRow.modelData.uid)
             }
+            PlayButton {
+                play: restRow.modelData.play || null
+            }
             Label {
                 text: restRow.modelData.word
                 color: view.theme.muted
@@ -145,7 +169,7 @@ ColumnLayout {
         }
     }
 
-    // Stopped: folded, found again; « Reprendre » is the card's (step R6).
+    // Stopped: folded, found again, unfolded by « Arrêtées » in the head's État; « Reprendre » is the card's.
     ItemDelegate {
         objectName: "routinesStopped"
         visible: view.stopped.length > 0
@@ -154,7 +178,7 @@ ColumnLayout {
         onClicked: view.stoppedOpen = !view.stoppedOpen
     }
     Repeater {
-        model: view.stoppedOpen ? view.stopped : []
+        model: view.stoppedOpen || view.stoppedShown ? view.stopped : []
 
         ItemDelegate {
             required property var modelData

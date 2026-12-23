@@ -623,6 +623,12 @@ struct TasksShown {
     /// A steady plan (`[planning] pace = "steady"`): today's order kept as
     /// first planned, Now says so and offers Plan again (`plan_again`).
     steady: bool,
+    /// The tab « Routines » (chores-routines R5, `routines::view`), narrowed by
+    /// the head as « Liste » is: its words, its domains and categories, and
+    /// the tab's own states (`routines_shown`).
+    routines: sioul_core::routines::View,
+    /// The tab's own states as kept (the view "routines"); empty: the usual two.
+    routine_states: Vec<String>,
 }
 
 /// Today, laid out: the events of today and every step the plan gives
@@ -1204,7 +1210,8 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         // The lists left out are the Agenda's full views' (one filter, one logic: a set chosen shows alone).
         let base = Filter { lists_off: agendas.hidden_in_agenda_full(), ..Filter::default() };
         let areas = sioul_core::areas::TaskAreas::of_config(&load_config(), &desk.loaded.projects);
-        let full_filter = crate::taskhead::filter(&display, &criteria, base, sioul_core::areafilter::full_list_says(display.hours, &crate::hours::mode_now(&shared.hours)), &desk.loaded.tasks, &areas);
+        let said_now = sioul_core::areafilter::full_list_says(display.hours, &crate::hours::mode_now(&shared.hours));
+        let full_filter = crate::taskhead::filter(&display, &criteria, base, said_now, &desk.loaded.tasks, &areas);
         let full = desk.context_with(&full_filter);
         // The board and the Gantt take the words too; the list searches by itself (a step's task with it).
         let worded_filter = crate::taskhead::with_words(&full_filter, &display, &state.query, &desk.loaded.tasks);
@@ -1248,6 +1255,8 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             agendas: agendas.shown(true),
             agendas_full: agendas.shown_as(true, true),
             steady: load_config().planning.steady(),
+            routines: routines_shown(&shared, &desk, &display, &state.query, said_now, &areas),
+            routine_states: crate::viewdisplays::now(&shared, ROUTINES_VIEW).states.unwrap_or_default(),
         };
         let tasks_json = crate::backend::json(&shown);
         drop(shown);
@@ -3144,14 +3153,22 @@ pub(crate) fn templates_offered(shared: &Shared, typed: &str) -> String {
     crate::backend::json(&offered)
 }
 
-/// The tab « Routines » (chores-routines R5, `routines::view`), as JSON: read
-/// from what is loaded and the plan last made (its estimate for a task that
-/// says none), no file.
-pub(crate) fn routines_view(shared: &Shared) -> String {
-    let all = loaded(shared);
-    let estimate = plan_shown().map_or(30, |p| p.settings().default_estimate);
+/// The view whose kept display holds the tab « Routines »'s own states
+/// (« À faire », « Au repos », « Arrêtées »): its domains and categories are
+/// « Liste »'s (decided on 22 December 2026, 16o).
+pub(crate) const ROUTINES_VIEW: &str = "routines";
+
+/// The tab « Routines » (chores-routines R5, `routines::view`), made with the
+/// Tasks views on the plan's thread: narrowed by the page's words, « Liste »'s
+/// domains (`said`: those the hours admit, « Selon vos heures » ticked) and
+/// categories, and its own states; each routine's domains read by `areas`.
+fn routines_shown(shared: &Shared, desk: &Desk, display: &sioul_core::viewdisplay::Display, words: &str, said: sioul_core::areas::Area, areas: &sioul_core::areas::TaskAreas) -> sioul_core::routines::View {
+    use sioul_core::areas::Area;
+    let ticked = if display.hours { Some(said) } else { display.areas.as_ref().map(|a| Area::parse(&a.join("+")).unwrap_or_default()) };
+    let own = crate::viewdisplays::now(shared, ROUTINES_VIEW);
+    let narrow = sioul_core::routines::Narrow { words: words.to_string(), areas: ticked.filter(|a| *a != Area::ALL), categories: display.categories.clone(), states: own.states.unwrap_or_default() };
     let now = sioul_core::zone::now();
-    crate::backend::json(&sioul_core::routines::view(&all.tasks, tr(), now.date(), estimate, now.time_zone()))
+    sioul_core::routines::view(&desk.loaded.tasks, tr(), now.date(), desk.settings.default_estimate, now.time_zone(), &narrow, areas)
 }
 
 /// A routine Sioul offers taken (« Proposées » ▸ « Ajouter », R5;

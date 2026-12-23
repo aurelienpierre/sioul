@@ -98,7 +98,7 @@ pub(crate) fn keep(qt: &QtThread, shared: &Arc<Shared>, view: &str, text: &str) 
     }
     run(qt, shared);
     // The task views are made by the Tasks job, which reads the display held.
-    if view == crate::taskhead::VIEW {
+    if view == crate::taskhead::VIEW || view == crate::work::ROUTINES_VIEW {
         crate::work::show_work(qt, shared);
     }
     // The Agenda's grids draw the same state as its « Liste » (`agenda::made`).

@@ -7716,6 +7716,14 @@ fn an_agent_reads_and_sets_what_a_view_s_head_shows() {
     }
     let again = call(&mut server, "view_display", json!({ "action": "set", "view": "projects", "field": "sort", "value": "created" }));
     assert_eq!(again["structuredContent"]["changed"], false, "{again}");
+    // The tab « Routines » (chores-routines R5): its states alone, in its own words.
+    let routines = call(&mut server, "view_display", json!({ "action": "set", "view": "routines", "field": "states", "value": "today,stopped" }));
+    assert_eq!(routines["isError"], false, "{routines}");
+    assert_eq!(call(&mut server, "view_display", json!({ "action": "list" }))["structuredContent"]["views"]["routines"]["states"], "today,stopped");
+    for (field, value) in [("states", "todo"), ("areas", "work")] {
+        let refused = call(&mut server, "view_display", json!({ "action": "set", "view": "routines", "field": field, "value": value }));
+        assert_eq!(refused["isError"], true, "{field}: {refused}");
+    }
     for arguments in [json!({ "action": "set", "view": "kitchen", "field": "sort", "value": "name" }), json!({ "action": "set", "view": "mail", "field": "colour", "value": "red" }), json!({ "action": "set", "view": "mail", "field": "areas", "value": "garden" })] {
         let refused = call(&mut server, "view_display", arguments.clone());
         assert_eq!(refused["isError"], true, "{arguments}: {refused}");
