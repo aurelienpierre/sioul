@@ -395,16 +395,16 @@ A task ends: **Done** closes it. A **routine** comes back: the dishes, the wash,
 
 As read on 23 December 2026, from each app's own pages unless said.
 
-| | Sioul | Tody | Sweepy | Habitica | Todoist |
-|---|---|---|---|---|---|
-| One open turn, never a pile | ✓ | ✓ | ? | — | ✓ |
-| Counted from the last time done | ✓ | ✓ | ? | ✗ | ✓ ("every!") |
-| What an undone turn does, said per routine (waits, skipped, adds up) | ✓ | ✗ | ✗ | ✗ | ✗ |
-| Late said as days or a colour | ✗ (never) | ✓ ("5 days overdue", red) | partly (indicators) | ✓ (health lost) | ✓ (overdue) |
-| Streaks, points or a leaderboard | ✗ (never) | ✓ (leaderboard) | ✓ (points, streaks) | ✓ | partly (karma) |
-| Time per turn, estimated when not timed | ✓ | ✗ | ✗ | ✗ | ✗ |
+| | Sioul | Tody | Sweepy |
+|---|---|---|---|
+| One open turn, never a pile | ✓ | ✓ | ? |
+| Counted from the last time done | ✓ | ✓ | ? |
+| What an undone turn does, said per routine (waits, skipped, adds up) | ✓ | ✗ | ✗ |
+| Late said as days or a colour | ✗ (never) | ✓ ("5 days overdue", red) | partly (indicators) |
+| Streaks, points or a leaderboard | ✗ (never) | ✓ (leaderboard) | ✓ (points, streaks) |
+| Time per turn, estimated when not timed | ✓ | ✗ | ✗ |
 
-Sources: todyapp.com and sweepy.com (pages read, 23 December 2026); Habitica's wiki and Todoist's help on recurring dates, through a search summary (23 December 2026).
+Sources: todyapp.com and sweepy.com (pages read, 23 December 2026).
 
 ### Sounds {#sounds}
 

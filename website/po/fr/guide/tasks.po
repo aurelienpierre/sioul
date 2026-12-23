@@ -1372,18 +1372,6 @@ msgid "Sweepy"
 msgstr "Sweepy"
 
 #. cell
-#: docs/guide/tasks.md:398
-msgctxt "table: "
-msgid "Habitica"
-msgstr "Habitica"
-
-#. cell
-#: docs/guide/tasks.md:398 docs/guide/tasks.md:546
-msgctxt "table: "
-msgid "Todoist"
-msgstr "Todoist"
-
-#. cell
 #: docs/guide/tasks.md:400
 msgid "One open turn, never a pile"
 msgstr "Un seul tour ouvert, jamais une pile"
@@ -1392,12 +1380,6 @@ msgstr "Un seul tour ouvert, jamais une pile"
 #: docs/guide/tasks.md:401
 msgid "Counted from the last time done"
 msgstr "Compté depuis la dernière fois"
-
-#. cell
-#: docs/guide/tasks.md:401
-msgctxt "column: Todoist"
-msgid "✓ (\"every!\")"
-msgstr "✓ (« every! »)"
 
 #. cell
 #: docs/guide/tasks.md:402
@@ -1428,18 +1410,6 @@ msgid "partly (indicators)"
 msgstr "en partie (indicateurs)"
 
 #. cell
-#: docs/guide/tasks.md:403
-msgctxt "column: Habitica"
-msgid "✓ (health lost)"
-msgstr "✓ (santé perdue)"
-
-#. cell
-#: docs/guide/tasks.md:403
-msgctxt "column: Todoist"
-msgid "✓ (overdue)"
-msgstr "✓ (en retard)"
-
-#. cell
 #: docs/guide/tasks.md:404
 msgid "Streaks, points or a leaderboard"
 msgstr "Séries, points ou classement"
@@ -1457,20 +1427,14 @@ msgid "✓ (points, streaks)"
 msgstr "✓ (points, séries)"
 
 #. cell
-#: docs/guide/tasks.md:404
-msgctxt "column: Todoist"
-msgid "partly (karma)"
-msgstr "en partie (karma)"
-
-#. cell
 #: docs/guide/tasks.md:405
 msgid "Time per turn, estimated when not timed"
 msgstr "Temps par tour, estimé quand il n’est pas chronométré"
 
 #. paragraph
 #: docs/guide/tasks.md:407
-msgid "Sources: todyapp.com and sweepy.com (pages read, 23 December 2026); Habitica's wiki and Todoist's help on recurring dates, through a search summary (23 December 2026)."
-msgstr "Sources : todyapp.com et sweepy.com (pages lues le 23 décembre 2026) ; le wiki de Habitica et l’aide de Todoist sur les dates récurrentes, à travers un résumé de recherche (23 décembre 2026)."
+msgid "Sources: todyapp.com and sweepy.com (pages read, 23 December 2026)."
+msgstr "Sources : todyapp.com et sweepy.com (pages lues le 23 décembre 2026)."
 
 #. heading
 #: docs/guide/tasks.md:409
@@ -1956,6 +1920,12 @@ msgstr "Things 3 et OmniFocus, qui ne tournent que sur les appareils d’Apple (
 #: docs/guide/tasks.md:544
 msgid "**Your tasks**"
 msgstr "**Vos tâches**"
+
+#. cell
+#: docs/guide/tasks.md:546
+msgctxt "table: "
+msgid "Todoist"
+msgstr "Todoist"
 
 #. cell
 #: docs/guide/tasks.md:546
@@ -3633,6 +3603,29 @@ msgstr ""
 #: docs/guide/tasks.md:823
 msgid "A task is named by its UID or the start of its title. `sioul tasks import` takes a plan written as a TOML file, waits with a gap included: [its format](../dev/tasks.md#importing)."
 msgstr "Une tâche se nomme par son UID ou le début de son titre. `sioul tasks import` prend un plan écrit dans un fichier TOML, attentes avec délai comprises : [son format (en anglais)](../dev/tasks.md#importing)."
+
+#~ msgctxt "table: "
+#~ msgid "Habitica"
+#~ msgstr "Habitica"
+
+#~ msgctxt "column: Todoist"
+#~ msgid "✓ (\"every!\")"
+#~ msgstr "✓ (« every! »)"
+
+#~ msgctxt "column: Habitica"
+#~ msgid "✓ (health lost)"
+#~ msgstr "✓ (santé perdue)"
+
+#~ msgctxt "column: Todoist"
+#~ msgid "✓ (overdue)"
+#~ msgstr "✓ (en retard)"
+
+#~ msgctxt "column: Todoist"
+#~ msgid "partly (karma)"
+#~ msgstr "en partie (karma)"
+
+#~ msgid "Sources: todyapp.com and sweepy.com (pages read, 23 December 2026); Habitica's wiki and Todoist's help on recurring dates, through a search summary (23 December 2026)."
+#~ msgstr "Sources : todyapp.com et sweepy.com (pages lues le 23 décembre 2026) ; le wiki de Habitica et l’aide de Todoist sur les dates récurrentes, à travers un résumé de recherche (23 décembre 2026)."
 
 #~ msgid "Step by step"
 #~ msgstr "Pas à pas"
