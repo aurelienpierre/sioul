@@ -64,7 +64,7 @@ class TaskSpec:
     name: str
     title: str
     line: int
-    repeat: str = ""          # daily, weekly, monthly, yearly
+    repeat: str = ""          # daily, weekly, monthly, yearly, when wanted
     every: int = 1
     until: date | None = None
     start: str = ""           # "2026-03-02" or "2026-03-02T09:00"
@@ -159,10 +159,12 @@ def repeat_of(text: str, line: int) -> tuple:
     text = text.strip()
     if text in ("daily", "weekly", "monthly", "yearly"):
         return text, 1
+    if text == "when wanted":
+        return text, 0
     m = re.fullmatch(r"every (\d+) (\w+)", text)
     if m and m.group(2) in UNITS and int(m.group(1)) > 0:
         return {"day": "daily", "week": "weekly", "month": "monthly", "year": "yearly"}[UNITS[m.group(2)]], int(m.group(1))
-    raise Unread(line, f"“{text}” is not a repeat: daily, weekly, monthly, yearly, or every 2 days (weeks, months, years)")
+    raise Unread(line, f"“{text}” is not a repeat: daily, weekly, monthly, yearly, when wanted, or every 2 days (weeks, months, years)")
 
 
 def wait_of(text: str, line: int) -> Wait:

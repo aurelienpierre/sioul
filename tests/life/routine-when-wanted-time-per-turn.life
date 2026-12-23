@@ -1,0 +1,25 @@
+# The dishes, a routine « quand je veux » called for today, timed once,
+# then minutes noted on its next turn. Each turn counts its own minutes:
+# the next day the routine at rest says nothing spent, and what is noted
+# then counts alone. Before chores-routines R1, a routine « quand je veux »
+# (no RRULE) summed its minutes over its whole life.
+scenario: A routine called when wanted counts its minutes per turn
+start: 2026-03-02 08:00
+
+task dishes: Do the dishes
+    repeat: when wanted
+    start: 2026-03-02
+    length: 20 min
+
+2026-03-02 09:00 started dishes
+    dishes: started
+09:20 stopped dishes
+    dishes: spent 20 min
+    dishes: left 5 min
+09:21 done dishes
+    dishes: to do
+    dishes: no date
+next day 08:00
+    dishes: spent 0 min
+19:00 noted 10 min on dishes
+    dishes: spent 10 min

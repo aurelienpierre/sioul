@@ -3596,7 +3596,10 @@ def write_scenario(p: Profile, wanted: str) -> list[str]:
             more.append(f"DTSTART:{utc(start)}")
         if isinstance(due, datetime):
             more.append(f"DUE:{utc(due)}")
-        if spec.repeat:
+        if spec.repeat == "when wanted":
+            # A routine « quand je veux »: no RRULE, its rhythm's line (`tasks::RHYTHM`).
+            more.append("X-SIOUL-RHYTHM:WHEN-WANTED")
+        elif spec.repeat:
             rule = f"RRULE:FREQ={spec.repeat.upper()}"
             if spec.every > 1:
                 rule += f";INTERVAL={spec.every}"

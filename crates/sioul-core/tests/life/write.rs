@@ -29,7 +29,9 @@ pub fn texts(s: &Scenario, uid: &dyn Fn(&str) -> String, zone: &TimeZone, now: &
             start: t.start.clone(),
             due: t.due.clone(),
             estimate: t.minutes,
-            repeat: t.repeat.clone(),
+            // « When wanted »: no repeat, the rhythm of a routine called when wanted.
+            repeat: if t.repeat == "when wanted" { String::new() } else { t.repeat.clone() },
+            rhythm: if t.repeat == "when wanted" { tasks::Rhythm::WhenWanted } else { tasks::Rhythm::Fixed },
             categories: t.tags.clone(),
             projects: if t.project.is_empty() { Vec::new() } else { vec![t.project.clone()] },
             non_negotiable: t.not_negotiable,

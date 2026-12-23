@@ -2922,6 +2922,14 @@ impl Task {
         self.rhythm == Rhythm::WhenWanted
     }
 
+    /// Whether it comes back, the one question asked of a routine
+    /// (chores-routines R1): a repeat, or « quand je veux » (a template).
+    /// What is counted per turn (minutes, meaning, length, waits) asks here,
+    /// never `repeat` alone, which a template does not have.
+    pub fn comes_back(&self) -> bool {
+        !self.repeat.is_empty() || self.template()
+    }
+
     /// A template whose turn is open: called for a day (its start or its date asked).
     pub fn called(&self) -> bool {
         self.template() && (!self.start.is_empty() || !self.due.is_empty())
@@ -2936,7 +2944,7 @@ impl Task {
     /// Self-care or chore, as said for the turn of `day` (a task that comes
     /// back), else for the task itself (a task done once).
     pub fn meaning_for(&self, day: Date) -> Meaning {
-        if self.repeat.is_empty() {
+        if !self.comes_back() {
             return self.meaning;
         }
         self.meaning_on.filter(|(d, _)| *d == day).map_or(Meaning::Unsaid, |(_, m)| m)
@@ -3698,6 +3706,25 @@ mod tests {
         assert!(!fixed.contains("X-SIOUL-RHYTHM"));
         let on_dates = set_status(&fixed, Status::Completed, &paris(), &at("2026-12-10")).unwrap();
         assert_eq!(task_of_text(&on_dates, &paris()).unwrap().due, "2026-12-15", "on fixed dates: the 1st, then the 15th");
+    }
+
+    /// Chores-routines R1: one question, « does it come back? », true for a
+    /// repeat and for a routine « quand je veux » (no RRULE). Self-care said
+    /// for one turn of such a routine holds for that turn alone, and the long
+    /// version with it; a task done once keeps its own meaning.
+    #[test]
+    fn a_routine_called_when_wanted_comes_back_and_says_its_meaning_per_turn() {
+        let tuesday: Date = "2026-12-15".parse().unwrap();
+        let wednesday: Date = "2026-12-16".parse().unwrap();
+        let shave = Task { rhythm: Rhythm::WhenWanted, estimate: 10, estimate_long: 25, meaning: Meaning::Chore, meaning_on: Some((tuesday, Meaning::Care)), ..Task::default() };
+        assert!(shave.comes_back() && shave.repeat.is_empty());
+        assert_eq!((shave.meaning_for(tuesday), shave.estimate_for(tuesday)), (Meaning::Care, 25), "self-care said on Tuesday: the long version");
+        assert_eq!((shave.meaning_for(wednesday), shave.estimate_for(wednesday)), (Meaning::Unsaid, 10), "unsaid on Wednesday");
+        let daily = Task { repeat: "daily".into(), ..Task::default() };
+        assert!(daily.comes_back());
+        let once = Task { meaning: Meaning::Care, ..Task::default() };
+        assert!(!once.comes_back());
+        assert_eq!(once.meaning_for(wednesday), Meaning::Care);
     }
 
     /// A template, « Quand je veux » (TODO 15z, task-templates design part 2):

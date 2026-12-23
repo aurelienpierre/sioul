@@ -738,7 +738,7 @@ pub(crate) fn supplies_after(s: &Session, before: &Task, text: &str, finished: b
 pub(crate) fn next_turn(all: &[tasks::Task], was: &tasks::Task, text: &str) -> Result<(), String> {
     let zone = sioul_core::zone::current();
     // A task that comes back, or a template (TODO 15z), whose turn ended.
-    if was.repeat.is_empty() && !was.template() {
+    if !was.comes_back() {
         return Ok(());
     }
     sioul_core::turns::keep(was, text, &zone)?;

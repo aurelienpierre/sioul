@@ -1162,7 +1162,7 @@ pub fn get_task(s: &Session, args: &Args) -> Result<Answer, String> {
     // A task that comes back says when its last turn was done (TODO 15f), as the window's
     // « Done this week » shows it; `fields.done_on` stays its COMPLETED time, for a task done.
     if data["done_on"].as_str().is_none_or(str::is_empty)
-        && !task.repeat.is_empty()
+        && task.comes_back()
         && let Some(turn) = task.turn.filter(|t| t.how == sioul_core::tasks::TurnEnd::Done)
     {
         data["done_on"] = json!(super::fields::local_time(turn.at));

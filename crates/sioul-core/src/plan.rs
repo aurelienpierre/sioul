@@ -1039,7 +1039,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     // (`turns::waits_for_turn`, TODO 15m): the last on or before its day, after its own previous
     // turn. A task done once is waited for while it is open, as before.
     let waits_on = |i: usize, p: usize| -> bool {
-        if tasks[p].repeat.is_empty() { open[p] || theirs[p] } else { crate::turns::waits_for_turn(tasks[i], tasks[p], today) }
+        if !tasks[p].comes_back() { open[p] || theirs[p] } else { crate::turns::waits_for_turn(tasks[i], tasks[p], today) }
     };
     // A task given up for good holds what waits for it (decided on 15 December 2026): no longer
     // offered nor laid, until it is given up too or no longer needs it. Never a task set aside.

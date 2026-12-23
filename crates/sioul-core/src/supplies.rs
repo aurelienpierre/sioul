@@ -1680,7 +1680,7 @@ pub fn settle_with(root: &Path, device: &str, tasks: &[Task], now: i64, stocks: 
     // quantity you correct on the finished task afterwards still followed here, under the same id (review of
     // rules-3-4, B2).
     for task in tasks.iter().filter(|t| seen.insert(t.uid.as_str())) {
-        if !task.repeat.is_empty() {
+        if task.comes_back() {
             // A repeating task's last turn done (review-2 S4): the device that ticked it wrote its
             // person's lines at once (`turn_done`); another person's lines, in a list they share,
             // are written here by their own Sioul, under the same ids, once, never corrected.
@@ -1758,7 +1758,7 @@ pub fn settle_with(root: &Path, device: &str, tasks: &[Task], now: i64, stocks: 
 ///
 /// `stocks` says whose stock each line is (read once by the caller: review-2 N3).
 pub fn after_status(root: &Path, device: &str, before: &Task, after: &Task, finished: bool, now: i64, stocks: &Stocks) -> Result<Vec<Use>, String> {
-    if finished && !before.repeat.is_empty() && after.status != Status::Completed {
+    if finished && before.comes_back() && after.status != Status::Completed {
         if before.supplies.is_empty() {
             return Ok(Vec::new());
         }

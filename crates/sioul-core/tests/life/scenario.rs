@@ -56,7 +56,9 @@ pub struct TaskSpec {
     pub name: String,
     pub title: String,
     pub line: usize,
-    /// "daily", "weekly", "monthly", "yearly"; "" for a task done once.
+    /// "daily", "weekly", "monthly", "yearly", or "when wanted" (a routine
+    /// « quand je veux »: no RRULE, `X-SIOUL-RHYTHM:WHEN-WANTED`); "" for a
+    /// task done once.
     pub repeat: String,
     /// Every how many of them; 1 unsaid.
     pub every: u32,
@@ -298,7 +300,10 @@ fn repeat_of(text: &str, line: usize) -> Result<(String, u32), Unread> {
     if matches!(text, "daily" | "weekly" | "monthly" | "yearly") {
         return Ok((text.to_string(), 1));
     }
-    let bad = || unread(line, format!("“{text}” is not a repeat: daily, weekly, monthly, yearly, or every 2 days (weeks, months, years)"));
+    if text == "when wanted" {
+        return Ok((text.to_string(), 0));
+    }
+    let bad = || unread(line, format!("“{text}” is not a repeat: daily, weekly, monthly, yearly, when wanted, or every 2 days (weeks, months, years)"));
     let words: Vec<&str> = text.split_whitespace().collect();
     let [every, n, unit] = words.as_slice() else { return Err(bad()) };
     if *every != "every" || !digits(n) {

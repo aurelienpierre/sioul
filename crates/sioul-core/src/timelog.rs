@@ -271,12 +271,13 @@ pub fn spent(sessions: &[Session], from: i64, to: i64) -> BTreeMap<String, u32> 
 }
 
 /// Minutes spent on each task in its current turn (TODO 15k): for a task
-/// that comes back, the sessions since its last turn ended (a step, since
-/// its bigger task's); for any other, all of them. The window, the command
+/// that comes back (a repeat or « quand je veux », `Task::comes_back`), the
+/// sessions since its last turn ended (a step, since its bigger task's); for
+/// any other, all of them. The window, the command
 /// line, MCP and the plan all count so, so that a daily task timed once is
 /// never laid shorter on the days after.
 pub fn spent_now(sessions: &[Session], tasks: &[crate::tasks::Task]) -> BTreeMap<String, u32> {
-    let turn_of = |uid: &str| tasks.iter().find(|t| t.uid == uid).filter(|t| !t.repeat.is_empty()).and_then(|t| t.turn).map(|turn| turn.at);
+    let turn_of = |uid: &str| tasks.iter().find(|t| t.uid == uid).filter(|t| t.comes_back()).and_then(|t| t.turn).map(|turn| turn.at);
     let since: BTreeMap<&str, i64> = tasks
         .iter()
         .filter_map(|t| {
@@ -868,6 +869,24 @@ mod tests {
         let once = Task { uid: "once".into(), turn: Some(Turn { how: TurnEnd::Done, at: 1_000, day: None }), ..Task::default() };
         let spent = spent_now(&sessions, &[litter, once]);
         assert_eq!((spent.get("litter").copied(), spent.get("once").copied()), (Some(5), Some(30)));
+    }
+
+    /// Chores-routines R1: a routine « quand je veux » (no RRULE) counts its
+    /// minutes per turn too, and so does a step of one; before, its 70
+    /// minutes over every turn were said and given to the plan.
+    #[test]
+    fn a_routine_called_when_wanted_counts_its_minutes_per_turn() {
+        use crate::tasks::{Relation, Rhythm, Task, Turn, TurnEnd};
+        let session = |task: &str, start: i64, minutes: u32| Session { task: task.into(), start, minutes, ..Session::default() };
+        let sessions = vec![session("dishes", 100, 40), session("dishes", 500, 20), session("dishes", 5_000, 10), session("rinse", 200, 15), session("rinse", 6_000, 3)];
+        let turn = Some(Turn { how: TurnEnd::Done, at: 1_000, day: None });
+        let dishes = Task { uid: "dishes".into(), rhythm: Rhythm::WhenWanted, turn, ..Task::default() };
+        let rinse = Task { uid: "rinse".into(), relations: vec![Relation { kind: "PARENT".into(), uid: "dishes".into(), ..Relation::default() }], ..Task::default() };
+        let spent = spent_now(&sessions, &[dishes.clone(), rinse]);
+        assert_eq!((spent.get("dishes").copied(), spent.get("rinse").copied()), (Some(10), Some(3)), "this turn alone, its step's too");
+        // Never done yet: every minute is this first turn's.
+        let first = Task { turn: None, ..dishes };
+        assert_eq!(spent_now(&sessions, &[first]).get("dishes").copied(), Some(70));
     }
 
 }

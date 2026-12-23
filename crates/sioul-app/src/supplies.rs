@@ -961,7 +961,7 @@ pub(crate) fn arrived(qt: &QtThread, shared: &Arc<Shared>, uid: &str, quantity: 
 pub(crate) fn finished(before: &Task, after: Option<&Task>) -> String {
     let (Some(root), Some(after)) = (root(), after) else { return String::new() };
     let now = sioul_core::zone::now().timestamp().as_second();
-    let turn = !before.repeat.is_empty() && after.status != Status::Completed && !before.supplies.is_empty();
+    let turn = before.comes_back() && after.status != Status::Completed && !before.supplies.is_empty();
     // A tick of a task that names no supply reads nothing (review-4 N2).
     let concerned = |t: &Task| !t.supplies.is_empty() || !t.supplies_used.is_empty() || t.used_said || !t.resupply.is_empty();
     if !concerned(before) && !concerned(after) {

@@ -479,7 +479,7 @@ pub fn waits_open(tasks: &[Task], task: &Task) -> bool {
 
 /// `waits_open` on `today`.
 pub fn waits_open_on(tasks: &[Task], task: &Task, today: jiff::civil::Date) -> bool {
-    let holds = |first: &Task| if first.repeat.is_empty() { first.status.is_open() } else { crate::turns::waits_for_turn(task, first, today) };
+    let holds = |first: &Task| if !first.comes_back() { first.status.is_open() } else { crate::turns::waits_for_turn(task, first, today) };
     let open = |uid: &str| tasks.iter().any(|t| t.uid == uid && holds(t));
     // Done, its delay still running (« two days after »): it waits until the day the delay ends.
     let zone = crate::zone::current();

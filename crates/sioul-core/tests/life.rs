@@ -197,7 +197,7 @@ impl Life<'_> {
     /// here the scenario's texts, through the same `turns::reopen_text`).
     fn next_turn_steps(&mut self, name: &str, now: &Zoned) -> Result<(), String> {
         let parent = tasks::task_of_text(self.text(name)?, &self.zone).ok_or("no task")?;
-        if parent.repeat.is_empty() || !parent.status.is_open() {
+        if !parent.comes_back() || !parent.status.is_open() {
             return Ok(());
         }
         let steps: Vec<String> = self.s.tasks.iter().filter(|t| t.parent == name).map(|t| t.name.clone()).collect();

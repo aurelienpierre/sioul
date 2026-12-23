@@ -1745,18 +1745,21 @@ fn short_minutes(cx: &Context, minutes: u32) -> String {
 }
 
 /// The time spent on `task`, said after its title on its card: its own
-/// sessions and its steps' (`steps`); on a task that comes back, today's
-/// alone (TODO 15k: the sum of every turn says nothing of this one); ""
-/// when nothing was spent. Longer than planned reads the same: no remark.
+/// sessions and its steps' (`steps`); on a task that comes back (a repeat
+/// or « quand je veux », `Task::comes_back`), today's alone (TODO 15k,
+/// chores-routines R1: the sum of every turn says nothing of this one); ""
+/// when nothing was spent. A routine « quand je veux » with nothing spent
+/// today says its usual length and the last time instead (`template_said`).
+/// Longer than planned reads the same: no remark.
 pub fn spent_said(cx: &Context, task: &Task, steps: &[&Task], sessions: &[crate::timelog::Session]) -> String {
-    if task.template() {
-        return template_said(cx, task, steps, sessions);
-    }
     let (zone, _) = moment(cx);
-    let comes_back = !task.repeat.is_empty();
+    let comes_back = task.comes_back();
     let on_today = |start: i64| Timestamp::from_second(start).is_ok_and(|t| t.to_zoned(zone.clone()).date() == cx.today);
     let ours = |uid: &str| uid == task.uid || steps.iter().any(|s| s.uid == uid);
     let minutes: u32 = sessions.iter().filter(|s| ours(&s.task) && (!comes_back || on_today(s.start))).fold(0u32, |sum, s| sum.saturating_add(s.minutes));
+    if task.template() && minutes == 0 {
+        return template_said(cx, task, steps, sessions);
+    }
     if minutes == 0 {
         return String::new();
     }
@@ -2457,6 +2460,14 @@ mod tests {
         assert_eq!(spent_said(&cx, &piano, &[], &sessions), "35 min usually, last time Saturday");
         let never = Task { turn: None, ..piano.clone() };
         assert_eq!(spent_said(&cx, &never, &[], &[]), "");
+        // Chores-routines R1: called for today and timed today, it says today's minutes alone,
+        // as a repeat does; the turns before are not summed into it.
+        let called = Task { start: "2026-12-16".into(), ..piano.clone() };
+        let today_too = [sessions.clone(), vec![session("2026-12-16", 12)]].concat();
+        let mut args = tr.counted(12);
+        args.set("time", short_minutes(&cx, 12));
+        assert_eq!(spent_said(&cx, &called, &[], &today_too), tr.text("task-spent-today", Some(&args)));
+        assert_eq!(spent_said(&cx, &called, &[], &sessions), spent_said(&cx, &piano, &[], &sessions), "nothing today: its usual length and its last time");
     }
 
     /// The card's two pills read today (TODO 15g): a task that comes back

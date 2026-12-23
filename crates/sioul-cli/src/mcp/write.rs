@@ -756,7 +756,7 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
         (None, Some(whole)) => s.say("composed-closes-soon", &[("whole", one_line(&whole))]),
         (None, None) => taskview::done_effect(&after.context(s), &desk.plan, &task.uid),
     };
-    let comes_back = !task.repeat.is_empty();
+    let comes_back = task.comes_back();
     let text = [said, format!("{}  [{}]", one_line(&task.title), task.uid), one_line(&effect), one_line(&used)].into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n");
     Ok(Answer { text, data: json!({ "uid": task.uid, "changed": true, "comes_back": comes_back, "effect": effect, "used": used }) })
 }

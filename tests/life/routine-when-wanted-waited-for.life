@@ -1,0 +1,30 @@
+# The laundry hung every day once a wash is done; the wash is a routine
+# « quand je veux », called for the first day only. Hanging waits for a
+# turn of the wash done since its own last turn: free once the wash is
+# done, waiting again the next day, when no wash was done. Before
+# chores-routines R1 the wash at rest counted as open for ever, and the
+# hanging waited even after the wash was done.
+scenario: A daily task waiting for a routine called when wanted waits for one of its turns
+start: 2026-03-02 08:00
+
+task wash: Run the washing machine
+    repeat: when wanted
+    start: 2026-03-02
+    length: 10 min
+
+task hang: Hang the laundry
+    repeat: daily
+    start: 2026-03-02
+    due: 2026-03-02
+    length: 15 min
+    waits for: wash
+
+2026-03-02 08:00
+    hang: waiting for wash
+09:00 done wash
+    wash: no date
+    hang: free
+10:00 done hang
+    hang: starts 2026-03-03
+next day 08:00
+    hang: waiting for wash

@@ -3066,8 +3066,8 @@ pub(crate) fn turn_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, what: &s
     match what {
         "meaning" => {
             let meaning = tasks::Meaning::parse(value);
-            let repeats = !find(shared, uid)?.repeat.is_empty();
-            if repeats {
+            // A repeat or a routine « quand je veux » says it per turn (chores-routines R1).
+            if find(shared, uid)?.comes_back() {
                 change(qt, shared, uid, |text| tasks::set_meaning_on(text, today, meaning, &now))?;
             } else {
                 change(qt, shared, uid, |text| changed_in_file(text, |edit| edit.meaning = meaning))?;
@@ -3478,7 +3478,7 @@ fn put_off(qt: &QtThread, shared: &Arc<Shared>, uid: &str, until_tomorrow: bool)
 /// (`turns::steps_reopened`, TODO 15r). `before` holds the tasks as they were.
 fn next_turn(qt: &QtThread, shared: &Arc<Shared>, before: &[Task], uid: &str) {
     // A task that comes back, or a template (TODO 15z): its turn kept, its steps open again.
-    let Some(was) = before.iter().find(|t| t.uid == uid && (!t.repeat.is_empty() || t.template())) else { return };
+    let Some(was) = before.iter().find(|t| t.uid == uid && t.comes_back()) else { return };
     let zone = sioul_core::zone::current();
     let Ok(text) = crate::files::read_to_string(&was.key) else { return };
     if let Err(e) = sioul_core::turns::keep(was, &text, &zone) {

@@ -234,6 +234,23 @@ fn a_turn_of_a_repeating_task_is_written_when_done() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// Chores-routines R1: a routine « quand je veux » done uses its supplies per
+/// turn, as a repeat does: its turn written at once (`after_status`, the
+/// routine back at rest), never given back by `settle`. Before, its empty
+/// `repeat` sent it the way of a task done once, read as open again.
+#[test]
+fn a_turn_of_a_routine_called_when_wanted_uses_its_supplies() {
+    let root = folder("when-wanted");
+    three(&root);
+    record(&root, "desk", &[line("c1", 100, "stamps", Kind::Count, "12")], &[]).unwrap();
+    let called = Task { rhythm: crate::tasks::Rhythm::WhenWanted, start: "2026-03-02".into(), ..open("routine", &[("stamps", "2")]) };
+    let rested = Task { start: String::new(), turn: Some(crate::tasks::Turn { how: crate::tasks::TurnEnd::Done, at: 1000, day: None }), ..called.clone() };
+    after_status(&root, "desk", &called, &rested, true, 1000, &Stocks::default()).unwrap();
+    assert!(settle(&root, "desk", std::slice::from_ref(&rested), 1100).unwrap().is_empty());
+    assert_eq!(stock(&root, "desk", "stamps").text(), "10");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// The task to resupply: its UID the same on two devices, made once,
 /// never again while one is open nor once made (even deleted), and again
 /// after the next count or arrival.

@@ -42,15 +42,24 @@ fn previous(waiter: &Task) -> Option<Date> {
 }
 
 /// Whether `waiter` waits for the open turn of `first`, a task that comes
-/// back (TODO 15m): that turn is on or before the waiter's day, and after
-/// the waiter's previous turn. A waiter done once and without a date waits
+/// back (TODO 15m; a repeat or « quand je veux », `Task::comes_back`): that
+/// turn is on or before the waiter's day, and after the waiter's previous
+/// turn. A waiter done once and without a date waits
 /// until one turn of `first` is done after it was made. False when `first`
 /// does not come back or is not open: the plan reads such a wait as before.
 pub fn waits_for_turn(waiter: &Task, first: &Task, today: Date) -> bool {
-    if first.repeat.is_empty() || !first.status.is_open() {
+    if !first.comes_back() || !first.status.is_open() {
         return false;
     }
-    if waiter.repeat.is_empty() && turn_day(waiter).is_none() && first.turn.is_some_and(|t| t.how == TurnEnd::Done && t.at >= waiter.created) {
+    // A routine « quand je veux » at rest has no open turn (chores-routines
+    // R1): what waits for it waits for one of its turns done since its own
+    // last turn ended (since it was made, for a task done once), so today's
+    // turn of the routine frees today's turn of what waits, and no other.
+    if first.resting() {
+        let since = waiter.turn.map_or(waiter.created, |t| t.at);
+        return !first.turn.is_some_and(|t| t.how == TurnEnd::Done && t.at >= since);
+    }
+    if !waiter.comes_back() && turn_day(waiter).is_none() && first.turn.is_some_and(|t| t.how == TurnEnd::Done && t.at >= waiter.created) {
         return false;
     }
     let Some(open) = turn_day(first) else { return true };
@@ -66,7 +75,7 @@ pub fn waits_for_turn(waiter: &Task, first: &Task, today: Date) -> bool {
 /// from the day of the turn done »). None when no such turn was done.
 pub fn free_after_turn(waiter: &Task, first: &Task, gap: crate::tasks::Gap, zone: &jiff::tz::TimeZone) -> Option<Date> {
     let turn = first.turn.filter(|t| t.how == TurnEnd::Done)?;
-    if first.repeat.is_empty() || previous(waiter).zip(turn.day).is_some_and(|(prev, day)| day <= prev) {
+    if !first.comes_back() || previous(waiter).zip(turn.day).is_some_and(|(prev, day)| day <= prev) {
         return None;
     }
     let done = jiff::Timestamp::from_second(turn.at).ok()?.to_zoned(zone.clone()).date();
@@ -77,7 +86,7 @@ pub fn free_after_turn(waiter: &Task, first: &Task, gap: crate::tasks::Gap, zone
 /// the reminder of a wait over (`free_after_turn`, to the minute).
 pub fn end_after_turn(waiter: &Task, first: &Task, gap: crate::tasks::Gap, zone: &jiff::tz::TimeZone) -> Option<i64> {
     let turn = first.turn.filter(|t| t.how == TurnEnd::Done)?;
-    if first.repeat.is_empty() || previous(waiter).zip(turn.day).is_some_and(|(prev, day)| day <= prev) {
+    if !first.comes_back() || previous(waiter).zip(turn.day).is_some_and(|(prev, day)| day <= prev) {
         return None;
     }
     gap.end_after(turn.at, zone)
@@ -106,7 +115,7 @@ pub fn firsts<'a>(tasks: &'a [Task], waiter: &Task) -> Vec<&'a Task> {
 /// fait sauter ce qui l'attendait »). A task that has another turn of
 /// `first` before its own day waits for that one, and is not reached.
 pub fn skipped_with<'a>(tasks: &'a [Task], before: &Task, after: &Task, today: Date) -> Vec<&'a Task> {
-    waiters(tasks, after).into_iter().filter(|w| !w.repeat.is_empty() && w.status.is_open() && waits_for_turn(w, before, today) && !waits_for_turn(w, after, today)).collect()
+    waiters(tasks, after).into_iter().filter(|w| w.comes_back() && w.status.is_open() && waits_for_turn(w, before, today) && !waits_for_turn(w, after, today)).collect()
 }
 
 /// The tasks whose open turn `waiter` waited for before its own turn was
@@ -118,7 +127,7 @@ pub fn freed_by<'a>(tasks: &'a [Task], before: &Task, today: Date) -> Vec<&'a Ta
     firsts(tasks, before)
         .into_iter()
         .filter(|first| first.status.is_open() && !first.non_negotiable && waits_for_turn(before, first, today))
-        .filter(|first| !waiters(tasks, first).into_iter().any(|other| other.uid != before.uid && other.status.is_open() && (waits_for_turn(other, first, today) || (first.repeat.is_empty()))))
+        .filter(|first| !waiters(tasks, first).into_iter().any(|other| other.uid != before.uid && other.status.is_open() && (waits_for_turn(other, first, today) || !first.comes_back())))
         .collect()
 }
 
@@ -308,7 +317,7 @@ pub fn keep(before: &Task, after_text: &str, zone: &jiff::tz::TimeZone) -> Resul
 /// with its file's new text, for the caller to write. A task that does not
 /// come back opens nothing.
 pub fn steps_reopened(tasks: &[Task], parent: &Task, zone: &jiff::tz::TimeZone, now: &jiff::Zoned) -> Vec<(PathBuf, String)> {
-    if parent.repeat.is_empty() {
+    if !parent.comes_back() {
         return Vec::new();
     }
     crate::tasks::steps_of(tasks, &parent.uid)
@@ -381,6 +390,42 @@ mod tests {
         assert!(freed_by(&[wash.clone(), hang.clone(), iron], &hang, today).is_empty());
         let firm = Task { non_negotiable: true, ..wash.clone() };
         assert!(freed_by(&[firm, hang.clone()], &hang, today).is_empty(), "not negotiable: stays required");
+    }
+
+    /// A routine « quand je veux » waited for (chores-routines R1): at rest,
+    /// what waits for it is freed by one of its turns done since its own last
+    /// turn (since it was made, for a task done once), and by no other; called
+    /// for a day, it is waited for turn by turn as a repeat is. A delay after
+    /// it counts from its turn done. Before R1 its `repeat` was empty, so it
+    /// read as a task done once: open at rest, it held what waited for ever.
+    #[test]
+    fn a_routine_called_when_wanted_is_waited_for_turn_by_turn() {
+        use crate::tasks::Rhythm;
+        let today = day("2026-03-03");
+        let at = |d: &str| day(d).to_datetime(jiff::civil::time(9, 0, 0, 0)).to_zoned(jiff::tz::TimeZone::UTC).unwrap().timestamp().as_second();
+        let wash = Task { uid: "wash".into(), title: "wash".into(), rhythm: Rhythm::WhenWanted, ..Task::default() };
+        assert!(wash.comes_back() && wash.resting());
+        // The laundry's turn of 2 March done at 10:00, the washing of 2 March done at 09:00.
+        let done_wash = Task { turn: Some(Turn { how: TurnEnd::Done, at: at("2026-03-02"), day: Some(day("2026-03-02")) }), ..wash.clone() };
+        let hang = Task { turn: Some(Turn { how: TurnEnd::Done, at: at("2026-03-02") + 3600, day: Some(day("2026-03-02")) }), ..waiting(daily("hang", "2026-03-03"), "wash") };
+        assert!(waits_for_turn(&hang, &done_wash, today), "no washing since the last hanging");
+        let washed_today = Task { turn: Some(Turn { how: TurnEnd::Done, at: at("2026-03-03"), day: Some(today) }), ..wash.clone() };
+        assert!(!waits_for_turn(&hang, &washed_today, today), "today's washing frees today's hanging");
+        let skipped_today = Task { turn: Some(Turn { how: TurnEnd::Skipped, at: at("2026-03-03"), day: Some(today) }), ..wash.clone() };
+        assert!(waits_for_turn(&hang, &skipped_today, today), "a turn skipped frees nothing");
+        // A task done once, made on 2 March at noon: a washing done after it frees it.
+        let glasses = Task { created: at("2026-03-02") + 3 * 3600, ..waiting(Task { uid: "glasses".into(), ..Task::default() }, "wash") };
+        assert!(waits_for_turn(&glasses, &done_wash, today), "the washing was before it was made");
+        assert!(!waits_for_turn(&glasses, &washed_today, today));
+        // Called for today: waited for as a turn of a repeat.
+        let called = Task { start: "2026-03-03".into(), ..done_wash.clone() };
+        assert!(called.called() && waits_for_turn(&hang, &called, today));
+        // A delay after its turn done counts from that day.
+        let gap = crate::tasks::Gap::minutes(2 * 1440);
+        assert_eq!(free_after_turn(&hang, &washed_today, gap, &jiff::tz::TimeZone::UTC), Some(day("2026-03-05")));
+        assert!(end_after_turn(&hang, &washed_today, gap, &jiff::tz::TimeZone::UTC).is_some());
+        // Not today on the laundry: the washing called for today is free for today.
+        assert!(freed_by(&[called.clone(), hang.clone()], &hang, today).iter().map(|t| t.uid.as_str()).eq(["wash"]));
     }
 
     /// A turn skipped reaches what waited for it link by link, read from the
