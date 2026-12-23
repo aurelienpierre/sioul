@@ -553,6 +553,13 @@ SioulWindow {
             agendaPage.mode = "week"
     }
 
+    // « La journée » at `date` ("YYYY-MM-DD"): a day's page found in Notes opens there (bullet journal phase 2).
+    function showDayPage(date) {
+        cardHost.leave()
+        window.page = 1
+        tasksPage.showDayPage(date)
+    }
+
     // A note, at one of its headings when `anchor` names one ("Money").
     function openNote(path, anchor) {
         cardHost.leave()

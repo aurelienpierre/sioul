@@ -60,6 +60,9 @@ pub(crate) struct Asked {
     pub query: String,
     pub show: Show,
     pub kinds: Kinds,
+    /// The days' folder (`Loaded::days_folder`): its days' pages open « La journée »
+    /// and stay out of « Changed lately »; "" for none known.
+    pub days: String,
 }
 
 impl Asked {
@@ -92,11 +95,14 @@ pub(crate) struct NoteRow {
     /// Found by its text: the line that holds the words, plain text.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub line: String,
+    /// A day's page of « La journée » (`days`): its day, which the window opens there; "" otherwise.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub day: String,
 }
 
 impl NoteRow {
     fn of(n: &Note) -> NoteRow {
-        NoteRow { path: n.path.clone(), title: n.title.clone(), kind: n.kind, folder: n.folder().to_string(), tags: n.tags.clone(), modified: n.modified, created: n.created, by: None, line: String::new() }
+        NoteRow { path: n.path.clone(), title: n.title.clone(), kind: n.kind, folder: n.folder().to_string(), tags: n.tags.clone(), modified: n.modified, created: n.created, by: None, line: String::new(), day: String::new() }
     }
 
     fn found(found: Found) -> NoteRow {
@@ -145,7 +151,38 @@ pub(crate) struct NotesShown {
 
 /// What the page lists for `asked`: what pure work makes, from the notes as
 /// read; `texts` reads a text note's text, when the search may look in it.
+/// The day a note is the page of (« La journée »): its name a date, in the
+/// days' folder (`days`, "/" between folders); None otherwise.
+pub(crate) fn day_of(path: &str, days: &str) -> Option<String> {
+    let days = days.trim_matches('/');
+    if days.is_empty() {
+        return None;
+    }
+    let name = path.strip_prefix(days)?.strip_prefix('/')?;
+    let stem = name.strip_suffix(".md")?;
+    stem.parse::<jiff::civil::Date>().ok().filter(|d| d.to_string() == stem).map(|d| d.to_string())
+}
+
+/// `listing`, the days' pages marked with their day (`NoteRow::day`) and
+/// kept out of « Changed lately » and the dated lists: written days form one
+/// group, their folder, and never fill those lists (bullet journal phase 2).
 pub(crate) fn listing(vault: Option<&Vault>, asked: &Asked, texts: Option<&dyn Fn(&Note) -> Option<String>>, now: &jiff::Zoned) -> NotesShown {
+    let mut shown = listed(vault, asked, texts, now);
+    let mark = |rows: &mut Vec<NoteRow>| {
+        for row in rows.iter_mut() {
+            row.day = day_of(&row.path, &asked.days).unwrap_or_default();
+        }
+    };
+    mark(&mut shown.notes);
+    shown.recent.retain(|r| day_of(&r.path, &asked.days).is_none());
+    for group in &mut shown.groups {
+        group.notes.retain(|r| day_of(&r.path, &asked.days).is_none());
+    }
+    shown.groups.retain(|g| !g.notes.is_empty());
+    shown
+}
+
+fn listed(vault: Option<&Vault>, asked: &Asked, texts: Option<&dyn Fn(&Note) -> Option<String>>, now: &jiff::Zoned) -> NotesShown {
     let mut shown = NotesShown { show: asked.show.name(), kinds: asked.kinds.name(), query: asked.query.clone(), ..NotesShown::default() };
     let Some(vault) = vault else {
         shown.missing = true;
@@ -218,7 +255,7 @@ static GATE: Gate = Gate::new();
 
 /// What the page asks now, as kept (`WorkState`).
 fn asked(shared: &Shared) -> Asked {
-    shared.work.lock().map(|state| Asked { query: state.notes_query.clone(), show: Show::named(&state.notes_show), kinds: Kinds::named(&state.notes_type) }).unwrap_or_default()
+    shared.work.lock().map(|state| Asked { query: state.notes_query.clone(), show: Show::named(&state.notes_show), kinds: Kinds::named(&state.notes_type), days: String::new() }).unwrap_or_default()
 }
 
 /// The answer to `question`, to the window, through the gate.
@@ -236,9 +273,9 @@ fn publish(qt: &QtThread, question: u64, ticket: u64, mut shown: NotesShown, loo
 /// The question asked now answered by the notes' names, at once; the texts
 /// to follow when words are typed (`search_texts`).
 fn answer_names(qt: &QtThread, shared: &Arc<Shared>, question: u64) -> Asked {
-    let asked = asked(shared);
     let ticket = GATE.ticket();
     let loaded = crate::work::loaded(shared);
+    let asked = Asked { days: loaded.days_folder.clone(), ..asked(shared) };
     let shown = listing(loaded.vault.as_deref(), &asked, None, &sioul_core::zone::now());
     publish(qt, question, ticket, shown, asked.reads_texts());
     asked
@@ -258,6 +295,7 @@ fn answer_texts(qt: &QtThread, shared: &Arc<Shared>, question: u64) {
     crate::spawn_named("notesview", move || {
         let ticket = GATE.ticket();
         let loaded = crate::work::loaded(&shared);
+        let asked = Asked { days: loaded.days_folder.clone(), ..asked };
         let root: PathBuf = loaded.vault.as_deref().map(|v| v.root.clone()).unwrap_or_default();
         let read = |n: &Note| (GATE.current() == question).then(|| notes::search_text(&root.join(&n.path))).flatten();
         let shown = listing(loaded.vault.as_deref(), &asked, Some(&read), &sioul_core::zone::now());
@@ -299,7 +337,7 @@ pub(crate) fn set_view(qt: &QtThread, shared: &Arc<Shared>, show: &str, kinds: &
 /// for the question asked now, without asking a new one; with words typed,
 /// the whole answer, texts with it, comes once made.
 pub(crate) fn relist(qt: &QtThread, shared: &Arc<Shared>, loaded: &Loaded) {
-    let asked = asked(shared);
+    let asked = Asked { days: loaded.days_folder.clone(), ..asked(shared) };
     let question = GATE.current();
     if asked.reads_texts() {
         answer_texts(qt, shared, question);
@@ -458,6 +496,28 @@ mod tests {
         let shape: Vec<(&str, Vec<&str>)> = groups.iter().map(|g| (g.when.as_str(), g.notes.iter().map(|n| n.path.as_str()).collect())).collect();
         assert_eq!(shape, vec![("today", vec!["home/Soup.md"]), ("month", vec!["admin/Lease.md"]), ("unknown", vec!["home/recipes/Bread.md"])]);
         assert!(listing(None, &asked, None, &now()).missing);
+    }
+
+    /// Bullet journal phase 2: a day's page is found by a search and opens
+    /// « La journée » at its day; written days stay out of « Changed lately »
+    /// and the dated lists; a note named like a date elsewhere is a note.
+    #[test]
+    fn days_pages_form_one_group_and_open_their_day() {
+        let mut vault = vault();
+        vault.notes.push(Note { path: "Journées/2026-11-18.md".into(), title: "2026-11-18".into(), modified: 1_795_000_000_000, ..Note::default() });
+        vault.notes.push(Note { path: "home/2026-11-17.md".into(), title: "2026-11-17".into(), modified: 1, ..Note::default() });
+        let asked = Asked { days: "Journées".into(), ..Asked::default() };
+        let shown = listing(Some(&vault), &asked, None, &now());
+        assert!(shown.recent.iter().all(|r| r.path != "Journées/2026-11-18.md"), "not in Changed lately");
+        let by_title = shown.notes.iter().find(|r| r.path == "Journées/2026-11-18.md").unwrap();
+        assert_eq!(by_title.day, "2026-11-18");
+        assert_eq!(shown.notes.iter().find(|r| r.path == "home/2026-11-17.md").unwrap().day, "", "elsewhere: a note");
+        let dated = listing(Some(&vault), &Asked { show: Show::Changed, ..asked.clone() }, None, &now());
+        assert!(dated.groups.iter().flat_map(|g| &g.notes).all(|r| r.day.is_empty() && r.path != "Journées/2026-11-18.md"));
+        let found = listing(Some(&vault), &Asked { query: "2026-11-18".into(), ..asked }, None, &now());
+        assert_eq!(found.notes.iter().find(|r| r.path == "Journées/2026-11-18.md").map(|r| r.day.as_str()), Some("2026-11-18"), "a search finds it and opens its day");
+        assert_eq!(day_of("Journées/2026-11-18 (conflict 2026-11-18 16.05).md", "Journées"), None);
+        assert_eq!(day_of("Journal/Jours/2026-11-18.md", "Journal/Jours"), Some("2026-11-18".into()));
     }
 
     /// A slower earlier answer never fills a later list; an answer begun

@@ -412,6 +412,17 @@ Item {
         })
     }
 
+    // « La journée » at another day (a day's page found in Notes).
+    function showDayPage(date) {
+        page.mode = "day"
+        Qt.callLater(() => {
+            if (!page.dayPage)
+                return
+            page.dayPage.hoursShown = false
+            page.dayPage.show(date)
+        })
+    }
+
     function openFirst() {
         if (page.shown && page.shown.now.now)
             page.open(page.shown.now.now.uid)

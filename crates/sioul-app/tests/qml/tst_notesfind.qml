@@ -35,7 +35,10 @@ Item {
         id: fakeWindow
 
         property bool compact: true
+        // The days « La journée » was asked to open (`showDayPage`).
+        property var days: []
 
+        function showDayPage(date) { fakeWindow.days = fakeWindow.days.concat([date]) }
         function openThing(item) {}
         function openChain(uri) {}
         function linkFrom(source) {}
@@ -223,7 +226,7 @@ Item {
             return mock.type === "all" || (types.indexOf("text") >= 0 && kind === "text") || (types.indexOf("sound") >= 0 && kind === "audio") || (types.indexOf("pdf") >= 0 && kind === "pdf") || (types.indexOf("other") >= 0 && (kind === "image" || kind === "document"))
         }
         function row(n) {
-            return { path: n.path, title: n.title, kind: n.kind, folder: n.path.split("/").slice(0, -1).join("/"), tags: n.tags || [], modified: 0, created: null }
+            return { path: n.path, title: n.title, kind: n.kind, folder: n.path.split("/").slice(0, -1).join("/"), tags: n.tags || [], modified: 0, created: null, day: n.day || "" }
         }
         // As `notesview::listing`, from the notes' groups.
         function listing(texts) {
@@ -410,6 +413,25 @@ Item {
             tryVerify(() => page.searching && rows().length === 0)
             page.tree.choose("")
             tryVerify(() => rows().length === 1)
+            type("")
+        }
+
+        // Bullet journal phase 2: a day's page found by a search opens « La journée » at its day,
+        // among that day's lines, never the note editor.
+        function test_a_day_s_page_opens_its_day() {
+            mock.vault.push({ path: "Journées/2026-11-18.md", title: "2026-11-18", kind: "text", changed: "today", created: "today", text: "", day: "2026-11-18" })
+            fakeWindow.days = []
+            type("2026-11-18")
+            tryVerify(() => rows().indexOf("note:Journées/2026-11-18.md") >= 0, 1000, rows().join())
+            const list = named(page, "noteList")
+            const at = rows().indexOf("note:Journées/2026-11-18.md")
+            list.positionViewAtIndex(at, ListView.Contain)
+            const row = list.itemAtIndex(at)
+            verify(row)
+            mouseClick(row)
+            compare(fakeWindow.days, ["2026-11-18"])
+            compare(page.path, "", "no note opened")
+            mock.vault.pop()
             type("")
         }
 

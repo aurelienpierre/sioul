@@ -1106,7 +1106,13 @@ Item {
                         : [row.modelData.note.title || "", row.modelData.showPath ? row.modelData.note.folder || "" : ""].filter(t => t !== "").join(", ")
                     leftPadding: 8
                     highlighted: !row.heading && page.path === row.modelData.note.path
-                    onClicked: page.open(row.modelData.note.path)
+                    // A day's page of « La journée » opens there, among that day's lines (bullet journal phase 2).
+                    onClicked: {
+                        if (row.modelData.note.day && typeof page.window.showDayPage === "function")
+                            page.window.showDayPage(row.modelData.note.day)
+                        else
+                            page.open(row.modelData.note.path)
+                    }
 
                     // On a touch screen, the menu comes at a long press; letting go then opens nothing.
                     onPressAndHold: {

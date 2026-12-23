@@ -39,6 +39,10 @@ The page's placed part (`days::placed`): the day's appointments (its occurrences
 
 The same list reaches Today (review 27 R27-6): `dayview::today` keeps it as `DayView::of_the_day`, and the Day and the Week draw each as a quiet item like the others (`timeline::from_day`), at its own hour to start when it has one, else with the day; never in the line of steps that did not fit, never counted. A task due today with no hour to start is its date asked alone (drawn once).
 
+## In Notes
+
+A day's page is a note: Notes' tree shows its folder, a search finds its lines. A row of the days' folder whose name is a date (`notesview::day_of`, the folder from `Loaded::days_folder`) carries its day (`NoteRow::day`): pressing it opens « La journée » at that day, among its other lines, never the note's editor. Written days stay out of « Changed lately » and the dated lists, so that they never fill them: their folder is their one group.
+
 ## Agents
 
 `day` and `write_day` ([mcp.md](mcp.md#days)): behind the notes' type gate; a page whose folder is in a project closed to agents is refused; written under the file's lock (`filelock`), said with Undo.
