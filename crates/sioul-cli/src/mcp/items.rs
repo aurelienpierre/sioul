@@ -195,6 +195,8 @@ pub fn get_event(s: &Session, args: &Args) -> Result<Answer, String> {
     let mut data = event_json(&found, &edit, s);
     // Every field of the event, as update_event and add_event take them (the standing rule of 12 December 2026).
     data["fields"] = Value::Object(super::fields::event_record(s, &consent, &loaded.world(), &found, &edit, &clock));
+    // A card kept from agents: its words neither (review 33 R33-4).
+    data["location"] = json!(super::fields::location_shown(&consent, edit.place.as_ref(), &edit.location));
     // Whose agenda it is, as `agenda` says it (24 November 2026): another person's reminds the
     // person of nothing, whatever `remind` says (review of 3346ff96).
     let agenda = sioul_core::agendas::agenda_of(&found.calendar, &s.config);
@@ -487,7 +489,12 @@ fn update_event_fields(s: &Session, args: &Args, loaded: &Loaded, consent: &Cons
         edit.all_day = args.flag("all_day")?;
     }
     if args.has("location") {
-        edit.location = args.line("location")?.unwrap_or_default();
+        let words = args.line("location")?.unwrap_or_default();
+        // Words over a card kept from agents, which they read as none: refused (review 33 R33-2).
+        if words != super::fields::location_shown(consent, edit.place.as_ref(), &edit.location) {
+            super::fields::refuse_kept_place(consent, edit.place.as_ref(), "event")?;
+            edit.location = words;
+        }
     }
     if args.has("notes") {
         edit.notes = free_text_given(args, &edit.notes)?;
@@ -1252,6 +1259,8 @@ pub fn get_task(s: &Session, args: &Args) -> Result<Answer, String> {
     // Its notes as an agent reads any text: a code or a password in them masked.
     let task = Task { notes: masked_notes(s, &task.notes), ..task };
     let mut data = task_json(&task);
+    // A card kept from agents: its words neither (review 33 R33-4).
+    data["location"] = record.get("location").cloned().unwrap_or_default();
     data["steps"] = steps;
     // Its time planned (its block), and when it was done, as add_task, update_task and complete_task take them.
     for name in ["at", "block_minutes", "done_on"] {
@@ -1694,7 +1703,12 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
         edit.notes = free_text_given(args, &edit.notes)?;
     }
     if args.has("location") {
-        edit.location = args.line("location")?.unwrap_or_default();
+        let words = args.line("location")?.unwrap_or_default();
+        // Words over a card kept from agents, which they read as none: refused (review 33 R33-2).
+        if words != super::fields::location_shown(&desk.consent, edit.place.as_ref(), &edit.location) {
+            super::fields::refuse_kept_place(&desk.consent, edit.place.as_ref(), "task")?;
+            edit.location = words;
+        }
     }
     if args.has("start") {
         edit.start = args.moment("start")?.unwrap_or_default();

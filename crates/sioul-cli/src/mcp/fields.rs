@@ -176,6 +176,28 @@ fn shows_contact(consent: &Consent, uri: &str) -> bool {
     uri.trim().is_empty() || consent.allows(&super::items::contact_address(uri))
 }
 
+/// A place whose card is kept from agents (review 33 R33-2, R33-4).
+pub(super) fn place_kept(consent: &Consent, place: Option<&sioul_core::location::Place>) -> bool {
+    place.is_some_and(|p| !shows_contact(consent, &p.contact))
+}
+
+/// A place's words (`location`) as agents read them: none when its card is kept from them,
+/// since the window, rules H.1/H.2 and `place_checked` write the card's name and address there
+/// (review 33 R33-4). The person's own words beside such a card are kept too: they say where
+/// that card is.
+pub(super) fn location_shown(consent: &Consent, place: Option<&sioul_core::location::Place>, location: &str) -> String {
+    if place_kept(consent, place) { String::new() } else { location.to_string() }
+}
+
+/// Refused before anything is written: a place, or its words, changed over a card kept from
+/// agents, which they read as no place and no words (review 33 R33-2).
+pub(super) fn refuse_kept_place(consent: &Consent, place: Option<&sioul_core::location::Place>, what: &str) -> Result<(), String> {
+    if place_kept(consent, place) {
+        return Err(format!("This {what}'s place is one kept from agents: its place and its words are changed in Sioul's window. Nothing was written."));
+    }
+    Ok(())
+}
+
 /// What a task's record keeps from the agent, put back in what it writes:
 /// its waits for tasks kept from agents, its ties to things kept from them.
 #[derive(Debug, Clone, Default)]
@@ -222,8 +244,10 @@ pub(super) fn task_record(s: &Session, loaded: &Loaded, consent: &Consent, task:
     // What waits for it (« Libère »), read from every task: those kept from agents left out.
     record.insert("frees".into(), json!(tasks::frees_of(&loaded.tasks, &task.uid).into_iter().filter(|uid| allows(uid)).collect::<Vec<_>>()));
     record.insert("errand".into(), json!(edit.errand));
-    // Its place by pointer, null when unsaid (serde leaves it out); a card kept from agents: unsaid to them.
+    // Its place by pointer, null when unsaid (serde leaves it out); a card kept from agents: unsaid
+    // to them, its words too (review 33 R33-4).
     record.insert("place".into(), json!(edit.place.as_ref().filter(|p| shows_contact(consent, &p.contact))));
+    record.insert("location".into(), json!(location_shown(consent, edit.place.as_ref(), &edit.location)));
     record.insert("also_remind".into(), json!(edit.also_remind.clone().unwrap_or_default()));
     record.insert("sort_order".into(), json!(task.sort_order));
     let (at, minutes) = super::items::planned_of(s, task);
@@ -497,6 +521,9 @@ pub(super) fn task_fields(s: &Session, loaded: &Loaded, consent: &Consent, recor
     let empty = Map::new();
     let shown = record.map_or(&empty, |(r, _)| r);
     let changed = changed("task", shown, given)?;
+    if changed.contains_key("place") || changed.contains_key("location") {
+        refuse_kept_place(consent, edit.place.as_ref(), "task")?;
+    }
     let mut arguments = Map::new();
     let mut patch = Map::new();
     let mut asked = TaskAsked::default();
@@ -831,6 +858,11 @@ fn check_task(s: &Session, loaded: &Loaded, consent: &Consent, was: &TaskEdit, n
 pub(super) fn place_checked(world: &World, consent: &Consent, place: &mut Option<sioul_core::location::Place>, location: &mut String, event: bool, words_given: bool) -> Result<(), String> {
     let Some(given) = place.as_ref() else { return Ok(()) };
     let shape = "“place” is {\"mine\": [\"home\", \"work\" or \"me/<id>\"]} for the person's own places, or {\"contact\": \"sioul:contact/<UID>\", \"address\": \"<its label>\"} for a card's address; never both";
+    // A place is given whole, never merged over the one there: a part of one (an address's label
+    // with no card) would take the place off and answer success (review 33 R33-1).
+    if *given != sioul_core::location::Place::default() && given.tidy().is_empty() {
+        return Err(format!("{shape}; a place is given whole, never merged over the one there (`{{}}` takes it off). Nothing was written."));
+    }
     if !given.mine.is_empty() && !given.contact.trim().is_empty() {
         return Err(format!("{shape}."));
     }
@@ -1004,8 +1036,10 @@ pub(super) fn event_record(s: &Session, consent: &Consent, world: &World, found:
     record.insert("busy".into(), json!(shown.busy));
     // Said false too: its form writes it only when true.
     record.insert("for_you".into(), json!(shown.for_you));
-    // Its place by pointer, null when unsaid (serde leaves it out); a card kept from agents: unsaid to them.
+    // Its place by pointer, null when unsaid (serde leaves it out); a card kept from agents: unsaid
+    // to them, its words too (review 33 R33-4).
     record.insert("place".into(), json!(shown.place.as_ref().filter(|p| shows_contact(consent, &p.contact))));
+    record.insert("location".into(), json!(location_shown(consent, shown.place.as_ref(), &shown.location)));
     let zone = sioul_core::zone::current();
     let reference = agenda::event_ref(&found.text, &found.path.display().to_string(), &zone).unwrap_or_default();
     for field in table::table("event").unwrap_or_default().into_iter().filter(|f| !f.in_form && f.access != Access::Internal) {
@@ -1157,6 +1191,9 @@ const EVENT_ARGUMENTS: &[&str] = &["calendar"];
 pub(super) fn event_fields(s: &Session, consent: &Consent, record: Option<&Map<String, Value>>, journey: Option<bool>, given: &Map<String, Value>, args: &Args, edit: &mut EventEdit) -> Result<(Map<String, Value>, EventAsked), String> {
     let empty = Map::new();
     let changed = changed("event", record.unwrap_or(&empty), given)?;
+    if changed.contains_key("place") || changed.contains_key("location") {
+        refuse_kept_place(consent, edit.place.as_ref(), "event")?;
+    }
     let mut arguments = Map::new();
     let mut patch = Map::new();
     let mut asked = EventAsked::default();

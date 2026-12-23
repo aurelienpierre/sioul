@@ -592,6 +592,8 @@ fn fields_refuse_what_they_cannot_write_and_add_what_they_can() {
         // Review 19, R19-7: a label Sioul does not read, an id the profile does not hold.
         (json!({ "task": uid, "fields": { "place": { "mine": ["garden"] } } }), "“place” is"),
         (json!({ "task": uid, "fields": { "place": { "mine": ["me/zz-nowhere"] } } }), "No place of the person's has the id"),
+        // Review 33 R33-1: a part of a place (an address's label alone) is no place: never merged.
+        (json!({ "task": uid, "fields": { "place": { "address": "work" } } }), "given whole"),
         (json!({ "task": uid, "fields": { "dry": true, "dry_after": 2000 } }), "“dry_after” is how many minutes"),
         (json!({ "task": uid, "fields": { "place": { "contact": "sioul:contact/nobody-here" } } }), "Sioul knows nothing"),
         (json!({ "task": uid, "fields": { "wait_gaps": { "nobody": 60 } } }), "speak of a task waited for"),
@@ -1325,4 +1327,47 @@ fn an_event_s_own_reminders_are_written_through_mcp_and_ringing_asks_its_permiss
     assert!(read().contains("X-SIOUL-REMIND:20") && !read().contains("HOW=RING") && !read().contains("X-SIOUL-ALSO-REMIND"), "{}", read());
     let _ = std::fs::remove_file(open);
     let _ = std::fs::remove_file(file);
+}
+
+/// Review 33 R33-2, R33-4: a task whose place is a card kept from agents. They read no place
+/// and no words (the card's name and address, written as its words); setting a place or words
+/// over it is refused, nothing written; given back as read, nothing changes.
+#[test]
+fn a_place_on_a_kept_card_is_neither_read_nor_overwritten() {
+    let _home = super::home_lock();
+    home();
+    let mut server = server();
+    let zone = sioul_core::zone::current();
+    let edit = TaskEdit {
+        title: "Zz kept place, the meeting".into(),
+        location: "Zeugma Ltd, 1 Zz street".into(),
+        place: Some(sioul_core::location::Place { contact: "sioul:contact/zeugma-ltd".into(), address: String::new(), mine: Vec::new() }),
+        ..TaskEdit::default()
+    };
+    let uid = "zz-kept-place-task";
+    let list = tasks::default_list().expect("a list for tasks");
+    let written = tasks::new_task(&edit, uid, &zone, &sioul_core::zone::now()).unwrap();
+    let path = list.dir.join(format!("{uid}.ics"));
+    vdir::write_item(&path, &written).unwrap();
+    let got = call(&mut server, "get_task", json!({ "task": uid }));
+    assert_eq!(got["isError"], false, "{got}");
+    assert!(!got.to_string().contains("Zeugma") && !got.to_string().contains("Zz street"), "neither its card nor its words: {got}");
+    let read = record(&got, "task");
+    assert_eq!((read["place"].clone(), read["location"].as_str()), (Value::Null, Some("")), "{read:?}");
+    let before = std::fs::read_to_string(&path).unwrap();
+    for (arguments, what) in [
+        (json!({ "task": uid, "fields": { "place": { "mine": ["home"] } } }), "a place of the person's over it"),
+        (json!({ "task": uid, "fields": { "place": {} } }), "the place taken off"),
+        (json!({ "task": uid, "fields": { "location": "Somewhere else" } }), "words over it, in fields"),
+        (json!({ "task": uid, "location": "Somewhere else" }), "words over it, named"),
+    ] {
+        let refused = call(&mut server, "update_task", arguments);
+        assert!(refused["isError"] == true && text(&refused).contains("kept from agents"), "{what}: {refused}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), before, "{what}: nothing written");
+    }
+    // The record given back as read changes nothing, and is no refusal.
+    let back = call(&mut server, "update_task", json!({ "task": uid, "fields": { "place": null, "location": "" }, "title": "Zz kept place, the meeting again" }));
+    assert_eq!(back["isError"], false, "{back}");
+    assert!(std::fs::read_to_string(&path).unwrap().contains("Zeugma"), "its words kept");
+    let _ = std::fs::remove_file(&path);
 }
