@@ -2470,6 +2470,7 @@ Item {
             mouseClick(choices[1])
             wait(20)
             const picked = mock.calls.filter(c => c.what === "saveTask")
+            compare(picked.length, 1, "the place and its words in one save (review 20, R20-1)")
             const last = picked[picked.length - 1].edit
             compare(last.place.contact, "sioul:contact/b1")
             compare(last.place.address, "stall")

@@ -3802,6 +3802,29 @@ mod tests {
         assert_eq!(apply(&dropped, &TaskEdit::of(&read), &zone, &now).unwrap(), dropped, "nothing changed, nothing written");
     }
 
+    /// Review 20, R20-1: the window's save (`changed_over` from what the card read) with the
+    /// place and its words changed together keeps the card's pointer; the same two fields in
+    /// two saves, as the card once sent them, lost it (the second read the new words alone).
+    #[test]
+    fn a_card_picked_with_its_words_in_one_save_keeps_its_pointer() {
+        use crate::location::Place;
+        let (zone, now) = (paris(), now());
+        let text = new_task(&TaskEdit { title: "Bread".into(), location: "Boulangerie".into(), ..TaskEdit::default() }, "t-pick", &zone, &now).unwrap();
+        let task = task_of_text(&text, &zone).unwrap();
+        let read = TaskEdit::of(&task);
+        let card = Place { contact: "sioul:contact/c-tilleuls".into(), address: String::new(), mine: Vec::new() };
+        let form = TaskEdit { place: Some(card), location: "Boulangerie des Tilleuls, 3 rue Haute".into(), ..read.clone() };
+        let written = apply(&text, &TaskEdit::of(&task).changed_over(&read, &form), &zone, &now).unwrap();
+        let after = task_of_text(&written, &zone).unwrap();
+        assert_eq!((after.place.contact.as_str(), after.location.as_str()), ("urn:uuid:c-tilleuls", "Boulangerie des Tilleuls, 3 rue Haute"), "{written}");
+        // The two saves of before: the pointer marked for the old words, then the new words alone drop it.
+        let first = TaskEdit { place: form.place.clone(), ..read.clone() };
+        let one = apply(&text, &TaskEdit::of(&task).changed_over(&read, &first), &zone, &now).unwrap();
+        let second = TaskEdit { location: form.location.clone(), ..first.clone() };
+        let two = apply(&one, &TaskEdit::of(&task_of_text(&one, &zone).unwrap()).changed_over(&first, &second), &zone, &now).unwrap();
+        assert!(task_of_text(&two, &zone).unwrap().place.is_empty(), "why the card sends both at once");
+    }
+
     #[test]
     fn reads_every_field() {
         let task = task_of_text(LETTER, &paris()).unwrap();

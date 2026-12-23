@@ -252,12 +252,14 @@ Panel {
     // The place written from the shared editor: words typed (a pointer they no longer name goes,
     // Sioul drops it), a place chosen with « @ » (its pointer and its address as the words), or
     // nothing, which takes the place off (review 19, R19-4).
+    // Both in one edit, one save (review 20, R20-1: two saves dropped the card's pointer).
     function setPlace(words, pointer) {
+        const fields = { location: words }
         if (pointer !== null)
-            panel.change("place", pointer)
+            fields.place = pointer
         else if (words === "")
-            panel.change("place", {})
-        panel.change("location", words)
+            fields.place = {}
+        panel.changeMany(fields)
     }
 
     signal closed
@@ -1072,20 +1074,28 @@ Panel {
 
     // Saves the card with one field changed; a task not made or not read yet keeps it in its card.
     function change(field, value, said) {
+        panel.changeMany({ [field]: value }, said)
+    }
+
+    // Several fields changed by one act, written in one save.
+    function changeMany(fields, said) {
         if (!panel.detail || !panel.canEdit)
             return
         // A new task's own fields, never what its line says: words taken out of the line take
         // what they set with them, unless it was set by hand (`byHand`).
-        const edit = Object.assign({}, panel.detail.edit)
-        edit[field] = value
-        if (panel.making)
-            panel.byHand = Object.assign({}, panel.byHand, { [field]: true })
+        const edit = Object.assign({}, panel.detail.edit, fields)
+        if (panel.making) {
+            const hand = Object.assign({}, panel.byHand)
+            for (const field of Object.keys(fields))
+                hand[field] = true
+            panel.byHand = hand
+        }
         if (panel.fresh) {
             panel.hold(edit)
             return
         }
         // A date asked its start would make refused: said at once, nothing written (the field keeps what was typed).
-        if (field === "start" || field === "due") {
+        if ("start" in fields || "due" in fields) {
             const refused = panel.sioul.taskDatesRefusal(edit.start, edit.due)
             if (refused !== "") {
                 error.text = refused
