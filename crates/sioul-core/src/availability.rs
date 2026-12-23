@@ -426,6 +426,10 @@ pub struct Block {
     pub start: i64,
     pub end: i64,
     pub word: String,
+    /// Written `STATUS:TENTATIVE`: the last block of a mirror that is no
+    /// booking tool's, from its horizon on (« Pas encore connu », design Q5):
+    /// a reader draws nothing as sure past it.
+    pub tentative: bool,
 }
 
 /// The words a block may say, in the person's language: "Busy" (« Occupé »),
@@ -809,11 +813,11 @@ pub fn blocks(events: &[Occurrence], availability: &Availability, words: &Words,
         .filter(|e| !availability.leaves_out(&e.agenda, &e.summary))
         .map(|e| {
             let (start, end) = outward(e.start - i64::from(e.margins.before.min(24 * 60)) * 60, e.end + i64::from(e.margins.after.min(24 * 60)) * 60);
-            Block { start, end, word: word_of(e) }
+            Block { start, end, word: word_of(e), tentative: false }
         })
         .chain(tasks.spans.iter().filter(|(start, end)| end > start && *end > from && *start < to).map(|(start, end)| {
             let (start, end) = outward(*start, *end);
-            Block { start, end, word: words.busy.to_string() }
+            Block { start, end, word: words.busy.to_string(), tentative: false }
         }))
         .collect();
     found.sort_by(|a, b| (&a.word, a.start, a.end).cmp(&(&b.word, b.start, b.end)));
@@ -826,8 +830,12 @@ pub fn blocks(events: &[Occurrence], availability: &Availability, words: &Words,
         }
     }
     merged.sort_by(|a, b| (a.start, a.end, &a.word).cmp(&(b.start, b.end, &b.word)));
-    if availability.closing {
-        merged.push(Block { start: to, end: to + CLOSING_DAYS * DAY, word: words.not_known.to_string() });
+    // Every mirror ends with one block « Pas encore connu » from its horizon on (shared availability,
+    // design Q5): a booking tool's busy (`closing`: it offers nothing Sioul cannot vouch for), any
+    // other's tentative, so that a reader, Sioul or another program, draws nothing as sure past it.
+    // A window without an end (every block wanted at once) has no horizon to close from.
+    if let Some(end) = to.checked_add(CLOSING_DAYS * DAY).filter(|_| to < i64::MAX / 2) {
+        merged.push(Block { start: to, end, word: words.not_known.to_string(), tentative: !availability.closing });
     }
     merged
 }
@@ -898,7 +906,7 @@ pub fn block_uid(block: &Block) -> String {
 /// A block's file: its time in UTC, its word, busy, public; its stamp its start, so that two devices write the same bytes.
 pub fn block_text(block: &Block) -> String {
     let utc = crate::moves::utc;
-    crate::lines::fold(&[
+    let mut lines = vec![
         "BEGIN:VCALENDAR".to_string(),
         "VERSION:2.0".to_string(),
         "PRODID:-//Sioul//Sioul//EN".to_string(),
@@ -908,11 +916,12 @@ pub fn block_text(block: &Block) -> String {
         format!("DTSTART:{}", utc(block.start)),
         format!("DTEND:{}", utc(block.end)),
         format!("SUMMARY:{}", crate::lines::escape(&block.word)),
-        "TRANSP:OPAQUE".to_string(),
-        "CLASS:PUBLIC".to_string(),
-        "END:VEVENT".to_string(),
-        "END:VCALENDAR".to_string(),
-    ])
+    ];
+    if block.tentative {
+        lines.push("STATUS:TENTATIVE".to_string());
+    }
+    lines.extend(["TRANSP:OPAQUE".to_string(), "CLASS:PUBLIC".to_string(), "END:VEVENT".to_string(), "END:VCALENDAR".to_string()]);
+    crate::lines::fold(&lines)
 }
 
 /// The files a mirror of `availability` holds, by name (`<uid>.ics`): what it
@@ -1231,7 +1240,7 @@ mod tests {
     /// (`together::theirs`); an appointment, a whole day or a long trip do not.
     #[test]
     fn a_closing_block_is_where_a_source_stops_being_known() {
-        let availability = Availability { closing: true, ..mine(&["a/b"]) };
+        let availability = mine(&["a/b"]);
         let last = blocks(&[], &availability, &WORDS, &BTreeSet::new(), &TaskTime::default(), (0, 10 * DAY)).pop().unwrap();
         assert!(not_known(&event("a/b", "x", last.start, last.end, "Busy")));
         assert!(!not_known(&event("a/b", "y", 0, 3 * 3600, "Busy")));
@@ -1273,7 +1282,7 @@ mod tests {
         assert_eq!(spans.len(), 3, "three days off, the school holidays not counted");
         let time = TaskTime { spans, ..TaskTime::default() };
         let found = blocks(&[], &mine(&["me/personal"]), &WORDS, &BTreeSet::new(), &time, window);
-        assert_eq!(found, [Block { start: midnight("2030-12-23"), end: midnight("2030-12-26"), word: "Busy".into() }], "one block, all day, saying nothing of why");
+        assert_eq!(found, [Block { start: midnight("2030-12-23"), end: midnight("2030-12-26"), word: "Busy".into(), tentative: false }, Block { start: window.1, end: window.1 + 366 * DAY, word: "Not known yet".into(), tentative: true }], "one block, all day, saying nothing of why; then not known");
         assert!(days_off_spans(&off, (midnight("2031-02-01"), midnight("2031-03-01")), &zone).is_empty(), "outside the window: nothing");
         // Do-not-disturb's busy stretches (F42): they read events alone, and a day off is none.
         // The holidays as their calendar's reader gives them, said busy by their publisher
@@ -1305,7 +1314,7 @@ mod tests {
         assert!(availability.counts_for_you(), "unsaid: they count");
         let words = Words { busy: "Busy", not_known: "Not known yet" };
         let found = blocks(&[], &availability, &words, &BTreeSet::new(), &TaskTime { spans: spans.clone() }, (midnight("2030-12-02"), midnight("2030-12-04")));
-        assert_eq!(found.len(), 1);
+        assert_eq!(found.len(), 2, "the busy block and the closing one");
         assert_eq!(found[0].word, "Busy");
         let off = Availability { for_you: Some(false), ..availability };
         assert!(!off.counts_for_you());
@@ -1354,9 +1363,9 @@ mod tests {
         let availability = Availability { words: [("work/main".to_string(), "Work".to_string())].into(), ..mine(&["me/personal", "work/main", "me/lessons"]) };
         let tasks = TaskTime::default();
         let found = blocks(&events, &availability, &WORDS, &BTreeSet::new(), &tasks, ALL);
-        assert_eq!(found, [Block { start: 1_000, end: 3_000, word: "Busy".into() }, Block { start: 2_500, end: 4_000, word: "Work".into() }, Block { start: 86_400, end: 2 * 86_400, word: "Busy".into() }]);
+        assert_eq!(found, [Block { start: 1_000, end: 3_000, word: "Busy".into(), tentative: false }, Block { start: 2_500, end: 4_000, word: "Work".into(), tentative: false }, Block { start: 86_400, end: 2 * 86_400, word: "Busy".into(), tentative: false }]);
         let files = mirror_files(&events, &availability, &WORDS, &BTreeSet::new(), &tasks, 0);
-        assert_eq!(files.len(), 3);
+        assert_eq!(files.len(), 4, "three blocks and the closing one");
         let all: String = files.values().cloned().collect();
         for kept in ["Dentist", "Lunch", "Board", "Rue Blanche"] {
             assert!(!all.contains(kept), "{kept}: {all}");
@@ -1380,10 +1389,10 @@ mod tests {
         let events = [closed.clone(), booking, elsewhere.clone()];
         let without = mine(&["cloud/bookings", "cloud/personal"]);
         // Without the words: the placeholder counts, the booking within it.
-        assert_eq!(blocks(&events, &without, &WORDS, &BTreeSet::new(), &TaskTime::default(), ALL), [Block { start: at(9), end: at(19), word: "Busy".into() }, Block { start: at(20), end: at(21), word: "Busy".into() }]);
+        assert_eq!(blocks(&events, &without, &WORDS, &BTreeSet::new(), &TaskTime::default(), ALL), [Block { start: at(9), end: at(19), word: "Busy".into(), tentative: false }, Block { start: at(20), end: at(21), word: "Busy".into(), tentative: false }]);
         // With them, for the bookings' agenda: the booking alone, the other agenda's event as before.
         let with = Availability { not_busy: [("cloud/bookings".to_string(), vec!["indisponible".to_string()])].into(), ..without.clone() };
-        assert_eq!(blocks(&events, &with, &WORDS, &BTreeSet::new(), &TaskTime::default(), ALL), [Block { start: at(14), end: at(15), word: "Busy".into() }, Block { start: at(20), end: at(21), word: "Busy".into() }]);
+        assert_eq!(blocks(&events, &with, &WORDS, &BTreeSet::new(), &TaskTime::default(), ALL), [Block { start: at(14), end: at(15), word: "Busy".into(), tentative: false }, Block { start: at(20), end: at(21), word: "Busy".into(), tentative: false }]);
         assert!(with.leaves_out("cloud/bookings", &closed.summary) && !with.leaves_out("cloud/personal", &elsewhere.summary));
         // Case and accents aside, whole words and phrases only.
         let words = |w: &[&str]| w.iter().map(|w| w.to_string()).collect::<Vec<_>>();
@@ -1421,7 +1430,7 @@ mod tests {
         let booking = Occurrence { categories: vec!["Massage".into()], ..event("cloud/bookings", "booking", at(17), at(18), "Jeanne — Massage") };
         let events = [blocked, fake, fake_client, booking];
         let partner = Availability { not_busy: [("cloud/bookings".to_string(), vec!["Indisponible".to_string()])].into(), ..mine(&["cloud/bookings"]) };
-        assert_eq!(blocks(&events, &partner, &WORDS, &BTreeSet::new(), &TaskTime::default(), ALL), [Block { start: at(17), end: at(18), word: "Busy".into() }], "the real booking alone");
+        assert_eq!(blocks(&events, &partner, &WORDS, &BTreeSet::new(), &TaskTime::default(), ALL), [Block { start: at(17), end: at(18), word: "Busy".into(), tentative: false }], "the real booking alone");
         let booking_tool = mine(&["cloud/bookings"]);
         assert_eq!(blocks(&events, &booking_tool, &WORDS, &BTreeSet::new(), &TaskTime::default(), ALL).iter().map(|b| (b.start, b.end)).collect::<Vec<_>>(), [(at(8), at(12)), (at(13), at(15)), (at(16), at(18))], "a booking tool still sees the day closed");
     }
@@ -1459,13 +1468,13 @@ mod tests {
         let at = |h: i64, m: i64| 1_800_000_000 / DAY * DAY + h * 3600 + m * 60;
         let session = Occurrence { margins: crate::demands::Margins { before: 20, after: 10 }, ..event("me/personal", "s", at(17, 0), at(17, 50), "Session") };
         let exact = mine(&["me/personal"]);
-        assert_eq!(blocks(std::slice::from_ref(&session), &exact, &WORDS, &BTreeSet::new(), &TaskTime::default(), ALL), [Block { start: at(16, 40), end: at(18, 0), word: "Busy".into() }], "the margins, exact");
+        assert_eq!(blocks(std::slice::from_ref(&session), &exact, &WORDS, &BTreeSet::new(), &TaskTime::default(), ALL), [Block { start: at(16, 40), end: at(18, 0), word: "Busy".into(), tentative: false }], "the margins, exact");
         let coarse = Availability { rounding: 15, ..exact.clone() };
         let plain = event("me/personal", "x", at(9, 7), at(9, 57), "Fifty minutes");
-        assert_eq!(blocks(std::slice::from_ref(&plain), &coarse, &WORDS, &BTreeSet::new(), &TaskTime::default(), ALL), [Block { start: at(9, 0), end: at(10, 0), word: "Busy".into() }], "outward to the quarter hour");
+        assert_eq!(blocks(std::slice::from_ref(&plain), &coarse, &WORDS, &BTreeSet::new(), &TaskTime::default(), ALL), [Block { start: at(9, 0), end: at(10, 0), word: "Busy".into(), tentative: false }], "outward to the quarter hour");
         // Ten minutes apart: one block once rounded; exact, two.
         let near = [event("me/personal", "a", at(11, 0), at(11, 50), "A"), event("me/personal", "b", at(12, 0), at(12, 30), "B")];
-        assert_eq!(blocks(&near, &coarse, &WORDS, &BTreeSet::new(), &TaskTime::default(), ALL), [Block { start: at(11, 0), end: at(12, 30), word: "Busy".into() }]);
+        assert_eq!(blocks(&near, &coarse, &WORDS, &BTreeSet::new(), &TaskTime::default(), ALL), [Block { start: at(11, 0), end: at(12, 30), word: "Busy".into(), tentative: false }]);
         assert_eq!(blocks(&near, &exact, &WORDS, &BTreeSet::new(), &TaskTime::default(), ALL).len(), 2);
     }
 
@@ -1477,7 +1486,7 @@ mod tests {
         let availability = Availability { words: [("work/main".to_string(), "Work".to_string())].into(), ..mine(&["work/main"]) };
         let events = [event("work/main", "meeting", 1_000, 2_000, "Board"), event("work/main", "therapy", 5_000, 6_000, "Session")];
         let health: BTreeSet<String> = ["therapy".to_string()].into();
-        assert_eq!(blocks(&events, &availability, &WORDS, &health, &TaskTime::default(), ALL), [Block { start: 1_000, end: 2_000, word: "Work".into() }, Block { start: 5_000, end: 6_000, word: "Busy".into() }]);
+        assert_eq!(blocks(&events, &availability, &WORDS, &health, &TaskTime::default(), ALL), [Block { start: 1_000, end: 2_000, word: "Work".into(), tentative: false }, Block { start: 5_000, end: 6_000, word: "Busy".into(), tentative: false }]);
         crate::config::stand_ins_only();
         let dir = crate::config::state_dir().join("availability-health-test");
         std::fs::create_dir_all(&dir).unwrap();
@@ -1509,11 +1518,15 @@ mod tests {
         assert_eq!(window(&link, now), (today - DAY, today + 14 * DAY));
         let events = vec![event("me/personal", "near", today + 3600, today + 7200, "Near"), event("me/personal", "far", today + 20 * DAY, today + 20 * DAY + 3600, "Far"), event("me/personal", "past", today - 3 * DAY, today - 3 * DAY + 60, "Past")];
         let files = mirror_files(&events, &link, &WORDS, &BTreeSet::new(), &TaskTime::default(), now);
-        assert_eq!(files.len(), 1, "beyond the two weeks and before yesterday: left out");
+        assert_eq!(files.len(), 2, "beyond the two weeks and before yesterday: left out; the closing block");
+        // Not a booking tool's: its closing block tentative (design Q5), a reader draws nothing as sure past it.
+        let closing: Vec<&String> = files.values().filter(|t| t.contains("Not known yet")).collect();
+        assert!(closing.len() == 1 && closing[0].contains("STATUS:TENTATIVE\r\n"), "{files:?}");
         let booking = Availability { rounding: 15, horizon: 60, closing: true, ..mine(&["me/personal"]) };
         let found = blocks(&events, &booking, &WORDS, &BTreeSet::new(), &TaskTime::default(), window(&booking, now));
         let last = found.last().unwrap();
-        assert_eq!((last.start, last.word.as_str()), (today + 60 * DAY, "Not known yet"), "closed from the horizon on");
+        assert_eq!((last.start, last.word.as_str(), last.tentative), (today + 60 * DAY, "Not known yet", false), "closed from the horizon on, busy for a booking tool");
+        assert!(!block_text(last).contains("STATUS:TENTATIVE"));
         // Two devices: the same day, the events in another order.
         let mut reversed = events.clone();
         reversed.reverse();
@@ -1540,7 +1553,7 @@ mod tests {
             let days: Vec<i64> = found.iter().map(|b| (b.start - today) / DAY).collect();
             assert_eq!(days, [1, 200, 364], "{audience:?}: 200 days ahead shown, past 365 days not");
             let files = mirror_files(&events, &availability, &WORDS, &BTreeSet::new(), &TaskTime::default(), now);
-            let far = Block { start: today + 200 * DAY + 9 * 3600, end: today + 200 * DAY + 10 * 3600, word: "Busy".into() };
+            let far = Block { start: today + 200 * DAY + 9 * 3600, end: today + 200 * DAY + 10 * 3600, word: "Busy".into(), tentative: false };
             assert!(files.contains_key(&format!("{}.ics", block_uid(&far))), "{audience:?}: exported");
             assert!(files.values().all(|text| !text.contains(&crate::moves::utc(today + 366 * DAY + 9 * 3600))), "{audience:?}: nothing past the year");
         }
