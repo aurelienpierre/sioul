@@ -146,8 +146,71 @@ fn answer(asked: Option<Asked>, written: Option<String>) -> Answer {
     Answer { text: super::settings::told(written.clone()), data: json!({ "routine": id, "changed": written.is_some(), "fields": fields }) }
 }
 
-/// Adds a routine, every field in `fields`.
+/// The routines Sioul offers (chores-routines §4.9, step R4), each said
+/// whole and whether it is taken already (a task an agent may see carries its
+/// id, `tasks::PRESET`). Read only.
+pub fn routine_presets(s: &Session, _args: &Args) -> Result<Answer, String> {
+    let loaded = Loaded::read(&s.config);
+    let consent = super::access::of(s, &loaded);
+    let seen: Vec<sioul_core::tasks::Task> = loaded.tasks.iter().filter(|t| consent.allows(&links::task_uri(&t.uid))).cloned().collect();
+    let taken = sioul_core::routines::taken(&seen);
+    let word = |key: String| s.tr.text(&key, None);
+    let mut lines = Vec::new();
+    let mut out = Vec::new();
+    for preset in sioul_core::routines::shipped() {
+        let title = word(format!("routine-preset-{}", preset.id));
+        let rhythm = match (preset.rhythm.as_str(), preset.since_done, preset.winter) {
+            ("when-wanted", _, _) => "when wanted".to_string(),
+            (unit, true, winter) if winter > 0 => format!("every {} to {winter} {unit} periods since the last time, by the season", preset.every.max(1)),
+            (unit, true, _) => format!("every {} {unit} periods since the last time", preset.every.max(1)),
+            (unit, false, _) => format!("{unit}, every {}", preset.every.max(1)),
+        };
+        let is_taken = taken.contains(&preset.id);
+        lines.push(format!("{} <{}>: {rhythm}, {} min{}{}.", one_line(&title), preset.id, preset.minutes, if preset.long > 0 { format!(" or {}", preset.long) } else { String::new() }, if is_taken { ", taken" } else { "" }));
+        let steps: Vec<Value> = preset.steps.iter().enumerate().map(|(n, st)| json!({ "title": word(format!("routine-preset-{}-step-{}", preset.id, n + 1)), "minutes": st[0], "wait": st[1], "at_most": st[2] })).collect();
+        let items: Vec<String> = (1..=preset.items).map(|n| word(format!("routine-preset-{}-item-{n}", preset.id))).collect();
+        out.push(json!({
+            "preset": preset.id, "title": title, "group": preset.group, "group_title": word(format!("routine-group-{}", preset.group)),
+            "rhythm": preset.rhythm, "every": preset.every, "since_done": preset.since_done, "every_winter": preset.winter,
+            "tight": if preset.tight.is_empty() { "waits" } else { preset.tight.as_str() }, "minutes": preset.minutes, "long": preset.long,
+            "home": preset.home, "area": preset.area, "daylight": preset.daylight, "steps": steps, "items": items, "taken": is_taken,
+        }));
+    }
+    Ok(Answer { text: lines.join("\n"), data: json!({ "presets": out }) })
+}
+
+/// A routine Sioul offers taken, as « Proposées » ▸ « Ajouter » takes it
+/// (`routines::take`): the routine and its steps written in `list` (else the
+/// list new tasks go to), each step waiting for the one before by a written
+/// wait; said in the window with Undo. Refused, nothing written, when no such
+/// routine is offered or things in no project are closed to agents.
+fn take_preset(s: &Session, id: &str, list: Option<&str>) -> Result<Answer, String> {
+    let preset = sioul_core::routines::shipped().into_iter().find(|p| p.id == id.trim()).ok_or_else(|| format!("No routine “{}” is offered: routine_presets gives their ids. Nothing was written.", one_line(id)))?;
+    let loaded = Loaded::read(&s.config);
+    let consent = super::access::of(s, &loaded);
+    super::write::may_write(&consent, &[])?;
+    let list = super::write::target_list(s, list)?;
+    let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
+    let south = sioul_core::tasks::south_of(&s.config);
+    let files = sioul_core::routines::take(&preset, &s.tr, &mut sioul_core::vdir::new_name, south, now.date(), &zone, &now)?;
+    let mut written = Vec::new();
+    for (_, text) in &files {
+        let path = super::write::free_item(sioul_core::tasks::new_path(&list), || sioul_core::tasks::new_path(&list));
+        sioul_core::vdir::write_item(&path, text)?;
+        written.push(sioul_core::agentwrites::FileChange { path, before: None, after: Some(text.clone()) });
+    }
+    let title = s.tr.text(&format!("routine-preset-{}", preset.id), None);
+    super::items::say_in_window(s.say("agent-routine-made", &[("title", one_line(&title))]), written);
+    let uid = files.first().map(|(uid, _)| uid.clone()).unwrap_or_default();
+    let uri = links::task_uri(&uid);
+    Ok(Answer { text: format!("{}  [{uid}]  <{uri}>, {} steps.", title, files.len() - 1), data: json!({ "preset": preset.id, "uid": uid, "uri": uri, "list": format!("{}/{}", list.account, list.id), "steps": files[1..].iter().map(|(u, _)| links::task_uri(u)).collect::<Vec<_>>() }) })
+}
+
+/// Adds a routine, every field in `fields`; or one Sioul offers (`preset`).
 pub fn add_routine(s: &Session, args: &Args) -> Result<Answer, String> {
+    if let Some(preset) = args.text("preset")? {
+        return take_preset(s, &preset, args.text("list")?.as_deref());
+    }
     let given = super::fields::given(args)?.ok_or("add_routine needs “fields”: its title, and its steps (step), each {title, minutes, open}.")?;
     let asked = asked(s, None, Some(&given))?;
     let path = super::settings::writable_config(s)?;

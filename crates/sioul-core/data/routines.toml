@@ -1,0 +1,510 @@
+# The routines Sioul offers (chores-routines §4.9, tasks-model §10, step R4).
+# Each is taken whole by one press (`routines::take`), never by itself, and
+# is the person's from then on: a newer Sioul never rewrites one taken.
+# Names, steps and checklist items are words of the language packs
+# (`routine-preset-<id>`, `-step-<n>`, `-item-<n>`, `-list`, en and fr).
+#
+# rhythm: "when-wanted" (« quand je veux »), or "daily", "weekly", "monthly"
+#   with `every`; `since_done` counts from the last time (a delay);
+#   `winter`: the delay in winter, `every` being the summer one.
+# tight: what an undone turn does, "waits" (unsaid), "skips", "adds"; only
+#   kept with a rhythm (a routine « quand je veux » has no undone turn).
+# minutes / long: the short and the long length; `home`: at the person's home;
+#   `area`: "household", "admin", "leisure" or "" (nothing said).
+# steps: [minutes, wait before the next step in minutes, longest wait or 0].
+# items: how many items its checklist holds; `list`: a heading of its own.
+
+[[routine]]
+id = "laundry"
+group = "linen"
+rhythm = "weekly"
+every = 1
+minutes = 25
+home = true
+area = "household"
+steps = [[5, 90, 0], [10, 1440, 0], [10, 0, 0]]
+
+[[routine]]
+id = "bedsheets"
+group = "linen"
+rhythm = "weekly"
+every = 1
+minutes = 30
+home = true
+area = "household"
+steps = [[5, 0, 0], [5, 90, 0], [10, 1440, 0], [10, 0, 0]]
+
+[[routine]]
+id = "laundromat"
+group = "linen"
+rhythm = "when-wanted"
+minutes = 20
+area = "household"
+steps = [[5, 40, 0], [5, 40, 0], [10, 0, 0]]
+
+[[routine]]
+id = "fold-laundry"
+group = "linen"
+rhythm = "when-wanted"
+minutes = 10
+long = 20
+home = true
+area = "household"
+
+[[routine]]
+id = "ironing"
+group = "linen"
+rhythm = "when-wanted"
+minutes = 15
+long = 45
+home = true
+area = "household"
+
+[[routine]]
+id = "hand-wash"
+group = "linen"
+rhythm = "when-wanted"
+minutes = 15
+home = true
+area = "household"
+steps = [[5, 30, 0], [10, 0, 0]]
+
+[[routine]]
+id = "dishes"
+group = "house"
+rhythm = "daily"
+every = 1
+tight = "adds"
+minutes = 10
+long = 20
+home = true
+area = "household"
+
+[[routine]]
+id = "dishwasher"
+group = "house"
+rhythm = "when-wanted"
+minutes = 10
+home = true
+area = "household"
+steps = [[5, 120, 0], [5, 0, 0]]
+
+[[routine]]
+id = "tidy-up"
+group = "house"
+rhythm = "when-wanted"
+minutes = 10
+long = 30
+home = true
+area = "household"
+
+[[routine]]
+id = "clean-house"
+group = "house"
+rhythm = "daily"
+every = 7
+since_done = true
+minutes = 30
+long = 90
+home = true
+area = "household"
+items = 5
+
+[[routine]]
+id = "vacuum"
+group = "house"
+rhythm = "daily"
+every = 7
+since_done = true
+minutes = 15
+long = 30
+home = true
+area = "household"
+
+[[routine]]
+id = "clean-bathroom"
+group = "house"
+rhythm = "daily"
+every = 7
+since_done = true
+minutes = 15
+long = 30
+home = true
+area = "household"
+
+[[routine]]
+id = "bins"
+group = "house"
+rhythm = "weekly"
+every = 1
+tight = "skips"
+minutes = 5
+home = true
+area = "household"
+
+[[routine]]
+id = "clean-fridge"
+group = "house"
+rhythm = "daily"
+every = 30
+since_done = true
+minutes = 15
+long = 30
+home = true
+area = "household"
+
+[[routine]]
+id = "windows"
+group = "house"
+rhythm = "daily"
+every = 90
+since_done = true
+minutes = 20
+long = 60
+home = true
+area = "household"
+daylight = true
+
+[[routine]]
+id = "descale-kettle"
+group = "house"
+rhythm = "daily"
+every = 60
+since_done = true
+minutes = 5
+home = true
+area = "household"
+steps = [[2, 30, 0], [3, 0, 0]]
+
+[[routine]]
+id = "defrost-freezer"
+group = "house"
+rhythm = "daily"
+every = 180
+since_done = true
+minutes = 25
+home = true
+area = "household"
+steps = [[10, 180, 0], [15, 0, 0]]
+
+[[routine]]
+id = "clean-oven"
+group = "house"
+rhythm = "when-wanted"
+minutes = 20
+home = true
+area = "household"
+steps = [[5, 120, 0], [15, 0, 0]]
+
+[[routine]]
+id = "water-plants"
+group = "house"
+rhythm = "daily"
+every = 7
+since_done = true
+minutes = 5
+long = 10
+home = true
+area = "household"
+
+[[routine]]
+id = "smoke-alarms"
+group = "house"
+rhythm = "daily"
+every = 30
+since_done = true
+minutes = 5
+home = true
+area = "household"
+
+[[routine]]
+id = "sharpen-knives"
+group = "house"
+rhythm = "daily"
+every = 60
+since_done = true
+minutes = 10
+long = 20
+home = true
+area = "household"
+
+[[routine]]
+id = "balcony"
+group = "house"
+rhythm = "when-wanted"
+minutes = 15
+long = 30
+home = true
+area = "household"
+daylight = true
+
+[[routine]]
+id = "gardening"
+group = "house"
+rhythm = "when-wanted"
+minutes = 20
+long = 60
+home = true
+area = "household"
+daylight = true
+
+[[routine]]
+id = "cat-litter"
+group = "house"
+rhythm = "daily"
+every = 2
+since_done = true
+minutes = 5
+home = true
+area = "household"
+
+[[routine]]
+id = "cook"
+group = "kitchen"
+rhythm = "when-wanted"
+minutes = 20
+long = 45
+home = true
+area = "household"
+
+[[routine]]
+id = "batch-cooking"
+group = "kitchen"
+rhythm = "daily"
+every = 7
+since_done = true
+minutes = 60
+long = 120
+home = true
+area = "household"
+
+[[routine]]
+id = "plan-meals"
+group = "kitchen"
+rhythm = "daily"
+every = 7
+since_done = true
+minutes = 10
+long = 20
+area = "household"
+
+# The pantry first, then the shop: the second step waits for the first by a
+# written wait, which the person may untie (review 20 R20-6), never a tie in code.
+[[routine]]
+id = "shopping"
+group = "kitchen"
+rhythm = "daily"
+every = 7
+since_done = true
+minutes = 35
+long = 65
+area = "household"
+list = true
+steps = [[5, 0, 0], [30, 0, 0]]
+home_steps = [1]
+
+[[routine]]
+id = "sourdough"
+group = "kitchen"
+rhythm = "when-wanted"
+minutes = 45
+home = true
+area = "household"
+steps = [[5, 300, 360], [5, 60, 0], [10, 30, 0], [3, 30, 60], [3, 30, 60], [3, 150, 0], [5, 25, 0], [8, 20, 0], [1, 870, 1380], [1, 30, 60], [3, 20, 0], [1, 30, 0], [2, 0, 0]]
+
+[[routine]]
+id = "feed-starter"
+group = "kitchen"
+rhythm = "daily"
+every = 7
+since_done = true
+minutes = 5
+home = true
+area = "household"
+
+# Fermentation follows the warmth: every 2 days in summer, 4 in winter (the
+# owner's word of 23 December 2026).
+[[routine]]
+id = "kefir"
+group = "kitchen"
+rhythm = "daily"
+every = 2
+winter = 4
+since_done = true
+minutes = 5
+long = 10
+home = true
+area = "household"
+
+# Every 7 days in summer, 14 in winter.
+[[routine]]
+id = "kombucha"
+group = "kitchen"
+rhythm = "daily"
+every = 7
+winter = 14
+since_done = true
+minutes = 10
+home = true
+area = "household"
+
+[[routine]]
+id = "shower"
+group = "body"
+rhythm = "when-wanted"
+minutes = 10
+long = 20
+home = true
+
+[[routine]]
+id = "shave"
+group = "body"
+rhythm = "when-wanted"
+minutes = 5
+long = 15
+home = true
+
+[[routine]]
+id = "makeup"
+group = "body"
+rhythm = "when-wanted"
+minutes = 5
+long = 20
+home = true
+
+[[routine]]
+id = "nails"
+group = "body"
+rhythm = "daily"
+every = 14
+since_done = true
+minutes = 5
+home = true
+
+[[routine]]
+id = "toothbrush-head"
+group = "body"
+rhythm = "daily"
+every = 90
+since_done = true
+minutes = 2
+home = true
+
+[[routine]]
+id = "polish-shoes"
+group = "outside"
+rhythm = "when-wanted"
+minutes = 15
+home = true
+area = "household"
+steps = [[10, 10, 0], [5, 0, 0]]
+
+[[routine]]
+id = "car-tyres"
+group = "outside"
+rhythm = "daily"
+every = 30
+since_done = true
+minutes = 10
+area = "household"
+
+[[routine]]
+id = "bike-tyres"
+group = "outside"
+rhythm = "daily"
+every = 14
+since_done = true
+minutes = 5
+home = true
+area = "household"
+
+[[routine]]
+id = "bike-chain"
+group = "outside"
+rhythm = "daily"
+every = 30
+since_done = true
+minutes = 12
+home = true
+area = "household"
+steps = [[10, 10, 0], [2, 0, 0]]
+
+[[routine]]
+id = "wash-car"
+group = "outside"
+rhythm = "when-wanted"
+minutes = 20
+long = 45
+area = "household"
+daylight = true
+
+[[routine]]
+id = "bike-ride"
+group = "outside"
+rhythm = "when-wanted"
+minutes = 30
+long = 90
+area = "leisure"
+daylight = true
+
+[[routine]]
+id = "transport-pass"
+group = "papers"
+rhythm = "monthly"
+every = 1
+minutes = 5
+area = "admin"
+
+[[routine]]
+id = "letterbox"
+group = "papers"
+rhythm = "when-wanted"
+minutes = 5
+home = true
+area = "admin"
+
+[[routine]]
+id = "sort-papers"
+group = "papers"
+rhythm = "daily"
+every = 30
+since_done = true
+tight = "adds"
+minutes = 15
+long = 30
+home = true
+area = "admin"
+
+[[routine]]
+id = "backup"
+group = "papers"
+rhythm = "daily"
+every = 7
+since_done = true
+minutes = 4
+steps = [[2, 60, 0], [2, 0, 0]]
+
+[[routine]]
+id = "tomorrow-bag"
+group = "papers"
+rhythm = "when-wanted"
+minutes = 5
+long = 10
+home = true
+
+[[routine]]
+id = "child-bag"
+group = "papers"
+rhythm = "when-wanted"
+minutes = 10
+home = true
+list = true
+
+[[routine]]
+id = "music"
+group = "papers"
+rhythm = "when-wanted"
+minutes = 15
+long = 45
+home = true
+area = "leisure"

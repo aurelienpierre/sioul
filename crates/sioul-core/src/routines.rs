@@ -159,6 +159,128 @@ fn save_locked(config_path: &std::path::Path, routines: &[Routine]) -> Result<()
     crate::files::write(&temporary, doc.to_string()).and_then(|()| crate::files::rename(&temporary, config_path)).map_err(|e| format!("{}: {e}", config_path.display()))
 }
 
+// ---------------------------------------------------------------- the routines Sioul offers
+
+/// One routine Sioul offers (chores-routines §4.9, step R4), as
+/// `data/routines.toml` holds it; its words in the language packs
+/// (`routine-preset-<id>`, `-step-<n>`, `-item-<n>`, `-list`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
+pub struct Shipped {
+    pub id: String,
+    /// Its group in the offered list: linen, house, kitchen, body, outside, papers.
+    pub group: String,
+    /// "when-wanted", or "daily", "weekly", "monthly" with `every`.
+    pub rhythm: String,
+    #[serde(default)]
+    pub every: u32,
+    /// The delay in winter, `every` being the summer one (since-done only).
+    #[serde(default)]
+    pub winter: u32,
+    /// Counted from the last time done (a delay), not on fixed dates.
+    #[serde(default)]
+    pub since_done: bool,
+    /// What an undone turn does: "waits" (unsaid), "skips", "adds".
+    #[serde(default)]
+    pub tight: String,
+    /// The short length, and the long one (0: none), minutes.
+    pub minutes: u32,
+    #[serde(default)]
+    pub long: u32,
+    /// At the person's home.
+    #[serde(default)]
+    pub home: bool,
+    /// What it is for: "household", "admin", "leisure", or "" (nothing said).
+    #[serde(default)]
+    pub area: String,
+    /// Only by daylight (« De jour »).
+    #[serde(default)]
+    pub daylight: bool,
+    /// Its steps: [minutes, wait before the next one, longest wait or 0].
+    #[serde(default)]
+    pub steps: Vec<[u32; 3]>,
+    /// Its steps done at home, by their number from 1, when the routine is not.
+    #[serde(default)]
+    pub home_steps: Vec<usize>,
+    /// How many items its checklist holds.
+    #[serde(default)]
+    pub items: usize,
+    /// A checklist heading of its own (`-list`), its items the person's.
+    #[serde(default)]
+    pub list: bool,
+}
+
+/// The routines Sioul offers, in their order (`data/routines.toml`).
+pub fn shipped() -> Vec<Shipped> {
+    #[derive(Deserialize)]
+    struct File {
+        routine: Vec<Shipped>,
+    }
+    toml::from_str::<File>(include_str!("../data/routines.toml")).map(|f| f.routine).unwrap_or_default()
+}
+
+/// The ids of the offered routines already taken among `tasks` (`tasks::PRESET`).
+pub fn taken(tasks: &[crate::tasks::Task]) -> std::collections::BTreeSet<String> {
+    tasks.iter().filter(|t| !t.preset.is_empty() && t.parent.is_empty()).map(|t| t.preset.clone()).collect()
+}
+
+/// A routine offered, as the person's own (chores-routines §4.9): the
+/// routine's task with its rhythm (starting `today` when it has one), its
+/// lengths, place, domain, what an undone turn does, its checklist, marked
+/// with the id it came from (`tasks::PRESET`); then each of its steps, a task
+/// under it, each waiting for the one before by a written wait (its gap, its
+/// longest time), which the person may untie. `uid` makes each new task's
+/// UID; `south`: the seasons of the person's home are the south's. Every
+/// file as (UID, text), the routine's first. Its words in `tr`'s language.
+pub fn take(preset: &Shipped, tr: &crate::i18n::Translator, uid: &mut dyn FnMut() -> String, south: bool, today: jiff::civil::Date, zone: &jiff::tz::TimeZone, now: &jiff::Zoned) -> Result<Vec<(String, String)>, String> {
+    use crate::tasks::{Gap, Rhythm, TaskEdit, Tight};
+    let word = |suffix: &str| tr.text(&format!("routine-preset-{}{suffix}", preset.id), None);
+    let home = || Some(crate::location::Place { mine: vec!["home".into()], ..crate::location::Place::default() });
+    let mut notes = Vec::new();
+    if preset.list {
+        notes.push(word("-list"));
+    }
+    for n in 1..=preset.items {
+        notes.push(format!("- [ ] {}", word(&format!("-item-{n}"))));
+    }
+    let when_wanted = preset.rhythm == "when-wanted";
+    let edit = TaskEdit {
+        title: word(""),
+        notes: notes.join("\n"),
+        estimate: preset.minutes,
+        estimate_long: preset.long,
+        start: if when_wanted { String::new() } else { today.to_string() },
+        repeat: if when_wanted { String::new() } else { preset.rhythm.clone() },
+        every: if when_wanted { 0 } else { preset.every.max(1) },
+        rhythm: if when_wanted { Rhythm::WhenWanted } else if preset.since_done { Rhythm::SinceDone } else { Rhythm::Fixed },
+        every_winter: if preset.since_done { preset.winter } else { 0 },
+        south: south && preset.since_done && preset.winter > 0,
+        tight: Tight::parse(&preset.tight),
+        area: preset.area.clone(),
+        place: if preset.home { home() } else { None },
+        daylight: preset.daylight,
+        ..TaskEdit::default()
+    };
+    let root = uid();
+    let text = crate::tasks::new_task(&edit, &root, zone, now)?;
+    let text = crate::tasks::replace_lines(&text, |l| crate::lines::name(l) == crate::tasks::PRESET, vec![format!("{}:{}", crate::tasks::PRESET, preset.id)], now)?;
+    let mut out = vec![(root.clone(), text)];
+    let mut before: Option<(usize, [u32; 3])> = None;
+    for (n, step) in preset.steps.iter().enumerate() {
+        let here = preset.home || preset.home_steps.contains(&(n + 1));
+        let edit = TaskEdit { title: word(&format!("-step-{}", n + 1)), estimate: step[0], parent: root.clone(), sort_order: Some(i64::try_from(n).unwrap_or(0) * 1000), place: if here { home() } else { None }, daylight: preset.daylight, ..TaskEdit::default() };
+        let id = uid();
+        let text = crate::tasks::new_task(&edit, &id, zone, now)?;
+        // The wait before it, written in the step before (FINISHTOSTART with its GAP): one the person sees and may untie.
+        if let Some((at, wait)) = before {
+            let gap = Gap { minutes: i64::from(wait[1]), most: i64::from(wait[2]), ..Gap::default() };
+            out[at].1 = crate::tasks::set_gap(&out[at].1, &id, gap, now)?;
+        }
+        out.push((id, text));
+        before = Some((out.len() - 1, *step));
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -194,5 +316,80 @@ mod tests {
         }
         assert_eq!(parse_steps("Rest 99999999h"), vec![Step { title: "Rest 99999999h".into(), minutes: 0, open: String::new() }], "too long: no time read, no timer");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Chores-routines R4: every offered routine reads, has its words in French and English
+    /// (its name, each step, each item, its heading), and is taken into files that read back
+    /// as it says; the owner's word of 23 December holds (the wash and the sheets every week on
+    /// fixed dates, waiting; kefir and kombucha since the last time, by the season; the dishes
+    /// every day, adding up); « Lessive » and « Pain au levain » carry their steps and waits.
+    #[test]
+    fn the_offered_routines_read_and_are_taken_whole() {
+        use crate::tasks::{Rhythm, Tight, task_of_text};
+        let all = shipped();
+        assert_eq!(all.len(), 50, "forty-nine rows of the model, kefir and kombucha apart");
+        let (en, fr) = (crate::i18n::Translator::new("en"), crate::i18n::Translator::new("fr"));
+        let zone = jiff::tz::TimeZone::UTC;
+        let now: jiff::Zoned = "2026-12-23T09:00[UTC]".parse().unwrap();
+        let today = now.date();
+        let mut ids = std::collections::BTreeSet::new();
+        for preset in &all {
+            assert!(ids.insert(preset.id.clone()), "one id each: {}", preset.id);
+            let mut keys = vec![format!("routine-preset-{}", preset.id), format!("routine-group-{}", preset.group)];
+            keys.extend((1..=preset.steps.len()).map(|n| format!("routine-preset-{}-step-{n}", preset.id)));
+            keys.extend((1..=preset.items).map(|n| format!("routine-preset-{}-item-{n}", preset.id)));
+            if preset.list {
+                keys.push(format!("routine-preset-{}-list", preset.id));
+            }
+            for key in &keys {
+                for tr in [&en, &fr] {
+                    assert_ne!(tr.text(key, None), *key, "{key} has its words");
+                }
+            }
+            let mut n = 0;
+            let files = take(preset, &fr, &mut || { n += 1; format!("{}-{n}", preset.id) }, false, today, &zone, &now).unwrap();
+            assert_eq!(files.len(), 1 + preset.steps.len(), "{}", preset.id);
+            let routine = task_of_text(&files[0].1, &zone).unwrap();
+            assert_eq!((routine.title.as_str(), routine.preset.as_str(), routine.estimate), (fr.text(&format!("routine-preset-{}", preset.id), None).as_str(), preset.id.as_str(), preset.minutes), "{}", preset.id);
+            assert!(routine.comes_back(), "{} comes back", preset.id);
+            assert_eq!(taken(std::slice::from_ref(&routine)), std::collections::BTreeSet::from([preset.id.clone()]), "taken, it is said so");
+            for (step, (_, text)) in preset.steps.iter().zip(&files[1..]) {
+                let read = task_of_text(text, &zone).unwrap();
+                assert_eq!((read.parent.as_str(), read.estimate), (routine.uid.as_str(), step[0]), "{}", preset.id);
+            }
+        }
+        let read = |id: &str| {
+            let preset = all.iter().find(|p| p.id == id).unwrap();
+            let mut n = 0;
+            let files = take(preset, &fr, &mut || { n += 1; format!("{id}-{n}") }, false, today, &zone, &now).unwrap();
+            files.iter().map(|(_, t)| task_of_text(t, &zone).unwrap()).collect::<Vec<_>>()
+        };
+        let laundry = read("laundry");
+        assert_eq!((laundry[0].repeat.as_str(), laundry[0].every, laundry[0].rhythm, laundry[0].tight), ("weekly", 1, Rhythm::Fixed, Tight::Unsaid), "every week, fixed, it waits");
+        assert_eq!(laundry[1..].iter().map(|t| t.title.as_str()).collect::<Vec<_>>(), ["Lancer la machine", "Étendre", "Plier et ranger"]);
+        let waits = |all: &[crate::tasks::Task], uid: &str| crate::tasks::waits_of(all, uid).1.values().copied().collect::<Vec<i64>>();
+        assert_eq!((waits(&laundry, &laundry[2].uid), waits(&laundry, &laundry[3].uid)), (vec![90], vec![1440]), "1 h 30, then a day");
+        let sheets = read("bedsheets");
+        assert_eq!((sheets[0].repeat.as_str(), sheets[0].rhythm, sheets[0].tight), ("weekly", Rhythm::Fixed, Tight::Unsaid));
+        let (kefir, kombucha) = (read("kefir"), read("kombucha"));
+        assert_eq!((kefir[0].every, kefir[0].every_winter, kefir[0].rhythm), (2, 4, Rhythm::SinceDone));
+        assert_eq!((kombucha[0].every, kombucha[0].every_winter, kombucha[0].rhythm), (7, 14, Rhythm::SinceDone));
+        let dishes = read("dishes");
+        assert_eq!((dishes[0].repeat.as_str(), dishes[0].tight, dishes[0].area.as_str()), ("daily", Tight::Adds, "household"));
+        assert_eq!(read("bins")[0].tight, Tight::Skips);
+        let bread = read("sourdough");
+        assert_eq!(bread.len(), 14, "thirteen steps");
+        assert_eq!(bread[9].title, "Mettre au réfrigérateur");
+        let cold = crate::tasks::waits_of(&bread, &bread[10].uid);
+        assert_eq!(cold.1.values().copied().collect::<Vec<_>>(), [870], "14 h 30 in the cold before the oven");
+        // The shopping: the pantry first, at home, then the shop, by a written wait the person may untie.
+        let shopping = read("shopping");
+        assert_eq!(crate::tasks::waits_of(&shopping, &shopping[2].uid).0, [shopping[1].uid.clone()], "the shop's step waits for the pantry's");
+        assert!(shopping[1].relations.iter().any(|r| r.kind == "FINISHTOSTART" && r.uid == shopping[2].uid), "written in the file: untied there");
+        assert!(shopping[1].place.mine.contains(&"home".to_string()) && shopping[2].place.mine.is_empty());
+        // Taken in the English words, with seasons of the south.
+        let kefir_preset = all.iter().find(|p| p.id == "kefir").unwrap();
+        let south = take(kefir_preset, &en, &mut || "k".into(), true, today, &zone, &now).unwrap();
+        assert!(south[0].1.contains("SUMMARY:Bottle the kefir") && south[0].1.contains("X-SIOUL-SOUTH=1"), "{}", south[0].1);
     }
 }

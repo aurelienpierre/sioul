@@ -1112,6 +1112,16 @@ pub const TOOLS: &[Tool] = &[
         run: super::routines::routines,
     },
     Tool {
+        name: "routine_presets",
+        title: "Routines Sioul offers",
+        description: "The routines Sioul offers (Tasks ▸ Routines ▸ « Proposées »), each whole: its id, title, group, rhythm (when-wanted, or daily, weekly, monthly with every; since_done counted from the last time; every_winter its winter delay), what an undone turn does (tight: waits, skips, adds), its short and long minutes, home, area, daylight, its steps (title, minutes, the wait before the next one and its longest), its checklist's items, and whether a task already carries it (taken). add_routine with preset takes one. Read-only.",
+        writes: false,
+        idempotent: true,
+        open_world: false,
+        schema: || object(json!({}), &[]),
+        run: super::routines::routine_presets,
+    },
+    Tool {
         name: "now",
         title: "The moment now",
         description: "What now is for the person, and until when: work, their own admin, leisure, a meal, sleep, a pause or Free time; whether do-not-disturb holds, why and until when; and what reaches them now, row by row (mail, calls and messages by who sends them, Sioul's own reminders). Use it to respect their hours: outside work and admin, do not press them with admin. Cheap, read-only.",
@@ -2560,11 +2570,20 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "add_routine",
         title: "Add a routine",
-        description: "Only when the person asked for it: changes the routines by adding one, as the Routines page does: `fields` as routines gives one (title; step, its steps in order, each {title, minutes, open}; auto, each step starting by itself). Its id is made from its title. Written in the default profile's configuration, in the sealed store; nothing else changes. Said in Sioul's window with Undo.",
+        description: "Only when the person asked for it: adds a routine. With `preset` (an id routine_presets gives), takes a routine Sioul offers, as Tasks ▸ Routines ▸ « Proposées » does: the routine and its steps written as tasks in `list` (else the list new tasks go to), each step waiting for the one before by a written wait, its rhythm starting today; said in Sioul's window with Undo. Else, a sequence of steps as the Routines page makes one: `fields` as routines gives one (title; step, its steps in order, each {title, minutes, open}; auto, each step starting by itself), its id made from its title, written in the default profile's configuration, in the sealed store.",
         writes: true,
         idempotent: false,
         open_world: false,
-        schema: || object(json!({ "fields": super::fields::schema_read_by("routine", "routines") }), &["fields"]),
+        schema: || {
+            object(
+                json!({
+                    "fields": super::fields::schema_read_by("routine", "routines"),
+                    "preset": { "type": "string", "description": "A routine Sioul offers, by its id (routine_presets)." },
+                    "list": { "type": "string", "description": "With preset: the task list it goes into, \"account/id\"; else the list new tasks go to." },
+                }),
+                &[],
+            )
+        },
         run: super::routines::add_routine,
     },
     Tool {

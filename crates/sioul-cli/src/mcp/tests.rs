@@ -859,7 +859,7 @@ fn unreadable_lines_are_said() {
 
 const READING: &[&str] = &[
     "porch", "search_mail", "mailbox", "read_message", "get_draft", "list_tasks", "get_task", "agenda", "get_event", "search_contacts", "get_contact", "look_up_hours", "find_places", "budgets", "movements", "get_movement", "money_mail", "search_notes", "read_note", "list_projects", "get_project", "list_rules", "links", "find", "phone_messages", "papers", "persons", "profile", "contracts",
-    "letters", "get_paper", "get_letter", "get_contract", "supplies", "get_supply", "time", "invoices", "external_invoices", "books", "get_invoice", "money_records", "clients", "reminders", "routines", "now", "weather", "docs", "check_address", "pdf_form",
+    "letters", "get_paper", "get_letter", "get_contract", "supplies", "get_supply", "time", "invoices", "external_invoices", "books", "get_invoice", "money_records", "clients", "reminders", "routines", "routine_presets", "now", "weather", "docs", "check_address", "pdf_form",
 ];
 /// The command line and the agents run on a computer only: what they say
 /// names "this computer", never "this device" (docs/i18n.md; decided 3
@@ -3076,11 +3076,13 @@ fn health_never_reaches_an_agent() {
         // The records Sioul keeps in its own files, every field (step 4 of the plan of 12 December 2026).
         ("get_project", json!({ "project": "housing" }), Answers),
         ("routines", json!({}), Answers),
+        ("routine_presets", json!({}), Answers),
         ("add_time", json!({ "fields": { "task": "errand-category", "minutes": 10 } }), Kept),
         ("update_time", json!({ "time": "none-such", "fields": { "minutes": 5 } }), Refused),
         ("delete_time", json!({ "time": "none-such" }), Refused),
         ("timer", json!({ "action": "start", "task": "errand-category" }), Kept),
         ("add_routine", json!({ "fields": { "title": "Morning", "step": [{ "title": "Water", "minutes": 5 }] } }), Refused),
+        ("add_routine", json!({ "preset": "none-such" }), Refused),
         ("update_routine", json!({ "routine": "none-such", "fields": { "auto": true } }), Refused),
         ("delete_routine", json!({ "routine": "none-such" }), Refused),
         ("update_reminder", json!({ "reminder": "none-such", "fields": { "told": true } }), Refused),
@@ -5226,6 +5228,37 @@ fn a_routine_s_amount_is_read_and_said_through_mcp() {
     assert_eq!(waits["isError"], true, "a routine that waits: {waits}");
     let fixed = call(&mut server, "add_task", json!({ "title": "Zz bins", "fields": { "start": monday.to_string(), "repeat": "weekly", "every": 1, "every_winter": 2 } }));
     assert_eq!(fixed["isError"], true, "a winter delay on fixed dates: {fixed}");
+}
+
+/// Chores-routines R4: the routines Sioul offers listed whole, one taken by its id (the
+/// routine and its steps, each waiting for the one before), then said taken; the task says
+/// where it came from (`preset`, read only); an id nobody offers is refused, nothing written.
+#[test]
+fn an_offered_routine_is_listed_and_taken() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let listed = call(&mut server, "routine_presets", json!({}));
+    assert_eq!(listed["isError"], false, "{listed}");
+    let laundry = listed["structuredContent"]["presets"].as_array().unwrap().iter().find(|p| p["preset"] == "laundry").cloned().unwrap();
+    assert_eq!((laundry["rhythm"].as_str(), laundry["every"].as_u64(), laundry["tight"].as_str(), laundry["steps"].as_array().map(Vec::len)), (Some("weekly"), Some(1), Some("waits"), Some(3)), "{laundry}");
+    let kefir = listed["structuredContent"]["presets"].as_array().unwrap().iter().find(|p| p["preset"] == "kefir").cloned().unwrap();
+    assert_eq!((kefir["every"].as_u64(), kefir["every_winter"].as_u64(), kefir["since_done"].as_bool()), (Some(2), Some(4), Some(true)));
+    let taken_before = laundry["taken"].as_bool().unwrap();
+    let made = call(&mut server, "add_routine", json!({ "preset": "laundry" }));
+    assert_eq!(made["isError"], false, "{made}");
+    assert_eq!(made["structuredContent"]["steps"].as_array().map(Vec::len), Some(3));
+    let uri = made["structuredContent"]["uri"].as_str().unwrap().to_string();
+    let got = call(&mut server, "get_task", json!({ "task": uri }));
+    assert_eq!((got["structuredContent"]["fields"]["preset"].as_str(), got["structuredContent"]["fields"]["repeat"].as_str()), (Some("laundry"), Some("weekly")), "{got}");
+    let again = call(&mut server, "routine_presets", json!({}));
+    assert!(again["structuredContent"]["presets"].as_array().unwrap().iter().any(|p| p["preset"] == "laundry" && p["taken"] == true), "taken (before: {taken_before})");
+    let refused = call(&mut server, "add_routine", json!({ "preset": "none-such" }));
+    assert_eq!(refused["isError"], true, "{refused}");
+    for step in made["structuredContent"]["steps"].as_array().unwrap() {
+        let _ = call(&mut server, "delete_task", json!({ "task": step }));
+    }
+    let _ = call(&mut server, "delete_task", json!({ "task": uri }));
 }
 
 /// Part E4: a leg added beside an appointment (never as a step's time yet),

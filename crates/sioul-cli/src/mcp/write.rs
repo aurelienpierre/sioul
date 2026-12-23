@@ -433,7 +433,7 @@ fn tie_in_task(edit: &mut TaskEdit, world: &World, uri: &str) {
 }
 
 /// The list a new task goes into: the one named ("account/id"), else the first made for tasks.
-fn target_list(s: &Session, named: Option<&str>) -> Result<Collection, String> {
+pub(super) fn target_list(s: &Session, named: Option<&str>) -> Result<Collection, String> {
     match named {
         Some(id) => tasks::lists().into_iter().find(|c| format!("{}/{}", c.account, c.id) == id && !c.read_only).ok_or_else(|| s.say("task-no-such-list", &[("list", one_line(id))])),
         None => tasks::default_list().ok_or_else(|| s.tr.text("task-no-list-yet", None)),
@@ -441,7 +441,7 @@ fn target_list(s: &Session, named: Option<&str>) -> Result<Collection, String> {
 }
 
 /// A new item's file, under a name no other file has: never over another one.
-fn free_item(mut path: PathBuf, again: impl Fn() -> PathBuf) -> PathBuf {
+pub(super) fn free_item(mut path: PathBuf, again: impl Fn() -> PathBuf) -> PathBuf {
     while path.present() {
         path = again();
     }

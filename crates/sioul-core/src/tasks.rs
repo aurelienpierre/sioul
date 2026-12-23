@@ -639,6 +639,11 @@ pub const SERIES_DAY: &str = "X-SIOUL-SERIES-DAY";
 /// One line, replaced at each turn; the turns before it are kept by `turns`.
 pub const TURN_ENDED: &str = "X-SIOUL-TURN-ENDED";
 
+/// The routine Sioul offered a task was taken from (`routines::take`,
+/// chores-routines §4.9): its id, so that the offered list says it taken. Kept
+/// as it is; never rewritten by a newer list. An older Sioul keeps the line.
+pub const PRESET: &str = "X-SIOUL-PRESET";
+
 /// How a turn ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -888,6 +893,8 @@ pub struct Task {
     pub series_day: Option<Date>,
     /// Its last turn, once one ended (`TURN_ENDED`).
     pub turn: Option<Turn>,
+    /// The offered routine it was taken from, by its id (`PRESET`); "" for none.
+    pub preset: String,
     /// What a tight day does to its turn (`TIGHT`).
     pub tight: Tight,
     /// What waits of its open turn, as the person said it on a day (`AMOUNT`): that day and minutes.
@@ -1491,6 +1498,7 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
             }
             SERIES_DAY => task.series_day = Date::strptime("%Y%m%d", value.trim()).ok(),
             TURN_ENDED => task.turn = turn_of(line),
+            PRESET => task.preset = value.trim().to_string(),
             TIGHT => task.tight = Tight::parse(value),
             AMOUNT => task.amount_on = on_day(line).and_then(|day| minutes_of(value).map(|m| (day, u32::try_from(m.max(0)).unwrap_or(u32::MAX)))),
             MEANING => match on_day(line) {
