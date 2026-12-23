@@ -3393,7 +3393,7 @@ mod tests {
         match time {
             Time::Work => ticks[0],
             Time::Admin => ticks[1],
-            Time::Leisure => ticks[2],
+            Time::Leisure | Time::Household => ticks[2],
             Time::Meals => ticks[3],
             Time::Sleep => ticks[4],
             Time::Several(_) | Time::Any => ticks[0] || ticks[1],

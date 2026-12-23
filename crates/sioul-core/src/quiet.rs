@@ -1025,11 +1025,11 @@ mod tests {
         let (none, off) = (Overrides::default(), crate::vacations::DaysOff::default());
         let at_ = |when: &str| mode(&config.day_hours(), &off, &none, &self::none(), &at(when));
         let evening = at_("2026-10-02T18:00[Europe/Paris]");
-        assert_eq!((evening.time, evening.reason, evening.week.household_hours), (Time::Household, Reason::HouseholdTime, true));
+        assert_eq!((evening.time, evening.reason.clone(), evening.week.household_hours), (Time::Household, Reason::HouseholdTime, true));
         assert_eq!(evening.until.as_ref().map(|u| u.time().to_string()), Some("19:30:00".to_string()));
         assert!(evening.brings(Area::HOUSEHOLD) && evening.brings(Area::LEISURE) && !evening.brings(Area::WORK) && !evening.brings(Area::ADMIN));
         let both = at_("2026-10-02T16:30[Europe/Paris]");
-        assert_eq!((both.time, both.reason), (Time::Several(Area::WORK.with(Area::HOUSEHOLD)), Reason::Working));
+        assert_eq!((both.time, both.reason.clone()), (Time::Several(Area::WORK.with(Area::HOUSEHOLD)), Reason::Working));
         assert!(both.brings(Area::HOUSEHOLD) && both.brings(Area::WORK));
         let morning = at_("2026-10-02T10:00[Europe/Paris]");
         assert!(morning.brings(Area::WORK) && !morning.brings(Area::HOUSEHOLD), "chores wait outside their hours");
