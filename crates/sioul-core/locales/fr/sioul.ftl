@@ -16087,3 +16087,6 @@ day-said-task = Tâche faite à partir de la ligne.
 day-said-event = Rendez-vous fait à partir de la ligne.
 day-said-again = Ligne reprise aujourd’hui.
 day-earlier = Jours précédents
+
+# La réponse à un agent : ce qui reste sur les appareils de la personne, hors d’une liste que d’autres voient (review 27 R27-5).
+agent-kept-off-shared = Gardé sur vos appareils, hors de la liste que d’autres voient : { $what }.

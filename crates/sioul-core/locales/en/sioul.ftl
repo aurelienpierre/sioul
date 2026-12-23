@@ -15618,3 +15618,6 @@ day-said-task = Task made from the line.
 day-said-event = Appointment made from the line.
 day-said-again = Line taken up today.
 day-earlier = Earlier days
+
+# An agent's answer: what stays on the person's own devices, off a list others see (review 27 R27-5).
+agent-kept-off-shared = Kept on your own devices, out of the list others see: { $what }.

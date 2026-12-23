@@ -826,6 +826,14 @@ fn a_shared_list_s_task_names_no_card_through_mcp() {
     let again = call(&mut server, "update_task", json!({ "task": uid, "fields": { "contacts": contacts } }));
     assert_eq!(again["isError"], false, "{again}");
     assert!(!std::fs::read_to_string(&file).unwrap().contains("CONTACT"));
+    // A person named with no card: never lost, kept in the local file, and the answer says so (review 27 R27-5).
+    let named = call(&mut server, "add_task", json!({ "title": "Zz named only", "list": format!("local/{id}"), "fields": { "contacts": [{ "name": "Zz Noé" }] } }));
+    assert_eq!(named["isError"], false, "{named}");
+    let named_uid = named["structuredContent"]["uid"].as_str().unwrap().to_string();
+    assert!(!std::fs::read_to_string(list.dir.join(format!("{named_uid}.ics"))).unwrap().contains("Zz Noé"));
+    let local = sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path());
+    assert!(local.links.iter().any(|e| e.from == sioul_core::links::task_uri(&named_uid) && e.to == sioul_core::links::name_uri("Zz Noé")), "the name kept locally");
+    assert!(named["content"][0]["text"].as_str().unwrap_or_default().contains("Zz Noé"), "said: {named}");
     let _ = std::fs::remove_file(&own_file);
     let _ = std::fs::remove_dir_all(&list.dir);
 }

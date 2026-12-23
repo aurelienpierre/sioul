@@ -589,9 +589,21 @@ fn update_event_fields(s: &Session, args: &Args, loaded: &Loaded, consent: &Cons
     } else if own != found.text {
         change.written.insert(0, (found.path.clone(), own));
     }
-    let mut files = if change.is_empty() { Vec::new() } else { change.write()? };
-    // Its needs and categories in the person's own file, now that every field is checked and written (R26-14).
-    files.extend(own_written(&found, home, own_needs.as_deref(), own_categories.as_deref())?);
+    // Its needs and categories in the person's own file, now that every field is checked (R26-14), written
+    // first and put back if the event's write fails: no error after a write (review 27 R27-7).
+    let own_files = own_written(&found, home, own_needs.as_deref(), own_categories.as_deref())?;
+    let mut files = if change.is_empty() {
+        Vec::new()
+    } else {
+        match change.write() {
+            Ok(files) => files,
+            Err(e) => {
+                sioul_core::agentwrites::Said { at: 0, line: String::new(), files: own_files }.put_back();
+                return Err(e);
+            }
+        }
+    };
+    files.extend(own_files);
     // Its categories written in the event: the person's own for it, which would hide them, taken out.
     if let Some(categories) = asked.categories.as_ref().filter(|_| home == sioul_core::event_categories::Home::Event)
         && sioul_core::own_time::current().events.get(&found.uid).is_some_and(|o| !o.categories.is_empty())
@@ -1833,13 +1845,15 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
     other_ends_checked(s, &desk.consent, &desk.loaded.events, &task.uid, &text, &task.key, &task.list_id, &asked)?;
     let mut files = Vec::new();
     let mut used = String::new();
+    // The ties kept off a shared list written first, put back if the task's write fails (review 27 R27-7).
+    let ((), tied) = super::write::apart_then(&task.uid, &apart, || if text != current { vdir::write_item(Path::new(&task.key), &text) } else { Ok(()) })?;
     if text != current {
-        vdir::write_item(Path::new(&task.key), &text)?;
         files.push(FileChange::of(Path::new(&task.key), Some(current.clone())));
         used = crate::tasks::supplies_after(s, &task, &text, finished);
     }
-    files.extend(super::write::tied_apart(&task.uid, &apart)?);
+    files.extend(tied);
     let mut line = s.say("agent-task-changed", &[("title", one_line(&edit.title))]);
+    line.push_str(&super::write::kept_off_said(s, &apart));
     if !used.is_empty() {
         line = format!("{line} {}", one_line(&used));
     }

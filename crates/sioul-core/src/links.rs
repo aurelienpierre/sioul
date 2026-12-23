@@ -343,9 +343,10 @@ fn private_tie(kind: Kind) -> bool {
 /// a tie to a mail or to a card, and a person named by `CONTACT`, which the
 /// task did not hold before (`had`: what was there stays where it is). They
 /// are taken out of `edit`; the addresses returned go to the local file
-/// (`LocalLinks`), tied to the task. A `CONTACT` naming no card goes with no
-/// tie: its words are a person's name and address. Nothing in a list the
-/// person alone sees.
+/// (`LocalLinks`), tied to the task. A `CONTACT` naming no card is kept
+/// there too, as its words (`name:<words>`, `NAME_SCHEME`; review 27 R27-5):
+/// a name the person typed is never lost. Nothing in a list the person alone
+/// sees.
 pub fn kept_off_shared(edit: &mut crate::tasks::TaskEdit, had: Option<&crate::tasks::Task>, audience: usize) -> Vec<String> {
     let mut apart = Vec::new();
     if audience <= 1 {
@@ -364,11 +365,28 @@ pub fn kept_off_shared(edit: &mut crate::tasks::TaskEdit, had: Option<&crate::ta
         if new && !c.uri.trim().is_empty() {
             let id = c.uri.trim().strip_prefix("urn:uuid:").map_or_else(|| id_of(c.uri.trim()), str::to_string);
             apart.push(contact_uri(&id));
+        } else if new && !c.name.trim().is_empty() {
+            apart.push(name_uri(&c.name));
         }
         !new
     });
     apart.dedup();
     apart
+}
+
+/// A person named by words alone, kept in the local file off a shared task
+/// (`kept_off_shared`): `name:<words>`, percent-encoded as an id is.
+pub const NAME_SCHEME: &str = "name:";
+
+/// `name:<words>` for a person's name and address as typed.
+pub fn name_uri(words: &str) -> String {
+    format!("{NAME_SCHEME}{}", encode(words.trim()))
+}
+
+/// What was kept off a shared task, in words: each name as typed, each
+/// other address as it is, joined by commas (an agent's answer says it).
+pub fn kept_off_words(apart: &[String]) -> String {
+    apart.iter().map(|a| a.strip_prefix(NAME_SCHEME).map_or_else(|| a.clone(), notes::decode)).collect::<Vec<_>>().join(", ")
 }
 
 /// The id an address of a kind carries: "sioul:task/abc" → "abc".
@@ -2320,14 +2338,18 @@ mod tests {
         assert_eq!(mine, edit, "a list the person alone sees keeps all");
         let mut shared = edit.clone();
         let apart = kept_off_shared(&mut shared, None, 2);
-        assert_eq!(apart, ["mid:zz@example.org", "sioul:mail/home/0a1b", "sioul:contact/zz-card", "sioul:contact/zz-other"]);
+        assert_eq!(apart, ["mid:zz@example.org", "sioul:mail/home/0a1b", "sioul:contact/zz-card", "name:Zz%20%3Czz@example.org%3E", "sioul:contact/zz-other"]);
         assert_eq!(shared.links.iter().map(|l| l.uri.as_str()).collect::<Vec<_>>(), ["https://example.org/form", "uid:other-task"]);
         assert!(shared.contacts.is_empty(), "a name with no card goes too: {:?}", shared.contacts);
+        // A name with no card is kept in the local file, never lost, and said as typed (review 27 R27-5).
+        assert!(kept_off_words(&apart).contains("Zz <zz@example.org>"), "{}", kept_off_words(&apart));
+        let mut named = TaskEdit { contacts: vec![ContactRef { name: "Noé".into(), uri: String::new() }], ..TaskEdit::default() };
+        assert_eq!(kept_off_shared(&mut named, None, 2), ["name:Noé"]);
         // What the task held before stays where it is.
         let had = Task { links: vec![link("mid:zz@example.org")], contacts: vec![edit.contacts[0].clone()], ..Task::default() };
         let mut again = edit.clone();
         let apart = kept_off_shared(&mut again, Some(&had), 3);
-        assert_eq!(apart, ["sioul:mail/home/0a1b", "sioul:contact/zz-other"]);
+        assert_eq!(apart, ["sioul:mail/home/0a1b", "name:Zz%20%3Czz@example.org%3E", "sioul:contact/zz-other"]);
         assert!(again.links.iter().any(|l| l.uri == "mid:zz@example.org") && again.contacts == vec![edit.contacts[0].clone()]);
     }
 

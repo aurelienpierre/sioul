@@ -445,6 +445,28 @@ pub(super) fn tied_apart(uid: &str, apart: &[String]) -> Result<Option<FileChang
     Ok(Some(FileChange::of(&path, was)))
 }
 
+/// `write` (the task's own write) with the ties it keeps off a shared list
+/// written first (`tied_apart`, review 27 R27-7): when `write` fails, the
+/// local file is put back, so the call fails having written nothing; once
+/// it succeeds, nothing is left to fail. The local file's change, for Undo.
+pub(super) fn apart_then<T>(uid: &str, apart: &[String], write: impl FnOnce() -> Result<T, String>) -> Result<(T, Option<FileChange>), String> {
+    let tied = tied_apart(uid, apart)?;
+    match write() {
+        Ok(done) => Ok((done, tied)),
+        Err(e) => {
+            if let Some(change) = tied {
+                sioul_core::agentwrites::Said { at: 0, line: String::new(), files: vec![change] }.put_back();
+            }
+            Err(e)
+        }
+    }
+}
+
+/// What an agent's answer says of the ties kept off a shared list: "" for none.
+pub(super) fn kept_off_said(s: &Session, apart: &[String]) -> String {
+    if apart.is_empty() { String::new() } else { format!("\n{}", s.say("agent-kept-off-shared", &[("what", one_line(&links::kept_off_words(apart)))])) }
+}
+
 /// The list a new task goes into: the one named ("account/id"), else the first made for tasks.
 pub(super) fn target_list(s: &Session, named: Option<&str>) -> Result<Collection, String> {
     match named {
@@ -632,11 +654,11 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
     };
     // Its other ends and its waits checked before anything is written (review 7, S7, S8).
     super::items::other_ends_checked(s, &consent, &loaded.events, &uid, &text, &path.display().to_string(), &format!("{}/{}", list.account, list.id), &asked)?;
-    vdir::write_item(&path, &text)?;
+    let ((), tied) = apart_then(&uid, &apart, || vdir::write_item(&path, &text))?;
     let mut files = vec![FileChange { path: path.clone(), before: None, after: Some(text.clone()) }];
-    files.extend(tied_apart(&uid, &apart)?);
+    files.extend(tied);
     let mut planned = serde_json::Value::Null;
-    let mut said = String::new();
+    let mut said = kept_off_said(s, &apart);
     if let Some(plan) = pin {
         said = format!("\n{}", plan.said(&zone));
         planned = json!({ "at": read::instant(plan.start), "end": read::instant(plan.end) });
