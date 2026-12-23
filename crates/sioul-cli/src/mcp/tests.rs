@@ -5219,6 +5219,13 @@ fn a_routine_s_amount_is_read_and_said_through_mcp() {
     sioul_core::turns::record(&sioul_core::turns::Ended { task: id.clone(), day: monday.to_string(), how: "done".into(), at: 1_766_000_000, minutes: Some(25), known: "measured".into(), periods: 2, ..Default::default() }).unwrap();
     let turns = &call(&mut server, "get_task", json!({ "task": uri }))["structuredContent"]["fields"]["turns"];
     assert_eq!((turns[0]["minutes"].as_u64(), turns[0]["known"].as_str(), turns[0]["periods"].as_u64()), (Some(25), Some("measured"), Some(2)), "{turns}");
+    // Paged back (review 23): the turns before an instant.
+    sioul_core::turns::record(&sioul_core::turns::Ended { task: id.clone(), day: monday.to_string(), how: "done".into(), at: 1_766_000_100, minutes: Some(5), known: "measured".into(), periods: 1, ..Default::default() }).unwrap();
+    let newest = &call(&mut server, "get_task", json!({ "task": uri }))["structuredContent"]["fields"]["turns"];
+    assert_eq!(newest.as_array().map(Vec::len), Some(2), "{newest}");
+    let paged = &call(&mut server, "get_task", json!({ "task": uri, "turns_before": 1_766_000_100 }))["structuredContent"]["fields"]["turns"];
+    assert_eq!((paged.as_array().map(Vec::len), paged[0]["at"].as_i64()), (Some(1), Some(1_766_000_000)), "{paged}");
+    sioul_core::turns::forget(&id, 1_766_000_100).unwrap();
     sioul_core::turns::forget(&id, 1_766_000_000).unwrap();
     // Fields that mean nothing there, refused before anything is written (review 22 R22-24).
     let tomorrow = today.tomorrow().unwrap();

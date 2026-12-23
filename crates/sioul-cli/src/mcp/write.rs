@@ -476,8 +476,10 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
     };
     // Fields that mean nothing here are refused before anything is written (review 22 R22-24).
     super::fields::meaningful(&edit, &asked)?;
-    // A delay that follows the season: the hemisphere of the weather's place, on the routine (R22-16).
-    if edit.every_winter > 0 {
+    // A delay that follows the season: the hemisphere of the weather's place, on the routine (R22-16),
+    // unless the agent said it (review 23: a value given is kept, never overwritten).
+    let south_given = super::fields::given(args)?.is_some_and(|given| given.contains_key("south"));
+    if edit.every_winter > 0 && !south_given {
         edit.south = tasks::south_of(&s.config);
     }
     let joined = args.joined(more);

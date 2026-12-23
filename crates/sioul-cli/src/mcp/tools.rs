@@ -498,7 +498,7 @@ pub const TOOLS: &[Tool] = &[
         writes: false,
         idempotent: true,
         open_world: false,
-        schema: || object(json!({ "task": { "type": "string", "description": "Its UID or address (best), or words of its title that match it alone." } }), &["task"]),
+        schema: || object(json!({ "task": { "type": "string", "description": "Its UID or address (best), or words of its title that match it alone." }, "turns_before": { "type": "integer", "description": "Pages back its turns in the record: `fields.turns` then holds the twenty before this instant (Unix seconds; the oldest `at` of the page before). Unsaid: the newest twenty." } }), &["task"]),
         run: items::get_task,
     },
     Tool {

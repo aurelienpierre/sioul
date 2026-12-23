@@ -1211,6 +1211,13 @@ pub fn get_task(s: &Session, args: &Args) -> Result<Answer, String> {
     {
         data["done_on"] = json!(super::fields::local_time(turn.at));
     }
+    let mut record = record;
+    // Its turns in the record are the newest twenty; `turns_before` pages back, the twenty before that
+    // instant (review 23: every turn readable, not only the last twenty).
+    if let Some(before) = args.raw("turns_before").and_then(Value::as_i64) {
+        let all: Vec<sioul_core::turns::Ended> = sioul_core::turns::all_in(&sioul_core::turns::folder()).into_iter().filter(|t| t.task == task.uid && t.at < before).collect();
+        record.insert("turns".into(), json!(all[all.len().saturating_sub(20)..]));
+    }
     data["fields"] = Value::Object(record);
     // Its supplies (docs/supplies.md): what it plans, and done, what it used, each with its supply's name.
     let (supplies, used, supply_lines) = supplies_shown(s, &task);
@@ -1589,8 +1596,10 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
     };
     // Fields that mean nothing here are refused before anything is written (review 22 R22-24).
     super::fields::meaningful(&edit, &asked)?;
-    // A delay that follows the season: the hemisphere of the weather's place, on the routine (R22-16).
-    if edit.every_winter > 0 {
+    // A delay that follows the season: the hemisphere of the weather's place, on the routine (R22-16),
+    // unless the agent said it (review 23: a value given is kept, never overwritten).
+    let south_given = super::fields::given(args)?.is_some_and(|given| given.contains_key("south"));
+    if edit.every_winter > 0 && !south_given {
         edit.south = tasks::south_of(&s.config);
     }
     // The tasks that come first, where a wait's gap is written: each one the agent may change, before anything is written.

@@ -221,6 +221,8 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         "rhythm": "since-done",
         // A delay that follows the season: four in winter, two in summer (the amendment of 23 December 2026).
         "every_winter": 4,
+        // The seasons of the south, as the agent says them: kept, never replaced by the weather's place (review 23).
+        "south": true,
         "tight": "skips",
         "meaning": "care",
         "estimate_long": 45,
