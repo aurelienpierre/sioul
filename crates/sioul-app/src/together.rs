@@ -292,7 +292,7 @@ pub(crate) fn card_view(shared: &crate::backend::Shared, asked: &str) -> String 
     let addresses = sioul_core::agendas::addresses(&collections, &config);
     let read = sioul_core::agendas::last_read(&collections, &config);
     let agendas = sioul_core::agendas::all(&config);
-    let (lines, offered) = card_shown(card, &agendas, &addresses, &read, sioul_core::zone::now());
+    let (lines, offered) = card_shown(card, &agendas, &addresses, &read, sioul_core::zone::now().timestamp().as_second());
     serde_json::json!({ "lines": lines, "agendas": offered }).to_string()
 }
 
