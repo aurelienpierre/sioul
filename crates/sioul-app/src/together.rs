@@ -42,12 +42,12 @@ pub(crate) fn made(all: &[Occurrence], window: (i64, i64), ticked: &[String], co
     let persons = sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path());
     let agendas: Vec<sioul_core::agendas::Agenda> = sioul_core::agendas::all(&config).into_iter().map(|a| a.with_persons(&persons)).collect();
     let collections = sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars);
-    let addresses = sioul_core::agendas::addresses(&collections, &config);
+    // Each calendar's sync state read once per reload (review 29 R29-19).
+    let (addresses, read) = sioul_core::agendas::addresses_and_read(&collections, &config);
     let owners = together::owners(&agendas, &addresses, &loaded.contacts, &persons);
     if owners.is_empty() {
         return (Vec::new(), Vec::new());
     }
-    let read = sioul_core::agendas::last_read(&collections, &config);
     let name_of = |who: &Who| match who {
         Who::Person(id) => persons.get(id).map(|p| p.name.clone()).unwrap_or_default(),
         Who::Card(uid) => loaded.contacts.iter().find(|c| c.uid == *uid).map(|c| c.name.clone()).unwrap_or_default(),

@@ -521,6 +521,27 @@ pub fn last_read(collections: &[Collection], config: &Config) -> BTreeMap<String
     out
 }
 
+/// `addresses` and `last_read` at once, each calendar's sync state read once
+/// (review 29 R29-19: the planner's every reload read them twice).
+pub fn addresses_and_read(collections: &[Collection], config: &Config) -> (BTreeMap<String, String>, BTreeMap<String, Option<i64>>) {
+    let mut addresses = BTreeMap::new();
+    let mut read = BTreeMap::new();
+    for c in collections.iter().filter(|c| c.kind == Kind::Calendars && c.account != vdir::SUBSCRIBED) {
+        let state = vdir::State::load(&c.state_path());
+        if !state.url.trim().is_empty() {
+            addresses.insert(place(c), state.url.clone());
+        }
+        read.insert(place(c), state.pulled);
+    }
+    for (id, s) in &config.agenda.subscriptions {
+        if !s.url.trim().is_empty() {
+            addresses.insert(crate::subscribed::place(id), s.url.clone());
+        }
+        read.insert(crate::subscribed::place(id), crate::subscribed::Fetched::load(id).as_of());
+    }
+    (addresses, read)
+}
+
 /// Whether an account is for work alone: its own area says so, or the mail
 /// account of the same address says so (a mail address left unsaid counts
 /// for nothing here: an agenda left unsaid stays yours, all day).
@@ -1973,6 +1994,15 @@ mod tests {
         assert!(says(&[event("Busy", "ATTENDEE;CN=Sam:mailto:sam@example.org\r\n")]), "a guest");
         assert!(!says(&[event("Busy", "LOCATION:\r\n")]), "an empty place says nothing");
         assert!(says(&[]), "nothing yet: it may say more later");
+    }
+
+    /// Review 29 R29-19: one reading gives what `addresses` and `last_read` give.
+    #[test]
+    fn addresses_and_read_at_once_say_what_each_says() {
+        crate::config::stand_ins_only();
+        let config = Config::default();
+        let collections = vdir::collections(Kind::Calendars);
+        assert_eq!(addresses_and_read(&collections, &config), (addresses(&collections, &config), last_read(&collections, &config)));
     }
 
     fn agenda(id: &str, area: Area, reaches: Reaches) -> Agenda {
