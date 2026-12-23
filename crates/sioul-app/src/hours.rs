@@ -436,6 +436,35 @@ mod tests {
         let _ = std::fs::remove_file(&days);
     }
 
+    /// Review 36 R36-1, decided in the owner's place by « move it with the night »: the doses
+    /// follow the day as it is laid and lived, its naps too. A nap at 14:00 under an event
+    /// 13:30–14:15 is laid at 14:15: with « Doses during sleep: stay silent », a dose at 14:05
+    /// (the event) comes, one at 14:30 (the nap as laid) waits, and « at waking » is its end.
+    #[test]
+    fn the_doses_follow_a_nap_moved_past_an_event() {
+        sioul_core::config::stand_ins_only();
+        let _health = crate::health::health_files_held();
+        let _files = crate::everywhere::FILES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let health = sioul_core::health::Health::default_path();
+        std::fs::create_dir_all(health.parent().unwrap()).unwrap();
+        std::fs::write(&health, "[needs]\nsleep_on = true\nnaps_on = true\n[needs.sleep]\nbed = \"23:00\"\nwake = \"07:00\"\n\n[[needs.naps]]\nname = \"Nap\"\nat = \"14:00\"\nminutes = 30\n").unwrap();
+        let days = sioul_core::needs::Days::default_path();
+        let _ = std::fs::remove_file(&days);
+        let silent = Attention::of(&toml::from_str::<sioul_core::config::Config>("[attention]\ndoses = [\"sleep:later\"]\n").unwrap());
+        let zone = sioul_core::zone::current();
+        let today = sioul_core::zone::now().date();
+        let at = |h: i8, m: i8| today.at(h, m, 0, 0).to_zoned(zone.clone()).unwrap();
+        let utc = |z: Zoned| z.timestamp().strftime("%Y%m%dT%H%M%SZ").to_string();
+        let calendar = sioul_core::vdir::prepare(sioul_core::vdir::Kind::Calendars, sioul_core::vdir::LOCAL, "zz-nap-event", "Zz nap event", None).unwrap();
+        let event = calendar.join("zz-nap-event.ics");
+        std::fs::write(&event, format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nBEGIN:VEVENT\r\nUID:zz-nap-event\r\nDTSTAMP:20261001T000000Z\r\nDTSTART:{}\r\nDTEND:{}\r\nSUMMARY:Zz meeting\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", utc(at(13, 30)), utc(at(14, 15)))).unwrap();
+        let silences: Vec<bool> = [at(14, 5), at(14, 30)].iter().map(|t| doses_silent_at(&Hours::default(), &silent, t)).collect();
+        let waking = waking_at(&Hours::default(), &at(14, 30));
+        let _ = std::fs::remove_dir_all(&calendar);
+        assert_eq!(silences, [false, true], "the event's time comes; the nap as laid waits");
+        assert_eq!(waking, Some(at(14, 45).timestamp().as_second()), "« at waking »: the nap's end as laid");
+    }
+
     /// The rule of 16 December 2026 ("make it thread-safe, avoid global
     /// states"): the dose paths read exactly what they read before the
     /// caches moved into a handle. For the same files, a fresh handle, the
