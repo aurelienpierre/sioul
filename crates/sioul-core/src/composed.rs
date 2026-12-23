@@ -97,8 +97,13 @@ pub struct Change {
     pub gone: Vec<PathBuf>,
     /// Ties kept off a list others see (`links::kept_off_shared`, review 27
     /// R27-4: a task moved into a shared list): added to this device's own
-    /// `links.toml` in the same change, last, put back with the rest.
+    /// `links.toml` in the same change, first (review 28 R28-7: additive and
+    /// harmless if the rest fails, so that a crash between the two never
+    /// leaves a tie nowhere), put back with the rest.
     pub ties: Vec<crate::links::Edge>,
+    /// Where `ties` go: this device's own `links.toml` when none
+    /// (`LocalLinks::default_path`); a test's own file.
+    pub ties_in: Option<PathBuf>,
 }
 
 impl Change {
@@ -141,6 +146,14 @@ impl Change {
         for (path, change) in checks {
             guard(path, change).map_err(|refusal| said(refusal, &change))?;
         }
+        // The ties first (R28-7): a task written without them never goes before they are kept.
+        if !self.ties.is_empty() {
+            let path = self.ties_in.clone().unwrap_or_else(crate::links::LocalLinks::default_path);
+            let before = crate::files::read_to_string(&path).ok();
+            if crate::links::LocalLinks::add_all(&path, &self.ties)? {
+                out.push(FileChange::of(&path, before));
+            }
+        }
         for (path, text) in &self.made {
             vdir::write_item(path, text)?;
             out.push(FileChange { path: path.clone(), before: None, after: Some(text.clone()) });
@@ -157,13 +170,6 @@ impl Change {
             let Ok(before) = crate::files::read_to_string(path) else { continue };
             vdir::remove_item(path)?;
             out.push(FileChange { path: path.clone(), before: Some(before), after: None });
-        }
-        if !self.ties.is_empty() {
-            let path = crate::links::LocalLinks::default_path();
-            let before = crate::files::read_to_string(&path).ok();
-            if crate::links::LocalLinks::add_all(&path, &self.ties)? {
-                out.push(FileChange::of(&path, before));
-            }
         }
         Ok(())
     }
@@ -595,6 +601,24 @@ mod tests {
         std::fs::write(&path, "written").unwrap();
         take_back(&[FileChange { path: path.clone(), before: Some("before".into()), after: Some("written".into()) }]);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "before", "what it wrote, taken back");
+    }
+
+    /// Review 28 R28-7: the ties kept off a shared list are written before the
+    /// task without them, so that nothing is ever left with neither.
+    #[test]
+    fn the_ties_kept_off_are_written_before_the_task() {
+        let desk = Desk::new("ties-first");
+        desk.add(&desk.list, "tied", TaskEdit::default());
+        let path = desk.list.dir.join("tied.ics");
+        let text = std::fs::read_to_string(&path).unwrap().replace("END:VTODO", "X-ZZ:1\r\nEND:VTODO");
+        let ties_in = desk.list.dir.with_extension("links.toml");
+        let _ = std::fs::remove_file(&ties_in);
+        let tie = crate::links::Edge { from: "sioul:task/tied".into(), to: "mid:zz@example.org".into(), how: "link".into() };
+        let change = Change { written: vec![(path.clone(), text)], ties: vec![tie], ties_in: Some(ties_in.clone()), ..Change::default() };
+        let done = change.write().unwrap();
+        assert_eq!(done.first().map(|f| f.path.clone()), Some(ties_in.clone()), "the ties first: {done:?}");
+        assert!(std::fs::read_to_string(&ties_in).unwrap().contains("zz@example.org"));
+        let _ = std::fs::remove_file(&ties_in);
     }
 
     /// A file moved whose rewrite there fails (a full disk): taken back, it
