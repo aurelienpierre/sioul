@@ -137,6 +137,7 @@ fn cause_of(entry: &Entry) -> (&'static str, String) {
     let word = match refused::cause(entry) {
         Cause::ReadOnly => "read-only",
         Cause::OtherVersion => "other-version",
+        Cause::UidHeld => "uid-held",
         Cause::TooLarge => "too-large",
         Cause::Full => "full",
         Cause::Gone => "gone",

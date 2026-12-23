@@ -306,6 +306,12 @@ pub enum Cause {
     ReadOnly,
     /// 409 or 412: the server holds another version of it.
     OtherVersion,
+    /// 409 at a new item: its server already holds an item of that UID, a
+    /// live one or, as Nextcloud may, one in its trash bin. Since a task made
+    /// an appointment keeps its UID (shared ties A1), a round trip across two
+    /// collections meets it (review 25 R25-6): « Envoyer comme nouvel élément »
+    /// gives it a fresh UID, what named the old one following (`uidrename`).
+    UidHeld,
     /// 413: the item is too large for its server.
     TooLarge,
     /// 507, or a quota said in the server's words: the account is full.
@@ -337,6 +343,7 @@ pub fn cause(entry: &Entry) -> Cause {
         507 => Cause::Full,
         _ if quota => Cause::Full,
         403 => Cause::ReadOnly,
+        409 if entry.new_item() => Cause::UidHeld,
         409 | 412 => Cause::OtherVersion,
         413 => Cause::TooLarge,
         404 | 410 => Cause::Gone,
@@ -405,10 +412,10 @@ pub fn ways(entry: &Entry) -> Vec<Way> {
         Cause::OtherVersion if dav && !new => ways.extend([Way::TakeTheirs, Way::KeepMine]),
         Cause::OtherVersion if dav => ways.push(Way::AsNew),
         Cause::ReadOnly if dav && !new => ways.push(Way::TakeTheirs),
-        Cause::ServerErrorNew | Cause::Refused if dav && new => ways.push(Way::AsNew),
+        Cause::ServerErrorNew | Cause::UidHeld | Cause::Refused if dav && new => ways.push(Way::AsNew),
         _ => {}
     }
-    if calendar && matches!(cause(entry), Cause::ReadOnly | Cause::Gone | Cause::Full | Cause::TooLarge | Cause::ServerErrorNew | Cause::ServerError | Cause::Refused) && entry.tried != Tried::Remove {
+    if calendar && matches!(cause(entry), Cause::ReadOnly | Cause::Gone | Cause::Full | Cause::TooLarge | Cause::ServerErrorNew | Cause::UidHeld | Cause::ServerError | Cause::Refused) && entry.tried != Tried::Remove {
         ways.push(Way::Move);
     }
     if !entry.held && entry.tried != Tried::Remove {
@@ -427,7 +434,7 @@ pub fn ways(entry: &Entry) -> Vec<Way> {
 /// on a new item (its server may still hold its UID, a deleted copy in its
 /// trash bin), or once a fresh address alone was refused the same way.
 pub fn renews_uid(entry: &Entry) -> bool {
-    cause(entry) == Cause::ServerErrorNew || entry.renewed > 0
+    matches!(cause(entry), Cause::ServerErrorNew | Cause::UidHeld) || entry.renewed > 0
 }
 
 #[cfg(test)]
@@ -557,6 +564,8 @@ mod tests {
             (403, Tried::Send, Cause::ReadOnly, &[Retry, Move, KeepHere, Open, RemoveHere]),
             (409, Tried::Change, Cause::OtherVersion, &[Retry, TakeTheirs, KeepMine, KeepHere, Open]),
             (412, Tried::Send, Cause::OtherVersion, &[Retry, AsNew, KeepHere, Open, RemoveHere]),
+            // A new item whose UID its server holds already (review 25 R25-6): a fresh UID offered.
+            (409, Tried::Send, Cause::UidHeld, &[Retry, AsNew, Move, KeepHere, Open, RemoveHere]),
             (413, Tried::Send, Cause::TooLarge, &[Retry, Move, KeepHere, Open, RemoveHere]),
             (507, Tried::Change, Cause::Full, &[Retry, Move, KeepHere, Open]),
             (500, Tried::Send, Cause::ServerErrorNew, &[Retry, AsNew, Move, KeepHere, Open, RemoveHere]),
@@ -581,6 +590,7 @@ mod tests {
         assert_eq!(ways(&Entry { place: Place::Files, ..entry(500, Tried::Send) }), [Retry, KeepHere, Open]);
         // A fresh UID at a server error on a new item, or once a fresh address alone did not do.
         assert!(renews_uid(&entry(500, Tried::Send)));
+        assert!(renews_uid(&entry(409, Tried::Send)), "a UID its server holds: a fresh one");
         assert!(!renews_uid(&entry(422, Tried::Send)));
         assert!(renews_uid(&Entry { renewed: 1, ..entry(422, Tried::Send) }));
         for way in [Retry, AsNew, Move, KeepHere, TakeTheirs, KeepMine, Open, RemoveHere] {
