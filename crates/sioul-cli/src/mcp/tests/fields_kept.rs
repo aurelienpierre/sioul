@@ -926,3 +926,69 @@ fn a_tie_s_label_and_relation_are_read_and_written_through_mcp() {
     assert_eq!(std::fs::read_to_string(&file).unwrap(), before, "nothing written in the task");
     call(&mut server, "delete_task", json!({ "task": uid }));
 }
+
+/// Rotations (the custody planner's first phase): every field written by
+/// `update_rotation` and read back by `rotations`, a new one made from a
+/// preset and its turns laid in its agenda, with the window's Undo; refused
+/// before anything is written: a field it has not, a preset that is none, a
+/// pattern that does not fit, an agenda that is not here.
+#[test]
+fn a_rotation_s_every_field_is_read_and_written_through_mcp() {
+    use super::super::rotations::{rotations, update_rotation_with};
+    use super::super::tools::Args;
+    let _home = home_lock();
+    let home = home();
+    let mut server = server();
+    let place = call(&mut server, "add_calendar", json!({ "name": "Zz turns", "account": "local" }))["structuredContent"]["calendar"].as_str().unwrap().to_string();
+    let path = home.root.join("config/sioul/config-rotation.toml");
+    write_config_with(&path, &std::fs::read_to_string(&home.config).unwrap(), "language", "\"en\"");
+    let update = |args: Value| {
+        let owned = path.clone();
+        update_rotation_with(&session_on(&path), &Args::of(args.as_object().unwrap()), move |_| Ok(owned))
+    };
+    let read = || rotations(&session_on(&path), &Args::of(json!({ "days": 60 }).as_object().unwrap())).unwrap();
+    let today = sioul_core::zone::now().date();
+    let monday = today.checked_add(((7 - i64::from(today.weekday().to_monday_zero_offset())) % 7).days()).unwrap().to_string();
+    let holders = json!([{ "name": "Zz Parent A", "address": "zz-a@example.org", "person": "", "colour": "" }, { "name": "Zz Parent B", "address": "zz-b@example.org", "person": "", "colour": "" }]);
+    let before = std::fs::read_to_string(&path).unwrap();
+    for (fields, said) in [
+        (json!({ "colour": "red" }), "takes no field"),
+        (json!({ "preset": "nope", "holders": holders, "calendar": place, "pattern": { "start": monday } }), "No preset"),
+        (json!({ "preset": "every-other-weekend", "holders": [{ "name": "Zz alone", "address": "zz@example.org" }], "calendar": place, "pattern": { "start": monday } }), "two holders"),
+        (json!({ "preset": "every-other-weekend", "holders": holders, "calendar": "local/no-such", "pattern": { "start": monday } }), "no agenda"),
+    ] {
+        let refused = update(json!({ "rotation": "new", "fields": fields }));
+        assert!(refused.as_ref().is_err_and(|e| e.contains(said)), "{fields}: {:?}", refused.as_ref().err());
+    }
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), before, "nothing written");
+    // Made from a preset, its turns laid.
+    let made = update(json!({ "rotation": "new", "fields": { "about": "Zz children", "calendar": place, "holders": holders, "pattern": { "start": monday }, "preset": "weekend-and-wednesday" }, "lay": true })).unwrap();
+    assert!(made.data["laid"].as_u64().is_some_and(|n| n > 20), "{}", made.text);
+    let id = made.data["rotation"].as_str().unwrap().to_string();
+    let listed = read();
+    let one = &listed.data["rotations"][0];
+    assert_eq!((one["id"].as_str(), one["fields"]["about"].as_str(), one["fields"]["pattern"]["weeks"].as_u64()), (Some(id.as_str()), Some("Zz children"), Some(2)));
+    assert!(one["turns"].as_array().is_some_and(|t| !t.is_empty() && t.iter().all(|t| t["pattern_had"].is_null())), "laid as the pattern says: {}", one["turns"]);
+    // Every field changed at once, read back as written.
+    let changed = json!({
+        "about": "Zz the dog",
+        "persons": [],
+        "calendar": place,
+        "holders": [{ "name": "Zz Kim", "address": "zz-kim@example.org", "person": "", "colour": "#0072b2" }, { "name": "Zz Lou", "address": "zz-lou@example.org", "person": "", "colour": "#e69f00" }],
+        "pattern": { "weeks": 1, "start": monday, "turns": [{ "name": "weekend", "holder": 1, "from": { "week": 1, "day": 4, "time": "18:00" }, "to": { "week": 1, "day": 6, "time": "18:00" } }], "rest": 0, "through_place": false, "drop": "", "pick": "" },
+        "months": 6
+    });
+    update(json!({ "rotation": id, "fields": changed })).unwrap();
+    let fields = read().data["rotations"][0]["fields"].clone();
+    for (key, value) in changed.as_object().unwrap() {
+        assert_eq!(&fields[key.as_str()], value, "{key} read back as written");
+    }
+    assert_eq!(fields["id"], json!(id), "its id kept");
+    assert!(said_about("changed the rotation “Zz the dog”").put_back(), "Undo");
+    assert_eq!(read().data["rotations"][0]["fields"]["about"], json!("Zz children"), "put back");
+    let _ = std::fs::remove_file(&path);
+    if let Some(c) = sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars).into_iter().find(|c| sioul_core::agendas::place(c) == place) {
+        let _ = std::fs::remove_file(c.state_path());
+        let _ = std::fs::remove_dir_all(&c.dir);
+    }
+}

@@ -103,6 +103,8 @@ mod spam;
 mod tools;
 mod transport;
 mod weather;
+// rotations: who holds what, turn by turn (the custody planner's first phase).
+mod rotations;
 // together: `find_time`, when the person and others are free at once (shared availability).
 mod together;
 mod write;

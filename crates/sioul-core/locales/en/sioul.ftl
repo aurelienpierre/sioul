@@ -2589,6 +2589,7 @@ agent-reminder-done = An AI agent marked the reminder “{ $title }” as done: 
 agent-reminder-later = An AI agent put the reminder “{ $title }” off: it comes again at the time it chose.
 agent-tie-changed = An AI agent changed the tie between “{ $from }” and “{ $to }”.
 agent-calendar-changed = An AI agent changed the agenda “{ $name }”.
+agent-rotation-changed = An AI agent changed the rotation “{ $name }”.
 agent-calendar-made = An AI agent made the agenda “{ $name }”, with the name you gave.
 agent-project-made = An AI agent added the project “{ $project }”.
 pair-event-not-found = No event matches “{ $what }”.

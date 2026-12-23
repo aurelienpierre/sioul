@@ -53,6 +53,8 @@ pub const GATES: &[(&str, Gate)] = &[
     ("get_task", Gate::Type(&["tasks"])),
     ("agenda", Gate::Type(&["agenda"])),
     ("find_time", Gate::Type(&["agenda"])),
+    ("rotations", Gate::Type(&["agenda"])),
+    ("update_rotation", Gate::Type(&["agenda"])),
     ("get_event", Gate::Type(&["agenda"])),
     ("search_contacts", Gate::Type(&["contacts"])),
     ("get_contact", Gate::Type(&["contacts"])),

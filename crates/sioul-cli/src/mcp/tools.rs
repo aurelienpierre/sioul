@@ -1166,6 +1166,35 @@ pub const TOOLS: &[Tool] = &[
         run: super::together::find_time,
     },
     Tool {
+        name: "rotations",
+        title: "Rotations and their turns",
+        description: "Every rotation (who holds a responsibility turn by turn: a child's custody, a dog, an on-call phone) with every field (about, the persons it is about, the calendar its turns are written in, its holders, its pattern of named turns over a cycle of weeks, how many months ahead it lays them), and the turns its calendar holds over the next `days` (31 by default), each with its holder and, when it differs, what the pattern had. A rotation about a person kept from you is left out and counted. Read only.",
+        writes: false,
+        idempotent: true,
+        open_world: false,
+        schema: || object(json!({ "days": { "type": "integer", "description": "How many days of turns ahead, 0 to 400; 31 by default." } }), &[]),
+        run: super::rotations::rotations,
+    },
+    Tool {
+        name: "update_rotation",
+        title: "Change or make a rotation",
+        description: "Writes any field of a rotation (`rotation`: its id, or new), as rotations gives them: about, persons, calendar (account/id of an agenda that takes events and may be written), holders ([{name, address, person, colour}]), pattern ({weeks, start: a Monday, turns: [{name, holder, from: {week, day, time}, to}], rest, through_place, drop, pick}), months; or `preset` (one of rotations' presets, from pattern.start). Checked whole before anything is written. With `lay`: its pattern's event and its turns written in its calendar up to its horizon, never over a turn that exists nor in the past. Said in Sioul's window with Undo. Refused for a rotation about a person kept from you.",
+        writes: true,
+        idempotent: false,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "rotation": { "type": "string", "description": "The rotation's id, as rotations gives it, or new." },
+                    "fields": { "type": "object", "description": "The fields to change." },
+                    "lay": { "type": "boolean", "description": "Lay its turns now in its calendar." }
+                }),
+                &["rotation", "fields"],
+            )
+        },
+        run: super::rotations::update_rotation,
+    },
+    Tool {
         name: "weather",
         title: "The weather and the air",
         description: "The weather and the air quality at the place the person chose for Sioul's weather, as the window last fetched them (every half hour while it runs; nothing is asked of Open-Meteo here): every field kept, the forecast's hours (temperature, chance of rain, WMO code, day or night) and days, the air hour by hour (the European Air Quality Index, its band from good to extremely poor, each pollutant's concentration in µg/m³ and own index, the one that sets it, the desert dust in µg/m³, the alder, birch, grass, mugwort, olive and ragweed pollens in grains/m³ where CAMS's European model gives them), and the window's words: each hour's and part of a day's weather and air, and the line for effort outdoors over the rows shown, said only when something is high (\"Outdoor effort: high grass pollen this afternoon.\"). Whether the air, pollens and dust are asked for is `[weather] air_quality`, read and changed with `edit_config`. Cheap, read-only.",

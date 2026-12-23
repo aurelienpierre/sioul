@@ -2620,6 +2620,7 @@ agent-reminder-done = Un agent d’IA a marqué le rappel « { $title } » c
 agent-reminder-later = Un agent d’IA a remis le rappel « { $title } » à plus tard : il reviendra à l’heure choisie.
 agent-tie-changed = Un agent d’IA a changé le lien entre « { $from } » et « { $to } ».
 agent-calendar-changed = Un agent d’IA a changé l’agenda « { $name } ».
+agent-rotation-changed = Un agent d’IA a changé le roulement « { $name } ».
 agent-calendar-made = Un agent d’IA a créé l’agenda « { $name } », sous le nom que vous avez donné.
 agent-project-made = Un agent d’IA a ajouté le projet « { $project } ».
 pair-event-not-found = Aucun événement ne correspond à « { $what } ».
