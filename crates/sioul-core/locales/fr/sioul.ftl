@@ -14322,6 +14322,7 @@ rules-choice-area-work = le travail
 rules-choice-area-admin = les démarches
 rules-choice-area-leisure = les loisirs
 rules-choice-area-personal = le personnel
+rules-choice-area-household = le ménage
 rules-choice-type-call = un appel
 rules-choice-type-write = écrire
 rules-choice-type-online = en ligne, un formulaire

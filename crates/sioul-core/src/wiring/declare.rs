@@ -705,7 +705,8 @@ const MESSAGE: TypeDecl = TypeDecl {
 };
 
 /// The areas a task is for (`tasks::Task::area`).
-pub const AREAS: &[Choice] = &[Choice { id: "work", phase: 3 }, Choice { id: "admin", phase: 3 }, Choice { id: "leisure", phase: 3 }, Choice { id: "personal", phase: 3 }];
+/// « Ménage » (`household`, journeys-chores M1) from phase 20: a rule naming it waits on a Sioul of before.
+pub const AREAS: &[Choice] = &[Choice { id: "work", phase: 3 }, Choice { id: "admin", phase: 3 }, Choice { id: "leisure", phase: 3 }, Choice { id: "personal", phase: 3 }, Choice { id: "household", phase: 20 }];
 
 /// A task's types (`tasks::KINDS`).
 pub const TASK_TYPES: &[Choice] = &[
@@ -2900,6 +2901,18 @@ pub fn choices(config: &crate::config::Config, store: Option<&crate::projects::P
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Journeys-chores M1: « Ménage » is a domain a rule may name, from phase 20 (a Sioul of before
+    /// keeps such a rule and never runs it), with its words in both languages.
+    #[test]
+    fn household_is_a_domain_rules_name_from_phase_20() {
+        let household = AREAS.iter().find(|c| c.id == "household").expect("offered");
+        assert_eq!(household.phase, ROUTINES);
+        for language in ["en", "fr"] {
+            let tr = crate::i18n::Translator::new(language);
+            assert_ne!(tr.text("rules-choice-area-household", None), "rules-choice-area-household");
+        }
+    }
 
     /// Phase 2 offers what the design says (its phase 1 then its phase 2):
     /// a message arrives; tie it to a

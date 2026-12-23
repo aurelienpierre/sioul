@@ -13860,6 +13860,7 @@ rules-choice-area-work = work
 rules-choice-area-admin = admin
 rules-choice-area-leisure = leisure
 rules-choice-area-personal = personal
+rules-choice-area-household = household chores
 rules-choice-type-call = a call
 rules-choice-type-write = writing
 rules-choice-type-online = online, a form
