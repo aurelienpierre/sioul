@@ -145,7 +145,12 @@ pub const FOLLOWS: &str = "follows";
 /// What a reader works out from an object's other fields: never part of its
 /// digest, so that a newer Sioul reading more of the same object never makes
 /// it "change".
-pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE, FOLLOWS, PLACE_WORDS];
+pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE, FOLLOWS, PLACE_WORDS, DRY_SOON];
+
+/// A task « Par temps sec »'s field and memo: "yes" while the forecast's
+/// hours hold a dry slot for it, "no" while they hold none, "" (no field)
+/// without a forecast (phase 18, conditions §4: the event `sky-changes`).
+pub const DRY_SOON: &str = "dry-soon";
 
 /// A card's memo: a short digest of its name and its addresses, the words a
 /// place pointing to it writes (phase 18, preset `place-text-follows-card`).
@@ -352,6 +357,11 @@ pub fn tasks_here() -> Vec<Item> {
         tasks_office(item, &words);
     }
     mark_follows(&mut items, &tasks, &crate::opening::Cards::of(&crate::contacts::all()));
+    if tasks.iter().any(|t| t.dry && t.status.is_open()) {
+        let config = crate::config::Config::load(&crate::config::default_path()).unwrap_or_default();
+        let sky = crate::conditions::Sky { forecast: crate::weather::read_kept(&crate::weather::cache_in(&crate::config::state_dir())), point: crate::plan::home_point(&config), limits: config.tasks.dry_limits(), now: crate::zone::now().timestamp().as_second() };
+        mark_dry(&mut items, &tasks, &sky, &zone);
+    }
     in_background(&mut items, &crate::background::read(), crate::zone::now().timestamp().as_second());
     items
 }
@@ -369,6 +379,26 @@ pub fn mark_follows(items: &mut [Item], tasks: &[Task], cards: &crate::opening::
             .and_then(|t| crate::opening::card_followed(t, cards))
             .unwrap_or_default();
         item.memo.insert(FOLLOWS, follows);
+    }
+}
+
+/// Each open task « Par temps sec »'s dry slot to come (`DRY_SOON`): "yes"
+/// when the forecast's hours hold one for its length (`conditions::next_fit`;
+/// what cannot be told holds nothing back), "no" when they hold none, ""
+/// without a forecast.
+pub fn mark_dry(items: &mut [Item], tasks: &[Task], sky: &crate::conditions::Sky, zone: &jiff::tz::TimeZone) {
+    let by_uid: BTreeMap<&str, &Task> = tasks.iter().map(|t| (t.uid.as_str(), t)).collect();
+    for item in items.iter_mut().filter(|i| i.kind == "task") {
+        let Some(task) = by_uid.get(crate::links::id_of(&item.address).as_str()).filter(|t| t.dry && t.status.is_open()) else { continue };
+        if sky.forecast.is_none() {
+            item.memo.insert(DRY_SOON, String::new());
+            continue;
+        }
+        let soon = crate::conditions::next_fit(task, sky.now, task.estimate.max(15), sky, zone).is_some();
+        item.memo.insert(DRY_SOON, if soon { "yes" } else { "no" }.to_string());
+        if soon {
+            item.fields.insert(DRY_SOON, vec!["yes".to_string()]);
+        }
     }
 }
 
@@ -819,6 +849,12 @@ pub fn task_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec
     let mut out = lifecycle(item, before, moment);
     out.extend(names_office(item, before, moment));
     out.extend(follows_hours(item, before, moment));
+    // Its dry slot to come appeared or went (conditions §4), once a day each way.
+    if let (Some(now), Some(was)) = (item.memo.get(DRY_SOON).filter(|m| !m.is_empty()), memo_of(before, DRY_SOON).filter(|m| !m.is_empty()))
+        && now != was
+    {
+        out.push(Happening::of("sky-changes", moment.now, moment_object(&item.address, "sky-changes", &format!("{}-{now}", moment.today))));
+    }
     if let Some(done) = item.done {
         out.push(Happening::of("is-done", done, item.address.clone()));
     }

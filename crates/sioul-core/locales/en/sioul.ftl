@@ -12966,6 +12966,7 @@ rules-tell-body-item = { $event ->
         [contact-changes] A contact changed: { $title }
         [contact-birthday-nears] A birthday within a week: { $title }
         [task-names-office] A task names a public service: { $title }
+        [task-sky-changes] The dry weather forecast for a task changed: { $title }
         [task-follows-hours] A task now follows a place with opening hours: { $title }
         [event-names-office] An event names a public service: { $title }
         [contact-names-office] A card names a public service: { $title }
@@ -15259,3 +15260,11 @@ rule-preset-name-place-text-follows-card = A place's words follow its card
 rule-preset-place-text-follows-card = When a card's name or address changes, the open tasks and the coming appointments whose place points to it get its new words, which every other program reads. Never a meeting with others.
 rule-act-place-renewed = { $Subject }: its place's words follow its card.
 rules-refused-nothing-points = Nothing to come points to this card as its place.
+rules-event-task-sky-changes = has its dry weather to come change with the forecast
+rules-field-task-dry-soon = the forecast holds a dry slot for it
+rule-if-task-dry-soon = { $test ->
+        [missing] with no dry slot in the forecast
+       *[exists] with a dry slot in the forecast
+    }
+rule-preset-name-dry-gone-told = Tell me when the dry weather forecast for a task goes
+rule-preset-dry-gone-told = When a new forecast leaves no dry slot in the next three days for a task « In dry weather », Sioul says so once that day. Off until you turn it on: the plan moves the task by itself anyway.

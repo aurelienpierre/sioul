@@ -13432,6 +13432,7 @@ rules-tell-body-item = { $event ->
         [contact-changes] Un contact a changé : { $title }
         [contact-birthday-nears] Un anniversaire dans la semaine : { $title }
         [task-names-office] Une tâche nomme un service public : { $title }
+        [task-sky-changes] Le temps sec prévu pour une tâche a changé : { $title }
         [task-follows-hours] Une tâche suit maintenant un lieu qui a des horaires : { $title }
         [event-names-office] Un événement nomme un service public : { $title }
         [contact-names-office] Une fiche nomme un service public : { $title }
@@ -15728,3 +15729,11 @@ rule-preset-name-place-text-follows-card = Les mots d’un lieu suivent sa fiche
 rule-preset-place-text-follows-card = Quand le nom ou l’adresse d’une fiche change, les tâches ouvertes et les rendez-vous à venir dont le lieu la désigne prennent ses nouveaux mots, que tous les autres programmes lisent. Jamais une réunion avec d’autres.
 rule-act-place-renewed = { $Subject } : les mots de son lieu suivent sa fiche.
 rules-refused-nothing-points = Rien à venir ne désigne cette fiche comme lieu.
+rules-event-task-sky-changes = voit son temps sec à venir changer avec la prévision
+rules-field-task-dry-soon = la prévision lui laisse un créneau sec
+rule-if-task-dry-soon = { $test ->
+        [missing] sans créneau sec dans la prévision
+       *[exists] avec un créneau sec dans la prévision
+    }
+rule-preset-name-dry-gone-told = Me dire quand le temps sec prévu pour une tâche disparaît
+rule-preset-dry-gone-told = Quand une nouvelle prévision ne laisse plus de créneau sec dans les trois jours à une tâche « Par temps sec », Sioul le dit une fois ce jour-là. Éteint tant que vous ne l’allumez pas : le plan déplace la tâche de lui-même de toute façon.

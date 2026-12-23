@@ -403,3 +403,29 @@ fn a_task_in_the_background_asks_for_you_once() {
     assert!(pass("2026-11-23T12:22", true, &background, &mut memory).notices.is_empty(), "back in hand: not said");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Phase 18 (conditions §4, preset `dry-gone-told`, off): a task « Par temps sec » whose dry
+/// slot to come goes with a new forecast raises « its dry weather changes », once a day each
+/// way; without a forecast nothing; a task followed hours first raises « it follows hours »;
+/// a memory kept before phase 18 raises neither. Neither memo is a change of the task.
+#[test]
+fn a_dry_slot_going_and_a_card_followed_are_events_of_their_own() {
+    let moment = Moment { now: at("2026-11-23T11:46"), today: noon().date(), zone: jiff::tz::TimeZone::UTC };
+    let with = |dry: &str, follows: &str| {
+        let mut item = task_item(TASK);
+        item.memo.insert(crate::wiring::objects::DRY_SOON, dry.to_string());
+        item.memo.insert(crate::wiring::objects::FOLLOWS, follows.to_string());
+        item
+    };
+    let events = |now: &Item, before: &Item| task_happened(now, Some(&Mark::of(before, false)), &moment).iter().map(|h| (h.event, h.object.clone())).collect::<Vec<_>>();
+    let gone = events(&with("no", ""), &with("yes", ""));
+    assert!(gone.iter().any(|(e, o)| *e == "sky-changes" && o.ends_with("#sky-changes-2026-11-23-no")), "{gone:?}");
+    assert!(!gone.iter().any(|(e, _)| *e == "changes"), "a memo is never a change: {gone:?}");
+    assert!(!events(&with("", ""), &with("yes", "")).iter().any(|(e, _)| *e == "sky-changes"), "no forecast: nothing");
+    let follows = events(&with("", "zz-office"), &with("", ""));
+    assert!(follows.iter().any(|(e, _)| *e == "follows-hours"), "{follows:?}");
+    assert!(events(&with("", "zz-office"), &with("", "zz-office")).iter().all(|(e, _)| *e != "follows-hours"), "the same card: nothing");
+    // A memory of phase 17 (no memo kept): neither.
+    let old = task_item(TASK);
+    assert!(events(&with("no", "zz-office"), &old).iter().all(|(e, _)| *e != "follows-hours" && *e != "sky-changes"));
+}

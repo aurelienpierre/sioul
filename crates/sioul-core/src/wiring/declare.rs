@@ -764,6 +764,8 @@ const TASK: TypeDecl = TypeDecl {
         event("names-office", PUBLIC_HOURS),
         // It follows a card with hours, first or anew: its place's, or its office's for a call or an outing (`objects::follows_hours`).
         event("follows-hours", PLACES),
+        // Its dry slot to come appeared or went with a new forecast (conditions §4; `objects::DRY_SOON`).
+        event("sky-changes", PLACES),
     ],
     fields: &[
         later("title", WORDS, 2),
@@ -789,6 +791,8 @@ const TASK: TypeDecl = TypeDecl {
         later("in-background", PRESENT, BACKGROUND),
         // The public service it names, by the directory's type: a call, an outing, or no kind with a place (`publicservices`).
         later("office", PRESENT, PUBLIC_HOURS),
+        // « Par temps sec »: the forecast's hours hold a dry slot for it (`objects::DRY_SOON`).
+        later("dry-soon", PRESENT, PLACES),
     ],
     actions: &[
         ActionDecl {
@@ -2454,6 +2458,8 @@ const PRESETS: &[PresetDecl] = &[
     preset("place-hours-followed", "H.5", ("task", "follows-hours"), ("task", "follow-hours"), PLACES),
     // A card's address changed: the words of the open tasks and coming appointments pointing to it follow (places §7; never a meeting with others).
     preset("place-text-follows-card", "H.6", ("contact", "address-changes"), ("task", "renew-place-text"), PLACES),
+    // « Me dire quand le temps sec prévu pour une tâche disparaît » (conditions §4): off until you turn it on, once a day.
+    PresetDecl { conditions: &[("dry-soon", "missing", &[])], with: &[("level", "now")], ..preset("dry-gone-told", "C.14", ("task", "sky-changes"), ("none", "tell"), PLACES) },
     PresetDecl { params: &[("list", "supplies.list")], ..preset("resupply-task", "B.2", ("supply", "runs-low"), ("supply", "resupply"), 5) },
     preset("repeating-task-next-turn", "B.3", ("task", "is-done"), ("task", "set-date"), NOT_PLANNED),
     // A bigger task without an estimate of its own, which does not come back, done with its last step (phase 12).
@@ -2634,11 +2640,12 @@ pub const BY_ENGINE: &[&str] = &[
     "office-hours-refreshed",
     "place-hours-followed",
     "place-text-follows-card",
+    "dry-gone-told",
 ];
 
 /// Presets the engine runs that stay off until you turn them on (phase 4):
 /// a site's file kept as a paper skips the card that asks where it goes.
-pub const OFF_UNTIL_SAID: &[&str] = &["site-file-kept", "away-reply"];
+pub const OFF_UNTIL_SAID: &[&str] = &["site-file-kept", "away-reply", "dry-gone-told"];
 
 /// Presets that moved into the engine in phase 4, acting from the moment
 /// this device first ran phase 4 (`engine::presets_from`): what their old
@@ -2916,6 +2923,7 @@ mod tests {
                 ("task", "turn-skipped"),
                 ("task", "names-office"),
                 ("task", "follows-hours"),
+                ("task", "sky-changes"),
                 ("event", "is-made"),
                 ("event", "moves"),
                 ("event", "is-over"),
