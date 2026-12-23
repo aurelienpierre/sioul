@@ -16118,6 +16118,12 @@ day-line-strike = Barrer
 day-line-unstrike = Ne plus barrer
 day-line-change = Modifier
 day-line-remove = Retirer
+# « La journée », une seule liste par heure (tasks-availability §6.1) : les quelques mots à droite d’une ligne.
+day-row-by = avant { $hour }
+day-row-until = jusqu’à { $hour }
+day-row-minutes = { $minutes } min
+day-row-later = plus tard aujourd’hui
+day-row-tick = Fait : { $title }
 day-line-open = Ouvrir
 day-folder-title = Où garder les pages des journées ?
 day-folder-keep = Les garder ici

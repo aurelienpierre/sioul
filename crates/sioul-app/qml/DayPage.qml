@@ -2,10 +2,12 @@
 // Copyright © 2026 Aurélien Pierre
 
 // Tasks ▸ « La journée », the page one writes on (bullet journal 15o;
-// docs/days.md; the guide's tasks page). At the top, what Sioul places on the
-// day: its appointments at their hour, the plan's tasks in the day's order,
-// then those due or starting that day the plan did not lay (`placed`). Below,
-// what the person writes: plain lines, kept as typed. The earlier written days
+// docs/days.md; the guide's tasks page). At the top, one list by time
+// (tasks-availability §6.1): the day's appointments and its tasks at the hour
+// the day lays them, each task ticked from its circle, a task dated today with
+// its diamond and « avant 19:00 », the written lines that start with an hour
+// among them; then the tasks the hours do not hold (`placed`). Below, what the
+// person writes: plain lines, kept as typed. The earlier written days
 // come above, by scrolling up; a day nobody wrote on has no page and shows
 // nothing. Nothing invites, asks or counts.
 //
@@ -69,7 +71,10 @@ Item {
     readonly property string today: page.shown ? (page.shown.today ? page.shown.date : "") : ""
     readonly property string day: page.shown ? page.shown.date : page.date
     // The rows of the list: each earlier day's head and lines, then the day's own
-    // head, what Sioul places on it, and its lines.
+    // head and one list by time (tasks-availability §6.1): whole days, then the
+    // appointments, the tasks the day lays and the written lines that start with
+    // an hour (« 15:00 appeler la banque »), by their time; then the tasks the
+    // hours do not hold; then the other lines written, as built.
     readonly property var rows: {
         const out = []
         if (!page.shown)
@@ -80,11 +85,39 @@ Item {
                 out.push(Object.assign({ type: "line", date: earlier.date }, line))
         }
         out.push({ type: "head", title: page.shown.title, date: page.shown.date, shown: true })
+        const timed = []
         for (const placed of page.shown.placed || [])
-            out.push(Object.assign({ type: "placed" }, placed))
+            timed.push(Object.assign({ type: "placed", rank: placed.all_day ? 0 : placed.start > 0 ? 1 : 2, time: placed.start }, placed))
         for (const line of page.shown.lines || [])
-            out.push(Object.assign({ type: "line", date: page.shown.date }, line))
+            if (line.hour > 0)
+                timed.push(Object.assign({ type: "line", date: page.shown.date, rank: 1, time: line.hour }, line))
+        // By rank then time; the order read kept within (an index breaks ties: a sort need not be stable).
+        timed.forEach((row, i) => row.index = i)
+        timed.sort((a, b) => a.rank - b.rank || (a.rank === 1 ? a.time - b.time : 0) || a.index - b.index)
+        for (const row of timed)
+            out.push(row)
+        for (const line of page.shown.lines || [])
+            if (!(line.hour > 0))
+                out.push(Object.assign({ type: "line", date: page.shown.date }, line))
         return out
+    }
+    // Where the list opens on today: the first row of the day still to come (its end, or its
+    // time, from now on), else the first at no time; what is over is above, by scrolling up.
+    readonly property int nowIndex: {
+        const rows = page.rows
+        let head = -1
+        for (let i = 0; i < rows.length; ++i) {
+            if (rows[i].type === "head" && rows[i].shown === true) {
+                head = i
+                continue
+            }
+            if (head < 0 || rows[i].rank === undefined)
+                continue
+            const now = Date.now() / 1000
+            if (rows[i].rank === 2 || (rows[i].rank === 1 && Math.max(rows[i].end || 0, rows[i].time) >= now))
+                return i
+        }
+        return head
     }
 
     // Read the page again: the day asked, with the earlier days asked.
@@ -105,7 +138,13 @@ Item {
             page.fromEnd = -1
             Qt.callLater(() => list.contentY = Math.max(0, list.contentHeight - keep))
         } else if (!was || was.date !== page.shown.date)
-            Qt.callLater(() => list.positionViewAtEnd())
+            Qt.callLater(() => {
+                // Today opens at now (tasks-availability §6.1); another day at its end, as built.
+                if (page.shown.today && page.nowIndex >= 0)
+                    list.positionViewAtIndex(page.nowIndex, ListView.Beginning)
+                else
+                    list.positionViewAtEnd()
+            })
     }
 
     // « Une ligne sur la journée » from « Nouveau »: today's page, the hours put away, the field ready.
@@ -164,11 +203,45 @@ Item {
             page.window.openThing({ kind: row.kind, uri: row.link || row.uri, key: row.key, start: row.start, title: row.words || row.title })
     }
 
-    // An appointment's hour on the page; "" for a whole day and for a task.
+    // A row's hour on the page: an appointment's start, where the day lays a task (or
+    // when it was done); « – » for a task at no time; "" for a whole day.
     function hourOf(row) {
-        if (row.kind !== "event" || row.all_day || !row.start)
+        if (row.all_day)
             return ""
+        if (!row.start)
+            return row.kind === "task" ? "–" : ""
         return Qt.formatTime(new Date(row.start * 1000), "HH:mm")
+    }
+
+    function clock(seconds) {
+        return Qt.formatTime(new Date(seconds * 1000), "HH:mm")
+    }
+
+    // The few muted words on a row's right (§6.1): an appointment « jusqu'à 14:45 »; a
+    // task dated today « avant 18:15 » (its diamond drawn beside), its length, « plus
+    // tard aujourd'hui » once put back; a task done, its minutes.
+    function wordsOf(row) {
+        if (row.kind === "event")
+            return row.all_day || !row.end ? "" : page.sioul.textWith("day-row-until", "hour", page.clock(row.end))
+        const words = []
+        if (!row.done && row.dated && row.by > 0)
+            words.push(page.sioul.textWith("day-row-by", "hour", page.clock(row.by)))
+        if (row.minutes > 0)
+            words.push(page.sioul.textWith("day-row-minutes", "minutes", String(row.minutes)))
+        if (!row.done && row.put_back)
+            words.push(page.sioul.text("day-row-later"))
+        return words.join(" · ")
+    }
+
+    // A task's circle pressed: done, without opening its card.
+    function tick(row) {
+        if (row.kind === "task" && !row.done)
+            page.sioul.setTaskStatus(row.key, "completed")
+    }
+
+    function taskMenuFor(row, item) {
+        taskMenu.row = row
+        taskMenu.popup(item)
     }
 
     function menuFor(row, item) {
@@ -357,7 +430,9 @@ Item {
                     }
                 }
 
-                // An appointment at its hour, a task of the day: its card on a press.
+                // An appointment at its hour, a task of the day at the hour the day lays it: its
+                // card on a press; a task's circle is its tick; a right click or a long press
+                // opens a task's menu. On a phone the words go under the title.
                 Component {
                     id: placedRow
 
@@ -367,34 +442,102 @@ Item {
                         objectName: "dayPlaced:" + rowLoader.modelData.key
                         readonly property var row: rowLoader.modelData
                         readonly property bool event: placedItem.row.kind === "event"
+                        readonly property bool narrow: page.width < 600
+                        readonly property string words: page.wordsOf(placedItem.row)
 
-                        height: Math.max(44, implicitHeight)
+                        height: Math.max(placedItem.narrow && placedItem.words !== "" ? 56 : 44, implicitHeight)
                         onClicked: page.window.openThing({ kind: placedItem.row.kind, uri: placedItem.row.uri, key: placedItem.row.key, start: placedItem.row.start, title: placedItem.row.title })
+                        onPressAndHold: {
+                            if (!placedItem.event)
+                                page.taskMenuFor(placedItem.row, placedItem)
+                        }
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            onTapped: {
+                                if (!placedItem.event)
+                                    page.taskMenuFor(placedItem.row, placedItem)
+                            }
+                        }
                         contentItem: RowLayout {
                             spacing: 8
 
                             Label {
+                                objectName: "dayPlacedHour"
                                 Layout.preferredWidth: 48
                                 text: page.hourOf(placedItem.row)
                                 textFormat: Text.PlainText
                                 color: page.theme.muted
                             }
+                            // A bar for an appointment.
                             Rectangle {
-                                // A bar for an appointment, a circle for a task, filled once done.
-                                Layout.preferredWidth: placedItem.event ? 4 : 12
-                                Layout.preferredHeight: placedItem.event ? 20 : 12
-                                radius: placedItem.event ? 2 : 6
-                                color: placedItem.event ? page.theme.accent : (placedItem.row.done ? page.theme.muted : "transparent")
-                                border.color: page.theme.edge
-                                border.width: placedItem.event ? 0 : 1
+                                visible: placedItem.event
+                                Layout.preferredWidth: 4
+                                Layout.preferredHeight: 20
+                                radius: 2
+                                color: page.theme.accent
+                            }
+                            // A task's circle: its tick, filled once done.
+                            AbstractButton {
+                                id: tickButton
+
+                                objectName: "dayTick:" + placedItem.row.key
+                                visible: !placedItem.event
+                                Layout.preferredWidth: 24
+                                Layout.preferredHeight: 24
+                                focusPolicy: Qt.TabFocus
+                                Accessible.role: Accessible.CheckBox
+                                Accessible.name: page.sioul.textWith("day-row-tick", "title", placedItem.row.title)
+                                Accessible.checked: placedItem.row.done
+                                onClicked: page.tick(placedItem.row)
+                                Keys.onReturnPressed: page.tick(placedItem.row)
+                                contentItem: Item {
+                                    Rectangle {
+                                        anchors.centerIn: parent
+                                        width: 14
+                                        height: 14
+                                        radius: 7
+                                        color: placedItem.row.done ? page.theme.muted : "transparent"
+                                        border.color: tickButton.activeFocus ? page.theme.accent : page.theme.edge
+                                        border.width: tickButton.activeFocus ? 2 : 1
+                                    }
+                                }
+                                background: Item {}
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 0
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: placedItem.row.title
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.Wrap
+                                    font.strikeout: placedItem.row.done
+                                    color: placedItem.row.done ? page.theme.muted : page.theme.text
+                                }
+                                Label {
+                                    objectName: "dayPlacedWordsUnder"
+                                    visible: placedItem.narrow && placedItem.words !== ""
+                                    Layout.fillWidth: true
+                                    text: placedItem.words
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideRight
+                                    color: page.theme.muted
+                                }
+                            }
+                            // The diamond of a date asked, on a task dated today (the Agenda's mark).
+                            Label {
+                                objectName: "dayPlacedDiamond"
+                                visible: !placedItem.event && placedItem.row.dated === true && !placedItem.row.done
+                                text: "◆"
+                                color: page.theme.accent
                             }
                             Label {
-                                Layout.fillWidth: true
-                                text: placedItem.row.title
+                                objectName: "dayPlacedWords"
+                                visible: !placedItem.narrow && placedItem.words !== ""
+                                text: placedItem.words
                                 textFormat: Text.PlainText
-                                wrapMode: Text.Wrap
-                                font.strikeout: placedItem.row.done
-                                color: placedItem.row.done ? page.theme.muted : page.theme.text
+                                color: page.theme.muted
                             }
                         }
                     }
@@ -551,6 +694,40 @@ Item {
             objectName: "dayRemove"
             text: page.sioul.text("day-line-remove")
             onTriggered: page.write("remove", lineMenu.row, "")
+        }
+    }
+
+    // A task's menu on its row (§6.1): open it, done, then « Pas maintenant » and « Pas aujourd'hui ».
+    SioulMenu {
+        id: taskMenu
+
+        property var row: null
+
+        MenuItem {
+            objectName: "dayTaskOpen"
+            text: page.sioul.text("day-line-open")
+            onTriggered: page.window.openThing({ kind: "task", uri: taskMenu.row.uri, key: taskMenu.row.key, start: 0, title: taskMenu.row.title })
+        }
+        MenuItem {
+            objectName: "dayTaskDone"
+            visible: taskMenu.row !== null && !taskMenu.row.done
+            height: visible ? implicitHeight : 0
+            text: page.sioul.text("task-done")
+            onTriggered: page.tick(taskMenu.row)
+        }
+        MenuItem {
+            objectName: "dayTaskNotNow"
+            visible: taskMenu.row !== null && !taskMenu.row.done && page.shown !== null && page.shown.today
+            height: visible ? implicitHeight : 0
+            text: page.sioul.text("task-not-now")
+            onTriggered: page.sioul.notNow(taskMenu.row.key)
+        }
+        MenuItem {
+            objectName: "dayTaskNotToday"
+            visible: taskMenu.row !== null && !taskMenu.row.done && page.shown !== null && page.shown.today
+            height: visible ? implicitHeight : 0
+            text: page.sioul.text("task-not-today")
+            onTriggered: page.sioul.notToday(taskMenu.row.key)
         }
     }
 

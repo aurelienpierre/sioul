@@ -51,6 +51,12 @@ pub(crate) struct LineRow {
     pub key: String,
     /// An appointment's start, for its card; 0 otherwise.
     pub start: i64,
+    /// A plain line of the day shown that starts with an hour (« 15:00
+    /// appeler la banque »): that hour on that day, Unix seconds, where the
+    /// page puts it among the timed rows (`with_hours`); 0 otherwise. The
+    /// line stays in the file as written.
+    #[serde(default)]
+    pub hour: i64,
 }
 
 /// A written day.
@@ -118,7 +124,7 @@ pub(crate) fn rows(text: &str, tasks: &[sioul_core::tasks::Task], events: &[siou
         .map(|(at, line)| {
             let was = line.text();
             let id = sioul_core::links::id_of(&line.link);
-            let mut row = LineRow { at, was, words: line.words.clone(), link: line.link.clone(), struck: line.struck, kind: "line", done: false, key: String::new(), start: 0 };
+            let mut row = LineRow { at, was, words: line.words.clone(), link: line.link.clone(), struck: line.struck, kind: "line", done: false, key: String::new(), start: 0, hour: 0 };
             match sioul_core::links::kind_of(&line.link) {
                 _ if line.link.is_empty() => {}
                 sioul_core::links::Kind::Task => {
@@ -142,6 +148,19 @@ pub(crate) fn rows(text: &str, tasks: &[sioul_core::tasks::Task], events: &[siou
             row
         })
         .collect()
+}
+
+/// The plain lines of `day` that start with an hour (`days::hour_first`)
+/// take that hour on that day (`LineRow::hour`), so that the page puts them
+/// among its timed rows; a line changed to another hour moves with it.
+/// Nothing is written: the hour is read from the words each time.
+pub(crate) fn with_hours(lines: &mut [LineRow], day: jiff::civil::Date, zone: &jiff::tz::TimeZone) {
+    for line in lines.iter_mut() {
+        line.hour = match days::hour_first(&line.words) {
+            Some((h, m)) if line.kind == "line" => day.at(h, m, 0, 0).to_zoned(zone.clone()).map_or(0, |z| z.timestamp().as_second()),
+            _ => 0,
+        };
+    }
 }
 
 /// The page of `date` ("" for today) with `earlier` written days before it,
@@ -191,6 +210,7 @@ pub(crate) fn view(shared: &Shared, asked: &str) -> String {
     let state = sioul_core::config::state_dir();
     let names = days::names_in(&dir);
     page.lines = rows(&days::read_day_among(&state, &dir, &names, date).0, &loaded.tasks, &loaded.events);
+    with_hours(&mut page.lines, date, &zone);
     let before: Vec<jiff::civil::Date> = days::written_days_among(&names).into_iter().filter(|d| *d < date).collect();
     page.more = before.len() > earlier;
     for day in before.iter().skip(before.len().saturating_sub(earlier)) {
@@ -461,6 +481,28 @@ mod tests {
 
     fn day() -> jiff::civil::Date {
         jiff::civil::date(2026, 12, 15)
+    }
+
+    /// The owner's word of 23 December 2026: a written line that starts with an
+    /// hour (« 15:00 appeler la banque », « 9h30 dentiste ») sits among the timed
+    /// rows at that hour; a line without one, or with an hour further in, stays
+    /// below; a line changed to another hour moves; the file is never rewritten.
+    #[test]
+    fn a_line_that_starts_with_an_hour_sits_at_that_hour() {
+        let zone = jiff::tz::TimeZone::UTC;
+        let at = |h: i8, m: i8| day().at(h, m, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
+        let text = "---\ndate: 2026-12-15\n---\n- 15:00 appeler la banque\n- acheter du pain\n- 9h30 dentiste\n- rappeler à 16h\n- [Zz](sioul:task/zz)\n";
+        let mut lines = rows(text, &[], &[]);
+        with_hours(&mut lines, day(), &zone);
+        let hours: Vec<i64> = lines.iter().map(|l| l.hour).collect();
+        assert_eq!(hours, [at(15, 0), 0, at(9, 30), 0, 0]);
+        assert_eq!(lines[0].words, "15:00 appeler la banque", "the words as written");
+        // Its hour changed: it moves with it.
+        let changed = days::edited(text, day(), &days::Edit::Change { at: lines[0].at, was: lines[0].was.clone(), words: "10:15 appeler la banque".into() }).unwrap();
+        let mut lines = rows(&changed, &[], &[]);
+        with_hours(&mut lines, day(), &zone);
+        assert_eq!(lines[0].hour, at(10, 15));
+        assert!(changed.contains("- 10:15 appeler la banque\n") && changed.contains("- 9h30 dentiste\n"), "the file holds the lines as written: {changed}");
     }
 
     /// A day's lines as the page shows them: a tied line says its task's

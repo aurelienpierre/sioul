@@ -55,6 +55,13 @@ Item {
             return kind === "day-page" ? mock.pageText : ""
         }
         function dayWrite(order) { mock.writes = mock.writes.concat([JSON.parse(order)]) }
+        property var statuses: []
+        function setTaskStatus(uid, status) {
+            mock.statuses = mock.statuses.concat([[uid, status]])
+            return ""
+        }
+        function notNow(uid) { mock.statuses = mock.statuses.concat([[uid, "not-now"]]) }
+        function notToday(uid) { mock.statuses = mock.statuses.concat([[uid, "not-today"]]) }
         function setSetting(key, value) {
             mock.settings = mock.settings.concat([[key, value]])
             return ""
@@ -93,6 +100,7 @@ Item {
         function init() {
             mock.asked = []
             mock.writes = []
+            mock.statuses = []
             mock.settings = []
             mock.views = ({})
             mock.pageText = JSON.stringify(root.page)
@@ -139,6 +147,49 @@ Item {
             verify(!find(page, "dayToday").visible, "today: no button back to today")
             verify(find(page, "dayHours").chooses === true, "the clock chooses what is shown: a filter, square")
             compare(find(page, "dayField").placeholderText, "day-write")
+        }
+
+        // Tasks-availability §6.1 and the owner's word of 23 December 2026: one list by time.
+        // A task at the hour the day lays it, an appointment between two tasks, a written line
+        // that starts with an hour among them, then the task the hours do not hold (« – »),
+        // then the other lines; a task dated today has its diamond and « avant 19:00 »; a line
+        // whose hour changes moves.
+        function test_one_list_by_time_with_the_lines_that_start_with_an_hour() {
+            const base = 1798016400
+            const timed = Object.assign({}, root.page, {
+                placed: [{ kind: "event", uri: "sioul:event/zz-dentist", key: "/c/zz-dentist.ics", title: "Zz dentist", start: base + 7200, end: base + 9000, all_day: false, done: false },
+                         { kind: "task", uri: "sioul:task/zz-first", key: "zz-first", title: "Zz first", start: base, end: base + 900, all_day: false, done: false, minutes: 15, dated: false, by: 0, put_back: false, fits: true },
+                         { kind: "task", uri: "sioul:task/zz-shop", key: "zz-shop", title: "Zz shop", start: base + 18000, end: base + 19800, all_day: false, done: false, minutes: 30, dated: true, by: base + 36000, put_back: true, fits: true },
+                         { kind: "task", uri: "sioul:task/zz-unfit", key: "zz-unfit", title: "Zz unfit", start: 0, end: 0, all_day: false, done: false, minutes: 20, dated: true, by: 0, put_back: false, fits: false }],
+                lines: [{ at: 3, was: "- 15:00 Zz call the bank", words: "15:00 Zz call the bank", link: "", struck: false, kind: "line", done: false, key: "", start: 0, hour: base + 21600 },
+                        { at: 4, was: "- Zz plain", words: "Zz plain", link: "", struck: false, kind: "line", done: false, key: "", start: 0, hour: 0 }]
+            })
+            mock.pageText = JSON.stringify(timed)
+            const page = made()
+            const order = () => page.rows.filter(r => r.date === "2026-12-23" || r.type === "placed").filter(r => r.type !== "head").map(r => r.type === "placed" ? r.key : r.words)
+            compare(order(), ["zz-first", "/c/zz-dentist.ics", "zz-shop", "15:00 Zz call the bank", "zz-unfit", "Zz plain"])
+            const shop = page.rows.find(r => r.key === "zz-shop")
+            compare(page.wordsOf(shop), "day-row-by:" + page.clock(base + 36000) + " · day-row-minutes:30 · day-row-later")
+            compare(page.hourOf(page.rows.find(r => r.key === "zz-unfit")), "–", "a task the hours do not hold")
+            compare(page.wordsOf(page.rows.find(r => r.key === "/c/zz-dentist.ics")), "day-row-until:" + page.clock(base + 9000))
+            // The line's hour changed: it moves.
+            timed.lines[0] = Object.assign({}, timed.lines[0], { words: "08:00 Zz call the bank", hour: base - 3600 })
+            mock.pageText = JSON.stringify(timed)
+            page.load()
+            compare(order()[0], "08:00 Zz call the bank")
+        }
+
+        // A task's circle ticks it done and does not open its card; its menu says « Pas maintenant ».
+        function test_a_tick_does_not_open_the_card() {
+            const page = made()
+            const tick = find(page, "dayTick:zz-bin")
+            verify(tick && tick.visible)
+            mouseClick(tick)
+            compare(mock.statuses, [["zz-bin", "completed"]])
+            compare(shell.opened.length, 0, "no card opened")
+            page.taskMenuFor(page.rows.find(r => r.key === "zz-bin"), page)
+            find(page, "dayTaskNotNow").triggered()
+            compare(mock.statuses[1], ["zz-bin", "not-now"])
         }
 
         // Enter writes a plain line on the day shown, and the page reads itself again once told.

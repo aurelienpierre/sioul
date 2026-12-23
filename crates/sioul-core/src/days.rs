@@ -623,6 +623,15 @@ pub fn written_days_among(names: &[String]) -> Vec<jiff::civil::Date> {
     out
 }
 
+/// The hour a line starts with (« 15:00 appeler la banque », « 9h30 … »):
+/// its first word read as `time_in` reads an hour; None when the line starts
+/// otherwise (an hour further in does not count). The page puts such a
+/// line among its timed rows (tasks-availability T3, the owner's word of 23
+/// December 2026); the line is never rewritten.
+pub fn hour_first(words: &str) -> Option<(i8, i8)> {
+    words.split_whitespace().next().and_then(|first| time_in(first).1)
+}
+
 /// An hour said in a line (« 14:00 », « 14h », « 14h30 », « 9h05 »): the
 /// line without it (and without a « à », « at », « vers », « um » just
 /// before it), and the hour and minutes. The first such word only; the line
