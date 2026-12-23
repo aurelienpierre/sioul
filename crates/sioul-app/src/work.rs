@@ -1254,7 +1254,7 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
         let shifts_before = plan_shown().filter(|p| p.made_on == made_on).map(|p| p.settings().shifts.clone());
         publish(PlanShown { stamp, made_on, desk: Arc::clone(&desk), today: today_laid });
         // The tasks' writes this plan read: the rows and forms no longer hold them (`taskwrites`, review F1).
-        crate::taskwrites::plan_read(stamp.written);
+        crate::taskwrites::plan_read(&shared.task_writes, stamp.written);
         // The ticks of tasks' notes it read: its own read says them now (`fresher_notes`).
         forget_ticked(&shared, stamp.written);
         // The tasks' lists to the window now, before the upkeeps below: they are made from this

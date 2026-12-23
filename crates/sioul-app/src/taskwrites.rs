@@ -33,6 +33,9 @@
 //! never on the window's thread and never while the queue's lock is held: on
 //! a sealed profile it is a flushed, encrypted write, and a tick on a slow
 //! disk waited for it before the row showed anything (8 December 2026).
+//!
+//! The queue is the window's own (`Shared::task_writes`, `Writes`), never a
+//! static: its state and the number of the list last kept travel with it.
 
 use crate::backend::{QtThread, Shared, tr};
 use cxx_qt_lib::QString;
@@ -234,30 +237,52 @@ struct State {
     keep_number: u64,
 }
 
-/// The number of the list last written on disk: one write at a time, the newest kept.
-static KEPT_NUMBER: Mutex<u64> = Mutex::new(0);
+/// The one queue of a window's task writes, kept by `Shared` (`task_writes`),
+/// never a static (the owner's rule of 6 December 2026: no global state): a
+/// clone is the same queue; each test makes its own, in a folder of its own.
+#[derive(Clone, Default)]
+pub(crate) struct Writes(Arc<Inner>);
 
-static STATE: Mutex<Option<State>> = Mutex::new(None);
-
-struct Guard(MutexGuard<'static, Option<State>>);
-
-impl std::ops::Deref for Guard {
-    type Target = State;
-    fn deref(&self) -> &State {
-        self.0.as_ref().expect("made in state()")
-    }
+#[derive(Default)]
+struct Inner {
+    state: Mutex<State>,
+    /// The number of the list last written on disk: one write at a time, the newest kept.
+    kept_number: Mutex<u64>,
+    /// The folder of what waits (`kept_path`, `unread_path`); None: Sioul's state folder.
+    folder: Option<PathBuf>,
 }
 
-impl std::ops::DerefMut for Guard {
-    fn deref_mut(&mut self) -> &mut State {
-        self.0.as_mut().expect("made in state()")
+impl Writes {
+    /// A queue whose lists are kept in `folder` (a test's own).
+    #[cfg(test)]
+    fn in_folder(folder: PathBuf) -> Writes {
+        Writes(Arc::new(Inner { folder: Some(folder), ..Inner::default() }))
     }
-}
 
-fn state() -> Guard {
-    let mut guard = STATE.lock().unwrap_or_else(|e| e.into_inner());
-    guard.get_or_insert_with(State::default);
-    Guard(guard)
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.0.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn kept_number(&self) -> MutexGuard<'_, u64> {
+        self.0.kept_number.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn folder(&self) -> PathBuf {
+        self.0.folder.clone().unwrap_or_else(sioul_core::config::state_dir)
+    }
+
+    /// Where what waits is kept: sent again at the next start.
+    fn kept_path(&self) -> PathBuf {
+        self.folder().join("task-writes.json")
+    }
+
+    /// Where the entries of a list of task writes that this Sioul cannot read go
+    /// (a kind of order written by a newer Sioul, a list cut short): read again at
+    /// each start (`retry_unread`), what reads then sent, the rest kept (review 11
+    /// R11-11), so that a newer Sioul started again sends them.
+    fn unread_path(&self) -> PathBuf {
+        self.folder().join("task-writes-unread.json")
+    }
 }
 
 /// What the window shows of one task's line.
@@ -303,8 +328,8 @@ fn shown_of(state: &State) -> BTreeMap<String, Shown> {
 
 /// Every task whose line holds something, by UID.
 #[cfg(test)]
-pub(crate) fn shown() -> BTreeMap<String, Shown> {
-    shown_of(&state())
+pub(crate) fn shown(writes: &Writes) -> BTreeMap<String, Shown> {
+    shown_of(&writes.state())
 }
 
 /// What the window is told: "" when nothing at all, so that every row reads
@@ -312,11 +337,6 @@ pub(crate) fn shown() -> BTreeMap<String, Shown> {
 fn told(state: &State) -> String {
     let now = shown_of(state);
     if now.is_empty() { String::new() } else { crate::backend::json(&now) }
-}
-
-/// Where what waits is kept: sent again at the next start.
-fn kept_path() -> PathBuf {
-    sioul_core::config::state_dir().join("task-writes.json")
 }
 
 #[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
@@ -338,26 +358,27 @@ fn kept_now(state: &mut State) -> (u64, Vec<Kept>) {
 }
 
 /// What waits kept on disk now, by the calling thread (closing the window).
-fn keep(mut state: Guard) {
+fn keep(writes: &Writes, mut state: MutexGuard<'_, State>) {
     let (number, kept) = kept_now(&mut state);
     state.keep_due = false;
     drop(state);
-    write_kept(number, &kept);
+    write_kept(writes, number, &kept);
 }
 
 /// What waits kept on disk soon, by a thread of its own: the window's thread
 /// and the worker only note it, and the queue's lock is never held while the
 /// file is written. Each change since the last write is in the next one.
-fn keep_soon(now: &mut State) {
+fn keep_soon(writes: &Writes, now: &mut State) {
     now.keep_due = true;
     if now.keeping {
         return;
     }
     now.keeping = true;
-    crate::spawn_named("taskwrites", || {
+    let writes = writes.clone();
+    crate::spawn_named("taskwrites", move || {
         loop {
             let (number, kept) = {
-                let mut state = state();
+                let mut state = writes.state();
                 if !state.keep_due {
                     state.keeping = false;
                     return;
@@ -365,20 +386,20 @@ fn keep_soon(now: &mut State) {
                 state.keep_due = false;
                 kept_now(&mut state)
             };
-            write_kept(number, &kept);
+            write_kept(&writes, number, &kept);
         }
     });
 }
 
 /// The list numbered `number` written, unless a newer one was; the file
 /// taken away when nothing waits.
-fn write_kept(number: u64, kept: &[Kept]) {
-    let mut last = KEPT_NUMBER.lock().unwrap_or_else(|e| e.into_inner());
+fn write_kept(writes: &Writes, number: u64, kept: &[Kept]) {
+    let mut last = writes.kept_number();
     if *last >= number {
         return;
     }
     *last = number;
-    let path = kept_path();
+    let path = writes.kept_path();
     if kept.is_empty() {
         if crate::files::exists(&path) {
             let _ = crate::files::remove_file(&path);
@@ -425,13 +446,13 @@ fn real(qt: &QtThread, shared: &Arc<Shared>) -> (Run, Tell) {
 /// other orders. Returns whether it was taken.
 pub(crate) fn status(qt: &QtThread, shared: &Arc<Shared>, uid: &str, status: &str) -> bool {
     let (run, tell) = real(qt, shared);
-    ask(uid, Order::status_now(status), run, tell)
+    ask(&shared.task_writes, uid, Order::status_now(status), run, tell)
 }
 
 /// The form's fields: always taken, written after what the task's line holds.
 pub(crate) fn save(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &str) {
     let (run, tell) = real(qt, shared);
-    ask(uid, Order::Save { edit: edit.to_string() }, run, tell);
+    ask(&shared.task_writes, uid, Order::Save { edit: edit.to_string() }, run, tell);
 }
 
 /// A box of a task's notes ticked (`Order::Check`): always taken, written
@@ -439,19 +460,19 @@ pub(crate) fn save(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &str) {
 /// write the same file at once.
 pub(crate) fn check(qt: &QtThread, shared: &Arc<Shared>, uid: &str, line: usize, mark: &str, words: &str, back: bool) {
     let (run, tell) = real(qt, shared);
-    ask(uid, Order::Check { line, mark: mark.to_string(), words: words.to_string(), back }, run, tell);
+    ask(&shared.task_writes, uid, Order::Check { line, mark: mark.to_string(), words: words.to_string(), back }, run, tell);
 }
 
 /// Today's turn told by a pill (`Order::Turn`): written after what the task's line holds.
 pub(crate) fn turn(qt: &QtThread, shared: &Arc<Shared>, uid: &str, what: &str, value: &str) {
     let (run, tell) = real(qt, shared);
-    ask(uid, Order::Turn { what: what.to_string(), value: value.to_string() }, run, tell);
+    ask(&shared.task_writes, uid, Order::Turn { what: what.to_string(), value: value.to_string() }, run, tell);
 }
 
 /// What a task done used, said again (`Order::Used`): written after what the task's line holds.
 pub(crate) fn used(qt: &QtThread, shared: &Arc<Shared>, uid: &str, uses: &str) {
     let (run, tell) = real(qt, shared);
-    ask(uid, Order::Used { uses: uses.to_string() }, run, tell);
+    ask(&shared.task_writes, uid, Order::Used { uses: uses.to_string() }, run, tell);
 }
 
 /// A wait set or taken away from a card (`Order::Waits`): written after what
@@ -460,7 +481,7 @@ pub(crate) fn used(qt: &QtThread, shared: &Arc<Shared>, uid: &str, uses: &str) {
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn waits(qt: &QtThread, shared: &Arc<Shared>, uid: &str, other: &str, wait: bool, frees: bool, minutes: i64, months: u32, most: i64, end: &str) {
     let (run, tell) = real(qt, shared);
-    ask(uid, Order::Waits { other: other.to_string(), wait, frees, minutes, months, most, end: end.to_string() }, run, tell);
+    ask(&shared.task_writes, uid, Order::Waits { other: other.to_string(), wait, frees, minutes, months, most, end: end.to_string() }, run, tell);
 }
 
 /// A wait's gap as the card gave it: calendar months when given, else its
@@ -473,7 +494,7 @@ pub(crate) fn waits_gap(minutes: i64, months: u32, most: i64, end: &str) -> siou
 /// A new task, its UID given now, written on its line.
 pub(crate) fn make(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &str, list: &str) {
     let (run, tell) = real(qt, shared);
-    ask(uid, Order::Make { edit: edit.to_string(), list: list.to_string() }, run, tell);
+    ask(&shared.task_writes, uid, Order::Make { edit: edit.to_string(), list: list.to_string() }, run, tell);
 }
 
 /// Where the orders given while Sioul's window is away wait (`keep_for_next_start`):
@@ -552,14 +573,6 @@ fn forget_kept(path: &std::path::Path, taken: &[Kept]) {
         }
         Ok::<(), String>(())
     });
-}
-
-/// Where the entries of a list of task writes that this Sioul cannot read go
-/// (a kind of order written by a newer Sioul, a list cut short): read again at
-/// each start (`retry_unread`), what reads then sent, the rest kept (review 11
-/// R11-11), so that a newer Sioul started again sends them.
-fn unread_path() -> PathBuf {
-    sioul_core::config::state_dir().join("task-writes-unread.json")
 }
 
 /// The entries of a list of task writes that read (`Kept`), one by one; the
@@ -652,22 +665,23 @@ fn retry_unread(aside: &std::path::Path) -> Vec<Kept> {
 /// sent now, by a thread of its own: no file is read on the window's thread.
 pub(crate) fn resume(qt: &QtThread, shared: &Arc<Shared>) {
     let (run, tell) = real(qt, shared);
+    let writes = shared.task_writes.clone();
     crate::spawn_named("taskwrites", move || {
-        resume_with(Arc::clone(&run), Arc::clone(&tell));
-        resume_away_with(&away_path(), run, tell);
+        resume_with(&writes, Arc::clone(&run), Arc::clone(&tell));
+        resume_away_with(&writes, &away_path(), run, tell);
     });
 }
 
-fn resume_with(run: Run, tell: Tell) -> usize {
-    let path = kept_path();
+fn resume_with(writes: &Writes, run: Run, tell: Tell) -> usize {
+    let path = writes.kept_path();
     // What an earlier start set aside, read again first, whatever the main list (review 12
     // R12-6: a clean last run leaves none, and the set-aside entries were then never read).
-    let retried = retry_unread(&unread_path());
+    let retried = retry_unread(&writes.unread_path());
     // Taken under the file's writer lock, and only while this run has written nothing (review-4
     // S5): once the live queue wrote its own list there, the file is this run's, never a
     // leftover to send a second time.
     let text = {
-        let last = KEPT_NUMBER.lock().unwrap_or_else(|e| e.into_inner());
+        let last = writes.kept_number();
         if *last != 0 {
             None
         } else if let Ok(text) = crate::files::read_to_string(&path) {
@@ -679,14 +693,14 @@ fn resume_with(run: Run, tell: Tell) -> usize {
     };
     // Entry by entry: one this Sioul cannot read (a kind of order a newer Sioul wrote) is set
     // aside in a file of its own, never with the others that do read (review 10 R10-7).
-    let mut kept = text.map(|text| readable(&text, &unread_path())).unwrap_or_default();
+    let mut kept = text.map(|text| readable(&text, &writes.unread_path())).unwrap_or_default();
     kept.extend(retried);
     if !kept.is_empty() {
         eprintln!("task writes: {} change(s) the last run did not write, sent now", kept.len());
     }
     let count = kept.len();
     for job in kept {
-        push(job.uid, job.order, Arc::clone(&run), Arc::clone(&tell));
+        push(writes, job.uid, job.order, Arc::clone(&run), Arc::clone(&tell));
     }
     count
 }
@@ -695,43 +709,43 @@ fn resume_with(run: Run, tell: Tell) -> usize {
 /// queue now (`keep_for_next_start`); never on the window's thread.
 pub(crate) fn resume_away(qt: &QtThread, shared: &Arc<Shared>) -> usize {
     let (run, tell) = real(qt, shared);
-    resume_away_with(&away_path(), run, tell)
+    resume_away_with(&shared.task_writes, &away_path(), run, tell)
 }
 
 /// `resume_away` from the list at `path`: each Done as a tick asked
 /// (`ask`), so that one is refused while a tick of the same task waits.
-fn resume_away_with(path: &std::path::Path, run: Run, tell: Tell) -> usize {
+fn resume_away_with(writes: &Writes, path: &std::path::Path, run: Run, tell: Tell) -> usize {
     let kept = take_kept(path);
     if !kept.is_empty() {
         eprintln!("task writes: {} press(es) made while Sioul's window was away, sent now", kept.len());
     }
     let count = kept.len();
     for job in &kept {
-        ask(&job.uid, job.order.clone(), Arc::clone(&run), Arc::clone(&tell));
+        ask(writes, &job.uid, job.order.clone(), Arc::clone(&run), Arc::clone(&tell));
     }
     // The queue's own list on disk now, then the presses taken out of the away list: killed in
     // between, they are sent again at the next start, where a press already ticked is refused
     // (`press_holds`), never lost (review 4 N7).
     if count > 0 {
-        keep(state());
+        keep(writes, writes.state());
         forget_kept(path, &kept);
     }
     count
 }
 
 /// What failed on a task's line, asked again, then what waited behind it.
-pub(crate) fn retry(uid: &str) -> bool {
-    resume_line(uid, true)
+pub(crate) fn retry(writes: &Writes, uid: &str) -> bool {
+    resume_line(writes, uid, true)
 }
 
 /// What failed on a task's line, set aside (the task stays as its file says);
 /// what waited behind it goes on.
-pub(crate) fn set_aside(uid: &str) {
-    resume_line(uid, false);
+pub(crate) fn set_aside(writes: &Writes, uid: &str) {
+    resume_line(writes, uid, false);
 }
 
-fn resume_line(uid: &str, again: bool) -> bool {
-    let mut state = state();
+fn resume_line(writes: &Writes, uid: &str, again: bool) -> bool {
+    let mut state = writes.state();
     let Some(line) = state.lines.get_mut(uid) else { return false };
     let Some((failed, _)) = line.failed.take() else { return false };
     let held: Vec<Job> = std::mem::take(&mut line.held);
@@ -740,7 +754,7 @@ fn resume_line(uid: &str, again: bool) -> bool {
     jobs.extend(held);
     if jobs.is_empty() {
         state.lines.retain(|_, line| !line.empty());
-        keep_soon(&mut state);
+        keep_soon(writes, &mut state);
         let text = told(&state);
         drop(state);
         tell(text);
@@ -750,15 +764,15 @@ fn resume_line(uid: &str, again: bool) -> bool {
         state.lines.entry(job.uid.clone()).or_default().waiting += 1;
         state.queue.push_back(job);
     }
-    start(state, tell);
+    start(writes, state, tell);
     true
 }
 
 /// The plan read after `written` writes (`timeline::Stamp::written`) is
 /// published: what was written by then no longer needs holding on the rows
 /// and forms.
-pub(crate) fn plan_read(written: u64) {
-    let mut state = state();
+pub(crate) fn plan_read(writes: &Writes, written: u64) {
+    let mut state = writes.state();
     let mut changed = false;
     for line in state.lines.values_mut() {
         if line.settling.is_some_and(|(at, _)| at <= written) {
@@ -777,22 +791,22 @@ pub(crate) fn plan_read(written: u64) {
 
 /// Waits, `limit` at most, until nothing waits to be written (closing the
 /// window); true when nothing does. What still waits stays kept on disk.
-pub(crate) fn wait_idle(limit: Duration) -> bool {
+pub(crate) fn wait_idle(writes: &Writes, limit: Duration) -> bool {
     let begin = Instant::now();
     loop {
         {
-            let state = state();
+            let state = writes.state();
             if state.queue.is_empty() && state.lines.values().all(|line| line.current.is_none()) {
                 // The keeper's thread (`keep_soon`) dies with the program: what it was to write,
                 // written here, the newest, so that a finished order is never sent again at the
                 // next start (review of 0.2.6).
                 if state.keeping || state.keep_due {
-                    keep(state);
+                    keep(writes, state);
                 }
                 return true;
             }
             if begin.elapsed() >= limit {
-                keep(state);
+                keep(writes, state);
                 eprintln!("task writes: closing while a change is being written: kept, sent at the next start");
                 return false;
             }
@@ -802,21 +816,21 @@ pub(crate) fn wait_idle(limit: Duration) -> bool {
 }
 
 /// An order put on the queue, the worker started when none runs.
-fn ask(uid: &str, order: Order, run: Run, tell: Tell) -> bool {
+fn ask(writes: &Writes, uid: &str, order: Order, run: Run, tell: Tell) -> bool {
     if order.status().is_some() {
-        let state = state();
+        let state = writes.state();
         let line = state.lines.get(uid);
         let ticked = line.is_some_and(|l| l.current.as_ref().is_some_and(|o| o.status().is_some()) || l.held.iter().any(|j| j.order.status().is_some()) || (l.settling() && l.written_status.is_some()));
         if ticked || state.queue.iter().any(|j| j.uid == uid && j.order.status().is_some()) {
             return false;
         }
     }
-    push(uid.to_string(), order, run, tell);
+    push(writes, uid.to_string(), order, run, tell);
     true
 }
 
-fn push(uid: String, order: Order, run: Run, tell: Tell) {
-    let mut state = state();
+fn push(writes: &Writes, uid: String, order: Order, run: Run, tell: Tell) {
+    let mut state = writes.state();
     let line = state.lines.entry(uid.clone()).or_default();
     line.waiting += 1;
     // A new tick: what an earlier one wrote no longer holds the row.
@@ -825,28 +839,29 @@ fn push(uid: String, order: Order, run: Run, tell: Tell) {
         line.settling = None;
     }
     state.queue.push_back(Job { uid, order, run, tell: Arc::clone(&tell) });
-    start(state, tell);
+    start(writes, state, tell);
 }
 
 /// The worker started when none runs; the window told.
-fn start(mut state: Guard, tell: Tell) {
+fn start(writes: &Writes, mut state: MutexGuard<'_, State>, tell: Tell) {
     state.tell = Some(Arc::clone(&tell));
-    keep_soon(&mut state);
+    keep_soon(writes, &mut state);
     let text = told(&state);
     let begin = !state.running;
     state.running = true;
     drop(state);
     tell(text);
     if begin {
-        crate::spawn_named("taskwrites", work);
+        let writes = writes.clone();
+        crate::spawn_named("taskwrites", move || work(&writes));
     }
 }
 
 /// The worker: every order, one after the other, until the queue is empty.
-fn work() {
+fn work(writes: &Writes) {
     loop {
         let job = {
-            let mut state = state();
+            let mut state = writes.state();
             let Some(job) = state.queue.pop_front() else {
                 state.running = false;
                 return;
@@ -856,7 +871,7 @@ fn work() {
             // Behind an order that failed: held, written once it is tried again or left.
             if line.failed.is_some() {
                 line.held.push(job);
-                keep_soon(&mut state);
+                keep_soon(writes, &mut state);
                 continue;
             }
             line.current = Some(job.order.clone());
@@ -866,7 +881,7 @@ fn work() {
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (job.run)(&job.uid, &job.order))).unwrap_or_else(|_| Err(tr().text("task-save-failed-unknown", None)));
         let written = sioul_core::timeline::written();
         let tell = Arc::clone(&job.tell);
-        let mut state = state();
+        let mut state = writes.state();
         let line = state.lines.entry(job.uid.clone()).or_default();
         line.current = None;
         match result {
@@ -878,16 +893,16 @@ fn work() {
                     line.written_status = Some(status.to_string());
                 }
                 // Its plan may never come (nothing changed it): the row let go after a while.
-                let uid = job.uid.clone();
+                let (uid, later) = (job.uid.clone(), writes.clone());
                 crate::spawn_named("taskwrites", move || {
                     std::thread::sleep(SETTLING + Duration::from_millis(50));
-                    settle_late(&uid);
+                    settle_late(&later, &uid);
                 });
             }
             Err(problem) => line.failed = Some((job, problem)),
         }
         state.lines.retain(|_, line| !line.empty());
-        keep_soon(&mut state);
+        keep_soon(writes, &mut state);
         let text = told(&state);
         drop(state);
         tell(text);
@@ -895,8 +910,8 @@ fn work() {
 }
 
 /// A settling past its time: the line let go, the window told.
-fn settle_late(uid: &str) {
-    let mut state = state();
+fn settle_late(writes: &Writes, uid: &str) {
+    let mut state = writes.state();
     if state.lines.get(uid).is_some_and(Line::empty) {
         state.lines.remove(uid);
         if let Some(tell) = state.tell.clone() {
@@ -912,14 +927,44 @@ mod tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    /// One test at a time: the queue and the file of what waits are the
-    /// process's own (one window), so a test running beside another would
-    /// find its orders in the file, or its file rewritten by the other's
-    /// queue between its write and its read.
-    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+    /// A queue of its own for one test, its lists in a folder of its own: no
+    /// test finds another's orders, and none waits for another (the queue was
+    /// a static, and the tests ran one at a time behind a lock).
+    fn writes() -> Writes {
+        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+        let thread = format!("{:?}", std::thread::current().id()).chars().filter(char::is_ascii_digit).collect::<String>();
+        let folder = sioul_core::config::state_dir().join(format!("taskwrites-test-{}-{thread}-{nanos}", std::process::id()));
+        crate::files::create_dir_all(&folder).unwrap();
+        Writes::in_folder(folder)
+    }
 
-    fn one_at_a_time() -> MutexGuard<'static, ()> {
-        ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner())
+    /// The owner's rule of 6 December 2026 (no global state): the queue and the
+    /// number of its list on disk are a window's own (`Shared::task_writes`),
+    /// never a static; two queues never see each other's orders.
+    #[test]
+    fn each_queue_is_its_own_and_none_is_static() {
+        sioul_core::config::stand_ins_only();
+        let source = include_str!("taskwrites.rs");
+        let code = &source[..source.find("#[cfg(test)]\nmod tests").unwrap()];
+        assert!(!code.lines().any(|l| l.trim_start().starts_with("static ")), "no static in the queue's code");
+        let (one, two) = (writes(), writes());
+        let gate = Arc::new(Mutex::new(()));
+        let held = gate.lock().unwrap();
+        let wait = Arc::clone(&gate);
+        let blocked: Run = Arc::new(move |_: &str, _: &Order| {
+            let _open = wait.lock();
+            Ok(String::new())
+        });
+        let (_, tell) = window();
+        assert!(ask(&one, "own-queue", status("completed"), Arc::clone(&blocked), Arc::clone(&tell)));
+        assert!(shown(&one).contains_key("own-queue") && !shown(&two).contains_key("own-queue"), "the other queue holds nothing of it");
+        assert!(ask(&two, "own-queue", status("completed"), Arc::clone(&blocked), Arc::clone(&tell)), "a tick in another window's queue is its own");
+        assert!(one.clone().state().lines.contains_key("own-queue"), "a clone is the same queue");
+        drop(held);
+        settled(&one, "own-queue");
+        settled(&two, "own-queue");
+        assert!(wait_idle(&one, Duration::from_secs(30)) && wait_idle(&two, Duration::from_secs(30)));
+        assert_ne!(one.kept_path(), two.kept_path());
     }
 
     /// The window, stood in for: what it was told, in order.
@@ -930,11 +975,11 @@ mod tests {
     }
 
     /// Waits until nothing of this task waits or is being written.
-    fn settled(uid: &str) {
+    fn settled(writes: &Writes, uid: &str) {
         let begin = Instant::now();
         loop {
             let busy = {
-                let state = state();
+                let state = writes.state();
                 state.lines.get(uid).is_some_and(Line::saving) || state.queue.iter().any(|j| j.uid == uid)
             };
             if !busy {
@@ -946,10 +991,10 @@ mod tests {
     }
 
     /// Waits until what waits is written on disk (`keep_soon`'s thread is done).
-    fn kept_written() {
+    fn kept_written(writes: &Writes) {
         let begin = Instant::now();
         while {
-            let state = state();
+            let state = writes.state();
             state.keeping || state.keep_due
         } {
             assert!(begin.elapsed() < Duration::from_secs(60), "the list was never written");
@@ -964,7 +1009,7 @@ mod tests {
     #[test]
     fn a_tick_never_waits_for_the_list_on_disk() {
         sioul_core::config::stand_ins_only();
-        let _one = one_at_a_time();
+        let w = writes();
         let gate = Arc::new(Mutex::new(()));
         let held = gate.lock().unwrap();
         let wait = Arc::clone(&gate);
@@ -975,21 +1020,21 @@ mod tests {
         let (_, tell) = window();
         let uid = "kept-apart";
         // The file's writer held: a write now would wait as long as it is.
-        let writing = KEPT_NUMBER.lock().unwrap();
+        let writing = w.kept_number();
         let begin = Instant::now();
-        assert!(ask(uid, status("completed"), Arc::clone(&blocked), Arc::clone(&tell)));
-        ask(uid, save("then"), Arc::clone(&blocked), Arc::clone(&tell));
+        assert!(ask(&w, uid, status("completed"), Arc::clone(&blocked), Arc::clone(&tell)));
+        ask(&w, uid, save("then"), Arc::clone(&blocked), Arc::clone(&tell));
         assert!(begin.elapsed() < Duration::from_secs(2), "the window's thread waited for the file: {:?}", begin.elapsed());
-        assert!(shown()[uid].saving, "said saving at once");
+        assert!(shown(&w)[uid].saving, "said saving at once");
         drop(writing);
-        kept_written();
-        let kept: Vec<Kept> = serde_json::from_str(&crate::files::read_to_string(kept_path()).unwrap()).unwrap();
+        kept_written(&w);
+        let kept: Vec<Kept> = serde_json::from_str(&crate::files::read_to_string(w.kept_path()).unwrap()).unwrap();
         assert!(kept.iter().any(|k| k.uid == uid && k.order == save("then")), "kept on disk soon after");
         drop(held);
-        settled(uid);
-        kept_written();
-        assert!(!crate::files::read_to_string(kept_path()).unwrap_or_default().contains("kept-apart"), "written: no longer kept");
-        forget(uid);
+        settled(&w, uid);
+        kept_written(&w);
+        assert!(!crate::files::read_to_string(w.kept_path()).unwrap_or_default().contains("kept-apart"), "written: no longer kept");
+        forget(&w, uid);
     }
 
     /// Closing right after a write ended: the list on disk no longer holds the
@@ -998,7 +1043,7 @@ mod tests {
     #[test]
     fn closing_after_a_write_leaves_no_finished_order_on_disk() {
         sioul_core::config::stand_ins_only();
-        let _one = one_at_a_time();
+        let w = writes();
         let gate = Arc::new(Mutex::new(()));
         let held = gate.lock().unwrap();
         let wait = Arc::clone(&gate);
@@ -1008,23 +1053,24 @@ mod tests {
         });
         let (_, tell) = window();
         let uid = "closing-after";
-        assert!(ask(uid, status("completed"), Arc::clone(&blocked), Arc::clone(&tell)));
-        kept_written();
-        assert!(crate::files::read_to_string(kept_path()).unwrap().contains(uid), "kept while it is written");
+        assert!(ask(&w, uid, status("completed"), Arc::clone(&blocked), Arc::clone(&tell)));
+        kept_written(&w);
+        assert!(crate::files::read_to_string(w.kept_path()).unwrap().contains(uid), "kept while it is written");
         // The file's writer held: the keeper cannot write the list without the order yet.
-        let writing = KEPT_NUMBER.lock().unwrap();
+        let writing = w.kept_number();
         drop(held);
-        settled(uid);
+        settled(&w, uid);
+        let closer = w.clone();
         let closing = std::thread::spawn(move || {
-            assert!(wait_idle(Duration::from_secs(30)));
-            crate::files::read_to_string(kept_path()).unwrap_or_default()
+            assert!(wait_idle(&closer, Duration::from_secs(30)));
+            crate::files::read_to_string(closer.kept_path()).unwrap_or_default()
         });
         std::thread::sleep(Duration::from_millis(300));
         drop(writing);
         let on_disk = closing.join().unwrap();
         assert!(!on_disk.contains(uid), "the finished order is still on disk when the window closes: {on_disk}");
-        kept_written();
-        forget(uid);
+        kept_written(&w);
+        forget(&w, uid);
     }
 
     fn status(status: &str) -> Order {
@@ -1036,8 +1082,8 @@ mod tests {
     }
 
     /// A test's line let go, its plan read (never another test's, run beside it).
-    fn forget(uid: &str) {
-        state().lines.remove(uid);
+    fn forget(writes: &Writes, uid: &str) {
+        writes.state().lines.remove(uid);
     }
 
     /// A slow server, the window's thread free: a tick returns at once while
@@ -1047,7 +1093,7 @@ mod tests {
     #[test]
     fn a_tick_runs_apart_and_a_second_one_is_not_taken() {
         sioul_core::config::stand_ins_only();
-        let _one = one_at_a_time();
+        let w = writes();
         let written = Arc::new(Mutex::new(Vec::new()));
         let fails = Arc::new(AtomicUsize::new(0));
         let (log, fail) = (Arc::clone(&written), Arc::clone(&fails));
@@ -1063,32 +1109,32 @@ mod tests {
         let (told, tell) = window();
         let uid = "tick-apart";
         let begin = Instant::now();
-        assert!(ask(uid, status("completed"), Arc::clone(&slow), Arc::clone(&tell)), "the first tick is taken");
+        assert!(ask(&w, uid, status("completed"), Arc::clone(&slow), Arc::clone(&tell)), "the first tick is taken");
         assert!(begin.elapsed() < Duration::from_millis(200), "the window's thread waited for the write: {:?}", begin.elapsed());
-        assert!(shown()[uid].saving, "saving, said");
-        assert_eq!(shown()[uid].to, "completed", "the row shows the tick at once");
+        assert!(shown(&w)[uid].saving, "saving, said");
+        assert_eq!(shown(&w)[uid].to, "completed", "the row shows the tick at once");
         assert!(told.lock().unwrap().last().is_some_and(|t| t.contains(uid) && t.contains("\"saving\":true")), "the window told");
-        assert!(!ask(uid, status("needs-action"), Arc::clone(&slow), Arc::clone(&tell)), "a second tick while the first is written is not taken");
-        settled(uid);
+        assert!(!ask(&w, uid, status("needs-action"), Arc::clone(&slow), Arc::clone(&tell)), "a second tick while the first is written is not taken");
+        settled(&w, uid);
         assert_eq!(*written.lock().unwrap(), vec![format!("{uid} {:?}", status("completed"))], "one order reached the server");
         // Written, its plan not read yet: still shown done, no second tick.
-        let after = &shown()[uid];
+        let after = &shown(&w)[uid];
         assert_eq!((after.saving, after.settling, after.to.as_str()), (false, true, "completed"));
-        assert!(!ask(uid, status("completed"), Arc::clone(&slow), Arc::clone(&tell)), "no second tick while its plan is made");
-        plan_read(sioul_core::timeline::written());
-        assert!(!shown().contains_key(uid), "the plan read: nothing held");
+        assert!(!ask(&w, uid, status("completed"), Arc::clone(&slow), Arc::clone(&tell)), "no second tick while its plan is made");
+        plan_read(&w, sioul_core::timeline::written());
+        assert!(!shown(&w).contains_key(uid), "the plan read: nothing held");
 
         // A failing server: said on the task, then asked again.
         fails.store(1, Ordering::SeqCst);
-        assert!(ask(uid, status("needs-action"), Arc::clone(&slow), Arc::clone(&tell)));
-        settled(uid);
-        let said = &shown()[uid];
+        assert!(ask(&w, uid, status("needs-action"), Arc::clone(&slow), Arc::clone(&tell)));
+        settled(&w, uid);
+        let said = &shown(&w)[uid];
         assert_eq!((said.saving, said.failed.as_str(), said.problem.as_str()), (false, "status", "The server did not answer."));
-        assert!(retry(uid), "Try again");
-        settled(uid);
-        assert!(shown().get(uid).is_none_or(|s| s.problem.is_empty()), "tried again and written: nothing failed");
+        assert!(retry(&w, uid), "Try again");
+        settled(&w, uid);
+        assert!(shown(&w).get(uid).is_none_or(|s| s.problem.is_empty()), "tried again and written: nothing failed");
         assert_eq!(written.lock().unwrap().len(), 3, "each order once: {:?}", written.lock().unwrap());
-        forget(uid);
+        forget(&w, uid);
     }
 
     /// A tick asked while a form's save of the same task is written is queued
@@ -1096,7 +1142,7 @@ mod tests {
     #[test]
     fn a_tick_after_a_save_is_queued_behind_it() {
         sioul_core::config::stand_ins_only();
-        let _one = one_at_a_time();
+        let w = writes();
         let written = Arc::new(Mutex::new(Vec::new()));
         let log = Arc::clone(&written);
         let slow: Run = Arc::new(move |_: &str, order: &Order| {
@@ -1107,13 +1153,13 @@ mod tests {
         let (_, tell) = window();
         let uid = "saves-then-tick";
         for n in 0..3 {
-            assert!(ask(uid, save(&n.to_string()), Arc::clone(&slow), Arc::clone(&tell)));
+            assert!(ask(&w, uid, save(&n.to_string()), Arc::clone(&slow), Arc::clone(&tell)));
         }
-        assert!(ask(uid, status("completed"), Arc::clone(&slow), Arc::clone(&tell)), "a tick after the form's saves is taken");
-        settled(uid);
+        assert!(ask(&w, uid, status("completed"), Arc::clone(&slow), Arc::clone(&tell)), "a tick after the form's saves is taken");
+        settled(&w, uid);
         let expected: Vec<String> = ["0", "1", "2"].iter().map(|n| format!("{:?}", save(n))).chain(std::iter::once(format!("{:?}", status("completed")))).collect();
         assert_eq!(*written.lock().unwrap(), expected);
-        forget(uid);
+        forget(&w, uid);
     }
 
     /// Two tasks ticked in a breath are written one after the other, never at
@@ -1121,7 +1167,7 @@ mod tests {
     #[test]
     fn two_tasks_are_written_one_after_the_other() {
         sioul_core::config::stand_ins_only();
-        let _one = one_at_a_time();
+        let w = writes();
         let spans = Arc::new(Mutex::new(Vec::new()));
         let log = Arc::clone(&spans);
         let slow: Run = Arc::new(move |uid: &str, _: &Order| {
@@ -1131,17 +1177,17 @@ mod tests {
             Ok(String::new())
         });
         let (_, tell) = window();
-        assert!(ask("step-one", status("completed"), Arc::clone(&slow), Arc::clone(&tell)));
-        assert!(ask("step-two", status("completed"), Arc::clone(&slow), Arc::clone(&tell)));
-        settled("step-one");
-        settled("step-two");
+        assert!(ask(&w, "step-one", status("completed"), Arc::clone(&slow), Arc::clone(&tell)));
+        assert!(ask(&w, "step-two", status("completed"), Arc::clone(&slow), Arc::clone(&tell)));
+        settled(&w, "step-one");
+        settled(&w, "step-two");
         let spans = spans.lock().unwrap();
         let one = spans.iter().find(|s| s.0 == "step-one").unwrap();
         let two = spans.iter().find(|s| s.0 == "step-two").unwrap();
         assert!(two.1 >= one.2, "the second began after the first ended");
         drop(spans);
-        forget("step-one");
-        forget("step-two");
+        forget(&w, "step-one");
+        forget(&w, "step-two");
     }
 
     /// A failure holds the task's later orders (review m1): nothing is written
@@ -1149,7 +1195,7 @@ mod tests {
     #[test]
     fn a_failure_holds_what_comes_after_it() {
         sioul_core::config::stand_ins_only();
-        let _one = one_at_a_time();
+        let w = writes();
         let written = Arc::new(Mutex::new(Vec::new()));
         let log = Arc::clone(&written);
         let refusing: Run = Arc::new(move |_: &str, order: &Order| {
@@ -1163,15 +1209,15 @@ mod tests {
         let (_, tell) = window();
         let uid = "held-behind";
         for edit in ["date", "title", "notes"] {
-            ask(uid, save(edit), Arc::clone(&refusing), Arc::clone(&tell));
+            ask(&w, uid, save(edit), Arc::clone(&refusing), Arc::clone(&tell));
         }
-        settled(uid);
+        settled(&w, uid);
         assert!(written.lock().unwrap().is_empty(), "nothing written over the change that failed: {:?}", written.lock().unwrap());
-        assert_eq!(shown()[uid].failed, "save");
-        set_aside(uid);
-        settled(uid);
+        assert_eq!(shown(&w)[uid].failed, "save");
+        set_aside(&w, uid);
+        settled(&w, uid);
         assert_eq!(*written.lock().unwrap(), vec![format!("{:?}", save("title")), format!("{:?}", save("notes"))]);
-        forget(uid);
+        forget(&w, uid);
     }
 
     /// What waits is kept on disk at each change and sent at the next start;
@@ -1179,7 +1225,7 @@ mod tests {
     #[test]
     fn what_waits_is_kept_and_sent_at_the_next_start() {
         sioul_core::config::stand_ins_only();
-        let _one = one_at_a_time();
+        let w = writes();
         let gate = Arc::new(Mutex::new(()));
         let held = gate.lock().unwrap();
         let wait = Arc::clone(&gate);
@@ -1189,14 +1235,14 @@ mod tests {
         });
         let (_, tell) = window();
         let uid = "kept-at-close";
-        ask(uid, save("first"), Arc::clone(&blocked), Arc::clone(&tell));
-        ask(uid, status("completed"), Arc::clone(&blocked), Arc::clone(&tell));
-        assert!(!wait_idle(Duration::from_millis(100)), "still writing: closing does not wait for ever");
-        let kept: Vec<Kept> = serde_json::from_str(&crate::files::read_to_string(kept_path()).unwrap()).unwrap();
+        ask(&w, uid, save("first"), Arc::clone(&blocked), Arc::clone(&tell));
+        ask(&w, uid, status("completed"), Arc::clone(&blocked), Arc::clone(&tell));
+        assert!(!wait_idle(&w, Duration::from_millis(100)), "still writing: closing does not wait for ever");
+        let kept: Vec<Kept> = serde_json::from_str(&crate::files::read_to_string(w.kept_path()).unwrap()).unwrap();
         let mine: Vec<&Order> = kept.iter().filter(|k| k.uid == uid).map(|k| &k.order).collect();
         assert_eq!(mine, vec![&save("first"), &status("completed")], "kept on disk, in order");
         drop(held);
-        assert!(wait_idle(Duration::from_secs(30)), "the queue empties once the writer answers");
+        assert!(wait_idle(&w, Duration::from_secs(30)), "the queue empties once the writer answers");
         // The next start finds what a run left: sent, and no longer kept.
         let sent = Arc::new(Mutex::new(Vec::new()));
         let log = Arc::clone(&sent);
@@ -1204,22 +1250,22 @@ mod tests {
             log.lock().unwrap().push((uid.to_string(), order.clone()));
             Ok(String::new())
         });
-        crate::files::write(kept_path(), crate::backend::json(&vec![Kept { uid: uid.into(), order: save("again") }])).unwrap();
+        crate::files::write(w.kept_path(), crate::backend::json(&vec![Kept { uid: uid.into(), order: save("again") }])).unwrap();
         // Once this run wrote its own list, the file is never read as a leftover (review-4 S5).
-        assert_eq!(resume_with(Arc::clone(&recording), Arc::clone(&tell)), 0, "this run's own list");
-        assert!(crate::files::exists(kept_path()), "left as it is");
+        assert_eq!(resume_with(&w, Arc::clone(&recording), Arc::clone(&tell)), 0, "this run's own list");
+        assert!(crate::files::exists(w.kept_path()), "left as it is");
         // A new run: nothing written yet.
-        *KEPT_NUMBER.lock().unwrap() = 0;
-        assert_eq!(resume_with(recording, tell), 1);
-        settled(uid);
+        *w.kept_number() = 0;
+        assert_eq!(resume_with(&w, recording, tell), 1);
+        settled(&w, uid);
         assert!(sent.lock().unwrap().contains(&(uid.to_string(), save("again"))));
-        kept_written();
-        assert!(!crate::files::read_to_string(kept_path()).unwrap_or_default().contains("again"), "sent: no longer kept");
+        kept_written(&w);
+        assert!(!crate::files::read_to_string(w.kept_path()).unwrap_or_default().contains("again"), "sent: no longer kept");
         // A clean last run (no list left) with entries set aside by an earlier start: read again
         // and sent all the same (review 12 R12-6).
-        let _ = crate::files::remove_file(kept_path());
-        set_aside_unread(&unread_path(), vec![serde_json::to_value(Kept { uid: uid.into(), order: save("set aside") }).unwrap()]);
-        *KEPT_NUMBER.lock().unwrap() = 0;
+        let _ = crate::files::remove_file(w.kept_path());
+        set_aside_unread(&w.unread_path(), vec![serde_json::to_value(Kept { uid: uid.into(), order: save("set aside") }).unwrap()]);
+        *w.kept_number() = 0;
         let sent_before = sent.lock().unwrap().len();
         let recording_again: Run = {
             let log = Arc::clone(&sent);
@@ -1229,11 +1275,11 @@ mod tests {
             })
         };
         let (_, tell_again) = window();
-        assert_eq!(resume_with(recording_again, tell_again), 1, "the set-aside entry sent with no list left");
-        settled(uid);
+        assert_eq!(resume_with(&w, recording_again, tell_again), 1, "the set-aside entry sent with no list left");
+        settled(&w, uid);
         assert!(sent.lock().unwrap()[sent_before..].contains(&(uid.to_string(), save("set aside"))));
-        kept_written();
-        forget(uid);
+        kept_written(&w);
+        forget(&w, uid);
     }
 
     /// Review-2 S1 (22 December 2026): a Done pressed on a phone's card while
@@ -1313,8 +1359,8 @@ mod tests {
     #[test]
     fn an_order_given_while_the_window_is_away_waits_for_its_start() {
         sioul_core::config::stand_ins_only();
-        let _one = one_at_a_time();
-        assert_ne!(away_path(), kept_path(), "never the list the queue rewrites");
+        let w = writes();
+        assert_ne!(away_path(), w.kept_path(), "never the list the queue rewrites");
         let dir = std::env::temp_dir().join(format!("sioul-taskwrites-away-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let path = dir.join("task-writes-away.json");
@@ -1335,12 +1381,12 @@ mod tests {
             Ok(String::new())
         });
         let (_, tell) = window();
-        assert!(ask("away-boots", status("completed"), Arc::clone(&run), Arc::clone(&tell)));
+        assert!(ask(&w, "away-boots", status("completed"), Arc::clone(&run), Arc::clone(&tell)));
         keep_in(&path, "away-boots", pressed(1500)).unwrap();
-        assert_eq!(resume_away_with(&path, Arc::clone(&run), Arc::clone(&tell)), 3);
+        assert_eq!(resume_away_with(&w, &path, Arc::clone(&run), Arc::clone(&tell)), 3);
         assert!(!crate::files::exists(&path), "taken once");
         // The queue's own list was on disk before the presses left the away list (review 4 N7).
-        let queued: Vec<Kept> = serde_json::from_str(&crate::files::read_to_string(kept_path()).unwrap()).unwrap();
+        let queued: Vec<Kept> = serde_json::from_str(&crate::files::read_to_string(w.kept_path()).unwrap()).unwrap();
         assert!(queued.iter().any(|k| k.uid == "away-shoes"), "{queued:?}");
         // Taken out under the lock: a press added meanwhile stays.
         keep_in(&path, "late", pressed(4000)).unwrap();
@@ -1349,10 +1395,10 @@ mod tests {
         let left: Vec<Kept> = serde_json::from_str(&crate::files::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(left, vec![Kept { uid: "later".into(), order: pressed(5000) }]);
         let _ = std::fs::remove_file(&path);
-        assert_eq!(resume_away_with(&path, Arc::clone(&run), Arc::clone(&tell)), 0);
+        assert_eq!(resume_away_with(&w, &path, Arc::clone(&run), Arc::clone(&tell)), 0);
         drop(held);
         for uid in ["first", "away-shoes", "away-boots"] {
-            settled(uid);
+            settled(&w, uid);
         }
         let ran = ran.lock().unwrap().clone();
         assert_eq!(ran.iter().filter(|(uid, _)| uid == "away-boots").count(), 1, "the press refused behind the tick waiting: {ran:?}");
@@ -1360,10 +1406,10 @@ mod tests {
         // A list that does not read: never written over, never taken.
         crate::files::write(&path, "not a list").unwrap();
         assert!(keep_in(&path, "away-shoes", pressed(3000)).is_err());
-        assert_eq!(resume_away_with(&path, Arc::clone(&run), tell), 0);
+        assert_eq!(resume_away_with(&w, &path, Arc::clone(&run), tell), 0);
         assert_eq!(crate::files::read_to_string(&path).unwrap(), "not a list", "left as it is");
         for uid in ["first", "away-shoes", "away-boots"] {
-            forget(uid);
+            forget(&w, uid);
         }
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -1425,14 +1471,14 @@ mod tests {
     #[test]
     fn a_panic_is_a_failure_said() {
         sioul_core::config::stand_ins_only();
-        let _one = one_at_a_time();
+        let w = writes();
         let broken: Run = Arc::new(|_: &str, _: &Order| panic!("bad data"));
         let (_, tell) = window();
         let uid = "panics";
-        assert!(ask(uid, save("{}"), broken, tell));
-        settled(uid);
-        assert_eq!(shown()[uid].failed, "save");
-        set_aside(uid);
+        assert!(ask(&w, uid, save("{}"), broken, tell));
+        settled(&w, uid);
+        assert_eq!(shown(&w)[uid].failed, "save");
+        set_aside(&w, uid);
     }
 
     fn check(line: usize, mark: &str) -> Order {
@@ -1448,7 +1494,7 @@ mod tests {
     #[test]
     fn a_tick_of_the_notes_is_quiet_and_settles_nothing() {
         sioul_core::config::stand_ins_only();
-        let _one = one_at_a_time();
+        let w = writes();
         let gate = Arc::new(Mutex::new(()));
         let held = gate.lock().unwrap();
         let wait = Arc::clone(&gate);
@@ -1464,32 +1510,32 @@ mod tests {
         });
         let (_, tell) = window();
         let uid = "tick-notes";
-        assert!(ask(uid, check(1, "done"), Arc::clone(&blocked), Arc::clone(&tell)));
-        assert!(ask(uid, check(2, "done"), Arc::clone(&blocked), Arc::clone(&tell)), "a second box at once: taken too");
-        let now = &shown()[uid];
+        assert!(ask(&w, uid, check(1, "done"), Arc::clone(&blocked), Arc::clone(&tell)));
+        assert!(ask(&w, uid, check(2, "done"), Arc::clone(&blocked), Arc::clone(&tell)), "a second box at once: taken too");
+        let now = &shown(&w)[uid];
         assert!(now.saving && now.quiet, "written quietly");
         drop(held);
-        settled(uid);
-        assert!(!shown().contains_key(uid), "written: nothing held, no plan waited for");
+        settled(&w, uid);
+        assert!(!shown(&w).contains_key(uid), "written: nothing held, no plan waited for");
         // Behind a status tick: not quiet, the row says it.
         let held = gate.lock().unwrap();
-        assert!(ask(uid, status("completed"), Arc::clone(&blocked), Arc::clone(&tell)));
-        assert!(ask(uid, check(1, "open"), Arc::clone(&blocked), Arc::clone(&tell)));
-        assert!(!shown()[uid].quiet, "a status written: said");
+        assert!(ask(&w, uid, status("completed"), Arc::clone(&blocked), Arc::clone(&tell)));
+        assert!(ask(&w, uid, check(1, "open"), Arc::clone(&blocked), Arc::clone(&tell)));
+        assert!(!shown(&w)[uid].quiet, "a status written: said");
         drop(held);
-        settled(uid);
-        forget(uid);
+        settled(&w, uid);
+        forget(&w, uid);
         // Not written: said as a tick's, with Try again and Leave it.
         fails.store(1, Ordering::SeqCst);
-        assert!(ask(uid, check(1, "done"), Arc::clone(&blocked), Arc::clone(&tell)));
-        settled(uid);
-        let failed = &shown()[uid];
+        assert!(ask(&w, uid, check(1, "done"), Arc::clone(&blocked), Arc::clone(&tell)));
+        settled(&w, uid);
+        let failed = &shown(&w)[uid];
         assert_eq!((failed.failed.as_str(), failed.quiet), ("check", false));
-        set_aside(uid);
-        kept_written();
+        set_aside(&w, uid);
+        kept_written(&w);
         // A list kept by an older Sioul (no words, no back) reads: the item on that line whatever it says.
         let older: Kept = serde_json::from_str(r#"{"uid":"t","order":"check","line":3,"mark":"done"}"#).unwrap();
         assert_eq!(older.order, Order::Check { line: 3, mark: "done".into(), words: String::new(), back: false });
-        forget(uid);
+        forget(&w, uid);
     }
 }

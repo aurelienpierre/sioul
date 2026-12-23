@@ -4750,6 +4750,9 @@ pub(crate) struct Shared {
     pub(crate) health_off_handed: std::sync::atomic::AtomicBool,
     /// The event card's writes, one after the other by their own thread (`eventwrites`).
     pub(crate) event_writes: crate::eventwrites::Queue,
+    /// A task's writes (a tick, a form's save, a new task…), one queue written by its own
+    /// thread, what waits kept on disk (`taskwrites`); never a static.
+    pub(crate) task_writes: crate::taskwrites::Writes,
     /// The forms' « Enregistrer » (a project's), written by their own thread in the order
     /// asked, the window told when each is written (`project_saved`); never on its thread.
     pub(crate) form_writes: crate::eventwrites::Queue,
@@ -8589,7 +8592,7 @@ impl qobject::Sioul {
         settle_drafts(&self.shared(), std::time::Duration::from_secs(3));
         // The tasks' changes on their way: written, three seconds at most; what is left is kept
         // on disk and sent at the next start (`taskwrites`, review F5).
-        crate::taskwrites::wait_idle(std::time::Duration::from_secs(3));
+        crate::taskwrites::wait_idle(&self.shared().task_writes, std::time::Duration::from_secs(3));
         // The event card's changes and the forms' saves on their way (`eventwrites`).
         self.shared().event_writes.wait_idle(std::time::Duration::from_secs(3));
         self.shared().form_writes.wait_idle(std::time::Duration::from_secs(3));
@@ -9658,11 +9661,11 @@ impl qobject::Sioul {
     }
 
     fn retry_task_save(self: Pin<&mut Self>, uid: &QString) {
-        crate::taskwrites::retry(&uid.to_string());
+        crate::taskwrites::retry(&self.shared().task_writes, &uid.to_string());
     }
 
     fn set_aside_task_save(self: Pin<&mut Self>, uid: &QString) {
-        crate::taskwrites::set_aside(&uid.to_string());
+        crate::taskwrites::set_aside(&self.shared().task_writes, &uid.to_string());
     }
 
     fn set_felt(self: Pin<&mut Self>, uid: &QString, felt: &QString) -> QString {
