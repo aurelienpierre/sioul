@@ -1267,7 +1267,7 @@ mod tests {
         let account = "mirror-differs";
         let dir = settings("mirror-differs", account);
         let collection = vdir::create(Kind::Calendars, account, "Busy times", None, &["VEVENT"]).unwrap();
-        let block = |start: i64, word: &str| av::Block { start, end: start + 3_600, word: word.into() };
+        let block = |start: i64, word: &str| av::Block { start, end: start + 3_600, word: word.into(), tentative: false };
         let files: BTreeMap<String, String> = [block(4_000_000_000, "Busy"), block(4_017_280_000, "Busy")].iter().map(|b| (format!("{}.ics", av::block_uid(b)), av::block_text(b))).collect();
         assert!(write_files(&collection, &files), "written the first time");
         assert!(!write_files(&collection, &files), "the same blocks: nothing written");
