@@ -348,6 +348,11 @@ fn take_bins(s: &Session, list: Option<&str>, collections: Option<&Value>) -> Re
         return Err(format!("{} Nothing was written.", s.tr.text(word, None)));
     }
     let access = Access::of(&s.config);
+    // The collection days make an agenda and its events: refused while the agenda is closed to
+    // agents, or read only for them, as add_event and add_calendar are (review 25 R25-11).
+    if let Some(refused) = super::reach::type_refusal("agenda", true, &access) {
+        return Err(format!("{refused} The bins make an agenda of the collection days. Nothing was written."));
+    }
     if !access.opens(Protection::RulesOn) {
         return Err(super::reach::closed(Protection::RulesOn) + " The bins are called by two rules. Nothing was written.");
     }
@@ -362,6 +367,12 @@ fn take_bins(s: &Session, list: Option<&str>, collections: Option<&Value>) -> Re
     let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
     let made = sioul_core::bins::make(&form, &places, &s.tr, false, &mut sioul_core::vdir::new_name, &zone, &now).map_err(|e| format!("{e} Nothing was kept."))?;
     let mut files = made.files.clone();
+    // The agenda it made goes with its Undo once empty, as the window's Undo takes it (review 25 R25-12).
+    if let Some((account, id)) = made.agenda.split_once('/')
+        && let Some(calendar) = sioul_core::vdir::every_collection(sioul_core::vdir::Kind::Calendars).into_iter().find(|c| c.account == account && c.id == id)
+    {
+        files.push(sioul_core::agentwrites::FileChange::of(&calendar.state_path(), None));
+    }
     files.push(sioul_core::agentwrites::FileChange::of(&rules_path, rules_before));
     if !made.subscribed.is_empty() {
         files.push(sioul_core::agentwrites::FileChange::of(&config_path, config_before));

@@ -100,6 +100,22 @@ impl Said {
             }
             return Said { at: self.at, line: self.line.clone(), files: self.files.iter().filter(|f| client(f).is_none()).cloned().collect() }.put_back();
         }
+        // A collection this change made (its sync state among its files, none before: the bins' agenda,
+        // review 25 R25-12): its items put back first, then the collection deleted once empty, as the
+        // window's own Undo of it does; its state is never written back as a file.
+        let made_collections: Vec<crate::vdir::Collection> = self.files.iter().filter(|f| f.before.is_none()).filter_map(|f| crate::vdir::collection_of_state(&f.path)).collect();
+        if !made_collections.is_empty() {
+            let rest = Said { at: self.at, line: self.line.clone(), files: self.files.iter().filter(|f| !made_collections.iter().any(|c| c.state_path() == f.path)).cloned().collect() };
+            if !rest.put_back() {
+                return false;
+            }
+            for collection in &made_collections {
+                if !crate::vdir::holds_items(collection) {
+                    let _ = crate::vdir::delete_collection(collection);
+                }
+            }
+            return true;
+        }
         let store = |f: &FileChange| crate::meeting_lines::is_store(&f.path);
         // A file of the bookmarks' store (`bookmarks::UNDO_MARK`): through its door, which must be open.
         let in_bookmarks = |f: &FileChange| crate::bookmarks::store_path(&f.path).is_some();

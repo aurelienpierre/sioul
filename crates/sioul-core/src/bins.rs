@@ -48,7 +48,9 @@ pub const FINE_BEFORE: u32 = 30;
 const LENGTH: i64 = 60;
 
 /// One stream collected (« Recyclage », « Ordures »), typed in the form.
+/// A key it does not know is refused (review 25 R25-17), never read as unsaid.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Stream {
     /// Its name, which becomes a box of the day's turns.
     pub name: String,
@@ -76,8 +78,9 @@ fn morning() -> String {
 }
 
 /// What the form gives: a feed's address, or the streams by hand; the two
-/// times; the fine.
+/// times; the fine. A key it does not know is refused (review 25 R25-17).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Form {
     /// The town's calendar address (iCal); "" for the days by hand.
     #[serde(default)]
@@ -122,6 +125,11 @@ impl Form {
         }
         if self.streams.iter().any(|s| minute_of(&s.at).is_none()) || minute_of(&self.out_from).is_none() || minute_of(&self.back_by).is_none() {
             return Some("bins-refused-time");
+        }
+        // « Rentrer avant » after every collection's end, that day (review 25 R25-17).
+        let back = i64::from(minute_of(&self.back_by).unwrap_or_default());
+        if self.streams.iter().any(|s| i64::from(minute_of(&s.at).unwrap_or_default()) + LENGTH >= back) {
+            return Some("bins-refused-back");
         }
         None
     }
@@ -391,6 +399,11 @@ mod tests {
         assert_eq!(Form { streams: vec![Stream { weekday: 8, ..tuesday(false, false) }], ..good.clone() }.refusal(), Some("bins-refused-day"));
         assert_eq!(Form { back_by: "25:00".into(), ..good.clone() }.refusal(), Some("bins-refused-time"));
         assert_eq!(Form { streams: vec![Stream { at: "4h".into(), ..tuesday(false, false) }], ..good }.refusal(), Some("bins-refused-time"));
+        // Regression (review 25 R25-17): « Rentrer avant » at or before a collection's end, refused.
+        assert_eq!(Form { streams: vec![Stream { at: "14:00".into(), ..tuesday(false, false) }], ..good.clone() }.refusal(), Some("bins-refused-back"));
+        assert_eq!(Form { streams: vec![Stream { at: "09:00".into(), ..tuesday(false, false) }], ..good.clone() }.refusal(), Some("bins-refused-back"), "ending at 10:00, back by 10:00");
+        assert!(serde_json::from_str::<Form>(r#"{"streams":[{"name":"Glass","weekday":3}],"outfrom":"20:00"}"#).is_err(), "a misspelt key is refused");
+        assert!(serde_json::from_str::<Form>(r#"{"streams":[{"name":"Glass","weekday":3,"time":"05:00"}]}"#).is_err());
         let read: Form = serde_json::from_str(r#"{"streams":[{"name":"Glass","weekday":3}]}"#).unwrap();
         assert_eq!((read.out_from.as_str(), read.back_by.as_str(), read.streams[0].at.as_str(), read.fine), ("19:00", "10:00", "04:00", false), "the design's times unsaid");
     }

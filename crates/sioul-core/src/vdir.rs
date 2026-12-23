@@ -1098,6 +1098,11 @@ pub fn holds_items(collection: &Collection) -> bool {
 
 /// An empty collection deleted: at once when it was never sent, else hidden
 /// until the next sync deletes it on the server. One holding anything stays.
+/// The calendar or address book whose sync state is kept at `path`, when one is.
+pub fn collection_of_state(path: &Path) -> Option<Collection> {
+    [Kind::Calendars, Kind::Contacts].into_iter().flat_map(every_collection).find(|c| c.state_path() == path)
+}
+
 pub fn delete_collection(collection: &Collection) -> Result<(), String> {
     if holds_items(collection) {
         return Err(format!("{}: not empty", collection.name));

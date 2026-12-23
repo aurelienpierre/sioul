@@ -5302,6 +5302,9 @@ fn the_bins_are_set_up_through_their_form() {
         (json!({ "preset": "bins", "collections": { "streams": [{ "name": "Zz", "weekday": 2, "at": "4h" }] } }), "19:00"),
         (json!({ "preset": "bins", "collections": { "feed": "https://town.example/bins.ics", "streams": [{ "name": "Zz", "weekday": 2 }] } }), "not both"),
         (json!({ "preset": "bins", "collections": form.clone() }), "Turn rules on"),
+        // Review 25 R25-17: a misspelt key refused, never read as unsaid; « Rentrer » before a collection ends.
+        (json!({ "preset": "bins", "collections": { "streams": [{ "name": "Zz", "weekday": 2 }], "outfrom": "20:00" } }), "does not read"),
+        (json!({ "preset": "bins", "collections": { "streams": [{ "name": "Zz", "weekday": 2, "at": "14:00" }] } }), "before a collection ends"),
         (json!({ "preset": "laundry", "collections": form.clone() }), "collections"),
     ] {
         let refused = call(&mut server, "add_routine", asked.clone());
@@ -5313,6 +5316,17 @@ fn the_bins_are_set_up_through_their_form() {
     let mut opened = Server::new(&open, "en");
     let fined = call(&mut opened, "add_routine", json!({ "preset": "bins", "collections": { "streams": [{ "name": "Zz", "weekday": 2 }], "fine": true } }));
     assert!(fined["isError"] == true && text(&fined).contains("Reminders that ring"), "{fined}");
+    // Review 25 R25-11: the agenda closed to agents, or read only for them: refused, nothing written.
+    for reach in ["off", "read"] {
+        let closed = home().root.join(format!("config/sioul/bins-agenda-{reach}.toml"));
+        write_config_with(&closed, &std::fs::read_to_string(&open).unwrap(), "mcp.reach.agenda", &format!("\"{reach}\""));
+        let mut kept = Server::new(&closed, "en");
+        let refused = call(&mut kept, "add_routine", json!({ "preset": "bins", "collections": form.clone() }));
+        assert!(refused["isError"] == true && text(&refused).contains("Nothing was written"), "agenda {reach}: {refused}");
+        assert_eq!(std::fs::read_to_string(&rules_path).ok(), rules_before, "nothing written, agenda {reach}");
+        let _ = std::fs::remove_file(closed);
+    }
+    let agendas_before = sioul_core::vdir::every_collection(sioul_core::vdir::Kind::Calendars).len();
     let (_, journal) = sioul_core::agentwrites::since(u64::MAX);
     let made = call(&mut opened, "add_routine", json!({ "preset": "bins", "collections": form }));
     assert_eq!(made["isError"], false, "{made}");
@@ -5332,6 +5346,8 @@ fn the_bins_are_set_up_through_their_form() {
     assert_eq!(std::fs::read_to_string(&rules_path).ok(), rules_before, "the rules as they were");
     let gone = call(&mut server, "get_task", json!({ "task": data["tasks"][0] }));
     assert_eq!(gone["isError"], true, "the routine taken back: {gone}");
+    // Review 25 R25-12: the agenda it made gone with the Undo, as the window's Undo takes it.
+    assert_eq!(sioul_core::vdir::every_collection(sioul_core::vdir::Kind::Calendars).len(), agendas_before, "no empty « Collectes » left behind");
     let _ = std::fs::remove_file(open);
 }
 

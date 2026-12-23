@@ -15532,6 +15532,7 @@ bins-refused-nothing = Give the calendar's address or at least one collection da
 bins-refused-name = Each collection needs a name.
 bins-refused-day = Each collection needs a day of the week.
 bins-refused-time = A time does not read: write it as 19:00.
+bins-refused-back = "Bring in by" falls before a collection ends: choose a later time.
 bins-refused-taken = The bins are set up already: change them on their cards and in the agenda.
 bins-refused-list = The usual task list can only be read.
 routine-needs-form = This routine is set up through its form: its days come first.
