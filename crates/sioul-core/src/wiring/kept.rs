@@ -289,6 +289,8 @@ pub fn back_task_edit(act: &Act, u: &Undoing) -> Result<bool, String> {
         }
         "aside" => crate::tasks::set_status(&text, if act.was == "InProcess" { Status::InProcess } else { Status::NeedsAction }, &zone, &now)?,
         "hours-followed" => crate::tasks::apply(&text, &TaskEdit { office_hours: false, ..TaskEdit::of(&task) }, &zone, &now)?,
+        // The list to bring's notes as they were before the rule kept it up (phase 21).
+        "bring-listed" => crate::tasks::apply(&text, &TaskEdit { notes: act.was.clone(), ..TaskEdit::of(&task) }, &zone, &now)?,
         _ => return Ok(true),
     };
     crate::vdir::write_item(&path, &back)?;

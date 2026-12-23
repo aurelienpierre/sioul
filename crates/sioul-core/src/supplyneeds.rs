@@ -39,6 +39,11 @@ pub const HAS: &str = "X-SIOUL-HAS";
 /// The mark of a task that gathers (« Les courses »), as a task's type is written.
 pub const GATHERS_CONCEPT: &str = "tag:aurelienpierre.com,2026:sioul/supplies/gathers";
 
+/// The mark of a list to bring (« La liste à emporter »), as a task's type
+/// is written: the task whose checklist the preset `bring-list-follows`
+/// keeps up (rules phase 21); no other task's notes are ever written by it.
+pub const BRINGS_CONCEPT: &str = "tag:aurelienpierre.com,2026:sioul/supplies/brings";
+
 /// The longest name kept; a longer one is cut (a line, never a page).
 const NAME_MOST: usize = 200;
 
@@ -473,9 +478,154 @@ pub fn prepared(what: Prepare, things: &[Source], held: &[Held], title: &str, to
     let mut edit = TaskEdit { title: format!("{title}{}", first.title.trim()), links, ..TaskEdit::default() };
     match what {
         Prepare::Shopping => edit.gathers = true,
-        Prepare::Bring => edit.notes = bring_notes(&sum(things, held), to_find),
+        Prepare::Bring => {
+            edit.notes = bring_notes(&sum(things, held), to_find);
+            edit.brings = true;
+        }
     }
     Some(edit)
+}
+
+// ---------------------------------------------------------------- the list to bring follows (rules phase 21)
+
+/// What a thing needs, as a rule compares it the next time it looks (the
+/// memo of « its needs change »): their words in order, one a line; "" for none.
+pub fn needs_words(needs: &[Need]) -> String {
+    needs.iter().map(Need::text).collect::<Vec<_>>().join("\n")
+}
+
+/// What people said they have, as a rule compares it the next time it
+/// looks (the memo of « what people have changes »): each word's person,
+/// thing, quantity, unit and part bought, sorted, one a line; never when it
+/// was said, so that the same word said again changes nothing; "" for none.
+pub fn held_words(held: &[Held]) -> String {
+    let mut said: Vec<String> = held.iter().map(|h| format!("{}\t{}\t{}\t{}\t{}", h.by, key(&h.name), h.quantity.map(|q| q.text()).unwrap_or_default(), h.unit, h.bought.text())).collect();
+    said.sort();
+    said.join("\n")
+}
+
+/// The line that names the group `item` is in: the first line above it with
+/// words (a group's name may stand a blank line above its first item).
+fn header_of(lines: &[&str], item: &crate::checklist::Item) -> Option<usize> {
+    (0..item.line).rev().find(|&i| !lines[i].trim().is_empty())
+}
+
+/// A group's name as two lists compare it (`key`, its colon left out).
+fn group_key(name: &str) -> String {
+    key(name.trim().trim_end_matches([':', ' ', '\u{a0}', '\u{202f}']))
+}
+
+/// Whether two items name the same thing: their names as the sum compares
+/// them, in units of the same kind (« 250 g » and « 1 kg » alike, « 6 » and
+/// « 8 » alike); words that are no need compared whole.
+fn same_thing(a: &str, b: &str) -> bool {
+    match (parse(a), parse(b)) {
+        (Some(x), Some(y)) => key(&x.name) == key(&y.name) && unit_of(&x.unit).map(|(d, _)| d) == unit_of(&y.unit).map(|(d, _)| d),
+        _ => key(a) == key(b),
+    }
+}
+
+/// The name of the group « À trouver : » the list already holds, in any of
+/// `words` (each language's: two people's Sioul in two languages keep one
+/// group); its line as written. None when the list holds none.
+pub fn to_find_in(notes: &str, words: &[String]) -> Option<String> {
+    let lines: Vec<&str> = notes.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)).collect();
+    let keys: Vec<String> = words.iter().map(|w| group_key(w)).filter(|k| !k.is_empty()).collect();
+    let item = crate::checklist::items(notes).into_iter().find(|i| keys.contains(&group_key(&i.group)))?;
+    header_of(&lines, &item).map(|h| lines[h].trim().to_string())
+}
+
+/// The list to bring's notes kept up (design §4.6, preset
+/// `bring-list-follows`): each item of `fresh` (what `bring_notes` writes
+/// now) is looked for in `notes` by its group and its thing (`same_thing`).
+/// Found and not ticked yet, it takes its new words (a quantity changed);
+/// found and ticked, it is never touched; not found, it is added at the end
+/// of its group, or with its group's line in a group of its own, before
+/// « À trouver : » (`to_find`) when the list has it, else at the end.
+/// Nothing is ever taken out, nor moved; the rest of the notes stays as it
+/// is. The same notes and the same `fresh` give the same text on every
+/// device. None when nothing changes.
+pub fn followed(notes: &str, fresh: &str, to_find: &str) -> Option<String> {
+    use crate::checklist::Mark;
+    let lines: Vec<&str> = notes.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)).collect();
+    let fresh_lines: Vec<&str> = fresh.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)).collect();
+    let old = crate::checklist::items(notes);
+    let new = crate::checklist::items(fresh);
+    let mut used = vec![false; old.len()];
+    let mut replaced: std::collections::BTreeMap<usize, String> = std::collections::BTreeMap::new();
+    // Items added to a group the notes have, by the line they go before.
+    let mut inserted: std::collections::BTreeMap<usize, Vec<String>> = std::collections::BTreeMap::new();
+    // Groups the notes do not have yet: their line, then their items, in the order first met.
+    let mut groups: Vec<(String, Vec<String>)> = Vec::new();
+    for item in &new {
+        let group = group_key(&item.group);
+        let found = old.iter().enumerate().find(|(i, o)| !used[*i] && group_key(&o.group) == group && same_thing(&o.text, &item.text)).map(|(i, _)| i);
+        if let Some(at) = found {
+            used[at] = true;
+            let o = &old[at];
+            if o.mark == Mark::Open && o.text != item.text {
+                let line = lines[o.line].trim_end();
+                if let Some(prefix) = line.strip_suffix(o.text.as_str()) {
+                    replaced.insert(o.line, format!("{prefix}{}", item.text));
+                }
+            }
+            continue;
+        }
+        let entry = format!("- [ ] {}", item.text);
+        // The group's last item in the notes, and the lines indented under it.
+        if let Some(last) = old.iter().rfind(|o| group_key(&o.group) == group) {
+            let mut end = last.line + 1;
+            while end < lines.len() && lines[end].starts_with([' ', '\t']) && !lines[end].trim().is_empty() {
+                end += 1;
+            }
+            inserted.entry(end).or_default().push(entry);
+            continue;
+        }
+        let name = if item.group.is_empty() { String::new() } else { header_of(&fresh_lines, item).map(|h| fresh_lines[h].trim().to_string()).unwrap_or_else(|| format!("{}\u{a0}:", item.group)) };
+        match groups.iter_mut().find(|(n, _)| group_key(n) == group) {
+            Some((_, items)) => items.push(entry),
+            None => groups.push((name, vec![entry])),
+        }
+    }
+    if replaced.is_empty() && inserted.is_empty() && groups.is_empty() {
+        return None;
+    }
+    // New groups go before « À trouver : » when the notes have it, else at the end.
+    let find_key = group_key(to_find);
+    let before = old.iter().find(|o| group_key(&o.group) == find_key && !find_key.is_empty()).and_then(|o| header_of(&lines, o));
+    let mut blocks: Vec<String> = Vec::new();
+    for (name, items) in &groups {
+        if !name.is_empty() {
+            blocks.push(name.clone());
+        }
+        blocks.extend(items.iter().cloned());
+        blocks.push(String::new());
+    }
+    let mut out: Vec<String> = Vec::with_capacity(lines.len() + blocks.len() + 4);
+    for (i, line) in lines.iter().enumerate() {
+        if before == Some(i) {
+            out.extend(blocks.iter().cloned());
+        }
+        if let Some(added) = inserted.get(&i) {
+            out.extend(added.iter().cloned());
+        }
+        out.push(replaced.get(&i).cloned().unwrap_or_else(|| (*line).to_string()));
+    }
+    if let Some(added) = inserted.get(&lines.len()) {
+        out.extend(added.iter().cloned());
+    }
+    if before.is_none() && !blocks.is_empty() {
+        while out.last().is_some_and(|l| l.trim().is_empty()) {
+            out.pop();
+        }
+        if !out.is_empty() {
+            out.push(String::new());
+        }
+        blocks.pop();
+        out.extend(blocks);
+    }
+    let text = out.join("\n");
+    (text != notes).then_some(text)
 }
 
 // ---------------------------------------------------------------- what people have
@@ -979,13 +1129,60 @@ mod tests {
         assert_eq!(shop.links.iter().map(|l| (l.uri.as_str(), l.rel.as_str())).collect::<Vec<_>>(), [("sioul:event/a", crate::pairs::APPOINTMENT), ("sioul:event/b", GATHERS_REL)]);
         let held = [Held { by: "noe@example.org".into(), who: "Noé".into(), name: "œufs".into(), quantity: q(6), ..Held::default() }, Held { by: "a@example.org".into(), name: "beurre".into(), quantity: q(300), unit: "g".into(), ..Held::default() }];
         let bring = prepared(Prepare::Bring, &meals[1..], &held, "À emporter : ", "À trouver :").unwrap();
-        assert!(!bring.gathers);
+        assert!(!bring.gathers && bring.brings && !shop.brings, "the list to bring is marked as one, the shopping is not");
         assert_eq!(bring.notes, "a@example.org\u{a0}:\n- [ ] 250 g beurre\n\nNoé\u{a0}:\n- [ ] 6 œufs", "{}", bring.notes);
         let none = prepared(Prepare::Bring, &meals, &[], "À emporter : ", "À trouver :").unwrap();
         assert!(none.notes.starts_with("À trouver :\n- [ ] 450 g beurre"), "{}", none.notes);
         let items = crate::checklist::items(&none.notes);
         assert_eq!(items.iter().map(|i| i.group.as_str()).collect::<Vec<_>>(), ["À trouver", "À trouver", "À trouver"], "one group the checklist reads");
         assert!(prepared(Prepare::Shopping, &[], &[], "x", "y").is_none());
+    }
+
+    /// The list to bring follows (design §4.6, preset `bring-list-follows`):
+    /// a quantity changed on a line not ticked is written anew, a ticked line
+    /// is never touched, a new thing joins its group (or a group of its own,
+    /// before « À trouver : »), nothing is taken out; the same notes and the
+    /// same list give the same text, and nothing the second time.
+    #[test]
+    fn a_list_to_bring_follows_adds_and_updates_and_never_takes_out() {
+        let to_find = "À trouver :";
+        let notes = "Pour la sortie.\n\nCamille\u{a0}:\n- [x] 2 Gourdes\n- [ ] 250 g Beurre doux\n\nÀ trouver :\n- [ ] Champagne\n- [ ] 6 Œufs";
+        let fresh = "Camille\u{a0}:\n- [ ] 3 Gourdes\n- [ ] 500 g Beurre doux\n- [ ] Pain\n\nNoé\u{a0}:\n- [ ] 6 Œufs\n\nÀ trouver :\n- [ ] Champagne\n- [ ] 1 l Lait";
+        let after = followed(notes, fresh, to_find).unwrap();
+        assert_eq!(
+            after,
+            "Pour la sortie.\n\nCamille\u{a0}:\n- [x] 2 Gourdes\n- [ ] 500 g Beurre doux\n- [ ] Pain\n\nNoé\u{a0}:\n- [ ] 6 Œufs\n\nÀ trouver :\n- [ ] Champagne\n- [ ] 6 Œufs\n- [ ] 1 l Lait"
+        );
+        assert_eq!(followed(&after, fresh, to_find), None, "nothing more to write: a second device writes nothing");
+        // A kilogram is the same thing as grams; a line no longer needed stays.
+        let kilo = followed(&after, "Camille\u{a0}:\n- [ ] 1 kg Beurre doux", to_find).unwrap();
+        assert!(kilo.contains("- [ ] 1 kg Beurre doux\n- [ ] Pain") && kilo.contains("- [x] 2 Gourdes") && kilo.contains("Lait"), "{kilo}");
+        // An empty list gets the groups as they are.
+        assert_eq!(followed("", "Noé\u{a0}:\n- [ ] 6 Œufs", to_find).as_deref(), Some("Noé\u{a0}:\n- [ ] 6 Œufs"));
+        assert_eq!(followed("", "", to_find), None);
+    }
+
+    /// « À trouver : » as the list already says it, in any language, so that
+    /// two people's Sioul in two languages keep one group.
+    #[test]
+    fn the_group_to_find_is_the_one_the_list_has() {
+        let words = vec!["To find:".to_string(), "À trouver :".to_string()];
+        assert_eq!(to_find_in("To find:\n- [ ] Bread", &words).as_deref(), Some("To find:"));
+        assert_eq!(to_find_in("Noé\u{a0}:\n- [ ] 6 Œufs\n\nÀ trouver :\n\n- [ ] Pain", &words).as_deref(), Some("À trouver :"));
+        assert_eq!(to_find_in("Noé\u{a0}:\n- [ ] 6 Œufs", &words), None);
+    }
+
+    /// What a rule compares: the needs' words, and what people have without
+    /// when it was said (the same word said again changes nothing).
+    #[test]
+    fn what_a_rule_compares_of_needs_and_what_people_have() {
+        assert_eq!(needs_words(&[parse("250 g Beurre").unwrap(), parse("Pain").unwrap()]), "250 g Beurre\nPain");
+        assert_eq!(needs_words(&[]), "");
+        let said = Held { by: "a@example.org".into(), name: "Beurre".into(), quantity: q(250), unit: "g".into(), since: "20261222T101500Z".into(), ..Held::default() };
+        let again = Held { since: "20261223T101500Z".into(), ..said.clone() };
+        let other = Held { by: "b@example.org".into(), ..said.clone() };
+        assert_eq!(held_words(&[said.clone(), other.clone()]), held_words(&[other.clone(), again]), "order and time apart");
+        assert_ne!(held_words(&[said.clone()]), held_words(&[Held { quantity: q(300), ..said }]));
     }
 
     #[test]

@@ -765,12 +765,14 @@ fn a_task_that_gathers_says_what_people_have() {
     let fields = &list["structuredContent"]["fields"];
     assert!(fields["title"].as_str().is_some_and(|t| t.starts_with("To bring:")), "{list}");
     assert_eq!(fields["appointment"].as_str(), Some(meal_uri.as_str()), "before the meal: {list}");
+    assert_eq!(fields["brings"], true, "marked as a list to bring, so that it follows: {list}");
     let items: Vec<String> = list["structuredContent"]["checklist"].as_array().unwrap().iter().map(|i| i["text"].as_str().unwrap_or_default().to_string()).collect();
     assert!(items.iter().any(|i| i == "6 Œufs") && items.iter().any(|i| i == "Champagne"), "{items:?}");
     let shop = call(&mut server, "prepare_supplies", json!({ "for": [meal_uri], "what": "shopping" }));
     assert_eq!(shop["isError"], false, "{shop}");
     let gathering = call(&mut server, "get_task", json!({ "task": shop["structuredContent"]["uid"] }));
     assert_eq!(gathering["structuredContent"]["fields"]["gathers"], true, "{gathering}");
+    assert_eq!(gathering["structuredContent"]["fields"]["brings"], false, "the shopping is no list to bring: {gathering}");
     let refused = call(&mut server, "prepare_supplies", json!({ "for": [meal_uri], "what": "party" }));
     assert_eq!(refused["isError"], true, "{refused}");
     for uid in [made, shop["structuredContent"]["uid"].as_str().unwrap().to_string()] {

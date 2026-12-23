@@ -917,7 +917,7 @@ pub fn prepare_supplies(s: &Session, args: &Args) -> Result<Answer, String> {
     let assigned: Vec<Value> = args.list("assigned_to")?.iter().map(|a| json!({ "name": "", "address": a.trim().trim_start_matches("mailto:"), "contact": "" })).collect();
     // Before the first event through the pairing's own door (`appointment`), the others tied as gathered for.
     let (before, others): (Vec<_>, Vec<_>) = edit.links.iter().cloned().partition(|l| l.rel == sioul_core::pairs::APPOINTMENT);
-    let mut fields = json!({ "links": others, "gathers": edit.gathers });
+    let mut fields = json!({ "links": others, "gathers": edit.gathers, "brings": edit.brings });
     if let Some(first) = before.first() {
         fields["appointment"] = json!(first.uri);
     }

@@ -236,6 +236,8 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         // What it needs, and whether it gathers what the things it is before need (shared supplies B1, B3).
         "supplies_needed": [{ "name": "Enveloppes", "quantity": 3 }, { "name": "Encre", "quantity": 50, "unit": "ml" }],
         "gathers": true,
+        // A list to bring, which the preset `bring-list-follows` keeps up (shared supplies B5).
+        "brings": true,
         // Its own reminders, telling (one that rings asks the special permission).
         "also_remind": [{ "when": "before", "minutes": 120, "how": "tell" }],
         // The person's places instead of a card's address: the home or the work of whoever does it.

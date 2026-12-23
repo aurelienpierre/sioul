@@ -173,7 +173,29 @@ pub const FOLLOWS_OWN: &str = "follows-own";
 /// What a reader works out from an object's other fields: never part of its
 /// digest, so that a newer Sioul reading more of the same object never makes
 /// it "change".
-pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE, FOLLOWS, FOLLOWS_OWN, PLACE_WORDS, DRY_SOON, SERVES, WAY, WAITING, LAPSES];
+pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE, FOLLOWS, FOLLOWS_OWN, PLACE_WORDS, DRY_SOON, SERVES, WAY, WAITING, LAPSES, NEEDS, HELD];
+
+/// A task's or an event's memo: what it needs (`supplyneeds::needs_words`),
+/// as a short digest, "" for none; an event's, the person's own for it when
+/// it may not be written (`supplyneeds::event_needs`). What « its needs
+/// change » compares (phase 21, `needs_change`).
+pub const NEEDS: &str = "needs";
+
+/// A task's memo: what people said they have in it
+/// (`supplyneeds::held_words`), as a short digest, "" for none. What « what
+/// people have changes » compares (phase 21, `held_changes`).
+pub const HELD: &str = "held";
+
+/// A memo's words as a short digest; "" stays "" (nothing said).
+fn words_mark(words: &str) -> String {
+    if words.is_empty() { String::new() } else { short_digest(words.as_bytes()) }
+}
+
+/// What an event needs, as its memo says it: the person's own words for it
+/// when there are some, else its file's (`EventRef::needs`).
+pub fn mark_needs(item: &mut Item, needs: &[crate::supplyneeds::Need]) {
+    item.memo.insert(NEEDS, words_mark(&crate::supplyneeds::needs_words(needs)));
+}
 
 /// A task « Par temps sec »'s field and memo: "yes" while the forecast's
 /// hours hold a dry slot for it, "no" while they hold none, "" (no field)
@@ -277,6 +299,9 @@ pub fn of_task(task: &Task) -> Item {
     if task.tight == crate::tasks::Tight::Skips && !task.repeat.is_empty() {
         memo.insert(LAPSES, "yes".to_string());
     }
+    // What it needs, and what people said they have in it (phase 21).
+    memo.insert(NEEDS, words_mark(&crate::supplyneeds::needs_words(&task.supplies_needed)));
+    memo.insert(HELD, words_mark(&crate::supplyneeds::held_words(&task.supplies_held)));
     Item {
         kind: "task",
         address: crate::links::task_uri(&task.uid),
@@ -319,6 +344,8 @@ pub fn of_event(event: &EventRef, calendar: &str) -> Item {
     let mut memo = BTreeMap::new();
     memo.insert("start", event.start.to_string());
     memo.insert("cancelled", if event.cancelled { "yes" } else { "no" }.to_string());
+    // What it needs, as its file says it; `events_here` puts the person's own instead when there are some.
+    memo.insert(NEEDS, words_mark(&crate::supplyneeds::needs_words(&event.needs)));
     Item {
         kind: "event",
         address: crate::links::event_uri(&event.uid),
@@ -581,6 +608,7 @@ pub fn events_here() -> Vec<Item> {
     let calendars: Vec<(PathBuf, String)> = crate::vdir::collections(crate::vdir::Kind::Calendars).into_iter().map(|c| (c.dir.clone(), format!("{}/{}", c.account, c.id))).collect();
     let health = errands(&crate::tasks::all(&crate::zone::current()), &recorded_errands());
     let words = office_words();
+    let own = crate::own_time::current();
     crate::agenda::event_refs()
         .iter()
         .filter(|e| e.task.is_empty() && !e.uid.is_empty() && !errand_event(e, &health))
@@ -588,6 +616,10 @@ pub fn events_here() -> Vec<Item> {
             let dir = Path::new(&event.key).parent().map(Path::to_path_buf).unwrap_or_default();
             let calendar = calendars.iter().find(|(d, _)| *d == dir).map(|(_, id)| id.clone()).unwrap_or_default();
             let mut item = of_event(event, &calendar);
+            // The person's own needs for an event that may not be written (phase 21).
+            if let Some(mine) = own.events.get(&event.uid).filter(|o| !o.needs.is_empty()) {
+                mark_needs(&mut item, &mine.needs.iter().filter_map(|n| crate::supplyneeds::parse(n)).collect::<Vec<_>>());
+            }
             // A meeting with guests is never written by a rule: its office is not looked for.
             if item.guests {
                 mark_office(&mut item, None);
@@ -922,6 +954,33 @@ fn follows_hours(item: &Item, before: Option<&Mark>, moment: &Moment) -> Option<
     Some(Happening::of("follows-hours", at, moment_object(&item.address, "follows-hours", &short_digest(now.as_bytes()))))
 }
 
+/// What a task or an event needs changed (phase 21, shared supplies B5): its
+/// needs are not what this device saw. Stamped with its file's own stamp of
+/// that change (`change_stamp`: the same on every device that reads the same
+/// file), and named by its needs now and that stamp, so that the same needs
+/// again later are a change of their own. A thing seen for the first time,
+/// and a memory kept before phase 21, raise nothing: an upgrade writes no
+/// list to bring.
+pub fn needs_change(item: &Item, before: Option<&Mark>, moment: &Moment) -> Option<Happening> {
+    changed_memo(item, before, moment, NEEDS, "needs-change")
+}
+
+/// What people said they have in a task changed (phase 21): as `needs_change`,
+/// by its memo `HELD` (who, what and how much; never when it was said).
+pub fn held_changes(item: &Item, before: Option<&Mark>, moment: &Moment) -> Option<Happening> {
+    changed_memo(item, before, moment, HELD, "held-changes")
+}
+
+fn changed_memo(item: &Item, before: Option<&Mark>, moment: &Moment, key: &str, event: &'static str) -> Option<Happening> {
+    let now = item.memo.get(key)?;
+    let was = before?.memo.get(key)?;
+    if was == now {
+        return None;
+    }
+    let at = change_stamp(item.modified, moment.now);
+    Some(Happening::of(event, at, moment_object(&item.address, event, &short_digest(format!("{now}@{at}").as_bytes()))))
+}
+
 fn memo_of<'m>(before: Option<&'m Mark>, key: &str) -> Option<&'m str> {
     before.and_then(|b| b.memo.get(key)).map(String::as_str)
 }
@@ -932,6 +991,8 @@ pub fn task_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec
     let mut out = lifecycle(item, before, moment);
     out.extend(names_office(item, before, moment));
     out.extend(follows_hours(item, before, moment));
+    out.extend(needs_change(item, before, moment));
+    out.extend(held_changes(item, before, moment));
     // Its dry slot to come appeared or went (conditions §4), once a day each way.
     if let (Some(now), Some(was)) = (item.memo.get(DRY_SOON).filter(|m| !m.is_empty()), memo_of(before, DRY_SOON).filter(|m| !m.is_empty()))
         && now != was
@@ -1000,6 +1061,7 @@ pub fn task_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec
 pub fn event_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec<Happening> {
     let mut out = lifecycle(item, before, moment);
     out.extend(names_office(item, before, moment));
+    out.extend(needs_change(item, before, moment));
     let once = !item.recurring && !item.cancelled && item.start > 0;
     let was = memo_of(before, "start").and_then(|s| s.parse::<i64>().ok());
     // Moved: stamped with its file's own stamp of that change, the same on every device (`change_stamp`).

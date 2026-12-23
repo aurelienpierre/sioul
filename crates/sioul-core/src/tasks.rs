@@ -1033,6 +1033,10 @@ pub struct Task {
     /// It gathers what the things it comes before need (« Les courses »,
     /// `supplyneeds::GATHERS_CONCEPT`).
     pub gathers: bool,
+    /// A list to bring (« La liste à emporter », `supplyneeds::BRINGS_CONCEPT`):
+    /// its checklist follows what the things it comes before need, and what
+    /// people said they have (preset `bring-list-follows`, rules phase 21).
+    pub brings: bool,
     /// What each person said they have, in a task that gathers
     /// (`supplyneeds::HAS`): one per person and thing, the latest word of each.
     pub supplies_held: Vec<crate::supplyneeds::Held>,
@@ -1475,6 +1479,9 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
                 if value.trim() == crate::supplyneeds::GATHERS_CONCEPT {
                     task.gathers = true;
                 }
+                if value.trim() == crate::supplyneeds::BRINGS_CONCEPT {
+                    task.brings = true;
+                }
                 if let Some(mine) = crate::location::mine_of_concept(value)
                     && !task.place.mine.contains(&mine)
                 {
@@ -1891,6 +1898,11 @@ pub struct TaskEdit {
     /// the sum of their needs, and what each person has, on its card.
     #[serde(default)]
     pub gathers: bool,
+    /// A list to bring (« La liste à emporter »): its checklist follows what
+    /// the things it comes before need and what people said they have
+    /// (preset `bring-list-follows`).
+    #[serde(default)]
+    pub brings: bool,
     /// A health errand's mark (`Task::errand`, `health::ERRAND`): "refill" or
     /// "renew" sets it, "" takes it away, and none (left out) keeps what the
     /// task has, so that a form or a tool that does not know the field never
@@ -2009,6 +2021,7 @@ impl TaskEdit {
             supplies: task.supplies.clone(),
             supplies_needed: task.supplies_needed.clone(),
             gathers: task.gathers,
+            brings: task.brings,
             // No mark: none to keep (`None`), so that a task without one reads back as written.
             errand: Some(task.errand.clone()).filter(|e| !e.is_empty()),
             // None: none to keep, so that a task without one reads back as written.
@@ -2568,6 +2581,7 @@ struct Changed {
     supplies: bool,
     needs: bool,
     gathers: bool,
+    brings: bool,
     errand: bool,
     also_remind: bool,
 }
@@ -2605,6 +2619,7 @@ impl Changed {
             supplies: old.supplies != new.supplies,
             needs: old.supplies_needed != new.supplies_needed,
             gathers: old.gathers != new.gathers,
+            brings: old.brings != new.brings,
             // Left out, the mark stays (`TaskEdit::errand`).
             errand: new.errand.is_some() && new.errand != old.errand,
             // Left out, they stay (`TaskEdit::also_remind`).
@@ -2612,7 +2627,7 @@ impl Changed {
         }
     }
 
-    const ALL: Changed = Changed { title: true, notes: true, location: true, mine: true, conditions: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, non_negotiable: true, play_auto: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, meaning: true, estimate_long: true, supplies: true, needs: true, gathers: true, errand: true, also_remind: true };
+    const ALL: Changed = Changed { title: true, notes: true, location: true, mine: true, conditions: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, non_negotiable: true, play_auto: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, meaning: true, estimate_long: true, supplies: true, needs: true, gathers: true, brings: true, errand: true, also_remind: true };
 
     /// Whether a line of this name is written again.
     fn rewrites(&self, name: &str) -> bool {
@@ -2782,6 +2797,9 @@ fn field_lines(edit: &TaskEdit, changed: Changed, zone: &TimeZone, now: &Zoned) 
     }
     if changed.gathers && edit.gathers {
         out.push(concept_line(crate::supplyneeds::GATHERS_CONCEPT));
+    }
+    if changed.brings && edit.brings {
+        out.push(concept_line(crate::supplyneeds::BRINGS_CONCEPT));
     }
     if changed.errand && let Some(kind) = edit.errand.as_deref().filter(|k| !k.is_empty()) {
         out.push(crate::health::errand_line(kind));
@@ -2968,6 +2986,7 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
                     || (changed.non_negotiable && value.trim() == NON_NEGOTIABLE_CONCEPT)
                     || (changed.play_auto && value.trim() == PLAY_AUTO_CONCEPT)
                     || (changed.gathers && value.trim() == crate::supplyneeds::GATHERS_CONCEPT)
+                    || (changed.brings && value.trim() == crate::supplyneeds::BRINGS_CONCEPT)
                     || (changed.mine && crate::location::mine_of_concept(value).is_some())
                     || (changed.conditions && [crate::conditions::DAYLIGHT_CONCEPT, crate::conditions::DRY_CONCEPT].contains(&value.trim())))
             }

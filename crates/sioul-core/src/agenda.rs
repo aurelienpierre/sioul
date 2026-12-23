@@ -4007,6 +4007,10 @@ pub struct EventRef {
     pub categories: Vec<String>,
     /// To be confirmed (STATUS:TENTATIVE).
     pub tentative: bool,
+    /// What it needs, as its own file says it (`RESOURCES`, shared supplies
+    /// B1); the person's own for an event that may not be written are read
+    /// beside it (`supplyneeds::event_needs`).
+    pub needs: Vec<crate::supplyneeds::Need>,
     /// Its guests' addresses (ATTENDEE), the organizer aside.
     pub guests: Vec<String>,
     /// The addresses of the cards it is with (`CONTACT;ALTREP=…`, RFC 5545
@@ -4050,6 +4054,7 @@ pub fn event_ref(text: &str, key: &str, zone: &TimeZone) -> Option<EventRef> {
             "LOCATION" => found.location = lines::unescape(lines::value(line).trim()),
             "DESCRIPTION" => found.notes = lines::unescape(lines::value(line).trim()),
             "CATEGORIES" => found.categories.extend(crate::tasks::split_list(lines::value(line))),
+            crate::supplyneeds::RESOURCES => found.needs.extend(crate::supplyneeds::of_value(lines::value(line))),
             "LINK" => found.links.push(crate::tasks::link_of(line)),
             "RELATED-TO" => found.related.push(crate::tasks::relation_of(line)),
             "REFID" => found.projects.push(lines::unescape(lines::value(line).trim())),

@@ -38,6 +38,7 @@
 pub mod acts;
 pub mod arrival;
 pub mod asks;
+pub mod brings;
 pub mod call;
 pub mod declare;
 pub mod dispatch;
@@ -75,3 +76,6 @@ mod everywhere_tests;
 
 #[cfg(test)]
 mod eachtime_tests;
+
+#[cfg(test)]
+mod brings_tests;

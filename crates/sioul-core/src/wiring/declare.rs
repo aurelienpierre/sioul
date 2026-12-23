@@ -53,8 +53,9 @@ use serde::Serialize;
 /// (`task/call-template`), one turn per time or per day; a Sioul of phase 16
 /// keeps such a rule and never runs it. Phase 18 (`PLACES`): places' presets;
 /// phase 19 (`JOURNEYS`): journeys in the rules; phase 20 (`ROUTINES`): what
-/// waits of a routine.
-pub const PHASE: u8 = ROUTINES;
+/// waits of a routine; phase 21 (`SUPPLIES`): what a thing needs and what
+/// people have change, and the list to bring follows them.
+pub const PHASE: u8 = SUPPLIES;
 
 /// The phase of the invoices issued at another service (Pennylane's branch):
 /// the type `external-invoice`, its event, fields, actions and presets F.9
@@ -769,6 +770,9 @@ const TASK: TypeDecl = TypeDecl {
         event("follows-hours", PLACES),
         // Its dry slot to come appeared or went with a new forecast (conditions §4; `objects::DRY_SOON`).
         event("sky-changes", PLACES),
+        // What it needs changed (`objects::needs_change`), and what people said they have in it (`objects::held_changes`).
+        event("needs-change", SUPPLIES),
+        event("held-changes", SUPPLIES),
     ],
     fields: &[
         later("title", WORDS, 2),
@@ -1018,6 +1022,23 @@ const TASK: TypeDecl = TypeDecl {
             back: Some(super::offices::back_place_text),
             records: &["place-renewed"],
         },
+        // The list to bring follows (shared supplies B5, preset `bring-list-follows`): on « the tasks before
+        // this » (`brings::before_this`: the lists to bring before the event, or before what the task is
+        // before), their checklist's groups written from what the things need and what people have: added
+        // and updated, never a line ticked, never one taken out (`supplyneeds::followed`).
+        ActionDecl {
+            id: "write-bring-list",
+            group: "self",
+            params: &[],
+            writes: Writes::Task,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-read-only"],
+            phase: SUPPLIES,
+            run: Some(super::brings::run_write_bring_list),
+            back: Some(super::kept::back_task_edit),
+            records: &["bring-listed"],
+        },
         // A task's first estimate (preset B.7): its own module, as today.
         ActionDecl { id: "estimate", group: "self", writes: Writes::Task, ..LATER },
     ],
@@ -1033,7 +1054,7 @@ const EVENT: TypeDecl = TypeDecl {
     happened: Some(super::objects::event_happened),
     yours: true,
     // `time-comes`: each time of it, a repeating one's too, a week ahead (`objects::times_coming`).
-    events: &[event("is-made", 2), event("moves", 2), event("is-over", 2), event("starts-soon", 3), event("is-cancelled", 3), event("changes", 3), event("is-deleted", 3), event("names-office", PUBLIC_HOURS), event("time-comes", EACH_TIME)],
+    events: &[event("is-made", 2), event("moves", 2), event("is-over", 2), event("starts-soon", 3), event("is-cancelled", 3), event("changes", 3), event("is-deleted", 3), event("names-office", PUBLIC_HOURS), event("time-comes", EACH_TIME), event("needs-change", SUPPLIES)],
     fields: &[
         later("title", WORDS, 2),
         later("calendar", &[test("is", Value::List)], 2),
@@ -1955,6 +1976,8 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         ("task", "set-aside-preparation") => &["event/is-over"],
         // A task that now follows a card with hours, ticked to follow them (preset H.5).
         ("task", "follow-hours") => &["task/follows-hours"],
+        // The list to bring follows what the things need and what people have (phase 21).
+        ("task", "write-bring-list") => &["event/needs-change", "task/needs-change", "task/held-changes"],
         // The words of the places pointing to a card, after its address changed (preset H.6).
         ("task", "renew-place-text") => &["contact/address-changes"],
         // A task's time blocks ended once it is done or set aside (phase 12).
@@ -2110,6 +2133,13 @@ pub const JOURNEYS: u8 = 19;
 /// that adds up, a task's field `waiting` (minutes); a Sioul of phase 19
 /// keeps such a rule and never runs it.
 pub const ROUTINES: u8 = 20;
+
+/// Phase 21 (23 December 2026, shared supplies B5): what an event or a task
+/// needs changes (`needs-change`), what people said they have in a task
+/// changes (`task/held-changes`), and the action `task/write-bring-list` on
+/// « the tasks before this », with presets B.13 to B.15
+/// (`bring-list-follows*`); a Sioul of phase 20 keeps such a rule and never runs it.
+pub const SUPPLIES: u8 = 21;
 
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.
@@ -2491,6 +2521,11 @@ const PRESETS: &[PresetDecl] = &[
     preset("place-hours-followed", "H.5", ("task", "follows-hours"), ("task", "follow-hours"), PLACES),
     // A card's address changed: the words of the open tasks and coming appointments pointing to it follow (places §7; never a meeting with others).
     preset("place-text-follows-card", "H.6", ("contact", "address-changes"), ("task", "renew-place-text"), PLACES),
+    // The list to bring follows what its things need and what people said they have (shared supplies §4.6): on
+    // until you turn them off; a line ticked is never touched, none is taken out.
+    preset("bring-list-follows", "B.13", ("event", "needs-change"), ("task", "write-bring-list"), SUPPLIES),
+    preset("bring-list-follows-task", "B.14", ("task", "needs-change"), ("task", "write-bring-list"), SUPPLIES),
+    preset("bring-list-follows-held", "B.15", ("task", "held-changes"), ("task", "write-bring-list"), SUPPLIES),
     // « Me dire quand le temps sec prévu pour une tâche disparaît » (conditions §4): off until you turn it on, once a day.
     PresetDecl { conditions: &[("dry-soon", "missing", &[])], with: &[("level", "now")], ..preset("dry-gone-told", "C.14", ("task", "sky-changes"), ("none", "tell"), PLACES) },
     PresetDecl { params: &[("list", "supplies.list")], ..preset("resupply-task", "B.2", ("supply", "runs-low"), ("supply", "resupply"), 5) },
@@ -2673,6 +2708,9 @@ pub const BY_ENGINE: &[&str] = &[
     "office-hours-refreshed",
     "place-hours-followed",
     "place-text-follows-card",
+    "bring-list-follows",
+    "bring-list-follows-task",
+    "bring-list-follows-held",
     "dry-gone-told",
 ];
 
@@ -2969,6 +3007,8 @@ mod tests {
                 ("task", "names-office"),
                 ("task", "follows-hours"),
                 ("task", "sky-changes"),
+                ("task", "needs-change"),
+                ("task", "held-changes"),
                 ("event", "is-made"),
                 ("event", "moves"),
                 ("event", "is-over"),
@@ -2978,6 +3018,7 @@ mod tests {
                 ("event", "is-deleted"),
                 ("event", "names-office"),
                 ("event", "time-comes"),
+                ("event", "needs-change"),
                 ("note", "is-made"),
                 ("note", "changes"),
                 ("note", "box-ticked"),
@@ -3066,6 +3107,7 @@ mod tests {
                 ("task", "call-template"),
                 ("task", "follow-hours"),
                 ("task", "renew-place-text"),
+                ("task", "write-bring-list"),
                 ("event", "make"),
                 ("event", "move"),
                 ("event", "give-category"),

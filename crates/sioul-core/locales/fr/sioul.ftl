@@ -13459,6 +13459,9 @@ rules-tell-body-item = { $event ->
         [task-names-office] Une tâche nomme un service public : { $title }
         [task-sky-changes] Le temps sec prévu pour une tâche a changé : { $title }
         [task-follows-hours] Une tâche suit maintenant un lieu qui a des horaires : { $title }
+        [task-needs-change] Ce qu’il faut pour une tâche a changé : { $title }
+        [task-held-changes] Ce que chacun a, dans une tâche, a changé : { $title }
+        [event-needs-change] Ce qu’il faut pour un événement a changé : { $title }
         [event-names-office] Un événement nomme un service public : { $title }
         [contact-names-office] Une fiche nomme un service public : { $title }
         [contact-address-changes] L’adresse d’une fiche a changé : { $title }
@@ -16023,3 +16026,20 @@ area-filter-routines-none = Sans domaine
 routine-taken-already = « { $title } » est déjà parmi vos routines.
 routine-play-auto = Enchaîner les étapes
 agenda-to-prepare = quelque chose à préparer avant
+
+# La liste à emporter suit ce qu’il faut et ce que chacun a (phase 21 des règles, fournitures partagées B5).
+rules-event-task-needs-change = ce qu’il faut change
+rules-event-task-held-changes = ce que chacun en a change
+rules-event-event-needs-change = ce qu’il faut change
+rules-action-task-write-bring-list = tenir à jour les listes à emporter d’avant
+rule-do-task-write-bring-list = tenir à jour les listes à emporter d’avant : ce qui est nouveau s’ajoute, une quantité change sur une ligne pas encore cochée, rien n’est retiré
+rule-preset-name-bring-list-follows = Une liste à emporter suit ce qu’il faut pour son événement
+rule-preset-bring-list-follows = Quand ce qu’il faut pour un événement change, les listes à emporter d’avant suivent : une nouvelle chose s’ajoute à son groupe, une quantité change sur une ligne pas encore cochée. Une ligne cochée n’est jamais touchée, et aucune ligne n’est retirée.
+rule-preset-name-bring-list-follows-task = Une liste à emporter suit ce qu’il faut pour ses tâches
+rule-preset-bring-list-follows-task = Quand ce qu’il faut pour une tâche change, les listes à emporter d’avant elle, ou d’avant ce qu’elle précède, suivent, comme pour un événement.
+rule-preset-name-bring-list-follows-held = Une liste à emporter suit ce que chacun a
+rule-preset-bring-list-follows-held = Quand une personne dit ce qu’elle a dans les courses, les listes à emporter d’avant la même chose suivent : le groupe de chaque personne reçoit ce qu’elle a, et « À trouver : » ce que personne n’a encore.
+rule-act-bring-listed = { $wrote ->
+        [no] { $Subject } dit déjà quoi emporter.
+       *[yes] { $Subject } : ce qu’il faut emporter est à jour.
+    }

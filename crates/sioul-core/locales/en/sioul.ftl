@@ -12993,6 +12993,9 @@ rules-tell-body-item = { $event ->
         [task-names-office] A task names a public service: { $title }
         [task-sky-changes] The dry weather forecast for a task changed: { $title }
         [task-follows-hours] A task now follows a place with opening hours: { $title }
+        [task-needs-change] What a task needs changed: { $title }
+        [task-held-changes] What people have, in a task, changed: { $title }
+        [event-needs-change] What an event needs changed: { $title }
         [event-names-office] An event names a public service: { $title }
         [contact-names-office] A card names a public service: { $title }
         [contact-address-changes] A card's address changed: { $title }
@@ -15554,3 +15557,20 @@ area-filter-routines-none = No domain
 routine-taken-already = “{ $title }” is among your routines already.
 routine-play-auto = Steps follow on by themselves
 agenda-to-prepare = something to prepare before
+
+# The list to bring follows what its things need and what people have (rules phase 21, shared supplies B5).
+rules-event-task-needs-change = what it needs changes
+rules-event-task-held-changes = what people have of it changes
+rules-event-event-needs-change = what it needs changes
+rules-action-task-write-bring-list = keep up the lists to bring before it
+rule-do-task-write-bring-list = keep up the lists to bring before it: what is new is added, a quantity is updated on a line not ticked, nothing is taken out
+rule-preset-name-bring-list-follows = A list to bring follows what its event needs
+rule-preset-bring-list-follows = When what an event needs changes, the lists to bring before it follow: a new thing is added to its group, a quantity is updated on a line not ticked yet. A ticked line is never touched, and no line is taken out.
+rule-preset-name-bring-list-follows-task = A list to bring follows what its tasks need
+rule-preset-bring-list-follows-task = When what a task needs changes, the lists to bring before it, or before what it comes before, follow, as they follow an event.
+rule-preset-name-bring-list-follows-held = A list to bring follows what people have
+rule-preset-bring-list-follows-held = When someone says what they have in the shopping, the lists to bring before the same thing follow: each person's group gets what they have, and « To find: » what nobody has yet.
+rule-act-bring-listed = { $wrote ->
+        [no] { $Subject } already says what to bring.
+       *[yes] { $Subject }: what to bring was brought up to date.
+    }

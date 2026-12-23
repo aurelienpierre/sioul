@@ -214,6 +214,7 @@ const EVENT_READ_AS: &[(&str, &str)] = &[
     ("tentative", "status"),
     ("task", "task_block"),
     ("anchor", "leg_of"),
+    ("needs", "supplies_needed"),
 ];
 
 /// The service keeps it: changed at the service, never here (phase 1 of the external invoices).
