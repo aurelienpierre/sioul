@@ -278,14 +278,20 @@ fn flow_list(value: &str) -> Option<Vec<String>> {
     Some(inner.split(',').map(|i| i.trim().to_string()).filter(|i| !i.is_empty()).collect())
 }
 
+/// The key a copy's value of `key` is kept under when both sides changed it.
+fn copy_key(key: &str) -> String {
+    format!("{key} (copie)")
+}
+
 /// Whether `page`'s front matter holds `line` of a copy's front matter in
-/// another way than as written: its key's flow list holds every item, or it
-/// stands under its key as a comment (`joined`'s single key).
+/// another way than as written: its key's flow list holds every item, or its
+/// value stands under the copy's own key (`copy_key`, `joined`).
 fn front_holds(page: &[String], line: &str) -> bool {
     let Some(end) = front_end(page) else { return false };
     let Some((key, value)) = yaml_pair(line) else { return false };
     let front = &page[1..end];
-    front.iter().any(|l| l.trim_start().strip_prefix('#').map(str::trim_start) == Some(line.trim_start()))
+    let copy = copy_key(key);
+    front.iter().filter_map(|l| yaml_pair(l)).any(|(k, v)| k == copy && v == value)
         || flow_list(value).is_some_and(|items| front.iter().filter_map(|l| yaml_pair(l)).filter(|(k, _)| *k == key).any(|(_, v)| flow_list(v).is_some_and(|have| items.iter().all(|i| have.contains(i)))))
 }
 
@@ -301,8 +307,8 @@ fn front_holds(page: &[String], line: &str) -> bool {
 /// equal lines on one side stay two); blank lines and the front matter's
 /// two `---` marks hold nothing and are not matched (a `---` in the body is
 /// a break, and is). A line changed on both sides appears twice, but a
-/// property of the front matter, which stays one key: two flow lists joined,
-/// else the page's value with the other under it as a comment (R28-13).
+/// property of the front matter: two flow lists joined, else the page's value
+/// and the other's under a key of its own, « key (copie) » (review 29 R29-10).
 /// `main` when `other` adds nothing.
 pub fn joined(main: &str, other: &str) -> String {
     let mut out = raw_lines(main);
@@ -322,35 +328,62 @@ pub fn joined(main: &str, other: &str) -> String {
         }
     };
     let mut added = false;
-    // The other's front matter first: its lines `main` lacks, into `main`'s.
+    // The other's front matter first: its lines `main` lacks, into `main`'s, each after the line
+    // before it in `other`, as body lines go (review 29 R29-10: an indented list item put before
+    // the closing mark went under whatever key came last).
     let their_end = front_end(&theirs);
     let mut tail: Vec<String> = Vec::new();
     if let Some(end) = their_end {
+        let mut after: Option<usize> = None;
         for line in theirs[1..end].iter().filter(|l| !l.trim().is_empty()) {
-            if take(line) || front_holds(&out, line) {
+            let Some(at_end) = front_end(&out) else {
+                tail.push(line.clone());
+                added = true;
+                continue;
+            };
+            let find = |out: &[String], from: usize| (from.max(1)..at_end).find(|i| out[*i] == *line);
+            if take(line) {
+                after = find(&out, after.map_or(1, |a| a + 1)).or_else(|| find(&out, 1)).or(after);
                 continue;
             }
-            // A property changed on both sides stays one key (review 28 R28-13): two flow lists
-            // joined, else the page's value and the other one as a comment under it.
-            if let (Some(at_end), Some((key, value))) = (front_end(&out), yaml_pair(line)) {
-                let same = (1..at_end).find(|i| yaml_pair(&out[*i]).is_some_and(|(k, v)| k == key && !v.is_empty())).filter(|_| !value.is_empty());
-                if let Some(i) = same {
-                    let mine = yaml_pair(&out[i]).map(|(_, v)| v.to_string()).unwrap_or_default();
-                    match (flow_list(&mine), flow_list(value)) {
-                        (Some(mut items), Some(more)) => {
-                            items.extend(more.into_iter().filter(|m| !items.contains(m)).collect::<Vec<_>>());
-                            out[i] = format!("{key}: [{}]", items.join(", "));
-                        }
-                        _ => out.insert(i + 1, format!("# {}", line.trim_start())),
+            let pair = yaml_pair(line);
+            if front_holds(&out, line) {
+                if let Some((key, _)) = pair {
+                    let copy = copy_key(key);
+                    after = (1..at_end).rev().find(|i| yaml_pair(&out[*i]).is_some_and(|(k, _)| k == key || k == copy)).or(after);
+                }
+                continue;
+            }
+            // A property changed on both sides: two flow lists joined; else the page's value
+            // and the other's as a key of its own beside it, « key (copie) », which every YAML
+            // reader and Obsidian's Properties keep (review 29 R29-10: a comment was dropped).
+            if let Some((key, value)) = pair
+                && let Some(i) = (1..at_end).find(|i| yaml_pair(&out[*i]).is_some_and(|(k, v)| k == key && !v.is_empty())).filter(|_| !value.is_empty())
+            {
+                let mine = yaml_pair(&out[i]).map(|(_, v)| v.to_string()).unwrap_or_default();
+                match (flow_list(&mine), flow_list(value)) {
+                    (Some(mut items), Some(more)) => {
+                        items.extend(more.into_iter().filter(|m| !items.contains(m)).collect::<Vec<_>>());
+                        out[i] = format!("{key}: [{}]", items.join(", "));
+                        after = Some(i);
                     }
-                    added = true;
-                    continue;
+                    _ => {
+                        out.insert(i + 1, format!("{}: {value}", copy_key(key)));
+                        after = Some(i + 1);
+                    }
+                }
+                added = true;
+                continue;
+            }
+            let mut at = after.map_or(at_end, |a| a + 1).min(at_end);
+            // A key of its own never lands among another key's indented items.
+            if pair.is_some() {
+                while at < at_end && out[at].starts_with([' ', '\t', '-']) {
+                    at += 1;
                 }
             }
-            match front_end(&out) {
-                Some(at) => out.insert(at, line.clone()),
-                None => tail.push(line.clone()),
-            }
+            out.insert(at, line.clone());
+            after = Some(at);
             added = true;
         }
     }
@@ -418,6 +451,8 @@ pub fn holds_all(page: &str, copy: &str) -> bool {
 /// 16.05).md » (review 28 R28-1), Dropbox's « 2026-12-15 (Sam's conflicted
 /// copy 2026-12-15).md ».
 pub fn is_conflict_copy(name: &str, day: jiff::civil::Date) -> bool {
+    // As its sync handed it back: a device's name with an accent may come decomposed (NFD; review 29 R29-20).
+    let name = nfc(name);
     let Some(stem) = name.strip_suffix(".md") else { return false };
     let Some(rest) = stem.strip_prefix(&day.to_string()) else { return false };
     let digits = |s: &str, n: usize| s.len() == n && s.bytes().all(|b| b.is_ascii_digit());
@@ -943,11 +978,31 @@ mod tests {
         let lines: Vec<&str> = together.lines().collect();
         assert_eq!(lines[0], "---", "the mark no part of the front matter: {together:?}");
         assert_eq!(lines.iter().filter(|l| l.starts_with("tags:")).count(), 1, "one key: {together}");
-        assert!(lines.contains(&"tags: [a, b]") && lines.contains(&"mood: calme") && lines.contains(&"# mood: fatigué"), "{together}");
+        assert!(lines.contains(&"tags: [a, b]") && lines.contains(&"mood: calme") && lines.contains(&"mood (copie): fatigué"), "{together}");
         assert!(lines.iter().skip(6).any(|l| *l == "---"), "the break kept in the body: {together}");
         assert!(lines.contains(&"La fin  "), "its two trailing spaces kept: {together:?}");
         assert!(holds_all(&together, copy), "{together}");
         assert!(!holds_all(page, copy));
+        assert_eq!(joined(&together, copy), together, "joined again: nothing more");
+    }
+
+    /// Review 29 R29-10: a block list gaining an item on the other side gets
+    /// it under its own key, the YAML still valid; a value changed on both
+    /// sides survives a round trip through a YAML reader that drops comments
+    /// (as Obsidian's Properties rewrite the front matter), under its own key.
+    #[test]
+    fn a_copy_s_front_matter_stays_valid_yaml_through_obsidian() {
+        let page = "---\ntags:\n  - travail\ndate: 2026-12-15\nmood: calme\n---\n- ici\n";
+        let copy = "---\ntags:\n  - travail\n  - santé\ndate: 2026-12-15\nmood: fatigué\nnew: oui\n---\n- ici\n";
+        let together = joined(page, copy);
+        let front: Vec<&str> = together.lines().skip(1).take_while(|l| *l != "---").collect();
+        let docs = yaml_rust2::YamlLoader::load_from_str(&front.join("\n")).expect("valid YAML");
+        let map = &docs[0];
+        assert_eq!(map["tags"].as_vec().map(|v| v.iter().filter_map(|i| i.as_str()).collect::<Vec<_>>()), Some(vec!["travail", "santé"]), "{together}");
+        assert_eq!((map["date"].as_str(), map["mood"].as_str(), map["mood (copie)"].as_str(), map["new"].as_str()), (Some("2026-12-15"), Some("calme"), Some("fatigué"), Some("oui")), "{together}");
+        // Obsidian rewrites the front matter, comments gone: every value of the copy still there.
+        let rewritten: String = together.lines().filter(|l| !l.trim_start().starts_with('#')).map(|l| format!("{l}\n")).collect();
+        assert!(holds_all(&rewritten, copy), "{rewritten}");
         assert_eq!(joined(&together, copy), together, "joined again: nothing more");
     }
 
@@ -960,6 +1015,8 @@ mod tests {
         for copy in ["2026-12-15 (conflict, Pixel 7, 2026-12-15 16.05).md", "2026-12-15 (conflict, Phone 2, 2026-12-15 16.05).md", "2026-12-15 (conflict, this device, 2026-12-15 16.05).md", "2026-12-15 (Sam's conflicted copy 2026-12-15).md", "2026-12-15 (Sam’s conflicted copy 2026-12-15) (1).md", "2026-12-15_conflict-20261215-160502.md"] {
             assert!(is_conflict_copy(copy, day()), "{copy}");
         }
+        // Review 29 R29-20: a device's name with an accent, handed back decomposed (NFD).
+        assert!(is_conflict_copy("2026-12-15 (conflict, Te\u{301}le\u{301}phone, 2026-12-15 16.05).md", day()), "NFD device name");
         for note in ["2026-12-15 (conflict, avec la banque).md", "2026-12-15 (conflict, Phone, hier).md", "2026-12-15 (Sam conflicted copy 2026-12-15).md", "2026-12-15 (Sam's conflicted copy).md", "2026-12-15_conflict-notes.md", "2026-12-15 (conflict, (x), 2026-12-15 16.05).md"] {
             assert!(!is_conflict_copy(note, day()), "{note}");
         }
