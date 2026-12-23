@@ -140,110 +140,123 @@ msgstr "Dans **Papiers**, le champ **Pour** d’un papier nomme l’enfant : c
 
 #. heading
 #: docs/guide/for-parents.md:43
+msgid "Who has the children, turn by turn"
+msgstr "Qui a les enfants, tour par tour"
+
+#. paragraph
+#: docs/guide/for-parents.md:45
+msgid "*New in 0.6.0.* In **Agenda ⚙ ▸ Your agendas**, an agenda's card offers **Rotation**: what it is about (\"Children\"), the two holders, each with a name and an address, a pattern among the usual ones (a Wednesday then a weekend, every other weekend, alternate weeks, 2-2-3), its first Monday, and whether handovers go through school, with the drop-off and pick-up times. **Lay the turns** writes the pattern's day and one plain event per turn for the next twelve months in that agenda: \"Children: with Sam\", from the pick-up to the drop-off, the school hours nobody's. Any calendar program shows them, so the other parent sees them too once the agenda is shared. A turn already there, whoever wrote it, is never written over. A turn's card says \"With Sam until Monday 8:30\", what the pattern had when it was changed, and gives it to the other holder as agreed already, with Undo. When a rotation is about a child, **Who takes it?** follows the turn at the event's hour."
+msgstr "*Nouveau dans 0.6.0.* Dans **Agenda ⚙ ▸ Vos agendas**, la carte d’un agenda propose **Roulement** : de quoi il s’agit (« Enfants »), les deux personnes, chacune avec un nom et une adresse, un rythme parmi les habituels (un mercredi puis un week-end, un week-end sur deux, une semaine sur deux, 2-2-3), son premier lundi, et si les relais passent par l’école, avec les heures de dépôt et de sortie. **Poser les tours** écrit le jour du rythme et un simple évènement par tour pour les douze mois à venir dans cet agenda : « Enfants : avec Sam », de la sortie de l’école au dépôt, les heures d’école n’étant à personne. Tout logiciel d’agenda les affiche ; l’autre parent les voit aussi une fois l’agenda partagé. Un tour déjà là, quel que soit son auteur, n’est jamais écrasé. La carte d’un tour dit « Avec Sam jusqu’à lundi 8:30 », ce que prévoyait le rythme quand il a changé, et le donne à l’autre personne comme déjà convenu, avec Annuler. Quand un roulement concerne un enfant, **Qui s’en charge ?** suit le tour à l’heure de l’évènement."
+
+#. heading
+#: docs/guide/for-parents.md:47
 msgid "A day with Sioul"
 msgstr "Une journée avec Sioul"
 
 #. paragraph
-#: docs/guide/for-parents.md:45
+#: docs/guide/for-parents.md:49
 msgid "Noa, Léa (12) and Sam, Léa's other parent, in the invented town of Exempleville. A Thursday, the day before Léa goes to Sam's."
 msgstr "Noa, Léa (12 ans) et Sam, l’autre parent de Léa, dans la ville inventée d’Exempleville. Un jeudi, la veille du départ de Léa chez Sam."
 
 #. item
-#: docs/guide/for-parents.md:47
+#: docs/guide/for-parents.md:51
 msgid "**07:30.** **What comes**: Léa's lessons from the school's link, read again in the night, Thursday's 15:00 lesson now at 16:00; Noa's own day under them. Nothing rang for the timetable: Léa's lessons are Léa's time, not Noa's."
 msgstr "**7 h 30.** **Ce qui vient** : les cours de Léa venus du lien de l’école, relus dans la nuit, le cours de 15:00 du jour désormais à 16:00 ; la journée de Noa dessous. Rien n’a sonné pour l’emploi du temps : les cours de Léa sont le temps de Léa, pas celui de Noa."
 
 #. item
-#: docs/guide/for-parents.md:48
+#: docs/guide/for-parents.md:52
 msgid "**09:00**, Noa's admin hours. Under the Agenda's head line, once: \"Léa: “Orthodontist”, Tuesday 10:00. Who takes it?\", Sam proposed first, since Tuesday is a \"With Sam\" day. **Ask Sam to take it**."
 msgstr "**9 h**, les heures de démarches de Noa. Sous la ligne de tête de l’Agenda, une fois : « Léa : « Orthodontiste », mardi 10:00. Qui s’en charge ? », Sam proposé en premier, puisque mardi est un jour « Avec Sam ». **Demander à Sam de s’en charger**."
 
 #. item
-#: docs/guide/for-parents.md:49
+#: docs/guide/for-parents.md:53
 msgid "**09:10.** The school's mail about a trip becomes a task, \"Sign Léa's trip form\", asked for Friday; the plan places it in admin hours."
 msgstr "**9 h 10.** Le courriel de l’école sur une sortie devient une tâche, « Signer l’autorisation de sortie de Léa », demandée pour vendredi ; le plan la place aux heures de démarches."
 
 #. item
-#: docs/guide/for-parents.md:50
+#: docs/guide/for-parents.md:54
 msgid "**13:20.** The dentist, which Noa takes. The reminder said when to leave, which bus, and \"Bring: health booklet, carte Vitale\"; both are ticked at the desk. Back home, \"Book Léa's next dentist appointment\" waits in Léa's list."
 msgstr "**13 h 20.** Le dentiste, dont Noa se charge. Le rappel a dit quand partir, quel bus, et « À emporter : carnet de santé, carte Vitale » ; les deux sont cochés au guichet. De retour, « Prendre le prochain rendez-vous de dentiste de Léa » attend dans la liste de Léa."
 
 #. item
-#: docs/guide/for-parents.md:51
+#: docs/guide/for-parents.md:55
 msgid "**17:30.** \"Léa's bag for Sam's\", before tomorrow's \"With Sam\", is the step on **Now**, its list open; the flute is **Not needed this time**."
 msgstr "**17 h 30.** « Le sac de Léa pour chez Sam », avant le « Avec Sam » de demain, est l’étape de **Maintenant**, sa liste ouverte ; la flûte est **Pas besoin cette fois**."
 
 #. item
-#: docs/guide/for-parents.md:52
+#: docs/guide/for-parents.md:56
 msgid "**Evening.** Nothing of the school or the other home reaches Noa. **Who does what** is there if Noa looks, with no score."
 msgstr "**Le soir.** Rien de l’école ni de l’autre maison n’atteint Noa. **Qui fait quoi** est là si Noa regarde, sans score."
 
 #. heading
-#: docs/guide/for-parents.md:54
+#: docs/guide/for-parents.md:58
 msgid "What Sioul will not do for you"
 msgstr "Ce que Sioul ne fera pas pour vous"
 
 #. item
-#: docs/guide/for-parents.md:56
+#: docs/guide/for-parents.md:60
 msgid "Count or compare what each parent did: it keeps acts (\"Sam took it on 3 November\"), never a score."
 msgstr "Compter ou comparer ce que chaque parent a fait : il garde des actes (« Sam s’en est chargé le 3 novembre »), jamais un score."
 
 #. item
-#: docs/guide/for-parents.md:57
+#: docs/guide/for-parents.md:61
 msgid "Watch a child: no location, no reading of a child's messages."
 msgstr "Surveiller un enfant : aucune position, aucune lecture des messages d’un enfant."
 
 #. item
-#: docs/guide/for-parents.md:58
+#: docs/guide/for-parents.md:62
 msgid "Write to the school or to the other parent by itself: an invitation waits in your Drafts."
 msgstr "Écrire à l’école ou à l’autre parent de lui-même : une invitation attend dans vos brouillons."
 
 #. item
-#: docs/guide/for-parents.md:59
+#: docs/guide/for-parents.md:63
 msgid "Give what another parent shares of their time to anyone: it only says \"Sam is busy then\" when you choose who takes an event. An AI agent gets times free for both of you, never their busy times, and only once you opened that parent to agents on their page."
 msgstr "Donner à qui que ce soit ce qu’un autre parent partage de son temps : cela dit seulement « Sam est occupé à ce moment-là » quand vous choisissez qui se charge d’un événement. Un agent d’IA reçoit des moments libres pour vous deux, jamais ses heures prises, et seulement une fois que vous avez ouvert ce parent aux agents sur sa page."
 
 #. item
-#: docs/guide/for-parents.md:60
+#: docs/guide/for-parents.md:64
 msgid "Decide custody, or keep a record meant as proof."
 msgstr "Décider de la garde, ou tenir un registre fait pour servir de preuve."
 
 #. heading
-#: docs/guide/for-parents.md:62
+#: docs/guide/for-parents.md:66
 msgid "Not there yet"
 msgstr "Pas encore là"
 
 #. item
-#: docs/guide/for-parents.md:64
+#: docs/guide/for-parents.md:68
 msgid "**Homework**: Sioul brings no homework, from PRONOTE or Skolengo."
 msgstr "**Les devoirs** : Sioul n’apporte aucun travail à faire, ni de PRONOTE ni de Skolengo."
 
 #. item
-#: docs/guide/for-parents.md:65
-msgid "**A custody calendar of its own**, with days swapped, asked and answered."
-msgstr "**Un agenda de garde à lui**, avec des jours échangés, demandés et répondus."
+#: docs/guide/for-parents.md:69
+msgid "**Turns asked and answered**: school holidays laid by the rotation, a swap asked of the other parent, the handover's list of things (a turn is changed by hand for now)."
+msgstr "**Des tours demandés et répondus** : les vacances scolaires posées par le roulement, un échange demandé à l’autre parent, la liste des affaires du relais (un tour se change à la main pour l’instant)."
 
 #. item
-#: docs/guide/for-parents.md:66
+#: docs/guide/for-parents.md:70
 msgid "**A task that comes back every other week**."
 msgstr "**Une tâche qui revient une semaine sur deux**."
 
 #. item
-#: docs/guide/for-parents.md:67
+#: docs/guide/for-parents.md:71
 msgid "**Children with Skolengo accounts of their own**: the extension reads the pupils of one sign-in."
 msgstr "**Des enfants avec chacun son compte Skolengo** : l’extension lit les élèves d’une seule connexion."
 
 #. item
-#: docs/guide/for-parents.md:68
+#: docs/guide/for-parents.md:72
 msgid "**Tried for real**: a PRONOTE link, Skolengo's whole year and holidays (0.2.0), and the stand-in and invitations against Google, Outlook or Nextcloud."
 msgstr "**Essayé pour de vrai** : un lien PRONOTE, l’année entière et les vacances de Skolengo (0.2.0), et la doublure et les invitations sur Google, Outlook ou Nextcloud."
 
 #. heading
-#: docs/guide/for-parents.md:70
+#: docs/guide/for-parents.md:74
 msgid "Why it works this way"
 msgstr "Pourquoi cela fonctionne ainsi"
 
 #. paragraph
-#: docs/guide/for-parents.md:72
+#: docs/guide/for-parents.md:76
 msgid "The research on parents, children and two homes is in the developers' notes: [Agendas](../dev/research/agendas.md) and [Persons](../dev/research/persons.md), and on the Contacts page's [Why it works this way](contacts.md#why-it-works-this-way)."
 msgstr "La recherche sur les parents, les enfants et les deux maisons est dans les notes des développeurs : [Agendas (en anglais)](../dev/research/agendas.md) et [Persons (en anglais)](../dev/research/persons.md), et dans le [Pourquoi cela fonctionne ainsi](contacts.md#why-it-works-this-way) de la page Contacts."
+
+#~ msgid "**A custody calendar of its own**, with days swapped, asked and answered."
+#~ msgstr "**Un agenda de garde à lui**, avec des jours échangés, demandés et répondus."

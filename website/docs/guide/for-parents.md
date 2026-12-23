@@ -40,6 +40,10 @@ So far, the stand-in and the invitations were tested against stand-ins of the se
 
 In **Papers**, a paper's **For** names the child: identity card, carte Vitale, health booklet, each with where it stands, also on the child's page. At 16 and at 18, one line on the child's page says what passes to them, and **What Sioul keeps about Tom…** makes one PDF of their papers, agendas and letters for you to hand to them. [Papers](papers.md#papers), [Your people](contacts.md#household)
 
+## Who has the children, turn by turn {#rotation}
+
+*New in 0.6.0.* In **Agenda ⚙ ▸ Your agendas**, an agenda's card offers **Rotation**: what it is about ("Children"), the two holders, each with a name and an address, a pattern among the usual ones (a Wednesday then a weekend, every other weekend, alternate weeks, 2-2-3), its first Monday, and whether handovers go through school, with the drop-off and pick-up times. **Lay the turns** writes the pattern's day and one plain event per turn for the next twelve months in that agenda: "Children: with Sam", from the pick-up to the drop-off, the school hours nobody's. Any calendar program shows them, so the other parent sees them too once the agenda is shared. A turn already there, whoever wrote it, is never written over. A turn's card says "With Sam until Monday 8:30", what the pattern had when it was changed, and gives it to the other holder as agreed already, with Undo. When a rotation is about a child, **Who takes it?** follows the turn at the event's hour.
+
 ## A day with Sioul {#a-day-with-sioul}
 
 Noa, Léa (12) and Sam, Léa's other parent, in the invented town of Exempleville. A Thursday, the day before Léa goes to Sam's.
@@ -62,7 +66,7 @@ Noa, Léa (12) and Sam, Léa's other parent, in the invented town of Exemplevill
 ## Not there yet {#not-there-yet}
 
 - **Homework**: Sioul brings no homework, from PRONOTE or Skolengo.
-- **A custody calendar of its own**, with days swapped, asked and answered.
+- **Turns asked and answered**: school holidays laid by the rotation, a swap asked of the other parent, the handover's list of things (a turn is changed by hand for now).
 - **A task that comes back every other week**.
 - **Children with Skolengo accounts of their own**: the extension reads the pupils of one sign-in.
 - **Tried for real**: a PRONOTE link, Skolengo's whole year and holidays (0.2.0), and the stand-in and invitations against Google, Outlook or Nextcloud.
