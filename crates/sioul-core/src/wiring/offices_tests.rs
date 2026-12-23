@@ -61,8 +61,9 @@ fn tasks_in(lists: &[crate::vdir::Collection]) -> Vec<Item> {
 /// services' hours as `config` says (on unless said).
 fn engine(dir: &Path, device: &str, lists: Vec<crate::vdir::Collection>, mut config: crate::config::Config) -> Engine<'static> {
     // A preset the test's config turns on itself stays on (`place-hours-followed`, phase 18).
-    for id in crate::wiring::declare::BY_ENGINE.iter().filter(|id| !crate::wiring::declare::PUBLIC_HOURS_PRESETS.contains(id) && config.presets.get(**id).and_then(|p| p.on) != Some(true)) {
-        config.presets.insert((*id).to_string(), crate::config::PresetSettings { on: Some(false), ..Default::default() });
+    let off: Vec<&str> = crate::wiring::declare::BY_ENGINE.iter().copied().filter(|id| !crate::wiring::declare::PUBLIC_HOURS_PRESETS.contains(id) && config.presets.get(*id).and_then(|p| p.on) != Some(true)).collect();
+    for id in off {
+        config.presets.insert(id.to_string(), crate::config::PresetSettings { on: Some(false), ..Default::default() });
     }
     let mut engine = Engine::of(&config, device, &noon(), Rules::default(), None, crate::porch::Senders::default(), Vec::new());
     engine.acts = Acts::read(&dir.join("acts"));
