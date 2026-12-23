@@ -3585,7 +3585,7 @@ mod tests {
         assert_eq!(made.items["canteen"].column, Column::Waiting);
     }
 
-    /// Tasks-availability rule 2, her day of 23 December: the events hold the whole budget
+    /// Tasks-availability rule 2, the day of 23 December that asked for it: the events hold the whole budget
     /// (nine of them, about 8 h), four tasks are asked for today at 19:00. Before the rule
     /// the plan laid them on a later day; now each is laid today, its budget waived and
     /// said, while a task with no date still goes to a later day. Fog and a heavy count of

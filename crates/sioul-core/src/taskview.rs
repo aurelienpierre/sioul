@@ -2883,7 +2883,7 @@ mod tests {
         }
     }
 
-    /// Tasks-availability T5 (§3.3, her day of 23 December): a task of the day put back comes
+    /// Tasks-availability T5 (§3.3, the day of 23 December): a task of the day put back comes
     /// back after the day's other steps and before another day's, never after every free task;
     /// Now lists it under « Plus tard aujourd'hui » meanwhile.
     #[test]
