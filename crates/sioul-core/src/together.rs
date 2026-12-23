@@ -1262,8 +1262,9 @@ mod tests {
     #[test]
     fn a_time_agreed_that_still_fits_is_kept_and_never_counted_against_itself() {
         let agreed = (at(15, 10, 0), at(15, 10, 15));
-        // Their own copy of the handover is in their agenda: it never counts against itself.
-        let sam = read(Who::Person("sam".into()), vec![agreed]);
+        // Their own copy of the handover is in their agenda: left out by its UID before anyone's
+        // time is read (`Request::ignore`, `leaving_out`; review 29 R29-17), it never counts against itself.
+        let sam = read(Who::Person("sam".into()), vec![]);
         let me = read(Who::Me, vec![]);
         let request = Request { keep: Some(agreed), ..ask((at(15, 8, 0), at(15, 18, 0)), 15) };
         assert!(find(&request, &[me.clone(), sam.clone()], &[], at(14, 0, 0), &zone()).kept);

@@ -80,10 +80,30 @@ fn engine(dir: &Path, device: &str, lists: Vec<crate::vdir::Collection>, mut con
 }
 
 /// An address book of the test's own, among the device's (the stand-in folders').
-fn book(name: &str) -> crate::vdir::Collection {
+fn book(name: &str) -> TestBook {
     let id = format!("offices-{name}-{}", std::process::id());
     crate::vdir::prepare(crate::vdir::Kind::Contacts, "local", &id, &id, None).unwrap();
-    crate::vdir::collections(crate::vdir::Kind::Contacts).into_iter().find(|c| c.account == "local" && c.id == id).unwrap()
+    TestBook(crate::vdir::collections(crate::vdir::Kind::Contacts).into_iter().find(|c| c.account == "local" && c.id == id).unwrap())
+}
+
+/// A test's own address book, taken out with its state when the test ends, failed or not:
+/// a card it leaves (a town hall's, with its office) is never read by the next test, which
+/// would find a second service where it made one (CI 51373292242: the H.2 test passed alone
+/// and failed after the hours test, whose card stayed in the shared stand-in folders).
+struct TestBook(crate::vdir::Collection);
+
+impl std::ops::Deref for TestBook {
+    type Target = crate::vdir::Collection;
+    fn deref(&self) -> &crate::vdir::Collection {
+        &self.0
+    }
+}
+
+impl Drop for TestBook {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0.dir);
+        let _ = std::fs::remove_file(self.0.state_path());
+    }
 }
 
 /// An agenda of the device's own, made under the stand-in data folder; `shared`: someone
