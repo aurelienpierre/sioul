@@ -679,7 +679,7 @@ mod tests {
         assert_eq!(lines[1].held[0].quantity, q(8));
         assert_eq!(missing_by_source(&sources, &held), [("sioul:event/a".to_string(), 0), ("sioul:event/b".to_string(), 2)], "the earlier event served first");
         let tick = ticked(beurre, "mailto:A@example.org", "", "20261223T100000Z").unwrap();
-        assert_eq!((tick.quantity, tick.bought, tick.unit.as_str()), (q(450), q(150), "g"));
+        assert_eq!((tick.quantity, tick.bought, tick.unit.as_str()), (q(450), Qty::whole(150), "g"));
         let after = sum(&sources, &[tick, held[1].clone()]);
         assert_eq!(after[0].missing, Some(Qty::ZERO));
         let back = unticked(&after[0], "a@example.org", "20261223T110000Z").unwrap();
@@ -695,7 +695,7 @@ mod tests {
         assert!(held_of("X-SIOUL-HAS:mailto:a@example.org").is_none(), "no thing");
         let h = held_of("X-SIOUL-HAS;X-SIOUL-OF=\"Beurre; doux\";X-SIOUL-QTY=-3;X-SIOUL-UNIT=parsec;SINCE=nonsense:mailto:a@example.org").unwrap();
         assert_eq!((h.name.as_str(), h.quantity, h.unit.as_str(), h.since.as_str()), ("Beurre; doux", None, "", ""));
-        let back = held_of(&Held { by: "a@example.org".into(), who: "A \"B\"".into(), name: "x;y:z".into(), quantity: q(2), unit: "g".into(), bought: q(1), since: "20261222T100000Z".into() }.line()).unwrap();
+        let back = held_of(&Held { by: "a@example.org".into(), who: "A \"B\"".into(), name: "x;y:z".into(), quantity: q(2), unit: "g".into(), bought: Qty::whole(1), since: "20261222T100000Z".into() }.line()).unwrap();
         assert_eq!((back.who.as_str(), back.name.as_str(), back.bought), ("A \"B\"", "x;y:z", Qty::whole(1)));
     }
 }
