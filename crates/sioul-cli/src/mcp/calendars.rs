@@ -63,7 +63,9 @@ pub(super) fn owners(s: &Session) -> Owners {
 fn owners_in(s: &Session, contacts: &[sioul_core::contacts::Contact], consent: &sioul_core::consent::Consent) -> Owners {
     use sioul_core::contacts::address_key;
     let mut by_key: BTreeMap<String, String> = BTreeMap::new();
-    for card in contacts.iter().filter(|c| consent.allows(&sioul_core::links::contact_uri(&c.uid))) {
+    // The window's order (review 29 R29-11): a person's card first, then by UID.
+    let persons = sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path());
+    for card in sioul_core::together::in_owner_order(contacts, &persons).into_iter().filter(|c| consent.allows(&sioul_core::links::contact_uri(&c.uid))) {
         for url in card.busy_urls.iter().chain(&card.calendar_urls) {
             by_key.entry(address_key(url)).or_insert_with(|| card.uid.clone());
         }

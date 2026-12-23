@@ -212,7 +212,7 @@ pub fn theirs(who: Who, agendas: &[(String, Option<i64>)], events: &[Occurrence]
 pub fn owners(agendas: &[crate::agendas::Agenda], addresses: &std::collections::BTreeMap<String, String>, contacts: &[crate::contacts::Contact], persons: &crate::persons::Persons) -> std::collections::BTreeMap<Who, Vec<String>> {
     use crate::contacts::address_key;
     let mut by_address: std::collections::BTreeMap<String, Who> = std::collections::BTreeMap::new();
-    for card in contacts.iter().filter(|c| !c.uid.is_empty()) {
+    for card in in_owner_order(contacts, persons) {
         let who = persons.persons.iter().find(|p| p.cards.iter().any(|u| *u == card.uid)).map_or_else(|| Who::Card(card.uid.clone()), |p| Who::Person(p.id.clone()));
         for url in card.busy_urls.iter().chain(&card.calendar_urls) {
             let key = address_key(url);
@@ -234,6 +234,16 @@ pub fn owners(agendas: &[crate::agendas::Agenda], addresses: &std::collections::
         places.dedup();
     }
     out
+}
+
+/// The cards in the order an address two of them name is given to the
+/// first (review 29 R29-11: it was whichever card loaded first, which may
+/// differ between devices and between the window and agents): a card one
+/// of your people names first, then by UID. Cards without a UID left out.
+pub fn in_owner_order<'a>(contacts: &'a [crate::contacts::Contact], persons: &crate::persons::Persons) -> Vec<&'a crate::contacts::Contact> {
+    let mut cards: Vec<&crate::contacts::Contact> = contacts.iter().filter(|c| !c.uid.is_empty()).collect();
+    cards.sort_by_key(|c| (!persons.persons.iter().any(|p| p.cards.iter().any(|u| *u == c.uid)), c.uid.clone()));
+    cards
 }
 
 /// What « Trouver un moment… » asks (design §2.3): a time `minutes` long in
@@ -437,7 +447,9 @@ pub fn owner_writes(agenda: &crate::agendas::Agenda, address: Option<&str>, cont
     let names = |card: &crate::contacts::Contact| card.busy_urls.iter().chain(&card.calendar_urls).filter(|u| address_key(u) == key).cloned().collect::<Vec<_>>();
     let mut out = Vec::new();
     for card in contacts.iter().filter(|c| !names(c).is_empty() && new.is_none_or(|n| n.uid != c.uid)) {
-        let (path, text) = writable(card)?;
+        // Another card that cannot be written keeps its line rather than refusing the tie
+        // (review 29 R29-11); the owner is then decided by `in_owner_order`.
+        let Ok((path, text)) = writable(card) else { continue };
         let mut after = text.clone();
         for url in names(card) {
             for line in [CalendarLine::Busy, CalendarLine::Calendar] {
@@ -1078,6 +1090,22 @@ mod tests {
         assert_eq!(yellow.colour_light, PALETTE[6]);
         let far = distance(composite(rgb(&yellow.colour_light).unwrap(), yellow.alpha, GROUND_LIGHT), GROUND_LIGHT);
         assert!(far > 40.0, "yellow alone on the light page: {far}");
+    }
+
+    /// Review 29 R29-11: two cards naming one address: a person's card wins,
+    /// then the smaller UID, whatever order they were read in.
+    #[test]
+    fn two_cards_naming_one_address_give_it_the_same_owner_in_any_order() {
+        let card = |uid: &str| crate::contacts::Contact { uid: uid.into(), busy_urls: vec!["https://cloud.example.org/x".into()], ..crate::contacts::Contact::default() };
+        let addresses: BTreeMap<String, String> = [("a/x".to_string(), "https://cloud.example.org/x".to_string())].into();
+        let none = crate::persons::Persons::default();
+        let agendas = [agenda("a/x", "")];
+        for cards in [vec![card("c-b"), card("c-a")], vec![card("c-a"), card("c-b")]] {
+            assert_eq!(owners(&agendas, &addresses, &cards, &none).get(&Who::Card("c-a".into())), Some(&vec!["a/x".to_string()]));
+        }
+        let mut persons = crate::persons::Persons::default();
+        persons.persons.push(crate::persons::Person { id: "sam".into(), cards: vec!["c-b".into()], ..crate::persons::Person::default() });
+        assert!(owners(&agendas, &addresses, &[card("c-a"), card("c-b")], &persons).contains_key(&Who::Person("sam".into())), "a person's card first");
     }
 
     /// Review 29, R29-6: a person's first colour is the first the others do
