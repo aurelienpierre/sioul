@@ -2027,6 +2027,20 @@ pub mod qobject {
         #[qinvokable]
         fn untie_leg(self: Pin<&mut Sioul>, key: &QString) -> QString;
 
+        /// The events the event in `key` may be made a journey of (« Trajet pour… »), as JSON [{key, title, when}].
+        #[qinvokable]
+        fn journey_targets(self: &Sioul, key: &QString) -> QString;
+
+        /// The event in `key` made a journey of the event in `target` (« Trajet pour… »),
+        /// on a thread of its own; said with Undo, or what went wrong on the status line.
+        #[qinvokable]
+        fn tie_journey(self: Pin<&mut Sioul>, key: &QString, target: &QString);
+
+        /// A journey's way chosen on its card's pill (walk, bike, car, bus, train, other):
+        /// written on a thread of its own, said with Undo, or what went wrong on the status line.
+        #[qinvokable]
+        fn set_journey_way(self: Pin<&mut Sioul>, key: &QString, way: &QString);
+
         /// A step folded into its bigger task's checklist: {"uid"} (the bigger
         /// task's), {"error"}, or {"losses", "said"} to ask first.
         #[qinvokable]
@@ -10576,6 +10590,18 @@ impl qobject::Sioul {
 
     fn untie_leg(self: Pin<&mut Self>, key: &QString) -> QString {
         QString::from(&pim::untie_leg(&self.qt_thread(), &self.shared(), &key.to_string()))
+    }
+
+    fn journey_targets(&self, key: &QString) -> QString {
+        QString::from(&pim::journey_targets(&self.shared(), &key.to_string()))
+    }
+
+    fn tie_journey(self: Pin<&mut Self>, key: &QString, target: &QString) {
+        pim::tie_journey(&self.qt_thread(), &self.shared(), &key.to_string(), &target.to_string());
+    }
+
+    fn set_journey_way(self: Pin<&mut Self>, key: &QString, way: &QString) {
+        pim::set_journey_way(&self.qt_thread(), &self.shared(), &key.to_string(), &way.to_string());
     }
 
     fn make_step_of(self: Pin<&mut Self>, uid: &QString, bigger: &QString, confirmed: bool) -> QString {

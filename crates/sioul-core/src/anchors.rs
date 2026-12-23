@@ -517,11 +517,13 @@ pub struct LegSeen {
     pub start: i64,
     pub end: i64,
     pub anchor: Anchor,
+    /// How it goes (`X-SIOUL-WAY`), when its file was read; None unsaid.
+    pub way: Option<Way>,
 }
 
 /// The legs of the appointment `uid` among occurrences read together (the agenda's).
 pub fn legs_seen_in(uid: &str, occurrences: &[Occurrence]) -> Vec<LegSeen> {
-    occurrences.iter().filter_map(|o| o.anchor.as_ref().filter(|a| a.appointment == uid && !o.cancelled).map(|a| LegSeen { uid: o.uid.clone(), key: o.key.clone(), title: o.summary.clone(), start: o.start, end: o.end, anchor: a.clone() })).collect()
+    occurrences.iter().filter_map(|o| o.anchor.as_ref().filter(|a| a.appointment == uid && !o.cancelled).map(|a| LegSeen { uid: o.uid.clone(), key: o.key.clone(), title: o.summary.clone(), start: o.start, end: o.end, anchor: a.clone(), way: None })).collect()
 }
 
 /// The legs of the appointment `uid` among `events`, each read from its file
@@ -533,7 +535,7 @@ pub fn legs_seen_of(uid: &str, events: &[EventRef], zone: &TimeZone) -> Vec<LegS
         .filter_map(|leg| {
             let text = crate::files::read_to_string(&leg.key).ok()?;
             let (start, end) = agenda::first_times(&text, zone)?;
-            Some(LegSeen { uid: leg.uid.clone(), key: leg.key.clone(), title: leg.summary.clone(), start, end, anchor: leg.anchor.clone()? })
+            Some(LegSeen { uid: leg.uid.clone(), key: leg.key.clone(), title: leg.summary.clone(), start, end, anchor: leg.anchor.clone()?, way: way_of(&text) })
         })
         .collect()
 }
@@ -550,6 +552,8 @@ pub struct LegOf {
     pub unconfirmed: bool,
     /// "Before Doctor (14:00) · moves with it".
     pub line: String,
+    /// How the journey goes (`X-SIOUL-WAY`): its id, "" unsaid (the way's pill on its card).
+    pub way: String,
 }
 
 /// The leg `text` to its appointment, found among `events`; None for an
@@ -563,7 +567,7 @@ pub fn leg_of(text: &str, events: &[EventRef], tr: &crate::i18n::Translator, zon
     args.set("appointment", appointment.summary.clone());
     args.set("time", clock);
     let side = tr.text(if anchor.side == Side::Before { "leg-before" } else { "leg-after" }, Some(&args));
-    Some(LegOf { uid: appointment.uid.clone(), key: appointment.key.clone(), title: appointment.summary.clone(), start: followed.instants.start, side: anchor.side, unconfirmed: anchor.unconfirmed.is_some(), line: format!("{side} · {}", tr.text("leg-moves-with", None)) })
+    Some(LegOf { uid: appointment.uid.clone(), key: appointment.key.clone(), title: appointment.summary.clone(), start: followed.instants.start, side: anchor.side, unconfirmed: anchor.unconfirmed.is_some(), line: format!("{side} · {}", tr.text("leg-moves-with", None)), way: way_of(text).map_or("", Way::id).to_string() })
 }
 
 /// A step's text said to come after its appointment (`after`), or before it
@@ -574,6 +578,69 @@ pub fn leg_of(text: &str, events: &[EventRef], tr: &crate::i18n::Translator, zon
 pub fn step_side(text: &str, after: bool, now: &Zoned) -> Result<String, String> {
     let window = own_lines(text).iter().find(|l| crate::lines::name(l) == ANCHOR).map(|l| crate::tiewindow::Window::of_line(l)).unwrap_or_default();
     crate::tasks::replace_lines(text, |l| crate::lines::name(l) == ANCHOR, crate::tiewindow::anchor_line(after, &window).into_iter().collect(), now)
+}
+
+/// An event already there made a journey of `appointment` (« + » ▸ « Trajet
+/// pour… », journeys A3: a train ticket's event that came by mail): its own
+/// times kept, its side and distance taken from where it stands (before when
+/// it ends by the appointment's start, after when it starts from its end,
+/// else `side`), in the appointment's projects; a tie to another
+/// appointment is replaced. A timetable unless its way is one left for when
+/// one wants (a ticket's hours are the train's). Refused for an appointment
+/// that repeats or lasts the day (until J4), for itself, and for a meeting
+/// with others (`meeting_with_others`, `own` the person's addresses: never written).
+pub fn tied_to(text: &str, appointment: &Followed, projects: &[String], side: Side, own: &[String], zone: &TimeZone) -> Result<String, String> {
+    if !appointment.followable() {
+        return Err("leg-repeating".into());
+    }
+    if agenda::meeting_with_others(text, own) {
+        return Err("journey-meeting".into());
+    }
+    let own = agenda::event_ref(text, "", zone).ok_or("leg-times")?;
+    if own.uid == appointment.uid {
+        return Err("leg-times".into());
+    }
+    let text = untied(text).unwrap_or_else(|| text.to_string());
+    let (start, end) = agenda::first_times(&text, zone).ok_or("leg-times")?;
+    let leg = Instants { start, end };
+    let timetable = way_of(&text).is_none_or(|w| !w.when_wanted());
+    let base = Anchor { appointment: appointment.uid.clone(), side, gap: 0, timetable, was: None, unconfirmed: None, cancelled_with: false };
+    let anchor = anchored(leg, appointment.instants, &base);
+    let mut added = vec![format!("RELATED-TO;RELTYPE=PARENT:{}", appointment.uid), line(&anchor)];
+    let had: Vec<String> = own.projects;
+    added.extend(projects.iter().filter(|p| !had.contains(p)).map(|p| crate::tasks::project_line(p)));
+    agenda::add_lines(&text, &added).ok_or_else(|| "leg-times".to_string())
+}
+
+/// The events an event `of` may be made a journey of (« Trajet pour… »):
+/// those starting or ending within three hours of it, nearest first, then
+/// the others of its day, in time order; never itself, a journey, a task's
+/// time, an event cancelled, one that repeats or lasts the day (until J4).
+/// Read from the events as last loaded: no file is read.
+pub fn journey_targets<'a>(of: &EventRef, events: &'a [EventRef], zone: &TimeZone) -> Vec<&'a EventRef> {
+    let day = |at: i64| jiff::Timestamp::from_second(at).ok().map(|t| t.to_zoned(zone.clone()).date());
+    let today = day(of.start);
+    let distance = |e: &EventRef| {
+        if e.start >= of.end {
+            e.start - of.end
+        } else if of.start >= e.end {
+            of.start - e.end
+        } else {
+            0
+        }
+    };
+    let mut near: Vec<&EventRef> = Vec::new();
+    let mut rest: Vec<&EventRef> = Vec::new();
+    for e in events.iter().filter(|e| e.uid != of.uid && e.anchor.is_none() && e.task.is_empty() && !e.cancelled && !e.recurring && !e.all_day && e.start > 0) {
+        if distance(e) <= LEG_REACH {
+            near.push(e);
+        } else if today.is_some() && day(e.start) == today {
+            rest.push(e);
+        }
+    }
+    near.sort_by_key(|e| (distance(e), e.start));
+    rest.sort_by_key(|e| e.start);
+    near.into_iter().chain(rest).collect()
 }
 
 /// The legs of the appointment `uid` among `events`.
@@ -1045,4 +1112,64 @@ mod tests {
         assert_eq!(Way::parse(" Walk "), Some(Way::Walk));
     }
 
+
+    /// Journeys J2, « Trajet pour… »: a train ticket's event already there made a journey of
+    /// the doctor: its times kept, its side and distance from where it stands, a timetable
+    /// (no way said), in the doctor's projects once; tied again to another appointment, the
+    /// first tie goes; a bike keeps no timetable; a meeting with others, itself or an
+    /// appointment that repeats are refused.
+    #[test]
+    fn an_event_already_there_becomes_a_journey() {
+        let doctor = appointment("2026-10-29T14:00", "2026-10-29T14:30");
+        let ticket = event("ticket", "2026-10-29T12:05", "2026-10-29T13:40", "");
+        let tied = tied_to(&ticket, &doctor, &["health-admin".to_string()], Side::After, &[], &paris()).unwrap();
+        let a = parse(&tied).unwrap();
+        assert_eq!((a.appointment.as_str(), a.side, a.gap, a.timetable, a.was), ("doctor", Side::Before, 20 * 60, true, Some(t("2026-10-29T14:00"))), "before, as it ends before the start");
+        assert_eq!(times(&tied), (t("2026-10-29T12:05"), t("2026-10-29T13:40")), "its own hours kept");
+        assert_eq!(tied.matches("REFID:health-admin").count(), 1);
+        let back = tied_to(&event("home", "2026-10-29T15:00", "2026-10-29T15:20", "X-SIOUL-WAY:BIKE\r\n"), &doctor, &[], Side::Before, &[], &paris()).unwrap();
+        let a = parse(&back).unwrap();
+        assert_eq!((a.side, a.gap, a.timetable), (Side::After, 30 * 60, false), "after, and a bike keeps no timetable");
+        let mut other = doctor.clone();
+        other.uid = "dentist".into();
+        let again = tied_to(&tied, &other, &[], Side::Before, &[], &paris()).unwrap();
+        assert_eq!((parse(&again).unwrap().appointment.as_str(), again.matches("RELATED-TO").count(), again.matches("X-SIOUL-ANCHOR").count()), ("dentist", 1, 1), "{again}");
+        let meeting = event("lunch", "2026-10-29T12:00", "2026-10-29T13:00", "ORGANIZER:mailto:someone@example.org\r\nATTENDEE:mailto:other@example.org\r\n");
+        assert_eq!(tied_to(&meeting, &doctor, &[], Side::Before, &[], &paris()).err().as_deref(), Some("journey-meeting"));
+        assert!(tied_to(&event("doctor", "2026-10-29T14:00", "2026-10-29T14:30", ""), &doctor, &[], Side::Before, &[], &paris()).is_err(), "never itself");
+        let mut repeating = doctor.clone();
+        repeating.recurring = true;
+        assert_eq!(tied_to(&ticket, &repeating, &[], Side::Before, &[], &paris()).err().as_deref(), Some("leg-repeating"));
+    }
+
+    /// « Trajet pour… » lists the events within three hours, nearest first, then the rest of
+    /// the day in time order; never itself, a journey, a task's time, a cancelled, repeating
+    /// or all-day one, nor another day's.
+    #[test]
+    fn a_journey_is_offered_the_events_around_it_then_its_day() {
+        let at = |uid: &str, start: &str, end: &str| EventRef { uid: uid.into(), summary: uid.into(), start: t(start), end: t(end), ..EventRef::default() };
+        let ticket = at("ticket", "2026-10-29T12:05", "2026-10-29T13:40");
+        let mut events = vec![
+            ticket.clone(),
+            at("doctor", "2026-10-29T14:00", "2026-10-29T14:30"),
+            at("lunch", "2026-10-29T11:00", "2026-10-29T12:00"),
+            at("evening", "2026-10-29T20:00", "2026-10-29T21:00"),
+            at("morning", "2026-10-29T07:00", "2026-10-29T07:30"),
+            at("tomorrow", "2026-10-30T14:00", "2026-10-30T15:00"),
+        ];
+        let mut leg = at("bus", "2026-10-29T13:45", "2026-10-29T13:55");
+        leg.anchor = parse(&bus());
+        events.push(leg);
+        let mut block = at("block", "2026-10-29T13:00", "2026-10-29T13:30");
+        block.task = "some-task".into();
+        events.push(block);
+        let mut gone = at("gone", "2026-10-29T13:00", "2026-10-29T13:30");
+        gone.cancelled = true;
+        events.push(gone);
+        let mut weekly = at("weekly", "2026-10-29T15:00", "2026-10-29T16:00");
+        weekly.recurring = true;
+        events.push(weekly);
+        let found: Vec<&str> = journey_targets(&ticket, &events, &paris()).into_iter().map(|e| e.uid.as_str()).collect();
+        assert_eq!(found, ["lunch", "doctor", "morning", "evening"]);
+    }
 }

@@ -1335,6 +1335,25 @@ CardFrame {
                         visible: part.legOf !== null
                         Layout.fillWidth: true
 
+                        // Its way (journeys J2), at the head of its line: how it goes; faint while
+                        // unsaid; its menu writes another.
+                        Pill {
+                            id: wayPill
+
+                            readonly property string way: part.legOf !== null ? part.legOf.way || "" : ""
+
+                            objectName: "eventWayPill"
+                            theme: card.theme
+                            wordsWidth: card.wordsRoom
+                            readOnly: !card.mine
+                            faint: wayPill.way === ""
+                            iconName: "go-next"
+                            word: card.sioul.text(wayPill.way !== "" ? "journey-way-" + wayPill.way : "journey-way")
+                            Accessible.name: card.sioul.text("journey-way") + ": " + wayPill.word
+                            Accessible.description: wayPill.readOnly ? card.reason : ""
+                            chosen: wayPill.readOnly ? whyPopup.at(wayPill) : card.wayMenu !== null && card.wayMenu.visible
+                            onClicked: wayPill.readOnly ? whyPopup.ask(wayPill, wayPill.word, card.reason) : card.menuOf("way").popup(wayPill, 0, wayPill.height)
+                        }
                         Label {
                             Layout.fillWidth: true
                             text: part.legOf ? part.legOf.line : ""
@@ -2354,6 +2373,95 @@ CardFrame {
         onTriggered: card.setStatus(stateItem.value)
     }
 
+    // A journey's way, one of six (exclusive): written at once, on a thread, said with Undo;
+    // and « + » ▸ « Trajet pour… » (journeys A3): the events around it, then its day, one
+    // chosen making this event its journey (`tieJourney`, on a thread, said with Undo). Each
+    // made the first time it is asked for (`menuOf`), never with the card.
+    property SioulMenu wayMenu: null
+    property SioulMenu journeyForMenu: null
+
+    function menuOf(which) {
+        if (which === "way") {
+            if (card.wayMenu === null)
+                card.wayMenu = wayMenuMade.createObject(card) as SioulMenu
+            return card.wayMenu
+        }
+        if (card.journeyForMenu === null)
+            card.journeyForMenu = journeyForMade.createObject(card) as SioulMenu
+        return card.journeyForMenu
+    }
+
+    Component {
+        id: wayMenuMade
+
+        SioulMenu {
+            id: ways
+
+            objectName: "eventWayMenu"
+
+            Instantiator {
+                model: ["walk", "bike", "car", "bus", "train", "other"]
+
+                delegate: MenuItem {
+                    required property string modelData
+
+                    objectName: "eventWay:" + modelData
+                    text: card.sioul.text("journey-way-" + modelData)
+                    checkable: true
+                    checked: part.legOf !== null && (part.legOf.way || "") === modelData
+                    onTriggered: {
+                        if (part.legOf !== null && (part.legOf.way || "") !== modelData) {
+                            card.sioul.setJourneyWay(card.event.key, modelData)
+                            part.shown = Object.assign({}, part.shown, { leg_of: Object.assign({}, part.legOf, { way: modelData }) })
+                        }
+                    }
+                }
+
+                onObjectAdded: (index, object) => ways.insertItem(index, object)
+                onObjectRemoved: (index, object) => ways.removeItem(object)
+            }
+        }
+    }
+
+    Component {
+        id: journeyForMade
+
+        SioulMenu {
+            id: targets
+
+            property var found: []
+
+            function ask(at) {
+                targets.found = JSON.parse(card.sioul.journeyTargets(card.event.key) || "[]")
+                targets.popup(at, 0, at.height)
+            }
+
+            objectName: "eventJourneyForMenu"
+
+            MenuItem {
+                objectName: "eventJourneyForNone"
+                visible: targets.found.length === 0
+                height: visible ? implicitHeight : 0
+                enabled: false
+                text: card.sioul.text("journey-for-none")
+            }
+            Instantiator {
+                model: targets.found
+
+                delegate: MenuItem {
+                    required property var modelData
+
+                    objectName: "eventJourneyFor:" + modelData.key
+                    text: modelData.when + "  " + card.theme.plain(modelData.title)
+                    onTriggered: card.sioul.tieJourney(card.event.key, modelData.key)
+                }
+
+                onObjectAdded: (index, object) => targets.insertItem(index + 1, object)
+                onObjectRemoved: (index, object) => targets.removeItem(object)
+            }
+        }
+    }
+
     Later {
         id: stateMenu
 
@@ -2635,6 +2743,14 @@ CardFrame {
                     offered: part.shown !== null && part.legsTaken
                     text: card.sioul.text("event-add-journey")
                     onTriggered: part.addLeg()
+                }
+                // An event already there made a journey of another (a train ticket's): never
+                // one that has journeys of its own, nor a meeting with others (`mine`).
+                Add {
+                    objectName: "eventCardJourneyFor"
+                    offered: part.shown !== null && card.mine && part.legOf === null && (part.shown.getting_there || []).length === 0 && (part.shown.coming_back || []).length === 0 && card.event.recurring !== true && card.event.all_day !== true && card.event.cancelled !== true && (card.event.task || "") === ""
+                    text: card.sioul.text("journey-for")
+                    onTriggered: card.menuOf("journeyFor").ask(addPill)
                 }
             }
         }

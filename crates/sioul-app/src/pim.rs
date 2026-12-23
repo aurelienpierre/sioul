@@ -2079,6 +2079,102 @@ pub(crate) fn untie_leg(qt: &QtThread, shared: &Arc<Shared>, key: &str) -> Strin
     }
 }
 
+/// The events the event in `key` may be made a journey of (« + » ▸ « Trajet
+/// pour… », journeys A3), as JSON [{key, title, when}]: within three hours
+/// of it nearest first, then its day (`anchors::journey_targets`), from the
+/// events as last read: no file is read on the window's thread.
+pub(crate) fn journey_targets(shared: &Shared, key: &str) -> String {
+    let Some(known) = crate::work::loaded_known(shared) else { return "[]".into() };
+    let Some(of) = known.events.iter().find(|e| e.key == key) else { return "[]".into() };
+    let zone = sioul_core::zone::current();
+    let hm = |at: i64| Timestamp::from_second(at).map(|t| t.to_zoned(zone.clone()).strftime("%H:%M").to_string()).unwrap_or_default();
+    let found: Vec<serde_json::Value> = sioul_core::anchors::journey_targets(of, &known.events, &zone)
+        .into_iter()
+        .take(12)
+        .map(|e| serde_json::json!({ "key": e.key, "title": e.summary, "when": format!("{} – {}", hm(e.start), hm(e.end)) }))
+        .collect();
+    json(&found)
+}
+
+/// The event in `key` made a journey of the event in `target` (« Trajet
+/// pour… »: `anchors::tied_to`), on a thread of its own, said with Undo; what
+/// went wrong is said on the status line. A meeting with others, a calendar
+/// only read or an appointment that repeats are refused before anything is written.
+pub(crate) fn tie_journey(qt: &QtThread, shared: &Arc<Shared>, key: &str, target: &str) {
+    let (qt, shared, key, target) = (qt.clone(), shared.clone(), key.to_string(), target.to_string());
+    crate::spawn_named("journey-tie", move || {
+        let tied = || -> Result<(), String> {
+            let path = ours(&key).ok_or_else(|| tr().text("agenda-gone", None))?;
+            if collection_of(&path).is_some_and(|c| c.read_only) {
+                return Err(tr().text("agenda-read-only", None));
+            }
+            let text = crate::files::read_to_string(&path).map_err(|_| tr().text("agenda-gone", None))?;
+            let to = ours(&target).ok_or_else(|| tr().text("leg-gone", None))?;
+            let target_text = crate::files::read_to_string(&to).map_err(|_| tr().text("leg-gone", None))?;
+            let zone = sioul_core::zone::current();
+            let appointment = sioul_core::anchors::Followed::of(&target_text, &to, &zone).ok_or_else(|| tr().text("leg-gone", None))?;
+            let projects = agenda::event_ref(&target_text, &target, &zone).map(|r| r.projects).unwrap_or_default();
+            let own = agenda::own_addresses();
+            let written = sioul_core::anchors::tied_to(&text, &appointment, &projects, sioul_core::anchors::Side::Before, &own, &zone).map_err(|e| tr().text(&e, None))?;
+            let named = agenda::edit_of_text(&target_text, &zone).map(|e| e.title).unwrap_or_default();
+            let files = sioul_core::composed::Change { written: vec![(path, written)], ..sioul_core::composed::Change::default() }.write()?;
+            crate::agents::say(&qt, &shared, sioul_core::agentwrites::Said { at: 0, line: say("journey-tied", &[("appointment", named)]), files });
+            Ok(())
+        };
+        match tied() {
+            Ok(()) => {
+                crate::work::show_work(&qt, &shared);
+                show_pim(&qt, &shared);
+            }
+            Err(e) => tell(&qt, &shared, e),
+        }
+    });
+}
+
+/// A journey's way (`X-SIOUL-WAY`) chosen on its card's pill: written on a
+/// thread of its own, said with Undo; refused on an event that is no
+/// journey, a calendar only read or a meeting with others; what went wrong
+/// is said on the status line.
+pub(crate) fn set_journey_way(qt: &QtThread, shared: &Arc<Shared>, key: &str, way: &str) {
+    let (qt, shared, key, way) = (qt.clone(), shared.clone(), key.to_string(), way.to_string());
+    crate::spawn_named("journey-way", move || {
+        let set = || -> Result<(), String> {
+            let way = sioul_core::anchors::Way::parse(&way).ok_or_else(|| tr().text("journey-no-way", None))?;
+            let path = ours(&key).ok_or_else(|| tr().text("agenda-gone", None))?;
+            if collection_of(&path).is_some_and(|c| c.read_only) {
+                return Err(tr().text("agenda-read-only", None));
+            }
+            let text = crate::files::read_to_string(&path).map_err(|_| tr().text("agenda-gone", None))?;
+            let written = journey_way_text(&text, way, &agenda::own_addresses())?;
+            if written == text {
+                return Ok(());
+            }
+            let files = sioul_core::composed::Change { written: vec![(path, written)], ..sioul_core::composed::Change::default() }.write()?;
+            crate::agents::say(&qt, &shared, sioul_core::agentwrites::Said { at: 0, line: say("journey-way-set", &[("way", tr().text(&format!("journey-way-{}", way.id()), None))]), files });
+            Ok(())
+        };
+        match set() {
+            Ok(()) => {
+                crate::work::show_work(&qt, &shared);
+                show_pim(&qt, &shared);
+            }
+            Err(e) => tell(&qt, &shared, e),
+        }
+    });
+}
+
+/// A journey's text with its way: refused for an event that is no journey and
+/// for a meeting with others (`own`, the person's addresses).
+fn journey_way_text(text: &str, way: sioul_core::anchors::Way, own: &[String]) -> Result<String, String> {
+    if sioul_core::anchors::parse(text).is_none() {
+        return Err(tr().text("leg-gone", None));
+    }
+    if agenda::meeting_with_others(text, own) {
+        return Err(tr().text("journey-meeting", None));
+    }
+    sioul_core::anchors::with_way(text, Some(way)).ok_or_else(|| tr().text("leg-times", None))
+}
+
 /// Addresses to complete what is typed in an address field, as JSON.
 pub(crate) fn completions(typed: &str) -> String {
     // Only the part after the last comma is being typed.
@@ -3850,7 +3946,7 @@ mod tests {
     /// Journeys J1: a journey of an appointment in an agenda someone else shares with the
     /// person goes to the person's calendar for new events, as one Google's or one read only.
     #[test]
-    fn a_journey_of_a_shared_agenda_goes_to_her_own_calendar() {
+    fn a_journey_of_a_shared_agenda_goes_to_the_person_s_own_calendar() {
         assert!(leg_stays_in(false, true, false, false));
         assert!(!leg_stays_in(false, true, false, true), "someone else's shared agenda");
         assert!(!leg_stays_in(true, true, false, false) && !leg_stays_in(false, true, true, false) && !leg_stays_in(false, false, false, false));
@@ -3863,5 +3959,18 @@ mod tests {
         let shared = Shared::default();
         assert_eq!(journey_change(&shared, "/nowhere/gone.ics", r#"{"side":"before","way":"rocket"}"#).err(), Some(tr().text("journey-no-way", None)));
         assert_eq!(journey_change(&shared, "/nowhere/gone.ics", r#"{"side":"before","way":"bike","start":"2096-10-02T08:30","end":"2096-10-02T08:55"}"#).err(), Some(tr().text("leg-gone", None)));
+    }
+
+    /// Journeys J2: a journey's pill writes its way on the journey alone; an event that is
+    /// no journey and a meeting with others are refused, nothing written.
+    #[test]
+    fn a_journey_s_way_is_written_on_a_journey_alone() {
+        let journey = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:j\r\nDTSTART:20961002T083000Z\r\nDTEND:20961002T085500Z\r\nSUMMARY:Trajet\r\nRELATED-TO;RELTYPE=PARENT:appt\r\nX-SIOUL-ANCHOR;GAP=PT5M:BEFORE\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        let biked = journey_way_text(journey, sioul_core::anchors::Way::Bike, &[]).unwrap();
+        assert_eq!(sioul_core::anchors::way_of(&biked), Some(sioul_core::anchors::Way::Bike));
+        let plain = journey.replace("RELATED-TO;RELTYPE=PARENT:appt\r\nX-SIOUL-ANCHOR;GAP=PT5M:BEFORE\r\n", "");
+        assert_eq!(journey_way_text(&plain, sioul_core::anchors::Way::Bike, &[]).err(), Some(tr().text("leg-gone", None)));
+        let meeting = journey.replace("SUMMARY:Trajet\r\n", "SUMMARY:Trajet\r\nORGANIZER:mailto:someone@example.org\r\nATTENDEE:mailto:other@example.org\r\n");
+        assert_eq!(journey_way_text(&meeting, sioul_core::anchors::Way::Car, &[]).err(), Some(tr().text("journey-meeting", None)));
     }
 }

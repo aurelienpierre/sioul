@@ -295,7 +295,7 @@ Item {
         function appointmentView(key, start) {
             // A leg's own card: what it is to its appointment (part E).
             if (key === "/c/bus.ics")
-                return JSON.stringify({ uid: "bus", key: key, title: "Bus 24", line: "", before: [], more: 0, bring: [], getting_there: [], coming_back: [], steps_after: [], also: [], leg_of: { uid: "dentist", key: "/c/dentist.ics", title: "Dentist", start: 4000000000, side: "before", unconfirmed: true, line: "Before Dentist (09:00) · moves with it" } })
+                return JSON.stringify({ uid: "bus", key: key, title: "Bus 24", line: "", before: [], more: 0, bring: [], getting_there: [], coming_back: [], steps_after: [], also: [], leg_of: { uid: "dentist", key: "/c/dentist.ics", title: "Dentist", start: 4000000000, side: "before", unconfirmed: true, line: "Before Dentist (09:00) · moves with it", way: "bus" } })
             if (key !== "/c/dentist.ics")
                 return "{}"
             return JSON.stringify({ uid: "dentist", key: key, rid: mock.withToDo ? "20261110T100000Z" : "", to_do_before: mock.withToDo ? [{ uid: "slides", title: "Bring the slides" }] : [], title: "Dentist", leave_at: 3999999100, line: "Leave at 08:45 · Next: Find the card", preparation: { uid: "prep", title: "Prepare the dentist" }, before: [{ uid: "card", title: "Find the card" }], more: 2, bring: [{ name: "Bring", items: [{ task: "prep", line: 3, text: "Carte Vitale", done: false }], more: 0 }], getting_there: mock.withLegs ? [{ uid: "bus", key: "/c/bus.ics", title: "Bus 24", start: 3999997800, end: 3999999300, when: "08:30 – 08:55", unconfirmed: true }] : [], coming_back: mock.withLegs ? [{ uid: "home", key: "/c/home.ics", title: "Walk home", start: 4000004200, end: 4000005400, when: "10:10 – 10:30", unconfirmed: false }] : [], steps_after: mock.withLegs ? [{ uid: "next", title: "Book the next one" }] : [], also: mock.withLegs ? [{ uid: "papers", title: "The papers" }] : [], set_aside: mock.withAside ? [{ uid: "early", title: "Send the prescription" }] : [], leg_of: null })
@@ -324,6 +324,16 @@ Item {
         function untieLeg(key) {
             mock.calls.push({ what: "untieLeg", key: key })
             return ""
+        }
+        // « Trajet pour… » (journeys J2): the events around it, then its day.
+        function journeyTargets(key) {
+            return JSON.stringify(key === "/c/dentist.ics" ? [{ key: "/c/lunch.ics", title: "Lunch", when: "12:00 – 13:00" }, { key: "/c/evening.ics", title: "Evening", when: "20:00 – 21:00" }] : [])
+        }
+        function tieJourney(key, target) {
+            mock.calls.push({ what: "tieJourney", key: key, target: target })
+        }
+        function setJourneyWay(key, way) {
+            mock.calls.push({ what: "setJourneyWay", key: key, way: way })
         }
         function invitationOf(key) { return key === "/c/board.ics" ? "/mail/board.eml" : "" }
         function answerInvitation(key, answer) { mock.calls.push({ what: "answerInvitation", key: key, answer: answer }) }
@@ -3386,6 +3396,61 @@ Item {
                 verify(!adding(host.eventCard).offered, JSON.stringify(changed))
             }
             mock.events["/c/dentist.ics"] = dentist
+            mock.withLegs = false
+        }
+
+        // Journeys J2: a journey's card shows its way as a pill beside its time, and its menu
+        // writes another (one of six, exclusive); « + » ▸ « Trajet pour… » on an event with no
+        // journey of its own lists the events around it and ties this one to the one chosen;
+        // never on a journey, nor on an event that has journeys.
+        function test_a_journey_s_way_and_journey_for() {
+            const host = makeHost()
+            host.show({ kind: "leg", srcKey: "/c/bus.ics", srcStart: 3999997800 })
+            wait(20)
+            const pill = root.all(host.eventCard, c => c.objectName === "eventWayPill")[0]
+            verify(pill !== undefined && pill.visible, "the way's pill on a journey")
+            compare(pill.word, "journey-way-bus")
+            verify(!pill.faint)
+            mock.calls = []
+            pill.clicked()
+            wait(20)
+            const menu = host.eventCard.wayMenu
+            verify(menu !== null && menu.visible && menu.objectName === "eventWayMenu", "its six ways")
+            compare(root.all(menu.contentItem, c => typeof c.objectName === "string" && c.objectName.startsWith("eventWay:")).filter((c, i, a) => a.indexOf(c) === i).length, 6)
+            verify(root.find(menu.contentItem, "eventWay:bus").checked, "the way said, ticked")
+            root.find(menu.contentItem, "eventWay:train").triggered()
+            compare(JSON.stringify(mock.calls.filter(c => c.what === "setJourneyWay")), JSON.stringify([{ what: "setJourneyWay", key: "/c/bus.ics", way: "train" }]))
+            compare(pill.word, "journey-way-train", "shown at once")
+            const offered = shown => {
+                root.find(shown, "eventAddDetail").clicked()
+                wait(20)
+                const made = root.all(shown, c => c.objectName === "eventMoreMenu")[0]
+                return root.all(made.contentItem, c => c.objectName === "eventCardJourneyFor")[0]
+            }
+            verify(!offered(host.eventCard).offered, "a journey is no journey's journey")
+            // An appointment with no journey of its own.
+            host.show({ kind: "event", srcKey: "/c/dentist.ics", srcStart: 4000000000 })
+            wait(20)
+            verify(root.all(host.eventCard, c => c.objectName === "eventWayPill" && c.visible).length === 0, "no way on an event that is no journey")
+            const item = offered(host.eventCard)
+            verify(item.offered)
+            compare(item.text, "journey-for")
+            mock.calls = []
+            item.triggered()
+            wait(20)
+            const targets = host.eventCard.journeyForMenu
+            verify(targets !== null && targets.visible && targets.objectName === "eventJourneyForMenu")
+            verify(!root.find(targets.contentItem, "eventJourneyForNone").visible)
+            const lunch = root.find(targets.contentItem, "eventJourneyFor:/c/lunch.ics")
+            compare(lunch.text, "12:00 – 13:00  Lunch")
+            lunch.triggered()
+            compare(JSON.stringify(mock.calls.filter(c => c.what === "tieJourney")), JSON.stringify([{ what: "tieJourney", key: "/c/dentist.ics", target: "/c/lunch.ics" }]))
+            // An event with journeys of its own takes none for another.
+            mock.withLegs = true
+            const fresh = makeHost()
+            fresh.show({ kind: "event", srcKey: "/c/dentist.ics", srcStart: 4000000000 })
+            wait(20)
+            verify(!offered(fresh.eventCard).offered, "it has journeys")
             mock.withLegs = false
         }
 
