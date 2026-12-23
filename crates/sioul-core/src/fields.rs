@@ -150,6 +150,7 @@ const TASK_FACTS: &[Fact] = &[
     ("brought", ReadOnly, "Option<About>", "What an extension brought it from: the service's state, labels, people assigned.", "The service's own: changed there.", ""),
     ("series_day", ReadOnly, "Option<Date>", "The day a series on fixed dates was made for (X-SIOUL-SERIES-DAY): each turn is counted from it, clamped to the month.", "Written when a turn ends; editing the dates or the repeat starts a new series.", ""),
     ("brought_from", ReadOnly, "Option<Date>", "The day a routine's turn brought to today was for (X-SIOUL-BROUGHT): left undone, the turn goes back to that day at the day's end.", "Written when « Faire aujourd'hui » or « Refaire » brings a turn to today (the window, or call_template for a routine « quand je veux »).", ""),
+    ("parent_area", ReadOnly, "String", "A step that says no domain of its own: its bigger task's, read in its place; \"\" for any other task.", "Read from its bigger task at each reading (review 24 R24-9), never written in its file: change the bigger task's area.", ""),
     ("preset", ReadOnly, "String", "The routine Sioul offered it was taken from, by its id (X-SIOUL-PRESET); \"\" for none.", "Written once, when the routine is taken (add_routine with preset).", ""),
     ("turn", ReadOnly, "Option<Turn>", "Its last turn: how it ended (done, skipped), the day it was for, when (X-SIOUL-TURN-ENDED).", "Written when a turn ends: complete_task, or put_off until tomorrow on a turn that skips.", ""),
     ("meaning_on", ReadWrite, "Option<(Date, Meaning)>", "Self-care or chore said for one turn (X-SIOUL-MEANING dated).", "", "As the card's pill says it for a turn: [day, \"care\" or \"chore\"], the line of any other day dropped (one turn is open at a time); null, or [day, \"\"], takes it off (tasks::set_meaning_on)."),
@@ -180,6 +181,7 @@ const MEETING: &str = "A meeting with others is never written here: its server w
 const EVENT_FACTS: &[Fact] = &[
     ("uid", ReadOnly, "String", "Its UID; its address is sioul:event/<uid>.", "Sioul makes it with the event, once.", ""),
     ("file", Internal, "String", "Its file on this computer.", "Sioul's own handle on the event: its address names it.", ""),
+    ("own_needs", ReadOnly, "Vec<Need>", "What it needs in the person's own words for it (own-time.toml), for an event that may not be written; empty for none.", "Read with the events; written through supplies_needed, which keeps them in the person's own file for such an event.", ""),
     ("calendar", ReadWrite, "String", "Its calendar, as account/id.", "", "Moved there through Sioul's move journal, as update_event's calendar."),
     ("calendar_name", ReadOnly, "String", "Its calendar's name.", "The calendar's own name: agenda_settings gives the calendars.", ""),
     ("read_only", ReadOnly, "bool", "Its calendar can only be read.", "Its server's: a calendar that can only be read is never written.", ""),

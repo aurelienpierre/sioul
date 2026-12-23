@@ -186,6 +186,7 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `amount_on` | read and written | What waits of a routine's open turn as the person said it, with its day (X-SIOUL-AMOUNT). |
 | `amount` | read only | Computed from its rhythm, its usual length and the minutes worked on its turns. |
 | `turns` | read only | Its turns kept in the record (turns/<year>.toml): written when a turn ends. |
+| `parent_area` | read only | A step that says no domain of its own: its bigger task's, read at each reading (review 24 R24-9), never written in its file. |
 
 #### An event's fields
 
@@ -238,6 +239,7 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `supplies_needed` | read and written | What it needs (RESOURCES); for an event that may not be written, kept in the person's own file (own-time.toml). |
 | `way` | read and written | A journey's way (X-SIOUL-WAY): its id, "" unsaid. |
 | `driver` | read and written | Who drives a journey, as the form sets it. |
+| `own_needs` | read only | What it needs in the person's own words (own-time.toml), for an event that may not be written; written through supplies_needed. |
 
 #### An external invoice's fields
 
@@ -316,6 +318,9 @@ An invoice an extension brought from a service (`invoice::external`, [projects.m
 | `persons` | read only | Written on the person's side (their cards). |
 | `changed` | read only | When the card was last changed, its REV as written; "" when it says none. Every write renews it. |
 | `other_lines` | read only | Kept byte for byte by every write. |
+| `busy_urls` | read and written | Its owner's busy times' addresses (FBURL) and calendars' addresses (CALURI); left out, the card's are kept as they are. |
+| `calendar_urls` | read and written | Its owner's calendars' addresses (CALURI), as the form writes them. |
+| `geo` | read and written | Where the place is (GEO): "48.8566;2.3522"; "" takes it off; left out, the card's is kept. |
 
 #### A person's fields
 
@@ -426,6 +431,7 @@ The guard of these types is `crates/sioul-cli/src/mcp/tests/fields_kept.rs`; wha
 | `title` | read and written | |
 | `auto` | read and written | |
 | `step` | read and written | Its steps in order: title, minutes, what each opens. |
+| `converted` | read only | Written once by Sioul when it converts a sequence into a routine: that routine's task UID. |
 
 #### A reminder's fields
 
@@ -500,6 +506,7 @@ The guard of these types is `crates/sioul-cli/src/mcp/tests/fields_kept.rs`; wha
 | `read_only` | read only | Its server's. |
 | `components` | read only | Said when it is made. |
 | `kept` | read only | On this device only (""), or its server's domain. |
+| `owner` | read and written | Whose it is as a card (shared availability): the contact whose FBURL or CALURI names its address; null for none. |
 
 #### A tie's fields
 
