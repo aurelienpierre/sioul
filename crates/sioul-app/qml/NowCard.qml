@@ -40,6 +40,8 @@ Popup {
     readonly property var moment: card.window && card.window.moment ? card.window.moment : ({})
     readonly property var now: card.moment.now || ({ short: "", then: "", kind: "any", by_you: false, next: "", work: [], free: false, free_after: "", done: false, back: "", eat_until: "", everywhere: true })
     readonly property var meal: card.moment.meal || ({ offered: false, eating: false, choices: [] })
+    // The moment of a meal, a nap or the night (health in the plan): what may be said first and besides.
+    readonly property var need: card.moment.need || ({ first: [], rest: [] })
     readonly property var pauses: card.window && card.window.pauses ? card.window.pauses : ({ nothing: false, usual_end: "", can_keep: false })
     // A phone, or a window as narrow: « Sons… » here.
     property bool compact: false
@@ -274,6 +276,21 @@ Popup {
                         text: visible ? card.theme.plain(card.sioul.textWith("meal-instead", "name", card.lower(card.meal.instead.name))) : ""
                         onClicked: card.said(card.sioul.eatNow(card.meal.instead.key))
                     }
+                    // What may be said first of the moment: « Je mange », « Plus tard », « Pas
+                    // aujourd'hui » at its time; « Je me lève », « Annuler » while a night or a nap
+                    // said goes on. « J'ai fini » is the button above while a meal goes on.
+                    Repeater {
+                        model: (card.need.first || []).filter(say => say.action !== "finished" || card.meal.eating !== true)
+
+                        delegate: Button {
+                            required property var modelData
+
+                            objectName: "now-need-" + modelData.action
+                            width: Math.min(implicitWidth, backRow.width)
+                            text: modelData.text
+                            onClicked: card.sioul.sayNeed(modelData.action, card.need.key || "")
+                        }
+                    }
                     Button {
                         objectName: "now-back-free"
                         visible: card.now.back === "free-time"
@@ -362,6 +379,48 @@ Popup {
 
                                     text: card.theme.plain(card.sioul.textWith("meal-now-which", "name", modelData.name))
                                     onTriggered: card.said(card.sioul.eatNow(modelData.key))
+                                }
+                            }
+                        }
+                    }
+                }
+                // The rest nearest in time: « Je fais la sieste » by day, « Je vais me coucher » in the
+                // evening; the other at ⇕.
+                RowLayout {
+                    visible: (card.need.rest || []).length > 0 && card.now.kind !== "hold"
+                    Layout.fillWidth: true
+                    spacing: 4
+
+                    SayRow {
+                        objectName: "now-rest"
+                        theme: card.theme
+                        text: (card.need.rest || []).length > 0 ? card.need.rest[0].text : ""
+                        end: ""
+                        onClicked: card.sioul.sayNeed(card.need.rest[0].action, "")
+                    }
+                    ToolButton {
+                        objectName: "now-rest-other"
+                        visible: (card.need.rest || []).length > 1
+                        text: "⇕"
+                        Accessible.name: visible ? card.theme.plain(card.need.rest[1].text) : ""
+                        ToolTip.visible: hovered
+                        ToolTip.text: Accessible.name
+                        ToolTip.delay: 600
+                        onClicked: restMenu.popup()
+
+                        SioulMenu {
+                            id: restMenu
+
+                            objectName: "now-rest-menu"
+
+                            Repeater {
+                                model: (card.need.rest || []).slice(1)
+
+                                delegate: MenuItem {
+                                    required property var modelData
+
+                                    text: card.theme.plain(modelData.text)
+                                    onTriggered: card.sioul.sayNeed(modelData.action, "")
                                 }
                             }
                         }

@@ -3693,13 +3693,22 @@ pub mod qobject {
 
         /// "I'm eating now": `key`'s meal ("" for the one nearest in time) starts now for
         /// its usual length, whatever the clock says; another meal started by hand going on
-        /// is put back ("Dinner instead"). What went wrong, else "" (`health::eat_now`).
+        /// is put back ("Dinner instead"). Written off the window's thread; what went wrong
+        /// is said in the status line, and "" returned (`health::need_said`).
         #[qinvokable]
         fn eat_now(self: Pin<&mut Sioul>, key: &QString) -> QString;
 
-        /// "I've finished": the meal going on ends now. What went wrong, else "" (`health::done_eating`).
+        /// "I've finished": the meal going on ends now, off the window's thread; "" returned
+        /// (`health::need_said`).
         #[qinvokable]
         fn done_eating(self: Pin<&mut Sioul>) -> QString;
+
+        /// What the person says of the moment (health in the plan): `action` one of "eat",
+        /// "finished", "to-bed", "up", "nap", "later", "not-today", "take-back", of the
+        /// block `key` ("" for the one the moment names). Written off the window's thread;
+        /// what went wrong is said in the status line (`health::need_said`).
+        #[qinvokable]
+        fn say_need(self: Pin<&mut Sioul>, action: &QString, key: &QString);
 
         /// Back from the pause: the screen after it, as JSON (`pauses::come_back`).
         #[qinvokable]
@@ -6199,6 +6208,8 @@ pub(crate) fn mode_json_of(hours: &crate::hours::Hours, now: &jiff::Zoned, mode:
     // bar's few words, "" while As usual.
     value["dnd_short"] = serde_json::Value::String(crate::pauses::dnd_short(&value["dnd"]));
     value["now"] = now_card;
+    // The moment of a meal, a nap or the night: its state's words, what may be said (health in the plan).
+    value["need"] = crate::health::need_moment(hours, &now);
     value.to_string()
 }
 
@@ -11856,17 +11867,21 @@ impl qobject::Sioul {
     }
 
     fn eat_now(self: Pin<&mut Self>, key: &QString) -> QString {
-        let (qt, shared) = (self.qt_thread(), self.shared());
-        let problem = crate::health::eat_now(&qt, &shared, &key.to_string());
-        crate::health::meal_said(&qt, &shared);
-        QString::from(&problem)
+        let (qt, shared, key) = (self.qt_thread(), self.shared(), key.to_string());
+        // The days' file is written on a thread of its own, never the window's (the owner's rule of 15 December 2026).
+        crate::spawn_named("backend", move || crate::health::need_said(&qt, &shared, "eat", &key));
+        QString::default()
     }
 
     fn done_eating(self: Pin<&mut Self>) -> QString {
         let (qt, shared) = (self.qt_thread(), self.shared());
-        let problem = crate::health::done_eating(&qt, &shared);
-        crate::health::meal_said(&qt, &shared);
-        QString::from(&problem)
+        crate::spawn_named("backend", move || crate::health::need_said(&qt, &shared, "finished", ""));
+        QString::default()
+    }
+
+    fn say_need(self: Pin<&mut Self>, action: &QString, key: &QString) {
+        let (qt, shared, action, key) = (self.qt_thread(), self.shared(), action.to_string(), key.to_string());
+        crate::spawn_named("backend", move || crate::health::need_said(&qt, &shared, &action, &key));
     }
 
     fn come_back(self: Pin<&mut Self>) -> QString {

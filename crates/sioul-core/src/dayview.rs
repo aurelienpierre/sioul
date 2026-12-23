@@ -357,10 +357,10 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
     // its events and the blocks pinned then, as the plan keeps them
     // (`Settings::needs_on`). The night is kept free too, but not drawn: the
     // day would run from midnight.
-    let shifts: BTreeMap<String, i64> = if is_today { settings.shifts.clone() } else { settings.needs.past_events_on(date, &zone, &settings.needs_days, &needs_held) };
-    let shift = |key: &str| shifts.get(key).copied().unwrap_or(0);
+    // As the day's chain lays them (`Needs::chain_on`): what it took out is not drawn.
+    let chain = if is_today { crate::needs::Chain { moves: settings.shifts.clone(), ..settings.chain.clone() } } else { settings.needs.chain_on(date, &zone, &settings.needs_days, &needs_held, &settings.needs.chain.0) };
     if drawn.meals_naps {
-        for kept in settings.needs.kept_with(date, &zone, &settings.needs_days, &shift).into_iter().filter(|k| k.kind != "sleep") {
+        for kept in settings.needs.laid(date, &zone, &settings.needs_days, &chain).into_iter().filter(|k| k.kind != "sleep") {
             let (start, end) = (kept.start.max(midnight), kept.end.min(day_end));
             if end > start {
                 view.blocks.push(Block { start, end, kind: kept.kind, title: kept.name.clone(), key: kept.key.clone(), energy: String::new(), location: String::new(), column: 0, columns: 1, part: 0, pinned: false, note: String::new(), read_only: false, recurring: false, with_others: false });
@@ -815,7 +815,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
     let own_evening = settings.for_you_on(date, &zone).into_iter().map(|k| (k.start, k.end)).chain(events.iter().filter(|e| e.for_you && !e.cancelled && !e.all_day).map(|e| (e.start, e.end))).any(|(from, to)| to.min(day_end) - from.max(evening_of_hours) >= FOR_YOU_EVENING * 60);
     if gain_on && !own_evening {
         let evening = evening_of_hours;
-        let night = settings.needs.kept_with(date, &zone, &settings.needs_days, &shift).into_iter().filter(|k| k.kind == "sleep" && k.start > evening).map(|k| k.start).min().unwrap_or(at(23));
+        let night = settings.needs.laid(date, &zone, &settings.needs_days, &chain).into_iter().filter(|k| k.kind == "sleep" && k.start > evening).map(|k| k.start).min().unwrap_or(at(23));
         if let Some((from, to)) = first_gap(&anywhere(&busy), evening.max(start_at), GAIN_LEAST * 60, gain_length).filter(|(_, to)| *to <= night) {
             gains.push((from, to, "gain:evening"));
         }

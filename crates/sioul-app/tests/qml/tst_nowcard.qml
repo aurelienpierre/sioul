@@ -53,6 +53,7 @@ Item {
         property string problem: ""
         function eatNow(key) { mock.said = mock.said.concat(["eat " + key]); return mock.problem }
         function doneEating() { mock.said = mock.said.concat(["done eating"]); return "" }
+        function sayNeed(action, key) { mock.said = mock.said.concat(["need " + action + " " + key]) }
         function pauseNow() { mock.said = mock.said.concat(["too much"]) }
         function usualHours() { mock.said = mock.said.concat(["back to the plan"]) }
         function keepUsualEnd() { mock.said = mock.said.concat(["keep end"]) }
@@ -341,6 +342,39 @@ Item {
             mouseClick(named(card.contentItem, "now-eat"))
             compare(mock.status, "No meal is set.")
             mock.problem = ""
+        }
+
+        // Health in the plan: the moment's statements in the first row, as the core words them,
+        // each pressed says its action and its block; the rest nearest in time in « Vous pouvez dire ».
+        function test_the_moment_s_statements_come_first() {
+            const lunch = root.workHours()
+            lunch.need = { key: "meal:1", kind: "meal", name: "Lunch", state: "time", said: false, line: "Lunch: it's time",
+                first: [{ action: "eat", text: "I'm eating" }, { action: "later", text: "Later" }, { action: "not-today", text: "Not today" }],
+                rest: [{ action: "nap", text: "I'm having a nap" }] }
+            shell.moment = lunch
+            const line = made(1400, false)
+            const card = cardOf(line)
+            compare(named(card.contentItem, "now-need-eat").text, "I'm eating")
+            mouseClick(named(card.contentItem, "now-need-later"))
+            mouseClick(named(card.contentItem, "now-need-not-today"))
+            mouseClick(named(card.contentItem, "now-rest"))
+            compare(mock.said, ["need later meal:1", "need not-today meal:1", "need nap "])
+            verify(!named(card.contentItem, "now-rest-other").visible, "one rest only: no ⇕")
+            card.close()
+            // A night said: only « Je me lève » and « Annuler », nothing besides.
+            const night = root.workHours()
+            night.need = { key: "sleep", kind: "sleep", name: "Night", state: "going-on", said: true, line: "Night since 01:30",
+                first: [{ action: "up", text: "I'm getting up" }, { action: "take-back", text: "Undo" }], rest: [] }
+            shell.moment = night
+            mock.said = []
+            const again = cardOf(line)
+            mouseClick(named(again.contentItem, "now-need-up"))
+            mouseClick(named(again.contentItem, "now-need-take-back"))
+            compare(mock.said, ["need up sleep", "need take-back sleep"])
+            verify(!named(again.contentItem, "now-rest").visible)
+            again.close()
+            shell.moment = root.workHours()
+            mock.said = []
         }
 
         // The way back, always in the first row: Free time's three, « Je travaille »'s and the day's.

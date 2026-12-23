@@ -248,8 +248,11 @@ pub struct Settings {
     pub heavy_per_day: u32,
     /// Meals, naps and the night: kept free of tasks (`with_needs`).
     pub needs: crate::needs::Needs,
-    /// Today's meals pushed past its events, by key, in minutes (`Needs::past_events_on`).
+    /// Today's meals and naps moved by the day's chain, by key, in minutes (`Needs::chain_on`).
     pub shifts: BTreeMap<String, i64>,
+    /// Today as the chain lays it (`Needs::chain_on`): what it took out, the
+    /// night's end, what has no room (`with_chain`); its moves are `shifts`.
+    pub chain: crate::needs::Chain,
     /// Each day's own meals, naps and nights: moved, changed, taken out, added (`with_days`).
     pub needs_days: crate::needs::Days,
     /// The times for you of the settings (`for_you`), kept free of tasks as
@@ -346,6 +349,7 @@ impl Settings {
             heavy_per_day: 2,
             needs: crate::needs::Needs::default(),
             shifts: BTreeMap::new(),
+            chain: crate::needs::Chain::default(),
             needs_days: crate::needs::Days::default(),
             for_you: Vec::new(),
             for_you_days: BTreeMap::new(),
@@ -378,6 +382,14 @@ impl Settings {
         self.needs = needs.clone();
         self.shifts = shifts;
         self.week = self.usual_week();
+        self
+    }
+
+    /// Today as the day's chain lays it (`Needs::chain_on`): its moves become
+    /// `shifts`, what it took out is kept free no more. After `with_needs`.
+    pub fn with_chain(mut self, chain: crate::needs::Chain) -> Settings {
+        self.shifts = chain.moves.clone();
+        self.chain = chain;
         self
     }
 
@@ -446,8 +458,9 @@ impl Settings {
 
     /// `needs_on`.
     fn kept_held(&self, date: Date, zone: &TimeZone, today: Date, held: &[(i64, i64)]) -> Vec<(i64, i64)> {
-        let pushed = if date == today { self.shifts.clone() } else { self.needs.past_events_on(date, zone, &self.needs_days, held) };
-        let mut kept: Vec<(i64, i64)> = self.needs.kept_with(date, zone, &self.needs_days, &|key: &str| pushed.get(key).copied().unwrap_or(0)).into_iter().map(|k| (k.start, k.end)).collect();
+        // Today's chain as made with the plan (`with_chain`), its moves `shifts`; another day's made here.
+        let chain = if date == today { crate::needs::Chain { moves: self.shifts.clone(), ..self.chain.clone() } } else { self.needs.chain_on(date, zone, &self.needs_days, held, &self.needs.chain.0) };
+        let mut kept: Vec<(i64, i64)> = self.needs.laid(date, zone, &self.needs_days, &chain).into_iter().map(|k| (k.start, k.end)).collect();
         // The times for you, never pushed by an event: an event laid over one holds, the rest stays kept.
         kept.extend(self.for_you_on(date, zone).into_iter().map(|k| (k.start, k.end)));
         kept
@@ -774,13 +787,14 @@ pub fn settings_from(inputs: Inputs) -> Settings {
     let held = event_spans(read, 0);
     // A block is its task's time, never an event of its own (docs/tasks.md, "Pinned to a time").
     let events = crate::blocks::without_blocks(read.to_vec(), tasks);
-    // Today's meals pushed past the events they would fall in (another day's: `with_events`).
-    let pushed = needs.past_events_on(now.date(), now.time_zone(), &days, &held);
+    // Today as the day's chain lays it (another day's: `with_events`), its presets as the settings say.
+    let needs = &needs.clone().with_chain(crate::needs::ChainRules::of(config));
+    let chain = needs.chain_on(now.date(), now.time_zone(), &days, &held, &needs.chain.0);
     // Today's end of work moved by free time (docs/pauses.md): its room for light steps only.
     let overrides = crate::quiet::Overrides::load(&crate::quiet::Overrides::default_path());
     let day = crate::pause::Day::of(config, hour_blocks, &events);
     let extension = crate::pause::moved_today(&overrides, &day.evening(), now, config.free_time.moves);
-    let mut settings = Settings::of_hours(&config.day_hours(), TaskAreas::of_config(config, projects)).with_needs(needs, pushed).with_days(days).with_for_you(&config.for_you, &overrides.for_you).with_extension(extension).with_pins(pins).with_events(now, &events);
+    let mut settings = Settings::of_hours(&config.day_hours(), TaskAreas::of_config(config, projects)).with_needs(needs, BTreeMap::new()).with_chain(chain).with_days(days).with_for_you(&config.for_you, &overrides.for_you).with_extension(extension).with_pins(pins).with_events(now, &events);
     // The plan's own instant: a wait counted to the minute ends against it (TODO 15ad).
     settings.now = Some(now.timestamp().as_second());
     settings.default_estimate = config.tasks.estimate.unwrap_or(settings.default_estimate);
@@ -3311,6 +3325,31 @@ mod tests {
         assert_eq!(after.room_on(now.date()).total(), 90, "its half hour out of the room");
         let stamp = |time: &str| format!("2026-10-05T{time}[Europe/Paris]").parse::<Zoned>().unwrap().timestamp().as_second();
         assert!(after.kept_on(now.date(), now.time_zone(), now.date()).contains(&(stamp("15:00"), stamp("15:30"))));
+    }
+
+    /// The plan follows the day's chain (health in the plan): lunch said
+    /// late moves the nap after it, and another day's chain is made with
+    /// that day's events; a meal the chain took out gives its time back.
+    #[test]
+    fn the_plan_follows_a_meal_moved_by_the_chain() {
+        let windows: Vec<AdminWindow> = ["monday", "tuesday"].iter().map(|d| AdminWindow { day: d.to_string(), start: "09:00".into(), end: Some("18:00".into()), minutes: 0, kind: None }).collect();
+        let needs = crate::needs::Needs { meals_on: true, naps_on: true, ..crate::needs::Needs::default() }.with_chain(crate::needs::ChainRules::shipped());
+        let now: Zoned = "2026-10-05T13:40[Europe/Paris]".parse().unwrap();
+        let stamp = |text: &str| format!("{text}[Europe/Paris]").parse::<Zoned>().unwrap().timestamp().as_second();
+        let mut days = crate::needs::Days::default();
+        let eat = crate::needs::DayEdit { key: "meal:1".into(), action: "now".into(), ..crate::needs::DayEdit::default() };
+        assert_eq!(needs.change_day(&mut days, now.date(), &eat, &now, &[]), Ok(()));
+        let chain = needs.chain_on(now.date(), now.time_zone(), &days, &[], &needs.chain.0);
+        assert_eq!(chain.shift("nap:0"), 70, "the nap follows lunch's end");
+        let settings = Settings::of_hours(&windows, TaskAreas::usual()).with_needs(&needs, BTreeMap::new()).with_chain(chain).with_days(days).with_events(&now, &[]);
+        let kept = settings.kept_on(now.date(), now.time_zone(), now.date());
+        assert!(kept.contains(&(stamp("2026-10-05T15:10"), stamp("2026-10-05T15:45"))), "{kept:?}");
+        assert!(!kept.contains(&(stamp("2026-10-05T14:00"), stamp("2026-10-05T14:35"))), "{kept:?}");
+        // Tuesday: an appointment over lunch moves lunch and the nap after it.
+        let tuesday: Date = "2026-10-06".parse().unwrap();
+        let held = [(stamp("2026-10-06T11:45"), stamp("2026-10-06T14:15"))];
+        let other = settings.needs_on(tuesday, now.time_zone(), now.date(), &held);
+        assert!(other.contains(&(stamp("2026-10-06T14:15"), stamp("2026-10-06T15:05"))) && other.contains(&(stamp("2026-10-06T16:05"), stamp("2026-10-06T16:40"))), "{other:?}");
     }
 
     #[test]

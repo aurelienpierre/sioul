@@ -1112,7 +1112,8 @@ impl Needs {
             }
             None => planned.end,
         };
-        Kept { start, at: bed, end: end.max(start), ..planned }
+        // A night said gives no notice: its bedtime was said already.
+        Kept { start, at: bed, end: end.max(start), notices: planned.notices && down.is_none(), ..planned }
     }
 
     /// Whether the night starting the evening of `night` was said in some
