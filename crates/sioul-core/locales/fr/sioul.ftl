@@ -15755,6 +15755,7 @@ journey-for = Trajet pour…
 journey-for-none = Aucun événement ce jour-là.
 journey-tied = Devenu un trajet de { $appointment }.
 journey-meeting = Un rendez-vous avec d’autres personnes ne devient pas un trajet : Sioul ne l’écrit pas.
+journey-series-rule = Ce rendez-vous revient selon une règle qu’un trajet ne peut pas suivre au-delà de minuit (un jour du mois, un mois) : ajoutez le trajet à une seule de ses fois.
 journey-way = Comment
 journey-way-set = Ce trajet : { $way }.
 journey-length-hour = 1 h

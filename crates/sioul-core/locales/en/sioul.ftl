@@ -15286,6 +15286,7 @@ journey-for = Journey for…
 journey-for-none = No event that day.
 journey-tied = Now a journey of { $appointment }.
 journey-meeting = A meeting with other people does not become a journey: Sioul does not write it.
+journey-series-rule = This appointment repeats by a rule a journey cannot follow across midnight (a day of the month, a month): add the journey to one time of it.
 journey-way = How
 journey-way-set = This journey: { $way }.
 journey-length-hour = 1 h

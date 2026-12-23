@@ -345,9 +345,10 @@ fn rewritten(text: &str, to: Instants, anchor: &Anchor, stamp: &str, zone: &Time
 /// None when nothing changes.
 fn cancelled(text: &str, appointment: &Followed, now: i64, zone: &TimeZone) -> Option<String> {
     let anchor = parse(text)?;
-    let (_, end) = agenda::first_times(text, zone)?;
     let status = own_lines(text).iter().find(|l| crate::lines::name(l) == "STATUS").map(|l| crate::lines::value(l).trim().to_ascii_uppercase()).unwrap_or_default();
-    if appointment.cancelled && status != "CANCELLED" && end > now {
+    // A journey of a series is judged on the series as a whole: one begun in the past, whose times
+    // still come, is cancelled with it (review 22 R22-1).
+    if appointment.cancelled && status != "CANCELLED" && lasts_past(text, now, true, zone) {
         let without = agenda::remove_lines(text, |l| crate::lines::name(l) == "STATUS")?;
         return agenda::add_lines(&without, &["STATUS:CANCELLED".into(), format!("{CANCELLED_WITH}:{}", appointment.uid)]);
     }
@@ -355,6 +356,18 @@ fn cancelled(text: &str, appointment: &Followed, now: i64, zone: &TimeZone) -> O
         return agenda::remove_lines(text, |l| matches!(crate::lines::name(l).as_str(), "STATUS") || crate::lines::name(l) == CANCELLED_WITH);
     }
     None
+}
+
+/// Whether a leg has a time after `now` (`by_end`: one that ends after it,
+/// else one that starts after it): for a journey of a series, any time of its
+/// rule within three years, a time cancelled alone aside; else its own time
+/// (review 22 R22-1: judged on the first time, a series begun in the past
+/// was taken for over).
+fn lasts_past(text: &str, now: i64, by_end: bool, zone: &TimeZone) -> bool {
+    if agenda::master_lines(text, &["RRULE", "RDATE"]).is_empty() {
+        return agenda::first_times(text, zone).is_some_and(|(start, end)| if by_end { end > now } else { start > now });
+    }
+    agenda::turns(text, now - 2 * 86_400, now + 3 * 366 * 86_400, zone).iter().any(|t| !t.cancelled && if by_end { t.end > now } else { t.start > now })
 }
 
 /// What becomes of one leg at a pass of the follow machinery.
@@ -450,7 +463,8 @@ fn moved_with_at(text: &str, was: Instants, appointment: &Followed, zone: &TimeZ
         return None;
     }
     let (start, end) = agenda::first_times(text, zone)?;
-    if end <= now {
+    // Over: as it was; a journey of a series begun in the past still follows (review 22 R22-1).
+    if !lasts_past(text, now, true, zone) {
         return None;
     }
     let leg = Instants { start, end };
@@ -514,8 +528,12 @@ fn series_step(text: &str, anchor: &Anchor, appointment: &Followed, zone: &TimeZ
 /// leaves out (`EXDATE`), left out of the journey; a time of the journey
 /// moved alone by hand, where the series' was not, kept. Its stamps are the
 /// series' (`Followed::stamp`): two devices write the same bytes, and running
-/// twice writes nothing. `RDATE` is not carried (its dates are the series'
-/// own); a time of the journey deleted alone comes back.
+/// twice writes nothing. Its rule is the series' moved by its distance
+/// (`shifted_rules`, review 22 R22-4); the times it leaves out for the series
+/// carry a mark of their own (`EXDATE;X-SIOUL-SERIES-MADE=1`), so that a time
+/// the person deleted alone stays deleted (R22-2); a time the series made
+/// carries the start it was made at, so that one the person moved since stays theirs
+/// (R22-3). `RDATE` is not carried (its dates are the series' own).
 fn in_series(text: &str, appointment: &Followed, set: &Anchor, zone: &TimeZone) -> Option<String> {
     let measured = appointment.measured(zone);
     let (start, end) = agenda::master_times(text, zone)?;
@@ -526,14 +544,15 @@ fn in_series(text: &str, appointment: &Followed, set: &Anchor, zone: &TimeZone) 
         Side::After => (e + set.gap, e + set.gap + length),
     };
     let mut out = text.to_string();
-    // Its rule: the series'.
-    let rules = agenda::master_lines(&appointment.text, &["RRULE"]);
+    // Its rule: the series', moved by the journey's distance on the clock, its weekdays and its end
+    // with it (review 22 R22-4); a rule that cannot be moved so gives no journey.
+    let first = at(measured.start, measured.end);
+    let rules = shifted_rules(appointment, first.0, zone)?;
     if agenda::master_lines(&out, &["RRULE", "RDATE", "EXRULE"]) != rules {
         out = agenda::remove_lines(&out, |l| matches!(crate::lines::name(l).as_str(), "RRULE" | "RDATE" | "EXRULE"))?;
         out = agenda::add_lines(&out, &rules)?;
     }
     // Its first time.
-    let first = at(measured.start, measured.end);
     if (start, end) != first {
         out = agenda::master_retimed(&out, first.0, first.1, &appointment.stamp, zone)?;
     }
@@ -553,27 +572,39 @@ fn in_series(text: &str, appointment: &Followed, set: &Anchor, zone: &TimeZone) 
     let ruled = out.clone();
     let keep = |rid: i64| {
         let Some(m) = mine.iter().find(|m| m.rid == rid) else { return true };
-        let derived = m.lines.iter().any(|l| crate::lines::name(l) == SERIES_MADE);
+        // The mark says the start it was made at (`<stamp>/<start>`): a time the person moved since is theirs
+        // (review 22 R22-3); a mark of before, the stamp alone, is the series' still.
+        let mark = m.lines.iter().find(|l| crate::lines::name(l) == SERIES_MADE).map(|l| crate::lines::value(l).trim().to_string());
+        let moved_since = mark.as_deref().and_then(|v| v.split_once('/')).is_some_and(|(_, made)| moves::read_utc(made) != Some(m.start));
+        let derived = mark.is_some() && !moved_since;
+        let holds = || agenda::rule_times(&ruled, rid - 1, rid + 1, zone).is_some_and(|times| times.iter().any(|(t, _)| *t == rid));
         match changed.get(&rid) {
+            Some(&(_, _, cancelled)) if moved_since => !cancelled,
             Some(&(from, to, cancelled)) => derived && !cancelled && (m.start, m.end) == (from, to) && !m.cancelled,
-            None => !derived && agenda::rule_times(&ruled, rid - 1, rid + 1, zone).is_some_and(|times| times.iter().any(|(t, _)| *t == rid)),
+            None => !derived && holds(),
         }
     };
     out = agenda::keep_overrides(&out, &keep, zone)?;
     let present: std::collections::BTreeSet<i64> = agenda::overrides(&out, zone).into_iter().map(|m| m.rid).collect();
-    let mark = vec![format!("{SERIES_MADE}:{}", appointment.stamp)];
     for (&rid, &(from, to, cancelled)) in &changed {
         if !cancelled && !present.contains(&rid) {
+            let mark = vec![format!("{SERIES_MADE}:{}/{}", appointment.stamp, moves::utc(from))];
             out = agenda::override_stamped(&out, rid, from, to, &appointment.stamp, &mark, zone)?;
         }
     }
-    // Its times left out: the series' and those cancelled alone, at the same distance.
+    // Its times left out: the series' and those cancelled alone, at the same distance, written
+    // with a mark of their own; a time the person left out (an EXDATE without it) stays
+    // (review 22 R22-2).
+    let derived_line = |l: &str| crate::lines::param(l, SERIES_MADE).is_some();
+    let own: std::collections::BTreeSet<i64> = agenda::left_out_times_on(&out, &|l| !derived_line(l), zone).into_iter().collect();
     let mut wanted: std::collections::BTreeSet<i64> = agenda::left_out_times(&appointment.text, zone).into_iter().map(|t| at(t, t + appointment_length).0).collect();
     wanted.extend(changed.iter().filter(|(_, v)| v.2).map(|(rid, _)| *rid));
-    let have: std::collections::BTreeSet<i64> = agenda::left_out_times(&out, zone).into_iter().collect();
+    wanted.retain(|t| !own.contains(t));
+    let have: std::collections::BTreeSet<i64> = agenda::left_out_times_on(&out, &derived_line, zone).into_iter().collect();
     if have != wanted {
-        out = agenda::remove_lines(&out, |l| crate::lines::name(l) == "EXDATE")?;
-        out = agenda::leave_out(&out, &wanted.into_iter().collect::<Vec<_>>(), &[], zone)?;
+        out = agenda::remove_lines(&out, |l| crate::lines::name(l) == "EXDATE" && derived_line(l))?;
+        let added = agenda::left_out_lines(&out, &wanted.into_iter().collect::<Vec<_>>(), &format!("{SERIES_MADE}=1"), zone);
+        out = agenda::add_lines(&out, &added)?;
     }
     // Its anchor, and the copy of the series it was set from.
     let lines = vec![line(set), format!("{SERIES_STAMP}:{}", appointment.stamp)];
@@ -585,6 +616,37 @@ fn in_series(text: &str, appointment: &Followed, set: &Anchor, zone: &TimeZone) 
         out = agenda::add_lines(&out, &lines.into_iter().chain(unconfirmed).collect::<Vec<_>>())?;
     }
     Some(out)
+}
+
+/// Why a journey of a series could not be made: its rule cannot be moved by
+/// the journey's distance (`journey-series-rule`), else its times.
+fn series_refusal(text: &str, appointment: &Followed, set: &Anchor, zone: &TimeZone) -> String {
+    let measured = appointment.measured(zone);
+    let length = agenda::master_times(text, zone).map_or(60, |(s, e)| (e - s).max(60));
+    let first = match set.side {
+        Side::Before => measured.start - set.gap - length,
+        Side::After => measured.end + set.gap,
+    };
+    if shifted_rules(appointment, first, zone).is_none() { "journey-series-rule".into() } else { "leg-times".into() }
+}
+
+/// The series' rules (`RRULE`) for a journey of it whose first time starts at
+/// `first` (review 22 R22-4): each moved by the journey's distance on the
+/// clock in `zone`, whole days apart from the time of day
+/// (`agenda::rule_shifted`). None when one cannot be moved so.
+fn shifted_rules(appointment: &Followed, first: i64, zone: &TimeZone) -> Option<Vec<String>> {
+    let measured = appointment.measured(zone);
+    let local = |at: i64| jiff::Timestamp::from_second(at).ok().map(|t| t.to_zoned(zone.clone()).datetime());
+    let (from, to) = (local(measured.start)?, local(first)?);
+    let days = i64::from(from.date().until(to.date()).ok()?.get_days());
+    let seconds = i64::from(to.time().hour()) * 3600 + i64::from(to.time().minute()) * 60 + i64::from(to.time().second()) - (i64::from(from.time().hour()) * 3600 + i64::from(from.time().minute()) * 60 + i64::from(from.time().second()));
+    agenda::master_lines(&appointment.text, &["RRULE"])
+        .iter()
+        .map(|line| {
+            let head = line.split_once(':').map_or(line.as_str(), |(h, _)| h);
+            agenda::rule_shifted(crate::lines::value(line), days, seconds, zone).map(|rule| format!("{head}:{rule}"))
+        })
+        .collect()
 }
 
 /// The anchor of a journey at `leg` beside `appointment`: its side and
@@ -642,7 +704,7 @@ pub fn new_leg(edit: &agenda::EventEdit, appointment: &Followed, projects: &[Str
     let text = agenda::add_lines(&text, &added).ok_or_else(|| "leg-times".to_string())?;
     // A journey of a series: a series of its own, as the series says it (J4).
     if appointment.recurring {
-        return in_series(&text, appointment, &anchor, zone).ok_or_else(|| "leg-times".to_string());
+        return in_series(&text, appointment, &anchor, zone).ok_or_else(|| series_refusal(&text, appointment, &anchor, zone));
     }
     Ok(text)
 }
@@ -828,7 +890,7 @@ pub fn tied_to(text: &str, appointment: &Followed, projects: &[String], side: Si
     added.extend(projects.iter().filter(|p| !had.contains(p)).map(|p| crate::tasks::project_line(p)));
     let text = agenda::add_lines(&text, &added).ok_or_else(|| "leg-times".to_string())?;
     if appointment.recurring {
-        return in_series(&text, appointment, &anchor, zone).ok_or_else(|| "leg-times".to_string());
+        return in_series(&text, appointment, &anchor, zone).ok_or_else(|| series_refusal(&text, appointment, &anchor, zone));
     }
     Ok(text)
 }
@@ -1062,7 +1124,8 @@ pub fn to_come(uid: &str, events: &[EventRef], now: i64, zone: &TimeZone) -> Vec
         .map(|leg| PathBuf::from(&leg.key))
         .filter(|path| {
             let Ok(text) = crate::files::read_to_string(path) else { return false };
-            agenda::guard(path, agenda::Change::Delete).is_ok() && agenda::first_times(&text, zone).is_some_and(|(start, _)| start > now)
+            // A journey of a series goes with its series whenever it began (review 22 R22-1).
+            agenda::guard(path, agenda::Change::Delete).is_ok() && lasts_past(&text, now, false, zone)
         })
         .collect()
 }
@@ -1490,6 +1553,77 @@ mod tests {
         let by_hand = agenda::master_retimed(&gone, t("2026-10-29T14:20"), t("2026-10-29T14:35"), "20261022T100000Z", &paris()).unwrap();
         let Step::Write(kept) = upkept(&by_hand, &cancelled, None, 0, Pull::default(), &now()) else { panic!("its anchor taken again") };
         assert_eq!(parse(&kept).map(|a| a.gap), Some(25 * 60));
+    }
+
+    /// Review 22 R22-1: a journey of a series begun in the past still has times to come, so it
+    /// goes with its series when the series is deleted, and is cancelled with it when the series
+    /// is cancelled whole; one whose rule ended is over.
+    #[test]
+    fn a_journey_series_ends_with_its_series_whenever_it_began() {
+        let series = weekly();
+        let edit = agenda::EventEdit { title: "Bike".into(), start: "2026-10-29T13:40".into(), end: "2026-10-29T13:55".into(), ..agenda::EventEdit::default() };
+        let journey = new_leg(&edit, &series, &[], Side::Before, false, &paris()).unwrap();
+        let december = t("2026-12-10T10:00");
+        assert!(lasts_past(&journey, december, false, &paris()) && lasts_past(&journey, december, true, &paris()), "its first time is past, its rule goes on");
+        let ended = journey.replace("RRULE:FREQ=WEEKLY", "RRULE:FREQ=WEEKLY;COUNT=2");
+        assert!(!lasts_past(&ended, december, false, &paris()), "a rule that ended is over");
+        let gone_text = series.text.replacen("SUMMARY:doctor\r\n", "SUMMARY:doctor\r\nSTATUS:CANCELLED\r\n", 1).replace("LAST-MODIFIED:20261020T100000Z", "LAST-MODIFIED:20261201T100000Z");
+        let gone = Followed::of(&gone_text, Path::new("/c/doctor.ics"), &paris()).unwrap();
+        assert!(gone.cancelled);
+        let later: Zoned = "2026-12-10T10:00:00+01:00[Europe/Paris]".parse().unwrap();
+        let Step::Write(cancelled) = upkept(&journey, &gone, None, 0, Pull::default(), &later) else { panic!("cancelled with its series") };
+        assert!(cancelled.contains("STATUS:CANCELLED") && cancelled.contains(CANCELLED_WITH), "{cancelled}");
+    }
+
+    /// Review 22 R22-2 and R22-3: a journey time the person left out stays left out through
+    /// two passes; a time the series made that the person moved by hand since stays where it was put.
+    #[test]
+    fn the_person_s_own_changes_to_a_journey_series_stay() {
+        let series = weekly();
+        let edit = agenda::EventEdit { title: "Bike".into(), start: "2026-10-29T13:40".into(), end: "2026-10-29T13:55".into(), ..agenda::EventEdit::default() };
+        let journey = new_leg(&edit, &series, &[], Side::Before, false, &paris()).unwrap();
+        assert!(journey.contains("EXDATE;X-SIOUL-SERIES-MADE=1"), "the series' left-out time is marked: {journey}");
+        let left = agenda::leave_out(&journey, &[t("2026-11-05T13:40")], &[], &paris()).unwrap();
+        let mut text = left.clone();
+        for _ in 0..2 {
+            if let Step::Write(new) = upkept(&text, &series, None, 0, Pull::default(), &now()) {
+                text = new;
+            }
+            assert!(!journey_times(&text, "2026-11-04T00:00", "2026-11-06T00:00").iter().any(|(s, _)| *s == t("2026-11-05T13:40")), "the person's left-out time stays: {text}");
+        }
+        assert!(!journey_times(&text, "2026-11-11T00:00", "2026-11-13T00:00").iter().any(|(s, _)| *s == t("2026-11-12T13:40")), "the series' too");
+        // 19 November: the series made it 14:40 (its time moved to 15:00); the person moves it to 14:25.
+        let made = agenda::overrides(&journey, &paris()).into_iter().find(|o| o.start == t("2026-11-19T14:40")).expect("made by the series");
+        let mark: Vec<String> = made.lines.iter().filter(|l| crate::lines::name(l) == SERIES_MADE).cloned().collect();
+        assert!(mark[0].ends_with(&format!("/{}", moves::utc(t("2026-11-19T14:40")))), "{mark:?}");
+        let without = agenda::keep_overrides(&journey, &|rid| rid != made.rid, &paris()).unwrap();
+        let moved = agenda::override_stamped(&without, made.rid, t("2026-11-19T14:25"), t("2026-11-19T14:40"), "20261021T100000Z", &mark, &paris()).unwrap();
+        let after = match upkept(&moved, &series, None, 0, Pull::default(), &now()) {
+            Step::Write(new) => new,
+            _ => moved.clone(),
+        };
+        assert_eq!(journey_times(&after, "2026-11-18T00:00", "2026-11-20T00:00"), [(t("2026-11-19T14:25"), t("2026-11-19T14:40"))], "the person's move kept");
+    }
+
+    /// Review 22 R22-4: the series' rule moved by the journey's distance: its end (UNTIL) with
+    /// it, so that an « after » journey keeps the last time; its weekday when the journey crosses
+    /// midnight.
+    #[test]
+    fn a_journey_series_rule_moves_with_its_distance() {
+        let paris = paris();
+        assert_eq!(agenda::rule_shifted("FREQ=WEEKLY;BYDAY=WE;UNTIL=20270630T160000Z", 0, 3600, &paris).as_deref(), Some("FREQ=WEEKLY;BYDAY=WE;UNTIL=20270630T170000Z"));
+        assert_eq!(agenda::rule_shifted("FREQ=WEEKLY;BYDAY=FR", 1, -(20 * 3600 + 55 * 60), &paris).as_deref(), Some("FREQ=WEEKLY;BYDAY=SA"));
+        assert_eq!(agenda::rule_shifted("FREQ=MONTHLY;BYMONTHDAY=5", 1, 0, &paris), None, "a day of the month cannot move across days");
+        let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:session\r\nDTSTAMP:20261020T100000Z\r\nLAST-MODIFIED:20261020T100000Z\r\nDTSTART;TZID=Europe/Paris:20270602T170000\r\nDTEND;TZID=Europe/Paris:20270602T180000\r\nRRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20270630T150000Z\r\nSUMMARY:session\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        let session = Followed::of(text, Path::new("/c/session.ics"), &paris).unwrap();
+        let edit = agenda::EventEdit { title: "Back".into(), start: "2027-06-02T18:00".into(), end: "2027-06-02T18:30".into(), ..agenda::EventEdit::default() };
+        let back = new_leg(&edit, &session, &[], Side::After, false, &paris).unwrap();
+        assert!(journey_times(&back, "2027-06-29T00:00", "2027-07-01T00:00").contains(&(t("2027-06-30T18:00"), t("2027-06-30T18:30"))), "the last time kept: {back}");
+        let late = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:concert\r\nDTSTAMP:20261020T100000Z\r\nLAST-MODIFIED:20261020T100000Z\r\nDTSTART;TZID=Europe/Paris:20261106T210000\r\nDTEND;TZID=Europe/Paris:20261106T235500\r\nRRULE:FREQ=WEEKLY;BYDAY=FR\r\nSUMMARY:concert\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        let concert = Followed::of(late, Path::new("/c/concert.ics"), &paris).unwrap();
+        let edit = agenda::EventEdit { title: "Home".into(), start: "2026-11-07T00:05".into(), end: "2026-11-07T00:35".into(), ..agenda::EventEdit::default() };
+        let home = new_leg(&edit, &concert, &[], Side::After, false, &paris).unwrap();
+        assert_eq!(journey_times(&home, "2026-11-13T12:00", "2026-11-15T00:00"), [(t("2026-11-14T00:05"), t("2026-11-14T00:35"))], "on Saturdays: {home}");
     }
 
     /// Journeys J4: a journey of an appointment of a whole day keeps its own hours and follows

@@ -3660,6 +3660,59 @@ pub fn master_lines(text: &str, names: &[&str]) -> Vec<String> {
     own_lines(&source[master]).filter(|l| names.contains(&lines::name(l).as_str())).cloned().collect()
 }
 
+/// A series' rule (`RRULE`'s value) for an event of it `days` days and
+/// `seconds` of the clock later on every time (a journey of a series, J4;
+/// review 22 R22-4): BYDAY of a weekly rule moved by the days, UNTIL moved
+/// by the whole difference on the clock in `zone` and written in UTC (a
+/// date's UNTIL read as that day's midnight). None for what cannot be moved
+/// so: a day of the month, of the year, a week number, a month or a
+/// position across days, an hour, a minute or a second when the time of day
+/// changes.
+pub fn rule_shifted(rule: &str, days: i64, seconds: i64, zone: &TimeZone) -> Option<String> {
+    let weekly = rule.to_ascii_uppercase().split(';').any(|p| p.trim() == "FREQ=WEEKLY");
+    const WEEK: [&str; 7] = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
+    let total = days * 86_400 + seconds;
+    let mut parts = Vec::new();
+    for part in rule.split(';') {
+        let (key, value) = part.split_once('=').unwrap_or((part, ""));
+        let moved = match key.trim().to_ascii_uppercase().as_str() {
+            "BYDAY" if days == 0 => part.to_string(),
+            "BYDAY" if weekly => {
+                let shifted: Option<Vec<&str>> = value.split(',').map(|d| WEEK.iter().position(|w| w.eq_ignore_ascii_case(d.trim())).map(|i| WEEK[(i as i64 + days).rem_euclid(7) as usize])).collect();
+                format!("{key}={}", shifted?.join(","))
+            }
+            "BYDAY" | "BYMONTHDAY" | "BYYEARDAY" | "BYWEEKNO" | "BYMONTH" | "BYSETPOS" if days != 0 => return None,
+            "BYHOUR" | "BYMINUTE" | "BYSECOND" if seconds != 0 => return None,
+            "UNTIL" if total != 0 => {
+                let until = moment_in("", value, zone)?.with_time_zone(zone.clone());
+                let shifted = until.datetime().checked_add(jiff::SignedDuration::from_secs(total)).ok()?.to_zoned(zone.clone()).ok()?;
+                format!("{key}={}", shifted.timestamp().strftime("%Y%m%dT%H%M%SZ"))
+            }
+            _ => part.to_string(),
+        };
+        parts.push(moved);
+    }
+    Some(parts.join(";"))
+}
+
+/// The times a series leaves out (EXDATE of its main VEVENT) on the lines
+/// `which` says, as instants: those Sioul derived (a parameter of its own on
+/// the line) apart from the person's (review 22 R22-2).
+pub fn left_out_times_on(text: &str, which: &dyn Fn(&str) -> bool, zone: &TimeZone) -> Vec<i64> {
+    let source = lines::unfold(text);
+    let Some(master) = master_range(&source) else { return Vec::new() };
+    own_lines(&source[master]).filter(|l| lines::name(l) == "EXDATE" && which(l)).flat_map(|line| lines::value(line).split(',').filter_map(|v| moment_in(line, v, zone).map(|z| z.timestamp().as_second())).collect::<Vec<_>>()).collect()
+}
+
+/// EXDATE lines leaving out `times` of the series `text`, each written as its
+/// main VEVENT's DTSTART is, with `param` (`X-NAME=value`) after the name.
+pub fn left_out_lines(text: &str, times: &[i64], param: &str, zone: &TimeZone) -> Vec<String> {
+    let source = lines::unfold(text);
+    let Some(master) = master_range(&source) else { return Vec::new() };
+    let Some(dtstart) = source[master].iter().find(|l| lines::name(l) == "DTSTART").cloned() else { return Vec::new() };
+    times.iter().filter_map(|at| Timestamp::from_second(*at).ok()).map(|at| written_like(&dtstart, "EXDATE", at, zone).replacen("EXDATE", &format!("EXDATE;{param}"), 1)).collect()
+}
+
 /// A series' time given an event of its own (RECURRENCE-ID), read from the
 /// file alone (journeys J4).
 #[derive(Debug, Clone, PartialEq, Eq)]
