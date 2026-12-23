@@ -214,7 +214,6 @@ fn main() {
         "qml/TieHold.qml",
         "qml/ProjectsPage.qml",
         "qml/ProjectMail.qml",
-        "qml/ProjectDialog.qml",
         "qml/ProjectCloseDialog.qml",
         "qml/TimePage.qml",
         "qml/TimeDialog.qml",

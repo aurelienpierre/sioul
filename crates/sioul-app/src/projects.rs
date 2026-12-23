@@ -1149,7 +1149,7 @@ mod tests {
         assert!(include_str!("projects.rs").contains("let all = timereport::entries(&timelog::sessions(), &loaded.tasks, &loaded.projects, &sioul_core::zone::current());"), "the export reads every stretch");
     }
 
-    /// The form's words for "Where things stand" (ProjectDialog.qml, B48)
+    /// The words for "Where things stand" (the project's page and side card, B48)
     /// reach the projects' file as the form sends them: each one it shows,
     /// "" taking one out, a note chosen among the notes written as its path;
     /// a form that sends none of them (an older window's) changes none.

@@ -68,7 +68,7 @@ Item {
 
     function options() {
         return {
-            "areas": ["work", "admin", "leisure", "household"].map(a => ({ value: a, word: mock.text("area-" + a) })),
+            "areas": ["work", "admin", "household", "personal"].map(a => ({ value: a, word: mock.text("area-" + a) })),
             "project-status": [{ value: "", word: mock.text("project-status-open") }, { value: "waiting", word: mock.text("project-status-waiting") }],
             "budgets": [{ value: "b1", word: "Atelier" }]
         }
@@ -328,6 +328,12 @@ Item {
             compare(root.find(card, "thingPill-area").word, "Travail, Vos démarches")
             card.change(card.askedSpot, "Reliure")
             compare(mock.changes[2].field, "title")
+            // Its state changed from the card (side cards, step 4): « + Détail » ▸ « Où il en est ».
+            card.addDetail("status")
+            tryVerify(() => root.find(card, "thingPill-status") !== null)
+            card.change(card.spots.find(s => s.field === "status"), "waiting")
+            compare([mock.changes[3].field, mock.changes[3].value], ["status", "waiting"])
+            compare(root.find(card, "thingPill-status").word, "En attente")
             const page = root.find(card, "thingPage")
             verify(page.visible)
             page.clicked()

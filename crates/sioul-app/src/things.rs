@@ -178,7 +178,9 @@ pub(crate) fn value_for(spot: &Spot, sent: &Value) -> Result<Value, String> {
 /// [{value, word}] each. I/O: off the window's thread.
 fn options(sheet: &Sheet) -> Value {
     let mut out = Map::new();
-    let areas = ["work", "admin", "leisure", "household"].iter().map(|a| json!({ "value": a, "word": tr().text(&format!("area-{a}"), None) })).collect::<Vec<_>>();
+    // A project's kinds are its own words (`projects::KINDS`: personal, not leisure).
+    let kinds: &[&str] = if sheet.kind == "project" { &sioul_core::projects::KINDS } else { &["work", "admin", "leisure", "household"] };
+    let areas = kinds.iter().map(|a| json!({ "value": a, "word": tr().text(&format!("area-{a}"), None) })).collect::<Vec<_>>();
     out.insert("areas".into(), Value::Array(areas));
     for spot in sheet.spots.iter().filter(|s| matches!(s.editor, Editor::Choice | Editor::Choices | Editor::Category)) {
         if out.contains_key(spot.from) {

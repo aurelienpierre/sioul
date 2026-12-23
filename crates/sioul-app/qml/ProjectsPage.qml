@@ -220,9 +220,10 @@ Item {
         page.reload()
     }
 
-    // A new project: its form; from Add… (`fill`), its title and its tie.
+    // A new project: its side card where you are (side cards, step 4), the page as it is;
+    // from Add… (`fill`), its title and its tie.
     function startNew(fill) {
-        projectDialog.now().edit("", null, fill || null)
+        page.window.openCard({ kind: "project", making: true, fill: fill || ({}) })
     }
 
     // A thing "Where things stand" names: a task, an event or a note opened where Sioul shows
@@ -238,11 +239,13 @@ Item {
         page.window.openThing({ uri: named.uri, kind: named.kind, key: named.key, title: named.title })
     }
 
-    // The open project's form (its Edit button); returns the form.
+    // The open project's side card (its Edit button), beside the page: each field changed
+    // there, with « Annuler »; none open, a new one's.
     function editOpen() {
-        const form = projectDialog.now()
-        form.edit(page.openId, page.shown)
-        return form
+        if (page.openId === "")
+            page.startNew(null)
+        else
+            page.window.openCard({ kind: "project", itemId: page.openId, title: page.shown ? page.shown.title || "" : "" })
     }
 
     // Every area ticked, whatever the hour (the window's pictures): what the
@@ -1144,24 +1147,6 @@ Item {
                 sioul: page.sioul
                 theme: page.theme
                 onDone: page.reload()
-            }
-        }
-    }
-
-    Later {
-        id: projectDialog
-
-        sourceComponent: Component {
-            ProjectDialog {
-                id: projectDialogForm
-
-                sioul: page.sioul
-                theme: page.theme
-                onSaved: id => page.open(id)
-                onRemoved: {
-                    page.openId = ""
-                    page.reload()
-                }
             }
         }
     }

@@ -111,7 +111,6 @@ Item {
         function hasForm(address) { return false }
     }
 
-    Component { id: projectMade; ProjectDialog { sioul: mock; theme: testTheme } }
     Component { id: movementMade; MovementDialog { sioul: mock; theme: testTheme } }
     Component { id: budgetMade; BudgetDialog { sioul: mock; theme: testTheme } }
     Component { id: timeMade; TimeDialog { sioul: mock; theme: testTheme } }
@@ -199,19 +198,6 @@ Item {
         }
 
         readonly property var cases: [
-            {
-                name: "project, new, for a client",
-                made: projectMade,
-                show: d => {
-                    d.edit("", null, { title: "Un projet" })
-                    find(d.contentItem, "projectForClient").checked = true
-                }
-            },
-            {
-                name: "project, waiting",
-                made: projectMade,
-                show: d => d.edit("p1", { title: "Un projet", for_client: true, client: "Un client", rate: 50, budget: "", state: "waiting", area: "work", outcome: "Fini", waiting_for: "Une réponse", look_again: "2027-01-04", record: "notes/projet.md", ai: true }, null)
-            },
             {
                 name: "movement, recurring",
                 made: movementMade,

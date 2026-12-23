@@ -5,8 +5,8 @@
 // design §2, step 8; TieHold.qml): what is chosen is held once, never the
 // thing itself, counted on the button, and sent with the form's fields as its
 // `ties` when it is saved; a form opened again, or cancelled, holds nothing.
-// The project's form and the paper's stand for the eight (each takes the same
-// button and sends the same field). Run by tools/qml-test.sh.
+// The paper's form stands for the types still kept in a form (each takes the same
+// button and sends the same field); a project has its side card (ThingCard.qml). Run by tools/qml-test.sh.
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -62,15 +62,6 @@ Item {
         }
     }
 
-    Component {
-        id: projectMade
-
-        ProjectDialog {
-            sioul: mock
-            theme: testTheme
-        }
-    }
-
     TestCase {
         name: "TieHold"
         when: windowShown
@@ -110,86 +101,5 @@ Item {
             compare(hold.ties, [])
         }
 
-        // A new project is the person's own until « Pour un client » is ticked: nothing guessed.
-        function test_a_new_project_is_for_a_client_only_when_said() {
-            const dialog = createTemporaryObject(projectMade, root)
-            dialog.edit("", null, { title: "Cuisine" })
-            const forClient = find(dialog.contentItem, "projectForClient")
-            verify(!forClient.checked, "unticked as it opens")
-            dialog.save()
-            compare(mock.saved[0].edit.kind, "", "the person's own")
-            compare(mock.saved[0].edit.client, "")
-            tryVerify(() => dialog.saving === "", 2000, "told")
-            dialog.edit("", null, null)
-            forClient.checked = true
-            dialog.save()
-            compare(mock.saved[1].edit.kind, "project", "for a client once said")
-            // An existing project keeps what it is.
-            dialog.edit("p1", { title: "Cuisine", for_client: true, client: "Un client", rate: 0, budget: "", state: "open", area: "", outcome: "", waiting_for: "", look_again: "", record: "", ai: false }, null)
-            verify(forClient.checked, "a client's project stays one")
-        }
-
-        // « Enregistrer » hands the save over and waits to be told: written, the form closes on
-        // the project; refused, it stays open with why; a second press meanwhile asks nothing.
-        function test_a_project_s_save_is_told_later() {
-            const dialog = createTemporaryObject(projectMade, root)
-            let made = ""
-            dialog.saved.connect(id => made = id)
-            dialog.edit("", null, { title: "Cuisine" })
-            tryVerify(() => dialog.opened, 2000)
-            dialog.save()
-            dialog.save()
-            compare(mock.saved.length, 1, "asked once while it waits")
-            verify(dialog.opened, "open until told")
-            compare(find(dialog.footer, "projectSave").enabled, false, "« Enregistrer » waits")
-            tryVerify(() => made === "p2", 2000, "told: the project made")
-            verify(!dialog.opened)
-            // Refused: kept open, why said.
-            dialog.edit("", null, { title: "Cuisine" })
-            tryVerify(() => dialog.opened, 2000)
-            dialog.save()
-            mock.projectSaved("another form's", JSON.stringify({ error: "not this one" }))
-            compare(dialog.problem, "", "another save's answer is not this form's")
-            mock.projectSaved(dialog.saving, JSON.stringify({ error: "Un projet a besoin d'un titre." }))
-            compare(dialog.problem, "Un projet a besoin d'un titre.")
-            verify(dialog.opened, "kept open")
-            verify(find(dialog.footer, "projectSave").enabled, "pressable again")
-        }
-
-        // Review 17 R17-8: cancelled while its save waits, the late answer opens nothing.
-        function test_a_cancelled_project_form_ignores_its_late_answer() {
-            const dialog = createTemporaryObject(projectMade, root)
-            let made = ""
-            dialog.saved.connect(id => made = id)
-            dialog.edit("", null, { title: "Cuisine" })
-            tryVerify(() => dialog.opened, 2000)
-            dialog.save()
-            const token = dialog.saving
-            verify(token !== "")
-            dialog.reject()
-            tryVerify(() => !dialog.opened, 2000)
-            compare(dialog.saving, "", "closed: no save waits for this form")
-            mock.projectSaved(token, JSON.stringify({ id: "p9" }))
-            wait(50)
-            compare(made, "", "the late answer opens nothing")
-        }
-
-        // A form's « Lier à… » beside its buttons; what it holds goes with « Enregistrer ».
-        function test_a_project_is_saved_with_what_it_holds() {
-            const dialog = createTemporaryObject(projectMade, root)
-            dialog.edit("", null, { title: "Cuisine", tie: "mid:a@example.org" })
-            const hold = find(dialog.footer, "formLinkTo")
-            verify(hold !== null && hold.visible, "beside « Enregistrer »")
-            hold.take({ uri: "sioul:note/devis.md" })
-            dialog.save()
-            compare(mock.saved.length, 1)
-            compare(mock.saved[0].edit.ties, ["sioul:note/devis.md"])
-            compare(mock.saved[0].edit.tie, "mid:a@example.org", "Add…'s own tie kept apart")
-            tryVerify(() => !dialog.opened, 2000, "closed once told it is written")
-            // Opened again: nothing held.
-            dialog.edit("p1", { title: "Cuisine", for_client: false, client: "", rate: 0, budget: "", state: "open", area: "", outcome: "", waiting_for: "", look_again: "", record: "", ai: false }, null)
-            compare(hold.ties, [])
-            compare(hold.own, "sioul:project/p1", "an existing project never offered to itself")
-        }
     }
 }

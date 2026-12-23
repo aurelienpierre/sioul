@@ -6,8 +6,8 @@
 // projects Rust says the ticks show, the filter's button says what shows; a
 // tick, or "As the hours say", goes to Rust and the list is read again; the
 // time changing reads it again; asleep, no cover and no "Show anyway": the
-// filter says what shows, and one sentence when it shows none. The project's form says what it is for by the
-// three switches (AreaSwitches.qml), nothing ticked saying it counts as work.
+// filter says what shows, and one sentence when it shows none. « Nouveau projet » and « Modifier »
+// open the project's side card beside the page (ThingCard.qml).
 // The list shows the current projects; closed and archived ones one choice
 // away, every one by the search; a row's menu (⋮, a right click, a long
 // press on a phone) closes, archives or reopens it, the close asking once
@@ -148,6 +148,9 @@ Item {
         // What the page opened: a thing where Sioul shows it, a file by the system.
         property var opened: []
         function openThing(item) { shell.opened = shell.opened.concat([item.kind + " " + item.uri]) }
+        // The side cards the page opened (side cards, step 4).
+        property var cards: []
+        function openCard(ref) { shell.cards = shell.cards.concat([ref]) }
         function openFile(url) { shell.opened = shell.opened.concat(["file " + url]) }
     }
 
@@ -426,36 +429,26 @@ Item {
             testTheme.compact = true
         }
 
-        function test_the_form_says_what_a_project_is_for() {
-            const page = createTemporaryObject(pageComponent, root)
-            waitForRendering(page)
-            // A new project's form (`editOpen` with none open).
-            const form = page.editOpen()
-            tryVerify(() => form.opened)
-            const switches = named(page, "projectArea")
-            verify(switches !== null, "the three switches in the form")
-            compare(switches.value, "", "a new project: nothing said")
-            compare(all(switches.parent, i => i.text === "project-area-unsaid").length, 1, "nothing ticked: counted as work, said so")
-            switches.picked("admin+leisure")
-            compare(switches.value, "admin+leisure")
-            compare(all(switches.parent, i => i.text === "project-area-unsaid").length, 0)
-            form.save()
-            verify(mock.saved !== null, "saved")
-            compare(mock.saved.area, "admin+leisure", "in the files' words")
-            // An older record's word, as Rust gives it in the files' words.
-            form.edit("garden", { title: "Community garden", for_client: false, client: "", rate: 0, budget: "", status: "", area: "admin+leisure", ai: false })
-            compare(switches.value, "admin+leisure")
-            form.close()
-        }
 
-        // Three kinds (12 December 2026): work, your admin, personal; « Ménage » the fourth since M4.
-        function test_the_form_offers_three_kinds() {
+        // « Nouveau projet », « Ajouter » and « Modifier » open the project's side card beside the
+        // page (side cards, step 4): its fields there, each written at once with « Annuler »; the
+        // page stays as it is.
+        function test_new_and_edit_open_the_side_card() {
+            shell.cards = []
             const page = createTemporaryObject(pageComponent, root)
             waitForRendering(page)
-            const form = page.editOpen()
-            tryVerify(() => form.opened)
-            compare(named(page, "projectArea").kinds, ["work", "admin", "household", "personal"])
-            form.close()
+            page.startNew({ title: "Garden shed", tie: "mid:devis@example.org" })
+            compare(shell.cards.length, 1)
+            compare(shell.cards[0].kind, "project")
+            verify(shell.cards[0].making, "a new one's card")
+            compare(shell.cards[0].fill.title, "Garden shed")
+            compare(shell.cards[0].fill.tie, "mid:devis@example.org")
+            page.open("garden")
+            page.editOpen()
+            compare(shell.cards.length, 2)
+            compare(shell.cards[1].itemId, "garden")
+            verify(shell.cards[1].making !== true)
+            compare(page.openId, "garden", "the page as it was")
         }
 
         // Closed and archived projects leave the default view, one choice away each; the
@@ -618,35 +611,6 @@ Item {
             page.open("move")
             verify(named(page, "projectOutcome").visible, "closed: its outcome stays")
             verify(!named(page, "projectNext").visible && !named(page, "projectBlocker").visible && !named(page, "projectNextDate").visible, "closed: no next step, nothing waited for")
-        }
-
-        // The form says where things stand by hand, all optional: what should be true when
-        // it is done, its main note or file (typed, or chosen among the notes); while it
-        // waits, what for and when to look again.
-        function test_the_form_says_where_things_stand() {
-            const page = createTemporaryObject(pageComponent, root)
-            waitForRendering(page)
-            const form = page.editOpen()
-            tryVerify(() => form.opened)
-            form.edit("garden", { title: "Community garden", for_client: false, client: "", rate: 0, budget: "", state: "open", area: "admin+leisure", ai: false, outcome: "Planted", waiting_for: "", look_again: "", record: "Garden/plan.md" })
-            compare(named(page, "projectOutcomeField").text, "Planted")
-            compare(named(page, "projectRecordField").text, "Garden/plan.md")
-            verify(!named(page, "projectWaitingFor").visible && !named(page, "projectLookAgain").visible, "open, nothing waited for: not asked")
-            // Its main note, chosen among the notes: its path written in the field.
-            named(page, "projectRecordChoose").clicked()
-            const chooser = form.noteChooser
-            tryVerify(() => chooser !== null && chooser.opened, 2000, "the notes' chooser")
-            chooser.chosen({ uri: "sioul:note/Garden/new%20plan.md", kind: "note", title: "New plan" })
-            chooser.close()
-            compare(named(page, "projectRecordField").text, "Garden/new plan.md")
-            // Waiting: what for, when to look again.
-            form.edit("garden", { title: "Community garden", for_client: false, client: "", rate: 0, budget: "", state: "waiting", area: "admin+leisure", ai: false, outcome: "", waiting_for: "", look_again: "", record: "" })
-            verify(named(page, "projectWaitingFor").visible && named(page, "projectLookAgain").visible, "waiting: asked")
-            named(page, "projectWaitingFor").text = "The council's letter"
-            named(page, "projectLookAgain").date = "2027-01-15"
-            form.save()
-            verify(mock.saved !== null, "saved")
-            compare([mock.saved.status, mock.saved.waiting_for, mock.saved.look_again, mock.saved.outcome, mock.saved.record], ["waiting", "The council's letter", "2027-01-15", "", ""])
         }
 
         // An archived project shows as it was, read-only: no Edit, no Add…, no time; Reopen.

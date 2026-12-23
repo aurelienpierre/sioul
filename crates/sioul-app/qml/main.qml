@@ -635,8 +635,8 @@ SioulWindow {
             window.page = 5
             contactsPage.editClient(fill.client)
         } else if (kind === "project") {
-            window.page = 7
-            projectsPage.startNew(fill)
+            // Its side card where you are, its title and its tie given (side cards, step 4).
+            cardHost.startNew("project", fill)
         } else if (kind === "paper" && fill.uses === "attachment") {
             // Checked by the antivirus first; its form follows (`onPaperKept`), tied to the message.
             sioul.keepAttachmentAsPaper(source.key, fill.attachment)
@@ -731,8 +731,8 @@ SioulWindow {
             if (window.suppliesPage)
                 suppliesPage.startNew({})
         } else if (kind === "project") {
-            window.page = 7
-            projectsPage.startNew()
+            // Its side card where you are, the page unchanged (side cards, step 4).
+            cardHost.startNew("project", {})
         } else if (kind === "time") {
             window.page = 8
             timePage.startNew()
@@ -6623,9 +6623,10 @@ SioulWindow {
                 () => projectsPage.openFirst(),
                 () => {},
                 () => grabber.save("projects-file-page"),
+                // The project's side card beside its page (side cards, step 4).
                 () => projectsPage.editOpen(),
                 () => {},
-                () => grabber.savePopup(projectsPage.editOpen(), "projects-file-form"),
+                () => grabber.save("projects-file-form"),
                 () => window.close()
             ]
             // What AI agents may use (docs/mcp.md): Settings ▸ AI agents, the first
