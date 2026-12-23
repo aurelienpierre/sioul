@@ -1769,7 +1769,8 @@ fn patch_mail(card: &mut serde_json::Value, m: &Moment, input: &PorchInput) -> b
         return false;
     }
     let before = card.clone();
-    let hours = m.config.week_hours();
+    // The day's hours, « Ménage »'s among them, as every other mode here (review 23 R23-15).
+    let hours = m.config.day_hours();
     let zone = m.now.time_zone().clone();
     let mut made: BTreeMap<String, PorchMade> = BTreeMap::new();
     let mut mail: Vec<Mail> = Vec::new();
@@ -2004,6 +2005,15 @@ mod tests {
         let events: Vec<Occurrence> = events;
         let due = sioul_core::overlaps::conflicts(&events, 0, &sioul_core::agendas::Matrix::default()).into_iter().map(|o| (o.key, 0)).collect();
         AgendaInput { events, calendars: true, read_on: Date::constant(2026, 10, 5), aside: Default::default(), notices: Some(sioul_core::overlaps::Notices { due, ..Default::default() }) }
+    }
+
+    /// Review 23 R23-15: the home card's frames read the day's hours, those of « Ménage » among
+    /// them; the week's alone left them out, and mail was placed as in leisure then.
+    #[test]
+    fn the_card_reads_the_day_s_hours() {
+        let source = include_str!("homecard.rs");
+        let call = [".week", "_hours()"].concat();
+        assert!(!source.contains(&call), "every mode of the home card reads day_hours");
     }
 
     /// A dated task showed in the computer's
