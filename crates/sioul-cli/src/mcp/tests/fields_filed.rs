@@ -851,9 +851,20 @@ fn a_shared_list_s_task_names_no_card_through_mcp() {
 fn an_event_s_own_needs_are_written_only_once_every_field_is_checked() {
     use sioul_core::vdir::{self, Kind};
     let _home = home_lock();
-    home();
-    let mut server = server();
+    let home = home();
     let id = format!("zz-read-needs-{}", std::process::id());
+    // The person's own calendar, read only: said so, since a calendar read only and unsaid is
+    // someone else's shared with the person, kept from agents (L4 of the final pass).
+    let config_was = std::fs::read_to_string(&home.config).unwrap();
+    std::fs::write(&home.config, format!("{config_was}\n[agenda.calendars.\"local/{id}\"]\nwhose = \"yours\"\naccess = \"read\"\n")).unwrap();
+    struct PutBack(std::path::PathBuf, String);
+    impl Drop for PutBack {
+        fn drop(&mut self) {
+            let _ = std::fs::write(&self.0, &self.1);
+        }
+    }
+    let _put_back = PutBack(home.config.clone(), config_was);
+    let mut server = server();
     vdir::prepare(Kind::Calendars, vdir::LOCAL, &id, "Zz read needs", None).unwrap();
     let calendar = vdir::every_collection(Kind::Calendars).into_iter().find(|c| c.account == vdir::LOCAL && c.id == id).unwrap();
     std::fs::write(calendar.dir.join("zz-read-meal.ics"), "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Other//EN\r\nBEGIN:VEVENT\r\nUID:zz-read-meal\r\nDTSTAMP:20991101T090000Z\r\nDTSTART:20991110T190000Z\r\nDTEND:20991110T210000Z\r\nSUMMARY:Zz read meal\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n").unwrap();
