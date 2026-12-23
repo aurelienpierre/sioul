@@ -610,13 +610,15 @@ fn fields_refuse_what_they_cannot_write_and_add_what_they_can() {
     // Review 19, R19-4: the person's places set, then taken off with an empty place.
     let home_work = call(&mut server, "update_task", json!({ "task": uid, "fields": { "place": { "mine": ["home", "work"] } } }));
     assert_eq!(home_work["isError"], false, "{home_work}");
-    let written = std::fs::read_to_string(&file).unwrap();
-    assert!(written.contains("needs/place/home"), "{home_work}\n{written}");
+    // Read unfolded: `X-SIOUL-CONCEPT;VALUE=URI:…/needs/place/home` passes 75 octets and folds
+    // inside the word (CI 51356874484: the place was written, the raw read missed it).
+    let unfolded = |path: &std::path::Path| sioul_core::lines::unfold(&std::fs::read_to_string(path).unwrap()).join("\n");
+    assert!(unfolded(&file).contains("sioul/needs/place/home") && unfolded(&file).contains("sioul/needs/place/work"), "{home_work}\n{}", unfolded(&file));
     let off = call(&mut server, "update_task", json!({ "task": uid, "fields": { "place": {} } }));
     assert_eq!(off["isError"], false, "{off}");
     let read_back = record(&call(&mut server, "get_task", json!({ "task": uid })), "task");
     assert!(read_back.get("place").is_none_or(|p| p.is_null() || *p == json!({})), "{read_back:?}");
-    assert!(!std::fs::read_to_string(&file).unwrap().contains("needs/place/"), "taken off");
+    assert!(!unfolded(&file).contains("needs/place/"), "taken off");
     // R19-7: a card given with no words writes its name and address as the words.
     let book = vdir::collections(Kind::Contacts).into_iter().find(|c| c.account == vdir::LOCAL).expect("the local address book");
     let card = book.dir.join("zz-fields-bakery.vcf");
@@ -630,7 +632,7 @@ fn fields_refuse_what_they_cannot_write_and_add_what_they_can() {
     // its name, its address the words; a handle naming nothing refused, nothing written.
     let at_home = call(&mut server, "update_task", json!({ "task": uid, "fields": { "place": "@maison" } }));
     assert_eq!(at_home["isError"], false, "{at_home}");
-    assert!(std::fs::read_to_string(&file).unwrap().contains("needs/place/home"));
+    assert!(unfolded(&file).contains("needs/place/home"), "{}", unfolded(&file));
     // Review 20, R20-9.8: a card given as an object with no words writes the card's words over the old ones.
     let over = call(&mut server, "update_task", json!({ "task": uid, "fields": { "place": { "contact": "sioul:contact/zz-fields-bakery" } } }));
     assert_eq!(over["isError"], false, "{over}");
