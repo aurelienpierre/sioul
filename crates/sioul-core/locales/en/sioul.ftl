@@ -4643,6 +4643,7 @@ new-time = Time spent
 new-project = A project
 new-note-written = A written note
 new-note-memo = An audio memo
+new-note-day = A line on the day
 new-bookmark = A bookmark
 new-bookmark-web = A bookmark to the web
 new-bookmark-file = A bookmark to a file…
@@ -15586,3 +15587,34 @@ set-days-enter-task = A task
 
 # An agent wrote on a day's page (bullet journal 15o).
 agent-day-written = An agent wrote on the page of { $day }.
+
+# « La journée », the page one writes on (bullet journal 15o, the window's page).
+day-write = A line
+day-write-for = A line for { $day }
+day-offer-task = Task
+day-offer-event = Appointment
+day-hours = The hours
+day-page = The page
+day-go-to = Go to a day…
+day-back-today = Today
+day-line-task = Make it a task
+day-line-event = Make it an appointment
+day-line-again = Take it up today
+day-line-strike = Strike out
+day-line-unstrike = Unstrike
+day-line-change = Change
+day-line-remove = Take out
+day-line-open = Open
+day-folder-title = Where to keep the days' pages?
+day-folder-keep = Keep them here
+day-line-changed = That line changed meanwhile: the page shows it as it is now. Nothing was written.
+day-line-empty = Nothing to write.
+day-said-added = Line written.
+day-said-changed = Line changed.
+day-said-struck = Line struck out.
+day-said-unstruck = Line no longer struck out.
+day-said-removed = Line taken out.
+day-said-task = Task made from the line.
+day-said-event = Appointment made from the line.
+day-said-again = Line taken up today.
+day-earlier = Earlier days

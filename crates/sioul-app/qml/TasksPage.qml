@@ -83,9 +83,11 @@ Item {
     readonly property bool making: page.panelOpen && page.window.cardRef.making === true
     // The list keeps its rows on one line beside the card (main.qml's `cardRoom`);
     // the day, what the Agenda's Day keeps.
-    readonly property real cardRoom: page.mode === "day" && page.agendaDay ? page.agendaDay.cardRoom : page.listLeast
-    // The day's tab: the Agenda's Day, once made (main.qml reads and reloads the agenda shown).
-    readonly property var agendaDay: dayLoader.item
+    readonly property real cardRoom: page.mode === "day" && page.agendaDay && page.agendaDay.visible ? page.agendaDay.cardRoom : page.listLeast
+    // The day's tab, « La journée », the page one writes on (DayPage.qml), once made.
+    readonly property var dayPage: dayLoader.item
+    // Its hours, the Agenda's Day, once shown there (main.qml reads and reloads the agenda shown).
+    readonly property var agendaDay: dayLoader.item ? dayLoader.item.agendaDay : null
     property alias routines: routinesDialog
     // "now", "day": the doors, which follow the hours; "list", "board", "timeline": every task,
     // as the head asks (docs/tasks.md, "The head of Tasks").
@@ -399,6 +401,15 @@ Item {
         page.open(uid)
         page.panel.editing = true
         page.panel.moreShown = true
+    }
+
+    // « Une ligne sur la journée » (« Nouveau » ▸ « Note »): the page of today, its field ready.
+    function startLine() {
+        page.mode = "day"
+        Qt.callLater(() => {
+            if (page.dayPage)
+                page.dayPage.startLine()
+        })
     }
 
     function openFirst() {
@@ -1375,22 +1386,19 @@ Item {
                     }
                 }
 
-                // The day: the Agenda's Day itself, everything with a time in one place:
-                // its timeline, its cards, its drags and its "+" (the unified agenda, part 5).
-                // Made the first time it is shown.
+                // The day: the page one writes on (bullet journal 15o, DayPage.qml), what Sioul
+                // places on the day above the lines written; its clock shows the hours in place,
+                // the Agenda's Day itself (the unified agenda, part 5). Made the first time it is shown.
                 Loader {
                     id: dayLoader
 
                     active: page.made["day"] === true
                     sourceComponent: Component {
-                        AgendaPage {
-                            objectName: "tasksDay"
+                        DayPage {
+                            objectName: "tasksDayPage"
                             sioul: page.sioul
                             theme: page.theme
                             window: page.window
-                            modes: ["day"]
-                            mode: "day"
-                            embedded: true
                         }
                     }
                 }

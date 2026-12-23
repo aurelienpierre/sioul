@@ -57,7 +57,9 @@ SioulMenu {
         ] },
         { kind: "note", words: "new-note", icon: "view-pim-notes", ways: [
             { kind: "note-written", words: "new-note-written", icon: "document-edit" },
-            { kind: "memo", words: "new-note-memo", icon: "media-record" }
+            { kind: "memo", words: "new-note-memo", icon: "media-record" },
+            // A line on today's page (« La journée », bullet journal 15o).
+            { kind: "day-line", words: "new-note-day", icon: "view-calendar-day" }
         ] },
         { kind: "bookmark", words: "new-bookmark", icon: "bookmark-new", ways: [
             { kind: "bookmark-web", words: "new-bookmark-web", icon: "insert-link" },

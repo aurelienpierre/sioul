@@ -128,9 +128,10 @@ Item {
         function test_the_page_s_type_comes_first_with_its_ways_and_is_not_repeated() {
             const menu = made(["note"], false)
             const all = names(menu)
-            compare(all.slice(0, 3), ["new:note-written", "new:memo", "newFilet"])
+            // A line on today's page is a way of a note, never a type of its own (bullet journal 15o).
+            compare(all.slice(0, 4), ["new:note-written", "new:memo", "new:day-line", "newFilet"])
             verify(all.indexOf("newSub:note") < 0, "the page's type is not repeated below")
-            compare(all.length, menu.types.length - 1 + 3)
+            compare(all.length, menu.types.length - 1 + 4)
             const letters = names(made(["letter"], false))
             compare(letters.slice(0, 4), ["new:letter-write", "new:letter-received", "new:form", "newFilet"], "the letter to write first, the PDF form to fill with it")
             // A contact typed, or a place's card made from the map (places §4): two ways, data alone.
@@ -153,10 +154,12 @@ Item {
                     sub = menu.itemAt(i).subMenu
             verify(sub)
             compare(sub.title, "new-note")
-            compare(sub.count, 2)
+            compare(sub.count, 3)
             compare(sub.itemAt(0).objectName, "new:note-written")
             compare(sub.itemAt(0).text, "new-note-written", "a way has one name, hoisted or in its submenu")
             compare(sub.itemAt(1).objectName, "new:memo")
+            compare(sub.itemAt(2).objectName, "new:day-line")
+            compare(sub.itemAt(2).text, "new-note-day")
         }
 
         function test_enter_makes_the_first_line() {

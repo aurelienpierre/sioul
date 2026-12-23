@@ -4673,6 +4673,7 @@ new-time = Du temps passé
 new-project = Un projet
 new-note-written = Une note écrite
 new-note-memo = Un mémo vocal
+new-note-day = Une ligne sur la journée
 new-bookmark = Un signet
 new-bookmark-web = Un signet vers le web
 new-bookmark-file = Un signet vers un fichier…
@@ -16055,3 +16056,34 @@ set-days-enter-task = Une tâche
 
 # Un agent a écrit sur la page d’une journée (bullet journal 15o).
 agent-day-written = Un agent a écrit sur la page du { $day }.
+
+# « La journée », la page où l’on écrit (bullet journal 15o, la page de la fenêtre).
+day-write = Une ligne
+day-write-for = Une ligne pour { $day }
+day-offer-task = Tâche
+day-offer-event = Rendez-vous
+day-hours = Les heures
+day-page = La page
+day-go-to = Aller à un jour…
+day-back-today = Aujourd’hui
+day-line-task = En faire une tâche
+day-line-event = En faire un rendez-vous
+day-line-again = Reprendre aujourd’hui
+day-line-strike = Barrer
+day-line-unstrike = Ne plus barrer
+day-line-change = Modifier
+day-line-remove = Retirer
+day-line-open = Ouvrir
+day-folder-title = Où garder les pages des journées ?
+day-folder-keep = Les garder ici
+day-line-changed = Cette ligne a changé entre-temps : la page la montre telle qu’elle est. Rien n’a été écrit.
+day-line-empty = Rien à écrire.
+day-said-added = Ligne écrite.
+day-said-changed = Ligne modifiée.
+day-said-struck = Ligne barrée.
+day-said-unstruck = Ligne qui n’est plus barrée.
+day-said-removed = Ligne retirée.
+day-said-task = Tâche faite à partir de la ligne.
+day-said-event = Rendez-vous fait à partir de la ligne.
+day-said-again = Ligne reprise aujourd’hui.
+day-earlier = Jours précédents

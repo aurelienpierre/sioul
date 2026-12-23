@@ -679,6 +679,10 @@ SioulWindow {
         } else if (kind === "note" || kind === "note-written") {
             window.page = 6
             notesPage.startNew()
+        } else if (kind === "day-line") {
+            // A line on today's page: Tasks ▸ « La journée », its field ready (bullet journal 15o).
+            window.page = 1
+            tasksPage.startLine()
         } else if (kind === "memo") {
             // A voice memo, from any page: Notes shows, and the recording starts at once.
             window.page = 6

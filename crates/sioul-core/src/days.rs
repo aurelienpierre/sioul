@@ -336,6 +336,96 @@ pub fn written_days(dir: &Path) -> Vec<jiff::civil::Date> {
     out
 }
 
+/// An hour said in a line (« 14:00 », « 14h », « 14h30 », « 9h05 »): the
+/// line without it (and without a « à », « at », « vers », « um » just
+/// before it), and the hour and minutes. The first such word only; the line
+/// as it is with None when it says none. For « Rendez-vous jeudi, 14:00 »:
+/// what the line's appointment button says before it makes one.
+pub fn time_in(words: &str) -> (String, Option<(i8, i8)>) {
+    let parts: Vec<&str> = words.split_whitespace().collect();
+    let read = |word: &str| -> Option<(i8, i8)> {
+        let word = word.trim_end_matches([',', '.', ';', ')']).trim_start_matches('(');
+        let (h, m) = word.split_once(':').or_else(|| word.split_once(['h', 'H']))?;
+        if h.is_empty() || h.len() > 2 || !h.chars().all(|c| c.is_ascii_digit()) || m.len() > 2 || !m.chars().all(|c| c.is_ascii_digit()) || (word.contains(':') && m.len() != 2) {
+            return None;
+        }
+        let hour: i8 = h.parse().ok()?;
+        let minute: i8 = if m.is_empty() { 0 } else { m.parse().ok()? };
+        (hour < 24 && minute < 60).then_some((hour, minute))
+    };
+    let Some(at) = parts.iter().position(|w| read(w).is_some()) else { return (plain(words), None) };
+    let time = read(parts[at]);
+    let before = at.checked_sub(1).filter(|b| ["à", "a", "at", "vers", "um", "alle"].contains(&parts[*b].to_lowercase().as_str()));
+    let kept: Vec<&str> = parts.iter().enumerate().filter(|(i, _)| *i != at && Some(*i) != before).map(|(_, w)| *w).collect();
+    let line = kept.join(" ");
+    (plain(line.trim_end_matches([',', ' '])), time)
+}
+
+/// What Sioul places on a day above the lines written: an appointment at its
+/// hour, a task of the day (the plan's order, then those due or starting
+/// that day the plan did not lay). Read afresh each time, copied nowhere.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
+pub struct Placed {
+    /// "event" or "task".
+    pub kind: &'static str,
+    /// `sioul:event/<UID>` or `sioul:task/<UID>`.
+    pub uri: String,
+    /// An event's file, a task's UID: what opens its card.
+    pub key: String,
+    pub title: String,
+    /// An appointment's start (Unix seconds); 0 for a task.
+    pub start: i64,
+    /// A whole day's appointment.
+    #[serde(default)]
+    pub all_day: bool,
+    /// A task done today, kept in view as the plan keeps it.
+    #[serde(default)]
+    pub done: bool,
+}
+
+/// What Sioul places on `day`: its appointments (`events`, that day's
+/// occurrences as the agenda reads them; not a task's time block, not
+/// cancelled), whole days first, then by their time; then its tasks. `laid` is today's layout as
+/// the plan made it, when `day` is today and one is made: its tasks in its
+/// order (those done today kept, as the plan keeps them), then those it
+/// could not fit (`DayView::unlaid`). Then, any day, the open tasks due or
+/// starting that day not placed yet, so that a task the hours did not lay
+/// is still on its day (bullet journal choice 7).
+pub fn placed(day: jiff::civil::Date, zone: &jiff::tz::TimeZone, laid: Option<&crate::dayview::DayView>, events: &[crate::agenda::Occurrence], tasks: &[crate::tasks::Task]) -> Vec<Placed> {
+    let on_day = |at: i64| jiff::Timestamp::from_second(at).ok().is_some_and(|t| t.to_zoned(zone.clone()).date() == day);
+    let midnight = day.to_zoned(zone.clone()).map_or(0, |z| z.timestamp().as_second());
+    let mut out: Vec<Placed> = events
+        .iter()
+        .filter(|e| e.task.is_empty() && !e.cancelled && (on_day(e.start) || (e.start < midnight && e.end > midnight)))
+        .map(|e| Placed { kind: "event", uri: crate::links::event_uri(&e.uid), key: e.key.clone(), title: e.summary.clone(), start: e.start, all_day: e.all_day, done: false })
+        .collect();
+    out.sort_by_key(|p| (!p.all_day, p.start));
+    let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    let task_of = |uid: &str| tasks.iter().find(|t| t.uid == uid);
+    let mut push = |out: &mut Vec<Placed>, task: &crate::tasks::Task, done: bool| {
+        if seen.insert(task.uid.clone()) {
+            out.push(Placed { kind: "task", uri: crate::links::task_uri(&task.uid), key: task.uid.clone(), title: task.title.clone(), start: 0, all_day: false, done });
+        }
+    };
+    if let Some(laid) = laid {
+        for block in laid.blocks.iter().filter(|b| b.kind == "task" || b.kind == "done") {
+            if let Some(task) = task_of(&block.key) {
+                push(&mut out, task, block.kind == "done" || !task.status.is_open());
+            }
+        }
+        for uid in &laid.unlaid {
+            if let Some(task) = task_of(uid) {
+                push(&mut out, task, !task.status.is_open());
+            }
+        }
+    }
+    let today = day.to_string();
+    for task in tasks.iter().filter(|t| t.status.is_open() && (t.due.get(..10) == Some(today.as_str()) || t.start.get(..10) == Some(today.as_str()))) {
+        push(&mut out, task, false);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -441,5 +531,40 @@ mod tests {
         std::fs::write(dir.join(".obsidian").join("daily-notes.json"), r#"{"folder": "Daily", "format": "YYYY-MM-DD"}"#).unwrap();
         assert_eq!(proposed_folder(&dir), "Daily");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// An hour said in a line is read, and taken out of the title with the
+    /// little word before it; a line with none is kept whole.
+    #[test]
+    fn an_hour_said_in_a_line_is_read() {
+        assert_eq!(time_in("Dentiste jeudi à 14h"), ("Dentiste jeudi".to_string(), Some((14, 0))));
+        assert_eq!(time_in("Dentist Thursday at 9:05"), ("Dentist Thursday".to_string(), Some((9, 5))));
+        assert_eq!(time_in("Réunion 14h30, salle B"), ("Réunion salle B".to_string(), Some((14, 30))));
+        assert_eq!(time_in("Acheter 3 piles"), ("Acheter 3 piles".to_string(), None));
+        assert_eq!(time_in("Voir 25h"), ("Voir 25h".to_string(), None), "no such hour");
+        assert_eq!(time_in("ratio 3:2:1"), ("ratio 3:2:1".to_string(), None));
+        assert_eq!(time_in("Train 7:5"), ("Train 7:5".to_string(), None), "minutes are two digits after a colon");
+    }
+
+    /// What Sioul places on a day: its appointments by their time (not a
+    /// task's own, not cancelled), the plan's tasks in its order with those
+    /// it could not fit, then the open tasks due or starting that day the
+    /// plan did not lay; each once.
+    #[test]
+    fn a_day_places_its_appointments_then_the_plan_s_tasks_then_the_others() {
+        let zone = jiff::tz::TimeZone::UTC;
+        let at = |h: i8| day().at(h, 0, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
+        let event = |uid: &str, start: i64, task: &str, cancelled: bool| crate::agenda::Occurrence { key: format!("/c/{uid}.ics"), uid: uid.into(), summary: uid.into(), start, end: start + 3600, task: task.into(), cancelled, ..crate::agenda::Occurrence::default() };
+        let events = [event("late", at(16), "", false), event("early", at(9), "", false), event("own", at(10), "t-own", false), event("off", at(11), "", true), event("other-day", at(9) + 86_400, "", false)];
+        let task = |uid: &str, due: &str, open: bool| crate::tasks::Task { uid: uid.into(), title: uid.into(), due: due.into(), status: if open { crate::tasks::Status::NeedsAction } else { crate::tasks::Status::Completed }, ..crate::tasks::Task::default() };
+        let tasks = [task("laid", "", true), task("unfit", "", true), task("due", "2026-12-15", true), task("done-today", "", false), task("due-closed", "2026-12-15", false), task("later", "2026-12-16", true)];
+        let block = |kind: &'static str, key: &str| crate::dayview::Block { kind, key: key.into(), ..crate::dayview::Block::default() };
+        let laid = crate::dayview::DayView { blocks: vec![block("meal", "lunch"), block("done", "done-today"), block("task", "laid"), block("task", "laid"), block("event", "/c/early.ics")], unlaid: vec!["unfit".into(), "laid".into()], ..crate::dayview::DayView::default() };
+        let keys = |placed: &[Placed]| placed.iter().map(|p| (p.kind, p.key.clone(), p.done)).collect::<Vec<_>>();
+        let today = placed(day(), &zone, Some(&laid), &events, &tasks);
+        assert_eq!(keys(&today), [("event", "/c/early.ics".to_string(), false), ("event", "/c/late.ics".to_string(), false), ("task", "done-today".to_string(), true), ("task", "laid".to_string(), false), ("task", "unfit".to_string(), false), ("task", "due".to_string(), false)]);
+        assert_eq!(today[0].uri, "sioul:event/early");
+        let other = placed(day(), &zone, None, &events, &tasks);
+        assert_eq!(keys(&other), [("event", "/c/early.ics".to_string(), false), ("event", "/c/late.ics".to_string(), false), ("task", "due".to_string(), false)], "another day: what is due on it");
     }
 }

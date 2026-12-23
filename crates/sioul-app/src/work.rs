@@ -1707,6 +1707,12 @@ fn create(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, list: &str) -> R
     create_as(qt, shared, edit, &target, &vdir::new_name(), &[])
 }
 
+/// Makes a task from its form in the usual list (« La journée »'s « Tâche »,
+/// `daypage`); returns its UID. Called off the window's thread.
+pub(crate) fn make_task(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit) -> Result<String, String> {
+    create(qt, shared, edit, "")
+}
+
 /// Makes a task in `target` under `uid`; returns it.
 fn create_as(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, target: &Collection, uid: &str, ties: &[String]) -> Result<String, String> {
     if edit.title.trim().is_empty() {

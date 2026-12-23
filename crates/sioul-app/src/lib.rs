@@ -166,6 +166,7 @@ mod contracts;
 mod crash;
 mod crypto;
 mod dated;
+mod daypage;
 mod desktop;
 mod devicekind;
 mod devices;

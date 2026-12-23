@@ -1804,6 +1804,13 @@ pub mod qobject {
         #[qinvokable]
         fn search_notes(self: Pin<&mut Sioul>, query: &QString);
 
+        /// « La journée »: a line written, changed, struck, taken out, made a
+        /// task or an appointment, or written again today, as `order` (JSON,
+        /// `daypage::Order`) says; off the window's thread, said with Undo; the
+        /// page told by `answered("day-written <token>", {problem})`.
+        #[qinvokable]
+        fn day_write(self: Pin<&mut Sioul>, order: &QString);
+
         /// After a pause in typing: the notes' texts looked in for the last
         /// question, off the window's thread; the answer comes as `notes`.
         #[qinvokable]
@@ -4225,6 +4232,8 @@ pub mod qobject {
         /// a message's text for its row's tooltip, by its file: `message_start`),
         /// "event-card" (an event's card whole, `agenda::event_card_whole`).
         /// "agenda-list" (the Agenda's « Liste », `thingsearch::agenda_list`).
+        /// "day-page" (« La journée »: {date, earlier}, `daypage::view`),
+        /// "day-offer" (its buttons' words: {date, words}, `daypage::offers`).
         #[qinvokable]
         fn ask(self: &Sioul, kind: &QString, json: &QString) -> QString;
         /// As `ask`, its answer said by `answered` even when unchanged: a page
@@ -9880,6 +9889,10 @@ impl qobject::Sioul {
         crate::notesview::search(&self.qt_thread(), &self.shared(), &query.to_string());
     }
 
+    fn day_write(self: Pin<&mut Self>, order: &QString) {
+        crate::daypage::write(&self.qt_thread(), &self.shared(), &order.to_string());
+    }
+
     fn search_note_texts(self: Pin<&mut Self>) {
         crate::notesview::search_texts(&self.qt_thread(), &self.shared());
     }
@@ -12584,6 +12597,16 @@ impl qobject::Sioul {
             "new-event" => {
                 let (shared, asked) = (self.shared(), json.clone());
                 Arc::new(move || crate::agenda::new_event_whole(&shared, &asked))
+            }
+            // « La journée »: a day's page and the earlier written days (`daypage::view`).
+            "day-page" => {
+                let (shared, asked) = (self.shared(), json.clone());
+                Arc::new(move || crate::daypage::view(&shared, &asked))
+            }
+            // What the page's two buttons would make of the words typed (`daypage::offers`).
+            "day-offer" => {
+                let (shared, asked) = (self.shared(), json.clone());
+                Arc::new(move || crate::daypage::offers(&shared, &asked))
             }
             "event-card" => {
                 let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
