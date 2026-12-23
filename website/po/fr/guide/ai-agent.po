@@ -377,8 +377,8 @@ msgstr "**Se désabonner de listes** : un agent peut demander à la fenêtre d
 
 #. item
 #: docs/guide/ai-agent.md:141
-msgid "**Share your availabilities**: an agent may change the agendas one of your availabilities reads, how far ahead it shows, its words, whom it is shared with, and its copies in other calendars, when you ask. Off, it reads them all and changes none of that."
-msgstr "**Partager vos disponibilités** : un agent peut changer les agendas que lit l’une de vos disponibilités, jusqu’où elle montre, ses mots, avec qui elle est partagée, et ses copies dans d’autres agendas, quand vous le demandez. Désactivée, il les lit tous et n’en change rien."
+msgid "**Share your availabilities**: an agent may change the agendas one of your availabilities reads, how far ahead it shows, its words, how its blocks are rounded, whether it closes at its horizon, whether your time for you counts as busy, whom it is shared with, and its copies in other calendars, when you ask. Off, it reads them all and changes none of that; only an availability's name is free."
+msgstr "**Partager vos disponibilités** : un agent peut changer les agendas que lit l’une de vos disponibilités, jusqu’où elle montre, ses mots, l’arrondi de ses plages, sa fermeture à l’horizon, si votre temps pour vous compte comme occupé, avec qui elle est partagée, et ses copies dans d’autres agendas, quand vous le demandez. Désactivée, il les lit tous et n’en change rien ; seul le nom d’une disponibilité est libre."
 
 #. paragraph
 #: docs/guide/ai-agent.md:143

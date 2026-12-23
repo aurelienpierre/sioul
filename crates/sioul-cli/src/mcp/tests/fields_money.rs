@@ -508,6 +508,52 @@ fn an_availability_s_agendas_horizon_and_words_are_written_only_with_the_person_
     let _ = std::fs::remove_file(&path);
 }
 
+/// Review 18 R18-7, the owner's decision of 23 December 2026: « Share your
+/// availabilities » also gates how an availability's blocks are rounded
+/// (`rounding`), whether it closes at its horizon (`closing`) and whether
+/// time for you counts as busy (`for_you`), through edit_config and through
+/// the hours tool's `busy` action. Without it, each refused before anything is
+/// written, naming the permission; with it, written; read always.
+#[test]
+fn an_availability_s_rounding_closing_and_for_you_are_written_only_with_the_person_s_permission() {
+    use super::super::sections;
+    let _home = home_lock();
+    let home = home();
+    let path = home.root.join("config/sioul/config-availability-r18-7.toml");
+    let file = |permission: bool| format!("language = \"en\"\n\n[mcp]\nshare_availability = {permission}\n\n[agenda]\n\n[[agenda.availabilities]]\nid = \"sam\"\nname = \"For Sam\"\nagendas = [\"local/personal\"]\nhorizon = 365\n");
+    let three = [("agenda.availabilities.sam.rounding", json!(30)), ("agenda.availabilities.sam.closing", json!(true)), ("agenda.availabilities.sam.for_you", json!(false))];
+    for permission in [false, true] {
+        for (key, value) in &three {
+            std::fs::write(&path, file(permission)).unwrap();
+            let s = crate::Session { config: sioul_core::config::Config::load(&path).unwrap(), config_path: path.clone(), tr: sioul_core::i18n::Translator::new("en") };
+            let ask = |map: Value| map.as_object().cloned().unwrap();
+            let set = |map: Value| sections::set_in(&s, &path, &super::super::tools::Args::of(&ask(map)));
+            let read = |key: &str| sections::read_in(&s, &path, &super::super::tools::Args::of(&ask(json!({ "key": key })))).map(|a| a.data["values"].clone());
+            assert!(read(key).is_ok(), "{key}: read always");
+            let before = std::fs::read_to_string(&path).unwrap();
+            let answer = set(json!({ "key": key, "value": value }));
+            if permission {
+                assert!(answer.as_ref().err().is_none(), "{key}: {:?}", answer.as_ref().err());
+                assert_eq!(&read(key).unwrap(), value, "{key}: written as given");
+            } else {
+                let why = answer.err().unwrap_or_else(|| panic!("{key}: refused without the permission"));
+                assert!(why.contains("Share your availabilities") && why.contains("Nothing was changed"), "{key}: {why}");
+                assert_eq!(std::fs::read_to_string(&path).unwrap(), before, "{key}: refused before writing");
+            }
+        }
+        // The hours tool's busy action: the same permission, refused before anything is written.
+        std::fs::write(&path, file(permission)).unwrap();
+        let s = crate::Session { config: sioul_core::config::Config::load(&path).unwrap(), config_path: path.clone(), tr: sioul_core::i18n::Translator::new("en") };
+        let args = json!({ "availability": "sam", "counts": false }).as_object().cloned().unwrap();
+        let before = std::fs::read_to_string(&path).unwrap();
+        let answer = super::super::settings::times_for_you(&s, &super::super::tools::Args::of(&args), "busy");
+        let refused_by_permission = answer.as_ref().err().is_some_and(|why| why.contains("Share your availabilities"));
+        assert_eq!(refused_by_permission, !permission, "busy action, permission {permission}: {:?}", answer.err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), before, "never written here (a custom path is never the default profile)");
+    }
+    let _ = std::fs::remove_file(&path);
+}
+
 /// Review 16 R16-1: Health switched off by an agent says what the window's own switch says,
 /// its doses no longer reminded, in the agent's answer and in the window's line; another
 /// feature says its plain sentence.

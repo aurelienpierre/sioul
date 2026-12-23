@@ -411,10 +411,15 @@ pub(super) fn for_you_busy_written(path: &Path, config: &Config, id: &str, count
 /// Settings ▸ Hours ▸ Time for you writes them; or one day changed (`action`
 /// day), as the band's menu does; or whether a shared availability counts
 /// them as busy (`action` busy). Each said in the window with Undo.
-fn times_for_you(s: &Session, args: &Args, action: &str) -> Result<Answer, String> {
+pub(super) fn times_for_you(s: &Session, args: &Args, action: &str) -> Result<Answer, String> {
     if action == "busy" {
         let id = args.needed("availability")?;
         let counts = args.flag("counts")?;
+        // What others see of the person's time: under « Share your availabilities », refused before
+        // anything is written (review 18 R18-7, the owner's decision of 23 December 2026).
+        if !sioul_core::agents::Access::of(&s.config).opens(sioul_core::agents::Protection::ShareAvailability) {
+            return Err(super::sections::AVAILABILITY_CLOSED.to_string());
+        }
         let path = writable_config(s)?;
         let line = s.say(if counts { "agent-for-you-busy" } else { "agent-for-you-not-busy" }, &[]);
         let said = for_you_busy_written(&path, &s.config, &id, counts, line)?;

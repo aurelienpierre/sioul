@@ -223,6 +223,11 @@ fn open_ended(entries: &[Entry], entry: &Entry) -> bool {
     !plain(&entry.shape) && !entries.iter().any(|other| other.path.len() > entry.path.len() && (other.path.starts_with(&format!("{}.", entry.path)) || other.path.starts_with(&format!("{}[]", entry.path))))
 }
 
+/// Why an availability's fields but its name are refused without the special
+/// permission « Share your availabilities » (review 18 R18-7: every field that
+/// changes what others see of the person's time).
+pub(super) const AVAILABILITY_CLOSED: &str = "An availability's agendas, how far ahead it shows, its words, how its blocks are rounded, whether it closes at its horizon, whether time for you counts as busy, who sees it and the calendars kept for it change only with the person's special permission “Share your availabilities” in Settings ▸ AI agents, which is off: the person turns it on there if they want it. Nothing was changed.";
+
 /// Why an agent may not write this key, when it may not: one of the
 /// person's switches for agents, a table that holds one written whole, a
 /// device's line, Sioul's own format.
@@ -240,15 +245,17 @@ fn refusal(key: &str, value: &Value, share_availability: bool) -> Option<String>
         return Some("“format” is the file's format, Sioul's own: its migrations write it.".to_string());
     }
     // An availability is written field by field, never whole. What it shows (its agendas, how
-    // far ahead, the words said per agenda, the placeholders' words left out), who sees it (its
-    // shares) and the calendars kept for it (its mirrors) change only under the person's special
-    // permission (Settings ▸ AI agents, `Protection::ShareAvailability`: the owner's decisions of
-    // 23 December 2026, review 15 R15-7); read always.
+    // far ahead, the words said per agenda, the placeholders' words left out, how its blocks are
+    // rounded, whether it closes at its horizon, whether time for you counts as busy), who sees it
+    // (its shares) and the calendars kept for it (its mirrors) change only under the person's
+    // special permission (Settings ▸ AI agents, `Protection::ShareAvailability`: the owner's
+    // decisions of 23 December 2026, review 15 R15-7, review 18 R18-7); read always. Its name alone
+    // is free.
     match key.split('.').collect::<Vec<_>>().as_slice() {
-        ["agenda", "availabilities"] | ["agenda", "availabilities", _] => return Some("An availability is written field by field, as agenda.availabilities.<id>.<field> (its name, rounding, closing, for_you, and with the person's permission agendas, horizon, words, not_busy, shares and mirrors), never whole.".to_string()),
+        ["agenda", "availabilities"] | ["agenda", "availabilities", _] => return Some("An availability is written field by field, as agenda.availabilities.<id>.<field> (its name, and with the person's permission agendas, horizon, words, not_busy, rounding, closing, for_you, shares and mirrors), never whole.".to_string()),
         ["agenda", "availabilities", _, "id", ..] => return Some("An availability's id is Sioul's own: it never changes.".to_string()),
-        ["agenda", "availabilities", _, "agendas" | "horizon" | "not_busy" | "words" | "shares" | "mirrors", ..] if !share_availability => {
-            return Some("An availability's agendas, how far ahead it shows, its words, who sees it and the calendars kept for it change only with the person's special permission “Share your availabilities” in Settings ▸ AI agents, which is off: the person turns it on there if they want it.".to_string());
+        ["agenda", "availabilities", _, "agendas" | "horizon" | "not_busy" | "words" | "rounding" | "closing" | "for_you" | "shares" | "mirrors", ..] if !share_availability => {
+            return Some(AVAILABILITY_CLOSED.to_string());
         }
         _ => {}
     }
