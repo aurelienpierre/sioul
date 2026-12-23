@@ -207,6 +207,56 @@ Item {
             compare(mock.rows[0].fields.ean, "4006381333931", "begun with its code")
         }
 
+        // Review 34 R34-5: each row written makes the page read the supplies again, and the rows
+        // are made anew. What was typed in the next row, and the caret, stay; the row sent shows
+        // what it sent until then, and is theirs after.
+        function test_a_reload_keeps_what_is_typed_and_the_caret() {
+            const table = made()
+            find(table, "inventoryCell-stamps-counted").forceActiveFocus()
+            keyClick(Qt.Key_1)
+            keyClick(Qt.Key_1)
+            keyClick(Qt.Key_Return)
+            compare(mock.rows.length, 1)
+            const below = find(table, "inventoryCell-envelopes-counted")
+            verify(below.activeFocus)
+            keyClick(Qt.Key_4)
+            keyClick(Qt.Key_0)
+            compare(find(table, "inventoryCell-stamps-counted").text, "11", "the row sent shows what it sent")
+            // The page reads the supplies again: new rows, the stamps counted at 11.
+            const groups = JSON.parse(JSON.stringify(table.groups))
+            groups[0].supplies[0].stock_text = "11"
+            table.groups = groups
+            waitForRendering(table)
+            const again = find(table, "inventoryCell-envelopes-counted")
+            verify(again !== below, "the row made anew")
+            compare(again.text, "40", "what was typed stays")
+            verify(again.activeFocus, "the caret comes back")
+            compare(again.cursorPosition, 2, "where it was")
+            compare(find(table, "inventoryCell-stamps-counted").text, "", "what was sent is the row's now")
+            compare(find(table, "inventoryCell-stamps-counted").placeholderText, "11")
+            keyClick(Qt.Key_Return)
+            compare(mock.rows.length, 2)
+            compare(mock.rows[1].id, "envelopes")
+            compare(mock.rows[1].count, "40", "the next row's count written whole")
+        }
+
+        // Review 34 R34-9: a row its writer refused (nothing read again) still holds what was
+        // typed, and Enter sends it again.
+        function test_a_row_not_taken_is_sent_again() {
+            const table = made()
+            const unit = find(table, "inventoryCell-stamps-unit")
+            unit.forceActiveFocus()
+            unit.selectAll()
+            keyClick(Qt.Key_P)
+            keyClick(Qt.Key_Return)
+            compare(mock.rows.length, 1)
+            compare(unit.text, "p", "shown as sent")
+            unit.forceActiveFocus()
+            keyClick(Qt.Key_Return)
+            compare(mock.rows.length, 2, "sent again")
+            compare(mock.rows[1].fields, { unit: "p" })
+        }
+
         // A phone: the cells stacked two by two, each under its name; nothing wider than 412 points.
         function test_a_phone_stacks_the_cells() {
             const table = made()

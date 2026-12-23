@@ -84,11 +84,91 @@ ColumnLayout {
     property var cells: ({})
     // A code no supply has, given to the last row as its EAN.
     property string freshEan: ""
-    // What each row was begun with (its first cell typed in), by row: Enter goes down there.
+    // What each row was begun with (its first cell typed in), by the row's key: Enter goes down
+    // there; forgotten once the row is written.
     property var begun: ({})
     property int tokens: 0
+    // What was typed in each row, by the row's key (its id, "new" for the last one): {typed:
+    // {field: text}, count: text, sent}. Kept here, never in the rows: each row written says the
+    // supplies changed, the page reads them again and the rows are made anew, and what was typed
+    // in the next one stays (review 34 R34-5). A row sent shows what it sent until the page reads
+    // the rows again; refused (no new rows), Enter sends it again (review 34 R34-9).
+    property var pending: ({})
+    // The cell with the caret, {key, field, at}: given back to it when the rows are made anew,
+    // forgotten once the caret leaves the table.
+    property var caret: ({})
 
     spacing: 4
+
+    // A row's key: its supply's id, "new" for the last row.
+    function keyOf(row) {
+        return row && !row.fresh ? row.id : "new"
+    }
+
+    // What was typed in a row and not yet written, by field; the last row begun by a code holds
+    // it as its EAN.
+    function typedOf(row) {
+        const kept = table.pending[table.keyOf(row)]
+        if (kept)
+            return kept.typed
+        return row && row.fresh && table.freshEan !== "" ? ({ ean: table.freshEan }) : ({})
+    }
+
+    // The count typed in a row and not yet written.
+    function countOf(row) {
+        const kept = table.pending[table.keyOf(row)]
+        return kept ? kept.count : ""
+    }
+
+    // What was typed in a row kept until it is written; nothing typed, nothing kept.
+    function keep(row, typed, count) {
+        const pending = Object.assign({}, table.pending)
+        const key = table.keyOf(row)
+        if (row.fresh && typed.ean === undefined)
+            table.freshEan = ""
+        if (Object.keys(typed).length === 0 && count === "")
+            delete pending[key]
+        else
+            pending[key] = { typed: typed, count: count }
+        table.pending = pending
+    }
+
+    // What a cell shows: what was typed in it and not yet written, else its value.
+    function shownOf(row, field) {
+        if (field === "counted")
+            return table.countOf(row)
+        const typed = table.typedOf(row)
+        return typed[field] !== undefined ? typed[field] : table.valueOf(row, field)
+    }
+
+    // A row's typing sent: shown until the rows are read again.
+    function sent(row, typed, count) {
+        const pending = Object.assign({}, table.pending)
+        pending[table.keyOf(row)] = { typed: typed, count: count, sent: true }
+        table.pending = pending
+    }
+
+    // The rows read again: what was sent is theirs now; what was typed and not sent stays.
+    onRowsChanged: {
+        const pending = {}
+        let dropped = false
+        for (const key of Object.keys(table.pending)) {
+            if (table.pending[key].sent)
+                dropped = true
+            else
+                pending[key] = table.pending[key]
+        }
+        if (dropped)
+            table.pending = pending
+    }
+
+    // The caret left the table (another control, another page): no cell takes it back.
+    function forgetCaret() {
+        for (const key of Object.keys(table.cells))
+            if (table.cells[key] && table.cells[key].activeFocus)
+                return
+        table.caret = ({})
+    }
 
     // A cell's value as the row holds it: its own field (`fields.<id>`); « Compté » and a new row's empty.
     function valueOf(row, field) {
@@ -226,10 +306,11 @@ ColumnLayout {
             required property var modelData
             required property int index
             readonly property var row: line.modelData
-            // What was typed in this row, by field, and its count, until the row is written; the
-            // last row begun by a code holds it as its EAN.
-            property var typed: line.row.fresh && table.freshEan !== "" ? ({ ean: table.freshEan }) : ({})
-            property string count: ""
+            readonly property string key: table.keyOf(line.row)
+            // What was typed in this row, by field, and its count, until the row is written: kept
+            // by the table (`pending`), so that a reload of the page loses none of it.
+            readonly property var typed: table.typedOf(line.row)
+            readonly property string count: table.countOf(line.row)
 
             objectName: "inventoryRow-" + (line.row.id || "new")
             Layout.fillWidth: true
@@ -239,11 +320,15 @@ ColumnLayout {
 
             // The row written; what was typed then belongs to the list.
             function written() {
-                if (table.writeRow(line.index, line.typed, line.count)) {
+                const typed = line.typed
+                const count = line.count
+                if (table.writeRow(line.index, typed, count)) {
+                    table.sent(line.row, typed, count)
                     if (line.row.fresh)
                         table.freshEan = ""
-                    line.typed = ({})
-                    line.count = ""
+                    const begun = Object.assign({}, table.begun)
+                    delete begun[line.key]
+                    table.begun = begun
                 }
             }
 
@@ -252,20 +337,24 @@ ColumnLayout {
             function entered(cell, field) {
                 if (field !== "ean" && table.isCode(cell.text)) {
                     const code = cell.text
-                    cell.text = table.valueOf(line.row, field)
-                    if (field === "counted") {
-                        line.count = ""
-                    } else {
-                        const typed = Object.assign({}, line.typed)
-                        delete typed[field]
-                        line.typed = typed
-                    }
+                    line.forget(field)
                     table.toCode(code)
                     return
                 }
-                const column = table.begun[line.index] || field
+                const column = table.begun[line.key] || field
                 line.written()
                 table.focusCell(line.index + 1, column)
+            }
+
+            // A cell given back its value: what was typed in it forgotten.
+            function forget(field) {
+                if (field === "counted") {
+                    table.keep(line.row, line.typed, "")
+                } else {
+                    const typed = Object.assign({}, line.typed)
+                    delete typed[field]
+                    table.keep(line.row, typed, line.count)
+                }
             }
 
             Repeater {
@@ -296,26 +385,43 @@ ColumnLayout {
 
                         objectName: "inventoryCell-" + (line.row.id || "new") + "-" + slot.field
                         Layout.fillWidth: true
-                        text: table.valueOf(line.row, slot.field)
+                        // Never set by hand: what was typed lives in the table's `pending`.
+                        text: table.shownOf(line.row, slot.field)
                         placeholderText: table.paleOf(line.row, slot.field) !== "" ? table.paleOf(line.row, slot.field) : line.row.fresh && slot.field === "name" ? table.sioul.text("thing-new-supply") : ""
                         inputMethodHints: slot.modelData.kind === "number" ? Qt.ImhFormattedNumbersOnly : Qt.ImhNone
                         Accessible.name: slot.modelData.word + (line.row.name ? ", " + line.row.name : "")
                         Component.onCompleted: {
                             const cells = table.cells
                             cells[line.index + ":" + slot.field] = cell
+                            // Made anew by a reload while the caret was here: it comes back, where it was.
+                            if (table.caret.key === line.key && table.caret.field === slot.field && !cell.activeFocus) {
+                                const at = table.caret.at
+                                cell.forceActiveFocus()
+                                cell.cursorPosition = Math.min(at === undefined ? cell.text.length : at, cell.text.length)
+                            }
+                        }
+                        onActiveFocusChanged: {
+                            if (cell.activeFocus)
+                                table.caret = { key: line.key, field: slot.field, at: cell.cursorPosition }
+                            else
+                                Qt.callLater(table.forgetCaret)
+                        }
+                        onCursorPositionChanged: {
+                            if (cell.activeFocus && table.caret.key === line.key && table.caret.field === slot.field)
+                                table.caret.at = cell.cursorPosition
                         }
                         Component.onDestruction: {
                             if (table.cells[line.index + ":" + slot.field] === cell)
                                 delete table.cells[line.index + ":" + slot.field]
                         }
                         onTextEdited: {
-                            if (table.begun[line.index] === undefined) {
+                            if (table.begun[line.key] === undefined) {
                                 const begun = Object.assign({}, table.begun)
-                                begun[line.index] = slot.field
+                                begun[line.key] = slot.field
                                 table.begun = begun
                             }
                             if (slot.field === "counted") {
-                                line.count = cell.text
+                                table.keep(line.row, line.typed, cell.text)
                                 return
                             }
                             const typed = Object.assign({}, line.typed)
@@ -323,22 +429,13 @@ ColumnLayout {
                                 delete typed[slot.field]
                             else
                                 typed[slot.field] = cell.text
-                            line.typed = typed
+                            table.keep(line.row, typed, line.count)
                         }
                         Keys.onReturnPressed: line.entered(cell, slot.field)
                         Keys.onEnterPressed: line.entered(cell, slot.field)
                         Keys.onUpPressed: table.focusCell(line.index - 1, slot.field)
                         Keys.onDownPressed: table.focusCell(line.index + 1, slot.field)
-                        Keys.onEscapePressed: {
-                            cell.text = table.valueOf(line.row, slot.field)
-                            if (slot.field === "counted") {
-                                line.count = ""
-                            } else {
-                                const typed = Object.assign({}, line.typed)
-                                delete typed[slot.field]
-                                line.typed = typed
-                            }
-                        }
+                        Keys.onEscapePressed: line.forget(slot.field)
                     }
                 }
             }
