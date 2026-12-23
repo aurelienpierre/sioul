@@ -46,7 +46,7 @@ How the code keeps it (`crates/sioul-core/src/statements.rs`, which the window a
 | Row | The rule | In the code | Its test (`statements_tests.rs`) |
 |---|---|---|---|
 | 1 | « C'est trop » comes before everything; nothing else can be said during it | `quiet::mode`: the pause first; `statements::say_*` refuse it | `row_too_much_comes_before_everything` |
-| 2 | The night (and a nap) comes before what you said | `quiet::mode`: sleep second; Free time ends at the night's start | `row_the_night_comes_before_what_you_said` |
+| 2 | The night and a nap come before what you said, as said when they were said, else by the clock: « Je vais me coucher » begins the night now, « Je me lève » ends it now, whatever the clock says | `quiet::mode`: sleep second, the night as lived (`Needs::night_of`); Free time ends at the night's start | `row_the_night_comes_before_what_you_said`; `needs::tests::a_night_said_late_holds_sleep_until_the_expected_waking` |
 | 3 | A meal you start fits inside what you said, which comes back after it | `quiet::mode`: a meal started by hand (`Blocks::eating`) before « Je travaille » and Free time | `row_a_meal_you_start_fits_inside` |
 | 4 | What you say comes before the plan: « Je travaille » until the end of this time over a usual meal and a time for you; Free time over the hours, a usual meal and a time for you | `quiet::mode`: `work_now` and Free time before usual meals and times for you | `row_what_you_say_comes_before_the_plan` |
 | 5 | A length (an hour, two, until tonight) stops at a usual meal and a time for you, which show, and comes back after them; while one holds, only the end of this time is offered | `work_until`, read in `by_hours`, below meals and times for you; `statements::offers` | `row_a_length_stops_at_a_usual_meal_and_a_time_for_you` |
@@ -54,6 +54,8 @@ How the code keeps it (`crates/sioul-core/src/statements.rs`, which the window a
 | 7 | Free time said over a day closed comes back to the day closed | `pause::start_free` leaves `rest_until` | `row_free_time_over_a_day_closed_comes_back_to_it` |
 | 8 | While you eat a meal you started, « Je travaille » is not offered, and « Temps libre » says « après le repas » | `statements::offers`, `say_work` (`NotNow::Eating`) | `row_work_is_not_offered_while_you_eat_a_meal_you_started` |
 | 9 | Two statements said at once on two devices: « Je travaille » until the end of this time, then Free time, then a length | `quiet::mode`'s order | `row_two_said_at_once_on_two_devices` |
+| 10 | During the night or a nap said, only « Je me lève » and « Annuler » can be said | `Needs::moment` | `needs::tests::what_may_be_said_now` |
+| 11 | « C'est trop » still comes before everything: during it nothing is said, the night included; the clock's night holds | `Needs::moment` gives nothing while paused | `needs::tests::what_may_be_said_now` |
 
 Before 15 December 2026 this section and [attention.md](attention.md) §1.4 listed Free time before meals and left "Work now" out, while the code put a meal started by hand, then "Work now", before Free time: pressed during a meal started by hand, "Work now" changed nothing, and "Work an hour more" pressed during Free time changed nothing until Free time ended. Rows 6 and 8 are those regressions.
 
