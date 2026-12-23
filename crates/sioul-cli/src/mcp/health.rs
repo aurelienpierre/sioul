@@ -138,7 +138,14 @@ pub(super) fn need_written(s: &Session, path: &std::path::Path, needs: &sioul_co
                         return Ok(());
                     }
                     "take_back" => {
-                        days.forget(now.date(), block);
+                        // What the statements write taken back, not the day's other changes of it
+                        // (« no room » told, its times to get ready, its alarm; review 35 R35-8).
+                        days.change(now.date(), block, |b| {
+                            b.at = String::new();
+                            b.minutes = None;
+                            (b.taken, b.quiet, b.off) = (false, false, false);
+                            (b.down, b.up) = (String::new(), String::new());
+                        });
                         return Ok(());
                     }
                     other => return Err(format!("action is one of {}; not “{}”. Nothing was changed.", NEED_ACTIONS.join(", "), one_line(other))),

@@ -143,6 +143,12 @@ fn an_agent_says_bed_and_up_as_the_window_does() {
     assert!(Days::load(&path).get(saturday, "meal:2").is_some_and(|b| b.off));
     assert!(write("take_back", "meal:2", "03T15:01").unwrap().is_some());
     assert_eq!(Days::load(&path).get(saturday, "meal:2"), None);
+    // Review 35 R35-8: only what the statements write is taken back; the day's other changes of it stay.
+    Days::change_file(&path, saturday, |days| days.change(saturday, "meal:2", |b| (b.told, b.before) = (true, Some(5)))).unwrap();
+    assert!(write("not_today", "meal:2", "03T15:01").unwrap().is_some());
+    assert!(write("take_back", "meal:2", "03T15:01").unwrap().is_some());
+    assert!(Days::load(&path).get(saturday, "meal:2").is_some_and(|b| !b.off && b.told && b.before == Some(5)), "{:?}", Days::load(&path).get(saturday, "meal:2"));
+    Days::change_file(&path, saturday, |days| days.forget(saturday, "meal:2")).unwrap();
     let before = Days::load(&path);
     assert!(write("later", "", "03T15:02").is_err(), "« Later » names its block");
     assert!(write("jump", "", "03T15:02").is_err());
