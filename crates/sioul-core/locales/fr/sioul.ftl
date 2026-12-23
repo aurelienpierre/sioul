@@ -16226,3 +16226,4 @@ thing-person-since = Depuis
 thing-person-until = Jusqu’au
 thing-new-routine = Nouvelle séquence
 thing-routine-auto = Chaque étape commence seule
+thing-gone = Ce n’est plus là, ou cela ne se change pas ici.

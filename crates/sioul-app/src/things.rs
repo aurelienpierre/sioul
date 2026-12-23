@@ -1,0 +1,533 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! The one side card's reads and writes, for every type of
+//! `sioul_core::sheets` that has moved to it (the side cards' design of 23
+//! December 2026, step 2): a thing's card read whole off the window's thread
+//! (`ask("thing-card")`), a new one's (`ask("new-thing")`); one field changed
+//! (`change`), or a new thing made with what its card held (`make`), each an
+//! order of the forms' own writer (`Shared::form_writes`), never the window's
+//! thread (the owner's rule of 15 December 2026), the window told when it is
+//! written (`thing_written`, `thing_made`). No « Enregistrer »: each order is
+//! one change, said in the status line with « Annuler »; each keeps what it
+//! replaced, and its Undo writes that back through the same writer.
+//!
+//! A type's record is one object of its fields, named as its sheet names
+//! them (`read`), written whole by the type's own writer (`write`): a
+//! project's by `projects::save`, as its form wrote it. A type is here once
+//! its read and its write are (`MOVED`); the others keep their form until
+//! their step of the plan.
+
+use crate::backend::{QtThread, Shared, load_config, say, set_status, tr};
+use cxx_qt_lib::QString;
+use serde_json::{Map, Value, json};
+use sioul_core::sheets::{self, Editor, Sheet, Spot};
+use std::sync::Arc;
+
+/// The types whose card reads and writes here, in the plan's order.
+pub(crate) const MOVED: &[&str] = &["project"];
+
+/// The sheet of a type moved to the card, or why not.
+fn sheet_of(kind: &str) -> Result<&'static Sheet, String> {
+    sheets::sheet(kind).filter(|_| MOVED.contains(&kind)).ok_or_else(|| tr().text("thing-gone", None))
+}
+
+/// A thing's address, by its type and id.
+pub(crate) fn uri(kind: &str, id: &str) -> String {
+    match kind {
+        "project" => sioul_core::links::project_uri(id),
+        "paper" => sioul_core::links::paper_uri(id),
+        "contract" => sioul_core::links::contract_uri(id),
+        "budget" => sioul_core::links::budget_whole_uri(id),
+        "supply" => sioul_core::links::supply_uri(id),
+        "site" => sioul_core::links::site_uri(id),
+        "person" => sioul_core::links::person_uri(id),
+        "contact" => sioul_core::links::contact_uri(id),
+        "movement" => sioul_core::links::movement_uri(id),
+        _ => format!("sioul:{kind}/{id}"),
+    }
+}
+
+// ---------------------------------------------------------------- each type's record
+
+/// The record of thing `id` of `kind`: its fields as its sheet names them. I/O: off the window's thread.
+fn read(kind: &str, id: &str) -> Result<Value, String> {
+    match kind {
+        "project" => {
+            let store = crate::projects::store()?;
+            let project = store.get(id).ok_or_else(|| tr().text("project-gone", None))?;
+            let mut record = serde_json::to_value(sioul_core::projects::ProjectEdit::of(project)).map_err(|e| e.to_string())?;
+            // Stamped by Sioul as it writes, never given back by the card (`sheets`: apart).
+            if let Some(fields) = record.as_object_mut() {
+                fields.remove("created");
+                fields.remove("changed");
+            }
+            Ok(record)
+        }
+        _ => Err(tr().text("thing-gone", None)),
+    }
+}
+
+/// `record` written whole as thing `id` of `kind` (a new one when `id` is
+/// ""), by the type's own writer: its id, or what went wrong. I/O: off the
+/// window's thread.
+fn write(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, record: &Value) -> Result<String, String> {
+    match kind {
+        "project" => {
+            let mut record = record.clone();
+            if let Some(fields) = record.as_object_mut() {
+                fields.remove("created");
+                fields.remove("changed");
+            }
+            saved(id, &crate::projects::save(qt, shared, id, &record.to_string()))
+        }
+        _ => Err(tr().text("thing-gone", None)),
+    }
+}
+
+/// A thing made by its card taken back (its Undo): what went wrong, else "".
+fn unmake(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> String {
+    match kind {
+        "project" => crate::projects::remove(qt, shared, id),
+        _ => tr().text("thing-gone", None),
+    }
+}
+
+/// The id a writer's answer ({"id"} or {"error"}) gives, or its error.
+fn saved(id: &str, answer: &str) -> Result<String, String> {
+    let read: Value = serde_json::from_str(answer).unwrap_or_default();
+    match read["error"].as_str().filter(|e| !e.is_empty()) {
+        Some(error) => Err(error.to_string()),
+        None => Ok(read["id"].as_str().filter(|i| !i.is_empty()).unwrap_or(id).to_string()),
+    }
+}
+
+/// A thing's title as its card says it: its field asked.
+fn title_of(sheet: &Sheet, record: &Value) -> String {
+    field_value(record, sheet.asked().field).as_str().unwrap_or_default().trim().to_string()
+}
+
+// ---------------------------------------------------------------- fields and their words
+
+/// A field of a record, by its name or its part (`billing.kind`); null when it has none.
+fn field_value(record: &Value, field: &str) -> Value {
+    field.split('.').try_fold(record, |at, part| at.get(part)).cloned().unwrap_or(Value::Null)
+}
+
+/// `record` with `field` (or its part) set to `value`; null takes it out, its type's default then holding.
+fn with_field(record: &Value, field: &str, value: Value) -> Value {
+    let mut patch = value;
+    for part in field.rsplit('.') {
+        let mut wrap = Map::new();
+        wrap.insert(part.to_string(), patch);
+        patch = Value::Object(wrap);
+    }
+    sioul_core::fields::merged(record, &patch)
+}
+
+/// A flag's value when ticked, and when not: true and false, or the words its sheet names
+/// ("project" and "", "org" and ""), or false and unsaid (a project kept from agents, else as
+/// the profile says).
+pub(crate) fn flag_values(spot: &Spot) -> (Value, Value) {
+    match spot.from {
+        "" => (Value::Bool(true), Value::Bool(false)),
+        "false" => (Value::Bool(false), Value::Null),
+        word => (json!(word), json!("")),
+    }
+}
+
+/// What the card sent for `spot`, as its record keeps it: an amount or a number read from
+/// what was typed ("12,50 €", "−3"), "" for none; a day checked; a flag its value; the domains
+/// joined by +. What went wrong in the person's words.
+pub(crate) fn value_for(spot: &Spot, sent: &Value) -> Result<Value, String> {
+    let text = |v: &Value| v.as_str().map(str::to_string).unwrap_or_else(|| if v.is_null() { String::new() } else { v.to_string() });
+    match spot.editor {
+        Editor::Amount | Editor::Number => {
+            if sent.is_number() {
+                return Ok(sent.clone());
+            }
+            let typed: String = text(sent).replace(['\u{a0}', '\u{202f}', ' ', '€'], "").replace('−', "-").replace(',', ".");
+            if typed.is_empty() {
+                return Ok(Value::Null);
+            }
+            typed.parse::<f64>().ok().filter(|n| n.is_finite()).and_then(|n| serde_json::Number::from_f64(n)).map(Value::Number).ok_or_else(|| say("amount-unreadable", &[("text", text(sent))]))
+        }
+        Editor::Day => {
+            let day = text(sent).trim().to_string();
+            if day.is_empty() || day.parse::<jiff::civil::Date>().is_ok() {
+                Ok(json!(day))
+            } else {
+                Err(say("papers-bad-date", &[("date", day)]))
+            }
+        }
+        Editor::Flag => {
+            let (on, off) = flag_values(spot);
+            Ok(if sent.as_bool().unwrap_or(false) { on } else { off })
+        }
+        Editor::Area => {
+            let words: Vec<String> = match sent {
+                Value::Array(list) => list.iter().filter_map(|w| w.as_str()).map(str::to_string).collect(),
+                other => text(other).split('+').map(|w| w.trim().to_string()).collect(),
+            };
+            Ok(json!(words.into_iter().filter(|w| !w.is_empty()).collect::<Vec<_>>().join("+")))
+        }
+        Editor::Category | Editor::Choices | Editor::Lines => Ok(match sent {
+            Value::Array(list) => Value::Array(list.iter().filter(|v| !text(*v).trim().is_empty()).cloned().collect()),
+            other => json!(text(other).split(',').map(str::trim).filter(|w| !w.is_empty()).collect::<Vec<_>>()),
+        }),
+        Editor::Own => Ok(sent.clone()),
+        Editor::Line | Editor::Text | Editor::Choice | Editor::File => Ok(json!(text(sent))),
+    }
+}
+
+/// The lists a type's choices are made from, by the names its sheet gives (`Spot::from`):
+/// [{value, word}] each. I/O: off the window's thread.
+fn options(sheet: &Sheet) -> Value {
+    let mut out = Map::new();
+    let areas = ["work", "admin", "leisure", "household"].iter().map(|a| json!({ "value": a, "word": tr().text(&format!("area-{a}"), None) })).collect::<Vec<_>>();
+    out.insert("areas".into(), Value::Array(areas));
+    for spot in sheet.spots.iter().filter(|s| matches!(s.editor, Editor::Choice | Editor::Choices | Editor::Category)) {
+        if out.contains_key(spot.from) {
+            continue;
+        }
+        let list: Vec<Value> = match spot.from {
+            "project-status" => ["", "waiting", "closed", "archived"].iter().map(|s| json!({ "value": s, "word": tr().text(&format!("project-status-{}", if s.is_empty() { "open" } else { s }), None) })).collect(),
+            "budgets" => load_config()
+                .records_root()
+                .and_then(|root| sioul_core::budget::Ledger::load(&root).ok())
+                .map(|ledger| ledger.budgets.iter().map(|b| json!({ "value": b.id, "word": b.title })).collect())
+                .unwrap_or_default(),
+            "projects" => crate::projects::store().map(|store| store.projects.iter().filter(|p| p.state() == sioul_core::projects::State::Open).map(|p| json!({ "value": p.id, "word": p.title })).collect()).unwrap_or_default(),
+            _ => Vec::new(),
+        };
+        out.insert(spot.from.to_string(), Value::Array(list));
+    }
+    Value::Object(out)
+}
+
+/// A field's value in words, as its pill or its block shows it: "" when it has none (its
+/// pill then says the field's name, faint).
+fn words_of(spot: &Spot, value: &Value, options: &Value) -> String {
+    let text = value.as_str().unwrap_or_default().trim();
+    let chosen = |v: &str| options[spot.from].as_array().and_then(|list| list.iter().find(|o| o["value"].as_str() == Some(v))).and_then(|o| o["word"].as_str()).map(str::to_string);
+    match spot.editor {
+        Editor::Flag => {
+            let (on, _) = flag_values(spot);
+            if *value == on && !value.is_null() { tr().text(spot.word, None) } else { String::new() }
+        }
+        Editor::Amount | Editor::Number => match value.as_f64() {
+            Some(n) if n != 0.0 => tr().decimal(n as f32),
+            _ => String::new(),
+        },
+        Editor::Day => text.parse::<jiff::civil::Date>().map(|d| tr().day(d)).unwrap_or_default(),
+        Editor::Choice => {
+            // A choice whose first value is "" (a project open) says it; any other "" is none.
+            if text.is_empty() && spot.from != "project-status" {
+                return String::new();
+            }
+            chosen(text).unwrap_or_else(|| text.to_string())
+        }
+        Editor::Area => text.split('+').filter(|a| !a.trim().is_empty()).map(|a| tr().text(&format!("area-{}", a.trim()), None)).collect::<Vec<_>>().join(", "),
+        Editor::Choices | Editor::Category | Editor::Lines => value.as_array().map(|list| list.iter().filter_map(|v| v.as_str().map(|s| chosen(s).unwrap_or_else(|| s.to_string()))).collect::<Vec<_>>().join(", ")).unwrap_or_default(),
+        Editor::Own => String::new(),
+        Editor::Line | Editor::Text | Editor::File => text.to_string(),
+    }
+}
+
+/// Each field's words (`words_of`), by field.
+fn shown(sheet: &Sheet, record: &Value, options: &Value) -> Value {
+    Value::Object(sheet.spots.iter().map(|s| (s.field.to_string(), json!(words_of(s, &field_value(record, s.field), options)))).collect())
+}
+
+// ---------------------------------------------------------------- the card's reads
+
+/// A thing's card whole, by {kind, id}: its sheet, its record, each field's words, its lists;
+/// {problem} when it cannot be read. Made off the window's thread (`ask("thing-card")`).
+pub(crate) fn card(asked: &str) -> String {
+    let asked: Value = serde_json::from_str(asked).unwrap_or_default();
+    let (kind, id) = (asked["kind"].as_str().unwrap_or_default(), asked["id"].as_str().unwrap_or_default());
+    let answer = sheet_of(kind).and_then(|sheet| {
+        let record = read(kind, id)?;
+        let options = options(sheet);
+        Ok(json!({ "kind": kind, "id": id, "uri": uri(kind, id), "title": title_of(sheet, &record), "sheet": sheet.view(tr(), false), "shown": shown(sheet, &record, &options), "record": record, "options": options, "making": false }))
+    });
+    answer.unwrap_or_else(|problem| json!({ "kind": kind, "id": id, "problem": problem })).to_string()
+}
+
+/// A new thing's card, by {kind, fill}: its presets, what it was made from (`fill`: its
+/// title, its fields), a project's domain from the hour as a new task's and its switch for
+/// agents as the profile says. Made off the window's thread (`ask("new-thing")`).
+pub(crate) fn new_card(asked: &str) -> String {
+    let asked: Value = serde_json::from_str(asked).unwrap_or_default();
+    let kind = asked["kind"].as_str().unwrap_or_default();
+    let answer = sheet_of(kind).map(|sheet| {
+        let mut record = Value::Object(sheet.preset());
+        if kind == "project" {
+            let config = load_config();
+            let area = sioul_core::areas::new_task_preset(None, None, crate::hours::time_without_breaks(&sioul_core::zone::now()), config.tasks.new_area());
+            record = with_field(&record, "area", json!(area.id()));
+            record = with_field(&record, "ai", json!(sioul_core::agents::opens_unsaid(&config.mcp)));
+        }
+        // What it was made from (« Ajouter », a page's filter): its fields over the presets.
+        if let Some(fill) = asked["fill"].as_object() {
+            for (field, value) in fill {
+                if sheet.places(field) {
+                    record = with_field(&record, field, value.clone());
+                }
+            }
+        }
+        let options = options(sheet);
+        json!({ "kind": kind, "id": "", "uri": "", "title": title_of(sheet, &record), "sheet": sheet.view(tr(), true), "shown": shown(sheet, &record, &options), "record": record, "options": options, "making": true })
+    });
+    answer.unwrap_or_else(|problem| json!({ "kind": kind, "problem": problem })).to_string()
+}
+
+// ---------------------------------------------------------------- the card's writes
+
+/// One field of thing `id` changed from its card: `sent` as the card sends it (`value_for`),
+/// merged over the thing as it is now and written by its type's writer, on the forms' thread
+/// after every order asked before it; said with « Annuler », which writes back what it
+/// replaced. The window told by `thing_written` with `token`: {kind, id, problem}.
+pub(crate) fn change(qt: &QtThread, shared: &Arc<Shared>, token: String, kind: String, id: String, field: String, sent: String) {
+    let (qt, queue, shared) = (qt.clone(), shared.form_writes.clone(), Arc::clone(shared));
+    queue.put(
+        "formwrites",
+        Box::new(move || {
+            let problem = changed(&qt, &shared, &kind, &id, &field, &sent).err().unwrap_or_default();
+            if !problem.is_empty() {
+                set_status(&qt, problem.clone());
+            }
+            let answer = json!({ "kind": kind, "id": id, "field": field, "problem": problem }).to_string();
+            let _ = qt.queue(move |mut sioul| sioul.as_mut().thing_written(QString::from(&token), QString::from(&answer)));
+        }),
+    );
+}
+
+/// `change`'s work: the field written, its Undo offered. What went wrong.
+fn changed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field: &str, sent: &str) -> Result<(), String> {
+    let sheet = sheet_of(kind)?;
+    let spot = sheet.spots.iter().find(|s| s.field == field).ok_or_else(|| tr().text("thing-gone", None))?;
+    let sent: Value = serde_json::from_str(sent).unwrap_or_else(|_| json!(sent));
+    let value = value_for(spot, &sent)?;
+    if field == sheet.asked().field && value.as_str().is_some_and(|t| t.trim().is_empty()) {
+        return Err(say("thing-not-made-empty", &[("field", tr().text(spot.word, None))]));
+    }
+    let record = read(kind, id)?;
+    let before = field_value(&record, field);
+    if before == value {
+        return Ok(());
+    }
+    write(qt, shared, kind, id, &with_field(&record, field, value.clone()))?;
+    let title = title_of(sheet, &with_field(&record, field, value));
+    let line = say("thing-changed", &[("title", title), ("field", tr().text(spot.word, None))]);
+    let (kind, id, field) = (kind.to_string(), id.to_string(), field.to_string());
+    crate::mail::offer_back(qt, shared, line, move |qt, shared| {
+        // Written back by the forms' thread too: Undo runs on the window's.
+        put_back(qt, shared, kind.clone(), id.clone(), field.clone(), before.clone());
+        String::new()
+    });
+    Ok(())
+}
+
+/// A field's value before a change written back (its Undo), on the forms' thread.
+fn put_back(qt: &QtThread, shared: &Arc<Shared>, kind: String, id: String, field: String, before: Value) {
+    let (qt, queue, shared) = (qt.clone(), shared.form_writes.clone(), Arc::clone(shared));
+    queue.put(
+        "formwrites",
+        Box::new(move || {
+            let problem = read(&kind, &id).and_then(|record| write(&qt, &shared, &kind, &id, &with_field(&record, &field, before))).err().unwrap_or_default();
+            if !problem.is_empty() {
+                set_status(&qt, problem.clone());
+            }
+            let answer = json!({ "kind": kind, "id": id, "field": field, "problem": problem }).to_string();
+            let _ = qt.queue(move |mut sioul| sioul.as_mut().thing_written(QString::default(), QString::from(&answer)));
+        }),
+    );
+}
+
+/// A new thing made from its card: `edit`, its fields as its card held them (its title among
+/// them), each as the card sends it (`value_for`), over its presets; then the ties its « Lier
+/// à… » held (`ties`, addresses). One order of the forms' thread, one change with one «
+/// Annuler ». The window told by `thing_made` with `token`: {kind, id, uri, problem}; id ""
+/// when nothing was made.
+pub(crate) fn make(qt: &QtThread, shared: &Arc<Shared>, token: String, kind: String, edit: String, ties: String) {
+    let (qt, queue, shared) = (qt.clone(), shared.form_writes.clone(), Arc::clone(shared));
+    queue.put(
+        "formwrites",
+        Box::new(move || {
+            let (id, problem) = match made(&qt, &shared, &kind, &edit, &ties) {
+                Ok((id, problems)) => (id, problems),
+                Err(problem) => (String::new(), problem),
+            };
+            if !problem.is_empty() {
+                set_status(&qt, problem.clone());
+            }
+            let answer = json!({ "kind": kind, "id": id, "uri": if id.is_empty() { String::new() } else { uri(&kind, &id) }, "problem": problem }).to_string();
+            let _ = qt.queue(move |mut sioul| sioul.as_mut().thing_made(QString::from(&token), QString::from(&answer)));
+        }),
+    );
+}
+
+/// The record a new thing's card held, its fields read as each spot reads them, over its presets.
+pub(crate) fn made_record(sheet: &Sheet, edit: &Value) -> Result<Value, String> {
+    let mut record = Value::Object(sheet.preset());
+    if let Some(fields) = edit.as_object() {
+        for spot in sheet.spots {
+            let Some(sent) = fields.get(spot.field) else { continue };
+            record = with_field(&record, spot.field, value_for(spot, sent)?);
+        }
+    }
+    let asked = sheet.asked();
+    if field_value(&record, asked.field).as_str().is_none_or(|t| t.trim().is_empty()) {
+        return Err(say("thing-not-made-empty", &[("field", tr().text(asked.word, None))]));
+    }
+    Ok(record)
+}
+
+/// `make`'s work: the thing's id, and what went wrong with its ties ("" for nothing).
+fn made(qt: &QtThread, shared: &Arc<Shared>, kind: &str, edit: &str, ties: &str) -> Result<(String, String), String> {
+    let sheet = sheet_of(kind)?;
+    let edit: Value = serde_json::from_str(edit).map_err(|e| e.to_string())?;
+    let record = made_record(sheet, &edit)?;
+    let title = title_of(sheet, &record);
+    // Each write below offers its own Undo: folded into one at the end.
+    let mark = crate::mail::pending_mark(shared);
+    let id = write(qt, shared, kind, "", &record)?;
+    let (back_kind, back_id) = (kind.to_string(), id.clone());
+    crate::mail::offer_back(qt, shared, tr().text("undo-done", None), move |qt, shared| {
+        let (kind, id) = (back_kind.clone(), back_id.clone());
+        let (qt2, queue, shared2) = (qt.clone(), shared.form_writes.clone(), Arc::clone(shared));
+        queue.put(
+            "formwrites",
+            Box::new(move || {
+                let problem = unmake(&qt2, &shared2, &kind, &id);
+                if !problem.is_empty() {
+                    set_status(&qt2, problem);
+                }
+            }),
+        );
+        String::new()
+    });
+    let address = uri(kind, &id);
+    let ties: Vec<String> = serde_json::from_str(ties).unwrap_or_default();
+    let mut seen = std::collections::BTreeSet::new();
+    let problems: Vec<String> = ties
+        .iter()
+        .map(|t| t.trim().to_string())
+        .filter(|t| !t.is_empty() && seen.insert(t.clone()))
+        .filter_map(|tie| crate::work::link_checked(qt, shared, &tie, &address).err())
+        .filter(|p| !p.is_empty())
+        .collect();
+    let kind_word = tr().text(&format!("chain-kind-{kind}"), None);
+    crate::mail::fold_backs(qt, shared, &mark, say("thing-made", &[("kind", kind_word), ("title", title)]));
+    Ok((id, problems.join(" ")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn spot(kind: &str, field: &str) -> &'static Spot {
+        sheets::sheet(kind).unwrap().spots.iter().find(|s| s.field == field).unwrap()
+    }
+
+    /// What the card sends becomes what the record keeps: an amount typed in French, with its
+    /// minus; nothing typed is none; a day checked; a flag its type's words; domains joined.
+    #[test]
+    fn the_card_s_values_become_the_record_s() {
+        assert_eq!(value_for(spot("project", "rate"), &json!("62,50 €")).unwrap(), json!(62.5));
+        assert_eq!(value_for(spot("project", "rate"), &json!("−3")).unwrap(), json!(-3.0));
+        assert_eq!(value_for(spot("project", "rate"), &json!("")).unwrap(), Value::Null);
+        assert!(value_for(spot("project", "rate"), &json!("beaucoup")).is_err());
+        assert_eq!(value_for(spot("project", "look_again"), &json!("2027-01-15")).unwrap(), json!("2027-01-15"));
+        assert!(value_for(spot("project", "look_again"), &json!("15 janvier")).is_err());
+        assert_eq!(value_for(spot("project", "kind"), &json!(true)).unwrap(), json!("project"));
+        assert_eq!(value_for(spot("project", "kind"), &json!(false)).unwrap(), json!(""));
+        assert_eq!(value_for(spot("project", "ai"), &json!(true)).unwrap(), json!(false), "kept from agents");
+        assert_eq!(value_for(spot("project", "ai"), &json!(false)).unwrap(), Value::Null, "as the profile says");
+        assert_eq!(value_for(spot("project", "area"), &json!(["work", "admin"])).unwrap(), json!("work+admin"));
+        assert_eq!(value_for(spot("paper", "tags"), &json!("car, home")).unwrap(), json!(["car", "home"]));
+    }
+
+    /// One field set leaves every other as it was, a part of a field too.
+    #[test]
+    fn one_field_changed_leaves_the_others() {
+        let record = json!({ "title": "Garden", "client": "Ada", "billing": { "kind": "company", "name": "Ada SA" } });
+        assert_eq!(with_field(&record, "client", json!("Bea")), json!({ "title": "Garden", "client": "Bea", "billing": { "kind": "company", "name": "Ada SA" } }));
+        assert_eq!(with_field(&record, "billing.kind", json!("person")), json!({ "title": "Garden", "client": "Ada", "billing": { "kind": "person", "name": "Ada SA" } }));
+        assert_eq!(with_field(&record, "client", Value::Null), json!({ "title": "Garden", "billing": { "kind": "company", "name": "Ada SA" } }));
+        assert_eq!(field_value(&record, "billing.name"), json!("Ada SA"));
+        assert_eq!(field_value(&record, "rate"), Value::Null);
+    }
+
+    /// A new project made from its card holds what was set before its name, over its presets:
+    /// no client unless said; no name, nothing made, said why.
+    #[test]
+    fn a_new_project_holds_its_card_and_has_no_client() {
+        sioul_core::config::stand_ins_only();
+        let sheet = sheets::sheet("project").unwrap();
+        let record = made_record(sheet, &json!({ "title": "Garden shed", "outcome": "A roof", "area": ["leisure"] })).unwrap();
+        assert_eq!(record["title"], "Garden shed");
+        assert_eq!(record["outcome"], "A roof");
+        assert_eq!(record["area"], "leisure");
+        assert_eq!(record["kind"], "", "a project's nature is never guessed");
+        assert!(made_record(sheet, &json!({ "outcome": "A roof" })).is_err());
+        assert!(made_record(sheet, &json!({ "title": "   " })).is_err());
+    }
+
+    /// Words of a field for its pill: none for nothing said; a flag its name when ticked; a
+    /// choice its word; a project open says so.
+    #[test]
+    fn a_pill_says_its_value_in_words() {
+        sioul_core::config::stand_ins_only();
+        let options = json!({ "project-status": [{ "value": "", "word": "Open" }, { "value": "waiting", "word": "Waiting" }], "budgets": [{ "value": "b1", "word": "Studio" }] });
+        assert_eq!(words_of(spot("project", "status"), &json!("waiting"), &options), "Waiting");
+        assert_eq!(words_of(spot("project", "status"), &json!(""), &options), "Open");
+        assert_eq!(words_of(spot("project", "budget"), &json!("b1"), &options), "Studio");
+        assert_eq!(words_of(spot("project", "budget"), &json!(""), &options), "");
+        assert_eq!(words_of(spot("project", "kind"), &json!(""), &options), "");
+        assert_eq!(words_of(spot("project", "kind"), &json!("project"), &options), tr().text("thing-project-for-client", None));
+        assert_eq!(words_of(spot("project", "rate"), &json!(0.0), &options), "");
+        assert_eq!(words_of(spot("project", "outcome"), &json!("  A roof "), &options), "A roof");
+    }
+
+    /// Nothing of the card is written on the window's thread (the owner's rule of 15 December
+    /// 2026): the invokables hand their orders to the forms' queue; reads go through `ask`.
+    #[test]
+    fn the_card_writes_off_the_window_s_thread() {
+        let backend = include_str!("backend.rs");
+        for (invokable, call) in [("    fn change_thing(&self", "things::change("), ("    fn make_thing(&self", "things::make(")] {
+            let body = backend.split(invokable).nth(1).unwrap().split("\n    }\n").next().unwrap();
+            assert!(body.contains(call), "{body}");
+        }
+        let source = include_str!("things.rs");
+        let code = source.split("#[cfg(test)]").next().unwrap();
+        for public in ["pub(crate) fn change(", "pub(crate) fn make(", "fn put_back("] {
+            let body = code.split(public).nth(1).unwrap().split("\n}\n").next().unwrap();
+            assert!(body.contains("form_writes") && body.contains("queue.put("), "{public}: {body}");
+        }
+        assert!(backend.contains("\"thing-card\" =>") && backend.contains("\"new-thing\" =>"), "read through ask");
+    }
+
+    /// The record a project's card holds is what the project's own writer takes
+    /// (`ProjectEdit`): a rate typed, « Pour un client » ticked, a day, kept from agents; and a
+    /// project as its form reads holds every field its card places.
+    #[test]
+    fn a_project_s_record_is_its_form() {
+        use sioul_core::projects::ProjectEdit;
+        sioul_core::config::stand_ins_only();
+        let sheet = sheets::sheet("project").unwrap();
+        let record = made_record(sheet, &json!({ "title": "Garden shed", "rate": "60", "kind": true, "look_again": "2027-01-15", "ai": true, "budget": "b1" })).unwrap();
+        let edit: ProjectEdit = serde_json::from_value(record).unwrap();
+        assert_eq!((edit.title.as_str(), edit.rate, edit.kind.as_str(), edit.budget.as_str()), ("Garden shed", 60.0, "project", "b1"));
+        assert_eq!((edit.look_again.as_deref(), edit.ai), (Some("2027-01-15"), Some(false)));
+        let read = serde_json::to_value(ProjectEdit::default()).unwrap();
+        for spot in sheet.spots {
+            assert!(read.get(spot.field).is_some(), "“{}” is a field of the project's form", spot.field);
+        }
+        // Its Undo writes back what a change replaced, by the forms' thread.
+        let code = include_str!("things.rs").split("#[cfg(test)]").next().unwrap().to_string();
+        let change = code.split("fn changed(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(change.contains("let before = field_value(") && change.contains("offer_back(") && change.contains("put_back("), "{change}");
+    }
+}

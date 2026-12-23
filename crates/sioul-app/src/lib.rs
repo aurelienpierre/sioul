@@ -237,6 +237,8 @@ mod phonestore;
 mod storesettings;
 // texts: SMS phase (b).
 mod texts;
+// The one side card's reads and writes for every type moved to it (side cards, step 2).
+mod things;
 mod thingsearch;
 // Shared availability: « Temps libre commun » in the Day and the Week.
 mod rotations;

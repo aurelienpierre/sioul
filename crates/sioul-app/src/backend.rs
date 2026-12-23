@@ -1912,6 +1912,18 @@ pub mod qobject {
         #[qinvokable]
         fn make_event(self: &Sioul, token: &QString, edit: &QString, calendar: &QString, orders: &QString, ties: &QString);
 
+        /// One field of a thing changed from its side card (`things::change`): `value` as JSON,
+        /// as the card sends it; written by the forms' thread after every order asked before it,
+        /// told by `thing_written` with `token`.
+        #[qinvokable]
+        fn change_thing(self: &Sioul, token: &QString, kind: &QString, id: &QString, field: &QString, value: &QString);
+
+        /// A new thing made from its side card (`things::make`): its fields as the card held
+        /// them (`edit`, JSON), then the ties its « Lier à… » held (`ties`, addresses), one change
+        /// with one Undo, by the forms' thread; told by `thing_made` with `token`.
+        #[qinvokable]
+        fn make_thing(self: &Sioul, token: &QString, kind: &QString, edit: &QString, ties: &QString);
+
         /// The appointments whose title holds `query`, a repeating one by its times to come
         /// (`search_things`' "occurrence" rows), looked for off the window's thread and
         /// brought by `appointments_found` (a task's « Libère » field, creation design §3).
@@ -4268,6 +4280,7 @@ pub mod qobject {
         /// "prepare-sheet" (« Préparer ce qu'il faut »: {for}, `work::prepare_sheet`),
         /// "find-time" (« Trouver un moment… »: {with, minutes, from, to, …}, `together::find_view`).
         /// "card-agendas" (a contact card's calendar lines and the agendas « Lier à… » offers: {uid}, `together::card_view`).
+        /// "thing-card" and "new-thing" (a thing's side card, a new one's: {kind, id} or {kind, fill}, `things`).
         #[qinvokable]
         fn ask(self: &Sioul, kind: &QString, json: &QString) -> QString;
         /// As `ask`, its answer said by `answered` even when unchanged: a page
@@ -4318,6 +4331,16 @@ pub mod qobject {
         /// A project saved from its form (`save_project`, asked as `token`): {"id"} or {"error"}.
         #[qsignal]
         fn project_saved(self: Pin<&mut Sioul>, token: QString, answer: QString);
+
+        /// A thing's field written from its side card, or put back by its Undo (`token` ""):
+        /// {kind, id, field, problem}.
+        #[qsignal]
+        fn thing_written(self: Pin<&mut Sioul>, token: QString, answer: QString);
+
+        /// A new thing made from its side card (`make_thing`, asked as `token`): {kind, id, uri,
+        /// problem}, id "" when nothing was made.
+        #[qsignal]
+        fn thing_made(self: Pin<&mut Sioul>, token: QString, answer: QString);
 
         /// A new event made from its card (`make_event`, asked as `token`): its file
         /// (`key`), and what went wrong, "" for nothing (then `key` is "" when nothing was made).
@@ -10075,6 +10098,14 @@ impl qobject::Sioul {
         crate::eventwrites::make(&self.qt_thread(), &self.shared(), token.to_string(), edit.to_string(), calendar.to_string(), orders.to_string(), ties.to_string());
     }
 
+    fn change_thing(&self, token: &QString, kind: &QString, id: &QString, field: &QString, value: &QString) {
+        crate::things::change(&self.qt_thread(), &self.shared(), token.to_string(), kind.to_string(), id.to_string(), field.to_string(), value.to_string());
+    }
+
+    fn make_thing(&self, token: &QString, kind: &QString, edit: &QString, ties: &QString) {
+        crate::things::make(&self.qt_thread(), &self.shared(), token.to_string(), kind.to_string(), edit.to_string(), ties.to_string());
+    }
+
     fn ask_appointments(&self, query: &QString, from: &QString) {
         work::ask_appointments(&self.qt_thread(), &self.shared(), query.to_string(), from.to_string());
     }
@@ -12717,6 +12748,16 @@ impl qobject::Sioul {
             "day-offer" => {
                 let (shared, asked) = (self.shared(), json.clone());
                 Arc::new(move || crate::daypage::offers(&shared, &asked))
+            }
+            // A thing's side card whole, by {kind, id}, and a new one's, by {kind, fill} (`things`):
+            // its record read here, never on the window's thread (side cards, step 2).
+            "thing-card" => {
+                let asked = json.clone();
+                Arc::new(move || crate::things::card(&asked))
+            }
+            "new-thing" => {
+                let asked = json.clone();
+                Arc::new(move || crate::things::new_card(&asked))
             }
             "event-card" => {
                 let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
