@@ -406,7 +406,7 @@ impl Desk {
         let date = now.date();
         let today = Today::load(&Today::default_path(), date);
         let sessions = timelog::sessions();
-        let spent = timelog::spent_now(&sessions, &loaded.tasks);
+        let spent = timelog::spent_now(&sessions, &loaded.tasks, &sioul_core::zone::current());
         let stopped = sessions.iter().filter(|s| !s.note.is_empty()).map(|s| (s.task.clone(), s.note.clone())).collect();
         let situation = situation(&shared.hours, &loaded);
         // The plan's one read of the calendars (`read`), kept as read; the plan leaves out what waits for Undo.
@@ -1482,7 +1482,7 @@ pub(crate) fn closing(shared: &Shared) -> Closed {
     let date = now.date();
     let today = Today::load(&Today::default_path(), date);
     let sessions = timelog::sessions();
-    let spent = timelog::spent_now(&sessions, &loaded.tasks);
+    let spent = timelog::spent_now(&sessions, &loaded.tasks, &sioul_core::zone::current());
     let mut situation = situation(&shared.hours, &loaded);
     // The calendars read once for both plans, what waits for Undo left out (`Desk::new`).
     let midnight = date.to_zoned(now.time_zone().clone()).map_or(0, |z| z.timestamp().as_second());

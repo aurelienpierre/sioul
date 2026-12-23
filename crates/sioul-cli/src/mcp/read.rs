@@ -653,7 +653,7 @@ impl Desk {
         let now = sioul_core::zone::now();
         let today = Today::load(&Today::default_path(), now.date());
         let sessions = timelog::sessions();
-        let spent = timelog::spent_now(&sessions, &loaded.tasks);
+        let spent = timelog::spent_now(&sessions, &loaded.tasks, &sioul_core::zone::current());
         let stopped = sessions.iter().filter(|x| !x.note.is_empty()).map(|x| (x.task.clone(), x.note.clone())).collect();
         let overrides = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path());
         let situation = sioul_core::quiet::Situation::now(&s.config, &overrides, &sioul_core::quiet::Blocks::read_now_with(&now, &s.config.for_you), &now, &s.tr, &loaded.projects, &sioul_core::opening::Cards::of(&loaded.contacts));

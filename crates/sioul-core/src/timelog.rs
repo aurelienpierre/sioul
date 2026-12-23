@@ -275,9 +275,22 @@ pub fn spent(sessions: &[Session], from: i64, to: i64) -> BTreeMap<String, u32> 
 /// sessions since its last turn ended (a step, since its bigger task's); for
 /// any other, all of them. The window, the command
 /// line, MCP and the plan all count so, so that a daily task timed once is
-/// never laid shorter on the days after.
-pub fn spent_now(sessions: &[Session], tasks: &[crate::tasks::Task]) -> BTreeMap<String, u32> {
-    let turn_of = |uid: &str| tasks.iter().find(|t| t.uid == uid).filter(|t| t.comes_back()).and_then(|t| t.turn).map(|turn| turn.at);
+/// never laid shorter on the days after. A routine whose undone turn goes by
+/// itself (« ça saute », `Tight::Skips`) counts only from its own turn's day
+/// (`tasks::turn_day`, in `zone`), never minutes of a turn that lapsed
+/// silently, whose trace stays the one before (review 24 R24-10).
+pub fn spent_now(sessions: &[Session], tasks: &[crate::tasks::Task], zone: &jiff::tz::TimeZone) -> BTreeMap<String, u32> {
+    let day_start = |t: &crate::tasks::Task| -> Option<i64> {
+        (t.tight == crate::tasks::Tight::Skips).then(|| crate::tasks::turn_day(t)).flatten().and_then(|d| d.to_zoned(zone.clone()).ok()).map(|z| z.timestamp().as_second())
+    };
+    let turn_of = |uid: &str| {
+        let task = tasks.iter().find(|t| t.uid == uid).filter(|t| t.comes_back())?;
+        let ended = task.turn.map(|turn| turn.at);
+        match (ended, day_start(task)) {
+            (Some(a), Some(b)) => Some(a.max(b)),
+            (a, b) => a.or(b),
+        }
+    };
     let since: BTreeMap<&str, i64> = tasks
         .iter()
         .filter_map(|t| {
@@ -867,7 +880,7 @@ mod tests {
         let sessions = vec![session("litter", 100, 20), session("litter", 5_000, 5), session("once", 100, 30)];
         let litter = Task { uid: "litter".into(), repeat: "daily".into(), turn: Some(Turn { how: TurnEnd::Done, at: 1_000, day: None }), ..Task::default() };
         let once = Task { uid: "once".into(), turn: Some(Turn { how: TurnEnd::Done, at: 1_000, day: None }), ..Task::default() };
-        let spent = spent_now(&sessions, &[litter, once]);
+        let spent = spent_now(&sessions, &[litter, once], &jiff::tz::TimeZone::UTC);
         assert_eq!((spent.get("litter").copied(), spent.get("once").copied()), (Some(5), Some(30)));
     }
 
@@ -882,11 +895,33 @@ mod tests {
         let turn = Some(Turn { how: TurnEnd::Done, at: 1_000, day: None });
         let dishes = Task { uid: "dishes".into(), rhythm: Rhythm::WhenWanted, turn, ..Task::default() };
         let rinse = Task { uid: "rinse".into(), relations: vec![Relation { kind: "PARENT".into(), uid: "dishes".into(), ..Relation::default() }], ..Task::default() };
-        let spent = spent_now(&sessions, &[dishes.clone(), rinse]);
+        let spent = spent_now(&sessions, &[dishes.clone(), rinse], &jiff::tz::TimeZone::UTC);
         assert_eq!((spent.get("dishes").copied(), spent.get("rinse").copied()), (Some(10), Some(3)), "this turn alone, its step's too");
         // Never done yet: every minute is this first turn's.
         let first = Task { turn: None, ..dishes };
-        assert_eq!(spent_now(&sessions, &[first]).get("dishes").copied(), Some(70));
+        assert_eq!(spent_now(&sessions, &[first], &jiff::tz::TimeZone::UTC).get("dishes").copied(), Some(70));
+    }
+
+    /// Review 24 R24-10: a « quand je veux » that skips, worked 20 minutes on
+    /// Monday and left undone, lapses silently (its trace stays the turn
+    /// before); called again on Friday, nothing is worked on this turn, so
+    /// « Assez pour aujourd'hui » never ends it as done with Monday's minutes.
+    #[test]
+    fn a_lapsed_turn_s_minutes_never_count_for_the_next() {
+        use crate::tasks::{Rhythm, Task, Tight, Turn, TurnEnd};
+        let zone = jiff::tz::TimeZone::UTC;
+        let at = |s: &str| s.parse::<jiff::civil::DateTime>().unwrap().to_zoned(zone.clone()).unwrap().timestamp().as_second();
+        let sessions = vec![Session { task: "cook".into(), start: at("2026-12-14T19:00"), minutes: 20, ..Session::default() }];
+        let turn = Some(Turn { how: TurnEnd::Done, at: at("2026-12-07T20:00"), day: None });
+        let friday = Task { uid: "cook".into(), rhythm: Rhythm::WhenWanted, tight: Tight::Skips, start: "2026-12-18".into(), turn, ..Task::default() };
+        assert_eq!(spent_now(&sessions, std::slice::from_ref(&friday), &zone).get("cook").copied(), None, "nothing worked on Friday's turn");
+        let worked = crate::turns::worked_on_turn(&friday, spent_now(&sessions, std::slice::from_ref(&friday), &zone).get("cook").copied().unwrap_or(0));
+        assert!(!crate::turns::enough_ends_done(&friday, worked), "« Pas aujourd'hui », never a turn recorded as done");
+        // Monday's own turn (called that day) keeps its minutes, and one that waits keeps them across days.
+        let monday = Task { start: "2026-12-14".into(), ..friday.clone() };
+        assert_eq!(spent_now(&sessions, std::slice::from_ref(&monday), &zone).get("cook").copied(), Some(20));
+        let waits = Task { tight: Tight::Waits, ..friday };
+        assert_eq!(spent_now(&sessions, &[waits], &zone).get("cook").copied(), Some(20), "a turn that waits goes on");
     }
 
 }

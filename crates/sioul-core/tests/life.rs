@@ -357,7 +357,7 @@ impl Life<'_> {
         }
         let date = now.date();
         let sessions = timelog::sessions_in(&self.time);
-        let spent = spent_as_counted(&sessions, &tasks);
+        let spent = spent_as_counted(&sessions, &tasks, &self.zone);
         let today = Today::load(&self.today, date);
         // The plan's own instant, the scenario's (a wait counted to the minute ends against it, TODO 15ad).
         let settings = plan::Settings { now: Some(now.timestamp().as_second()), ..plan::Settings::flat([self.s.room; 7]) };
@@ -420,8 +420,8 @@ impl Life<'_> {
 
 /// The minutes spent on each task as the window, the command line and MCP
 /// count them: in its current turn (`timelog::spent_now`, TODO 15k).
-fn spent_as_counted(sessions: &[timelog::Session], tasks: &[Task]) -> BTreeMap<String, u32> {
-    timelog::spent_now(sessions, tasks)
+fn spent_as_counted(sessions: &[timelog::Session], tasks: &[Task], zone: &TimeZone) -> BTreeMap<String, u32> {
+    timelog::spent_now(sessions, tasks, zone)
 }
 
 /// What the person sees at one moment.
