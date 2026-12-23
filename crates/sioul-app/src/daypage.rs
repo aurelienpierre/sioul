@@ -188,7 +188,15 @@ pub(crate) fn view(shared: &Shared, asked: &str) -> String {
     let laid = shown.as_ref().map(|s| s.today.clone());
     // The tasks put back for later today (« Pas maintenant »): their rows say so (tasks-availability §4.4).
     let later = shown.as_ref().map(|s| s.plan().later.clone()).unwrap_or_default();
-    let placed = days::placed(date, &zone, laid.as_ref(), &occurrences, &loaded.tasks, &later);
+    let mut placed = days::placed(date, &zone, laid.as_ref(), &occurrences, &loaded.tasks, &later);
+    // A task put back says its moment on its row, as Now's fold does (tasks-availability §4.4).
+    if let Some(shown) = shown.as_ref() {
+        let filter = sioul_core::taskview::Filter::default();
+        let cx = sioul_core::taskview::Context { filter: &filter, offices: sioul_core::taskview::Offices::always(), tasks: &loaded.tasks, plan: shown.plan(), today, tr: tr(), projects: &loaded.projects, spent: &std::collections::BTreeMap::new(), stopped: &std::collections::BTreeMap::new(), outings: &std::collections::BTreeMap::new() };
+        for row in placed.iter_mut().filter(|p| p.put_back && !p.done) {
+            row.put_back_said = sioul_core::taskview::put_back_words(&cx, &row.key);
+        }
+    }
     // The time budget to an hour of today, in the page's head (T8).
     let by_hour = laid.as_ref().map(|laid| crate::work::hour_budget_line(days::by_the_hour(laid, &days::of_the_day(date, &zone, Some(laid), &loaded.tasks, &later), now.timestamp().as_second()))).unwrap_or_default();
     let mut page = PageShown {

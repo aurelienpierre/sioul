@@ -235,7 +235,7 @@ Item {
         if (row.minutes > 0)
             words.push(page.sioul.textWith("day-row-minutes", "minutes", String(row.minutes)))
         if (!row.done && row.put_back)
-            words.push(page.sioul.text("day-row-later"))
+            words.push(row.put_back_said ? row.put_back_said : page.sioul.text("day-row-later"))
         return words.join(" · ")
     }
 

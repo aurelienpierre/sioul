@@ -694,6 +694,10 @@ pub struct Placed {
     pub put_back: bool,
     #[serde(default)]
     pub fits: bool,
+    /// A task put back: its moment in words (« après Four, 09:15 »), set by
+    /// the window from the plan (`taskview::put_back_words`); "" otherwise.
+    #[serde(default)]
+    pub put_back_said: String,
 }
 
 /// A task of the day with its facts (tasks-availability §4.1, T2): an open
@@ -832,7 +836,7 @@ pub fn placed(day: jiff::civil::Date, zone: &jiff::tz::TimeZone, laid: Option<&c
         .collect();
     for of in of_the_day(day, zone, laid, tasks, later) {
         let Some(task) = tasks.iter().find(|t| t.uid == of.uid) else { continue };
-        out.push(Placed { kind: "task", uri: crate::links::task_uri(&task.uid), key: task.uid.clone(), title: task.title.clone(), start: of.at, end: of.end, all_day: false, done: of.done, by: of.by, dated: of.dated_today, minutes: of.minutes, put_back: of.put_back, fits: of.fits });
+        out.push(Placed { kind: "task", uri: crate::links::task_uri(&task.uid), key: task.uid.clone(), title: task.title.clone(), start: of.at, end: of.end, all_day: false, done: of.done, by: of.by, dated: of.dated_today, minutes: of.minutes, put_back: of.put_back, fits: of.fits, put_back_said: String::new() });
     }
     // Whole days, then by time, then at no time; the sort keeps the day's order within each.
     out.sort_by_key(|p| match (p.all_day, p.start > 0) {
