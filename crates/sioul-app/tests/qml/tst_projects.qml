@@ -448,13 +448,13 @@ Item {
             form.close()
         }
 
-        // Three kinds (12 December 2026): work, your admin, personal.
+        // Three kinds (12 December 2026): work, your admin, personal; « Ménage » the fourth since M4.
         function test_the_form_offers_three_kinds() {
             const page = createTemporaryObject(pageComponent, root)
             waitForRendering(page)
             const form = page.editOpen()
             tryVerify(() => form.opened)
-            compare(named(page, "projectArea").kinds, ["work", "admin", "personal"])
+            compare(named(page, "projectArea").kinds, ["work", "admin", "household", "personal"])
             form.close()
         }
 

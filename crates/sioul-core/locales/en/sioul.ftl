@@ -15525,3 +15525,4 @@ bins-refused-time = A time does not read: write it as 19:00.
 bins-refused-taken = The bins are set up already: change them on their cards and in the agenda.
 bins-refused-list = The usual task list can only be read.
 routine-needs-form = This routine is set up through its form: its days come first.
+area-filter-routines-none = No domain

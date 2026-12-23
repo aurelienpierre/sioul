@@ -517,7 +517,10 @@ pub(crate) fn time(shared: &Shared, period: &str, anchor: &str, project: &str) -
     // said apart (chores-routines §5.5, R8): from the stretches the page shows and the turns' record.
     let turns = sioul_core::turns::all_in(&sioul_core::turns::folder());
     let shown: Vec<&Entry> = all.iter().filter(|e| shows(e)).collect();
-    let routines = if project.is_empty() { timereport::routines_by_domain(&shown, &turns, &loaded.tasks, &|t| task_areas.of(t), from, to, tr()) } else { Vec::new() };
+    // Each routine under the domain it says (its own, its bigger task's, its categories' and
+    // projects'), « Sans domaine » when it says none; the domains ticked kept (review 24 R24-12).
+    let said_area = |t: &sioul_core::tasks::Task| sioul_core::areas::Area::parse(&t.area).or_else(|| sioul_core::areas::Area::parse(&t.parent_area)).unwrap_or_else(|| task_areas.by_tags(t));
+    let routines = if project.is_empty() { timereport::routines_by_domain(&shown, &turns, &loaded.tasks, &said_area, ticked, from, to, tr()) } else { Vec::new() };
     #[derive(serde::Serialize)]
     struct Shown {
         #[serde(flatten)]

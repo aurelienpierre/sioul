@@ -185,9 +185,12 @@ pub struct DomainTime {
 /// record ticked done without a timer (`turns`, `known` "estimated"),
 /// counted at the length they were written with, said apart (« dont 40 min
 /// estimées »). Each routine once, under the first of its domains in the
-/// order « Ménage », work, admin, leisure (`area_of`). Quiet lines: no
+/// order « Ménage », work, admin, leisure (`area_of`), or under « Sans
+/// domaine » when it says none (`area_of` gives every domain; review 24
+/// R24-12: never « Ménage » by default); one whose domain meets none of those
+/// `ticked` is left out, one that says none always shown. Quiet lines: no
 /// comparison, no arrow. A domain with no time has no line.
-pub fn routines_by_domain(entries: &[&Entry], turns: &[crate::turns::Ended], tasks: &[Task], area_of: &dyn Fn(&Task) -> crate::areas::Area, from: Date, to: Date, tr: &Translator) -> Vec<DomainTime> {
+pub fn routines_by_domain(entries: &[&Entry], turns: &[crate::turns::Ended], tasks: &[Task], area_of: &dyn Fn(&Task) -> crate::areas::Area, ticked: crate::areas::Area, from: Date, to: Date, tr: &Translator) -> Vec<DomainTime> {
     let said = |minutes: u32, estimated: u32| {
         if estimated == 0 {
             return duration(minutes);
@@ -197,7 +200,7 @@ pub fn routines_by_domain(entries: &[&Entry], turns: &[crate::turns::Ended], tas
         args.set("estimated", duration(estimated));
         tr.text("time-routine-estimated", Some(&args))
     };
-    let order = ["household", "work", "admin", "leisure"];
+    let order = ["household", "work", "admin", "leisure", "none"];
     let mut out: Vec<DomainTime> = order.iter().map(|a| DomainTime { area: *a, minutes: 0, estimated: 0, said: String::new(), routines: Vec::new() }).collect();
     for task in tasks.iter().filter(|t| t.comes_back() && t.parent().is_none()) {
         let steps: Vec<&str> = crate::tasks::steps_of(tasks, &task.uid).into_iter().map(|s| s.uid.as_str()).collect();
@@ -211,7 +214,11 @@ pub fn routines_by_domain(entries: &[&Entry], turns: &[crate::turns::Ended], tas
             continue;
         }
         let area = area_of(task);
-        let slot = if area.household { 0 } else if area.work { 1 } else if area.admin { 2 } else { 3 };
+        let unsaid = area == crate::areas::Area::ALL;
+        if !unsaid && !area.meets(ticked) {
+            continue;
+        }
+        let slot = if unsaid { 4 } else if area.household { 0 } else if area.work { 1 } else if area.admin { 2 } else { 3 };
         let minutes = measured + estimated;
         out[slot].minutes += minutes;
         out[slot].estimated += estimated;
@@ -537,8 +544,20 @@ mod tests {
         let turns = vec![turn("2026-10-07", 40, "estimated"), turn("2026-10-05", 20, "measured"), turn("2026-09-01", 99, "estimated")];
         let tr = Translator::new("en");
         let (from, to) = bounds("week", "2026-10-07".parse().unwrap());
-        let by = routines_by_domain(&shown, &turns, &tasks, &|t| Area::parse(&t.area).unwrap_or(Area::ALL), from, to, &tr);
+        let by = routines_by_domain(&shown, &turns, &tasks, &|t| Area::parse(&t.area).unwrap_or(Area::ALL), Area::ALL, from, to, &tr);
         assert_eq!(by.iter().map(|d| (d.area, d.minutes, d.estimated)).collect::<Vec<_>>(), [("household", 70, 40), ("leisure", 30, 0)], "« Ménage » first; the letter is no routine");
+        // Review 24 R24-12: a routine that says no domain is under « Sans domaine », never « Ménage »;
+        // the domains ticked keep theirs alone, one that says none still shown.
+        let mut more = tasks.clone();
+        more.push(Task { uid: "read".into(), title: "Read".into(), rhythm: crate::tasks::Rhythm::WhenWanted, ..Task::default() });
+        let mut with_read = sessions.clone();
+        with_read.push(Session { task: "read".into(), start: at("2026-10-06", 21), minutes: 25, ..Session::default() });
+        let all_more = entries(&with_read, &more, &[], &zone);
+        let shown_more: Vec<&Entry> = all_more.iter().collect();
+        let unsaid = routines_by_domain(&shown_more, &turns, &more, &|t| Area::parse(&t.area).unwrap_or(Area::ALL), Area::ALL, from, to, &tr);
+        assert_eq!(unsaid.iter().map(|d| (d.area, d.minutes)).collect::<Vec<_>>(), [("household", 70), ("leisure", 30), ("none", 25)]);
+        let work = routines_by_domain(&shown_more, &turns, &more, &|t| Area::parse(&t.area).unwrap_or(Area::ALL), Area::WORK, from, to, &tr);
+        assert_eq!(work.iter().map(|d| d.area).collect::<Vec<_>>(), ["none"], "work ticked: no « Ménage » line");
         assert_eq!(by[0].routines.iter().map(|r| (r.title.as_str(), r.minutes)).collect::<Vec<_>>(), [("Dishes", 70)], "its step's time with it");
         assert!(by[0].said.contains("40 min") && by[0].said != duration(70), "the estimated part said: {}", by[0].said);
         assert_eq!(by[1].said, duration(30));

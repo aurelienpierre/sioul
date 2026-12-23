@@ -372,7 +372,7 @@ Item {
             }
 
             // Where estimates are off, by area: the tasks done in the period, time spent beside
-            // the first estimate (`timereport::estimates_by_area`); three lines at most.
+            // the first estimate (`timereport::estimates_by_area`); four lines at most.
             GridLayout {
                 objectName: "timeByArea"
                 visible: page.shown !== null && (page.shown.by_area || []).length > 0
@@ -452,7 +452,7 @@ Item {
                     color: page.theme.text
                 }
                 Repeater {
-                    model: page.shown ? (page.shown.routines || []).reduce((rows, d) => rows.concat([{ text: page.sioul.text("area-filter-" + d.area), said: d.said, under: false }]).concat(d.routines.map(r => ({ text: r.title, said: r.said, under: true }))), []) : []
+                    model: page.shown ? (page.shown.routines || []).reduce((rows, d) => rows.concat([{ text: page.sioul.text(d.area === "none" ? "area-filter-routines-none" : "area-filter-" + d.area), said: d.said, under: false }]).concat(d.routines.map(r => ({ text: r.title, said: r.said, under: true }))), []) : []
 
                     delegate: RowLayout {
                         required property var modelData

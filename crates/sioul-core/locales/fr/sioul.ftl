@@ -15994,3 +15994,4 @@ bins-refused-time = Une heure ne se lit pas : écrivez-la 19:00.
 bins-refused-taken = Les bacs sont déjà en place : changez-les sur leurs fiches et dans l’agenda.
 bins-refused-list = La liste de tâches habituelle ne peut qu’être lue.
 routine-needs-form = Cette routine se met en place par son formulaire : ses jours d’abord.
+area-filter-routines-none = Sans domaine
