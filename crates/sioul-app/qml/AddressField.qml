@@ -16,11 +16,21 @@ TextField {
     required property var sioul
     required property var theme
     property var suggestions: []
+    // One more line offered first, which is no address (a task's « Les invités de l'événement »):
+    // taken, it says so (`leadPicked`) and leaves the field empty; "" for none.
+    property string lead: ""
 
     // A suggestion was taken: the text changed without typing.
     signal picked
+    signal leadPicked
 
     function choose(index) {
+        if (field.lead !== "" && index === 0 && field.suggestions[0] === field.lead) {
+            field.text = ""
+            suggestionsPopup.close()
+            field.leadPicked()
+            return
+        }
         const parts = field.text.split(/[,;]/)
         parts[parts.length - 1] = (parts.length > 1 ? " " : "") + field.suggestions[index]
         field.text = parts.join(",") + ", "
@@ -29,7 +39,7 @@ TextField {
     }
 
     onTextEdited: {
-        field.suggestions = JSON.parse(field.sioul.completions(field.text) || "[]")
+        field.suggestions = (field.lead !== "" ? [field.lead] : []).concat(JSON.parse(field.sioul.completions(field.text) || "[]"))
         if (field.suggestions.length > 0 && field.activeFocus) {
             list.currentIndex = 0
             suggestionsPopup.open()

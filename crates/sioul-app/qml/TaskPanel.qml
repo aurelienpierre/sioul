@@ -2927,6 +2927,7 @@ Panel {
                                 sioul: panel.sioul
                                 theme: panel.theme
                                 people: panel.edit ? (panel.edit.assigned_to || []) : []
+                                guests: panel.detail && panel.detail.appointment ? (panel.detail.appointment.guests || []) : []
                                 editable: panel.canEdit && panel.keeps("assigned_to")
                                 opacity: panel.keeps("assigned_to") ? 1 : 0.45
                                 onChanged: people => panel.change("assigned_to", people)

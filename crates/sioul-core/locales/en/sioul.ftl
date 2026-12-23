@@ -15624,3 +15624,14 @@ agent-kept-off-shared = Kept on your own devices, out of the list others see: { 
 
 # A list now shared: the ties to mail and cards of its tasks moved to this device (review 27 R27-4).
 shared-ties-kept-here = Mail and card ties of a list now shared kept on this device.
+
+# « Préparer ce qu'il faut »'s sheet (shared supplies B4).
+prepare-title = Prepare what is needed
+prepare-for = For
+prepare-who = Who
+prepare-you = You
+prepare-guests = The event's guests
+prepare-list = List
+prepare-make = Prepare
+needs-prepare-more = More choices…
+batch-prepare = Prepare what is needed…

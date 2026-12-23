@@ -50,6 +50,8 @@ ColumnLayout {
 
     // The selection is to be emptied: after an act, or asked.
     signal cleared
+    // « Préparer ce qu'il faut… » for the things picked: their addresses (the host opens the sheet).
+    signal prepare(var uris)
 
     spacing: 4
     visible: bar.any || bar.selecting || bar.leftOut.length > 0
@@ -360,6 +362,19 @@ ColumnLayout {
             icon.name: "checkbox"
             onClicked: bar.change({ status: "completed" })
         }
+        // The things picked, prepared for in one sheet (shared supplies B4): a shopping or a list to bring.
+        // Rarer than the others: in ⋮ alone, never a button of its own in the row (no room taken).
+        Button {
+            id: prepareAct
+
+            readonly property bool offered: true
+
+            objectName: "batchPrepare"
+            visible: false
+            enabled: bar.any
+            text: bar.sioul.text("batch-prepare")
+            onClicked: bar.prepare(bar.things.map(t => t.thing === "task" ? "sioul:task/" + t.uid : "sioul:event/" + t.uid))
+        }
         Button {
             id: deleteAct
 
@@ -377,7 +392,7 @@ ColumnLayout {
             id: moreActs
 
             objectName: "batchMore"
-            visible: bar.folded
+            visible: bar.folded || bar.any
             icon.name: "overflow-menu"
             display: AbstractButton.IconOnly
             Accessible.name: bar.sioul.text("view-more-actions")
@@ -395,7 +410,8 @@ ColumnLayout {
                     property var opens: null
 
                     objectName: "more:" + act.of.objectName
-                    visible: act.of.offered
+                    // Unfolded, ⋮ holds what has no button in the row: « Préparer ce qu'il faut… ».
+                    visible: act.of.offered && (bar.folded || !act.of.visible)
                     height: visible ? implicitHeight : 0
                     text: bar.theme.plain(act.of.text)
                     onTriggered: act.opens ? act.opens.popup(moreActs, 0, moreActs.height) : act.of.clicked()
@@ -419,6 +435,8 @@ ColumnLayout {
                 }
                 MenuItem {
                     objectName: "more:batchDate"
+                    visible: bar.folded
+                    height: visible ? implicitHeight : 0
                     text: bar.theme.plain(dateAct.text)
                     onTriggered: {
                         datePopup.parent = moreActs
@@ -429,6 +447,9 @@ ColumnLayout {
                 Act {
                     of: listAct
                     opens: listMenu
+                }
+                Act {
+                    of: prepareAct
                 }
                 Act {
                     of: deleteAct

@@ -553,6 +553,11 @@ SioulWindow {
             agendaPage.mode = "week"
     }
 
+    // « Préparer ce qu'il faut » for these things (sioul:event/…, sioul:task/…): its sheet.
+    function openPrepareSheet(uris) {
+        (prepareSheet.now() as PrepareSheet).begin(uris)
+    }
+
     // « La journée » at `date` ("YYYY-MM-DD"): a day's page found in Notes opens there (bullet journal phase 2).
     function showDayPage(date) {
         cardHost.leave()
@@ -1837,6 +1842,18 @@ SioulWindow {
 
         sourceComponent: Component {
             SiteFill {
+                sioul: sioul
+                theme: theme
+            }
+        }
+    }
+
+    // « Préparer ce qu'il faut » (PrepareSheet.qml): from an event's « Préparer… » or a selection.
+    Later {
+        id: prepareSheet
+
+        sourceComponent: Component {
+            PrepareSheet {
                 sioul: sioul
                 theme: theme
             }

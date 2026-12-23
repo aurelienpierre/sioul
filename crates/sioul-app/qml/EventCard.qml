@@ -1703,6 +1703,15 @@ CardFrame {
                                 text: card.sioul.text("needs-bring")
                                 onTriggered: card.said(card.sioul.prepareSupplies(JSON.stringify(["sioul:event/" + card.event.uid]), "bring"))
                             }
+                            // « Qui » and « Liste » chosen, other things added from a selection: the sheet.
+                            MenuItem {
+                                objectName: "eventPrepare:sheet"
+                                text: card.sioul.text("needs-prepare-more")
+                                onTriggered: {
+                                    if (typeof card.window.openPrepareSheet === "function")
+                                        card.window.openPrepareSheet(["sioul:event/" + card.event.uid])
+                                }
+                            }
                         }
                     }
                 }

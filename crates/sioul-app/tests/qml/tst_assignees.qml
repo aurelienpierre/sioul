@@ -112,6 +112,22 @@ Item {
         function init() {
             row.people = [{ name: "Sam Doe", address: "sam@example.org", contact: "sioul:contact/sam-1" }]
             row.said = []
+            row.guests = []
+        }
+
+        // Shared supplies §4.7: before an event with guests, « Les invités de l'événement » completes
+        // the field first and assigns every guest not there yet in one press; none left, no such line.
+        function test_the_event_s_guests_in_one_press() {
+            row.guests = ["sam@example.org", "noe@example.org", "lou@example.org"]
+            const field = named(row, "assignedAdd")[0]
+            compare(field.lead, "prepare-guests")
+            field.text = "x"
+            field.textEdited()
+            compare(field.suggestions[0], "prepare-guests", "the first line")
+            field.choose(0)
+            compare(row.said.map(p => p.address), ["sam@example.org", "noe@example.org", "lou@example.org"], "Sam is there already: once")
+            compare(field.text, "")
+            compare(field.lead, "", "every guest assigned: no line")
         }
 
         function test_people_are_shown_by_name_and_copied() {

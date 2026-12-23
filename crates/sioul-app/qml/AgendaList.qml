@@ -338,6 +338,10 @@ Item {
                 categories: list.shown.categories || []
                 lists: list.shown.lists || []
                 onCleared: list.stopChoosing()
+                onPrepare: uris => {
+                    if (list.window)
+                        list.window.openPrepareSheet(uris)
+                }
             }
 
             FilterDrop {

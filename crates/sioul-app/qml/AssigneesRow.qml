@@ -25,6 +25,10 @@ Flow {
     // The row's words before the people (a task's « Assignée à », a journey's « Qui conduit »).
     property string title: row.sioul.text("task-assigned-to")
 
+    // The guests of the event the task is before, by address: « Les invités de l'événement »
+    // completes the field and assigns them all in one press (shared supplies §4.7).
+    property var guests: []
+
     // The whole list after a change.
     signal changed(var people)
 
@@ -108,7 +112,9 @@ Flow {
         theme: row.theme
         placeholderText: "+ " + row.sioul.text("task-assigned-add")
         Accessible.name: row.sioul.text("task-assigned-add")
+        lead: row.guests.some(g => !row.people.some(p => (p.address || "").toLowerCase() === g)) ? row.sioul.text("prepare-guests") : ""
         onPicked: row.add()
         onAccepted: row.add()
+        onLeadPicked: row.changed(row.people.concat(row.guests.filter(g => !row.people.some(p => (p.address || "").toLowerCase() === g)).map(g => ({ name: "", address: g, contact: "" }))))
     }
 }

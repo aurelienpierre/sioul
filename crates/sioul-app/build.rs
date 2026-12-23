@@ -89,6 +89,7 @@ fn main() {
         "qml/WeekPlanning.qml",
         "qml/DayHead.qml",
         "qml/DayPage.qml",
+        "qml/PrepareSheet.qml",
         "qml/Paths.qml",
         "qml/WhichTimes.qml",
         "qml/DoseMark.qml",

@@ -1744,6 +1744,18 @@ fn keep_off_newly_shared(qt: &QtThread, shared: &Arc<Shared>, tasks: &[Task], no
     }
 }
 
+/// An event's guests as a task's people field offers them (« Les invités de
+/// l'événement »): each address once, lower case, without `mailto:`.
+pub(crate) fn appointment_guests(guests: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for address in guests.iter().map(|g| g.trim().trim_start_matches("mailto:").to_lowercase()).filter(|a| a.contains('@')) {
+        if !out.contains(&address) {
+            out.push(address);
+        }
+    }
+    out
+}
+
 /// Makes a task from its form in the usual list (« La journée »'s « Tâche »,
 /// `daypage`); returns its UID. Called off the window's thread.
 pub(crate) fn make_task(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit) -> Result<String, String> {
@@ -2169,6 +2181,8 @@ pub(crate) fn task(shared: &Shared, uid: &str) -> String {
                 if event.start <= 0 {
                     view["when"] = serde_json::Value::String(String::new());
                 }
+                // Its guests' addresses: what « Les invités de l'événement » assigns in one press (shared supplies §4.7).
+                view["guests"] = serde_json::json!(appointment_guests(&event.guests));
                 // One time of a repeating event: "Before: …", "Was before: …", and the way on (`pairs::turn_line`).
                 if let Some(line) = crate::files::read_to_string(&event.key).ok().and_then(|text| sioul_core::pairs::turn_line(task, &text, tr(), &moment)) {
                     view["turn"] = serde_json::to_value(line).unwrap_or_default();
@@ -2195,8 +2209,82 @@ pub(crate) fn task(shared: &Shared, uid: &str) -> String {
 /// of addresses), in the list for new tasks, you alone assigned; made off
 /// the window's thread, said with Undo (the task taken out). Returns "" at once.
 pub(crate) fn prepare_supplies(qt: &QtThread, shared: &Arc<Shared>, uris: &str, what: &str) -> String {
-    let Some(what) = sioul_core::supplyneeds::Prepare::parse(what) else { return tr().text("task-gone", None) };
     let uris: Vec<String> = serde_json::from_str(uris).unwrap_or_default();
+    prepare_supplies_as(qt, shared, &serde_json::json!({ "for": uris, "what": what }).to_string())
+}
+
+/// What the sheet « Préparer ce qu'il faut » offers for the things chosen
+/// (`asked`: {for: [addresses]}; shared supplies B4, design §5), from what is
+/// loaded, off the window's thread (the asked kind "prepare-sheet"): each
+/// thing with its title and its time, the guests of its events (by address,
+/// each once, their names when a card says them), the lists a task may go
+/// into, and the one proposed: the first event's own calendar when it takes
+/// tasks, else the usual list. Sioul makes no list on a server.
+pub(crate) fn prepare_sheet(shared: &Shared, asked: &str) -> String {
+    let asked: serde_json::Value = serde_json::from_str(asked).unwrap_or_default();
+    let uris: Vec<String> = asked["for"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default();
+    let loaded = loaded(shared);
+    crate::backend::json(&prepare_sheet_of(&loaded, &uris, &writable_lists(), &target_list("").map(|c| format!("{}/{}", c.account, c.id)).unwrap_or_default()))
+}
+
+/// `prepare_sheet`'s answer from what is loaded, the lists and the usual one given.
+pub(crate) fn prepare_sheet_of(loaded: &sioul_core::links::Loaded, uris: &[String], lists: &[ListChoice], usual: &str) -> serde_json::Value {
+    let world = loaded.world();
+    let mut things = Vec::new();
+    let mut guests: Vec<serde_json::Value> = Vec::new();
+    let mut proposed = String::new();
+    for uri in uris {
+        let uri = world.canonical(uri);
+        let id = links::id_of(&uri);
+        match links::kind_of(&uri) {
+            links::Kind::Event => {
+                let Some(event) = loaded.events.iter().find(|e| e.uid == id) else { continue };
+                things.push(serde_json::json!({ "uri": uri, "title": event.summary, "start": event.start }));
+                for address in &event.guests {
+                    let address = address.trim().trim_start_matches("mailto:").to_lowercase();
+                    if address.is_empty() || guests.iter().any(|g| g["address"] == address) {
+                        continue;
+                    }
+                    let name = loaded.contacts.iter().find(|c| c.emails.iter().any(|e| e.value.eq_ignore_ascii_case(&address))).map(|c| c.name.clone()).unwrap_or_default();
+                    guests.push(serde_json::json!({ "address": address, "name": name }));
+                }
+                // The first event's own calendar, when it takes tasks.
+                if proposed.is_empty()
+                    && let Some(dir) = std::path::Path::new(&event.key).parent()
+                    && let Some(list) = lists.iter().find(|l| l.tasks && sioul_core::vdir::collections(Kind::Calendars).iter().any(|c| c.dir == dir && format!("{}/{}", c.account, c.id) == l.id))
+                {
+                    proposed = list.id.clone();
+                }
+            }
+            links::Kind::Task => {
+                if let Some(task) = loaded.tasks.iter().find(|t| t.uid == id) {
+                    things.push(serde_json::json!({ "uri": uri, "title": task.title, "start": 0 }));
+                }
+            }
+            _ => {}
+        }
+    }
+    if proposed.is_empty() {
+        proposed = usual.to_string();
+    }
+    serde_json::json!({
+        "things": things,
+        "guests": guests,
+        "lists": lists.iter().filter(|l| l.tasks).map(|l| serde_json::json!({ "id": l.id, "name": l.name })).collect::<Vec<_>>(),
+        "list": proposed,
+    })
+}
+
+/// « Préparer ce qu'il faut » made (shared supplies B4, design §5): `order`
+/// {for: [addresses], what: "shopping" | "bring", guests: [addresses] (« Qui »:
+/// you alone unless guests are ticked), list: "account/id" ("": the usual)}.
+/// Off the window's thread; said with Undo.
+pub(crate) fn prepare_supplies_as(qt: &QtThread, shared: &Arc<Shared>, order: &str) -> String {
+    let order: serde_json::Value = serde_json::from_str(order).unwrap_or_default();
+    let Some(what) = sioul_core::supplyneeds::Prepare::parse(order["what"].as_str().unwrap_or_default()) else { return tr().text("task-gone", None) };
+    let texts = |key: &str| -> Vec<String> { order[key].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default() };
+    let (uris, guests) = (texts("for"), texts("guests"));
+    let list = order["list"].as_str().unwrap_or_default().to_string();
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     crate::spawn_named("prepare-supplies", move || {
         let made = || -> Result<String, String> {
@@ -2223,9 +2311,11 @@ pub(crate) fn prepare_supplies(qt: &QtThread, shared: &Arc<Shared>, uris: &str, 
             let title = tr().text(if what == sioul_core::supplyneeds::Prepare::Shopping { "supplies-shopping-title" } else { "supplies-bring-title" }, None);
             let mut edit = sioul_core::supplyneeds::prepared(what, &things, &held, &title, &tr().text("supplies-to-find", None), &say("supplies-group", &[("who", sioul_core::supplyneeds::WHO.to_string())])).ok_or_else(|| tr().text("task-gone", None))?;
             // As a new task's form presets it (its domain, as its list's hours say).
-            let form = form_edit(&new_form(&shared, "", "", 0.0, ""));
+            let form = form_edit(&new_form(&shared, "", "", 0.0, &list));
             edit.area = form.area;
-            create(&qt, &shared, &edit, "")
+            // « Qui »: the guests ticked, each assigned (never invited: an event gets no assignee).
+            edit.assigned_to = guests.iter().map(|a| sioul_core::tasks::Assignee { address: a.trim().trim_start_matches("mailto:").to_lowercase(), ..sioul_core::tasks::Assignee::default() }).filter(|a| !a.address.is_empty()).collect();
+            create(&qt, &shared, &edit, &list)
         };
         match made() {
             Ok(uid) => {
@@ -6029,6 +6119,34 @@ mod tests {
         let own = sioul_core::links::Loaded { tasks: vec![shop.clone()], events: vec![sioul_core::agenda::EventRef { own_needs: vec![sioul_core::supplyneeds::parse("3 Pain").unwrap()], ..meal }], ..Default::default() };
         let shown = gathered_of(&shop, &own);
         assert_eq!(shown["rows"].as_array().unwrap().iter().map(|r| r["name"].as_str().unwrap()).collect::<Vec<_>>(), ["Pain"], "{shown}");
+    }
+
+    /// « Les invités de l'événement »: an event's guests, each once, as addresses.
+    #[test]
+    fn an_event_s_guests_are_offered_once_each() {
+        assert_eq!(appointment_guests(&["mailto:Noe@Example.org".into(), "noe@example.org".into(), "sam@example.org".into(), "nobody".into()]), ["noe@example.org", "sam@example.org"]);
+    }
+
+    /// The sheet « Préparer ce qu'il faut » (shared supplies B4): the things chosen with their
+    /// titles, their events' guests once each with a card's name, the lists that keep tasks, and
+    /// the usual list proposed when no event's calendar keeps tasks.
+    #[test]
+    fn the_prepare_sheet_offers_the_things_their_guests_and_the_lists() {
+        sioul_core::config::stand_ins_only();
+        let event = |uid: &str, guests: &[&str]| sioul_core::agenda::EventRef { uid: uid.into(), summary: format!("Zz {uid}"), start: 10, key: format!("/nowhere/{uid}.ics"), guests: guests.iter().map(|g| (*g).to_string()).collect(), ..Default::default() };
+        let card = sioul_core::contacts::Contact { uid: "zz-noe".into(), name: "Zz Noé".into(), emails: vec![sioul_core::contacts::Labeled { value: "noe@example.org".into(), ..Default::default() }], ..Default::default() };
+        let task = Task { uid: "zz-shop".into(), title: "Zz shopping".into(), ..Task::default() };
+        let loaded = sioul_core::links::Loaded { events: vec![event("meal", &["mailto:Noe@example.org", "sam@example.org"]), event("class", &["noe@example.org"])], tasks: vec![task], contacts: vec![card], ..Default::default() };
+        let lists = vec![
+            ListChoice { id: "local/tasks".into(), name: "Tasks".into(), color: None, pending: false, tasks: true, kept: sioul_core::vdir::Kept::default(), shared: false },
+            ListChoice { id: "local/events".into(), name: "Events".into(), color: None, pending: false, tasks: false, kept: sioul_core::vdir::Kept::default(), shared: false },
+        ];
+        let uris = ["sioul:event/meal".to_string(), "sioul:event/class".into(), "sioul:task/zz-shop".into(), "sioul:task/gone".into()];
+        let sheet = prepare_sheet_of(&loaded, &uris, &lists, "local/tasks");
+        assert_eq!(sheet["things"].as_array().unwrap().iter().map(|t| t["title"].as_str().unwrap()).collect::<Vec<_>>(), ["Zz meal", "Zz class", "Zz shopping"]);
+        assert_eq!(sheet["guests"], serde_json::json!([{ "address": "noe@example.org", "name": "Zz Noé" }, { "address": "sam@example.org", "name": "" }]), "each once, a card's name");
+        assert_eq!(sheet["lists"], serde_json::json!([{ "id": "local/tasks", "name": "Tasks" }]), "only lists that keep tasks");
+        assert_eq!(sheet["list"], "local/tasks", "no event's calendar keeps tasks: the usual list");
     }
 
     /// « Attend » or « Libère » refused at once from the tasks in memory (review 10 R10-8): a

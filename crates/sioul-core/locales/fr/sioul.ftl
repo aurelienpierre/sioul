@@ -16093,3 +16093,14 @@ agent-kept-off-shared = Gardé sur vos appareils, hors de la liste que d’autre
 
 # Une liste désormais partagée : les liens de ses tâches vers des messages et des fiches gardés sur cet appareil (review 27 R27-4).
 shared-ties-kept-here = Liens vers des messages et des fiches d’une liste désormais partagée, gardés sur cet appareil.
+
+# La feuille « Préparer ce qu’il faut » (shared supplies B4).
+prepare-title = Préparer ce qu’il faut
+prepare-for = Pour
+prepare-who = Qui
+prepare-you = Vous
+prepare-guests = Les invités de l’événement
+prepare-list = Liste
+prepare-make = Préparer
+needs-prepare-more = Plus de choix…
+batch-prepare = Préparer ce qu’il faut…

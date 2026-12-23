@@ -1703,6 +1703,12 @@ pub mod qobject {
         #[qinvokable]
         fn prepare_supplies(self: Pin<&mut Sioul>, uris: &QString, what: &QString) -> QString;
 
+        /// « Préparer ce qu'il faut » from its sheet: `order` as JSON {for, what,
+        /// guests, list} (`work::prepare_supplies_as`); off the window's thread,
+        /// said with Undo. Returns "" at once.
+        #[qinvokable]
+        fn prepare_supplies_as(self: Pin<&mut Sioul>, order: &QString) -> QString;
+
         /// The task waits for `other`, or no longer; with `gap_minutes`, or
         /// `gap_months` calendar months (which win when given), that long after
         /// `other` is done (`work::set_waits`); at most `at_most_minutes` (0:
@@ -4233,7 +4239,8 @@ pub mod qobject {
         /// "event-card" (an event's card whole, `agenda::event_card_whole`).
         /// "agenda-list" (the Agenda's « Liste », `thingsearch::agenda_list`).
         /// "day-page" (« La journée »: {date, earlier}, `daypage::view`),
-        /// "day-offer" (its buttons' words: {date, words}, `daypage::offers`).
+        /// "day-offer" (its buttons' words: {date, words}, `daypage::offers`),
+        /// "prepare-sheet" (« Préparer ce qu'il faut »: {for}, `work::prepare_sheet`).
         #[qinvokable]
         fn ask(self: &Sioul, kind: &QString, json: &QString) -> QString;
         /// As `ask`, its answer said by `answered` even when unchanged: a page
@@ -9784,6 +9791,10 @@ impl qobject::Sioul {
         QString::from(&work::set_felt(&self.qt_thread(), &self.shared(), &uid.to_string(), &felt.to_string()))
     }
 
+    fn prepare_supplies_as(self: Pin<&mut Self>, order: &QString) -> QString {
+        QString::from(&work::prepare_supplies_as(&self.qt_thread(), &self.shared(), &order.to_string()))
+    }
+
     fn prepare_supplies(self: Pin<&mut Self>, uris: &QString, what: &QString) -> QString {
         QString::from(&work::prepare_supplies(&self.qt_thread(), &self.shared(), &uris.to_string(), &what.to_string()))
     }
@@ -12602,6 +12613,11 @@ impl qobject::Sioul {
             "day-page" => {
                 let (shared, asked) = (self.shared(), json.clone());
                 Arc::new(move || crate::daypage::view(&shared, &asked))
+            }
+            // The sheet « Préparer ce qu'il faut »: the things, their guests, the lists (`work::prepare_sheet`).
+            "prepare-sheet" => {
+                let (shared, asked) = (self.shared(), json.clone());
+                Arc::new(move || work::prepare_sheet(&shared, &asked))
             }
             // What the page's two buttons would make of the words typed (`daypage::offers`).
             "day-offer" => {

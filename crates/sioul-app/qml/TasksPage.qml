@@ -522,6 +522,7 @@ Item {
                     categories: page.shown ? page.shown.categories : []
                     lists: page.shown ? page.shown.lists.filter(l => l.tasks).map(l => ({ id: l.id, label: l.name, tasks: true, events: false, kept: l.kept || null })) : []
                     onCleared: page.stopChoosing()
+                    onPrepare: uris => page.window.openPrepareSheet(uris)
                 }
 
                 // Liste, Tableau and Gantt alike: every Tasks view follows « Liste »'s filters (decided
