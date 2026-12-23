@@ -3459,7 +3459,7 @@ pub(crate) fn not_now(qt: &QtThread, shared: &Arc<Shared>, uid: &str) {
 fn lapse_turns(tasks: &[Task], today: Date) -> Vec<PathBuf> {
     let zone = sioul_core::zone::current();
     let mut written = Vec::new();
-    for task in tasks.iter().filter(|t| t.tight == tasks::Tight::Skips && !t.read_only && t.status.is_open() && !t.repeat.is_empty() && tasks::turn_day(t).is_some_and(|d| d < today)) {
+    for task in tasks.iter().filter(|t| t.tight == tasks::Tight::Skips && !t.read_only && t.status.is_open() && t.comes_back() && tasks::turn_day(t).is_some_and(|d| d < today)) {
         let path = PathBuf::from(&task.key);
         let Ok(text) = crate::files::read_to_string(&path) else { continue };
         match tasks::lapsed(&text, &zone, today) {
@@ -3485,6 +3485,18 @@ fn put_off(qt: &QtThread, shared: &Arc<Shared>, uid: &str, until_tomorrow: bool)
     if until_tomorrow && tasks.iter().any(|t| t.uid == uid && t.non_negotiable) {
         tell(qt, shared, tr().text("task-not-today-firm", None));
         return;
+    }
+    // « Assez pour aujourd'hui » on a routine that skips, minutes worked on its open turn: this
+    // time ends here, done with its minutes (chores-routines §4.5), decided from the routine and
+    // the minutes the plan holds, never from words shown (review 23 R23-11).
+    if until_tomorrow && let Some(task) = tasks.iter().find(|t| t.uid == uid) {
+        let spent = plan_shown().and_then(|p| p.desk.spent.get(uid).copied()).unwrap_or(0);
+        if sioul_core::turns::enough_ends_done(task, sioul_core::turns::worked_on_turn(task, spent)) {
+            if let Err(e) = set_status_said(qt, shared, uid, "completed") {
+                tell(qt, shared, e);
+            }
+            return;
+        }
     }
     // A turn of a task that comes back is skipped when its next turn comes by tomorrow anyway, or
     // when it says it can be skipped on a tight day (`turns::not_today`, TODO 15m): its next turn

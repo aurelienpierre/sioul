@@ -1329,11 +1329,8 @@ Panel {
     }
 
     function notToday() {
-        // « Assez pour aujourd'hui » on a turn that is skipped: this time ends here, done with its minutes (§4.5).
-        if (panel.comesBack && panel.edit.tight === "skips" && panel.detail !== null && (panel.detail.spent_said || "") !== "") {
-            panel.sioul.setTaskStatus(panel.uid, "completed")
-            return
-        }
+        // « Assez pour aujourd'hui » on a turn that is skipped ends it done with its minutes: decided
+        // by Sioul from the routine itself (`turns::enough_ends_done`), as on Now's card.
         if (typeof panel.sioul.notToday === "function")
             panel.sioul.notToday(panel.uid)
         else
@@ -3777,7 +3774,7 @@ Panel {
                 canGiveUp: panel.canEdit && !panel.busy
                 openSteps: panel.openSteps().length
                 routine: panel.comesBack
-                worked: panel.detail !== null && (panel.detail.spent_said || "") !== ""
+                worked: panel.detail !== null && (panel.detail.worked || 0) > 0
                 tight: panel.edit ? panel.edit.tight || "" : ""
                 onNotNow: panel.notNow()
                 onNotToday: panel.notToday()

@@ -2660,6 +2660,11 @@ fn field_lines(edit: &TaskEdit, changed: Changed, zone: &TimeZone, now: &Zoned) 
     // A template (« Quand je veux », TODO 15z): its rhythm alone, no RRULE.
     if changed.repeat && edit.rhythm == Rhythm::WhenWanted {
         out.push(format!("{RHYTHM}:WHEN-WANTED"));
+        // A turn called and not done on its day may go (« ça saute », review 23 R23-7); « ça
+        // s'ajoute » needs a rhythm to count its periods, so it is never written here.
+        if matches!(edit.tight, Tight::Skips | Tight::Waits) {
+            out.push(format!("{TIGHT}:{}", edit.tight.word().to_ascii_uppercase()));
+        }
     }
     if changed.repeat && edit.rhythm != Rhythm::WhenWanted && matches!(edit.repeat.as_str(), "daily" | "weekly" | "monthly" | "yearly") {
         let every = if edit.every > 1 { format!(";INTERVAL={}", edit.every) } else { String::new() };
@@ -2932,16 +2937,25 @@ pub fn skip_turn(text: &str, zone: &TimeZone, now: &Zoned) -> Result<String, Str
 /// routine at its next turn from `today`, silently. Its trace of the last
 /// turn ended is left as it was and nothing is kept in the record: it leaves
 /// no trace. Stamped at the eve's midnight in `zone`, so that two devices
-/// write the same bytes. None when nothing goes: not a routine skipped so,
-/// not open, its day not over, or its rule's last turn.
+/// write the same bytes. A routine « quand je veux » called for a day that
+/// passed goes back to rest the same way (review 23 R23-7). None when
+/// nothing goes: not a routine skipped so, not open, its day not over, or
+/// its rule's last turn.
 pub fn lapsed(text: &str, zone: &TimeZone, today: Date) -> Result<Option<String>, String> {
     let task = task_of_text(text, zone).ok_or("no task")?;
-    if task.tight != Tight::Skips || task.repeat.is_empty() || !task.status.is_open() || !turn_day(&task).is_some_and(|d| d < today) {
+    if task.tight != Tight::Skips || !task.comes_back() || !task.status.is_open() || !turn_day(&task).is_some_and(|d| d < today) {
         return Ok(None);
     }
     // The next turn on or after today: counted as from the eve (`next_turn` takes one after its day).
     let midnight = today.yesterday().map_err(|e| e.to_string())?.to_zoned(zone.clone()).map_err(|e| e.to_string())?;
-    let Some(rolled) = end_turn(text, &task, TurnEnd::Skipped, midnight.timestamp().as_second(), zone, &midnight)? else { return Ok(None) };
+    // A « quand je veux » called for a day that passed goes back to rest (review 23 R23-7: the
+    // design's accepted Q7 and Q8, a shower not taken is not owed the next day).
+    let rolled = if task.template() {
+        rest(text, &task, TurnEnd::Skipped, midnight.timestamp().as_second(), zone, &midnight)?
+    } else {
+        let Some(rolled) = end_turn(text, &task, TurnEnd::Skipped, midnight.timestamp().as_second(), zone, &midnight)? else { return Ok(None) };
+        rolled
+    };
     // Its trace as it was: a turn that went by itself is no turn ended.
     let source = lines::unfold(text);
     let kept: Vec<String> = master_range(&source).map(|r| own_lines(&source, &r).into_iter().map(|i| source[i].clone()).filter(|l| lines::name(l) == TURN_ENDED).collect()).unwrap_or_default();
@@ -5162,6 +5176,19 @@ mod tests {
         assert_eq!(lapsed(&gone, &zone, wednesday).unwrap(), None, "its own day: nothing");
         let waits = new_task(&TaskEdit { tight: Tight::Waits, ..edit.clone() }, "wash", &zone, &now).unwrap();
         assert_eq!(lapsed(&waits, &zone, wednesday).unwrap(), None, "a turn that waits stays");
+        // Review 23 R23-7: a « quand je veux » shower called for Monday is at rest on Wednesday,
+        // nothing in its trace; one that waits stays called; one called today stays.
+        let when_wanted = TaskEdit { title: "Shower".into(), rhythm: Rhythm::WhenWanted, tight: Tight::Skips, ..TaskEdit::default() };
+        let resting = new_task(&when_wanted, "shower-q", &zone, &now).unwrap();
+        assert!(resting.contains("X-SIOUL-TIGHT:SKIPS"), "{resting}");
+        let called = call_template(&resting, "2026-03-02".parse().unwrap(), &zone, &now).unwrap();
+        let rested = lapsed(&called, &zone, wednesday).unwrap().expect("its day is over");
+        let back = task_of_text(&rested, &zone).unwrap();
+        assert!(back.resting() && back.turn.is_none(), "at rest, no turn ended: {rested}");
+        assert_eq!(lapsed(&called, &zone, "2026-03-02".parse().unwrap()).unwrap(), None, "its own day: it stays");
+        let waits_called = call_template(&new_task(&TaskEdit { tight: Tight::Waits, ..when_wanted.clone() }, "wash-q", &zone, &now).unwrap(), "2026-03-02".parse().unwrap(), &zone, &now).unwrap();
+        assert_eq!(lapsed(&waits_called, &zone, wednesday).unwrap(), None, "« ça attend »: it stays called");
+        assert!(!new_task(&TaskEdit { tight: Tight::Adds, ..when_wanted }, "adds-q", &zone, &now).unwrap().contains("X-SIOUL-TIGHT"), "« ça s'ajoute » needs a rhythm");
         let adds = new_task(&TaskEdit { tight: Tight::Adds, ..edit }, "dishes", &zone, &now).unwrap();
         assert!(adds.contains("X-SIOUL-TIGHT:ADDS"), "{adds}");
         assert_eq!(task_of_text(&adds, &zone).unwrap().tight, Tight::Adds);

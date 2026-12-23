@@ -682,7 +682,8 @@ pub struct CardView {
     pub routine: bool,
     /// What its undone turn does: "waits", "skips", "adds" (`Tight`); "" unsaid.
     pub undone: &'static str,
-    /// Minutes were spent on its turn (`Context::spent`, the turn's alone for a routine).
+    /// Minutes were spent on its open turn (`turns::worked_on_turn`: the turn's alone for a
+    /// routine, none for one at rest), never read from words shown (review 23 R23-11).
     pub worked: bool,
     /// Its steps not done yet (`Planned::open_steps`): Give up gives them up too, and says how many.
     pub open_steps: usize,
@@ -808,7 +809,7 @@ pub fn card(cx: &Context, task: &Task) -> CardView {
         repeats: !task.repeat.is_empty(),
         routine: task.comes_back(),
         undone: if task.comes_back() { task.tight.word() } else { "" },
-        worked: spent > 0,
+        worked: crate::turns::worked_on_turn(task, spent) > 0,
         open_steps: planned.open_steps,
         done_on,
         folded: false,
@@ -1686,6 +1687,11 @@ pub struct DetailView {
     /// « environ 30 min »; "" for any other task (`amount::of`, the minutes
     /// worked on its turn off).
     pub amount_said: String,
+    /// The minutes worked on its open turn (`turns::worked_on_turn`): what
+    /// « Temporiser… » reads, « Assez pour aujourd'hui » once more than none
+    /// (review 23 R23-11: never the grey label, which says a routine's usual
+    /// length at rest).
+    pub worked: u32,
     /// A routine whose turn was done today and none is open today
     /// (`tasks::done_today`): its card's bar offers « Refaire » alone
     /// (chores-routines §4.4, §5.3).
@@ -1962,6 +1968,7 @@ pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], r
             })
             .unwrap_or_default(),
         done_today: crate::tasks::done_today(task, &crate::zone::current(), cx.today),
+        worked: crate::turns::worked_on_turn(task, cx.spent.get(&task.uid).copied().unwrap_or(0)),
         waits_for,
         frees,
         sessions,

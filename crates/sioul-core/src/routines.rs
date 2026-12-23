@@ -586,6 +586,11 @@ mod tests {
         let dishes = read("dishes");
         assert_eq!((dishes[0].repeat.as_str(), dishes[0].tight, dishes[0].area.as_str()), ("daily", Tight::Adds, "household"));
         assert_eq!(read("bins")[0].tight, Tight::Skips);
+        // Review 23 R23-7: the design's accepted Q8 (chores-routines), these « sautent », « quand je veux » as they are.
+        for id in ["cook", "shower", "shave", "makeup", "tomorrow-bag"] {
+            let routine = &read(id)[0];
+            assert_eq!((routine.rhythm, routine.tight), (Rhythm::WhenWanted, Tight::Skips), "{id}");
+        }
         let bread = read("sourdough");
         assert_eq!(bread.len(), 14, "thirteen steps");
         assert_eq!(bread[9].title, "Mettre au réfrigérateur");
@@ -611,9 +616,9 @@ mod tests {
         let wash = Task { uid: "w".into(), title: "Lessive".into(), rhythm: Rhythm::WhenWanted, notes: "Avant :\n- [ ] 10 min Trier\n- [x] Vider les poches\n- [-] Détacher\n- [ ] Étendre".into(), ..Task::default() };
         let step = |uid: &str, title: &str, status: Status| Task { uid: uid.into(), title: title.into(), status, relations: vec![Relation { kind: "PARENT".into(), uid: "w".into(), ..Relation::default() }], ..Task::default() };
         let tasks = vec![wash.clone(), step("s1", "Lancer la machine", Status::NeedsAction), step("s2", "Acheter de la lessive", Status::Completed)];
-        let played = played(&wash, &tasks).expect("something to play");
-        assert_eq!((played.id.as_str(), played.title.as_str(), played.auto), ("task:w", "Lessive", false));
-        let steps: Vec<(&str, u32, &str)> = played.steps.iter().map(|s| (s.title.as_str(), s.minutes, s.open.as_str())).collect();
+        let got = played(&wash, &tasks).expect("something to play");
+        assert_eq!((got.id.as_str(), got.title.as_str(), got.auto), ("task:w", "Lessive", false));
+        let steps: Vec<(&str, u32, &str)> = got.steps.iter().map(|s| (s.title.as_str(), s.minutes, s.open.as_str())).collect();
         assert_eq!(steps, [("Lancer la machine", 0, "sioul:task/s1"), ("Trier", 10, ""), ("Étendre", 0, "")], "open steps first, then the open items, timed as a sequence's lines");
         assert!(played(&Task { notes: "- [x] fait".into(), ..wash.clone() }, &[]).is_none(), "nothing open: no ▶");
     }

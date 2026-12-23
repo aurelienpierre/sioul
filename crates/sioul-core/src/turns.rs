@@ -185,12 +185,17 @@ pub enum NotToday {
 
 /// `NotToday` for `task` on `today`.
 pub fn not_today(task: &Task, today: Date) -> NotToday {
-    // A turn that adds up is never skipped: it waits, and grows (chores-routines §4.5).
-    if task.repeat.is_empty() || !task.status.is_open() || task.tight == crate::tasks::Tight::Adds {
+    // A turn that adds up is never skipped: it waits, and grows (chores-routines §4.5). A routine
+    // « quand je veux » at rest has no turn to put off.
+    if !task.comes_back() || !task.status.is_open() || task.tight == crate::tasks::Tight::Adds || task.resting() {
         return NotToday::Aside;
     }
     if task.tight == crate::tasks::Tight::Skips {
         return NotToday::SkipTurn;
+    }
+    // A « quand je veux » called that waits: put aside, its turn kept.
+    if task.template() {
+        return NotToday::Aside;
     }
     let every = i64::from(task.every.max(1));
     let tomorrow = today.tomorrow().unwrap_or(today);
@@ -200,6 +205,23 @@ pub fn not_today(task: &Task, today: Date) -> NotToday {
         _ => None,
     };
     if next.is_some_and(|d| d <= tomorrow) { NotToday::SkipTurn } else { NotToday::Aside }
+}
+
+/// The minutes worked on a routine's open turn (`spent`: those of its turn,
+/// `timelog::spent_now`): none for a routine « quand je veux » at rest, which
+/// has no open turn whatever its last sessions were (review 23 R23-11). A
+/// task done once: its own.
+pub fn worked_on_turn(task: &Task, spent: u32) -> u32 {
+    if task.resting() { 0 } else { spent }
+}
+
+/// Whether « Assez pour aujourd'hui » ends the turn as done (chores-routines
+/// §4.5, « cette fois s'arrête là »): a routine that skips, its turn open,
+/// some minutes worked on it (`worked_on_turn`). Decided from the routine
+/// itself, never from words shown: a turn nobody worked on is never written
+/// as done (review 23 R23-11).
+pub fn enough_ends_done(task: &Task, worked: u32) -> bool {
+    task.comes_back() && task.status.is_open() && !task.resting() && task.tight == crate::tasks::Tight::Skips && worked > 0
 }
 
 /// One turn that ended, as the record keeps it. Since chores-routines R3 it
@@ -560,6 +582,18 @@ mod tests {
         assert_eq!(not_today(&Task { tight: crate::tasks::Tight::Adds, ..weekly.clone() }, today), NotToday::Aside);
         assert_eq!(not_today(&Task { tight: crate::tasks::Tight::Adds, repeat: "daily".into(), ..weekly }, today), NotToday::Aside);
         assert_eq!(not_today(&Task { uid: "once".into(), ..Task::default() }, today), NotToday::Aside);
+        // Review 23 R23-7 and R23-11: a « quand je veux » called that skips is skipped; at rest,
+        // nothing to put off; « Assez pour aujourd'hui » ends a turn as done only when minutes
+        // were worked on an open turn, never from the last sessions of one at rest.
+        use crate::tasks::{Rhythm, Tight};
+        let called = Task { uid: "shower".into(), rhythm: Rhythm::WhenWanted, start: "2026-03-02".into(), tight: Tight::Skips, ..Task::default() };
+        let resting = Task { start: String::new(), ..called.clone() };
+        assert_eq!((not_today(&called, today), not_today(&resting, today)), (NotToday::SkipTurn, NotToday::Aside));
+        assert_eq!(not_today(&Task { tight: Tight::Waits, ..called.clone() }, today), NotToday::Aside, "one that waits keeps its turn");
+        assert_eq!((worked_on_turn(&resting, 35), worked_on_turn(&called, 12)), (0, 12), "at rest, nothing worked on a turn");
+        assert!(enough_ends_done(&called, 12) && !enough_ends_done(&called, 0), "worked: done; nothing worked: never done");
+        assert!(!enough_ends_done(&resting, worked_on_turn(&resting, 35)), "a past session of one at rest is no turn");
+        assert!(!enough_ends_done(&Task { tight: Tight::Waits, ..called }, 12), "a turn that waits: the rest waits");
     }
 
     /// A turn's record is kept once per task and instant, in its year's file.

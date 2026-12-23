@@ -7,8 +7,9 @@
 # rhythm: "when-wanted" (« quand je veux »), or "daily", "weekly", "monthly"
 #   with `every`; `since_done` counts from the last time (a delay);
 #   `winter`: the delay in winter, `every` being the summer one.
-# tight: what an undone turn does, "waits" (unsaid), "skips", "adds"; only
-#   kept with a rhythm (a routine « quand je veux » has no undone turn).
+# tight: what an undone turn does, "waits" (unsaid), "skips", "adds". On a
+#   routine « quand je veux », "skips" holds for a turn called and not done:
+#   once its day is over it rests again, silently; "adds" needs a rhythm.
 # minutes / long: the short and the long length; `home`: at the person's home;
 #   `area`: "household", "admin", "leisure" or "" (nothing said).
 # steps: [minutes, wait before the next step in minutes, longest wait or 0].
@@ -262,6 +263,7 @@ area = "household"
 id = "cook"
 group = "kitchen"
 rhythm = "when-wanted"
+tight = "skips"
 minutes = 20
 long = 45
 home = true
@@ -352,6 +354,7 @@ area = "household"
 id = "shower"
 group = "body"
 rhythm = "when-wanted"
+tight = "skips"
 minutes = 10
 long = 20
 home = true
@@ -360,6 +363,7 @@ home = true
 id = "shave"
 group = "body"
 rhythm = "when-wanted"
+tight = "skips"
 minutes = 5
 long = 15
 home = true
@@ -368,6 +372,7 @@ home = true
 id = "makeup"
 group = "body"
 rhythm = "when-wanted"
+tight = "skips"
 minutes = 5
 long = 20
 home = true
@@ -488,6 +493,7 @@ steps = [[2, 60, 0], [2, 0, 0]]
 id = "tomorrow-bag"
 group = "papers"
 rhythm = "when-wanted"
+tight = "skips"
 minutes = 5
 long = 10
 home = true

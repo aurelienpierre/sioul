@@ -462,6 +462,17 @@ Item {
                 detail.edit.due = uid === "t62" ? "2096-11-12" : ""
                 detail.edit.estimate = 20
                 detail.spent_said = uid === "t61" ? "8 min today" : ""
+                detail.worked = uid === "t61" ? 8 : 0
+                return JSON.stringify(detail)
+            }
+            if (uid === "t64") {
+                // A « quand je veux » routine at rest that skips: its grey label says its usual
+                // length and last time, nothing was worked on a turn (review 23 R23-11).
+                const detail = mock.taskDetail(uid, "Cook")
+                detail.edit.rhythm = "when-wanted"
+                detail.edit.tight = "skips"
+                detail.spent_said = "35 min usually, last time Saturday"
+                detail.worked = 0
                 return JSON.stringify(detail)
             }
             if (uid === "t63") {
@@ -4029,6 +4040,17 @@ Item {
             compare(root.find(menu.contentItem, "taskNotToday").word, "task-enough-today", "eight minutes spent on its turn")
             compare(means("taskNotToday"), "task-enough-waits")
             compare(root.find(panel, "taskWhen").word, "repeat-every-daily", "the repeat in the date's place, in words (TODO 15y)")
+            // Review 23 R23-11: a routine whose grey label says its usual length, nothing worked on
+            // a turn, reads « Pas aujourd'hui », and its press asks Sioul, never ends a turn done here.
+            host.show({ kind: "step", owner: "t64" })
+            wait(50)
+            panel = host.taskPanel
+            menu = panel.menu("putOff")
+            compare(root.find(menu.contentItem, "taskNotToday").word, "task-not-today", "nothing worked: « Pas aujourd'hui »")
+            compare(means("taskNotToday"), "task-not-today-skips")
+            mock.calls = []
+            root.find(menu.contentItem, "taskNotToday").triggered()
+            compare(mock.calls.map(c => c.what + " " + c.uid), ["notToday t64"], "no turn written as done")
             // A task with steps: Give up says it takes its open steps along (review 5).
             host.show({ kind: "step", owner: "t3" })
             wait(50)
