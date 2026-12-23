@@ -632,10 +632,13 @@ impl World<'_> {
             // A task's or an event's address names a UID; its type word is a hint (shared ties
             // A1): a task made an appointment, or the reverse, keeps its UID, and what named it
             // still opens it, whatever word it was written with.
+            // Only when nothing of the kind named holds it (review 25 R25-2): a task and an event
+            // holding one UID (a conversion whose deletion was refused, another program's copy),
+            // each address opens its own kind. The map says Event only when no task holds it.
             if matches!(kind, "task" | "event") {
                 match (kind, self.uid_kind(&id)) {
                     ("task", Some(Kind::Event)) => return event_uri(&id),
-                    ("event", Some(Kind::Task)) => return task_uri(&id),
+                    ("event", Some(Kind::Task)) if !self.events.iter().any(|e| e.uid == id) => return task_uri(&id),
                     _ => {}
                 }
             }
@@ -2228,6 +2231,24 @@ mod tests {
         assert!(seen.found && seen.title == "Dentist" && seen.kind == Kind::Event, "{seen:?}");
         assert_eq!(world.canonical("sioul:task/nowhere"), task_uri("nowhere"), "nothing here: as written");
         assert_eq!(world.canonical("sioul:event/was-task"), event_uri("was-task"));
+    }
+
+    /// Regression (review 25 R25-2): a task and an event holding one UID (a
+    /// conversion whose deletion was refused, an older device pushing the old
+    /// task back, another program): each address opens its own kind; a UID
+    /// held by one kind alone still opens it under either word.
+    #[test]
+    fn a_uid_held_by_a_task_and_an_event_opens_each_by_its_own_address() {
+        let tasks = vec![Task { uid: "both".into(), title: "The task".into(), ..Task::default() }, Task { uid: "task-only".into(), title: "Task only".into(), ..Task::default() }];
+        let events = vec![EventRef { uid: "both".into(), summary: "The event".into(), start: 1_791_000_000, ..EventRef::default() }, EventRef { uid: "event-only".into(), summary: "Event only".into(), start: 1_791_000_000, ..EventRef::default() }];
+        let local = LocalLinks::default();
+        let world = World { tasks: &tasks, events: &events, contacts: &[], vault: None, places: None, drafts: &[], mail: &MailIndex::default(), projects: &[], budget: &[], local: &local, sites: &[], letters: Default::default(), uids: Default::default(), ties: None };
+        assert_eq!(world.canonical("sioul:event/both"), event_uri("both"));
+        assert_eq!(world.canonical("sioul:task/both"), task_uri("both"));
+        assert_eq!(world.describe("sioul:event/both").title, "The event");
+        assert_eq!(world.describe("sioul:task/both").title, "The task");
+        assert_eq!(world.canonical("sioul:event/task-only"), task_uri("task-only"));
+        assert_eq!(world.canonical("sioul:task/event-only"), event_uri("event-only"));
     }
 
 }
