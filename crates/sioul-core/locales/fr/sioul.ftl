@@ -12495,7 +12495,7 @@ rules-param-from-days = À partir de tant de jours
 rules-param-from-time = À partir de quelle heure
 rules-param-by-days = Au plus tard à tant de jours
 rules-param-by-time = Au plus tard à quelle heure
-rules-param-waits-for = Après le tour de ce moment de
+rules-param-waits-for = Attend le tour de
 rules-param-for = Pour qui
 rules-param-folder = Le dossier
 rules-param-model = Le modèle
@@ -16095,7 +16095,7 @@ day-earlier = Jours précédents
 agent-kept-off-shared = Gardé sur vos appareils, hors de la liste que d’autres voient : { $what }.
 
 # Une liste désormais partagée : les liens de ses tâches vers des messages et des fiches gardés sur cet appareil (review 27 R27-4).
-shared-ties-kept-here = Liens vers des messages et des fiches d’une liste désormais partagée, gardés sur cet appareil.
+shared-ties-kept-here = Liens vers des messages et des fiches d’une liste désormais partagée, gardés sur vos appareils.
 
 # La feuille « Préparer ce qu’il faut » (shared supplies B4).
 prepare-title = Préparer ce qu’il faut

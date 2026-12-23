@@ -154,11 +154,12 @@ pub(crate) struct NotesShown {
 /// The day a note is the page of (« La journée »): its name a date, in the
 /// days' folder (`days`, "/" between folders); None otherwise.
 pub(crate) fn day_of(path: &str, days: &str) -> Option<String> {
-    let days = days.trim_matches('/');
+    // Both in composed form (review 28 R28-15): « Journées » given back decomposed by a sync application.
+    let (path, days) = (sioul_core::days::nfc(path), sioul_core::days::nfc(days.trim_matches('/')));
     if days.is_empty() {
         return None;
     }
-    let name = path.strip_prefix(days)?.strip_prefix('/')?;
+    let name = path.strip_prefix(days.as_str())?.strip_prefix('/')?;
     let stem = name.strip_suffix(".md")?;
     stem.parse::<jiff::civil::Date>().ok().filter(|d| d.to_string() == stem).map(|d| d.to_string())
 }
@@ -518,6 +519,8 @@ mod tests {
         assert_eq!(found.notes.iter().find(|r| r.path == "Journées/2026-11-18.md").map(|r| r.day.as_str()), Some("2026-11-18"), "a search finds it and opens its day");
         assert_eq!(day_of("Journées/2026-11-18 (conflict 2026-11-18 16.05).md", "Journées"), None);
         assert_eq!(day_of("Journal/Jours/2026-11-18.md", "Journal/Jours"), Some("2026-11-18".into()));
+        // A folder given back decomposed by a sync application still reads as the days' (review 28 R28-15).
+        assert_eq!(day_of("Journe\u{301}es/2026-11-18.md", "Journées"), Some("2026-11-18".into()));
     }
 
     /// A slower earlier answer never fills a later list; an answer begun

@@ -131,8 +131,16 @@ pub fn path_of(root: &Path, folder: &str, day: jiff::civil::Date) -> PathBuf {
 /// The days' folder as written in the settings, made one relative folder of
 /// the notes (no `..`, no leading slash); `FOLDER` when it says none.
 pub fn folder_of(said: &str) -> PathBuf {
-    let parts: Vec<&str> = said.split(['/', '\\']).map(str::trim).filter(|p| !p.is_empty() && *p != "." && *p != "..").collect();
+    // A part with ':' (a Windows drive, « C: ») would take the path out of the notes (review 28 R28-15).
+    let parts: Vec<&str> = said.split(['/', '\\']).map(str::trim).filter(|p| !p.is_empty() && *p != "." && *p != ".." && !p.contains(':')).collect();
     if parts.is_empty() { PathBuf::from(FOLDER) } else { parts.iter().collect() }
+}
+
+/// A name in Unicode's composed form (NFC): a folder « Journées » a sync
+/// application gave back decomposed (NFD) still reads as the days' folder
+/// (review 28 R28-15), as the plain sync compares names.
+pub fn nfc(name: &str) -> String {
+    icu_normalizer::ComposingNormalizerBorrowed::new_nfc().normalize(name).into_owned()
 }
 
 /// The folder Sioul proposes for the days, asked once at the first line: the
@@ -849,6 +857,8 @@ mod tests {
         assert_eq!(folder_of(""), PathBuf::from(FOLDER));
         assert_eq!(folder_of("../../etc"), PathBuf::from("etc"));
         assert_eq!(folder_of("/Journal/Jours/"), PathBuf::from("Journal").join("Jours"));
+        assert_eq!(folder_of("C:\\Users\\Journal"), PathBuf::from("Users").join("Journal"), "a Windows drive never takes the path out (R28-15)");
+        assert_eq!(nfc("Journe\u{301}es"), "Journées");
         assert_eq!(path_of(Path::new("/n"), "", day()), PathBuf::from("/n").join(FOLDER).join("2026-12-15.md"));
         let dir = std::env::temp_dir().join(format!("sioul-days-obsidian-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);

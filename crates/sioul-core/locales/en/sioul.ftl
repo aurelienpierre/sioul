@@ -12029,7 +12029,7 @@ rules-param-from-days = From so many days away
 rules-param-from-time = From what time
 rules-param-by-days = By so many days away
 rules-param-by-time = By what time
-rules-param-waits-for = After that time's turn of
+rules-param-waits-for = Waits for the turn of
 rules-param-for = Whom it is for
 rules-param-folder = The folder
 rules-param-model = The model
@@ -15626,7 +15626,7 @@ day-earlier = Earlier days
 agent-kept-off-shared = Kept on your own devices, out of the list others see: { $what }.
 
 # A list now shared: the ties to mail and cards of its tasks moved to this device (review 27 R27-4).
-shared-ties-kept-here = Mail and card ties of a list now shared kept on this device.
+shared-ties-kept-here = Mail and card ties of a list now shared, kept on your devices.
 
 # « Préparer ce qu'il faut »'s sheet (shared supplies B4).
 prepare-title = Prepare what is needed
