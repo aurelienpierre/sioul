@@ -289,7 +289,9 @@ CardFrame {
     // ---------------------------------------------------------------- making
 
     // Its title given (Enter, Ctrl+Enter, or the card left with words in it): made with
-    // everything held, in one order of the forms' thread (`makeThing`). Asked once.
+    // everything held, in one order of the forms' thread (`makeThing`). Asked once. Sent:
+    // what it was made from (`fill`, its tie apart) and what came from now as it opened
+    // (`now`), from which the thing is made as the card showed it, then what was touched.
     function makeNow() {
         const title = card.typedTitle.trim()
         if (!card.making || card.makingToken !== "" || title === "")
@@ -298,8 +300,11 @@ CardFrame {
             card.makeAsked = true
             return
         }
-        const edit = Object.assign({}, card.held)
-        edit[card.askedSpot.field] = title
+        const held = Object.assign({}, card.held)
+        held[card.askedSpot.field] = title
+        const given = Object.assign({}, card.fill)
+        delete given.tie
+        const edit = { fill: given, now: card.thing.now === undefined ? null : card.thing.now, held: held }
         card.makingToken = "new-" + card.kind + "-" + Date.now() + "-" + Math.floor(Math.random() * 1e9)
         card.makingOpened = card.host.opened
         card.sioul.makeThing(card.makingToken, card.kind, JSON.stringify(edit), JSON.stringify(card.heldTies.map(t => t.uri)))

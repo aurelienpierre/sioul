@@ -123,7 +123,7 @@ Item {
             mock.asked = mock.asked.concat([{ kind: kind, args: asked }])
             if (kind === "new-thing") {
                 const record = Object.assign({ status: "", kind: "", area: "admin", ai: true }, asked.fill || {})
-                return JSON.stringify({ kind: asked.kind, id: "", uri: "", title: record.title || "", sheet: { kind: "project", "new": mock.text("thing-new-project"), spots: root.spots(true), presets: { status: "", kind: "" }, blocks: [] }, shown: mock.shownOf(record), record: record, options: root.options(), making: true })
+                return JSON.stringify({ kind: asked.kind, id: "", uri: "", title: record.title || "", sheet: { kind: "project", "new": mock.text("thing-new-project"), spots: root.spots(true), presets: { status: "", kind: "" }, blocks: [] }, shown: mock.shownOf(record), record: record, now: { area: "admin", ai: true }, options: root.options(), making: true })
             }
             if (kind === "thing-card") {
                 const record = mock.projects[asked.id]
@@ -139,11 +139,13 @@ Item {
             mock.changes = mock.changes.concat([{ kind: kind, id: id, field: field, value: JSON.parse(value) }])
             Qt.callLater(() => mock.thingWritten(token, JSON.stringify({ kind: kind, id: id, field: field, problem: "" })))
         }
+        // The card sends {fill, now, held}: what it was made from, what came from now, what was touched.
         function makeThing(token, kind, edit, ties) {
-            mock.makes = mock.makes.concat([{ kind: kind, edit: JSON.parse(edit), ties: JSON.parse(ties) }])
+            const sent = JSON.parse(edit)
+            mock.makes = mock.makes.concat([{ kind: kind, edit: sent.held, fill: sent.fill, now: sent.now, ties: JSON.parse(ties) }])
             const problem = mock.makeProblem
             if (problem === "")
-                mock.projects = Object.assign({}, mock.projects, { "p-new": Object.assign({ status: "", kind: "", area: "admin", rate: 0, client: "", budget: "", outcome: "" }, JSON.parse(edit)) })
+                mock.projects = Object.assign({}, mock.projects, { "p-new": Object.assign({ status: "", kind: "", area: "admin", rate: 0, client: "", budget: "", outcome: "" }, sent.now || {}, sent.fill || {}, sent.held) })
             Qt.callLater(() => mock.thingMade(token, JSON.stringify({ kind: kind, id: problem === "" ? "p-new" : "", uri: problem === "" ? "sioul:project/p-new" : "", problem: problem })))
         }
         function removeProject(id) {
@@ -270,6 +272,23 @@ Item {
             verify(!card.making)
             field.accepted()
             compare(mock.makes.length, 1, "never twice")
+        }
+
+        // What the card showed is what is made (review 31 R31-1): a page's fill and the hour's
+        // domain go with the make, beside what was touched; its tie apart.
+        function test_a_new_thing_is_made_from_what_its_card_showed() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.startNew("contract", { title: "Assurance habitation", party: "Mutuelle du Port", kind: "insurance", tie: "mid:contrat@example.org" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.making && host.thingCard.there, 5000)
+            const field = root.find(host.thingCard, "cardTitleField")
+            field.accepted()
+            compare(mock.makes.length, 1)
+            compare(mock.makes[0].fill.party, "Mutuelle du Port", "its fill sent with the make")
+            compare(mock.makes[0].fill.kind, "insurance")
+            verify(mock.makes[0].fill.tie === undefined, "its tie held, not a field")
+            compare(mock.makes[0].now, { area: "admin", ai: true }, "what came from now, as the card opened")
+            compare(mock.makes[0].edit.title, "Assurance habitation")
+            verify(mock.makes[0].edit.party === undefined, "untouched: not sent as touched")
         }
 
         // Closed with nothing typed: nothing is made. Left with a name typed: made.

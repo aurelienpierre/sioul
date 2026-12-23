@@ -290,30 +290,54 @@ pub(crate) fn card(asked: &str) -> String {
     answer.unwrap_or_else(|problem| json!({ "kind": kind, "id": id, "problem": problem })).to_string()
 }
 
-/// A new thing's card, by {kind, fill}: its presets, what it was made from (`fill`: its
-/// title, its fields), a project's domain from the hour as a new task's and its switch for
-/// agents as the profile says. Made off the window's thread (`ask("new-thing")`).
-pub(crate) fn new_card(asked: &str) -> String {
-    let asked: Value = serde_json::from_str(asked).unwrap_or_default();
-    let kind = asked["kind"].as_str().unwrap_or_default();
-    let answer = sheet_of(kind).map(|sheet| {
-        let mut record = Value::Object(sheet.preset());
-        if kind == "project" {
-            let config = load_config();
-            let area = sioul_core::areas::new_task_preset(None, None, crate::hours::time_without_breaks(&sioul_core::zone::now()), config.tasks.new_area());
-            record = with_field(&record, "area", json!(area.id()));
-            record = with_field(&record, "ai", json!(sioul_core::agents::opens_unsaid(&config.mcp)));
-        }
-        // What it was made from (« Ajouter », a page's filter): its fields over the presets.
-        if let Some(fill) = asked["fill"].as_object() {
-            for (field, value) in fill {
+/// What a new project takes from now and the profile: its domain from the hour, as a new
+/// task's, in a project's own words (the evening's leisure is « personal », review 31 R31-8),
+/// and its switch for agents as the profile says.
+fn project_presets(area: &str, opens: bool) -> Value {
+    json!({ "area": sioul_core::projects::area_words(Some(area)), "ai": opens })
+}
+
+/// What a new thing of `kind` takes from now and the profile, field by field (a project's
+/// `project_presets`). Read once as its card opens and sent back with its make, so that what
+/// the card showed is what is made, even past the hour. I/O: the config, off the window's thread.
+fn now_presets(kind: &str) -> Value {
+    if kind != "project" {
+        return json!({});
+    }
+    let config = load_config();
+    let area = sioul_core::areas::new_task_preset(None, None, crate::hours::time_without_breaks(&sioul_core::zone::now()), config.tasks.new_area());
+    project_presets(area.id(), sioul_core::agents::opens_unsaid(&config.mcp))
+}
+
+/// A new thing's record before anything is touched on its card: its sheet's presets, then
+/// what comes from now and the profile (`now`, `now_presets`), then what it was made from
+/// (`fill`: « Ajouter », a page's filter), each field its sheet places, as their records keep
+/// them. The card shows it, and its make starts from it again (review 31 R31-1).
+pub(crate) fn base(sheet: &Sheet, now: &Value, fill: &Value) -> Value {
+    let mut record = Value::Object(sheet.preset());
+    for given in [now, fill] {
+        if let Some(fields) = given.as_object() {
+            for (field, value) in fields {
                 if sheet.places(field) {
                     record = with_field(&record, field, value.clone());
                 }
             }
         }
+    }
+    record
+}
+
+/// A new thing's card, by {kind, fill}: its record from `base` (its presets, a project's
+/// domain and switch for agents, what it was made from), and what came from now (`now`),
+/// which its make sends back. Made off the window's thread (`ask("new-thing")`).
+pub(crate) fn new_card(asked: &str) -> String {
+    let asked: Value = serde_json::from_str(asked).unwrap_or_default();
+    let kind = asked["kind"].as_str().unwrap_or_default();
+    let answer = sheet_of(kind).map(|sheet| {
+        let now = now_presets(kind);
+        let record = base(sheet, &now, &asked["fill"]);
         let options = options(sheet);
-        json!({ "kind": kind, "id": "", "uri": "", "title": title_of(sheet, &record), "sheet": sheet.view(tr(), true), "shown": shown(sheet, &record, &options), "record": record, "options": options, "making": true })
+        json!({ "kind": kind, "id": "", "uri": "", "title": title_of(sheet, &record), "sheet": sheet.view(tr(), true), "shown": shown(sheet, &record, &options), "record": record, "now": now, "options": options, "making": true })
     });
     answer.unwrap_or_else(|problem| json!({ "kind": kind, "problem": problem })).to_string()
 }
@@ -329,7 +353,8 @@ pub(crate) fn change(qt: &QtThread, shared: &Arc<Shared>, token: String, kind: S
     queue.put(
         "formwrites",
         Box::new(move || {
-            let problem = changed(&qt, &shared, &kind, &id, &field, &sent).err().unwrap_or_default();
+            // A change that breaks is still answered: the card never keeps its words unsaid (R31-9).
+            let problem = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| changed(&qt, &shared, &kind, &id, &field, &sent))).unwrap_or_else(|_| Err(broke())).err().unwrap_or_default();
             if !problem.is_empty() {
                 set_status(&qt, problem.clone());
             }
@@ -381,17 +406,20 @@ fn put_back(qt: &QtThread, shared: &Arc<Shared>, kind: String, id: String, field
     );
 }
 
-/// A new thing made from its card: `edit`, its fields as its card held them (its title among
-/// them), each as the card sends it (`value_for`), over its presets; then the ties its « Lier
-/// à… » held (`ties`, addresses). One order of the forms' thread, one change with one «
-/// Annuler ». The window told by `thing_made` with `token`: {kind, id, uri, problem}; id ""
-/// when nothing was made.
+/// A new thing made from its card: `edit` = {fill, now, held}: what it was made from and what
+/// came from now, as its card opened (`new_card`), then the fields touched on its card (its
+/// title among them), each as the card sends it (`value_for`); then the ties its « Lier à… »
+/// held (`ties`, addresses). One order of the forms' thread, one change with one « Annuler ».
+/// The window told by `thing_made` with `token`: {kind, id, uri, problem}; id "" when nothing
+/// was made.
 pub(crate) fn make(qt: &QtThread, shared: &Arc<Shared>, token: String, kind: String, edit: String, ties: String) {
     let (qt, queue, shared) = (qt.clone(), shared.form_writes.clone(), Arc::clone(shared));
     queue.put(
         "formwrites",
         Box::new(move || {
-            let (id, problem) = match made(&qt, &shared, &kind, &edit, &ties) {
+            // A make that breaks (a panic on bad data) is still answered, so that the card never
+            // waits for it (review 31 R31-9).
+            let (id, problem) = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| made(&qt, &shared, &kind, &edit, &ties))).unwrap_or_else(|_| Err(broke())) {
                 Ok((id, problems)) => (id, problems),
                 Err(problem) => (String::new(), problem),
             };
@@ -404,10 +432,17 @@ pub(crate) fn make(qt: &QtThread, shared: &Arc<Shared>, token: String, kind: Str
     );
 }
 
-/// The record a new thing's card held, its fields read as each spot reads them, over its presets.
-pub(crate) fn made_record(sheet: &Sheet, edit: &Value) -> Result<Value, String> {
-    let mut record = Value::Object(sheet.preset());
-    if let Some(fields) = edit.as_object() {
+/// What a write that broke says (a panic caught): the forms' own sentence.
+fn broke() -> String {
+    tr().text("task-save-failed-unknown", None)
+}
+
+/// The record a new thing's card made: its `base` (its presets, what came from now, what it
+/// was made from), then each field touched on the card (`held`), read as its spot reads it.
+/// Never the base's values through `value_for`: a flag's stored words would read as unticked.
+pub(crate) fn made_record(sheet: &Sheet, now: &Value, fill: &Value, held: &Value) -> Result<Value, String> {
+    let mut record = base(sheet, now, fill);
+    if let Some(fields) = held.as_object() {
         for spot in sheet.spots {
             let Some(sent) = fields.get(spot.field) else { continue };
             record = with_field(&record, spot.field, value_for(spot, sent)?);
@@ -424,7 +459,9 @@ pub(crate) fn made_record(sheet: &Sheet, edit: &Value) -> Result<Value, String> 
 fn made(qt: &QtThread, shared: &Arc<Shared>, kind: &str, edit: &str, ties: &str) -> Result<(String, String), String> {
     let sheet = sheet_of(kind)?;
     let edit: Value = serde_json::from_str(edit).map_err(|e| e.to_string())?;
-    let record = made_record(sheet, &edit)?;
+    // What came from now as the card opened; a card that did not say it, now's.
+    let now = if edit["now"].is_object() { edit["now"].clone() } else { now_presets(kind) };
+    let record = made_record(sheet, &now, &edit["fill"], &edit["held"])?;
     let title = title_of(sheet, &record);
     // Each write below offers its own Undo: folded into one at the end.
     let mark = crate::mail::pending_mark(shared);
@@ -502,13 +539,13 @@ mod tests {
     fn a_new_project_holds_its_card_and_has_no_client() {
         sioul_core::config::stand_ins_only();
         let sheet = sheets::sheet("project").unwrap();
-        let record = made_record(sheet, &json!({ "title": "Garden shed", "outcome": "A roof", "area": ["leisure"] })).unwrap();
+        let record = made_record(sheet, &json!({}), &json!({}), &json!({ "title": "Garden shed", "outcome": "A roof", "area": ["leisure"] })).unwrap();
         assert_eq!(record["title"], "Garden shed");
         assert_eq!(record["outcome"], "A roof");
         assert_eq!(record["area"], "leisure");
         assert_eq!(record["kind"], "", "a project's nature is never guessed");
-        assert!(made_record(sheet, &json!({ "outcome": "A roof" })).is_err());
-        assert!(made_record(sheet, &json!({ "title": "   " })).is_err());
+        assert!(made_record(sheet, &json!({}), &json!({}), &json!({ "outcome": "A roof" })).is_err());
+        assert!(made_record(sheet, &json!({}), &json!({}), &json!({ "title": "   " })).is_err());
     }
 
     /// Words of a field for its pill: none for nothing said; a flag its name when ticked; a
@@ -565,7 +602,7 @@ mod tests {
         use sioul_core::projects::ProjectEdit;
         sioul_core::config::stand_ins_only();
         let sheet = sheets::sheet("project").unwrap();
-        let record = made_record(sheet, &json!({ "title": "Garden shed", "rate": "60", "kind": true, "look_again": "2027-01-15", "ai": true, "budget": "b1" })).unwrap();
+        let record = made_record(sheet, &json!({}), &json!({}), &json!({ "title": "Garden shed", "rate": "60", "kind": true, "look_again": "2027-01-15", "ai": true, "budget": "b1" })).unwrap();
         let edit: ProjectEdit = serde_json::from_value(record).unwrap();
         assert_eq!((edit.title.as_str(), edit.rate, edit.kind.as_str(), edit.budget.as_str()), ("Garden shed", 60.0, "project", "b1"));
         assert_eq!((edit.look_again.as_deref(), edit.ai), (Some("2027-01-15"), Some(false)));
@@ -577,5 +614,59 @@ mod tests {
         let code = include_str!("things.rs").split("#[cfg(test)]").next().unwrap().to_string();
         let change = code.split("fn changed(").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(change.contains("let before = field_value(") && change.contains("offer_back(") && change.contains("put_back("), "{change}");
+    }
+
+    /// A contract made from what a message said (« Ajouter ▸ Contrat »), nothing touched on its
+    /// card but its title: its party and its kind are made with it, as the card showed them
+    /// (review 31 R31-1).
+    #[test]
+    fn a_contract_made_from_a_fill_keeps_its_party() {
+        sioul_core::config::stand_ins_only();
+        let sheet = sheets::sheet("contract").unwrap();
+        let fill = json!({ "title": "Home insurance", "party": "Harbour Mutual", "kind": "insurance", "tie": "mid:x@example.org" });
+        let record = made_record(sheet, &json!({}), &fill, &json!({ "title": "Home insurance" })).unwrap();
+        assert_eq!((record["party"].as_str(), record["kind"].as_str()), (Some("Harbour Mutual"), Some("insurance")));
+        assert!(record.get("tie").is_none(), "a tie is held, never a field");
+        // What was touched wins over what it was made from.
+        let record = made_record(sheet, &json!({}), &fill, &json!({ "title": "Flat insurance", "party": "Bay Mutual" })).unwrap();
+        assert_eq!((record["title"].as_str(), record["party"].as_str()), (Some("Flat insurance"), Some("Bay Mutual")));
+    }
+
+    /// A project whose card opened at a work hour is made with « work », as its card showed;
+    /// the evening's preset reads as a project's own « personal » (R31-8); the profile's
+    /// switch for agents kept unless the box was changed.
+    #[test]
+    fn a_project_made_at_a_work_hour_keeps_work() {
+        sioul_core::config::stand_ins_only();
+        let sheet = sheets::sheet("project").unwrap();
+        let record = made_record(sheet, &project_presets("work", true), &json!({}), &json!({ "title": "Printer" })).unwrap();
+        assert_eq!((record["area"].as_str(), record["ai"].as_bool()), (Some("work"), Some(true)));
+        assert_eq!(project_presets("leisure", true)["area"], "personal", "a project's word for the evening");
+        let shown = base(sheet, &project_presets("leisure", false), &json!({ "title": "Shed" }));
+        assert_eq!((shown["area"].as_str(), shown["title"].as_str(), shown["kind"].as_str()), (Some("personal"), Some("Shed"), Some("")));
+    }
+
+    /// The profile keeps new projects from agents; the box « Gardé des agents d'IA » unticked
+    /// on the card: the project is open to them (R31-3).
+    #[test]
+    fn a_project_unticked_from_a_closed_profile_is_open() {
+        use sioul_core::projects::ProjectEdit;
+        sioul_core::config::stand_ins_only();
+        let sheet = sheets::sheet("project").unwrap();
+        let record = made_record(sheet, &project_presets("admin", false), &json!({}), &json!({ "title": "Taxes", "ai": false })).unwrap();
+        let edit: ProjectEdit = serde_json::from_value(record).unwrap();
+        assert_eq!(edit.ai, Some(true));
+        let kept = made_record(sheet, &project_presets("admin", false), &json!({}), &json!({ "title": "Taxes" })).unwrap();
+        assert_eq!(serde_json::from_value::<ProjectEdit>(kept).unwrap().ai, Some(false), "untouched: as the profile says");
+    }
+
+    /// A change or a make that breaks is still answered (R31-9): their queued work catches it.
+    #[test]
+    fn a_write_that_breaks_is_answered() {
+        let code = include_str!("things.rs").split("#[cfg(test)]").next().unwrap().to_string();
+        for public in ["pub(crate) fn change(", "pub(crate) fn make("] {
+            let body = code.split(public).nth(1).unwrap().split("\n}\n").next().unwrap();
+            assert!(body.contains("catch_unwind"), "{public}: {body}");
+        }
     }
 }
