@@ -24,8 +24,8 @@ use serde::{Deserialize, Serialize};
 /// it keeps back, for the filter's "?".
 pub fn hours_say(mode: &Mode) -> Area {
     let one = |area: Area| mode.brings(area);
-    // « Ménage » has no hours yet (M2): what is for it comes at any hour (M1).
-    Area { work: one(Area::WORK), admin: one(Area::ADMIN), leisure: one(Area::LEISURE), household: true }
+    // « Ménage » as its hours say: at any hour while it has none of its own (`areas::brought`, M2).
+    Area { work: one(Area::WORK), admin: one(Area::ADMIN), leisure: one(Area::LEISURE), household: one(Area::HOUSEHOLD) }
 }
 
 /// The longest the person's ticks hold: a day.
@@ -225,15 +225,20 @@ mod tests {
         let both = Week { work_hours: true, admin_hours: true, ..Week::default() };
         let work_only = Week { work_hours: true, ..Week::default() };
         let admin_only = Week { admin_hours: true, ..Week::default() };
-        assert_eq!(hours_say(&mode(Time::Work, both)), Area::WORK);
-        assert_eq!(hours_say(&mode(Time::Work, work_only)), Area::MIXED, "admin without hours of its own comes at work");
-        assert_eq!(hours_say(&mode(Time::Admin, both)), Area::ADMIN);
-        assert_eq!(hours_say(&mode(Time::Admin, admin_only)), Area::MIXED, "work without hours comes in admin's");
+        // « Ménage » without hours of its own comes at any hour (M2): ticked with every time.
+        let h = |area: Area| area.with(Area::HOUSEHOLD);
+        assert_eq!(hours_say(&mode(Time::Work, both)), h(Area::WORK));
+        assert_eq!(hours_say(&mode(Time::Work, work_only)), h(Area::MIXED), "admin without hours of its own comes at work");
+        assert_eq!(hours_say(&mode(Time::Admin, both)), h(Area::ADMIN));
+        assert_eq!(hours_say(&mode(Time::Admin, admin_only)), h(Area::MIXED), "work without hours comes in admin's");
         for time in [Time::Leisure, Time::Meals, Time::Sleep] {
-            assert_eq!(hours_say(&mode(time, both)), Area::LEISURE, "{time:?}");
+            assert_eq!(hours_say(&mode(time, both)), h(Area::LEISURE), "{time:?}");
         }
         assert_eq!(hours_say(&mode(Time::Any, Week::default())), Area::ALL);
-        assert_eq!(hours_say(&mode(Time::Several(Area::MIXED), both)), Area::MIXED);
+        assert_eq!(hours_say(&mode(Time::Several(Area::MIXED), both)), h(Area::MIXED));
+        // With hours of its own: in them alone, with leisure.
+        let kept = Week { household_hours: true, ..both };
+        assert_eq!((hours_say(&mode(Time::Work, kept)), hours_say(&mode(Time::Household, kept))), (Area::WORK, h(Area::LEISURE)));
     }
 
     /// On a device the person said something of, the ticks are what comes
