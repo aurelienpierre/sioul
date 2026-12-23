@@ -369,6 +369,7 @@ const BACKGROUND_STRETCH_FACTS: &[Fact] = &[
 const ROUTINE_FORM: &[FormRule] = &[
     ("id", ReadOnly, "Made once from its title when it is added (add_routine), as the window makes it: what its runs name it by.", ""),
     ("step", ReadWrite, "", "Its steps in order, each {title, minutes, open}: open is \"\", \"porch\" or a task's address (sioul:task/<uid>); one step at least."),
+    ("converted", ReadOnly, "The routine this sequence became (chores-routines R7), by its task's UID, written once by Sioul when it converts it: the task is the routine now (get_task, update_task, update_routine with its address); \"\" while it is not converted.", ""),
 ];
 
 const COMPUTED: &str = "Computed from what it is about (a task's date asked, an event and its reminder, a wait, a payment, a paper, a contract) and the reminders' settings: change that thing, and the reminder follows.";

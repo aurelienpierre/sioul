@@ -362,6 +362,39 @@ fn every_field_of_a_routine_is_read_and_written_through_mcp() {
     let _ = std::fs::remove_file(&path);
 }
 
+/// Chores-routines R7 through MCP: a sequence added the old way is a routine at once (a task
+/// « quand je veux » whose checklist is its steps), its entry marked, no longer among the
+/// sequences; `routines` lists it among `tasks` with its steps and the sequence it came from;
+/// update_routine and call_routine reach it by its address, delete_routine takes it out.
+#[test]
+fn a_sequence_added_the_old_way_is_a_routine() {
+    use super::super::routines::{asked, convert_one, routines, written};
+    use super::super::tools::Args;
+    let _home = home_lock();
+    let home = home();
+    let mut server = server();
+    let path = home.root.join("config/sioul/config-r7.toml");
+    write_config_with(&path, &std::fs::read_to_string(&home.config).unwrap(), "language", "\"en\"");
+    let sample = json!({ "title": "Zz r7 morning", "auto": true, "step": [{ "title": "Water", "minutes": 5 }, { "title": "Open the Porch", "minutes": 10, "open": "porch" }] });
+    let made = asked(&session_on(&path), None, Some(sample.as_object().unwrap())).unwrap().expect("a change");
+    written(&path, &made).unwrap().expect("written");
+    let uri = convert_one(&session_on(&path), &path, &made.id).unwrap().expect("a routine");
+    assert_eq!(uri, "sioul:task/sioul-sequence-zz-r7-morning");
+    assert!(convert_one(&session_on(&path), &path, &made.id).unwrap().is_none(), "once");
+    let listed = routines(&session_on(&path), &Args::of(&Map::new())).unwrap().data;
+    assert!(listed["routines"].as_array().unwrap().is_empty(), "no longer a sequence: {listed}");
+    let task = listed["tasks"].as_array().unwrap().iter().find(|t| t["uri"] == uri.as_str()).cloned().unwrap_or_else(|| panic!("{listed}"));
+    assert_eq!((task["auto"].clone(), task["state"].clone(), task["sequence"].clone()), (json!(true), json!("resting"), json!(made.id)), "{task}");
+    assert_eq!(task["steps"][1], json!({ "title": "Open the Porch", "minutes": 10, "open": "porch" }));
+    let renamed = call(&mut server, "update_routine", json!({ "routine": uri, "fields": { "title": "Zz r7 mornings" } }));
+    assert_eq!(renamed["isError"], false, "{renamed}");
+    let called = call(&mut server, "call_routine", json!({ "task": uri }));
+    assert_eq!(called["structuredContent"]["changed"], true, "{called}");
+    let gone = call(&mut server, "delete_routine", json!({ "routine": uri }));
+    assert_eq!(gone["isError"], false, "{gone}");
+    let _ = std::fs::remove_file(&path);
+}
+
 /// Every field of a reminder (an event's, before it): read whole through
 /// `reminders`, each computed field read only, with its reason; its mark of
 /// told written through `update_reminder`, as the window marks one told,

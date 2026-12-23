@@ -1104,11 +1104,11 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "routines",
         title: "Routines",
-        description: "The person's routines (Tasks ▸ Routines): each a sequence of timed steps played one at a time, with its id, title, whether each step starts by itself (auto), and its steps (step: title, minutes, what it opens: \"\", \"porch\" or a task's address), in `fields` as add_routine and update_routine take them. The admin window's own routine is Sioul's, made from what is there now: not listed. Read-only.",
+        description: "The person's routines (Tasks ▸ Routines), what comes back: `tasks`, each a task that comes back (by a rhythm, or when wanted), with its address, title, rhythm, state (open, resting, stopped), next turn, last time done, domain, what waits (amount), whether its steps move on by themselves (auto), its steps as ▶ plays them (its open steps, then its checklist's open items: title, minutes, what it opens), and the sequence it came from with that sequence's `fields`; filtered by `area` and `state`. get_task gives every field of one, update_routine and delete_routine (or update_task and delete_task) change one by its address, call_routine opens a turn. `routines`: the sequences « Pas à pas » not made routines yet (from a device that runs an older Sioul), each with its id, title, auto and its steps (step: title, minutes, open: \"\", \"porch\" or a task's address) in `fields`. The admin window's own routine is Sioul's, made from what is there now: not listed. Read-only.",
         writes: false,
         idempotent: true,
         open_world: false,
-        schema: || object(json!({}), &[]),
+        schema: || object(json!({ "area": { "type": "string", "description": "Only the routines of this domain: work, admin, household, leisure." }, "state": { "type": "string", "enum": ["open", "resting", "stopped"], "description": "Only those open today, at rest, or stopped." } }), &[]),
         run: super::routines::routines,
     },
     Tool {
@@ -1490,6 +1490,16 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "call_template",
         title: "Call a template for a day",
+        description: "Only when the person asked for it: opens a turn of a routine. A template (a task that comes back when wanted, `rhythm` \"when-wanted\": it rests out of the plan and the lists until called), as the new-task line calls it: its start set to `day` (today unsaid), so that the plan lays it then; called already, it keeps its turn. A routine with a rhythm (`repeat`), today only: its next turn brought to today (« Faire aujourd'hui »), or one more turn today once its turn was done today (« Refaire », `done_today`), its rhythm kept. Done (complete_task), it rests again, its turn kept. Said in Sioul's window with Undo.",
+        writes: true,
+        idempotent: true,
+        open_world: false,
+        schema: || object(json!({ "task": { "type": "string", "description": "Its UID (best), or words of its title that match it alone." }, "day": { "type": "string", "description": "The day its turn is for, YYYY-MM-DD; today unsaid." } }), &["task"]),
+        run: write::call_template,
+    },
+    Tool {
+        name: "call_routine",
+        title: "Open a routine's turn",
         description: "Only when the person asked for it: opens a turn of a routine. A template (a task that comes back when wanted, `rhythm` \"when-wanted\": it rests out of the plan and the lists until called), as the new-task line calls it: its start set to `day` (today unsaid), so that the plan lays it then; called already, it keeps its turn. A routine with a rhythm (`repeat`), today only: its next turn brought to today (« Faire aujourd'hui »), or one more turn today once its turn was done today (« Refaire », `done_today`), its rhythm kept. Done (complete_task), it rests again, its turn kept. Said in Sioul's window with Undo.",
         writes: true,
         idempotent: true,

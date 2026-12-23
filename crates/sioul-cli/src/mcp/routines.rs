@@ -24,19 +24,103 @@ pub(super) fn routine_record(routine: &Routine) -> Map<String, Value> {
     whole("routine", object_of(routine))
 }
 
-/// The routines of the configuration, each whole.
-pub fn routines(s: &Session, _args: &Args) -> Result<Answer, String> {
+/// Every routine (chores-routines §6.5, R7): `tasks`, each routine of the
+/// person's tasks (a task that comes back, an agent may see), with its
+/// address, rhythm, state (open, resting, stopped), next turn, last time
+/// done, domain, what waits, its steps as ▶ plays them, whether each moves
+/// on by itself, and the sequence it came from; filtered by `area` and
+/// `state`. `routines`, as before, the sequences « Pas à pas » not converted
+/// yet (a device that runs an older Sioul made them), each whole in `fields`.
+pub fn routines(s: &Session, args: &Args) -> Result<Answer, String> {
     let mut lines = Vec::new();
     let mut out = Vec::new();
-    for routine in &s.config.routines {
+    for routine in s.config.routines.iter().filter(|r| r.converted.is_empty()) {
         let minutes: u32 = routine.steps.iter().map(|step| step.minutes).sum();
         lines.push(format!("{} <{}>: {} steps, {minutes} min{}.", one_line(&routine.title), routine.id, routine.steps.len(), if routine.auto { ", each step starting by itself" } else { "" }));
         out.push(json!({ "routine": routine.id, "title": routine.title, "fields": routine_record(routine) }));
     }
-    if out.is_empty() {
-        lines.push("No routine of the person's own yet (the admin window's routine is Sioul's, made from what is there now).".into());
+    let area = args.text("area")?.map(|a| sioul_core::areas::Area::parse(&a).ok_or_else(|| format!("“area” is a domain: work, admin, household, leisure; not “{}”.", one_line(&a)))).transpose()?;
+    let state = args.text("state")?;
+    if state.as_deref().is_some_and(|w| !matches!(w, "open" | "resting" | "stopped")) {
+        return Err("“state” is open, resting or stopped.".into());
     }
-    Ok(Answer { text: lines.join("\n"), data: json!({ "routines": out }) })
+    let loaded = Loaded::read(&s.config);
+    let consent = super::access::of(s, &loaded);
+    let now = sioul_core::zone::now();
+    let sessions = sioul_core::timelog::sessions();
+    let estimate = s.config.tasks.estimate.unwrap_or(30);
+    let areas = sioul_core::areas::TaskAreas::of_config(&s.config, &loaded.projects);
+    let mut tasks = Vec::new();
+    for task in loaded.tasks.iter().filter(|t| t.comes_back() && t.parent().is_none() && consent.allows(&links::task_uri(&t.uid))) {
+        let is = if task.status == sioul_core::tasks::Status::Cancelled {
+            "stopped"
+        } else if !task.status.is_open() {
+            continue;
+        } else if task.resting() || sioul_core::tasks::turn_day(task).is_some_and(|d| d > now.date()) {
+            "resting"
+        } else {
+            "open"
+        };
+        if state.as_deref().is_some_and(|w| w != is) || area.is_some_and(|a| !areas.of(task).meets(a)) {
+            continue;
+        }
+        let rhythm = if task.template() { "when-wanted".to_string() } else { format!("{}, every {}{}", task.repeat, task.every.max(1), if task.rhythm == sioul_core::tasks::Rhythm::SinceDone { ", since the last time" } else { "" }) };
+        let played = sioul_core::routines::played(task, &loaded.tasks);
+        let sequence = s.config.routines.iter().find(|r| r.converted == task.uid);
+        lines.push(format!("{} <{}>: {rhythm}, {is}.", one_line(&task.title), links::task_uri(&task.uid)));
+        tasks.push(json!({
+            "uri": links::task_uri(&task.uid), "uid": task.uid, "title": task.title, "rhythm": rhythm, "state": is,
+            "next_turn": if task.template() && !task.called() { Value::Null } else { json!(sioul_core::tasks::turn_day(task).map(|d| d.to_string())) },
+            "last_done": task.turn.filter(|t| t.how == sioul_core::tasks::TurnEnd::Done).map(|t| super::fields::local_time(t.at)),
+            "area": areas.of(task).id(), "amount": sioul_core::amount::now_of(task, estimate, &sessions, now.date(), now.time_zone()),
+            "auto": task.play_auto, "steps": played.map(|p| p.steps).unwrap_or_default(),
+            "sequence": sequence.map(|r| r.id.clone()), "fields": sequence.map_or(Value::Null, |r| Value::Object(routine_record(r))),
+        }));
+    }
+    if out.is_empty() && tasks.is_empty() {
+        lines.push("No routine yet (the admin window's routine is Sioul's, made from what is there now).".into());
+    }
+    Ok(Answer { text: lines.join("\n"), data: json!({ "routines": out, "tasks": tasks }) })
+}
+
+/// A sequence just written (`id`) made a routine at once, as the window
+/// converts one at its start (chores-routines R7, `routines::sequence_task`):
+/// the task « quand je veux » in the list new tasks go to, its entry marked
+/// `converted`. Nothing when there is no task list (it is played from where
+/// it is). The task's address; what was written is said with the sentence.
+pub(super) fn convert_one(s: &Session, path: &Path, id: &str) -> Result<Option<String>, String> {
+    let Some(sequence) = sioul_core::routines::read_from(path)?.into_iter().find(|r| r.id == id && r.converted.is_empty()) else { return Ok(None) };
+    let Ok(list) = super::write::target_list(s, None) else { return Ok(None) };
+    let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
+    let (uid, text) = sioul_core::routines::sequence_task(&sequence, &zone, &now)?;
+    let file = list.dir.join(format!("{uid}.ics"));
+    if !file.exists() {
+        sioul_core::vdir::write_item(&file, &text)?;
+    }
+    if let Err(e) = sioul_core::routines::change(path, |all| {
+        if let Some(r) = all.iter_mut().find(|r| r.id == id) {
+            r.converted.clone_from(&uid);
+        }
+    }) {
+        let _ = crate::files::remove_file(&file);
+        return Err(e);
+    }
+    super::items::say_in_window(s.say("agent-routine-made", &[("title", one_line(&sequence.title))]), vec![sioul_core::agentwrites::FileChange { path: file, before: None, after: Some(text) }]);
+    Ok(Some(links::task_uri(&uid)))
+}
+
+/// A routine named by a task's address or UID (one that comes back), for
+/// update_routine and delete_routine: the arguments as update_task and
+/// delete_task take them. None for a sequence's id (`[[routine]]`).
+fn as_task(s: &Session, args: &Args) -> Result<Option<Map<String, Value>>, String> {
+    let wanted = args.needed("routine")?;
+    if !wanted.starts_with("sioul:task/") && s.config.routines.iter().any(|r| r.id == wanted) {
+        return Ok(None);
+    }
+    let mut map = args.joined(Map::new());
+    map.remove("routine");
+    map.insert("task".into(), Value::String(wanted.strip_prefix("sioul:task/").unwrap_or(&wanted).to_string()));
+    Ok(Some(map))
 }
 
 /// What an agent's change of the routines asks, checked before anything is
@@ -228,11 +312,20 @@ pub fn add_routine(s: &Session, args: &Args) -> Result<Answer, String> {
         Some(asked) => written(&path, asked)?,
         None => None,
     };
-    Ok(answer(asked, said))
+    // The sequence is a routine at once (R7): a task « quand je veux » whose checklist is its steps.
+    let id = asked.as_ref().map(|a| a.id.clone()).unwrap_or_default();
+    let task = if said.is_some() { convert_one(s, &path, &id)? } else { None };
+    let mut answered = answer(asked, said);
+    answered.data["task"] = json!(task);
+    Ok(answered)
 }
 
 /// Changes a routine's fields, merged over it.
 pub fn update_routine(s: &Session, args: &Args) -> Result<Answer, String> {
+    // A routine that is a task (R7): as update_task.
+    if let Some(map) = as_task(s, args)? {
+        return super::items::update_task(s, &Args::of(&map));
+    }
     let id = args.needed("routine")?;
     let given = super::fields::given(args)?.ok_or("update_routine needs “fields”, as routines gives them.")?;
     let Some(asked) = asked(s, Some(&id), Some(&given))? else {
@@ -245,6 +338,10 @@ pub fn update_routine(s: &Session, args: &Args) -> Result<Answer, String> {
 
 /// Takes a routine out, as the Routines page does.
 pub fn delete_routine(s: &Session, args: &Args) -> Result<Answer, String> {
+    // A routine that is a task (R7): as delete_task.
+    if let Some(map) = as_task(s, args)? {
+        return super::items::delete_task(s, &Args::of(&map));
+    }
     let id = args.needed("routine")?;
     let asked = asked(s, Some(&id), None)?;
     let path = super::settings::writable_config(s)?;

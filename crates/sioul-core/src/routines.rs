@@ -157,6 +157,21 @@ pub fn change(config_path: &std::path::Path, change: impl FnOnce(&mut Vec<Routin
     })
 }
 
+/// The sequences as the configuration at `config_path` holds them now; none
+/// when it is not there yet.
+pub fn read_from(config_path: &std::path::Path) -> Result<Vec<Routine>, String> {
+    #[derive(Deserialize, Default)]
+    struct Listed {
+        #[serde(default)]
+        routine: Vec<Routine>,
+    }
+    match crate::files::read_to_string(config_path) {
+        Ok(text) => toml::from_str::<Listed>(&text).map(|l| l.routine).map_err(|e| format!("{}: {e}", config_path.display())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(e) => Err(format!("{}: {e}", config_path.display())),
+    }
+}
+
 /// The routines written back into the configuration, the rest of it as
 /// written, read and written under the file's lock.
 pub fn save(config_path: &std::path::Path, routines: &[Routine]) -> Result<(), String> {
