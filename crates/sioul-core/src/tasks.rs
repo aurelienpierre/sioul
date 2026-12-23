@@ -2966,8 +2966,12 @@ pub fn call_template(text: &str, day: Date, zone: &TimeZone, now: &Zoned) -> Res
 /// is left, so that a series closed on purpose years ago never comes back;
 /// so is a rule that counts its turns (`COUNT`, read nowhere else) and one
 /// whose `UNTIL` is before `today`. A `COMPLETED` written floating (no `Z`,
-/// no zone, against RFC 5545 §3.8.2.1) is read as UTC, so that every device
-/// reads the same instant.
+/// no zone, against RFC 5545 §3.8.2.1) is local wall-clock time, read in
+/// the device's zone as `task_of_text` reads it (review 19, R19-2). A file
+/// whose `X-SIOUL-KEEP-CLOSED` names the instant of its completion was set
+/// right once and taken back by the person (`kept_closed`): it is left, on
+/// every device (review 19, R19-1); another tick changes `COMPLETED`, and
+/// that one is set right.
 pub fn reopened_if_closed(text: &str, zone: &TimeZone, since: i64, today: Date) -> Option<(String, Zoned)> {
     let task = task_of_text(text, zone)?;
     if !task.comes_back() || task.status != Status::Completed {
@@ -2989,6 +2993,10 @@ pub fn reopened_if_closed(text: &str, zone: &TimeZone, since: i64, today: Date) 
     if at < since {
         return None;
     }
+    let taken_back = own.iter().filter(|&&i| lines::name(&source[i]) == KEEP_CLOSED).filter_map(|&i| zoned(&source[i], &TimeZone::UTC)).any(|z| z.timestamp().as_second() == at);
+    if taken_back {
+        return None;
+    }
     let stamp = at.max(task.modified).checked_add(1)?;
     let now = jiff::Timestamp::from_second(stamp).ok()?.to_zoned(zone.clone());
     // Read as it was before it was ticked: open, so that the turn ends as Sioul ends one.
@@ -2998,33 +3006,36 @@ pub fn reopened_if_closed(text: &str, zone: &TimeZone, since: i64, today: Date) 
 }
 
 /// A `COMPLETED` line's instant, Unix seconds: in UTC (`Z`), in its
-/// `TZID`, or, floating as some programs write it, read as UTC: the same
-/// instant on every device whatever its zone (review 18 R18-9).
+/// `TZID`, or, floating as some programs write it, local wall-clock time in
+/// the device's zone, as `task_of_text` reads it (review 19, R19-2: read as
+/// UTC, an evening tick in Paris was dated the next day).
 fn completed_instant(line: &str, zone: &TimeZone) -> Option<i64> {
-    let value = lines::value(line).trim();
-    if value.ends_with(['Z', 'z']) || lines::param(line, "TZID").is_some() {
-        return zoned(line, zone).map(|z| z.timestamp().as_second());
-    }
-    DateTime::strptime("%Y%m%dT%H%M%S", value).ok()?.to_zoned(TimeZone::UTC).ok().map(|z| z.timestamp().as_second())
+    zoned(line, zone).map(|z| z.timestamp().as_second())
+}
+
+/// The line a routine's repair taken back leaves in its file
+/// (`kept_closed`): the instant of the completion the person keeps, in UTC.
+pub const KEEP_CLOSED: &str = "X-SIOUL-KEEP-CLOSED";
+
+/// `text` with `X-SIOUL-KEEP-CLOSED` naming the completion at `at`: what
+/// Undo of a routine's repair writes back (review 19, R19-1), so that no
+/// device, a new one included, sets that completion right again. An older
+/// Sioul and other programs keep the line and ignore it.
+pub fn kept_closed(text: &str, at: i64, now: &Zoned) -> Result<String, String> {
+    let stamp = jiff::Timestamp::from_second(at).map_err(|e| e.to_string())?.strftime("%Y%m%dT%H%M%SZ").to_string();
+    replace_lines(text, |l| lines::name(l) == KEEP_CLOSED, vec![format!("{KEEP_CLOSED}:{stamp}")], now)
 }
 
 /// How far back this device sets right a routine another program closed
 /// (`reopened_if_closed`, review 18 R18-2): the instant this version first
 /// looked, less a fortnight, kept on this device alone
-/// (`state/routines-repair.toml`); what the person took back with Undo,
-/// each by its task and the instant of its completion, is never set right
-/// again here.
+/// (`state/routines-repair.toml`). What the person took back with Undo is
+/// kept in the task's own file (`kept_closed`), where every device reads it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RepairCutoff {
     #[serde(default)]
     pub since: i64,
-    /// "<UID> <instant>", the newest last, at most `DECLINED_KEPT`.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub declined: Vec<String>,
 }
-
-/// How many repairs taken back are remembered.
-const DECLINED_KEPT: usize = 200;
 
 /// The margin before the first look that a repair still reaches.
 const REPAIR_MARGIN: i64 = 14 * 24 * 3600;
@@ -3036,12 +3047,17 @@ impl RepairCutoff {
     }
 
     /// The cutoff kept at `path`; the first time, set to `now` less a
-    /// fortnight and written there (a file that does not read is set again).
+    /// fortnight and written there. A file there that does not read is said
+    /// in the log once, then set again (review 19, R19-8.5).
     pub fn here(path: &std::path::Path, now: i64) -> RepairCutoff {
-        if let Some(kept) = crate::files::read_to_string(path).ok().and_then(|t| toml::from_str::<RepairCutoff>(&t).ok()).filter(|k| k.since > 0) {
-            return kept;
+        if let Ok(text) = crate::files::read_to_string(path) {
+            match toml::from_str::<RepairCutoff>(&text) {
+                Ok(kept) if kept.since > 0 => return kept,
+                Ok(_) => eprintln!("sioul: {} holds no cutoff: set again from now", path.display()),
+                Err(e) => eprintln!("sioul: {} does not read ({e}): the routines' repair cutoff is set again from now", path.display()),
+            }
         }
-        let made = RepairCutoff { since: now.saturating_sub(REPAIR_MARGIN), declined: Vec::new() };
+        let made = RepairCutoff { since: now.saturating_sub(REPAIR_MARGIN) };
         if let Err(e) = made.save(path) {
             eprintln!("sioul: the routines' repair cutoff is not kept ({e}): it is set again at the next look");
         }
@@ -3057,29 +3073,11 @@ impl RepairCutoff {
         crate::files::write(&temporary, toml::to_string(self).map_err(|e| e.to_string())?).map_err(fail)?;
         crate::files::rename(&temporary, path).map_err(fail)
     }
-
-    fn key(uid: &str, at: i64) -> String {
-        format!("{} {at}", uid.trim())
-    }
-
-    /// Whether the person took back the repair of `uid`'s completion at `at`.
-    pub fn declined(&self, uid: &str, at: i64) -> bool {
-        self.declined.contains(&RepairCutoff::key(uid, at))
-    }
-
-    /// The repair of `uid`'s completion at `at` taken back: never done again here.
-    pub fn decline(&mut self, uid: &str, at: i64) {
-        let key = RepairCutoff::key(uid, at);
-        self.declined.retain(|k| *k != key);
-        self.declined.push(key);
-        let extra = self.declined.len().saturating_sub(DECLINED_KEPT);
-        self.declined.drain(..extra);
-    }
 }
 
 /// The instant of the completion a repair reads (`reopened_if_closed`):
-/// `COMPLETED` (floating read as UTC), else `LAST-MODIFIED`; None when the
-/// file says neither.
+/// `COMPLETED` (floating read in the device's zone), else `LAST-MODIFIED`;
+/// None when the file says neither.
 pub fn completion_instant(text: &str, zone: &TimeZone) -> Option<i64> {
     let task = task_of_text(text, zone)?;
     let source = lines::unfold(text);
@@ -4064,27 +4062,51 @@ mod tests {
         assert!(reopened_if_closed(&counted, &paris(), 0, december_22()).is_none(), "a rule that counts its turns: left");
         let ended = elsewhere("DUE;VALUE=DATE:20261201\r\nRRULE:FREQ=DAILY;UNTIL=20261221T000000Z\r\nSTATUS:COMPLETED\r\nCOMPLETED:20261222T080000Z\r\n");
         assert!(reopened_if_closed(&ended, &paris(), 0, december_22()).is_none(), "its UNTIL past: left");
-        // A floating COMPLETED: the same instant read in Paris and in Tokyo, the same text written.
+        // A floating COMPLETED is local wall-clock time (review 19, R19-2): an evening tick at
+        // 23:15 in Paris is 22:15 UTC, its turn the 22nd, as `task_of_text` reads it.
+        let evening = elsewhere("X-SIOUL-RHYTHM:WHEN-WANTED\r\nSTATUS:COMPLETED\r\nCOMPLETED:20261222T231500\r\n");
+        let at_evening = jiff::civil::date(2026, 12, 22).at(22, 15, 0, 0).to_zoned(TimeZone::UTC).unwrap().timestamp().as_second();
+        assert_eq!(completion_instant(&evening, &paris()), Some(at_evening));
+        assert_eq!(task_of_text(&evening, &paris()).unwrap().completed, Some(at_evening), "the same instant as the task's own reading");
+        let (repaired, _) = reopened_if_closed(&evening, &paris(), 0, december_22()).unwrap();
+        assert_eq!(task_of_text(&repaired, &paris()).unwrap().turn.and_then(|t| t.day), Some("2026-12-22".parse().unwrap()), "done on the 22nd, not the 23rd");
         let floating = elsewhere("X-SIOUL-RHYTHM:WHEN-WANTED\r\nSTATUS:COMPLETED\r\nCOMPLETED:20261222T193000\r\n");
-        let tokyo = TimeZone::get("Asia/Tokyo").unwrap();
-        assert_eq!(completion_instant(&floating, &paris()), Some(at_2026));
-        assert_eq!(completion_instant(&floating, &tokyo), Some(at_2026));
-        let in_paris = reopened_if_closed(&floating, &paris(), 0, december_22()).unwrap();
-        let in_tokyo = reopened_if_closed(&floating, &tokyo, 0, december_22()).unwrap();
-        assert_eq!(in_paris.1.timestamp(), in_tokyo.1.timestamp(), "the same stamps on every device");
-        // The cutoff: set once, a fortnight before the first look, kept after.
+        assert_eq!(completion_instant(&floating, &paris()), Some(at_2026 - 3600), "19:30 in Paris is 18:30 UTC");
+        // The cutoff: set once, a fortnight before the first look, kept after; a file that does not read is set again.
         let dir = std::env::temp_dir().join(format!("sioul-r18-cutoff-{}", std::process::id()));
         let path = dir.join("routines-repair.toml");
         let _ = std::fs::remove_dir_all(&dir);
         let first = RepairCutoff::here(&path, at_2026);
         assert_eq!(first.since, at_2026 - REPAIR_MARGIN);
         assert_eq!(RepairCutoff::here(&path, at_2026 + 86_400).since, first.since, "kept: never moved by a later look");
-        let mut kept = first.clone();
-        kept.decline("routine", at_2026);
-        kept.save(&path).unwrap();
-        assert!(RepairCutoff::here(&path, at_2026).declined("routine", at_2026));
-        assert!(!RepairCutoff::here(&path, at_2026).declined("routine", at_2026 + 1), "another completion is set right");
+        std::fs::write(&path, "since = [").unwrap();
+        assert_eq!(RepairCutoff::here(&path, at_2026 + 86_400).since, at_2026 + 86_400 - REPAIR_MARGIN);
+        assert_eq!(RepairCutoff::here(&path, at_2026 + 2 * 86_400).since, at_2026 + 86_400 - REPAIR_MARGIN, "set again once, kept after");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Review 19, R19-1: a repair taken back with Undo is kept in the file itself
+    /// (`X-SIOUL-KEEP-CLOSED`), so that a second device, and a device installed later with a
+    /// cutoff of its own, leave it; another program's later tick is set right again.
+    #[test]
+    fn a_repair_taken_back_holds_on_every_device() {
+        let at = jiff::civil::date(2026, 12, 22).at(19, 30, 0, 0).to_zoned(TimeZone::UTC).unwrap().timestamp().as_second();
+        let closed = elsewhere("X-SIOUL-RHYTHM:WHEN-WANTED\r\nSTATUS:COMPLETED\r\nCOMPLETED:20261222T193000Z\r\n");
+        let now = jiff::civil::date(2026, 12, 23).at(9, 0, 0, 0).to_zoned(paris()).unwrap();
+        let kept = kept_closed(&closed, at, &now).unwrap();
+        assert!(kept.contains("X-SIOUL-KEEP-CLOSED:20261222T193000Z") && task_of_text(&kept, &paris()).unwrap().status == Status::Completed, "{kept}");
+        let computer = at - REPAIR_MARGIN;
+        let phone = at - 3 * 86_400;
+        let new_device = now.timestamp().as_second() - REPAIR_MARGIN;
+        for since in [computer, phone, new_device] {
+            assert!(reopened_if_closed(&closed, &paris(), since, december_22()).is_some(), "before Undo: set right");
+            assert!(reopened_if_closed(&kept, &paris(), since, december_22()).is_none(), "taken back: left on every device");
+        }
+        assert_eq!(kept_closed(&kept, at, &now).unwrap().matches("X-SIOUL-KEEP-CLOSED").count(), 1, "one line, never two");
+        // Ticked again later in another program, the line kept: that tick is set right.
+        let again = kept.replace("COMPLETED:20261222T193000Z", "COMPLETED:20261224T080000Z");
+        let later = jiff::civil::date(2026, 12, 24).at(9, 0, 0, 0).to_zoned(paris()).unwrap().date();
+        assert!(reopened_if_closed(&again, &paris(), computer, later).is_some(), "a new completion");
     }
 
     /// Chores-routines R2: a routine « quand je veux » ticked in another
