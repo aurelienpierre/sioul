@@ -126,11 +126,6 @@ Item {
             const shown = JSON.parse(mock.projectsPage())
             mock.timeView = JSON.stringify({ title: "", sentence: "", total: "1 h", total_line: "1 h in all", most: 0, bars: [], entries: [], projects: [], filter: shown.filter, by_area: [{ area: "work", spent: "1 h 30", estimated: "1 h", spent_minutes: 90, estimated_minutes: 60 }, { area: "leisure", spent: "40 min", estimated: "45 min", spent_minutes: 40, estimated_minutes: 45 }], routines: [{ area: "household", minutes: 70, estimated: 40, said: "1 h 10 · of which 40 min estimated", routines: [{ uid: "dishes", title: "Dishes", minutes: 70, estimated: 40, said: "1 h 10 · of which 40 min estimated" }] }] })
         }
-        signal projectSaved(string token, string answer)
-        function saveProject(token, id, edit) {
-            mock.saved = JSON.parse(edit)
-            Qt.callLater(() => mock.projectSaved(token, JSON.stringify({ id: id || "new" })))
-        }
         // Where things stand, by project, as Rust makes it (`projectview::Standing`).
         property var standings: ({})
         // The note chooser's search ("Link to…" choosing): nothing found here.

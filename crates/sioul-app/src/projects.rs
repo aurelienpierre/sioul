@@ -207,34 +207,8 @@ pub(crate) fn page_view(shared: &Arc<Shared>, open: &str) -> String {
     json(&serde_json::json!({ "open": open, "rows": list.get("rows").cloned().unwrap_or_else(|| serde_json::json!([])), "filter": list.get("filter").cloned().unwrap_or_default(), "shown": shown, "routes": routes, "profile": profile }))
 }
 
-/// Saves a project from its form on the forms' thread (`Shared::form_writes`),
-/// after every save asked before it, and its « Lier à… » ties; the window told
-/// by `project_saved` with `token`: {"id"} or {"error"}.
-pub(crate) fn save_later(qt: &QtThread, shared: &Arc<Shared>, token: String, id: String, edit: String) {
-    let (qt, queue, shared) = (qt.clone(), shared.form_writes.clone(), Arc::clone(shared));
-    queue.put(
-        "formwrites",
-        Box::new(move || {
-            let answer = answered(|| {
-                let answer = save(&qt, &shared, &id, &edit);
-                let saved = crate::backend::saved_id(&id, &answer);
-                work::tie_made(&qt, &shared, &edit, &saved.map(|id| sioul_core::links::project_uri(&id)).unwrap_or_default());
-                answer
-            });
-            let _ = qt.queue(move |mut sioul| sioul.as_mut().project_saved(cxx_qt_lib::QString::from(&token), cxx_qt_lib::QString::from(&answer)));
-        }),
-    );
-}
-
-/// A form's save run to its answer: what `save` answers, or, when it breaks
-/// (a panic on bad data), a failure said, so that the form is always told and
-/// its « Enregistrer » never stays greyed with nothing said (review 17 R17-7).
-fn answered(save: impl FnOnce() -> String) -> String {
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(save)).unwrap_or_else(|_| serde_json::json!({ "error": tr().text("task-save-failed-unknown", None) }).to_string())
-}
-
 /// Saves a project from its form (a new one when `id` is empty); returns {"id"} or {"error"}.
-/// I/O: called off the window's thread only (`save_later`).
+/// I/O: called off the window's thread only (the side card's writes, `things::write`).
 pub(crate) fn save(qt: &QtThread, shared: &Arc<Shared>, id: &str, edit: &str) -> String {
     let result = serde_json::from_str::<ProjectEdit>(edit).map_err(|e| e.to_string()).and_then(|edit| {
         if edit.title.trim().is_empty() {
@@ -999,28 +973,14 @@ fn paid_back(number: &str, before: PaidBefore, today: Date) -> Result<(), String
 mod tests {
     use super::*;
 
-    /// « Enregistrer » of a project's form writes nothing on the window's thread (the owner's
-    /// rule of 15 December 2026; side cards §1.4): the invokable only hands the save to the
-    /// forms' queue, which tells the window by `project_saved`.
+    /// The form's « Enregistrer » is gone with its form (side cards, step 4): a project is
+    /// written by its card's writes alone (`things`), never by a synchronous invokable.
     #[test]
-    fn a_project_s_save_leaves_the_window_s_thread() {
+    fn no_project_is_saved_but_by_its_card() {
         let backend = include_str!("backend.rs");
-        let invokable = backend.split("    fn save_project(self: Pin<&mut Self>").nth(1).unwrap().split("\n    }\n").next().unwrap();
-        assert!(invokable.contains("projects::save_later("), "{invokable}");
-        assert!(!invokable.contains("projects::save(") && !invokable.contains("tie_made("), "nothing written there: {invokable}");
-        let later = include_str!("projects.rs").split("pub(crate) fn save_later(").nth(1).unwrap().split("\n}\n").next().unwrap();
-        assert!(later.contains("form_writes") && later.contains("save(&qt") && later.contains("project_saved("), "{later}");
-    }
-
-    /// Review 17 R17-7: a project's save that breaks still answers the form, with a failure
-    /// said; one that works answers what it saved.
-    #[test]
-    fn a_save_that_breaks_still_answers_the_form() {
-        let broke: serde_json::Value = serde_json::from_str(&answered(|| panic!("a malformed tie"))).unwrap();
-        assert_eq!(broke["error"].as_str(), Some(tr().text("task-save-failed-unknown", None).as_str()));
-        assert_eq!(answered(|| r#"{"id":"p1"}"#.to_string()), r#"{"id":"p1"}"#);
-        let later = include_str!("projects.rs").split("pub(crate) fn save_later(").nth(1).unwrap().split("\n}\n").next().unwrap();
-        assert!(later.find("answered(").is_some_and(|at| at < later.find("project_saved(").unwrap()), "the answer made under the catch, then told");
+        assert!(!backend.contains("fn save_project(") && !backend.contains("fn project_saved(") && !backend.contains("fn remove_project("), "the form's invokables are gone");
+        let code = include_str!("projects.rs").split("#[cfg(test)]").next().unwrap().to_string();
+        assert!(!code.contains("fn save_later("));
     }
 
     /// The forms' saves run in the order asked, after one another, off the asking thread.

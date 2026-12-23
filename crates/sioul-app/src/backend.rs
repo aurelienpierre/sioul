@@ -3884,11 +3884,6 @@ pub mod qobject {
         #[qinvokable]
         fn show_projects_page(self: Pin<&mut Sioul>, open: &QString);
 
-        /// Saves a project from its form (a new one when `id` is empty), off the window's
-        /// thread: `project_saved` tells it with `token`, {"id"} or {"error"}.
-        #[qinvokable]
-        fn save_project(self: Pin<&mut Sioul>, token: &QString, id: &QString, edit: &QString);
-
         /// The Time page: "week", "month" or "year" around `anchor` ("2026-10-05"), one project or
         /// all, made off the window's thread: `time_view` follows.
         #[qinvokable]
@@ -4345,10 +4340,6 @@ pub mod qobject {
         /// The chain asked of `uri` with `opened` as asked (`ask_chain`), as JSON (`chain::ChainView`).
         #[qsignal]
         fn chain_ready(self: Pin<&mut Sioul>, uri: QString, opened: QString, json: QString);
-
-        /// A project saved from its form (`save_project`, asked as `token`): {"id"} or {"error"}.
-        #[qsignal]
-        fn project_saved(self: Pin<&mut Sioul>, token: QString, answer: QString);
 
         /// A thing's field written from its side card, or put back by its Undo (`token` ""):
         /// {kind, id, field, problem}.
@@ -4908,8 +4899,9 @@ pub(crate) struct Shared {
     /// A task's writes (a tick, a form's save, a new task…), one queue written by its own
     /// thread, what waits kept on disk (`taskwrites`); never a static.
     pub(crate) task_writes: crate::taskwrites::Writes,
-    /// The forms' « Enregistrer » (a project's), written by their own thread in the order
-    /// asked, the window told when each is written (`project_saved`); never on its thread.
+    /// The side cards' writes (`things`: a field changed, a thing made or removed, their
+    /// Undo), written by their own thread in the order asked, the window told when each is
+    /// written (`thing_written`, `thing_made`); never on its thread.
     pub(crate) form_writes: crate::eventwrites::Queue,
     pub(crate) work_generation: AtomicU64,
     pub(crate) work_shown_generation: AtomicU64,
@@ -12225,13 +12217,6 @@ impl qobject::Sioul {
             *asked = open.to_string();
         }
         crate::projects::show_page(&self.qt_thread(), &shared);
-    }
-
-    fn save_project(self: Pin<&mut Self>, token: &QString, id: &QString, edit: &QString) {
-        // Written by the forms' own thread, never the window's (the owner's rule of 15 December
-        // 2026): the file, the store's key and the ties are I/O.
-        let (qt, shared) = (self.qt_thread(), self.shared());
-        crate::projects::save_later(&qt, &shared, token.to_string(), id.to_string(), edit.to_string());
     }
 
     fn extensions_page(self: Pin<&mut Self>) {

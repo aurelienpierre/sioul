@@ -39,11 +39,6 @@ Item {
         }
         function linkThings(a, b) { return "" }
         // As the window's backend: written by another thread, told a moment later.
-        signal projectSaved(string token, string answer)
-        function saveProject(token, id, edit) {
-            mock.saved.push({ what: "project", id: id, edit: JSON.parse(edit) })
-            Qt.callLater(() => mock.projectSaved(token, JSON.stringify({ id: id || "p2" })))
-        }
         function savePaper(id, edit) {
             mock.saved.push({ what: "paper", id: id, edit: JSON.parse(edit) })
             return ""
