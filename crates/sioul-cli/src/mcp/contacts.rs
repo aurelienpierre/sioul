@@ -331,7 +331,7 @@ pub fn find_places(s: &Session, args: &Args) -> Result<Answer, String> {
     let consent = access::of(s, &loaded);
     let seen: Vec<sioul_core::contacts::Contact> = loaded.contacts.iter().filter(|c| find(&loaded, &consent, &c.uid).is_ok()).cloned().collect();
     let language = s.tr.text("qt-locale", None).replace('_', "-");
-    let found = sioul_sync::hours::find_places(&search, &language, &seen).map_err(|e| format!("The map's search service did not answer: {e}"))?;
+    let found = sioul_sync::hours::find_places_for_agent(&search, &language, &seen).map_err(|e| format!("The map's search service was not asked or did not answer: {}", e.detail()))?;
     let lines: Vec<String> = found.iter().map(|p| {
         let open = if p.found.hours.is_empty() { "no hours there".to_string() } else { format!("hours {}", p.found.hours) };
         let known = if p.known.is_empty() { String::new() } else { format!(" (already in the contacts: sioul:contact/{})", p.known) };

@@ -105,19 +105,30 @@ fn locate_fuzzy(address: &str, language: &str, fuzzy: crate::suggest::Service, b
     Ok(None)
 }
 
-/// When Nominatim was last asked, by any caller of this program.
-static LAST: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
-
-/// Waits until `PAUSE` has passed since the last question, then takes its turn.
+/// Waits until `PAUSE` has passed since the last question of any process of
+/// this device (the window, the command line, the MCP server), then takes its
+/// turn: the moment is kept in a file of the state folder, under its lock,
+/// which a process waiting for its turn holds (review 20, R20-8: a static per
+/// process let three processes each ask once a second).
 pub(crate) fn wait_turn() {
-    let mut last = LAST.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    if let Some(at) = *last {
-        let since = at.elapsed();
-        if since < PAUSE {
-            std::thread::sleep(PAUSE - since);
+    wait_turn_at(&sioul_core::config::state_dir().join("map-turn"));
+}
+
+/// `wait_turn` with its file at `path`. A file that holds nothing of the
+/// person's, only a moment: written all the same when its lock is refused.
+pub(crate) fn wait_turn_at(path: &Path) {
+    sioul_core::filelock::with_lock_or_unlocked(path, || {
+        let millis = || std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX)).unwrap_or(0);
+        let pause = i64::try_from(PAUSE.as_millis()).unwrap_or(1100);
+        let last = sioul_core::files::read_to_string(path).ok().and_then(|t| t.trim().parse::<i64>().ok());
+        if let Some(since) = last.map(|last| millis() - last).filter(|since| (0..pause).contains(since)) {
+            std::thread::sleep(std::time::Duration::from_millis(u64::try_from(pause - since).unwrap_or(0)));
         }
-    }
-    *last = Some(std::time::Instant::now());
+        if let Some(folder) = path.parent() {
+            let _ = sioul_core::files::create_dir_all(folder);
+        }
+        let _ = sioul_core::files::write(path, millis().to_string());
+    });
 }
 
 fn locate_at(endpoint: &str, address: &str, language: &str, state: &Path) -> Result<Option<Place>, SyncError> {
@@ -172,6 +183,24 @@ mod tests {
         let state = std::env::temp_dir().join(format!("sioul-geocode-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&state);
         state
+    }
+
+    /// Review 20, R20-8: the turn is kept in a file, so that two processes of one
+    /// device (here two threads with no memory shared but the file) ask a second apart.
+    #[test]
+    fn the_turn_is_the_device_s_not_the_process_s() {
+        let folder = state("turn");
+        let path = folder.join("map-turn");
+        wait_turn_at(&path);
+        let began = std::time::Instant::now();
+        let other = std::thread::spawn({
+            let path = path.clone();
+            move || wait_turn_at(&path)
+        });
+        other.join().unwrap();
+        assert!(began.elapsed() >= Duration::from_millis(900), "{:?}", began.elapsed());
+        assert!(std::fs::read_to_string(&path).unwrap().trim().parse::<i64>().is_ok());
+        let _ = std::fs::remove_dir_all(&folder);
     }
 
     #[test]
