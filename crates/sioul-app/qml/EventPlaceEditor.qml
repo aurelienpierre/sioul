@@ -64,6 +64,17 @@ Popup {
     }
 
     function choose(found) {
+        // The last line of « @ »: the map asked, on its own dialog; its pick sets the place (places §4).
+        if (found.search === true) {
+            editor.suggestions = []
+            const asked = field.text.trim().replace(/^@/, "")
+            // The « @ » typed is no place: closing writes nothing.
+            field.text = editor.location
+            editor.close()
+            const dialog = placeSearch.now() as PlaceSearchDialog
+            dialog.begin(asked)
+            return
+        }
         field.text = found.value || found.label
         editor.suggestions = []
         if (found.pointer !== undefined) {
@@ -119,7 +130,8 @@ Popup {
                     if (typed.startsWith("@")) {
                         const named = typeof editor.sioul.placesNamed === "function" ? JSON.parse(editor.sioul.placesNamed(typed.slice(1)) || "[]") : []
                         editor.suggestions = named.slice(0, 8).map(c => ({ label: c.address !== "" ? c.name + " · " + c.address : c.name, value: c.address, pointer: c.place }))
-                        editor.at = editor.suggestions.length > 0 ? 0 : -1
+                            .concat(editor.writable && typeof editor.sioul.searchPlaces === "function" ? [{ label: editor.sioul.text("place-search-line"), search: true }] : [])
+                        editor.at = named.length > 0 ? 0 : -1
                         return
                     }
                     if (typed.length < 2) {
@@ -160,7 +172,7 @@ Popup {
                 highlighted: suggestion.index === editor.at
                 Layout.fillWidth: true
                 text: editor.theme.plain(suggestion.modelData.label)
-                icon.name: suggestion.modelData.pointer !== undefined ? "contact-new" : suggestion.modelData.lat !== undefined ? "mark-location" : "document-open-recent"
+                icon.name: suggestion.modelData.search === true ? "edit-find" : suggestion.modelData.pointer !== undefined ? "contact-new" : suggestion.modelData.lat !== undefined ? "mark-location" : "document-open-recent"
                 onClicked: editor.choose(suggestion.modelData)
             }
         }
@@ -253,6 +265,22 @@ Popup {
             wrapMode: Text.Wrap
             font.pixelSize: 13
             color: editor.theme.muted
+        }
+    }
+
+    // « Chercher un lieu » from the last line of « @ »: the place picked becomes this place (places §4).
+    Later {
+        id: placeSearch
+
+        sourceComponent: Component {
+            PlaceSearchDialog {
+                sioul: editor.sioul
+                theme: editor.theme
+                onPlaceChosen: (place, words, key) => {
+                    editor.location = words
+                    editor.pointerChosen(place, words)
+                }
+            }
         }
     }
 }

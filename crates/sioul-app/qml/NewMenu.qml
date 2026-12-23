@@ -48,7 +48,11 @@ SioulMenu {
         { kind: "mail", words: "new-mail", icon: "mail-message-new" },
         { kind: "task", words: "new-task", icon: "view-task" },
         { kind: "event", words: "new-event", icon: "view-calendar-day" },
-        { kind: "contact", words: "new-contact", icon: "contact-new" },
+        // A card typed, or a place's card made from the map (places design §4, « Chercher un lieu… »).
+        { kind: "contact", words: "new-contact", icon: "contact-new", ways: [
+            { kind: "contact-card", words: "new-contact-card", icon: "document-edit" },
+            { kind: "contact-place", words: "new-contact-place", icon: "mark-location" }
+        ] },
         { kind: "note", words: "new-note", icon: "view-pim-notes", ways: [
             { kind: "note-written", words: "new-note-written", icon: "document-edit" },
             { kind: "memo", words: "new-note-memo", icon: "media-record" }

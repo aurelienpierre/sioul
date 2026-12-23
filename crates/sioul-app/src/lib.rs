@@ -211,6 +211,8 @@ mod nfc;
 mod notesview;
 mod notices;
 mod offices;
+// « Chercher un lieu » on the map, and the card a pick makes (places design §4).
+mod placesearch;
 mod publichours;
 mod ledger;
 mod leave;

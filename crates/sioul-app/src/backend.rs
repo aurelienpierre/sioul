@@ -837,6 +837,22 @@ pub mod qobject {
         #[qinvokable]
         fn add_to_card(self: Pin<&mut Sioul>, key: &QString, what: &QString, value: &QString) -> QString;
 
+        /// « Chercher un lieu » opened (`placesearch::begin`): the answer
+        /// {kind: "begin", where, map, map_name, offline} comes in `place_search_said`.
+        #[qinvokable]
+        fn place_search_begin(self: Pin<&mut Sioul>);
+
+        /// Places searched on the person's press (JSON {what, where, press}):
+        /// the answer {kind: "found", press, found, failed} comes in `place_search_said`.
+        #[qinvokable]
+        fn search_places(self: Pin<&mut Sioul>, asked: &QString);
+
+        /// One place of the answer picked (JSON, as given): its card made, or
+        /// the one there already; {kind: "made", press, place, words, uid, name}
+        /// or {kind: "made", press, error} comes in `place_search_said`.
+        #[qinvokable]
+        fn make_place_card(self: Pin<&mut Sioul>, place: &QString, press: i32);
+
         /// Shows the contacts of one category only; empty: all of them.
         #[qinvokable]
         fn show_contacts_category(self: Pin<&mut Sioul>, category: &QString);
@@ -4499,6 +4515,10 @@ pub mod qobject {
         /// Addresses were placed on the map.
         #[qsignal]
         fn places_changed(self: Pin<&mut Sioul>);
+
+        /// « Chercher un lieu » answered (`placesearch`): JSON with its `kind`.
+        #[qsignal]
+        fn place_search_said(self: Pin<&mut Sioul>, said: QString);
 
         /// A card's hours were looked up (`offices::look_up`): its key, and
         /// JSON {found: [{source, name, address, phone, hours, note, lines, source_name}], failed: [sentence], offline}.
@@ -8754,6 +8774,18 @@ impl qobject::Sioul {
 
     fn add_to_card(self: Pin<&mut Self>, key: &QString, what: &QString, value: &QString) -> QString {
         QString::from(&crate::offices::add_to_card(&self.qt_thread(), &self.shared(), &key.to_string(), &what.to_string(), &value.to_string()))
+    }
+
+    fn place_search_begin(self: Pin<&mut Self>) {
+        crate::placesearch::begin(&self.qt_thread());
+    }
+
+    fn search_places(self: Pin<&mut Self>, asked: &QString) {
+        crate::placesearch::search(&self.qt_thread(), &self.shared(), &asked.to_string());
+    }
+
+    fn make_place_card(self: Pin<&mut Self>, place: &QString, press: i32) {
+        crate::placesearch::make(&self.qt_thread(), &self.shared(), &place.to_string(), u64::try_from(press).unwrap_or(0));
     }
 
     fn save_contact(self: Pin<&mut Self>, key: &QString, edit: &QString) -> QString {

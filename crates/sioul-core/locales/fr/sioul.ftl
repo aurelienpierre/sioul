@@ -15694,3 +15694,16 @@ feature-turn-on = Activer
 feature-offer-later = Pas maintenant
 rules-feature-off = La fonctionnalité { $name } est désactivée : ces règles ne font rien.
 rules-feature-off-then = La fonctionnalité { $name } est désactivée : les règles d’ici qui agissent sur elle ne font rien.
+
+# Chercher un lieu sur la carte, et la fiche qu'un choix crée (lieux, étape 17 ; placesearch.rs, PlaceSearchDialog.qml).
+place-search-title = Chercher un lieu
+place-search-what = Quoi
+place-search-where = Où
+place-search-sends = Seuls « Quoi » et « Où » sont envoyés, une fois, à { $map }.
+place-search-go = Chercher
+place-search-pick = Choisir
+place-search-known = Déjà dans vos contacts
+place-search-made = Fiche créée : { $name }.
+place-search-line = Chercher un lieu sur OpenStreetMap…
+new-contact-card = Saisir une fiche
+new-contact-place = Chercher un lieu…

@@ -133,6 +133,9 @@ Item {
             compare(all.length, menu.types.length - 1 + 3)
             const letters = names(made(["letter"], false))
             compare(letters.slice(0, 4), ["new:letter-write", "new:letter-received", "new:form", "newFilet"], "the letter to write first, the PDF form to fill with it")
+            // A contact typed, or a place's card made from the map (places §4): two ways, data alone.
+            const contacts = names(made(["contact"], false))
+            compare(contacts.slice(0, 3), ["new:contact-card", "new:contact-place", "newFilet"])
             const bookmarks = names(made(["bookmark"], false))
             compare(bookmarks.slice(0, 3), ["new:bookmark-web", "new:bookmark-file", "newFilet"])
             const tasks = names(made(["task"], false))

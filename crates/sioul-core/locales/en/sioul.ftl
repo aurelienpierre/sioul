@@ -15225,3 +15225,16 @@ feature-turn-on = Turn on
 feature-offer-later = Not now
 rules-feature-off = { $name } is off: these rules do nothing.
 rules-feature-off-then = { $name } is off: the rules here that act on it do nothing.
+
+# Looking for a place on the map, and the card a pick makes (places, step 17; placesearch.rs, PlaceSearchDialog.qml).
+place-search-title = Look for a place
+place-search-what = What
+place-search-where = Where
+place-search-sends = Only “What” and “Where” are sent, once, to { $map }.
+place-search-go = Search
+place-search-pick = Choose
+place-search-known = Already in your contacts
+place-search-made = Card made: { $name }.
+place-search-line = Look for a place on OpenStreetMap…
+new-contact-card = Type a card
+new-contact-place = Look for a place…

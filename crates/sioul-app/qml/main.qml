@@ -666,9 +666,12 @@ SioulWindow {
         } else if (kind === "event") {
             // Its card over the page where you are (creation design §2), the next whole hour today.
             cardHost.startNewEvent({})
-        } else if (kind === "contact") {
+        } else if (kind === "contact" || kind === "contact-card") {
             window.page = 5
             contactsPage.startNew()
+        } else if (kind === "contact-place") {
+            // A place's card from the map: made by the pick, then opened (places design §4).
+            (placeSearch.now() as PlaceSearchDialog).begin("")
         } else if (kind === "note" || kind === "note-written") {
             window.page = 6
             notesPage.startNew()
@@ -1821,6 +1824,22 @@ SioulWindow {
             SiteFill {
                 sioul: sioul
                 theme: theme
+            }
+        }
+    }
+
+    // « Chercher un lieu » from « Nouveau ▸ Contact »: the card made, then opened (PlaceSearchDialog.qml).
+    Later {
+        id: placeSearch
+
+        sourceComponent: Component {
+            PlaceSearchDialog {
+                sioul: sioul
+                theme: theme
+                onPlaceChosen: (place, words, key) => {
+                    if (key !== "")
+                        window.openContact(key)
+                }
             }
         }
     }
