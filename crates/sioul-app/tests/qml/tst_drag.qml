@@ -135,6 +135,9 @@ Item {
 
         function init() {
             mock.calls = []
+            // The zoom kept on this device, reset before each test: a pinch test that fails before
+            // its own reset left 160 points an hour, which put the next tests' points out of view.
+            mock.numbers = {}
             mock.replanDue = false
             mock.status = ""
             mock.undoLine = ""
