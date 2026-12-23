@@ -1090,6 +1090,7 @@ impl Kept {
         }
 
         let (tasks, events) = self.made_tasks.clone().unwrap_or_default();
+        let me = crate::persons::Persons::load(&crate::persons::Persons::default_path()).me;
         Loaded {
             tasks,
             events,
@@ -1104,7 +1105,8 @@ impl Kept {
             sites: crate::sites::sites(config),
             read_at: Some(read_at),
             // The person's places for « @ » (`capture::places_of`), read with the rest off the window's thread.
-            my_places: crate::capture::places_of(&crate::persons::Persons::load(&crate::persons::Persons::default_path()).me),
+            my_places: crate::capture::places_of(&me),
+            my_place_ids: crate::capture::label_ids(&me),
         }
     }
 

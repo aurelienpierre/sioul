@@ -3769,6 +3769,7 @@ Panel {
                 location: panel.edit !== null ? (panel.edit.location || "") : ""
                 writable: panel.canEdit
                 mapOffered: false
+                forEvent: false
                 onPlaceWritten: (place, geo) => panel.setPlace(place, null)
                 onPointerChosen: (place, words) => panel.setPlace(words, place)
             }

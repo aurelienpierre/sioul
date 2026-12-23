@@ -200,7 +200,8 @@ Item {
         function answerInvitation(file, answer) { mock.calls.push("answer " + answer) }
         function firstTime(which) { return false }
         function suggestsAddresses() { return false }
-        function placesNamed(word) { return JSON.stringify("garage du centre".startsWith(word.toLowerCase()) ? [{ typed: "@" + word, name: "Garage du Centre", address: "1 rue du Port", place: { contact: "sioul:contact/garage-card", address: "" } }] : []) }
+        property var namedFor: []
+        function placesNamed(word, event) { mock.namedFor = mock.namedFor.concat([event]); return JSON.stringify("garage du centre".startsWith(word.toLowerCase()) ? [{ typed: "@" + word, name: "Garage du Centre", address: "1 rue du Port", place: { contact: "sioul:contact/garage-card", address: "" } }] : []) }
         function suggestAddresses(typed, calendar) { mock.addressesSuggested(typed, JSON.stringify({ used: ["Rue Blanche"], found: [] })) }
         function eventPoint(geo, location) { return "{}" }
         function locatePlace(location) { return "" }
@@ -410,6 +411,7 @@ Item {
             named.accepted()
             tryCompare(mock.changes, "length", 1)
             compare(mock.changes[0], { key: "garage", field: "edit", value: { location: "1 rue du Port", geo: "", place: { contact: "sioul:contact/garage-card", address: "" } } })
+            verify(mock.namedFor.length > 0 && mock.namedFor.every(e => e === true), "an event's « @ » names the places as an event writes them (R20-5)")
             mock.changes = []
             pill(card, "eventPlacePill").clicked()
             const emptied = popup("eventPlace")

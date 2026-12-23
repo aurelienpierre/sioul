@@ -2929,11 +2929,18 @@ pub(crate) fn captured(shared: &Shared, line: &str) -> String {
 
 /// The places a word after « @ » names, for the place's editor (the task's
 /// « Où et quand », an event's place): from what is loaded, never a file.
-pub(crate) fn places_named(shared: &Shared, word: &str) -> String {
+/// For an event (`event`), the person's places by label are written by
+/// their id, which its pointer holds (review 20, R20-5).
+pub(crate) fn places_named(shared: &Shared, word: &str, event: bool) -> String {
     let loaded = loaded(shared);
+    crate::backend::json(&places_named_in(&loaded, word, event))
+}
+
+fn places_named_in(loaded: &Loaded, word: &str, event: bool) -> Vec<capture::PlaceChoice> {
     let book = capture::PlaceBook::of(&loaded.my_places, &loaded.contacts);
     let words = sioul_core::words::current();
-    crate::backend::json(&capture::places_named(&words.capture, word.trim().trim_start_matches('@'), &book))
+    let found = capture::places_named(&words.capture, word.trim().trim_start_matches('@'), &book);
+    if event { found.into_iter().map(|c| capture::for_event(c, &loaded.my_place_ids)).collect() } else { found }
 }
 
 /// A step of `parent` from a typed line: in its bigger task's list, with its

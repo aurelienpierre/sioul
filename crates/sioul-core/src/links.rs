@@ -1193,6 +1193,8 @@ pub struct Loaded {
     /// The person's own places as « @ » names them (`capture::places_of`),
     /// read with the rest, so that the new-task line reads no file.
     pub my_places: Vec<(String, String, String)>,
+    /// Their labels' place ids (`capture::label_ids`): what an event's « @ » writes.
+    pub my_place_ids: Vec<(String, String)>,
 }
 
 /// Whether a line of a task or an event points at `other` (a canonical
@@ -1641,6 +1643,7 @@ impl Loaded {
         timed(&mut times.drafts, &mut step);
         let mail = std::sync::Arc::new(MailIndex::build_ranked(&MailIndex::roots_of(config)));
         timed(&mut times.mail, &mut step);
+        let me = crate::persons::Persons::load(&crate::persons::Persons::default_path()).me;
         let loaded = Loaded {
             tasks,
             events,
@@ -1654,7 +1657,8 @@ impl Loaded {
             local: LocalLinks::load(&LocalLinks::default_path()),
             sites: crate::sites::sites(config),
             read_at,
-            my_places: crate::capture::places_of(&crate::persons::Persons::load(&crate::persons::Persons::default_path()).me),
+            my_places: crate::capture::places_of(&me),
+            my_place_ids: crate::capture::label_ids(&me),
         };
         timed(&mut times.rest, &mut step);
         times.total = began.elapsed();

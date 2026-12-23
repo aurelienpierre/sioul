@@ -109,6 +109,35 @@ pub fn places_of(me: &crate::persons::Person) -> Vec<(String, String, String)> {
     out
 }
 
+/// Each of the person's places that `places_of` names by a label ("home",
+/// "work") with the token of its id (`me/<id>`): what an event writes, its
+/// place being one address, the writer's (places §2.2).
+pub fn label_ids(me: &crate::persons::Person) -> Vec<(String, String)> {
+    let ids: Vec<(String, String)> = {
+        let mut ordered: Vec<(&String, &crate::persons::Place)> = me.places.iter().filter(|(_, p)| !p.is_empty()).collect();
+        ordered.sort_by_key(|(_, p)| p.order);
+        ordered.into_iter().map(|(id, p)| (crate::location::mine_by_id(id), p.one_line())).collect()
+    };
+    places_of(me)
+        .into_iter()
+        .zip(ids)
+        .filter(|((token, _, _), _)| crate::location::LABELS.contains(&token.as_str()))
+        .map(|((token, _, _), (id, _))| (token, id))
+        .collect()
+}
+
+/// A choice made for an event (review 20, R20-5): its labels written by
+/// their place's id (`label_ids`), which an event's pointer holds; a label
+/// with no place of its own stays, and the event keeps its words alone.
+pub fn for_event(mut choice: PlaceChoice, ids: &[(String, String)]) -> PlaceChoice {
+    for token in &mut choice.place.mine {
+        if let Some((_, id)) = ids.iter().find(|(label, _)| label == token) {
+            *token = id.clone();
+        }
+    }
+    choice
+}
+
 /// One place an "@" word may name.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct PlaceChoice {
@@ -610,6 +639,15 @@ mod tests {
         let built = PlaceBook::of(&mine, &[card, crate::contacts::Contact { uid: "n1".into(), name: "No address".into(), ..Default::default() }]);
         assert_eq!(built.cards, vec![("sioul:contact/b1".to_string(), "Boulangerie des Tilleuls".to_string(), vec![(String::new(), "3 rue Haute, Lyon".to_string())])]);
         assert_eq!(capture_places(&w, "Pain @boul", today(), &[], &[], &built).edit.location, "3 rue Haute, Lyon");
+        // Review 20, R20-5: on an event, « @maison » is the person's home by its id; a label of
+        // their own was by its id already; a card's address stays as it is.
+        assert_eq!(label_ids(&me), vec![("home".to_string(), "me/h1".to_string())]);
+        let home = places_named(&w, "maison", &built).into_iter().next().expect("home");
+        assert_eq!(for_event(home.clone(), &label_ids(&me)).place.mine, vec!["me/h1".to_string()]);
+        assert_eq!(home.place.mine, vec!["home".to_string()], "a task keeps the label");
+        let atelier = places_named(&w, "atelier", &built).into_iter().next().expect("atelier");
+        assert_eq!(for_event(atelier, &label_ids(&me)).place.mine, vec!["me/a1".to_string()]);
+        assert_eq!(for_event(home, &[]).place.mine, vec!["home".to_string()], "no place of its own: the label stays");
         // Review 19, R19-8.7: a later word that names one place wins over an earlier one that names
         // several; handles compare without hyphens; a card named exactly so wins over a prefix.
         let later = read("x @Ca @maison");

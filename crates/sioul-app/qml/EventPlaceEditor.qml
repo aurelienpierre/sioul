@@ -38,6 +38,8 @@ Popup {
     property string suggestSaid: ""
     // « Carte » and « Itinéraire » offered (an event's); a task's editor shows the place alone.
     property bool mapOffered: true
+    // An event's place (a task's: false): the person's places by label are written by their id.
+    property bool forEvent: true
 
     // The place written, with its point when a suggested address was chosen ("" else).
     signal placeWritten(string place, string geo)
@@ -128,7 +130,7 @@ Popup {
                     // « @ »: the person's places, then the cards with an address, from what is loaded;
                     // a card with two addresses, two lines; nothing asked of a server (places §2.3).
                     if (typed.startsWith("@")) {
-                        const named = typeof editor.sioul.placesNamed === "function" ? JSON.parse(editor.sioul.placesNamed(typed.slice(1)) || "[]") : []
+                        const named = typeof editor.sioul.placesNamed === "function" ? JSON.parse(editor.sioul.placesNamed(typed.slice(1), editor.forEvent) || "[]") : []
                         editor.suggestions = named.slice(0, 8).map(c => ({ label: c.address !== "" ? c.name + " · " + c.address : c.name, value: c.address, pointer: c.place }))
                             .concat(editor.writable && typeof editor.sioul.searchPlaces === "function" ? [{ label: editor.sioul.text("place-search-line"), search: true }] : [])
                         editor.at = named.length > 0 ? 0 : -1
