@@ -48,6 +48,7 @@ Item {
         function dragNeed(json) { mock.calls.push({ what: "dragNeed", edit: JSON.parse(json) }); return "" }
         function moveEvent(key, start, newStart, newEnd, onlyThis) { mock.calls.push({ what: "moveEvent", key: key, start: start, newStart: newStart, newEnd: newEnd, onlyThis: onlyThis }); return "" }
         function pinTask(uid, at, minutes) { mock.calls.push({ what: "pinTask", uid: uid, at: at, minutes: minutes }); return "" }
+        function setTaskStatus(uid, status) { mock.calls.push({ what: "setTaskStatus", uid: uid, status: status }); return "" }
         // The zoom kept on this device (`work::view_number`): {name: value}.
         property var numbers: ({})
         function viewNumber(name) { return mock.numbers[name] || 0 }
@@ -315,11 +316,37 @@ Item {
             const diamond = root.find(head, "agendaDayDiamond")
             const words = root.find(head, "agendaDayChips")
             verify(diamond.visible && diamond.color !== "transparent", "its diamond, filled")
-            compare(words.text, "Form · 17:00 · Date asked · today  agenda-chips-more", "its words, its hour, and more")
+            compare(words.text, "Form · 17:00 · Date asked · today", "its words, its hour")
             let opened = 0
             head.opened.connect(() => opened++)
             mouseClick(words)
             compare(opened, 1)
+            // Tasks-availability T4: « N de plus » is a square button that opens what it counts,
+            // a sheet on a phone; each row opens its card, a date asked of a task ticks there.
+            const more = root.find(head, "agendaDayMore")
+            verify(more !== null && more.visible && more.chooses === true, "a count that opens: square")
+            compare(more.text, "agenda-chips-more")
+            compare(more.Accessible.name, "agenda-chips-more")
+            const chosen = []
+            head.chosen.connect(chip => chosen.push(chip))
+            more.forceActiveFocus()
+            keyClick(Qt.Key_Return)
+            tryVerify(() => more.list.opened)
+            const row = root.find(more.list.column, "moreChip:0")
+            verify(row !== null, "the one not shown is listed")
+            mouseClick(row)
+            compare(chosen.length, 1)
+            compare(chosen[0].item.title, "Trip")
+            tryVerify(() => !more.list.opened, 2000, "closed once chosen")
+            head.chips = [whole, at]
+            more.clicked()
+            tryVerify(() => more.list.opened)
+            const tick = root.find(more.list.column, "moreChipTick:0")
+            verify(tick !== null && tick.visible, "a date asked of a task: its tick")
+            mouseClick(tick)
+            compare(mock.calls[mock.calls.length - 1].what + " " + mock.calls[mock.calls.length - 1].uid + " " + mock.calls[mock.calls.length - 1].status, "setTaskStatus form completed")
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !more.list.opened, 2000, "Escape closes it")
             head.chips = [whole]
             verify(!diamond.visible && words.text === "Trip", "a whole day: its title alone")
             head.chips = []

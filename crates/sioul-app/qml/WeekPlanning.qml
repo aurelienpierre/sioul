@@ -1928,12 +1928,14 @@ ColumnLayout {
                         }
                     }
                 }
-                Label {
+                // « N de plus » opens what it counts (tasks-availability §6.2).
+                MoreChips {
                     visible: band.rows.length > 2 && planning.columnShown(band.index)
-                    text: planning.sioul.textArgs("agenda-chips-more", JSON.stringify({ n: band.rows.length - 2 }))
-                    textFormat: Text.PlainText
-                    font.pixelSize: 11
-                    color: planning.theme.muted
+                    sioul: planning.sioul
+                    theme: planning.theme
+                    planning: planning
+                    chips: band.rows.slice(2)
+                    onChosen: chip => planning.open(planning.rowOf(chip, { date: band.date, start: planning.dayStart(band.index) }, band.index))
                 }
             }
         }

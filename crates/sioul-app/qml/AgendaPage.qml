@@ -1318,6 +1318,7 @@ Item {
                     Layout.fillWidth: page.headNow === null
                     Layout.maximumWidth: Math.max(0, (page.width - 2 * page.theme.gap) * (page.headNow !== null ? 0.4 : 1))
                     onOpened: page.openRow(timeline.rowOf(headLine.chips[0], headLine.day, 0))
+                    onChosen: chip => page.openRow(timeline.rowOf(chip, headLine.day, 0))
                 }
                 Label {
                     objectName: "agendaHeadLine"
