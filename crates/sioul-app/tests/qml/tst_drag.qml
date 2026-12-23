@@ -1304,21 +1304,30 @@ Item {
 
         // Review 25 R25-20: a pinch whose fingers start on a card (10:00 to 11:00, the common case
         // on a phone, where cards cover most of the column) zooms, as one on the empty room does.
+        // Review 29 R29-18: on the real card (`a.ics`, the first day's 10:00–11:00), both fingers
+        // inside it; the view's readiness and the zoom waited for, never a fixed pause (the zoom
+        // lands after the release: a check right after it failed, alone and in the file).
         function test_a_pinch_that_starts_on_a_card_zooms() {
             mock.numbers = {}
-            const planning = makeWeek({ workingHours: 10, days: [week()[1]] })
+            const planning = makeWeek({ workingHours: 10, days: [week()[0]] })
             const flick = root.flickIn(planning)
-            wait(50)
+            tryVerify(() => flick.height > 0 && flick.contentHeight > flick.height, 2000, "the view laid out")
             planning.zoomTo(160)
             flick.contentY = planning.yOf(600)
-            wait(50)
+            tryCompare(planning, "hourHeight", 160)
             const onCard = planningPoint(planning, 0, 630)
+            // Both fingers inside the card: 10:30 ± 40 points at 160 points an hour, 10:15 to 10:45.
+            const onIt = dy => {
+                const thing = planning.thingAt(flick.contentItem.mapFromItem(planning, onCard.x, onCard.y + dy))
+                return thing !== null && thing.row.kind === "event" && JSON.stringify(thing.row).indexOf("a.ics") >= 0
+            }
+            verify(onIt(-40) && onIt(40), "both fingers on the card")
             const seq = touchEvent(planning)
-            seq.press(0, planning, onCard.x - 10, onCard.y - 70).press(1, planning, onCard.x + 10, onCard.y + 70).commit()
+            seq.press(0, planning, onCard.x - 10, onCard.y - 40).press(1, planning, onCard.x + 10, onCard.y + 40).commit()
             for (let i = 1; i <= 6; i++)
-                seq.move(0, planning, onCard.x - 10, onCard.y - 70 + i * 5).move(1, planning, onCard.x + 10, onCard.y + 70 - i * 5).commit()
-            seq.release(0, planning, onCard.x - 10, onCard.y - 40).release(1, planning, onCard.x + 10, onCard.y + 40).commit()
-            verify(planning.hourHeight < 160, "pinched on a card: farther " + planning.hourHeight)
+                seq.move(0, planning, onCard.x - 10, onCard.y - 40 + i * 4).move(1, planning, onCard.x + 10, onCard.y + 40 - i * 4).commit()
+            seq.release(0, planning, onCard.x - 10, onCard.y - 16).release(1, planning, onCard.x + 10, onCard.y + 16).commit()
+            tryVerify(() => planning.hourHeight < 160, 2000, "pinched on a card: farther " + planning.hourHeight)
             mock.numbers = {}
         }
 
