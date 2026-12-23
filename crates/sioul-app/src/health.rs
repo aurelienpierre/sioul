@@ -9088,10 +9088,6 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
-    /// Health in the plan (H4): a meal's or a nap's notice at its time
-    /// offers its statement first, « Options… » after; the heads-up none;
-    /// the question « no room left » is told once across devices (`told`
-    /// in the days' file), saying what holds the time, « Not today » first.
     /// Review 35 R35-4: « no room left » is marked told (on every device) only when its notice
     /// comes now; while needs' notices wait (a pause, sleep, do-not-disturb), nothing is marked.
     #[test]
@@ -9103,6 +9099,10 @@ mod tests {
         assert!(comes < told, "the moment is read before told is marked");
     }
 
+    /// Health in the plan (H4): a meal's or a nap's notice at its time
+    /// offers its statement first, « Options… » after; the heads-up none;
+    /// the question « no room left » is told once across devices (`told`
+    /// in the days' file), saying what holds the time, « Not today » first.
     #[test]
     fn the_statement_comes_first_and_no_room_is_told_once() {
         sioul_core::config::stand_ins_only();
