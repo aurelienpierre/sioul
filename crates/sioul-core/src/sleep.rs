@@ -72,6 +72,22 @@ fn said_time(date: Date, night: bool, text: &str) -> String {
     day.to_datetime(time).strftime("%Y-%m-%dT%H:%M").to_string()
 }
 
+/// `text` said as the waking of `date`'s night or nap: a nap's, that day; a night's, the first
+/// such time after its bedtime noted (`down`, as `said_time` gives it), else the next day's, as
+/// `needs::lived` reads it (review 35 R35-6: a waking at noon or later fell on the evening's own
+/// day, before the bedtime). "" for no time.
+fn said_waking(date: Date, night: bool, text: &str, down: &str) -> String {
+    let same = said_time(date, false, text);
+    if !night || same.is_empty() {
+        return same;
+    }
+    // On the clock, "2026-10-06T23:30": compared as text, in order.
+    if !down.is_empty() && same.as_str() > down {
+        return same;
+    }
+    said_time(date.tomorrow().unwrap_or(date), false, text)
+}
+
 impl Record {
     pub fn default_path() -> PathBuf {
         crate::config::data_dir().join("sleep-noted.toml")
@@ -114,7 +130,8 @@ impl Record {
                     continue;
                 }
                 let night = kind == "night";
-                let (down, up) = (said_time(*date, night, &block.down), said_time(*date, night, &block.up));
+                let down = said_time(*date, night, &block.down);
+                let up = said_waking(*date, night, &block.up, &down);
                 match self.entries.iter_mut().find(|e| e.id == id) {
                     Some(entry) => {
                         for (noted, said) in [(&mut entry.down, down), (&mut entry.up, up)] {
@@ -218,6 +235,15 @@ mod tests {
         said(&mut days, night, "sleep", "23:40", "");
         assert!(record.keep(&days));
         assert_eq!((record.entries[0].down.as_str(), record.entries[0].up.as_str()), ("2026-10-06T23:40", "2026-10-07T07:05"), "corrected follows; cleared stays");
+        // Review 35 R35-6: a night's waking at noon or later is the next day's; one after a bed
+        // said the same evening, that evening's.
+        let mut late = Days::default();
+        said(&mut late, night, "sleep", "", "12:15");
+        said(&mut late, day, "sleep", "22:00", "23:30");
+        let mut record = Record::default();
+        assert!(record.keep(&late));
+        let ups: Vec<&str> = record.entries.iter().map(|e| e.up.as_str()).collect();
+        assert_eq!(ups, ["2026-10-07T12:15", "2026-10-07T23:30"]);
     }
 
     /// A line deleted is gone for good: the day's file that still holds it
