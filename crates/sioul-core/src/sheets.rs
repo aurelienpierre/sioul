@@ -182,7 +182,8 @@ const PAPER: Sheet = Sheet {
     spots: &[
         asked("title", "papers-title"),
         pill("kind", Choice, "papers-kind", "paper-kinds"),
-        pill("holder", Choice, "papers-for", "holders"),
+        // Whom it is for, by person (several allowed): their ties written by the paper's writer.
+        pill("holder", Choices, "papers-for", "holders"),
         pill("file", File, "papers-file", ""),
         pill("until", Day, "papers-until", ""),
         detail("issued", Day, "papers-issued", ""),

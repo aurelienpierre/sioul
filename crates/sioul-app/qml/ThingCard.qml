@@ -29,6 +29,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Dialogs
 import QtQuick.Layouts
 
 CardFrame {
@@ -242,6 +243,9 @@ CardFrame {
         case "category":
         case "lines":
             return (Array.isArray(value) ? value : []).map(v => typeof v === "string" ? chosen(v) : "").filter(w => w !== "").join(", ")
+        case "file":
+            // By its name, not its whole address.
+            return decodeURIComponent(String(value || "").split(/[\/\\]/).pop())
         default:
             return value === null || value === undefined ? "" : String(value).trim()
         }
@@ -651,6 +655,29 @@ CardFrame {
         }
     }
 
+    // A file chosen with the system's own chooser (a paper's): made at its first press; its
+    // address sent as the value (a phone's document as its provider names it, `chosen::take`).
+    property var filePickerMade: null
+    property var fileSpot: null
+    function chooseFile(spot) {
+        card.fileSpot = spot
+        if (card.filePickerMade === null)
+            card.filePickerMade = filePickerForm.createObject(card)
+        card.filePickerMade.open()
+    }
+
+    Component {
+        id: filePickerForm
+
+        FileDialog {
+            fileMode: FileDialog.OpenFile
+            onAccepted: {
+                if (card.fileSpot)
+                    card.change(card.fileSpot, selectedFile.toString())
+            }
+        }
+    }
+
     // « Lier à… » on a new thing: the thing chosen is held (`heldTies`). Made at its first press.
     property var tiePickerMade: null
     function tiePicker() {
@@ -679,6 +706,14 @@ CardFrame {
             visible: card.there && !card.making && (card.kind === "project" || card.kind === "supply")
             text: card.sioul.text("thing-own-page")
             onClicked: card.kind === "supply" ? card.window.openSupply(card.thing.id) : card.window.openProject(card.thing.id)
+        },
+        // A paper's file: « Ouvrir », with the desktop's own application (a program never, its folder instead).
+        Button {
+            objectName: "thingOpenFile"
+            readonly property string file: card.there && card.kind === "paper" ? String(card.valueOf("file") || "") : ""
+            visible: !card.making && file !== "" && !file.startsWith("content:")
+            text: card.sioul.text("ui-open")
+            onClicked: card.window.openFile(file.startsWith("file:") ? file : card.theme.fileUrl(file))
         }
     ]
 
@@ -713,6 +748,16 @@ CardFrame {
                 editor.done()
             }
             onEditingFinished: editor.keep()
+        }
+        // A file: the system's chooser (`chooseFile`).
+        Button {
+            objectName: "thingChooseFile"
+            visible: editor.kind === "file"
+            text: card.sioul.text("thing-file-choose")
+            onClicked: {
+                editor.done()
+                card.chooseFile(editor.spot)
+            }
         }
         DateField {
             id: dayField

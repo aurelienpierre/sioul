@@ -2,7 +2,7 @@
 
 Admin is done for others too: a child's identity card, the tax notice of a couple, the post of a parent you help. Whoever does it carries it ([research.md](research.md), finding 55). So Sioul keeps a person for each of the people your admin is done for, and papers point at them: you, a child, a parent you help, a partner, family, someone you help, and a child's other parent. A person is not a contact card: a card is for reaching someone, kept on a CardDAV server and read by every app of a phone; a person is who papers and agendas are *for*, kept sealed on your own devices (findings 57, 60). A baby is a person with no card; one human with a home card and a work card is one person with two.
 
-Code: `crates/sioul-core/src/persons.rs`, `crates/sioul-app/src/persons.rs`, `qml/Household.qml`, `qml/PersonPage.qml`, `qml/PersonDialog.qml`; the papers' "For" in `crates/sioul-app/src/papers.rs` and `qml/PaperDialog.qml`. Research: [research/persons.md](research/persons.md).
+Code: `crates/sioul-core/src/persons.rs`, `crates/sioul-app/src/persons.rs`, `qml/Household.qml`, `qml/PersonPage.qml`, `qml/PersonDialog.qml`; the papers' "For" in `crates/sioul-app/src/papers.rs` and on a paper's side card (`crates/sioul-app/src/things.rs`). Research: [research/persons.md](research/persons.md).
 
 ## What a person holds
 Only these, so that nothing about anyone is kept that their papers do not already say (finding 56):

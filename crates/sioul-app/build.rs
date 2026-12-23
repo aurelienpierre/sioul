@@ -278,7 +278,6 @@ fn main() {
         "qml/RemovalAsked.qml",
         "qml/JoinPanel.qml",
         "qml/PapersPage.qml",
-        "qml/PaperDialog.qml",
         // Supplies: the page, a supply's card, a task's lines of supplies, what a task done used.
         "qml/SuppliesPage.qml",
         "qml/SuppliesTable.qml",

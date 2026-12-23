@@ -15792,4 +15792,5 @@ thing-new-routine = New sequence
 thing-routine-auto = Each step starts by itself
 thing-gone = This is no longer here, or it cannot be changed here.
 thing-own-page = Its page
+thing-file-choose = Choose a file…
 thing-removed = { $kind }: { $title }, removed.

@@ -322,12 +322,8 @@ Panel {
                     icon.name: "list-add"
                     icon.color: page.theme.text
                     text: page.shown ? (page.shown.me ? page.sioul.text("papers-add") : page.theme.plain(page.sioul.textWith("person-add-paper", "name", page.shown.name))) : ""
-                    onClicked: {
-                        const kinds = JSON.parse(page.sioul.papers() || "{}").kinds || []
-                        const dialog = paperDialog.now()
-                        dialog.kinds = kinds
-                        dialog.begin("", "", "other", [page.personId])
-                    }
+                    // A new paper on its side card, « Pour » set to them.
+                    onClicked: page.window.openCard({ kind: "paper", making: true, fill: { holder: [page.personId] } })
                 }
 
                 // Their agendas, each with who does what; a child's other parent's, the children's they share.
@@ -637,22 +633,6 @@ Panel {
         }
     }
 
-    // A paper for them: the wallet's form, "For" set to them.
-    Later {
-        id: paperDialog
-
-        sourceComponent: Component {
-            PaperDialog {
-                sioul: page.sioul
-                theme: page.theme
-                window: page.window
-                onSaved: {
-                    page.reload()
-                    page.changed()
-                }
-            }
-        }
-    }
 
     // ⋮: Edit; Remove… for anyone but you.
     SioulMenu {

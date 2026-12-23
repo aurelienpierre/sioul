@@ -487,6 +487,12 @@ Item {
             verify(!find(person, "personAgents").visible, "you are always open, as before")
             verify(!find(person, "personLinkCard").visible, "no card to link to you")
             verify(find(person, "personAddPaper").visible)
+            // A paper for them: its side card where you are, « Pour » set to them (side cards, step 5).
+            const before = root.cards.length
+            find(person, "personAddPaper").clicked()
+            compare(root.cards.length, before + 1)
+            const card = root.cards[root.cards.length - 1]
+            compare([card.kind, card.making, card.fill.holder], ["paper", true, ["me"]])
             verify(find(person, "personFoot").visible, "your own page has Edit")
             verify(find(person, "personAddDetails").visible, "your details asked for, nothing said yet")
             verify(find(person, "personMore").visible)

@@ -54,9 +54,13 @@ Item {
         id: fakeWindow
 
         property var letters: []
+        property var cards: []
 
         function openLetter(id) {
             fakeWindow.letters = fakeWindow.letters.concat([id])
+        }
+        function openCard(ref) {
+            fakeWindow.cards = fakeWindow.cards.concat([ref])
         }
         function show() {
         }
@@ -519,9 +523,9 @@ Item {
             downloads.shown = false
             mock.downloadFiled("/stand-in/cache/downloads/gone", "letters", "2026-11-20-ffffffff")
             compare(fakeWindow.letters, ["2026-11-20-0a1b2c3d"], "never taken to another page from elsewhere")
-            verify(downloads.paperForm === null, "a paper's form neither")
+            compare(fakeWindow.cards.length, 0, "a paper's card neither")
             mock.downloadFiled("/stand-in/cache/downloads/gone", "papers", "p-1")
-            verify(downloads.paperForm === null)
+            compare(fakeWindow.cards.length, 0)
         }
 
         // Sioul quits: every request under way cancelled, every held folder deleted.

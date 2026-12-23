@@ -487,9 +487,26 @@ Item {
             verify(!host.thingCard.allDetails, "from elsewhere: the card opens short")
         }
 
+        // A paper (side cards, step 5): a new one where you are, its file and title given (an
+        // attachment kept, a download), its tie held; its file chosen with the system's chooser
+        // shows by its name; an existing one opens for its id.
+        function test_a_paper_opens_on_the_side_card() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.thingKinds.indexOf("paper") >= 0)
+            verify(host.startNew("paper", { file: "file:///stand-in/scan.pdf", title: "Passeport", kind: "passport", tie: "mid:scan@example.org" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.making && host.thingCard.kind === "paper", 5000)
+            const asked = mock.asked.filter(a => a.kind === "new-thing").pop()
+            compare(asked.args.kind, "paper")
+            compare([asked.args.fill.file, asked.args.fill.kind], ["file:///stand-in/scan.pdf", "passport"])
+            compare(host.thingCard.heldTies[0].uri, "mid:scan@example.org")
+            compare(host.thingCard.wordsOf({ editor: "file", from: "" }, "file:///stand-in/mon%20scan.pdf"), "mon scan.pdf", "a file by its name")
+            verify(host.show({ kind: "paper", itemId: "passeport" }))
+            compare(host.ref.card, "thing")
+        }
+
         // Its words: every word the card says is in the French catalogue.
         function test_its_words_are_french() {
-            for (const key of ["thing-add-detail", "thing-all-details", "thing-new-project", "thing-project-for-client", "thing-own-page", "thing-add-line"])
+            for (const key of ["thing-add-detail", "thing-all-details", "thing-new-project", "thing-project-for-client", "thing-own-page", "thing-add-line", "thing-file-choose", "thing-removed"])
                 verify(mock.words[key] !== undefined, key)
             compare(mock.words["thing-all-details"], "Tous les détails")
         }

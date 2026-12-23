@@ -70,7 +70,7 @@ CardFrame {
         else if (s.edit === "event" && s.event)
             card.host.follow({ kind: "event", srcKey: s.event.key, srcStart: s.event.start })
         else if (s.edit === "paper")
-            paperForm.now().edit(s.item)
+            card.host.follow({ kind: "paper", itemId: s.item.id })
         else if (s.edit === "contract")
             card.host.follow({ kind: "contract", itemId: s.item.id })
         else if (s.edit === "line")
@@ -265,19 +265,6 @@ CardFrame {
             LetterDatesForm {
                 sioul: card.sioul
                 theme: card.theme
-                onSaved: card.written("")
-            }
-        }
-    }
-    Later {
-        id: paperForm
-
-        sourceComponent: Component {
-            PaperDialog {
-                sioul: card.sioul
-                theme: card.theme
-                window: card.window
-                kinds: card.there ? card.shown.kinds || [] : []
                 onSaved: card.written("")
             }
         }

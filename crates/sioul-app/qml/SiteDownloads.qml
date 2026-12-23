@@ -52,8 +52,6 @@ Item {
     // The system's "Save as" window, for "A folder I choose…", and the file it was opened for.
     property alias saveAs: saveAsWindow
     property var saveAsFor: null
-    // The paper's form, opened once a file filed in Papers is a paper, to correct it.
-    readonly property var paperForm: paperFormLater.item
     // Sites refused as a whole until closed or reloaded, those that had a file
     // refused this session, those told their fourth file was refused: by key.
     property var refused: ({})
@@ -364,20 +362,12 @@ Item {
         return overlay !== null && !overlay.children.some(child => child.visible)
     }
 
-    // A paper made of a file, its form opened to correct it, only while the
+    // A paper made of a file, its side card opened to correct it, only while the
     // Sites page is in view and nothing else is open; else its notice opens it.
     function correctPaper(id) {
         if (!downloads.shown || !downloads.nothingOpen())
             return
-        const shown = JSON.parse(downloads.sioul.papers() || "{}")
-        for (const family of shown.families || [])
-            for (const paper of family.papers || [])
-                if (paper.id === id) {
-                    const form = paperFormLater.now()
-                    form.kinds = shown.kinds || []
-                    form.edit(paper)
-                    return
-                }
+        downloads.window.openCard({ kind: "paper", itemId: id })
     }
 
     Connections {
@@ -452,17 +442,6 @@ Item {
         }
     }
 
-    Later {
-        id: paperFormLater
-
-        sourceComponent: Component {
-            PaperDialog {
-                sioul: downloads.sioul
-                theme: downloads.theme
-                window: downloads.window
-            }
-        }
-    }
 
     // "A folder I choose…": the folder and the name, in the system's own window.
     // Its own question of a name already there is left out where it can be (Qt's

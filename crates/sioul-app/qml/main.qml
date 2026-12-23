@@ -641,8 +641,8 @@ SioulWindow {
             // Checked by the antivirus first; its form follows (`onPaperKept`), tied to the message.
             sioul.keepAttachmentAsPaper(source.key, fill.attachment)
         } else if (kind === "paper") {
-            window.page = 13
-            papersPage.startNew(fill)
+            // Its side card where you are, its title and its tie given (side cards, step 5).
+            cardHost.startNew("paper", { title: fill.title || "", tie: fill.tie || "" })
         } else if (kind === "contract") {
             // Its side card where you are, what the message says filled in (side cards, step 5).
             const prefill = fill.uses === "message" ? JSON.parse(sioul.contractFrom(fill.title, fill.name)) : { title: fill.title, party: fill.name }
@@ -740,8 +740,7 @@ SioulWindow {
             window.page = 9
             budgetsPage.startNew()
         } else if (kind === "paper") {
-            window.page = 13
-            papersPage.startNew()
+            cardHost.startNew("paper", {})
         } else if (kind === "letter" || kind === "letter-write") {
             // Paper letters have their page: a letter to write opens the letters' editor there.
             window.page = 15
@@ -833,10 +832,9 @@ SioulWindow {
         }
 
 
-        // An attachment kept in the wallet: what it is, asked; tied to its message once saved.
+        // An attachment kept in the wallet: its side card where you are, what it is asked; tied to its message once made.
         function onPaperKept(file, title, kind, source) {
-            window.page = 13
-            papersPage.startFrom(file, title, kind, source)
+            cardHost.startNew("paper", { file: file, title: title || "", kind: kind || "other", tie: source || "" })
         }
 
         // A task done: "How was it?" beside the line that says so, gone with it; what it used
@@ -5982,8 +5980,8 @@ SioulWindow {
                 () => grabber.save("papers"),
                 () => papersPage.open("passeport"),
                 () => {},
-                () => papersPage.dialog.item.contentItem.parent.grabToImage(result => result.saveToFile(grabber.folder + "/paper-dialog.png")),
-                () => papersPage.dialog.close(),
+                () => grabber.save("paper-card"),
+                () => cardHost.close(),
                 () => sioul.status = sioul.planRenewal("passeport"),
                 () => papersPage.reload(),
                 () => {},
@@ -6020,9 +6018,9 @@ SioulWindow {
                         papersPage.open(paper.id)
                 },
                 () => {},
-                () => papersPage.dialog.item && papersPage.dialog.item.opened ? papersPage.dialog.item.contentItem.parent.grabToImage(result => result.saveToFile(grabber.folder + "/paper-for-dialog.png")) : console.warn("no paper for a child"),
+                () => cardHost.open ? grabber.save("paper-for-card") : console.warn("no paper for a child"),
                 () => {},
-                () => papersPage.dialog.close(),
+                () => cardHost.close(),
                 // Agenda ⚙ ▸ Your agendas, the child's line: whose it is and the other parent as persons.
                 () => window.page = 4,
                 () => agendaPage.openSettings(true, "agendas"),

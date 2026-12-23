@@ -25,7 +25,7 @@ use sioul_core::sheets::{self, Editor, Sheet, Spot};
 use std::sync::Arc;
 
 /// The types whose card reads and writes here, in the plan's order.
-pub(crate) const MOVED: &[&str] = &["project", "contract", "supply"];
+pub(crate) const MOVED: &[&str] = &["project", "contract", "supply", "paper"];
 
 /// The sheet of a type moved to the card, or why not.
 fn sheet_of(kind: &str) -> Result<&'static Sheet, String> {
@@ -73,6 +73,15 @@ fn read(kind: &str, id: &str) -> Result<Value, String> {
             Ok(json!({ "kind": c.kind.id(), "title": c.title, "party": c.party, "reference": c.reference, "preset": c.preset, "started": day(c.started), "renews": day(c.renews), "every": c.every, "notice_days": c.notice_days, "cancel": c.cancel, "covers": c.covers, "notes": c.notes, "paper": c.paper, "ended": day(c.ended) }))
         }
         "supply" => crate::supplies::record(id),
+        "paper" => {
+            let wallet = crate::papers::wallet()?;
+            let paper = wallet.get(id).ok_or_else(|| tr().text("papers-gone", None))?;
+            let of = crate::persons::ForPapers::read(&load_config());
+            let holders = of.store.holders_of(paper, &of.local, &of.own);
+            // Its file by its whole path in the wallet's folder: written back, it is the same file, never copied again.
+            let file = wallet.file_path(paper).map(|f| f.display().to_string()).unwrap_or_default();
+            Ok(json!({ "title": paper.title, "kind": paper.kind.id(), "holder": holders.persons, "file": file, "until": day(paper.until), "issued": day(paper.issued), "tags": paper.tags, "notes": paper.notes }))
+        }
         _ => Err(tr().text("thing-gone", None)),
     }
 }
@@ -115,6 +124,27 @@ fn write(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, record: &Val
             crate::backend::show(qt, shared);
             Ok(made)
         }
+        "paper" => {
+            // Whom it is for, by person: their ties written, the holder's words made from them;
+            // nobody said, as it was. Its tags as the form typed them.
+            let mut edit = record.clone();
+            let persons: Option<Vec<String>> = match &record["holder"] {
+                Value::Array(list) => Some(list.iter().filter_map(Value::as_str).map(str::to_string).collect()),
+                Value::String(one) if !one.trim().is_empty() => Some(vec![one.trim().to_string()]),
+                _ => None,
+            };
+            if let Some(fields) = edit.as_object_mut() {
+                fields.remove("holder");
+                if let Some(persons) = persons {
+                    fields.insert("for".into(), json!(persons));
+                }
+                let tags = record["tags"].as_array().map(|list| list.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", ")).unwrap_or_default();
+                fields.insert("tags".into(), json!(tags));
+            }
+            let made = crate::papers::save_made(id, &edit.to_string())?;
+            papers_said(qt);
+            Ok(made)
+        }
         // A new one with its first count; one there key by key, every field the card holds
         // (`supplies::Change` writes only the keys it is given).
         "supply" if id.is_empty() => crate::supplies::made(record),
@@ -126,6 +156,11 @@ fn write(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, record: &Val
         }
         _ => Err(tr().text("thing-gone", None)),
     }
+}
+
+/// The papers changed: the pages that show them read them again (the wallet, a person's page).
+fn papers_said(qt: &QtThread) {
+    let _ = qt.queue(|mut sioul| sioul.as_mut().papers_changed());
 }
 
 /// One field of thing `id` written alone by its type's own writer, every other key left as
@@ -150,6 +185,12 @@ fn unmake(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> String {
         }
         // Made a moment ago: nothing but its first count holds it.
         "supply" => crate::supplies::take(id).err().unwrap_or_default(),
+        // Its file stays where it is; its ties to persons go with it.
+        "paper" => {
+            let problem = crate::papers::remove(id);
+            papers_said(qt);
+            problem
+        }
         _ => tr().text("thing-gone", None),
     }
 }
@@ -269,6 +310,11 @@ fn options(sheet: &Sheet) -> Value {
             "papers" => crate::papers::wallet().map(|wallet| wallet.papers.iter().map(|p| json!({ "value": p.id, "word": p.title })).collect()).unwrap_or_default(),
             "projects" => crate::projects::store().map(|store| store.projects.iter().filter(|p| p.state() == sioul_core::projects::State::Open).map(|p| json!({ "value": p.id, "word": p.title })).collect()).unwrap_or_default(),
             // The categories in use, each once, as the page's filter reads them.
+            "paper-kinds" => sioul_core::papers::Kind::ALL.iter().map(|k| json!({ "value": k.id(), "word": tr().text(&format!("paper-kind-{}", k.id()), None) })).collect(),
+            // You first, then the household, as the papers' « Pour » offered them.
+            "holders" => crate::persons::paper_choices(&crate::persons::store()).into_iter().map(|p| json!({ "value": p["id"], "word": p["name"] })).collect(),
+            // The tags in use on papers, each once.
+            "paper-tags" => crate::papers::wallet().map(|wallet| wallet.papers.iter().flat_map(|p| p.tags.iter().cloned()).collect::<std::collections::BTreeSet<_>>().into_iter().map(|t| json!({ "value": t, "word": t })).collect()).unwrap_or_default(),
             "supply-categories" => load_config()
                 .records_root()
                 .and_then(|root| sioul_core::supplies::List::load(&root).ok())
@@ -302,7 +348,9 @@ fn words_of(spot: &Spot, value: &Value, options: &Value) -> String {
         Editor::Area => text.split('+').filter(|a| !a.trim().is_empty()).map(|a| tr().text(&format!("area-{}", a.trim()), None)).collect::<Vec<_>>().join(", "),
         Editor::Choices | Editor::Category | Editor::Lines => value.as_array().map(|list| list.iter().filter_map(|v| v.as_str().map(|s| chosen(s).unwrap_or_else(|| s.to_string()))).collect::<Vec<_>>().join(", ")).unwrap_or_default(),
         Editor::Own => String::new(),
-        Editor::Line | Editor::Text | Editor::File => text.to_string(),
+        // A file by its name, not its whole path.
+        Editor::File => text.rsplit(['/', '\\']).next().unwrap_or_default().to_string(),
+        Editor::Line | Editor::Text => text.to_string(),
     }
 }
 
@@ -682,6 +730,19 @@ fn taken(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> Result<Va
         }
         // Its table as the list held it: its lots and its own fields come back with it.
         "supply" => Ok(json!({ "raw": crate::supplies::take(id)? })),
+        // The paper as the wallet held it (its renewal, its file's name), and whom it was for.
+        "paper" => {
+            let wallet = crate::papers::wallet()?;
+            let paper = wallet.get(id).cloned().ok_or_else(|| tr().text("papers-gone", None))?;
+            let of = crate::persons::ForPapers::read(&load_config());
+            let holders = of.store.holders_of(&paper, &of.local, &of.own);
+            let problem = crate::papers::remove(id);
+            papers_said(qt);
+            if !problem.is_empty() {
+                return Err(problem);
+            }
+            Ok(json!({ "paper": serde_json::to_value(&paper).map_err(|e| e.to_string())?, "persons": holders.persons, "texts": holders.texts }))
+        }
         _ => Err(tr().text("thing-gone", None)),
     }
 }
@@ -701,6 +762,15 @@ fn put_whole(qt: &QtThread, shared: &Arc<Shared>, kind: &str, kept: &Value) -> R
             Ok(id)
         }
         "supply" => crate::supplies::put_back(kept["raw"].as_str().unwrap_or_default()),
+        "paper" => {
+            let paper: sioul_core::papers::Paper = serde_json::from_value(kept["paper"].clone()).map_err(|e| e.to_string())?;
+            let places = load_config().places().ok_or_else(|| tr().text("papers-no-store", None))?;
+            let id = sioul_core::papers::Wallet::change_at(&places, |wallet| wallet.put(paper))?;
+            let strings = |v: &Value| v.as_array().map(|l| l.iter().filter_map(Value::as_str).map(str::to_string).collect::<Vec<_>>()).unwrap_or_default();
+            crate::persons::tie_paper(&id, &strings(&kept["persons"]), &strings(&kept["texts"]))?;
+            papers_said(qt);
+            Ok(id)
+        }
         _ => Err(tr().text("thing-gone", None)),
     }
 }
@@ -947,5 +1017,25 @@ mod tests {
     fn a_kind_links_does_not_read_has_no_address() {
         assert_eq!((uri("time", "k1"), uri("routine", "r1")), (String::new(), String::new()));
         assert!(uri("supply", "stamps").starts_with("sioul:supply/"));
+    }
+
+    /// A paper's card holds what its writer takes: whom it is for as persons (their ties
+    /// written), its tags as typed; every spot of its sheet a field of its record.
+    #[test]
+    fn a_paper_s_record_is_its_form() {
+        sioul_core::config::stand_ins_only();
+        let sheet = sheets::sheet("paper").unwrap();
+        let record = made_record(sheet, &json!({}), &json!({ "title": "Passport", "file": "/tmp/scan.pdf" }), &json!({ "title": "Passport", "kind": "passport", "holder": ["me"], "issued": "2026-01-10", "tags": "travel, id" })).unwrap();
+        assert_eq!((record["kind"].as_str(), record["file"].as_str(), record["issued"].as_str()), (Some("passport"), Some("/tmp/scan.pdf"), Some("2026-01-10")));
+        assert_eq!((record["holder"].clone(), record["tags"].clone()), (json!(["me"]), json!(["travel", "id"])));
+        let fresh = made_record(sheet, &json!({}), &json!({}), &json!({ "title": "Lease" })).unwrap();
+        assert_eq!(fresh["kind"], "other", "« Autre » until said");
+        let source = include_str!("things.rs").split("#[cfg(test)]").next().unwrap().to_string();
+        let write = source.split("fn write(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(write.contains("\"for\"") && write.contains("papers::save_made("), "whom it is for written as persons");
+        let read = source.split("fn read(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        for spot in sheet.spots {
+            assert!(read.contains(&format!("\"{}\"", spot.field)), "“{}” is read", spot.field);
+        }
     }
 }

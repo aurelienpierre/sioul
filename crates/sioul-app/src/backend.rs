@@ -242,14 +242,6 @@ pub mod qobject {
         #[qinvokable]
         fn papers(self: &Sioul) -> QString;
 
-        /// A paper saved (new when `id` is empty) from the form's JSON; returns what went wrong, else "".
-        #[qinvokable]
-        fn save_paper(self: Pin<&mut Sioul>, id: &QString, edit: &QString) -> QString;
-
-        /// A paper taken out of the wallet, its file left where it is; returns what went wrong, else "".
-        #[qinvokable]
-        fn remove_paper(self: Pin<&mut Sioul>, id: &QString) -> QString;
-
         /// A paper's renewal planned as a task; returns what went wrong, else "".
         #[qinvokable]
         fn plan_renewal(self: Pin<&mut Sioul>, id: &QString) -> QString;
@@ -8005,22 +7997,6 @@ impl qobject::Sioul {
 
     fn papers(&self) -> QString {
         QString::from(&crate::papers::view())
-    }
-
-    fn save_paper(self: Pin<&mut Self>, id: &QString, edit: &QString) -> QString {
-        let (id, edit) = (id.to_string(), edit.to_string());
-        match crate::papers::save_made(&id, &edit) {
-            Ok(made) => {
-                // What its form held (Add…'s tie, « Lier à… »), new or not.
-                work::tie_made(&self.qt_thread(), &self.shared(), &edit, &sioul_core::links::paper_uri(if id.is_empty() { &made } else { &id }));
-                QString::default()
-            }
-            Err(e) => QString::from(&e),
-        }
-    }
-
-    fn remove_paper(self: Pin<&mut Self>, id: &QString) -> QString {
-        QString::from(&crate::papers::remove(&id.to_string()))
     }
 
     fn plan_renewal(self: Pin<&mut Self>, id: &QString) -> QString {

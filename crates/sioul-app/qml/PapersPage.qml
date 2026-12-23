@@ -4,7 +4,8 @@
 // The papers wallet: the papers asked again and again, by family (identity,
 // health, home, money, warranties), each with where it stands in words (valid
 // until, time to renew, older than what is usually asked), its file one click
-// away, its renewal planned as a task. No red, no count.
+// away, its renewal planned as a task. No red, no count. A paper opens on the
+// one side card beside the page (ThingCard.qml), a new one where you are.
 
 pragma ComponentBehavior: Bound
 
@@ -44,7 +45,6 @@ Item {
     readonly property bool narrow: page.width < 560
     // The paper to show once the page is read: its id.
     property string wanted: ""
-    property alias dialog: paperDialog
 
     function reload() {
         papersPlace.keep(() => {
@@ -60,27 +60,20 @@ Item {
         }
     }
 
-    // A new paper, from nothing; from Add… (`fill`, `work::add_fill`), its title and its tie.
+    // A new paper on its side card where you are; from Add… (`fill`, `work::add_fill`), its title and its tie.
     function startNew(fill) {
-        page.reload()
-        paperDialog.now().begin("", fill ? fill.title : "", "other", undefined, fill ? fill.tie : "")
+        page.window.openCard({ kind: "paper", making: true, fill: { title: fill ? fill.title || "" : "", tie: fill ? fill.tie || "" : "" } })
     }
 
-    // A paper made from a file kept (an attachment): what it is, asked; tied to `tie` (its message) once saved.
+    // A paper made from a file kept (an attachment): its card, the file, its title and kind
+    // given; tied to `tie` (its message) once made.
     function startFrom(file, title, kind, tie) {
-        page.reload()
-        paperDialog.now().begin(file, title, kind, undefined, tie || "")
+        page.window.openCard({ kind: "paper", making: true, fill: { file: file, title: title || "", kind: kind || "other", tie: tie || "" } })
     }
 
-    // A paper of the wallet, its form open.
+    // A paper of the wallet, on its side card beside the page.
     function open(id) {
-        for (const family of page.shown.families)
-            for (const paper of family.papers)
-                if (paper.id === id) {
-                    paperDialog.now().edit(paper)
-                    return
-                }
-        page.wanted = id
+        page.window.openCard({ kind: "paper", itemId: id })
     }
 
     onVisibleChanged: if (visible) page.reload()
@@ -104,6 +97,16 @@ Item {
         // A paper saved, renewed or taken out, here or elsewhere.
         function onPapersChanged() {
             if (page.visible)
+                page.reload()
+        }
+
+        // A paper changed, made or taken out on its side card.
+        function onThingWritten(token, answer) {
+            if (page.visible && JSON.parse(answer || "{}").kind === "paper")
+                page.reload()
+        }
+        function onThingMade(token, answer) {
+            if (page.visible && JSON.parse(answer || "{}").kind === "paper")
                 page.reload()
         }
     }
@@ -344,22 +347,6 @@ Item {
                         }
                     }
                 }
-            }
-        }
-    }
-
-    Later {
-        id: paperDialog
-
-        sourceComponent: Component {
-            PaperDialog {
-                id: paperDialogForm
-
-                sioul: page.sioul
-                theme: page.theme
-                window: page.window
-                kinds: page.shown.kinds
-                onSaved: page.reload()
             }
         }
     }
