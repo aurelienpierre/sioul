@@ -1363,7 +1363,8 @@ pub const TOOLS: &[Tool] = &[
                     "after": { "type": "integer", "description": "A nap's minutes to come back." },
                     "minutes": { "type": "integer", "description": "For later: minutes; none for as many as “Later” moves by." },
                     "kind": { "type": "string", "enum": ["meal", "nap"], "description": "For add." },
-                    "name": { "type": "string", "description": "For add: its name." }
+                    "name": { "type": "string", "description": "For add: its name." },
+                    "person_asked": { "type": "boolean", "description": "True only when the person asked you for exactly this change; without it, refused." }
                 }),
                 &["action"],
             )

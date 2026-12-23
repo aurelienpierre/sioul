@@ -159,6 +159,10 @@ pub(super) fn need_written(s: &Session, path: &std::path::Path, needs: &sioul_co
 /// `up`, `no-alarm`, `alarm`. Only when the person asked; said in the
 /// window with Undo. The person's own health only.
 pub fn need_day(s: &Session, args: &Args) -> Result<Answer, String> {
+    // The person's own day, changed only on their word, as `say_now`'s statements (review 35 R35-3).
+    if !(args.has("person_asked") && args.flag("person_asked")?) {
+        return Err("A day's meals, naps and night are changed only when the person asked you to, with person_asked true. Nothing was changed.".into());
+    }
     open(s)?;
     use sioul_core::needs::DayEdit;
     let now = sioul_core::zone::now();

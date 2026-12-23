@@ -149,3 +149,20 @@ fn an_agent_says_bed_and_up_as_the_window_does() {
     assert_eq!(Days::load(&path), before, "nothing written for a refusal");
     let _ = std::fs::remove_file(&path);
 }
+
+/// Review 35 R35-3: `need_day` changes the person's own day only on their word, as `say_now`'s
+/// statements: without `person_asked`, refused before anything is read or written.
+#[test]
+fn need_day_waits_for_the_person_s_word() {
+    let _home = home_lock();
+    home();
+    let path = sioul_core::needs::Days::default_path();
+    let before = std::fs::read(&path).ok();
+    let mut server = server();
+    for arguments in [json!({ "action": "later", "key": "meal:1" }), json!({ "action": "down", "key": "sleep", "person_asked": false })] {
+        let refused = call(&mut server, "need_day", arguments);
+        assert_eq!(refused["isError"], true, "{refused}");
+        assert!(text(&refused).contains("person_asked"), "{}", text(&refused));
+        assert_eq!(std::fs::read(&path).ok(), before, "nothing written");
+    }
+}
