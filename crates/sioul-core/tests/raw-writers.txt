@@ -397,8 +397,8 @@ sioul-core/src/attention.rs	save	1	crate::files::rename(&fresh, path)
 sioul-core/src/agendamoves.rs	forget_copy	1	crate::files::remove_file(&path)
 
 # sioul-core/src/agents.rs: the MCP clients' names and last connections on this computer (state/mcp/clients.json): no item.
-sioul-core/src/agents.rs	note_client	1	crate::files::write(&fresh, text)
-sioul-core/src/agents.rs	note_client	1	crate::files::remove_file(&fresh)
+sioul-core/src/agents.rs	note_client_locked	1	crate::files::write(&fresh, text)
+sioul-core/src/agents.rs	note_client_locked	1	crate::files::remove_file(&fresh)
 
 # sioul-core/src/agentwrites.rs: the time of the newest agent's change the window said, for the next start (state): no item.
 sioul-core/src/agentwrites.rs	mark_seen	1	crate::files::write(seen, at.to_string())
