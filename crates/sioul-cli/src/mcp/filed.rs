@@ -840,8 +840,8 @@ fn amount_said(s: &Session, quantity: Qty, unit: &str) -> String {
 }
 
 /// What a set of events and tasks needs (`supplies_for`, shared supplies
-/// B2): the sum of their needs, computed now, never stored; a thing kept
-/// from agents left out and counted; an address naming nothing here refused.
+/// B2): the sum of their needs, computed now, never stored; an address
+/// naming nothing here, or a thing kept from agents, refused alike.
 pub fn supplies_for(s: &Session, args: &Args) -> Result<Answer, String> {
     let wanted = args.list("for")?;
     if wanted.is_empty() {
@@ -851,7 +851,7 @@ pub fn supplies_for(s: &Session, args: &Args) -> Result<Answer, String> {
     let consent = access::of(s, &loaded);
     let world = loaded.world();
     let own = sioul_core::own_time::current();
-    let (mut sources, mut left) = (Vec::new(), 0usize);
+    let (mut sources, left) = (Vec::new(), 0usize);
     for uri in &wanted {
         let uri = world.canonical(uri);
         let id = links::id_of(&uri);
@@ -863,11 +863,9 @@ pub fn supplies_for(s: &Session, args: &Args) -> Result<Answer, String> {
             links::Kind::Task => loaded.tasks.iter().find(|t| t.uid == id).map(|t| sioul_core::supplyneeds::Source { uri: uri.clone(), title: t.title.clone(), when: 0, needs: t.supplies_needed.clone() }),
             _ => None,
         };
-        let Some(source) = source else { return Err(format!("“{}” names no event or task here.", one_line(&uri))) };
-        if !consent.allows(&uri) {
-            left += 1;
-            continue;
-        }
+        // Named by its address, a thing kept from agents is refused with the same words as one not here:
+        // its existence is never told (review 26 R26-10).
+        let Some(source) = source.filter(|_| consent.allows(&uri)) else { return Err(format!("“{}” names no event or task here.", one_line(&uri))) };
         sources.push(source);
     }
     let lines = sioul_core::supplyneeds::sum(&sources, &[]);

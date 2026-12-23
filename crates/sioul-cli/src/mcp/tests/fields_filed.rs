@@ -757,6 +757,11 @@ fn a_task_that_gathers_says_what_people_have() {
     let any = call(&mut server, "supplies_for", json!({ "for": [meal_uri, format!("sioul:task/{uid}")] }));
     assert_eq!(any["isError"], false, "{any}");
     assert!(any["structuredContent"]["lines"].as_array().unwrap().iter().any(|l| l["name"] == "Beurre doux" && l["needed"] == 250), "{any}");
+    // Review 26 R26-10: a thing kept from agents, named by its address, is refused with the words of one not here.
+    let kept = call(&mut server, "supplies_for", json!({ "for": [meal_uri, "sioul:task/zeugma-pay"] }));
+    let unknown = call(&mut server, "supplies_for", json!({ "for": [meal_uri, "sioul:task/zz-no-such-task"] }));
+    assert!(kept["isError"] == true && unknown["isError"] == true, "{kept} {unknown}");
+    assert_eq!(text(&kept).replace("zeugma-pay", "X"), text(&unknown).replace("zz-no-such-task", "X"), "the same words");
     // « Préparer… » (B5): the list to bring, before the meal, what people have in their groups.
     let bring = call(&mut server, "prepare_supplies", json!({ "for": [meal_uri], "what": "bring" }));
     assert_eq!(bring["isError"], false, "{bring}");
