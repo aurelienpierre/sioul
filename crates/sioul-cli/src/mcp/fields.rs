@@ -237,11 +237,14 @@ pub(super) fn task_record(s: &Session, loaded: &Loaded, consent: &Consent, task:
             "done_on" => json!(task.completed.filter(|_| task.status == tasks::Status::Completed).map(local).unwrap_or_default()),
             // What waits of a routine that adds up (chores-routines §4.6), as every device counts it.
             "amount" => {
-                let today = sioul_core::zone::now().date();
-                let sessions = sioul_core::timelog::sessions();
-                let spent = sioul_core::timelog::spent_now(&sessions, &loaded.tasks).get(&task.uid).copied().unwrap_or(0);
-                let usual = Some(task.estimate_for(today)).filter(|m| *m > 0).unwrap_or(s.config.tasks.estimate.unwrap_or(30));
-                json!(sioul_core::amount::of(task, usual, 0, &|_| spent, today))
+                // One count for every reader (review 22 R22-13): `amount::now_of`.
+                let now = sioul_core::zone::now();
+                json!(sioul_core::amount::now_of(task, s.config.tasks.estimate.unwrap_or(30), &sioul_core::timelog::sessions(), now.date(), now.time_zone()))
+            }
+            // The turns kept in the record (review 22 R22-17): the newest twenty, with their minutes.
+            "turns" => {
+                let all: Vec<sioul_core::turns::Ended> = sioul_core::turns::all_in(&sioul_core::turns::folder()).into_iter().filter(|t| t.task == task.uid).collect();
+                json!(all[all.len().saturating_sub(20)..])
             }
             "appointment" => json!(sioul_core::pairs::appointment_of(task).map(|uid| links::event_uri(&uid)).filter(|uri| consent.allows(uri))),
             // A tie to a task kept from agents, left out.
@@ -255,6 +258,25 @@ pub(super) fn task_record(s: &Session, loaded: &Loaded, consent: &Consent, task:
         record.insert(field.name, value);
     }
     (record, hidden)
+}
+
+/// A task's fields that mean nothing for it, refused before anything is
+/// written (review 22 R22-24): what waits said (`amount_on`) on a task whose
+/// undone turns do not add up, or for a day after today; a winter delay
+/// (`every_winter`) on a routine not counted since the last time.
+pub(super) fn meaningful(edit: &TaskEdit, asked: &TaskAsked) -> Result<(), String> {
+    if let Some(Some((day, _))) = asked.amount_on {
+        if edit.tight != tasks::Tight::Adds || edit.repeat.is_empty() {
+            return Err("“amount_on” is for a routine whose undone turns add up (tight \"adds\", a rhythm); nothing was changed.".into());
+        }
+        if day > sioul_core::zone::now().date() {
+            return Err(format!("“amount_on” says what waits on a day already come, not {day}; nothing was changed."));
+        }
+    }
+    if edit.every_winter > 0 && edit.rhythm != tasks::Rhythm::SinceDone {
+        return Err("“every_winter” is for a delay counted since the last time (rhythm \"since-done\"); nothing was changed.".into());
+    }
+    Ok(())
 }
 
 /// What a task's `fields` ask beside its form and its own arguments:

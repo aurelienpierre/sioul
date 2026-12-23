@@ -474,6 +474,12 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
         Some(given) => super::fields::task_fields(s, &loaded, &consent, None, &given, args, &mut edit)?,
         None => (serde_json::Map::new(), super::fields::TaskAsked::default()),
     };
+    // Fields that mean nothing here are refused before anything is written (review 22 R22-24).
+    super::fields::meaningful(&edit, &asked)?;
+    // A delay that follows the season: the hemisphere of the weather's place, on the routine (R22-16).
+    if edit.every_winter > 0 {
+        edit.south = tasks::south_of(&s.config);
+    }
     let joined = args.joined(more);
     let args = &Args::of(&joined);
     let list = target_list(s, args.text("list")?.as_deref())?;

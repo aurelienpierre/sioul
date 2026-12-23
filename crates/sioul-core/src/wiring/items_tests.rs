@@ -447,14 +447,23 @@ fn what_waits_of_a_routine_is_a_field_of_its_own() {
     let dishes = crate::tasks::Task { uid: "dishes".into(), title: "Dishes".into(), repeat: "daily".into(), every: 1, start: "2026-03-02".into(), estimate: 10, tight: crate::tasks::Tight::Adds, ..crate::tasks::Task::default() };
     let wash = crate::tasks::Task { uid: "wash".into(), tight: crate::tasks::Tight::Waits, ..dishes.clone() };
     let tasks = vec![dishes, wash];
-    let mut items = crate::wiring::objects::steps_counted(&tasks);
-    let before: Vec<String> = items.iter().map(Item::digest).collect();
-    crate::wiring::objects::mark_waiting(&mut items, &tasks, today);
+    let zone = jiff::tz::TimeZone::UTC;
+    let counted = |worked: u32| {
+        let mut items = crate::wiring::objects::steps_counted(&tasks);
+        let sessions = vec![crate::timelog::Session { task: "dishes".into(), start: 1_772_500_000, minutes: worked, ..crate::timelog::Session::default() }];
+        crate::wiring::objects::mark_waiting(&mut items, &tasks, 15, &sessions, today, &zone);
+        items
+    };
+    let items = counted(0);
     assert_eq!(items[0].field(crate::wiring::objects::WAITING), ["30".to_string()]);
     assert!(items[1].field(crate::wiring::objects::WAITING).is_empty());
-    assert_eq!(items.iter().map(Item::digest).collect::<Vec<_>>(), before, "never a change of the task");
+    // « Quand la vaisselle dépasse 30 min » (review 22 R22-14): the rule reads the minutes; the
+    // task changes only when what waits crosses a step of ten, never at every minute worked.
     let rule = crate::wiring::store::Condition { field: "waiting".into(), test: "above".into(), value: vec!["25".into()], until: String::new() };
     assert!(crate::wiring::objects::holds_one(&rule, &items[0]));
+    assert_eq!(counted(1)[0].digest(), counted(9)[0].digest(), "29 and 21 minutes: one step, no change");
+    assert_ne!(counted(0)[0].digest(), counted(1)[0].digest(), "30 then 29: a step crossed");
+    assert_eq!(counted(0)[1].digest(), counted(9)[1].digest(), "a routine that waits never changes by it");
 }
 
 /// Review 22 R22-11: a « Ça saute » routine whose day passed rolls to today by

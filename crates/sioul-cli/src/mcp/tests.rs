@@ -5212,6 +5212,20 @@ fn a_routine_s_amount_is_read_and_said_through_mcp() {
     let off = call(&mut server, "update_task", json!({ "task": uri, "fields": { "amount_on": null } }));
     assert_eq!(off["isError"], false, "{off}");
     assert_eq!(call(&mut server, "get_task", json!({ "task": uri }))["structuredContent"]["fields"]["amount"]["minutes"].as_u64(), Some(30));
+    // Its turns in the record, with their minutes and how they are known (review 22 R22-17).
+    let id = sioul_core::links::id_of(&uri);
+    sioul_core::turns::record(&sioul_core::turns::Ended { task: id.clone(), day: monday.to_string(), how: "done".into(), at: 1_766_000_000, minutes: Some(25), known: "measured".into(), periods: 2, ..Default::default() }).unwrap();
+    let turns = &call(&mut server, "get_task", json!({ "task": uri }))["structuredContent"]["fields"]["turns"];
+    assert_eq!((turns[0]["minutes"].as_u64(), turns[0]["known"].as_str(), turns[0]["periods"].as_u64()), (Some(25), Some("measured"), Some(2)), "{turns}");
+    sioul_core::turns::forget(&id, 1_766_000_000).unwrap();
+    // Fields that mean nothing there, refused before anything is written (review 22 R22-24).
+    let tomorrow = today.tomorrow().unwrap();
+    let ahead = call(&mut server, "update_task", json!({ "task": uri, "fields": { "amount_on": [tomorrow.to_string(), 15] } }));
+    assert_eq!(ahead["isError"], true, "a day to come: {ahead}");
+    let waits = call(&mut server, "add_task", json!({ "title": "Zz sheets", "fields": { "start": monday.to_string(), "repeat": "weekly", "every": 1, "amount_on": [today.to_string(), 15] } }));
+    assert_eq!(waits["isError"], true, "a routine that waits: {waits}");
+    let fixed = call(&mut server, "add_task", json!({ "title": "Zz bins", "fields": { "start": monday.to_string(), "repeat": "weekly", "every": 1, "every_winter": 2 } }));
+    assert_eq!(fixed["isError"], true, "a winter delay on fixed dates: {fixed}");
 }
 
 /// Part E4: a leg added beside an appointment (never as a step's time yet),

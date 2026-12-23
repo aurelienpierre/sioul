@@ -743,7 +743,8 @@ pub(crate) fn next_turn(all: &[tasks::Task], was: &tasks::Task, text: &str) -> R
     if !was.comes_back() {
         return Ok(());
     }
-    sioul_core::turns::keep(was, text, &zone)?;
+    let estimate = sioul_core::config::Config::load(&sioul_core::config::default_path()).ok().and_then(|c| c.tasks.estimate).unwrap_or(30);
+    sioul_core::turns::keep(was, text, &zone, estimate)?;
     let Some(now_task) = tasks::task_of_text(text, &zone).filter(|t| t.status.is_open()) else { return Ok(()) };
     for (path, reopened) in sioul_core::turns::steps_reopened(all, &tasks::Task { key: was.key.clone(), ..now_task }, &zone, &sioul_core::zone::now()) {
         vdir::write_item(&path, &reopened)?;

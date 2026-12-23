@@ -1586,6 +1586,12 @@ pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
         }
         None => (serde_json::Map::new(), super::fields::TaskAsked::default()),
     };
+    // Fields that mean nothing here are refused before anything is written (review 22 R22-24).
+    super::fields::meaningful(&edit, &asked)?;
+    // A delay that follows the season: the hemisphere of the weather's place, on the routine (R22-16).
+    if edit.every_winter > 0 {
+        edit.south = tasks::south_of(&s.config);
+    }
     // The tasks that come first, where a wait's gap is written: each one the agent may change, before anything is written.
     let others: Vec<(Task, Option<tasks::Gap>)> = asked.others.iter().map(|(uid, gap)| others_task(s, &desk, uid).map(|t| (t, *gap))).collect::<Result<_, _>>()?;
     let joined = args.joined(more);

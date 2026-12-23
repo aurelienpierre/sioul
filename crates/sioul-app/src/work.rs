@@ -1697,6 +1697,10 @@ fn create_as(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, target: &Coll
     // A step goes after its bigger task's others, as they are on disk now: the
     // page may not have read the one added a moment ago (`tasks::next_in_sequence`).
     let mut edit = edit.clone();
+    // A delay that follows the season: the hemisphere of the weather's place, on the routine (R22-16).
+    if edit.every_winter > 0 {
+        edit.south = tasks::south_of(&load_config());
+    }
     // A supply line in a list someone shares with the person names them (F6; review-2 S6: every
     // task made here, whatever made it: the form, Add ▾, a letter, a paper, Health's errands).
     edit = owned_supplies(edit, &[], &format!("{}/{}", target.account, target.id));
@@ -2652,6 +2656,10 @@ pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &s
                 (Some(read), Some(now)) => TaskEdit::of(now).changed_over(read, &edit),
                 _ => edit.clone(),
             };
+            // A delay that follows the season: the hemisphere of the weather's place, on the routine (R22-16).
+            if edit.every_winter > 0 {
+                edit.south = tasks::south_of(&load_config());
+            }
             written_busy = edit.busy;
             if notes_undo && let Some(was) = &was {
                 let (edit_notes, refusal) = guarded_notes(&was.notes, notes_base.as_deref(), &edit.notes, notes_cleared);
@@ -3469,7 +3477,7 @@ fn next_turn(qt: &QtThread, shared: &Arc<Shared>, before: &[Task], uid: &str) {
     let Some(was) = before.iter().find(|t| t.uid == uid && t.comes_back()) else { return };
     let zone = sioul_core::zone::current();
     let Ok(text) = crate::files::read_to_string(&was.key) else { return };
-    if let Err(e) = sioul_core::turns::keep(was, &text, &zone) {
+    if let Err(e) = sioul_core::turns::keep(was, &text, &zone, load_config().tasks.estimate.unwrap_or(30)) {
         tell(qt, shared, e);
     }
     let Some(now_task) = tasks::task_of_text(&text, &zone) else { return };
@@ -3531,7 +3539,7 @@ fn repair_one(task: &Task, all: &[Task], cutoff: &tasks::RepairCutoff, now: &Zon
     let completed = tasks::completion_instant(&text, &zone).unwrap_or_default();
     let before = tasks::task_of_text(&text, &zone).map(|t| Task { key: task.key.clone(), ..t }).unwrap_or_else(|| task.clone());
     let taken_back = tasks::kept_closed(&text, completed, now)?;
-    if let Err(e) = sioul_core::turns::keep(&before, &reopened, &zone) {
+    if let Err(e) = sioul_core::turns::keep(&before, &reopened, &zone, load_config().tasks.estimate.unwrap_or(30)) {
         eprintln!("sioul: a routine's turn done elsewhere is not kept in the record: {e}");
     }
     vdir::write_item(path, &reopened)?;

@@ -879,6 +879,11 @@ pub struct Task {
     /// December 2026): its winter value, `every` its summer one; 0 for none
     /// (`RHYTHM`'s `X-SIOUL-WINTER`, `seasonal_every`).
     pub every_winter: u32,
+    /// Its seasons are the southern hemisphere's (`RHYTHM`'s `X-SIOUL-SOUTH`),
+    /// written from the weather's place when the delay is set: its next turn
+    /// is read from its own file alone, the same on every device, with no
+    /// settings read (review 22 R22-16). False: the north's.
+    pub south: bool,
     /// The day its series on fixed dates was made for (`SERIES_DAY`), once written.
     pub series_day: Option<Date>,
     /// Its last turn, once one ended (`TURN_ENDED`).
@@ -1482,6 +1487,7 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
             RHYTHM => {
                 task.rhythm = Rhythm::parse(value);
                 task.every_winter = lines::param(line, WINTER).and_then(|w| w.trim().parse().ok()).unwrap_or(0);
+                task.south = lines::param(line, SOUTH).is_some_and(|s| s.trim() == "1");
             }
             SERIES_DAY => task.series_day = Date::strptime("%Y%m%d", value.trim()).ok(),
             TURN_ENDED => task.turn = turn_of(line),
@@ -1741,6 +1747,10 @@ pub struct TaskEdit {
     /// `every` its summer one; 0 for none (chores-routines amendment, « selon la saison »).
     #[serde(default)]
     pub every_winter: u32,
+    /// Its seasons are the south's (`Task::south`): set by the window and MCP
+    /// from the weather's place when the delay follows the season.
+    #[serde(default)]
+    pub south: bool,
     /// How its next turn is counted (TODO 15y).
     #[serde(default)]
     pub rhythm: Rhythm,
@@ -1900,6 +1910,7 @@ impl TaskEdit {
             repeat: task.repeat.clone(),
             every: task.every,
             every_winter: task.every_winter,
+            south: task.south,
             rhythm: task.rhythm,
             tight: task.tight,
             meaning: task.meaning,
@@ -2496,7 +2507,7 @@ impl Changed {
             energy: old.energy != new.energy,
             margins: old.margins != new.margins,
             demands: old.demands != new.demands,
-            repeat: old.repeat != new.repeat || old.every.max(1) != new.every.max(1) || old.rhythm != new.rhythm || old.tight != new.tight || old.every_winter != new.every_winter,
+            repeat: old.repeat != new.repeat || old.every.max(1) != new.every.max(1) || old.rhythm != new.rhythm || old.tight != new.tight || old.every_winter != new.every_winter || old.south != new.south,
             meaning: old.meaning != new.meaning,
             estimate_long: old.estimate_long != new.estimate_long,
             supplies: old.supplies != new.supplies,
@@ -2647,7 +2658,7 @@ fn field_lines(edit: &TaskEdit, changed: Changed, zone: &TimeZone, now: &Zoned) 
         out.push(format!("RRULE:FREQ={}{every}", edit.repeat.to_ascii_uppercase()));
         if edit.rhythm == Rhythm::SinceDone {
             // A delay that follows the season: its winter value beside (an older Sioul reads the summer one).
-            let winter = if edit.every_winter > 0 && edit.every_winter != edit.every.max(1) { format!(";{WINTER}={}", edit.every_winter) } else { String::new() };
+            let winter = if edit.every_winter > 0 && edit.every_winter != edit.every.max(1) { format!(";{WINTER}={}{}", edit.every_winter, if edit.south { format!(";{SOUTH}=1") } else { String::new() }) } else { String::new() };
             out.push(format!("{RHYTHM}{winter}:SINCE-DONE"));
         }
         if edit.tight != Tight::Unsaid {
@@ -3169,7 +3180,7 @@ struct NextTurn {
 fn next_turn(task: &Task, rule: &str, today: Date) -> NextTurn {
     let every = i64::from(interval_of(rule).max(task.every).max(1));
     // A delay that follows the season: the one of the day it ended (the amendment of 23 December).
-    let every = if task.rhythm == Rhythm::SinceDone && task.every_winter > 0 { i64::from(seasonal_every(u32::try_from(every).unwrap_or(1), task.every_winter, today, south_here())) } else { every };
+    let every = if task.rhythm == Rhythm::SinceDone && task.every_winter > 0 { i64::from(seasonal_every(u32::try_from(every).unwrap_or(1), task.every_winter, today, task.south)) } else { every };
     // `k` turns, as a span; none when the rule (the file's) goes past any date.
     let step = |k: i64| -> Option<Span> {
         let n = k.checked_mul(every)?;
@@ -3236,6 +3247,9 @@ pub fn set_amount_on(text: &str, said: Option<(Date, u32)>, now: &Zoned) -> Resu
 /// The parameter of the rhythm's line that holds a seasonal delay's winter value.
 pub const WINTER: &str = "X-SIOUL-WINTER";
 
+/// The parameter of `RHYTHM` that says its seasons are the south's (`Task::south`).
+pub const SOUTH: &str = "X-SIOUL-SOUTH";
+
 /// A delay that follows the season (chores-routines amendment of 23 December
 /// 2026: fermentation goes with the warmth): `winter` on 15 January, `summer`
 /// on 15 July (the other way round in the south), in between along a cosine
@@ -3256,9 +3270,11 @@ pub fn seasonal_every(summer: u32, winter: u32, day: Date, south: bool) -> u32 {
 }
 
 /// Whether the person's home is in the southern hemisphere, from its point
-/// (`plan::home_point`, the weather's place); north when unknown.
-fn south_here() -> bool {
-    crate::config::Config::load(&crate::config::default_path()).ok().and_then(|c| crate::plan::home_point(&c)).is_some_and(|(lat, _)| lat < 0.0)
+/// (`plan::home_point`, the weather's place); north when unknown. Read by
+/// the window and MCP, which hold the settings, when they write a delay that
+/// follows the season (`TaskEdit::south`).
+pub fn south_of(config: &crate::config::Config) -> bool {
+    crate::plan::home_point(config).is_some_and(|(lat, _)| lat < 0.0)
 }
 
 /// The day a task is free for (TODO 15m), or none.
@@ -5056,5 +5072,13 @@ mod tests {
         assert_eq!(turn_day(&task_of_text(&done, &zone).unwrap()), Some(on("2026-12-27")), "{done}");
         // An older reader: the rhythm's value alone, the summer interval.
         assert_eq!(Rhythm::parse("SINCE-DONE"), Rhythm::SinceDone);
+        // In the south (review 22 R22-16): said on the routine itself, its next turn read from its
+        // own file alone, whatever the settings of the device that reads it.
+        let south = new_task(&TaskEdit { south: true, ..edit.clone() }, "kefir-south", &zone, &now).unwrap();
+        assert!(south.contains("X-SIOUL-RHYTHM;X-SIOUL-WINTER=4;X-SIOUL-SOUTH=1:SINCE-DONE"), "{south}");
+        let read = task_of_text(&south, &zone).unwrap();
+        assert!(read.south && TaskEdit::of(&read).south);
+        let done = set_status(&south, Status::Completed, &zone, &now).unwrap();
+        assert_eq!(turn_day(&task_of_text(&done, &zone).unwrap()), Some(on("2026-12-25")), "December is summer there: two days");
     }
 }

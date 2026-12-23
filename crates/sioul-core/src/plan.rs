@@ -1349,7 +1349,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         let estimate = if corrected && !step { settings.capacity.corrected.get(&tasks[i].uid).copied().unwrap_or(own) } else { own };
         // A turn that adds up is laid at what waits of it (chores-routines §4.6, §4.11), its usual
         // length times its periods up to its ceiling; the minutes worked come off below, as for any task.
-        let estimate = crate::amount::of(&tasks[i], estimate, 0, &|_| 0, today).map_or(estimate, |a| a.minutes.max(estimate));
+        // Its usual length as every reader takes it (`amount::usual_of`, review 22 R22-13).
+        let estimate = crate::amount::of(&tasks[i], crate::amount::usual_of(&tasks[i], settings.default_estimate, today), &|_| 0, today).map_or(estimate, |a| a.minutes.max(estimate));
         // Getting there and back, getting ready: room taken too, never a pause.
         estimate.saturating_sub(spent.get(&tasks[i].uid).copied().unwrap_or(0)).max(5) + tasks[i].margins.before + tasks[i].margins.after
     };
@@ -1660,7 +1661,16 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     };
     // The long version holds today, and a short one exists: its minutes less the difference.
     let long_today: Vec<bool> = (0..n).map(|i| tasks[i].long_for(today) && tasks[i].estimate > 0 && tasks[i].estimate_long > tasks[i].estimate).collect();
-    let laid_short: Vec<u32> = (0..n).map(|i| if long_today[i] { laid[i].saturating_sub(tasks[i].estimate_long - tasks[i].estimate).max(5) } else { laid[i] }).collect();
+    // A turn that adds up, laid at what waits: on a day without that room, laid at its usual
+    // length there, the rest waiting (chores-routines §4.5, §4.11; review 22 R22-15).
+    let adds_usual: Vec<Option<u32>> = (0..n)
+        .map(|i| {
+            let usual = crate::amount::usual_of(&tasks[i], settings.default_estimate, today);
+            let laid_usual = usual.saturating_sub(spent.get(&tasks[i].uid).copied().unwrap_or(0)).max(5) + tasks[i].margins.before + tasks[i].margins.after;
+            crate::amount::of(&tasks[i], usual, &|_| 0, today).filter(|_| laid_usual < laid[i]).map(|_| laid_usual)
+        })
+        .collect();
+    let laid_short: Vec<u32> = (0..n).map(|i| if long_today[i] { laid[i].saturating_sub(tasks[i].estimate_long - tasks[i].estimate).max(5) } else { adds_usual[i].unwrap_or(laid[i]) }).collect();
     // Each task into the first days with room, each day keeping free time for its
     // steps running long as it fills; `even`, the most a day holds.
     let layout = |even: Option<&Load>| -> Layout {
@@ -1800,7 +1810,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             // A turn that can be skipped gives way on its own day or not at all; never the next step.
             let skips = tight_group(i) == 2;
             // A long version tries its own day whole, then its short one there, before moving.
-            let shortens = long_today[i] && rest.is_none();
+            let shortens = (long_today[i] || adds_usual[i].is_some()) && rest.is_none();
             // Done in one go when it is short, or has margins (going there twice is
             // not the same step), and some day can hold it.
             let whole = (minutes <= WHOLE || margins || skips || shortens) && minutes <= biggest;
@@ -3501,6 +3511,13 @@ mod tests {
         assert_eq!(plan(std::slice::from_ref(&dishes), monday, &Settings::flat([120; 7]), &BTreeMap::new(), &BTreeSet::new()).items["dishes"].laid, 10);
         let spent = BTreeMap::from([("dishes".to_string(), 12)]);
         assert_eq!(plan(std::slice::from_ref(&dishes), wednesday, &Settings::flat([120; 7]), &spent, &BTreeSet::new()).items["dishes"].laid, 18);
+        // Two tight days (review 22 R22-15): twenty minutes of room, thirty that wait: laid at its
+        // usual ten minutes on its day, each day, the rest waiting; with room, whole.
+        for today in [wednesday, "2026-03-05".parse().unwrap()] {
+            let tight = plan(std::slice::from_ref(&dishes), today, &Settings::flat([20; 7]), &BTreeMap::new(), &BTreeSet::new());
+            assert_eq!((tight.items["dishes"].start, tight.items["dishes"].shortened), (Some(today), true), "{today}: {:?}", tight.items["dishes"]);
+        }
+        assert!(!made.items["dishes"].shortened, "room enough: laid whole");
     }
 
     /// Review 20, R20-4: a 45-minute step done in one go needs 45 minutes in a row. Monday's

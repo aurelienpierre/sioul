@@ -145,6 +145,10 @@ pub const FOLLOWS: &str = "follows";
 /// A task's field (chores-routines R3): what waits of a routine that adds up, in minutes.
 pub const WAITING: &str = "waiting";
 
+/// A task's memo: what waits of a routine that adds up, by steps of ten
+/// minutes, in the digest (`mark_waiting`, review 22 R22-14).
+pub const WAITING_STEP: &str = "waiting-step";
+
 /// A task's memo: "yes" for a routine whose turn goes by itself when its day
 /// is over (« Ça saute », `tasks::lapsed`). Its dates moved past such a day
 /// are no « put off »: a turn that went by itself leaves no trace, for the
@@ -393,20 +397,28 @@ pub fn tasks_here() -> Vec<Item> {
         mark_dry(&mut items, &tasks, &sky, &zone);
     }
     in_background(&mut items, &crate::background::read(), crate::zone::now().timestamp().as_second());
-    mark_waiting(&mut items, &tasks, crate::zone::now().date());
+    // What waits of the routines that add up: the settings' estimate and the sessions read only when one is open.
+    if tasks.iter().any(|t| t.tight == crate::tasks::Tight::Adds && t.status.is_open()) {
+        let estimate = crate::config::Config::load(&crate::config::default_path()).ok().and_then(|c| c.tasks.estimate).unwrap_or(30);
+        mark_waiting(&mut items, &tasks, estimate, &crate::timelog::sessions(), crate::zone::now().date(), &zone);
+    }
     items
 }
 
 /// What waits of each routine whose undone turns add up (`WAITING`, minutes,
-/// `amount::of`; chores-routines R3): what a rule of the person's reads (« quand
-/// la vaisselle dépasse 30 min »). Read, never stored: outside the digest.
-pub fn mark_waiting(items: &mut [Item], tasks: &[Task], today: Date) {
+/// `amount::now_of`, the one count every reader makes: R22-13; chores-routines
+/// R3): what a rule of the person's reads (« quand la vaisselle dépasse 30
+/// min »). The exact minutes stay out of the digest; their step of ten
+/// minutes (`WAITING_STEP`) is in it, so that a rule « when a task changes,
+/// if what waits is above 30 » hears the amount grow past each ten, never
+/// at every minute (review 22 R22-14).
+pub fn mark_waiting(items: &mut [Item], tasks: &[Task], estimate: u32, sessions: &[crate::timelog::Session], today: Date, zone: &jiff::tz::TimeZone) {
     let by_uid: BTreeMap<&str, &Task> = tasks.iter().map(|t| (t.uid.as_str(), t)).collect();
     for item in items.iter_mut().filter(|i| i.kind == "task") {
         let Some(task) = by_uid.get(crate::links::id_of(&item.address).as_str()) else { continue };
-        let usual = if task.estimate > 0 { task.estimate } else { 30 };
-        if let Some(amount) = crate::amount::of(task, usual, 0, &|_| 0, today) {
+        if let Some(amount) = crate::amount::now_of(task, estimate, sessions, today, zone) {
             item.fields.insert(WAITING, vec![amount.minutes.to_string()]);
+            item.memo.insert(WAITING_STEP, (amount.minutes / 10 * 10).to_string());
         }
     }
 }

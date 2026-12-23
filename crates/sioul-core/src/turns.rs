@@ -286,17 +286,21 @@ pub fn ended(before: &Task, after: &Task) -> Option<Ended> {
 
 /// `ended`, its minutes said for a turn done (R3): those worked on it since it
 /// opened, else its usual length (estimated); for a turn that adds up, its
-/// amount and the periods it covered (`amount::of`).
-pub fn ended_with(before: &Task, after: &Task, sessions: &[crate::timelog::Session], usual: u32) -> Option<Ended> {
+/// amount and the periods it covered (`amount::of`). `usual` its usual
+/// length (`amount::usual_of`); the turn's day in `zone` (review 22 R22-18).
+/// A turn of a routine that skips opens on its own day at the earliest: work
+/// on a turn that went by itself is never counted in the next.
+pub fn ended_with(before: &Task, after: &Task, sessions: &[crate::timelog::Session], usual: u32, zone: &jiff::tz::TimeZone) -> Option<Ended> {
     let mut turn = ended(before, after)?;
     if turn.how != "done" {
         return Some(turn);
     }
-    let opened = before.turn.map_or(i64::MIN, |t| t.at);
+    let own_day = (before.tight == crate::tasks::Tight::Skips).then(|| crate::tasks::turn_day(before)).flatten().and_then(|d| d.to_zoned(zone.clone()).ok()).map(|z| z.timestamp().as_second());
+    let opened = before.turn.map_or(i64::MIN, |t| t.at).max(own_day.unwrap_or(i64::MIN));
     let steps: Vec<&str> = std::iter::once(before.uid.as_str()).collect();
     let worked: Vec<crate::timelog::Session> = sessions.iter().filter(|s| steps.contains(&s.task.as_str()) && s.start >= opened && s.start <= turn.at).cloned().collect();
-    let day = jiff::Timestamp::from_second(turn.at).map(|t| t.to_zoned(jiff::tz::TimeZone::UTC).date()).unwrap_or_default();
-    let amount = crate::amount::of(before, usual, 0, &|_| 0, day);
+    let day = jiff::Timestamp::from_second(turn.at).map(|t| t.to_zoned(zone.clone()).date()).unwrap_or_default();
+    let amount = crate::amount::of(before, usual, &|_| 0, day);
     let (minutes, known) = minutes_known(&worked, amount.map_or(usual, |a| a.minutes.max(usual)));
     turn.minutes = Some(minutes);
     turn.known = known.to_string();
@@ -367,11 +371,14 @@ pub fn all_in(dir: &Path) -> Vec<Ended> {
 
 /// After a turn of `before` ended, `after_text` being its file now: the
 /// turn kept in the record (`record`). Nothing when no turn ended.
-pub fn keep(before: &Task, after_text: &str, zone: &jiff::tz::TimeZone) -> Result<(), String> {
+/// `estimate`: the settings' estimate for a task that says none, given by the
+/// caller that holds the settings (review 22 R22-16).
+pub fn keep(before: &Task, after_text: &str, zone: &jiff::tz::TimeZone, estimate: u32) -> Result<(), String> {
     let Some(after) = crate::tasks::task_of_text(after_text, zone) else { return Ok(()) };
-    // Its minutes (R3): the sessions of the turn, else its usual length (the configured one when unsaid).
-    let usual = Some(before.estimate).filter(|m| *m > 0).unwrap_or_else(|| crate::config::Config::load(&crate::config::default_path()).ok().and_then(|c| c.tasks.estimate).unwrap_or(30));
-    match ended_with(before, &after, &crate::timelog::sessions(), usual) {
+    // Its minutes (R3): the sessions of the turn, else its usual length (`amount::usual_of`, as every reader).
+    let today = after.turn.and_then(|t| jiff::Timestamp::from_second(t.at).ok()).map_or_else(|| crate::zone::now().date(), |t| t.to_zoned(zone.clone()).date());
+    let usual = crate::amount::usual_of(before, estimate, today);
+    match ended_with(before, &after, &crate::timelog::sessions(), usual, zone) {
         Some(turn) => record(&turn),
         None => Ok(()),
     }
@@ -582,14 +589,14 @@ mod tests {
         let before = Task { uid: "dishes".into(), repeat: "daily".into(), every: 1, start: "2026-03-02".into(), estimate: 10, tight: crate::tasks::Tight::Adds, turn: Some(Turn { how: TurnEnd::Done, at: at - 3 * 86_400, day: None }), ..Task::default() };
         let after = Task { turn: Some(Turn { how: TurnEnd::Done, at, day: Some("2026-03-02".parse().unwrap()) }), ..before.clone() };
         let session = |minutes: u32, kind: Option<crate::timelog::Kind>| crate::timelog::Session { task: "dishes".into(), start: at - 3600, minutes, kind, ..crate::timelog::Session::default() };
-        let timed = ended_with(&before, &after, &[session(25, Some(crate::timelog::Kind::Measured))], 10).unwrap();
+        let timed = ended_with(&before, &after, &[session(25, Some(crate::timelog::Kind::Measured))], 10, &jiff::tz::TimeZone::UTC).unwrap();
         assert_eq!((timed.minutes, timed.known.as_str(), timed.periods), (Some(25), MEASURED, 3), "three periods: Monday to Wednesday");
-        let noted = ended_with(&before, &after, &[session(25, Some(crate::timelog::Kind::Measured)), session(5, Some(crate::timelog::Kind::Typed))], 10).unwrap();
+        let noted = ended_with(&before, &after, &[session(25, Some(crate::timelog::Kind::Measured)), session(5, Some(crate::timelog::Kind::Typed))], 10, &jiff::tz::TimeZone::UTC).unwrap();
         assert_eq!((noted.minutes, noted.known.as_str()), (Some(30), TYPED));
-        let ticked = ended_with(&before, &after, &[], 10).unwrap();
+        let ticked = ended_with(&before, &after, &[], 10, &jiff::tz::TimeZone::UTC).unwrap();
         assert_eq!((ticked.minutes, ticked.known.as_str()), (Some(30), ESTIMATED), "its amount, estimated");
         let old_session = crate::timelog::Session { start: at - 5 * 86_400, ..session(40, None) };
-        assert_eq!(ended_with(&before, &after, &[old_session], 10).unwrap().known, ESTIMATED, "a session of an earlier turn counts nothing");
+        assert_eq!(ended_with(&before, &after, &[old_session], 10, &jiff::tz::TimeZone::UTC).unwrap().known, ESTIMATED, "a session of an earlier turn counts nothing");
         // Kept and read back; a later version's key kept; a record of before R3 reads.
         let text = format!("[[turn]]\ntask = \"dishes\"\nhow = \"done\"\nat = {at}\nminutes = 25\nknown = \"measured\"\nperiods = 3\nmood = \"fine\"\n");
         let year: Year = toml::from_str(&text).unwrap();
