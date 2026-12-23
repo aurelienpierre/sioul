@@ -505,6 +505,7 @@ Item {
                 const button = named(page, act)
                 verify(button !== null && button.mapToItem(bar, button.width, 0).x <= bar.width + 0.5, act)
             }
+            verify(named(page, "batchArea") !== null, "« Domaine » for every task picked (M3)")
             save("tasks-selection")
             named(page, "batchDone").clicked()
             compare(last("batch"), { what: "batch", things: ["plumber", "lease"], change: { status: "completed" } })

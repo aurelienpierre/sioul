@@ -155,6 +155,38 @@ ColumnLayout {
                 }
             }
         }
+        // « Domaine » (journeys-chores B6, M3): a domain for every task picked, in one act with Undo.
+        Button {
+            id: areaAct
+
+            readonly property bool offered: bar.hasTasks
+
+            objectName: "batchArea"
+            visible: areaAct.offered && !bar.folded
+            enabled: bar.any
+            text: bar.sioul.text("batch-area") + " ▾"
+            onClicked: areaMenu.popup()
+
+            SioulMenu {
+                id: areaMenu
+
+                MenuItem {
+                    text: bar.sioul.text("batch-area-none")
+                    onTriggered: bar.change({ area: ":none" })
+                }
+                Repeater {
+                    model: ["work", "admin", "household", "leisure"]
+
+                    delegate: MenuItem {
+                        required property string modelData
+
+                        objectName: "batchArea:" + modelData
+                        text: bar.sioul.text("area-filter-" + modelData)
+                        onTriggered: bar.change({ area: modelData })
+                    }
+                }
+            }
+        }
         Button {
             id: categoryAct
 

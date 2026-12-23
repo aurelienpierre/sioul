@@ -49,6 +49,10 @@ pub(crate) struct Asked {
     pub kind: Option<String>,
     /// A category, or `NONE`.
     pub category: Option<String>,
+    /// A domain as written ("household", "admin+household"), or `NONE` for
+    /// none of its own (it follows its project and categories again): « Domaine »
+    /// in the lists' selection bar (journeys-chores B6, M3), a task's own.
+    pub area: Option<String>,
     /// A day, "2026-11-12": a task's date asked (its hour kept), an event moved to it (its time kept);
     /// "" takes a task's date asked away.
     pub date: Option<String>,
@@ -253,6 +257,9 @@ fn task_change(task: &Task, asked: &Asked, loaded: &sioul_core::links::Loaded, s
     if let Some(category) = &asked.category {
         edit.categories = if category == none { Vec::new() } else { vec![category.clone()] };
     }
+    if let Some(area) = &asked.area {
+        edit.area = if area == none { String::new() } else { sioul_core::areas::Area::parse(area).map(sioul_core::areas::Area::id).ok_or_else(|| "batch-left-area".to_string())? };
+    }
     if let Some(date) = &asked.date {
         edit.due = due_on(&task.due, date);
     }
@@ -338,6 +345,10 @@ fn event_change(path: &Path, before: &str, asked: &Asked, zone: &jiff::tz::TimeZ
     let none = sioul_core::thingsearch::NONE;
     if asked.kind.as_deref().is_some_and(|k| !k.is_empty() && k != none) {
         return Err("batch-left-event-kind".into());
+    }
+    // An event's domain is the person's own file's (`own_time`), never the batch's (M3).
+    if asked.area.is_some() {
+        return Err("batch-left-event-area".into());
     }
     let mut text = before.to_string();
     if let Some(project) = &asked.project {
@@ -440,6 +451,19 @@ mod tests {
         // A kind given to an event: left out, said.
         let plan = planned(&shared, &[thing("event", &dentist, "batch-dentist")], &Asked { kind: Some("call".into()), ..Asked::default() });
         assert_eq!((plan.count, plan.left.len()), (0, 1));
+        // « Domaine » (M3): « Ménage » given to the task, its own; an event left out, said; « none » gives it back.
+        if let Ok(mut cache) = shared.loaded.lock() {
+            *cache = None;
+        }
+        let plan = planned(&shared, &[thing("task", &form, "batch-form"), thing("event", &dentist, "batch-dentist")], &Asked { area: Some("household".into()), ..Asked::default() });
+        assert_eq!((plan.count, plan.left.iter().map(|l| l.why.clone()).collect::<Vec<_>>()), (1, vec![tr().text("batch-left-event-area", None)]));
+        plan.written.write().unwrap();
+        assert_eq!(sioul_core::tasks::task_of_text(&std::fs::read_to_string(&form).unwrap(), &zone).unwrap().area, "household");
+        if let Ok(mut cache) = shared.loaded.lock() {
+            *cache = None;
+        }
+        planned(&shared, &[thing("task", &form, "batch-form")], &Asked { area: Some(sioul_core::thingsearch::NONE.into()), ..Asked::default() }).written.write().unwrap();
+        assert_eq!(sioul_core::tasks::task_of_text(&std::fs::read_to_string(&form).unwrap(), &zone).unwrap().area, "");
         let _ = std::fs::remove_dir_all(&calendar.dir);
         let _ = std::fs::remove_dir_all(&list.dir);
     }
