@@ -422,8 +422,17 @@ fn a_dry_slot_going_and_a_card_followed_are_events_of_their_own() {
     assert!(gone.iter().any(|(e, o)| *e == "sky-changes" && o.ends_with("#sky-changes-2026-11-23-no")), "{gone:?}");
     assert!(!gone.iter().any(|(e, _)| *e == "changes"), "a memo is never a change: {gone:?}");
     assert!(!events(&with("", ""), &with("yes", "")).iter().any(|(e, _)| *e == "sky-changes"), "no forecast: nothing");
-    let follows = events(&with("", "zz-office"), &with("", ""));
+    // Its card got hours typed in Sioul (the task itself unchanged): raised.
+    let mut own = with("", "zz-office");
+    own.memo.insert(crate::wiring::objects::FOLLOWS_OWN, "yes".to_string());
+    let follows = events(&own, &with("", ""));
     assert!(follows.iter().any(|(e, _)| *e == "follows-hours"), "{follows:?}");
+    // Its card's hours came by sync from another program: nothing (review 21, R21-2).
+    assert!(events(&with("", "zz-office"), &with("", "")).iter().all(|(e, _)| *e != "follows-hours"), "another program's hours tick nothing");
+    // The task itself changed (a card tied by the person): raised, whatever the hours' source.
+    let mut tied = with("", "zz-office");
+    tied.title = "Call the tax office".into();
+    assert!(events(&tied, &with("", "")).iter().any(|(e, _)| *e == "follows-hours"), "a card tied by the person");
     assert!(events(&with("", "zz-office"), &with("", "zz-office")).iter().all(|(e, _)| *e != "follows-hours"), "the same card: nothing");
     // A memory of phase 17 (no memo kept): neither.
     let old = task_item(TASK);

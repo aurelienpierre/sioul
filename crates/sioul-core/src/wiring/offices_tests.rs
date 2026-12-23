@@ -353,6 +353,81 @@ fn a_task_following_a_card_with_hours_is_ticked_once_and_an_untick_holds() {
     let _ = std::fs::remove_dir_all(&book.dir);
 }
 
+/// Review 21, R21-2 and the coordinator's decision of 23 December: H.5 ticks only by the
+/// person's act, and an untick always holds, whoever ticked. A call ticked when first seen
+/// (by hand in the window, by a Sioul of phase 17, by another program: the file says the
+/// same), then unticked, is never ticked again; a call whose card gets hours from another
+/// program (source unsaid) is not ticked; the same card given hours typed in Sioul ticks it.
+#[test]
+fn an_untick_holds_whoever_ticked_and_only_hours_written_in_sioul_tick() {
+    let _book_file = book_lock();
+    let dir = scratch("untick");
+    let book = book("untick");
+    let calls = list(&dir, "calls");
+    let zone = jiff::tz::TimeZone::UTC;
+    let kind = crate::tasks::concept_line(&format!("{}call", crate::tasks::KIND_CONCEPT));
+    let office = crate::tasks::concept_line(crate::tasks::OFFICE_CONCEPT);
+    let card_file = book.dir.join("zz-desk.vcf");
+    let card = |source: &str| {
+        crate::contacts::with_hours(
+            "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:zz-desk\r\nFN:Zz Desk\r\nORG:Zz Desk\r\nEND:VCARD\r\n",
+            &crate::opening::CardHours { open: Some(crate::opening::Hours { value: "Mo-Fr 09:00-12:00; PH off".into(), source: source.into(), ..Default::default() }), ..Default::default() },
+        )
+        .unwrap()
+    };
+    std::fs::write(&card_file, card(crate::opening::TYPED)).unwrap();
+    let call = |uid: &str, ticked: bool| {
+        let tick = if ticked { format!("{office}\r\n") } else { String::new() };
+        format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Other//EN\r\nBEGIN:VTODO\r\nUID:{uid}\r\nDTSTAMP:20261122T090000Z\r\nCREATED:20261122T090000Z\r\nSUMMARY:Call the desk\r\n{kind}\r\n{tick}CONTACT;ALTREP=\"urn:uuid:zz-desk\":Zz Desk\r\nSTATUS:NEEDS-ACTION\r\nEND:VTODO\r\nEND:VCALENDAR\r\n")
+    };
+    let ticked_file = calls.dir.join("t-ticked.ics");
+    std::fs::write(&ticked_file, call("t-ticked", true)).unwrap();
+    let read = || {
+        let tasks: Vec<crate::tasks::Task> = std::fs::read_dir(&calls.dir).unwrap().filter_map(|f| crate::tasks::read(&f.ok()?.path(), &calls, &zone)).collect();
+        let mut items = crate::wiring::objects::steps_counted(&tasks);
+        crate::wiring::objects::mark_follows(&mut items, &tasks, &crate::opening::Cards::of(&crate::contacts::all()));
+        items
+    };
+    let ticked = |file: &Path| crate::tasks::read(file, &calls, &zone).unwrap().office_hours;
+    let mut config = crate::config::Config::default();
+    config.contacts.public_hours = Some(false);
+    config.presets.insert("place-hours-followed".into(), crate::config::PresetSettings { on: Some(true), ..Default::default() });
+    let kinds: std::collections::BTreeSet<&'static str> = ["task"].into();
+    let tr = Translator::new("en");
+    let mut memory = Memory::load(&dir.join("memory.json"));
+    let on = || engine(&dir, "desk", vec![calls.clone()], config.clone());
+    // Seen once ticked: the memo says its card all the same, and the act writes nothing.
+    let items = read();
+    assert_eq!(items[0].memo.get(crate::wiring::objects::FOLLOWS).map(String::as_str), Some("zz-desk"), "the card said whatever the tick");
+    assert!(on().on_items(&items, &kinds, &mut memory, &tr).done.iter().all(|d| !d.act.wrote));
+    // Unticked by the person: never ticked again, at this pass nor the next.
+    let text = std::fs::read_to_string(&ticked_file).unwrap();
+    let task_now = crate::tasks::task_of_text(&text, &zone).unwrap();
+    std::fs::write(&ticked_file, crate::tasks::apply(&text, &crate::tasks::TaskEdit { office_hours: false, ..crate::tasks::TaskEdit::of(&task_now) }, &zone, &noon()).unwrap()).unwrap();
+    for pass in 0..2 {
+        let again = on().on_items(&read(), &kinds, &mut memory, &tr);
+        assert!(again.done.iter().all(|d| !d.act.wrote) && !ticked(&ticked_file), "pass {pass}: the untick holds: {:?}", again.done);
+    }
+    // A call seen with no card with hours, then the card's hours arrive from another program: nothing.
+    std::fs::remove_file(&ticked_file).unwrap();
+    std::fs::write(&card_file, "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:zz-desk\r\nFN:Zz Desk\r\nORG:Zz Desk\r\nEND:VCARD\r\n").unwrap();
+    let plain_file = calls.dir.join("t-plain.ics");
+    std::fs::write(&plain_file, call("t-plain", false)).unwrap();
+    let mut memory = Memory::load(&dir.join("memory-sync.json"));
+    on().on_items(&read(), &kinds, &mut memory, &tr);
+    let ticked_now = ticked(&plain_file);
+    std::fs::write(&card_file, card("")).unwrap();
+    let synced = on().on_items(&read(), &kinds, &mut memory, &tr);
+    assert!(synced.done.iter().all(|d| !d.act.wrote) && ticked(&plain_file) == ticked_now, "hours from another program tick nothing: {:?}", synced.done);
+    // The same card's hours then typed in Sioul (the person's act): ticked once.
+    std::fs::write(&card_file, card(crate::opening::TYPED)).unwrap();
+    let typed = on().on_items(&read(), &kinds, &mut memory, &tr);
+    assert_eq!(typed.done.iter().map(|d| (d.act.act.as_str(), d.act.wrote)).collect::<Vec<_>>(), [("hours-followed", true)], "{:?}", typed.refused);
+    assert!(ticked(&plain_file));
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&book.dir);
+}
+
 /// Places §7, preset H.6 `place-text-follows-card` (phase 18): a card's address changes, the
 /// open task pointing to it as its place gets the card's new words, its pointer kept, said with
 /// Undo; a card first seen raises nothing; off, nothing written.

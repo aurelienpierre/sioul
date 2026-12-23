@@ -142,10 +142,17 @@ pub const HOURS_DUE: &str = "hours-due";
 /// places §7, preset `place-hours-followed`).
 pub const FOLLOWS: &str = "follows";
 
+/// A task's memo beside `FOLLOWS`: "yes" when the hours it would follow were
+/// written in Sioul by the person's act (typed, looked up in the public
+/// directory, or picked on the map: `opening::TYPED`, `DIRECTORY`, `MAP`),
+/// "" when they came from another program. Only the first tick a card: hours
+/// that arrive by sync from another program tick nothing (review 21, R21-2).
+pub const FOLLOWS_OWN: &str = "follows-own";
+
 /// What a reader works out from an object's other fields: never part of its
 /// digest, so that a newer Sioul reading more of the same object never makes
 /// it "change".
-pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE, FOLLOWS, PLACE_WORDS, DRY_SOON];
+pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE, FOLLOWS, FOLLOWS_OWN, PLACE_WORDS, DRY_SOON];
 
 /// A task « Par temps sec »'s field and memo: "yes" while the forecast's
 /// hours hold a dry slot for it, "no" while they hold none, "" (no field)
@@ -368,17 +375,21 @@ pub fn tasks_here() -> Vec<Item> {
 
 /// Each open task's card whose hours it would follow (`FOLLOWS`), "" for none,
 /// so that "it follows a card with hours" is told apart from a memory kept
-/// before phase 18 (`follows_hours`). A task ticked already or done follows
-/// none: nothing to tick.
+/// before phase 18 (`follows_hours`), and whether those hours were written
+/// in Sioul by the person (`FOLLOWS_OWN`). The card is said whether the task
+/// is ticked or not (review 21, R21-2): a tick or an untick, by the person,
+/// by an older Sioul or by another program, never changes the memo, so an
+/// untick always holds. A task done or read only follows none.
 pub fn mark_follows(items: &mut [Item], tasks: &[Task], cards: &crate::opening::Cards) {
     let by_uid: BTreeMap<&str, &Task> = tasks.iter().map(|t| (t.uid.as_str(), t)).collect();
     for item in items.iter_mut().filter(|i| i.kind == "task") {
-        let follows = by_uid
-            .get(crate::links::id_of(&item.address).as_str())
-            .filter(|t| t.status.is_open() && !t.office_hours && !t.read_only)
-            .and_then(|t| crate::opening::card_followed(t, cards))
-            .unwrap_or_default();
+        let task = by_uid.get(crate::links::id_of(&item.address).as_str()).filter(|t| t.status.is_open() && !t.read_only);
+        let follows = task.and_then(|t| crate::opening::card_followed(t, cards)).unwrap_or_default();
+        let own = task.is_some_and(|t| {
+            cards.get(&format!("sioul:contact/{follows}")).and_then(|o| o.hours.followed(t.kind == "call")).is_some_and(|(h, _)| [crate::opening::TYPED, crate::opening::DIRECTORY, crate::opening::MAP].contains(&h.source.trim()))
+        });
         item.memo.insert(FOLLOWS, follows);
+        item.memo.insert(FOLLOWS_OWN, if own { "yes" } else { "" }.to_string());
     }
 }
 
@@ -819,16 +830,27 @@ fn names_office(item: &Item, before: Option<&Mark>, moment: &Moment) -> Option<H
     Some(Happening::of("names-office", at, moment_object(&item.address, "names-office", &short_digest(now.as_bytes()))))
 }
 
-/// A task that now follows a card with hours (phase 18, places §7): made so
-/// (when it was made), or following another card than this device saw it
-/// follow (a card tied, a place set, a card that got hours). A memory kept
+/// A task that now follows a card with hours by the person's act (phase 18,
+/// places §7; review 21, R21-2): made so (when it was made), or following
+/// another card than this device saw it follow, because the task itself
+/// changed (a card tied, a place set) or because its card got hours written
+/// in Sioul (typed, looked up, picked on the map: `FOLLOWS_OWN`), first or
+/// after hours from another program. A card whose hours arrived from another
+/// program raises nothing; nor does a tick
+/// or an untick (the memo says the card whatever the tick). A memory kept
 /// before phase 18 raises nothing: an upgrade ticks nothing that was there.
 fn follows_hours(item: &Item, before: Option<&Mark>, moment: &Moment) -> Option<Happening> {
     let now = item.memo.get(FOLLOWS).filter(|m| !m.is_empty())?;
     let at = match before {
         Some(before) => {
             let was = before.memo.get(FOLLOWS)?;
-            if was == now {
+            let own = item.memo.get(FOLLOWS_OWN).is_some_and(|o| o == "yes");
+            let was_own = before.memo.get(FOLLOWS_OWN).is_some_and(|o| o == "yes");
+            let task_changed = before.digest != item.digest();
+            // Another card (tied by the person, or given hours in Sioul), or the same card whose
+            // hours, first from another program, are now written in Sioul.
+            let anew = if was == now { own && !was_own } else { task_changed || own };
+            if !anew {
                 return None;
             }
             moment.now

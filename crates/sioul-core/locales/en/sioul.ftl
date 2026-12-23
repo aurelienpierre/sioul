@@ -15247,7 +15247,7 @@ rules-event-task-follows-hours = now follows a place with opening hours
 rules-action-task-follow-hours = tick « Only while it is open »
 rule-do-task-follow-hours = tick « Only while it is open », so that it follows its place's hours
 rule-preset-name-place-hours-followed = A task follows its place's opening hours
-rule-preset-place-hours-followed = When a task's place, or the office a call or an outing is tied to, is a card with opening hours, the task is ticked « Only while it is open » and is planned when the place is open. Untick it: that holds, until the task follows another place.
+rule-preset-place-hours-followed = When you tie a task to a card with opening hours (its place, or the office of a call or an outing), or give that card hours in Sioul (typed, looked up or picked on the map), the task is ticked « Only while it is open » and is planned when the place is open. Hours that came from another program tick nothing. A task unticked stays unticked, whoever ticked it.
 rule-act-hours-followed = { $wrote ->
         [no] { $Subject } already follows its place's hours.
        *[yes] { $Subject }: ticked « Only while it is open », it follows its place's hours.

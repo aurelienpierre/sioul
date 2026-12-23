@@ -15716,7 +15716,7 @@ rules-event-task-follows-hours = suit maintenant un lieu qui a des horaires
 rules-action-task-follow-hours = cocher « Seulement quand c’est ouvert »
 rule-do-task-follow-hours = cocher « Seulement quand c’est ouvert », pour qu’elle suive les horaires de son lieu
 rule-preset-name-place-hours-followed = Une tâche suit les horaires de son lieu
-rule-preset-place-hours-followed = Quand le lieu d’une tâche, ou l’organisme auquel un appel ou une sortie est relié, est une fiche avec des horaires, la tâche est cochée « Seulement quand c’est ouvert » et prévue quand le lieu est ouvert. Décochez-la : cela tient, jusqu’à ce que la tâche suive un autre lieu.
+rule-preset-place-hours-followed = Quand vous reliez une tâche à une fiche qui a des horaires (son lieu, ou l’organisme d’un appel ou d’une sortie), ou que vous donnez des horaires à cette fiche dans Sioul (tapés, cherchés ou choisis sur la carte), la tâche est cochée « Seulement quand c’est ouvert » et prévue quand le lieu est ouvert. Des horaires venus d’un autre programme ne cochent rien. Une tâche décochée le reste, qui que ce soit qui l’ait cochée.
 rule-act-hours-followed = { $wrote ->
         [no] { $Subject } suit déjà les horaires de son lieu.
        *[yes] { $Subject } : cochée « Seulement quand c’est ouvert », elle suit les horaires de son lieu.
