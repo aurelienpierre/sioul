@@ -340,6 +340,12 @@ Item {
             shown.now = Object.assign({}, shown.now, { now: Object.assign({}, step, { non_negotiable: true }) })
             page.tasksText = JSON.stringify(shown)
             tryVerify(() => !item("taskNotToday").visible, 2000, "absent for a step that is not negotiable")
+            // A routine's turn with minutes spent (chores-routines §4.5): its words, as on its card.
+            shown.now = Object.assign({}, shown.now, { now: Object.assign({}, step, { routine: true, worked: true, undone: "adds" }) })
+            page.tasksText = JSON.stringify(shown)
+            tryVerify(() => item("taskNotToday").word === "task-enough-today", 2000, "« Assez pour aujourd'hui »")
+            compare(item("taskNotToday").means, "task-enough-adds")
+            compare(item("taskGiveUp").word, "task-stop-routine")
             page.tasksText = mock.tasks
             shell.moment = was
         }

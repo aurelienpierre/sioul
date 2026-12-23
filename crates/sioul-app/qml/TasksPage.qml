@@ -1113,6 +1113,10 @@ Item {
                                                             repeats: nowMenu.task !== null && nowMenu.task.repeats === true
                                                             canGiveUp: nowMenu.task !== null && !nowMenu.task.read_only
                                                             openSteps: nowMenu.task !== null ? nowMenu.task.open_steps || 0 : 0
+                                                            // A routine's turn, read as its card reads it (chores-routines §4.5).
+                                                            routine: nowMenu.task !== null && nowMenu.task.routine === true
+                                                            worked: nowMenu.task !== null && nowMenu.task.worked === true
+                                                            tight: nowMenu.task !== null ? nowMenu.task.undone || "" : ""
                                                             onNotNow: page.sioul.notNow(nowMenu.task.uid)
                                                             onNotToday: page.sioul.notToday(nowMenu.task.uid)
                                                             // Its card's own "Do at…": the task opened, its time asked there.

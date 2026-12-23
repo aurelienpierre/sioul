@@ -464,6 +464,13 @@ Item {
                 detail.spent_said = uid === "t61" ? "8 min today" : ""
                 return JSON.stringify(detail)
             }
+            if (uid === "t63") {
+                // A routine done today, its next turn tomorrow (chores-routines §4.4): « Refaire » alone.
+                const detail = mock.taskDetail(uid, "Wash the dishes")
+                detail.edit.repeat = "daily"
+                detail.done_today = true
+                return JSON.stringify(detail)
+            }
             if (uid === "t3") {
                 // A composed task (§7.2): its appointment, two steps, a list to tick in its notes.
                 const detail = mock.taskDetail(uid, titles[uid])
@@ -4028,6 +4035,26 @@ Item {
             panel = host.taskPanel
             menu = panel.menu("putOff")
             compare(means("taskGiveUp"), "task-give-up-said-steps")
+        }
+
+        // Chores-routines §4.4 and §5.3: a routine done today shows « Refaire » alone in its bar,
+        // which opens one more turn today ("again"); a turn open shows Start, Done and Put off.
+        function test_a_routine_done_today_is_done_again() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t63" })
+            wait(50)
+            let panel = host.taskPanel
+            const again = root.find(panel, "routineAgain")
+            verify(again.visible, "« Refaire »")
+            compare(again.text, "routine-again")
+            verify(!root.find(panel, "taskStart").visible && !root.find(panel, "taskDone").visible && !root.find(panel, "taskPutOff").visible, "nothing else asked")
+            mock.calls = []
+            again.clicked()
+            compare(mock.calls.map(c => c.what + " " + c.uid + " " + c.turn), ["setTaskTurn t63 again"])
+            host.show({ kind: "step", owner: "t61" })
+            wait(50)
+            panel = host.taskPanel
+            verify(!root.find(panel, "routineAgain").visible && root.find(panel, "taskDone").visible && root.find(panel, "taskPutOff").visible, "a turn open today")
         }
 
         // Its first three ties, then "and 2 others", which opens the chain; Links counts five.

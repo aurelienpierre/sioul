@@ -241,6 +241,11 @@ pub(super) fn task_record(s: &Session, loaded: &Loaded, consent: &Consent, task:
                 let now = sioul_core::zone::now();
                 json!(sioul_core::amount::now_of(task, s.config.tasks.estimate.unwrap_or(30), &sioul_core::timelog::sessions(), now.date(), now.time_zone()))
             }
+            // « Refaire » stands on it (chores-routines §4.4): done today, no turn open today.
+            "done_today" => {
+                let now = sioul_core::zone::now();
+                json!(tasks::done_today(task, now.time_zone(), now.date()))
+            }
             // The turns kept in the record (review 22 R22-17): the newest twenty, with their minutes.
             "turns" => {
                 let all: Vec<sioul_core::turns::Ended> = sioul_core::turns::all_in(&sioul_core::turns::folder()).into_iter().filter(|t| t.task == task.uid).collect();

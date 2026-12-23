@@ -137,6 +137,9 @@ Panel {
     // A new task's line, or one just made and not read yet: what it holds is kept in the card.
     readonly property bool form: panel.making || panel.fresh
     readonly property bool done: panel.card !== null && (panel.card.status === "completed" || panel.card.status === "cancelled")
+    // A routine done today with no turn open today (chores-routines §4.4, §5.3): its bar offers
+    // « Refaire » alone, one more turn today. Its timer running keeps the timer's button.
+    readonly property bool doneToday: !panel.done && panel.detail !== null && panel.detail.done_today === true && !panel.timerHere
     // The four costs; the gain apart.
     readonly property var costs: ["cognitive", "emotional", "anxiety", "body"]
     // What its list does not keep (Google Tasks): greyed, never hidden.
@@ -1474,7 +1477,7 @@ Panel {
                         readonly property string timerKey: panel.timerHere ? (panel.timer.paused_at ? "task-timer-paused" : "task-timer-running") : ""
 
                         objectName: "taskStart"
-                        visible: !panel.done && panel.card !== null && !panel.card.has_steps
+                        visible: !panel.done && !panel.doneToday && panel.card !== null && !panel.card.has_steps
                         text: panel.timerHere ? panel.theme.plain(panel.sioul.textWith(startButton.roomy ? startButton.timerKey : startButton.timerKey + "-short", "time", panel.timerTime)) : panel.sioul.text("task-start")
                         icon.name: panel.timerHere ? "media-playback-stop" : "chronometer-start"
                         icon.color: panel.theme.accentText
@@ -1524,7 +1527,7 @@ Panel {
                         id: doneButton
 
                         objectName: "taskDone"
-                        visible: !panel.done && panel.card !== null && !panel.card.has_steps
+                        visible: !panel.done && !panel.doneToday && panel.card !== null && !panel.card.has_steps
                         text: panel.sioul.text("task-done")
                         icon.name: "task-complete"
                         icon.color: panel.theme.text
@@ -1536,18 +1539,28 @@ Panel {
                         id: putOffButton
 
                         objectName: "taskPutOff"
-                        visible: !panel.done
+                        visible: !panel.done && !panel.doneToday
                         text: panel.sioul.text("task-put-off")
                         enabled: panel.canEdit && !panel.fresh
                         checked: putOffMenu.item !== null && putOffMenu.item.visible
                         onClicked: putOffMenu.now().popup(topBar, topBar.width - putOffMenu.now().implicitWidth - panel.pad / 2, topBar.height)
+                    }
+                    // A routine done today: one more turn today, its rhythm kept (« Refaire », §4.4).
+                    Button {
+                        objectName: "routineAgain"
+                        visible: panel.doneToday
+                        text: panel.sioul.text("routine-again")
+                        icon.name: "view-refresh"
+                        icon.color: panel.theme.text
+                        enabled: panel.canEdit && !panel.busy
+                        onClicked: panel.sioul.setTaskTurn(panel.uid, "again", "")
                     }
                     // Done or given up: open again.
                     Button {
                         objectName: "taskOpenAgain"
                         visible: panel.done
                         // A routine stopped: « Reprendre » (chores-routines §4.4, R6).
-                        text: panel.sioul.text(panel.comesBack ? "routine-resume" : "task-open-again")
+                        text: panel.sioul.text(panel.comesBack ? "routine-take-up" : "task-open-again")
                         enabled: panel.canEdit && !panel.busy
                         onClicked: panel.sioul.setTaskStatus(panel.uid, "needs-action")
                     }

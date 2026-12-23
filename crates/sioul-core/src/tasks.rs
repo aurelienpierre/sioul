@@ -3020,6 +3020,79 @@ pub fn call_template(text: &str, day: Date, zone: &TimeZone, now: &Zoned) -> Res
     apply(text, &edit, zone, now)
 }
 
+/// A routine's turn opened for `today` (chores-routines §4.4 and §5.1):
+/// « Faire aujourd'hui » on a routine at rest, « Refaire » on one done today
+/// (one more turn today: two dish-washings, two washes). « Quand je veux »
+/// is called for today (`call_template`). A rhythm's next turn is brought to
+/// today, both its dates moved by the same days: on fixed dates the day its
+/// series was made for is written first when it was not yet, so that the
+/// rhythm does not move (the turn done today goes to the same next date as
+/// before); a delay counts from the day this turn is done. A turn already
+/// open today or before, a routine stopped or done for good, a task that
+/// does not come back: left as they are.
+pub fn turn_today(text: &str, zone: &TimeZone, now: &Zoned) -> Result<String, String> {
+    let task = task_of_text(text, zone).ok_or("no task")?;
+    let today = now.date();
+    if task.template() {
+        return call_template(text, today, zone, now);
+    }
+    if task.repeat.is_empty() || !task.status.is_open() {
+        return Ok(text.to_string());
+    }
+    let Some(current) = turn_day(&task) else { return Ok(text.to_string()) };
+    if current <= today {
+        return Ok(text.to_string());
+    }
+    let shift = (today - current).get_days();
+    let moved = |dated: &str| -> String {
+        let Some(date) = day_of(dated) else { return dated.to_string() };
+        let Some(day) = Span::new().try_days(i64::from(shift)).ok().and_then(|span| date.checked_add(span).ok()) else { return dated.to_string() };
+        format!("{day}{}", dated.get(10..).unwrap_or(""))
+    };
+    let mut edit = TaskEdit::of(&task);
+    edit.start = moved(&task.start);
+    edit.due = moved(&task.due);
+    edit.at = String::new();
+    let brought = apply(text, &edit, zone, now)?;
+    // Fixed dates: the series' own day, so that this turn done goes back to the rhythm's next date.
+    if task.rhythm == Rhythm::Fixed && task.series_day.is_none_or(|d| d > today) {
+        let anchor = task.series_day.filter(|d| *d <= current).unwrap_or(current);
+        // A series made for a day still to come counts from the day before its first turn.
+        let anchor = if anchor > today { previous_of(&task, anchor, today) } else { anchor };
+        return replace_lines(&brought, |l| lines::name(l) == SERIES_DAY, vec![format!("{SERIES_DAY}:{}", anchor.strftime("%Y%m%d"))], now);
+    }
+    Ok(brought)
+}
+
+/// The day of `task`'s series one turn before `anchor`, at or before `today`
+/// (`turn_today` on a series whose first day is still to come): the rhythm
+/// counted back, so that its next turn after today is `anchor` again.
+fn previous_of(task: &Task, anchor: Date, today: Date) -> Date {
+    let every = i64::from(task.every.max(1));
+    let back = |k: i64| -> Option<Date> {
+        let n = k.checked_mul(-every)?;
+        let span = match task.repeat.as_str() {
+            "daily" => Span::new().try_days(n),
+            "weekly" => Span::new().try_weeks(n),
+            "monthly" => Span::new().try_months(n),
+            _ => Span::new().try_years(n),
+        }
+        .ok()?;
+        anchor.checked_add(span).ok()
+    };
+    (1..=100_000).find_map(|k| back(k).filter(|d| *d <= today)).unwrap_or(today)
+}
+
+/// Whether a routine's turn was done today and none is open today (« Refaire »
+/// stands on its card, chores-routines §4.4): its last turn ended done, on
+/// `today` in `zone`, and it rests or waits for a later day.
+pub fn done_today(task: &Task, zone: &TimeZone, today: Date) -> bool {
+    task.comes_back()
+        && task.status.is_open()
+        && task.turn.is_some_and(|t| t.how == TurnEnd::Done && jiff::Timestamp::from_second(t.at).is_ok_and(|at| at.to_zoned(zone.clone()).date() == today))
+        && (task.resting() || turn_day(task).is_some_and(|d| d > today))
+}
+
 /// A routine found closed by another program (chores-routines R2, design
 /// §6.2): a task that comes back (`Task::comes_back`) whose file says
 /// `STATUS:COMPLETED`, as Nextcloud Tasks or Tasks.org leave a « quand je
@@ -4362,6 +4435,54 @@ mod tests {
         assert_eq!(skip_turn(&text, &paris(), &at("2026-11-21")).unwrap(), text);
         // Not a template: calling it changes nothing.
         assert_eq!(call_template(LETTER, day, &paris(), &at("2026-11-21")).unwrap(), LETTER);
+    }
+
+    /// Chores-routines §4.4, « Refaire »: a routine done today opens one more
+    /// turn today. On fixed dates the rhythm does not move (done again, it
+    /// goes to the next date it had); a delay counts from this last time;
+    /// « quand je veux » is called again. A turn open today, a routine
+    /// stopped and a task done once are left.
+    #[test]
+    fn a_routine_done_today_is_done_again_and_its_rhythm_holds() {
+        let zone = paris();
+        let monday = |h: i8| jiff::civil::date(2026, 12, 21).at(h, 0, 0, 0).to_zoned(zone.clone()).unwrap();
+        let today = monday(9).date();
+        // Fixed dates, every Thursday, its first turn this Thursday: brought to today, done, back to Thursday.
+        let edit = TaskEdit { title: "Bins".into(), repeat: "weekly".into(), every: 1, start: "2026-12-24".into(), ..TaskEdit::default() };
+        let weekly = new_task(&edit, "bins", &zone, &monday(8)).unwrap();
+        let brought = turn_today(&weekly, &zone, &monday(9)).unwrap();
+        let open = task_of_text(&brought, &zone).unwrap();
+        assert_eq!(turn_day(&open), Some(today), "{brought}");
+        assert!(!done_today(&open, &zone, today), "a turn open today: nothing done yet");
+        let done = set_status(&brought, Status::Completed, &zone, &monday(10)).unwrap();
+        let rested = task_of_text(&done, &zone).unwrap();
+        assert_eq!(rested.start, "2026-12-24", "the rhythm holds: {done}");
+        assert!(done_today(&rested, &zone, today));
+        // « Refaire » on fixed dates: one more turn today, then Thursday again.
+        let again = turn_today(&done, &zone, &monday(11)).unwrap();
+        assert_eq!(turn_day(&task_of_text(&again, &zone).unwrap()), Some(today));
+        let twice = set_status(&again, Status::Completed, &zone, &monday(12)).unwrap();
+        assert_eq!(task_of_text(&twice, &zone).unwrap().start, "2026-12-24", "{twice}");
+        // A delay: counted from this last time.
+        let edit = TaskEdit { title: "Sheets".into(), repeat: "daily".into(), every: 3, rhythm: Rhythm::SinceDone, start: "2026-12-21".into(), ..TaskEdit::default() };
+        let delay = new_task(&edit, "sheets", &zone, &monday(8)).unwrap();
+        let done = set_status(&delay, Status::Completed, &zone, &monday(9)).unwrap();
+        assert_eq!(task_of_text(&done, &zone).unwrap().start, "2026-12-24");
+        let again = turn_today(&done, &zone, &monday(10)).unwrap();
+        let later = jiff::civil::date(2026, 12, 21).at(18, 0, 0, 0).to_zoned(zone.clone()).unwrap();
+        assert_eq!(task_of_text(&set_status(&again, Status::Completed, &zone, &later).unwrap(), &zone).unwrap().start, "2026-12-24");
+        // « Quand je veux »: called again once done today.
+        let edit = TaskEdit { title: "Wash".into(), rhythm: Rhythm::WhenWanted, ..TaskEdit::default() };
+        let wash = call_template(&new_task(&edit, "wash", &zone, &monday(8)).unwrap(), today, &zone, &monday(8)).unwrap();
+        let done = set_status(&wash, Status::Completed, &zone, &monday(9)).unwrap();
+        assert!(done_today(&task_of_text(&done, &zone).unwrap(), &zone, today));
+        assert!(task_of_text(&turn_today(&done, &zone, &monday(10)).unwrap(), &zone).unwrap().called());
+        // Left as they are: a turn already open today, a task done once, a routine stopped.
+        assert_eq!(turn_today(&brought, &zone, &monday(9)).unwrap(), brought);
+        assert_eq!(turn_today(LETTER, &zone, &monday(9)).unwrap(), LETTER);
+        let stopped = set_status(&weekly, Status::Cancelled, &zone, &monday(9)).unwrap();
+        assert_eq!(turn_today(&stopped, &zone, &monday(10)).unwrap(), stopped);
+        assert!(!done_today(&task_of_text(&stopped, &zone).unwrap(), &zone, today));
     }
 
     /// TODO 15f and 15r: a turn done leaves its trace in the task (how, the

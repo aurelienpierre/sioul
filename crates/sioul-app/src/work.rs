@@ -3111,11 +3111,13 @@ pub(crate) fn turn_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, what: &s
             };
             change(qt, shared, uid, |text| tasks::set_long_on(text, today, long, &now))?;
         }
-        // A template called for today (TODO 15z), from the new-task line: its turn opens.
-        "call" => {
+        // A routine's turn opened today (TODO 15z, chores-routines §4.4): called from the
+        // new-task line or « Faire aujourd'hui » in the tab ("call"), « Refaire » once done
+        // today ("again"); a rhythm's next turn brought to today, its rhythm kept.
+        "call" | "again" => {
             let title = find(shared, uid)?.title;
-            change(qt, shared, uid, |text| tasks::call_template(text, today, &sioul_core::zone::current(), &now))?;
-            return Ok(say("task-template-called", &[("title", title)]));
+            change(qt, shared, uid, |text| tasks::turn_today(text, &sioul_core::zone::current(), &now))?;
+            return Ok(say(if what == "again" { "routine-again-said" } else { "task-template-called" }, &[("title", title)]));
         }
         _ => return Err(format!("no turn's choice “{what}”")),
     }

@@ -7448,12 +7448,31 @@ fn a_template_is_called_and_rests_again_through_mcp() {
     let rested = call(&mut server, "get_task", json!({ "task": uid }));
     assert_eq!((rested["structuredContent"]["status"].as_str(), rested["structuredContent"]["start"].as_str(), rested["structuredContent"]["fields"]["rhythm"].as_str()), (Some("needs-action"), Some(""), Some("when-wanted")), "{rested}");
     assert!(rested["structuredContent"]["fields"]["turn"].is_object(), "its turn kept: {rested}");
-    // Not a template: refused, saying why.
+    assert_eq!(rested["structuredContent"]["fields"]["done_today"], true, "done today: « Refaire » stands: {rested}");
+    // Chores-routines §4.4: a routine with a rhythm, done today, opens one more turn today;
+    // its rhythm kept; another day than today is refused.
+    let tomorrow = sioul_core::zone::now().date().tomorrow().unwrap().to_string();
+    let daily = call(&mut server, "add_task", json!({ "title": "Zz daily dishes", "fields": { "start": today, "repeat": "daily", "every": 1 } }));
+    let daily_uid = daily["structuredContent"]["uid"].as_str().unwrap().to_string();
+    assert_eq!(call(&mut server, "get_task", json!({ "task": daily_uid }))["structuredContent"]["fields"]["done_today"], false, "a turn open today");
+    let open = call(&mut server, "call_template", json!({ "task": daily_uid }));
+    assert_eq!(open["structuredContent"]["changed"], false, "its turn is open today already: {open}");
+    assert_eq!(call(&mut server, "complete_task", json!({ "task": daily_uid }))["isError"], false);
+    let next = call(&mut server, "get_task", json!({ "task": daily_uid }));
+    assert_eq!((next["structuredContent"]["start"].as_str(), next["structuredContent"]["fields"]["done_today"].clone()), (Some(tomorrow.as_str()), json!(true)), "{next}");
+    let elsewhere = call(&mut server, "call_template", json!({ "task": daily_uid, "day": tomorrow }));
+    assert_eq!(elsewhere["isError"], true, "a rhythm's turn is opened today alone: {elsewhere}");
+    let again = call(&mut server, "call_template", json!({ "task": daily_uid }));
+    assert_eq!((again["isError"].clone(), again["structuredContent"]["changed"].clone(), again["structuredContent"]["again"].clone()), (json!(false), json!(true), json!(true)), "{again}");
+    assert_eq!(call(&mut server, "get_task", json!({ "task": daily_uid }))["structuredContent"]["start"].as_str(), Some(today.as_str()), "one more turn today");
+    assert_eq!(call(&mut server, "complete_task", json!({ "task": daily_uid }))["isError"], false);
+    assert_eq!(call(&mut server, "get_task", json!({ "task": daily_uid }))["structuredContent"]["start"].as_str(), Some(tomorrow.as_str()), "its rhythm kept");
+    // Not a routine: refused, saying why.
     let plain = call(&mut server, "add_task", json!({ "title": "Zz plain task" }));
     let plain_uid = plain["structuredContent"]["uid"].as_str().unwrap().to_string();
     let refused = call(&mut server, "call_template", json!({ "task": plain_uid }));
     assert_eq!(refused["isError"], true, "{refused}");
-    for gone in [uid, plain_uid] {
+    for gone in [uid, plain_uid, daily_uid] {
         let _ = call(&mut server, "delete_task", json!({ "task": gone }));
     }
 }

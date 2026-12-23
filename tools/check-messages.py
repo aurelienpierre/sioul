@@ -7,6 +7,8 @@
 - Every message the code asks for by a literal key (QML `sioul.text("…")`,
   `textWith`, `textArgs`, `textCounted`; Rust `text("…")`, `say("…")`, `attribute("…")`)
   exists in each language.
+- No message is defined twice in a language (Fluent keeps the first one,
+  so a second one is never shown).
 - French follows its typography: a narrow no-break space (U+202F) before
   `:` `;` `?` `!` and inside « », the apostrophe ’.
 
@@ -34,12 +36,14 @@ FORMAT_PREFIX = re.compile(r'format!\("([a-z][a-z0-9-]*-)\{')
 
 
 def messages(language):
-    """The ids of a language's messages, and its values line by line (for typography)."""
-    ids, values = set(), []
+    """The ids of a language's messages, its values line by line (for typography), and the ids defined twice."""
+    ids, values, twice = set(), [], []
     for path in sorted((LOCALES / language).glob("*.ftl")):
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             found = re.match(r"^([a-z][a-zA-Z0-9-]*)\s*=\s*(.*)$", line)
             if found:
+                if found.group(1) in ids:
+                    twice.append(f"{language}/{path.name}:{number}: {found.group(1)} is defined twice; Fluent keeps the first one")
                 ids.add(found.group(1))
                 values.append((path.name, number, found.group(2)))
             elif line.startswith((" ", "\t")) and not line.strip().startswith((".", "[", "*[", "}")):
@@ -48,7 +52,7 @@ def messages(language):
                 values.append((path.name, number, line.split("=", 1)[1].strip()))
             elif re.match(r"^\s+\*?\[[^\]]+\]", line):
                 values.append((path.name, number, re.sub(r"^\s+\*?\[[^\]]+\]\s*", "", line)))
-    return ids, values
+    return ids, values, twice
 
 
 def used():
@@ -101,6 +105,9 @@ def main():
     failed = False
     for language in languages:
         ids = known[language][0]
+        for problem in known[language][2]:
+            failed = True
+            print(problem)
         missing = sorted(k for k in keys if k not in ids)
         for key in missing:
             failed = True
@@ -110,7 +117,7 @@ def main():
             failed = True
             print(problem)
     if show_unused:
-        ids = known.get("en", (set(), []))[0]
+        ids = known.get("en", (set(), [], []))[0]
         for key in sorted(ids):
             if key not in keys and not any(key.startswith(p) for p in prefixes):
                 print(f"never asked for by a literal key (maybe built at run time): {key}")

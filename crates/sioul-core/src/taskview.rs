@@ -675,6 +675,15 @@ pub struct CardView {
     pub non_negotiable: bool,
     /// It comes back (a repeat): Put off…'s Give up says it will not come back.
     pub repeats: bool,
+    /// A routine (`Task::comes_back`, chores-routines §4.5): Put off… on Now's
+    /// card reads its turn as the routine's own card does: « Pas aujourd'hui »
+    /// or « Assez pour aujourd'hui », what its undone turn does, « Arrêter
+    /// cette routine ».
+    pub routine: bool,
+    /// What its undone turn does: "waits", "skips", "adds" (`Tight`); "" unsaid.
+    pub undone: &'static str,
+    /// Minutes were spent on its turn (`Context::spent`, the turn's alone for a routine).
+    pub worked: bool,
     /// Its steps not done yet (`Planned::open_steps`): Give up gives them up too, and says how many.
     pub open_steps: usize,
 }
@@ -797,6 +806,9 @@ pub fn card(cx: &Context, task: &Task) -> CardView {
         after: task.after,
         non_negotiable: task.non_negotiable,
         repeats: !task.repeat.is_empty(),
+        routine: task.comes_back(),
+        undone: if task.comes_back() { task.tight.word() } else { "" },
+        worked: spent > 0,
         open_steps: planned.open_steps,
         done_on,
         folded: false,
@@ -1674,6 +1686,10 @@ pub struct DetailView {
     /// « environ 30 min »; "" for any other task (`amount::of`, the minutes
     /// worked on its turn off).
     pub amount_said: String,
+    /// A routine whose turn was done today and none is open today
+    /// (`tasks::done_today`): its card's bar offers « Refaire » alone
+    /// (chores-routines §4.4, §5.3).
+    pub done_today: bool,
     /// "Thursday 1 October: 25 minutes", newest first.
     pub sessions: Vec<String>,
     /// The rounds that say what was done in them (« Ce qui a été fait »,
@@ -1945,6 +1961,7 @@ pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], r
                 if about { cx.say("routine-tab-about", &[("length", said)]) } else { said }
             })
             .unwrap_or_default(),
+        done_today: crate::tasks::done_today(task, &crate::zone::current(), cx.today),
         waits_for,
         frees,
         sessions,
@@ -2860,7 +2877,13 @@ mod tests {
             let firm = Task { non_negotiable: true, ..once.clone() };
             assert_eq!((card(&cx, &firm).non_negotiable, card(&cx, &firm).repeats), (true, false));
             assert_eq!((card(&cx, &makeup).non_negotiable, card(&cx, &makeup).repeats), (false, true));
+            // And a routine's turn (chores-routines §4.5): Now's Put off… reads it as its card does.
+            let dishes_card = card(&cx, &dishes);
+            assert_eq!((dishes_card.routine, dishes_card.undone, dishes_card.worked), (true, "adds", false));
+            assert_eq!((card(&cx, &once).routine, card(&cx, &once).undone), (false, ""));
             assert_eq!((card(&cx, &once).open_steps, card(&cx, &idle).open_steps), (1, 0), "its open steps, which Give up takes along");
+            let worked = BTreeMap::from([("dishes".to_string(), 12u32)]);
+            assert!(card(&Context { spent: &worked, ..cx }, &dishes).worked, "minutes on its turn");
         }
     }
 

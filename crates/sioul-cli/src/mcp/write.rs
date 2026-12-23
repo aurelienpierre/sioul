@@ -774,7 +774,9 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
 
 /// A template called for a day (« Quand je veux », TODO 15z), as the new-task
 /// line calls it: its turn opens that day (today unsaid), and the plan lays it;
-/// one called already keeps its turn. Said in the window with Undo.
+/// one called already keeps its turn. A routine with a rhythm: today's turn
+/// opened, its next one brought to today or one more once done today
+/// (« Refaire », `tasks::turn_today`). Said in the window with Undo.
 pub fn call_template(s: &Session, args: &Args) -> Result<Answer, String> {
     let wanted = args.needed("task")?;
     let now = sioul_core::zone::now();
@@ -786,11 +788,32 @@ pub fn call_template(s: &Session, args: &Args) -> Result<Answer, String> {
     // Only the tasks an agent may see are found: a template kept from agents is never called by one.
     let open = desk.open_tasks();
     let task = read::find_named(s, &open, &desk.loaded.tasks, &|uid| desk.allows(uid), &wanted, "This task")?;
-    if !task.template() {
-        return Err(format!("“{}” is no template: a template comes back when wanted (`rhythm` \"when-wanted\", update_task).", one_line(&task.title)));
+    if !task.comes_back() {
+        return Err(format!("“{}” is no routine: a routine comes back, by a rhythm (`repeat`) or when wanted (`rhythm` \"when-wanted\", update_task).", one_line(&task.title)));
     }
     if task.read_only {
         return Err(s.tr.text("task-read-only", None));
+    }
+    // A routine with a rhythm (chores-routines §4.4): its next turn brought to today, « Faire
+    // aujourd'hui », or one more turn today once done today, « Refaire »; its rhythm kept.
+    if !task.template() {
+        if day != now.date() {
+            return Err(format!("“{}” comes back by its rhythm: only today's turn can be opened (no “day”, or today); nothing was changed.", one_line(&task.title)));
+        }
+        if !task.status.is_open() {
+            return Err(format!("“{}” is stopped or closed: resume it first (update_task, status \"needs-action\"); nothing was changed.", one_line(&task.title)));
+        }
+        let current = crate::files::read_to_string(&task.key).map_err(|e| format!("{}: {e}", task.key))?;
+        let text = tasks::turn_today(&current, &sioul_core::zone::current(), &now)?;
+        if text == current {
+            let on = tasks::turn_day(task).map(|d| d.to_string()).unwrap_or_default();
+            return Ok(Answer { text: s.say("agent-template-called-already", &[("title", one_line(&task.title)), ("day", on.clone())]), data: json!({ "uid": task.uid, "changed": false, "start": on }) });
+        }
+        let again = tasks::done_today(task, &sioul_core::zone::current(), now.date());
+        vdir::write_item(Path::new(&task.key), &text)?;
+        let line = if again { s.say("routine-again-said", &[("title", one_line(&task.title))]) } else { s.say("agent-template-called", &[("title", one_line(&task.title)), ("day", s.tr.day(day))]) };
+        super::items::say_in_window(line.clone(), vec![sioul_core::agentwrites::FileChange::of(Path::new(&task.key), Some(current))]);
+        return Ok(Answer { text: format!("{line} Sioul's window says so, with Undo."), data: json!({ "uid": task.uid, "changed": true, "start": day.to_string(), "again": again }) });
     }
     if task.called() {
         let on = if task.start.is_empty() { task.due.clone() } else { task.start.clone() };

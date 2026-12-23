@@ -1490,7 +1490,7 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "call_template",
         title: "Call a template for a day",
-        description: "Only when the person asked for it: opens a turn of a template (a task that comes back when wanted, `rhythm` \"when-wanted\": it rests out of the plan and the lists until called), as the new-task line calls it: its start set to `day` (today unsaid), so that the plan lays it then. A template called already keeps its turn: nothing changes. Done (complete_task), it rests again, its turn kept. Said in Sioul's window with Undo.",
+        description: "Only when the person asked for it: opens a turn of a routine. A template (a task that comes back when wanted, `rhythm` \"when-wanted\": it rests out of the plan and the lists until called), as the new-task line calls it: its start set to `day` (today unsaid), so that the plan lays it then; called already, it keeps its turn. A routine with a rhythm (`repeat`), today only: its next turn brought to today (« Faire aujourd'hui »), or one more turn today once its turn was done today (« Refaire », `done_today`), its rhythm kept. Done (complete_task), it rests again, its turn kept. Said in Sioul's window with Undo.",
         writes: true,
         idempotent: true,
         open_world: false,
