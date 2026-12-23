@@ -11780,6 +11780,10 @@ dav-kept-both = { $n ->
     [one] Un contact a changé ailleurs avant que son déplacement n’atteigne son serveur : il est gardé dans les deux carnets d’adresses, tel que vous l’avez laissé et tel qu’il a été changé. { $names }
    *[other] { $n } contacts ont changé ailleurs avant que leur déplacement n’atteigne leur serveur : chacun est gardé dans les deux carnets d’adresses, tel que vous l’avez laissé et tel qu’il a été changé. { $names }
 }
+dav-type-back = { $kind ->
+    [task] « { $summary } » est de nouveau une tâche : elle a changé ailleurs avant que votre rendez-vous n’atteigne son serveur. Votre rendez-vous est gardé parmi les versions précédentes.
+   *[other] « { $summary } » est de nouveau un rendez-vous : il a changé ailleurs avant que votre tâche n’atteigne son serveur. Votre tâche est gardée parmi les versions précédentes.
+}
 import-birthday-as-written = Anniversaire, tel que le fichier l’écrit : { $day }
 import-lines-more = { $lines } et { $more } autres
 import-encoding = Lu en { $encoding ->

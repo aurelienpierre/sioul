@@ -261,6 +261,9 @@ pub(crate) fn sync_one(s: &Session, account: &Account) -> Result<(), String> {
         let said = if title.trim().is_empty() { s.say("dav-moved-changed-untitled", &[("kind", kind.clone())]) } else { s.say("dav-moved-changed", &[("summary", crate::one_line(title))]) };
         println!("{said}");
     }
+    for (kind, title) in &report.type_back {
+        println!("{}", s.say("dav-type-back", &[("kind", kind.clone()), ("summary", crate::one_line(title))]));
+    }
     for (kind, title) in &report.moved_both {
         let said = if title.trim().is_empty() { s.say("dav-moved-both-untitled", &[("kind", kind.clone())]) } else { s.say("dav-moved-both", &[("summary", crate::one_line(title))]) };
         println!("{said}");

@@ -386,8 +386,12 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
             let changed = report.sent + report.received + report.removed > 0 || !report.conflicts.is_empty() || report.registered > 0;
             // Yours kept among the earlier versions, which the window lists and puts back, on a phone too;
             // a meeting you organize said apart, below, once.
-            if report.conflicts.len() > report.meetings.iter().filter(|m| !m.deleted).count() {
+            if report.conflicts.len() > report.meetings.iter().filter(|m| !m.deleted).count() + report.type_back.len() {
                 tell(qt, shared, tr().text("dav-conflict", None));
+            }
+            // A conversion its server's version undid (shared ties A1, review 25 R25-3): said by its title.
+            for (kind, title) in &report.type_back {
+                tell(qt, shared, say("dav-type-back", &[("kind", kind.clone()), ("summary", title.clone())]));
             }
             // A deletion its server refused (it changed there first): the item is back, said once (R8).
             for (kind, title) in &report.undeleted {

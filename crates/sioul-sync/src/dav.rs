@@ -851,6 +851,12 @@ pub struct Report {
     /// telling its guests, so both stay, each its calendar's, and the person
     /// chooses: each one's kind and title, said once (review of f85f504, M7).
     pub moved_both: Vec<(String, String)>,
+    /// A task made an appointment here, or the reverse, while it changed on
+    /// its server first (shared ties A1; review 25 R25-3): its server's
+    /// version came back, of the type it has there, and yours is kept among
+    /// the earlier versions. Each one's kind on the server ("task", "event")
+    /// and title, said once: a conversion never comes undone without a word.
+    pub type_back: Vec<(String, String)>,
     /// Collections synced whole this time (calendars and address books).
     pub collections: usize,
     /// Collections the server listed, each made here at once, empty until pulled.
@@ -3298,6 +3304,10 @@ fn store(dir: &Path, kind: Kind, state: &mut State, url: &str, (href, etag, data
         merged = three.map(|(merged, _)| merged);
         if merged.is_none() {
             report.conflicts.push(set_aside(&path, &mine)?);
+            // Its type changed here and its server's version holds the other: said by name (R25-3).
+            if kind == Kind::Calendars && kind_word(kind, &String::from_utf8_lossy(&mine)) != kind_word(kind, data) {
+                report.type_back.push((kind_word(kind, data).to_string(), title_of(kind, data)));
+            }
             // A meeting you organize: what each guest still needs to hear, from the server's
             // version (review of 1e8551e, F10; its second review, N3); those a cancellation of
             // yours reached told again, one version past it, as a refused deletion does.
@@ -4910,6 +4920,49 @@ mod tests {
         // It says the sharing ended: one again.
         register(account, &[listed("family", "VEVENT", true, &[])]).unwrap();
         assert_eq!(audience("family"), 1);
+    }
+
+    /// Shared ties A1 on the stand-in server (review 25 R25-3): a task made an
+    /// appointment in a calendar that takes both goes as one PUT at its own
+    /// address, with If-Match, no DELETE; the second device's copy changes
+    /// type and keeps its UID. Made a task again while the other person
+    /// changed the appointment first: the PUT is refused (412), the server's
+    /// appointment comes back, the task is kept among the earlier versions,
+    /// and the sync says so by its title.
+    #[test]
+    fn a_conversion_in_place_is_one_put_and_its_undoing_is_said() {
+        home();
+        let (dav, home) = Dav::start(&["both"]);
+        let todo = |title: &str, stamp: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sioul//tests//EN\r\nBEGIN:VTODO\r\nUID:conv-1\r\nDTSTAMP:{stamp}\r\nSUMMARY:{title}\r\nEND:VTODO\r\nEND:VCALENDAR\r\n");
+        let vevent = |title: &str, stamp: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sioul//tests//EN\r\nBEGIN:VEVENT\r\nUID:conv-1\r\nDTSTAMP:{stamp}\r\nDTSTART:20300301T090000Z\r\nDTEND:20300301T100000Z\r\nSUMMARY:{title}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
+        dav.put("both", "conv-1.ics", &todo("Dentist", "20261223T080000Z"));
+        let client = client();
+        sync_one(&client, "conv-a", &home, "both").unwrap();
+        sync_one(&client, "conv-b", &home, "both").unwrap();
+        let (file_a, file_b) = (folder("conv-a", "both").join("conv-1.ics"), folder("conv-b", "both").join("conv-1.ics"));
+        assert!(std::fs::read_to_string(&file_b).unwrap().contains("BEGIN:VTODO"));
+        // Here, made an appointment in place: the same file, the same UID.
+        vdir::write_item(&file_a, &vevent("Dentist", "20261223T090000Z")).unwrap();
+        let before = dav.seen().len();
+        let report = sync_one(&client, "conv-a", &home, "both").unwrap();
+        assert!(report.conflicts.is_empty() && report.type_back.is_empty(), "{report:?}");
+        let asked: Vec<String> = dav.seen()[before..].to_vec();
+        assert_eq!(asked.iter().filter(|r| r.starts_with("PUT")).count(), 1, "one PUT: {asked:?}");
+        assert!(!asked.iter().any(|r| r.starts_with("DELETE")), "no DELETE: {asked:?}");
+        assert!(dav.if_matches().iter().any(|m| !m.is_empty()), "sent with If-Match");
+        assert!(dav.items("both")["conv-1.ics"].contains("BEGIN:VEVENT"));
+        // The second device: its copy is an appointment now, of the same UID.
+        sync_one(&client, "conv-b", &home, "both").unwrap();
+        let there = std::fs::read_to_string(&file_b).unwrap();
+        assert!(there.contains("BEGIN:VEVENT") && !there.contains("BEGIN:VTODO") && there.contains("UID:conv-1"), "{there}");
+        // Made a task again here, while the other person moved the appointment first.
+        vdir::write_item(&file_a, &todo("Dentist", "20261223T100000Z")).unwrap();
+        dav.put("both", "conv-1.ics", &vevent("Dentist, moved", "20261223T095000Z"));
+        let report = sync_one(&client, "conv-a", &home, "both").unwrap();
+        assert_eq!(report.type_back, [("event".to_string(), "Dentist, moved".to_string())], "said by its title: {report:?}");
+        assert_eq!(report.conflicts.len(), 1, "the task kept among the earlier versions: {report:?}");
+        assert!(std::fs::read_to_string(&report.conflicts[0]).unwrap().contains("BEGIN:VTODO"));
+        assert!(std::fs::read_to_string(&file_a).unwrap().contains("BEGIN:VEVENT"));
     }
 
     /// Two people, one shared task (merge by lines, 23 December 2026): a tie

@@ -11314,6 +11314,10 @@ dav-kept-both = { $n ->
     [one] One contact changed elsewhere before its move reached its server: it is kept in both address books, as you left it and as they changed it. { $names }
    *[other] { $n } contacts changed elsewhere before their move reached their server: each is kept in both address books, as you left it and as they changed it. { $names }
 }
+dav-type-back = { $kind ->
+    [task] "{ $summary }" is a task again: it changed elsewhere before your appointment reached its server. Your appointment is kept among the earlier versions.
+   *[other] "{ $summary }" is an appointment again: it changed elsewhere before your task reached its server. Your task is kept among the earlier versions.
+}
 import-birthday-as-written = Birthday, as the file writes it: { $day }
 import-lines-more = { $lines } and { $more } more
 import-encoding = Read as { $encoding ->
