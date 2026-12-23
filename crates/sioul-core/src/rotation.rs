@@ -131,24 +131,36 @@ pub struct Rotation {
 }
 
 /// The patterns offered first (design §1: every usual arrangement is the
-/// same data), for two holders, through a school (drop-off 8:30, pick-up
-/// 16:30), the first holder having the rest of the time: their ids.
+/// same data), for two holders, through a school, the first holder having
+/// the rest of the time: their ids.
 pub const PRESETS: &[&str] = &["weekend-and-wednesday", "every-other-weekend", "alternate-weeks", "two-two-three"];
 
-/// A preset pattern from `start` (a Monday): the named turns its id says.
-pub fn preset(id: &str, start: &str) -> Option<Pattern> {
+/// The school's usual times when none is given: drop-off and pick-up.
+pub const DROP: &str = "08:30";
+pub const PICK: &str = "16:30";
+
+/// A preset pattern from `start` (a Monday): the named turns its id says,
+/// each taken at the pick-up (`pick`) and given back at the drop-off
+/// (`drop`), the school's own times ("" or a time that does not read: the
+/// usual 08:30 and 16:30, review 30 R30-2). A turn that ends in the next
+/// cycle is written in week 1, as `laid` wraps it (R30-9: written in week 3
+/// of a two-week cycle, its own check refused it).
+pub fn preset(id: &str, start: &str, drop: &str, pick: &str) -> Option<Pattern> {
+    let drop = if clock(drop).is_some() { drop.trim().to_string() } else { DROP.to_string() };
+    let pick = if clock(pick).is_some() { pick.trim().to_string() } else { PICK.to_string() };
     let at = |week: u8, day: u8, time: &str| Moment { week, day, time: time.to_string() };
     let named = |name: &str, holder: usize, from: Moment, to: Moment| Named { name: name.to_string(), holder, from, to };
+    let (p, d) = (pick.as_str(), drop.as_str());
     let turns = match id {
         // Design §3.7's candidate: the Wednesday of week 1 and the weekend of week 2 with the second holder.
-        "weekend-and-wednesday" => vec![named("wednesday", 1, at(1, 1, "16:30"), at(1, 3, "08:30")), named("weekend", 1, at(2, 4, "16:30"), at(3, 0, "08:30"))],
-        "every-other-weekend" => vec![named("weekend", 1, at(2, 4, "16:30"), at(3, 0, "08:30"))],
-        "alternate-weeks" => vec![named("week", 1, at(2, 0, "16:30"), at(3, 0, "08:30"))],
+        "weekend-and-wednesday" => vec![named("wednesday", 1, at(1, 1, p), at(1, 3, d)), named("weekend", 1, at(2, 4, p), at(1, 0, d))],
+        "every-other-weekend" => vec![named("weekend", 1, at(2, 4, p), at(1, 0, d))],
+        "alternate-weeks" => vec![named("week", 1, at(2, 0, p), at(1, 0, d))],
         // 2-2-3: Monday and Tuesday, then Wednesday and Thursday, then Friday to Monday, alternating.
-        "two-two-three" => vec![named("monday-tuesday", 1, at(1, 0, "16:30"), at(1, 2, "08:30")), named("weekend", 1, at(1, 4, "16:30"), at(2, 0, "08:30")), named("wednesday-thursday", 1, at(2, 2, "16:30"), at(2, 4, "08:30"))],
+        "two-two-three" => vec![named("monday-tuesday", 1, at(1, 0, p), at(1, 2, d)), named("weekend", 1, at(1, 4, p), at(2, 0, d)), named("wednesday-thursday", 1, at(2, 2, p), at(2, 4, d))],
         _ => return None,
     };
-    Some(Pattern { weeks: 2, start: start.to_string(), turns, rest: 0, through_place: true, drop: "08:30".into(), pick: "16:30".into() })
+    Some(Pattern { weeks: 2, start: start.to_string(), turns, rest: 0, through_place: true, drop, pick })
 }
 
 /// One turn laid: its holder (by place), the named turn it is ("" the
@@ -577,7 +589,7 @@ mod tests {
             persons: vec![],
             calendar: "cloud/turns".into(),
             holders: vec![Holder { name: "Parent A".into(), address: "a@example.org".into(), ..Holder::default() }, Holder { name: "Parent B".into(), address: "b@example.org".into(), ..Holder::default() }],
-            pattern: preset("weekend-and-wednesday", "2026-11-30").unwrap(),
+            pattern: preset("weekend-and-wednesday", "2026-11-30", "", "").unwrap(),
             months: 12,
         }
     }
@@ -599,6 +611,27 @@ mod tests {
         // The same UIDs on every device: derived from the rotation and the take.
         assert_eq!(turns, r.pattern.laid(&r.id, jiff::civil::date(2027, 1, 4), jiff::civil::date(2027, 1, 15), &paris()));
         assert!(turns.windows(2).all(|w| w[0].end <= w[1].start), "never two at once");
+    }
+
+    /// Every preset passes its own check and lays turns, its turns ending in the next cycle
+    /// written in week 1 (review 30 R30-9); each takes the school's own times (R30-2): a
+    /// school out at 16:45 gives turns from 16:45, never 16:30.
+    #[test]
+    fn every_preset_lays_at_the_school_s_own_times() {
+        for id in PRESETS {
+            let mut r = rotation();
+            r.pattern = preset(id, "2026-11-30", "08:15", "16:45").unwrap();
+            assert_eq!(r.pattern.problem(2), None, "{id}");
+            assert!(r.pattern.turns.iter().all(|t| t.from.time == "16:45" && t.to.time == "08:15"), "{id}: {:?}", r.pattern.turns);
+            let laid = to_lay(&r, &[], at(2026, 12, 23, 12, 0), &paris());
+            assert!(!laid.is_empty(), "{id} lays its turns");
+            assert!(laid.windows(2).all(|w| w[0].end <= w[1].start), "{id}: never two at once");
+        }
+        let weekend = preset("every-other-weekend", "2026-11-30", "08:15", "16:45").unwrap();
+        let turns = weekend.laid("r", jiff::civil::date(2026, 12, 7), jiff::civil::date(2026, 12, 13), &paris());
+        assert!(turns.iter().any(|t| t.holder == 1 && t.start == at(2026, 12, 11, 16, 45) && t.end == at(2026, 12, 14, 8, 15)), "Friday at the pick-up to Monday at the drop-off: {turns:?}");
+        let usual = preset("every-other-weekend", "2026-11-30", "", "nonsense").unwrap();
+        assert_eq!((usual.drop.as_str(), usual.pick.as_str()), (DROP, PICK));
     }
 
     /// The four laying rules: only beyond the last turn laid, never over a
@@ -679,7 +712,7 @@ mod tests {
         assert!(text.contains("DTSTART;VALUE=DATE:20261130") && text.contains(PATTERN_LINE) && text.contains(PATTERN_CONCEPT), "{text}");
         assert_eq!(Pattern { start: "2026-12-01".into(), ..r.pattern.clone() }.problem(2), Some("rotation-start"), "a Tuesday");
         assert_eq!(r.pattern.problem(1), Some("rotation-holders"));
-        assert!(PRESETS.iter().all(|p| preset(p, "2026-11-30").is_some_and(|p| p.problem(2).is_none())));
+        assert!(PRESETS.iter().all(|p| preset(p, "2026-11-30", "", "").is_some_and(|p| p.problem(2).is_none())));
         let dir = std::env::temp_dir().join(format!("sioul-rotation-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();

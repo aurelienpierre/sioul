@@ -26,7 +26,7 @@ pub(crate) fn view(asked: &str) -> String {
     let rotation = found.clone().unwrap_or_else(|| Rotation {
         calendar: calendar.to_string(),
         holders: vec![Holder::default(), Holder::default()],
-        pattern: rotation::preset(rotation::PRESETS[0], &monday).unwrap_or_default(),
+        pattern: rotation::preset(rotation::PRESETS[0], &monday, "", "").unwrap_or_default(),
         months: rotation::MONTHS,
         ..Rotation::default()
     });
@@ -49,7 +49,8 @@ pub(crate) fn checked(json: &str) -> Result<Rotation, String> {
     if let Some(id) = given["preset"].as_str().filter(|p| !p.is_empty()) {
         let start = rotation.pattern.start.clone();
         let (through, drop, pick) = (rotation.pattern.through_place, rotation.pattern.drop.clone(), rotation.pattern.pick.clone());
-        rotation.pattern = rotation::Pattern { through_place: through, drop, pick, ..rotation::preset(id, &start).ok_or_else(|| tr().text("rotation-holders", None))? };
+        // The school's own times make the turns' (review 30 R30-2).
+        rotation.pattern = rotation::Pattern { through_place: through, ..rotation::preset(id, &start, &drop, &pick).ok_or_else(|| tr().text("rotation-holders", None))? };
     }
     rotation.holders.retain(|h| !h.name.trim().is_empty() || !h.address.trim().is_empty());
     if rotation.id.trim().is_empty() {
@@ -200,6 +201,13 @@ mod tests {
         let rotation = checked(&given.to_string()).unwrap();
         assert!(!rotation.id.is_empty() && rotation.holders.len() == 2);
         assert_eq!((rotation.pattern.weeks, rotation.pattern.drop.as_str(), rotation.pattern.turns.len()), (2, "08:15", 1));
+        // Its turns at the school's own times (review 30 R30-2).
+        assert_eq!((rotation.pattern.turns[0].from.time.as_str(), rotation.pattern.turns[0].to.time.as_str()), ("16:45", "08:15"));
+        // Every preset the form offers passes its own check (R30-9).
+        for id in rotation::PRESETS {
+            let given = serde_json::json!({ "preset": id, "rotation": { "holders": holders, "pattern": { "start": "2026-11-30", "through_place": true } } });
+            assert!(checked(&given.to_string()).is_ok(), "{id}");
+        }
         let tuesday = serde_json::json!({ "preset": "every-other-weekend", "rotation": { "holders": holders, "pattern": { "start": "2026-12-01" } } });
         assert_eq!(checked(&tuesday.to_string()).err(), Some(tr().text("rotation-start", None)));
         assert_eq!(next_monday(jiff::civil::date(2026, 12, 23)), "2026-12-28");

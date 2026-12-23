@@ -98,8 +98,14 @@ pub(super) fn update_rotation_with(s: &Session, args: &Args, config: impl FnOnce
     }
     rotation = serde_json::from_value(whole).map_err(|e| format!("The rotation's fields do not read: {e}."))?;
     if let Some(preset) = fields.get("preset").and_then(Value::as_str) {
-        let start = rotation.pattern.start.clone();
-        rotation.pattern = rotation::preset(preset, &start).ok_or_else(|| format!("No preset “{}”: {}.", one_line(preset), rotation::PRESETS.join(", ")))?;
+        // The times given kept (review 30 R30-2): the turns are taken at the pick-up and given
+        // back at the drop-off; through a place unless the pattern given says otherwise.
+        let (start, drop, pick) = (rotation.pattern.start.clone(), rotation.pattern.drop.clone(), rotation.pattern.pick.clone());
+        let through = fields.get("pattern").and_then(|p| p.get("through_place")).and_then(Value::as_bool);
+        rotation.pattern = rotation::preset(preset, &start, &drop, &pick).ok_or_else(|| format!("No preset “{}”: {}.", one_line(preset), rotation::PRESETS.join(", ")))?;
+        if let Some(through) = through {
+            rotation.pattern.through_place = through;
+        }
     }
     // Checked whole before anything is written.
     if let Some(problem) = rotation.pattern.problem(rotation.holders.len()) {

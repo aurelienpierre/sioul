@@ -962,12 +962,15 @@ fn a_rotation_s_every_field_is_read_and_written_through_mcp() {
     }
     assert_eq!(std::fs::read_to_string(&path).unwrap(), before, "nothing written");
     // Made from a preset, its turns laid.
-    let made = update(json!({ "rotation": "new", "fields": { "about": "Zz children", "calendar": place, "holders": holders, "pattern": { "start": monday }, "preset": "weekend-and-wednesday" }, "lay": true })).unwrap();
+    let made = update(json!({ "rotation": "new", "fields": { "about": "Zz children", "calendar": place, "holders": holders, "pattern": { "start": monday, "drop": "08:15", "pick": "16:45" }, "preset": "weekend-and-wednesday" }, "lay": true })).unwrap();
     assert!(made.data["laid"].as_u64().is_some_and(|n| n > 20), "{}", made.text);
     let id = made.data["rotation"].as_str().unwrap().to_string();
     let listed = read();
     let one = &listed.data["rotations"][0];
     assert_eq!((one["id"].as_str(), one["fields"]["about"].as_str(), one["fields"]["pattern"]["weeks"].as_u64()), (Some(id.as_str()), Some("Zz children"), Some(2)));
+    // The school's own times kept by the preset (review 30 R30-2).
+    let pattern = &one["fields"]["pattern"];
+    assert_eq!((pattern["drop"].as_str(), pattern["pick"].as_str(), pattern["turns"][0]["from"]["time"].as_str(), pattern["turns"][0]["to"]["time"].as_str()), (Some("08:15"), Some("16:45"), Some("16:45"), Some("08:15")));
     assert!(one["turns"].as_array().is_some_and(|t| !t.is_empty() && t.iter().all(|t| t["pattern_had"].is_null())), "laid as the pattern says: {}", one["turns"]);
     // Every field changed at once, read back as written.
     let changed = json!({
