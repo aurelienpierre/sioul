@@ -138,6 +138,19 @@ impl Collection {
         1 + state.shared_with.len().max(usize::from(theirs))
     }
 
+    /// Who else sees what it holds, as far as this device knows: the names
+    /// its server shares it with, and its owner when someone else shares it
+    /// with you (`owner_named`); none when it is yours alone. `audience` over
+    /// one with no name known gives an empty list beside a true flag.
+    pub fn seen_by(&self) -> (bool, Vec<String>) {
+        let state = State::load(&self.state_path());
+        let theirs = state.owned == Some(false) || (state.owned.is_none() && owner_named(&self.id).is_some());
+        let mut names: Vec<String> = owner_named(&self.id).filter(|_| theirs).map(|n| vec![n.to_string()]).unwrap_or_default();
+        names.extend(state.shared_with.iter().map(|w| w.trim().trim_start_matches("principal:").trim_start_matches("group:").to_string()).filter(|w| !w.is_empty()));
+        names.dedup();
+        (theirs || !state.shared_with.is_empty(), names)
+    }
+
     /// Whether it takes items of this kind ("VEVENT", "VTODO"): when the server says nothing, it does.
     pub fn holds(&self, component: &str) -> bool {
         self.components.is_empty() || self.components.iter().any(|c| c.eq_ignore_ascii_case(component))

@@ -458,6 +458,22 @@ pub fn owner_writes(agenda: &crate::agendas::Agenda, address: Option<&str>, cont
     Ok(out)
 }
 
+/// Who reads the card an agenda's address is written into, said in the
+/// change's own sentence (review 29 R29-4 as the owner corrected it: a link
+/// is private or public only with regard to its audience, so nothing is
+/// refused; the person sees where it goes). `seen`: the card's address book's
+/// `vdir::Collection::seen_by`. None when the book is the person's alone:
+/// nothing more is said than before.
+pub fn audience_line(tr: &crate::i18n::Translator, name: &str, seen: &(bool, Vec<String>)) -> Option<String> {
+    if !seen.0 {
+        return None;
+    }
+    let mut args = crate::i18n::args();
+    args.set("name", name.to_string());
+    args.set("who", if seen.1.is_empty() { tr.text("together-book-others", None) } else { seen.1.join(", ") });
+    Some(tr.text("together-book-shared", Some(&args)))
+}
+
 /// One calendar line of a card as the card shows it (design §3.2, point 5):
 /// its address, its domain, whether it is a busy-time line (`FBURL`) or a
 /// calendar's (`CALURI`), and the agenda here that reads that address
@@ -973,6 +989,19 @@ mod tests {
         assert_eq!((request.minutes, request.near, request.keep), (90, Some((1, 14 * 60 + 30)), None));
         assert_eq!(request.window, (at(14, 12, 0), at(15, 14, 30) + 14 * 86_400));
         assert_eq!(event_request(0, 60, 1000, &zone()).minutes, 15, "a quarter of an hour at least");
+    }
+
+    /// Review 29 R29-4 (as the owner corrected it): an agenda's address
+    /// written into a card of a shared address book says who reads that book,
+    /// in the change's own sentence; a book of the person's alone adds nothing.
+    #[test]
+    fn a_card_in_a_shared_book_says_who_reads_it() {
+        let tr = crate::i18n::Translator::new("en");
+        assert_eq!(audience_line(&tr, "Sam", &(false, vec![])), None, "the person's own book: nothing more said");
+        let named = audience_line(&tr, "Sam", &(true, vec!["Lou".into(), "Kim".into()])).unwrap();
+        assert!(named.contains("Sam") && named.contains("Lou, Kim"), "{named}");
+        let unnamed = audience_line(&tr, "Sam", &(true, vec![])).unwrap();
+        assert!(unnamed.contains(&tr.text("together-book-others", None)), "{unnamed}");
     }
 
     /// The amendment's test: two overlapping busy slots draw the sum of both

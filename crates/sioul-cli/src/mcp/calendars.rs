@@ -80,9 +80,13 @@ fn owners_in(s: &Session, contacts: &[sioul_core::contacts::Contact], consent: &
 /// shares your availability), an agenda with no address (kept on this device
 /// only), a card unknown or kept from agents, a card in an address book that
 /// cannot be written.
-fn owner_change(s: &Session, agenda: &Agenda, wanted: &Value) -> Result<sioul_core::composed::Change, String> {
+fn owner_change(s: &Session, agenda: &Agenda, wanted: &Value) -> Result<(sioul_core::composed::Change, Option<String>), String> {
     use sioul_core::contacts::address_key;
     use sioul_core::together::OwnerRefused;
+    // A card's calendar lines give that calendar to whoever reads the card: the special permission first.
+    if !sioul_core::agents::Access::of(&s.config).opens(sioul_core::agents::Protection::ShareAvailability) {
+        return Err(super::sections::AVAILABILITY_CARD_CLOSED.into());
+    }
     let wanted = text_of("owner", wanted)?;
     let addresses = agendas::addresses(&vdir::collections(Kind::Calendars), &s.config);
     let address = addresses.get(&agenda.id).cloned();
@@ -101,7 +105,9 @@ fn owner_change(s: &Session, agenda: &Agenda, wanted: &Value) -> Result<sioul_co
         OwnerRefused::NoCard => format!("“owner”: no contact “{}” here; search_contacts gives contacts' addresses (sioul:contact/…).", one_line(&wanted)),
         OwnerRefused::ReadOnly(_) => s.tr.text("contact-read-only", None),
     })?;
-    Ok(sioul_core::composed::Change { written: writes, ..sioul_core::composed::Change::default() })
+    // Who reads the card it goes into, when its book is shared: said in the answer.
+    let audience = loaded.contacts.iter().find(|c| !uid.is_empty() && c.uid == uid).and_then(|c| sioul_core::together::audience_line(&s.tr, &c.name, &sioul_core::contacts::book_seen_by(std::path::Path::new(&c.key))));
+    Ok((sioul_core::composed::Change { written: writes, ..sioul_core::composed::Change::default() }, audience))
 }
 
 /// Whether its name and colour are the person's to change, as Agenda ⚙'s
@@ -296,7 +302,7 @@ pub(super) fn update_calendar_with(s: &Session, args: &Args, config: impl FnOnce
         return Ok(Answer { text: super::settings::told(None), data: json!({ "calendar": place, "changed": false, "fields": record }) });
     }
     // Whose it is as a card: the lines in the cards, checked whole before anything is written.
-    let owner = changed.remove("owner").map(|wanted| owner_change(s, agenda, &wanted)).transpose()?;
+    let (owner, audience) = changed.remove("owner").map(|wanted| owner_change(s, agenda, &wanted)).transpose()?.map_or((None, None), |(change, audience)| (Some(change), audience));
     let asked = asked(agenda, &persons, &changed)?;
     if (asked.name.is_some() || asked.colour.is_some()) && !own(agenda, &collection) {
         return Err(format!("{} Nothing was changed.", s.tr.text("agenda-not-yours-to-change", None)));
@@ -343,6 +349,10 @@ pub(super) fn update_calendar_with(s: &Session, args: &Args, config: impl FnOnce
     let line = s.say("agent-calendar-changed", &[("name", one_line(&agenda.name))]);
     super::items::say_in_window(line.clone(), files);
     let mut text = format!("{line} Sioul's window says so, with Undo.");
+    if let Some(audience) = &audience {
+        text.push(' ');
+        text.push_str(audience);
+    }
     if asked.name.is_some() || asked.colour.is_some() {
         text.push_str(" Its next sync tells its server.");
     }

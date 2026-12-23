@@ -874,7 +874,9 @@ fn lines_but(text: &str, names: &[&str]) -> Vec<String> {
 fn every_field_of_a_contact_is_read_and_written_through_mcp() {
     // Undo walks every file a change touched: one change at a time with the others that write the shared home.
     let _home = super::home_lock();
-    home();
+    let home = home();
+    // Its calendar lines are written with « Share your availabilities » (review 29 R29-4 as corrected).
+    sioul_core::config::set_toml_literal(&home.config, "mcp.share_availability", "true").unwrap();
     let mut server = server();
     let book = vdir::collections(Kind::Contacts).into_iter().find(|c| c.account == vdir::LOCAL).expect("the local address book");
     let other = vdir::create(Kind::Contacts, vdir::LOCAL, "Zz fields book", None, &[]).unwrap();
@@ -963,6 +965,7 @@ fn every_field_of_a_contact_is_read_and_written_through_mcp() {
     assert!(other.items().is_empty(), "back where it was");
     assert_eq!(std::fs::read_to_string(&file).unwrap(), card, "put back byte for byte");
     let _ = std::fs::remove_file(&file);
+    sioul_core::config::set_toml_literal(&home.config, "mcp.share_availability", "false").unwrap();
 }
 
 /// What a card's `fields` refuse, nothing written: a card kept from agents
@@ -1006,6 +1009,8 @@ fn contact_fields_refuse_what_they_cannot_write_and_add_what_they_can() {
         (json!({ "notes": "The code is [code hidden]" }), "what Sioul hides from agents"),
         (json!({ "busy_urls": ["cloud.example.org"] }), "calendars' addresses"),
         (json!({ "calendar_urls": ["mailto:someone@example.org"] }), "calendars' addresses"),
+        // Review 29 R29-4 as corrected: a calendar's address written into a card needs « Share your availabilities ».
+        (json!({ "busy_urls": ["https://cloud.example.org/zz/busy/"] }), "Share your availabilities"),
     ] {
         let refused = call(&mut server, "update_contact", json!({ "contact": uri, "fields": asked }));
         assert_eq!(refused["isError"], true, "{asked}: {refused}");

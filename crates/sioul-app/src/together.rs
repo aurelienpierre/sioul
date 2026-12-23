@@ -250,7 +250,13 @@ pub(crate) fn attach(place: &str, words: &str, contacts: &[sioul_core::contacts:
     let mut args = sioul_core::i18n::args();
     args.set("agenda", agenda.name.clone());
     args.set("name", card.map(|c| c.name.clone()).unwrap_or_default());
-    let line = tr().text(if card.is_some() { "together-attached" } else { "together-detached" }, Some(&args));
+    let mut line = tr().text(if card.is_some() { "together-attached" } else { "together-detached" }, Some(&args));
+    // Who reads that card, when its book is shared (review 29 R29-4 as corrected): in the same sentence.
+    if let Some(card) = card
+        && let Some(said) = together::audience_line(tr(), &card.name, &sioul_core::contacts::book_seen_by(std::path::Path::new(&card.key)))
+    {
+        line = format!("{line} {said}");
+    }
     Ok((files, line))
 }
 

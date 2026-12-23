@@ -114,6 +114,11 @@ fn addresses_asked(s: &Session, key: &str, given: &[String], was: &[String]) -> 
         new.push(url.clone());
         out.push(url);
     }
+    // Any change of a card's calendar lines gives or takes a calendar from whoever reads the card: the
+    // special permission « Share your availabilities » first (review 29 R29-4 as corrected).
+    if out != was && !sioul_core::agents::Access::of(&s.config).opens(sioul_core::agents::Protection::ShareAvailability) {
+        return Err(super::sections::AVAILABILITY_CARD_CLOSED.into());
+    }
     if !new.is_empty() {
         let collections = vdir::collections(Kind::Calendars);
         let addresses = sioul_core::agendas::addresses(&collections, &s.config);
@@ -587,6 +592,13 @@ pub fn update_contact(s: &Session, args: &Args) -> Result<Answer, String> {
         return unchanged();
     }
     let files = change.write()?;
+    // A calendar's address written into a card of a shared book: who reads it, in the same sentence.
+    let lines_changed = given.keys().any(|k| k == "busy_urls" || k == "calendar_urls");
+    // The book it ends in: the one it moves to, else its own.
+    let kept_in = target.as_ref().map_or_else(|| card.path.clone(), |t| t.dir.join("card.vcf"));
+    if lines_changed && let Some(audience) = sioul_core::together::audience_line(&s.tr, &name, &contacts::book_seen_by(&kept_in)) {
+        line = format!("{line} {audience}");
+    }
     super::items::say_in_window(line.clone(), files);
     let book = target.unwrap_or(card.book);
     Ok(Answer { text: format!("{line} Sioul's window says so, with Undo; the next sync sends it."), data: json!({ "uri": uri, "changed": true, "book": format!("{}/{}", book.account, book.id), "ticked": 0, "sent": false }) })

@@ -799,6 +799,14 @@ pub fn address_domain(url: &str) -> String {
     host.to_ascii_lowercase()
 }
 
+/// Who else sees the address book the card at `path` is kept in
+/// (`vdir::Collection::seen_by`): (shared, names); (false, none) for a book
+/// of the person's alone, or one not found.
+pub fn book_seen_by(path: &std::path::Path) -> (bool, Vec<String>) {
+    let Some(dir) = path.parent() else { return (false, Vec::new()) };
+    crate::vdir::collections(crate::vdir::Kind::Contacts).into_iter().find(|b| b.dir == dir).map_or((false, Vec::new()), |b| b.seen_by())
+}
+
 /// Whether a text reads as a calendar's address a card may hold: http(s) or
 /// webcal(s), a host, on one line, not too long.
 pub fn calendar_address_reads(url: &str) -> bool {

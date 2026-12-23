@@ -712,6 +712,8 @@ fn an_agenda_s_owner_is_a_line_in_a_card_through_mcp() {
     let _home = home_lock();
     let _persons = super::persons_lock();
     let home = home();
+    // The server's own session holds « Share your availabilities » (review 29 R29-4 as corrected).
+    sioul_core::config::set_toml_literal(&home.config, "mcp.share_availability", "true").unwrap();
     let mut server = server();
     let made = |server: &mut super::super::protocol::Server, name: &str| call(server, "add_calendar", json!({ "name": name, "account": "local" }))["structuredContent"]["calendar"].as_str().unwrap().to_string();
     let theirs = made(&mut server, "Zz owner, Sam's busy times");
@@ -742,7 +744,18 @@ fn an_agenda_s_owner_is_a_line_in_a_card_through_mcp() {
         listed.data["agendas"].as_array().unwrap().iter().find(|a| a["agenda"] == place).map(|a| a["fields"]["owner"].clone()).unwrap()
     };
     assert_eq!(owner(&theirs), Value::Null, "nobody's yet");
-    update(&theirs, &json!({ "owner": sam })).unwrap();
+    // Without « Share your availabilities »: refused before anything is written.
+    let closed = update(&theirs, &json!({ "owner": sam }));
+    assert!(closed.as_ref().is_err_and(|e| e.contains("Share your availabilities")), "{:?}", closed.as_ref().err());
+    assert_eq!(std::fs::read_to_string(file_of(&sam)).unwrap(), sam_before, "nothing written");
+    sioul_core::config::set_toml_literal(&path, "mcp.share_availability", "true").unwrap();
+    // Allowed: written, and the answer says who reads the card when its book is shared.
+    let book = sioul_core::vdir::collections(sioul_core::vdir::Kind::Contacts).into_iter().find(|b| file_of(&sam).parent() == Some(b.dir.as_path())).unwrap();
+    let book_state = sioul_core::vdir::State::load(&book.state_path());
+    sioul_core::vdir::State { shared_with: vec!["Zz Lou".into()], ..book_state.clone() }.save(&book.state_path()).unwrap();
+    let answer = update(&theirs, &json!({ "owner": sam })).unwrap();
+    assert!(answer.text.contains("shared with Zz Lou"), "{}", answer.text);
+    book_state.save(&book.state_path()).unwrap();
     assert_eq!(owner(&theirs), json!(sam), "read back");
     let written = std::fs::read_to_string(file_of(&sam)).unwrap();
     assert!(sioul_core::lines::unfold(&written).contains(&format!("CALURI:{address}")), "{written}");
@@ -774,6 +787,7 @@ fn an_agenda_s_owner_is_a_line_in_a_card_through_mcp() {
         let _ = std::fs::remove_file(c.state_path());
         let _ = std::fs::remove_dir_all(&c.dir);
     }
+    sioul_core::config::set_toml_literal(&home.config, "mcp.share_availability", "false").unwrap();
 }
 
 /// « Temps libre commun » through `view_display` (shared availability, step

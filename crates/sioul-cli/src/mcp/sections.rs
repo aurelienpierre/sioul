@@ -236,6 +236,11 @@ fn open_ended(entries: &[Entry], entry: &Entry) -> bool {
 /// changes what others see of the person's time).
 pub(super) const AVAILABILITY_CLOSED: &str = "An availability's agendas, how far ahead it shows, its words, how its blocks are rounded, whether it closes at its horizon, whether time for you counts as busy, who sees it and the calendars kept for it change only with the person's special permission “Share your availabilities” in Settings ▸ AI agents, which is off: the person turns it on there if they want it. Nothing was changed.";
 
+/// Why an agent may not write a calendar's address into a contact card
+/// without « Share your availabilities » (review 29 R29-4 as the owner
+/// corrected it): whoever reads the card reads that calendar.
+pub(super) const AVAILABILITY_CARD_CLOSED: &str = "Writing a calendar's address into a contact card (its busy_urls or calendar_urls, an agenda's owner) gives that calendar to whoever reads the card: it needs the person's special permission “Share your availabilities” in Settings ▸ AI agents, which is off. The person turns it on there if they want it. Nothing was changed.";
+
 /// Why an agent may not write this key, when it may not: one of the
 /// person's switches for agents, a table that holds one written whole, a
 /// device's line, Sioul's own format.
