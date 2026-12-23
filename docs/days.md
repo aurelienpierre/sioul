@@ -22,7 +22,16 @@ date: 2026-12-15
 
 ## Two devices, one page
 
-A day's file travels as any note: the sharing (sealed) or the person's sync application. Two devices that wrote on one page apart leave a conflict copy beside it: the sharing's « 2026-12-15 (conflict 2026-12-15 16.05).md » (`sioul_sync::share::conflict_name`), a sync application's « (conflicted copy …) » or « .sync-conflict-… ». At the next reading of that day (`days::read_day`, on a worker's thread), each copy's lines are joined into the page (`days::joined`) and the copy goes. A line written on either device stays; one changed on both appears twice; equal lines on one side stay as many; joining again adds nothing. The join is done at the reading, not inside the sharing's receive (sync-sensitive), so that the sharing and every sync application take the same path. An agent's reading (`days::day_text`) joins in memory and writes nothing.
+A day's file travels as any note: the sharing (sealed) or the person's sync application. Two devices that wrote on one page apart leave a conflict copy beside it. Only the known names are taken for one, never a note the person named (`days::is_conflict_copy`): the sharing's « 2026-12-15 (conflict 2026-12-15 16.05).md » (`sioul_sync::share::conflict_name`, « … 2 » when that name was taken), Nextcloud's « 2026-12-15 (conflicted copy 2026-12-15 160502).md », Syncthing's « 2026-12-15.sync-conflict-20261215-160502-ABCDEFG.md ».
+
+At the next reading of that day (`days::read_day`, on a worker's thread) or the next line written on it, each copy is joined into the page (`days::join_copies`) under the page's lock (`filelock`, the one every writer of the page takes):
+
+- **Every line the copy holds, as written** (`days::joined`): list lines, paragraphs, headings, indented items, long lines, nothing normalised nor cut. A body line goes after the line before it in the copy, with the blank line before it when the copy had one; a front matter line goes into the page's front matter (under the text when the page has none). Lines compare by their text, trailing spaces aside, each counted: a line written on either device stays; one changed on both appears twice; equal lines on one side stay as many; joining again adds nothing.
+- **A copy goes only once every line it held is in the page** (`days::holds_all`); otherwise it stays, an ordinary note.
+- A writer that joins says what it changed: the page as it was before the join and the edit, and each copy taken out (its text before, none after), so that one Undo puts all back (MCP `write_day`, the window's page).
+- MCP `write_day` checks the action, the line, the words seen and the link on the page as it reads (copies joined in memory, `days::day_text`) before anything is written: a refused call joins nothing and deletes nothing.
+
+The join is done at the reading, not inside the sharing's receive (sync-sensitive), so that the sharing and every sync application take the same path. An agent's reading (`days::day_text`) joins in memory and writes nothing.
 
 ## Agents
 

@@ -219,77 +219,170 @@ pub fn edited(text: &str, day: jiff::civil::Date, edit: &Edit) -> Result<String,
     Ok(lines.join("\n") + "\n")
 }
 
-/// Two versions of one day joined, line by line (two devices that wrote on
-/// the same page apart): `main`'s file as it is, and each line of `other`
-/// that `main` lacks put after the line before it in `other` (at the end of
-/// the lines when none is in `main`). Lines compare by their whole text, each
-/// counted (two equal lines on one side stay two). A line changed on both
-/// sides appears twice; nothing is lost. `main` when `other` adds nothing.
-pub fn joined(main: &str, other: &str) -> String {
-    let mut out: Vec<String> = main.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l).to_string()).collect();
+/// A file's lines, its line breaks taken off (a last empty line dropped).
+fn raw_lines(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = text.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l).to_string()).collect();
     if out.last().is_some_and(String::is_empty) {
         out.pop();
     }
-    let ours = page_of(main);
-    let theirs = page_of(other);
+    out
+}
+
+/// Where a file's front matter is: the line of its closing `---`, when its
+/// first line opens one and a later line closes it.
+fn front_end(lines: &[String]) -> Option<usize> {
+    if lines.first().is_none_or(|l| l.trim() != "---") {
+        return None;
+    }
+    lines.iter().enumerate().skip(1).find(|(_, l)| l.trim() == "---").map(|(i, _)| i)
+}
+
+/// A line as two versions are compared: its text, trailing spaces aside.
+fn key_of(line: &str) -> String {
+    line.trim_end().to_string()
+}
+
+/// Two versions of one day joined (two devices that wrote on the same page
+/// apart): `main`'s file as it is, and every line of `other` that `main`
+/// lacks, as `other` wrote it (raw: nothing normalised nor cut), so that
+/// nothing `other` held is lost (review 27 R27-1): list lines, paragraphs,
+/// headings, indented items, long lines. A body line goes after the line
+/// before it in `other` (at the start of the body when none is in `main`),
+/// with the blank line before it when `other` had one; a front matter line
+/// goes into `main`'s front matter (under the text when `main` has none).
+/// Lines compare by their text, trailing spaces aside, each counted (two
+/// equal lines on one side stay two); blank lines and the `---` marks hold
+/// nothing and are not matched. A line changed on both sides appears twice.
+/// `main` when `other` adds nothing.
+pub fn joined(main: &str, other: &str) -> String {
+    let mut out = raw_lines(main);
+    let theirs = raw_lines(other);
     // How many of each line `main` has, taken as `other`'s are matched.
     let mut left: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
-    for (_, line) in &ours.lines {
-        *left.entry(line.text()).or_default() += 1;
+    for line in out.iter().filter(|l| !l.trim().is_empty() && l.trim() != "---") {
+        *left.entry(key_of(line)).or_default() += 1;
     }
-    // Where the last line of `other` met so far is in `out`.
-    let mut after: Option<usize> = None;
-    let mut added = false;
-    for (_, line) in &theirs.lines {
-        let text = line.text();
-        match left.get_mut(&text).filter(|n| **n > 0) {
+    let mut take = |line: &str| -> bool {
+        match left.get_mut(&key_of(line)).filter(|n| **n > 0) {
             Some(n) => {
                 *n -= 1;
-                // Its place in `out`: the first such line after the last one met.
-                let from = after.map_or(0, |a| a + 1);
-                after = out.iter().enumerate().skip(from).find(|(_, l)| line_of(l).is_some_and(|m| m.text() == text)).map(|(i, _)| i).or(after);
+                true
             }
-            None => {
-                let at = match after {
-                    Some(a) => a + 1,
-                    // Before the first line of the page: after the front matter.
-                    None => ours.lines.first().map_or(out.len(), |(i, _)| *i),
-                };
-                out.insert(at, text);
-                after = Some(at);
-                added = true;
-            }
+            None => false,
         }
+    };
+    let mut added = false;
+    // The other's front matter first: its lines `main` lacks, into `main`'s.
+    let their_end = front_end(&theirs);
+    let mut tail: Vec<String> = Vec::new();
+    if let Some(end) = their_end {
+        for line in theirs[1..end].iter().filter(|l| !l.trim().is_empty()) {
+            if take(line) {
+                continue;
+            }
+            match front_end(&out) {
+                Some(at) => out.insert(at, line.clone()),
+                None => tail.push(line.clone()),
+            }
+            added = true;
+        }
+    }
+    let body_from = their_end.map_or(0, |e| e + 1);
+    // Where the last line of `other` met so far is in `out`.
+    let mut after: Option<usize> = None;
+    let start = front_end(&out).map_or(0, |e| e + 1);
+    let mut blank_before = false;
+    for line in &theirs[body_from..] {
+        if line.trim().is_empty() || line.trim() == "---" {
+            blank_before = line.trim().is_empty();
+            continue;
+        }
+        let key = key_of(line);
+        if take(line) {
+            let from = after.map_or(start, |a| a + 1);
+            after = out.iter().enumerate().skip(from).find(|(_, l)| key_of(l) == key).map(|(i, _)| i).or(after);
+        } else {
+            let mut at = after.map_or_else(|| front_end(&out).map_or(0, |e| e + 1), |a| a + 1);
+            if blank_before && at > 0 && out.get(at - 1).is_some_and(|l| !l.trim().is_empty()) {
+                out.insert(at, String::new());
+                at += 1;
+            }
+            out.insert(at, line.clone());
+            after = Some(at);
+            added = true;
+        }
+        blank_before = false;
     }
     if !added {
         return main.to_string();
     }
+    out.extend(tail);
     out.join("\n") + "\n"
 }
 
-/// Whether `name` is a copy of the day `day`'s file left by a conflict: the
-/// sharing's « 2026-12-15 (conflict 2026-12-15 16.05).md », a sync
-/// application's « 2026-12-15 (conflicted copy …).md » (Nextcloud, Dropbox)
-/// or « 2026-12-15.sync-conflict-….md » (Syncthing).
-pub fn is_conflict_copy(name: &str, day: jiff::civil::Date) -> bool {
-    let Some(stem) = name.strip_suffix(".md") else { return false };
-    let day = day.to_string();
-    let Some(rest) = stem.strip_prefix(&day) else { return false };
-    let rest = rest.trim_start();
-    rest.starts_with("(conflict") || rest.starts_with(".sync-conflict-") || rest.to_lowercase().starts_with("(conflicted copy")
+/// Whether every line of `copy` that holds anything is in `page` as many
+/// times (trailing spaces aside): only then may the copy go.
+pub fn holds_all(page: &str, copy: &str) -> bool {
+    let mut have: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    for line in raw_lines(page).iter().filter(|l| !l.trim().is_empty() && l.trim() != "---") {
+        *have.entry(key_of(line)).or_default() += 1;
+    }
+    raw_lines(copy).iter().filter(|l| !l.trim().is_empty() && l.trim() != "---").all(|line| match have.get_mut(&key_of(line)).filter(|n| **n > 0) {
+        Some(n) => {
+            *n -= 1;
+            true
+        }
+        None => false,
+    })
 }
 
-/// A day's file as it is, its conflict copies (in their names' order: the
-/// same join on every device), and its text with their lines joined in.
-fn gathered(dir: &Path, day: jiff::civil::Date) -> (String, Vec<PathBuf>, String) {
-    let text = crate::files::read_to_string(dir.join(format!("{day}.md"))).unwrap_or_default();
+/// Whether `name` is a copy of the day `day`'s file left by a conflict, by
+/// the known names alone (review 27 R27-1), never a note the person named:
+/// the sharing's « 2026-12-15 (conflict 2026-12-15 16.05).md » (and « … 2 »
+/// when that name was taken), Nextcloud's « 2026-12-15 (conflicted copy
+/// 2026-12-15 160502).md », Syncthing's « 2026-12-15.sync-conflict-
+/// 20261215-160502-ABCDEFG.md ».
+pub fn is_conflict_copy(name: &str, day: jiff::civil::Date) -> bool {
+    let Some(stem) = name.strip_suffix(".md") else { return false };
+    let Some(rest) = stem.strip_prefix(&day.to_string()) else { return false };
+    let digits = |s: &str, n: usize| s.len() == n && s.bytes().all(|b| b.is_ascii_digit());
+    // « (conflict 2026-12-15 16.05) », a number after it when that name was taken.
+    if let Some(inner) = rest.strip_prefix(" (conflict ") {
+        let Some((when, after)) = inner.split_once(')') else { return false };
+        let (date, time) = when.split_once(' ').unwrap_or((when, ""));
+        let date_ok = date.len() == 10 && date.parse::<jiff::civil::Date>().is_ok();
+        let time_ok = time.split_once('.').is_some_and(|(h, m)| digits(h, 2) && digits(m, 2));
+        let after_ok = after.is_empty() || after.strip_prefix(' ').is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+        return date_ok && time_ok && after_ok;
+    }
+    // « (conflicted copy …) », as the last thing of the name.
+    if let Some(inner) = rest.strip_prefix(" (conflicted copy ") {
+        return inner.strip_suffix(')').is_some_and(|i| !i.is_empty() && !i.contains(['(', ')']));
+    }
+    // « .sync-conflict-YYYYMMDD-HHMMSS-DEVICE ».
+    if let Some(inner) = rest.strip_prefix(".sync-conflict-") {
+        let parts: Vec<&str> = inner.split('-').collect();
+        return parts.len() == 3 && digits(parts[0], 8) && digits(parts[1], 6) && !parts[2].is_empty() && parts[2].bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit());
+    }
+    false
+}
+
+/// A day's conflict copies in `dir`, in their names' order (the same join on every device).
+fn copies_of(dir: &Path, day: jiff::civil::Date) -> Vec<PathBuf> {
     let mut copies: Vec<PathBuf> = crate::files::read_dir(dir).into_iter().flatten().filter_map(Result::ok).map(|e| e.path()).filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| is_conflict_copy(n, day))).collect();
     copies.sort();
+    copies
+}
+
+/// A day's file as it is, its conflict copies with their texts, and its
+/// text with their lines joined in.
+fn gathered(dir: &Path, day: jiff::civil::Date) -> (String, Vec<(PathBuf, String)>, String) {
+    let text = crate::files::read_to_string(dir.join(format!("{day}.md"))).unwrap_or_default();
+    let copies: Vec<(PathBuf, String)> = copies_of(dir, day).into_iter().filter_map(|p| crate::files::read_to_string(&p).ok().map(|t| (p, t))).collect();
     let mut together = text.clone();
-    for copy in &copies {
-        let Ok(other) = crate::files::read_to_string(copy) else { continue };
+    for (_, other) in &copies {
         let base = if together.trim().is_empty() { new_text(day) } else { together.clone() };
-        let next = joined(&base, &other);
+        let next = joined(&base, other);
         if next != base {
             together = next;
         }
@@ -303,24 +396,49 @@ pub fn day_text(dir: &Path, day: jiff::civil::Date) -> String {
     gathered(dir, day).2
 }
 
-/// A day's page read from its folder (`dir`), its conflict copies joined in
-/// first (`joined`), each copy taken out once its lines are in: the file
-/// written only when a copy added a line. Its text ("" for a day nobody
-/// wrote on) and whether it was written. On a worker's thread: it reads and
-/// writes the notes folder.
-pub fn read_day(dir: &Path, day: jiff::civil::Date) -> (String, bool) {
+/// A day's conflict copies joined into its page; to be called with the
+/// page's lock held (`read_day` takes it; a writer that edits the page next
+/// takes it around both). The page written only when a copy added a line;
+/// a copy taken out only once every line it held is in the page (review 27
+/// R27-1), else it stays as it is, an ordinary note. Its text ("" for a day
+/// nobody wrote on) and what was changed, for an Undo: the page, then each
+/// copy taken out (its text before, none after).
+pub fn join_copies(dir: &Path, day: jiff::civil::Date) -> (String, Vec<crate::agentwrites::FileChange>) {
     let (text, copies, together) = gathered(dir, day);
+    let mut changes = Vec::new();
     if copies.is_empty() {
-        return (text, false);
+        return (text, changes);
     }
-    let written = together != text;
-    if written && crate::files::write(dir.join(format!("{day}.md")), &together).is_err() {
-        return (text, false);
+    let path = dir.join(format!("{day}.md"));
+    if together != text {
+        if crate::files::write(&path, &together).is_err() {
+            return (text, changes);
+        }
+        changes.push(crate::agentwrites::FileChange { path, before: (!text.is_empty()).then_some(text), after: Some(together.clone()) });
     }
-    for copy in copies {
-        let _ = crate::files::remove_file(&copy);
+    for (copy, held) in copies {
+        if holds_all(&together, &held) && crate::files::remove_file(&copy).is_ok() {
+            changes.push(crate::agentwrites::FileChange { path: copy, before: Some(held), after: None });
+        }
     }
-    (together, written)
+    (together, changes)
+}
+
+/// A day's page read from its folder (`dir`), its conflict copies joined in
+/// first under the page's lock (`join_copies`; review 27 R27-2: a line
+/// another writer adds meanwhile is never written over). Its text ("" for a
+/// day nobody wrote on) and whether anything was written. On a worker's
+/// thread: it reads and writes the notes folder.
+pub fn read_day(dir: &Path, day: jiff::civil::Date) -> (String, bool) {
+    let path = dir.join(format!("{day}.md"));
+    if copies_of(dir, day).is_empty() {
+        return (crate::files::read_to_string(&path).unwrap_or_default(), false);
+    }
+    let joined: Result<(String, bool), crate::filelock::LockRefused> = crate::filelock::with_lock(&path, || {
+        let (text, changes) = join_copies(dir, day);
+        Ok((text, !changes.is_empty()))
+    });
+    joined.unwrap_or_else(|_| (day_text(dir, day), false))
 }
 
 /// The days written in `dir`, each by its date, the latest last.
@@ -566,5 +684,71 @@ mod tests {
         assert_eq!(today[0].uri, "sioul:event/early");
         let other = placed(day(), &zone, None, &events, &tasks);
         assert_eq!(keys(&other), [("event", "/c/early.ics".to_string(), false), ("event", "/c/late.ics".to_string(), false), ("task", "due".to_string(), false)], "another day: what is due on it");
+    }
+
+    /// A conflict copy holding more than list lines (review 27 R27-1): a
+    /// paragraph, a heading, an indented item, a front matter property and a
+    /// line of 1,200 characters are all joined into the page, as written, and
+    /// only then the copy goes.
+    #[test]
+    fn a_copy_s_whole_content_is_joined_before_it_goes() {
+        let dir = std::env::temp_dir().join(format!("sioul-days-whole-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let long = format!("- {}", "mot ".repeat(300).trim_end());
+        std::fs::write(dir.join("2026-12-15.md"), "---\ndate: 2026-12-15\n---\n- ici\n").unwrap();
+        let copy = format!("---\ndate: 2026-12-15\ntags: [journal]\n---\n- ici\n  - un détail\n\tencore un\n\n## Le soir\n\nDeux phrases d'un paragraphe.\nSa suite.\n{long}\n");
+        std::fs::write(dir.join("2026-12-15 (conflict 2026-12-15 16.05).md"), &copy).unwrap();
+        let (text, written) = read_day(&dir, day());
+        assert!(written);
+        for held in ["tags: [journal]", "  - un détail", "\tencore un", "## Le soir", "Deux phrases d'un paragraphe.", "Sa suite.", long.as_str()] {
+            assert!(text.lines().any(|l| l == held), "{held:?} kept in {text}");
+        }
+        assert!(text.starts_with("---\ndate: 2026-12-15\ntags: [journal]\n---\n"), "the property in the front matter: {text}");
+        assert!(holds_all(&text, &copy));
+        assert!(!dir.join("2026-12-15 (conflict 2026-12-15 16.05).md").exists(), "everything it held is in the page: it goes");
+        assert_eq!(joined(&text, &copy), text, "joined again: nothing more");
+        assert!(!holds_all("---\n---\n- ici\n", "- ici\nAutre chose\n"), "a line missing: the copy stays");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A note the person named like a copy is never taken for one: only the
+    /// sharing's, Nextcloud's and Syncthing's names are.
+    #[test]
+    fn a_note_named_like_a_copy_is_never_touched() {
+        for copy in ["2026-12-15 (conflict 2026-12-15 16.05).md", "2026-12-15 (conflict 2026-12-15 16.05) 2.md", "2026-12-15 (conflicted copy 2026-12-15 160502).md", "2026-12-15.sync-conflict-20261215-160502-ABCDEFG.md"] {
+            assert!(is_conflict_copy(copy, day()), "{copy}");
+        }
+        for note in ["2026-12-15 (conflicts avec la banque).md", "2026-12-15 (conflict).md", "2026-12-15 (conflict 2026-12-15 16.05) suite.md", "2026-12-15 (conflicted copy) (2).md", "2026-12-15.sync-conflict-notes.md", "2026-12-15.md", "2026-12-16 (conflict 2026-12-16 09.00).md"] {
+            assert!(!is_conflict_copy(note, day()), "{note}");
+        }
+        let dir = std::env::temp_dir().join(format!("sioul-days-alike-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("2026-12-15.md"), "---\ndate: 2026-12-15\n---\n- ici\n").unwrap();
+        std::fs::write(dir.join("2026-12-15 (conflicts avec la banque).md"), "- appeler la banque\n").unwrap();
+        assert_eq!(read_day(&dir, day()), ("---\ndate: 2026-12-15\n---\n- ici\n".to_string(), false));
+        assert!(dir.join("2026-12-15 (conflicts avec la banque).md").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The copies joined under the page's lock say what changed: the page as
+    /// it was, and each copy taken out, for one Undo (review 27 R27-2).
+    #[test]
+    fn joining_a_copy_says_what_it_changed() {
+        let dir = std::env::temp_dir().join(format!("sioul-days-said-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let page = "---\ndate: 2026-12-15\n---\n- ici\n";
+        std::fs::write(dir.join("2026-12-15.md"), page).unwrap();
+        std::fs::write(dir.join("2026-12-15.sync-conflict-20261215-160502-ABCDEFG.md"), "- là-bas\n").unwrap();
+        let (text, changes) = join_copies(&dir, day());
+        assert_eq!(changes.len(), 2);
+        assert_eq!((changes[0].before.as_deref(), changes[0].after.as_deref()), (Some(page), Some(text.as_str())));
+        assert_eq!((changes[1].before.as_deref(), changes[1].after.as_deref()), (Some("- là-bas\n"), None));
+        assert!(crate::agentwrites::Said { at: 0, line: String::new(), files: changes }.put_back());
+        assert_eq!(std::fs::read_to_string(dir.join("2026-12-15.md")).unwrap(), page);
+        assert!(dir.join("2026-12-15.sync-conflict-20261215-160502-ABCDEFG.md").exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

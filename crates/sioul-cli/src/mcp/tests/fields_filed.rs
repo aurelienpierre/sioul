@@ -905,10 +905,21 @@ fn a_day_s_page_is_read_and_written_line_by_line() {
     assert_eq!(joined["structuredContent"]["lines"].as_array().unwrap().len(), 3, "{joined}");
     // Its line came first (nothing before it on that device): the struck line is now the third.
     assert_eq!(joined["structuredContent"]["lines"][0]["words"], "Écrit sur le téléphone", "{joined}");
+    // A refused call beside a copy joins nothing and deletes nothing (review 27 R27-2).
+    let copy = dir.join("2099-02-03 (conflict 2099-02-03 16.05).md");
+    let page_before = std::fs::read_to_string(&file).unwrap();
+    for refused in [json!({ "date": "2099-02-03", "action": "frobnicate" }), json!({ "date": "2099-02-03", "action": "remove", "line": 3, "was": "Autre chose" }), json!({ "date": "2099-02-03", "action": "remove", "line": 9, "was": "x" })] {
+        let wrong = call(&mut server, "write_day", refused);
+        assert_eq!(wrong["isError"], true, "{wrong}");
+        assert!(copy.exists(), "the copy stays");
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), page_before, "the page untouched");
+    }
     let removed = call(&mut server, "write_day", json!({ "date": "2099-02-03", "action": "remove", "line": 3, "was": "Racheter des piles" }));
     assert_eq!(removed["isError"], false, "{removed}");
-    let wrong = call(&mut server, "write_day", json!({ "date": "2099-02-03", "action": "paint" }));
-    assert_eq!(wrong["isError"], true);
+    assert!(!copy.exists(), "joined, then taken out");
+    let said = said_about("page of 2099-02-03");
+    assert!(said.files.iter().any(|f| f.path == copy && f.after.is_none() && f.before.as_deref().is_some_and(|t| t.contains("Écrit sur le téléphone"))), "the copy in the Undo");
+    assert!(said.files.iter().any(|f| f.path == file && f.before.as_deref() == Some(page_before.as_str())), "the page as it was before the join");
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_file(super::fields::task_file(&uri.trim_start_matches("sioul:task/").to_string()));
 }
