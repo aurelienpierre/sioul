@@ -467,6 +467,10 @@ fn the_locked_folder_refuses_the_terminal_files_and_web() {
     for flag in ["--tools \"\"", "--strict-mcp-config", "--mcp-config .mcp.json"] {
         assert!(run.contains(flag), "{flag}: {run}");
     }
+    // A prompt given to the launcher is never read as a second MCP file (review 18 R18-6): a flag
+    // that takes no value stands between --mcp-config's list and what the person gives.
+    assert!(run.trim_end().ends_with("--strict-mcp-config \"$@\""), "{run}");
+    assert!(run.find("--mcp-config .mcp.json").unwrap() < run.find("--strict-mcp-config").unwrap(), "{run}");
 }
 
 /// B9b: the handshake notes the client's given name, for Settings ▸ AI agents' first row.
