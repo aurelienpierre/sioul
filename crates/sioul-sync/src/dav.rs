@@ -959,6 +959,8 @@ pub fn client_for(account: &Account) -> Result<Client, SyncError> {
 pub fn sync(account: &Account) -> Result<Report, SyncError> {
     let client = client_for(account)?;
     let synced = sync_with(&client, account);
+    // The merges' bases past their days: once per sync, here, never at each write (review 26 R26-5).
+    vdir::sweep_bases();
     // The homes refused the password: never sent again by itself (`hostclock`). A
     // calendar shared with you refusing it alone ends that calendar, nothing more.
     if let (Err(e @ SyncError::Login(_)), Some(host), Some(login)) = (&synced, client.refused_by(), client.login.as_deref()) {
@@ -3344,6 +3346,11 @@ fn store(dir: &Path, kind: Kind, state: &mut State, url: &str, (href, etag, data
     // The server's as it came: what it holds now. A merge or a later version differs from it, so
     // the next sync sends it.
     let hash = vdir::content_hash(text.as_bytes());
+    // A merge written: the server's version is what both now agree on, so it is the base of the
+    // next merge, two people editing one thing in a row (review 26 R26-6).
+    if merged.is_some() {
+        vdir::keep_text_base(text.as_bytes());
+    }
     let written = again.or(merged).map_or(text, |later| crlf(&later));
     // The server's copy, or the merge the rule let through: written as it is (`vdir::store_item`).
     vdir::store_item(&path, &written).map_err(SyncError::Disk)?;
@@ -4996,10 +5003,20 @@ mod tests {
         for line in [one, two, "SUMMARY:Courses du samedi"] {
             assert!(here.iter().any(|l| l == line), "{line}: {here:?}");
         }
+        // Review 26 R26-6: the other person changes it again before the merge reached the server.
+        // The merge's base is the server's version it merged with: a second merge, nothing set aside.
+        let three = "X-SIOUL-LINK;LINKREL=related;VALUE=UID:meal-3";
+        dav.put("shared", "shop.ics", &task("20261223T092000Z", "Courses du samedi", &[two, three]));
+        let report = sync_one(&client, "lines", &home, "shared").unwrap();
+        assert!(report.conflicts.is_empty(), "two edits in a row merge: {report:?}");
+        let here = unfolded(&std::fs::read_to_string(&file).unwrap());
+        for line in [one, two, three] {
+            assert!(here.iter().any(|l| l == line), "{line}: {here:?}");
+        }
         let report = sync_one(&client, "lines", &home, "shared").unwrap();
         assert_eq!(report.sent, 1, "{report:?}");
         let there = unfolded(&dav.items("shared")["shop.ics"]);
-        assert!(there.iter().any(|l| l == one) && there.iter().any(|l| l == two), "{there:?}");
+        assert!(there.iter().any(|l| l == one) && there.iter().any(|l| l == two) && there.iter().any(|l| l == three), "{there:?}");
         // A repeat: a tie here, a title there: set aside, as before.
         let weekly = "RRULE:FREQ=WEEKLY";
         dav.put("shared", "shop.ics", &task("20261223T100000Z", "Courses", &[weekly]));

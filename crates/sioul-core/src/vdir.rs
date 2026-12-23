@@ -1669,28 +1669,53 @@ fn bases_dir() -> PathBuf {
 const BASE_DAYS: u64 = 60;
 
 /// An item of an account's calendar about to be written here: the file as
-/// it is kept by its hash (`content_hash`), on this device only. The first
-/// write since a sync keeps the version its server last agreed on: a later
-/// sync that finds the item changed on both sides merges from it
-/// (`synced_base`, `checklist::merge_calendar_from`; 16 December 2026:
-/// without a base, a box unticked here came back ticked). Since 23 December
-/// 2026 every item keeps it, not only one holding a checklist: two people's
-/// changes to different lines merge by lines (`linemerge`). Bases older than
-/// 60 days go. Nothing kept never stops the write.
+/// it is kept by its hash (`content_hash`), on this device only, when it is
+/// the version its server last agreed on (its hash is its sync state's,
+/// `ItemState::hash`): the first write since a sync, one base per item
+/// changed (review 26 R26-5: before, every write kept a copy and listed the
+/// folder). A later sync that finds the item changed on both sides merges
+/// from it (`synced_base`, `checklist::merge_calendar_from`; 16 December
+/// 2026: without a base, a box unticked here came back ticked). Since 23
+/// December 2026 every item keeps it, not only one holding a checklist: two
+/// people's changes to different lines merge by lines (`linemerge`). Old
+/// bases go once per sync (`sweep_bases`). Nothing kept never stops the write.
 fn keep_base(path: &Path) {
     let Ok(rest) = path.strip_prefix(Kind::Calendars.root()) else { return };
-    if rest.components().next().is_none_or(|c| c.as_os_str() == LOCAL) {
+    let parts: Vec<&std::ffi::OsStr> = rest.components().map(|c| c.as_os_str()).collect();
+    let [account, id, file] = parts.as_slice() else { return };
+    if *account == LOCAL {
         return;
     }
+    let (Some(account), Some(id), Some(file)) = (account.to_str(), id.to_str(), file.to_str()) else { return };
     let Ok(bytes) = crate::files::read(path) else { return };
+    let hash = content_hash(&bytes);
+    let target = bases_dir().join(&hash);
+    if target.present_file() {
+        return;
+    }
+    let agreed = State::load(&state_path(account, Kind::Calendars, id)).items.into_iter().any(|i| i.file == file && i.hash == hash);
+    if agreed {
+        keep_text_base(&bytes);
+    }
+}
+
+/// `bytes` kept as a base under their hash (`synced_base` finds it): what
+/// `keep_base` keeps of a file, and what a sync keeps of a merge it wrote,
+/// whose server's version is then the base of the next merge (review 26 R26-6).
+pub fn keep_text_base(bytes: &[u8]) {
     let dir = bases_dir();
-    let target = dir.join(content_hash(&bytes));
+    let target = dir.join(content_hash(bytes));
     if target.present_file() || crate::files::create_dir_all(&dir).is_err() {
         return;
     }
-    let _ = crate::files::write(&target, &bytes);
+    let _ = crate::files::write(&target, bytes);
+}
+
+/// The bases older than 60 days taken out: once per sync of an account, on
+/// the sync's own thread (`sioul_sync::dav::sync`), never at a write.
+pub fn sweep_bases() {
     let old = std::time::Duration::from_secs(BASE_DAYS * 86_400);
-    for entry in crate::files::read_dir(&dir).into_iter().flatten().filter_map(Result::ok) {
+    for entry in crate::files::read_dir(bases_dir()).into_iter().flatten().filter_map(Result::ok) {
         if entry.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| t.elapsed().ok()).is_some_and(|age| age > old) {
             let _ = crate::files::remove_file(entry.path());
         }
@@ -2039,6 +2064,39 @@ pub fn new_name() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Review 26 R26-5: a base is kept at the first write since a sync, the
+    /// version the server last agreed on, and no other: two edits in a row
+    /// keep one base; a file its sync never had keeps none; a merge's server
+    /// version is kept by its own door (`keep_text_base`).
+    #[test]
+    fn two_edits_since_a_sync_keep_one_base() {
+        crate::config::stand_ins_only();
+        let id = format!("bases-{}", std::process::id());
+        let dir = prepare(Kind::Calendars, "basesacct", &id, "Bases", None).unwrap();
+        let item = |title: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:zz-base\r\nSUMMARY:{title} {id}\r\nEND:VTODO\r\nEND:VCALENDAR\r\n");
+        let (synced, first, second) = (item("Synced"), item("First"), item("Second"));
+        let path = dir.join("zz-base.ics");
+        std::fs::write(&path, &synced).unwrap();
+        let state_at = state_path("basesacct", Kind::Calendars, &id);
+        let mut state = State::load(&state_at);
+        state.items.push(ItemState { href: "/zz-base.ics".into(), file: "zz-base.ics".into(), etag: "e1".into(), hash: content_hash(synced.as_bytes()), ..ItemState::default() });
+        state.save(&state_at).unwrap();
+        write_item(&path, &first).unwrap();
+        write_item(&path, &second).unwrap();
+        assert_eq!(synced_base(&content_hash(synced.as_bytes())).as_deref(), Some(synced.as_str()), "the version the server agreed on");
+        assert_eq!(synced_base(&content_hash(first.as_bytes())), None, "the first edit is no base");
+        // A file its sync never had: nothing kept.
+        let other = dir.join("zz-new.ics");
+        let new = item("New");
+        std::fs::write(&other, &new).unwrap();
+        write_item(&other, &item("Newer")).unwrap();
+        assert_eq!(synced_base(&content_hash(new.as_bytes())), None);
+        keep_text_base(second.as_bytes());
+        assert_eq!(synced_base(&content_hash(second.as_bytes())).as_deref(), Some(second.as_str()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_file(&state_at);
+    }
 
     /// The calendars' stamp moves with an item made or taken out in any
     /// collection, by any program, and stays while nothing changed; made in
