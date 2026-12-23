@@ -770,7 +770,11 @@ pub(super) fn view_display(s: &Session, args: &Args) -> Result<Answer, String> {
             lines.push("Every view shows its usual state: every domain, at any hour.".to_string());
         }
         // « Temps libre commun » in the Agenda's Day and Week (shared availability): the people ticked, their colours.
+        // Only the people this agent may know of (review 29 R29-15): the others left out, as everywhere.
+        let people = together_people(s);
         let (ticked, colours) = sioul_core::agendaview::together_in(&sioul_core::agendaview::path());
+        let ticked: Vec<String> = ticked.into_iter().filter(|id| people.contains_key(id)).collect();
+        let colours: std::collections::BTreeMap<String, String> = colours.into_iter().filter(|(id, _)| people.contains_key(id)).collect();
         if !ticked.is_empty() {
             lines.push(format!("agenda: free together with {}.", ticked.join(", ")));
         }
@@ -789,14 +793,22 @@ pub(super) fn view_display(s: &Session, args: &Args) -> Result<Answer, String> {
 }
 
 /// The other people with an agenda here (`together::owners`), by id, with
-/// their names: whom « Temps libre commun » may tick.
+/// their names: whom « Temps libre commun » may tick. Only those open to this
+/// agent (review 29 R29-15): a person closed to agents and a card kept from
+/// them are nobody here, as every other tool says.
 fn together_people(s: &Session) -> std::collections::BTreeMap<String, String> {
     let loaded = sioul_core::links::Loaded::read(&s.config);
+    let consent = super::access::of(s, &loaded);
     let persons = sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path());
     let agendas: Vec<sioul_core::agendas::Agenda> = sioul_core::agendas::all(&s.config).into_iter().map(|a| a.with_persons(&persons)).collect();
     let addresses = sioul_core::agendas::addresses(&sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars), &s.config);
     sioul_core::together::owners(&agendas, &addresses, &loaded.contacts, &persons)
         .into_keys()
+        .filter(|who| match who {
+            sioul_core::together::Who::Person(id) => persons.get(id).is_some_and(|p| p.agents),
+            sioul_core::together::Who::Card(uid) => consent.allows(&sioul_core::links::contact_uri(uid)),
+            sioul_core::together::Who::Me => false,
+        })
         .map(|who| {
             let name = match &who {
                 sioul_core::together::Who::Person(id) => persons.get(id).map(|p| p.name.clone()).unwrap_or_default(),
@@ -817,13 +829,18 @@ fn together_set(s: &Session, field: &str, value: &str) -> Result<Answer, String>
     let people = together_people(s);
     let (now, _) = sioul_core::agendaview::together_in(&path);
     let (ids, colours) = if field == "together" {
-        let ids: Vec<String> = serde_json::from_str(value).map_err(|_| "“together” is a JSON list of people with an agenda here (person:<id>, card:<UID>), or [].".to_string())?;
+        let mut ids: Vec<String> = serde_json::from_str(value).map_err(|_| "“together” is a JSON list of people with an agenda here (person:<id>, card:<UID>), or [].".to_string())?;
+        if let Some(unknown) = ids.iter().find(|id| !people.contains_key(*id)) {
+            return Err(format!("“{}” is nobody with an agenda here; view_display's list, and agenda_settings' owners, name them.", one_line(unknown)));
+        }
+        // Those ticked that this agent may not know of stay ticked: never touched by an agent.
+        ids.extend(now.iter().filter(|id| !people.contains_key(*id)).cloned());
         (ids, std::collections::BTreeMap::new())
     } else {
         let id = field.trim_start_matches("together_colour.").to_string();
         (now.clone(), std::collections::BTreeMap::from([(id, value.trim().to_string())]))
     };
-    if let Some(unknown) = ids.iter().chain(colours.keys()).find(|id| !people.contains_key(*id)) {
+    if let Some(unknown) = colours.keys().find(|id| !people.contains_key(*id)) {
         return Err(format!("“{}” is nobody with an agenda here; view_display's list, and agenda_settings' owners, name them.", one_line(unknown)));
     }
     let line = s.say("agent-view-display-changed", &[("view", "agenda".to_string()), ("field", field.to_string()), ("value", one_line(value))]);

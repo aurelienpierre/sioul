@@ -811,7 +811,7 @@ fn free_together_s_people_and_colours_are_read_and_written_through_mcp() {
     let path = sioul_core::agendaview::path();
     let before = std::fs::read_to_string(&path).ok();
     let set = |server: &mut super::super::protocol::Server, field: &str, value: &str| call(server, "view_display", json!({ "action": "set", "view": "agenda", "field": field, "value": value }));
-    for (field, value, said) in [("together", "[\"card:nobody-here\"]", "nobody with an agenda here"), ("together", "[\"me\"]", "nobody with an agenda here"), ("together", "not a list", "JSON list"), ("together_colour.card:zz-together-sam", "blue", "#rrggbb")] {
+    for (field, value, said) in [("together", "[\"card:nobody-here\"]", "nobody with an agenda here"), ("together", "[\"card:zeugma-ltd\"]", "nobody with an agenda here"), ("together", "[\"me\"]", "nobody with an agenda here"), ("together", "not a list", "JSON list"), ("together_colour.card:zz-together-sam", "blue", "#rrggbb")] {
         let refused = set(&mut server, field, value);
         assert!(refused["isError"] == true && text(&refused).contains(said), "{field} {value}: {refused}");
     }
