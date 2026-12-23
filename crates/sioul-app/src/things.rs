@@ -137,6 +137,24 @@ fn time_session(id: &str) -> Result<sioul_core::timelog::Session, String> {
 }
 
 /// A stretch's id on its card: its own, else its key.
+/// What a stretch's card writes over it: its start, its minutes (a timed stretch whose minutes
+/// change becomes "corrected", docs/capacity.md), its task, project, note, what was done, and
+/// whether it is unbilled or done.
+fn time_change(start: i64, minutes: u32, task: String, project: String, record: &Value) -> impl Fn(&mut sioul_core::timelog::Session) + '_ {
+    move |s| {
+        s.start = start;
+        if s.minutes != minutes {
+            s.set_minutes(minutes);
+        }
+        s.task = task.clone();
+        s.project = project.clone();
+        s.note = record["note"].as_str().unwrap_or_default().trim().to_string();
+        s.did = record["did"].as_str().unwrap_or_default().trim().to_string();
+        s.unbilled = record["unbilled"].as_bool().unwrap_or(false);
+        s.done = record["done"].as_bool().unwrap_or(false);
+    }
+}
+
 fn time_id(session: &sioul_core::timelog::Session) -> String {
     if session.id.is_empty() { session.key() } else { session.id.clone() }
 }
@@ -183,20 +201,13 @@ fn time_written(qt: &QtThread, shared: &Arc<Shared>, id: &str, record: &Value) -
             return Err(tr().text("time-billed-stays", None));
         }
         let start = time_start(&text("start"), minutes, Some(before.start), &now)?;
-        let changed = timelog::change_in(&timelog::folder(), &before.key(), |s| {
-            s.start = start;
-            // A timed stretch whose minutes change becomes "corrected" (docs/capacity.md).
-            if s.minutes != minutes {
-                s.set_minutes(minutes);
-            }
-            s.task = task.clone();
-            s.project = project.clone();
-            s.note = text("note");
-            s.did = text("did");
-            s.unbilled = record["unbilled"].as_bool().unwrap_or(false);
-            s.done = record["done"].as_bool().unwrap_or(false);
-        })?;
-        if changed { Ok(time_id(&before)) } else { Err(tr().text("time-gone", None)) }
+        let apply = time_change(start, minutes, task, project, record);
+        let changed = timelog::change_in(&timelog::folder(), &before.key(), &apply)?;
+        // Its id as written: an older stretch's key moves with its start, task, project or
+        // minutes, and the card follows it, its Undo too (review 34 R34-4).
+        let mut after = before.clone();
+        apply(&mut after);
+        if changed { Ok(time_id(&after)) } else { Err(tr().text("time-gone", None)) }
     };
     crate::work::refresh(qt, shared);
     written
@@ -1305,6 +1316,28 @@ mod tests {
         for spot in sheet.spots {
             assert!(read.contains(&format!("\"{}\"", spot.field)), "“{}” is read", spot.field);
         }
+    }
+
+    /// Review 34 R34-4: an older stretch (no id of its own, its key made from its start, task or
+    /// project, and minutes) changed on its card answers its key as written, which its card and
+    /// its Undo follow; one with an id keeps it.
+    #[test]
+    fn an_older_stretch_changed_answers_its_new_key() {
+        let older = sioul_core::timelog::Session { project: "garden".into(), start: 1_790_000_000, minutes: 30, ..Default::default() };
+        let record = json!({ "note": "Seeds", "did": "", "unbilled": false, "done": false });
+        let apply = time_change(older.start, 45, String::new(), "garden".into(), &record);
+        let mut after = older.clone();
+        apply(&mut after);
+        assert_eq!((after.minutes, after.note.as_str()), (45, "Seeds"));
+        assert_ne!(time_id(&after), time_id(&older), "the key moved with the minutes");
+        assert_eq!(time_id(&after), after.key());
+        let own = sioul_core::timelog::Session { id: "own-id".into(), ..older.clone() };
+        let mut changed = own.clone();
+        apply(&mut changed);
+        assert_eq!(time_id(&changed), "own-id", "an id of its own stays");
+        let source = include_str!("things.rs");
+        let written = source.split("fn time_written(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(written.contains("Ok(time_id(&after))") && !written.contains("Ok(time_id(&before))"), "the key as written is answered");
     }
 
     /// Time spent (side cards, step 5c): a day changed keeps the stretch's hour (the map's
