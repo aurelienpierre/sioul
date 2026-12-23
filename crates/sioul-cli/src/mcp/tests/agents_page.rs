@@ -443,15 +443,30 @@ fn a_feature_off_closes_its_tools() {
 fn the_locked_folder_refuses_the_terminal_files_and_web() {
     let settings: Value = serde_json::from_str(include_str!("../../../../../contrib/claude-locked/.claude/settings.json")).unwrap();
     let deny: Vec<&str> = settings["permissions"]["deny"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
-    for tool in ["Bash", "PowerShell", "Monitor", "Read", "Edit", "Write", "NotebookEdit", "Glob", "Grep", "WebFetch", "WebSearch", "Agent"] {
+    // Review 17 R17-5: every built-in that reaches the terminal, files, the web, other sessions or
+    // an outward channel, and every plugin's and claude.ai connector's tools.
+    let names = [
+        "Bash", "PowerShell", "Monitor", "REPL", "Read", "Edit", "Write", "NotebookEdit", "Glob", "Grep", "LSP", "WebFetch", "WebSearch", "Agent", "SendMessage", "ListAgents", "Workflow", "RemoteTrigger", "CronCreate",
+        "EnterWorktree", "Artifact", "SendUserFile", "ShareOnboardingGuide", "mcp__plugin_*", "mcp__claude_ai_*",
+    ];
+    for tool in names {
         assert!(deny.contains(&tool), "{tool} denied: {deny:?}");
     }
     assert!(deny.iter().all(|rule| !rule.contains('(')), "bare names only: a scoped rule leaves the tool there");
     assert_eq!(settings["permissions"]["allow"], json!(["mcp__sioul__*"]));
     assert_eq!(settings["permissions"]["disableBypassPermissionsMode"], json!("disable"));
     assert_eq!(settings["enabledMcpjsonServers"], json!(["sioul"]));
+    assert_eq!(settings["allowedMcpServers"], json!([{ "serverName": "sioul" }]), "only Sioul's server");
+    assert_eq!((settings["disableClaudeAiConnectors"].as_bool(), settings["enableArtifact"].as_bool()), (Some(true), Some(false)));
     let servers: Value = serde_json::from_str(include_str!("../../../../../contrib/claude-locked/.mcp.json")).unwrap();
     assert_eq!(servers["mcpServers"]["sioul"]["args"], json!(["mcp"]));
+    assert_eq!(servers["mcpServers"].as_object().map(|m| m.len()), Some(1), "one server");
+    // The launcher: no built-in at all, only the folder's server; it cannot go stale as a name list does.
+    let launcher = include_str!("../../../../../contrib/claude-locked/claude-locked.sh");
+    let run = launcher.lines().find(|l| l.starts_with("exec claude")).expect("the launcher runs claude");
+    for flag in ["--tools \"\"", "--strict-mcp-config", "--mcp-config .mcp.json"] {
+        assert!(run.contains(flag), "{flag}: {run}");
+    }
 }
 
 /// B9b: the handshake notes the client's given name, for Settings ▸ AI agents' first row.

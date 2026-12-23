@@ -5,20 +5,36 @@
       "Bash",
       "PowerShell",
       "Monitor",
+      "REPL",
       "Read",
       "Edit",
       "Write",
       "NotebookEdit",
       "Glob",
       "Grep",
+      "LSP",
       "WebFetch",
       "WebSearch",
-      "Agent"
+      "Agent",
+      "SendMessage",
+      "ListAgents",
+      "Workflow",
+      "RemoteTrigger",
+      "CronCreate",
+      "EnterWorktree",
+      "Artifact",
+      "SendUserFile",
+      "ShareOnboardingGuide",
+      "mcp__plugin_*",
+      "mcp__claude_ai_*"
     ],
     "allow": [
       "mcp__sioul__*"
     ],
     "disableBypassPermissionsMode": "disable"
   },
-  "enabledMcpjsonServers": ["sioul"]
+  "enabledMcpjsonServers": ["sioul"],
+  "allowedMcpServers": [{ "serverName": "sioul" }],
+  "disableClaudeAiConnectors": true,
+  "enableArtifact": false
 }
