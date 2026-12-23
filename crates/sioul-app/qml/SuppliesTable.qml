@@ -89,10 +89,13 @@ ColumnLayout {
     property var begun: ({})
     property int tokens: 0
     // What was typed in each row, by the row's key (its id, "new" for the last one): {typed:
-    // {field: text}, count: text, sent}. Kept here, never in the rows: each row written says the
-    // supplies changed, the page reads them again and the rows are made anew, and what was typed
-    // in the next one stays (review 34 R34-5). A row sent shows what it sent until the page reads
-    // the rows again; refused (no new rows), Enter sends it again (review 34 R34-9).
+    // {field: text}, count: text, token, edited}. Kept here, never in the rows: each row written
+    // says the supplies changed, the page reads them again and the rows are made anew, and what
+    // was typed in the next one stays (review 34 R34-5). A row sent keeps its order's `token`
+    // and shows what it sent until its own answer (`thingWritten`): Enter on it does nothing
+    // meanwhile, never a second supply (review 36 R36-3); refused, Enter sends it again (R34-9);
+    // written, it is the row's own (typed again since, `edited`, it waits for Enter). A reload
+    // drops nothing (R36-4).
     property var pending: ({})
     // The cell with the caret, {key, field, at}: given back to it when the rows are made anew,
     // forgotten once the caret leaves the table.
@@ -120,17 +123,25 @@ ColumnLayout {
         return kept ? kept.count : ""
     }
 
-    // What was typed in a row kept until it is written; nothing typed, nothing kept.
+    // What was typed in a row kept until it is written; nothing typed, nothing kept, unless its
+    // order is still on its way.
     function keep(row, typed, count) {
         const pending = Object.assign({}, table.pending)
         const key = table.keyOf(row)
+        const token = pending[key] ? pending[key].token || "" : ""
         if (row.fresh && typed.ean === undefined)
             table.freshEan = ""
-        if (Object.keys(typed).length === 0 && count === "")
+        if (Object.keys(typed).length === 0 && count === "" && token === "")
             delete pending[key]
         else
-            pending[key] = { typed: typed, count: count }
+            pending[key] = { typed: typed, count: count, token: token, edited: token !== "" }
         table.pending = pending
+    }
+
+    // Whether a row's order is on its way: sent, its answer not come yet.
+    function waiting(row) {
+        const kept = table.pending[table.keyOf(row)]
+        return !!kept && (kept.token || "") !== ""
     }
 
     // What a cell shows: what was typed in it and not yet written, else its value.
@@ -141,25 +152,42 @@ ColumnLayout {
         return typed[field] !== undefined ? typed[field] : table.valueOf(row, field)
     }
 
-    // A row's typing sent: shown until the rows are read again.
-    function sent(row, typed, count) {
+    // A row's typing sent with its order's token: shown until its own answer.
+    function sent(row, typed, count, token) {
         const pending = Object.assign({}, table.pending)
-        pending[table.keyOf(row)] = { typed: typed, count: count, sent: true }
+        pending[table.keyOf(row)] = { typed: typed, count: count, token: token, edited: false }
         table.pending = pending
     }
 
-    // The rows read again: what was sent is theirs now; what was typed and not sent stays.
-    onRowsChanged: {
-        const pending = {}
-        let dropped = false
-        for (const key of Object.keys(table.pending)) {
-            if (table.pending[key].sent)
-                dropped = true
-            else
-                pending[key] = table.pending[key]
+    // A row's own answer (`thingWritten`, by its token): refused, its typing stays to send again;
+    // written, it is the row's now, unless typed again since, which waits for Enter.
+    function answered(token, answer) {
+        if (!token)
+            return
+        const key = Object.keys(table.pending).find(k => table.pending[k].token === token)
+        if (key === undefined)
+            return
+        let said = {}
+        try {
+            said = JSON.parse(answer || "{}")
+        } catch (e) {
+            said = {}
         }
-        if (dropped)
-            table.pending = pending
+        const pending = Object.assign({}, table.pending)
+        const was = pending[key]
+        if ((said.problem || "") !== "" || was.edited)
+            pending[key] = { typed: was.typed, count: was.count, token: "", edited: false }
+        else
+            delete pending[key]
+        table.pending = pending
+    }
+
+    Connections {
+        target: table.sioul
+        ignoreUnknownSignals: true
+        function onThingWritten(token, answer) {
+            table.answered(token, answer)
+        }
     }
 
     // The caret left the table (another control, another page): no cell takes it back.
@@ -233,20 +261,21 @@ ColumnLayout {
     // One row written: the cells changed and the count typed, one order (`changeRow`); a row
     // with nothing typed writes nothing. A new row needs its name: its category and unit,
     // when not typed, are those shown in pale.
+    // The order's token, "" when nothing was written.
     function writeRow(index, typed, count) {
         const row = table.rows[index]
         if (!row)
-            return false
+            return ""
         const fields = Object.assign({}, typed)
         if (row.fresh) {
             if ((fields.name || "").trim() === "")
-                return false
+                return ""
             for (const field of ["category", "unit"])
                 if (fields[field] === undefined && (row[field] || "") !== "")
                     fields[field] = row[field]
         }
         if (Object.keys(fields).length === 0 && count.trim() === "")
-            return false
+            return ""
         // A field of the person's own goes in « fields » as {id: value}, the others kept.
         const sent = {}
         for (const field of Object.keys(fields)) {
@@ -258,8 +287,9 @@ ColumnLayout {
             }
         }
         table.tokens += 1
-        table.sioul.changeRow("row-" + table.tokens + "-" + Date.now(), row.id || "", JSON.stringify(sent), count.trim())
-        return true
+        const token = "row-" + table.tokens + "-" + Date.now()
+        table.sioul.changeRow(token, row.id || "", JSON.stringify(sent), count.trim())
+        return token
     }
 
     // A supply's card beside the page, every field ready (the owner's precision of 23 December 2026).
@@ -320,10 +350,14 @@ ColumnLayout {
 
             // The row written; what was typed then belongs to the list.
             function written() {
+                // Its order on its way: nothing again until its answer (review 36 R36-3).
+                if (table.waiting(line.row))
+                    return
                 const typed = line.typed
                 const count = line.count
-                if (table.writeRow(line.index, typed, count)) {
-                    table.sent(line.row, typed, count)
+                const token = table.writeRow(line.index, typed, count)
+                if (token !== "") {
+                    table.sent(line.row, typed, count, token)
                     if (line.row.fresh)
                         table.freshEan = ""
                     const begun = Object.assign({}, table.begun)

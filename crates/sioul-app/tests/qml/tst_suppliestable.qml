@@ -28,6 +28,8 @@ Item {
         id: mock
 
         property var rows: []
+        // The forms' thread's answer to a row's order (`thing_written`), sent by the tests.
+        signal thingWritten(string token, string answer)
         function text(key) { return key }
         function changeRow(token, id, fields, count) {
             mock.rows = mock.rows.concat([{ token: token, id: id, fields: JSON.parse(fields), count: count }])
@@ -232,6 +234,9 @@ Item {
             compare(again.text, "40", "what was typed stays")
             verify(again.activeFocus, "the caret comes back")
             compare(again.cursorPosition, 2, "where it was")
+            compare(find(table, "inventoryCell-stamps-counted").text, "11", "a reload drops nothing sent before its answer (review 36 R36-4)")
+            // Its own answer: written; what was sent is the row's now.
+            mock.thingWritten(mock.rows[0].token, JSON.stringify({ kind: "supply", id: "stamps", row: true, problem: "" }))
             compare(find(table, "inventoryCell-stamps-counted").text, "", "what was sent is the row's now")
             compare(find(table, "inventoryCell-stamps-counted").placeholderText, "11")
             keyClick(Qt.Key_Return)
@@ -253,8 +258,32 @@ Item {
             compare(unit.text, "p", "shown as sent")
             unit.forceActiveFocus()
             keyClick(Qt.Key_Return)
+            compare(mock.rows.length, 1, "on its way: Enter sends nothing until its answer (review 36 R36-3)")
+            // Refused: its typing stays, and Enter sends it again.
+            mock.thingWritten(mock.rows[0].token, JSON.stringify({ kind: "supply", id: "stamps", row: true, problem: "A unit does not read." }))
+            compare(unit.text, "p", "still there")
+            unit.forceActiveFocus()
+            keyClick(Qt.Key_Return)
             compare(mock.rows.length, 2, "sent again")
             compare(mock.rows[1].fields, { unit: "p" })
+        }
+
+        // Review 36 R36-3: Enter pressed twice on the last row makes one supply; once written,
+        // the last row is empty again.
+        function test_the_last_row_is_made_once() {
+            const table = made()
+            const name = find(table, "inventoryCell-new-name")
+            name.forceActiveFocus()
+            keyClick(Qt.Key_T)
+            keyClick(Qt.Key_Return)
+            compare(mock.rows.length, 1)
+            find(table, "inventoryCell-new-name").forceActiveFocus()
+            keyClick(Qt.Key_Return)
+            compare(mock.rows.length, 1, "one supply, never two")
+            mock.thingWritten("another-token", JSON.stringify({ kind: "supply", row: true, problem: "" }))
+            compare(find(table, "inventoryCell-new-name").text, "T", "another row's answer changes nothing here")
+            mock.thingWritten(mock.rows[0].token, JSON.stringify({ kind: "supply", id: "t", row: true, problem: "" }))
+            compare(find(table, "inventoryCell-new-name").text, "", "made: the last row empty again")
         }
 
         // A phone: the cells stacked two by two, each under its name; nothing wider than 412 points.
