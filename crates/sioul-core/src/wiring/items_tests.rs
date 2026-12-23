@@ -456,3 +456,23 @@ fn what_waits_of_a_routine_is_a_field_of_its_own() {
     let rule = crate::wiring::store::Condition { field: "waiting".into(), test: "above".into(), value: vec!["25".into()], until: String::new() };
     assert!(crate::wiring::objects::holds_one(&rule, &items[0]));
 }
+
+/// Review 22 R22-11: a « Ça saute » routine whose day passed rolls to today by
+/// itself (`tasks::lapsed`): no « put off » is raised, so no rule hears it;
+/// the same routine put off by the person before its day still is.
+#[test]
+fn a_turn_that_went_by_itself_is_never_put_off() {
+    use crate::wiring::objects::{Mark, Moment, task_happened};
+    let today: jiff::civil::Date = "2026-03-04".parse().unwrap();
+    let moment = Moment { now: 1_772_611_200, today, zone: jiff::tz::TimeZone::UTC };
+    let shower = crate::tasks::Task { uid: "shower".into(), title: "Shower".into(), repeat: "daily".into(), every: 1, due: "2026-03-03".into(), tight: crate::tasks::Tight::Skips, ..crate::tasks::Task::default() };
+    let rolled = crate::tasks::Task { due: "2026-03-04".into(), ..shower.clone() };
+    let of = |t: &crate::tasks::Task| crate::wiring::objects::steps_counted(std::slice::from_ref(t)).remove(0);
+    let (before, after) = (of(&shower), of(&rolled));
+    assert_eq!(before.digest(), of(&crate::tasks::Task { tight: crate::tasks::Tight::Waits, ..shower.clone() }).digest(), "the mark is never in the digest");
+    let events = |now: &Item, was: &Item| task_happened(now, Some(&Mark::of(was, false)), &moment).iter().map(|h| h.event).collect::<Vec<_>>();
+    assert!(!events(&after, &before).contains(&"is-put-off"), "gone by itself: nothing");
+    let ahead = crate::tasks::Task { due: "2026-03-05".into(), ..shower.clone() };
+    let later = crate::tasks::Task { due: "2026-03-07".into(), ..shower.clone() };
+    assert!(events(&of(&later), &of(&ahead)).contains(&"is-put-off"), "put off before its day: said");
+}

@@ -145,6 +145,12 @@ pub const FOLLOWS: &str = "follows";
 /// A task's field (chores-routines R3): what waits of a routine that adds up, in minutes.
 pub const WAITING: &str = "waiting";
 
+/// A task's memo: "yes" for a routine whose turn goes by itself when its day
+/// is over (« Ça saute », `tasks::lapsed`). Its dates moved past such a day
+/// are no « put off »: a turn that went by itself leaves no trace, for the
+/// rules too (answer 7 of the routines' design; review 22 R22-11). Read, never in the digest.
+pub const LAPSES: &str = "lapses";
+
 /// An event's field (journeys J6): the appointment a journey serves, by its
 /// address; none for an event that is no journey. Outside the digest, so
 /// that a newer Sioul reading it makes no event "change".
@@ -163,7 +169,7 @@ pub const FOLLOWS_OWN: &str = "follows-own";
 /// What a reader works out from an object's other fields: never part of its
 /// digest, so that a newer Sioul reading more of the same object never makes
 /// it "change".
-pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE, FOLLOWS, FOLLOWS_OWN, PLACE_WORDS, DRY_SOON, SERVES, WAY, WAITING];
+pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE, FOLLOWS, FOLLOWS_OWN, PLACE_WORDS, DRY_SOON, SERVES, WAY, WAITING, LAPSES];
 
 /// A task « Par temps sec »'s field and memo: "yes" while the forecast's
 /// hours hold a dry slot for it, "no" while they hold none, "" (no field)
@@ -263,6 +269,9 @@ pub fn of_task(task: &Task) -> Item {
     // The last turn of a task that comes back (TODO 15f): how it ended, and when.
     if let Some(turn) = task.turn {
         memo.insert("turn", format!("{}:{}", turn.how.word(), turn.at));
+    }
+    if task.tight == crate::tasks::Tight::Skips && !task.repeat.is_empty() {
+        memo.insert(LAPSES, "yes".to_string());
     }
     Item {
         kind: "task",
@@ -937,6 +946,8 @@ pub fn task_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec
         && item.open
         && now > was
         && !(turn.is_some() && turn_moved)
+        // A turn that went by itself (« Ça saute »): its day was over, nothing is said (R22-11).
+        && !(item.memo.contains_key(LAPSES) && was < moment.today)
     {
         out.push(Happening::of("is-put-off", moment.now, moment_object(&item.address, "is-put-off", &now.to_string())));
     }
