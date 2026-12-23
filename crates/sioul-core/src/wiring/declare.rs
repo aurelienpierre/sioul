@@ -52,8 +52,9 @@ use serde::Serialize;
 /// ahead), and a rule calls a template for it, « Avant chaque fois »
 /// (`task/call-template`), one turn per time or per day; a Sioul of phase 16
 /// keeps such a rule and never runs it. Phase 18 (`PLACES`): places' presets;
-/// phase 19 (`JOURNEYS`): journeys in the rules.
-pub const PHASE: u8 = JOURNEYS;
+/// phase 19 (`JOURNEYS`): journeys in the rules; phase 20 (`ROUTINES`): what
+/// waits of a routine.
+pub const PHASE: u8 = ROUTINES;
 
 /// The phase of the invoices issued at another service (Pennylane's branch):
 /// the type `external-invoice`, its event, fields, actions and presets F.9
@@ -794,6 +795,8 @@ const TASK: TypeDecl = TypeDecl {
         later("office", PRESENT, PUBLIC_HOURS),
         // « Par temps sec »: the forecast's hours hold a dry slot for it (`objects::DRY_SOON`).
         later("dry-soon", PRESENT, PLACES),
+        // What waits of a routine that adds up, in minutes (`objects::WAITING`, chores-routines R3).
+        later("waiting", NUMBER_TESTS, ROUTINES),
     ],
     actions: &[
         ActionDecl {
@@ -2101,6 +2104,11 @@ pub const PLACES: u8 = 18;
 /// (an event's fields `serves` and `journey-way`) and the action
 /// `event/add-journey`; a Sioul of phase 18 keeps such a rule and never runs it.
 pub const JOURNEYS: u8 = 19;
+
+/// Phase 20 (23 December 2026, chores-routines R3): what waits of a routine
+/// that adds up, a task's field `waiting` (minutes); a Sioul of phase 19
+/// keeps such a rule and never runs it.
+pub const ROUTINES: u8 = 20;
 
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.

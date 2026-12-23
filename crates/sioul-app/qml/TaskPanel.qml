@@ -4313,8 +4313,9 @@ Panel {
                         Accessible.name: panel.sioul.text("task-rhythm")
                         onActivated: index => panel.change("rhythm", choices[index])
                     }
-                    // On a tight day (TODO 15g, `X-SIOUL-TIGHT`), for a task that comes back: its turn
-                    // waits for a day with room (unsaid, as before), or it is skipped.
+                    // If it is not done that day (TODO 15g, chores-routines §4.5, `X-SIOUL-TIGHT`), for a
+                    // task that comes back: its turn waits (unsaid, as before), is skipped once its day
+                    // is over, or adds up to the next time (its length grows; never days).
                     Label {
                         visible: panel.repeats
                         text: panel.sioul.text("task-tight-day")
@@ -4324,15 +4325,15 @@ Panel {
                         opacity: panel.keeps("tight") ? 1 : 0.45
                     }
                     PlainComboBox {
-                        readonly property var choices: ["waits", "skips"]
+                        readonly property var choices: ["waits", "skips", "adds"]
 
                         objectName: "taskTight"
                         visible: panel.repeats
                         Layout.fillWidth: true
                         enabled: panel.canEdit && panel.keeps("tight")
                         opacity: panel.keeps("tight") ? 1 : 0.45
-                        model: [panel.sioul.text("task-tight-day-waits"), panel.sioul.text("task-tight-day-skips")]
-                        currentIndex: panel.edit && panel.edit.tight === "skips" ? 1 : 0
+                        model: [panel.sioul.text("task-tight-day-waits"), panel.sioul.text("task-tight-day-skips"), panel.sioul.text("task-tight-day-adds")]
+                        currentIndex: panel.edit ? Math.max(0, choices.indexOf(panel.edit.tight)) : 0
                         Accessible.name: panel.sioul.text("task-tight-day")
                         onActivated: index => panel.change("tight", choices[index])
                     }

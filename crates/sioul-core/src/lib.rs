@@ -205,6 +205,7 @@
 
 pub mod accounts;
 pub mod adding;
+pub mod amount;
 pub mod agenda;
 pub mod agendas;
 pub mod agendaview;

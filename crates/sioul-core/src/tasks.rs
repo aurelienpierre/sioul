@@ -693,9 +693,11 @@ fn interval_of(rule: &str) -> u32 {
     rule.split(';').find_map(|p| p.trim().to_ascii_uppercase().strip_prefix("INTERVAL=").and_then(|n| n.parse::<u32>().ok())).unwrap_or(1).max(1)
 }
 
-/// What a tight day does to a turn of a task that comes back (`X-SIOUL-TIGHT`,
-/// TODO 15g; tasks-model/model.md §3.2): it waits for a day with room, or it
-/// is skipped. Unsaid, it waits, as every task did before.
+/// What a turn of a routine not done on its day does (`X-SIOUL-TIGHT`, TODO
+/// 15g; chores-routines §4.5, « Si ce n'est pas fait ce jour-là »): it waits
+/// (unsaid, as every task did before), it is skipped once its day is over,
+/// or it adds up to the next time (its open turn's length grows, `amount`).
+/// An older Sioul that knows two values reads `ADDS` as unsaid: it waits.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Tight {
@@ -703,6 +705,7 @@ pub enum Tight {
     Unsaid,
     Waits,
     Skips,
+    Adds,
 }
 
 impl Tight {
@@ -711,6 +714,7 @@ impl Tight {
             Tight::Unsaid => "",
             Tight::Waits => "waits",
             Tight::Skips => "skips",
+            Tight::Adds => "adds",
         }
     }
 
@@ -718,10 +722,17 @@ impl Tight {
         match word.trim().to_ascii_lowercase().as_str() {
             "waits" => Tight::Waits,
             "skips" => Tight::Skips,
+            "adds" => Tight::Adds,
             _ => Tight::Unsaid,
         }
     }
 }
+
+/// The person's own word on what waits of a routine that adds up
+/// (chores-routines §4.6, « Autre durée… » on its turn): a dated line,
+/// `X-SIOUL-AMOUNT;X-SIOUL-ON=20261223:PT15M`; the count goes on from that
+/// day and that number (`amount::of`). Dropped when the turn ends.
+pub const AMOUNT: &str = "X-SIOUL-AMOUNT";
 
 /// The tight day's line (`Tight`).
 pub const TIGHT: &str = "X-SIOUL-TIGHT";
@@ -870,6 +881,8 @@ pub struct Task {
     pub turn: Option<Turn>,
     /// What a tight day does to its turn (`TIGHT`).
     pub tight: Tight,
+    /// What waits of its open turn, as the person said it on a day (`AMOUNT`): that day and minutes.
+    pub amount_on: Option<(Date, u32)>,
     /// Self-care or chore, for a task done once (`MEANING`, undated).
     pub meaning: Meaning,
     /// Self-care or chore said for one turn: its day and its word (`MEANING` dated).
@@ -1466,6 +1479,7 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
             SERIES_DAY => task.series_day = Date::strptime("%Y%m%d", value.trim()).ok(),
             TURN_ENDED => task.turn = turn_of(line),
             TIGHT => task.tight = Tight::parse(value),
+            AMOUNT => task.amount_on = on_day(line).and_then(|day| minutes_of(value).map(|m| (day, u32::try_from(m.max(0)).unwrap_or(u32::MAX)))),
             MEANING => match on_day(line) {
                 Some(day) => task.meaning_on = Some((day, Meaning::parse(value))),
                 None => task.meaning = Meaning::parse(value),
@@ -2880,6 +2894,27 @@ pub fn skip_turn(text: &str, zone: &TimeZone, now: &Zoned) -> Result<String, Str
     }
 }
 
+/// A turn that is skipped once its day is over (« Ça saute », chores-routines
+/// §4.5, §4.7: a shower not taken on Monday is not owed on Tuesday): the
+/// routine at its next turn from `today`, silently. Its trace of the last
+/// turn ended is left as it was and nothing is kept in the record: it leaves
+/// no trace. Stamped at the eve's midnight in `zone`, so that two devices
+/// write the same bytes. None when nothing goes: not a routine skipped so,
+/// not open, its day not over, or its rule's last turn.
+pub fn lapsed(text: &str, zone: &TimeZone, today: Date) -> Result<Option<String>, String> {
+    let task = task_of_text(text, zone).ok_or("no task")?;
+    if task.tight != Tight::Skips || task.repeat.is_empty() || !task.status.is_open() || !turn_day(&task).is_some_and(|d| d < today) {
+        return Ok(None);
+    }
+    // The next turn on or after today: counted as from the eve (`next_turn` takes one after its day).
+    let midnight = today.yesterday().map_err(|e| e.to_string())?.to_zoned(zone.clone()).map_err(|e| e.to_string())?;
+    let Some(rolled) = end_turn(text, &task, TurnEnd::Skipped, midnight.timestamp().as_second(), zone, &midnight)? else { return Ok(None) };
+    // Its trace as it was: a turn that went by itself is no turn ended.
+    let source = lines::unfold(text);
+    let kept: Vec<String> = master_range(&source).map(|r| own_lines(&source, &r).into_iter().map(|i| source[i].clone()).filter(|l| lines::name(l) == TURN_ENDED).collect()).unwrap_or_default();
+    replace_lines(&rolled, |l| lines::name(l) == TURN_ENDED, kept, &midnight).map(Some)
+}
+
 /// The day a turn of `task` is for: its date asked, else its start.
 pub fn turn_day(task: &Task) -> Option<Date> {
     task.due_date().or_else(|| task.start_date())
@@ -2919,7 +2954,8 @@ fn end_turn(text: &str, task: &Task, how: TurnEnd, at: i64, zone: &TimeZone, now
     if let Some(day) = next.series {
         added.push(format!("{SERIES_DAY}:{}", day.strftime("%Y%m%d")));
     }
-    replace_lines(&rolled, |l| matches!(lines::name(l).as_str(), TURN_ENDED | SERIES_DAY), added, now).map(Some)
+    // What the person said waits of the turn that ended goes with it (chores-routines §4.6).
+    replace_lines(&rolled, |l| matches!(lines::name(l).as_str(), TURN_ENDED | SERIES_DAY | AMOUNT), added, now).map(Some)
 }
 
 /// A template's turn ended (TODO 15z): it rests again, its dates taken away,
@@ -3169,6 +3205,16 @@ pub fn set_meaning_on(text: &str, day: Date, meaning: Meaning, now: &Zoned) -> R
 /// The short or the long version chosen for the turn of `day` (TODO 15g); None takes the choice away.
 pub fn set_long_on(text: &str, day: Date, long: Option<bool>, now: &Zoned) -> Result<String, String> {
     set_on(text, LENGTH, day, long.map(|l| if l { "LONG" } else { "SHORT" }), now)
+}
+
+/// What waits of a routine's open turn as the person says it on `day`
+/// (chores-routines §4.6): `minutes` from that day on; None takes the word
+/// away (the count from the turn's own day again).
+pub fn set_amount_on(text: &str, said: Option<(Date, u32)>, now: &Zoned) -> Result<String, String> {
+    match said {
+        Some((day, minutes)) => set_on(text, AMOUNT, day, Some(&format!("PT{minutes}M")), now),
+        None => replace_lines(text, |l| lines::name(l) == AMOUNT, Vec::new(), now),
+    }
 }
 
 /// The day a task is free for (TODO 15m), or none.
@@ -4905,5 +4951,38 @@ mod tests {
         assert!(!by_hand.tie_passed(at("2026-11-11T00:00"), &zone), "a date you gave it");
         let whole = Task { occurrence: "20261110".into(), due: "2026-11-10".into(), due_written: "2026-11-10".into(), ..Task::default() };
         assert!(!whole.tie_passed(at("2026-11-10T23:00"), &zone) && whole.tie_passed(at("2026-11-11T00:00"), &zone));
+    }
+
+    /// Chores-routines R3, « Ça saute »: a shower routine whose Monday went by goes to its next
+    /// turn on Wednesday, silently: its trace of the last turn kept as it was, its stamps the
+    /// day's midnight (the same bytes on two devices); its own day, or a routine that waits,
+    /// nothing goes.
+    #[test]
+    fn a_turn_that_is_skipped_goes_silently_once_its_day_is_over() {
+        let zone = TimeZone::UTC;
+        let now: Zoned = "2026-03-01T09:00[UTC]".parse().unwrap();
+        let edit = TaskEdit { title: "Shower".into(), start: "2026-03-02".into(), repeat: "daily".into(), every: 1, tight: Tight::Skips, ..TaskEdit::default() };
+        let text = new_task(&edit, "shower", &zone, &now).unwrap();
+        let wednesday: Date = "2026-03-04".parse().unwrap();
+        let gone = lapsed(&text, &zone, wednesday).unwrap().expect("its day is over");
+        let task = task_of_text(&gone, &zone).unwrap();
+        assert_eq!(turn_day(&task), Some(wednesday), "its next turn, from today");
+        assert_eq!(task.turn, task_of_text(&text, &zone).unwrap().turn, "no trace of a turn ended");
+        assert_eq!(lapsed(&text, &zone, wednesday).unwrap(), Some(gone.clone()), "the same bytes again");
+        assert!(gone.contains("LAST-MODIFIED:20260303T000000Z"), "{gone}");
+        assert_eq!(lapsed(&gone, &zone, wednesday).unwrap(), None, "its own day: nothing");
+        let waits = new_task(&TaskEdit { tight: Tight::Waits, ..edit.clone() }, "wash", &zone, &now).unwrap();
+        assert_eq!(lapsed(&waits, &zone, wednesday).unwrap(), None, "a turn that waits stays");
+        let adds = new_task(&TaskEdit { tight: Tight::Adds, ..edit }, "dishes", &zone, &now).unwrap();
+        assert!(adds.contains("X-SIOUL-TIGHT:ADDS"), "{adds}");
+        assert_eq!(task_of_text(&adds, &zone).unwrap().tight, Tight::Adds);
+        assert_eq!(lapsed(&adds, &zone, wednesday).unwrap(), None, "a turn that adds up stays, and grows");
+        // What waits, said by the person on a day, and dropped when the turn ends.
+        let said = set_amount_on(&adds, Some(("2026-03-03".parse().unwrap(), 15)), &now).unwrap();
+        assert_eq!(task_of_text(&said, &zone).unwrap().amount_on, Some(("2026-03-03".parse().unwrap(), 15)));
+        assert!(said.contains("X-SIOUL-AMOUNT;X-SIOUL-ON=20260303:PT15M"), "{said}");
+        let done = skip_turn(&said, &zone, &"2026-03-03T20:00[UTC]".parse().unwrap()).unwrap();
+        assert_eq!(task_of_text(&done, &zone).unwrap().amount_on, None, "gone with its turn");
+        assert_eq!(task_of_text(&set_amount_on(&said, None, &now).unwrap(), &zone).unwrap().amount_on, None);
     }
 }

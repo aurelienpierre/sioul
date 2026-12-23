@@ -14923,9 +14923,10 @@ task-meaning-unsaid = Don't say
 task-length-short = Short, { $length }
 task-length-long = Long, { $length }
 task-length-other-long = Long version, minutes (0: none)
-task-tight-day = On a tight day
-task-tight-day-waits = It waits for a day with room
-task-tight-day-skips = This turn is skipped
+task-tight-day = If it is not done that day
+task-tight-day-waits = It waits
+task-tight-day-skips = It is skipped
+task-tight-day-adds = It adds to the next time
 task-category-none = No category
 task-category-create = Create “{ $name }”
 task-category-type = Type or choose a category
@@ -15301,3 +15302,6 @@ rule-act-journey = { $wrote ->
         [no] { $Subject }: its journey was there already.
        *[yes] { $Subject }: a journey made for it.
     }
+
+# What waits of a routine, in the rules (phase 20, chores-routines R3).
+rules-field-task-waiting = what waits of it, in minutes (a routine whose undone turns add up)

@@ -438,3 +438,21 @@ fn a_dry_slot_going_and_a_card_followed_are_events_of_their_own() {
     let old = task_item(TASK);
     assert!(events(&with("no", "zz-office"), &old).iter().all(|(e, _)| *e != "follows-hours" && *e != "sky-changes"));
 }
+
+/// Chores-routines R3: a routine that adds up carries what waits of it as a field a rule reads
+/// (`waiting`, minutes), outside its digest; a routine that waits carries none.
+#[test]
+fn what_waits_of_a_routine_is_a_field_of_its_own() {
+    let today: jiff::civil::Date = "2026-03-04".parse().unwrap();
+    let dishes = crate::tasks::Task { uid: "dishes".into(), title: "Dishes".into(), repeat: "daily".into(), every: 1, start: "2026-03-02".into(), estimate: 10, tight: crate::tasks::Tight::Adds, ..crate::tasks::Task::default() };
+    let wash = crate::tasks::Task { uid: "wash".into(), tight: crate::tasks::Tight::Waits, ..dishes.clone() };
+    let tasks = vec![dishes, wash];
+    let mut items = crate::wiring::objects::steps_counted(&tasks);
+    let before: Vec<String> = items.iter().map(Item::digest).collect();
+    crate::wiring::objects::mark_waiting(&mut items, &tasks, today);
+    assert_eq!(items[0].field(crate::wiring::objects::WAITING), ["30".to_string()]);
+    assert!(items[1].field(crate::wiring::objects::WAITING).is_empty());
+    assert_eq!(items.iter().map(Item::digest).collect::<Vec<_>>(), before, "never a change of the task");
+    let rule = crate::wiring::store::Condition { field: "waiting".into(), test: "above".into(), value: vec!["25".into()], until: String::new() };
+    assert!(crate::wiring::objects::holds_one(&rule, &items[0]));
+}

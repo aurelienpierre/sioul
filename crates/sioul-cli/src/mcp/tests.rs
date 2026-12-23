@@ -5185,6 +5185,35 @@ fn a_journey_of_a_shared_agenda_goes_to_the_person_s_own_calendar() {
     let _ = std::fs::remove_dir_all(&theirs.dir);
 }
 
+/// Chores-routines R3: a routine whose undone turns add up (`tight` "adds") says what waits of
+/// it (`amount`, read only: minutes, periods, ceiling), the person's word written as
+/// `amount_on` ([day, minutes], null taking it off), the count going on from it.
+#[test]
+fn a_routine_s_amount_is_read_and_said_through_mcp() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let today = sioul_core::zone::now().date();
+    let monday = today.checked_sub(jiff::Span::new().days(2)).unwrap();
+    let made = call(&mut server, "add_task", json!({ "title": "Zz dishes", "fields": { "start": monday.to_string(), "estimate": 10, "repeat": "daily", "every": 1, "tight": "adds" } }));
+    assert_eq!(made["isError"], false, "{made}");
+    let uri = made["structuredContent"]["uri"].as_str().unwrap().to_string();
+    let got = call(&mut server, "get_task", json!({ "task": uri }));
+    let amount = &got["structuredContent"]["fields"]["amount"];
+    assert_eq!((amount["minutes"].as_u64(), amount["periods"].as_u64(), amount["ceiling"].as_u64()), (Some(30), Some(3), Some(40)), "{got}");
+    assert_eq!(got["structuredContent"]["fields"]["tight"].as_str(), Some("adds"));
+    let said = call(&mut server, "update_task", json!({ "task": uri, "fields": { "amount_on": [today.to_string(), 15] } }));
+    assert_eq!(said["isError"], false, "{said}");
+    let got = call(&mut server, "get_task", json!({ "task": uri }));
+    assert_eq!((got["structuredContent"]["fields"]["amount"]["minutes"].as_u64(), got["structuredContent"]["fields"]["amount"]["corrected"].as_bool()), (Some(15), Some(true)), "{got}");
+    assert_eq!(got["structuredContent"]["fields"]["amount_on"], json!([today.to_string(), 15]));
+    let bad = call(&mut server, "update_task", json!({ "task": uri, "fields": { "amount_on": "soon" } }));
+    assert_eq!(bad["isError"], true, "{bad}");
+    let off = call(&mut server, "update_task", json!({ "task": uri, "fields": { "amount_on": null } }));
+    assert_eq!(off["isError"], false, "{off}");
+    assert_eq!(call(&mut server, "get_task", json!({ "task": uri }))["structuredContent"]["fields"]["amount"]["minutes"].as_u64(), Some(30));
+}
+
 /// Part E4: a leg added beside an appointment (never as a step's time yet),
 /// listed by get_event; moved with it by update_event (or kept where it is,
 /// asked), deleted with it by delete_event, each under the window's one Undo;

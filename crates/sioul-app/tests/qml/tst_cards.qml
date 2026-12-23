@@ -2156,6 +2156,12 @@ Item {
             const said = mock.calls.filter(c => c.what === "saveTask")
             compare(said.length, 1, JSON.stringify(mock.calls))
             compare(said[0].edit.tight, "skips")
+            // Chores-routines R3: the third choice, its turn adds up to the next time.
+            compare(tight.count, 3)
+            mock.calls = []
+            tight.currentIndex = 2
+            tight.activated(2)
+            compare(mock.calls.filter(c => c.what === "saveTask")[0].edit.tight, "adds")
             editor.close()
             // Done once: no tight day.
             panel.detail = Object.assign({}, panel.detail, { edit: Object.assign({}, panel.detail.edit, { repeat: "" }) })

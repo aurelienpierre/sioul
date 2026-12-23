@@ -185,7 +185,8 @@ pub enum NotToday {
 
 /// `NotToday` for `task` on `today`.
 pub fn not_today(task: &Task, today: Date) -> NotToday {
-    if task.repeat.is_empty() || !task.status.is_open() {
+    // A turn that adds up is never skipped: it waits, and grows (chores-routines §4.5).
+    if task.repeat.is_empty() || !task.status.is_open() || task.tight == crate::tasks::Tight::Adds {
         return NotToday::Aside;
     }
     if task.tight == crate::tasks::Tight::Skips {
@@ -201,8 +202,12 @@ pub fn not_today(task: &Task, today: Date) -> NotToday {
     if next.is_some_and(|d| d <= tomorrow) { NotToday::SkipTurn } else { NotToday::Aside }
 }
 
-/// One turn that ended, as the record keeps it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// One turn that ended, as the record keeps it. Since chores-routines R3 it
+/// says the minutes spent on the turn and how they are known (a turn ticked
+/// without a timer counts its length, marked estimated), and the periods a
+/// turn that adds up covered; what a later version adds is kept as it is
+/// (`later::Later`). A record written before R3 reads as no minutes known.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ended {
     /// The task's UID.
     pub task: String,
@@ -216,6 +221,43 @@ pub struct Ended {
     /// What was ticked in its checklist, by its words (TODO 15r).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ticked: Vec<String>,
+    /// The minutes spent on the turn (R3); none for a turn skipped, or recorded before R3.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub minutes: Option<u32>,
+    /// How those minutes are known: `MEASURED` (the timer), `TYPED` (noted by
+    /// hand), `ESTIMATED` (its length, no minute recorded); "" with none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub known: String,
+    /// The periods a turn that adds up covered when it ended (`amount`): its
+    /// minutes teach its usual length per period; 0 for any other.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub periods: u32,
+    /// What a later version of Sioul writes in a turn, kept as it is.
+    #[serde(flatten)]
+    pub later: crate::later::Later,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
+}
+
+/// Minutes the timer measured.
+pub const MEASURED: &str = "measured";
+/// Minutes noted by hand.
+pub const TYPED: &str = "typed";
+/// No minute recorded: the turn's length counted.
+pub const ESTIMATED: &str = "estimated";
+
+/// The minutes of a turn done, and how they are known (R3): the sessions
+/// recorded on it since it opened (`worked`, each measured or typed: typed
+/// when any was noted by hand), else its usual length, marked estimated.
+pub fn minutes_known(worked: &[crate::timelog::Session], usual: u32) -> (u32, &'static str) {
+    let minutes: u32 = worked.iter().map(|s| s.minutes).sum();
+    if minutes == 0 {
+        return (usual, ESTIMATED);
+    }
+    let typed = worked.iter().any(|s| s.kind.is_some_and(|k| k != crate::timelog::Kind::Measured));
+    (minutes, if typed { TYPED } else { MEASURED })
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -239,7 +281,27 @@ pub fn ended(before: &Task, after: &Task) -> Option<Ended> {
         TurnEnd::Done => "done",
         TurnEnd::Skipped => "skipped",
     };
-    Some(Ended { task: after.uid.clone(), day: turn.day.map(|d| d.to_string()).unwrap_or_default(), how: how.into(), at: turn.at, ticked: crate::checklist::done_items(&before.notes) })
+    Some(Ended { task: after.uid.clone(), day: turn.day.map(|d| d.to_string()).unwrap_or_default(), how: how.into(), at: turn.at, ticked: crate::checklist::done_items(&before.notes), ..Ended::default() })
+}
+
+/// `ended`, its minutes said for a turn done (R3): those worked on it since it
+/// opened, else its usual length (estimated); for a turn that adds up, its
+/// amount and the periods it covered (`amount::of`).
+pub fn ended_with(before: &Task, after: &Task, sessions: &[crate::timelog::Session], usual: u32) -> Option<Ended> {
+    let mut turn = ended(before, after)?;
+    if turn.how != "done" {
+        return Some(turn);
+    }
+    let opened = before.turn.map_or(i64::MIN, |t| t.at);
+    let steps: Vec<&str> = std::iter::once(before.uid.as_str()).collect();
+    let worked: Vec<crate::timelog::Session> = sessions.iter().filter(|s| steps.contains(&s.task.as_str()) && s.start >= opened && s.start <= turn.at).cloned().collect();
+    let day = jiff::Timestamp::from_second(turn.at).map(|t| t.to_zoned(jiff::tz::TimeZone::UTC).date()).unwrap_or_default();
+    let amount = crate::amount::of(before, usual, 0, &|_| 0, day);
+    let (minutes, known) = minutes_known(&worked, amount.map_or(usual, |a| a.minutes.max(usual)));
+    turn.minutes = Some(minutes);
+    turn.known = known.to_string();
+    turn.periods = amount.map_or(0, |a| a.periods);
+    Some(turn)
 }
 
 /// The turn kept in its year's file (`turns/<year>.toml`), under that file's
@@ -307,7 +369,9 @@ pub fn all_in(dir: &Path) -> Vec<Ended> {
 /// turn kept in the record (`record`). Nothing when no turn ended.
 pub fn keep(before: &Task, after_text: &str, zone: &jiff::tz::TimeZone) -> Result<(), String> {
     let Some(after) = crate::tasks::task_of_text(after_text, zone) else { return Ok(()) };
-    match ended(before, &after) {
+    // Its minutes (R3): the sessions of the turn, else its usual length (the configured one when unsaid).
+    let usual = Some(before.estimate).filter(|m| *m > 0).unwrap_or_else(|| crate::config::Config::load(&crate::config::default_path()).ok().and_then(|c| c.tasks.estimate).unwrap_or(30));
+    match ended_with(before, &after, &crate::timelog::sessions(), usual) {
         Some(turn) => record(&turn),
         None => Ok(()),
     }
@@ -465,7 +529,7 @@ mod tests {
     fn a_turn_forgotten_leaves_the_others() {
         let dir = std::env::temp_dir().join(format!("sioul-turns-forget-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let one = Ended { task: "wash".into(), day: "2026-03-02".into(), how: "skipped".into(), at: 1_772_442_000, ticked: Vec::new() };
+        let one = Ended { task: "wash".into(), day: "2026-03-02".into(), how: "skipped".into(), at: 1_772_442_000, ticked: Vec::new(), ..Ended::default() };
         let two = Ended { task: "hang".into(), at: 1_772_442_000, ..one.clone() };
         record_in(&dir, &one).unwrap();
         record_in(&dir, &two).unwrap();
@@ -484,7 +548,10 @@ mod tests {
         assert_eq!(not_today(&daily("wash", "2026-03-02"), today), NotToday::SkipTurn);
         let weekly = Task { repeat: "weekly".into(), ..daily("bins", "2026-03-02") };
         assert_eq!(not_today(&weekly, today), NotToday::Aside);
-        assert_eq!(not_today(&Task { tight: crate::tasks::Tight::Skips, ..weekly }, today), NotToday::SkipTurn);
+        assert_eq!(not_today(&Task { tight: crate::tasks::Tight::Skips, ..weekly.clone() }, today), NotToday::SkipTurn);
+        // A turn that adds up is never skipped by « Pas aujourd'hui », a daily one neither (R3).
+        assert_eq!(not_today(&Task { tight: crate::tasks::Tight::Adds, ..weekly.clone() }, today), NotToday::Aside);
+        assert_eq!(not_today(&Task { tight: crate::tasks::Tight::Adds, repeat: "daily".into(), ..weekly }, today), NotToday::Aside);
         assert_eq!(not_today(&Task { uid: "once".into(), ..Task::default() }, today), NotToday::Aside);
     }
 
@@ -502,5 +569,33 @@ mod tests {
         assert_eq!(all_in(&dir), vec![turn]);
         assert!(ended(&after, &after).is_none(), "no new turn: nothing to keep");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Chores-routines R3: a turn done keeps its minutes: the timer's (measured), noted by hand
+    /// (typed), else its length (estimated); a turn that adds up its amount and its periods; a
+    /// line a later version writes is kept; a record written before R3 reads as no minutes.
+    #[test]
+    fn a_turn_done_keeps_its_minutes_and_how_they_are_known() {
+        use crate::tasks::{Turn, TurnEnd};
+        let day: jiff::civil::Date = "2026-03-04".parse().unwrap();
+        let at = day.to_zoned(jiff::tz::TimeZone::UTC).unwrap().timestamp().as_second() + 20 * 3600;
+        let before = Task { uid: "dishes".into(), repeat: "daily".into(), every: 1, start: "2026-03-02".into(), estimate: 10, tight: crate::tasks::Tight::Adds, turn: Some(Turn { how: TurnEnd::Done, at: at - 3 * 86_400, day: None }), ..Task::default() };
+        let after = Task { turn: Some(Turn { how: TurnEnd::Done, at, day: Some("2026-03-02".parse().unwrap()) }), ..before.clone() };
+        let session = |minutes: u32, kind: Option<crate::timelog::Kind>| crate::timelog::Session { task: "dishes".into(), start: at - 3600, minutes, kind, ..crate::timelog::Session::default() };
+        let timed = ended_with(&before, &after, &[session(25, Some(crate::timelog::Kind::Measured))], 10).unwrap();
+        assert_eq!((timed.minutes, timed.known.as_str(), timed.periods), (Some(25), MEASURED, 3), "three periods: Monday to Wednesday");
+        let noted = ended_with(&before, &after, &[session(25, Some(crate::timelog::Kind::Measured)), session(5, Some(crate::timelog::Kind::Typed))], 10).unwrap();
+        assert_eq!((noted.minutes, noted.known.as_str()), (Some(30), TYPED));
+        let ticked = ended_with(&before, &after, &[], 10).unwrap();
+        assert_eq!((ticked.minutes, ticked.known.as_str()), (Some(30), ESTIMATED), "its amount, estimated");
+        let old_session = crate::timelog::Session { start: at - 5 * 86_400, ..session(40, None) };
+        assert_eq!(ended_with(&before, &after, &[old_session], 10).unwrap().known, ESTIMATED, "a session of an earlier turn counts nothing");
+        // Kept and read back; a later version's key kept; a record of before R3 reads.
+        let text = format!("[[turn]]\ntask = \"dishes\"\nhow = \"done\"\nat = {at}\nminutes = 25\nknown = \"measured\"\nperiods = 3\nmood = \"fine\"\n");
+        let year: Year = toml::from_str(&text).unwrap();
+        assert_eq!((year.turns[0].minutes, year.turns[0].later.keys().cloned().collect::<Vec<_>>()), (Some(25), vec!["mood".to_string()]));
+        assert!(toml::to_string(&year).unwrap().contains("mood = \"fine\""), "kept as it was");
+        let older: Year = toml::from_str(&format!("[[turn]]\ntask = \"dishes\"\nhow = \"done\"\nat = {at}\n")).unwrap();
+        assert_eq!((older.turns[0].minutes, older.turns[0].known.as_str()), (None, ""));
     }
 }

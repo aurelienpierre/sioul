@@ -559,6 +559,10 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
             None => tasks::set_long_on(&text, now.date(), None, &now)?,
         };
     }
+    // What waits of a routine that adds up, as said (`fields.amount_on`).
+    if let Some(said) = asked.amount_on {
+        text = tasks::set_amount_on(&text, said, &now)?;
+    }
     if let Some(at) = done_on(args, &now)? {
         if !tasks::task_of_text(&text, &zone).is_some_and(|t| t.status == Status::Completed) {
             return Err("“done_on” is when a task done was done: give it with its status completed.".into());

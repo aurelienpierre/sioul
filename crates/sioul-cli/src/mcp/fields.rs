@@ -235,6 +235,14 @@ pub(super) fn task_record(s: &Session, loaded: &Loaded, consent: &Consent, task:
         }
         let value = match field.name.as_str() {
             "done_on" => json!(task.completed.filter(|_| task.status == tasks::Status::Completed).map(local).unwrap_or_default()),
+            // What waits of a routine that adds up (chores-routines §4.6), as every device counts it.
+            "amount" => {
+                let today = sioul_core::zone::now().date();
+                let sessions = sioul_core::timelog::sessions();
+                let spent = sioul_core::timelog::spent_now(&sessions, &loaded.tasks).get(&task.uid).copied().unwrap_or(0);
+                let usual = Some(task.estimate_for(today)).filter(|m| *m > 0).unwrap_or(s.config.tasks.estimate.unwrap_or(30));
+                json!(sioul_core::amount::of(task, usual, 0, &|_| spent, today))
+            }
             "appointment" => json!(sioul_core::pairs::appointment_of(task).map(|uid| links::event_uri(&uid)).filter(|uri| consent.allows(uri))),
             // A tie to a task kept from agents, left out.
             "relations" => json!(task.relations.iter().filter(|r| !loaded.tasks.iter().any(|t| t.uid == r.uid) || allows(&r.uid)).collect::<Vec<_>>()),
@@ -271,6 +279,8 @@ pub(super) struct TaskAsked {
     pub meaning_on: Option<Option<(jiff::civil::Date, tasks::Meaning)>>,
     /// The version chosen for one turn (`long_on`, `tasks::set_long_on`): Some(None) takes it off.
     pub long_on: Option<Option<(jiff::civil::Date, bool)>>,
+    /// What waits of a routine's turn as said (`amount_on`, `tasks::set_amount_on`): Some(None) takes it off.
+    pub amount_on: Option<Option<(jiff::civil::Date, u32)>>,
     /// The tie's window (`appointment_from`, `appointment_by`; `pairs::set_window`):
     /// each edge's words as asked, "" unsaid; None when not asked.
     pub window_from: Option<String>,
@@ -455,6 +465,10 @@ pub(super) fn task_fields(s: &Session, loaded: &Loaded, consent: &Consent, recor
             }
             "long_on" => {
                 asked.long_on = Some(turn_choice::<bool>(key, value)?);
+            }
+            // What waits of a routine that adds up, as the person said it (chores-routines §4.6).
+            "amount_on" => {
+                asked.amount_on = Some(turn_choice::<u32>(key, value)?);
             }
             "optional_on" => {
                 let day: Option<jiff::civil::Date> = if value.is_null() { None } else { Some(value.as_str().and_then(|d| d.trim().parse().ok()).ok_or_else(|| format!("“optional_on” is a day, YYYY-MM-DD, or null; not {}.", one_line(&value.to_string())))?) };

@@ -1343,6 +1343,9 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             settings.default_estimate
         };
         let estimate = if corrected && !step { settings.capacity.corrected.get(&tasks[i].uid).copied().unwrap_or(own) } else { own };
+        // A turn that adds up is laid at what waits of it (chores-routines §4.6, §4.11), its usual
+        // length times its periods up to its ceiling; the minutes worked come off below, as for any task.
+        let estimate = crate::amount::of(&tasks[i], estimate, 0, &|_| 0, today).map_or(estimate, |a| a.minutes.max(estimate));
         // Getting there and back, getting ready: room taken too, never a pause.
         estimate.saturating_sub(spent.get(&tasks[i].uid).copied().unwrap_or(0)).max(5) + tasks[i].margins.before + tasks[i].margins.after
     };
@@ -1646,7 +1649,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         let a_turn_alone = next != Some(i) && !tasks[i].repeat.is_empty() && open_steps[i] == 0 && graph.parent[i].is_none() && graph.children[i].is_empty() && !waited_for[i] && edge[i].is_none() && pins[i].is_none() && !pinned[i];
         match (a_turn_alone, tasks[i].tight) {
             (true, Tight::Skips) => 2,
-            (true, Tight::Waits) => 1,
+            // A turn that adds up yields as one that waits (chores-routines §4.5).
+            (true, Tight::Waits | Tight::Adds) => 1,
             _ => 0,
         }
     };
@@ -3454,6 +3458,22 @@ mod tests {
         let made = plan(std::slice::from_ref(&cake), thursday, &lunch, &BTreeMap::new(), &BTreeSet::new());
         let start = made.items["cake"].start.expect("laid");
         assert!(start <= day("2026-10-08"), "within the week: {start}");
+    }
+
+    /// Chores-routines R3: a turn that adds up is laid at what waits of it: Monday's dishes (10
+    /// minutes usually) still open on Wednesday are laid for 30; its own day, for 10; minutes
+    /// worked come off.
+    #[test]
+    fn a_turn_that_adds_up_is_laid_at_what_waits() {
+        use crate::tasks::Tight;
+        let dishes = Task { repeat: "daily".into(), every: 1, start: "2026-03-02".into(), tight: Tight::Adds, ..task("dishes", 10) };
+        let wednesday: Date = "2026-03-04".parse().unwrap();
+        let made = plan(std::slice::from_ref(&dishes), wednesday, &Settings::flat([120; 7]), &BTreeMap::new(), &BTreeSet::new());
+        assert_eq!(made.items["dishes"].laid, 30, "{:?}", made.items["dishes"]);
+        let monday: Date = "2026-03-02".parse().unwrap();
+        assert_eq!(plan(std::slice::from_ref(&dishes), monday, &Settings::flat([120; 7]), &BTreeMap::new(), &BTreeSet::new()).items["dishes"].laid, 10);
+        let spent = BTreeMap::from([("dishes".to_string(), 12)]);
+        assert_eq!(plan(std::slice::from_ref(&dishes), wednesday, &Settings::flat([120; 7]), &spent, &BTreeSet::new()).items["dishes"].laid, 18);
     }
 
     /// Review 20, R20-4: a 45-minute step done in one go needs 45 minutes in a row. Monday's

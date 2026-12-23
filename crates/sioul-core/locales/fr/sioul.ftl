@@ -15392,9 +15392,10 @@ task-meaning-unsaid = Ne pas le dire
 task-length-short = Courte, { $length }
 task-length-long = Longue, { $length }
 task-length-other-long = Version longue, minutes (0 : aucune)
-task-tight-day = Un jour chargé
-task-tight-day-waits = Il attend un jour avec de la place
-task-tight-day-skips = Ce tour est sauté
+task-tight-day = Si ce n’est pas fait ce jour-là
+task-tight-day-waits = Ça attend
+task-tight-day-skips = Ça saute
+task-tight-day-adds = Ça s’ajoute à la fois suivante
 task-category-none = Sans catégorie
 task-category-create = Créer « { $name } »
 task-category-type = Tapez ou choisissez une catégorie
@@ -15770,3 +15771,6 @@ rule-act-journey = { $wrote ->
         [no] { $Subject } : son trajet était déjà là.
        *[yes] { $Subject } : un trajet a été créé pour lui.
     }
+
+# What waits of a routine, in the rules (phase 20, chores-routines R3).
+rules-field-task-waiting = ce qui attend, en minutes (une routine dont les tours pas faits s’ajoutent)

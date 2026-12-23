@@ -142,6 +142,9 @@ pub const HOURS_DUE: &str = "hours-due";
 /// places §7, preset `place-hours-followed`).
 pub const FOLLOWS: &str = "follows";
 
+/// A task's field (chores-routines R3): what waits of a routine that adds up, in minutes.
+pub const WAITING: &str = "waiting";
+
 /// An event's field (journeys J6): the appointment a journey serves, by its
 /// address; none for an event that is no journey. Outside the digest, so
 /// that a newer Sioul reading it makes no event "change".
@@ -160,7 +163,7 @@ pub const FOLLOWS_OWN: &str = "follows-own";
 /// What a reader works out from an object's other fields: never part of its
 /// digest, so that a newer Sioul reading more of the same object never makes
 /// it "change".
-pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE, FOLLOWS, FOLLOWS_OWN, PLACE_WORDS, DRY_SOON, SERVES, WAY];
+pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE, FOLLOWS, FOLLOWS_OWN, PLACE_WORDS, DRY_SOON, SERVES, WAY, WAITING];
 
 /// A task « Par temps sec »'s field and memo: "yes" while the forecast's
 /// hours hold a dry slot for it, "no" while they hold none, "" (no field)
@@ -381,7 +384,22 @@ pub fn tasks_here() -> Vec<Item> {
         mark_dry(&mut items, &tasks, &sky, &zone);
     }
     in_background(&mut items, &crate::background::read(), crate::zone::now().timestamp().as_second());
+    mark_waiting(&mut items, &tasks, crate::zone::now().date());
     items
+}
+
+/// What waits of each routine whose undone turns add up (`WAITING`, minutes,
+/// `amount::of`; chores-routines R3): what a rule of the person's reads (« quand
+/// la vaisselle dépasse 30 min »). Read, never stored: outside the digest.
+pub fn mark_waiting(items: &mut [Item], tasks: &[Task], today: Date) {
+    let by_uid: BTreeMap<&str, &Task> = tasks.iter().map(|t| (t.uid.as_str(), t)).collect();
+    for item in items.iter_mut().filter(|i| i.kind == "task") {
+        let Some(task) = by_uid.get(crate::links::id_of(&item.address).as_str()) else { continue };
+        let usual = if task.estimate > 0 { task.estimate } else { 30 };
+        if let Some(amount) = crate::amount::of(task, usual, 0, &|_| 0, today) {
+            item.fields.insert(WAITING, vec![amount.minutes.to_string()]);
+        }
+    }
 }
 
 /// Each open task's card whose hours it would follow (`FOLLOWS`), "" for none,

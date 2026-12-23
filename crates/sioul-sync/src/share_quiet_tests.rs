@@ -1955,7 +1955,7 @@ fn the_turns_wait_for_a_device_that_has_the_store() {
     });
     entry(&phone, &folder, &key, |e| e.start(now / 1000));
     let dir = |c: &Computer| c.roots.data.join("turns");
-    let turn = |task: &str, at: i64| Ended { task: task.into(), day: "2026-12-15".into(), how: "done".into(), at, ticked: Vec::new() };
+    let turn = |task: &str, at: i64| Ended { task: task.into(), day: "2026-12-15".into(), how: "done".into(), at, ticked: Vec::new(), ..Ended::default() };
     let held = |c: &Computer| all_in(&dir(c)).into_iter().map(|t| t.task).collect::<Vec<_>>();
     // 15 December 2026, at 09:00 and 10:00 UTC.
     record_in(&dir(&desk), &turn("laundry", 1_765_789_200)).unwrap();
