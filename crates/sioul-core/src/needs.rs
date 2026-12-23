@@ -1823,7 +1823,9 @@ impl Needs {
                 // A nap follows the end of the meal before it, as laid; a meal off: the clock.
                 let nap_usual = self.usual_at(date, &key, zone).unwrap_or(block.at);
                 if let Some(meal) = meals.iter().rev().find(|m| self.usual_at(date, &m.key, zone).unwrap_or(m.at) < nap_usual) {
-                    let distance = self.usual_at(date, &meal.key, zone).map(|u| nap_usual - (u + (meal.end - meal.at)));
+                    // Measured from the meal's usual end, by its usual length: that day's length (a
+                    // « J'ai fini » early) would cancel itself out (review 35 R35-2).
+                    let distance = self.usual_at(date, &meal.key, zone).map(|u| nap_usual - (u + self.usual_length(&meal.key).unwrap_or(meal.end - meal.at)));
                     if let (Some(distance), Some(&(_, _, end)), false) = (distance, laid.get(&meal.key), chain.is_off(&meal.key))
                         && (0..=i64::from(within) * 60).contains(&distance)
                         && (end + distance - block.at).abs() >= SPACING_IGNORED_MIN * 60
@@ -1900,6 +1902,22 @@ impl Needs {
     }
 
     /// A usual block's time on `date`, as Settings ▸ Hours have it (Unix seconds); one added, its own.
+    /// A usual meal's or nap's length as set, its minutes and the time to come back after it,
+    /// in seconds; none for one added that day.
+    fn usual_length(&self, key: &str) -> Option<i64> {
+        if is_added(key) {
+            return None;
+        }
+        let (kind, index) = key.split_once(':')?;
+        let index: usize = index.parse().ok()?;
+        let block = match kind {
+            "meal" => self.meals.get(index)?,
+            "nap" => self.naps.get(index)?,
+            _ => return None,
+        };
+        Some(i64::from(block.minutes + block.after) * 60)
+    }
+
     fn usual_at(&self, date: Date, key: &str, zone: &TimeZone) -> Option<i64> {
         if is_added(key) {
             return None;
