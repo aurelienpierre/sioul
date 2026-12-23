@@ -548,7 +548,9 @@ fn in_series(text: &str, appointment: &Followed, set: &Anchor, zone: &TimeZone) 
     // with it (review 22 R22-4); a rule that cannot be moved so gives no journey.
     let first = at(measured.start, measured.end);
     let rules = shifted_rules(appointment, first.0, zone)?;
-    if agenda::master_lines(&out, &["RRULE", "RDATE", "EXRULE"]) != rules {
+    // Compared by meaning, never as written: a server that rewrites a rule (its parts in another
+    // order, other cases) makes no write at every pass (review 22 R22-7).
+    if !same_lines(&agenda::master_lines(&out, &["RRULE", "RDATE", "EXRULE"]), &rules) {
         out = agenda::remove_lines(&out, |l| matches!(crate::lines::name(l).as_str(), "RRULE" | "RDATE" | "EXRULE"))?;
         out = agenda::add_lines(&out, &rules)?;
     }
@@ -611,11 +613,30 @@ fn in_series(text: &str, appointment: &Followed, set: &Anchor, zone: &TimeZone) 
     let present: Vec<String> = own_lines(&out).into_iter().filter(|l| matches!(crate::lines::name(l).as_str(), n if n == ANCHOR || n == SERIES_STAMP)).collect();
     let unconfirmed: Vec<String> = set.unconfirmed.map(|u| format!("{UNCONFIRMED}:{}", moves::utc(u))).into_iter().collect();
     let had_unconfirmed: Vec<String> = own_lines(&out).into_iter().filter(|l| crate::lines::name(l) == UNCONFIRMED).collect();
-    if present != lines || had_unconfirmed != unconfirmed {
+    if !same_lines(&present, &lines) || !same_lines(&had_unconfirmed, &unconfirmed) {
         out = agenda::remove_lines(&out, |l| matches!(crate::lines::name(l).as_str(), n if n == ANCHOR || n == UNCONFIRMED || n == SERIES_STAMP))?;
         out = agenda::add_lines(&out, &lines.into_iter().chain(unconfirmed).collect::<Vec<_>>())?;
     }
     Some(out)
+}
+
+/// Whether two sets of lines say the same (review 22 R22-7): each line by its
+/// name, its parameters and its value's parts (split on `;`), compared without
+/// case, order or quotes, whatever form a server rewrote them in.
+fn same_lines(a: &[String], b: &[String]) -> bool {
+    let said = |lines: &[String]| -> std::collections::BTreeSet<(String, Vec<(String, String)>, Vec<String>)> {
+        lines
+            .iter()
+            .map(|l| {
+                let mut params: Vec<(String, String)> = crate::lines::params(l).into_iter().map(|(k, v)| (k.to_ascii_uppercase(), v.trim_matches('"').to_ascii_uppercase())).collect();
+                params.sort();
+                let mut parts: Vec<String> = crate::lines::value(l).split(';').map(|p| p.trim().to_ascii_uppercase()).filter(|p| !p.is_empty()).collect();
+                parts.sort();
+                (crate::lines::name(l).to_ascii_uppercase(), params, parts)
+            })
+            .collect()
+    };
+    said(a) == said(b)
 }
 
 /// Why a journey of a series could not be made: its rule cannot be moved by
@@ -1580,6 +1601,22 @@ mod tests {
             _ => moved.clone(),
         };
         assert_eq!(journey_times(&after, "2026-11-18T00:00", "2026-11-20T00:00"), [(t("2026-11-19T14:25"), t("2026-11-19T14:40"))], "the person's move kept");
+    }
+
+    /// Review 22 R22-7: a server that rewrites the journey's rule in another order, or its
+    /// anchor's parameters, makes no write at the next pass.
+    #[test]
+    fn a_journey_rewritten_by_a_server_is_not_written_again() {
+        let text = weekly().text.replace("RRULE:FREQ=WEEKLY", "RRULE:FREQ=WEEKLY;BYDAY=TH");
+        let series = Followed::of(&text, Path::new("/c/doctor.ics"), &paris()).unwrap();
+        let edit = agenda::EventEdit { title: "Bike".into(), start: "2026-10-29T13:40".into(), end: "2026-10-29T13:55".into(), ..agenda::EventEdit::default() };
+        let journey = new_leg(&edit, &series, &[], Side::Before, false, &paris()).unwrap();
+        let rule = agenda::master_lines(&journey, &["RRULE"]).pop().unwrap();
+        assert_eq!(rule, "RRULE:FREQ=WEEKLY;BYDAY=TH");
+        let rewritten = journey.replace("RRULE:FREQ=WEEKLY;BYDAY=TH", "RRULE:BYDAY=TH;FREQ=WEEKLY");
+        assert_eq!(upkept(&rewritten, &series, None, 0, Pull::default(), &now()), Step::Nothing, "the same rule, written otherwise");
+        assert!(same_lines(&["X-A;B=1;C=\"x\":v".to_string()], &["x-a;c=x;b=1:V".to_string()]));
+        assert!(!same_lines(&["RRULE:FREQ=WEEKLY".to_string()], &["RRULE:FREQ=DAILY".to_string()]));
     }
 
     /// Review 22 R22-4: the series' rule moved by the journey's distance: its end (UNTIL) with
