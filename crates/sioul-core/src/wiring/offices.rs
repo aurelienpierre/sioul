@@ -316,6 +316,110 @@ pub fn back_office_card(act: &Act, u: &Undoing) -> Result<bool, String> {
     Ok(true)
 }
 
+// ---------------------------------------------------------------- a card's address followed
+
+/// The words a place pointing to `card` writes now: its name and the
+/// address its label names, on one line, or the address alone when the
+/// old words did not start with the name (« @ » writes the address alone);
+/// None when the card no longer has that address.
+fn renewed_words(old: &str, place: &crate::location::Place, card: &crate::contacts::Contact) -> Option<String> {
+    let shown = crate::location::shown("", place, std::slice::from_ref(card), None);
+    if !shown.found || shown.address.trim().is_empty() {
+        return None;
+    }
+    let with_name = crate::text::fold(old.trim()).iter().collect::<String>().starts_with(&crate::text::fold(card.name.trim()).iter().collect::<String>());
+    Some(if with_name && !card.name.trim().is_empty() { format!("{}, {}", card.name.trim(), shown.address.trim()) } else { shown.address.trim().to_string() })
+}
+
+/// The `LOCATION` line of a task's or an event's text replaced by `line`.
+fn with_location(text: &str, line: &str, event: bool, now: &jiff::Zoned) -> Option<String> {
+    if event {
+        let dropped = crate::agenda::remove_lines(text, |l| crate::lines::name(l) == "LOCATION")?;
+        crate::agenda::add_lines(&dropped, &[line.to_string()])
+    } else {
+        crate::tasks::replace_lines(text, |l| crate::lines::name(l) == "LOCATION", vec![line.to_string()], now).ok()
+    }
+}
+
+/// « Its place's words follow its card » (places §7, preset
+/// `place-text-follows-card`, phase 18): a card's name or address changed,
+/// the open tasks and the appointments to come that point to it as their
+/// place get the card's new words, their pointer kept. Never a meeting with
+/// others, never a list or an agenda that can only be read, never a task
+/// done or an appointment over. Each one written is its own act, with
+/// what its words were, for Undo.
+pub fn run_renew_place_text(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    let object = objects::base_of(&c.base.object).to_string();
+    if links::kind_of(&object) != links::Kind::Contact {
+        return Err("rules-problem-pair");
+    }
+    let uid = links::id_of(&object);
+    let card = crate::contacts::all().into_iter().find(|k| k.uid == uid).ok_or("rules-refused-card-gone")?;
+    let now = e.stamp(c.at);
+    let mut doings = Vec::new();
+    let mut write = |path: PathBuf, list: String, result: String, text: String, after: String, was: String| -> Result<(), &'static str> {
+        if c.mode != Mode::Preview {
+            crate::vdir::write_item(&path, &after).map_err(|_| "rules-refused-write")?;
+        }
+        let act = Act { act: "place-renewed".into(), result, wrote: true, list, digest: digest(after.as_bytes()), was, ..c.base.clone() };
+        doings.push(Doing { act, files: vec![FileChange { path, before: Some(text), after: Some(after) }], ..Doing::default() });
+        Ok(())
+    };
+    for list in (e.all_lists)().into_iter().filter(|l| !l.read_only) {
+        let Ok(files) = std::fs::read_dir(&list.dir) else { continue };
+        for path in files.filter_map(|f| f.ok().map(|f| f.path())) {
+            let Ok(text) = crate::files::read_to_string(&path) else { continue };
+            let Some(task) = crate::tasks::task_of_text(&text, &e.zone) else { continue };
+            if !task.status.is_open() || !crate::contacts::same_card(&task.place.contact, &object) {
+                continue;
+            }
+            let Some(words) = renewed_words(&task.location, &task.place, &card).filter(|w| *w != task.location.trim()) else { continue };
+            let Some(line) = crate::location::location_line(&words, &task.place, false) else { continue };
+            let Some(after) = with_location(&text, &line, false, &now) else { continue };
+            write(path, format!("{}/{}", list.account, list.id), links::task_uri(&task.uid), text, after, task.location.clone())?;
+        }
+    }
+    for event in crate::agenda::event_refs().into_iter().filter(|ev| !ev.cancelled && (ev.recurring || ev.start > e.now.timestamp().as_second())) {
+        let Some((cal, path)) = super::kept::event_here(&event.uid) else { continue };
+        if cal.read_only {
+            continue;
+        }
+        let Ok(text) = crate::files::read_to_string(&path) else { continue };
+        if crate::agenda::meeting_with_others(&text, &e.own) || crate::agenda::with_others(&text) {
+            continue;
+        }
+        let Some(edit) = crate::agenda::edit_of_text(&text, &e.zone) else { continue };
+        let Some(place) = edit.place.clone().filter(|p| crate::contacts::same_card(&p.contact, &object)) else { continue };
+        let Some(words) = renewed_words(&edit.location, &place, &card).filter(|w| *w != edit.location.trim()) else { continue };
+        let Some(line) = crate::location::location_line(&words, &place, true) else { continue };
+        let Some(after) = with_location(&text, &line, true, &now) else { continue };
+        write(path, format!("{}/{}", cal.account, cal.id), links::event_uri(&event.uid), text, after, edit.location.clone())?;
+    }
+    if doings.is_empty() {
+        return Err("rules-refused-nothing-points");
+    }
+    Ok(doings)
+}
+
+/// A place's words a rule renewed, put back while the file is as it left them.
+pub fn back_place_text(act: &Act, u: &Undoing) -> Result<bool, String> {
+    let event = links::kind_of(&act.result) == links::Kind::Event;
+    let uid = links::id_of(&act.result);
+    let path = if event { super::kept::event_here(&uid).map(|(_, p)| p) } else { engine::task_file(&uid, &act.list, u.find_list, u.all_lists) };
+    let Some(path) = path else { return Ok(true) };
+    let text = crate::files::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    if digest(text.as_bytes()) != act.digest {
+        return Ok(false);
+    }
+    let zone = crate::zone::current();
+    let now = jiff::Timestamp::from_millisecond(u.now_ms).unwrap_or(jiff::Timestamp::UNIX_EPOCH).to_zoned(zone.clone());
+    let place = if event { crate::agenda::edit_of_text(&text, &zone).and_then(|e| e.place).unwrap_or_default() } else { crate::tasks::task_of_text(&text, &zone).map(|t| t.place).unwrap_or_default() };
+    let Some(line) = crate::location::location_line(&act.was, &place, event) else { return Ok(true) };
+    let back = with_location(&text, &line, event, &now).ok_or("no item")?;
+    crate::vdir::write_item(&path, &back)?;
+    Ok(true)
+}
+
 #[cfg(test)]
 #[path = "offices_tests.rs"]
 mod tests;

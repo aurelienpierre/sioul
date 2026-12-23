@@ -351,3 +351,49 @@ fn a_task_following_a_card_with_hours_is_ticked_once_and_an_untick_holds() {
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&book.dir);
 }
+
+/// Places §7, preset H.6 `place-text-follows-card` (phase 18): a card's address changes, the
+/// open task pointing to it as its place gets the card's new words, its pointer kept, said with
+/// Undo; a card first seen raises nothing; off, nothing written.
+#[test]
+fn a_place_s_words_follow_its_card() {
+    let _book_file = book_lock();
+    let dir = scratch("words");
+    let book = book("words");
+    let card_file = book.dir.join("zz-shop.vcf");
+    std::fs::write(&card_file, "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:zz-shop\r\nFN:Zz Shop\r\nADR;TYPE=work:;;1 Old Street;Exempleville;;99999;\r\nEND:VCARD\r\n").unwrap();
+    let errands = list(&dir, "errands");
+    let place = crate::location::Place { contact: "sioul:contact/zz-shop".into(), ..Default::default() };
+    let zone = jiff::tz::TimeZone::UTC;
+    let edit = crate::tasks::TaskEdit { title: "Buy bread".into(), location: "Zz Shop, 1 Old Street, 99999 Exempleville".into(), place: Some(place), ..Default::default() };
+    let task_file = errands.dir.join("t-bread.ics");
+    std::fs::write(&task_file, crate::tasks::new_task(&edit, "t-bread", &zone, &noon()).unwrap()).unwrap();
+    let kinds: std::collections::BTreeSet<&'static str> = ["contact"].into();
+    let tr = Translator::new("en");
+    let mut config = crate::config::Config::default();
+    config.contacts.public_hours = Some(false);
+    config.presets.insert("place-text-follows-card".into(), crate::config::PresetSettings { on: Some(true), ..Default::default() });
+    let mut memory = Memory::load(&dir.join("memory.json"));
+    let first = engine(&dir, "desk", vec![errands.clone()], config.clone()).on_items(&crate::wiring::objects::contacts_here(), &kinds, &mut memory, &tr);
+    assert!(first.done.is_empty(), "first seen: nothing: {:?}", first.done);
+    // The shop moved.
+    std::fs::write(&card_file, "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:zz-shop\r\nFN:Zz Shop\r\nADR;TYPE=work:;;5 New Square;Exempleville;;99999;\r\nEND:VCARD\r\n").unwrap();
+    let second = engine(&dir, "desk", vec![errands.clone()], config.clone()).on_items(&crate::wiring::objects::contacts_here(), &kinds, &mut memory, &tr);
+    let done: Vec<(&str, bool)> = second.done.iter().map(|d| (d.act.act.as_str(), d.act.wrote)).collect();
+    assert_eq!(done, [("place-renewed", true)], "{:?}", second.refused);
+    let task = crate::tasks::read(&task_file, &errands, &zone).unwrap();
+    assert_eq!(task.location, "Zz Shop, 5 New Square, 99999 Exempleville");
+    assert!(crate::contacts::same_card(&task.place.contact, "sioul:contact/zz-shop"), "the pointer kept: {:?}", task.place);
+    // Undo: its words back, the pointer still there.
+    let here = engine(&dir, "desk", vec![errands.clone()], config);
+    let lists = vec![errands.clone()];
+    let find = |id: &str| lists.iter().find(|l| format!("{}/{}", l.account, l.id) == id).cloned();
+    let all = || lists.clone();
+    let u = crate::wiring::dispatch::Undoing { place: &here.place, places: None, find_list: &find, all_lists: &all, now_ms: noon().timestamp().as_millisecond() };
+    assert!(crate::wiring::dispatch::put_back(&second.done[0].act, &u).unwrap());
+    let back = crate::tasks::read(&task_file, &errands, &zone).unwrap();
+    assert_eq!(back.location, "Zz Shop, 1 Old Street, 99999 Exempleville");
+    assert!(!back.place.contact.is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&book.dir);
+}

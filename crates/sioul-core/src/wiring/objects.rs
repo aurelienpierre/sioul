@@ -145,7 +145,11 @@ pub const FOLLOWS: &str = "follows";
 /// What a reader works out from an object's other fields: never part of its
 /// digest, so that a newer Sioul reading more of the same object never makes
 /// it "change".
-pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE, FOLLOWS];
+pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE, FOLLOWS, PLACE_WORDS];
+
+/// A card's memo: a short digest of its name and its addresses, the words a
+/// place pointing to it writes (phase 18, preset `place-text-follows-card`).
+pub const PLACE_WORDS: &str = "place-words";
 
 /// What an item says of where a task is in the time (`in_background`), kept
 /// out of its digest: the field "in the background", and the memos of when
@@ -547,9 +551,20 @@ pub fn contacts_here() -> Vec<Item> {
             contacts_office(&mut item, c, &words);
             let due = from_directory(c) && soon.iter().any(|uri| crate::contacts::names_card(uri, &c.uid));
             item.memo.insert(HOURS_DUE, if due { "yes" } else { "" }.to_string());
+            item.memo.insert(PLACE_WORDS, place_words_mark(c));
             item
         })
         .collect()
+}
+
+/// The mark of what a place pointing to a card writes as its words: its
+/// name and each address with its label; "" for a card with no address.
+pub fn place_words_mark(contact: &Contact) -> String {
+    if contact.addresses.is_empty() {
+        return String::new();
+    }
+    let words: Vec<String> = std::iter::once(contact.name.trim().to_string()).chain(contact.addresses.iter().map(|a| format!("{}={}", a.label.trim(), a.value.trim()))).collect();
+    short_digest(words.join("\n").as_bytes())
 }
 
 /// An organisation's card's public service: read in its organisation, then
@@ -944,6 +959,14 @@ pub fn next_birthday(birthday: &str, today: Date) -> Option<Date> {
 pub fn contact_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec<Happening> {
     let mut out = lifecycle(item, before, moment);
     out.extend(names_office(item, before, moment));
+    // Its name or an address changed (phase 18): what points to it as a place may renew its words.
+    // Never on its first look, nor from a memory kept before phase 18.
+    if let (Some(now), Some(was)) = (item.memo.get(PLACE_WORDS).filter(|m| !m.is_empty()), before.and_then(|b| b.memo.get(PLACE_WORDS)))
+        && was != now
+        && !was.is_empty()
+    {
+        out.push(Happening::of("address-changes", moment.now, moment_object(&item.address, "address-changes", now)));
+    }
     // Its hours from the State's directory worth a refresh: once a day while it lasts (`declare::LASTING`).
     if item.memo.get(HOURS_DUE).is_some_and(|v| v == "yes") {
         let at = moment.today.to_zoned(moment.zone.clone()).map_or(moment.now, |z| z.timestamp().as_second());

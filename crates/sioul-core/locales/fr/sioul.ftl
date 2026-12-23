@@ -13435,6 +13435,7 @@ rules-tell-body-item = { $event ->
         [task-follows-hours] Une tâche suit maintenant un lieu qui a des horaires : { $title }
         [event-names-office] Un événement nomme un service public : { $title }
         [contact-names-office] Une fiche nomme un service public : { $title }
+        [contact-address-changes] L’adresse d’une fiche a changé : { $title }
         [contact-hours-due] Les horaires d’un service public sont à revérifier : { $title }
         [contact-is-deleted] Un contact a été supprimé : { $title }
         [paper-is-made] Un papier a été gardé : { $title }
@@ -15720,3 +15721,10 @@ rule-act-hours-followed = { $wrote ->
        *[yes] { $Subject } : cochée « Seulement quand c’est ouvert », elle suit les horaires de son lieu.
     }
 rule-act-office-placed = { $Subject } : son lieu est maintenant la fiche de son service public, avec ses horaires.
+rules-event-contact-address-changes = change de nom ou d’adresse
+rules-action-task-renew-place-text = renouveler les mots des lieux qui la désignent
+rule-do-task-renew-place-text = donner ses nouveaux nom et adresse aux tâches ouvertes et aux rendez-vous à venir qui la désignent
+rule-preset-name-place-text-follows-card = Les mots d’un lieu suivent sa fiche
+rule-preset-place-text-follows-card = Quand le nom ou l’adresse d’une fiche change, les tâches ouvertes et les rendez-vous à venir dont le lieu la désigne prennent ses nouveaux mots, que tous les autres programmes lisent. Jamais une réunion avec d’autres.
+rule-act-place-renewed = { $Subject } : les mots de son lieu suivent sa fiche.
+rules-refused-nothing-points = Rien à venir ne désigne cette fiche comme lieu.

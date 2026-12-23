@@ -283,7 +283,7 @@ pub fn retried(why: &str) -> bool {
 /// quietly), no commune to ask for, a card there already. The rule's
 /// history still holds them.
 pub fn quiet(why: &str) -> bool {
-    matches!(why, "rules-refused-hours-asking" | "rules-refused-hours-none" | "rules-refused-hours-several" | "rules-refused-no-commune" | "rules-refused-has-card" | "rules-refused-not-office")
+    matches!(why, "rules-refused-hours-asking" | "rules-refused-hours-none" | "rules-refused-hours-several" | "rules-refused-no-commune" | "rules-refused-has-card" | "rules-refused-not-office" | "rules-refused-nothing-points")
 }
 
 impl Engine<'_> {

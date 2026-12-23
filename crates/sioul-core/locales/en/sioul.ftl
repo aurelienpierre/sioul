@@ -12969,6 +12969,7 @@ rules-tell-body-item = { $event ->
         [task-follows-hours] A task now follows a place with opening hours: { $title }
         [event-names-office] An event names a public service: { $title }
         [contact-names-office] A card names a public service: { $title }
+        [contact-address-changes] A card's address changed: { $title }
         [contact-hours-due] A public service's hours are worth checking again: { $title }
         [contact-is-deleted] A contact was removed: { $title }
         [paper-is-made] A paper was kept: { $title }
@@ -15251,3 +15252,10 @@ rule-act-hours-followed = { $wrote ->
        *[yes] { $Subject }: ticked « Only while it is open », it follows its place's hours.
     }
 rule-act-office-placed = { $Subject }: its place is now its public service's card, with that card's hours.
+rules-event-contact-address-changes = has its name or an address changed
+rules-action-task-renew-place-text = renew the words of the places that point to it
+rule-do-task-renew-place-text = give the open tasks and the coming appointments that point to it its new name and address
+rule-preset-name-place-text-follows-card = A place's words follow its card
+rule-preset-place-text-follows-card = When a card's name or address changes, the open tasks and the coming appointments whose place points to it get its new words, which every other program reads. Never a meeting with others.
+rule-act-place-renewed = { $Subject }: its place's words follow its card.
+rules-refused-nothing-points = Nothing to come points to this card as its place.

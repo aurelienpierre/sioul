@@ -995,6 +995,20 @@ const TASK: TypeDecl = TypeDecl {
             back: Some(super::kept::back_task_edit),
             records: &["hours-followed"],
         },
+        // Its place's words renewed from the card it points to, whose name or address changed (preset H.6, places §7).
+        ActionDecl {
+            id: "renew-place-text",
+            group: "self",
+            params: &[],
+            writes: Writes::Task,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-card-gone", "rules-refused-nothing-points"],
+            phase: PLACES,
+            run: Some(super::offices::run_renew_place_text),
+            back: Some(super::offices::back_place_text),
+            records: &["place-renewed"],
+        },
         // A task's first estimate (preset B.7): its own module, as today.
         ActionDecl { id: "estimate", group: "self", writes: Writes::Task, ..LATER },
     ],
@@ -1139,6 +1153,8 @@ const CONTACT: TypeDecl = TypeDecl {
         event("names-office", PUBLIC_HOURS),
         // Its hours from the State's directory, while something tied to it is planned within a week: once a day.
         event("hours-due", PUBLIC_HOURS),
+        // Its name or an address changed: what points to it as a place may follow (`objects::PLACE_WORDS`).
+        event("address-changes", PLACES),
     ],
     fields: &[
         later("name", WORDS, 3),
@@ -1912,6 +1928,8 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         ("task", "set-aside-preparation") => &["event/is-over"],
         // A task that now follows a card with hours, ticked to follow them (preset H.5).
         ("task", "follow-hours") => &["task/follows-hours"],
+        // The words of the places pointing to a card, after its address changed (preset H.6).
+        ("task", "renew-place-text") => &["contact/address-changes"],
         // A task's time blocks ended once it is done or set aside (phase 12).
         ("event", "end") => &["task/is-done", "task/is-set-aside"],
         // What waited for a turn skipped, and what it waited for (phase 13).
@@ -2434,6 +2452,8 @@ const PRESETS: &[PresetDecl] = &[
     PresetDecl { setting: Some(PUBLIC_HOURS_SWITCH), ..preset("office-hours-refreshed", "H.4", ("contact", "hours-due"), ("contact", "look-up-hours"), PUBLIC_HOURS) },
     // A task whose place or office is a card with hours follows them (places §7): on until you turn it off; an untick holds.
     preset("place-hours-followed", "H.5", ("task", "follows-hours"), ("task", "follow-hours"), PLACES),
+    // A card's address changed: the words of the open tasks and coming appointments pointing to it follow (places §7; never a meeting with others).
+    preset("place-text-follows-card", "H.6", ("contact", "address-changes"), ("task", "renew-place-text"), PLACES),
     PresetDecl { params: &[("list", "supplies.list")], ..preset("resupply-task", "B.2", ("supply", "runs-low"), ("supply", "resupply"), 5) },
     preset("repeating-task-next-turn", "B.3", ("task", "is-done"), ("task", "set-date"), NOT_PLANNED),
     // A bigger task without an estimate of its own, which does not come back, done with its last step (phase 12).
@@ -2613,6 +2633,7 @@ pub const BY_ENGINE: &[&str] = &[
     "office-hours-on-card",
     "office-hours-refreshed",
     "place-hours-followed",
+    "place-text-follows-card",
 ];
 
 /// Presets the engine runs that stay off until you turn them on (phase 4):
@@ -2914,6 +2935,7 @@ mod tests {
                 ("contact", "is-deleted"),
                 ("contact", "names-office"),
                 ("contact", "hours-due"),
+                ("contact", "address-changes"),
                 ("movement", "appears"),
                 ("movement", "is-done"),
                 ("movement", "did-not-leave"),
@@ -2990,6 +3012,7 @@ mod tests {
                 ("task", "free-waited-turn"),
                 ("task", "call-template"),
                 ("task", "follow-hours"),
+                ("task", "renew-place-text"),
                 ("event", "make"),
                 ("event", "move"),
                 ("event", "give-category"),
