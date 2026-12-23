@@ -261,6 +261,16 @@ pub struct Request {
     pub work: bool,
     pub near: Option<(u8, u16)>,
     pub keep: Option<(i64, i64)>,
+    /// The events never counted against the time asked, by UID (design
+    /// §2.3: the meeting itself): its callers take them out of the events
+    /// before `mine` and `theirs` (`leaving_out`), since a span with its
+    /// margins never equals `keep` (review 29 R29-17).
+    pub ignore: Vec<String>,
+}
+
+/// `events` without those `ignore` names by UID (`Request::ignore`).
+pub fn leaving_out(events: Vec<Occurrence>, ignore: &[String]) -> Vec<Occurrence> {
+    events.into_iter().filter(|e| !ignore.iter().any(|u| !u.is_empty() && *u == e.uid)).collect()
 }
 
 /// One time proposed: `sure` when nobody is perhaps busy then and everyone
@@ -326,8 +336,9 @@ pub fn find(request: &Request, people: &[Known], work_hours: &[(i64, i64)], now:
     let me = people.iter().find(|k| k.who == Who::Me);
     let others: Vec<&Known> = people.iter().filter(|k| k.who != Who::Me).collect();
     // Another's busy time that is the time agreed itself never counts against it.
-    let busy_of = |k: &Known, from: i64, to: i64| k.busy.iter().any(|&(a, b)| a < to && b > from && Some((a, b)) != request.keep);
-    let me_free = |from: i64, to: i64| me.is_none_or(|m| !m.busy.iter().any(|&(a, b)| a < to && b > from && Some((a, b)) != request.keep));
+    // The time agreed itself is out of everyone's events already (`Request::ignore`, `leaving_out`).
+    let busy_of = |k: &Known, from: i64, to: i64| k.busy.iter().any(|&(a, b)| a < to && b > from);
+    let me_free = |from: i64, to: i64| me.is_none_or(|m| !m.busy.iter().any(|&(a, b)| a < to && b > from));
     let unsure = |from: i64, to: i64| others.iter().any(|k| !k.read() || covers(&k.maybe, from, to) || k.until().is_some_and(|u| to > u));
     let in_work = |from: i64, to: i64| covers(work_hours, from, to);
     let fits = |from: i64, to: i64| me_free(from - before, to + after) && others.iter().all(|k| !busy_of(k, from, to));
@@ -1169,6 +1180,19 @@ mod tests {
 
     fn ask(window: (i64, i64), minutes: u32) -> Request {
         Request { window, minutes, ..Request::default() }
+    }
+
+    /// Review 29 R29-17: the time agreed still fits once its own event (with
+    /// its margins and pause) is left out by UID; counted, it never fits.
+    #[test]
+    fn the_time_agreed_is_kept_once_its_event_is_left_out() {
+        let agreed = Occurrence { uid: "agreed".into(), agenda: "mine".into(), start: at(15, 15, 0), end: at(15, 16, 0), ..Occurrence::default() };
+        let events = vec![agreed.clone()];
+        let request = Request { keep: Some((agreed.start, agreed.end)), ignore: vec!["agreed".into()], ..ask((at(15, 9, 0), at(15, 18, 0)), 60) };
+        let counted = mine(&settings(), &events, request.window, &zone(), day(14));
+        assert!(!find(&request, &[counted], &[], at(14, 12, 0), &zone()).kept, "its own event counted: never kept");
+        let left = mine(&settings(), &leaving_out(events, &request.ignore), request.window, &zone(), day(14));
+        assert!(find(&request, &[left], &[], at(14, 12, 0), &zone()).kept, "left out: the time agreed still fits");
     }
 
     /// Review 29 R29-8: a time unsure because of one person names that person

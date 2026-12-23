@@ -119,7 +119,9 @@ pub fn find_time(s: &Session, args: &Args) -> Result<Answer, String> {
     let settings = sioul_core::plan::Settings::of_hours(&s.config.day_hours(), sioul_core::areas::TaskAreas::usual())
         .with_needs(&needs, BTreeMap::new())
         .with_days(sioul_core::needs::Days::load(&sioul_core::needs::Days::default_path()))
-        .with_for_you(&s.config.for_you, &overrides.for_you);
+        .with_for_you(&s.config.for_you, &overrides.for_you)
+        // The blocks tasks are pinned to, as the plan reads them (review 29 R29-17).
+        .with_pins(sioul_core::blocks::Blocks::of(&all, &loaded.tasks, stamp, &zone));
     let mut known: Vec<Known> = Vec::new();
     for who in &asked {
         known.push(match who {
@@ -155,6 +157,7 @@ pub fn find_time(s: &Session, args: &Args) -> Result<Answer, String> {
         work: args.text("hours")?.is_some_and(|h| h.trim().eq_ignore_ascii_case("work")),
         near,
         keep: None,
+        ignore: Vec::new(),
     };
     let mut work_hours = Vec::new();
     let mut day = jiff::Timestamp::from_second(from).map(|t| t.to_zoned(zone.clone()).date()).unwrap_or(now.date());

@@ -115,15 +115,23 @@ pub(crate) fn find_view(shared: &crate::backend::Shared, asked: &str) -> String 
         work: asked["work"].as_bool().unwrap_or(false),
         near: pair("near").and_then(|(d, m)| Some((u8::try_from(d).ok()?, u16::try_from(m).ok()?))),
         keep: pair("keep"),
+        ignore: vec![ignore.clone()],
     };
     let loaded = crate::work::loaded(shared);
     // Every agenda's events, the one being planned never counted against itself.
-    let all: Vec<Occurrence> = crate::agenda::every_event_between(shared, from - 86_400, to + 86_400).into_iter().filter(|o| ignore.is_empty() || o.uid != ignore).collect();
+    let all: Vec<Occurrence> = together::leaving_out(crate::agenda::every_event_between(shared, from - 86_400, to + 86_400), &request.ignore);
     let (people, _) = made(&all, (from, to), &with, &BTreeMap::new(), &loaded, stamp);
     let config = load_config();
+    // Without a plan: the hours with meals, naps, nights, today's changes to the times for you and
+    // the pinned blocks, as the plan reads them (review 29 R29-17).
     let settings = crate::work::plan_shown().map(|p| p.settings().clone()).unwrap_or_else(|| {
         let needs = sioul_core::needs::Needs::read(&sioul_core::health::Health::default_path());
-        sioul_core::plan::Settings::of_hours(&config.day_hours(), sioul_core::areas::TaskAreas::usual()).with_needs(&needs, BTreeMap::new()).with_for_you(&config.for_you, &BTreeMap::new())
+        let overrides = sioul_core::quiet::Overrides::load(&sioul_core::quiet::Overrides::default_path());
+        sioul_core::plan::Settings::of_hours(&config.day_hours(), sioul_core::areas::TaskAreas::usual())
+            .with_needs(&needs, BTreeMap::new())
+            .with_days(sioul_core::needs::Days::load(&sioul_core::needs::Days::default_path()))
+            .with_for_you(&config.for_you, &overrides.for_you)
+            .with_pins(sioul_core::blocks::Blocks::of(&all, &loaded.tasks, stamp, &zone))
     });
     let mut known = vec![together::mine(&settings, &all, (from, to), &zone, now.date())];
     let collections = sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars);

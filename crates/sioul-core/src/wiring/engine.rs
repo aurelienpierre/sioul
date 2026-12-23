@@ -1384,7 +1384,7 @@ impl<'a> Engine<'a> {
     fn times_for(&self, people: &[crate::together::Who], request: &crate::together::Request, ignore: &str, persons: &crate::persons::Persons, contacts: &[crate::contacts::Contact]) -> crate::together::Found {
         use crate::together::{self, Who};
         let (from, to) = request.window;
-        let all: Vec<crate::agenda::Occurrence> = crate::agenda::occurrences(from - 86_400, to + 86_400).into_iter().filter(|o| o.uid != ignore).collect();
+        let all: Vec<crate::agenda::Occurrence> = together::leaving_out(crate::agenda::occurrences(from - 86_400, to + 86_400), &[ignore.to_string()]);
         let collections = crate::vdir::collections(crate::vdir::Kind::Calendars);
         let agendas: Vec<crate::agendas::Agenda> = crate::agendas::all(&self.config).into_iter().map(|a| a.with_persons(persons)).collect();
         let owners = together::owners(&agendas, &crate::agendas::addresses(&collections, &self.config), contacts, persons);
@@ -1394,7 +1394,8 @@ impl<'a> Engine<'a> {
         let settings = crate::plan::Settings::of_hours(&self.config.day_hours(), crate::areas::TaskAreas::usual())
             .with_needs(&needs, std::collections::BTreeMap::new())
             .with_days(crate::needs::Days::load(&crate::needs::Days::default_path()))
-            .with_for_you(&self.config.for_you, &overrides.for_you);
+            .with_for_you(&self.config.for_you, &overrides.for_you)
+            .with_pins(crate::blocks::Blocks::of(&all, &crate::tasks::all(&self.zone), self.now.timestamp().as_second(), &self.zone));
         let known: Vec<together::Known> = people
             .iter()
             .map(|who| match who {
