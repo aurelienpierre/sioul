@@ -298,6 +298,8 @@ pub struct ReadTurn {
     pub laid: Option<(String, String, String, String)>,
     /// Marked a turn (else read by its title alone).
     pub marked: bool,
+    /// The pattern's event its arrangement laid it from (`X-SIOUL-LAID;PATTERN=`), "" unsaid.
+    pub pattern: String,
 }
 
 /// What a rotation wrote an item as: its turn (`TURN_CONCEPT`) or its
@@ -336,6 +338,7 @@ pub fn read_turn(text: &str, zone: &TimeZone, titled: &dyn Fn(&str) -> bool) -> 
     }
     let (start, end) = crate::agenda::first_times(text, zone)?;
     let holder = lines.iter().find_map(|l| holders::parse_line(l)).map(|h| h.address).unwrap_or_default();
+    let pattern = lines.iter().find(|l| lines::raw_name(l) == LAID).and_then(|l| lines::param(l, "PATTERN")).unwrap_or_default();
     let laid = lines.iter().find(|l| lines::raw_name(l) == LAID).map(|l| {
         let name = lines::param(l, "NAME").unwrap_or_default();
         let by = lines::param(l, "BY").unwrap_or_default().trim_start_matches("mailto:").to_string();
@@ -344,7 +347,7 @@ pub fn read_turn(text: &str, zone: &TimeZone, titled: &dyn Fn(&str) -> bool) -> 
         let (take, release) = span.split_once('/').unwrap_or((span, ""));
         (name, by, take.to_string(), release.to_string())
     });
-    Some(ReadTurn { uid: in_event("UID").map(|l| lines::value(&l).trim().to_string()).unwrap_or_default(), start, end, summary, holder, laid, marked })
+    Some(ReadTurn { uid: in_event("UID").map(|l| lines::value(&l).trim().to_string()).unwrap_or_default(), start, end, summary, holder, laid, marked, pattern })
 }
 
 /// Whether a turn differs from what the pattern laid: its holder or its
@@ -363,26 +366,42 @@ pub fn holder_at(turns: &[ReadTurn], at: i64) -> Option<&ReadTurn> {
     turns.iter().rev().find(|t| t.start <= at && at < t.end)
 }
 
+/// Whether a turn read in the calendar is this arrangement's: marked, and
+/// laid from this rotation's pattern or by one of its holders (the other
+/// holder's Sioul lays from a rotation of its own id, so its pattern's UID
+/// differs, but by the same holders: review 30 R30-3, R30-11).
+fn arrangement_s(rotation: &Rotation, turn: &ReadTurn) -> bool {
+    let own = pattern_uid(&rotation.id, &rotation.pattern.start);
+    turn.marked && (turn.pattern == own || turn.laid.as_ref().is_some_and(|(_, by, _, _)| rotation.holders.iter().any(|h| !h.address.trim().is_empty() && h.address.trim().eq_ignore_ascii_case(by.trim()))))
+}
+
 /// The turns to write for `rotation` (design §3.3, the four laying rules):
-/// those its pattern lays from now to its horizon (`months`, twelve by
-/// default), but never one that begins before now, never one that overlaps a
-/// turn its calendar holds (`existing`, whoever wrote it), never one whose
-/// UID is there already, and only beyond the last turn laid (the latest end
-/// among `existing`).
+/// those its pattern lays from now, or from its first Monday when that is
+/// later (R30-10), to its horizon (`months`, twelve by default), but never
+/// one that begins before now, never one that overlaps a turn of this
+/// arrangement, whoever wrote it (the other holder's Sioul too), nor an
+/// event read as one by its title alone, never one whose UID is there
+/// already, and only beyond the last turn this arrangement laid. Another
+/// arrangement's turns in the same calendar (another child's, the dog's)
+/// neither block nor push it (R30-3); an event read by its title alone
+/// blocks its own hours, never pushes the rest beyond it.
 pub fn to_lay(rotation: &Rotation, existing: &[ReadTurn], now: i64, zone: &TimeZone) -> Vec<Turn> {
     if rotation.pattern.problem(rotation.holders.len()).is_some() {
         return Vec::new();
     }
     let Ok(today) = jiff::Timestamp::from_second(now).map(|t| t.to_zoned(zone.clone()).date()) else { return Vec::new() };
+    let from = rotation.pattern.first().map_or(today, |first| first.max(today));
+    let begun = from.at(0, 0, 0, 0).to_zoned(zone.clone()).map(|z| z.timestamp().as_second()).unwrap_or(now).max(now);
     let months = if rotation.months == 0 { MONTHS } else { rotation.months.min(36) };
     let Ok(horizon) = today.checked_add(jiff::Span::new().months(i64::from(months))) else { return Vec::new() };
-    let beyond = existing.iter().map(|t| t.end).max().unwrap_or(i64::MIN);
+    let blocking: Vec<&ReadTurn> = existing.iter().filter(|t| !t.marked || arrangement_s(rotation, t)).collect();
+    let beyond = existing.iter().filter(|t| arrangement_s(rotation, t)).map(|t| t.end).max().unwrap_or(i64::MIN);
     rotation
         .pattern
-        .laid(&rotation.id, today, horizon, zone)
+        .laid(&rotation.id, from, horizon, zone)
         .into_iter()
-        .filter(|t| t.start >= now && t.start >= beyond)
-        .filter(|t| !existing.iter().any(|e| e.uid == t.uid || (e.start < t.end && t.start < e.end)))
+        .filter(|t| t.start >= begun && t.start >= beyond)
+        .filter(|t| !existing.iter().any(|e| e.uid == t.uid) && !blocking.iter().any(|e| e.start < t.end && t.start < e.end))
         .collect()
 }
 
@@ -718,12 +737,39 @@ mod tests {
         let first = to_lay(&r, &[], now, &paris());
         assert!(first.iter().all(|t| t.start >= now), "never in the past");
         assert!(first.last().is_some_and(|t| t.start > at(2027, 12, 1, 0, 0) && t.start < at(2028, 1, 20, 0, 0)), "twelve months ahead");
-        let existing: Vec<ReadTurn> = first.iter().take(3).map(|t| ReadTurn { uid: t.uid.clone(), start: t.start, end: t.end, ..ReadTurn::default() }).collect();
+        let existing: Vec<ReadTurn> = first.iter().take(3).map(|t| ReadTurn { uid: t.uid.clone(), start: t.start, end: t.end, marked: true, pattern: pattern_uid(&r.id, &r.pattern.start), ..ReadTurn::default() }).collect();
         let again = to_lay(&r, &existing, now, &paris());
         assert!(again.iter().all(|t| t.start >= existing[2].end && !existing.iter().any(|e| e.uid == t.uid)), "only beyond the last turn laid");
-        // Someone else's turn in the way: never written over.
-        let theirs = ReadTurn { uid: "other".into(), start: first[5].start - 3600, end: first[5].end, ..ReadTurn::default() };
+        // The other holder's turn in the way (laid by one of the holders, from a rotation of its own): never written over.
+        let theirs = ReadTurn { uid: "other".into(), start: first[5].start - 3600, end: first[5].end, marked: true, pattern: "theirs".into(), laid: Some(("weekend".into(), "b@example.org".into(), String::new(), String::new())), ..ReadTurn::default() };
         assert!(to_lay(&r, &[theirs.clone()], now, &paris()).iter().all(|t| !(t.start < theirs.end && theirs.start < t.end)));
+    }
+
+    /// Laying reads only its own arrangement's turns as laid (review 30 R30-3): an event read
+    /// by its title in June blocks its own hours but never stops January's turns; another
+    /// rotation's turns in the same calendar (the dog's, other holders) neither block nor
+    /// push it; a turn read back says the pattern it was laid from. No turn before the
+    /// pattern's first Monday (R30-10).
+    #[test]
+    fn laying_reads_only_its_own_arrangement() {
+        let r = rotation();
+        let now = at(2027, 1, 9, 12, 0);
+        let show = ReadTurn { uid: "show".into(), start: at(2027, 6, 12, 15, 0), end: at(2027, 6, 12, 17, 0), summary: "Children: Christmas show".into(), ..ReadTurn::default() };
+        let laid = to_lay(&r, &[show.clone()], now, &paris());
+        assert!(laid.first().is_some_and(|t| t.start < at(2027, 1, 20, 0, 0)), "January laid: {:?}", laid.first());
+        assert!(laid.iter().all(|t| !(t.start < show.end && show.start < t.end)), "its own hours kept");
+        let dog = Rotation { id: "zz-dog".into(), about: "The dog".into(), holders: vec![Holder { name: "Kim".into(), address: "kim@example.org".into(), ..Holder::default() }, Holder { name: "Lou".into(), address: "lou@example.org".into(), ..Holder::default() }], ..r.clone() };
+        let theirs: Vec<ReadTurn> = to_lay(&dog, &[], now, &paris()).into_iter().map(|t| ReadTurn { uid: t.uid, start: t.start, end: t.end, marked: true, pattern: pattern_uid(&dog.id, &dog.pattern.start), laid: Some((t.name, "kim@example.org".into(), String::new(), String::new())), ..ReadTurn::default() }).collect();
+        assert!(!theirs.is_empty());
+        assert_eq!(to_lay(&r, &theirs, now, &paris()).len(), to_lay(&r, &[], now, &paris()).len(), "the dog's turns neither block nor push the children's");
+        // A turn read back from its file says its pattern.
+        let one = &r.pattern.laid(&r.id, jiff::civil::date(2027, 1, 8), jiff::civil::date(2027, 1, 8), &paris())[0];
+        let text = turn_text(&r, one, "Children: with Parent A", "", &paris(), now);
+        let read = read_turn(&text, &paris(), &|_: &str| false).unwrap();
+        assert!(read.marked && read.pattern == pattern_uid(&r.id, &r.pattern.start), "{read:?}");
+        // The pattern begins next month: nothing laid before its first Monday.
+        let later = Rotation { pattern: preset("weekend-and-wednesday", "2027-02-01", "", "").unwrap(), ..r.clone() };
+        assert!(to_lay(&later, &[], now, &paris()).first().is_some_and(|t| t.start >= at(2027, 2, 1, 0, 0)));
     }
 
     /// A turn written and read back by its mark; changed by hand (its holder),
