@@ -210,7 +210,7 @@ Item {
                     usual: (page.shown.all || []).map(g => g.category)
                     onPicked: ids => page.categories = ids.length === (page.shown.all || []).length ? [] : ids
                 }
-                // The inventory's columns: every field of a supply, her own among them (a filter: square).
+                // The inventory's columns: every field of a supply, the person's own among them (a filter: square).
                 FilterDrop {
                     objectName: "inventoryColumns"
                     visible: page.tab === "inventory"

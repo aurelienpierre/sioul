@@ -470,7 +470,7 @@ Item {
         }
 
         // The owner's precision of 23 December 2026: a supply's card opened from the inventory
-        // shows every field at once, her own fields among them, with no press on « + Détail »;
+        // shows every field at once, the person's own fields among them, with no press on « + Détail »;
         // « Sa page » opens its stock, its lots and its history; a field changed is one order.
         function test_a_supply_from_the_inventory_shows_every_field() {
             const host = createTemporaryObject(hostComponent, win.contentItem)
@@ -484,7 +484,7 @@ Item {
                 const shown = root.find(card, "thingPill-" + spot.field) !== null || root.find(card, "thingAll-" + spot.field) !== null || root.find(card, "thingBlock-" + spot.field) !== null
                 verify(shown, spot.field + " shown without « + Détail »")
             }
-            tryVerify(() => root.find(card, "thingOwn-colour") !== null, 2000, "her own field, ready")
+            tryVerify(() => root.find(card, "thingOwn-colour") !== null, 2000, "a field of the person's own, ready")
             verify(!root.find(card, "thingAddDetail").visible, "nothing left behind « + Détail »")
             card.change(card.spots.find(s => s.field === "packaging"), "boîte de 10")
             compare(mock.changes.pop(), { kind: "supply", id: "s1", field: "packaging", value: "boîte de 10" })

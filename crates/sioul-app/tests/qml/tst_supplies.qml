@@ -330,7 +330,7 @@ Item {
         }
 
         // « Inventaire », the third tab (side cards, step 10): the same supplies as a table, made
-        // the first time it opens; « Colonnes » offers every field, her own among them, and keeps
+        // the first time it opens; « Colonnes » offers every field, the person's own among them, and keeps
         // what is ticked on this device; the search and Catégorie narrow it as « Tout ».
         function test_the_inventory_is_a_third_tab() {
             const tabs = find(page, "suppliesTabs")
@@ -343,7 +343,7 @@ Item {
             verify(find(page, "supplyRow:stamps") === null, "the list's rows give way to the table")
             const columns = find(page, "inventoryColumns")
             verify(columns.visible)
-            verify(columns.options.some(o => o.id === "fields.colour"), "her own field is a column")
+            verify(columns.options.some(o => o.id === "fields.colour"), "a field of the person's own is a column")
             columns.picked(["counted", "ean", "fields.colour"])
             compare(mock.display.supplies.columns, ["counted", "ean", "fields.colour"], "kept on this device")
             tryVerify(() => find(page, "inventoryCell-stamps-fields.colour") !== null, 2000)

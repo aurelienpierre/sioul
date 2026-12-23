@@ -132,7 +132,7 @@ ColumnLayout {
         }
         if (Object.keys(fields).length === 0 && count.trim() === "")
             return false
-        // A field of her own goes in « fields » as {id: value}, the others kept.
+        // A field of the person's own goes in « fields » as {id: value}, the others kept.
         const sent = {}
         for (const field of Object.keys(fields)) {
             if (field.startsWith("fields.")) {

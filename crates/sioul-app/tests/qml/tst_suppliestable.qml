@@ -161,7 +161,7 @@ Item {
         }
 
         // The owner's precision of 23 December 2026: every field of a supply that agents write is
-        // a column to tick, her own fields among them; a supply's card opened from the table
+        // a column to tick, the person's own fields among them; a supply's card opened from the table
         // shows every field at once.
         function test_every_field_is_a_column_and_the_card_shows_all() {
             const table = made()
@@ -171,7 +171,7 @@ Item {
             compare(table.shownColumns.map(c => c.field), ["name", "category", "counted", "low_at", "packaging", "unit", "ean", "buy", "buy_vat"], "the usual columns, in a supply's order")
             table.columns = ["counted", "fields.colour"]
             waitForRendering(table)
-            verify(find(table, "inventoryCell-stamps-fields.colour") !== null, "her own field as a cell")
+            verify(find(table, "inventoryCell-stamps-fields.colour") !== null, "a field of the person's own as a cell")
             compare(find(table, "inventoryCell-stamps-fields.colour").text, "red")
             verify(find(table, "inventoryCell-stamps-name") !== null, "its name always")
             find(table, "inventoryOpen-stamps").clicked()
