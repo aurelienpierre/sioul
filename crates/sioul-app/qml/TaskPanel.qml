@@ -4452,6 +4452,28 @@ Panel {
                     text: panel.sioul.text("task-detail-repeat")
                     onTriggered: whenEditor.now().ask(whenPill)
                 }
+                // A task made a routine (« quand je veux », its rhythm given later), or a routine made
+                // a plain task again: the same file (chores-routines §5.2, R6).
+                MenuItem {
+                    objectName: "taskMakeRoutine"
+                    readonly property bool offered: !panel.making && panel.canEdit && !panel.comesBack
+                    visible: offered
+                    height: visible ? implicitHeight : 0
+                    text: panel.sioul.text("routine-make")
+                    onTriggered: panel.change("rhythm", "when-wanted")
+                }
+                MenuItem {
+                    objectName: "taskMakePlain"
+                    readonly property bool offered: !panel.making && panel.canEdit && panel.comesBack
+                    visible: offered
+                    height: visible ? implicitHeight : 0
+                    text: panel.sioul.text("routine-make-plain")
+                    onTriggered: {
+                        if ((panel.edit.repeat || "") !== "")
+                            panel.change("repeat", "")
+                        panel.change("rhythm", "fixed")
+                    }
+                }
             }
         }
     }

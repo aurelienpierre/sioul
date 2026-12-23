@@ -4004,6 +4004,8 @@ Item {
             root.find(menu.contentItem, "taskNotToday").triggered()
             root.find(menu.contentItem, "taskGiveUp").triggered()
             compare(mock.calls.map(c => c.what + " " + c.uid + (c.status ? " " + c.status : "")), ["notNow t62", "notToday t62", "setTaskStatus t62 cancelled"])
+            const plainMore = panel.menu("more")
+            verify(root.find(plainMore.contentItem, "taskMakeRoutine").offered && !root.find(plainMore.contentItem, "taskMakePlain").offered, "a plain task: « En faire une routine »")
             // A routine (chores-routines R6): its last line stops it, to be resumed; minutes spent on
             // its turn, its second line reads « Assez pour aujourd'hui » and what its undone turn does.
             host.show({ kind: "step", owner: "t61" })
@@ -4012,6 +4014,9 @@ Item {
             menu = panel.menu("putOff")
             compare(root.find(menu.contentItem, "taskGiveUp").word, "task-stop-routine")
             compare(root.find(panel, "cardTypeIcon").iconName, "view-refresh", "a routine's mark")
+            // ⋮: a routine made a plain task again; a plain task made a routine (chores-routines R6).
+            const more = panel.menu("more")
+            verify(root.find(more.contentItem, "taskMakePlain").offered && !root.find(more.contentItem, "taskMakeRoutine").offered)
             compare(means("taskGiveUp"), "task-stop-routine-said")
             compare(panel.spentShown, "8 min today")
             compare(root.find(menu.contentItem, "taskNotToday").word, "task-enough-today", "eight minutes spent on its turn")
