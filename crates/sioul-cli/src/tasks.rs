@@ -314,7 +314,7 @@ impl Desk {
         let plan = plan::plan(&loaded.tasks, date, &settings, &spent, &today.aside);
         let filter = Filter { quiet: situation.quiet_tasks(), ..Filter::default() };
         let outings = sioul_core::pairs::outings(&loaded.events);
-        Desk { loaded, filter, offices: situation.offices, plan, today, spent, stopped, sessions, settings, outings }
+        Desk { loaded, filter, offices: sioul_core::taskview::Offices { sky: settings.sky.clone(), ..situation.offices }, plan, today, spent, stopped, sessions, settings, outings }
     }
 
     fn context<'a>(&'a self, s: &'a Session) -> Context<'a> {

@@ -860,10 +860,13 @@ Item {
                                         }
                                     }
                                 }
+                                // The day's weather, and what waits for its place to open or for its sky (places §5,
+                                // conditions §3), in the one line: no row of its own.
                                 Label {
-                                    visible: page.shown !== null && page.shown.now.weather_note !== ""
+                                    objectName: "tasksNowNotes"
+                                    visible: text !== ""
                                     Layout.fillWidth: true
-                                    text: page.shown ? page.shown.now.weather_note : ""
+                                    text: page.shown ? [page.shown.now.weather_note, page.shown.now.office_note || "", page.shown.now.sky_note || ""].filter(n => n !== "").join(" ") : ""
                                     textFormat: Text.PlainText
                                     wrapMode: Text.Wrap
                                     color: page.theme.muted

@@ -783,7 +783,7 @@ impl Situation {
         }
         let no_movement = mode.free() && !config.free_time.movement(&config.planning);
         let quiet_tasks = QuietTasks { time: mode.time, week: mode.week, areas: TaskAreas::of_config(config, projects), no_movement, here: mode.here };
-        Situation { mode, offices: crate::taskview::Offices { open, next, now: Some(now.clone()), cards: cards.clone(), usual: office, holidays }, closed, office_days, quiet_tasks }
+        Situation { mode, offices: crate::taskview::Offices { open, next, now: Some(now.clone()), cards: cards.clone(), usual: office, holidays, sky: crate::conditions::Sky::default() }, closed, office_days, quiet_tasks }
     }
 
     /// The same moment on this device, by what the person said each device

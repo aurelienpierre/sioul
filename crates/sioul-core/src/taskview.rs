@@ -369,8 +369,9 @@ fn in_order<'c>(cx: &'c Context) -> Vec<&'c Task> {
     ordered
 }
 
-/// Whether offices are open now, for tasks that need one.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+/// Whether offices are open now, for tasks that need one; and the sky a
+/// task's conditions are read under (`conditions::Sky`, the plan's).
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Offices {
     /// Offices' usual hours are open now.
     pub open: bool,
@@ -385,6 +386,9 @@ pub struct Offices {
     pub usual: Vec<crate::window::AdminWindow>,
     /// The public holidays Sioul knows: offices are closed then.
     pub holidays: std::collections::BTreeSet<jiff::civil::Date>,
+    /// The sky of « De jour » and « Par temps sec » (the plan's `Settings::sky`): Now holds back
+    /// a step whose conditions fail now and says until when they hold (conditions §3).
+    pub sky: crate::conditions::Sky,
 }
 
 impl Offices {
@@ -840,6 +844,8 @@ pub struct NowView {
     pub weather: Weather,
     /// "Steps that need an open office come back Monday at 9:00."
     pub office_note: String,
+    /// Steps held back by their sky (« De jour », « Par temps sec »): when they fit again, in words.
+    pub sky_note: String,
     /// Said when only steps tied to what was put off are free: "Only steps tied to what you put off are free now."
     pub tied_note: String,
     /// What the day's weather changes, in a sentence; empty when clear.
@@ -944,8 +950,30 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
     // A place that closes before the step could be done there is closed for it (places §5).
     let doable = |t: &Task| t.margins.before.saturating_add(cx.planned(&t.uid).map_or(0, |p| p.left).saturating_sub(t.margins.before + t.margins.after));
     let too_soon = |t: &Task| cx.offices.closes_too_soon(t, doable(t).max(1));
-    let shut = |t: &Task| !cx.offices.open_for(t) || too_soon(t).is_some();
+    // A step whose daylight or dry weather fails now waits for them (conditions §3); « Commencer »
+    // on its card is never refused.
+    let sky_now = cx.offices.now.as_ref().map(|z| z.timestamp().as_second());
+    let sky_fails = |t: &Task| {
+        (t.daylight || t.dry)
+            && sky_now.is_some_and(|at| {
+                let zone = cx.offices.now.as_ref().map_or_else(crate::zone::current, |z| z.time_zone().clone());
+                matches!(crate::conditions::fits(t, at, at + i64::from(doable(t).max(1)) * 60, &cx.offices.sky, &zone), crate::conditions::Fit::Wet | crate::conditions::Fit::Dark)
+            })
+    };
+    let shut = |t: &Task| !cx.offices.open_for(t) || too_soon(t).is_some() || sky_fails(t);
     let closed: Vec<&Task> = ready.iter().copied().filter(|t| shut(*t) && !aside.contains(&t.uid)).collect();
+    // Held by the sky alone: when the soonest of them fits again, in words (« Pluie jusqu'à 15:00 »).
+    let by_sky: Vec<&Task> = closed.iter().copied().filter(|t| cx.offices.open_for(t) && too_soon(t).is_none()).collect();
+    let closed: Vec<&Task> = closed.into_iter().filter(|t| !by_sky.iter().any(|s| s.uid == t.uid)).collect();
+    if !by_sky.is_empty()
+        && let (Some(at), Some(now)) = (sky_now, cx.offices.now.as_ref())
+    {
+        let next = by_sky.iter().filter_map(|t| crate::conditions::next_fit(t, at, doable(t), &cx.offices.sky, now.time_zone())).min();
+        view.sky_note = match next.and_then(|n| jiff::Timestamp::from_second(n).ok()).map(|n| n.to_zoned(now.time_zone().clone())) {
+            Some(when) => cx.say("task-sky-held", &[("when", cx.tr.when(&when))]),
+            None => cx.tr.text("task-sky-held-later", None),
+        };
+    }
     if !closed.is_empty() {
         let own = closed.iter().filter_map(|t| cx.offices.opening_for(t)).min_by_key(jiff::Zoned::timestamp);
         let usual = closed.iter().any(|t| cx.offices.follows(t).whose == crate::opening::Whose::Usual);
@@ -1036,6 +1064,17 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
         // Heavy on a foggy day: only because nothing else is free.
         if crate::capacity::level_of(first) == crate::demands::Level::Heavy && weather == Weather::Fog && !firm {
             why.push(cx.tr.text("task-why-heavy-fog", None));
+        }
+        // Its conditions: until when they hold (« Sec jusqu'à 15:00 · jour jusqu'à 16:25 », conditions §3).
+        if let (Some(at), Some(now)) = (sky_now, cx.offices.now.as_ref()) {
+            let (dry, light) = crate::conditions::holds_until(first, at, &cx.offices.sky, now.time_zone());
+            let hour = |t: i64| jiff::Timestamp::from_second(t).map(|t| t.to_zoned(now.time_zone().clone()).strftime("%H:%M").to_string()).unwrap_or_default();
+            let parts: Vec<String> = [dry.map(|t| cx.say("task-why-dry-until", &[("time", hour(t))])), light.map(|t| cx.say("task-why-light-until", &[("time", hour(t))]))].into_iter().flatten().collect();
+            if !parts.is_empty() {
+                let line = parts.join(" · ");
+                let mut letters = line.chars();
+                why.push(letters.next().map(|c| c.to_uppercase().chain(letters).collect()).unwrap_or_default());
+            }
         }
         // Its place closes within the hour after it could be done: « Ferme bientôt », with its hour (places §5).
         if let Some(close) = cx.offices.closes_within(first, doable(*first).saturating_add(60)) {
@@ -2145,7 +2184,7 @@ mod tests {
         let out = Task { uid: "out".into(), kind: "out".into(), ..call.clone() };
         // Monday 23 November 2026, 10:00.
         let now: jiff::Zoned = "2026-11-23T10:00[Europe/Paris]".parse().unwrap();
-        let offices = Offices { open: true, next: String::new(), now: Some(now.clone()), cards: crate::opening::Cards::of(&[hall]), usual: crate::window::default_office_hours(), holidays: BTreeSet::new() };
+        let offices = Offices { open: true, next: String::new(), now: Some(now.clone()), cards: crate::opening::Cards::of(&[hall]), usual: crate::window::default_office_hours(), holidays: BTreeSet::new(), sky: crate::conditions::Sky::default() };
         assert!(!offices.open_for(&call), "it answers the phone from 14:00");
         assert_eq!(offices.opening_for(&call).map(|z| z.hour()), Some(14));
         assert!(offices.open_for(&out), "its counter is open");
@@ -2184,7 +2223,7 @@ mod tests {
         let filter = Filter::default();
         let at = |when: &str| {
             let now: jiff::Zoned = when.parse().unwrap();
-            Offices { open: true, next: String::new(), now: Some(now), cards: crate::opening::Cards::of(std::slice::from_ref(&bakery)), usual: crate::window::default_office_hours(), holidays: BTreeSet::new() }
+            Offices { open: true, next: String::new(), now: Some(now), cards: crate::opening::Cards::of(std::slice::from_ref(&bakery)), usual: crate::window::default_office_hours(), holidays: BTreeSet::new(), sky: crate::conditions::Sky::default() }
         };
         let plan = plan(&tasks, "2026-11-23".parse().unwrap(), &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
         let now_at = |when: &str| {
@@ -2206,6 +2245,41 @@ mod tests {
         // 10:00: open all day long, nothing said.
         let morning = now_at("2026-11-23T10:00[Europe/Paris]");
         assert!(morning.office_note.is_empty() && !morning.why.iter().any(|w| w.starts_with("Closes soon")), "{:?}", morning.why);
+    }
+
+    /// Conditions §3: Now offers a step in daylight and dry weather with until when they hold,
+    /// and holds it back while it rains or is dark, saying when it fits again.
+    #[test]
+    fn now_says_until_when_the_sky_holds() {
+        let first: i64 = "2026-12-23T00:00:00Z".parse::<jiff::Timestamp>().unwrap().as_second();
+        let at = |h: i64| first + h * 3600;
+        let hours: Vec<crate::weather::Hour> = (0..72).map(|i| crate::weather::Hour { at: at(i), temperature: 8.0, rain: Some(if i == 16 || i == 17 { 80 } else { 10 }), code: 3, day: true, precipitation: Some(if i == 16 || i == 17 { 1.0 } else { 0.0 }), gusts: Some(10.0) }).collect();
+        let sky = crate::conditions::Sky { forecast: Some(crate::weather::Forecast { fetched: first, hours, days: Vec::new() }), point: Some((48.8566, 2.3522)), limits: crate::conditions::DryLimits::default(), now: first };
+        let windows = Task { daylight: true, dry: true, estimate: 45, ..task("windows", "Clean the windows") };
+        let tasks = vec![windows];
+        let tr = Translator::new("en");
+        let filter = Filter::default();
+        let plan = plan(&tasks, "2026-12-23".parse().unwrap(), &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
+        let now_at = |hour: i64| {
+            let moment = jiff::Timestamp::from_second(at(hour)).unwrap().to_zoned(jiff::tz::TimeZone::UTC);
+            let offices = Offices { now: Some(moment), sky: sky.clone(), ..Offices::always() };
+            let cx = Context { filter: &filter, offices, tasks: &tasks, plan: &plan, today: "2026-12-23".parse().unwrap(), tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+            now(&cx, Weather::Clear, &BTreeSet::new())
+        };
+        let morning = now_at(10);
+        let (_, end) = crate::conditions::daylight("2026-12-23".parse().unwrap(), 48.8566, 2.3522).unwrap();
+        let light = jiff::Timestamp::from_second(end).unwrap().to_zoned(jiff::tz::TimeZone::UTC).strftime("%H:%M").to_string();
+        assert_eq!(morning.now.as_ref().map(|c| c.uid.as_str()), Some("windows"));
+        assert!(morning.why.iter().any(|w| *w == format!("Dry until 15:00 · daylight until {light}")), "{:?}", morning.why);
+        let wet = now_at(15);
+        assert!(wet.now.is_none() && wet.sky_note.starts_with("Steps in daylight or dry weather wait for it: "), "{wet:?}");
+        // No forecast and no point: nothing held back, nothing said.
+        let blind = {
+            let moment = jiff::Timestamp::from_second(at(15)).unwrap().to_zoned(jiff::tz::TimeZone::UTC);
+            let cx = Context { filter: &filter, offices: Offices { now: Some(moment), ..Offices::always() }, tasks: &tasks, plan: &plan, today: "2026-12-23".parse().unwrap(), tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+            now(&cx, Weather::Clear, &BTreeSet::new())
+        };
+        assert!(blind.now.is_some() && blind.sky_note.is_empty());
     }
 
     #[test]

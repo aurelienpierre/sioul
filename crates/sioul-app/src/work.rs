@@ -432,7 +432,7 @@ impl Desk {
         let filter = Filter { quiet: if anyway { None } else { situation.quiet_tasks() }, ..Filter::default() };
         let quiet = situation.mode.quiet;
         let outings = sioul_core::pairs::outings(&loaded.events);
-        Desk { loaded, read, filter, offices: situation.offices, plan, today, sessions, spent, stopped, settings, quiet, outings }
+        Desk { loaded, read, filter, offices: taskview::Offices { sky: settings.sky.clone(), ..situation.offices }, plan, today, sessions, spent, stopped, settings, quiet, outings }
     }
 
     /// "Until Thursday 8 October: about 2 h of steps, 6 h of room.", for a date asked.

@@ -670,7 +670,7 @@ impl Desk {
         let filter = Filter { quiet: situation.quiet_tasks(), ..Filter::default() };
         let seen: Vec<sioul_core::agenda::EventRef> = loaded.events.iter().filter(|e| consent.allows(&links::event_uri(&e.uid))).cloned().collect();
         let outings = sioul_core::pairs::outings(&seen);
-        Desk { loaded, consent, filter, offices: situation.offices, plan, settings, read, reach, today, spent, stopped, outings }
+        Desk { loaded, consent, filter, offices: sioul_core::taskview::Offices { sky: settings.sky.clone(), ..situation.offices }, plan, settings, read, reach, today, spent, stopped, outings }
     }
 
     /// Whether a task reaches the agent.
@@ -942,7 +942,7 @@ fn tasks_now(s: &Session, desk: &Desk) -> Answer {
     if !cx.plan.firm.iter().any(|(uid, firm)| firm.date == cx.today && desk.allows(uid)) {
         view.firm_note.clear();
     }
-    let mut lines: Vec<String> = [&view.weather_note, &view.firm_note, &view.office_note, &view.tied_note].into_iter().filter(|n| !n.is_empty()).cloned().collect();
+    let mut lines: Vec<String> = [&view.weather_note, &view.firm_note, &view.office_note, &view.sky_note, &view.tied_note].into_iter().filter(|n| !n.is_empty()).cloned().collect();
     // A step kept from agents: said so, nothing of it given, nor why it comes now.
     let kept_now = view.now.as_ref().is_some_and(|card| !desk.allows(&card.uid));
     // Every other card the person keeps from agents, the next one's too: left

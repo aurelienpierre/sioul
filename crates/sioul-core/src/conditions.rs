@@ -194,7 +194,7 @@ pub fn in_daylight(start: i64, end: i64, point: Option<(f64, f64)>, zone: &jiff:
 
 /// What a time holds for a task with its conditions: the forecast and the
 /// point of the place, the limits, the moment the plan reads them.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Sky {
     pub forecast: Option<Forecast>,
     /// The point the forecast and the light are for (the home's).
@@ -224,6 +224,50 @@ pub fn fits(task: &crate::tasks::Task, start: i64, end: i64, sky: &Sky, zone: &j
         }
     }
     if unknown { Fit::Unknown } else { Fit::Yes }
+}
+
+/// The step between two looks ahead at the sky, seconds.
+const LOOK_STEP: i64 = 15 * 60;
+
+/// How far ahead the sky is looked at for Now's words: the hourly forecast's reach.
+const LOOK_AHEAD: i64 = 72 * 3600;
+
+/// Until when a task's conditions hold from `from` on, each it asks
+/// (conditions §3, Now's line « Sec jusqu'à 15:00 · jour jusqu'à 16:25 »):
+/// dry until (None when not asked, unknown, or beyond the forecast's
+/// hours), daylight until (None when not asked or unknown).
+pub fn holds_until(task: &crate::tasks::Task, from: i64, sky: &Sky, zone: &jiff::tz::TimeZone) -> (Option<i64>, Option<i64>) {
+    let light = task.daylight.then(|| sky.point).flatten().and_then(|(lat, lon)| {
+        let date = jiff::Timestamp::from_second(from).ok()?.to_zoned(zone.clone()).date();
+        daylight(date, lat, lon).filter(|(start, end)| *start <= from && from < *end).map(|(_, end)| end)
+    });
+    let dry = if task.dry {
+        let mut until = None;
+        let mut at = from;
+        while at < from + LOOK_AHEAD && dry_between(sky.forecast.as_ref(), at, at + LOOK_STEP, 0, sky.now, &sky.limits, zone) == Fit::Yes {
+            at += LOOK_STEP;
+            until = Some(at);
+        }
+        until.filter(|u| *u < from + LOOK_AHEAD)
+    } else {
+        None
+    };
+    (dry, light)
+}
+
+/// The first moment from `from` on, within the forecast's hours, when a
+/// task of `minutes` fits by its conditions (`fits` not Wet nor Dark); None
+/// when none comes so soon.
+pub fn next_fit(task: &crate::tasks::Task, from: i64, minutes: u32, sky: &Sky, zone: &jiff::tz::TimeZone) -> Option<i64> {
+    let length = i64::from(minutes.max(1)) * 60;
+    let mut at = from;
+    while at < from + LOOK_AHEAD {
+        if !matches!(fits(task, at, at + length, sky, zone), Fit::Wet | Fit::Dark) {
+            return Some(at);
+        }
+        at = (at.div_euclid(LOOK_STEP) + 1) * LOOK_STEP;
+    }
+    None
 }
 
 #[cfg(test)]
@@ -305,6 +349,30 @@ mod tests {
         assert_eq!(fits(&windows, at(18), at(19), &sky, &zone), Fit::Dark);
         assert_eq!(fits(&crate::tasks::Task::default(), at(15), at(16), &sky, &zone), Fit::Yes, "no condition asked");
         assert_eq!(fits(&windows, at(10), at(11), &Sky::default(), &zone), Fit::Unknown, "nothing known: nothing held back");
+    }
+
+    /// Conditions §3: Now's words. From 10:00 the windows stay dry until the rain stamped
+    /// 16:00 (from 15:00) and in daylight until its end less the margin; asked at 15:00, the
+    /// next moment that fits 45 minutes with two hours dry after is after the rain.
+    #[test]
+    fn now_reads_until_when_the_sky_holds() {
+        let zone = jiff::tz::TimeZone::UTC;
+        let first = utc("2026-12-23", 0, 0);
+        let at = |h: i64| first + h * 3600;
+        let hours: Vec<Hour> = (0..72).map(|i| if i == 16 || i == 17 { hour(at(i), 80, 1.0, 8.0, 10.0) } else { hour(at(i), 10, 0.0, 8.0, 10.0) }).collect();
+        let sky = Sky { forecast: Some(Forecast { fetched: first, hours, days: Vec::new() }), point: Some((48.8566, 2.3522)), limits: DryLimits::default(), now: first };
+        let windows = crate::tasks::Task { daylight: true, dry: true, dry_after: 120, ..crate::tasks::Task::default() };
+        let (dry, light) = holds_until(&windows, at(10), &sky, &zone);
+        assert_eq!(dry, Some(at(15)), "dry until the rain from 15:00");
+        let (_, end) = daylight("2026-12-23".parse().unwrap(), 48.8566, 2.3522).unwrap();
+        assert_eq!(light, Some(end));
+        assert_eq!(holds_until(&windows, at(20), &sky, &zone).1, None, "dark: no daylight to say");
+        // From 13:00, 45 minutes and two hours after reach the rain; once it ends it is dark: the
+        // next fit is the next morning's light.
+        let next = next_fit(&windows, at(13), 45, &sky, &zone).unwrap();
+        assert!(next > at(24) && next < at(36), "{next}");
+        assert_eq!(next_fit(&windows, at(10), 45, &sky, &zone), Some(at(10)));
+        assert_eq!(holds_until(&crate::tasks::Task::default(), at(10), &sky, &zone), (None, None), "none asked");
     }
 
     /// Review 19, R19-3: a stamp holds the rain of the hour that ends at it. Rain stamped
