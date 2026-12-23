@@ -528,7 +528,7 @@ mod tests {
 
     /// Chores-routines R4: every offered routine reads, has its words in French and English
     /// (its name, each step, each item, its heading), and is taken into files that read back
-    /// as it says; the owner's word of 23 December holds (the wash and the sheets every week on
+    /// as it says; the design holds (chores-routines, amendment of 23 December 2026: the wash and the sheets every week on
     /// fixed dates, waiting; kefir and kombucha since the last time, by the season; the dishes
     /// every day, adding up); « Lessive » and « Pain au levain » carry their steps and waits.
     #[test]

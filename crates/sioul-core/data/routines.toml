@@ -324,8 +324,8 @@ minutes = 5
 home = true
 area = "household"
 
-# Fermentation follows the warmth: every 2 days in summer, 4 in winter (the
-# owner's word of 23 December 2026).
+# Fermentation follows the warmth: every 2 days in summer, 4 in winter, by
+# design (chores-routines, amendment of 23 December 2026).
 [[routine]]
 id = "kefir"
 group = "kitchen"
