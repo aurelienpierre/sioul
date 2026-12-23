@@ -59,6 +59,8 @@ Item {
     property string changing: ""
     // A write waits for the folder to be said: {action, at, was, words, date}.
     property var held: null
+    // The folder said at the first line, sent with every ask and write until the settings hold it (review 28 R28-14).
+    property string toldFolder: ""
     // Each write's token, so that the page reads itself again after its own.
     property int written: 0
     // Where the list stood before more earlier days came: kept from its end.
@@ -87,7 +89,7 @@ Item {
 
     // Read the page again: the day asked, with the earlier days asked.
     function load() {
-        const asked = JSON.stringify({ date: page.date, earlier: page.earlier })
+        const asked = JSON.stringify({ date: page.date, earlier: page.earlier, folder: page.toldFolder })
         const kept = page.sioul.ask("day-page", asked)
         if (kept !== "")
             page.take(kept)
@@ -96,6 +98,8 @@ Item {
     function take(text) {
         const was = page.shown
         page.shown = JSON.parse(text)
+        if (page.shown.folder_kept)
+            page.toldFolder = ""
         if (page.fromEnd >= 0) {
             const keep = page.fromEnd
             page.fromEnd = -1
@@ -142,7 +146,7 @@ Item {
 
     function send(order, folder) {
         page.written += 1
-        page.sioul.dayWrite(JSON.stringify(Object.assign({ token: String(page.written), folder: folder }, order)))
+        page.sioul.dayWrite(JSON.stringify(Object.assign({ token: String(page.written), folder: folder || page.toldFolder }, order)))
     }
 
     // The field's words written: as a line, a task or an appointment.
@@ -593,7 +597,12 @@ Item {
         modal: true
         anchors.centerIn: parent
         title: page.sioul.text("day-folder-title")
-        onRejected: page.held = null
+        // Cancelled: the words typed go back into the field, never lost (review 28 R28-9).
+        onRejected: {
+            if (page.held && page.held.at === -1 && field.text === "")
+                field.text = page.held.words
+            page.held = null
+        }
 
         TextField {
             id: folderField
@@ -614,6 +623,7 @@ Item {
         onAccepted: {
             const folder = folderField.text.trim() || (page.shown ? page.shown.proposed : "")
             page.sioul.setSetting("days_folder", JSON.stringify(folder))
+            page.toldFolder = folder
             const order = page.held
             page.held = null
             if (page.shown)

@@ -78,6 +78,8 @@ pub(crate) struct PageShown {
     pub more: bool,
     /// Whether the days' folder was ever said (else the first line asks it).
     pub folder_said: bool,
+    /// The settings hold the days' folder: the page stops sending the one it was told (review 28 R28-14).
+    pub folder_kept: bool,
     /// The folder proposed when it is asked: Obsidian's daily notes' one, else « Journées ».
     pub proposed: String,
     /// What Enter does: "line" or "task" (`days_enter`).
@@ -150,6 +152,8 @@ pub(crate) fn view(shared: &Shared, asked: &str) -> String {
     let today = now.date();
     let date = asked["date"].as_str().and_then(|d| d.get(..10)).and_then(|d| d.parse().ok()).unwrap_or(today);
     let earlier = asked["earlier"].as_u64().map_or(EARLIER, |n| usize::try_from(n).unwrap_or(EARLIER)).min(400);
+    // The folder the page was told at the first line, until the settings hold it (review 28 R28-14).
+    let told = asked["folder"].as_str().unwrap_or_default().trim().to_string();
     let config = load_config();
     let loaded = crate::work::loaded(shared);
     let zone = sioul_core::zone::current();
@@ -167,12 +171,13 @@ pub(crate) fn view(shared: &Shared, asked: &str) -> String {
         lines: Vec::new(),
         earlier: Vec::new(),
         more: false,
-        folder_said: config.days_folder.as_deref().is_some_and(|f| !f.trim().is_empty()),
+        folder_said: config.days_folder.as_deref().is_some_and(|f| !f.trim().is_empty()) || !told.is_empty(),
+        folder_kept: config.days_folder.as_deref().is_some_and(|f| !f.trim().is_empty()),
         proposed: String::new(),
         enter: config.days_enter.clone().filter(|e| e == "task").unwrap_or_else(|| "line".into()),
         problem: String::new(),
     };
-    let Some(dir) = config.days_dir() else {
+    let Some(dir) = days_dir(&config, &told) else {
         page.problem = tr().text("error-no-store", None);
         return crate::backend::json(&page);
     };

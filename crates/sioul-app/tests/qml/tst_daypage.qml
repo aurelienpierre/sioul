@@ -132,7 +132,7 @@ Item {
         // What Sioul places comes before the lines, an earlier written day above them all.
         function test_the_page_places_the_day_above_the_lines_written() {
             const page = made()
-            compare(mock.asked[0], "day-page " + JSON.stringify({ date: "", earlier: 7 }), "read off the window's thread, today, seven days before")
+            compare(mock.asked[0], "day-page " + JSON.stringify({ date: "", earlier: 7, folder: "" }), "read off the window's thread, today, seven days before")
             const types = page.rows.map(r => r.type + ":" + (r.type === "placed" ? r.key : r.date))
             compare(types, ["head:2026-12-21", "line:2026-12-21", "head:2026-12-23", "placed:/c/zz-dentist.ics", "placed:zz-bin", "line:2026-12-23", "line:2026-12-23"])
             compare(find(page, "dayTitle").text, "Today, Wednesday 23 December")
@@ -196,6 +196,29 @@ Item {
             field.forceActiveFocus()
             keyClick(Qt.Key_Return)
             compare(mock.writes.length, 2, "asked once")
+            // Until the settings hold it, every write and every reading carries the folder told (review 28 R28-14).
+            compare(mock.writes[1].folder, "Daily", "the second line too, while the settings' writer has not saved")
+            page.load()
+            verify(mock.asked[mock.asked.length - 1].indexOf('"folder":"Daily"') > 0, mock.asked[mock.asked.length - 1])
+            mock.pageText = JSON.stringify(Object.assign({}, root.page, { folder_said: true, folder_kept: true }))
+            page.load()
+            page.load()
+            verify(mock.asked[mock.asked.length - 1].indexOf('"folder":""') > 0, "the settings hold it: no longer sent")
+        }
+
+        // Review 28 R28-9: the folder's question cancelled, the words typed are still in the field.
+        function test_cancelling_the_folder_question_keeps_the_line() {
+            mock.pageText = JSON.stringify(Object.assign({}, root.page, { folder_said: false, proposed: "Daily" }))
+            const page = made()
+            const field = find(page, "dayField")
+            field.forceActiveFocus()
+            field.text = "Zz call the mutual"
+            keyClick(Qt.Key_Return)
+            const dialog = find(page, "dayFolderDialog")
+            tryVerify(() => dialog.opened)
+            dialog.reject()
+            compare(mock.writes.length, 0, "nothing written")
+            compare(field.text, "Zz call the mutual", "the words are back in the field")
         }
 
         // A line's menu strikes it, naming its line in the file and the words seen; a tied line opens its card.
