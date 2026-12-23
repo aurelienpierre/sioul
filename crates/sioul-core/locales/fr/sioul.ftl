@@ -1548,6 +1548,7 @@ task-rhythm-fixed = À dates fixes
 task-rhythm-since-done = Depuis la dernière fois
 task-rhythm-season = Selon la saison
 task-rhythm-winter = En hiver
+task-rhythm-winter-days = { $n } en hiver
 # Une série qui finit, et qui fait une pause (18 novembre 2026, docs/client.md).
 event-repeat-ends = Fin
 event-repeat-ends-never = Jamais
@@ -15762,21 +15763,22 @@ journey-stuck = Le rendez-vous est passé à { $time } : ce trajet, avec une p
 journey-driver = Qui conduit
 journey-driver-me = Moi
 journey-driver-asks = On vous demande de conduire.
-journey-driver-asked = { $who } : demandé
+journey-driver-asked = { $who } : demande envoyée
 journey-driver-takes = { $who } conduit
 journey-driver-declined = { $who } : pas cette fois
-journey-driver-set = { $who } est demandé pour conduire.
+journey-driver-set = On a demandé à { $who } de conduire.
 journey-invite = L’inviter…
 
 # Les trajets dans les règles (phase 19, trajets J6).
 rules-field-event-serves = est le trajet d’un rendez-vous
-rules-field-event-journey-way = sa façon de se déplacer (walk, bike, car, bus, train, other)
+rules-field-event-journey-way = sa façon de se déplacer (à pied, à vélo, en voiture, en bus, en train, autre)
 rules-action-event-add-journey = lui ajouter un trajet
 rule-do-event-add-journey = lui ajouter un trajet, avant lui sauf si la règle dit après, de la durée et de la façon que la règle dit
 rules-param-side = Avant ou après lui (before, after)
-rules-param-way = La façon (walk, bike, car, bus, train, other)
+rules-param-way = La façon (à pied, à vélo, en voiture, en bus, en train, autre)
 rules-refused-has-journey = Ce rendez-vous a déjà un trajet de ce côté.
 rules-refused-journey-of-journey = Un trajet ne prend pas de trajet à lui.
+rules-refused-journey-all-day = Un rendez-vous d’une journée entière n’a pas d’heure de départ : ajoutez son trajet à la main.
 rule-act-journey = { $wrote ->
         [no] { $Subject } : son trajet était déjà là.
        *[yes] { $Subject } : un trajet a été créé pour lui.

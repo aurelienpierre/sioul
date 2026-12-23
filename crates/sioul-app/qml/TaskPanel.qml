@@ -4340,6 +4340,9 @@ Panel {
                             value: Math.max(1, parent.winter)
                             enabled: panel.canEdit
                             Accessible.name: panel.sioul.text("task-rhythm-winter")
+                            // Which number is winter's, said in the box itself: no row added (review 22 R22-19).
+                            textFromValue: (v, locale) => panel.sioul.textWith("task-rhythm-winter-days", "n", v)
+                            valueFromText: (text, locale) => parseInt(text) || 1
                             onValueModified: panel.change("every_winter", value)
                         }
                     }

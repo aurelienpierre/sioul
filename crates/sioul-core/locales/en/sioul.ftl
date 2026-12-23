@@ -1520,6 +1520,7 @@ task-rhythm-fixed = On fixed dates
 task-rhythm-since-done = Since the last time
 task-rhythm-season = By the season
 task-rhythm-winter = In winter
+task-rhythm-winter-days = { $n } in winter
 # A series that ends, and pauses (18 November 2026, docs/client.md).
 event-repeat-ends = Ends
 event-repeat-ends-never = Never
@@ -15301,13 +15302,14 @@ journey-invite = Invite them…
 
 # Journeys in the rules (phase 19, journeys J6).
 rules-field-event-serves = is a journey of an appointment
-rules-field-event-journey-way = its way of travelling (walk, bike, car, bus, train, other)
+rules-field-event-journey-way = its way of travelling (on foot, by bike, by car, by bus, by train, other)
 rules-action-event-add-journey = add a journey to it
 rule-do-event-add-journey = add a journey to it, before it unless the rule says after, as long and by the way the rule says
 rules-param-side = Before or after it (before, after)
-rules-param-way = The way (walk, bike, car, bus, train, other)
+rules-param-way = The way (on foot, by bike, by car, by bus, by train, other)
 rules-refused-has-journey = This appointment has a journey on that side already.
 rules-refused-journey-of-journey = A journey takes no journey of its own.
+rules-refused-journey-all-day = An appointment of a whole day has no hour to leave at: add its journey by hand.
 rule-act-journey = { $wrote ->
         [no] { $Subject }: its journey was there already.
        *[yes] { $Subject }: a journey made for it.

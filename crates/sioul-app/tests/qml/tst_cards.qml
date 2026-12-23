@@ -2204,6 +2204,8 @@ Item {
             root.find(season, "taskSeasonOn").clicked()
             compare(saved().pop().every_winter, 28, "twice the summer one to begin with")
             tryVerify(() => root.find(season, "taskSeasonWinter").visible)
+            // Which number is winter's, said in the box (review 22 R22-19).
+            compare(root.find(season, "taskSeasonWinter").displayText, "task-rhythm-winter-days:" + root.find(season, "taskSeasonWinter").value)
             mock.calls = []
             unit.currentIndex = 1
             unit.activated(1)

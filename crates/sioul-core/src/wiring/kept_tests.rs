@@ -506,6 +506,16 @@ fn a_rule_adds_a_journey_once() {
     let u = Undoing { place: &here.place, places: None, find_list: &|_: &str| None, all_lists: &Vec::new, now_ms: noon().timestamp().as_millisecond() };
     assert!(crate::wiring::dispatch::put_back(made[0], &u).unwrap());
     assert!(!cal.dir.join(format!("{journey_uid}.ics")).exists());
+    // An appointment of a whole day: refused, never a journey the evening before (review 22, R22-21).
+    let day_uid = format!("e-fair-{}", std::process::id());
+    let day_text = format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Other//EN\r\nBEGIN:VEVENT\r\nUID:{day_uid}\r\nDTSTAMP:20261122T080000Z\r\nCREATED:20261122T080000Z\r\nSUMMARY:Fair\r\nDTSTART;VALUE=DATE:20961125\r\nDTEND;VALUE=DATE:20961126\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
+    let day_path = cal.dir.join(format!("{day_uid}.ics"));
+    std::fs::write(&day_path, &day_text).unwrap();
+    let fair = of_event(&crate::agenda::event_ref(&day_text, &day_path.display().to_string(), &zone).unwrap(), &format!("local/{id}"));
+    let bike_day = rule("r-bike-day", "event", "is-made", vec![], ("event", "add-journey"), &[("way", "bike")]);
+    let mut third = Memory::load(&dir.join("memory-3.json"));
+    let refused = engine(&dir, "desk", vec![bike_day], vec![]).on_items(std::slice::from_ref(&fair), &kinds_of(std::slice::from_ref(&fair)), &mut third, &tr);
+    assert!(refused.refused.iter().any(|r| r.why == "rules-refused-journey-all-day"), "{:?}", refused.refused);
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&cal.dir);
 }

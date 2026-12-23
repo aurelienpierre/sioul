@@ -709,31 +709,6 @@ pub fn new_leg(edit: &agenda::EventEdit, appointment: &Followed, projects: &[Str
     Ok(text)
 }
 
-/// Whether a leg may be a step's time here, as the window last found it
-/// (the sharing's devices: `sioul_sync::share::legs_as_steps`), written for
-/// `sioul mcp` too: no word written, not yet (an older Sioul on another
-/// device would take such a leg out once its step is done).
-pub fn steps_offered() -> bool {
-    crate::files::read_to_string(steps_flag()).is_ok_and(|t| t.trim() == "yes")
-}
-
-/// `steps_offered` said, written only when it changes.
-pub fn say_steps_offered(offered: bool) {
-    let word = if offered { "yes" } else { "no" };
-    if crate::files::read_to_string(steps_flag()).is_ok_and(|t| t.trim() == word) {
-        return;
-    }
-    let path = steps_flag();
-    if let Some(dir) = path.parent() {
-        let _ = crate::files::create_dir_all(dir);
-    }
-    let _ = crate::files::write(&path, format!("{word}\n"));
-}
-
-fn steps_flag() -> PathBuf {
-    crate::config::state_dir().join("legs-as-steps")
-}
-
 /// A leg untied from its appointment: an event of its own, its anchor and
 /// its belonging gone. None when it is no leg.
 pub fn untied(text: &str) -> Option<String> {
@@ -939,7 +914,9 @@ pub fn leg_calendar(appointment: &crate::vdir::Collection, default: Option<crate
     if fits(appointment) {
         return Some(appointment.clone());
     }
-    default.filter(|c| fits(c)).or_else(|| all.iter().find(|c| fits(c)).cloned())
+    // Never another account's calendar but the one chosen for new events: the first of all could
+    // be a work account's, shared with colleagues (review 22, R22-21's nit).
+    default.filter(|c| fits(c)).or_else(|| all.iter().find(|c| c.account == appointment.account && fits(c)).cloned())
 }
 
 /// Whether a journey may go into a calendar (`leg_calendar`).

@@ -873,6 +873,10 @@ pub fn run_add_journey(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing
         return Err("rules-refused-journey-of-journey");
     }
     let appointment = crate::anchors::Followed::of(&text, &path, &e.zone).ok_or("rules-refused-no-event")?;
+    // A whole day has no hour to leave at: no journey laid the evening before (review 22, R22-21's nit).
+    if appointment.all_day {
+        return Err("rules-refused-journey-all-day");
+    }
     let side = if param(c, "side").is_some_and(|s| s.trim().eq_ignore_ascii_case("after")) { crate::anchors::Side::After } else { crate::anchors::Side::Before };
     let way = param(c, "way").and_then(|w| crate::anchors::Way::parse(&w));
     let minutes = number(c, "minutes").filter(|m| *m > 0).unwrap_or(20);

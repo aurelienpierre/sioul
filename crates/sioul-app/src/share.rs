@@ -2210,8 +2210,6 @@ fn exchanged(hours: &crate::hours::Hours, outcome: &share::Outcome, began_ms: i6
         *whole = Some(whole.unwrap_or(0).max(began_ms / 1000));
     }
     crate::devices::exported(hours, outcome);
-    // What the others say of legs that are a step's time, kept for the window and `sioul mcp` (part 7).
-    let _ = legs_as_steps();
     supplies_by_rules();
     following_by_rules();
     // The old files of Sioul's lists out of the notes folder once every device moved; the dated copies after their days.
@@ -2421,23 +2419,6 @@ pub(crate) fn vault() -> Option<(String, Option<(PathBuf, [u8; 32])>)> {
     Some((here.id, vault))
 }
 
-/// Whether a leg may be a step's time (the unified agenda's part 7), read
-/// from the sharing's folder: every other device that counts says its Sioul
-/// keeps such a leg (`share::legs_as_steps`); no sharing set up, no other
-/// Sioul is known here; a sharing whose folder is not here yet says no. Run
-/// by the sharing's own job, after each exchange (`exchanged`), never on the
-/// window's thread: its answer kept for the window and `sioul mcp`
-/// (`anchors::say_steps_offered`), which read it with `legs_offered`.
-pub(crate) fn legs_as_steps() -> bool {
-    let offered = match vault() {
-        None => true,
-        Some((_, None)) => false,
-        Some((id, Some((folder, key)))) => share::legs_as_steps(&folder, &key, &memory_path(), &id, jiff::Timestamp::now().as_millisecond()),
-    };
-    sioul_core::anchors::say_steps_offered(offered);
-    offered
-}
-
 /// Whether the supplies' compatibility path retires here (row 18 of the
 /// bindings audit, `supplies::compat_retired`): every other device that counts
 /// runs the rules' phase 5, when B.1 and B.2 moved into the engine. No sharing
@@ -2502,17 +2483,6 @@ pub(crate) fn mail_rules_as_rules() -> bool {
         Some((_, None)) => false,
         Some((id, Some((folder, key)))) => share::every_device_runs(&folder, &key, &memory_path(), &id, jiff::Timestamp::now().as_millisecond(), share::MAIL_RULES_AS_RULES),
     }
-}
-
-/// `legs_as_steps` as the sharing's job last found it (a small file of this
-/// device's), never the folder; with no sharing set up, offered, and said so
-/// for `sioul mcp` (its job never runs then).
-pub(crate) fn legs_offered() -> bool {
-    if share::Here::load(&state_dir()).id.is_empty() {
-        sioul_core::anchors::say_steps_offered(true);
-        return true;
-    }
-    sioul_core::anchors::steps_offered()
 }
 
 /// Whether this device shares a part (`share::PARTS`), as chosen here.

@@ -309,8 +309,6 @@ pub(crate) fn window_opened(hours: &crate::hours::Hours) {
     let mut open = sessions();
     open.window = true;
     raise_opened(hours);
-    // With no sharing set up, a leg may be a step's time: said for `sioul mcp` (part 7).
-    let _ = crate::share::legs_offered();
 }
 
 /// Up, said; a session found up already owes an export. A computer says
