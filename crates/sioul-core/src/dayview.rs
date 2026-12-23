@@ -664,6 +664,15 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         }
         // The hours open to it, one run where they follow each other.
         let kinds = settings.usable(task);
+        // Dated today (tasks-availability rule 2): when the hours of its own kinds left before its
+        // hour cannot hold it, any of your hours before it (never outside them).
+        let kinds = if planned.dated_today && is_today {
+            let until = due_at(task).unwrap_or(next_midnight);
+            let left: i64 = hours.iter().filter(|h| h.2.meets(kinds)).map(|h| (h.1.min(until) - h.0.max(start_at)).max(0)).sum();
+            if left < i64::from(step.minutes) * 60 { Area::ALL } else { kinds }
+        } else {
+            kinds
+        };
         let mut runs: Vec<(i64, i64, Area)> = Vec::new();
         for &(from, to, _) in hours.iter().filter(|h| h.2.meets(kinds)) {
             match runs.last_mut() {
@@ -971,6 +980,23 @@ mod tests {
         let view = laid_out(&now, &hours, &[], &[task("short", 20, ""), task("long", 60, "")]);
         // 11:30 the short one (to 11:50); the long one would run into lunch: at 14:00.
         assert_eq!(laid(&view), vec![("short", 690), ("long", 840)], "{:?}", laid(&view));
+    }
+
+    /// Tasks-availability rule 2: an admin task dated today before 12:00, on a morning of work
+    /// hours alone, takes those hours (any of yours) rather than waiting for the evening's admin
+    /// hours past its hour; never outside the hours.
+    #[test]
+    fn a_task_dated_today_takes_other_hours_when_its_own_hold_none() {
+        let now = at("2026-10-05T08:00");
+        let hours = vec![window("monday", "09:00", "12:00", "work"), window("monday", "17:00", "18:30", "admin")];
+        let tax = Task { due: "2026-10-05T12:00".into(), ..task("tax", 30, "admin") };
+        let view = laid_out(&now, &hours, &[], std::slice::from_ref(&tax));
+        let (start, end) = view.blocks.iter().find(|b| b.title == "tax" && b.kind == "task").map(|b| (b.start, b.end)).unwrap_or_else(|| panic!("laid: {:?}", laid(&view)));
+        assert!(start >= at("2026-10-05T09:00").timestamp().as_second() && end <= at("2026-10-05T12:00").timestamp().as_second(), "{:?}", laid(&view));
+        // Not dated today: its own hours, in the evening.
+        let free = task("tax", 30, "admin");
+        let view = laid_out(&now, &hours, &[], std::slice::from_ref(&free));
+        assert_eq!(laid(&view), vec![("tax", 17 * 60)]);
     }
 
     #[test]
