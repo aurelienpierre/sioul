@@ -623,6 +623,7 @@ fn check_task(s: &Session, loaded: &Loaded, consent: &Consent, was: &TaskEdit, n
             }
             "priority" if next.priority > 9 => return Err("“priority” is 0 (unsaid), or 1 (first) to 9 (last).".into()),
             "estimate" if next.estimate > 6000 => return Err("“estimate” is a whole number of minutes, 0 to 6000.".into()),
+            "dry_after" if next.dry_after > 24 * 60 => return Err("“dry_after” is how many minutes it must stay dry after the task, 0 to 1440, with “dry”.".into()),
             "start" | "due" => {
                 for (name, value) in [("start", &next.start), ("due", &next.due)] {
                     if !moment_reads(value) {

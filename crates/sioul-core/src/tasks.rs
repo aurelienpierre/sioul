@@ -790,6 +790,12 @@ pub struct Task {
     /// (concepts `…/needs/place/…`) or a card's address (`LOCATION`'s
     /// `ALTREP` and `X-SIOUL-ADR`); empty for words alone.
     pub place: crate::location::Place,
+    /// Done in daylight only (« De jour », `conditions::DAYLIGHT_CONCEPT`).
+    pub daylight: bool,
+    /// Done in dry weather only (« Par temps sec », `conditions::DRY_CONCEPT`).
+    pub dry: bool,
+    /// Minutes it must stay dry after it (`X-SIOUL-DRY-AFTER`); 0 none.
+    pub dry_after: u32,
     pub status: Status,
     /// From when it can start, in your time zone: "2026-10-05", or "2026-10-05T09:00".
     pub start: String,
@@ -1399,6 +1405,11 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
                 {
                     task.place.mine.push(mine);
                 }
+                match value.trim() {
+                    crate::conditions::DAYLIGHT_CONCEPT => task.daylight = true,
+                    crate::conditions::DRY_CONCEPT => task.dry = true,
+                    _ => {}
+                }
             }
             "RELATED-TO" => task.relations.push(relation_of(line)),
             crate::holders::TAKEN_BY => {
@@ -1407,6 +1418,7 @@ pub fn task_of_text(text: &str, zone: &TimeZone) -> Option<Task> {
                 }
             }
             "X-SIOUL-BILLABLE" => task.billable = Some(value.trim().eq_ignore_ascii_case("TRUE")),
+            crate::conditions::DRY_AFTER => task.dry_after = minutes_of(value).map_or(0, |m| u32::try_from(m.max(0)).unwrap_or(0).min(24 * 60)),
             crate::busy::TASK_MARK => task.busy = value.trim().eq_ignore_ascii_case("TRUE"),
             "X-SIOUL-ENERGY" => task.energy = energy_of(value),
             "X-SIOUL-OFFICE-HOURS" => task.office_times = crate::window::ranges_text(&crate::window::parse_ranges(&lines::unescape(value))),
@@ -1612,6 +1624,18 @@ pub struct TaskEdit {
     /// same pointer drop the card's pointer (they name another place).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub place: Option<crate::location::Place>,
+    /// Done in daylight only (« De jour »): laid between sunrise and sunset
+    /// at its place, less 30 minutes at each end (`conditions`).
+    #[serde(default)]
+    pub daylight: bool,
+    /// Done in dry weather only (« Par temps sec »): laid in hours the
+    /// forecast says dry by the thresholds of Tasks ⚙ (`conditions::DryLimits`).
+    #[serde(default)]
+    pub dry: bool,
+    /// Minutes it must stay dry after it (« sec encore … après »), at most a
+    /// day; 0 none. Only with `dry`.
+    #[serde(default)]
+    pub dry_after: u32,
     /// "needs-action", "in-process", "completed" or "cancelled" (STATUS).
     #[serde(default)]
     pub status: Status,
@@ -1821,6 +1845,9 @@ impl TaskEdit {
             location: task.location.clone(),
             // Nothing: none to keep, so that a task without one reads back as written.
             place: Some(task.place.clone()).filter(|p| !p.is_empty()),
+            daylight: task.daylight,
+            dry: task.dry,
+            dry_after: task.dry_after,
             status: task.status,
             start: task.start.clone(),
             due: task.due.clone(),
@@ -1881,6 +1908,7 @@ impl TaskEdit {
             notes: self.notes.trim().to_string(),
             location: self.location.trim().to_string(),
             place: self.place.as_ref().map(crate::location::Place::tidy).filter(|p| !p.is_empty()),
+            dry_after: if self.dry { self.dry_after.min(24 * 60) } else { 0 },
             start: self.start.trim().to_string(),
             due: self.due.trim().to_string(),
             at: self.at.trim().to_string(),
@@ -2388,6 +2416,8 @@ struct Changed {
     location: bool,
     /// The person's places (concept lines, `location::PLACE_CONCEPT`).
     mine: bool,
+    /// Its conditions: daylight, dry and the time after (`conditions`).
+    conditions: bool,
     status: bool,
     start: bool,
     due: bool,
@@ -2421,6 +2451,7 @@ impl Changed {
             // Its words or the card they point to.
             location: old.location != new.location || card_of(old) != card_of(new),
             mine: mine_of(old) != mine_of(new),
+            conditions: (old.daylight, old.dry, old.dry_after) != (new.daylight, new.dry, new.dry_after),
             status: old.status != new.status,
             start: old.start != new.start,
             due: old.due != new.due,
@@ -2449,7 +2480,7 @@ impl Changed {
         }
     }
 
-    const ALL: Changed = Changed { title: true, notes: true, location: true, mine: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, non_negotiable: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, meaning: true, estimate_long: true, supplies: true, errand: true, also_remind: true };
+    const ALL: Changed = Changed { title: true, notes: true, location: true, mine: true, conditions: true, status: true, start: true, due: true, at: true, estimate: true, priority: true, categories: true, kind: true, office: true, non_negotiable: true, office_times: true, area: true, billable: true, busy: true, energy: true, margins: true, demands: true, repeat: true, meaning: true, estimate_long: true, supplies: true, errand: true, also_remind: true };
 
     /// Whether a line of this name is written again.
     fn rewrites(&self, name: &str) -> bool {
@@ -2465,6 +2496,7 @@ impl Changed {
             "PRIORITY" => self.priority,
             "CATEGORIES" => self.categories,
             "X-SIOUL-BILLABLE" => self.billable,
+            crate::conditions::DRY_AFTER => self.conditions,
             crate::busy::TASK_MARK => self.busy,
             "X-SIOUL-ENERGY" => self.energy,
             "X-SIOUL-OFFICE-HOURS" => self.office_times,
@@ -2509,6 +2541,17 @@ fn field_lines(edit: &TaskEdit, changed: Changed, zone: &TimeZone, now: &Zoned) 
     }
     if changed.mine {
         out.extend(crate::location::concept_lines(&edit.place.clone().unwrap_or_default()));
+    }
+    if changed.conditions {
+        if edit.daylight {
+            out.push(concept_line(crate::conditions::DAYLIGHT_CONCEPT));
+        }
+        if edit.dry {
+            out.push(concept_line(crate::conditions::DRY_CONCEPT));
+            if edit.dry_after > 0 {
+                out.push(format!("{}:{}", crate::conditions::DRY_AFTER, duration_of(i64::from(edit.dry_after))));
+            }
+        }
     }
     if changed.status {
         out.extend(status_lines(edit.status, now));
@@ -2769,7 +2812,8 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
                 !((changed.kind && kind_of_concept(value).is_some())
                     || (changed.office && value.trim() == OFFICE_CONCEPT)
                     || (changed.non_negotiable && value.trim() == NON_NEGOTIABLE_CONCEPT)
-                    || (changed.mine && crate::location::mine_of_concept(value).is_some()))
+                    || (changed.mine && crate::location::mine_of_concept(value).is_some())
+                    || (changed.conditions && [crate::conditions::DAYLIGHT_CONCEPT, crate::conditions::DRY_CONCEPT].contains(&value.trim())))
             }
             // A further reminder this Sioul does not understand (a newer one's) stays as it is.
             crate::ownremind::ALSO_REMIND => !changed.also_remind || !crate::ownremind::understood(line),
@@ -3684,6 +3728,25 @@ mod tests {
     /// when the task is written (`a_task_s_contact_is_written_as_a_card_s_urn`).
     fn letter_now() -> String {
         LETTER.replace("ALTREP=\"sioul:contact/tax-office\"", "ALTREP=\"urn:uuid:tax-office\"")
+    }
+
+    /// Conditions §1.1: « De jour », « Par temps sec » and « sec encore N h
+    /// après » are concept lines and one line of minutes, read back as
+    /// written, taken off as they came; the time after goes without « sec ».
+    #[test]
+    fn a_task_s_conditions_are_written_and_read_back() {
+        let (zone, now) = (paris(), now());
+        let edit = TaskEdit { title: "Laver les vitres".into(), daylight: true, dry: true, dry_after: 120, ..TaskEdit::default() };
+        let text = new_task(&edit, "t-dry", &zone, &now).unwrap();
+        let unfolded = lines::unfold(&text).join("\n");
+        assert!(unfolded.contains("sioul/needs/daylight") && unfolded.contains("sioul/needs/dry") && unfolded.contains("X-SIOUL-DRY-AFTER:PT2H"), "{text}");
+        let task = task_of_text(&text, &zone).unwrap();
+        assert_eq!((task.daylight, task.dry, task.dry_after), (true, true, 120));
+        let off = apply(&text, &TaskEdit { daylight: false, dry: false, dry_after: 120, ..TaskEdit::of(&task) }, &zone, &now).unwrap();
+        let unfolded = lines::unfold(&off).join("\n");
+        assert!(!unfolded.contains("needs/daylight") && !unfolded.contains("needs/dry") && !unfolded.contains("DRY-AFTER"), "{off}");
+        let read = task_of_text(&off, &zone).unwrap();
+        assert_eq!((read.daylight, read.dry, read.dry_after), (false, false, 0), "the time after goes without « sec »");
     }
 
     /// Places step 1 (places design §2.2, §10 row 1): a card's address is

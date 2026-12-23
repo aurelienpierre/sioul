@@ -1,0 +1,279 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! A task's conditions beside its place (chores-model/conditions.md §1–2,
+//! tasks-model §3.8): « De jour » (in daylight) and « Par temps sec » (in
+//! dry weather), with « sec encore N h après » (still dry so long after it,
+//! for windows or laundry that must dry). They hold together (AND) with the
+//! task's place.
+//!
+//! - **Written** as concept lines (RFC 9253, `tasks::concept_line`),
+//!   `…/sioul/needs/daylight` and `…/sioul/needs/dry`, and the time after
+//!   as `X-SIOUL-DRY-AFTER:PT4H`. An older device keeps them and ignores
+//!   them: the task may be laid in the rain there, nothing is lost.
+//! - **Daylight** is computed on the device from the place's point
+//!   (`sun_times`, the sunrise equation; no request), less a margin of 30
+//!   minutes at each end.
+//! - **Dry** reads the forecast Sioul already asks every 30 minutes
+//!   (`weather::Forecast`): hour by hour within its 72 hours, by the day for
+//!   the six days after, nothing beyond. Its thresholds (`DryLimits`): a
+//!   chance of rain under 30 %, no rain falling, 3 °C or more, gusts under 40
+//!   km/h. No forecast, or one older than 12 hours: nothing is held back
+//!   (`Fit::Unknown`).
+
+use crate::weather::Forecast;
+use jiff::civil::Date;
+use serde::{Deserialize, Serialize};
+
+/// The concept of a task done in daylight.
+pub const DAYLIGHT_CONCEPT: &str = "tag:aurelienpierre.com,2026:sioul/needs/daylight";
+
+/// The concept of a task done in dry weather.
+pub const DRY_CONCEPT: &str = "tag:aurelienpierre.com,2026:sioul/needs/dry";
+
+/// How long it must stay dry after the task (`PT4H`).
+pub const DRY_AFTER: &str = "X-SIOUL-DRY-AFTER";
+
+/// The margin kept inside daylight at each end, in minutes.
+pub const DAYLIGHT_MARGIN: i64 = 30;
+
+/// A forecast older than this says nothing (seconds).
+pub const FORECAST_STALE: i64 = 12 * 3600;
+
+/// What « dry » means, set once (Tasks ⚙ ▸ « Par temps sec »).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DryLimits {
+    /// The chance of rain must be under it, percent.
+    pub rain_chance: u8,
+    /// The rain falling must be at most this, mm in the hour.
+    pub rain_mm: f32,
+    /// The temperature must be at least this, °C.
+    pub min_temperature: f32,
+    /// The gusts must be under this, km/h.
+    pub gusts: f32,
+}
+
+impl Default for DryLimits {
+    fn default() -> DryLimits {
+        DryLimits { rain_chance: 30, rain_mm: 0.0, min_temperature: 3.0, gusts: 40.0 }
+    }
+}
+
+/// Whether an hour of forecast is dry by these limits.
+pub fn hour_is_dry(hour: &crate::weather::Hour, limits: &DryLimits) -> bool {
+    hour.rain.unwrap_or(0) < limits.rain_chance && hour.precipitation.unwrap_or(0.0) <= limits.rain_mm && hour.temperature >= limits.min_temperature && hour.gusts.unwrap_or(0.0) < limits.gusts
+}
+
+/// Whether a day of forecast is dry by these limits (days 4 to 9): its
+/// highest chance of rain under the threshold, no rain summed, its gusts under.
+pub fn day_is_dry(day: &crate::weather::Day, limits: &DryLimits) -> bool {
+    day.rain.unwrap_or(0) < limits.rain_chance && day.rain_sum.unwrap_or(0.0) <= limits.rain_mm && day.gusts.unwrap_or(0.0) < limits.gusts
+}
+
+/// Whether a time can take a task, by one condition or all.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Fit {
+    Yes,
+    /// It rains, or will, then (by the hour or the day).
+    Wet,
+    /// Out of daylight.
+    Dark,
+    /// Nothing known (no forecast, too far, no point): nothing held back.
+    Unknown,
+}
+
+/// Dry from `start` to `end` and `after` seconds beyond (Unix seconds),
+/// in `forecast` read at `now`: hour by hour where the hours reach, else by
+/// the day for each day it covers, else unknown.
+pub fn dry_between(forecast: Option<&Forecast>, start: i64, end: i64, after: i64, now: i64, limits: &DryLimits, zone: &jiff::tz::TimeZone) -> Fit {
+    let Some(forecast) = forecast.filter(|f| now.saturating_sub(f.fetched) <= FORECAST_STALE) else { return Fit::Unknown };
+    let until = end.saturating_add(after.max(0)).max(start + 1);
+    let last_hour = forecast.hours.last().map(|h| h.at + 3600);
+    if last_hour.is_some_and(|last| until <= last) {
+        let covering: Vec<&crate::weather::Hour> = forecast.hours.iter().filter(|h| h.at < until && h.at + 3600 > start).collect();
+        if covering.is_empty() {
+            return Fit::Unknown;
+        }
+        return if covering.iter().all(|h| hour_is_dry(h, limits)) { Fit::Yes } else { Fit::Wet };
+    }
+    let day = |at: i64| jiff::Timestamp::from_second(at).ok().map(|t| t.to_zoned(zone.clone()).date());
+    let (Some(first), Some(last)) = (day(start), day(until - 1)) else { return Fit::Unknown };
+    let mut date = first;
+    let mut all_known = true;
+    loop {
+        match forecast.days.iter().find(|d| d.date == date) {
+            Some(d) if !day_is_dry(d, limits) => return Fit::Wet,
+            Some(_) => {}
+            None => all_known = false,
+        }
+        if date >= last {
+            break;
+        }
+        let Ok(next) = date.tomorrow() else { break };
+        date = next;
+    }
+    if all_known { Fit::Yes } else { Fit::Unknown }
+}
+
+/// Sunrise and sunset on `date` at a point (latitude, longitude in
+/// degrees), Unix seconds, by the sunrise equation (the Sun's centre 0.833°
+/// under the horizon: refraction and its radius). None in a polar night;
+/// the whole day (midnight to midnight UTC around the transit) under the
+/// midnight sun.
+pub fn sun_times(date: Date, latitude: f64, longitude: f64) -> Option<(i64, i64)> {
+    let noon = date.to_datetime(jiff::civil::time(12, 0, 0, 0)).to_zoned(jiff::tz::TimeZone::UTC).ok()?.timestamp().as_second();
+    let julian = noon as f64 / 86_400.0 + 2_440_587.5;
+    let n = (julian - 2_451_545.0 + 0.0008).round();
+    let mean_noon = n - longitude / 360.0;
+    let anomaly = (357.5291 + 0.985_600_28 * mean_noon).rem_euclid(360.0).to_radians();
+    let centre = 1.9148 * anomaly.sin() + 0.0200 * (2.0 * anomaly).sin() + 0.0003 * (3.0 * anomaly).sin();
+    let ecliptic = (anomaly.to_degrees() + centre + 180.0 + 102.9372).rem_euclid(360.0).to_radians();
+    let transit = 2_451_545.0 + mean_noon + 0.0053 * anomaly.sin() - 0.0069 * (2.0 * ecliptic).sin();
+    let declination = (ecliptic.sin() * 23.4397_f64.to_radians().sin()).asin();
+    let phi = latitude.to_radians();
+    let cos_hour = ((-0.833_f64).to_radians().sin() - phi.sin() * declination.sin()) / (phi.cos() * declination.cos());
+    let unix = |j: f64| ((j - 2_440_587.5) * 86_400.0).round() as i64;
+    if cos_hour > 1.0 {
+        return None;
+    }
+    if cos_hour < -1.0 {
+        return Some((unix(transit - 0.5), unix(transit + 0.5)));
+    }
+    let half = cos_hour.acos().to_degrees() / 360.0;
+    Some((unix(transit - half), unix(transit + half)))
+}
+
+/// Daylight on `date` at a point, less `DAYLIGHT_MARGIN` at each end: when
+/// a task « De jour » may be laid. None when it leaves no time.
+pub fn daylight(date: Date, latitude: f64, longitude: f64) -> Option<(i64, i64)> {
+    let (rise, set) = sun_times(date, latitude, longitude)?;
+    let (from, to) = (rise + DAYLIGHT_MARGIN * 60, set - DAYLIGHT_MARGIN * 60);
+    (from < to).then_some((from, to))
+}
+
+/// Whether `start`..`end` lies in daylight at a point (`daylight`), the day
+/// read in `zone`; unknown without a point.
+pub fn in_daylight(start: i64, end: i64, point: Option<(f64, f64)>, zone: &jiff::tz::TimeZone) -> Fit {
+    let Some((lat, lon)) = point else { return Fit::Unknown };
+    let Ok(at) = jiff::Timestamp::from_second(start) else { return Fit::Unknown };
+    let date = at.to_zoned(zone.clone()).date();
+    match daylight(date, lat, lon) {
+        Some((from, to)) if start >= from && end <= to => Fit::Yes,
+        _ => Fit::Dark,
+    }
+}
+
+/// What a time holds for a task with its conditions: the forecast and the
+/// point of the place, the limits, the moment the plan reads them.
+#[derive(Debug, Clone, Default)]
+pub struct Sky {
+    pub forecast: Option<Forecast>,
+    /// The point the forecast and the light are for (the home's).
+    pub point: Option<(f64, f64)>,
+    pub limits: DryLimits,
+    pub now: i64,
+}
+
+/// Whether `start`..`end` can take `task` by its conditions (daylight, dry
+/// with its time after), all together: the first that fails; `Yes` when
+/// every one holds or it asks none; `Unknown` when one cannot be told and
+/// none fails (nothing held back).
+pub fn fits(task: &crate::tasks::Task, start: i64, end: i64, sky: &Sky, zone: &jiff::tz::TimeZone) -> Fit {
+    let mut unknown = false;
+    if task.daylight {
+        match in_daylight(start, end, sky.point, zone) {
+            Fit::Unknown => unknown = true,
+            Fit::Yes => {}
+            other => return other,
+        }
+    }
+    if task.dry {
+        match dry_between(sky.forecast.as_ref(), start, end, i64::from(task.dry_after) * 60, sky.now, &sky.limits, zone) {
+            Fit::Unknown => unknown = true,
+            Fit::Yes => {}
+            other => return other,
+        }
+    }
+    if unknown { Fit::Unknown } else { Fit::Yes }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::weather::{Day, Hour};
+
+    fn utc(date: &str, h: i8, m: i8) -> i64 {
+        date.parse::<Date>().unwrap().to_datetime(jiff::civil::time(h, m, 0, 0)).to_zoned(jiff::tz::TimeZone::UTC).unwrap().timestamp().as_second()
+    }
+
+    /// The sunrise equation against published times for Paris (48.8566 N,
+    /// 2.3522 E), within six minutes: 21 June 2026 about 03:47 and 19:58 UTC,
+    /// 21 December 2026 about 07:42 and 15:56 UTC; a polar night and the
+    /// midnight sun at 78° N; daylight less its margins.
+    #[test]
+    fn sunrise_and_sunset_are_computed_on_the_device() {
+        let near = |got: i64, want: i64| (got - want).abs() <= 6 * 60;
+        let (rise, set) = sun_times("2026-06-21".parse().unwrap(), 48.8566, 2.3522).unwrap();
+        assert!(near(rise, utc("2026-06-21", 3, 47)) && near(set, utc("2026-06-21", 19, 58)), "{rise} {set}");
+        let (rise, set) = sun_times("2026-12-21".parse().unwrap(), 48.8566, 2.3522).unwrap();
+        assert!(near(rise, utc("2026-12-21", 7, 42)) && near(set, utc("2026-12-21", 15, 56)), "{rise} {set}");
+        assert_eq!(sun_times("2026-12-21".parse().unwrap(), 78.2, 15.6), None, "a polar night");
+        let (rise, set) = sun_times("2026-06-21".parse().unwrap(), 78.2, 15.6).unwrap();
+        assert!(set - rise >= 86_000, "the midnight sun");
+        let (from, to) = daylight("2026-12-21".parse().unwrap(), 48.8566, 2.3522).unwrap();
+        let (rise, set) = sun_times("2026-12-21".parse().unwrap(), 48.8566, 2.3522).unwrap();
+        assert_eq!((from - rise, set - to), (1800, 1800));
+        let paris = jiff::tz::TimeZone::get("Europe/Paris").unwrap();
+        assert_eq!(in_daylight(utc("2026-12-21", 10, 0), utc("2026-12-21", 11, 0), Some((48.8566, 2.3522)), &paris), Fit::Yes);
+        assert_eq!(in_daylight(utc("2026-12-21", 16, 0), utc("2026-12-21", 17, 0), Some((48.8566, 2.3522)), &paris), Fit::Dark);
+        assert_eq!(in_daylight(utc("2026-12-21", 10, 0), utc("2026-12-21", 11, 0), None, &paris), Fit::Unknown, "no point: nothing held back");
+    }
+
+    fn hour(at: i64, rain: u8, mm: f32, temperature: f32, gusts: f32) -> Hour {
+        Hour { at, temperature, rain: Some(rain), code: 3, day: true, precipitation: Some(mm), gusts: Some(gusts) }
+    }
+
+    /// Conditions §1.2 and §6 (the window-cleaning week): hour by hour within
+    /// the forecast's hours, the time after included; by the day beyond; no
+    /// forecast or a stale one holds nothing back; each threshold counts.
+    #[test]
+    fn dry_weather_is_read_hour_by_hour_then_by_the_day() {
+        let zone = jiff::tz::TimeZone::UTC;
+        let first = utc("2026-12-23", 0, 0);
+        let mut hours: Vec<Hour> = (0..72).map(|i| hour(first + i * 3600, 10, 0.0, 8.0, 15.0)).collect();
+        // Rain on the 23rd from 15:00 to 17:00.
+        for h in hours.iter_mut().filter(|h| h.at >= first + 15 * 3600 && h.at < first + 17 * 3600) {
+            (h.rain, h.precipitation) = (Some(80), Some(1.2));
+        }
+        let days = vec![
+            Day { date: "2026-12-27".parse().unwrap(), code: 3, low: 2.0, high: 7.0, rain: Some(10), rain_sum: Some(0.0), gusts: Some(20.0) },
+            Day { date: "2026-12-28".parse().unwrap(), code: 61, low: 2.0, high: 7.0, rain: Some(70), rain_sum: Some(4.0), gusts: Some(20.0) },
+        ];
+        let forecast = Forecast { fetched: first, hours, days };
+        let limits = DryLimits::default();
+        let at = |h: i64| first + h * 3600;
+        let dry = |start: i64, end: i64, after: i64| dry_between(Some(&forecast), start, end, after, first + 600, &limits, &zone);
+        assert_eq!(dry(at(10), at(11), 0), Fit::Yes, "a dry morning");
+        assert_eq!(dry(at(13), at(14), 0), Fit::Yes, "dry, nothing after");
+        assert_eq!(dry(at(13), at(14), 2 * 3600), Fit::Wet, "it must stay dry two hours after: the rain at 15:00 comes");
+        assert_eq!(dry(at(15), at(16), 0), Fit::Wet);
+        assert_eq!(dry(utc("2026-12-27", 10, 0), utc("2026-12-27", 11, 0), 0), Fit::Yes, "a dry day beyond the hours");
+        assert_eq!(dry(utc("2026-12-28", 10, 0), utc("2026-12-28", 11, 0), 0), Fit::Wet, "a wet day");
+        assert_eq!(dry(utc("2027-01-20", 10, 0), utc("2027-01-20", 11, 0), 0), Fit::Unknown, "beyond the days: nothing known");
+        assert_eq!(dry_between(None, at(10), at(11), 0, first, &limits, &zone), Fit::Unknown, "no forecast");
+        assert_eq!(dry_between(Some(&forecast), at(10), at(11), 0, first + 13 * 3600, &limits, &zone), Fit::Unknown, "a forecast 13 hours old");
+        for (wet, why) in [(hour(0, 40, 0.0, 8.0, 15.0), "a chance of rain of 40 %"), (hour(0, 10, 0.3, 8.0, 15.0), "rain falling"), (hour(0, 10, 0.0, 2.0, 15.0), "2 °C"), (hour(0, 10, 0.0, 8.0, 45.0), "gusts of 45 km/h")] {
+            assert!(!hour_is_dry(&wet, &limits), "{why}");
+        }
+        // A task asks for both: the first that fails; none asked: yes.
+        let sky = Sky { forecast: Some(forecast.clone()), point: Some((48.8566, 2.3522)), limits, now: first + 600 };
+        let windows = crate::tasks::Task { daylight: true, dry: true, dry_after: 120, ..crate::tasks::Task::default() };
+        assert_eq!(fits(&windows, at(10), at(11), &sky, &zone), Fit::Yes);
+        assert_eq!(fits(&windows, at(13), at(14), &sky, &zone), Fit::Wet);
+        assert_eq!(fits(&windows, at(18), at(19), &sky, &zone), Fit::Dark);
+        assert_eq!(fits(&crate::tasks::Task::default(), at(15), at(16), &sky, &zone), Fit::Yes, "no condition asked");
+        assert_eq!(fits(&windows, at(10), at(11), &Sky::default(), &zone), Fit::Unknown, "nothing known: nothing held back");
+    }
+}

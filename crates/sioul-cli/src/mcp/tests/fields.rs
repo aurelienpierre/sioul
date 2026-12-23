@@ -231,6 +231,10 @@ fn every_field_of_a_task_is_read_and_written_through_mcp() {
         "also_remind": [{ "when": "before", "minutes": 120, "how": "tell" }],
         // The person's places instead of a card's address: the home or the work of whoever does it.
         "place": { "mine": ["home", "work"] },
+        // Its conditions (chores-model/conditions.md): in daylight, in dry weather, dry four hours after.
+        "daylight": true,
+        "dry": true,
+        "dry_after": 240,
         "list": other_list_id,
     });
     changed["wait_gaps"] = Value::Object(Map::from_iter([(waited_b.clone(), json!(2880))]));
@@ -544,6 +548,7 @@ fn fields_refuse_what_they_cannot_write_and_add_what_they_can() {
         (json!({ "task": uid, "fields": { "energy": "huge" } }), "“energy” is light, heavy, rest"),
         (json!({ "task": uid, "fields": { "place": { "mine": ["home"], "contact": "sioul:contact/alex-fields" } } }), "never both"),
         (json!({ "task": uid, "fields": { "place": { "mine": ["my flat"] } } }), "“place” is"),
+        (json!({ "task": uid, "fields": { "dry": true, "dry_after": 2000 } }), "“dry_after” is how many minutes"),
         (json!({ "task": uid, "fields": { "place": { "contact": "sioul:contact/nobody-here" } } }), "Sioul knows nothing"),
         (json!({ "task": uid, "fields": { "wait_gaps": { "nobody": 60 } } }), "speak of a task waited for"),
         (json!({ "task": uid, "fields": { "wait_at_most": { "nobody": 60 } } }), "speak of a task waited for"),

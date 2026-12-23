@@ -256,6 +256,8 @@ pub mod consent;
 pub mod codes;
 pub mod compose;
 pub mod composed;
+// A task's conditions beside its place: in daylight, in dry weather (chores-model/conditions.md).
+pub mod conditions;
 pub mod config;
 pub mod contracts;
 pub mod coredump;

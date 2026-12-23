@@ -1556,7 +1556,7 @@ fn an_agent_reads_the_weather_and_the_air() {
     let now = jiff::Timestamp::now().as_second();
     let first = now - now.rem_euclid(3600);
     let index = |i: i64| if i < 2 { 45.0 } else { 15.0 };
-    let forecast = Forecast { fetched: now - 60, hours: (0..30).map(|i| Hour { at: first + i * 3600, temperature: 6.0, rain: Some(30), code: 3, day: true }).collect(), days: Vec::new() };
+    let forecast = Forecast { fetched: now - 60, hours: (0..30).map(|i| Hour { at: first + i * 3600, temperature: 6.0, rain: Some(30), code: 3, day: true, precipitation: None, gusts: None }).collect(), days: Vec::new() };
     let kept_air = AirForecast {
         fetched: now - 60,
         hours: (0..30)

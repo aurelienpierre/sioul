@@ -35,6 +35,12 @@ pub struct Hour {
     /// WMO weather code.
     pub code: u8,
     pub day: bool,
+    /// The rain falling in the hour, mm (`conditions`, « Par temps sec »); none when unsaid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub precipitation: Option<f32>,
+    /// The gusts at 10 m, km/h; none when unsaid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gusts: Option<f32>,
 }
 
 /// One day of forecast, at the place.
@@ -48,6 +54,12 @@ pub struct Day {
     pub high: f32,
     /// The highest chance of rain in the day, in percent; none when the model does not say.
     pub rain: Option<u8>,
+    /// The rain summed over the day, mm (`conditions`); none when unsaid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rain_sum: Option<f32>,
+    /// The day's strongest gusts, km/h; none when unsaid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gusts: Option<f32>,
 }
 
 /// The forecast kept: the hours from now on, the days from the place's
@@ -83,6 +95,10 @@ struct Daily {
     temperature_2m_min: Vec<Option<f32>>,
     #[serde(default)]
     precipitation_probability_max: Vec<Option<u8>>,
+    #[serde(default)]
+    precipitation_sum: Vec<Option<f32>>,
+    #[serde(default)]
+    wind_gusts_10m_max: Vec<Option<f32>>,
 }
 
 #[derive(Deserialize)]
@@ -94,6 +110,10 @@ struct Hourly {
     weather_code: Vec<Option<u8>>,
     #[serde(default)]
     is_day: Vec<Option<u8>>,
+    #[serde(default)]
+    precipitation: Vec<Option<f32>>,
+    #[serde(default)]
+    wind_gusts_10m: Vec<Option<f32>>,
 }
 
 /// The query for a place, times as Unix seconds: hourly, three days ahead
@@ -102,7 +122,7 @@ struct Hourly {
 /// days after (tomorrow's card still shows seven days to come).
 pub fn query(latitude: f64, longitude: f64) -> String {
     format!(
-        "https://api.open-meteo.com/v1/forecast?latitude={latitude:.2}&longitude={longitude:.2}&hourly=temperature_2m,precipitation_probability,weather_code,is_day&forecast_hours=72&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=9&timeformat=unixtime&timezone=auto"
+        "https://api.open-meteo.com/v1/forecast?latitude={latitude:.2}&longitude={longitude:.2}&hourly=temperature_2m,precipitation_probability,weather_code,is_day,precipitation,wind_gusts_10m&forecast_hours=72&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_gusts_10m_max&forecast_days=9&timeformat=unixtime&timezone=auto"
     )
 }
 
@@ -122,6 +142,8 @@ pub fn parse(json: &str, now: i64) -> Result<Forecast, String> {
                 rain: h.precipitation_probability.get(i).copied().flatten(),
                 code: (*h.weather_code.get(i)?)?,
                 day: h.is_day.get(i).copied().flatten().is_none_or(|d| d == 1),
+                precipitation: h.precipitation.get(i).copied().flatten(),
+                gusts: h.wind_gusts_10m.get(i).copied().flatten(),
             })
         })
         .collect();
@@ -143,6 +165,8 @@ fn daily(d: &Daily, offset: i64) -> Vec<Day> {
                 low: (*d.temperature_2m_min.get(i)?)?,
                 high: (*d.temperature_2m_max.get(i)?)?,
                 rain: d.precipitation_probability_max.get(i).copied().flatten(),
+                rain_sum: d.precipitation_sum.get(i).copied().flatten(),
+                gusts: d.wind_gusts_10m_max.get(i).copied().flatten(),
             })
         })
         .collect()
@@ -553,7 +577,7 @@ mod tests {
         assert_eq!(forecast.hours.len(), 72);
         // The days, as the place counts them, today first.
         assert_eq!(forecast.days.len(), 9);
-        assert_eq!(forecast.days[0], Day { date: Date::constant(2026, 10, 8), code: 80, low: 13.3, high: 16.4, rain: Some(98) });
+        assert_eq!(forecast.days[0], Day { date: Date::constant(2026, 10, 8), code: 80, low: 13.3, high: 16.4, rain: Some(98), rain_sum: forecast.days[0].rain_sum, gusts: forecast.days[0].gusts });
         assert_eq!(forecast.days[8].date, Date::constant(2026, 10, 16));
         let tr = Translator::new("en");
         // 09:20: the hour under way, the next four, then the next afternoon, evening, night and morning.
@@ -601,7 +625,7 @@ mod tests {
         assert!(older.days.is_empty());
         // The query asks for both, enough of each.
         let asked = query(46.2, 6.15);
-        assert!(asked.contains("&forecast_hours=72&") && asked.contains("&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=9&"));
+        assert!(asked.contains("&forecast_hours=72&") && asked.contains("&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_gusts_10m_max&forecast_days=9&") && asked.contains(",precipitation,wind_gusts_10m&"));
     }
 
     #[test]
