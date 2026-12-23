@@ -15737,3 +15737,17 @@ rule-if-task-dry-soon = { $test ->
     }
 rule-preset-name-dry-gone-told = Me dire quand le temps sec prévu pour une tâche disparaît
 rule-preset-dry-gone-told = Quand une nouvelle prévision ne laisse plus de créneau sec dans les trois jours à une tâche « Par temps sec », Sioul le dit une fois ce jour-là. Éteint tant que vous ne l’allumez pas : le plan déplace la tâche de lui-même de toute façon.
+
+# Un trajet créé depuis la fiche d’un événement (trajets J2).
+journey-no-way = Choisissez comment vous y allez.
+journey-way-walk = À pied
+journey-way-bike = À vélo
+journey-way-car = En voiture
+journey-way-bus = Bus
+journey-way-train = Train
+journey-way-other = Autre
+journey-go = Y aller
+journey-back = En revenir
+journey-both = Aller et retour
+journey-leave = Départ
+journey-arrive = Arrivée

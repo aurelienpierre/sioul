@@ -1932,6 +1932,71 @@ pub(crate) fn save_leg(qt: &QtThread, shared: &Arc<Shared>, key: &str, edit: &st
     }
 }
 
+/// A journey asked from the event's card (journeys J2, « + » ▸ « Trajet »):
+/// its side ("before", "after"), its way, and its times as the editor shows
+/// them, in the person's time zone ("2026-12-24T13:10"); `both`: the return
+/// too, of the same length, from the appointment's end (« Aller et retour »).
+#[derive(serde::Deserialize, Default)]
+#[serde(default)]
+struct Journey {
+    side: String,
+    way: String,
+    start: String,
+    end: String,
+    both: bool,
+    #[serde(rename = "return_start")]
+    back_start: String,
+    #[serde(rename = "return_end")]
+    back_end: String,
+}
+
+/// The journeys asked, as one change: each made as a leg (`leg_change`) with
+/// its way (`anchors::with_way`), titled by its way's word, « D'après un
+/// horaire » for a bus or a train; said once, with Undo for all.
+fn journey_change(shared: &Shared, key: &str, asked: &str) -> Result<(sioul_core::composed::Change, String), String> {
+    let journey: Journey = serde_json::from_str(asked).map_err(|e| e.to_string())?;
+    let way = sioul_core::anchors::Way::parse(&journey.way).ok_or_else(|| tr().text("journey-no-way", None))?;
+    let title = tr().text(&format!("journey-way-{}", way.id()), None);
+    let mut legs = vec![(journey.side.as_str(), journey.start.clone(), journey.end.clone())];
+    if journey.both {
+        legs.push((if journey.side == "after" { "before" } else { "after" }, journey.back_start.clone(), journey.back_end.clone()));
+    }
+    let mut change = sioul_core::composed::Change::default();
+    let mut line = String::new();
+    for (side, start, end) in legs {
+        let edit = EventEdit { title: title.clone(), start, end, ..EventEdit::default() };
+        let edit = serde_json::to_string(&edit).map_err(|e| e.to_string())?;
+        let (mut one, said) = leg_change(shared, key, &edit, side, !way.when_wanted(), "", true)?;
+        for (_, text) in &mut one.made {
+            *text = sioul_core::anchors::with_way(text, Some(way)).ok_or_else(|| tr().text("leg-times", None))?;
+        }
+        change.made.extend(one.made);
+        if line.is_empty() {
+            line = said;
+        }
+    }
+    Ok((change, line))
+}
+
+/// Makes the journeys asked on the event's card (`journey_change`), said with
+/// Undo. Returns what went wrong, else "".
+pub(crate) fn save_journey(qt: &QtThread, shared: &Arc<Shared>, key: &str, asked: &str) -> String {
+    let made = || -> Result<(), String> {
+        let (change, line) = journey_change(shared, key, asked)?;
+        let files = change.write()?;
+        crate::agents::say(qt, shared, sioul_core::agentwrites::Said { at: 0, line, files });
+        Ok(())
+    };
+    match made() {
+        Ok(()) => {
+            crate::work::show_work(qt, shared);
+            show_pim(qt, shared);
+            String::new()
+        }
+        Err(e) => e,
+    }
+}
+
 /// `save_leg`'s change, and what it says: the leg in the appointment's
 /// calendar (else the one for new events), and, with `step` (its UID), that
 /// step pinned to it in the same change (part 7: the leg is the step's time),
@@ -3789,5 +3854,14 @@ mod tests {
         assert!(leg_stays_in(false, true, false, false));
         assert!(!leg_stays_in(false, true, false, true), "someone else's shared agenda");
         assert!(!leg_stays_in(true, true, false, false) && !leg_stays_in(false, true, true, false) && !leg_stays_in(false, false, false, false));
+    }
+
+    /// Journeys J2: a journey asked with no way, or a way that is none, is refused before
+    /// anything is read or written; a way for an event that is gone says so.
+    #[test]
+    fn a_journey_needs_its_way_and_its_event() {
+        let shared = Shared::default();
+        assert_eq!(journey_change(&shared, "/nowhere/gone.ics", r#"{"side":"before","way":"rocket"}"#).err(), Some(tr().text("journey-no-way", None)));
+        assert_eq!(journey_change(&shared, "/nowhere/gone.ics", r#"{"side":"before","way":"bike","start":"2096-10-02T08:30","end":"2096-10-02T08:55"}"#).err(), Some(tr().text("leg-gone", None)));
     }
 }

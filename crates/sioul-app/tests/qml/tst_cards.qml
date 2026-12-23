@@ -307,6 +307,10 @@ Item {
             mock.calls.push({ what: "bringBack", uid: uid })
             return JSON.stringify({ uid: uid })
         }
+        function saveJourney(key, journey) {
+            mock.calls.push({ what: "saveJourney", key: key, journey: JSON.parse(journey) })
+            return ""
+        }
         function saveLeg(key, edit, side, timetable, step) {
             mock.calls.push({ what: "saveLeg", key: key, edit: JSON.parse(edit), side: side, timetable: timetable, step: step })
             return ""
@@ -3347,54 +3351,24 @@ Item {
             compare(add.text, "event-add-journey", "a journey, an event of its own (16u)")
             add.triggered()
             wait(20)
-            const dialog = root.all(card, c => typeof c.now === "function").map(l => l.item).find(d => d && typeof d.makeLeg === "function" && d.legOf !== "")
-            verify(dialog !== undefined, "the form, as a leg")
-            compare([dialog.legOf, dialog.legSide].join(" "), "/c/dentist.ics before")
-            // A leg happens once, with its appointment: no repeat, no calendar to choose (review of ab7daa4, later 7).
-            dialog.moreShown = true
-            verify(!root.find(dialog.contentItem, "eventRepeat").visible && !root.find(dialog.contentItem, "event-calendar-row").visible)
-            root.find(dialog.contentItem, "eventTitle").text = "Bus 24"
-            root.find(dialog.contentItem, "legTimetable").toggle()
-            root.find(dialog.contentItem, "legTimetable").toggled()
-            // Not every device keeps a leg that is a step's time yet: no step offered, why said (part 7).
-            verify(!root.find(dialog.contentItem, "legStep").visible, "no step offered")
-            compare(root.find(dialog.contentItem, "legStepWhy").text, "leg-step-not-yet")
-            // Its times after the appointment's end: after it, as its times say.
-            const two = n => (n < 10 ? "0" : "") + n
-            const local = s => { const d = new Date(s * 1000); return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()) + "T" + two(d.getHours()) + ":" + two(d.getMinutes()) }
-            dialog.applyForm({ start: local(4000003600 + 600), end: local(4000003600 + 1800) })
-            compare(dialog.legSide, "after")
-            verify(dialog.legLine.indexOf("leg-after") === 0, dialog.legLine)
-            // Said outright: "To get there" puts it back before the appointment, "To come back"
-            // after it, the same length; the button of the side its times say shows as chosen.
-            const there = root.find(dialog.contentItem, "legSide-before")
-            const back = root.find(dialog.contentItem, "legSide-after")
-            verify(there.visible && back.visible && back.highlighted && !there.highlighted)
-            there.clicked()
-            compare(dialog.legSide, "before")
-            // Times are kept to the minute: within one of twenty minutes ending five before it starts.
-            verify(Math.abs(dialog.legStart() - (4000000000 - 25 * 60)) < 60, "twenty minutes, ending five minutes before it starts: " + dialog.legStart())
-            verify(there.highlighted && !back.highlighted)
-            back.clicked()
-            compare(dialog.legSide, "after")
-            verify(Math.abs(dialog.legStart() - (4000003600 + 5 * 60)) < 60 && dialog.legStart() >= 4000003600, "starting five minutes after it ends: " + dialog.legStart())
-            verify(dialog.legLine.indexOf("leg-after") === 0, dialog.legLine)
-            dialog.save()
-            const saved = mock.calls.filter(c => c.what === "saveLeg")
-            compare(saved.length, 1, JSON.stringify(mock.calls))
-            compare([saved[0].key, saved[0].edit.title, saved[0].side, saved[0].timetable, saved[0].step].join(" "), "/c/dentist.ics Bus 24 after true ")
-            // Every device keeps it: the leg may be a step's time, chosen in its form.
-            mock.stepsOffered = true
-            dialog.makeLeg("/c/dentist.ics", "Dentist", 4000000000, 4000003600, "2096-10-02", "08:30", "08:55")
-            const combo = root.find(dialog.contentItem, "legStep")
-            verify(combo.visible, "its step offered")
-            compare(combo.count, 2, "none, or the step")
-            combo.activated(1)
-            compare(dialog.legStep, "s1")
-            root.find(dialog.contentItem, "eventTitle").text = "Bus 24"
-            dialog.save()
-            compare(mock.calls.filter(c => c.what === "saveLeg").map(c => c.step).join(","), ",s1")
-            mock.stepsOffered = false
+            // Journeys J2: the editor in place, no modal form; a way chosen makes the journey at once.
+            const editor = root.all(card, c => c.objectName === "journeyEditor")[0]
+            verify(editor !== undefined && editor.opened, "the journey's editor, in place")
+            verify(root.all(card, c => typeof c.makeLeg === "function" && c.visible).length === 0, "no leg form opened")
+            mock.calls = []
+            root.find(editor.contentItem, "journeyLength15").clicked()
+            root.find(editor.contentItem, "journeyWay:bike").clicked()
+            const made = mock.calls.filter(c => c.what === "saveJourney")
+            compare(made.length, 1, "one press, one save: " + JSON.stringify(mock.calls))
+            compare([made[0].key, made[0].journey.side, made[0].journey.way, made[0].journey.both].join(" "), "/c/dentist.ics before bike true")
+            compare(made[0].journey.end.slice(11), root.find(editor.contentItem, "journeyArrive").text)
+            verify(!editor.opened, "closed once made")
+            // A bus: one way alone, unless « Aller et retour » is ticked by hand.
+            add.triggered()
+            wait(20)
+            mock.calls = []
+            root.find(editor.contentItem, "journeyWay:bus").clicked()
+            compare(mock.calls.filter(c => c.what === "saveJourney")[0].journey.both, false)
             // The leg's own card.
             host.show({ kind: "leg", srcKey: "/c/bus.ics", srcStart: 3999997800 })
             wait(20)

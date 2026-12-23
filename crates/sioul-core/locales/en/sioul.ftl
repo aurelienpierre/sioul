@@ -15268,3 +15268,17 @@ rule-if-task-dry-soon = { $test ->
     }
 rule-preset-name-dry-gone-told = Tell me when the dry weather forecast for a task goes
 rule-preset-dry-gone-told = When a new forecast leaves no dry slot in the next three days for a task « In dry weather », Sioul says so once that day. Off until you turn it on: the plan moves the task by itself anyway.
+
+# A journey made from an event's card (journeys J2).
+journey-no-way = Choose how you go there.
+journey-way-walk = On foot
+journey-way-bike = By bike
+journey-way-car = By car
+journey-way-bus = Bus
+journey-way-train = Train
+journey-way-other = Other
+journey-go = Getting there
+journey-back = Coming back
+journey-both = There and back
+journey-leave = Leave
+journey-arrive = Arrive

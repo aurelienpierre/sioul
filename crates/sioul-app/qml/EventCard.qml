@@ -1295,17 +1295,11 @@ CardFrame {
             return leg.when + "  " + (leg.unconfirmed ? card.sioul.textWith("legs-unconfirmed", "leg", leg.title) : leg.title)
         }
 
-        // "Add a ride or a walk…": the event form, its times before the appointment,
-        // on the time zone Sioul shows (`zoneOffset`).
+        // « + » ▸ « Trajet » (journeys J2): the journey's editor in place, made at the choice of
+        // its way; the modal leg form is no longer opened from here.
         function addLeg() {
-            const two = n => (n < 10 ? "0" : "") + n
-            const shown = card.event.start * 1000
-            const at = new Date(shown + (typeof card.sioul.zoneOffset === "function" ? card.sioul.zoneOffset(card.event.start) + new Date(shown).getTimezoneOffset() * 60000 : 0))
-            const end = new Date(at.getTime() - 5 * 60000)
-            const begin = new Date(end.getTime() - 25 * 60000)
-            const clock = d => two(d.getHours()) + ":" + two(d.getMinutes())
-            const day = d => d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate())
-            legDialog.now().makeLeg(card.event.key, card.event.summary, card.event.start, card.event.end, day(begin), clock(begin), clock(end))
+            const editor = journeyEditor.now() as JourneyEditor
+            editor.ask(part, card.event.key, card.event.start, card.event.end)
         }
 
         visible: part.shown !== null && ((part.shown.line || "") !== "" || part.rows.length > 0 || part.legOf !== null || (card.tiesBefore && card.added.before === true))
@@ -2192,15 +2186,16 @@ CardFrame {
         }
     }
 
-    // "Add a ride or a walk…": the event form for a leg, its own (never the one an edit keeps).
+    // « + » ▸ « Trajet »: the journey's editor (JourneyEditor.qml, journeys J2).
     Later {
-        id: legDialog
+        id: journeyEditor
 
         sourceComponent: Component {
-            EventDialog {
+            JourneyEditor {
                 sioul: card.sioul
                 theme: card.theme
-                onSaved: part.read()
+                width: Math.min(400, card.width - 2 * card.pad)
+                onMade: part.read()
             }
         }
     }
