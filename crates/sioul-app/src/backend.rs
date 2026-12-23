@@ -9960,7 +9960,7 @@ impl qobject::Sioul {
     fn not_now_until(self: Pin<&mut Self>, uid: &QString, until: &QString) {
         let (qt, shared, uid, until) = (self.qt_thread(), self.shared(), uid.to_string(), until.to_string());
         // Today's file read and written on a thread of its own, never the window's.
-        std::thread::spawn(move || work::not_now_until(&qt, &shared, &uid, &until));
+        crate::spawn_named("backend", move || work::not_now_until(&qt, &shared, &uid, &until));
     }
 
     fn later_choices(&self) -> QString {
@@ -9971,13 +9971,13 @@ impl qobject::Sioul {
         let (qt, shared, uid, did) = (self.qt_thread(), self.shared(), uid.to_string(), did.to_string());
         let minutes = u32::try_from(minutes.clamp(1, 1440)).unwrap_or(1);
         // The time record read and written on a thread of its own, never the window's.
-        std::thread::spawn(move || work::correct_done(&qt, &shared, &uid, minutes, &did));
+        crate::spawn_named("backend", move || work::correct_done(&qt, &shared, &uid, minutes, &did));
     }
 
     fn resume_now(self: Pin<&mut Self>, uid: &QString) {
         let (qt, shared, uid) = (self.qt_thread(), self.shared(), uid.to_string());
         // Today's file read and written on a thread of its own, never the window's.
-        std::thread::spawn(move || work::resume_now(&qt, &shared, &uid));
+        crate::spawn_named("backend", move || work::resume_now(&qt, &shared, &uid));
     }
 
     fn plan_again(self: Pin<&mut Self>) {
