@@ -11632,6 +11632,7 @@ supplies-tab-all = All supplies
 supplies-tab-inventory = Inventory
 supplies-columns = Columns
 supplies-counted = Counted
+supplies-not-counted = Not counted today
 supplies-row-written = { $name }: written.
 supplies-row-taken-back = { $name }: put back as it was.
 supplies-none-now = No supply for what now is for.

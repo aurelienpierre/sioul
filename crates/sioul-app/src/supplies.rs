@@ -75,6 +75,14 @@ struct Row {
     /// The nearest expiry among its items that hold something, "2027-01-31", and in words.
     expiry: String,
     expiry_text: String,
+    /// Counted today (a count dated today among its movements): the inventory's « Pas encore
+    /// comptés » leaves it out. Read from the movements, no session kept.
+    counted_today: bool,
+}
+
+/// Whether a supply's lines hold a count dated `today` in `zone`.
+fn counted_on(lines: &[&supplies::Move], today: jiff::civil::Date, zone: &jiff::tz::TimeZone) -> bool {
+    lines.iter().any(|l| l.kind == Kind::Count && jiff::Timestamp::from_second(l.when()).is_ok_and(|t| t.to_zoned(zone.clone()).date() == today))
 }
 
 /// A day in words, "31 January 2027" (today's year left out), for an expiry.
@@ -85,8 +93,10 @@ fn day_words(day: &str) -> String {
 
 /// The supply's row with its items' nearest expiry: what the page and the card show.
 fn row_of(supply: &Supply, standing: &supplies::Standing, projects: &[(String, String)], latest: &BTreeMap<String, supplies::Move>) -> Row {
-    let lots = supplies::lots(supply, &supplies::lines_of(latest, &supply.id), false);
+    let lines = supplies::lines_of(latest, &supply.id);
+    let lots = supplies::lots(supply, &lines, false);
     let mut row = row(supply, standing, projects);
+    row.counted_today = counted_on(&lines, sioul_core::zone::now().date(), &sioul_core::zone::current());
     if let Some(expiry) = supplies::nearest_expiry(&lots) {
         row.expiry_text = say("supplies-expires", &[("day", day_words(&expiry))]);
         row.line = [row.line.clone(), row.expiry_text.clone()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ");
@@ -1225,6 +1235,21 @@ pub(crate) fn upkeep(qt: &QtThread, shared: &Arc<Shared>, tasks: &[Task]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// « Pas encore comptés » (the inventory): a count dated today counts; a count of another
+    /// day, or a use today, does not.
+    #[test]
+    fn a_count_dated_today_is_counted_today() {
+        let zone = jiff::tz::TimeZone::UTC;
+        let today = jiff::civil::date(2026, 12, 23);
+        let at = |d: jiff::civil::Date| d.at(10, 0, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
+        let line = |kind: Kind, when: i64| supplies::Move { id: "m".into(), at: when, on: None, supply: "stamps".into(), kind, quantity: Qty::parse("3").unwrap(), task: String::new(), for_row: String::new(), item: String::new(), device: String::new() };
+        let counted = line(Kind::Count, at(today));
+        let yesterday = line(Kind::Count, at(jiff::civil::date(2026, 12, 22)));
+        let used = line(Kind::Used, at(today));
+        assert!(counted_on(&[&counted], today, &zone));
+        assert!(!counted_on(&[&yesterday, &used], today, &zone));
+    }
 
     /// A supply's card offers the current projects, and a closed or
     /// archived one only while a supply names it (12 December 2026).

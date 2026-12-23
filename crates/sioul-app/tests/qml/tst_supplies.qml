@@ -52,7 +52,7 @@ Item {
             if (!mock.keeps)
                 return JSON.stringify({ store: true, problem: "", keeps: false, calm: [], all: [], archived: [], elsewhere: 0, categories: [], projects: [] })
             const stamps = mock.row("stamps", "Stamps with a rather long name that wraps on a phone", "Post", "9 left · 3 planned · low", "low")
-            const envelopes = mock.row("envelopes", "Envelopes", "Post", "40 left", "")
+            const envelopes = Object.assign(mock.row("envelopes", "Envelopes", "Post", "40 left", ""), { counted_today: true })
             const food = Object.assign(mock.row("food", "Cat food", "Home", "2 left", ""), { area: "leisure" })
             const tape = Object.assign(mock.row("tape", "Tape", "Post", "1 left", ""), { archived: true })
             return JSON.stringify({ store: true, problem: "", keeps: true, calm: [{ category: "Post", supplies: [envelopes, stamps] }], all: [{ category: "Home", supplies: [food] }, { category: "Post", supplies: [envelopes, stamps] }], archived: [tape], elsewhere: 1, categories: ["Home", "Post"], projects: [{ id: "shop", title: "Gift cards" }] })
@@ -354,6 +354,14 @@ Item {
             page.query = "cat"
             tryVerify(() => find(page, "inventoryRow-stamps") === null && find(page, "inventoryRow-food") !== null, 2000, "the search narrows the table")
             page.query = ""
+            // « Pas encore comptés »: what was counted today leaves the table.
+            const categories = find(page, "suppliesCategories")
+            verify(categories.extras.some(e => e.id === "uncounted"))
+            categories.extraToggled("uncounted", true)
+            tryVerify(() => find(page, "inventoryRow-envelopes") === null, 2000, "counted today: out")
+            verify(find(page, "inventoryRow-stamps") !== null, "not counted yet: in")
+            categories.extraToggled("uncounted", false)
+            tryVerify(() => find(page, "inventoryRow-envelopes") !== null, 2000)
             page.tab = "now"
             mock.display = ({})
         }

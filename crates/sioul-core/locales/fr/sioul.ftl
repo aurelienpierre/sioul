@@ -12099,6 +12099,7 @@ supplies-tab-all = Tous les articles
 supplies-tab-inventory = Inventaire
 supplies-columns = Colonnes
 supplies-counted = Compté
+supplies-not-counted = Pas encore comptés
 supplies-row-written = { $name } : c’est écrit.
 supplies-row-taken-back = { $name } : remis comme avant.
 supplies-none-now = Aucun article pour ce à quoi sert ce moment.

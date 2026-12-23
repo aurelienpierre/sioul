@@ -33,6 +33,8 @@ Item {
     property var ownFields: []
     // The inventory's table, made the first time its tab opens, then kept.
     property bool inventoryMade: false
+    // « Pas encore comptés »: the inventory shows the supplies with no count dated today.
+    property bool uncountedOnly: false
     // The archived, unfolded under the full view.
     property bool archivedShown: false
     // A narrow screen (a phone): a supply's numbers under its name.
@@ -41,7 +43,7 @@ Item {
     // In « Tout »: the words searched and the categories ticked in the head; none ticked: every one.
     property string query: ""
     property var categories: []
-    readonly property var groups: page.tab === "now" ? page.shown.calm : page.shown.all.filter(g => page.categories.length === 0 || page.categories.indexOf(g.category) >= 0).map(g => Object.assign({}, g, { supplies: g.supplies.filter(r => page.named(r)) })).filter(g => g.supplies.length > 0)
+    readonly property var groups: page.tab === "now" ? page.shown.calm : page.shown.all.filter(g => page.categories.length === 0 || page.categories.indexOf(g.category) >= 0).map(g => Object.assign({}, g, { supplies: g.supplies.filter(r => page.named(r) && !(page.tab === "inventory" && page.uncountedOnly && r.counted_today === true)) })).filter(g => g.supplies.length > 0)
 
     function named(row) {
         const fold = text => (text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
@@ -200,10 +202,18 @@ Item {
                 }
 
                 FilterDrop {
-                    visible: (page.shown.all || []).length > 1
+                    objectName: "suppliesCategories"
+                    visible: (page.shown.all || []).length > 1 || page.tab === "inventory"
                     sioul: page.sioul
                     theme: page.theme
                     kind: "category"
+                    // In the inventory: « Pas encore comptés », after a filet.
+                    extras: page.tab === "inventory" ? [{ id: "uncounted", text: page.sioul.text("supplies-not-counted"), checked: page.uncountedOnly }] : []
+                    extraShown: page.tab === "inventory" && page.uncountedOnly ? page.sioul.text("supplies-not-counted") : ""
+                    onExtraToggled: (id, on) => {
+                        if (id === "uncounted")
+                            page.uncountedOnly = on
+                    }
                     name: page.sioul.text("view-filter-category")
                     options: (page.shown.all || []).map(g => ({ id: g.category, text: g.category }))
                     chosen: page.categories.length > 0 ? page.categories : (page.shown.all || []).map(g => g.category)
