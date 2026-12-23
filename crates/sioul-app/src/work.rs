@@ -2878,9 +2878,14 @@ fn answer(result: Result<String, String>) -> String {
 }
 
 /// What a typed line says, before it becomes a task: its chips, as JSON.
+/// « @ » names a place from the book of places loaded already (the person's
+/// own, the cards with an address: `capture::PlaceBook::of`), never a file.
 pub(crate) fn captured(shared: &Shared, line: &str) -> String {
-    let projects: Vec<String> = loaded(shared).projects.iter().map(|c| c.id.clone()).collect();
-    crate::backend::json(&capture::capture(line, sioul_core::zone::now().date(), &projects, &load_config().task_kinds(tr())))
+    let loaded = loaded(shared);
+    let projects: Vec<String> = loaded.projects.iter().map(|c| c.id.clone()).collect();
+    let book = capture::PlaceBook::of(&loaded.my_places, &loaded.contacts);
+    let words = sioul_core::words::current();
+    crate::backend::json(&capture::capture_places(&words.capture, line, sioul_core::zone::now().date(), &projects, &load_config().task_kinds(tr()), &book))
 }
 
 /// A step of `parent` from a typed line: in its bigger task's list, with its

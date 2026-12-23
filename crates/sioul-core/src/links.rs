@@ -1190,6 +1190,9 @@ pub struct Loaded {
     /// When the read began (`read`): a file changed since is newer than what
     /// it holds. None for a set made otherwise.
     pub read_at: Option<std::time::SystemTime>,
+    /// The person's own places as « @ » names them (`capture::places_of`),
+    /// read with the rest, so that the new-task line reads no file.
+    pub my_places: Vec<(String, String, String)>,
 }
 
 /// Whether a line of a task or an event points at `other` (a canonical
@@ -1651,6 +1654,7 @@ impl Loaded {
             local: LocalLinks::load(&LocalLinks::default_path()),
             sites: crate::sites::sites(config),
             read_at,
+            my_places: crate::capture::places_of(&crate::persons::Persons::load(&crate::persons::Persons::default_path()).me),
         };
         timed(&mut times.rest, &mut step);
         times.total = began.elapsed();

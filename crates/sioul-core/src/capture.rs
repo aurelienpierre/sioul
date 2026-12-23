@@ -75,6 +75,40 @@ pub struct PlaceBook {
     pub cards: Vec<(String, String, Vec<(String, String)>)>,
 }
 
+impl PlaceBook {
+    /// The book of places from the person's own (`me`, « Vos coordonnées »:
+    /// the first labelled home and work by their label, every other by its
+    /// id) and the cards with an address (each address on one line, with its
+    /// label). Read from what is loaded already, never from the disk.
+    pub fn of(mine: &[(String, String, String)], contacts: &[crate::contacts::Contact]) -> PlaceBook {
+        let one_line = |text: &str| text.lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join(", ");
+        let cards = contacts
+            .iter()
+            .filter(|c| !c.uid.trim().is_empty() && !c.addresses.is_empty())
+            .map(|c| (crate::links::contact_uri(c.uid.trim()), c.name.clone(), c.addresses.iter().map(|a| (a.label.clone(), one_line(&a.value))).filter(|(_, v)| !v.is_empty()).collect::<Vec<_>>()))
+            .filter(|(_, _, addresses)| !addresses.is_empty())
+            .collect();
+        PlaceBook { mine: mine.to_vec(), cards }
+    }
+}
+
+/// The person's places as the book holds them (`PlaceBook::mine`): the
+/// first place labelled home and the first labelled work by their label (the
+/// home or work of whoever does a task), every other by its id (`me/<id>`);
+/// each with its label as written and its address on one line.
+pub fn places_of(me: &crate::persons::Person) -> Vec<(String, String, String)> {
+    let mut out: Vec<(String, String, String)> = Vec::new();
+    let mut ordered: Vec<(&String, &crate::persons::Place)> = me.places.iter().filter(|(_, p)| !p.is_empty()).collect();
+    ordered.sort_by_key(|(_, p)| p.order);
+    for (id, place) in ordered {
+        let key = crate::persons::label_key(&place.label);
+        let token = if crate::location::LABELS.contains(&key.as_str()) && !out.iter().any(|(t, _, _)| *t == key) { key } else { crate::location::mine_by_id(id) };
+        let label = if place.label.trim().is_empty() { token.clone() } else { place.label.trim().to_string() };
+        out.push((token, label, place.one_line()));
+    }
+    out
+}
+
 /// One place an "@" word may name.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct PlaceChoice {
@@ -561,6 +595,21 @@ mod tests {
         assert_eq!(several.choices.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Camille Renard · home", "Camille Renard · work"]);
         assert_eq!(several.choices[1].place.address, "work");
         assert!(read("Rien @personne").choices.is_empty() && read("Rien @personne").edit.title == "Rien @personne");
+        // The book from what is loaded: the first home by its label, another place by its id.
+        let me = crate::persons::Person {
+            places: [
+                ("h1".to_string(), crate::persons::Place { label: "home".into(), lines: vec!["12 rue des Lilas".into()], city: "Lyon".into(), order: 1, ..Default::default() }),
+                ("a1".to_string(), crate::persons::Place { label: "Atelier".into(), lines: vec!["4 impasse Verte".into()], city: "Lyon".into(), order: 2, ..Default::default() }),
+            ]
+            .into(),
+            ..Default::default()
+        };
+        let mine = places_of(&me);
+        assert_eq!(mine.iter().map(|(t, l, _)| (t.as_str(), l.as_str())).collect::<Vec<_>>(), [("home", "home"), ("me/a1", "Atelier")]);
+        let card = crate::contacts::Contact { uid: "b1".into(), name: "Boulangerie des Tilleuls".into(), addresses: vec![crate::contacts::Labeled { label: String::new(), value: "3 rue Haute\nLyon".into() }], ..Default::default() };
+        let built = PlaceBook::of(&mine, &[card, crate::contacts::Contact { uid: "n1".into(), name: "No address".into(), ..Default::default() }]);
+        assert_eq!(built.cards, vec![("sioul:contact/b1".to_string(), "Boulangerie des Tilleuls".to_string(), vec![(String::new(), "3 rue Haute, Lyon".to_string())])]);
+        assert_eq!(capture_places(&w, "Pain @boul", today(), &[], &[], &built).edit.location, "3 rue Haute, Lyon");
         // Review 19, R19-8.7: a later word that names one place wins over an earlier one that names
         // several; handles compare without hyphens; a card named exactly so wins over a prefix.
         let later = read("x @Ca @maison");
