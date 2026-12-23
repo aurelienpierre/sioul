@@ -11,6 +11,7 @@
 // read, which Qt Quick asks for at the first icon, opening every image plugin
 // of the system (KDE's, libheif's: 50 ms on a desktop).
 
+#include <QByteArray>
 #include <QChar>
 #include <QColor>
 #include <QFont>
@@ -116,6 +117,14 @@ extern "C" int sioul_text_saturation(const char *text)
             most = qMax(most, QColor::fromRgb(line[x]).hsvSaturation());
     }
     return most;
+}
+
+// A variable Sioul sets for Qt alone (lib.rs `emoji_before_application`), through Qt's own
+// qputenv: on Windows Qt reads the C runtime's copy of the environment, which Rust's
+// set_var (the system's block alone) never reaches, and qunsetenv removes from that copy.
+extern "C" void sioul_setenv(const char *name, const char *value)
+{
+    qputenv(name, QByteArray(value));
 }
 
 // A variable Sioul set for Qt alone, taken out once read (lib.rs `forget_own_environment`):

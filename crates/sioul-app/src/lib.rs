@@ -351,6 +351,8 @@ unsafe extern "C" {
     fn sioul_text_saturation(text: *const std::ffi::c_char) -> i32;
     /// For the fonts' test: the same text drawn, how many of its pixels are not white.
     fn sioul_text_ink(text: *const std::ffi::c_char) -> i32;
+    /// A variable set under Qt's own lock, where Qt reads it on every system (`qputenv`, cpp/warmup.cpp).
+    fn sioul_setenv(name: *const std::ffi::c_char, value: *const std::ffi::c_char);
     /// A variable taken out of the environment under Qt's own lock (`qunsetenv`, cpp/warmup.cpp).
     #[cfg(not(target_os = "android"))]
     fn sioul_unsetenv(name: *const std::ffi::c_char);
@@ -1008,7 +1010,12 @@ pub fn emoji_before_application(mono: bool) {
         // outside listener, the crash handlers, the zone keeper, perhaps the phone store's):
         // Rust's own readers take std's lock, so the one risk is a C `getenv` on one of them
         // at this very moment, as for QT_NO_BUILTIN_SELECTORS in `run` (review 5, R5-6).
-        unsafe { std::env::set_var(EMOJI_VARIABLE, "1") };
+        // Through Qt's qputenv: on Windows Qt reads the C runtime's copy of the environment,
+        // which `std::env::set_var` never reaches (CI 51356874484: colour emoji, and the
+        // variable left behind by `qunsetenv`).
+        let (name, value) = (std::ffi::CString::new(EMOJI_VARIABLE).unwrap_or_default(), c"1");
+        // SAFETY: two C strings that live through the call; qputenv takes Qt's environment lock.
+        unsafe { sioul_setenv(name.as_ptr(), value.as_ptr()) };
     }
 }
 
