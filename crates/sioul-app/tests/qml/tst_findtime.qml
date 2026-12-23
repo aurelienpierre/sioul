@@ -91,6 +91,12 @@ Item {
             verify(!finder.opened)
         }
 
+        // Review 29 R29-16: a time's day and hours as the backend says them, in Sioul's zone.
+        function test_a_time_is_said_in_sioul_s_zone() {
+            const finder = createTemporaryObject(finderComponent, root)
+            compare(finder.line({ start: 0, end: 3600, said: "vous et Sam", when: "jeu. 17  14:00–15:00" }), "jeu. 17  14:00–15:00  ·  vous et Sam")
+        }
+
         // Review 29 R29-9: the fewest-busy times shown, « Élargir » stays in sight.
         function test_wider_stays_with_the_fallback() {
             mock.answer = JSON.stringify({ people: [], kept: false, none: "", wider: { from: 100, to: 400 }, times: [{ start: 1800000000, end: 1800003600, sure: true, in_work_hours: false, said: "vous · Sam ne peut pas" }] })

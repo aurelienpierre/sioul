@@ -69,7 +69,11 @@ Dialog {
         finder.search()
     }
 
+    // In Sioul's own time zone, as the backend says it (`when`; review 29 R29-16); the system's
+    // clock only for an answer that has none.
     function line(time) {
+        if (time.when)
+            return time.when + "  ·  " + time.said
         const start = new Date(time.start * 1000)
         const end = new Date(time.end * 1000)
         return Qt.formatDate(start, "ddd d") + "  " + Qt.formatTime(start, "HH:mm") + "–" + Qt.formatTime(end, "HH:mm") + "  ·  " + time.said

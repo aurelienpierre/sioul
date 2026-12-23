@@ -58,9 +58,11 @@ ColumnLayout {
     property var together: []
 
     // A layer's words for a screen reader: who is busy then, and when.
-    function layerSaid(layer) {
+    // `dayStart`: its day's midnight in Sioul's time zone (the column's start), so that its hours
+    // are Sioul's, never the system's (review 29 R29-16).
+    function layerSaid(layer, dayStart) {
         const named = ids => (ids || []).map(id => (planning.together.find(p => p.id === id) || { name: "" }).name).filter(n => n !== "").join(", ")
-        const at = s => Qt.formatTime(new Date(s * 1000), "HH:mm")
+        const at = s => dayStart !== undefined ? planning.clockOf((s - dayStart) / 60) : Qt.formatTime(new Date(s * 1000), "HH:mm")
         const busy = (layer.busy || []).length > 0
         // Time not known (never read, or past « Pas encore connu »): said so, never as free (R29-2).
         const unknown = !busy && (layer.unknown || []).length > 0 && (layer.unknown || []).length === (layer.maybe || []).length
@@ -2217,7 +2219,7 @@ ColumnLayout {
                             border.width: 1
                             border.color: Qt.alpha(planning.theme.text, layer.sure ? 0.45 : 0.25)
                             Accessible.role: Accessible.StaticText
-                            Accessible.name: planning.layerSaid(layer.modelData)
+                            Accessible.name: planning.layerSaid(layer.modelData, column.start)
                         }
                     }
                 }

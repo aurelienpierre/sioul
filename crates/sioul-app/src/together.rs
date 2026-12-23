@@ -148,7 +148,15 @@ pub(crate) fn find_view(shared: &crate::backend::Shared, asked: &str) -> String 
     let found = together::find(&request, &known, &work_hours, stamp, &zone);
     let name = |id: &str| people.iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or_default();
     let words = |p: &together::Proposal| rests_on_words(p, &found.rests_on, &name, stamp, request.work);
-    let times: Vec<serde_json::Value> = found.times.iter().map(|p| serde_json::json!({ "start": p.start, "end": p.end, "sure": p.sure, "in_work_hours": p.in_work_hours, "said": words(p) })).collect();
+    // Each time's day and hours in Sioul's own time zone (review 29 R29-16: the window's clock may be another).
+    let when = |p: &together::Proposal| -> String {
+        let at = |s: i64| jiff::Timestamp::from_second(s).map(|t| t.to_zoned(zone.clone())).ok();
+        match (at(p.start), at(p.end)) {
+            (Some(a), Some(b)) => format!("{}  {}–{}", tr().day_short(a.date()), a.strftime("%H:%M"), b.strftime("%H:%M")),
+            _ => String::new(),
+        }
+    };
+    let times: Vec<serde_json::Value> = found.times.iter().map(|p| serde_json::json!({ "start": p.start, "end": p.end, "sure": p.sure, "in_work_hours": p.in_work_hours, "said": words(p), "when": when(p) })).collect();
     let none = if found.times.is_empty() && !found.kept {
         let at = |s: i64| jiff::Timestamp::from_second(s).map(|t| t.to_zoned(zone.clone()).strftime("%a %H:%M").to_string()).unwrap_or_default();
         let mut args = sioul_core::i18n::args();

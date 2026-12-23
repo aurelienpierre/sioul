@@ -38,7 +38,12 @@ Item {
         property string undoLine: ""
         function text(key) { return key }
         function textWith(key, name, value) { return key + "(" + value + ")" }
-        function textArgs(key, args) { return key }
+        // The arguments last given to words, for the checks of what a layer says.
+        property var argsSaid: null
+        function textArgs(key, args) {
+            mock.argsSaid = args
+            return key
+        }
         function dayStart() { return 7 }
         function dragNeed(json) { mock.calls.push({ what: "dragNeed", edit: JSON.parse(json) }); return "" }
         function moveEvent(key, start, newStart, newEnd, onlyThis) { mock.calls.push({ what: "moveEvent", key: key, start: start, newStart: newStart, newEnd: newEnd, onlyThis: onlyThis }); return "" }
@@ -235,6 +240,10 @@ Item {
             compare(one.Accessible.name, "together-busy")
             compare(layers.find(l => l.modelData.busy.length === 0).Accessible.name, "together-maybe")
             compare(planning.layerSaid({ busy: ["person:sam", "card:lou"], maybe: [], start: at(660), end: at(720) }), "together-busy")
+            // Review 29 R29-16: its hours from its day's start in Sioul's zone, never the system's clock.
+            planning.layerSaid({ busy: ["person:sam"], maybe: [], start: at(660), end: at(720) }, days[1].start)
+            const said = JSON.parse(mock.argsSaid)
+            compare([said.from, said.to], ["11:00", "12:00"])
             // Time not known (R29-2): said so, never free.
             compare(planning.layerSaid({ busy: [], maybe: ["card:lou"], unknown: ["card:lou"], start: at(660), end: at(720) }), "together-unknown")
         }
