@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// The tab « Routines » of Tasks (chores-routines §5.1, step R5): today's open
+// turns, each ticked done for today in one press; those at rest, each saying
+// when it comes back, called for today by its arrows; those stopped, folded;
+// and the routines Sioul offers, each taken by « Ajouter ». Read from what is
+// loaded (`routinesView`), never a file on the window's thread; every act is
+// written off it, said with Undo. No count of days, no colour of alert.
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+ColumnLayout {
+    id: view
+
+    objectName: "routinesView"
+    required property var sioul
+    required property var theme
+    // Made again when the tasks are (`TasksPage.shown`).
+    property var stamp: null
+    // A task's card asked for (its UID).
+    signal opened(string uid)
+    // The routines taken here meanwhile, until the list says so: « ajoutée ».
+    property var added: ({})
+    property bool offeredOpen: false
+    property bool stoppedOpen: false
+    readonly property var model: {
+        view.stamp
+        return JSON.parse(view.sioul.routinesView() || "{}")
+    }
+    readonly property var today: view.model.today || []
+    readonly property var resting: view.model.resting || []
+    readonly property var stopped: view.model.stopped || []
+    readonly property var offered: view.model.offered || []
+    // Nothing taken yet: the offer is the whole page, open.
+    readonly property bool empty: view.today.length === 0 && view.resting.length === 0 && view.stopped.length === 0
+
+    spacing: 6
+
+    function take(id) {
+        const added = Object.assign({}, view.added)
+        added[id] = true
+        view.added = added
+        view.sioul.takeRoutine(id)
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+
+        Label {
+            objectName: "routinesToday"
+            visible: view.today.length > 0
+            Layout.fillWidth: true
+            text: view.model.today_said || ""
+            font.bold: true
+            color: view.theme.text
+            elide: Text.ElideRight
+        }
+        Item {
+            visible: view.today.length === 0
+            Layout.fillWidth: true
+        }
+        Button {
+            objectName: "routinesNew"
+            text: view.sioul.text("routine-tab-new")
+            icon.name: "list-add"
+            onClicked: view.offeredOpen = true
+        }
+    }
+
+    Repeater {
+        model: view.today
+
+        RowLayout {
+            id: todayRow
+
+            required property var modelData
+            objectName: "routineToday_" + modelData.uid
+            Layout.fillWidth: true
+
+            CheckBox {
+                objectName: "routineDone"
+                checked: false
+                Accessible.name: todayRow.modelData.title
+                onClicked: view.sioul.setTaskStatus(todayRow.modelData.uid, "completed")
+            }
+            ItemDelegate {
+                Layout.fillWidth: true
+                text: todayRow.modelData.title
+                onClicked: view.opened(todayRow.modelData.uid)
+            }
+            Label {
+                text: todayRow.modelData.length
+                color: view.theme.text
+            }
+            Label {
+                visible: !view.theme.compact
+                text: todayRow.modelData.word
+                color: view.theme.muted
+                elide: Text.ElideRight
+                Layout.maximumWidth: 180
+            }
+        }
+    }
+
+    Label {
+        visible: view.resting.length > 0
+        text: view.sioul.text("routine-tab-resting")
+        font.bold: true
+        color: view.theme.text
+        topPadding: 8
+    }
+    Repeater {
+        model: view.resting
+
+        RowLayout {
+            id: restRow
+
+            required property var modelData
+            objectName: "routineResting_" + modelData.uid
+            Layout.fillWidth: true
+
+            ItemDelegate {
+                Layout.fillWidth: true
+                text: restRow.modelData.title
+                onClicked: view.opened(restRow.modelData.uid)
+            }
+            Label {
+                text: restRow.modelData.word
+                color: view.theme.muted
+                elide: Text.ElideRight
+                Layout.maximumWidth: view.theme.compact ? 140 : 240
+            }
+            // « Faire aujourd'hui »: its turn opened for today.
+            Button {
+                objectName: "routineToday"
+                icon.name: "view-refresh"
+                display: AbstractButton.IconOnly
+                Accessible.name: view.sioul.text("routine-tab-do-today")
+                ToolTip.visible: hovered
+                ToolTip.text: view.sioul.text("routine-tab-do-today")
+                onClicked: view.sioul.setTaskTurn(restRow.modelData.uid, "call", "")
+            }
+        }
+    }
+
+    // Stopped: folded, found again; « Reprendre » is the card's (step R6).
+    ItemDelegate {
+        objectName: "routinesStopped"
+        visible: view.stopped.length > 0
+        Layout.fillWidth: true
+        text: view.sioul.text("routine-tab-stopped") + " · " + view.stopped.length
+        onClicked: view.stoppedOpen = !view.stoppedOpen
+    }
+    Repeater {
+        model: view.stoppedOpen ? view.stopped : []
+
+        ItemDelegate {
+            required property var modelData
+            Layout.fillWidth: true
+            text: modelData.title
+            onClicked: view.opened(modelData.uid)
+        }
+    }
+
+    // What Sioul offers, folded; open while nothing is taken: the empty state is the offer itself.
+    ItemDelegate {
+        objectName: "routinesOffered"
+        Layout.fillWidth: true
+        text: view.sioul.textWith("routine-tab-offered", "count", view.offered.length)
+        font.bold: true
+        onClicked: view.offeredOpen = !view.offeredOpen
+    }
+    Repeater {
+        model: (view.offeredOpen || view.empty) ? view.offered : []
+
+        RowLayout {
+            id: offeredRow
+
+            required property var modelData
+            required property int index
+            objectName: "routineOffered_" + modelData.id
+            Layout.fillWidth: true
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+
+                Label {
+                    // Its group, before its first row.
+                    visible: offeredRow.index === 0 || view.offered[offeredRow.index - 1].group !== offeredRow.modelData.group
+                    text: offeredRow.modelData.group
+                    color: view.theme.muted
+                    topPadding: 6
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: offeredRow.modelData.title
+                    color: view.theme.text
+                    elide: Text.ElideRight
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: offeredRow.modelData.said
+                    color: view.theme.muted
+                    elide: Text.ElideRight
+                }
+            }
+            Label {
+                visible: view.added[offeredRow.modelData.id] === true
+                text: view.sioul.text("routine-tab-added")
+                color: view.theme.muted
+            }
+            Button {
+                objectName: "routineAdd"
+                visible: view.added[offeredRow.modelData.id] !== true
+                text: view.sioul.text("routine-tab-add")
+                onClicked: view.take(offeredRow.modelData.id)
+            }
+        }
+    }
+}

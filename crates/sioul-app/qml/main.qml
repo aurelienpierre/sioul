@@ -663,6 +663,10 @@ SioulWindow {
         } else if (kind === "task") {
             window.page = 1
             tasksPage.startNew()
+        } else if (kind === "routine") {
+            // The tab « Routines », what Sioul offers unfolded (chores-routines §5.2).
+            window.page = 1
+            tasksPage.startRoutine()
         } else if (kind === "event") {
             // Its card over the page where you are (creation design §2), the next whole hour today.
             cardHost.startNewEvent({})

@@ -108,7 +108,8 @@ Item {
             page.sioul.setViewText("tasks-mode", page.mode)
     }
     // The tabs given back at the start as this device left them (docs/android.md, "Starting").
-    readonly property var keptModes: ["now", "day", "list", "board", "timeline"]
+    // « Routines » the third (chores-routines R5): what comes back, after the doors.
+    readonly property var keptModes: ["now", "day", "routines", "list", "board", "timeline"]
     // The task whose card is open: outlined in the views.
     readonly property string opened: page.panelOpen ? page.window.cardRef.owner : ""
     // The card host takes Back (main.qml).
@@ -240,6 +241,16 @@ Item {
 
     function open(uid) {
         page.window.openCard({ kind: "task", owner: uid })
+    }
+
+    // « Nouveau… » ▸ « Routine » (chores-routines §5.2): the tab « Routines », its offer unfolded.
+    function startRoutine() {
+        page.mode = "routines"
+        Qt.callLater(() => {
+            const view = routinesLoader.item ? routinesLoader.item.contentChildren[0] : null
+            if (view)
+                view.offeredOpen = true
+        })
     }
 
     // The card closed; a new task's form with a title typed makes the task first.
@@ -421,7 +432,7 @@ Item {
                 Layout.fillWidth: true
                 sioul: page.sioul
                 theme: page.theme
-                tools: !page.door
+                tools: !page.door && page.mode !== "routines"
                 searchText: page.query
                 filtersSet: [stateDrop, areaDrop, categoryDrop, projectDrop, listsDrop, assigneeDrop].filter(f => f.visible && f.isSet).length + moreDrop.setCount
                 selectable: page.mode === "list" && page.listed > 0
@@ -441,20 +452,9 @@ Item {
                     current: page.mode
                     onChosen: id => page.mode = id
                 }
-                // Routines: steps played one at a time, what they are in its tip.
-                actions: Button {
-                    objectName: "taskRoutines"
-                    // A phone's tabs take the line: in ⋮ there.
-                    visible: !page.theme.compact
-                    text: page.sioul.text("routines")
-                    icon.name: "media-playback-start"
-                    ToolTip.visible: hovered
-                    ToolTip.delay: 500
-                    ToolTip.text: page.sioul.text("routines-tip")
-                    Accessible.description: page.sioul.text("routines-tip")
-                    onClicked: routinesDialog.now().show()
-                }
-                moreActions: page.theme.compact ? [routinesAction] : []
+                // « Pas à pas » left the head: the tab « Routines » took its room (chores-routines
+                // §4.2); its sequences stay in ⋮ until they become routines (step R7).
+                moreActions: [routinesAction]
                 settings: SettingsButton {
                     id: tasksSettings
 
@@ -1356,6 +1356,26 @@ Item {
                             modes: ["day"]
                             mode: "day"
                             embedded: true
+                        }
+                    }
+                }
+
+                // The routines (chores-routines R5): today's turns, those at rest, those offered.
+                // Made the first time it is shown.
+                Loader {
+                    id: routinesLoader
+
+                    active: page.made["routines"] === true
+                    sourceComponent: Component {
+                        ScrollView {
+                            contentWidth: availableWidth
+                            RoutinesView {
+                                width: parent.width
+                                sioul: page.sioul
+                                theme: page.theme
+                                stamp: page.shown
+                                onOpened: uid => page.open(uid)
+                            }
                         }
                     }
                 }

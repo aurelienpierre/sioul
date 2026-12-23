@@ -47,6 +47,8 @@ SioulMenu {
     readonly property var types: [
         { kind: "mail", words: "new-mail", icon: "mail-message-new" },
         { kind: "task", words: "new-task", icon: "view-task" },
+        // A routine is a data object too (chores-routines §5.2): the tab « Routines », its offer open.
+        { kind: "routine", words: "new-routine", icon: "view-refresh" },
         { kind: "event", words: "new-event", icon: "view-calendar-day" },
         // A card typed, or a place's card made from the map (places design §4, « Chercher un lieu… »).
         { kind: "contact", words: "new-contact", icon: "contact-new", ways: [

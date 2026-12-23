@@ -4630,6 +4630,7 @@ note-not-here = Not on this device yet: it may still be syncing (Nextcloud, Drop
 ui-new = New
 new-mail = A message
 new-task = A task
+new-routine = A routine
 new-event = An event
 new-contact = A contact
 new-note = A note

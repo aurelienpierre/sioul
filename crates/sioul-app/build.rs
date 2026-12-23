@@ -308,6 +308,8 @@ fn main() {
         "qml/WhoseFields.qml",
         "qml/NewAgendaForm.qml",
         "qml/RoutinesDialog.qml",
+        // The tab « Routines » of Tasks (chores-routines R5).
+        "qml/RoutinesView.qml",
         "qml/RoutinePanel.qml",
         "qml/RoutinePlayer.qml",
         "qml/ContractDialog.qml",

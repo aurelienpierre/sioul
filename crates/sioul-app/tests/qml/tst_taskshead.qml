@@ -226,13 +226,14 @@ Item {
             grabImage(win.contentItem.parent).save(root.pictures + "/" + name + ".png")
         }
 
-        // Five tabs, none to search; the doors have their tabs' line alone.
-        function test_five_tabs_and_the_doors() {
+        // Six tabs, « Routines » the third (chores-routines R5), none to search; the doors have
+        // their tabs' line alone, « Pas à pas » in ⋮ until its sequences become routines (R7).
+        function test_six_tabs_and_the_doors() {
             const page = open("now")
             const tabs = named(page, "taskModes")
-            compare(tabs.model.map(t => t.text), ["Maintenant", "La journée", "Liste", "Tableau", "Gantt"])
+            compare(tabs.model.map(t => t.text), ["Maintenant", "La journée", "Routines", "Liste", "Tableau", "Gantt"])
             verify(!named(page, "viewHeadToolsLine"), "a door: no line of tools")
-            verify(named(page, "taskRoutines") && !named(page, "viewMore"))
+            verify(named(page, "taskRoutines") === null, "« Pas à pas » left the head")
             compare(root.all(page, i => ["taskNew", "taskNewList", "tasksSelect", "agendaFilter"].indexOf(i.objectName) >= 0).length, 0, "« Nouvelle tâche » and its neighbours are gone")
             save("tasks-now")
         }

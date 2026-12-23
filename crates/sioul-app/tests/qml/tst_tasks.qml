@@ -153,11 +153,11 @@ Item {
             const page = createTemporaryObject(pageComponent, root)
             waitForRendering(page)
             verify(page.kept, "the last view kept")
-            compare(all(page, i => i.objectName === "taskRoutines")[0].enabled, true, "it acts")
+            compare(tab(page, "routines").enabled, true, "it acts")
             mock.tasks = mock.fresh
             waitForRendering(page)
             verify(!page.kept, "the fresh lists")
-            compare(all(page, i => i.objectName === "taskRoutines")[0].enabled, true, "and acts")
+            compare(tab(page, "routines").enabled, true, "and acts")
         }
 
         // The tab this device showed last given back at the start, each tab chosen kept.

@@ -3141,6 +3141,56 @@ pub(crate) fn templates_offered(shared: &Shared, typed: &str) -> String {
     crate::backend::json(&offered)
 }
 
+/// The tab « Routines » (chores-routines R5, `routines::view`), as JSON: read
+/// from what is loaded and the plan last made (its estimate for a task that
+/// says none), no file.
+pub(crate) fn routines_view(shared: &Shared) -> String {
+    let all = loaded(shared);
+    let estimate = plan_shown().map_or(30, |p| p.settings().default_estimate);
+    let now = sioul_core::zone::now();
+    crate::backend::json(&sioul_core::routines::view(&all.tasks, tr(), now.date(), estimate, now.time_zone()))
+}
+
+/// A routine Sioul offers taken (« Proposées » ▸ « Ajouter », R5;
+/// `routines::take`): its task and its steps written in the usual list, on a
+/// thread of its own; said with Undo, which takes them out while they are as
+/// written. What went wrong is said.
+pub(crate) fn take_routine(qt: &QtThread, shared: &Arc<Shared>, id: &str) {
+    let (qt, shared, id) = (qt.clone(), Arc::clone(shared), id.to_string());
+    crate::spawn_named("routine-take", move || {
+        let taken = || -> Result<(String, Vec<sioul_core::agentwrites::FileChange>, String), String> {
+            let preset = sioul_core::routines::shipped().into_iter().find(|p| p.id == id).ok_or_else(|| tr().text("task-gone", None))?;
+            let target = target_list("")?;
+            let config = load_config();
+            let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
+            let files = sioul_core::routines::take(&preset, tr(), &mut vdir::new_name, tasks::south_of(&config), now.date(), &zone, &now)?;
+            let mut written = Vec::new();
+            for (uid, text) in &files {
+                let path = target.dir.join(format!("{uid}.ics"));
+                vdir::write_item(&path, text)?;
+                written.push(sioul_core::agentwrites::FileChange { path, before: None, after: Some(text.clone()) });
+            }
+            Ok((tr().text(&format!("routine-preset-{}", preset.id), None), written, target.account.clone()))
+        };
+        match taken() {
+            Ok((title, files, account)) => {
+                pim::nudge(&shared, &account);
+                show_work(&qt, &shared);
+                let said = sioul_core::agentwrites::Said { at: 0, line: String::new(), files };
+                mail::offer_back(&qt, &shared, say("routine-tab-taken", &[("title", title)]), move |qt, shared| {
+                    if !said.put_back() {
+                        return tr().text("undo-too-late", None);
+                    }
+                    pim::nudge(shared, &account);
+                    show_work(qt, shared);
+                    String::new()
+                });
+            }
+            Err(e) => tell(&qt, &shared, e),
+        }
+    });
+}
+
 /// How many turns each template has had, from the turns' record: what the new-task line
 /// orders its offers by. Read on the plan's thread, only when a template exists.
 fn template_uses(tasks: &[Task]) -> BTreeMap<String, usize> {

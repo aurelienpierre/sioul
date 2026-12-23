@@ -4660,6 +4660,7 @@ note-not-here = Pas encore sur cet appareil : sa synchronisation est peut-êtr
 ui-new = Nouveau
 new-mail = Un courriel
 new-task = Une tâche
+new-routine = Une routine
 new-event = Un événement
 new-contact = Un contact
 new-note = Une note
