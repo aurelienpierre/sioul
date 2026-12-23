@@ -149,13 +149,13 @@ impl PlacesKept {
 
     /// Today's, read; another day's, empty.
     fn today(state: &Path, today: jiff::civil::Date) -> PlacesKept {
-        sioul_core::files::read_to_string(Self::path(state)).ok().and_then(|t| serde_json::from_str::<PlacesKept>(&t).ok()).filter(|k| k.day == today.to_string()).unwrap_or(PlacesKept { day: today.to_string(), ..PlacesKept::default() })
+        crate::files::read_to_string(Self::path(state)).ok().and_then(|t| serde_json::from_str::<PlacesKept>(&t).ok()).filter(|k| k.day == today.to_string()).unwrap_or(PlacesKept { day: today.to_string(), ..PlacesKept::default() })
     }
 
     fn save(&self, state: &Path) {
-        let _ = sioul_core::files::create_dir_all(state);
+        let _ = crate::files::create_dir_all(state);
         if let Ok(text) = serde_json::to_string(self) {
-            let _ = sioul_core::files::write(Self::path(state), text);
+            let _ = crate::files::write(Self::path(state), text);
         }
     }
 

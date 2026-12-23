@@ -120,14 +120,14 @@ pub(crate) fn wait_turn_at(path: &Path) {
     sioul_core::filelock::with_lock_or_unlocked(path, || {
         let millis = || std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX)).unwrap_or(0);
         let pause = i64::try_from(PAUSE.as_millis()).unwrap_or(1100);
-        let last = sioul_core::files::read_to_string(path).ok().and_then(|t| t.trim().parse::<i64>().ok());
+        let last = crate::files::read_to_string(path).ok().and_then(|t| t.trim().parse::<i64>().ok());
         if let Some(since) = last.map(|last| millis() - last).filter(|since| (0..pause).contains(since)) {
             std::thread::sleep(std::time::Duration::from_millis(u64::try_from(pause - since).unwrap_or(0)));
         }
         if let Some(folder) = path.parent() {
-            let _ = sioul_core::files::create_dir_all(folder);
+            let _ = crate::files::create_dir_all(folder);
         }
-        let _ = sioul_core::files::write(path, millis().to_string());
+        let _ = crate::files::write(path, millis().to_string());
     });
 }
 
