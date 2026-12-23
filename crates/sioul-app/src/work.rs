@@ -1181,6 +1181,10 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             show_work(&qt, &shared);
             pim::show_pim(&qt, &shared);
         }
+        // A routine ticked in another program, found closed: its turn done, open again (chores-routines R2).
+        if routines_closed_elsewhere(&shared, &desk.loaded.tasks) {
+            show_work(&qt, &shared);
+        }
         let blocks_in = upkeeping.elapsed();
         let viewing = std::time::Instant::now();
         // The one agenda filter of every view (several agendas): a list it leaves out now is in no view here.
@@ -3495,6 +3499,47 @@ fn next_turn(qt: &QtThread, shared: &Arc<Shared>, before: &[Task], uid: &str) {
     }
 }
 
+/// A routine closed by another program set right (chores-routines R2,
+/// `tasks::reopened_if_closed`), on the re-plan's thread, never the
+/// window's: a task that comes back found `COMPLETED` (Nextcloud Tasks,
+/// Tasks.org, Thunderbird, a Sioul of 0.5.4 or older) gets its turn done at
+/// the instant its file says, kept in the turns' record, its steps opened
+/// again, and the routine open at its next turn or at rest. What is written
+/// is read from the file alone, so another device that repairs it writes
+/// the same lines. A routine the person stopped (`CANCELLED`), a list that
+/// can only be read, and a last turn are left. Returns whether anything was
+/// written. Not a tie between two things: the routine's own state (« a
+/// routine never closes »), so no rule of the engine.
+pub(crate) fn routines_closed_elsewhere(shared: &Shared, all: &[Task]) -> bool {
+    let zone = sioul_core::zone::current();
+    let mut wrote = false;
+    for task in all.iter().filter(|t| t.comes_back() && t.status == Status::Completed && !t.read_only && !t.key.is_empty()) {
+        let path = Path::new(&task.key);
+        let Ok(text) = crate::files::read_to_string(path) else { continue };
+        let Some((reopened, at)) = tasks::reopened_if_closed(&text, &zone) else { continue };
+        if let Err(e) = vdir::write_item(path, &reopened) {
+            eprintln!("sioul: a routine closed elsewhere stays closed: {e}");
+            continue;
+        }
+        wrote = true;
+        if let Some(account) = account_of(path) {
+            pim::nudge(shared, &account);
+        }
+        if let Err(e) = sioul_core::turns::keep(task, &reopened, &zone) {
+            eprintln!("sioul: a routine's turn done elsewhere is not kept in the record: {e}");
+        }
+        let Some(after) = tasks::task_of_text(&reopened, &zone) else { continue };
+        for (step, text) in sioul_core::turns::steps_reopened(all, &Task { key: task.key.clone(), ..after }, &zone, &at) {
+            if vdir::write_item(&step, &text).is_ok()
+                && let Some(account) = account_of(&step)
+            {
+                pim::nudge(shared, &account);
+            }
+        }
+    }
+    wrote
+}
+
 /// Plan again, in a steady plan: today's order forgotten, the plan made
 /// from now, and its order kept again (docs/tasks.md, "A steady plan").
 pub(crate) fn plan_again(qt: &QtThread, shared: &Arc<Shared>) {
@@ -5731,6 +5776,43 @@ mod tests {
         let text = tasks::new_task(&edit, uid, &TimeZone::system(), &Zoned::now()).unwrap();
         vdir::write_item(&calendar.dir.join(format!("{uid}.ics")), &text).unwrap();
         (calendar, uid.to_string(), notes)
+    }
+
+    /// Chores-routines R2: a routine « quand je veux » and its step, both
+    /// ticked in another program (`COMPLETED`), set right by the re-plan's
+    /// upkeep: the routine at rest, its step open again, its turn kept in the
+    /// record once; a second pass writes nothing; a routine the person stopped
+    /// (`CANCELLED`) is left. `replan_now` calls it.
+    #[test]
+    fn a_routine_closed_elsewhere_is_opened_again_by_the_replan() {
+        sioul_core::config::stand_ins_only();
+        let shared = Arc::new(Shared::default());
+        let zone = TimeZone::system();
+        let calendar = sioul_core::vdir::create(Kind::Calendars, sioul_core::vdir::LOCAL, "Routines elsewhere", None, &["VTODO"]).unwrap();
+        let other = |uid: &str, lines: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Thunderbird//EN\r\nBEGIN:VTODO\r\nUID:{uid}\r\nDTSTAMP:20261222T193000Z\r\nSUMMARY:{uid}\r\n{lines}END:VTODO\r\nEND:VCALENDAR\r\n");
+        let files = [
+            ("r2-dishes", other("r2-dishes", "X-SIOUL-RHYTHM:WHEN-WANTED\r\nDTSTART;VALUE=DATE:20261222\r\nSTATUS:COMPLETED\r\nCOMPLETED:20261222T193000Z\r\n")),
+            ("r2-rinse", other("r2-rinse", "RELATED-TO;RELTYPE=PARENT:r2-dishes\r\nSTATUS:COMPLETED\r\nCOMPLETED:20261222T192000Z\r\n")),
+            ("r2-stopped", other("r2-stopped", "RRULE:FREQ=DAILY\r\nDUE;VALUE=DATE:20261222\r\nSTATUS:CANCELLED\r\n")),
+        ];
+        for (uid, text) in &files {
+            vdir::write_item(&calendar.dir.join(format!("{uid}.ics")), text).unwrap();
+        }
+        let read = || -> Vec<Task> { files.iter().map(|(uid, _)| { let key = calendar.dir.join(format!("{uid}.ics")); Task { key: key.to_string_lossy().into_owned(), ..tasks::task_of_text(&std::fs::read_to_string(&key).unwrap(), &zone).unwrap() } }).collect() };
+        assert!(routines_closed_elsewhere(&shared, &read()));
+        let now = read();
+        assert!(now[0].status == Status::NeedsAction && now[0].resting() && now[0].turn.is_some(), "{:?}", now[0]);
+        assert_eq!(now[1].status, Status::NeedsAction, "its step open again for the next turn");
+        assert_eq!(now[2].status, Status::Cancelled, "stopped by the person: left");
+        let kept = std::fs::read_to_string(sioul_core::turns::folder().join("2026.toml")).unwrap_or_default();
+        assert_eq!(kept.matches("task = \"r2-dishes\"").count(), 1, "{kept}");
+        let files_now: Vec<String> = files.iter().map(|(uid, _)| std::fs::read_to_string(calendar.dir.join(format!("{uid}.ics"))).unwrap()).collect();
+        assert!(!routines_closed_elsewhere(&shared, &read()), "nothing more to repair");
+        assert_eq!(files.iter().map(|(uid, _)| std::fs::read_to_string(calendar.dir.join(format!("{uid}.ics"))).unwrap()).collect::<Vec<_>>(), files_now);
+        let source = include_str!("work.rs");
+        let replan = &source[source.find("fn replan_now(").unwrap()..];
+        assert!(replan[..replan.find("\n}\n").unwrap()].contains("routines_closed_elsewhere(&shared, &desk.loaded.tasks)"), "the re-plan repairs");
+        let _ = std::fs::remove_dir_all(&calendar.dir);
     }
 
     /// The line of the item saying `words` in `notes`.

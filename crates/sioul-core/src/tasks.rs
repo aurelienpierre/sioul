@@ -2728,11 +2728,11 @@ pub fn set_status(text: &str, status: Status, zone: &TimeZone, now: &Zoned) -> R
     let task = task_of_text(text, zone).ok_or("no task")?;
     // A template's turn done: it rests again, its turn kept (TODO 15z).
     if status == Status::Completed && task.rhythm == Rhythm::WhenWanted && task.status.is_open() {
-        return rest(text, &task, TurnEnd::Done, zone, now);
+        return rest(text, &task, TurnEnd::Done, now.timestamp().as_second(), zone, now);
     }
     if status == Status::Completed
         && !task.repeat.is_empty()
-        && let Some(next) = end_turn(text, &task, TurnEnd::Done, zone, now)?
+        && let Some(next) = end_turn(text, &task, TurnEnd::Done, now.timestamp().as_second(), zone, now)?
     {
         return Ok(next);
     }
@@ -2761,12 +2761,12 @@ pub fn skip_turn(text: &str, zone: &TimeZone, now: &Zoned) -> Result<String, Str
     let task = task_of_text(text, zone).ok_or("no task")?;
     // A template's turn skipped: it rests again, the trace says skipped (TODO 15z).
     if task.rhythm == Rhythm::WhenWanted && task.status.is_open() && task.called() {
-        return rest(text, &task, TurnEnd::Skipped, zone, now);
+        return rest(text, &task, TurnEnd::Skipped, now.timestamp().as_second(), zone, now);
     }
     if task.repeat.is_empty() || !task.status.is_open() {
         return Ok(text.to_string());
     }
-    match end_turn(text, &task, TurnEnd::Skipped, zone, now)? {
+    match end_turn(text, &task, TurnEnd::Skipped, now.timestamp().as_second(), zone, now)? {
         Some(next) => Ok(next),
         None => set_status(text, Status::Cancelled, zone, now),
     }
@@ -2781,8 +2781,9 @@ pub fn turn_day(task: &Task) -> Option<Date> {
 /// checklist open again (TODO 15r), its trace written (`TURN_ENDED`, TODO
 /// 15f), and for fixed dates the day the series was made for (`SERIES_DAY`,
 /// TODO 15q). None when its rule ends (UNTIL) before a next turn: the turn
-/// was its last.
-fn end_turn(text: &str, task: &Task, how: TurnEnd, zone: &TimeZone, now: &Zoned) -> Result<Option<String>, String> {
+/// was its last. `at` is the instant the turn ended (`now`'s, but for a turn
+/// done in another program: its COMPLETED, `reopened_if_closed`).
+fn end_turn(text: &str, task: &Task, how: TurnEnd, at: i64, zone: &TimeZone, now: &Zoned) -> Result<Option<String>, String> {
     let source = lines::unfold(text);
     // The task's own rule: never a VTIMEZONE's (its STANDARD and DAYLIGHT
     // repeat yearly, often with an UNTIL long past), written before it
@@ -2805,7 +2806,7 @@ fn end_turn(text: &str, task: &Task, how: TurnEnd, zone: &TimeZone, now: &Zoned)
     edit.status = Status::NeedsAction;
     edit.notes = crate::checklist::reopened(&task.notes);
     let rolled = apply_with(text, &edit, zone, now, None)?;
-    let turn = Turn { how, at: now.timestamp().as_second(), day: turn_day(task) };
+    let turn = Turn { how, at, day: turn_day(task) };
     let mut added = vec![turn_line(&turn)];
     if let Some(day) = next.series {
         added.push(format!("{SERIES_DAY}:{}", day.strftime("%Y%m%d")));
@@ -2816,7 +2817,7 @@ fn end_turn(text: &str, task: &Task, how: TurnEnd, zone: &TimeZone, now: &Zoned)
 /// A template's turn ended (TODO 15z): it rests again, its dates taken away,
 /// its checklist and steps opened again, the trace of the turn written as a
 /// repeating task's is (`TURN_ENDED`), so that `turns` keeps it.
-fn rest(text: &str, task: &Task, how: TurnEnd, zone: &TimeZone, now: &Zoned) -> Result<String, String> {
+fn rest(text: &str, task: &Task, how: TurnEnd, at: i64, zone: &TimeZone, now: &Zoned) -> Result<String, String> {
     let mut edit = TaskEdit::of(task);
     edit.start = String::new();
     edit.due = String::new();
@@ -2824,7 +2825,7 @@ fn rest(text: &str, task: &Task, how: TurnEnd, zone: &TimeZone, now: &Zoned) -> 
     edit.status = Status::NeedsAction;
     edit.notes = crate::checklist::reopened(&task.notes);
     let rested = apply_with(text, &edit, zone, now, None)?;
-    let turn = Turn { how, at: now.timestamp().as_second(), day: turn_day(task) };
+    let turn = Turn { how, at, day: turn_day(task) };
     replace_lines(&rested, |l| lines::name(l) == TURN_ENDED, vec![turn_line(&turn)], now)
 }
 
@@ -2840,6 +2841,35 @@ pub fn call_template(text: &str, day: Date, zone: &TimeZone, now: &Zoned) -> Res
     let mut edit = TaskEdit::of(&task);
     edit.start = day.to_string();
     apply(text, &edit, zone, now)
+}
+
+/// A routine found closed by another program (chores-routines R2, design
+/// §6.2): a task that comes back (`Task::comes_back`) whose file says
+/// `STATUS:COMPLETED`, as Nextcloud Tasks or Tasks.org leave a « quand je
+/// veux », Thunderbird a whole series (its `RRULE` kept), or a Sioul of 0.5.4
+/// or older a template. Its turn is done, at the instant the file says
+/// (`COMPLETED`, else `LAST-MODIFIED`): the trace written at that instant,
+/// then the routine open again at its next turn (counted from that day), or
+/// at rest for « quand je veux ». The text and the instant its stamps carry
+/// (one second after the file's own newest, so that the repair is newer
+/// than what it repairs), both read from the file alone: two devices that
+/// repair the same file write the same lines. None when nothing is to
+/// repair: not a routine, not COMPLETED (a series another program rolled to
+/// its next dates, `CANCELLED` stopped by the person), no instant in the
+/// file, or a rule that ends (`UNTIL`) before a next turn: its last turn,
+/// done for good.
+pub fn reopened_if_closed(text: &str, zone: &TimeZone) -> Option<(String, Zoned)> {
+    let task = task_of_text(text, zone)?;
+    if !task.comes_back() || task.status != Status::Completed {
+        return None;
+    }
+    let at = task.completed.filter(|c| *c > 0).or(Some(task.modified).filter(|m| *m > 0))?;
+    let stamp = at.max(task.modified).checked_add(1)?;
+    let now = jiff::Timestamp::from_second(stamp).ok()?.to_zoned(zone.clone());
+    // Read as it was before it was ticked: open, so that the turn ends as Sioul ends one.
+    let open = Task { status: Status::NeedsAction, ..task };
+    let reopened = if open.template() { rest(text, &open, TurnEnd::Done, at, zone, &now).ok()? } else { end_turn(text, &open, TurnEnd::Done, at, zone, &now).ok()?? };
+    Some((reopened, now))
 }
 
 /// A task's next turn: its dates, and the day its series was made for (fixed dates).
@@ -3725,6 +3755,64 @@ mod tests {
         let once = Task { meaning: Meaning::Care, ..Task::default() };
         assert!(!once.comes_back());
         assert_eq!(once.meaning_for(wednesday), Meaning::Care);
+    }
+
+    /// A to-do as another program writes it: `lines` inside its VTODO.
+    fn elsewhere(lines: &str) -> String {
+        format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Nextcloud Tasks v0.18//EN\r\nBEGIN:VTODO\r\nUID:routine\r\nDTSTAMP:20261222T193000Z\r\nCREATED:20261201T080000Z\r\nSUMMARY:Dishes\r\nDESCRIPTION:- [x] Glasses\\n- [ ] Pans\r\n{lines}END:VTODO\r\nEND:VCALENDAR\r\n")
+    }
+
+    /// Chores-routines R2: a routine « quand je veux » ticked in another
+    /// program (Nextcloud Tasks, Tasks.org, a Sioul of 0.5.4) is `COMPLETED`:
+    /// read here, its turn is done at the instant the file says, and it rests
+    /// again, its checklist open; the same file repaired twice gives the
+    /// same text, its stamps newer than the file's own.
+    #[test]
+    fn a_routine_called_when_wanted_closed_elsewhere_rests_again() {
+        let text = elsewhere("X-SIOUL-RHYTHM:WHEN-WANTED\r\nDTSTART;VALUE=DATE:20261222\r\nSTATUS:COMPLETED\r\nCOMPLETED:20261222T193000Z\r\nPERCENT-COMPLETE:100\r\nLAST-MODIFIED:20261222T193005Z\r\n");
+        let (fixed, now) = reopened_if_closed(&text, &paris()).expect("a routine closed elsewhere");
+        let task = task_of_text(&fixed, &paris()).unwrap();
+        assert!(task.status == Status::NeedsAction && task.resting() && !fixed.contains("PERCENT-COMPLETE") && !fixed.contains("COMPLETED:"), "{fixed}");
+        let done_at = jiff::civil::date(2026, 12, 22).at(19, 30, 0, 0).to_zoned(TimeZone::UTC).unwrap().timestamp().as_second();
+        assert_eq!(task.turn, Some(Turn { how: TurnEnd::Done, at: done_at, day: Some("2026-12-22".parse().unwrap()) }), "the turn at the instant the file says");
+        assert_eq!(now.timestamp().as_second(), done_at + 6, "newer than the file's own LAST-MODIFIED");
+        assert!(task.modified > done_at && task.notes.contains("- [ ] Glasses"), "{fixed}");
+        assert_eq!(reopened_if_closed(&text, &paris()).map(|(t, _)| t), Some(fixed.clone()), "two devices write the same lines");
+        assert!(reopened_if_closed(&fixed, &paris()).is_none(), "repaired: nothing more to do");
+        // The turn's record: kept once, whichever device writes it.
+        let before = task_of_text(&text, &paris()).unwrap();
+        let ended = crate::turns::ended(&before, &task).expect("a turn ended");
+        assert_eq!((ended.how.as_str(), ended.at, ended.ticked.clone()), ("done", done_at, vec!["Glasses".to_string()]));
+        let dir = std::env::temp_dir().join(format!("sioul-r2-turns-{}", std::process::id()));
+        crate::turns::record_in(&dir, &ended).unwrap();
+        crate::turns::record_in(&dir, &ended).unwrap();
+        let kept = std::fs::read_to_string(dir.join("2026.toml")).unwrap();
+        assert_eq!(kept.matches("[[turn]]").count(), 1, "{kept}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Chores-routines R2: a series Thunderbird closes whole (`COMPLETED`, its
+    /// `RRULE` kept) comes back at its next turn after the day it was done;
+    /// a series another program rolled to its next dates needs nothing; one
+    /// the person stopped (`CANCELLED`) is left; a rule that ends before a
+    /// next turn was its last, done for good; a task done once is no routine.
+    #[test]
+    fn a_series_closed_elsewhere_comes_back_and_the_rest_is_left() {
+        let thunderbird = elsewhere("DTSTART;VALUE=DATE:20261220\r\nDUE;VALUE=DATE:20261220\r\nRRULE:FREQ=WEEKLY\r\nSTATUS:COMPLETED\r\nCOMPLETED:20261222T080000Z\r\nPERCENT-COMPLETE:100\r\n");
+        let (fixed, _) = reopened_if_closed(&thunderbird, &paris()).expect("a series closed elsewhere");
+        let task = task_of_text(&fixed, &paris()).unwrap();
+        assert_eq!((task.status, task.due.as_str(), task.repeat.as_str()), (Status::NeedsAction, "2026-12-27", "weekly"), "{fixed}");
+        assert!(task.turn.is_some_and(|t| t.how == TurnEnd::Done && t.day == Some("2026-12-20".parse().unwrap())));
+        let rolled = elsewhere("DTSTART;VALUE=DATE:20261227\r\nDUE;VALUE=DATE:20261227\r\nRRULE:FREQ=WEEKLY\r\nSTATUS:NEEDS-ACTION\r\n");
+        assert!(reopened_if_closed(&rolled, &paris()).is_none(), "rolled by another program: nothing to repair");
+        let stopped = elsewhere("RRULE:FREQ=WEEKLY\r\nDUE;VALUE=DATE:20261220\r\nSTATUS:CANCELLED\r\n");
+        assert!(reopened_if_closed(&stopped, &paris()).is_none(), "stopped by the person: never touched");
+        let last = elsewhere("DUE;VALUE=DATE:20261220\r\nRRULE:FREQ=WEEKLY;UNTIL=20261221\r\nSTATUS:COMPLETED\r\nCOMPLETED:20261222T080000Z\r\n");
+        assert!(reopened_if_closed(&last, &paris()).is_none(), "its last turn: done for good");
+        let once = elsewhere("STATUS:COMPLETED\r\nCOMPLETED:20261222T080000Z\r\n");
+        assert!(reopened_if_closed(&once, &paris()).is_none());
+        let no_instant = elsewhere("X-SIOUL-RHYTHM:WHEN-WANTED\r\nSTATUS:COMPLETED\r\n");
+        assert!(reopened_if_closed(&no_instant, &paris()).is_some_and(|(t, _)| task_of_text(&t, &paris()).unwrap().status == Status::NeedsAction), "DTSTAMP stands for LAST-MODIFIED");
     }
 
     /// A template, « Quand je veux » (TODO 15z, task-templates design part 2):
