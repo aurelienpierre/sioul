@@ -342,6 +342,8 @@ pub(crate) struct Prop {
     /// For Nextcloud's `oc:invite`: those it is shared with to write, by the
     /// last segment of their principal, `"group:<name>"` for a group.
     writers: Vec<String>,
+    /// Everyone it is shared with, readers included, named the same way (shared ties A3).
+    sharees: Vec<String>,
 }
 
 impl Response {
@@ -398,12 +400,9 @@ pub(crate) fn multistatus(xml: &str) -> Result<(Vec<Response>, Option<String>), 
                             .iter()
                             .filter(|d| d.has_tag_name((OWNCLOUD, "user")) && d.descendants().any(|a| a.has_tag_name((OWNCLOUD, "read-write"))))
                             .filter_map(|u| u.children().find(|c| c.has_tag_name((DAV, "href"))).and_then(|h| h.text()))
-                            .map(|href| {
-                                let href = href.trim().trim_end_matches('/');
-                                let name = href.rsplit('/').next().unwrap_or(href).to_string();
-                                if href.contains("/groups/") { format!("group:{name}") } else { name }
-                            })
+                            .map(sharee_name)
                             .collect(),
+                        sharees: elements.iter().filter(|d| d.has_tag_name((OWNCLOUD, "user"))).filter_map(|u| u.children().find(|c| c.has_tag_name((DAV, "href"))).and_then(|h| h.text())).map(sharee_name).collect(),
                     });
                 }
             }
@@ -411,6 +410,13 @@ pub(crate) fn multistatus(xml: &str) -> Result<(Vec<Response>, Option<String>), 
         responses.push(response);
     }
     Ok((responses, token))
+}
+
+/// A sharee by the last segment of its principal, `"group:<name>"` for a group.
+fn sharee_name(href: &str) -> String {
+    let href = href.trim().trim_end_matches('/');
+    let name = href.rsplit('/').next().unwrap_or(href).to_string();
+    if href.contains("/groups/") { format!("group:{name}") } else { name }
 }
 
 /// An address's origin, what a login is kept to: its scheme, host and port,
@@ -700,6 +706,8 @@ pub struct Listed {
     pub writers: Vec<String>,
     /// Whether the server said with whom it is shared (an `oc:invite` answered).
     pub writers_known: bool,
+    /// Everyone it is shared with, readers included (`oc:invite`; shared ties A3).
+    pub shared_with: Vec<String>,
 }
 
 /// Whether the server says a collection is yours: its owner (Nextcloud's
@@ -755,10 +763,9 @@ fn percent_decoded(text: &str) -> String {
 pub fn collections(client: &Client, kind: Kind, home: &str) -> Result<Vec<Listed>, SyncError> {
     let props = "<d:resourcetype/><d:displayname/><cs:getctag/><d:sync-token/><d:current-user-privilege-set/><ic:calendar-color/><c:supported-calendar-component-set/><c:schedule-calendar-transp/><d:owner/><d:current-user-principal/><oc:owner-principal/>";
     // An address book's writers (`oc:invite`): whether its groups count for who may reach you.
-    let props = match kind {
-        Kind::Contacts => format!("{props}<oc:invite/>"),
-        Kind::Calendars => props.to_string(),
-    };
+    // A calendar's or a task list's too (shared ties A3): with whom it is shared, readers included,
+    // decides in which end a tie is written. A server that knows no `oc:invite` answers it 404, read as nothing.
+    let props = format!("{props}<oc:invite/>");
     let responses = client.propfind(home, "1", &props)?;
     let (ns, wanted) = match kind {
         Kind::Calendars => (CALDAV, "calendar"),
@@ -794,6 +801,7 @@ pub fn collections(client: &Client, kind: Kind, home: &str) -> Result<Vec<Listed
             owned: owned_by_you(response, me.as_deref()),
             writers: response.prop(OWNCLOUD, "invite").map(|p| p.writers.clone()).unwrap_or_default(),
             writers_known: response.prop(OWNCLOUD, "invite").is_some(),
+            shared_with: response.prop(OWNCLOUD, "invite").map(|p| p.sharees.clone()).unwrap_or_default(),
             url,
             id,
         });
@@ -1293,6 +1301,7 @@ fn listed_here(account: &str, id: &str) -> Option<Listed> {
         owned: state.owned,
         writers: state.writers.clone(),
         writers_known: state.writers_known,
+        shared_with: state.shared_with.clone(),
     })
 }
 
@@ -1396,6 +1405,7 @@ fn register(account: &str, listed: &[Listed]) -> Result<usize, SyncError> {
             if collection.kind == Kind::Contacts {
                 state.writers = collection.writers.clone();
                 state.writers_known = collection.writers_known;
+                state.shared_with = collection.shared_with.clone();
             }
             state.save(&path).map_err(SyncError::Disk)
         });
@@ -4352,7 +4362,7 @@ mod tests {
         let state = State::load(&club.state_path());
         assert!(!state.renamed && !state.recoloured);
         // A listing names it otherwise: it keeps its folder's id by its address.
-        let mut listed = vec![Listed { kind: Kind::Calendars, url: format!("{base}/cal/swimming"), id: "another-name".into(), name: "Swimming club".into(), color: None, read_only: false, ctag: None, sync_token: None, components: vec!["VEVENT".into()], transparent: false, transp_known: false, owned: Some(true), writers: Vec::new(), writers_known: false }];
+        let mut listed = vec![Listed { kind: Kind::Calendars, url: format!("{base}/cal/swimming"), id: "another-name".into(), name: "Swimming club".into(), color: None, read_only: false, ctag: None, sync_token: None, components: vec!["VEVENT".into()], transparent: false, transp_known: false, owned: Some(true), writers: Vec::new(), writers_known: false, shared_with: Vec::new() }];
         keep_ids("p5-sync", Kind::Calendars, &mut listed);
         assert_eq!(listed[0].id, club.id);
         // Whose it is, from the listing: its owner against your principal; else unknown.
@@ -4411,7 +4421,7 @@ mod tests {
         assert!(names.iter().any(|n| home.join(n.as_str()).exists()) && names.iter().any(|n| !home.join(n.as_str()).exists()), "some moved, some not");
         let recorder = Arc::new(Recorder(std::sync::Mutex::new(Vec::new())));
         let url = super::stand_in::serve(recorder.clone());
-        let listed = Listed { kind: Kind::Calendars, url: format!("{url}/cal/home/"), id: "home".into(), name: "Home".into(), color: None, read_only: false, ctag: None, sync_token: None, components: vec!["VEVENT".into()], transparent: false, transp_known: false, owned: Some(true), writers: Vec::new(), writers_known: false };
+        let listed = Listed { kind: Kind::Calendars, url: format!("{url}/cal/home/"), id: "home".into(), name: "Home".into(), color: None, read_only: false, ctag: None, sync_token: None, components: vec!["VEVENT".into()], transparent: false, transp_known: false, owned: Some(true), writers: Vec::new(), writers_known: false, shared_with: Vec::new() };
         let push = || {
             let (mut report, mut refetch) = (Report::default(), BTreeSet::new());
             for name in &names {
@@ -6925,6 +6935,24 @@ mod tests {
         assert!(fr.contains("«\u{202f}Send the form\u{202f}»") && !fr.contains("sync-said"), "{fr}");
     }
 
+    /// Shared ties A3: a calendar's `oc:invite` gives everyone it is shared with,
+    /// readers included; its writers stay those who may write.
+    #[test]
+    fn a_calendar_s_sharees_include_its_readers() {
+        let xml = r#"<?xml version="1.0"?>
+<d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">
+ <d:response><d:href>/dav/calendars/jane/family/</d:href>
+  <d:propstat><d:prop><oc:invite>
+   <oc:user><d:href>principal:principals/users/sam</d:href><oc:access><oc:read/></oc:access></oc:user>
+   <oc:user><d:href>principal:principals/groups/kids/</d:href><oc:access><oc:read-write/></oc:access></oc:user>
+  </oc:invite></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+</d:multistatus>"#;
+        let (responses, _) = multistatus(xml).unwrap();
+        let invite = responses[0].prop(OWNCLOUD, "invite").unwrap();
+        assert_eq!(invite.sharees, ["sam", "group:kids"]);
+        assert_eq!(invite.writers, ["group:kids"]);
+    }
+
     #[test]
     fn reads_a_multistatus() {
         let xml = r#"<?xml version="1.0"?>
@@ -7056,7 +7084,7 @@ mod stars_tests {
             state.items.push(ItemState { href: format!("{BOOK}{file}"), file: file.to_string(), etag: "\"1\"".into(), hash: String::new(), size: 0, mtime: 0, ..ItemState::default() });
         }
         state.save(&vdir::state_path(account, Kind::Contacts, id)).unwrap();
-        Listed { kind: Kind::Contacts, url: format!("{base}{BOOK}"), id: id.into(), name: "Contacts".into(), color: None, read_only: false, ctag: None, sync_token: None, components: Vec::new(), transparent: false, transp_known: false, owned: Some(true), writers: Vec::new(), writers_known: true }
+        Listed { kind: Kind::Contacts, url: format!("{base}{BOOK}"), id: id.into(), name: "Contacts".into(), color: None, read_only: false, ctag: None, sync_token: None, components: Vec::new(), transparent: false, transp_known: false, owned: Some(true), writers: Vec::new(), writers_known: true, shared_with: Vec::new() }
     }
 
     /// A favourite added; someone on the list marked; unmarked there, off

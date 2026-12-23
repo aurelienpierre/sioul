@@ -161,6 +161,9 @@ pub struct Renewed {
     /// Its UID before, when a fresh one was given; "" when it kept its own.
     pub uid_was: String,
     pub text_was: String,
+    /// What named the old UID on this device, rewritten to name the new one
+    /// (shared ties A2, `uidrename`): each file as it was and as written, for Undo.
+    pub renamed: Vec<sioul_core::agentwrites::FileChange>,
 }
 
 /// "Send it as a new item": a new item (never on its server) given a fresh
@@ -190,7 +193,9 @@ pub fn renew(key: &str) -> Result<Renewed, Refused> {
             log.went(key);
             log.entries.push(Entry { file: file.clone(), uid: if fresh { new_uid.clone() } else { entry.uid.clone() }, renewed: entry.renewed + 1, next: 0, same: 0, held: false, mine: false, ..entry.clone() });
         })?;
-        Ok(Renewed { from: from.clone(), to, uid_was: if fresh { entry.uid.clone() } else { String::new() }, text_was: text })
+        // A fresh UID: what named the old one here names the new one, in the same change (A2).
+        let renamed = if fresh { sioul_core::uidrename::rename(&sioul_core::uidrename::Places::here(), &entry.uid, &new_uid) } else { Vec::new() };
+        Ok(Renewed { from: from.clone(), to, uid_was: if fresh { entry.uid.clone() } else { String::new() }, text_was: text, renamed })
     })
 }
 
@@ -209,6 +214,10 @@ pub fn unrenew(renewed: &Renewed) -> Result<(), Refused> {
         }
         vdir::write_item(&renewed.from, &renewed.text_was)?;
         vdir::remove_item(&renewed.to)?;
+        // What named it names the old UID again, each file while it is as the rename left it (A2).
+        if !renewed.renamed.is_empty() {
+            let _ = sioul_core::agentwrites::Said { at: 0, line: String::new(), files: renewed.renamed.clone() }.put_back();
+        }
         let old = component(&renewed.from, 0).unwrap_or_default();
         refused::change(&log_path(), |log| {
             if let Some(e) = log.get_mut(&key) {

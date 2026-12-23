@@ -129,6 +129,15 @@ impl Collection {
         }
     }
 
+    /// How many people see what it holds, as far as this device knows (shared
+    /// ties A3): 1, yours alone; more when someone else shares it with you
+    /// (them and you, at least) or you share it (readers included).
+    pub fn audience(&self) -> usize {
+        let state = State::load(&self.state_path());
+        let theirs = state.owned == Some(false) || (state.owned.is_none() && owner_named(&self.id).is_some());
+        1 + state.shared_with.len().max(usize::from(theirs))
+    }
+
     /// Whether it takes items of this kind ("VEVENT", "VTODO"): when the server says nothing, it does.
     pub fn holds(&self, component: &str) -> bool {
         self.components.is_empty() || self.components.iter().any(|c| c.eq_ignore_ascii_case(component))
@@ -1521,6 +1530,13 @@ pub struct State {
     /// else's, its line says so (it is taken as the person's alone).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub writers_known: bool,
+    /// Everyone its server says it is shared with, readers included
+    /// (Nextcloud's `oc:invite`, a calendar's or a task list's too since
+    /// shared ties A3): what decides in which end a tie is written
+    /// (`Collection::audience`). This device's own state; an older Sioul
+    /// drops it and reads it again at the next sync.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shared_with: Vec<String>,
     /// The form its tasks and events were rewritten in, once
     /// (`interop::FORMAT`, `interop::migrate_folder`); 0 before.
     #[serde(default, skip_serializing_if = "is_zero")]

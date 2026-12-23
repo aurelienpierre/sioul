@@ -92,6 +92,14 @@ pub fn object_kinds() -> impl Iterator<Item = Kind> {
 }
 
 /// The kind of thing an address names.
+/// A tie to a task or an event this person does not have is kept in its
+/// file and shown nowhere (shared ties A3, rule 2): a line written by someone
+/// who shares a list, naming a thing of theirs alone. Never removed.
+fn hide_absent(mut out: Vec<Related>) -> Vec<Related> {
+    out.retain(|r| r.found || !matches!(r.kind, Kind::Task | Kind::Event));
+    out
+}
+
 pub fn kind_of(uri: &str) -> Kind {
     if uri.starts_with("mid:") {
         return Kind::Mail;
@@ -621,6 +629,16 @@ impl World<'_> {
             let id = notes::decode(id.split('#').next().unwrap_or(id));
             // A project's address as written before the name changed: the same project.
             let kind = if kind == "case" { "project" } else { kind };
+            // A task's or an event's address names a UID; its type word is a hint (shared ties
+            // A1): a task made an appointment, or the reverse, keeps its UID, and what named it
+            // still opens it, whatever word it was written with.
+            if matches!(kind, "task" | "event") {
+                match (kind, self.uid_kind(&id)) {
+                    ("task", Some(Kind::Event)) => return event_uri(&id),
+                    ("event", Some(Kind::Task)) => return task_uri(&id),
+                    _ => {}
+                }
+            }
             // A budget line keeps the "/" before its position (`budget_uri`): its budget alone is encoded.
             if kind == "budget"
                 && let Some((budget, position)) = id.rsplit_once('/')
@@ -631,6 +649,14 @@ impl World<'_> {
             return format!("sioul:{kind}/{}", encode(&id));
         }
         uri.to_string()
+    }
+
+    /// A UID's kind when a task or an event here has it (a task's first); none
+    /// for a UID nothing here holds.
+    pub fn uid_kind(&self, uid: &str) -> Option<Kind> {
+        // The map made once (`kind_of_uid` makes it).
+        let _ = self.kind_of_uid(uid);
+        self.uids.get().and_then(|m| m.get(uid).copied())
     }
 
     /// A UID's kind: an event's when an event has it and no task does, else a
@@ -794,7 +820,7 @@ impl World<'_> {
     pub fn related(&self, uri: &str) -> Vec<Related> {
         // With the tie index: every tie Sioul knows, from both ends, without a pass over everything.
         if let Some(ties) = self.ties {
-            return ties.index.related(self, uri, ties.rule);
+            return hide_absent(ties.index.related(self, uri, ties.rule));
         }
         let me = self.canonical(uri);
         let mut out: Vec<Related> = Vec::new();
@@ -818,7 +844,7 @@ impl World<'_> {
             }
         }
         out.sort_by(|a, b| (a.kind, a.when.map(|w| -w), a.title.to_lowercase()).cmp(&(b.kind, b.when.map(|w| -w), b.title.to_lowercase())));
-        out
+        hide_absent(out)
     }
 
     /// Things to link to: those whose title or detail holds every word typed
@@ -1422,7 +1448,22 @@ impl Loaded {
         if a == b {
             return None;
         }
-        self.holding(&a, &b, now).or_else(|| self.holding(&b, &a, now))
+        // In the end fewer people see (shared ties A3): nobody receives a line naming a thing
+        // they will never have. Two ends seen alike: `a` first, as before.
+        let (first, second) = if self.audience(&a) > self.audience(&b) { (&b, &a) } else { (&a, &b) };
+        self.holding(first, second, now).or_else(|| self.holding(second, first, now))
+    }
+
+    /// How many people see a task or an event, by its list or calendar
+    /// (`Collection::audience`); a note, a message and anything else: 1.
+    fn audience(&self, uri: &str) -> usize {
+        let id = id_of(uri);
+        let folder = match kind_of(uri) {
+            Kind::Task => self.tasks.iter().find(|t| t.uid == id).and_then(|t| Path::new(&t.key).parent().map(Path::to_path_buf)),
+            Kind::Event => self.events.iter().find(|e| e.uid == id).and_then(|e| Path::new(&e.key).parent().map(Path::to_path_buf)),
+            _ => None,
+        };
+        folder.and_then(|dir| crate::vdir::every_collection(crate::vdir::Kind::Calendars).into_iter().find(|c| c.dir == dir)).map_or(1, |c| c.audience())
     }
 
     /// The event's own tie to `other` (a note made for it, Add ▸ Note): its
@@ -2136,6 +2177,57 @@ mod tests {
         let described = loaded.world().describe(&letter_uri("l1"));
         assert_eq!(described.title, "Example Office", "{described:?}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Shared ties A3: a tie between a task of a list shared with someone (a
+    /// reader counts) and a private one is written in the private one, whichever
+    /// is named first; a tie to a task or an event not here is shown nowhere.
+    #[test]
+    fn a_tie_goes_in_the_end_fewer_people_see_and_one_to_nothing_here_is_hidden() {
+        crate::config::stand_ins_only();
+        let shared = crate::vdir::create_fresh(crate::vdir::Kind::Calendars, crate::vdir::LOCAL, "Ties shared", None, &["VTODO"]).unwrap();
+        let mine = crate::vdir::create_fresh(crate::vdir::Kind::Calendars, crate::vdir::LOCAL, "Ties mine", None, &["VTODO"]).unwrap();
+        let mut state = crate::vdir::State::load(&shared.state_path());
+        state.shared_with = vec!["sam".into()];
+        state.save(&shared.state_path()).unwrap();
+        assert_eq!((shared.audience(), mine.audience()), (2, 1));
+        let write = |dir: &Path, uid: &str| {
+            let path = dir.join(format!("{uid}.ics"));
+            std::fs::write(&path, format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:{uid}\r\nSUMMARY:{uid}\r\nEND:VTODO\r\nEND:VCALENDAR\r\n")).unwrap();
+            Task { uid: uid.into(), title: uid.into(), key: path.to_string_lossy().into_owned(), ..Task::default() }
+        };
+        let tasks = vec![write(&shared.dir, "shopping"), write(&mine.dir, "my-note-task")];
+        let loaded = Loaded { tasks, ..Loaded::default() };
+        let now = jiff::Zoned::now();
+        for (a, b) in [("sioul:task/shopping", "sioul:task/my-note-task"), ("sioul:task/my-note-task", "sioul:task/shopping")] {
+            let change = loaded.tie(a, b, &now).unwrap();
+            assert_eq!(change.path, mine.dir.join("my-note-task.ics"), "written in the private end, whichever is named first");
+        }
+        // A line naming a task nobody here has: kept in the file, shown nowhere.
+        let named = std::fs::read_to_string(&loaded.tasks[0].key).unwrap().replace("END:VTODO", "X-SIOUL-LINK;LINKREL=related;VALUE=URI:sioul:task/theirs-alone\r\nEND:VTODO");
+        std::fs::write(&loaded.tasks[0].key, &named).unwrap();
+        let read = crate::tasks::task_of_text(&named, &crate::zone::current()).unwrap();
+        let loaded = Loaded { tasks: vec![Task { key: loaded.tasks[0].key.clone(), ..read }, loaded.tasks[1].clone()], ..Loaded::default() };
+        assert!(loaded.world().related("sioul:task/shopping").iter().all(|r| r.uri != "sioul:task/theirs-alone"), "hidden");
+        let _ = std::fs::remove_dir_all(&shared.dir);
+        let _ = std::fs::remove_dir_all(&mine.dir);
+    }
+
+    /// Shared ties A1: an address names a UID, its type word a hint. A task made
+    /// an appointment keeps its UID, and `sioul:task/<UID>` written before opens
+    /// the appointment; the reverse too; a UID nothing here holds stays as written.
+    #[test]
+    fn an_address_opens_its_uid_whatever_its_type_word() {
+        let tasks = vec![Task { uid: "was-event".into(), title: "Call the bank".into(), ..Task::default() }];
+        let events = vec![EventRef { uid: "was-task".into(), summary: "Dentist".into(), start: 1_791_000_000, ..EventRef::default() }];
+        let local = LocalLinks::default();
+        let world = World { tasks: &tasks, events: &events, contacts: &[], vault: None, places: None, drafts: &[], mail: &MailIndex::default(), projects: &[], budget: &[], local: &local, sites: &[], letters: Default::default(), uids: Default::default(), ties: None };
+        assert_eq!(world.canonical("sioul:task/was-task"), event_uri("was-task"));
+        assert_eq!(world.canonical("sioul:event/was-event"), task_uri("was-event"));
+        let seen = world.describe("sioul:task/was-task");
+        assert!(seen.found && seen.title == "Dentist" && seen.kind == Kind::Event, "{seen:?}");
+        assert_eq!(world.canonical("sioul:task/nowhere"), task_uri("nowhere"), "nothing here: as written");
+        assert_eq!(world.canonical("sioul:event/was-task"), event_uri("was-task"));
     }
 
 }

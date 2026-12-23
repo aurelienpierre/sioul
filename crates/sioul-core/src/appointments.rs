@@ -275,7 +275,8 @@ pub fn task_to_event(task: &Task, others: &[Task], blocks: &[PathBuf], edit: &Ev
     if target.read_only || !target.takes("VEVENT") {
         return Err(Refused::Word("dav-no-calendar"));
     }
-    let text = crate::agenda::new_event(edit, zone)?;
+    // Its UID kept (shared ties A1): what named it, here and in the lists of the people who share it, still names it.
+    let text = crate::agenda::new_event_with_uid(edit, &task.uid, zone)?;
     // What the task was tied to, the event is (its blocks aside: they go).
     // Its tie to an appointment it prepared is the task's, which goes (`pairs`).
     let mut links: Vec<String> = task.links.iter().filter(|l| !crate::blocks::is_block_link(l) && !crate::pairs::is_pair_link(l)).map(crate::tasks::link_line).collect();
@@ -294,7 +295,20 @@ pub fn task_to_event(task: &Task, others: &[Task], blocks: &[PathBuf], edit: &Ev
             gone.push(path.clone());
         }
     }
-    Ok(Replacement { gone, made: Vec::new(), to: crate::agenda::new_path(target), text })
+    Ok(Replacement { gone, made: Vec::new(), to: kept_place(Path::new(&task.key), &task.uid, &target.dir, || crate::agenda::new_path(target)), text })
+}
+
+/// Where a converted item goes (shared ties A1): in the collection it is in,
+/// its own file, rewritten in place (one `PUT` at the same address, which a
+/// server reads as the same item changing type); in another, a file named by
+/// its UID when that is a plain name and free, else `fresh`.
+fn kept_place(from: &Path, uid: &str, dir: &Path, fresh: impl FnOnce() -> PathBuf) -> PathBuf {
+    if from.parent() == Some(dir) {
+        return from.to_path_buf();
+    }
+    let plain = !uid.is_empty() && uid.len() <= 200 && uid.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '@')) && !uid.starts_with('.');
+    let named = dir.join(format!("{uid}.ics"));
+    if plain && !named.exists() { named } else { fresh() }
 }
 
 /// An event made a task in `list`, planned, nothing written: its file
@@ -343,9 +357,10 @@ pub fn event_to_task(path: &Path, list: &Collection, place: &dyn Fn(&Task) -> Re
     // What the event was tied to, the task is.
     // The task that prepared it keeps its own tie, dropped as the appointment goes (`retarget`).
     edit.links = unfolded.iter().filter(|l| lines::name(l) == "LINK").map(|l| crate::tasks::link_of(l)).filter(|l| !crate::blocks::is_block_link(l) && !crate::pairs::is_pair_link(l)).collect();
-    let uid = crate::vdir::new_name();
+    // Its UID kept (shared ties A1).
+    let uid = unfolded.iter().find(|l| lines::name(l) == "UID").map(|l| lines::value(l).trim().to_string()).filter(|u| !u.is_empty()).unwrap_or_else(crate::vdir::new_name);
     let mut task_text = crate::tasks::new_task(&edit, &uid, &zone, now)?;
-    let task_path = list.dir.join(format!("{uid}.ics"));
+    let task_path = kept_place(path, &uid, &list.dir, || list.dir.join(format!("{}.ics", crate::vdir::new_name())));
     let mut made = Vec::new();
     let at = |text: &str| text.parse::<DateTime>().ok().and_then(|d| d.to_zoned(zone.clone()).ok()).map(|z| z.timestamp().as_second());
     if !event.all_day
@@ -447,6 +462,29 @@ mod tests {
         assert!(plan.text.contains("DTSTART;VALUE=DATE:20991105") || plan.text.contains("DTSTART:20991105"), "its day in Paris, 5 November: {}", plan.text);
         let block = &plan.made[0].1;
         assert!(block.contains("DTSTART:20991104T233000Z") && block.contains("DTEND:20991105T003000Z"), "{block}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Shared ties A1: a conversion keeps its UID; in the collection it is in, its
+    /// own file rewritten in place (one PUT at the same address); in another, a
+    /// file named by its UID when that is plain and free.
+    #[test]
+    fn a_conversion_keeps_its_uid_and_its_place() {
+        let dir = std::env::temp_dir().join(format!("sioul-kept-uid-{}", std::process::id()));
+        let other = dir.join("other");
+        std::fs::create_dir_all(&other).unwrap();
+        let edit = EventEdit { title: "Bank".into(), start: "2099-11-04T10:00".into(), end: "2099-11-04T11:00".into(), ..EventEdit::default() };
+        let path = dir.join("server-name.ics");
+        std::fs::write(&path, crate::agenda::new_event_with_uid(&edit, "bank-uid", &zone()).unwrap()).unwrap();
+        let now: Zoned = "2099-11-01T12:00[Europe/Paris]".parse().unwrap();
+        let both = Collection { kind: crate::vdir::Kind::Calendars, account: "local".into(), id: "both".into(), dir: dir.clone(), name: "Both".into(), color: None, read_only: false, components: Vec::new() };
+        let here = event_to_task(&path, &both, &|_| Ok(both.clone()), false, &now).unwrap();
+        assert_eq!(here.to, path, "in place, same address");
+        assert_eq!(crate::tasks::task_of_text(&here.text, &zone()).unwrap().uid, "bank-uid");
+        let apart = Collection { dir: other.clone(), id: "other".into(), ..both.clone() };
+        let there = event_to_task(&path, &apart, &|_| Ok(apart.clone()), false, &now).unwrap();
+        assert_eq!(there.to, other.join("bank-uid.ics"));
+        assert_eq!(kept_place(&path, "odd/uid", &other, || other.join("fresh.ics")), other.join("fresh.ics"), "a UID that is no plain name");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -386,6 +386,7 @@ mod tests {
         let event = std::fs::read_to_string(&made).unwrap();
         assert!(event.contains("BEGIN:VEVENT") && event.contains("SUMMARY:Dentist") && event.contains("LOCATION:1 Example Street") && !event.contains("X-SIOUL-TASK"), "{event}");
         assert_eq!(holding(account, "Dentist"), [made.clone()], "one file: the appointment");
+        assert_eq!(appointments::uid_in(&made), "t-kinds", "its UID kept (shared ties A1)");
 
         // Back: a task in the list, an hour, its time its block's; its links with it.
         let linked = std::fs::read_to_string(&made).unwrap().replace("END:VEVENT", "LINK;LINKREL=via;VALUE=URI:mid:letter@example.org\r\nEND:VEVENT");
@@ -400,6 +401,7 @@ mod tests {
         assert!(task_text.contains("BEGIN:VTODO") && task_text.contains("ESTIMATED-DURATION:PT1H") && task_text.contains("LOCATION:1 Example Street") && task_text.contains("DTSTART;VALUE=DATE:20991023"), "{task_text}");
         let block = std::fs::read_to_string(&written[1]).unwrap();
         let uid = tasks::task_of_text(&task_text, &zone).unwrap().uid;
+        assert_eq!(uid, "t-kinds", "back a task, still the same UID (shared ties A1)");
         assert!(block.contains(&format!("X-SIOUL-TASK:{uid}")) && block.contains("DTSTART:20991023T130000Z") && task_text.contains("time-block"), "{block}\n{task_text}");
         assert_eq!(holding(account, "Dentist").len(), 2, "the task and its block, nothing else");
         assert!(make_task(written[1].to_str().unwrap(), &list).is_err(), "a block is a task already");

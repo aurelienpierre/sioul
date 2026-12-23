@@ -447,6 +447,7 @@ pub mod threads;
 // Every tie Sioul knows, from both ends, in memory (docs/research/link-graph.md).
 pub mod ties;
 pub mod tiewindow;
+pub mod uidrename;
 pub mod topics;
 pub mod timeline;
 pub mod timelog;
