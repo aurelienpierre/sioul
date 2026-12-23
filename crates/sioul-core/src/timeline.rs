@@ -2376,4 +2376,21 @@ mod tests {
         assert_eq!(of_the_day, [("kefir", false), ("bin", true)], "at its hour, else with the day; the one due alone is its date");
         assert!(items.iter().filter(|i| i.id.starts_with("of-the-day:")).all(|i| i.tone == Tone::Quiet && matches!(i.source, Source::Task { .. })));
     }
+
+    /// Review 28 R28-8: a task whose step the plan lays is not shown again
+    /// beside it (one next step), nor a task that waits for an open one.
+    #[test]
+    fn today_shows_neither_a_task_whose_step_is_laid_nor_one_that_waits() {
+        let date: Date = "2026-12-14".parse().unwrap();
+        let task = |uid: &str| crate::tasks::Task { uid: uid.into(), title: uid.into(), due: "2026-12-14".into(), list_id: "local/tasks".into(), status: crate::tasks::Status::NeedsAction, ..crate::tasks::Task::default() };
+        let relation = |kind: &str, uid: &str| crate::tasks::Relation { kind: kind.into(), uid: uid.into(), ..Default::default() };
+        let doctor = task("doctor");
+        let card = crate::tasks::Task { relations: vec![relation("PARENT", "doctor")], due: String::new(), ..task("card") };
+        let deeper = crate::tasks::Task { relations: vec![relation("PARENT", "card")], due: String::new(), ..task("deeper") };
+        let out = task("bins-out");
+        let back = crate::tasks::Task { relations: vec![relation("DEPENDS-ON", "bins-out")], ..task("bins-back") };
+        let tasks = vec![doctor, card, deeper, out, back];
+        let day = DayView { blocks: vec![Block { kind: "task", key: "deeper".into(), start: 100, end: 200, title: "deeper".into(), ..Block::default() }], ..DayView::default() };
+        assert_eq!(crate::days::not_laid(date, Some(&day), &tasks), ["bins-out"], "the doctor's step is laid; « back » waits for « out »");
+    }
 }

@@ -612,12 +612,40 @@ pub fn placed(day: jiff::civil::Date, zone: &jiff::tz::TimeZone, laid: Option<&c
 /// not fit (`DayView::unlaid`), by UID, in the tasks' order: a task the
 /// hours did not lay is still on its day (review 27 R27-6). One list for
 /// « La journée » (`placed`) and Today (`DayView::of_the_day`).
+///
+/// A task one of whose open steps (however deep) the plan lays or keeps is
+/// laid already: its next step is what the day shows, one next step (review
+/// 28 R28-8). A task that waits for an open task (`DEPENDS-ON`: « Rentrer »
+/// before « Sortir ») is not shown: the plan holds it back on purpose.
 pub fn not_laid(day: jiff::civil::Date, laid: Option<&crate::dayview::DayView>, tasks: &[crate::tasks::Task]) -> Vec<String> {
     let today = day.to_string();
     let in_plan = |uid: &str| laid.is_some_and(|l| l.unlaid.iter().any(|u| u == uid) || l.blocks.iter().any(|b| (b.kind == "task" || b.kind == "done") && b.key == uid));
+    let open: std::collections::BTreeSet<&str> = tasks.iter().filter(|t| t.status.is_open()).map(|t| t.uid.as_str()).collect();
+    // Each task's open steps, however deep.
+    let mut steps: std::collections::BTreeMap<&str, Vec<&str>> = std::collections::BTreeMap::new();
+    for task in tasks.iter().filter(|t| t.status.is_open()) {
+        if let Some(parent) = task.parent() {
+            steps.entry(parent).or_default().push(task.uid.as_str());
+        }
+    }
+    let step_laid = |uid: &str| {
+        let mut seen: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
+        let mut stack: Vec<&str> = steps.get(uid).cloned().unwrap_or_default();
+        while let Some(step) = stack.pop() {
+            if !seen.insert(step) {
+                continue;
+            }
+            if in_plan(step) {
+                return true;
+            }
+            stack.extend(steps.get(step).cloned().unwrap_or_default());
+        }
+        false
+    };
+    let waits = |task: &crate::tasks::Task| task.depends_on().any(|r| open.contains(r.uid.as_str()));
     let mut out: Vec<String> = Vec::new();
     for task in tasks.iter().filter(|t| t.status.is_open() && (t.due.get(..10) == Some(today.as_str()) || t.start.get(..10) == Some(today.as_str()))) {
-        if !in_plan(&task.uid) && !out.contains(&task.uid) {
+        if !in_plan(&task.uid) && !step_laid(&task.uid) && !waits(task) && !out.contains(&task.uid) {
             out.push(task.uid.clone());
         }
     }
