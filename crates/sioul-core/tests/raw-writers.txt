@@ -870,9 +870,6 @@ sioul-core/src/subscribed.rs	save	1	crate::filelock::replace(&path, toml::to_str
 sioul-core/src/subscribed.rs	settle	1	crate::files::remove_file(Fetched::path(&id))
 sioul-core/src/subscribed.rs	stop	1	crate::files::remove_file(Fetched::path(id))
 
-# sioul-core/src/vdir.rs: the version of an account's calendar item last synced, kept by its hash before a change here, for the sync's merge (state): no item.
-sioul-core/src/vdir.rs	keep_base	1	crate::files::write(&target, &bytes)
-sioul-core/src/vdir.rs	keep_base	1	crate::files::remove_file(entry.path())
 
 # sioul-core/src/vdir.rs:
 #   set_account_off: an account's mark of being off (no item).
@@ -1162,9 +1159,9 @@ sioul-sync/src/secret.rs	held	1	std::fs::OpenOptions::new()
 #   remove_if_old: the sharing's leftovers.
 sioul-sync/src/share.rs	remove_if_old	1	crate::files::remove_file(path)
 sioul-sync/src/share.rs	exchange_with	1	sioul_core::filelock::replace(&path, b"")
-#   write_entries: a file of entries put back entry by entry (settings, lists' records, the doses' record by its own rule): never an event's file.
+#   write_entries: a file of entries put back entry by entry (settings, lists' records, the doses' record by its own rule, the persons' store then witnessed, review 13 R13-1): never an event's file.
 sioul-sync/src/share.rs	write_entries	1	sioul_core::health::write_witnessed(path, &bytes)
-sioul-sync/src/share.rs	write_entries	1	write_atomically(path, &bytes)
+sioul-sync/src/share.rs	write_entries	2	write_atomically(path, &bytes)
 sioul-sync/src/share.rs	write_entries	1	crate::files::remove_file(path)
 #   write_then_rename: the sharing's own writer, for its records and its files of entries.
 sioul-sync/src/share.rs	write_then_rename	1	crate::files::rename(&temporary, path)
