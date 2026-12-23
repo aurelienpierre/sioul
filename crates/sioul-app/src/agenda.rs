@@ -66,6 +66,10 @@ struct Shown {
     /// The medicines could not be read here: said where the doses would be.
     #[serde(skip_serializing_if = "String::is_empty")]
     doses_note: String,
+    /// « Temps libre commun »: the other people with an agenda here, each in
+    /// their colour, ticked or not on this device (`together::made`); none
+    /// outside the Day and the Week, and while nobody else has an agenda here.
+    together: Vec<crate::together::PersonShown>,
     days: Vec<DayShown>,
     /// The events over several days among the days shown, each once
     /// (`ongoing::spans`): a list's row of each, its whole span in `when`, and
@@ -120,6 +124,9 @@ fn nothing_through(through: &sioul_core::ongoing::Through) -> bool {
 /// each thing with its details.
 #[derive(Serialize)]
 struct DayShown {
+    /// The busy time of the people ticked in « Temps libre commun », in their
+    /// colours added together, cut to this day (`together::cut`).
+    together: Vec<sioul_core::together::Layer>,
     date: String,
     title: String,
     today: bool,
@@ -713,6 +720,14 @@ pub(crate) struct View {
     /// you change it, never by the hours (`step_areas`).
     #[serde(skip_serializing_if = "Option::is_none")]
     step_areas: Option<String>,
+    /// « Temps libre commun »: the people ticked on this device, by id
+    /// ("person:<id>", "card:<UID>"), and the colour chosen for each
+    /// (`agendaview::together_in`, the agents' `view_display`). An older Sioul
+    /// that rewrites the file may drop them: one view's choice lost.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    together: Vec<String>,
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    together_colours: std::collections::BTreeMap<String, String>,
 }
 
 /// An agenda kept hidden on this device: its place (`timeline::collection_of`), and its name when it was hidden.
@@ -725,7 +740,7 @@ struct HiddenCalendar {
 
 impl Default for View {
     fn default() -> View {
-        View { steps: true, needs: true, doses: true, legs: false, dated_tasks: false, filter: None, calendars: Vec::new(), calendars_hidden: Vec::new(), step_areas: None }
+        View { steps: true, needs: true, doses: true, legs: false, dated_tasks: false, filter: None, calendars: Vec::new(), calendars_hidden: Vec::new(), step_areas: None, together: Vec::new(), together_colours: std::collections::BTreeMap::new() }
     }
 }
 
@@ -868,6 +883,8 @@ pub(crate) fn set_view(asked: &str) -> String {
         view.filter = now.filter.clone();
         view.calendars = now.calendars.clone();
         view.step_areas = now.step_areas.clone();
+        view.together = now.together.clone();
+        view.together_colours = now.together_colours.clone();
         if view == now {
             return String::new();
         }
@@ -889,6 +906,13 @@ fn write_view(view: &View) -> std::io::Result<()> {
 /// say so), kept until you change it.
 pub(crate) fn step_areas() -> sioul_core::areas::Area {
     read_view().step_areas.map_or(sioul_core::areas::Area::ALL, |text| sioul_core::areas::Area::parse(&text).unwrap_or_default())
+}
+
+/// « Temps libre commun »'s people ticked and colours chosen, kept in Show's
+/// file under its lock (`agendaview::set_together_in`, the agents' path too).
+/// Returns what went wrong, else "".
+pub(crate) fn set_together(ids: &[String], colours: &std::collections::BTreeMap<String, String>) -> String {
+    sioul_core::agendaview::set_together_in(&view_path(), ids, colours).map_or_else(|e| e, |_| String::new())
 }
 
 /// The steps' areas ticked (`Some`), or every area again (`None`, "Everything"),
@@ -1511,7 +1535,16 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
     // then (review-3 T6), cancelled events left out at rest included (decided on 22 December 2026:
     // one may need to call back whoever made a cancelled appointment, so one press leads to them).
     let mut hidden = false;
-    let (occurrences, beyond): (Vec<Occurrence>, Vec<Occurrence>) = occurrences_between_with(read_from, read_to, &removed, &skipped, &tasks, current.as_deref())
+    let read_all = occurrences_between_with(read_from, read_to, &removed, &skipped, &tasks, current.as_deref());
+    // « Temps libre commun » (the Day and the Week): every agenda's events, before the agendas'
+    // filter or the search take any out; the people ticked on this device (`together::made`).
+    let (together, layers) = if drawn {
+        let view = read_view();
+        crate::together::made(&read_all, (from, to), &view.together, &view.together_colours, &crate::work::loaded(shared), stamp)
+    } else {
+        (Vec::new(), Vec::new())
+    };
+    let (occurrences, beyond): (Vec<Occurrence>, Vec<Occurrence>) = read_all
         .into_iter()
         .filter(|o| {
             mode == Mode::Comes || {
@@ -1730,6 +1763,7 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
         frame,
         head,
         doses_note,
+        together,
         days: days
             .into_iter()
             .zip(comes)
@@ -1737,6 +1771,7 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
             .zip(spans.days.clone())
             .zip(brackets)
             .map(|((((d, comes), (lines, off)), through), conflicts)| DayShown {
+                together: sioul_core::together::cut(&layers, d.start, d.date.parse::<jiff::civil::Date>().ok().and_then(|day| day.tomorrow().ok()).map_or(d.start + 86_400, |next| midnight(next, &zone))),
                 date: d.date,
                 title: d.title,
                 today: d.today,

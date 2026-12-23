@@ -776,6 +776,45 @@ fn an_agenda_s_owner_is_a_line_in_a_card_through_mcp() {
     }
 }
 
+/// « Temps libre commun » through `view_display` (shared availability, step
+/// 5): the people with an agenda here ticked and their colours written in
+/// this device's view, read back by `list`; nobody here, you, or a colour
+/// that is none refused before anything is written.
+#[test]
+fn free_together_s_people_and_colours_are_read_and_written_through_mcp() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let made = call(&mut server, "add_calendar", json!({ "name": "Zz together, Sam's busy times", "account": "local" }));
+    let place = made["structuredContent"]["calendar"].as_str().unwrap().to_string();
+    let collection = sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars).into_iter().find(|c| sioul_core::agendas::place(c) == place).unwrap();
+    let mut state = sioul_core::vdir::State::load(&collection.state_path());
+    state.url = "https://cloud.example.org/remote.php/dav/calendars/zz-sam/busy/".into();
+    state.save(&collection.state_path()).unwrap();
+    let book = sioul_core::vdir::collections(sioul_core::vdir::Kind::Contacts).into_iter().find(|c| c.account == sioul_core::vdir::LOCAL).expect("the local address book");
+    let card = book.dir.join("zz-together-sam.vcf");
+    sioul_core::vdir::write_item(&card, "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:zz-together-sam\r\nFN:Zz Together Sam\r\nFBURL;MEDIATYPE=text/calendar:https://cloud.example.org/remote.php/dav/calendars/zz-sam/busy\r\nEND:VCARD\r\n").unwrap();
+    let path = sioul_core::agendaview::path();
+    let before = std::fs::read_to_string(&path).ok();
+    let set = |server: &mut super::super::protocol::Server, field: &str, value: &str| call(server, "view_display", json!({ "action": "set", "view": "agenda", "field": field, "value": value }));
+    for (field, value, said) in [("together", "[\"card:nobody-here\"]", "nobody with an agenda here"), ("together", "[\"me\"]", "nobody with an agenda here"), ("together", "not a list", "JSON list"), ("together_colour.card:zz-together-sam", "blue", "#rrggbb")] {
+        let refused = set(&mut server, field, value);
+        assert!(refused["isError"] == true && text(&refused).contains(said), "{field} {value}: {refused}");
+    }
+    assert_eq!(std::fs::read_to_string(&path).ok(), before, "nothing written");
+    let ticked = set(&mut server, "together", "[\"card:zz-together-sam\"]");
+    assert_eq!(ticked["isError"], false, "{ticked}");
+    let coloured = set(&mut server, "together_colour.card:zz-together-sam", "#CC79A7");
+    assert_eq!(coloured["isError"], false, "{coloured}");
+    let listed = call(&mut server, "view_display", json!({ "action": "list" }));
+    assert_eq!(listed["structuredContent"]["agenda_together"], json!({ "together": ["card:zz-together-sam"], "colours": { "card:zz-together-sam": "#cc79a7" } }), "{listed}");
+    let none = set(&mut server, "together", "[]");
+    assert_eq!(none["isError"], false, "{none}");
+    let _ = std::fs::remove_file(&card);
+    let _ = std::fs::remove_file(collection.state_path());
+    let _ = std::fs::remove_dir_all(&collection.dir);
+}
+
 /// A tie's label and relation: written by `link` in the task's LINK line
 /// that holds it, read whole through `links`, changed again and put back by
 /// Undo; a tie kept in Sioul's own file takes none, and the pairing's own

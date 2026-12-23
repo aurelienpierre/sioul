@@ -769,15 +769,67 @@ pub(super) fn view_display(s: &Session, args: &Args) -> Result<Answer, String> {
         if lines.is_empty() {
             lines.push("Every view shows its usual state: every domain, at any hour.".to_string());
         }
-        return Ok(Answer { text: lines.join("\n"), data: json!({ "views": views }) });
+        // « Temps libre commun » in the Agenda's Day and Week (shared availability): the people ticked, their colours.
+        let (ticked, colours) = sioul_core::agendaview::together_in(&sioul_core::agendaview::path());
+        if !ticked.is_empty() {
+            lines.push(format!("agenda: free together with {}.", ticked.join(", ")));
+        }
+        return Ok(Answer { text: lines.join("\n"), data: json!({ "views": views, "agenda_together": { "together": ticked, "colours": colours } }) });
     }
     let view = args.needed("view")?;
     let field = args.needed("field")?;
+    if view == "agenda" && (field == "together" || field.starts_with("together_colour.")) {
+        return together_set(s, &field, &args.line("value")?.unwrap_or_default());
+    }
     let value = args.line("value")?.unwrap_or_default();
     let shown = if value.is_empty() { "its usual state".to_string() } else { value.clone() };
     let line = s.say("agent-view-display-changed", &[("view", view.clone()), ("field", field.clone()), ("value", one_line(&shown))]);
     let said = change_and_say(&path, || viewdisplay::set_field_in(&path, &view, &field, &value), |_| line)?;
     Ok(Answer { text: told(said.clone()), data: json!({ "view": view, "field": field, "value": viewdisplay::field_text(&viewdisplay::of(&path, &view), &field), "changed": said.is_some() }) })
+}
+
+/// The other people with an agenda here (`together::owners`), by id, with
+/// their names: whom « Temps libre commun » may tick.
+fn together_people(s: &Session) -> std::collections::BTreeMap<String, String> {
+    let loaded = sioul_core::links::Loaded::read(&s.config);
+    let persons = sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path());
+    let agendas: Vec<sioul_core::agendas::Agenda> = sioul_core::agendas::all(&s.config).into_iter().map(|a| a.with_persons(&persons)).collect();
+    let addresses = sioul_core::agendas::addresses(&sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars), &s.config);
+    sioul_core::together::owners(&agendas, &addresses, &loaded.contacts, &persons)
+        .into_keys()
+        .map(|who| {
+            let name = match &who {
+                sioul_core::together::Who::Person(id) => persons.get(id).map(|p| p.name.clone()).unwrap_or_default(),
+                sioul_core::together::Who::Card(uid) => loaded.contacts.iter().find(|c| c.uid == *uid).map(|c| c.name.clone()).unwrap_or_default(),
+                sioul_core::together::Who::Me => String::new(),
+            };
+            (who.id(), name)
+        })
+        .collect()
+}
+
+/// `view_display` set for « Temps libre commun »: `together` the people
+/// ticked (a JSON list of ids, "person:<id>" or "card:<UID>", or `[]`),
+/// `together_colour.<id>` one person's colour (#rrggbb). Refused before
+/// anything is written: a name that is nobody here, a colour that is none.
+fn together_set(s: &Session, field: &str, value: &str) -> Result<Answer, String> {
+    let path = sioul_core::agendaview::path();
+    let people = together_people(s);
+    let (now, _) = sioul_core::agendaview::together_in(&path);
+    let (ids, colours) = if field == "together" {
+        let ids: Vec<String> = serde_json::from_str(value).map_err(|_| "“together” is a JSON list of people with an agenda here (person:<id>, card:<UID>), or [].".to_string())?;
+        (ids, std::collections::BTreeMap::new())
+    } else {
+        let id = field.trim_start_matches("together_colour.").to_string();
+        (now.clone(), std::collections::BTreeMap::from([(id, value.trim().to_string())]))
+    };
+    if let Some(unknown) = ids.iter().chain(colours.keys()).find(|id| !people.contains_key(*id)) {
+        return Err(format!("“{}” is nobody with an agenda here; view_display's list, and agenda_settings' owners, name them.", one_line(unknown)));
+    }
+    let line = s.say("agent-view-display-changed", &[("view", "agenda".to_string()), ("field", field.to_string()), ("value", one_line(value))]);
+    let said = change_and_say(&path, || sioul_core::agendaview::set_together_in(&path, &ids, &colours), |_| line)?;
+    let (ticked, kept) = sioul_core::agendaview::together_in(&path);
+    Ok(Answer { text: told(said.clone()), data: json!({ "view": "agenda", "field": field, "together": ticked, "colours": kept, "changed": said.is_some() }) })
 }
 
 // ---------------------------------------------------------------- devices

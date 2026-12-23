@@ -1116,6 +1116,13 @@ pub mod qobject {
         #[qinvokable]
         fn step_areas_as_hours(self: Pin<&mut Sioul>) -> QString;
 
+        /// « Temps libre commun » (the Day and the Week): the people ticked
+        /// (`ids`, a JSON list: "person:<id>", "card:<UID>") and colours chosen
+        /// (`colours`, a JSON object id → "#rrggbb", those named alone), kept on
+        /// this device, written on a thread of its own; the agenda read again.
+        #[qinvokable]
+        fn set_together(self: Pin<&mut Sioul>, ids: &QString, colours: &QString);
+
         /// The agenda filter: the agendas `ids` (a JSON list of places) turned
         /// on or off by hand, until work's hours change (`agenda::turn`);
         /// returns what went wrong, else "".
@@ -9138,6 +9145,20 @@ impl qobject::Sioul {
         let problem = crate::agenda::set_step_areas(None);
         crate::agenda::show_agenda(&self.qt_thread(), &self.shared());
         QString::from(&problem)
+    }
+
+    fn set_together(self: Pin<&mut Self>, ids: &QString, colours: &QString) {
+        let ids: Vec<String> = serde_json::from_str(&ids.to_string()).unwrap_or_default();
+        let colours: std::collections::BTreeMap<String, String> = serde_json::from_str(&colours.to_string()).unwrap_or_default();
+        let (qt, shared) = (self.qt_thread(), self.shared());
+        // Written off the window's thread (the standing rule of 15 December 2026), then the days read again.
+        crate::spawn_named("together-view", move || {
+            let problem = crate::agenda::set_together(&ids, &colours);
+            if !problem.is_empty() {
+                eprintln!("sioul: « Temps libre commun »: {problem}");
+            }
+            crate::agenda::show_agenda(&qt, &shared);
+        });
     }
 
     fn step_areas_as_hours(self: Pin<&mut Self>) -> QString {

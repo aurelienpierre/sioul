@@ -238,6 +238,8 @@ mod storesettings;
 // texts: SMS phase (b).
 mod texts;
 mod thingsearch;
+// Shared availability: « Temps libre commun » in the Day and the Week.
+mod together;
 mod wiring;
 mod pim;
 // The Porch's triages kept for the next start: its first making triages only what changed.

@@ -58,6 +58,64 @@ pub fn set_in(path: &Path, key: &str, on: bool) -> Result<bool, String> {
     })
 }
 
+/// The people ticked in « Temps libre commun » on this device (shared
+/// availability, design §4.1 and its amendment), by id (`together::Who::id`:
+/// "person:<id>", "card:<UID>"), and the colour chosen for each ("#rrggbb"),
+/// as the file at `path` says them: `together = [...]` and the table
+/// `[together_colours]`. None ticked, none chosen, when it says nothing.
+pub fn together_in(path: &Path) -> (Vec<String>, BTreeMap<String, String>) {
+    let table: toml::Table = crate::files::read_to_string(path).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default();
+    let ids = table.get("together").and_then(toml::Value::as_array).map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default();
+    let colours = table.get("together_colours").and_then(toml::Value::as_table).map(|t| t.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect()).unwrap_or_default();
+    (ids, colours)
+}
+
+/// The people ticked (`ids`) and, when given, their colours (`colours`:
+/// those named replace theirs, the others kept) written in the file at
+/// `path`, under its lock, its other keys kept; whether it changed. Refused,
+/// nothing written: an id that is no person nor card (you are never one: your
+/// own events are drawn in full), a colour that is not "#rrggbb".
+pub fn set_together_in(path: &Path, ids: &[String], colours: &BTreeMap<String, String>) -> Result<bool, String> {
+    for id in ids.iter().chain(colours.keys()) {
+        if !matches!(crate::together::Who::parse(id), Some(crate::together::Who::Person(_) | crate::together::Who::Card(_))) {
+            return Err(format!("“{id}” is no person (person:<id>) nor card (card:<UID>): « Temps libre commun » ticks other people, your own events being drawn in full."));
+        }
+    }
+    if let Some((id, colour)) = colours.iter().find(|(_, c)| crate::together::rgb(c).is_none()) {
+        return Err(format!("The colour of “{id}” is a colour as #rrggbb; not “{colour}”."));
+    }
+    crate::filelock::with_lock(path, || -> Result<bool, String> {
+        let text = crate::files::read_to_string(path).unwrap_or_default();
+        let mut table: toml::Table = toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+        let mut unique: Vec<String> = Vec::new();
+        for id in ids {
+            if !unique.contains(id) {
+                unique.push(id.clone());
+            }
+        }
+        let mut kept: toml::Table = table.get("together_colours").and_then(toml::Value::as_table).cloned().unwrap_or_default();
+        for (id, colour) in colours {
+            kept.insert(id.clone(), toml::Value::String(colour.trim().to_ascii_lowercase()));
+        }
+        let before = table.clone();
+        table.insert("together".into(), toml::Value::Array(unique.into_iter().map(toml::Value::String).collect()));
+        if kept.is_empty() {
+            table.remove("together_colours");
+        } else {
+            table.insert("together_colours".into(), toml::Value::Table(kept));
+        }
+        if table == before {
+            return Ok(false);
+        }
+        let written = toml::to_string(&table).map_err(|e| e.to_string())?;
+        if let Some(dir) = path.parent() {
+            crate::files::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        }
+        crate::filelock::replace(path, written.as_bytes()).map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok(true)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -80,6 +138,30 @@ mod tests {
         let text = std::fs::read_to_string(&file).unwrap();
         assert!(text.contains("step_areas = \"work\"") && text.contains("[filter]"), "{text}");
         assert!(set_in(&file, "calendars", true).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// « Temps libre commun »'s people and colours, kept on this device: the
+    /// other keys kept; you, an unknown form or a colour that is not one refused.
+    #[test]
+    fn together_is_read_and_set_with_its_colours() {
+        let dir = std::env::temp_dir().join(format!("sioul-agendaview-together-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let file = dir.join("agenda-view.toml");
+        assert_eq!(together_in(&file), (Vec::new(), BTreeMap::new()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(&file, "steps = true\n").unwrap();
+        let colours = BTreeMap::from([("person:sam".to_string(), "#0072B2".to_string())]);
+        assert_eq!(set_together_in(&file, &["person:sam".into(), "card:lou".into(), "person:sam".into()], &colours), Ok(true));
+        assert_eq!(set_together_in(&file, &["person:sam".into(), "card:lou".into()], &BTreeMap::new()), Ok(false), "the same again");
+        let (ids, kept) = together_in(&file);
+        assert_eq!(ids, ["person:sam", "card:lou"]);
+        assert_eq!(kept.get("person:sam").map(String::as_str), Some("#0072b2"));
+        assert!(read_in(&file)["steps"] && std::fs::read_to_string(&file).unwrap().contains("steps = true"));
+        for (ids, colours) in [(vec!["me".to_string()], BTreeMap::new()), (vec!["sam".to_string()], BTreeMap::new()), (vec![], BTreeMap::from([("person:sam".to_string(), "blue".to_string())]))] {
+            assert!(set_together_in(&file, &ids, &colours).is_err(), "{ids:?} {colours:?}");
+        }
+        assert_eq!(together_in(&file).0, ["person:sam", "card:lou"], "nothing written");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

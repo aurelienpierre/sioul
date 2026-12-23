@@ -5978,6 +5978,15 @@ agenda-events-only = Ce calendrier ne tient que des événements : une tâche 
 agenda-availability-only = Seules ses heures occupées sont partagées ici : rien d’autre n’en est montré ni changé.
 # Plusieurs agendas (4 novembre 2026) : le filtre, ce qu’est chaque agenda, les conflits.
 agendas-filter = Agendas
+together-filter = Temps libre commun
+together-unread = non lu
+together-read-days = { $n ->
+    [one] lu hier
+   *[other] lu il y a { $n } jours
+}
+together-busy = Occupés : { $who }, de { $from } à { $to }.
+together-maybe = Peut-être occupés : { $who }, de { $from } à { $to }.
+together-colour = Changer la couleur de { $name }
 agendas-filter-hours = Comme disent les heures
 agendas-filter-until = Votre choix tient jusqu’à { $time }, puis les heures décident de nouveau.
 agendas-filter-every = Tous les agendas

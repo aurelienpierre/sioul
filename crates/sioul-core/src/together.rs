@@ -311,6 +311,80 @@ pub fn crowds(people: &[Known], window: (i64, i64)) -> Vec<Crowd> {
     out
 }
 
+/// The colours other people are drawn in, until one is chosen for them:
+/// Okabe and Ito's eight colours for colour-blind readers (2008), black
+/// left out, in an order that keeps neighbours far apart in hue and lightness.
+pub const PALETTE: [&str; 7] = ["#0072b2", "#e69f00", "#009e73", "#cc79a7", "#56b4e9", "#d55e00", "#f0e442"];
+
+/// The colour of the `n`th person ticked, when none was chosen for them.
+pub fn colour_of(n: usize) -> &'static str {
+    PALETTE[n % PALETTE.len()]
+}
+
+/// "#rrggbb" read; none for anything else.
+pub fn rgb(colour: &str) -> Option<(u8, u8, u8)> {
+    let hex = colour.trim().strip_prefix('#')?;
+    if hex.len() != 6 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let part = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).ok();
+    Some((part(0)?, part(2)?, part(4)?))
+}
+
+/// A stretch the Day and the Week draw over the hours (the amendment of 23
+/// December 2026): who is busy then among the people ticked, by id
+/// (`Who::id`), and who perhaps; the colour their colours make added
+/// together, so that where several are busy at once it shines more; its
+/// opacity, in percent, growing with how many are busy. Your own time is no
+/// layer: your events are drawn in full.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Layer {
+    pub start: i64,
+    pub end: i64,
+    pub busy: Vec<String>,
+    pub maybe: Vec<String>,
+    pub colour: String,
+    pub alpha: u8,
+}
+
+/// The layers of `people` (never you: `Who::Me` is left out) in `window`,
+/// each person in `colours` (by their place in `people`; `colour_of` where
+/// none is given): a busy person's colour counts whole, a person perhaps
+/// busy half; the channels added, each at most 255.
+pub fn layers(people: &[Known], colours: &[String], window: (i64, i64)) -> Vec<Layer> {
+    let others: Vec<(usize, &Known)> = people.iter().enumerate().filter(|(_, k)| k.who != Who::Me).collect();
+    let known: Vec<Known> = others.iter().map(|(_, k)| (*k).clone()).collect();
+    let colour = |i: usize| -> (u8, u8, u8) {
+        let at = others[i].0;
+        colours.get(at).and_then(|c| rgb(c)).or_else(|| rgb(colour_of(at))).unwrap_or((128, 128, 128))
+    };
+    crowds(&known, window)
+        .into_iter()
+        .map(|c| {
+            let mut sum = (0u32, 0u32, 0u32);
+            for (i, weight) in c.busy.iter().map(|i| (*i, 2u32)).chain(c.maybe.iter().map(|i| (*i, 1u32))) {
+                let (r, g, b) = colour(i);
+                sum = (sum.0 + u32::from(r) * weight / 2, sum.1 + u32::from(g) * weight / 2, sum.2 + u32::from(b) * weight / 2);
+            }
+            let clamp = |v: u32| v.min(255);
+            let alpha = (20 + 20 * c.busy.len() + 8 * c.maybe.len()).min(80);
+            Layer {
+                start: c.start,
+                end: c.end,
+                busy: c.busy.iter().map(|i| known[*i].who.id()).collect(),
+                maybe: c.maybe.iter().map(|i| known[*i].who.id()).collect(),
+                colour: format!("#{:02x}{:02x}{:02x}", clamp(sum.0), clamp(sum.1), clamp(sum.2)),
+                alpha: u8::try_from(alpha).unwrap_or(80),
+            }
+        })
+        .collect()
+}
+
+/// `layers` cut to one day (`from`..`to`, its midnights): what overlaps it, its ends kept inside.
+pub fn cut(layers: &[Layer], from: i64, to: i64) -> Vec<Layer> {
+    layers.iter().filter(|l| l.end > from && l.start < to).map(|l| Layer { start: l.start.max(from), end: l.end.min(to), ..l.clone() }).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -508,6 +582,32 @@ mod tests {
         assert_eq!(owners.get(&Who::Person("sam".into())), Some(&vec!["a/other".to_string(), "a/sam".to_string()]));
         assert_eq!(owners.get(&Who::Card("c-lou".into())), Some(&vec!["a/alex".to_string()]));
         assert_eq!(owners.len(), 2, "a mirror is never anyone's: {owners:?}");
+    }
+
+    /// The amendment's test: two overlapping busy slots draw the sum of both
+    /// colours, brighter than one; a time free for everyone draws nothing;
+    /// you never draw a layer.
+    #[test]
+    fn overlapping_busy_slots_add_up_and_free_time_draws_nothing() {
+        let read = Basis::Read { as_of: 0, until: None };
+        let me = Known { who: Who::Me, busy: vec![(0, 100)], maybe: vec![], basis: Basis::Read { as_of: i64::MAX, until: None } };
+        let sam = Known { who: Who::Person("sam".into()), busy: vec![(10, 40)], maybe: vec![], basis: read };
+        let lou = Known { who: Who::Card("lou".into()), busy: vec![(30, 60)], maybe: vec![(60, 70)], basis: read };
+        let colours = vec![String::new(), "#200000".to_string(), "#002000".to_string()];
+        let drawn = layers(&[me, sam, lou], &colours, (0, 100));
+        assert_eq!(drawn.iter().map(|l| (l.start, l.end)).collect::<Vec<_>>(), [(10, 30), (30, 40), (40, 60), (60, 70)], "nothing where everyone is free, nothing of yours");
+        assert_eq!((drawn[0].colour.as_str(), drawn[2].colour.as_str()), ("#200000", "#002000"));
+        assert_eq!(drawn[1].colour, "#202000", "the sum of both colours");
+        assert!(drawn[1].alpha > drawn[0].alpha, "two busy shine more than one");
+        assert_eq!(drawn[1].busy, ["person:sam", "card:lou"]);
+        assert_eq!((drawn[3].maybe.clone(), drawn[3].colour.as_str()), (vec!["card:lou".to_string()], "#001000"), "perhaps busy: half its colour");
+        assert!(drawn[3].alpha < drawn[0].alpha);
+        // Many at once: each channel at most 255.
+        let bright: Vec<Known> = (0..4).map(|n| Known { who: Who::Person(n.to_string()), busy: vec![(0, 10)], maybe: vec![], basis: read }).collect();
+        let white = layers(&bright, &vec!["#ff8000".to_string(); 4], (0, 10));
+        assert_eq!((white[0].colour.as_str(), white[0].alpha), ("#ffff00", 80));
+        assert_eq!(cut(&drawn, 35, 65).iter().map(|l| (l.start, l.end)).collect::<Vec<_>>(), [(35, 40), (40, 60), (60, 65)]);
+        assert!(PALETTE.iter().all(|c| rgb(c).is_some()) && rgb("red").is_none());
     }
 
     #[test]

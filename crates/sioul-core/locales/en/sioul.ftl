@@ -5950,6 +5950,15 @@ agenda-events-only = This calendar holds events only: a task cannot go into it.
 agenda-availability-only = Only the times it is busy are shared here: nothing else of it is shown or changed.
 # Several agendas (4 November 2026): the filter, what each agenda is, conflicts.
 agendas-filter = Agendas
+together-filter = Free together
+together-unread = not read
+together-read-days = { $n ->
+    [one] read yesterday
+   *[other] read { $n } days ago
+}
+together-busy = Busy: { $who }, from { $from } to { $to }.
+together-maybe = Perhaps busy: { $who }, from { $from } to { $to }.
+together-colour = Change the colour of { $name }
 agendas-filter-hours = As the hours say
 agendas-filter-until = Your choice holds until { $time }, then the hours decide again.
 agendas-filter-every = Every agenda
