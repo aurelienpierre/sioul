@@ -122,11 +122,12 @@ pub fn skipped_with<'a>(tasks: &'a [Task], before: &Task, after: &Task, today: D
 /// skipped (`before` is the waiter as it was), and that nothing else waits
 /// for now: free for today, still offered, never laid (the preset « Un tour
 /// sauté rend facultatif ce qu'il attendait »). Never a task not negotiable,
-/// nor one another task still waits for.
+/// nor one another task still waits for, nor a routine at rest: it has no
+/// turn to free, and its file is never written for nothing (review 18 R18-3).
 pub fn freed_by<'a>(tasks: &'a [Task], before: &Task, today: Date) -> Vec<&'a Task> {
     firsts(tasks, before)
         .into_iter()
-        .filter(|first| first.status.is_open() && !first.non_negotiable && waits_for_turn(before, first, today))
+        .filter(|first| first.status.is_open() && !first.non_negotiable && !first.resting() && waits_for_turn(before, first, today))
         .filter(|first| !waiters(tasks, first).into_iter().any(|other| other.uid != before.uid && other.status.is_open() && (waits_for_turn(other, first, today) || !first.comes_back())))
         .collect()
 }
@@ -426,6 +427,9 @@ mod tests {
         assert!(end_after_turn(&hang, &washed_today, gap, &jiff::tz::TimeZone::UTC).is_some());
         // Not today on the laundry: the washing called for today is free for today.
         assert!(freed_by(&[called.clone(), hang.clone()], &hang, today).iter().map(|t| t.uid.as_str()).eq(["wash"]));
+        // At rest (not called): « Pas aujourd'hui » on the hanging frees nothing, writes nothing (review 18 R18-3).
+        assert!(waits_for_turn(&hang, &done_wash, today));
+        assert!(freed_by(&[done_wash.clone(), hang.clone()], &hang, today).is_empty(), "a routine at rest has no turn to free");
     }
 
     /// A turn skipped reaches what waited for it link by link, read from the
