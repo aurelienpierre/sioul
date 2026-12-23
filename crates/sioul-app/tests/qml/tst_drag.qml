@@ -214,9 +214,9 @@ Item {
             const days = week()
             const at = m => days[1].start + m * 60
             days[1].together = [
-                { start: at(600), end: at(660), busy: ["person:sam"], maybe: [], colour: "#0072b2", alpha: 40 },
-                { start: at(660), end: at(720), busy: ["person:sam", "card:lou"], maybe: [], colour: "#e6ffb2", alpha: 60 },
-                { start: at(900), end: at(960), busy: [], maybe: ["card:lou"], colour: "#734f00", alpha: 28 }
+                { start: at(600), end: at(660), busy: ["person:sam"], maybe: [], colour: "#0072b2", colour_light: "#0072b2", alpha: 52 },
+                { start: at(660), end: at(720), busy: ["person:sam", "card:lou"], maybe: [], colour: "#e6ffb2", colour_light: "#004700", alpha: 80 },
+                { start: at(900), end: at(960), busy: [], maybe: ["card:lou"], colour: "#734f00", colour_light: "#f2cf7f", alpha: 38 }
             ]
             const planning = makeWeek({ days: days, together: [{ id: "person:sam", name: "Sam", colour: "#0072b2", on: true }, { id: "card:lou", name: "Lou", colour: "#e69f00", on: true }] })
             const layers = root.all(planning, c => c.objectName === "togetherLayer" && c.visible)
@@ -224,7 +224,13 @@ Item {
             const one = layers.find(l => l.modelData.busy.length === 1)
             const two = layers.find(l => l.modelData.busy.length === 2)
             verify(two.color.a > one.color.a, "two busy at once are brighter than one")
-            verify(Qt.colorEqual(Qt.rgba(two.color.r, two.color.g, two.color.b, 1), "#e6ffb2"), "the colour the job added up")
+            // A light page (this file's theme): the colours multiplied, darker; the edge the text's colour.
+            verify(!testTheme.dark)
+            verify(Qt.colorEqual(Qt.rgba(two.color.r, two.color.g, two.color.b, 1), "#004700"), "the colour the job multiplied, on a light page")
+            verify(Qt.colorEqual(Qt.rgba(two.border.color.r, two.border.color.g, two.border.color.b, 1), testTheme.text), "an edge of its own, whatever the fill")
+            testTheme.dark = true
+            verify(Qt.colorEqual(Qt.rgba(two.color.r, two.color.g, two.color.b, 1), "#e6ffb2"), "the colour the job added up, on a dark page")
+            testTheme.dark = false
             compare(two.y, one.y + one.height, "one after the other, at their hours")
             compare(one.Accessible.name, "together-busy")
             compare(layers.find(l => l.modelData.busy.length === 0).Accessible.name, "together-maybe")

@@ -2187,9 +2187,11 @@ ColumnLayout {
                         }
                     }
                     // « Temps libre commun » (the amendment of 23 December 2026): each other person's busy
-                    // time in their colour, added up where several are busy (`together::layers`), a fill
-                    // with an edge over the hours; perhaps busy, its edge alone stronger than its fill.
-                    // What is free for everyone stays as it is; your own events are drawn in full.
+                    // time in their colour, combined where several are busy (`together::layers`): added on a
+                    // dark page, multiplied on a light one, so that more people busy always stand further
+                    // from the page (review 29 R29-1); a fill with an edge of the text's colour over the
+                    // hours, whatever the fill; perhaps busy, its edge fainter. What is free for everyone
+                    // stays as it is; your own events are drawn in full.
                     Repeater {
                         model: column.layers
 
@@ -2207,9 +2209,11 @@ ColumnLayout {
                             y: planning.yOf(Math.max(planning.frame.from, layer.from))
                             width: planning.dayWidth - planning.lane - 1
                             height: Math.max(0, planning.yOf(Math.min(planning.frame.to, layer.to)) - layer.y)
-                            color: Qt.alpha(layer.modelData.colour, layer.modelData.alpha / 100)
+                            readonly property string tint: planning.theme.dark || !layer.modelData.colour_light ? layer.modelData.colour : layer.modelData.colour_light
+
+                            color: Qt.alpha(layer.tint, layer.modelData.alpha / 100)
                             border.width: 1
-                            border.color: Qt.alpha(layer.modelData.colour, layer.sure ? 0.9 : 0.6)
+                            border.color: Qt.alpha(planning.theme.text, layer.sure ? 0.45 : 0.25)
                             Accessible.role: Accessible.StaticText
                             Accessible.name: planning.layerSaid(layer.modelData)
                         }

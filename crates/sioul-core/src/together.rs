@@ -630,9 +630,12 @@ pub fn rgb(colour: &str) -> Option<(u8, u8, u8)> {
 
 /// A stretch the Day and the Week draw over the hours (the amendment of 23
 /// December 2026): who is busy then among the people ticked, by id
-/// (`Who::id`), and who perhaps; the colour their colours make added
-/// together, so that where several are busy at once it shines more; its
-/// opacity, in percent, growing with how many are busy. Your own time is no
+/// (`Who::id`), and who perhaps; the colour their colours make, so that
+/// where several are busy at once it stands further from the page: on a dark
+/// page added together (`colour`, brighter), on a light page multiplied
+/// (`colour_light`, darker; review 29 R29-1: added up on a light page, the
+/// busiest slots faded into the ground); its opacity, in percent, growing
+/// with the share of the people ticked who are busy. Your own time is no
 /// layer: your events are drawn in full.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Layer {
@@ -641,13 +644,37 @@ pub struct Layer {
     pub busy: Vec<String>,
     pub maybe: Vec<String>,
     pub colour: String,
+    pub colour_light: String,
     pub alpha: u8,
+}
+
+/// The pages' grounds the layers are drawn on (Theme.qml's `background`):
+/// what `composite` is measured against.
+pub const GROUND_DARK: (u8, u8, u8) = (0x1e, 0x1f, 0x1c);
+pub const GROUND_LIGHT: (u8, u8, u8) = (0xf5, 0xf2, 0xec);
+
+/// A layer's colour at `alpha` percent over `ground`, as the window draws it.
+pub fn composite(colour: (u8, u8, u8), alpha: u8, ground: (u8, u8, u8)) -> (u8, u8, u8) {
+    let a = f64::from(alpha.min(100)) / 100.0;
+    let mix = |c: u8, g: u8| (f64::from(c) * a + f64::from(g) * (1.0 - a)).round().clamp(0.0, 255.0) as u8;
+    (mix(colour.0, ground.0), mix(colour.1, ground.1), mix(colour.2, ground.2))
+}
+
+/// How far a colour stands from the ground: the distance between them in
+/// RGB, 0 the same, about 441 black on white.
+pub fn distance(a: (u8, u8, u8), b: (u8, u8, u8)) -> f64 {
+    let d = |x: u8, y: u8| f64::from(x) - f64::from(y);
+    (d(a.0, b.0).powi(2) + d(a.1, b.1).powi(2) + d(a.2, b.2).powi(2)).sqrt()
 }
 
 /// The layers of `people` (never you: `Who::Me` is left out) in `window`,
 /// each person in `colours` (by their place in `people`; `colour_of` where
 /// none is given): a busy person's colour counts whole, a person perhaps
-/// busy half; the channels added, each at most 255.
+/// busy half (halfway to nothing: black on a dark page, white on a light
+/// one). On a dark page the channels are added, each at most 255; on a light
+/// page multiplied, each person darker. The opacity is 25 % + 55 % times the
+/// share of the people ticked who are busy (a person perhaps busy counting
+/// half), so that it never stops growing until everyone is.
 pub fn layers(people: &[Known], colours: &[String], window: (i64, i64)) -> Vec<Layer> {
     let others: Vec<(usize, &Known)> = people.iter().enumerate().filter(|(_, k)| k.who != Who::Me).collect();
     let known: Vec<Known> = others.iter().map(|(_, k)| (*k).clone()).collect();
@@ -655,22 +682,29 @@ pub fn layers(people: &[Known], colours: &[String], window: (i64, i64)) -> Vec<L
         let at = others[i].0;
         colours.get(at).and_then(|c| rgb(c)).or_else(|| rgb(colour_of(at))).unwrap_or((128, 128, 128))
     };
+    let ticked = known.len().max(1) as u32;
+    let hex = |c: (u32, u32, u32)| format!("#{:02x}{:02x}{:02x}", c.0.min(255), c.1.min(255), c.2.min(255));
     crowds(&known, window)
         .into_iter()
         .map(|c| {
             let mut sum = (0u32, 0u32, 0u32);
+            let mut product = (255u32, 255u32, 255u32);
             for (i, weight) in c.busy.iter().map(|i| (*i, 2u32)).chain(c.maybe.iter().map(|i| (*i, 1u32))) {
                 let (r, g, b) = colour(i);
                 sum = (sum.0 + u32::from(r) * weight / 2, sum.1 + u32::from(g) * weight / 2, sum.2 + u32::from(b) * weight / 2);
+                // Perhaps busy: halfway to white before it darkens.
+                let light = |v: u8| if weight == 2 { u32::from(v) } else { (u32::from(v) + 255) / 2 };
+                product = (product.0 * light(r) / 255, product.1 * light(g) / 255, product.2 * light(b) / 255);
             }
-            let clamp = |v: u32| v.min(255);
-            let alpha = (20 + 20 * c.busy.len() + 8 * c.maybe.len()).min(80);
+            let halves = 2 * c.busy.len() as u32 + c.maybe.len() as u32;
+            let alpha = (25 + 55 * halves / (2 * ticked)).min(80);
             Layer {
                 start: c.start,
                 end: c.end,
                 busy: c.busy.iter().map(|i| known[*i].who.id()).collect(),
                 maybe: c.maybe.iter().map(|i| known[*i].who.id()).collect(),
-                colour: format!("#{:02x}{:02x}{:02x}", clamp(sum.0), clamp(sum.1), clamp(sum.2)),
+                colour: hex(sum),
+                colour_light: hex(product),
                 alpha: u8::try_from(alpha).unwrap_or(80),
             }
         })
@@ -944,6 +978,32 @@ mod tests {
         assert_eq!((white[0].colour.as_str(), white[0].alpha), ("#ffff00", 80));
         assert_eq!(cut(&drawn, 35, 65).iter().map(|l| (l.start, l.end)).collect::<Vec<_>>(), [(35, 40), (40, 60), (60, 65)]);
         assert!(PALETTE.iter().all(|c| rgb(c).is_some()) && rgb("red").is_none());
+    }
+
+    /// Review 29, R29-1: on each theme's ground, a slot where more of the
+    /// people ticked are busy stands further from the page, for one, two,
+    /// three and four people (added on the dark page, multiplied on the light
+    /// one, more opaque each time); Okabe and Ito's yellow alone still stands
+    /// out on the light page.
+    #[test]
+    fn more_people_busy_stand_further_from_either_page() {
+        let read = Basis::Read { as_of: 0, until: None };
+        let people: Vec<Known> = (0..4).map(|i| Known { who: Who::Person(format!("p{i}")), busy: vec![(0, 10 * (4 - i))], maybe: vec![], basis: read }).collect();
+        let drawn = layers(&people, &[], (0, 40));
+        // In time order: four busy, then three, two, one.
+        assert_eq!(drawn.iter().map(|l| l.busy.len()).collect::<Vec<_>>(), [4, 3, 2, 1]);
+        for (ground, light) in [(GROUND_DARK, false), (GROUND_LIGHT, true)] {
+            let far: Vec<f64> = drawn.iter().rev().map(|l| distance(composite(rgb(if light { &l.colour_light } else { &l.colour }).unwrap(), l.alpha, ground), ground)).collect();
+            assert!(far.windows(2).all(|w| w[1] > w[0] + 20.0), "light {light}: one, two, three, four busy grow apart from the page: {far:?}");
+        }
+        assert!(drawn.windows(2).all(|w| w[0].alpha > w[1].alpha), "more busy, more opaque");
+        // Yellow alone, among seven people ticked: still apart from the light page.
+        let mut seven: Vec<Known> = (0..7).map(|i| Known { who: Who::Person(format!("p{i}")), busy: vec![], maybe: vec![], basis: read }).collect();
+        seven[6].busy = vec![(0, 10)];
+        let yellow = &layers(&seven, &[], (0, 10))[0];
+        assert_eq!(yellow.colour_light, PALETTE[6]);
+        let far = distance(composite(rgb(&yellow.colour_light).unwrap(), yellow.alpha, GROUND_LIGHT), GROUND_LIGHT);
+        assert!(far > 40.0, "yellow alone on the light page: {far}");
     }
 
     /// Step 6: tying an agenda to a card writes its line there and takes it
