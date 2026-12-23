@@ -544,7 +544,8 @@ pub fn lenient<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Vec<
 /// as it was. Removed instead when `remove`.
 pub fn save_in(path: &Path, rotation: &Rotation, remove: bool) -> Result<(), String> {
     let text = toml::to_string(rotation).map_err(|e| e.to_string())?;
-    let table: toml_edit::Table = text.parse::<toml_edit::DocumentMut>().map_err(|e| e.to_string())?.as_table().clone();
+    let mut table: toml_edit::Table = text.parse::<toml_edit::DocumentMut>().map_err(|e| e.to_string())?.as_table().clone();
+    unplaced(&mut table);
     crate::filelock::with_lock(path, || {
         let mut doc = crate::config::read_document(path)?;
         let mut tables: Vec<toml_edit::Table> = doc.get("rotation").and_then(toml_edit::Item::as_array_of_tables).map(|list| list.iter().cloned().collect()).unwrap_or_default();
@@ -561,7 +562,9 @@ pub fn save_in(path: &Path, rotation: &Rotation, remove: bool) -> Result<(), Str
             doc.remove("rotation");
         } else {
             let mut list = toml_edit::ArrayOfTables::new();
-            for t in tables {
+            for mut t in tables {
+                // Each entry and everything under it printed after its own header (R30-1).
+                unplaced(&mut t);
                 list.push(t);
             }
             doc["rotation"] = toml_edit::Item::ArrayOfTables(list);
@@ -570,9 +573,57 @@ pub fn save_in(path: &Path, rotation: &Rotation, remove: bool) -> Result<(), Str
     })
 }
 
+/// A table and every table under it with no place of their own in the file
+/// (review 30 R30-1): toml_edit prints tables by their place, and a table cut
+/// from another document kept that document's places, so that its sub-tables
+/// came out before its own header, among the settings' other tables, and the
+/// file no longer read. Without a place, each prints after the one before it.
+fn unplaced(table: &mut toml_edit::Table) {
+    table.set_position(None);
+    for (_, item) in table.iter_mut() {
+        match item {
+            toml_edit::Item::Table(inner) => unplaced(inner),
+            toml_edit::Item::ArrayOfTables(list) => {
+                for inner in list.iter_mut() {
+                    unplaced(inner);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Saved among the settings' other tables, two rotations, the first replaced: the file
+    /// still reads, each rotation with its own holders and pattern (review 30 R30-1: the
+    /// sub-tables printed before their header, and the settings no longer read).
+    #[test]
+    fn rotations_saved_among_other_tables_read_back() {
+        let dir = std::env::temp_dir().join(format!("sioul-rotation-tables-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        std::fs::write(&path, "language = \"en\"\n\n[[account]]\nid = \"home\"\nkind = \"imap\"\naddress = \"you@home.example\"\nhost = \"imap.home.example\"\n\n[[account]]\nid = \"work\"\nkind = \"imap\"\naddress = \"you@work.example\"\nhost = \"imap.work.example\"\n\n[tasks]\nnew_area = \"hours\"\n").unwrap();
+        let first = rotation();
+        let dog = Rotation { id: "zz-dog".into(), about: "The dog".into(), holders: vec![Holder { name: "Kim".into(), address: "kim@example.org".into(), ..Holder::default() }, Holder { name: "Lou".into(), address: "lou@example.org".into(), ..Holder::default() }], pattern: preset("alternate-weeks", "2026-11-30", "", "").unwrap(), ..first.clone() };
+        save_in(&path, &first, false).unwrap();
+        save_in(&path, &dog, false).unwrap();
+        let replaced = Rotation { about: "The children".into(), pattern: preset("two-two-three", "2026-11-30", "08:15", "16:45").unwrap(), ..first.clone() };
+        save_in(&path, &replaced, false).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        let config = crate::config::Config::load(&path).unwrap_or_else(|e| panic!("{e}\n{text}"));
+        assert_eq!(config.accounts.len() + config.accounts_off.len(), 2, "the other tables kept");
+        assert_eq!(config.tasks.new_area.as_deref(), Some("hours"));
+        assert_eq!(config.rotations.len(), 2);
+        let (a, b) = (&config.rotations[0], &config.rotations[1]);
+        assert_eq!((a.id.as_str(), a.about.as_str(), &a.pattern, &a.holders), ("zz-rotation", "The children", &replaced.pattern, &first.holders));
+        assert_eq!((b.id.as_str(), b.about.as_str(), &b.pattern, &b.holders), ("zz-dog", "The dog", &dog.pattern, &dog.holders));
+        assert!(text.find("[[rotation]]").unwrap() < text.find("[[rotation.holders]]").unwrap() && text.find("[[rotation]]").unwrap() < text.find("[rotation.pattern]").unwrap(), "{text}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     fn paris() -> TimeZone {
         TimeZone::get("Europe/Paris").unwrap()
