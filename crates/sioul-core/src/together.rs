@@ -634,6 +634,24 @@ pub fn colour_of(n: usize) -> &'static str {
     PALETTE[n % PALETTE.len()]
 }
 
+/// The first colour of the palette no one in `used` has ("#rrggbb", any
+/// case): what a person gets the first time they are ticked, written then and
+/// stable after (review 29 R29-6: a colour by order shifted when someone
+/// gained an agenda). All used: the palette again, by how many there are.
+pub fn free_colour(used: &[String]) -> &'static str {
+    let taken = |c: &str| used.iter().any(|u| u.trim().eq_ignore_ascii_case(c));
+    PALETTE.iter().copied().find(|c| !taken(c)).unwrap_or_else(|| colour_of(used.len()))
+}
+
+/// The colour after `current` in the palette that none of `others` has (a
+/// person's swatch pressed); all taken: simply the next one.
+pub fn next_colour(current: &str, others: &[String]) -> &'static str {
+    let at = PALETTE.iter().position(|c| c.eq_ignore_ascii_case(current.trim()));
+    let start = at.map_or(0, |i| i + 1);
+    let taken = |c: &str| others.iter().any(|u| u.trim().eq_ignore_ascii_case(c));
+    (0..PALETTE.len()).map(|k| PALETTE[(start + k) % PALETTE.len()]).find(|c| !taken(c) && Some(*c) != at.map(|i| PALETTE[i])).unwrap_or(PALETTE[start % PALETTE.len()])
+}
+
 /// "#rrggbb" read; none for anything else.
 pub fn rgb(colour: &str) -> Option<(u8, u8, u8)> {
     let hex = colour.trim().strip_prefix('#')?;
@@ -1054,6 +1072,17 @@ mod tests {
         assert_eq!(yellow.colour_light, PALETTE[6]);
         let far = distance(composite(rgb(&yellow.colour_light).unwrap(), yellow.alpha, GROUND_LIGHT), GROUND_LIGHT);
         assert!(far > 40.0, "yellow alone on the light page: {far}");
+    }
+
+    /// Review 29, R29-6: a person's first colour is the first the others do
+    /// not have; a swatch pressed gives the next one nobody else has.
+    #[test]
+    fn a_colour_is_the_first_free_one_and_the_next_skips_the_others() {
+        assert_eq!(free_colour(&[]), PALETTE[0]);
+        assert_eq!(free_colour(&[PALETTE[0].to_uppercase(), PALETTE[2].into()]), PALETTE[1]);
+        assert_eq!(next_colour(PALETTE[0], &[PALETTE[1].into()]), PALETTE[2], "another's colour skipped");
+        assert_eq!(next_colour(PALETTE[6], &[]), PALETTE[0], "round again");
+        assert_eq!(next_colour("#123456", &[]), PALETTE[0], "a colour of one's own: the palette from its start");
     }
 
     /// Review 29, R29-2: a person ticked but never read is drawn perhaps busy

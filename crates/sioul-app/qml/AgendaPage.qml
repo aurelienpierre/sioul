@@ -396,23 +396,20 @@ Item {
     readonly property bool grid: !page.embedded && (page.mode === "day" || page.mode === "week" || page.mode === "month")
     // « Temps libre commun »'s people, as the agenda's job made them (agenda.rs `together`).
     readonly property var togetherPeople: page.shown && page.shown.together ? page.shown.together : []
-    // The colours offered in turn by a person's swatch: Okabe and Ito's for colour-blind readers,
-    // as `together::PALETTE` (sioul-core) orders them.
-    readonly property var togetherPalette: ["#0072b2", "#e69f00", "#009e73", "#cc79a7", "#56b4e9", "#d55e00", "#f0e442"]
 
     // The people ticked kept on this device, off the window's thread; the days read again.
     function setTogether(ids) {
         page.sioul.setTogether(JSON.stringify(ids), "{}")
     }
 
-    // A person's swatch pressed: the next colour of the palette for them.
+    // A person's swatch pressed: the palette's next colour nobody else has, chosen in Rust
+    // (`together::next_colour`, the one palette; review 29 R29-6).
     function nextTogetherColour(id) {
         const person = page.togetherPeople.find(p => p.id === id)
         if (!person)
             return
-        const at = page.togetherPalette.indexOf(String(person.colour).toLowerCase())
         const colours = {}
-        colours[id] = page.togetherPalette[(at + 1) % page.togetherPalette.length]
+        colours[id] = "next"
         page.sioul.setTogether(JSON.stringify(page.togetherPeople.filter(p => p.on).map(p => p.id)), JSON.stringify(colours))
     }
     // The words the grids are searched by ("" for every event), Rust's to apply (`agenda::search_days`).

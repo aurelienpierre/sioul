@@ -71,18 +71,22 @@ pub fn together_in(path: &Path) -> (Vec<String>, BTreeMap<String, String>) {
 }
 
 /// The people ticked (`ids`) and, when given, their colours (`colours`:
-/// those named replace theirs, the others kept) written in the file at
-/// `path`, under its lock, its other keys kept; whether it changed. Refused,
-/// nothing written: an id that is no person nor card (you are never one: your
-/// own events are drawn in full), a colour that is not "#rrggbb".
+/// those named replace theirs, the others kept; "next" the palette's next
+/// one nobody else has, as a swatch pressed asks: `together::next_colour`)
+/// written in the file at `path`, under its lock, its other keys kept;
+/// whether it changed. A person ticked with no colour kept gets the first
+/// free one, written now, so that it never shifts when someone else gains an
+/// agenda (review 29 R29-6). Refused, nothing written: an id that is no
+/// person nor card (you are never one: your own events are drawn in full), a
+/// colour that is neither "#rrggbb" nor "next".
 pub fn set_together_in(path: &Path, ids: &[String], colours: &BTreeMap<String, String>) -> Result<bool, String> {
     for id in ids.iter().chain(colours.keys()) {
         if !matches!(crate::together::Who::parse(id), Some(crate::together::Who::Person(_) | crate::together::Who::Card(_))) {
             return Err(format!("“{id}” is no person (person:<id>) nor card (card:<UID>): « Temps libre commun » ticks other people, your own events being drawn in full."));
         }
     }
-    if let Some((id, colour)) = colours.iter().find(|(_, c)| crate::together::rgb(c).is_none()) {
-        return Err(format!("The colour of “{id}” is a colour as #rrggbb; not “{colour}”."));
+    if let Some((id, colour)) = colours.iter().find(|(_, c)| crate::together::rgb(c).is_none() && c.trim() != "next") {
+        return Err(format!("The colour of “{id}” is a colour as #rrggbb, or “next”; not “{colour}”."));
     }
     crate::filelock::with_lock(path, || -> Result<bool, String> {
         let text = crate::files::read_to_string(path).unwrap_or_default();
@@ -94,8 +98,23 @@ pub fn set_together_in(path: &Path, ids: &[String], colours: &BTreeMap<String, S
             }
         }
         let mut kept: toml::Table = table.get("together_colours").and_then(toml::Value::as_table).cloned().unwrap_or_default();
+        let others = |kept: &toml::Table, id: &str| -> Vec<String> { kept.iter().filter(|(k, _)| k.as_str() != id).filter_map(|(_, v)| v.as_str().map(str::to_string)).collect() };
         for (id, colour) in colours {
-            kept.insert(id.clone(), toml::Value::String(colour.trim().to_ascii_lowercase()));
+            let colour = if colour.trim() == "next" {
+                let used = others(&kept, id);
+                let current = kept.get(id).and_then(toml::Value::as_str).map_or_else(|| crate::together::free_colour(&used).to_string(), str::to_string);
+                crate::together::next_colour(&current, &used).to_string()
+            } else {
+                colour.trim().to_ascii_lowercase()
+            };
+            kept.insert(id.clone(), toml::Value::String(colour));
+        }
+        // A person ticked for the first time: the first colour nobody has, kept from now on.
+        for id in &unique {
+            if !kept.contains_key(id) {
+                let colour = crate::together::free_colour(&others(&kept, id)).to_string();
+                kept.insert(id.clone(), toml::Value::String(colour));
+            }
         }
         let before = table.clone();
         table.insert("together".into(), toml::Value::Array(unique.into_iter().map(toml::Value::String).collect()));
@@ -157,6 +176,11 @@ mod tests {
         let (ids, kept) = together_in(&file);
         assert_eq!(ids, ["person:sam", "card:lou"]);
         assert_eq!(kept.get("person:sam").map(String::as_str), Some("#0072b2"));
+        // Review 29 R29-6: ticked with no colour, the first free one, written and kept.
+        assert_eq!(kept.get("card:lou").map(String::as_str), Some(crate::together::PALETTE[1]));
+        // A swatch pressed: the next colour nobody else has.
+        assert_eq!(set_together_in(&file, &["person:sam".into(), "card:lou".into()], &BTreeMap::from([("person:sam".to_string(), "next".to_string())])), Ok(true));
+        assert_eq!(together_in(&file).1.get("person:sam").map(String::as_str), Some(crate::together::PALETTE[2]), "Lou's colour skipped");
         assert!(read_in(&file)["steps"] && std::fs::read_to_string(&file).unwrap().contains("steps = true"));
         for (ids, colours) in [(vec!["me".to_string()], BTreeMap::new()), (vec!["sam".to_string()], BTreeMap::new()), (vec![], BTreeMap::from([("person:sam".to_string(), "blue".to_string())]))] {
             assert!(set_together_in(&file, &ids, &colours).is_err(), "{ids:?} {colours:?}");

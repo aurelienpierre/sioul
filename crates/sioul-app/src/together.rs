@@ -52,9 +52,12 @@ pub(crate) fn made(all: &[Occurrence], window: (i64, i64), ticked: &[String], co
     let mut people = Vec::new();
     let mut known: Vec<Known> = Vec::new();
     let mut chosen: Vec<String> = Vec::new();
-    for (n, (who, places)) in owners.iter().enumerate() {
+    // Kept colours are each person's own (written at their first tick, review 29 R29-6); one not
+    // ticked yet shows the first colour nobody has.
+    let kept: Vec<String> = colours.values().filter(|c| together::rgb(c).is_some()).cloned().collect();
+    for (who, places) in &owners {
         let id = who.id();
-        let colour = colours.get(&id).filter(|c| together::rgb(c).is_some()).cloned().unwrap_or_else(|| together::colour_of(n).to_string());
+        let colour = colours.get(&id).filter(|c| together::rgb(c).is_some()).cloned().unwrap_or_else(|| together::free_colour(&kept).to_string());
         let on = ticked.contains(&id);
         let mut said = String::new();
         if on {
