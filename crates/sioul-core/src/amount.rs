@@ -44,7 +44,7 @@ pub fn periods_between(task: &Task, from: Date, to: Date) -> u32 {
         return 0;
     }
     let every = i64::from(task.every.max(1));
-    let days = (to - from).get_days().into();
+    let days: i64 = (to - from).get_days().into();
     let months = || {
         let whole = i64::from(to.year() - from.year()) * 12 + i64::from(to.month() - from.month());
         if to.day() < from.day() { whole - 1 } else { whole }
