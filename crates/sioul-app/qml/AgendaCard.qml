@@ -557,6 +557,22 @@ SafeDialog {
                 }
             }
 
+            // « Roulement » (custody planner, phase 1): who holds what, turn by turn, its turns laid
+            // in this agenda; only in an agenda of events one may write that is no mirror.
+            Section {
+                visible: !card.mirror && card.agenda.events === true && card.agenda.access === "write" && card.agenda.server_read_only !== true
+                Layout.fillWidth: true
+                theme: card.setup.theme
+                title: card.setup.sioul.text("rotation-title")
+
+                RotationForm {
+                    Layout.fillWidth: true
+                    sioul: card.setup.sioul
+                    theme: card.setup.theme
+                    calendar: card.opened ? card.agendaId : ""
+                }
+            }
+
             // On this device: hidden for good, whatever the hours, until shown again.
             Section {
                 visible: !card.mirror

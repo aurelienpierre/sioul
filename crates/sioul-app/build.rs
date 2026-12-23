@@ -91,6 +91,7 @@ fn main() {
         "qml/DayPage.qml",
         "qml/PrepareSheet.qml",
         "qml/FindTime.qml",
+        "qml/RotationForm.qml",
         "qml/Paths.qml",
         "qml/WhichTimes.qml",
         "qml/DoseMark.qml",

@@ -630,6 +630,7 @@ CardFrame {
         card.categories = whole.categories || []
         card.reminds = card.reminder.writable && whole.reminds ? whole.reminds : []
         card.findAll = whole.find_time || []
+        card.turn = card.there && whole.turn ? whole.turn : null
         pairing.shown = card.there && !card.isTask && whole.pairing !== undefined ? whole.pairing : null
         part.shown = card.there && !card.isTask ? whole.appointment || ({}) : null
         card.invitation = card.there && card.event.with_others === true ? whole.invitation || "" : ""
@@ -907,6 +908,53 @@ CardFrame {
         wrapMode: Text.Wrap
         font.weight: Font.DemiBold
         color: card.theme.text
+    }
+
+    // A rotation's turn (custody planner, phase 1; `rotations::turn_card`): whose it is until
+    // when, what the pattern had when it differs, and its holder changed as agreed already
+    // (`changeTurn`, with Undo). Nothing for any other event.
+    property var turn: null
+    RowLayout {
+        objectName: "eventTurn"
+        visible: card.there && card.turn !== null
+        Layout.fillWidth: true
+        spacing: 8
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 0
+
+            Label {
+                objectName: "eventTurnLine"
+                Layout.fillWidth: true
+                text: card.turn ? card.turn.line : ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: card.theme.text
+            }
+            Label {
+                objectName: "eventTurnHad"
+                visible: text !== ""
+                Layout.fillWidth: true
+                text: card.turn ? card.turn.had : ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.pixelSize: 12
+                color: card.theme.muted
+            }
+        }
+        PlainComboBox {
+            objectName: "eventTurnHolder"
+            visible: card.turn !== null && card.event !== null && card.event.read_only !== true
+            Layout.minimumWidth: 0
+            model: card.turn ? card.turn.holders : []
+            currentIndex: card.turn ? card.turn.holder : -1
+            Accessible.name: card.turn ? card.turn.line : ""
+            onActivated: index => {
+                if (card.turn && index !== card.turn.holder)
+                    card.sioul.changeTurn(card.event.key, index)
+            }
+        }
     }
 
     // The pills, in one order: what files it, then its time and what is its own.

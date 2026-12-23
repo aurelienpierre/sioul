@@ -173,10 +173,14 @@ Item {
             if (!card)
                 return JSON.stringify({ card: {} })
             const prepared = asked.key === "garage" ? { line: "Partir à 15:35", rid: "", to_do_before: [{ uid: "g1", title: "Retrouver la carte grise" }, { uid: "g2", title: "Vérifier la pression des pneus" }], before_tasks: [{ uid: "g1", title: "Retrouver la carte grise", done: false, read_only: false, steps: [{ uid: "g1a", title: "Chercher dans la boîte à gants" }] }, { uid: "g2", title: "Vérifier la pression des pneus", done: false, read_only: true, steps: [{ uid: "g2a", title: "Trouver le manomètre" }] }] } : asked.key === "full" ? { line: "Partir à 13:10 (bus 24).", to_do_before: [{ uid: "f1", title: "Découper les cartons de couverture" }, { uid: "f2", title: "Emporter le fil de lin" }], getting_there: [{ uid: "bus", key: "bus", title: "Bus 24, arrêt Halles", start: 1, end: 2, when: "13:10 – 13:35", unconfirmed: false }] } : {}
-            const answer = JSON.stringify({ card: card, form: { edit: { title: card.summary, repeat: card.recurring ? "weekly" : "", every: 1, ends: "", demands: {}, remind: "" }, calendar: "local/" + card.calendar }, calendars: ["Personnel", "Loisirs", "Travail"].map(n => ({ id: "local/" + n, name: n, color: null })), categories: ["Banque", "Chorale", "Impression", "Logement", "Reliure", "Santé", "Véhicule"], reminds: card.task !== "" ? null : [{ value: "", label: "Comme d’habitude (30 minutes)" }, { value: "none", label: "Pas pour celui-ci" }, { value: "15", label: "15 minutes avant" }], reminder: { line: "", remind: asked.key === "full" ? "15" : "", writable: true, free: false }, pairing: { task: null, adoptable: [], can: true }, appointment: prepared, invitation: asked.key === "theirs" ? "/mail/invite.eml" : "", invitation_line: null, refused: null, gathering: asked.key === "dinner" ? mock.gathering : null, find_time: mock.findTime })
+            const answer = JSON.stringify({ card: card, form: { edit: { title: card.summary, repeat: card.recurring ? "weekly" : "", every: 1, ends: "", demands: {}, remind: "" }, calendar: "local/" + card.calendar }, calendars: ["Personnel", "Loisirs", "Travail"].map(n => ({ id: "local/" + n, name: n, color: null })), categories: ["Banque", "Chorale", "Impression", "Logement", "Reliure", "Santé", "Véhicule"], reminds: card.task !== "" ? null : [{ value: "", label: "Comme d’habitude (30 minutes)" }, { value: "none", label: "Pas pour celui-ci" }, { value: "15", label: "15 minutes avant" }], reminder: { line: "", remind: asked.key === "full" ? "15" : "", writable: true, free: false }, pairing: { task: null, adoptable: [], can: true }, appointment: prepared, invitation: asked.key === "theirs" ? "/mail/invite.eml" : "", invitation_line: null, refused: null, gathering: asked.key === "dinner" ? mock.gathering : null, find_time: mock.findTime, turn: asked.key === "light" ? mock.turn : null })
             mock.answered(kind + " " + json, answer)
             return answer
         }
+        // A rotation's turn (`turn`), and the turns given to another holder (`changeTurn`).
+        property var turn: null
+        property var turnsChanged: []
+        function changeTurn(key, holder) { mock.turnsChanged = mock.turnsChanged.concat([[key, holder]]) }
         // « Trouver un moment… »'s people (`find_time`): who has an agenda here, by their cards' addresses.
         property var findTime: []
         // The open tasks a field finds by their words (`searchTasks`).
@@ -368,6 +372,21 @@ Item {
                 save(data.tag + "-" + key)
                 host.destroy()
             }
+        }
+
+        // Custody phase 1: a turn's card says whose it is until when and what the pattern had;
+        // its holder changed as agreed already; no such line on any other event.
+        function test_a_turn_says_whose_it_is_and_changes_holder() {
+            mock.turn = { rotation: "r", line: "With Parent B until Mon 11 Jan 08:30", had: "The pattern had: with Parent A.", holders: ["Parent A", "Parent B"], holder: 1 }
+            const card = open("light").eventCard
+            verify(shown(card, "eventTurn"), "the turn's line")
+            compare(root.find(card, "eventTurnLine").text, "With Parent B until Mon 11 Jan 08:30")
+            verify(shown(card, "eventTurnHad"))
+            mock.turnsChanged = []
+            root.find(card, "eventTurnHolder").activated(0)
+            compare(mock.turnsChanged, [["light", 0]])
+            mock.turn = null
+            verify(!shown(open("garage").eventCard, "eventTurn"), "another event: no line")
         }
 
         // Review 29 R29-7: « Trouver un moment… » ticks the event's own people (by their cards'

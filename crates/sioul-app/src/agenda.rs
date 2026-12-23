@@ -313,6 +313,8 @@ pub(crate) fn event_card_whole(shared: &Shared, key: &str, start: i64, moved: bo
         "categories": crate::work::categories_in_use(shared),
         // « Trouver un moment… »: the other people with an agenda here (shared availability §5); none: no line.
         "find_time": crate::together::people(shared),
+        // A rotation's turn: whose until when, what the pattern had, its holders (custody phase 1).
+        "turn": crate::rotations::turn_card_of(&at),
         "reminds": reminds,
         "invitation_line": if organized { parse(crate::pim::invitation_line(&at)) } else { serde_json::Value::Null },
         "reminder": reminder,

@@ -1130,6 +1130,17 @@ pub mod qobject {
         #[qinvokable]
         fn attach_agenda(self: Pin<&mut Sioul>, place: &QString, words: &QString);
 
+        /// An agenda's « Roulement » saved and laid (custody phase 1,
+        /// `rotations::save`): {rotation, preset}; returns what does not fit,
+        /// else "" (written on a thread of its own, said with Undo).
+        #[qinvokable]
+        fn save_rotation(self: Pin<&mut Sioul>, json: &QString) -> QString;
+
+        /// A turn given to the holder at `holder`, as agreed already, with Undo
+        /// (`rotations::change_turn`), on a thread of its own.
+        #[qinvokable]
+        fn change_turn(self: Pin<&mut Sioul>, key: &QString, holder: i32);
+
         /// The agenda filter: the agendas `ids` (a JSON list of places) turned
         /// on or off by hand, until work's hours change (`agenda::turn`);
         /// returns what went wrong, else "".
@@ -9170,6 +9181,22 @@ impl qobject::Sioul {
         });
     }
 
+    fn save_rotation(self: Pin<&mut Self>, json: &QString) -> QString {
+        match crate::rotations::checked(&json.to_string()) {
+            Ok(rotation) => {
+                crate::rotations::save(&self.qt_thread(), &self.shared(), rotation);
+                QString::default()
+            }
+            Err(problem) => QString::from(&problem),
+        }
+    }
+
+    fn change_turn(self: Pin<&mut Self>, key: &QString, holder: i32) {
+        if let Ok(index) = usize::try_from(holder) {
+            crate::rotations::change_turn(&self.qt_thread(), &self.shared(), key.to_string(), index);
+        }
+    }
+
     fn attach_agenda(self: Pin<&mut Self>, place: &QString, words: &QString) {
         let (place, words, qt, shared) = (place.to_string(), words.to_string(), self.qt_thread(), self.shared());
         crate::spawn_named("together-attach", move || {
@@ -12665,6 +12692,11 @@ impl qobject::Sioul {
             "find-time" => {
                 let (shared, asked) = (self.shared(), json.clone());
                 Arc::new(move || crate::together::find_view(&shared, &asked))
+            }
+            // An agenda's « Roulement » (custody phase 1, `rotations::view`): its settings read here.
+            "rotation-view" => {
+                let asked = json.clone();
+                Arc::new(move || crate::rotations::view(&asked))
             }
             // A contact card's « Disponibilités » and the agendas its « Lier à… » offers (`together::card_view`).
             "card-agendas" => {

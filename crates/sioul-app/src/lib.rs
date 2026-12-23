@@ -239,6 +239,7 @@ mod storesettings;
 mod texts;
 mod thingsearch;
 // Shared availability: « Temps libre commun » in the Day and the Week.
+mod rotations;
 mod together;
 mod wiring;
 mod pim;
