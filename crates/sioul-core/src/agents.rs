@@ -345,15 +345,21 @@ pub fn clients_seen(path: &Path) -> Vec<(String, i64)> {
 /// written beside and renamed, never torn; at most `CLIENTS_KEPT` names, the
 /// oldest forgotten. A name not given is kept as "".
 pub fn note_client(path: &Path, name: &str, at: i64) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        crate::files::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    }
+    // Under the file's lock: two `sioul mcp` started at once (a desktop client starts its
+    // servers together) never lose one name (review 17 R17-8).
+    crate::filelock::with_lock(path, || note_client_locked(path, name, at))
+}
+
+fn note_client_locked(path: &Path, name: &str, at: i64) -> Result<(), String> {
     let mut seen = clients_seen(path);
     seen.retain(|(n, _)| n != name);
     seen.insert(0, (name.to_string(), at));
     seen.truncate(CLIENTS_KEPT);
     let map: std::collections::BTreeMap<String, i64> = seen.into_iter().collect();
     let text = serde_json::to_vec(&map).map_err(|e| e.to_string())?;
-    if let Some(parent) = path.parent() {
-        crate::files::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
-    }
     let fresh = path.with_extension(format!("json.{}", std::process::id()));
     crate::files::write(&fresh, text).and_then(|()| crate::files::rename(&fresh, path)).map_err(|e| {
         let _ = crate::files::remove_file(&fresh);
@@ -541,6 +547,28 @@ mod tests {
         let said = clients_said(&tr, &[("Claude Code".to_string(), 1_797_000_000), (String::new(), 1_796_000_000)], &jiff::tz::TimeZone::UTC);
         assert!(said.contains("Claude Code, 2026-") && said.contains("a program without a name") && !said.contains("set-ai-"), "{said}");
         assert_eq!(clients_said(&tr, &[], &jiff::tz::TimeZone::UTC), "");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Review 17 R17-8: clients noting their names at the same moment (a desktop
+    /// client starts its servers together) each keep theirs: the note is taken
+    /// under the file's lock.
+    #[test]
+    fn clients_noted_at_once_each_keep_their_name() {
+        crate::config::stand_ins_only();
+        let dir = std::env::temp_dir().join(format!("sioul-clients-at-once-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = clients_path(&dir);
+        let threads: Vec<_> = (0..4).map(|n| {
+            let path = path.clone();
+            std::thread::spawn(move || note_client(&path, &format!("client {n}"), 1_000 + n).unwrap())
+        }).collect();
+        for thread in threads {
+            thread.join().unwrap();
+        }
+        let mut names: Vec<String> = clients_seen(&path).into_iter().map(|(name, _)| name).collect();
+        names.sort();
+        assert_eq!(names, ["client 0", "client 1", "client 2", "client 3"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
