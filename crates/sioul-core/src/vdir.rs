@@ -1693,10 +1693,29 @@ fn keep_base(path: &Path) {
     if target.present_file() {
         return;
     }
-    let agreed = State::load(&state_path(account, Kind::Calendars, id)).items.into_iter().any(|i| i.file == file && i.hash == hash);
+    // Its own entry alone, found in the state's text: never the whole collection parsed at each write (review 27 R27-10).
+    let agreed = crate::files::read_to_string(state_path(account, Kind::Calendars, id)).is_ok_and(|text| agreed_in(&text, file, &hash));
     if agreed {
         keep_text_base(&bytes);
     }
+}
+
+/// Whether a collection's state (`text`, as `State::save` writes it) holds
+/// an item `file` synced as `hash`: its `[[items]]` entry alone looked at,
+/// by its lines `file = …` and `hash = …`, nothing parsed.
+fn agreed_in(text: &str, file: &str, hash: &str) -> bool {
+    let quoted = |value: &str| toml::Value::String(value.to_string()).to_string();
+    let (file_line, hash_line) = (format!("file = {}", quoted(file)), format!("hash = {}", quoted(hash)));
+    text.split("[[items]]").skip(1).any(|entry| {
+        let entry = entry.split("\n[").next().unwrap_or(entry);
+        let mut lines = entry.lines().map(str::trim);
+        let (mut has_file, mut has_hash) = (false, false);
+        for line in &mut lines {
+            has_file |= line == file_line;
+            has_hash |= line == hash_line;
+        }
+        has_file && has_hash
+    })
 }
 
 /// `bytes` kept as a base under their hash (`synced_base` finds it): what
@@ -2064,6 +2083,24 @@ pub fn new_name() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Review 27 R27-10: an item's own entry of the state, found in its text,
+    /// file and hash in the same entry; another item's hash is not its.
+    #[test]
+    fn an_item_s_sync_entry_is_found_alone() {
+        let mut state = State::default();
+        state.items = vec![
+            ItemState { href: "/a.ics".into(), file: "a.ics".into(), etag: "1".into(), hash: "h-a".into(), ..ItemState::default() },
+            ItemState { href: "/b c.ics".into(), file: "b c.ics".into(), etag: "2".into(), hash: "h-b".into(), ..ItemState::default() },
+        ];
+        let dir = std::env::temp_dir().join(format!("sioul-agreed-in-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        state.save(&dir.join("state.toml")).unwrap();
+        let text = std::fs::read_to_string(dir.join("state.toml")).unwrap();
+        assert!(agreed_in(&text, "a.ics", "h-a") && agreed_in(&text, "b c.ics", "h-b"), "{text}");
+        assert!(!agreed_in(&text, "a.ics", "h-b") && !agreed_in(&text, "c.ics", "h-a"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// Review 26 R26-5: a base is kept at the first write since a sync, the
     /// version the server last agreed on, and no other: two edits in a row
