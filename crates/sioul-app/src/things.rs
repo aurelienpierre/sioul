@@ -459,7 +459,6 @@ fn options(shared: &Shared, sheet: &Sheet, record: &Value) -> Value {
                 .unwrap_or_default(),
             "papers" => crate::papers::wallet().map(|wallet| wallet.papers.iter().map(|p| json!({ "value": p.id, "word": p.title })).collect()).unwrap_or_default(),
             "projects" => crate::projects::store().map(|store| store.projects.iter().filter(|p| p.state() == sioul_core::projects::State::Open).map(|p| json!({ "value": p.id, "word": p.title })).collect()).unwrap_or_default(),
-            // The categories in use, each once, as the page's filter reads them.
             "budget-periods" => ["month", "year"].iter().map(|p| json!({ "value": p, "word": tr().text(&format!("budget-period-{p}"), None) })).collect(),
             // The calendar month first, then the incomes a period may start with, as its form offered them.
             "presets-in" => std::iter::once(json!({ "value": "", "word": tr().text("budget-starts-first", None) }))
@@ -481,6 +480,7 @@ fn options(shared: &Shared, sheet: &Sheet, record: &Value) -> Value {
             "holders" => crate::persons::paper_choices(&crate::persons::store()).into_iter().map(|p| json!({ "value": p["id"], "word": p["name"] })).collect(),
             // The tags in use on papers, each once.
             "paper-tags" => crate::papers::wallet().map(|wallet| wallet.papers.iter().flat_map(|p| p.tags.iter().cloned()).collect::<std::collections::BTreeSet<_>>().into_iter().map(|t| json!({ "value": t, "word": t })).collect()).unwrap_or_default(),
+            // The categories in use, each once, as the page's filter reads them.
             "supply-categories" => load_config()
                 .records_root()
                 .and_then(|root| sioul_core::supplies::List::load(&root).ok())

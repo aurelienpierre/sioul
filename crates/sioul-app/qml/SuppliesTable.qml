@@ -169,7 +169,8 @@ ColumnLayout {
                 required property var modelData
 
                 Layout.fillWidth: true
-                Layout.preferredWidth: head.modelData.field === "name" ? 2 : 1
+                Layout.minimumWidth: 40
+                Layout.preferredWidth: head.modelData.field === "name" ? 120 : 60
                 text: head.modelData.word
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
@@ -218,7 +219,8 @@ ColumnLayout {
                     readonly property string field: slot.modelData.field
 
                     Layout.fillWidth: true
-                    Layout.preferredWidth: slot.field === "name" && !table.narrow ? 2 : 1
+                    Layout.minimumWidth: 40
+                    Layout.preferredWidth: slot.field === "name" && !table.narrow ? 120 : 60
                     Layout.columnSpan: table.narrow && slot.field === "name" ? 2 : 1
                     spacing: 0
 
