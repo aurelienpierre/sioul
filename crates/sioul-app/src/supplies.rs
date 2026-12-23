@@ -890,6 +890,11 @@ pub(crate) fn write_field(id: &str, field: &str, value: &serde_json::Value) -> R
 /// (`stock`) when one was given; its id. I/O: off the window's thread.
 pub(crate) fn made(record: &serde_json::Value) -> Result<String, String> {
     let root = root().ok_or_else(|| tr().text("error-no-store", None))?;
+    made_in(&root, &device(), sioul_core::zone::now().timestamp().as_second(), record)
+}
+
+/// `made` in `root`, this device being `device`, at `now` (Unix seconds).
+fn made_in(root: &std::path::Path, device: &str, now: i64, record: &serde_json::Value) -> Result<String, String> {
     let mut change = Change::default();
     for (field, value) in record.as_object().into_iter().flatten() {
         set_field(&mut change, field, value)?;
@@ -902,10 +907,9 @@ pub(crate) fn made(record: &serde_json::Value) -> Result<String, String> {
             if typed.is_empty() { None } else { Some(Qty::parse(&typed).filter(|q| *q >= Qty::ZERO).ok_or_else(|| say("supplies-number-unreadable", &[("what", typed.clone())]))?) }
         }
     };
-    let id = supplies::change(&root, "", &change).map_err(|refused| refused.sentence(tr()))?;
+    let id = supplies::change(root, "", &change).map_err(|refused| refused.sentence(tr()))?;
     if let Some(count) = first {
-        let now = sioul_core::zone::now().timestamp().as_second();
-        supplies::record(&root, &device(), &[supplies::by_hand(&id, Kind::Count, count, now)], &[])?;
+        supplies::record(root, device, &[supplies::by_hand(&id, Kind::Count, count, now)], &[])?;
     }
     Ok(id)
 }
@@ -955,6 +959,11 @@ fn bring_back_in(root: &std::path::Path, kept: &serde_json::Value) -> Result<Str
 /// I/O: off the window's thread.
 pub(crate) fn row_written(id: &str, fields: &serde_json::Map<String, serde_json::Value>, count: &str) -> Result<serde_json::Value, String> {
     let root = root().ok_or_else(|| tr().text("error-no-store", None))?;
+    row_written_in(&root, &device(), sioul_core::zone::now().timestamp().as_second(), id, fields, count)
+}
+
+/// `row_written` in `root`, this device being `device`, at `now` (Unix seconds).
+fn row_written_in(root: &std::path::Path, device: &str, now: i64, id: &str, fields: &serde_json::Map<String, serde_json::Value>, count: &str) -> Result<serde_json::Value, String> {
     let count = count.trim();
     let counted = if count.is_empty() { None } else { Some(Qty::parse(count).filter(|q| *q >= Qty::ZERO).ok_or_else(|| say("supplies-number-unreadable", &[("what", count.to_string())]))?) };
     let mut change = Change::default();
@@ -962,25 +971,24 @@ pub(crate) fn row_written(id: &str, fields: &serde_json::Map<String, serde_json:
         set_field(&mut change, field, value)?;
     }
     let (id, made, before, name) = if id.is_empty() {
-        let id = supplies::change(&root, "", &change).map_err(|refused| refused.sentence(tr()))?;
+        let id = supplies::change(root, "", &change).map_err(|refused| refused.sentence(tr()))?;
         let name = fields.get("name").and_then(|n| n.as_str()).unwrap_or_default().to_string();
         (id, true, serde_json::Map::new(), name)
     } else {
-        let list = List::load(&root)?;
+        let list = List::load(root)?;
         let supply = list.get(id).ok_or_else(|| say("supplies-gone", &[("what", id.to_string())]))?;
         let was = record_of(supply);
         let before: serde_json::Map<String, serde_json::Value> = fields.keys().map(|f| (f.clone(), was.get(f).cloned().unwrap_or(serde_json::Value::Null))).collect();
         if !fields.is_empty() {
-            supplies::change(&root, id, &change).map_err(|refused| refused.sentence(tr()))?;
+            supplies::change(root, id, &change).map_err(|refused| refused.sentence(tr()))?;
         }
         (id.to_string(), false, before, supply.name_shown().to_string())
     };
     let mut count_line = String::new();
     if let Some(quantity) = counted {
-        let now = sioul_core::zone::now().timestamp().as_second();
         let line = supplies::by_hand(&id, Kind::Count, quantity, now);
         count_line = line.id.clone();
-        supplies::record(&root, &device(), &[line], &[])?;
+        supplies::record(root, device, &[line], &[])?;
     }
     Ok(serde_json::json!({ "id": id, "name": name, "made": made, "before": before, "count_line": count_line }))
 }
@@ -990,12 +998,17 @@ pub(crate) fn row_written(id: &str, fields: &serde_json::Map<String, serde_json:
 /// history). I/O: off the window's thread.
 pub(crate) fn row_taken_back(done: &serde_json::Value) -> Result<(), String> {
     let root = root().ok_or_else(|| tr().text("error-no-store", None))?;
+    row_taken_back_in(&root, &device(), done)
+}
+
+/// `row_taken_back` in `root`, this device being `device`.
+fn row_taken_back_in(root: &std::path::Path, device: &str, done: &serde_json::Value) -> Result<(), String> {
     let id = done["id"].as_str().unwrap_or_default();
     if let Some(line) = done["count_line"].as_str().filter(|l| !l.is_empty()) {
-        supplies::unrecord(&root, &device(), line)?;
+        supplies::unrecord(root, device, line)?;
     }
     if done["made"].as_bool() == Some(true) {
-        return supplies::take_supply(&root, id).map(|_| ()).map_err(|refused| refused.sentence(tr()));
+        return supplies::take_supply(root, id).map(|_| ()).map_err(|refused| refused.sentence(tr()));
     }
     let mut change = Change::default();
     let before = done["before"].as_object().cloned().unwrap_or_default();
@@ -1005,7 +1018,7 @@ pub(crate) fn row_taken_back(done: &serde_json::Value) -> Result<(), String> {
     for (field, value) in &before {
         set_field(&mut change, field, value)?;
     }
-    supplies::change(&root, id, &change).map(|_| ()).map_err(|refused| refused.sentence(tr()))
+    supplies::change(root, id, &change).map(|_| ()).map_err(|refused| refused.sentence(tr()))
 }
 
 /// One line of a task's supplies, as the panel and the status line show it.
@@ -1261,6 +1274,38 @@ pub(crate) fn upkeep(qt: &QtThread, shared: &Arc<Shared>, tasks: &[Task]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The inventory's rows on a list in a folder of their own: a row's fields and its count
+    /// written, then taken back (its count's line out, its fields as they were); a new row made
+    /// with its first count, then taken back (removed); a new supply from its side card made
+    /// with its first count as a count.
+    #[test]
+    fn an_inventory_row_is_written_and_taken_back() {
+        sioul_core::config::stand_ins_only();
+        let root = std::env::temp_dir().join(format!("sioul-app-supplies-rows-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(supplies::file_in(&root), "# Mine\n[[supply]]\nid = \"stamps\"\nname = \"Stamps\"\ncategory = \"Post\"\nunit = \"sheet\"\nlater = \"a newer Sioul's\"\n").unwrap();
+        let stock = |id: &str| supplies::stock_of(&supplies::lines_of(&supplies::latest(&supplies::read_moves(&root, "dev-a").lines), id));
+        let fields: serde_json::Map<String, serde_json::Value> = serde_json::from_value(serde_json::json!({ "unit": "booklet", "buy": 1.39 })).unwrap();
+        let done = row_written_in(&root, "dev-a", 1_000, "stamps", &fields, "12").unwrap();
+        let stamps = || List::load(&root).unwrap().get("stamps").cloned().unwrap();
+        assert_eq!((stamps().unit, stamps().buy, stock("stamps")), ("booklet".to_string(), "1.39".to_string(), Qty::parse("12").unwrap()));
+        assert_eq!(done["before"]["unit"], "sheet");
+        row_taken_back_in(&root, "dev-a", &done).unwrap();
+        assert_eq!((stamps().unit, stamps().buy, stock("stamps")), ("sheet".to_string(), String::new(), Qty::ZERO), "as it was, its count gone");
+        assert!(std::fs::read_to_string(supplies::file_in(&root)).unwrap().contains("later = \"a newer Sioul's\""), "every other key kept");
+        let fresh: serde_json::Map<String, serde_json::Value> = serde_json::from_value(serde_json::json!({ "name": "Envelopes", "category": "Post" })).unwrap();
+        let made = row_written_in(&root, "dev-a", 1_100, "", &fresh, "40").unwrap();
+        let id = made["id"].as_str().unwrap().to_string();
+        assert_eq!((made["made"].as_bool(), stock(&id)), (Some(true), Qty::parse("40").unwrap()));
+        row_taken_back_in(&root, "dev-a", &made).unwrap();
+        assert!(List::load(&root).unwrap().get(&id).is_none(), "a supply the row made is removed");
+        assert!(row_written_in(&root, "dev-a", 1_200, "stamps", &serde_json::Map::new(), "many").is_err(), "a count that does not read");
+        let card = made_in(&root, "dev-a", 1_300, &serde_json::json!({ "name": "Tape", "category": ["Post"], "stock": 3.0 })).unwrap();
+        assert_eq!((List::load(&root).unwrap().get(&card).map(|s| s.category.clone()), stock(&card)), (Some("Post".to_string()), Qty::parse("3").unwrap()), "its first count is a count");
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     /// Delete on a supply's side card: one with a history is archived, never deleted, and comes
     /// back with Undo; one with none (made a moment ago) is taken out and put back whole.
