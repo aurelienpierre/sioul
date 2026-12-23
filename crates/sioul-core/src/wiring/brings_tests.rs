@@ -208,7 +208,7 @@ fn the_tasks_before_this_are_the_lists_to_bring_before_it() {
     let mut two = tasks.clone();
     two[4].supplies_held = vec![said("20261123T100000Z", 6)];
     two.push(crate::tasks::Task { uid: "shop2".into(), supplies_held: vec![said("20261123T110000Z", 8)], ..at("shop2", false, true, true) });
-    let held = crate::wiring::brings::held_for(&two[0], &two, |_| true);
+    let held = crate::wiring::brings::held_for(&two[0], &two, |_| true, |_| true);
     assert_eq!(held.len(), 1);
     assert_eq!(held[0].quantity, Some(crate::supplies::Qty::whole(8)), "the later word");
 }
@@ -245,4 +245,47 @@ fn a_shared_list_reads_only_what_everyone_sees() {
     let (sources, held) = crate::wiring::brings::list_state(&list, false, &one, std::slice::from_ref(&shared_meal), own, seen);
     assert!(sources.iter().any(|s| s.uri == "sioul:task/zz-pharmacy") && sources.iter().any(|s| s.needs.iter().any(|n| n.name == "Bougies")));
     assert!(held.iter().any(|h| h.by == "me@example.org"));
+}
+
+/// Review 28 R28-6, scenario A: a shared list reads the folders seen by the
+/// very same people, never one shared with someone else (a third person).
+#[test]
+fn a_shared_list_reads_only_folders_seen_by_the_same_people() {
+    use crate::wiring::brings::{Seen, folders_seen};
+    let people = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<std::collections::BTreeSet<String>>();
+    let at = |dir: &str, account: &str, names: &[&str]| Seen { dir: std::path::PathBuf::from(dir), account: account.into(), people: people(names) };
+    let list = at("/cloud/bring", "cloud", &["sam@example.org"]);
+    let others = [
+        at("/cloud/meals", "cloud", &["sam@example.org"]),
+        // Shared with Sam and a third person: Sam's words there are not the list's people's alone.
+        at("/cloud/club", "cloud", &["sam@example.org", "alex@example.org"]),
+        at("/cloud/alex", "cloud", &["alex@example.org"]),
+        at("/other/meals", "other", &["sam@example.org"]),
+    ];
+    let seen = folders_seen(&list, &others);
+    assert_eq!(seen.into_iter().collect::<Vec<_>>(), [std::path::PathBuf::from("/cloud/bring"), std::path::PathBuf::from("/cloud/meals")]);
+}
+
+/// Review 28 R28-6, scenario B: a list with no appointment whose first
+/// waiting task is private on one device: the anchor is the shared one on
+/// both, and both write the same bytes.
+#[test]
+fn a_shared_list_s_anchor_is_never_a_private_task() {
+    let tr = Translator::new("en");
+    let task = |uid: &str, dir: &str| crate::tasks::Task { uid: uid.into(), key: format!("/{dir}/{uid}.ics"), status: crate::tasks::Status::NeedsAction, ..crate::tasks::Task::default() };
+    let waits = |on: &[&str]| on.iter().map(|uid| crate::tasks::Relation { kind: "DEPENDS-ON".into(), uid: (*uid).into(), ..Default::default() }).collect::<Vec<_>>();
+    let list = crate::tasks::Task { brings: true, notes: "To find:\n- [ ] 250 g Beurre".into(), ..task("zz-bring", "shared") };
+    let shop = crate::tasks::Task { gathers: true, supplies_held: vec![Held { by: "sam@example.org".into(), name: "Beurre".into(), quantity: Some(crate::supplies::Qty::whole(100)), since: "20261123T100000Z".into(), ..Held::default() }], ..task("zz-shop", "shared") };
+    let party = crate::tasks::Task { relations: waits(&["zz-bring", "zz-shop"]), ..task("zz-party", "shared") };
+    let private = crate::tasks::Task { relations: waits(&["zz-bring"]), ..task("aa-private", "mine") };
+    let seen = |key: &str| !key.starts_with("/mine/");
+    let own = |_: &str| -> Option<Vec<needs::Need>> { None };
+    let notes = |tasks: &[crate::tasks::Task]| {
+        let (sources, held) = crate::wiring::brings::list_state(&list, true, tasks, &[], own, seen);
+        assert_eq!(held.len(), 1, "what Sam has, on every device: {held:?}");
+        crate::wiring::brings::followed_notes(&list, &sources, &held, &tr)
+    };
+    let one = vec![private, list.clone(), shop.clone(), party.clone()];
+    let other = vec![list.clone(), shop, party];
+    assert_eq!(notes(&one), notes(&other), "the same bytes on both devices");
 }

@@ -66,9 +66,14 @@ pub fn before_this(object: &str, tasks: &[Task]) -> Vec<String> {
 /// person on each thing (the later `SINCE`, then the larger line, the same
 /// choice on every device) in every open task that gathers for the list's
 /// first thing and that `seen` keeps (for a shared list, those everyone
-/// sharing it sees: review 27 R27-3).
-pub fn held_for(list: &Task, tasks: &[Task], seen: impl Fn(&Task) -> bool) -> Vec<Held> {
-    let Some(first) = needs::set_of(list, tasks).into_iter().next() else { return Vec::new() };
+/// sharing it sees: review 27 R27-3). The first thing is one `allowed`
+/// keeps: its appointment, else the first of the others by address, so
+/// that it is never a private task and the same on every device (review 28
+/// R28-6).
+pub fn held_for(list: &Task, tasks: &[Task], seen: impl Fn(&Task) -> bool, allowed: impl Fn(&str) -> bool) -> Vec<Held> {
+    let set = needs::set_of(list, tasks);
+    let appointment = crate::pairs::appointment_of(list).map(|uid| links::event_uri(&uid)).filter(|u| allowed(u));
+    let Some(first) = appointment.or_else(|| set.iter().filter(|u| allowed(u)).min().cloned()) else { return Vec::new() };
     let mut gathering: Vec<&Task> = tasks.iter().filter(|t| t.gathers && t.status.is_open() && t.uid != list.uid && seen(t) && needs::set_of(t, tasks).contains(&first)).collect();
     gathering.sort_by(|a, b| a.uid.cmp(&b.uid));
     let mut out: Vec<Held> = Vec::new();
@@ -108,13 +113,43 @@ pub fn list_state(list: &Task, shared: bool, tasks: &[Task], events: &[crate::ag
         }
     };
     let (sources, _) = needs::sources_of(list, tasks, event, allowed);
-    (sources, held_for(list, tasks, seen_task))
+    (sources, held_for(list, tasks, seen_task, allowed))
 }
 
-/// The folders of the lists and calendars several people see: what a shared
-/// list to bring may read (`list_state`'s `seen`, by a file's folder).
-fn shared_folders(lists: &[crate::vdir::Collection]) -> std::collections::BTreeSet<std::path::PathBuf> {
-    lists.iter().chain(crate::vdir::collections(crate::vdir::Kind::Calendars).iter()).filter(|c| c.audience() > 1).map(|c| c.dir.clone()).collect()
+/// Who sees a list or a calendar, as this device knows it: the people it is
+/// shared with, and its owner when someone else shares it with the person.
+pub fn who_sees(collection: &crate::vdir::Collection) -> std::collections::BTreeSet<String> {
+    let state = crate::vdir::State::load(&collection.state_path());
+    let mut out: std::collections::BTreeSet<String> = state.shared_with.iter().map(|w| w.trim().trim_start_matches("mailto:").to_lowercase()).filter(|w| !w.is_empty()).collect();
+    if let Some(owner) = collection.shared_by() {
+        out.insert(format!("owner:{}", owner.trim().to_lowercase()));
+    }
+    out
+}
+
+/// The folders a shared list to bring may read (`list_state`'s `seen`, by a
+/// file's folder): its own, and those of its account seen by the same
+/// people (`who_sees`), never one merely seen by someone else (review 28
+/// R28-6: « everyone sees it » is the same audience, not one above 1).
+fn shared_folders(list: &crate::vdir::Collection, lists: &[crate::vdir::Collection]) -> std::collections::BTreeSet<std::path::PathBuf> {
+    let others: Vec<Seen> = lists.iter().chain(crate::vdir::collections(crate::vdir::Kind::Calendars).iter()).filter(|c| c.audience() > 1).map(|c| Seen { dir: c.dir.clone(), account: c.account.clone(), people: who_sees(c) }).collect();
+    folders_seen(&Seen { dir: list.dir.clone(), account: list.account.clone(), people: who_sees(list) }, &others)
+}
+
+/// A folder and who sees it (`who_sees`), for `folders_seen`.
+#[derive(Debug, Clone)]
+pub struct Seen {
+    pub dir: std::path::PathBuf,
+    pub account: String,
+    pub people: std::collections::BTreeSet<String>,
+}
+
+/// The folders a shared list reads (`shared_folders`, pure): its own, and
+/// those of its account seen by the very same people.
+pub fn folders_seen(list: &Seen, others: &[Seen]) -> std::collections::BTreeSet<std::path::PathBuf> {
+    let mut out: std::collections::BTreeSet<std::path::PathBuf> = others.iter().filter(|c| c.account == list.account && !c.people.is_empty() && c.people == list.people).map(|c| c.dir.clone()).collect();
+    out.insert(list.dir.clone());
+    out
 }
 
 /// The group « À trouver : » for `notes`: the one the list has in any
@@ -162,7 +197,6 @@ pub fn run_write_bring_list(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<
     let own = crate::own_time::current();
     let at = e.stamp(c.at);
     let mut planned = Vec::new();
-    let mut folders: Option<std::collections::BTreeSet<std::path::PathBuf>> = None;
     for uid in uids {
         let Some((list, path)) = super::kept::task_here(e, &uid) else { continue };
         // A list someone shares with the person to read only: left as it is, the others
@@ -177,7 +211,7 @@ pub fn run_write_bring_list(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<
         }
         // Shared: what everyone sharing it sees alone, which every person's Sioul reads alike.
         let shared = list.audience() > 1;
-        let seen_in = if shared { folders.get_or_insert_with(|| shared_folders(&(e.all_lists)())).clone() } else { Default::default() };
+        let seen_in = if shared { shared_folders(&list, &(e.all_lists)()) } else { Default::default() };
         let seen = |key: &str| std::path::Path::new(key).parent().is_some_and(|d| seen_in.contains(d));
         let mine = |e_uid: &str| own.events.get(e_uid).map(|o| o.needs.iter().filter_map(|n| needs::parse(n)).collect::<Vec<_>>());
         let (sources, held) = list_state(&task, shared, &tasks, &events, mine, seen);
