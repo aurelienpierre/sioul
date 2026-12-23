@@ -568,7 +568,7 @@ fn now_presets(kind: &str) -> Value {
     }
     let config = load_config();
     let area = sioul_core::areas::new_task_preset(None, None, crate::hours::time_without_breaks(&sioul_core::zone::now()), config.tasks.new_area());
-    project_presets(area.id(), sioul_core::agents::opens_unsaid(&config.mcp))
+    project_presets(&area.id(), sioul_core::agents::opens_unsaid(&config.mcp))
 }
 
 /// A new thing's record before anything is touched on its card: its sheet's presets, then

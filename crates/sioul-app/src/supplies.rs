@@ -124,6 +124,8 @@ fn row(supply: &Supply, standing: &supplies::Standing, projects: &[(String, Stri
         project: supply.project.clone(),
         project_title: projects.iter().find(|(id, _)| *id == supply.project).map(|(_, t)| t.clone()).unwrap_or_else(|| supply.project.clone()),
         archived: supply.archived,
+        // Set by `row_of`, which reads the counts; a row alone has none.
+        counted_today: false,
         stock: standing.stock.as_f64(),
         planned: standing.planned.as_f64(),
         free: standing.free.as_f64(),
