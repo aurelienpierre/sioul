@@ -267,7 +267,8 @@ pub fn take(preset: &Shipped, tr: &crate::i18n::Translator, uid: &mut dyn FnMut(
     let mut before: Option<(usize, [u32; 3])> = None;
     for (n, step) in preset.steps.iter().enumerate() {
         let here = preset.home || preset.home_steps.contains(&(n + 1));
-        let edit = TaskEdit { title: word(&format!("-step-{}", n + 1)), estimate: step[0], parent: root.clone(), sort_order: Some(i64::try_from(n).unwrap_or(0) * 1000), place: if here { home() } else { None }, daylight: preset.daylight, ..TaskEdit::default() };
+        // Its domain is the routine's (review 23 R23-6): the wash's steps are laid in the hours of « Ménage ».
+        let edit = TaskEdit { title: word(&format!("-step-{}", n + 1)), estimate: step[0], parent: root.clone(), sort_order: Some(i64::try_from(n).unwrap_or(0) * 1000), place: if here { home() } else { None }, daylight: preset.daylight, area: preset.area.clone(), ..TaskEdit::default() };
         let id = uid();
         let text = crate::tasks::new_task(&edit, &id, zone, now)?;
         // The wait before it, written in the step before (FINISHTOSTART with its GAP): one the person sees and may untie.
@@ -560,7 +561,7 @@ mod tests {
             assert_eq!(taken(std::slice::from_ref(&routine)), std::collections::BTreeSet::from([preset.id.clone()]), "taken, it is said so");
             for (step, (_, text)) in preset.steps.iter().zip(&files[1..]) {
                 let read = task_of_text(text, &zone).unwrap();
-                assert_eq!((read.parent(), read.estimate), (Some(routine.uid.as_str()), step[0]), "{}", preset.id);
+                assert_eq!((read.parent(), read.estimate, read.area.as_str()), (Some(routine.uid.as_str()), step[0], preset.area.as_str()), "{}: a step carries the routine's domain", preset.id);
             }
         }
         let read = |id: &str| {
@@ -572,6 +573,9 @@ mod tests {
         let laundry = read("laundry");
         assert_eq!((laundry[0].repeat.as_str(), laundry[0].every, laundry[0].rhythm, laundry[0].tight), ("weekly", 1, Rhythm::Fixed, Tight::Unsaid), "every week, fixed, it waits");
         assert_eq!(laundry[1..].iter().map(|t| t.title.as_str()).collect::<Vec<_>>(), ["Lancer la machine", "Étendre", "Plier et ranger"]);
+        // Review 23 R23-6: once « Ménage » has hours, the wash's steps are laid in them alone.
+        let household = crate::areas::TaskAreas { household_hours: true, ..crate::areas::TaskAreas::usual() };
+        assert!(laundry[1..].iter().all(|t| household.of(t) == crate::areas::Area::HOUSEHOLD), "{:?}", laundry[1..].iter().map(|t| t.area.clone()).collect::<Vec<_>>());
         let waits = |all: &[crate::tasks::Task], uid: &str| crate::tasks::waits_of(all, uid).1.values().copied().collect::<Vec<i64>>();
         assert_eq!((waits(&laundry, &laundry[2].uid), waits(&laundry, &laundry[3].uid)), (vec![90], vec![1440]), "1 h 30, then a day");
         let sheets = read("bedsheets");

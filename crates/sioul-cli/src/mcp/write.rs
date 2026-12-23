@@ -507,6 +507,10 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
     if let Some(parent) = args.text("parent")? {
         let parent = read::find_named(s, &open_tasks, &loaded.tasks, &|uid| consent.allows(&links::task_uri(uid)), &parent, "This task")?;
         edit.parent = parent.uid.clone();
+        // A step says the domain of its bigger task unless it says one (review 23 R23-6).
+        if edit.area.is_empty() {
+            edit.area = parent.area.clone();
+        }
         projects.extend(consent.projects_of(&links::task_uri(&parent.uid)));
         // After the bigger task's other steps, as the window adds one.
         edit.sort_order = Some(tasks::next_in_sequence(tasks::steps_of(&loaded.tasks, &parent.uid), &sioul_core::zone::now()));

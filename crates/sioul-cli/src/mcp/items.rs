@@ -1298,7 +1298,8 @@ pub fn add_steps(s: &Session, args: &Args) -> Result<Answer, String> {
     let mut place = tasks::next_in_sequence(tasks::steps_of(&desk.loaded.tasks, &whole.uid), &now);
     let mut files = Vec::new();
     for (title, estimate) in &asked {
-        let edit = TaskEdit { title: title.clone(), estimate: *estimate, parent: whole.uid.clone(), sort_order: Some(place), ..TaskEdit::default() };
+        // A step says the domain of its bigger task (review 23 R23-6).
+        let edit = TaskEdit { title: title.clone(), estimate: *estimate, parent: whole.uid.clone(), sort_order: Some(place), area: whole.area.clone(), ..TaskEdit::default() };
         place = place.saturating_add(tasks::SEQUENCE_GAP);
         let mut path = tasks::new_path(&list);
         while path.present() {

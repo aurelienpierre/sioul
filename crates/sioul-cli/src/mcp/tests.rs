@@ -5638,7 +5638,7 @@ fn steps_are_added_and_moved_in_their_order() {
     let _home = home_lock();
     home();
     let mut server = server();
-    let whole = call(&mut server, "add_task", json!({ "title": "Going to the optician" }));
+    let whole = call(&mut server, "add_task", json!({ "title": "Going to the optician", "fields": { "area": "household" } }));
     let uid = whole["structuredContent"]["uid"].as_str().unwrap().to_string();
     let added = call(&mut server, "add_steps", json!({ "task": uid, "steps": ["Find the old glasses", { "title": "Check the bus times", "estimate": 10 }, "Take the bus"] }));
     assert_eq!(added["isError"], false, "{added}");
@@ -5654,10 +5654,12 @@ fn steps_are_added_and_moved_in_their_order() {
     let read = |path: &PathBuf| sioul_core::tasks::task_of_text(&std::fs::read_to_string(path).unwrap(), &jiff::tz::TimeZone::system()).unwrap();
     assert_eq!(read(&files[1]).estimate, 10);
     assert!(files.iter().all(|f| read(f).parent() == Some(uid.as_str()) && read(f).sort_order.is_some()), "each a step, with its place");
+    assert!(files.iter().all(|f| read(f).area == "household"), "each step says its bigger task's domain (review 23 R23-6)");
     // One more through add_task: after them.
     let more = call(&mut server, "add_task", json!({ "title": "Pay at the counter", "parent": uid }));
     assert_eq!(more["isError"], false, "{more}");
     assert_eq!(titles(&mut server).last().map(String::as_str), Some("Pay at the counter"));
+    assert_eq!(call(&mut server, "get_task", json!({ "task": "Pay at the counter" }))["structuredContent"]["fields"]["area"], "household", "through add_task too");
     let ids: Vec<String> = steps(&mut server).into_iter().map(|(_, u)| u).collect();
     // Moved before the first: said with Undo, the order given back.
     let moved = call(&mut server, "move_step", json!({ "step": ids[2], "before": ids[0] }));

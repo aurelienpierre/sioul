@@ -2925,6 +2925,10 @@ pub(crate) fn add_step(qt: &QtThread, shared: &Arc<Shared>, line: &str, parent: 
         Err(e) => return answer(Err(e)),
     };
     edit.parent = parent.to_string();
+    // A step says the domain of its bigger task unless it says one (review 23 R23-6).
+    if edit.area.is_empty() {
+        edit.area = bigger.area.clone();
+    }
     for project in bigger.projects {
         if !edit.projects.contains(&project) {
             edit.projects.push(project);
