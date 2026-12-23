@@ -2731,6 +2731,18 @@ Item {
             panel.setArea("work", true)
             compare(panel.detail.edit.area, "work", "a pill works on a blank profile too")
             mock.blankProfile = false
+            // Review 24 R24-11: « Ménage » is a box of its own, kept when another is ticked.
+            panel.setArea("work", false)
+            panel.setArea("household", true)
+            compare(panel.areaOn(), ["household"])
+            panel.setArea("admin", true)
+            compare(panel.detail.edit.area, "admin+household", "« Démarches » added, « Ménage » kept")
+            const menu = panel.menu("area")
+            menu.open()
+            tryVerify(() => menu.visible)
+            const boxes = root.all(menu.contentItem, c => typeof c.objectName === "string" && c.objectName.indexOf("taskArea:") === 0).map(c => c.objectName).filter((n, i, every) => every.indexOf(n) === i)
+            menu.close()
+            compare(boxes, ["taskArea:work", "taskArea:admin", "taskArea:household", "taskArea:leisure"], "four domains offered")
         }
 
         // A change written apart (the test report of 30 November 2026): while it is written, the card

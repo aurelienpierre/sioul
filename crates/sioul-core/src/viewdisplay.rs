@@ -28,8 +28,8 @@ pub const VIEWS: &[&str] = &["mail", "tasks", "routines", "agenda", "projects", 
 /// The fields of a view's display, as the file and the agents name them.
 pub const FIELDS: &[&str] = &["states", "areas", "hours", "categories", "project", "sources_off", "own", "sort", "reverse"];
 
-/// The three domains, as `areas` names them.
-pub const AREAS: &[&str] = &["work", "admin", "leisure"];
+/// The four domains, as `areas` names them.
+pub const AREAS: &[&str] = &["work", "admin", "household", "leisure"];
 
 /// What one view's head shows. Every field empty or off is the view's usual state.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
@@ -263,6 +263,9 @@ mod tests {
         }
         assert_eq!(set_field_in(&file, "tasks", "areas", "leisure, work"), Ok(true));
         assert_eq!(of(&file, "tasks").areas, Some(vec!["work".to_string(), "leisure".to_string()]), "in the domains' order");
+        // Review 24 R24-11: « Ménage » is a domain an agent may set, in the head's order.
+        assert_eq!(set_field_in(&file, "tasks", "areas", "leisure, household"), Ok(true));
+        assert_eq!(of(&file, "tasks").areas, Some(vec!["household".to_string(), "leisure".to_string()]));
         assert_eq!(set_field_in(&file, "tasks", "areas", "all"), Ok(true));
         assert_eq!(of(&file, "tasks").areas, None);
         let before = std::fs::read_to_string(&file).unwrap();

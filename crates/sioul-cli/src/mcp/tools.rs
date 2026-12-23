@@ -627,7 +627,7 @@ pub const TOOLS: &[Tool] = &[
                     "account": { "type": "string", "description": "A bank account, by its id." },
                     "budget": { "type": "string", "description": "A budget, by its id." },
                     "way": { "type": "string", "enum": ["in", "out", "between"], "description": "Money in, money out, or between the person's own accounts." },
-                    "area": { "type": "string", "description": "What it is for: work, admin, leisure, joined by commas." },
+                    "area": { "type": "string", "description": "What it is for: work, admin, household, leisure, joined by commas." },
                     "at_least": { "type": "number", "description": "The amount at least, whatever its sign." },
                     "at_most": { "type": "number" },
                     "search": { "type": "string", "description": "Words of who, the note, the budget or the amount." },
@@ -668,7 +668,7 @@ pub const TOOLS: &[Tool] = &[
                     "way": { "type": "string", "enum": ["in", "out"] },
                     "at_least": { "type": "number" },
                     "at_most": { "type": "number" },
-                    "area": { "type": "string", "description": "work, admin, leisure, joined by commas." },
+                    "area": { "type": "string", "description": "work, admin, household, leisure, joined by commas." },
                     "kind": { "type": "string", "enum": ["received", "paid", "order", "bill", "refund"] },
                     "search": { "type": "string", "description": "Words of who, the sender, the subject, the budget or the amount." },
                     "page": { "type": "integer", "minimum": 1, "maximum": 10000 },
@@ -1338,7 +1338,7 @@ pub const TOOLS: &[Tool] = &[
                 json!({
                     "action": { "type": "string", "enum": ["list", "set"], "description": "List every view's display, or set one field of one." },
                     "view": { "type": "string", "enum": sioul_core::viewdisplay::VIEWS, "description": "For set: the view." },
-                    "field": { "type": "string", "enum": sioul_core::viewdisplay::FIELDS, "description": "For set: states, areas, categories and sources_off are lists between commas (areas: work, admin, leisure, or all); hours and reverse are yes or no; project, own and sort one word." },
+                    "field": { "type": "string", "enum": sioul_core::viewdisplay::FIELDS, "description": "For set: states, areas, categories and sources_off are lists between commas (areas: work, admin, household, leisure, or all); hours and reverse are yes or no; project, own and sort one word." },
                     "value": { "type": "string", "description": "For set: the field's value as text; empty: back to the view's usual state for that field." }
                 }),
                 &["action"],

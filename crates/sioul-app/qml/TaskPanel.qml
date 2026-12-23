@@ -756,11 +756,11 @@ Panel {
         panel.hold(edit, tagged ? { list: blank.list, limited: blank.limited } : { list: blank.list, limited: blank.limited, area_preset: blank.area_preset, area_how: blank.area_how, area_from: blank.area_from })
     }
 
-    // Its domain: `area` ("work", "admin", "leisure") ticked or not, set by hand.
+    // Its domain: `area` ("work", "admin", "household", "leisure") ticked or not, set by hand.
     function setArea(area, on) {
         const was = panel.areaOn()
         panel.areaByHand = true
-        panel.change("area", ["work", "admin", "leisure"].filter(a => a === area ? on : was.indexOf(a) >= 0).join("+"))
+        panel.change("area", ["work", "admin", "household", "leisure"].filter(a => a === area ? on : was.indexOf(a) >= 0).join("+"))
     }
 
     // Its domains as shown: its own, else what its tags say.
@@ -3863,7 +3863,7 @@ Panel {
                     text: panel.sioul.text(panel.detail && panel.detail.area_from === "tags" ? "task-new-area-said-tags" : panel.detail && panel.detail.area_how === "list" ? "task-new-area-said-list" : "task-new-area-said")
                 }
                 Repeater {
-                    model: ["work", "admin", "leisure"]
+                    model: ["work", "admin", "household", "leisure"]
 
                     delegate: MenuItem {
                         required property string modelData
