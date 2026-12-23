@@ -853,6 +853,65 @@ pub fn run_make_event(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>
     Ok(vec![doing])
 }
 
+/// « Un trajet pour ce rendez-vous » (journeys J6, `event/add-journey`): a
+/// journey of the appointment the rule acts on, `minutes` long (20 unsaid)
+/// before it (ending at its start; `side` "before", unsaid) or after it
+/// (from its end), its `way` said, titled by its way's word; made once, its
+/// UID from the rule and the appointment, in the calendar a journey of it
+/// goes to (`anchors::leg_calendar`), the appointment itself never written
+/// (a meeting with others takes a journey of the person's own). Refused for
+/// an event that is a journey itself, and when the appointment has a
+/// journey on that side already. Undo takes it out while it is as made.
+pub fn run_add_journey(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    let object = objects::base_of(&c.base.object).to_string();
+    if links::kind_of(&object) != links::Kind::Event {
+        return Err("rules-problem-pair");
+    }
+    let (cal, path) = event_here(&links::id_of(&object)).ok_or("rules-refused-no-event")?;
+    let text = crate::files::read_to_string(&path).map_err(|_| "rules-refused-no-event")?;
+    if crate::anchors::parse(&text).is_some() {
+        return Err("rules-refused-journey-of-journey");
+    }
+    let appointment = crate::anchors::Followed::of(&text, &path, &e.zone).ok_or("rules-refused-no-event")?;
+    let side = if param(c, "side").is_some_and(|s| s.trim().eq_ignore_ascii_case("after")) { crate::anchors::Side::After } else { crate::anchors::Side::Before };
+    let way = param(c, "way").and_then(|w| crate::anchors::Way::parse(&w));
+    let minutes = number(c, "minutes").filter(|m| *m > 0).unwrap_or(20);
+    let refs = crate::agenda::event_refs();
+    if crate::anchors::legs_of(&appointment.uid, &refs).iter().any(|l| l.anchor.as_ref().is_some_and(|a| a.side == side) && !l.cancelled) {
+        return Err("rules-refused-has-journey");
+    }
+    let uid = engine::task_uid(&c.rule.id, &c.base.object);
+    let all = crate::vdir::collections(Kind::Calendars);
+    let google = |k: &Collection| crate::capabilities::provider_of_collection(e.config.account(&k.account), k) == crate::capabilities::Provider::Google;
+    let target = crate::anchors::leg_calendar(&cal, crate::agenda::default_calendar_of(e.config.agenda.calendar.as_deref()), &all, &google).ok_or("rules-refused-no-list")?;
+    let at = target.dir.join(format!("{uid}.ics"));
+    let event = links::event_uri(&uid);
+    let list = format!("{}/{}", target.account, target.id);
+    if at.present() {
+        return Ok(vec![Doing { act: Act { act: "journey".into(), result: event, wrote: false, list, ..c.base.clone() }, ..Doing::default() }]);
+    }
+    let measured = appointment.instants;
+    let (from, to) = match side {
+        crate::anchors::Side::Before => (measured.start - minutes * 60, measured.start),
+        crate::anchors::Side::After => (measured.end, measured.end + minutes * 60),
+    };
+    let wall = |at: i64| jiff::Timestamp::from_second(at).map(|t| t.to_zoned(e.zone.clone()).strftime("%Y-%m-%dT%H:%M").to_string()).unwrap_or_default();
+    let title = way.map_or_else(|| c.tr.text("event-add-journey", None), |w| c.tr.text(&format!("journey-way-{}", w.id()), None));
+    let edit = crate::agenda::EventEdit { title, start: wall(from), end: wall(to), ..crate::agenda::EventEdit::default() };
+    let projects = crate::agenda::event_ref(&text, &path.display().to_string(), &e.zone).map(|r| r.projects).unwrap_or_default();
+    let made = crate::anchors::new_leg(&edit, &appointment, &projects, side, way.is_some_and(|w| !w.when_wanted()), &e.zone).map_err(|_| "rules-refused-write")?;
+    let made = crate::anchors::with_way(&made, way).ok_or("rules-refused-write")?;
+    // Its UID from the rule and the appointment: two devices make one journey.
+    let random = crate::agenda::event_ref(&made, "", &e.zone).map(|r| r.uid).ok_or("rules-refused-write")?;
+    let made = made.replace(&format!("UID:{random}"), &format!("UID:{uid}"));
+    let made = crate::agenda::add_lines(&made, &[format!("{}:{}", engine::RULE, crate::lines::escape(&c.rule.id))]).unwrap_or(made);
+    if c.mode != Mode::Preview {
+        crate::vdir::write_item(&at, &made).map_err(|_| "rules-refused-write")?;
+    }
+    let act = Act { act: "journey".into(), result: event, wrote: true, list, digest: digest(made.as_bytes()), ..c.base.clone() };
+    Ok(vec![Doing { act, files: vec![FileChange { path: at, before: None, after: Some(made) }], ..Doing::default() }])
+}
+
 /// An appointment a rule made: taken out while it is as the rule left it, with its tie "made from".
 pub fn back_made_event(act: &Act, u: &Undoing) -> Result<bool, String> {
     let uid = links::id_of(&act.result);

@@ -15287,3 +15287,17 @@ journey-driver-takes = { $who } drives
 journey-driver-declined = { $who }: not this time
 journey-driver-set = { $who } is asked to drive.
 journey-invite = Invite them…
+
+# Journeys in the rules (phase 19, journeys J6).
+rules-field-event-serves = is a journey of an appointment
+rules-field-event-journey-way = its way of travelling (walk, bike, car, bus, train, other)
+rules-action-event-add-journey = add a journey to it
+rule-do-event-add-journey = add a journey to it, before it unless the rule says after, as long and by the way the rule says
+rules-param-side = Before or after it (before, after)
+rules-param-way = The way (walk, bike, car, bus, train, other)
+rules-refused-has-journey = This appointment has a journey on that side already.
+rules-refused-journey-of-journey = A journey takes no journey of its own.
+rule-act-journey = { $wrote ->
+        [no] { $Subject }: its journey was there already.
+       *[yes] { $Subject }: a journey made for it.
+    }

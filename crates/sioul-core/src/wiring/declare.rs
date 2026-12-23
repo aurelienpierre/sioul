@@ -51,8 +51,9 @@ use serde::Serialize;
 /// December 2026): a time of an appointment comes (`event/time-comes`, a week
 /// ahead), and a rule calls a template for it, « Avant chaque fois »
 /// (`task/call-template`), one turn per time or per day; a Sioul of phase 16
-/// keeps such a rule and never runs it.
-pub const PHASE: u8 = PLACES;
+/// keeps such a rule and never runs it. Phase 18 (`PLACES`): places' presets;
+/// phase 19 (`JOURNEYS`): journeys in the rules.
+pub const PHASE: u8 = JOURNEYS;
 
 /// The phase of the invoices issued at another service (Pennylane's branch):
 /// the type `external-invoice`, its event, fields, actions and presets F.9
@@ -1041,6 +1042,9 @@ const EVENT: TypeDecl = TypeDecl {
         later("contact", &[test("is", Value::Contact)], 3),
         // The public service its place or its title names (`publicservices`).
         later("office", PRESENT, PUBLIC_HOURS),
+        // A journey (journeys J6): the appointment it serves, and its way (walk, bike, car, bus, train, other).
+        later("serves", PRESENT, JOURNEYS),
+        later("journey-way", SAME_TEXT, JOURNEYS),
     ],
     actions: &[
         ActionDecl {
@@ -1103,6 +1107,21 @@ const EVENT: TypeDecl = TypeDecl {
             run: Some(super::kept::run_end_blocks),
             back: Some(super::kept::back_ended),
             records: &["ended", "unblocked"],
+        },
+        // A journey of the appointment (journeys J6, « un rendez-vous à ce cabinet prend vingt minutes
+        // de vélo »): made once, before or after it, its way said; the appointment itself never written.
+        ActionDecl {
+            id: "add-journey",
+            group: "make",
+            params: &[param("side", Value::Text, false), param("way", Value::Text, false), param("minutes", Value::Number, false)],
+            writes: Writes::Event,
+            undo: true,
+            once: "rules-once-made",
+            refuses: &["rules-refused-no-event", "rules-refused-has-journey", "rules-refused-journey-of-journey", "rules-refused-no-list"],
+            phase: JOURNEYS,
+            run: Some(super::kept::run_add_journey),
+            back: Some(super::kept::back_made_event),
+            records: &["journey"],
         },
         // A series paused on the days it pauses for (preset D.6, the clock's): kept on every device
         // by `series::keep` from the series' own lines; a time you put back stays put back.
@@ -2077,6 +2096,11 @@ pub const EACH_TIME: u8 = 17;
 /// code (the event `task/follows-hours`, the action `task/follow-hours`,
 /// preset H.5 `place-hours-followed`).
 pub const PLACES: u8 = 18;
+
+/// Phase 19 (23 December 2026, journeys J6): what a rule reads of a journey
+/// (an event's fields `serves` and `journey-way`) and the action
+/// `event/add-journey`; a Sioul of phase 18 keeps such a rule and never runs it.
+pub const JOURNEYS: u8 = 19;
 
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.

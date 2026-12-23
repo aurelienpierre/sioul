@@ -142,6 +142,14 @@ pub const HOURS_DUE: &str = "hours-due";
 /// places §7, preset `place-hours-followed`).
 pub const FOLLOWS: &str = "follows";
 
+/// An event's field (journeys J6): the appointment a journey serves, by its
+/// address; none for an event that is no journey. Outside the digest, so
+/// that a newer Sioul reading it makes no event "change".
+pub const SERVES: &str = "serves";
+
+/// An event's field (journeys J6): a journey's way (`X-SIOUL-WAY`), "" unsaid.
+pub const WAY: &str = "journey-way";
+
 /// A task's memo beside `FOLLOWS`: "yes" when the hours it would follow were
 /// written in Sioul by the person's act (typed, looked up in the public
 /// directory, or picked on the map: `opening::TYPED`, `DIRECTORY`, `MAP`),
@@ -152,7 +160,7 @@ pub const FOLLOWS_OWN: &str = "follows-own";
 /// What a reader works out from an object's other fields: never part of its
 /// digest, so that a newer Sioul reading more of the same object never makes
 /// it "change".
-pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE, FOLLOWS, FOLLOWS_OWN, PLACE_WORDS, DRY_SOON];
+pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE, FOLLOWS, FOLLOWS_OWN, PLACE_WORDS, DRY_SOON, SERVES, WAY];
 
 /// A task « Par temps sec »'s field and memo: "yes" while the forecast's
 /// hours hold a dry slot for it, "no" while they hold none, "" (no field)
@@ -286,6 +294,9 @@ pub fn of_event(event: &EventRef, calendar: &str) -> Item {
     fields.insert("place", one(&event.location));
     fields.insert("category", event.categories.clone());
     fields.insert("all-day", flag(event.all_day));
+    // A journey (journeys J6): the event it serves, and its way.
+    fields.insert(SERVES, event.anchor.as_ref().map(|a| vec![crate::links::event_uri(&a.appointment)]).unwrap_or_default());
+    fields.insert(WAY, one(&event.way));
     fields.insert("tentative", flag(event.tentative));
     fields.insert("contact", contacts.clone());
     fields.retain(|_, v| !v.is_empty());

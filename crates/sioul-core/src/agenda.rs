@@ -3865,6 +3865,8 @@ pub struct EventRef {
     pub task: String,
     /// A leg's anchor to its appointment (`anchors`); none for any other event.
     pub anchor: Option<crate::anchors::Anchor>,
+    /// A journey's way (`X-SIOUL-WAY`, journeys J1): its id, "" unsaid; what a rule reads (J6).
+    pub way: String,
     /// Its place (`LOCATION`), as written: the places used before, which the
     /// event form suggests from this device alone; "" for none.
     pub location: String,
@@ -3940,6 +3942,7 @@ pub fn event_ref(text: &str, key: &str, zone: &TimeZone) -> Option<EventRef> {
         }
     }
     found.anchor = crate::anchors::parse(text);
+    found.way = crate::anchors::way_of(text).map_or("", crate::anchors::Way::id).to_string();
     found.modified = last_modified.or(stamped).unwrap_or(0);
     if times_alone {
         if let Some(first) = turns(text, i64::MIN, i64::MAX, zone).into_iter().next() {

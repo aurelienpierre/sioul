@@ -15756,3 +15756,17 @@ journey-driver-takes = { $who } conduit
 journey-driver-declined = { $who } : pas cette fois
 journey-driver-set = { $who } est demandé pour conduire.
 journey-invite = L’inviter…
+
+# Les trajets dans les règles (phase 19, trajets J6).
+rules-field-event-serves = est le trajet d’un rendez-vous
+rules-field-event-journey-way = sa façon de se déplacer (walk, bike, car, bus, train, other)
+rules-action-event-add-journey = lui ajouter un trajet
+rule-do-event-add-journey = lui ajouter un trajet, avant lui sauf si la règle dit après, de la durée et de la façon que la règle dit
+rules-param-side = Avant ou après lui (before, after)
+rules-param-way = La façon (walk, bike, car, bus, train, other)
+rules-refused-has-journey = Ce rendez-vous a déjà un trajet de ce côté.
+rules-refused-journey-of-journey = Un trajet ne prend pas de trajet à lui.
+rule-act-journey = { $wrote ->
+        [no] { $Subject } : son trajet était déjà là.
+       *[yes] { $Subject } : un trajet a été créé pour lui.
+    }

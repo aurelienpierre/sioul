@@ -463,3 +463,49 @@ fn a_notice_on_a_change_waits_and_comes() {
     assert!(run(&mut memory, true).done.is_empty(), "and once");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Journeys J6: a rule « un rendez-vous fait prend vingt minutes de vélo avant lui » makes the
+/// journey once (its UID from the rule and the appointment, its way, its anchor, in the
+/// appointment's own agenda), its fields read by rules (`serves`, `journey-way`); a second rule
+/// asking a journey on the same side is refused; Undo takes it out.
+#[test]
+fn a_rule_adds_a_journey_once() {
+    let dir = scratch("journey");
+    let id = format!("kept-journey-{}", std::process::id());
+    crate::vdir::prepare(crate::vdir::Kind::Calendars, "local", &id, &id, None).unwrap();
+    let cal = crate::vdir::collections(crate::vdir::Kind::Calendars).into_iter().find(|c| c.account == "local" && c.id == id).unwrap();
+    let uid = format!("e-workshop-{}", std::process::id());
+    let text = format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Other//EN\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nDTSTAMP:20261122T080000Z\r\nCREATED:20261122T080000Z\r\nSUMMARY:Workshop\r\nDTSTART:20961124T140000Z\r\nDTEND:20961124T160000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
+    let path = cal.dir.join(format!("{uid}.ics"));
+    std::fs::write(&path, &text).unwrap();
+    let zone = jiff::tz::TimeZone::UTC;
+    let item = of_event(&crate::agenda::event_ref(&text, &path.display().to_string(), &zone).unwrap(), &format!("local/{id}"));
+    let bike = rule("r-bike", "event", "is-made", vec![], ("event", "add-journey"), &[("side", "before"), ("way", "bike"), ("minutes", "20")]);
+    let tr = Translator::new("en");
+    let mut memory = Memory::load(&dir.join("memory.json"));
+    let out = engine(&dir, "desk", vec![bike.clone()], vec![]).on_items(std::slice::from_ref(&item), &kinds_of(std::slice::from_ref(&item)), &mut memory, &tr);
+    let made: Vec<&crate::wiring::acts::Act> = out.done.iter().map(|d| &d.act).filter(|a| a.act == "journey").collect();
+    assert_eq!(made.iter().map(|a| a.wrote).collect::<Vec<_>>(), [true], "{:?} {:?}", out.done, out.refused);
+    let journey_uid = crate::links::id_of(&made[0].result);
+    let journey = std::fs::read_to_string(cal.dir.join(format!("{journey_uid}.ics"))).unwrap();
+    assert!(journey.contains("X-SIOUL-WAY:BIKE") && journey.contains(&format!("RELATED-TO;RELTYPE=PARENT:{uid}")), "{journey}");
+    assert_eq!(crate::agenda::first_times(&journey, &zone), Some((at("2096-11-24T13:40"), at("2096-11-24T14:00"))));
+    assert_eq!(crate::anchors::parse(&journey).map(|a| (a.side, a.gap)), Some((crate::anchors::Side::Before, 0)));
+    // Its fields, as rules read them.
+    let read = of_event(&crate::agenda::event_ref(&journey, "", &zone).unwrap(), &format!("local/{id}"));
+    let holds_one = crate::wiring::objects::holds_one;
+    assert!(holds_one(&condition("serves", "exists", &[]), &read) && holds_one(&condition("journey-way", "is", &["bike"]), &read));
+    assert!(!holds_one(&condition("serves", "exists", &[]), &item), "the appointment is no journey");
+    // A journey on the same side asked again by another rule: refused, nothing written.
+    let walk = rule("r-walk", "event", "is-made", vec![], ("event", "add-journey"), &[("way", "walk")]);
+    let mut fresh = Memory::load(&dir.join("memory-2.json"));
+    let again = engine(&dir, "desk", vec![walk], vec![]).on_items(std::slice::from_ref(&item), &kinds_of(std::slice::from_ref(&item)), &mut fresh, &tr);
+    assert!(again.refused.iter().any(|r| r.why == "rules-refused-has-journey"), "{:?}", again.refused);
+    // Undo: the journey taken out while it is as made.
+    let here = engine(&dir, "desk", vec![bike], vec![]);
+    let u = Undoing { place: &here.place, places: None, find_list: &|_: &str| None, all_lists: &Vec::new, now_ms: noon().timestamp().as_millisecond() };
+    assert!(crate::wiring::dispatch::put_back(made[0], &u).unwrap());
+    assert!(!cal.dir.join(format!("{journey_uid}.ics")).exists());
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cal.dir);
+}
