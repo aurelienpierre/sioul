@@ -1031,11 +1031,9 @@ Item {
             const lines = root.all(page, o => o.objectName === "planning-leg" && o.visible)
             compare(lines.length, 1, "one quiet line")
             verify(lines[0].opacity < 0.5, "fainter while its timetable was not checked")
-            // Design B: a stem in the gap before the cards, its leaving time and means beside it.
+            // Design B: a stem in the gap before the cards, its leaving time first in its words.
             verify(lines[0].x < 0, "in the gap between the lane and the cards")
-            const words = root.all(page, o => o.objectName === "planning-leg-words" && o.visible)
-            compare(words.length, 1)
-            compare(words[0].text, "13:10 · bus")
+            verify(root.all(page, o => o.text === "13:10 · bus" && o.visible).length === 1, "its leaving time and means")
             // A press on the leg's line: the leg's in the Day; in the Week, its appointment's,
             // whose lead it lies in (review of ab7daa4, later 8).
             const pressedOn = () => {
@@ -1064,6 +1062,19 @@ Item {
             page.showPart("legs", true)
             page.readAgain()
             verify(mock.asked.length > asked, "the days read again")
+        }
+
+        // Design B: an appointment with something still open before it starts with one small
+        // empty box, no number, and says so to screen readers; one with nothing open has none.
+        function test_an_appointment_to_prepare_shows_its_box() {
+            const page = makePage()
+            page.mode = "day"
+            const monday = day(0, { timed: [placed("doctor", "event", root.monday, 840, 870, { when: "14:00 – 14:30" }), placed("dentist", "event", root.monday, 900, 960, { when: "15:00 – 16:00" })] })
+            mock.agenda = JSON.stringify({ version: 3, from: "2099-01-05", sentence: "", days: [monday], preparing: ["doctor"] })
+            wait(50)
+            verify(root.all(page, o => o.text === "\u2610\u00a0doctor" && o.visible).length === 1, "the box before its title")
+            verify(root.all(page, o => o.text === "dentist" && o.visible).length === 1, "none where nothing waits")
+            verify(root.all(page, o => o.Accessible && String(o.Accessible.name).indexOf("doctor, agenda-to-prepare") === 0).length === 1, "said to screen readers")
         }
 
         // The Day's short blocks (review of 24 November 2026): a card shorter than a line

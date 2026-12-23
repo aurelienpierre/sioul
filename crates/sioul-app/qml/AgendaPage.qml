@@ -1508,6 +1508,7 @@ Item {
                 days: page.mode === "week" || page.mode === "day" ? page.shown.days : []
                 spans: page.mode === "week" || page.mode === "day" ? page.shown.spans || [] : []
                 bars: page.mode === "week" || page.mode === "day" ? page.shown.bars || [] : []
+                preparing: page.shown.preparing || []
                 barsMore: page.mode === "week" || page.mode === "day" ? page.shown.bars_more || [] : []
                 frame: page.shown.frame || ({ from: 7 * 60, to: 22 * 60 })
                 locale: page.locale

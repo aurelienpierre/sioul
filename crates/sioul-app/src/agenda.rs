@@ -90,6 +90,11 @@ struct Shown {
     /// (`areafilter::Shown`; `step_areas`), every one unless you said otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     steps_areas: Option<sioul_core::areafilter::Shown>,
+    /// The appointments with something still open to do before them, by
+    /// their rows' item ids: the grid draws one small empty box before the
+    /// title, no number (agenda-views design B; tasks-model §5.2).
+    #[serde(skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    preparing: std::collections::BTreeSet<String>,
     /// The grids searched (Jour, Semaine, Mois) and nothing of the period holds
     /// the words: the page offers « Chercher dans toutes les dates ».
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -1518,7 +1523,7 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
         }
     }
     // Each appointment's line, part F's agenda half: "Leave at 13:05 · Next: …".
-    appointment_lines(&mut items, &occurrences, &tasks, &zone);
+    let preparing = appointment_lines(&mut items, &occurrences, &tasks, &zone);
     let mut doses_note = String::new();
     let plan = plan_last.filter(|p| p.made_on == today);
     // Whether nothing was written since the plan read the calendars: asked once above.
@@ -1739,6 +1744,7 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
         filter: if steps_drawn { filter.shown_with_lists(by_hand) } else { filter.shown_as(false, by_hand) },
         steps_areas: drawn.then(|| steps_filter(steps_ticked, &crate::hours::mode_at(&shared.hours, &now))),
         hidden: filtered.clone(),
+        preparing,
     };
     (json(&shown), read)
 }
@@ -1747,7 +1753,10 @@ fn made(shared: &Shared) -> (String, std::time::Duration) {
 /// unified agenda's part 4): when to leave, from the time kept before it
 /// (your own time around a meeting with others), and the next step of what
 /// prepares it (`pairs::appointment_view`); its file's links read with it.
-fn appointment_lines(items: &mut [timeline::Item], occurrences: &[Occurrence], tasks: &[sioul_core::tasks::Task], zone: &TimeZone) {
+/// The ids of the appointments with a task to do before them still open
+/// (`AppointmentView::before_tasks`), for the grid's small box.
+fn appointment_lines(items: &mut [timeline::Item], occurrences: &[Occurrence], tasks: &[sioul_core::tasks::Task], zone: &TimeZone) -> std::collections::BTreeSet<String> {
+    let mut preparing = std::collections::BTreeSet::new();
     // Another person's agenda (a partner's, another parent's): their name first on its rows,
     // "Sam's agenda" (24 November 2026), read once for the whole show.
     let whose: std::collections::HashMap<String, String> = if occurrences.iter().any(|o| o.other_person) {
@@ -1765,7 +1774,11 @@ fn appointment_lines(items: &mut [timeline::Item], occurrences: &[Occurrence], t
         // An agenda for its availability alone titles its blocks by its own name already.
         let named = if o.other_person && !o.busy { whose.get(&o.agenda).cloned().unwrap_or_default() } else { String::new() };
         item.line = [named, view.line].into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join(" · ");
+        if view.before_tasks.iter().any(|t| !t.done) {
+            preparing.insert(item.id.clone());
+        }
     }
+    preparing
 }
 
 /// An appointment as part F says it, for its card (`appointmentView(key,

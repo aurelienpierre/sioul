@@ -15997,3 +15997,4 @@ routine-needs-form = Cette routine se met en place par son formulaire : ses jo
 area-filter-routines-none = Sans domaine
 routine-taken-already = « { $title } » est déjà parmi vos routines.
 routine-play-auto = Enchaîner les étapes
+agenda-to-prepare = quelque chose à préparer avant

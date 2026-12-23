@@ -15528,3 +15528,4 @@ routine-needs-form = This routine is set up through its form: its days come firs
 area-filter-routines-none = No domain
 routine-taken-already = “{ $title }” is among your routines already.
 routine-play-auto = Steps follow on by themselves
+agenda-to-prepare = something to prepare before

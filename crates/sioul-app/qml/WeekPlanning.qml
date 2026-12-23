@@ -389,6 +389,8 @@ ColumnLayout {
     // days, across its days in the Week's head band, a head line in the Day; and, for each
     // day, how many more beyond three ("+2"). From Rust: the grid computes no lane.
     property var bars: []
+    // The appointments with something still open to do before them, by their items' ids (Rust's `preparing`).
+    property var preparing: []
     property var barsMore: []
     readonly property var barsShown: (planning.bars || []).filter(b => {
         const placed = planning.spanEvents[b.id]
@@ -2215,6 +2217,8 @@ ColumnLayout {
                     readonly property bool isQuiet: card.kind === "gain" || card.kind === "slack" || card.kind === "for-you"
                     // A ride or a walk around an appointment (part E): a quiet line in its lead, never a card.
                     readonly property bool isLeg: card.kind === "leg"
+                    // Something still to do before this appointment (`preparing`).
+                    readonly property bool prepares: (card.kind === "event" || card.kind === "block") && planning.preparing.indexOf(card.itemId) >= 0
                     readonly property bool pinned: card.kind === "step" && card.certainty === "held"
                     readonly property bool done: card.kind === "done"
                     readonly property bool chosen: planning.chosenId !== "" && planning.chosenId === card.itemId
@@ -2240,7 +2244,7 @@ ColumnLayout {
                     Accessible.role: Accessible.Button
                     // Its name and its times, which the card itself never writes; a time for you's
                     // words too, which its band no longer draws.
-                    Accessible.name: card.title + (card.isQuiet && card.line !== "" ? ", " + card.line : "") + ", " + card.when + (card.location !== "" ? ", " + card.location : "")
+                    Accessible.name: card.title + (card.prepares ? ", " + planning.sioul.text("agenda-to-prepare") : "") + (card.isQuiet && card.line !== "" ? ", " + card.line : "") + ", " + card.when + (card.location !== "" ? ", " + card.location : "")
 
                     // Two layers for every kind, so that a week of cards stays light: the
                     // whole, lighter (what is kept around the thing: getting there and back,
@@ -2269,41 +2273,23 @@ ColumnLayout {
                         color: card.hue
                         opacity: card.certainty === "unconfirmed" ? 0.45 : 0.9
                     }
-                    // Made only where needed, one loader a card (the timeline's budget of objects): a
-                    // leg's leaving time beside its stem, and its means when the column has room (the
-                    // head line no longer says it); a cascaded card's edge in the ground's colour, so
-                    // that it reads apart from the one under it (design B).
+                    // A cascaded card's edge in the ground's colour, so that it reads apart from the one
+                    // under it (design B); made only there (the timeline's budget of objects).
                     Loader {
-                        readonly property bool edge: card.cascaded && card.column > 0 && !card.isQuiet && !card.isLeg && !card.isNight
+                        active: card.cascaded && card.column > 0 && !card.isQuiet && !card.isLeg && !card.isNight
+                        x: -1.5
+                        y: -1.5
+                        width: parent.width + 3
+                        height: parent.height + 3
 
-                        active: (card.isLeg && card.height >= 12) || edge
-                        x: edge ? -1.5 : 3
-                        y: edge ? -1.5 : 0
-                        width: edge ? parent.width + 3 : Math.max(0, parent.width - 3)
-                        height: edge ? parent.height + 3 : implicitHeight
-                        sourceComponent: edge ? cascadeEdge : legWords
-                    }
-                    Component {
-                        id: legWords
-
-                        Label {
-                            objectName: "planning-leg-words"
-                            text: planning.clockOf(card.from) + (card.box.width >= 90 && card.title !== "" ? " · " + card.title : "")
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
-                            font.pixelSize: 11
-                            color: planning.theme.muted
-                        }
-                    }
-                    Component {
-                        id: cascadeEdge
-
-                        Rectangle {
-                            objectName: "planning-cascade-edge"
-                            radius: 5
-                            color: "transparent"
-                            border.width: 1.5
-                            border.color: planning.theme.background
+                        sourceComponent: Component {
+                            Rectangle {
+                                objectName: "planning-cascade-edge"
+                                radius: 5
+                                color: "transparent"
+                                border.width: 1.5
+                                border.color: planning.theme.background
+                            }
                         }
                     }
                     Rectangle {
@@ -2391,7 +2377,10 @@ ColumnLayout {
 
                         Label {
                             Layout.fillWidth: true
-                            text: card.edge !== "" ? card.when + " · " + card.title : card.done ? "✓  " + card.title : card.title
+                            // A leg writes its leaving time first, the head line no longer saying it; an
+                            // appointment with something still to do before it starts with one small empty
+                            // box, no number (design B, tasks-model §5.2).
+                            text: card.edge !== "" ? card.when + " · " + card.title : card.done ? "✓  " + card.title : card.isLeg ? planning.clockOf(card.from) + " · " + card.title : card.prepares ? "\u2610\u00a0" + card.title : card.title
                             textFormat: Text.PlainText
                             elide: Text.ElideRight
                             // At words when each fits, else one line and "…": never inside a word.
