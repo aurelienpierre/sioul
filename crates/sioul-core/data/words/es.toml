@@ -163,6 +163,11 @@ sunday = ["domingo"]
 11 = ["noviembre", "nov"]
 12 = ["diciembre", "dic"]
 
+# Words after "@" that name one of your places (places design): your home, your work.
+[capture.place_words]
+home = ["casa"]
+work = ["trabajo", "oficina"]
+
 # Tags a filter on the way writes before a subject (subject.rs), as administrators word them: every view shows the subject without them.
 [subjects]
 tags = ["[POSIBLE SPAM]", "***POSIBLE SPAM***", "[Probable SPAM]", "[Correo no deseado]", "[Posible correo no deseado]"]

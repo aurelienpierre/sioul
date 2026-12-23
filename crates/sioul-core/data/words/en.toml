@@ -484,6 +484,11 @@ read = ["read", "review", "reread"]
 think = ["think", "decide", "choose"]
 make = ["make", "build", "fix", "repair", "cook", "clean"]
 
+# Words after "@" that name one of your places (places design): your home, your work.
+[capture.place_words]
+home = ["home"]
+work = ["work", "office"]
+
 # Tags a filter on the way writes before a subject (subject.rs), as administrators word them: every view shows the subject without them.
 [subjects]
 tags = ["[Possible Spam]", "[Probable Spam]", "[Likely Spam]", "[Junk]", "[Junk mail]", "***JUNK***"]

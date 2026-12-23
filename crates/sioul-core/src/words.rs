@@ -631,6 +631,14 @@ pub struct TaskKinds {
     pub make: Vec<String>,
 }
 
+/// Words for the person's own places, by the label they name (`location`).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PlaceWords {
+    pub home: Vec<String>,
+    pub work: Vec<String>,
+}
+
 /// Quick capture (`capture`).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -640,6 +648,9 @@ pub struct CaptureWords {
     pub months: Named,
     /// Words after "@" that name a kind.
     pub kind_words: TaskKinds,
+    /// Words after "@" that name one of the person's places (places design
+    /// §2.3): home, work. Read after a day and a kind (`@courses` stays a kind).
+    pub place_words: PlaceWords,
     /// A first word that says a kind plainly.
     pub kind_verbs: TaskKinds,
     pub today: Vec<String>,

@@ -524,6 +524,11 @@ read = ["lire", "relire"]
 think = ["reflechir", "decider", "choisir"]
 make = ["fabriquer", "reparer", "cuisiner", "nettoyer", "ranger"]
 
+# Words after "@" that name one of your places (places design): your home, your work.
+[capture.place_words]
+home = ["maison", "domicile", "chezmoi"]
+work = ["travail", "bureau", "boulot"]
+
 # Tags a filter on the way writes before a subject (subject.rs), as administrators word them: every view shows the subject without them.
 [subjects]
 tags = [

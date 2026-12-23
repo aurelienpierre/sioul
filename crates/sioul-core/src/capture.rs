@@ -27,6 +27,14 @@
 //! plainly gives it: "Call the bank" is a call, "Remplir le formulaire" a
 //! form online. A kind you took away is never given. Words are compared
 //! folded: capitals and accents aside ("fevrier", "Écrire").
+//!
+//! A word after "@" that is neither a day nor a kind names a place (places
+//! design §2.3), read in this order: a label of the person's own places
+//! ("@Atelier"), a place word of the packs (`@maison`, `@domicile`,
+//! `@travail`: `capture.place_words`), then one person or card with an
+//! address whose name it starts ("@Boul"). One card with one address is
+//! chosen; several (two cards, or a card with two addresses) are listed and
+//! none is chosen: the word stays in the title (`Captured::choices`).
 
 use crate::tasks::{Rhythm, TaskEdit};
 use crate::words::{CaptureWords, TaskKinds, folded};
@@ -50,6 +58,33 @@ pub struct Chip {
 pub struct Captured {
     pub edit: TaskEdit,
     pub chips: Vec<Chip>,
+    /// The places an "@" word could name when it named several: listed,
+    /// none chosen (places design §2.3); empty otherwise.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub choices: Vec<PlaceChoice>,
+}
+
+/// What "@" may name among places: the person's own and the cards'.
+#[derive(Debug, Clone, Default)]
+pub struct PlaceBook {
+    /// The person's places: their token ("home", "work", "me/<id>"), their
+    /// label as written ("home", "Atelier"), their address on one line.
+    pub mine: Vec<(String, String, String)>,
+    /// People and cards with an address: the card (`sioul:contact/<UID>`),
+    /// its name, and each address with its label, on one line.
+    pub cards: Vec<(String, String, Vec<(String, String)>)>,
+}
+
+/// One place an "@" word may name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PlaceChoice {
+    /// The word as typed ("@Camille").
+    pub typed: String,
+    /// What is shown: "Camille Renard · domicile", "Atelier".
+    pub name: String,
+    /// Its address on one line: what `LOCATION`'s words then say.
+    pub address: String,
+    pub place: crate::location::Place,
 }
 
 /// Whether a folded word or phrase is one of a list's, folded, its spaces made one.
@@ -269,7 +304,49 @@ pub fn capture(line: &str, today: Date, projects: &[String], kinds: &[(String, S
 
 /// `capture`, read with these words.
 pub fn capture_with(w: &CaptureWords, line: &str, today: Date, projects: &[String], kinds: &[(String, String)]) -> Captured {
+    capture_places(w, line, today, projects, kinds, &PlaceBook::default())
+}
+
+/// The places an "@" word names (`PlaceBook`), in the reading order: a
+/// label of the person's own, a place word of the packs, then each person
+/// or card whose name it starts, one choice per address. Empty for none.
+pub fn places_named(w: &CaptureWords, word: &str, book: &PlaceBook) -> Vec<PlaceChoice> {
+    let typed = format!("@{word}");
+    let fold = |s: &str| crate::text::fold(s).into_iter().filter(|c| !c.is_whitespace()).collect::<String>();
+    let wanted = fold(word);
+    if wanted.is_empty() {
+        return Vec::new();
+    }
+    let mine = |token: &str, label: &str, address: &str| PlaceChoice { typed: typed.clone(), name: label.to_string(), address: address.to_string(), place: crate::location::Place { mine: vec![token.to_string()], ..crate::location::Place::default() } };
+    // A label of the person's own places ("Atelier"): its id; "home" and "work" by their label.
+    if let Some((token, label, address)) = book.mine.iter().find(|(_, label, _)| fold(label) == wanted) {
+        return vec![mine(token, label, address)];
+    }
+    for (token, list) in [("home", &w.place_words.home), ("work", &w.place_words.work)] {
+        if list.iter().any(|p| fold(p) == wanted) {
+            let found = book.mine.iter().find(|(t, _, _)| t == token);
+            return vec![mine(token, found.map_or(token, |(_, label, _)| label.as_str()), found.map_or("", |(_, _, address)| address.as_str()))];
+        }
+    }
+    let mut out = Vec::new();
+    for (card, name, addresses) in &book.cards {
+        if !fold(name).starts_with(&wanted) {
+            continue;
+        }
+        for (label, address) in addresses {
+            let shown = if label.trim().is_empty() || addresses.len() == 1 { name.clone() } else { format!("{name} · {}", label.trim()) };
+            out.push(PlaceChoice { typed: typed.clone(), name: shown, address: address.clone(), place: crate::location::Place { contact: card.clone(), address: label.trim().to_string(), mine: Vec::new() } });
+        }
+    }
+    out
+}
+
+/// `capture_with`, with the places "@" may name (`places_named`): one place
+/// found sets the task's place and its words, said as a chip; several are
+/// listed (`Captured::choices`), none chosen, the word left in the title.
+pub fn capture_places(w: &CaptureWords, line: &str, today: Date, projects: &[String], kinds: &[(String, String)], book: &PlaceBook) -> Captured {
     let mut edit = TaskEdit::default();
+    let mut choices: Vec<PlaceChoice> = Vec::new();
     let mut chips: Vec<Chip> = Vec::new();
     let mut words: Vec<String> = line.split_whitespace().map(str::to_string).collect();
     let chip = |kind: &str, text: &str, value: String| Chip { kind: kind.into(), text: text.into(), value };
@@ -293,6 +370,24 @@ pub fn capture_with(w: &CaptureWords, line: &str, today: Date, projects: &[Strin
             chips.push(chip("kind", word, kind));
             return false;
         }
+        true
+    });
+
+    // "@place" anywhere, after a day and a kind (`@courses` stays a kind): one place at most.
+    words.retain(|word| {
+        let Some(name) = word.strip_prefix('@') else { return true };
+        if edit.place.is_some() || !choices.is_empty() {
+            return true;
+        }
+        let mut found = places_named(w, name, book);
+        if found.len() == 1 {
+            let one = found.remove(0);
+            edit.location = one.address.clone();
+            edit.place = Some(one.place.clone());
+            chips.push(chip("place", word, one.name));
+            return false;
+        }
+        choices = found;
         true
     });
 
@@ -373,7 +468,7 @@ pub fn capture_with(w: &CaptureWords, line: &str, today: Date, projects: &[Strin
         edit.kind = kind.to_string();
         chips.push(chip("kind", "", kind.to_string()));
     }
-    Captured { edit, chips }
+    Captured { edit, chips, choices }
 }
 
 /// The kind a word after "@" names: one of Sioul's (`kind_words`, in the
@@ -421,6 +516,49 @@ mod tests {
 
     fn day(text: &str) -> Option<String> {
         parse_day(text, today()).map(|d| d.to_string())
+    }
+
+    /// Places design §2.3 and §10 row 2: `@Maison`, `@maison`, `@domicile`
+    /// and `@travail` name the person's places by label; a label of the
+    /// person's own by its id; `@courses` stays a kind and `@demain` a day;
+    /// one card matched is chosen with its address; several are listed and
+    /// none chosen, the word left in the title; the German, Spanish and
+    /// Italian words.
+    #[test]
+    fn a_word_after_at_names_a_place_in_its_order() {
+        let w = crate::words::Words::builtin().capture.clone();
+        let book = PlaceBook {
+            mine: vec![("home".into(), "home".into(), "12 rue des Lilas, Lyon".into()), ("me/a1".into(), "Atelier".into(), "4 impasse Verte, Lyon".into())],
+            cards: vec![
+                ("sioul:contact/b1".into(), "Boulangerie des Tilleuls".into(), vec![(String::new(), "3 rue Haute, Lyon".into())]),
+                ("sioul:contact/c1".into(), "Camille Renard".into(), vec![("home".into(), "8 quai Neuf, Lyon".into()), ("work".into(), "1 place Bellecour, Lyon".into())]),
+            ],
+        };
+        let read = |line: &str| capture_places(&w, line, today(), &[], &[], &book);
+        for line in ["Laver les vitres @Maison", "Laver les vitres @maison", "Laver les vitres @domicile"] {
+            let got = read(line);
+            assert_eq!(got.edit.place.as_ref().map(|p| p.mine.clone()), Some(vec!["home".to_string()]), "{line}");
+            assert_eq!((got.edit.title.as_str(), got.edit.location.as_str()), ("Laver les vitres", "12 rue des Lilas, Lyon"), "{line}");
+        }
+        assert_eq!(read("Rapport @travail").edit.place.map(|p| p.mine), Some(vec!["work".to_string()]));
+        assert_eq!(read("Poncer @atelier").edit.place.map(|p| p.mine), Some(vec!["me/a1".to_string()]), "a label of the person's own, by its id");
+        let errand = read("Pain @courses @demain @boul");
+        assert_eq!((errand.edit.kind.as_str(), errand.edit.start.is_empty()), ("out", false), "@courses stays a kind, @demain a day");
+        let place = errand.edit.place.expect("one card, one address");
+        assert_eq!((place.contact.as_str(), errand.edit.location.as_str(), errand.edit.title.as_str()), ("sioul:contact/b1", "3 rue Haute, Lyon", "Pain"));
+        let several = read("Rendre le livre @Camille");
+        assert!(several.edit.place.is_none() && several.edit.title == "Rendre le livre @Camille", "{several:?}");
+        assert_eq!(several.choices.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Camille Renard · home", "Camille Renard · work"]);
+        assert_eq!(several.choices[1].place.address, "work");
+        assert!(read("Rien @personne").choices.is_empty() && read("Rien @personne").edit.title == "Rien @personne");
+        for (language, home, work) in [("de", "@zuhause", "@büro"), ("es", "@casa", "@oficina"), ("it", "@casa", "@ufficio")] {
+            let config: crate::config::Config = toml::from_str(&format!("[words]\nlanguages = [\"{language}\"]\n")).unwrap();
+            let w = crate::words::Words::of(&config).capture.clone();
+            let home_read = capture_places(&w, &format!("x {home}"), today(), &[], &[], &PlaceBook::default());
+            let work_read = capture_places(&w, &format!("x {work}"), today(), &[], &[], &PlaceBook::default());
+            assert_eq!(home_read.edit.place.map(|p| p.mine), Some(vec!["home".to_string()]), "{language}");
+            assert_eq!(work_read.edit.place.map(|p| p.mine), Some(vec!["work".to_string()]), "{language}");
+        }
     }
 
     #[test]

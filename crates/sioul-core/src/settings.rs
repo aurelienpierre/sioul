@@ -1319,6 +1319,8 @@ pub const WORD_LINES: &[(&str, &str, &[&str])] = &[
             "capture.kind_words.read",
             "capture.kind_words.think",
             "capture.kind_words.make",
+            "capture.place_words.home",
+            "capture.place_words.work",
         ],
     ),
     ("tasks", "spam", &["spam.provider_tags"]),
