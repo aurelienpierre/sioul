@@ -69,7 +69,8 @@ LinePopup {
 
             objectName: "afterChoice:" + choiceRow.index
             Layout.fillWidth: true
-            text: chooser.sioul.textWith("task-back-after-row", "title", choiceRow.modelData.title) + " · " + Qt.formatTime(new Date(choiceRow.modelData.from * 1000), "HH:mm")
+            // An event's title is outside words: drawn as plain text, never guessed rich.
+            text: chooser.theme.plain(chooser.sioul.textWith("task-back-after-row", "title", choiceRow.modelData.title) + " · " + Qt.formatTime(new Date(choiceRow.modelData.from * 1000), "HH:mm"))
             onClicked: chooser.choose(choiceRow.modelData)
         }
     }
