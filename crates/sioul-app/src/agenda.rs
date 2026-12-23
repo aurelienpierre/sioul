@@ -1771,8 +1771,10 @@ fn appointment_lines(items: &mut [timeline::Item], occurrences: &[Occurrence], t
 
 /// An appointment as part F says it, for its card (`appointmentView(key,
 /// start)`): when to leave, what prepares it, its steps (Before) and its
-/// lists (Bring), as JSON; "{}" when it is gone. Reads its one file, and the
-/// tasks as last read (never the stores on the window's thread).
+/// lists (Bring), as JSON; "{}" when it is gone. Reads its one file, its
+/// journeys' files, the settings' own addresses and its calendar's state:
+/// built on the card's own thread (`event_card_whole` through `ask`,
+/// "event-card"), never on the window's (review 22 R22-23, checked).
 pub(crate) fn appointment_card(shared: &Shared, key: &str, start: i64) -> String {
     let Some(path) = pim::ours(key) else { return "{}".into() };
     let Some(calendar) = pim::collection_of(&path) else { return "{}".into() };
@@ -1790,8 +1792,11 @@ pub(crate) fn appointment_card(shared: &Shared, key: &str, start: i64) -> String
     let legs = sioul_core::anchors::legs_seen_of(&o.uid, events, o.recurring.then_some(sioul_core::moves::Instants { start: o.start, end: o.end }), &zone);
     let leg_of = sioul_core::anchors::leg_of(&text, events, tr(), &zone);
     let mut view = serde_json::to_value(sioul_core::pairs::appointment_view(&o, &links, &tasks, &legs, leg_of, tr(), &zone)).unwrap_or_default();
-    // Who drives it, as the card says it (journeys J5): asked of the person, or of someone else
-    // in an agenda that person shares (who then sees it), else only noted (« L'inviter… »).
+    // Who drives it, as the card says it (journeys J5): asked of the person, or of someone else.
+    // `driver_sees` says only what is known: the journey is in an agenda someone shares with the
+    // person, so the driver sees it. An agenda of the person's own shared out is not known here
+    // (a journey Sioul makes goes there, J1): « L'inviter… » is offered then, as an act, never
+    // saying the driver cannot see it (review 22 R22-23).
     if let Some(driver) = view.get("leg_of").and_then(|l| l.get("driver")).filter(|d| !d.is_null()).cloned() {
         let own = agenda::own_addresses();
         let mine = driver.get("address").and_then(serde_json::Value::as_str).is_some_and(|a| own.iter().any(|o| o.eq_ignore_ascii_case(a.trim())));
