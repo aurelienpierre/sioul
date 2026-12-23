@@ -1933,7 +1933,7 @@ ColumnLayout {
                     visible: band.rows.length > 2 && planning.columnShown(band.index)
                     sioul: planning.sioul
                     theme: planning.theme
-                    planning: planning
+                    timeline: planning
                     chips: band.rows.slice(2)
                     onChosen: chip => planning.open(planning.rowOf(chip, { date: band.date, start: planning.dayStart(band.index) }, band.index))
                 }

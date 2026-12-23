@@ -26,7 +26,7 @@ Button {
     required property var sioul
     required property var theme
     // The agenda's timeline, whose words a date asked takes (`datedWords`).
-    required property var planning
+    required property var timeline
     // The things the band does not show, as `days` gives them: each {item, when, …}.
     property var chips: []
     // It chooses what is shown: square (Theme.qml, "Actions round, filters square").
@@ -52,7 +52,7 @@ Button {
         if (item.kind !== "dated")
             return item.title
         const hour = item.time && item.time.type === "at" ? chip.when || "" : ""
-        return more.planning ? more.planning.datedWords({ title: item.title, when: hour, line: item.line || "" }) : item.title
+        return more.timeline ? more.timeline.datedWords({ title: item.title, when: hour, line: item.line || "" }) : item.title
     }
 
     // A date asked of a task: its task, to tick there.

@@ -286,6 +286,27 @@ Item {
             verify(root.all(hours, c => c.text !== undefined && typeof c.text === "string" && c.text === "Form · 17:00").length === 1, "the Week: its title and its hour")
         }
 
+        // Tasks-availability T4 (§6.2): in the Week, a day's band shows two of its whole days
+        // and a square « N de plus » that opens the others, each opening its card.
+        function test_agenda_the_week_s_count_opens_what_it_counts() {
+            const days = week()
+            const whole = (title) => placed({ id: "event:" + title, kind: "event", time: { type: "day", date: days[0].date, until: days[0].date }, source: { type: "calendar", key: title, uid: title, start: days[0].start, recurring: false, calendar: "c", collection: "local/c" }, can: { edit: "event", drag: "none" }, title: title }, days[0], 0, 1440)
+            days[0].head = [whole("Fair"), whole("Holidays"), whole("Market"), whole("Concert")]
+            const planning = makeWeek({ days: days })
+            const more = root.all(planning, c => c.objectName === "moreChips" && c.visible)[0]
+            verify(more !== undefined, "a count that opens")
+            verify(more.chooses === true, "square: it chooses what is shown")
+            compare(more.chips.length, 2)
+            let opened = ""
+            planning.open.connect(row => opened = row.srcKey)
+            more.clicked()
+            tryVerify(() => more.list.opened, 2000, "its list")
+            const row = root.find(more.list.column, "moreChip:1")
+            verify(row !== null)
+            row.clicked()
+            compare(opened, "Concert", "the row opens its card")
+        }
+
         // On a phone, the Week's day planner draws a date asked at its day's head, its
         // diamond and its title, beside the whole days of that day, as a computer's Week does.
         function test_agenda_a_phone_s_week_draws_a_date_at_its_day_s_head() {

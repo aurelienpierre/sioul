@@ -60,7 +60,7 @@ RowLayout {
         objectName: "agendaDayMore"
         sioul: head.sioul
         theme: head.theme
-        planning: head.planning
+        timeline: head.planning
         chips: head.chips.slice(1)
         onChosen: chip => head.chosen(chip)
     }

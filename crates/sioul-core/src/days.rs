@@ -796,9 +796,9 @@ pub struct ByHour {
 
 /// `ByHour` from today's layout (`laid`) and its tasks' facts (`of_the_day`).
 pub fn by_the_hour(laid: &crate::dayview::DayView, facts: &[OfDay], now: i64) -> Option<ByHour> {
-    let open = || facts.iter().filter(|f| !f.done && f.dated_today && f.by > now);
-    let at = open().map(|f| f.by).max()?;
-    let need: u32 = open().filter(|f| f.by <= at).map(|f| f.minutes).sum();
+    let open: Vec<&OfDay> = facts.iter().filter(|f| !f.done && f.dated_today && f.by > now).collect();
+    let at = open.iter().map(|f| f.by).max()?;
+    let need: u32 = open.iter().filter(|f| f.by <= at).map(|f| f.minutes).sum();
     let busy: Vec<(i64, i64)> = laid.blocks.iter().filter(|b| !matches!(b.kind, "task" | "done" | "gain" | "slack")).map(|b| (b.start, b.end)).collect();
     let hours: Vec<(i64, i64, crate::areas::Area)> = laid.hours.iter().map(|h| (h.start.max(now), h.end.min(at), crate::areas::Area::ALL)).filter(|h| h.1 > h.0).collect();
     // Overlapping hours of several kinds count once.
