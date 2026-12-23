@@ -387,6 +387,11 @@ Item {
     property bool embedded: false
     // « Liste »: its own head (AgendaList.qml) in place of the grids' line.
     readonly property bool searching: page.mode === "list"
+    // On a phone the views' tabs ride in the window's bar (agenda-views design B, main.qml's
+    // `barTabs`): the page draws none of its own, « Liste »'s head included.
+    readonly property var barTabs: page.window && page.window.compact === true && !page.embedded && page.modes.length > 1
+        ? { model: page.modes.map(m => ({ id: m, text: page.sioul.text("agenda-mode-" + m) })), current: page.mode, choose: id => page.mode = id }
+        : null
     // A grid of hours or days: Jour, Semaine, Mois.
     readonly property bool grid: !page.embedded && (page.mode === "day" || page.mode === "week" || page.mode === "month")
     // The words the grids are searched by ("" for every event), Rust's to apply (`agenda::search_days`).
@@ -976,8 +981,8 @@ Item {
             Tabs {
                 objectName: "agendaModes"
                 name: page.sioul.text("ui-agenda")
-                // « Liste » draws them on its own head, with ⋮ and ⚙ at their right.
-                visible: page.modes.length > 1 && !page.searching
+                // « Liste » draws them on its own head, with ⋮ and ⚙ at their right; a phone's ride in the bar.
+                visible: page.modes.length > 1 && !page.searching && page.barTabs === null
                 Layout.fillWidth: true
                 theme: page.theme
                 model: page.modes.map(m => ({ id: m, text: page.sioul.text("agenda-mode-" + m) }))
@@ -1877,6 +1882,7 @@ Item {
                         window: page.window
                         tabs: page.modes.map(m => ({ id: m, text: page.sioul.text("agenda-mode-" + m) }))
                         current: page.mode
+                        tabsInBar: page.barTabs !== null
                         offersNewEvent: page.shown.can_add !== false && page.window.railShown !== true
                         onChosen: id => page.mode = id
                         onNewEventAsked: page.newEvent("")

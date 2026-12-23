@@ -33,6 +33,8 @@ Item {
     // The page's tabs, as the Agenda's other views show them (Tabs.qml's model), and the one shown.
     property var tabs: []
     property string current: "list"
+    // The views' tabs ride in the window's bar (a phone): none drawn here.
+    property bool tabsInBar: false
     // A new event from here where « Nouveau » is out of sight (AgendaPage.qml's `newEvent`).
     property bool offersNewEvent: false
 
@@ -287,6 +289,8 @@ Item {
             onSelectEverything: list.pickAll()
             tabs: Tabs {
                 objectName: "agendaModes"
+                // A phone's ride in the window's bar (AgendaPage's `barTabs`).
+                visible: !list.tabsInBar
                 name: list.sioul.text("ui-agenda")
                 theme: list.theme
                 model: list.tabs

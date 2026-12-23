@@ -96,6 +96,8 @@ Item {
         property string today: "2099-01-05"
         // The places at the window's left, New at their top (main.qml); false folded into ☰.
         property bool railShown: true
+        // A phone's window (main.qml's `compact`): the views' tabs ride in its bar.
+        property bool compact: false
         property real now: root.monday + 10 * 3600
         property real backAt: 0
         property var cardRef: null
@@ -726,6 +728,29 @@ Item {
             const made = loader.item
             page.mode = "list"
             verify(loader.visible && loader.item === made, "kept, not made again")
+        }
+
+        // Design B on a phone: the views' tabs ride in the window's bar (`barTabs`), the page
+        // and « Liste »'s head drawing none; on a computer the page keeps its own.
+        function test_a_phone_s_tabs_ride_in_the_window_s_bar() {
+            const wide = makePage()
+            compare(wide.barTabs, null, "a computer's page keeps its tabs")
+            shell.compact = true
+            const phone = makePage(412)
+            wait(50)
+            verify(phone.barTabs !== null)
+            compare(phone.barTabs.model.map(t => t.id), ["agenda", "day", "week", "month", "list"])
+            verify(root.all(phone, c => c.objectName === "agendaModes" && c.visible).length === 0, "no row of tabs on the page")
+            phone.barTabs.choose("week")
+            compare(phone.mode, "week")
+            compare(phone.barTabs.current, "week")
+            phone.mode = "list"
+            const loader = root.find(phone, "agendaSearch")
+            tryVerify(() => loader.item !== null, 2000, "the list made")
+            wait(50)
+            verify(root.all(phone, c => c.objectName === "agendaModes" && c.visible).length === 0, "« Liste »'s head draws none either")
+            verify(root.find(loader.item, "agendaListHead").visible, "« Liste » keeps its head")
+            shell.compact = false
         }
 
         // The grids' short search (the views' one head): in Jour, Semaine and Mois, never in

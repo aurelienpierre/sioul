@@ -8781,8 +8781,27 @@ SioulWindow {
                             Accessible.name: sioul.text("ui-back")
                             onClicked: window.goBack()
                         }
+                        // A page that gives its tabs to the bar (the agenda's views, design B): they ride
+                        // here in place of the page's name, which stays their accessible name.
+                        Tabs {
+                            id: barTabs
+
+                            readonly property var given: window.shownPage && window.shownPage.barTabs && !window.canGoBack ? window.shownPage.barTabs : null
+
+                            objectName: "barTabs"
+                            visible: barTabs.given !== null
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            theme: theme
+                            rule: false
+                            ground: theme.surface
+                            name: sioul.text(window.pageNames[window.page] || "ui-porch")
+                            model: barTabs.given ? barTabs.given.model : []
+                            current: barTabs.given ? barTabs.given.current : ""
+                            onChosen: id => barTabs.given.choose(id)
+                        }
                         Label {
-                            visible: !barTree.visible
+                            visible: !barTree.visible && !barTabs.visible
                             Layout.fillWidth: true
                             text: sioul.text(window.pageNames[window.page] || "ui-porch")
                             textFormat: Text.PlainText

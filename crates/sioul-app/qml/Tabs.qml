@@ -44,6 +44,9 @@ Control {
     property string name: ""
     // What lies behind the row, which its cut edges fade into: the page's ground.
     property color ground: tabs.theme.background
+    // The thin rule under the whole row; left out where the row sits on a line that serves
+    // already (a phone's window bar, agenda-views design B).
+    property bool rule: true
     // A tab chosen (a click, a tap, an arrow key): its id. The page shows it, and sets `current`.
     signal chosen(string id)
 
@@ -219,6 +222,7 @@ Control {
     // The rule under the whole row.
     background: Item {
         Rectangle {
+            visible: tabs.rule
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
