@@ -126,8 +126,11 @@ Item {
             notes.tickable = true
             verify(mock.tickable, "asked of Rust with its boxes")
             verify(notes.drawn.indexOf("sioul-check:3") >= 0, notes.drawn)
-            verify(notes.drawn.indexOf("underline") < 0, "a box without a line under it: " + notes.drawn)
-            verify(notes.drawn.indexOf(String(testTheme.text)) >= 0, "in the words' colour")
+            // The box's own anchor: a link in the item's words keeps its line.
+            const at = notes.drawn.indexOf('href="sioul-check:3"')
+            const box = notes.drawn.slice(at, notes.drawn.indexOf("</a>", at))
+            verify(box.indexOf("underline") < 0, "a box without a line under it: " + box)
+            verify(box.indexOf(String(testTheme.text)) >= 0, "in the words' colour: " + box)
             notes.follow("sioul-check:3")
             compare(checked.count, 1)
             compare([checked.signalArguments[0][0], checked.signalArguments[0][1]], [3, "toggle"])
