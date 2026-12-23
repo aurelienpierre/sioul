@@ -91,6 +91,20 @@ pub(crate) fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     crate::files::write_whole(path, &beside, bytes)
 }
 
+/// The bytes read, as one boxed slice for Java, no copy of them left
+/// unwiped (review 18 R18-9): `into_boxed_slice` reallocates, and frees the
+/// first buffer unwiped, when the vector holds more room than bytes; then
+/// they are copied and the vector wiped.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub(crate) fn handed(mut read: Vec<u8>) -> Box<[u8]> {
+    if read.capacity() == read.len() {
+        return read.into_boxed_slice();
+    }
+    let boxed: Box<[u8]> = Box::from(&read[..]);
+    zeroize::Zeroize::zeroize(&mut read);
+    boxed
+}
+
 #[cfg(target_os = "android")]
 mod android {
     use std::ffi::{CStr, c_char};
@@ -121,7 +135,7 @@ mod android {
         let Some(path) = path_of(path) else { return 2 };
         match super::read(&path) {
             Ok(Some(read)) => {
-                let boxed = read.into_boxed_slice();
+                let boxed = super::handed(read);
                 // SAFETY: both point to writable places, as the caller promises.
                 unsafe {
                     *len = boxed.len();
@@ -149,10 +163,11 @@ mod android {
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn sioul_android_init_reader(vm: *mut std::ffi::c_void, context: *mut std::ffi::c_void) -> bool {
         // SAFETY: as the caller promises.
-        match unsafe { sioul_sync::android::init(vm, context) } {
+        // Tried again at the next read when it fails (review 18 R18-9): main.cpp keeps only a success.
+        match unsafe { sioul_sync::android::init_for_a_read(vm, context) } {
             Ok(()) => true,
             Err(e) => {
-                eprintln!("Sioul: Android's keyring is not available to read through the store: {e}");
+                eprintln!("Sioul: Android's keyring is not available to read through the store (tried again at the next read): {e}");
                 false
             }
         }
@@ -172,7 +187,7 @@ mod android {
         let folders = sioul_core::sealed::Folders::of_profile();
         match super::read_alone(&folders, &path, |folders| sioul_sync::storekey::root_key(folders).map_err(|e| format!("{e:?}"))) {
             Ok(Some(read)) => {
-                let boxed = read.into_boxed_slice();
+                let boxed = super::handed(read);
                 // SAFETY: both point to writable places, as the caller promises.
                 unsafe {
                     *len = boxed.len();
@@ -228,6 +243,19 @@ mod android {
 
 #[cfg(test)]
 mod tests {
+    /// Review 18 R18-9: the bytes handed to Java are the bytes read, whether
+    /// the vector held more room or not; the vector with room is wiped.
+    #[test]
+    fn the_bytes_handed_are_the_bytes_read_and_no_copy_is_left_unwiped() {
+        let mut roomy = Vec::with_capacity(64);
+        roomy.extend_from_slice(b"secret");
+        assert_eq!(&*handed(roomy), b"secret");
+        assert_eq!(&*handed(b"exact".to_vec().into_boxed_slice().into_vec()), b"exact");
+        let source = include_str!("door.rs");
+        let android = &source[source.find("mod android {").unwrap()..];
+        assert!(!android.contains(&["read.into_boxed_", "slice()"].concat()), "every read handed through `handed`");
+    }
+
     use super::*;
     use sioul_core::sealed::{Folders, Options, RootKey, Store};
 

@@ -1400,13 +1400,24 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_aurelienpierre_sioul_Door_nativ
 {
     if (!path || !context)
         return nullptr;
-    static std::once_flag once;
-    std::call_once(once, [env, context] {
-        const LocalFrame frame(env);
-        setFolders(env, context);
-        // Lent to Rust for good: a global reference, never released.
-        sioul_android_init_reader(javaVm, env->NewGlobalRef(context));
-    });
+    // Set up once it worked: a setup that failed (the keyring not ready yet) is tried again at the
+    // next read, never kept as done for the life of the process (review 18 R18-9).
+    static std::mutex setup;
+    static bool ready = false;
+    {
+        const std::lock_guard<std::mutex> held(setup);
+        if (!ready) {
+            const LocalFrame frame(env);
+            setFolders(env, context);
+            // Lent to Rust for good once it took it: a global reference, released when the setup failed.
+            const jobject lent = env->NewGlobalRef(context);
+            ready = sioul_android_init_reader(javaVm, lent);
+            if (!ready)
+                env->DeleteGlobalRef(lent);
+        }
+        if (!ready)
+            return nullptr;
+    }
     uint8_t *bytes = nullptr;
     size_t length = 0;
     if (sioul_android_read_alone(utf8(env, path).constData(), &bytes, &length) != 0)

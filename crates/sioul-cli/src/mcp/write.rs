@@ -706,8 +706,9 @@ pub fn complete_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let said = s.tr.text("task-done-said", None);
     let now = sioul_core::zone::now();
     let done_at = done_on(args, &now)?;
-    // Done already, and not one that comes back: nothing to write, unless its day done is set right (`done_on`).
-    if task.status == Status::Completed && task.repeat.is_empty() {
+    // Done already, and not one that comes back (a repeat or « quand je veux », review 18 R18-9): nothing
+    // to write, unless its day done is set right (`done_on`).
+    if task.status == Status::Completed && !task.comes_back() {
         let Some(at) = done_at.filter(|at| task.completed != Some(at.timestamp().as_second())) else {
             return Ok(Answer { text: format!("{said} {}  [{}]", one_line(&task.title), task.uid), data: json!({ "uid": task.uid, "changed": false }) });
         };

@@ -181,8 +181,13 @@ case $verb in
         status=0
         # The file to standard output (descriptor 3), the shell's error output into $said.
         { said=$("$adb" shell -T content read --uri "'$(uri "$path")?through=vault'" 2>&1 1>&3 3>&-) || status=$?; } 3>&1
-        if [[ $status -ne 0 || -n $said ]]; then
+        # Refused when the shell says it failed, or when its error output is the provider's refusal (the
+        # `content` command may end with 0 after an exception); any other line (a linker warning some
+        # phones print) is passed on, the file read (review 18 R18-9).
+        if [[ $status -ne 0 ]] || grep -q -e "Exception" -e "Error while accessing provider" -e "Could not find provider" -e "Unknown authority" -e "No content provider" -e "Only adb's shell" -e "is off on this phone" -e "Not one of Sioul's files" -e "could not read it through its store" <<< "$said"; then
             refused "$said" "$path"
+        elif [[ -n $said ]]; then
+            printf '%s\n' "$said" | sed 's/^/android-files: the phone said: /' >&2
         fi
         ;;
     pull)

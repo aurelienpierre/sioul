@@ -36,6 +36,24 @@ pub unsafe fn init(vm: *mut c_void, context: *mut c_void) -> Result<(), String> 
     Ok(())
 }
 
+/// `init` for a read alone (the USB provider's `:files` process, `door`'s
+/// `sioul_android_init_reader`), tried again at a later read when it fails
+/// (review 18 R18-9): a failure gives the Java side back to ndk-context
+/// (which refuses a second initialization while one is set), so that the
+/// next try can lend it again.
+///
+/// # Safety
+/// As `init`; the caller releases `context`'s global reference when this fails.
+pub unsafe fn init_for_a_read(vm: *mut c_void, context: *mut c_void) -> Result<(), String> {
+    // SAFETY: as the caller promises.
+    let result = unsafe { init(vm, context) };
+    if result.is_err() {
+        // SAFETY: `init` set it just before failing.
+        unsafe { ndk_context::release_android_context() };
+    }
+    result
+}
+
 /// Where the keyring's lock is (`secret::guarded`); none in a process where
 /// `init` did not run.
 pub fn keyring_lock() -> Option<PathBuf> {

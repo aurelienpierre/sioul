@@ -396,7 +396,13 @@ mod tests {
         let code = source.split("#[cfg(test)]").next().unwrap();
         assert!(!code.contains("static QUEUE") && !code.contains("QUEUE."), "the queue lives in Shared");
         // Any static at all, whatever its name (review 17 R17-8).
-        assert!(!code.lines().any(|l| l.trim_start().starts_with("static ") || l.contains(" static ") && !l.trim_start().starts_with("//")), "no static in the queue's code");
+        // `pub static`, `pub(crate) static` and `thread_local!` too (review 18 R18-9).
+        let global = |l: &str| {
+            let t = l.trim_start();
+            !t.starts_with("//") && (t.starts_with("static ") || t.contains(" static ") || t.contains("thread_local!"))
+        };
+        assert!(!code.lines().any(global), "no static nor thread-local in the queue's code");
+        assert!(global("pub(crate) static X: u8 = 0;") && global("pub static X: u8 = 0;") && global("thread_local! {") && !global("fn f(_: &'static str) {}"), "the guard sees every form");
     }
 
     /// A new event's held busy and reminder go into its one save; its held ties become the
