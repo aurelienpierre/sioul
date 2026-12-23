@@ -74,7 +74,7 @@ ColumnLayout {
     // A calendar of busy blocks pressed: Agenda ⚙ ▸ Your availability, where it is kept, shown.
     signal availabilityAsked
 
-    readonly property var areas: ["work", "admin", "leisure"]
+    readonly property var areas: ["work", "admin", "household", "leisure"]
 
     // A value of the table changed in place: its words and a ▾, its choices in a menu; one
     // chosen (`chosen`), or, for several (what it is for), each ticked or not (`toggledOne`).

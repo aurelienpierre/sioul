@@ -198,7 +198,7 @@ SafeDialog {
                 spacing: 8
 
                 Repeater {
-                    model: ["work", "admin", "leisure"]
+                    model: ["work", "admin", "household", "leisure"]
 
                     delegate: CheckBox {
                         id: areaBox
@@ -209,7 +209,7 @@ SafeDialog {
                         checked: dialog.area.split("+").indexOf(areaBox.modelData) >= 0
                         onToggled: {
                             const was = dialog.area.split("+")
-                            dialog.area = ["work", "admin", "leisure"].filter(a => a === areaBox.modelData ? areaBox.checked : was.indexOf(a) >= 0).join("+")
+                            dialog.area = ["work", "admin", "household", "leisure"].filter(a => a === areaBox.modelData ? areaBox.checked : was.indexOf(a) >= 0).join("+")
                         }
                     }
                 }

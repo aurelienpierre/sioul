@@ -353,7 +353,7 @@ ColumnLayout {
     // their model changes.
     readonly property var filterLines: {
         const out = [{ head: list.sioul.text("site-filter-for") }, { what: "area", value: "", text: list.sioul.text("site-filter-any-area") }]
-        for (const area of ["work", "admin", "leisure"])
+        for (const area of ["work", "admin", "household", "leisure"])
             out.push({ what: "area", value: area, text: list.sioul.text("area-" + area) })
         out.push({ head: list.sioul.text("site-filter-type") }, { what: "kind", value: "", text: list.sioul.text("site-filter-any-kind") })
         for (const kind of list.kinds.filter(k => list.sites.some(s => s.kind === k)))

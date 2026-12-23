@@ -380,7 +380,14 @@ Item {
             verify(work !== null && !work.checked)
             verify(popup("eventArea:admin").checked && popup("eventArea:leisure").checked, "as its agenda says")
             verify(!popup("eventArea:agenda").enabled, "its agenda's already")
+            // Review 25 R25-18: the four domains, « Ménage » kept when another is ticked.
+            verify(popup("eventArea:household") !== null, "« Ménage » offered")
             mock.slow = true
+            card.setArea("household", true)
+            compare(mock.changes, [{ key: "garage", field: "area", value: "admin+household+leisure" }])
+            mock.changes = []
+            card.change({ field: "area", value: "admin+leisure" }, { area: "admin+leisure", area_own: true })
+            mock.changes = []
             card.setArea("leisure", false)
             compare(mock.changes, [{ key: "garage", field: "area", value: "admin" }])
             verify(!area.faint && card.event.area_own === true, "your own word, shown at once")

@@ -87,7 +87,7 @@ SioulMenu {
         title: menu.sioul.text("site-area")
 
         Repeater {
-            model: ["work", "admin", "leisure"]
+            model: ["work", "admin", "household", "leisure"]
 
             delegate: MenuItem {
                 required property string modelData
@@ -99,7 +99,7 @@ SioulMenu {
                 checked: on.indexOf(modelData) >= 0
                 onTriggered: {
                     const was = on
-                    const now = ["work", "admin", "leisure"].filter(a => a === modelData ? checked : was.indexOf(a) >= 0)
+                    const now = ["work", "admin", "household", "leisure"].filter(a => a === modelData ? checked : was.indexOf(a) >= 0)
                     menu.set("area", now.join("+"))
                 }
             }

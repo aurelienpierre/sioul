@@ -2351,7 +2351,7 @@ CardFrame {
     // What it is for (16u): work, admin, leisure, several ticked; « Comme son agenda » last.
     function setArea(area, on) {
         const was = (card.event.area || "").split("+").filter(a => a !== "")
-        const now = ["work", "admin", "leisure"].filter(a => a === area ? on : was.indexOf(a) >= 0).join("+")
+        const now = ["work", "admin", "household", "leisure"].filter(a => a === area ? on : was.indexOf(a) >= 0).join("+")
         card.change({ field: "area", value: now }, { area: now !== "" ? now : (card.event.area_agenda || ""), area_own: now !== "" && now !== (card.event.area_agenda || "") })
     }
 
@@ -2363,7 +2363,7 @@ CardFrame {
                 objectName: "eventAreaMenu"
 
                 Repeater {
-                    model: ["work", "admin", "leisure"]
+                    model: ["work", "admin", "household", "leisure"]
 
                     delegate: MenuItem {
                         required property string modelData
