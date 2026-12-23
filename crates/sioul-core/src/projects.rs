@@ -1960,7 +1960,7 @@ mod tests {
         // Its tasks: what it says; unsaid, by what they say, else any hours, never admin by default.
         let areas = TaskAreas::of_config(&crate::config::Config::default(), &store().projects);
         let of_task = |project: &str| areas.of(&crate::tasks::Task { projects: vec![project.to_string()], ..crate::tasks::Task::default() });
-        assert_eq!((of_task("garden"), of_task("lumen"), of_task("taxes"), of_task("choir"), of_task("paintings")), (Area::PERSONAL, Area::ALL, Area::ALL, Area::ALL, Area::PERSONAL));
+        assert_eq!((of_task("garden"), of_task("lumen"), of_task("taxes"), of_task("choir"), of_task("paintings")), (Area::PERSONAL, Area::ALL, Area::ALL, Area::MIXED.with(Area::PERSONAL), Area::PERSONAL), "the choir's « leisure+work » never says « Ménage »");
         assert_eq!(of_task(""), Area::ALL, "a task in no project that says nothing: every area (B67, 4 December 2026)");
         // The form's view of it, and saves.
         let form = |id: &str| ProjectEdit::of(&of(id));
