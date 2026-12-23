@@ -695,6 +695,7 @@ Item {
         readonly property var sioulLocale: Qt.locale("en_GB")
         property int agendaAsked: 0
         function openThing(item, fromCard) { shell.opened.push(item) }
+        function openCard(ref, fromCard) { shell.opened.push({ kind: "card", ref: ref, fromCard: fromCard === true }) }
         function openTexts(id, text) { shell.opened.push({ kind: "texts", id: id, text: text }) }
         // Step by step (RoutinePanel.qml): the sequence asked to play.
         property var played: null
@@ -2660,8 +2661,8 @@ Item {
         }
 
         // Time spent without the timer (TODO 16l): Start's menu ends with « Noter du temps… »
-        // under a line; it opens the Time page's form on this task, the half hour just gone,
-        // and Save notes it as the Time page does (`noteTime`), the task's UID with it.
+        // under a line; it opens time spent's side card over the task's (side cards, step 5),
+        // on this task, the half hour just gone; no timer starts.
         function test_time_noted_without_the_timer_from_start_s_menu() {
             const host = makeHost()
             host.show({ kind: "step", owner: "t1" })
@@ -2674,19 +2675,14 @@ Item {
             compare(items.length, 1, "offered once")
             compare(items[0].text, "task-note-time")
             mock.calls = []
+            shell.opened = []
             items[0].triggered()
             menu.close()
-            const form = panel.menu("timeNote")
-            tryVerify(() => form.opened, 2000, "the form opens")
-            compare(form.title, "time-note")
-            compare(form.tasks[form.contentItem.children.find(c => c.model !== undefined && c.currentIndex !== undefined).currentIndex].uid, "t1", "on this task")
+            const opened = shell.opened.filter(o => o.kind === "card")
+            compare(opened.length, 1, JSON.stringify(shell.opened))
+            compare([opened[0].ref.kind, opened[0].ref.making, opened[0].ref.fill.task, opened[0].ref.fill.minutes], ["time", true, "t1", 30], "on this task, the half hour just gone")
+            verify(opened[0].fromCard, "over the task's card: Back comes to it")
             compare(mock.calls.filter(c => c.what === "focusStart").length, 0, "no timer started")
-            form.save()
-            const noted = mock.calls.filter(c => c.what === "noteTime")
-            compare(noted.length, 1, JSON.stringify(mock.calls))
-            compare(noted[0].fields.task, "t1")
-            compare(noted[0].fields.minutes, 30, "the half hour just gone")
-            verify(!form.opened, "closed once noted")
         }
 
         // A task made from a mail (Add ▸ A task, 12 December 2026): its card asks its ties as

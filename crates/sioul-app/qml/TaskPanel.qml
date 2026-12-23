@@ -715,9 +715,9 @@ Panel {
     }
 
     // For the window's tests: the menus and editors of the card, made, by name
-    // ("putOff", "when", "length", "category", "area", "list", "more", "start", "timeNote").
+    // ("putOff", "when", "length", "category", "area", "list", "more", "start").
     function menu(name) {
-        const later = { putOff: putOffMenu, when: whenEditor, length: lengthMenu, category: categoryEditor, area: areaMenu, list: listMenu, more: moreMenu, start: startMenu, meaning: meaningMenu, timeNote: timeNote }[name]
+        const later = { putOff: putOffMenu, when: whenEditor, length: lengthMenu, category: categoryEditor, area: areaMenu, list: listMenu, more: moreMenu, start: startMenu, meaning: meaningMenu }[name]
         return later ? later.now() : null
     }
 
@@ -3835,21 +3835,9 @@ Panel {
                 MenuItem {
                     objectName: "taskNoteTime"
                     text: panel.theme.plain(panel.sioul.text("task-note-time"))
-                    onTriggered: timeNote.now().begin("", panel.uid)
+                    // Its side card over this one (Back comes here), its task this one, the half hour just gone.
+                    onTriggered: panel.window.openCard({ kind: "time", making: true, fill: { task: panel.uid, minutes: 30 } }, true)
                 }
-            }
-        }
-    }
-
-    // « Noter du temps… »: the Time page's form (TimeDialog.qml), its task this one.
-    Later {
-        id: timeNote
-
-        sourceComponent: Component {
-            TimeDialog {
-                objectName: "taskTimeNote"
-                sioul: panel.sioul
-                theme: panel.theme
             }
         }
     }

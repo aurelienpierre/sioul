@@ -3946,14 +3946,6 @@ pub mod qobject {
         #[qinvokable]
         fn extensions_update_all(self: Pin<&mut Sioul>);
 
-        /// Notes time by hand (JSON: day, at, minutes, project, task, note, unbilled); returns what went wrong.
-        #[qinvokable]
-        fn note_time(self: Pin<&mut Sioul>, edit: &QString) -> QString;
-
-        /// Takes out time noted by hand; returns what went wrong.
-        #[qinvokable]
-        fn remove_time(self: Pin<&mut Sioul>, key: &QString) -> QString;
-
         /// Where you stopped, as JSON: {text, when, task, title}; "null" for none.
         #[qinvokable]
         fn stopped(self: &Sioul) -> QString;
@@ -3961,11 +3953,6 @@ pub mod qobject {
         /// A line left on where you stopped (an empty one: done); returns what went wrong, else "".
         #[qinvokable]
         fn set_stopped(self: Pin<&mut Sioul>, text: &QString) -> QString;
-
-        /// A stretch of time changed once noted (by the timer or by hand): its
-        /// day, from, to, what, task, project. Returns what went wrong, else "".
-        #[qinvokable]
-        fn change_time(self: Pin<&mut Sioul>, key: &QString, edit: &QString) -> QString;
 
         /// The tasks time can be given to, as JSON: the open ones, and `keep`.
         #[qinvokable]
@@ -12260,10 +12247,6 @@ impl qobject::Sioul {
         crate::projects::show_time(&self.qt_thread(), &shared);
     }
 
-    fn note_time(self: Pin<&mut Self>, edit: &QString) -> QString {
-        QString::from(&crate::projects::note_time(&self.qt_thread(), &self.shared(), &edit.to_string()))
-    }
-
     fn stopped(&self) -> QString {
         QString::from(&crate::work::stopped(&self.shared()))
     }
@@ -12272,16 +12255,8 @@ impl qobject::Sioul {
         QString::from(&crate::work::set_stopped(&self.qt_thread(), &self.shared(), &text.to_string()))
     }
 
-    fn change_time(self: Pin<&mut Self>, key: &QString, edit: &QString) -> QString {
-        QString::from(&crate::projects::change_time(&self.qt_thread(), &self.shared(), &key.to_string(), &edit.to_string()))
-    }
-
     fn task_choices(&self, keep: &QString) -> QString {
         QString::from(&crate::projects::task_choices(&self.shared(), &keep.to_string()))
-    }
-
-    fn remove_time(self: Pin<&mut Self>, key: &QString) -> QString {
-        QString::from(&crate::projects::remove_time(&self.qt_thread(), &self.shared(), &key.to_string()))
     }
 
     fn take_invoices(self: Pin<&mut Self>) -> QString {
@@ -12755,12 +12730,12 @@ impl qobject::Sioul {
             // A thing's side card whole, by {kind, id}, and a new one's, by {kind, fill} (`things`):
             // its record read here, never on the window's thread (side cards, step 2).
             "thing-card" => {
-                let asked = json.clone();
-                Arc::new(move || crate::things::card(&asked))
+                let (asked, shared) = (json.clone(), self.shared());
+                Arc::new(move || crate::things::card(&shared, &asked))
             }
             "new-thing" => {
-                let asked = json.clone();
-                Arc::new(move || crate::things::new_card(&asked))
+                let (asked, shared) = (json.clone(), self.shared());
+                Arc::new(move || crate::things::new_card(&shared, &asked))
             }
             "event-card" => {
                 let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();

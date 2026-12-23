@@ -524,6 +524,26 @@ Item {
             verify(host.thingCard.deletable)
         }
 
+        // Time spent (side cards, step 5c): a new stretch where you are, its project given; an
+        // existing one by its key; it has no address, so « Lier à… » and « Liens » are not offered;
+        // a change that moves its id (its key) is followed.
+        function test_time_spent_opens_on_the_side_card() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.thingKinds.indexOf("time") >= 0)
+            verify(host.startNew("time", { project: "p1", minutes: 30 }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.making && host.thingCard.kind === "time", 5000)
+            compare(mock.asked.filter(a => a.kind === "new-thing").pop().args.fill.project, "p1")
+            mock.projects = Object.assign({}, mock.projects, { "1766000000:p1:45": { title: "Appel", status: "", kind: "", area: "", rate: 0, client: "", budget: "", outcome: "" }, "t9": { title: "Appel", status: "", kind: "", area: "", rate: 0, client: "", budget: "", outcome: "" } })
+            host.close()
+            verify(host.show({ kind: "time", itemId: "1766000000:p1:45" }))
+            tryVerify(() => host.thingCard.there && host.thingCard.kind === "time" && !host.thingCard.making, 5000)
+            const card = host.thingCard
+            card.written(JSON.stringify({ kind: "time", id: "1766000000:p1:45", now: "t9", field: "minutes", problem: "" }))
+            compare(card.thingId, "t9", "its id followed")
+            compare(host.ref.itemId, "t9")
+            tryVerify(() => card.there && card.thing.id === "t9", 5000)
+        }
+
         // Its words: every word the card says is in the French catalogue.
         function test_its_words_are_french() {
             for (const key of ["thing-add-detail", "thing-all-details", "thing-new-project", "thing-project-for-client", "thing-own-page", "thing-add-line", "thing-file-choose", "thing-removed"])

@@ -7490,11 +7490,8 @@ SioulWindow {
                 () => timePage.move(-1),
                 () => {},
                 () => timePage.changeFirst(),
-                () => {
-                    if (timePage.changing.item && timePage.changing.item.opened)
-                        grabber.savePopup(timePage.changing.item, "time-change")
-                },
-                () => timePage.changing.close(),
+                () => cardHost.open ? grabber.save("time-card") : console.warn("no stretch to change"),
+                () => cardHost.close(),
                 () => window.page = 9,
                 () => grabber.save("budgets"),
                 () => budgetsPage.openFirst(),

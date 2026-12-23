@@ -35,12 +35,16 @@ Item {
     // each stretch of time on two lines.
     readonly property bool narrow: page.width < 600
 
-    // For the window's tests: the first stretch, being changed.
-    property alias changing: timeDialog
-
+    // For the window's pictures: the first stretch, on its side card.
     function changeFirst() {
         if (page.shown && page.shown.entries.length > 0)
-            timeDialog.now().change(page.shown.entries[0])
+            page.change(page.shown.entries[0])
+    }
+
+    // A stretch on its side card beside the page, by its key (`things`' time); billed, it stays.
+    function change(entry) {
+        if (entry && entry.invoice === "")
+            page.window.openCard({ kind: "time", itemId: entry.key, title: entry.title || "" })
     }
 
     // An instant (ms) as a date whose own clock reads the time zone Sioul shows
@@ -63,10 +67,7 @@ Item {
 
     // Time spent, noted by hand; from Add… (`fill`, `work::add_fill`), on its task, in its project.
     function startNew(fill) {
-        if (fill)
-            timeDialog.now().begin(fill.project || "", fill.task || "")
-        else
-            timeDialog.now().begin(page.project)
+        page.window.openCard({ kind: "time", making: true, fill: fill ? { project: fill.project || "", task: fill.task || "" } : { project: page.project } })
     }
 
     // The period asked: made off the window's thread, shown when it comes (`timeView`).
@@ -138,6 +139,15 @@ Item {
         // Time noted on another device, come through the sharing.
         function onSharedIn(stores) {
             if (page.visible && stores.indexOf("data/time/") >= 0)
+                page.reload()
+        }
+        // A stretch noted, changed or taken out on its side card.
+        function onThingWritten(token, answer) {
+            if (page.visible && JSON.parse(answer || "{}").kind === "time")
+                page.reload()
+        }
+        function onThingMade(token, answer) {
+            if (page.visible && JSON.parse(answer || "{}").kind === "time")
                 page.reload()
         }
     }
@@ -563,10 +573,7 @@ Item {
 
                     // Any stretch not billed: changed with a click (its start, its end, what,
                     // its task), or taken out from its menu.
-                    onClicked: {
-                        if (entry.modelData.invoice === "")
-                            timeDialog.now().change(entry.modelData)
-                    }
+                    onClicked: page.change(entry.modelData)
                     // On a touch screen, the menu comes at a long press; letting go then opens nothing.
                     onPressAndHold: {
                         entry.Window.window.menuAt = entry.mapToItem(null, entry.pressX, entry.pressY)
@@ -651,25 +658,12 @@ Item {
 
         MenuItem {
             text: page.sioul.text("time-change")
-            onTriggered: timeDialog.now().change(entryMenu.entry)
+            onTriggered: page.change(entryMenu.entry)
         }
         MenuItem {
             text: page.sioul.text("time-remove")
-            onTriggered: page.problem = page.sioul.removeTime(entryMenu.key)
-        }
-    }
-
-    Later {
-        id: timeDialog
-
-        sourceComponent: Component {
-            TimeDialog {
-                id: timeDialogForm
-
-                sioul: page.sioul
-                theme: page.theme
-                onSaved: page.reload()
-            }
+            // Taken out by the cards' own thread, with « Annuler » (`removeThing`).
+            onTriggered: page.sioul.removeThing("time-" + Date.now(), "time", entryMenu.key)
         }
     }
 

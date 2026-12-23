@@ -219,7 +219,6 @@ fn main() {
         "qml/ProjectMail.qml",
         "qml/ProjectCloseDialog.qml",
         "qml/TimePage.qml",
-        "qml/TimeDialog.qml",
         "qml/BudgetDetail.qml",
         "qml/BalanceChart.qml",
         "qml/MovementDialog.qml",

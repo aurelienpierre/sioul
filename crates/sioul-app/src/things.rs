@@ -25,7 +25,7 @@ use sioul_core::sheets::{self, Editor, Sheet, Spot};
 use std::sync::Arc;
 
 /// The types whose card reads and writes here, in the plan's order.
-pub(crate) const MOVED: &[&str] = &["project", "contract", "supply", "paper", "budget"];
+pub(crate) const MOVED: &[&str] = &["project", "contract", "supply", "paper", "budget", "time"];
 
 /// The sheet of a type moved to the card, or why not.
 fn sheet_of(kind: &str) -> Result<&'static Sheet, String> {
@@ -78,6 +78,7 @@ fn read(kind: &str, id: &str) -> Result<Value, String> {
             let b = ledger.budgets.iter().find(|b| b.id == id).ok_or_else(|| tr().text("thing-gone", None))?;
             Ok(budget_record(b))
         }
+        "time" => Ok(time_record(&time_session(id)?)),
         "paper" => {
             let wallet = crate::papers::wallet()?;
             let paper = wallet.get(id).ok_or_else(|| tr().text("papers-gone", None))?;
@@ -89,6 +90,82 @@ fn read(kind: &str, id: &str) -> Result<Value, String> {
         }
         _ => Err(tr().text("thing-gone", None)),
     }
+}
+
+/// A stretch of time spent by its card's id: its own id (`Session::id`), or, for one an older
+/// Sioul recorded without one, its key (`Session::key`, which changes with its start and its
+/// minutes: never the card's id when an id is there).
+fn time_session(id: &str) -> Result<sioul_core::timelog::Session, String> {
+    let sessions = sioul_core::timelog::sessions();
+    // By its own id first; by its key (the Time page's rows name it so) else.
+    let found = sessions.iter().find(|s| !s.id.is_empty() && s.id == id).or_else(|| sessions.iter().find(|s| s.key() == id));
+    found.cloned().ok_or_else(|| tr().text("time-gone", None))
+}
+
+/// A stretch's id on its card: its own, else its key.
+fn time_id(session: &sioul_core::timelog::Session) -> String {
+    if session.id.is_empty() { session.key() } else { session.id.clone() }
+}
+
+/// A stretch of time spent as its card reads it: its day (its hour kept apart, never lost when
+/// the day changes), its length in minutes, its task, its project, what it was and what was done.
+fn time_record(session: &sioul_core::timelog::Session) -> Value {
+    let day = jiff::Timestamp::from_second(session.start).map(|t| t.to_zoned(sioul_core::zone::current()).date().to_string()).unwrap_or_default();
+    json!({ "note": session.note, "project": session.project, "start": day, "minutes": session.minutes, "task": session.task, "unbilled": session.unbilled, "done": session.done, "did": session.did })
+}
+
+/// When a stretch begins: on `day` at the hour of `kept` (the start it had, so that a day
+/// changed keeps its hour); a new one today ends now, one on another day begins at noon.
+pub(crate) fn time_start(day: &str, minutes: u32, kept: Option<i64>, now: &jiff::Zoned) -> Result<i64, String> {
+    let zone = now.time_zone().clone();
+    let day: jiff::civil::Date = if day.trim().is_empty() { now.date() } else { day.trim().parse().map_err(|_| tr().text("time-bad-day", None))? };
+    let hour = match kept {
+        Some(start) => jiff::Timestamp::from_second(start).map_err(|e| e.to_string())?.to_zoned(zone.clone()).time(),
+        None if day == now.date() => (now.datetime() - jiff::Span::new().minutes(i64::from(minutes))).time(),
+        None => jiff::civil::time(12, 0, 0, 0),
+    };
+    day.to_datetime(hour).to_zoned(zone).map(|z| z.timestamp().as_second()).map_err(|e| e.to_string())
+}
+
+/// A stretch of time written from its card: a new one recorded with an id of its own, one
+/// there changed in place (its key read again, as it moves with its start and minutes); its
+/// id. Billed, it stays as it was billed. I/O: off the window's thread.
+fn time_written(qt: &QtThread, shared: &Arc<Shared>, id: &str, record: &Value) -> Result<String, String> {
+    use sioul_core::timelog::{self, Session};
+    let minutes = record["minutes"].as_f64().filter(|m| *m >= 1.0).map(|m| m.round() as u32).ok_or_else(|| tr().text("time-no-minutes", None))?;
+    let text = |field: &str| record[field].as_str().unwrap_or_default().trim().to_string();
+    let (project, task) = (text("project"), text("task"));
+    if project.is_empty() && task.is_empty() {
+        return Err(tr().text("time-no-project-chosen", None));
+    }
+    let now = sioul_core::zone::now();
+    let written = if id.is_empty() {
+        let session = Session { id: sioul_core::ids::new(), task, project, start: time_start(&text("start"), minutes, None, &now)?, minutes, note: text("note"), did: text("did"), unbilled: record["unbilled"].as_bool().unwrap_or(false), done: record["done"].as_bool().unwrap_or(false), kind: Some(timelog::Kind::Typed), ..Session::default() };
+        timelog::record(&session)?;
+        Ok(session.id)
+    } else {
+        let before = time_session(id)?;
+        if !before.invoice.is_empty() {
+            return Err(tr().text("time-billed-stays", None));
+        }
+        let start = time_start(&text("start"), minutes, Some(before.start), &now)?;
+        let changed = timelog::change_in(&timelog::folder(), &before.key(), |s| {
+            s.start = start;
+            // A timed stretch whose minutes change becomes "corrected" (docs/capacity.md).
+            if s.minutes != minutes {
+                s.set_minutes(minutes);
+            }
+            s.task = task.clone();
+            s.project = project.clone();
+            s.note = text("note");
+            s.did = text("did");
+            s.unbilled = record["unbilled"].as_bool().unwrap_or(false);
+            s.done = record["done"].as_bool().unwrap_or(false);
+        })?;
+        if changed { Ok(time_id(&before)) } else { Err(tr().text("time-gone", None)) }
+    };
+    crate::work::refresh(qt, shared);
+    written
 }
 
 /// A budget as its card reads it: the fields of its sheet, in its form's words (`BudgetEdit`),
@@ -147,6 +224,7 @@ fn write(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, record: &Val
             }
             saved(id, &crate::projects::save_budget(qt, shared, id, &edit.to_string()))
         }
+        "time" => time_written(qt, shared, id, record),
         "paper" => {
             // Whom it is for, by person: their ties written, the holder's words made from them;
             // nobody said, as it was. Its tags as the form typed them.
@@ -210,6 +288,7 @@ fn unmake(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> String {
         "supply" => crate::supplies::take(id).err().unwrap_or_default(),
         // Its lines stay in the file.
         "budget" => crate::projects::remove_budget(qt, shared, id),
+        "time" => time_session(id).map(|s| crate::projects::remove_time(qt, shared, &s.key())).unwrap_or_else(|e| e),
         // Its file stays where it is; its ties to persons go with it.
         "paper" => {
             let problem = crate::papers::remove(id);
@@ -303,7 +382,7 @@ pub(crate) fn value_for(spot: &Spot, sent: &Value) -> Result<Value, String> {
 
 /// The lists a type's choices are made from, by the names its sheet gives (`Spot::from`):
 /// [{value, word}] each. I/O: off the window's thread.
-fn options(sheet: &Sheet) -> Value {
+fn options(shared: &Shared, sheet: &Sheet, record: &Value) -> Value {
     let mut out = Map::new();
     // A project's kinds are its own words (`projects::KINDS`: personal, not leisure).
     let kinds: &[&str] = if sheet.kind == "project" { &sioul_core::projects::KINDS } else { &["work", "admin", "leisure", "household"] };
@@ -345,6 +424,12 @@ fn options(sheet: &Sheet) -> Value {
             "persons" => std::iter::once(json!({ "value": "", "word": tr().text("budget-for-nobody", None) }))
                 .chain(crate::persons::paper_choices(&crate::persons::store()).into_iter().filter(|p| p["id"] != sioul_core::persons::ME).map(|p| json!({ "value": p["id"], "word": p["name"] })))
                 .collect(),
+            // The open tasks, and the one it already names, by their titles.
+            "tasks" => {
+                let loaded = crate::work::loaded(shared);
+                let named = record["task"].as_str().unwrap_or_default();
+                loaded.tasks.iter().filter(|t| t.status.is_open() || t.uid == named).map(|t| json!({ "value": t.uid, "word": t.title })).collect()
+            }
             "paper-kinds" => sioul_core::papers::Kind::ALL.iter().map(|k| json!({ "value": k.id(), "word": tr().text(&format!("paper-kind-{}", k.id()), None) })).collect(),
             // You first, then the household, as the papers' « Pour » offered them.
             "holders" => crate::persons::paper_choices(&crate::persons::store()).into_iter().map(|p| json!({ "value": p["id"], "word": p["name"] })).collect(),
@@ -398,12 +483,12 @@ fn shown(sheet: &Sheet, record: &Value, options: &Value) -> Value {
 
 /// A thing's card whole, by {kind, id}: its sheet, its record, each field's words, its lists;
 /// {problem} when it cannot be read. Made off the window's thread (`ask("thing-card")`).
-pub(crate) fn card(asked: &str) -> String {
+pub(crate) fn card(shared: &Shared, asked: &str) -> String {
     let asked: Value = serde_json::from_str(asked).unwrap_or_default();
     let (kind, id) = (asked["kind"].as_str().unwrap_or_default(), asked["id"].as_str().unwrap_or_default());
     let answer = sheet_of(kind).and_then(|sheet| {
         let record = read(kind, id)?;
-        let options = options(sheet);
+        let options = options(shared, sheet, &record);
         Ok(json!({ "kind": kind, "id": id, "uri": uri(kind, id), "title": title_of(sheet, &record), "sheet": sheet.view(tr(), false), "shown": shown(sheet, &record, &options), "record": record, "options": options, "making": false }))
     });
     answer.unwrap_or_else(|problem| json!({ "kind": kind, "id": id, "problem": problem })).to_string()
@@ -449,13 +534,13 @@ pub(crate) fn base(sheet: &Sheet, now: &Value, fill: &Value) -> Value {
 /// A new thing's card, by {kind, fill}: its record from `base` (its presets, a project's
 /// domain and switch for agents, what it was made from), and what came from now (`now`),
 /// which its make sends back. Made off the window's thread (`ask("new-thing")`).
-pub(crate) fn new_card(asked: &str) -> String {
+pub(crate) fn new_card(shared: &Shared, asked: &str) -> String {
     let asked: Value = serde_json::from_str(asked).unwrap_or_default();
     let kind = asked["kind"].as_str().unwrap_or_default();
     let answer = sheet_of(kind).map(|sheet| {
         let now = now_presets(kind);
         let record = base(sheet, &now, &asked["fill"]);
-        let options = options(sheet);
+        let options = options(shared, sheet, &record);
         json!({ "kind": kind, "id": "", "uri": "", "title": title_of(sheet, &record), "sheet": sheet.view(tr(), true), "shown": shown(sheet, &record, &options), "record": record, "now": now, "options": options, "making": true })
     });
     answer.unwrap_or_else(|problem| json!({ "kind": kind, "problem": problem })).to_string()
@@ -473,18 +558,22 @@ pub(crate) fn change(qt: &QtThread, shared: &Arc<Shared>, token: String, kind: S
         "formwrites",
         Box::new(move || {
             // A change that breaks is still answered: the card never keeps its words unsaid (R31-9).
-            let problem = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| changed(&qt, &shared, &kind, &id, &field, &sent))).unwrap_or_else(|_| Err(broke())).err().unwrap_or_default();
+            // `now`: its id once written, when the change moved it (a stretch's key without an id of its own).
+            let (now, problem) = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| changed(&qt, &shared, &kind, &id, &field, &sent))).unwrap_or_else(|_| Err(broke())) {
+                Ok(now) => (now, String::new()),
+                Err(problem) => (id.clone(), problem),
+            };
             if !problem.is_empty() {
                 set_status(&qt, problem.clone());
             }
-            let answer = json!({ "kind": kind, "id": id, "field": field, "problem": problem }).to_string();
+            let answer = json!({ "kind": kind, "id": id, "now": now, "field": field, "problem": problem }).to_string();
             let _ = qt.queue(move |mut sioul| sioul.as_mut().thing_written(QString::from(&token), QString::from(&answer)));
         }),
     );
 }
 
-/// `change`'s work: the field written, its Undo offered. What went wrong.
-fn changed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field: &str, sent: &str) -> Result<(), String> {
+/// `change`'s work: the field written, its Undo offered; the thing's id once written. What went wrong.
+fn changed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field: &str, sent: &str) -> Result<String, String> {
     let sheet = sheet_of(kind)?;
     let spot = sheet.spots.iter().find(|s| s.field == field).ok_or_else(|| tr().text("thing-gone", None))?;
     let sent: Value = serde_json::from_str(sent).unwrap_or_else(|_| json!(sent));
@@ -495,23 +584,21 @@ fn changed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field: &st
     let record = read(kind, id)?;
     let before = field_value(&record, field);
     if before == value {
-        return Ok(());
+        return Ok(id.to_string());
     }
-    match write_field(kind, id, field, &value) {
-        Some(written) => written?,
-        None => {
-            write(qt, shared, kind, id, &with_field(&record, field, value.clone()))?;
-        }
-    }
+    let now = match write_field(kind, id, field, &value) {
+        Some(written) => written.map(|()| id.to_string())?,
+        None => write(qt, shared, kind, id, &with_field(&record, field, value.clone()))?,
+    };
     let title = title_of(sheet, &with_field(&record, field, value));
     let line = say("thing-changed", &[("title", title), ("field", tr().text(spot.word, None))]);
-    let (kind, id, field) = (kind.to_string(), id.to_string(), field.to_string());
+    let (kind, back_id, field) = (kind.to_string(), now.clone(), field.to_string());
     crate::mail::offer_back(qt, shared, line, move |qt, shared| {
         // Written back by the forms' thread too: Undo runs on the window's.
-        put_back(qt, shared, kind.clone(), id.clone(), field.clone(), before.clone());
+        put_back(qt, shared, kind.clone(), back_id.clone(), field.clone(), before.clone());
         String::new()
     });
-    Ok(())
+    Ok(now)
 }
 
 /// A field's value before a change written back (its Undo), on the forms' thread.
@@ -609,7 +696,8 @@ fn made(qt: &QtThread, shared: &Arc<Shared>, kind: &str, edit: &str, ties: &str)
         String::new()
     });
     let address = uri(kind, &id);
-    let ties: Vec<String> = serde_json::from_str(ties).unwrap_or_default();
+    // A type with no address `links` reads (time spent, a routine) holds no tie.
+    let ties: Vec<String> = if address.is_empty() { Vec::new() } else { serde_json::from_str(ties).unwrap_or_default() };
     let mut seen = std::collections::BTreeSet::new();
     let problems: Vec<String> = ties
         .iter()
@@ -763,6 +851,15 @@ fn taken(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> Result<Va
             crate::backend::show(qt, shared);
             serde_json::to_value(kept).map_err(|e| e.to_string())
         }
+        // The stretch whole, its own id and all it holds; billed, it stays.
+        "time" => {
+            let session = time_session(id)?;
+            let problem = crate::projects::remove_time(qt, shared, &session.key());
+            if !problem.is_empty() {
+                return Err(problem);
+            }
+            serde_json::to_value(&session).map_err(|e| e.to_string())
+        }
         // Its record and its ties, whole.
         "budget" => {
             let ledger = sioul_core::budget::Ledger::load(&records_root()?)?;
@@ -808,6 +905,12 @@ fn put_whole(qt: &QtThread, shared: &Arc<Shared>, kind: &str, kept: &Value) -> R
             Ok(id)
         }
         "supply" => crate::supplies::put_back(kept["raw"].as_str().unwrap_or_default()),
+        "time" => {
+            let session: sioul_core::timelog::Session = serde_json::from_value(kept.clone()).map_err(|e| e.to_string())?;
+            sioul_core::timelog::record(&session)?;
+            crate::work::refresh(qt, shared);
+            Ok(time_id(&session))
+        }
         // Under its own id, with its ties as they were (`links`, which the card never writes).
         "budget" => {
             let id = kept["record"]["id"].as_str().unwrap_or_default().to_string();
@@ -1108,5 +1211,39 @@ mod tests {
         for spot in sheet.spots {
             assert!(read.contains(&format!("\"{}\"", spot.field)), "“{}” is read", spot.field);
         }
+    }
+
+    /// Time spent (side cards, step 5c): a day changed keeps the stretch's hour (the map's
+    /// trap); a new one today ends now, on another day it begins at noon; a day that does not
+    /// read is refused.
+    #[test]
+    fn a_stretch_keeps_its_hour_when_its_day_changes() {
+        sioul_core::config::stand_ins_only();
+        let zone = jiff::tz::TimeZone::UTC;
+        let now = jiff::civil::date(2026, 12, 23).at(15, 0, 0, 0).to_zoned(zone.clone()).unwrap();
+        let kept = jiff::civil::date(2026, 12, 20).at(9, 30, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
+        let moved = time_start("2026-12-21", 45, Some(kept), &now).unwrap();
+        assert_eq!(moved - kept, 86_400, "the next day, at the same hour");
+        let today = time_start("", 45, None, &now).unwrap();
+        assert_eq!(today, now.timestamp().as_second() - 45 * 60, "ending now");
+        let other = time_start("2026-12-01", 45, None, &now).unwrap();
+        assert_eq!(other, jiff::civil::date(2026, 12, 1).at(12, 0, 0, 0).to_zoned(zone).unwrap().timestamp().as_second());
+        assert!(time_start("1st of December", 45, None, &now).is_err());
+    }
+
+    /// A stretch's card holds every field of its sheet; its id is its own, never its key, which
+    /// moves with its start and minutes; one an older Sioul recorded without an id goes by its key.
+    #[test]
+    fn a_time_s_record_is_its_form() {
+        let sheet = sheets::sheet("time").unwrap();
+        let session = sioul_core::timelog::Session { id: "t1".into(), project: "garden".into(), start: 1_766_000_000, minutes: 45, note: "Call".into(), did: "Quote sent".into(), done: true, ..Default::default() };
+        let record = time_record(&session);
+        for spot in sheet.spots {
+            assert!(record.get(spot.field).is_some(), "“{}” is read", spot.field);
+        }
+        assert_eq!((record["minutes"].clone(), record["did"].clone(), record["done"].clone()), (json!(45), json!("Quote sent"), json!(true)));
+        assert_eq!(time_id(&session), "t1");
+        let older = sioul_core::timelog::Session { id: String::new(), ..session };
+        assert_eq!(time_id(&older), older.key());
     }
 }

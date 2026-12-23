@@ -284,10 +284,19 @@ CardFrame {
     }
 
     // A thing's change written, or put back by its Undo: read again, the window's own words.
+    // A change that moved its id (`now`: a stretch's key) follows it.
     function written(answer) {
         const read = JSON.parse(answer || "{}")
-        if (!card.making && card.there && read.kind === card.kind && read.id === card.thing.id)
-            card.cardAsk.again()
+        if (card.making || !card.there || read.kind !== card.kind || read.id !== card.thing.id)
+            return
+        if ((read.now || "") !== "" && read.now !== read.id) {
+            card.thingId = read.now
+            card.thing = Object.assign({}, card.thing, { id: read.now })
+            if (card.host.ref !== null && card.host.ref.card === "thing")
+                card.host.ref = Object.assign({}, card.host.ref, { itemId: read.now })
+            card.cardAsk.args = JSON.stringify({ kind: card.kind, id: read.now })
+        }
+        card.cardAsk.again()
     }
 
     // ---------------------------------------------------------------- making

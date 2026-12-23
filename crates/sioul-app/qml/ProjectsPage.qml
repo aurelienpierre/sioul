@@ -875,7 +875,8 @@ Item {
                             text: page.sioul.text("time-note")
                             icon.name: "chronometer-start"
                             icon.color: page.theme.text
-                            onClicked: timeDialog.now().begin(page.openId)
+                            // Its side card where you are, this project's (side cards, step 5).
+                            onClicked: page.window.openCard({ kind: "time", making: true, fill: { project: page.openId } })
                         }
                         Button {
                             objectName: "projectMakeInvoice"
@@ -1163,17 +1164,4 @@ Item {
         }
     }
 
-    Later {
-        id: timeDialog
-
-        sourceComponent: Component {
-            TimeDialog {
-                id: timeDialogForm
-
-                sioul: page.sioul
-                theme: page.theme
-                onSaved: page.reload()
-            }
-        }
-    }
 }
