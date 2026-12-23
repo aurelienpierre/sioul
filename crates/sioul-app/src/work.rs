@@ -3631,7 +3631,7 @@ fn lapse_turns(tasks: &[Task], today: Date) -> Vec<PathBuf> {
     let zone = sioul_core::zone::current();
     let mut written = Vec::new();
     // A routine that skips, or a turn brought to a day that passed (« Refaire », review 24 R24-14).
-    for task in tasks.iter().filter(|t| (t.tight == tasks::Tight::Skips || t.brought.is_some()) && !t.read_only && t.status.is_open() && t.comes_back() && tasks::turn_day(t).is_some_and(|d| d < today)) {
+    for task in tasks.iter().filter(|t| (t.tight == tasks::Tight::Skips || t.brought_from.is_some()) && !t.read_only && t.status.is_open() && t.comes_back() && tasks::turn_day(t).is_some_and(|d| d < today)) {
         let path = PathBuf::from(&task.key);
         let Ok(text) = crate::files::read_to_string(&path) else { continue };
         match tasks::lapsed(&text, &zone, today) {

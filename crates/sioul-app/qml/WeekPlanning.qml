@@ -88,7 +88,10 @@ ColumnLayout {
     readonly property real dayRoom: Math.max(0, planning.width - planning.gutter - 12)
     readonly property int daysInView: daysModel.count <= 1 ? 1 : Math.max(1, Math.min(daysModel.count, Math.floor(planning.dayRoom / planning.dayLeast)))
     readonly property bool sideways: planning.daysInView < daysModel.count
-    readonly property real dayWidth: Math.max(40, planning.dayRoom / planning.daysInView)
+    // The Day's one column is no wider than a line reads (agenda-views design B, §6 item 13):
+    // the readable width less the hours' gutter, at the left; a card opened beside it never moves it.
+    readonly property real dayMost: planning.theme.readable - 52
+    readonly property real dayWidth: planning.single ? Math.max(40, Math.min(planning.dayRoom, planning.dayMost)) : Math.max(40, planning.dayRoom / planning.daysInView)
     // How far the days are scrolled sideways: the heads above the hours follow it.
     readonly property real sideX: hours.contentX
 
@@ -753,6 +756,13 @@ ColumnLayout {
 
     // ---- Where things are drawn, and what lies under the hand.
 
+    // Overlaps (design B): side by side while each card keeps this width; cascaded under it.
+    readonly property int sideLeast: 80
+    readonly property int cascadeStep: 14
+    function cascades(row) {
+        return row.columns > 1 && planning.slotWidth / row.columns < planning.sideLeast
+    }
+
     // A row's card: {x, y, width, height} in the hours' content. The night's
     // parts take the day's width; the rest its slot among what overlaps it; a
     // thing inside the night sits at the edge, a line high.
@@ -763,8 +773,12 @@ ColumnLayout {
             const bottom = planning.morning(row) ? Math.min(planning.frame.to, row.to) : planning.frame.to
             return { x: left + 1, y: planning.yOf(top), width: planning.dayWidth - 2, height: Math.max(0, planning.yOf(bottom) - planning.yOf(top)) }
         }
-        const slot = planning.slotWidth / Math.max(1, row.columns)
-        const x = left + planning.lane + 2 + row.column * slot
+        // Things that overlap share the lane side by side while each keeps `sideLeast`; narrower
+        // (a phone's week), each later one is drawn over the one before, `cascadeStep` further
+        // right, from its own start (agenda-views design B, §3 "Overlaps").
+        const cascade = planning.cascades(row)
+        const slot = cascade ? planning.slotWidth - row.column * planning.cascadeStep : planning.slotWidth / Math.max(1, row.columns)
+        const x = left + planning.lane + 2 + row.column * (cascade ? planning.cascadeStep : slot)
         if (row.edge !== "") {
             const h = planning.cardLeast
             return { x: x, y: row.edge === "top" ? 0 : planning.yOf(planning.frame.to) - h, width: slot - 2, height: h }
@@ -2219,7 +2233,9 @@ ColumnLayout {
                     y: card.box.y
                     width: card.box.width
                     height: card.box.height
-                    z: card.isNight ? 0 : card.isQuiet ? 1 : card.isLeg ? 3 : 2
+                    // Cascaded, a later one lies over the one before (design B).
+                    readonly property bool cascaded: planning.cascades(card.row)
+                    z: (card.isNight ? 0 : card.isQuiet ? 1 : card.isLeg ? 3 : 2) + (card.cascaded ? card.column * 0.01 : 0)
                     opacity: card.away ? 0.3 : card.tentative || card.done ? 0.6 : 1
                     Accessible.role: Accessible.Button
                     // Its name and its times, which the card itself never writes; a time for you's
@@ -2245,12 +2261,50 @@ ColumnLayout {
                     Rectangle {
                         objectName: "planning-leg"
                         visible: card.isLeg
-                        x: 2
+                        // A stem in the gap between the doses' lane and the cards (design B).
+                        x: -2
                         width: 2
                         height: parent.height
                         radius: 1
                         color: card.hue
                         opacity: card.certainty === "unconfirmed" ? 0.45 : 0.9
+                    }
+                    // Made only where needed, one loader a card (the timeline's budget of objects): a
+                    // leg's leaving time beside its stem, and its means when the column has room (the
+                    // head line no longer says it); a cascaded card's edge in the ground's colour, so
+                    // that it reads apart from the one under it (design B).
+                    Loader {
+                        readonly property bool edge: card.cascaded && card.column > 0 && !card.isQuiet && !card.isLeg && !card.isNight
+
+                        active: (card.isLeg && card.height >= 12) || edge
+                        x: edge ? -1.5 : 3
+                        y: edge ? -1.5 : 0
+                        width: edge ? parent.width + 3 : Math.max(0, parent.width - 3)
+                        height: edge ? parent.height + 3 : implicitHeight
+                        sourceComponent: edge ? cascadeEdge : legWords
+                    }
+                    Component {
+                        id: legWords
+
+                        Label {
+                            objectName: "planning-leg-words"
+                            text: planning.clockOf(card.from) + (card.box.width >= 90 && card.title !== "" ? " · " + card.title : "")
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            font.pixelSize: 11
+                            color: planning.theme.muted
+                        }
+                    }
+                    Component {
+                        id: cascadeEdge
+
+                        Rectangle {
+                            objectName: "planning-cascade-edge"
+                            radius: 5
+                            color: "transparent"
+                            border.width: 1.5
+                            border.color: planning.theme.background
+                        }
                     }
                     Rectangle {
                         readonly property bool asCard: !card.isNight && !card.isNeed
@@ -2536,7 +2590,9 @@ ColumnLayout {
                 }
             }
 
-            // Now: a quiet line in today's column; the clock moves it alone.
+            // Now: a quiet line in today's column with a dot at its start; the clock moves it alone.
+            // It passes behind the cards (design B): it never strikes a title, and the step under
+            // way is framed in the same accent.
             Rectangle {
                 objectName: "nowLine"
                 visible: planning.todayIndex >= 0 && planning.minuteNow >= planning.frame.from && planning.minuteNow <= planning.frame.to
@@ -2544,8 +2600,18 @@ ColumnLayout {
                 y: planning.yOf(planning.minuteNow)
                 width: planning.dayWidth
                 height: 2
-                z: 4
+                z: 1.5
                 color: planning.theme.accent
+
+                Rectangle {
+                    objectName: "nowDot"
+                    x: -4
+                    y: -3
+                    width: 8
+                    height: 8
+                    radius: 4
+                    color: planning.theme.accent
+                }
             }
 
             // Where the thing taken goes, and a tag with its times above it, out

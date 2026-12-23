@@ -1232,7 +1232,9 @@ Item {
             // A pinch with two fingers: farther, the hour between them staying.
             planning.zoomTo(160)
             flick.contentY = planning.yOf(600)
-            const middle = planningPoint(planning, 0, 690)
+            // Beside the Day's column, capped at a readable width since design B: the fingers on
+            // the hours' empty room, never on a card (which a press would take).
+            const middle = Qt.point(planningPoint(planning, 0, 690).x + planning.dayWidth / 2 + 40, planningPoint(planning, 0, 690).y)
             const between = flick.contentItem.mapToItem(planning, 0, planning.yOf(690)).y
             const seq = touchEvent(planning)
             seq.press(0, planning, middle.x - 10, middle.y - 80).press(1, planning, middle.x + 10, middle.y + 80).commit()
@@ -1268,6 +1270,24 @@ Item {
             return days.slice(0, 7)
         }
 
+        // Design B's grid (agenda-views §6 items 10, 12, 13): the Day's column no wider than a
+        // line reads (668 points); overlaps side by side while each keeps 80 points, else each
+        // later card 14 points further right, from its own start; « now » under the cards, its dot.
+        function test_design_b_grid() {
+            const wide = makeWeek({ width: 1600, height: 900, days: [week()[1]] })
+            compare(wide.dayWidth, 668, "the Day capped")
+            const row = (column, columns) => ({ kind: "event", day: 0, from: 600, to: 660, lead: 600, tail: 660, column: column, columns: columns, edge: "" })
+            verify(!wide.cascades(row(1, 2)), "668 points: side by side")
+            verify(Math.abs(wide.boxOf(row(1, 2)).x - wide.boxOf(row(0, 2)).x - wide.slotWidth / 2) < 0.5)
+            const phone = makeWeek({ width: 412, height: 800 })
+            verify(phone.cascades(row(1, 2)), "a phone's week: cascaded")
+            compare(phone.boxOf(row(1, 2)).x - phone.boxOf(row(0, 2)).x, 14)
+            verify(phone.boxOf(row(1, 2)).width >= 60, "the later card keeps its room: " + phone.boxOf(row(1, 2)).width)
+            const line = root.find(phone, "nowLine")
+            verify(line.z < 2, "« now » passes under the cards")
+            verify(root.find(line, "nowDot") !== null, "its dot")
+        }
+
         // The items the timeline keeps alive, per mode (review of 3a2fbd4,
         // later 9): a computer's Day and Week, a phone's Day and its Week (a day
         // planner since 6 December 2026, a list before), on the busy week above,
@@ -1297,13 +1317,14 @@ Item {
 
     // Measured on the busy week above, 28 October 2026; again 6 December 2026, with the
     // zoom's − and +, the gutter's masks over the heads and the sideways bar (and a phone's
-    // Week a day planner, no longer a list).
+    // Week a day planner, no longer a list); again 23 December 2026, design B: one loader a card
+    // (a leg's words, a cascaded card's edge) and « now »'s dot.
     QtObject {
         id: timelineBudget
 
-        readonly property int computerDay: 213
-        readonly property int computerWeek: 844
-        readonly property int phoneDay: 213
-        readonly property int phoneWeek: 866
+        readonly property int computerDay: 233
+        readonly property int computerWeek: 976
+        readonly property int phoneDay: 233
+        readonly property int phoneWeek: 998
     }
 }

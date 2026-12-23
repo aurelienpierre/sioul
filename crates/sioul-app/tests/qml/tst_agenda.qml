@@ -1031,6 +1031,11 @@ Item {
             const lines = root.all(page, o => o.objectName === "planning-leg" && o.visible)
             compare(lines.length, 1, "one quiet line")
             verify(lines[0].opacity < 0.5, "fainter while its timetable was not checked")
+            // Design B: a stem in the gap before the cards, its leaving time and means beside it.
+            verify(lines[0].x < 0, "in the gap between the lane and the cards")
+            const words = root.all(page, o => o.objectName === "planning-leg-words" && o.visible)
+            compare(words.length, 1)
+            compare(words[0].text, "13:10 · bus")
             // A press on the leg's line: the leg's in the Day; in the Week, its appointment's,
             // whose lead it lies in (review of ab7daa4, later 8).
             const pressedOn = () => {
