@@ -20,23 +20,36 @@ ColumnLayout {
     required property var window
     property var shown: ({ store: false, problem: "", kinds: [], contracts: [], suggestions: [], presets: [] })
     property string problem: ""
-    property alias dialog: contractDialog
 
     function reload() {
         section.shown = JSON.parse(section.sioul.contracts())
     }
 
-    // A contract to say, from a mail or a payment.
+    // A contract to say, from a mail or a payment: its side card where you are (side cards,
+    // step 5), what it was made from given (its title, whom with, its tie).
     function start(prefill) {
-        section.reload()
-        contractDialog.now().begin(prefill)
+        section.window.openCard({ kind: "contract", making: true, fill: prefill || ({}) })
     }
 
+    // A contract's side card, beside the page.
     function open(id) {
-        section.reload()
-        const contract = section.shown.contracts.find(c => c.id === id)
-        if (contract)
-            contractDialog.now().edit(contract)
+        if (id !== "" && id !== "__none__")
+            section.window.openCard({ kind: "contract", itemId: id })
+    }
+
+    // A contract changed or made on its card: the list read again.
+    Connections {
+        target: section.sioul
+        ignoreUnknownSignals: true
+
+        function onThingWritten(token, answer) {
+            if (JSON.parse(answer || "{}").kind === "contract")
+                section.reload()
+        }
+        function onThingMade(token, answer) {
+            if (JSON.parse(answer || "{}").kind === "contract")
+                section.reload()
+        }
     }
 
     spacing: 8
@@ -156,7 +169,7 @@ ColumnLayout {
                 Button {
                     flat: true
                     text: section.sioul.text("routines-change")
-                    onClicked: contractDialog.now().edit(row.modelData)
+                    onClicked: section.open(row.modelData.id)
                 }
                 Button {
                     visible: !row.ended
@@ -234,23 +247,6 @@ ColumnLayout {
                 flat: true
                 text: section.sioul.text("contracts-note-it")
                 onClicked: section.start({ title: suggestion.modelData.title, preset: suggestion.modelData.preset, kind: suggestion.modelData.kind })
-            }
-        }
-    }
-
-    Later {
-        id: contractDialog
-
-        sourceComponent: Component {
-            ContractDialog {
-                id: contractDialogForm
-
-                sioul: section.sioul
-                theme: section.theme
-                window: section.window
-                kinds: section.shown.kinds
-                presets: section.shown.presets
-                onSaved: section.reload()
             }
         }
     }

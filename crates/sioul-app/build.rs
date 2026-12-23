@@ -319,7 +319,6 @@ fn main() {
         "qml/BinsForm.qml",
         "qml/RoutinePanel.qml",
         "qml/RoutinePlayer.qml",
-        "qml/ContractDialog.qml",
         "qml/ContractsSection.qml",
         "qml/PasswordField.qml",
         "qml/SecurityKeyBand.qml",

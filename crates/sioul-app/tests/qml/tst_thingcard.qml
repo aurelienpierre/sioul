@@ -370,6 +370,22 @@ Item {
                 verify(pill.mapToItem(null, pill.width, 0).x <= edge + 0.5, pill.objectName + " ends inside the card")
         }
 
+        // A contract from a message (side cards, step 5): its card where you are, what the message
+        // said given to the new card, its tie held; the window's card host opens it for its id too.
+        function test_a_contract_opens_on_the_side_card() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.thingKinds.indexOf("contract") >= 0)
+            verify(host.startNew("contract", { title: "Assurance habitation", party: "Mutuelle du Port", tie: "mid:contrat@example.org" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.making && host.thingCard.kind === "contract", 5000)
+            const asked = mock.asked.filter(a => a.kind === "new-thing").pop()
+            compare(asked.args.kind, "contract")
+            compare(asked.args.fill.party, "Mutuelle du Port")
+            verify(asked.args.fill.tie === undefined, "its tie held on the card, not a field")
+            compare(host.thingCard.heldTies[0].uri, "mid:contrat@example.org")
+            verify(host.show({ kind: "contract", itemId: "c1" }))
+            compare(host.ref.card, "thing")
+        }
+
         // Its words: every word the card says is in the French catalogue.
         function test_its_words_are_french() {
             for (const key of ["thing-add-detail", "thing-all-details", "thing-new-project", "thing-project-for-client", "thing-own-page", "thing-add-line"])

@@ -72,7 +72,7 @@ CardFrame {
         else if (s.edit === "paper")
             paperForm.now().edit(s.item)
         else if (s.edit === "contract")
-            contractForm.now().edit(s.item)
+            card.host.follow({ kind: "contract", itemId: s.item.id })
         else if (s.edit === "line")
             lineForm.now().begin(s.item)
         else if (s.edit === "health")
@@ -278,20 +278,6 @@ CardFrame {
                 theme: card.theme
                 window: card.window
                 kinds: card.there ? card.shown.kinds || [] : []
-                onSaved: card.written("")
-            }
-        }
-    }
-    Later {
-        id: contractForm
-
-        sourceComponent: Component {
-            ContractDialog {
-                sioul: card.sioul
-                theme: card.theme
-                window: card.window
-                kinds: card.there ? card.shown.kinds || [] : []
-                presets: card.there ? card.shown.presets || [] : []
                 onSaved: card.written("")
             }
         }

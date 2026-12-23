@@ -644,10 +644,10 @@ SioulWindow {
             window.page = 13
             papersPage.startNew(fill)
         } else if (kind === "contract") {
-            window.page = 9
+            // Its side card where you are, what the message says filled in (side cards, step 5).
             const prefill = fill.uses === "message" ? JSON.parse(sioul.contractFrom(fill.title, fill.name)) : { title: fill.title, party: fill.name }
             prefill.tie = fill.tie
-            budgetsPage.startContract(prefill)
+            cardHost.startNew("contract", prefill)
         } else if (kind === "movement" && fill.uses === "message") {
             // The message stays its source (PaymentForm.qml).
             window.askPayment("mail", source.key, source.trust || "")
@@ -5747,7 +5747,7 @@ SioulWindow {
                 () => grabber.save("budgets-contracts"),
                 () => budgetsPage.openContract("assurance-habitation"),
                 () => {},
-                () => budgetsPage.contracts.dialog.item.contentItem.parent.grabToImage(result => result.saveToFile(grabber.folder + "/contract-dialog.png")),
+                () => grabber.save("contract-card"),
                 () => window.close()
             ]
             // The day seen, the routines, one played.

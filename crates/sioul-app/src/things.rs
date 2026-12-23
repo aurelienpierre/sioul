@@ -25,7 +25,7 @@ use sioul_core::sheets::{self, Editor, Sheet, Spot};
 use std::sync::Arc;
 
 /// The types whose card reads and writes here, in the plan's order.
-pub(crate) const MOVED: &[&str] = &["project"];
+pub(crate) const MOVED: &[&str] = &["project", "contract"];
 
 /// The sheet of a type moved to the card, or why not.
 fn sheet_of(kind: &str) -> Result<&'static Sheet, String> {
@@ -64,8 +64,23 @@ fn read(kind: &str, id: &str) -> Result<Value, String> {
             }
             Ok(record)
         }
+        "contract" => {
+            let contracts = sioul_core::contracts::Contracts::load(&records_root()?)?;
+            let c = contracts.get(id).ok_or_else(|| tr().text("papers-gone", None))?;
+            Ok(json!({ "kind": c.kind.id(), "title": c.title, "party": c.party, "reference": c.reference, "preset": c.preset, "started": day(c.started), "renews": day(c.renews), "every": c.every, "notice_days": c.notice_days, "cancel": c.cancel, "covers": c.covers, "notes": c.notes, "paper": c.paper, "ended": day(c.ended) }))
+        }
         _ => Err(tr().text("thing-gone", None)),
     }
+}
+
+/// Sioul's lists' folder, or why there is none.
+fn records_root() -> Result<std::path::PathBuf, String> {
+    load_config().records_root().ok_or_else(|| tr().text("papers-no-store", None))
+}
+
+/// A day as a record holds it ("2027-01-15"), "" for none.
+fn day(date: Option<jiff::civil::Date>) -> String {
+    date.map(|d| d.to_string()).unwrap_or_default()
 }
 
 /// `record` written whole as thing `id` of `kind` (a new one when `id` is
@@ -81,6 +96,21 @@ fn write(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, record: &Val
             }
             saved(id, &crate::projects::save(qt, shared, id, &record.to_string()))
         }
+        "contract" => {
+            // Its form's own writer; a notice in whole days; its paper, which the form keeps, set apart.
+            let mut edit = record.clone();
+            edit["notice_days"] = json!(record["notice_days"].as_f64().unwrap_or(0.0).clamp(0.0, 365.0) as u32);
+            let made = crate::contracts::save_made(id, &edit.to_string())?;
+            let paper = record["paper"].as_str().unwrap_or_default().trim().to_string();
+            sioul_core::contracts::Contracts::change(&records_root()?, |contracts| {
+                if let Some(mut contract) = contracts.get(&made).cloned().filter(|c| c.paper != paper) {
+                    contract.paper = paper.clone();
+                    contracts.put(contract);
+                }
+            })?;
+            crate::backend::show(qt, shared);
+            Ok(made)
+        }
         _ => Err(tr().text("thing-gone", None)),
     }
 }
@@ -89,6 +119,11 @@ fn write(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, record: &Val
 fn unmake(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> String {
     match kind {
         "project" => crate::projects::remove(qt, shared, id),
+        "contract" => {
+            let problem = crate::contracts::remove(id);
+            crate::backend::show(qt, shared);
+            problem
+        }
         _ => tr().text("thing-gone", None),
     }
 }
@@ -193,6 +228,15 @@ fn options(sheet: &Sheet) -> Value {
                 .and_then(|root| sioul_core::budget::Ledger::load(&root).ok())
                 .map(|ledger| ledger.budgets.iter().map(|b| json!({ "value": b.id, "word": b.title })).collect())
                 .unwrap_or_default(),
+            "contract-kinds" => sioul_core::contracts::Kind::ALL.iter().map(|k| json!({ "value": k.id(), "word": tr().text(&format!("contract-kind-{}", k.id()), None) })).collect(),
+            "contract-every" => [("", "none"), ("month", "month"), ("year", "year")].iter().map(|(v, w)| json!({ "value": v, "word": tr().text(&format!("contracts-every-{w}"), None) })).collect(),
+            // The recurring payments out that may pay it, as its form offered them.
+            "presets" => load_config()
+                .records_root()
+                .and_then(|root| sioul_core::budget::Ledger::load(&root).ok())
+                .map(|ledger| ledger.presets.iter().filter(|p| p.amount.cents() < 0 && !p.estimate).filter_map(|p| Some(json!({ "value": p.id.clone()?, "word": p.label })).collect())
+                .unwrap_or_default(),
+            "papers" => crate::papers::wallet().map(|wallet| wallet.papers.iter().map(|p| json!({ "value": p.id, "word": p.title })).collect()).unwrap_or_default(),
             "projects" => crate::projects::store().map(|store| store.projects.iter().filter(|p| p.state() == sioul_core::projects::State::Open).map(|p| json!({ "value": p.id, "word": p.title })).collect()).unwrap_or_default(),
             _ => Vec::new(),
         };
