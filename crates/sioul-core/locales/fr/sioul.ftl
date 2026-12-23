@@ -6435,6 +6435,8 @@ routine-admin = Le créneau des démarches
 routine-admin-porch = Le Porche : ce qui est venu
 routine-admin-next = L’étape suivante : { $title }
 routine-admin-stop = Où vous vous arrêtez, en une ligne
+# A routine another program left closed, set right by Sioul (said with Undo).
+routine-closed-elsewhere-back = { $title } revient : sa case a été cochée dans un autre programme.
 routine-no-title = Un nom, s’il vous plaît.
 routine-no-steps = Une étape par ligne : « Ouvrir le Porche », ou avec des minutes pour un minuteur : « 10 min Ouvrir le Porche ».
 routines = Pas à pas

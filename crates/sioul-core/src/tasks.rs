@@ -2911,18 +2911,132 @@ pub fn call_template(text: &str, day: Date, zone: &TimeZone, now: &Zoned) -> Res
 /// its next dates, `CANCELLED` stopped by the person), no instant in the
 /// file, or a rule that ends (`UNTIL`) before a next turn: its last turn,
 /// done for good.
-pub fn reopened_if_closed(text: &str, zone: &TimeZone) -> Option<(String, Zoned)> {
+///
+/// Bounded (review 18 R18-2): a completion before `since` (this device's
+/// cutoff, `RepairCutoff`: when this version first ran, less a fortnight)
+/// is left, so that a series closed on purpose years ago never comes back;
+/// so is a rule that counts its turns (`COUNT`, read nowhere else) and one
+/// whose `UNTIL` is before `today`. A `COMPLETED` written floating (no `Z`,
+/// no zone, against RFC 5545 §3.8.2.1) is read as UTC, so that every device
+/// reads the same instant.
+pub fn reopened_if_closed(text: &str, zone: &TimeZone, since: i64, today: Date) -> Option<(String, Zoned)> {
     let task = task_of_text(text, zone)?;
     if !task.comes_back() || task.status != Status::Completed {
         return None;
     }
-    let at = task.completed.filter(|c| *c > 0).or(Some(task.modified).filter(|m| *m > 0))?;
+    let source = lines::unfold(text);
+    let range = master_range(&source)?;
+    let own = own_lines(&source, &range);
+    let rule = own.iter().find(|&&i| lines::name(&source[i]) == "RRULE").map(|&i| lines::value(&source[i]).trim().to_ascii_uppercase()).unwrap_or_default();
+    if rule.split(';').any(|p| p.trim().starts_with("COUNT=")) {
+        return None;
+    }
+    let until = rule.split(';').find_map(|p| p.trim().strip_prefix("UNTIL=").and_then(|v| Date::strptime("%Y%m%d", v.get(..8)?).ok()));
+    if until.is_some_and(|until| until < today) {
+        return None;
+    }
+    let completed = own.iter().find(|&&i| lines::name(&source[i]) == "COMPLETED").and_then(|&i| completed_instant(&source[i], zone));
+    let at = completed.filter(|c| *c > 0).or(Some(task.modified).filter(|m| *m > 0))?;
+    if at < since {
+        return None;
+    }
     let stamp = at.max(task.modified).checked_add(1)?;
     let now = jiff::Timestamp::from_second(stamp).ok()?.to_zoned(zone.clone());
     // Read as it was before it was ticked: open, so that the turn ends as Sioul ends one.
     let open = Task { status: Status::NeedsAction, ..task };
     let reopened = if open.template() { rest(text, &open, TurnEnd::Done, at, zone, &now).ok()? } else { end_turn(text, &open, TurnEnd::Done, at, zone, &now).ok()?? };
     Some((reopened, now))
+}
+
+/// A `COMPLETED` line's instant, Unix seconds: in UTC (`Z`), in its
+/// `TZID`, or, floating as some programs write it, read as UTC: the same
+/// instant on every device whatever its zone (review 18 R18-9).
+fn completed_instant(line: &str, zone: &TimeZone) -> Option<i64> {
+    let value = lines::value(line).trim();
+    if value.ends_with(['Z', 'z']) || lines::param(line, "TZID").is_some() {
+        return zoned(line, zone).map(|z| z.timestamp().as_second());
+    }
+    DateTime::strptime("%Y%m%dT%H%M%S", value).ok()?.to_zoned(TimeZone::UTC).ok().map(|z| z.timestamp().as_second())
+}
+
+/// How far back this device sets right a routine another program closed
+/// (`reopened_if_closed`, review 18 R18-2): the instant this version first
+/// looked, less a fortnight, kept on this device alone
+/// (`state/routines-repair.toml`); what the person took back with Undo,
+/// each by its task and the instant of its completion, is never set right
+/// again here.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RepairCutoff {
+    #[serde(default)]
+    pub since: i64,
+    /// "<UID> <instant>", the newest last, at most `DECLINED_KEPT`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub declined: Vec<String>,
+}
+
+/// How many repairs taken back are remembered.
+const DECLINED_KEPT: usize = 200;
+
+/// The margin before the first look that a repair still reaches.
+const REPAIR_MARGIN: i64 = 14 * 24 * 3600;
+
+impl RepairCutoff {
+    /// Where it is kept, in this device's state folder.
+    pub fn default_path() -> std::path::PathBuf {
+        crate::config::state_dir().join("routines-repair.toml")
+    }
+
+    /// The cutoff kept at `path`; the first time, set to `now` less a
+    /// fortnight and written there (a file that does not read is set again).
+    pub fn here(path: &std::path::Path, now: i64) -> RepairCutoff {
+        if let Some(kept) = crate::files::read_to_string(path).ok().and_then(|t| toml::from_str::<RepairCutoff>(&t).ok()).filter(|k| k.since > 0) {
+            return kept;
+        }
+        let made = RepairCutoff { since: now.saturating_sub(REPAIR_MARGIN), declined: Vec::new() };
+        if let Err(e) = made.save(path) {
+            eprintln!("sioul: the routines' repair cutoff is not kept ({e}): it is set again at the next look");
+        }
+        made
+    }
+
+    pub fn save(&self, path: &std::path::Path) -> Result<(), String> {
+        let fail = |e: std::io::Error| format!("{}: {e}", path.display());
+        if let Some(parent) = path.parent() {
+            crate::files::create_dir_all(parent).map_err(fail)?;
+        }
+        let temporary = path.with_extension("toml.new");
+        crate::files::write(&temporary, toml::to_string(self).map_err(|e| e.to_string())?).map_err(fail)?;
+        crate::files::rename(&temporary, path).map_err(fail)
+    }
+
+    fn key(uid: &str, at: i64) -> String {
+        format!("{} {at}", uid.trim())
+    }
+
+    /// Whether the person took back the repair of `uid`'s completion at `at`.
+    pub fn declined(&self, uid: &str, at: i64) -> bool {
+        self.declined.contains(&RepairCutoff::key(uid, at))
+    }
+
+    /// The repair of `uid`'s completion at `at` taken back: never done again here.
+    pub fn decline(&mut self, uid: &str, at: i64) {
+        let key = RepairCutoff::key(uid, at);
+        self.declined.retain(|k| *k != key);
+        self.declined.push(key);
+        let extra = self.declined.len().saturating_sub(DECLINED_KEPT);
+        self.declined.drain(..extra);
+    }
+}
+
+/// The instant of the completion a repair reads (`reopened_if_closed`):
+/// `COMPLETED` (floating read as UTC), else `LAST-MODIFIED`; None when the
+/// file says neither.
+pub fn completion_instant(text: &str, zone: &TimeZone) -> Option<i64> {
+    let task = task_of_text(text, zone)?;
+    let source = lines::unfold(text);
+    let range = master_range(&source)?;
+    let completed = own_lines(&source, &range).into_iter().find(|&i| lines::name(&source[i]) == "COMPLETED").and_then(|i| completed_instant(&source[i], zone));
+    completed.filter(|c| *c > 0).or(Some(task.modified).filter(|m| *m > 0))
 }
 
 /// A task's next turn: its dates, and the day its series was made for (fixed dates).
@@ -3815,6 +3929,52 @@ mod tests {
         format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Nextcloud Tasks v0.18//EN\r\nBEGIN:VTODO\r\nUID:routine\r\nDTSTAMP:20261222T193000Z\r\nCREATED:20261201T080000Z\r\nSUMMARY:Dishes\r\nDESCRIPTION:- [x] Glasses\\n- [ ] Pans\r\n{lines}END:VTODO\r\nEND:VCALENDAR\r\n")
     }
 
+    /// The day the R2 tests look from.
+    fn december_22() -> Date {
+        jiff::civil::date(2026, 12, 22)
+    }
+
+    /// Review 18 R18-2: the repair is bounded. A completion before this
+    /// device's cutoff is left (a series closed on purpose in 2024 never
+    /// comes back); a rule that counts its turns is left; one whose UNTIL is
+    /// past is left; a floating COMPLETED reads the same instant in every
+    /// zone; the cutoff is set once, a fortnight before the first look, and
+    /// a repair taken back is remembered.
+    #[test]
+    fn a_routine_closed_elsewhere_is_set_right_only_within_its_bounds() {
+        let at_2026 = jiff::civil::date(2026, 12, 22).at(19, 30, 0, 0).to_zoned(TimeZone::UTC).unwrap().timestamp().as_second();
+        let recent = elsewhere("X-SIOUL-RHYTHM:WHEN-WANTED\r\nSTATUS:COMPLETED\r\nCOMPLETED:20261222T193000Z\r\n");
+        assert!(reopened_if_closed(&recent, &paris(), at_2026 - 60, december_22()).is_some(), "newer than the cutoff: set right");
+        assert!(reopened_if_closed(&recent, &paris(), at_2026 + 60, december_22()).is_none(), "older than the cutoff: left");
+        let old = elsewhere("DUE;VALUE=DATE:20240310\r\nRRULE:FREQ=WEEKLY\r\nSTATUS:COMPLETED\r\nCOMPLETED:20240310T080000Z\r\n");
+        assert!(reopened_if_closed(&old, &paris(), at_2026 - REPAIR_MARGIN, december_22()).is_none(), "closed in 2024: never comes back");
+        let counted = elsewhere("DUE;VALUE=DATE:20261220\r\nRRULE:FREQ=WEEKLY;COUNT=10\r\nSTATUS:COMPLETED\r\nCOMPLETED:20261222T080000Z\r\n");
+        assert!(reopened_if_closed(&counted, &paris(), 0, december_22()).is_none(), "a rule that counts its turns: left");
+        let ended = elsewhere("DUE;VALUE=DATE:20261201\r\nRRULE:FREQ=DAILY;UNTIL=20261221T000000Z\r\nSTATUS:COMPLETED\r\nCOMPLETED:20261222T080000Z\r\n");
+        assert!(reopened_if_closed(&ended, &paris(), 0, december_22()).is_none(), "its UNTIL past: left");
+        // A floating COMPLETED: the same instant read in Paris and in Tokyo, the same text written.
+        let floating = elsewhere("X-SIOUL-RHYTHM:WHEN-WANTED\r\nSTATUS:COMPLETED\r\nCOMPLETED:20261222T193000\r\n");
+        let tokyo = TimeZone::get("Asia/Tokyo").unwrap();
+        assert_eq!(completion_instant(&floating, &paris()), Some(at_2026));
+        assert_eq!(completion_instant(&floating, &tokyo), Some(at_2026));
+        let in_paris = reopened_if_closed(&floating, &paris(), 0, december_22()).unwrap();
+        let in_tokyo = reopened_if_closed(&floating, &tokyo, 0, december_22()).unwrap();
+        assert_eq!(in_paris.1.timestamp(), in_tokyo.1.timestamp(), "the same stamps on every device");
+        // The cutoff: set once, a fortnight before the first look, kept after.
+        let dir = std::env::temp_dir().join(format!("sioul-r18-cutoff-{}", std::process::id()));
+        let path = dir.join("routines-repair.toml");
+        let _ = std::fs::remove_dir_all(&dir);
+        let first = RepairCutoff::here(&path, at_2026);
+        assert_eq!(first.since, at_2026 - REPAIR_MARGIN);
+        assert_eq!(RepairCutoff::here(&path, at_2026 + 86_400).since, first.since, "kept: never moved by a later look");
+        let mut kept = first.clone();
+        kept.decline("routine", at_2026);
+        kept.save(&path).unwrap();
+        assert!(RepairCutoff::here(&path, at_2026).declined("routine", at_2026));
+        assert!(!RepairCutoff::here(&path, at_2026).declined("routine", at_2026 + 1), "another completion is set right");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// Chores-routines R2: a routine « quand je veux » ticked in another
     /// program (Nextcloud Tasks, Tasks.org, a Sioul of 0.5.4) is `COMPLETED`:
     /// read here, its turn is done at the instant the file says, and it rests
@@ -3823,15 +3983,15 @@ mod tests {
     #[test]
     fn a_routine_called_when_wanted_closed_elsewhere_rests_again() {
         let text = elsewhere("X-SIOUL-RHYTHM:WHEN-WANTED\r\nDTSTART;VALUE=DATE:20261222\r\nSTATUS:COMPLETED\r\nCOMPLETED:20261222T193000Z\r\nPERCENT-COMPLETE:100\r\nLAST-MODIFIED:20261222T193005Z\r\n");
-        let (fixed, now) = reopened_if_closed(&text, &paris()).expect("a routine closed elsewhere");
+        let (fixed, now) = reopened_if_closed(&text, &paris(), 0, december_22()).expect("a routine closed elsewhere");
         let task = task_of_text(&fixed, &paris()).unwrap();
         assert!(task.status == Status::NeedsAction && task.resting() && !fixed.contains("PERCENT-COMPLETE") && !fixed.contains("COMPLETED:"), "{fixed}");
         let done_at = jiff::civil::date(2026, 12, 22).at(19, 30, 0, 0).to_zoned(TimeZone::UTC).unwrap().timestamp().as_second();
         assert_eq!(task.turn, Some(Turn { how: TurnEnd::Done, at: done_at, day: Some("2026-12-22".parse().unwrap()) }), "the turn at the instant the file says");
         assert_eq!(now.timestamp().as_second(), done_at + 6, "newer than the file's own LAST-MODIFIED");
         assert!(task.modified > done_at && task.notes.contains("- [ ] Glasses"), "{fixed}");
-        assert_eq!(reopened_if_closed(&text, &paris()).map(|(t, _)| t), Some(fixed.clone()), "two devices write the same lines");
-        assert!(reopened_if_closed(&fixed, &paris()).is_none(), "repaired: nothing more to do");
+        assert_eq!(reopened_if_closed(&text, &paris(), 0, december_22()).map(|(t, _)| t), Some(fixed.clone()), "two devices write the same lines");
+        assert!(reopened_if_closed(&fixed, &paris(), 0, december_22()).is_none(), "repaired: nothing more to do");
         // The turn's record: kept once, whichever device writes it.
         let before = task_of_text(&text, &paris()).unwrap();
         let ended = crate::turns::ended(&before, &task).expect("a turn ended");
@@ -3852,20 +4012,20 @@ mod tests {
     #[test]
     fn a_series_closed_elsewhere_comes_back_and_the_rest_is_left() {
         let thunderbird = elsewhere("DTSTART;VALUE=DATE:20261220\r\nDUE;VALUE=DATE:20261220\r\nRRULE:FREQ=WEEKLY\r\nSTATUS:COMPLETED\r\nCOMPLETED:20261222T080000Z\r\nPERCENT-COMPLETE:100\r\n");
-        let (fixed, _) = reopened_if_closed(&thunderbird, &paris()).expect("a series closed elsewhere");
+        let (fixed, _) = reopened_if_closed(&thunderbird, &paris(), 0, december_22()).expect("a series closed elsewhere");
         let task = task_of_text(&fixed, &paris()).unwrap();
         assert_eq!((task.status, task.due.as_str(), task.repeat.as_str()), (Status::NeedsAction, "2026-12-27", "weekly"), "{fixed}");
         assert!(task.turn.is_some_and(|t| t.how == TurnEnd::Done && t.day == Some("2026-12-20".parse().unwrap())));
         let rolled = elsewhere("DTSTART;VALUE=DATE:20261227\r\nDUE;VALUE=DATE:20261227\r\nRRULE:FREQ=WEEKLY\r\nSTATUS:NEEDS-ACTION\r\n");
-        assert!(reopened_if_closed(&rolled, &paris()).is_none(), "rolled by another program: nothing to repair");
+        assert!(reopened_if_closed(&rolled, &paris(), 0, december_22()).is_none(), "rolled by another program: nothing to repair");
         let stopped = elsewhere("RRULE:FREQ=WEEKLY\r\nDUE;VALUE=DATE:20261220\r\nSTATUS:CANCELLED\r\n");
-        assert!(reopened_if_closed(&stopped, &paris()).is_none(), "stopped by the person: never touched");
+        assert!(reopened_if_closed(&stopped, &paris(), 0, december_22()).is_none(), "stopped by the person: never touched");
         let last = elsewhere("DUE;VALUE=DATE:20261220\r\nRRULE:FREQ=WEEKLY;UNTIL=20261221\r\nSTATUS:COMPLETED\r\nCOMPLETED:20261222T080000Z\r\n");
-        assert!(reopened_if_closed(&last, &paris()).is_none(), "its last turn: done for good");
+        assert!(reopened_if_closed(&last, &paris(), 0, december_22()).is_none(), "its last turn: done for good");
         let once = elsewhere("STATUS:COMPLETED\r\nCOMPLETED:20261222T080000Z\r\n");
-        assert!(reopened_if_closed(&once, &paris()).is_none());
+        assert!(reopened_if_closed(&once, &paris(), 0, december_22()).is_none());
         let no_instant = elsewhere("X-SIOUL-RHYTHM:WHEN-WANTED\r\nSTATUS:COMPLETED\r\n");
-        assert!(reopened_if_closed(&no_instant, &paris()).is_some_and(|(t, _)| task_of_text(&t, &paris()).unwrap().status == Status::NeedsAction), "DTSTAMP stands for LAST-MODIFIED");
+        assert!(reopened_if_closed(&no_instant, &paris(), 0, december_22()).is_some_and(|(t, _)| task_of_text(&t, &paris()).unwrap().status == Status::NeedsAction), "DTSTAMP stands for LAST-MODIFIED");
     }
 
     /// A template, « Quand je veux » (TODO 15z, task-templates design part 2):

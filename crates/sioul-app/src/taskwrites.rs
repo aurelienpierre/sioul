@@ -119,6 +119,12 @@ pub(crate) enum Order {
         #[serde(default)]
         end: String,
     },
+    /// A routine another program left closed, set right (chores-routines R2,
+    /// `work::reopen_said`), asked by the re-plan: in this queue so that a
+    /// press on the same task is never written over (review 18 R18-9). Never
+    /// kept on disk (`kept_now`): the next re-plan asks it again, so the list
+    /// kept keeps its form and an older Sioul reads it as before.
+    Reopen,
 }
 
 fn is_zero(n: &i64) -> bool {
@@ -160,13 +166,14 @@ impl Order {
             Order::Turn { .. } => "save",
             Order::Used { .. } => "save",
             Order::Waits { .. } => "save",
+            Order::Reopen => "save",
         }
     }
 
     /// A tick of its notes' checklist: no plan reads it, so its write
     /// settles nothing, and the card says no "Saving…" for it (the box shows it).
     fn quiet(&self) -> bool {
-        matches!(self, Order::Check { .. })
+        matches!(self, Order::Check { .. } | Order::Reopen)
     }
 
     fn status(&self) -> Option<&str> {
@@ -353,6 +360,8 @@ fn kept_now(state: &mut State) -> (u64, Vec<Kept>) {
     for line in state.lines.values() {
         kept.extend(line.held.iter().map(|job| Kept { uid: job.uid.clone(), order: job.order.clone() }));
     }
+    // A repair is asked again by the next re-plan: never kept (`Order::Reopen`).
+    kept.retain(|k| k.order != Order::Reopen);
     state.keep_number += 1;
     (state.keep_number, kept)
 }
@@ -428,6 +437,7 @@ fn real(qt: &QtThread, shared: &Arc<Shared>) -> (Run, Tell) {
         Order::Check { line, mark, words, back } => crate::work::check_said(&qt_run, &shared, uid, *line, mark, words, *back),
         Order::Turn { what, value } => crate::work::turn_said(&qt_run, &shared, uid, what, value),
         Order::Used { uses } => crate::supplies::set_used_said(&qt_run, &shared, uid, uses),
+        Order::Reopen => crate::work::reopen_said(&qt_run, &shared, uid),
         Order::Waits { other, wait, frees, minutes, months, most, end } => {
             let (waiter, first) = if *frees { (other.as_str(), uid) } else { (uid, other.as_str()) };
             let refused = crate::work::set_waits(&qt_run, &shared, waiter, first, *wait, waits_gap(*minutes, *months, *most, end));
@@ -467,6 +477,25 @@ pub(crate) fn check(qt: &QtThread, shared: &Arc<Shared>, uid: &str, line: usize,
 pub(crate) fn turn(qt: &QtThread, shared: &Arc<Shared>, uid: &str, what: &str, value: &str) {
     let (run, tell) = real(qt, shared);
     ask(&shared.task_writes, uid, Order::Turn { what: what.to_string(), value: value.to_string() }, run, tell);
+}
+
+/// A routine closed elsewhere set right (`Order::Reopen`), asked by the
+/// re-plan: written after what the task's line holds; not asked again while
+/// one waits or is written. Returns whether it was taken.
+pub(crate) fn reopen(qt: &QtThread, shared: &Arc<Shared>, uid: &str) -> bool {
+    let (run, tell) = real(qt, shared);
+    reopen_in(&shared.task_writes, uid, run, tell)
+}
+
+fn reopen_in(writes: &Writes, uid: &str, run: Run, tell: Tell) -> bool {
+    {
+        let state = writes.state();
+        let asked = state.lines.get(uid).is_some_and(|l| l.current == Some(Order::Reopen)) || state.queue.iter().any(|j| j.uid == uid && j.order == Order::Reopen);
+        if asked {
+            return false;
+        }
+    }
+    ask(writes, uid, Order::Reopen, run, tell)
 }
 
 /// What a task done used, said again (`Order::Used`): written after what the task's line holds.
@@ -965,6 +994,36 @@ mod tests {
         settled(&two, "own-queue");
         assert!(wait_idle(&one, Duration::from_secs(30)) && wait_idle(&two, Duration::from_secs(30)));
         assert_ne!(one.kept_path(), two.kept_path());
+    }
+
+    /// Review 18 R18-9: a routine's repair goes through the queue, after a
+    /// press on the same task, never written over it; asked twice while it
+    /// waits, it is one order; it is never kept on disk for the next start.
+    #[test]
+    fn a_repair_waits_its_turn_in_the_queue_and_is_never_kept() {
+        sioul_core::config::stand_ins_only();
+        let writes = writes();
+        let order_seen = Arc::new(Mutex::new(Vec::<String>::new()));
+        let gate = Arc::new(Mutex::new(()));
+        let held = gate.lock().unwrap();
+        let (wait, seen) = (Arc::clone(&gate), Arc::clone(&order_seen));
+        let run: Run = Arc::new(move |_: &str, order: &Order| {
+            let _open = wait.lock();
+            seen.lock().unwrap().push(order.kind().to_string() + if *order == Order::Reopen { ":reopen" } else { "" });
+            Ok(String::new())
+        });
+        let (_, tell) = window();
+        assert!(ask(&writes, "routine", status("needs-action"), Arc::clone(&run), Arc::clone(&tell)));
+        assert!(reopen_in(&writes, "routine", Arc::clone(&run), Arc::clone(&tell)));
+        assert!(!reopen_in(&writes, "routine", Arc::clone(&run), Arc::clone(&tell)), "asked once while it waits");
+        {
+            let mut state = writes.state();
+            let (_, kept) = kept_now(&mut state);
+            assert!(kept.iter().all(|k| k.order != Order::Reopen), "a repair is never kept for the next start");
+        }
+        drop(held);
+        assert!(wait_idle(&writes, Duration::from_secs(30)));
+        assert_eq!(*order_seen.lock().unwrap(), ["status", "save:reopen"], "the press first, the repair after it");
     }
 
     /// The window, stood in for: what it was told, in order.

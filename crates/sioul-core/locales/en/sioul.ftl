@@ -6404,6 +6404,8 @@ routine-admin = The admin window
 routine-admin-porch = The Porch: what came
 routine-admin-next = The next step: { $title }
 routine-admin-stop = Where you stopped, in a line
+# A routine another program left closed, set right by Sioul (said with Undo).
+routine-closed-elsewhere-back = { $title } comes back: it was ticked in another program.
 routine-no-title = A name, please.
 routine-no-steps = One step a line: “Open the Porch”, or with minutes for a timer: “10 min Open the Porch”.
 routines = Step by step

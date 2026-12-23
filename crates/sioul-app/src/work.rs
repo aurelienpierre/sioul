@@ -1181,9 +1181,12 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
             show_work(&qt, &shared);
             pim::show_pim(&qt, &shared);
         }
-        // A routine ticked in another program, found closed: its turn done, open again (chores-routines R2).
-        if routines_closed_elsewhere(&shared, &desk.loaded.tasks) {
-            show_work(&qt, &shared);
+        // A routine ticked in another program, found closed: its turn done, open again (chores-routines R2),
+        // within this device's bounds, through the task-write queue, said with Undo (review 18 R18-2).
+        let now = sioul_core::zone::now();
+        let cutoff = tasks::RepairCutoff::here(&tasks::RepairCutoff::default_path(), now.timestamp().as_second());
+        for uid in routines_closed_elsewhere(&desk.loaded.tasks, &cutoff, now.date()) {
+            crate::taskwrites::reopen(&qt, &shared, &uid);
         }
         let blocks_in = upkeeping.elapsed();
         let viewing = std::time::Instant::now();
@@ -3499,45 +3502,103 @@ fn next_turn(qt: &QtThread, shared: &Arc<Shared>, before: &[Task], uid: &str) {
     }
 }
 
-/// A routine closed by another program set right (chores-routines R2,
-/// `tasks::reopened_if_closed`), on the re-plan's thread, never the
-/// window's: a task that comes back found `COMPLETED` (Nextcloud Tasks,
-/// Tasks.org, Thunderbird, a Sioul of 0.5.4 or older) gets its turn done at
-/// the instant its file says, kept in the turns' record, its steps opened
-/// again, and the routine open at its next turn or at rest. What is written
-/// is read from the file alone, so another device that repairs it writes
-/// the same lines. A routine the person stopped (`CANCELLED`), a list that
-/// can only be read, and a last turn are left. Returns whether anything was
-/// written. Not a tie between two things: the routine's own state (« a
-/// routine never closes »), so no rule of the engine.
-pub(crate) fn routines_closed_elsewhere(shared: &Shared, all: &[Task]) -> bool {
+/// The routines another program left closed that this device sets right
+/// (chores-routines R2, `tasks::reopened_if_closed`), read on the re-plan's
+/// thread, never the window's: a task that comes back found `COMPLETED`
+/// (Nextcloud Tasks, Tasks.org, Thunderbird, a Sioul of 0.5.4 or older)
+/// within this device's bounds (`RepairCutoff`: completed since a
+/// fortnight before this version first looked, no `COUNT`, no `UNTIL` past,
+/// not taken back by the person). A routine the person stopped
+/// (`CANCELLED`) and a list that can only be read are left. Each is asked of
+/// the task-write queue (`taskwrites::reopen`), never written here, so that
+/// a press on it is never written over (review 18 R18-2, R18-9). Not a tie
+/// between two things: the routine's own state (« a routine never closes »),
+/// so no rule of the engine. Returns their UIDs.
+pub(crate) fn routines_closed_elsewhere(all: &[Task], cutoff: &tasks::RepairCutoff, today: jiff::civil::Date) -> Vec<String> {
     let zone = sioul_core::zone::current();
-    let mut wrote = false;
-    for task in all.iter().filter(|t| t.comes_back() && t.status == Status::Completed && !t.read_only && !t.key.is_empty()) {
-        let path = Path::new(&task.key);
-        let Ok(text) = crate::files::read_to_string(path) else { continue };
-        let Some((reopened, at)) = tasks::reopened_if_closed(&text, &zone) else { continue };
-        if let Err(e) = vdir::write_item(path, &reopened) {
-            eprintln!("sioul: a routine closed elsewhere stays closed: {e}");
-            continue;
-        }
-        wrote = true;
-        if let Some(account) = account_of(path) {
-            pim::nudge(shared, &account);
-        }
-        if let Err(e) = sioul_core::turns::keep(task, &reopened, &zone) {
-            eprintln!("sioul: a routine's turn done elsewhere is not kept in the record: {e}");
-        }
-        let Some(after) = tasks::task_of_text(&reopened, &zone) else { continue };
-        for (step, text) in sioul_core::turns::steps_reopened(all, &Task { key: task.key.clone(), ..after }, &zone, &at) {
-            if vdir::write_item(&step, &text).is_ok()
-                && let Some(account) = account_of(&step)
-            {
-                pim::nudge(shared, &account);
+    all.iter()
+        .filter(|t| t.comes_back() && t.status == Status::Completed && !t.read_only && !t.key.is_empty())
+        .filter(|t| crate::files::read_to_string(&t.key).is_ok_and(|text| to_repair(&text, &t.uid, cutoff, &zone, today)))
+        .map(|t| t.uid.clone())
+        .collect()
+}
+
+/// Whether `text`, the file of the task `uid`, is a routine to set right here.
+fn to_repair(text: &str, uid: &str, cutoff: &tasks::RepairCutoff, zone: &TimeZone, today: jiff::civil::Date) -> bool {
+    tasks::reopened_if_closed(text, zone, cutoff.since, today).is_some() && !tasks::completion_instant(text, zone).is_some_and(|at| cutoff.declined(uid, at))
+}
+
+/// One routine set right (`to_repair`), from its file as it is now: its
+/// turn done at the instant the file says, kept in the turns' record, its
+/// steps opened again, the routine open at its next turn or at rest. The
+/// files changed, for Undo, with the completion's instant; None when there
+/// is nothing to do (a press came first, another device repaired it).
+fn repair_one(task: &Task, all: &[Task], cutoff: &tasks::RepairCutoff, now: &Zoned) -> Result<Option<(Vec<sioul_core::agentwrites::FileChange>, i64)>, String> {
+    let zone = sioul_core::zone::current();
+    let path = Path::new(&task.key);
+    let text = crate::files::read_to_string(path).map_err(|e| e.to_string())?;
+    if !to_repair(&text, &task.uid, cutoff, &zone, now.date()) {
+        return Ok(None);
+    }
+    let Some((reopened, at)) = tasks::reopened_if_closed(&text, &zone, cutoff.since, now.date()) else { return Ok(None) };
+    let completed = tasks::completion_instant(&text, &zone).unwrap_or_default();
+    let before = tasks::task_of_text(&text, &zone).map(|t| Task { key: task.key.clone(), ..t }).unwrap_or_else(|| task.clone());
+    vdir::write_item(path, &reopened)?;
+    let mut files = vec![sioul_core::agentwrites::FileChange { path: path.to_path_buf(), before: Some(text.clone()), after: Some(reopened.clone()) }];
+    if let Err(e) = sioul_core::turns::keep(&before, &reopened, &zone) {
+        eprintln!("sioul: a routine's turn done elsewhere is not kept in the record: {e}");
+    }
+    if let Some(after) = tasks::task_of_text(&reopened, &zone) {
+        for (step, step_text) in sioul_core::turns::steps_reopened(all, &Task { key: task.key.clone(), ..after }, &zone, &at) {
+            let was = crate::files::read_to_string(&step).ok();
+            if vdir::write_item(&step, &step_text).is_ok() {
+                files.push(sioul_core::agentwrites::FileChange { path: step.clone(), before: was, after: Some(step_text) });
             }
         }
     }
-    wrote
+    Ok(Some((files, completed)))
+}
+
+/// A routine closed elsewhere set right, as the task-write queue's order
+/// (`taskwrites::Order::Reopen`): written, then said with Undo (« Lessive
+/// revient : sa case a été cochée dans un autre programme. »). Undo puts its
+/// files back while they are as the repair left them, and this completion
+/// is never set right again on this device (`RepairCutoff::decline`).
+pub(crate) fn reopen_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str) -> Result<String, String> {
+    let task = find(shared, uid)?;
+    if task.read_only {
+        return Ok(String::new());
+    }
+    let now = sioul_core::zone::now();
+    let cutoff_path = tasks::RepairCutoff::default_path();
+    let cutoff = tasks::RepairCutoff::here(&cutoff_path, now.timestamp().as_second());
+    let all = loaded(shared).tasks.clone();
+    let Some((files, completed)) = repair_one(&task, &all, &cutoff, &now)? else { return Ok(String::new()) };
+    let accounts: std::collections::BTreeSet<String> = files.iter().filter_map(|f| account_of(&f.path)).collect();
+    for account in &accounts {
+        pim::nudge(shared, account);
+    }
+    show_work(qt, shared);
+    let line = say("routine-closed-elsewhere-back", &[("title", task.title.clone())]);
+    let said = sioul_core::agentwrites::Said { at: 0, line: line.clone(), files };
+    let uid = uid.to_string();
+    crate::mail::offer_back(qt, shared, line.clone(), move |qt, shared| {
+        // Never again here, said before the files go back: the next re-plan finds it closed and leaves it.
+        let mut kept = tasks::RepairCutoff::here(&cutoff_path, sioul_core::zone::now().timestamp().as_second());
+        kept.decline(&uid, completed);
+        if let Err(e) = kept.save(&cutoff_path) {
+            return e;
+        }
+        if !said.put_back() {
+            return tr().text("undo-too-late", None);
+        }
+        for account in &accounts {
+            pim::nudge(shared, account);
+        }
+        show_work(qt, shared);
+        String::new()
+    });
+    Ok(line)
 }
 
 /// Plan again, in a steady plan: today's order forgotten, the plan made
@@ -5778,15 +5839,17 @@ mod tests {
         (calendar, uid.to_string(), notes)
     }
 
-    /// Chores-routines R2: a routine « quand je veux » and its step, both
-    /// ticked in another program (`COMPLETED`), set right by the re-plan's
-    /// upkeep: the routine at rest, its step open again, its turn kept in the
-    /// record once; a second pass writes nothing; a routine the person stopped
-    /// (`CANCELLED`) is left. `replan_now` calls it.
+    /// Chores-routines R2, bounded (review 18 R18-2): a routine « quand je
+    /// veux » and its step, both ticked in another program (`COMPLETED`), are
+    /// found by the re-plan and set right one by one: the routine at rest,
+    /// its step open again, its turn kept in the record once, the files
+    /// changed given for Undo; a second look finds nothing; a routine the
+    /// person stopped (`CANCELLED`), a series closed in 2024, before the
+    /// cutoff, a series that counts its turns, and a repair the person took
+    /// back are left. `replan_now` asks the queue for each, never writes.
     #[test]
     fn a_routine_closed_elsewhere_is_opened_again_by_the_replan() {
         sioul_core::config::stand_ins_only();
-        let shared = Arc::new(Shared::default());
         let zone = TimeZone::system();
         let calendar = sioul_core::vdir::create(Kind::Calendars, sioul_core::vdir::LOCAL, "Routines elsewhere", None, &["VTODO"]).unwrap();
         let other = |uid: &str, lines: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Thunderbird//EN\r\nBEGIN:VTODO\r\nUID:{uid}\r\nDTSTAMP:20261222T193000Z\r\nSUMMARY:{uid}\r\n{lines}END:VTODO\r\nEND:VCALENDAR\r\n");
@@ -5794,24 +5857,39 @@ mod tests {
             ("r2-dishes", other("r2-dishes", "X-SIOUL-RHYTHM:WHEN-WANTED\r\nDTSTART;VALUE=DATE:20261222\r\nSTATUS:COMPLETED\r\nCOMPLETED:20261222T193000Z\r\n")),
             ("r2-rinse", other("r2-rinse", "RELATED-TO;RELTYPE=PARENT:r2-dishes\r\nSTATUS:COMPLETED\r\nCOMPLETED:20261222T192000Z\r\n")),
             ("r2-stopped", other("r2-stopped", "RRULE:FREQ=DAILY\r\nDUE;VALUE=DATE:20261222\r\nSTATUS:CANCELLED\r\n")),
+            ("r2-old", other("r2-old", "RRULE:FREQ=WEEKLY\r\nDUE;VALUE=DATE:20240310\r\nSTATUS:COMPLETED\r\nCOMPLETED:20240310T080000Z\r\n")),
+            ("r2-counted", other("r2-counted", "RRULE:FREQ=WEEKLY;COUNT=10\r\nDUE;VALUE=DATE:20261220\r\nSTATUS:COMPLETED\r\nCOMPLETED:20261222T080000Z\r\n")),
         ];
         for (uid, text) in &files {
             vdir::write_item(&calendar.dir.join(format!("{uid}.ics")), text).unwrap();
         }
         let read = || -> Vec<Task> { files.iter().map(|(uid, _)| { let key = calendar.dir.join(format!("{uid}.ics")); Task { key: key.to_string_lossy().into_owned(), ..tasks::task_of_text(&std::fs::read_to_string(&key).unwrap(), &zone).unwrap() } }).collect() };
-        assert!(routines_closed_elsewhere(&shared, &read()));
-        let now = read();
-        assert!(now[0].status == Status::NeedsAction && now[0].resting() && now[0].turn.is_some(), "{:?}", now[0]);
-        assert_eq!(now[1].status, Status::NeedsAction, "its step open again for the next turn");
-        assert_eq!(now[2].status, Status::Cancelled, "stopped by the person: left");
+        let now = jiff::civil::date(2026, 12, 23).at(9, 0, 0, 0).to_zoned(zone.clone()).unwrap();
+        let cutoff = tasks::RepairCutoff { since: now.timestamp().as_second() - 14 * 86_400, declined: Vec::new() };
+        assert_eq!(routines_closed_elsewhere(&read(), &cutoff, now.date()), ["r2-dishes", "r2-rinse"].map(String::from), "the 2024 series, the counted one and the stopped one are left");
+        // The routine set right as its queued order does it; its step is opened with it.
+        let all = read();
+        let (changed, completed) = repair_one(&all[0], &all, &cutoff, &now).unwrap().expect("set right");
+        assert_eq!(completed, jiff::civil::date(2026, 12, 22).at(19, 30, 0, 0).to_zoned(TimeZone::UTC).unwrap().timestamp().as_second());
+        assert_eq!(changed.len(), 2, "the routine and its step, for Undo");
+        let after = read();
+        assert!(after[0].status == Status::NeedsAction && after[0].resting() && after[0].turn.is_some(), "{:?}", after[0]);
+        assert_eq!(after[1].status, Status::NeedsAction, "its step open again for the next turn");
+        assert_eq!(after[2].status, Status::Cancelled, "stopped by the person: left");
+        assert_eq!(after[3].status, Status::Completed, "closed in 2024: left");
         let kept = std::fs::read_to_string(sioul_core::turns::folder().join("2026.toml")).unwrap_or_default();
         assert_eq!(kept.matches("task = \"r2-dishes\"").count(), 1, "{kept}");
-        let files_now: Vec<String> = files.iter().map(|(uid, _)| std::fs::read_to_string(calendar.dir.join(format!("{uid}.ics"))).unwrap()).collect();
-        assert!(!routines_closed_elsewhere(&shared, &read()), "nothing more to repair");
-        assert_eq!(files.iter().map(|(uid, _)| std::fs::read_to_string(calendar.dir.join(format!("{uid}.ics"))).unwrap()).collect::<Vec<_>>(), files_now);
+        assert!(routines_closed_elsewhere(&after, &cutoff, now.date()).is_empty(), "nothing more to repair");
+        assert!(repair_one(&after[0], &after, &cutoff, &now).unwrap().is_none(), "the queued order finds nothing to do once done");
+        // Undo: the files back, and that completion never set right again here.
+        assert!(sioul_core::agentwrites::Said { at: 0, line: String::new(), files: changed }.put_back());
+        let mut declined = cutoff.clone();
+        declined.decline("r2-dishes", completed);
+        assert!(!routines_closed_elsewhere(&read(), &declined, now.date()).contains(&"r2-dishes".to_string()), "taken back: left");
         let source = include_str!("work.rs");
         let replan = &source[source.find("fn replan_now(").unwrap()..];
-        assert!(replan[..replan.find("\n}\n").unwrap()].contains("routines_closed_elsewhere(&shared, &desk.loaded.tasks)"), "the re-plan repairs");
+        let replan = &replan[..replan.find("\n}\n").unwrap()];
+        assert!(replan.contains("routines_closed_elsewhere(&desk.loaded.tasks, &cutoff, now.date())") && replan.contains("crate::taskwrites::reopen(&qt, &shared, &uid)"), "the re-plan asks the queue");
         let _ = std::fs::remove_dir_all(&calendar.dir);
     }
 
