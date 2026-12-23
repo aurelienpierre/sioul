@@ -1075,7 +1075,27 @@ pub(super) fn tasks_today(s: &Session, desk: &Desk) -> Answer {
     lines.extend(access::left_out(closed));
     lines.extend(access::health_doubt(&desk.consent));
     let table: Vec<Value> = blocks.into_iter().map(|(_, row, _)| row).collect();
-    Answer { text: rows(&lines), data: json!({ "all_day": all_day, "blocks": table, "more": planned.len(), "planned": planned, "kept_from_agents": closed }) }
+    // The tasks of the day with their facts (tasks-availability T2, `days::of_the_day`): where the
+    // day lays each, the hour it is asked by, dated today, whether the hours hold it, its minutes,
+    // put back, done; the plan's own marks beside (`budget_waived`, `tight`).
+    let laid = sioul_core::dayview::lay_on(now.date(), &now, &occurrences, &desk.plan, &desk.loaded.tasks, &desk.settings, sioul_core::dayview::Drawn::ADMIN);
+    let of_the_day: Vec<Value> = sioul_core::days::of_the_day(now.date(), &zone, Some(&laid), &desk.loaded.tasks, &desk.today.later)
+        .into_iter()
+        .filter(|of| desk.allows(&of.uid))
+        .map(|of| {
+            let title = desk.loaded.tasks.iter().find(|t| t.uid == of.uid).map(|t| t.title.clone()).unwrap_or_default();
+            let planned = desk.plan.items.get(&of.uid);
+            json!({
+                "uid": of.uid, "title": title,
+                "at": if of.at > 0 { instant(of.at) } else { String::new() },
+                "until": if of.end > 0 { instant(of.end) } else { String::new() },
+                "by": if of.by > 0 { instant(of.by) } else { String::new() },
+                "dated_today": of.dated_today, "fits": of.fits, "minutes": of.minutes, "put_back": of.put_back, "done": of.done,
+                "budget_waived": planned.is_some_and(|p| p.budget_waived), "tight": planned.is_some_and(|p| p.tight),
+            })
+        })
+        .collect();
+    Answer { text: rows(&lines), data: json!({ "all_day": all_day, "blocks": table, "more": planned.len(), "planned": planned, "of_the_day": of_the_day, "kept_from_agents": closed }) }
 }
 
 pub(super) fn tasks_list(s: &Session, desk: &Desk, by: &str, done: bool, query: &str) -> Answer {

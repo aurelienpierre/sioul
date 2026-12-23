@@ -161,8 +161,11 @@ pub(crate) fn view(shared: &Shared, asked: &str) -> String {
     let next = date.tomorrow().ok().and_then(|d| d.to_zoned(zone.clone()).ok()).map_or(midnight + 86_400, |z| z.timestamp().as_second());
     let (removed, skipped) = crate::mail::hidden_pim(shared);
     let occurrences = crate::agenda::occurrences_between(midnight, next, &removed, &skipped, &loaded.tasks);
-    let laid = (date == today).then(crate::work::plan_shown).flatten().filter(|s| s.made_on == today).map(|s| s.today.clone());
-    let placed = days::placed(date, &zone, laid.as_ref(), &occurrences, &loaded.tasks);
+    let shown = (date == today).then(crate::work::plan_shown).flatten().filter(|s| s.made_on == today);
+    let laid = shown.as_ref().map(|s| s.today.clone());
+    // The tasks put back for later today (« Pas maintenant »): their rows say so (tasks-availability §4.4).
+    let later = shown.as_ref().map(|s| s.plan().later.clone()).unwrap_or_default();
+    let placed = days::placed(date, &zone, laid.as_ref(), &occurrences, &loaded.tasks, &later);
     let mut page = PageShown {
         date: date.to_string(),
         title: day_title(date, today),

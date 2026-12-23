@@ -648,9 +648,11 @@ pub fn time_in(words: &str) -> (String, Option<(i8, i8)>) {
     (plain(line.trim_end_matches([',', ' '])), time)
 }
 
-/// What Sioul places on a day above the lines written: an appointment at its
-/// hour, a task of the day (the plan's order, then those due or starting
-/// that day the plan did not lay). Read afresh each time, copied nowhere.
+/// What Sioul places on a day above the lines written, one list by time
+/// (tasks-availability §6.1): an appointment at its hour, a task of the day
+/// at the hour the day lays it (`of_the_day`), whole days first, then by
+/// their time; then the tasks the hours do not hold, in the plan's order.
+/// Read afresh each time, copied nowhere.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
 pub struct Placed {
     /// "event" or "task".
@@ -660,57 +662,141 @@ pub struct Placed {
     /// An event's file, a task's UID: what opens its card.
     pub key: String,
     pub title: String,
-    /// An appointment's start (Unix seconds); 0 for a task.
+    /// An appointment's start, or where the day lays a task (Unix seconds);
+    /// 0 for a task at no time.
     pub start: i64,
+    /// Its end, the same way; 0 for a task at no time.
+    #[serde(default)]
+    pub end: i64,
     /// A whole day's appointment.
     #[serde(default)]
     pub all_day: bool,
     /// A task done today, kept in view as the plan keeps it.
     #[serde(default)]
     pub done: bool,
+    /// A task's facts as the day has them (`OfDay`); for an appointment, nothing.
+    #[serde(default)]
+    pub by: i64,
+    #[serde(default)]
+    pub dated: bool,
+    #[serde(default)]
+    pub minutes: u32,
+    #[serde(default)]
+    pub put_back: bool,
+    #[serde(default)]
+    pub fits: bool,
 }
 
-/// What Sioul places on `day`: its appointments (`events`, that day's
-/// occurrences as the agenda reads them; not a task's time block, not
-/// cancelled), whole days first, then by their time; then its tasks. `laid` is today's layout as
-/// the plan made it, when `day` is today and one is made: its tasks in its
-/// order (those done today kept, as the plan keeps them), then those it
-/// could not fit (`DayView::unlaid`). Then, any day, the open tasks due or
-/// starting that day not placed yet, so that a task the hours did not lay
-/// is still on its day (bullet journal choice 7).
-pub fn placed(day: jiff::civil::Date, zone: &jiff::tz::TimeZone, laid: Option<&crate::dayview::DayView>, events: &[crate::agenda::Occurrence], tasks: &[crate::tasks::Task]) -> Vec<Placed> {
-    let on_day = |at: i64| jiff::Timestamp::from_second(at).ok().is_some_and(|t| t.to_zoned(zone.clone()).date() == day);
-    let midnight = day.to_zoned(zone.clone()).map_or(0, |z| z.timestamp().as_second());
-    let mut out: Vec<Placed> = events
-        .iter()
-        .filter(|e| e.task.is_empty() && !e.cancelled && (on_day(e.start) || (e.start < midnight && e.end > midnight)))
-        .map(|e| Placed { kind: "event", uri: crate::links::event_uri(&e.uid), key: e.key.clone(), title: e.summary.clone(), start: e.start, all_day: e.all_day, done: false })
-        .collect();
-    out.sort_by_key(|p| (!p.all_day, p.start));
-    let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
-    let task_of = |uid: &str| tasks.iter().find(|t| t.uid == uid);
-    let mut push = |out: &mut Vec<Placed>, task: &crate::tasks::Task, done: bool| {
-        if seen.insert(task.uid.clone()) {
-            out.push(Placed { kind: "task", uri: crate::links::task_uri(&task.uid), key: task.uid.clone(), title: task.title.clone(), start: 0, all_day: false, done });
+/// A task of the day with its facts (tasks-availability §4.1, T2): an open
+/// task that the day owns by a fact (its date asked or its start is that
+/// day, it is pinned or laid there by the plan), or one done that day the
+/// plan keeps in view. One list for « La journée » (`placed`), the agents
+/// (`list_tasks`, view `today`) and Today (`DayView::of_the_day`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
+pub struct OfDay {
+    pub uid: String,
+    /// Where the day lays it (Unix seconds); 0: at no time (the hours do not
+    /// hold it today, or the day is not today).
+    pub at: i64,
+    pub end: i64,
+    /// The hour it is asked by on that day, its own or its bigger task's
+    /// (`Task::due_at`); 0: none.
+    pub by: i64,
+    /// Its date asked, the nearest up its chain, is that day.
+    pub dated_today: bool,
+    /// The day lays it at a time.
+    pub fits: bool,
+    /// Its minutes there: the block's, else its estimate (0: none said).
+    pub minutes: u32,
+    /// Put back for later today (« Pas maintenant », `today::Today::later`).
+    pub put_back: bool,
+    /// Done (or given up) that day, kept in view.
+    pub done: bool,
+}
+
+/// The nearest date asked up `task`'s chain and its hour: its own, else its
+/// bigger task's, and so on.
+fn asked_up_chain(task: &crate::tasks::Task, tasks: &[crate::tasks::Task], zone: &jiff::tz::TimeZone) -> Option<(jiff::civil::Date, Option<i64>)> {
+    let mut at = Some(task);
+    let mut seen: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
+    while let Some(t) = at {
+        if !seen.insert(t.uid.as_str()) {
+            break;
         }
+        if let Some(date) = t.due_date() {
+            return Some((date, t.due_at(zone)));
+        }
+        at = t.parent().and_then(|p| tasks.iter().find(|o| o.uid == p));
+    }
+    None
+}
+
+/// The tasks of `day` with their facts, in the day's order: those `laid`
+/// (today's layout as the plan made it, when `day` is today) lays, done ones
+/// kept, then those it could not fit (`DayView::unlaid`), then the open tasks
+/// due or starting that day it neither lays nor keeps (`not_laid`). `later`:
+/// the tasks put back for later today.
+pub fn of_the_day(day: jiff::civil::Date, zone: &jiff::tz::TimeZone, laid: Option<&crate::dayview::DayView>, tasks: &[crate::tasks::Task], later: &std::collections::BTreeSet<String>) -> Vec<OfDay> {
+    let task_of = |uid: &str| tasks.iter().find(|t| t.uid == uid);
+    let mut out: Vec<OfDay> = Vec::new();
+    let mut push = |task: &crate::tasks::Task, at: i64, end: i64, done: bool, fits: bool| {
+        if let Some(had) = out.iter_mut().find(|o| o.uid == task.uid) {
+            // A task laid in two parts: from its first part's start to its last part's end.
+            if at > 0 && had.at > 0 {
+                had.end = had.end.max(end);
+                had.minutes = had.minutes.saturating_add(u32::try_from((end - at).max(0) / 60).unwrap_or(0));
+            }
+            return;
+        }
+        let asked = asked_up_chain(task, tasks, zone).filter(|(date, _)| *date == day);
+        let minutes = if at > 0 && end > at { u32::try_from((end - at) / 60).unwrap_or(0) } else { task.estimate };
+        out.push(OfDay { uid: task.uid.clone(), at, end, by: asked.and_then(|(_, by)| by).unwrap_or(0), dated_today: asked.is_some(), fits, minutes, put_back: later.contains(&task.uid), done: done || !task.status.is_open() });
     };
     if let Some(laid) = laid {
         for block in laid.blocks.iter().filter(|b| b.kind == "task" || b.kind == "done") {
             if let Some(task) = task_of(&block.key) {
-                push(&mut out, task, block.kind == "done" || !task.status.is_open());
+                push(task, block.start, block.end, block.kind == "done", true);
             }
         }
         for uid in &laid.unlaid {
             if let Some(task) = task_of(uid) {
-                push(&mut out, task, !task.status.is_open());
+                push(task, 0, 0, false, false);
             }
         }
     }
     for uid in not_laid(day, laid, tasks) {
         if let Some(task) = task_of(&uid) {
-            push(&mut out, task, false);
+            push(task, 0, 0, false, false);
         }
     }
+    out
+}
+
+/// What Sioul places on `day`, one list by time: its appointments
+/// (`events`, that day's occurrences as the agenda reads them; not a task's
+/// time block, not cancelled) and its tasks (`of_the_day`), whole days first,
+/// then what has a time by its start, then the tasks at no time in the day's
+/// order. `laid` is today's layout as the plan made it, when `day` is today;
+/// `later` the tasks put back for later today. A task the hours did not lay
+/// is still on its day (bullet journal choice 7).
+pub fn placed(day: jiff::civil::Date, zone: &jiff::tz::TimeZone, laid: Option<&crate::dayview::DayView>, events: &[crate::agenda::Occurrence], tasks: &[crate::tasks::Task], later: &std::collections::BTreeSet<String>) -> Vec<Placed> {
+    let on_day = |at: i64| jiff::Timestamp::from_second(at).ok().is_some_and(|t| t.to_zoned(zone.clone()).date() == day);
+    let midnight = day.to_zoned(zone.clone()).map_or(0, |z| z.timestamp().as_second());
+    let mut out: Vec<Placed> = events
+        .iter()
+        .filter(|e| e.task.is_empty() && !e.cancelled && (on_day(e.start) || (e.start < midnight && e.end > midnight)))
+        .map(|e| Placed { kind: "event", uri: crate::links::event_uri(&e.uid), key: e.key.clone(), title: e.summary.clone(), start: e.start, end: e.end, all_day: e.all_day, ..Placed::default() })
+        .collect();
+    for of in of_the_day(day, zone, laid, tasks, later) {
+        let Some(task) = tasks.iter().find(|t| t.uid == of.uid) else { continue };
+        out.push(Placed { kind: "task", uri: crate::links::task_uri(&task.uid), key: task.uid.clone(), title: task.title.clone(), start: of.at, end: of.end, all_day: false, done: of.done, by: of.by, dated: of.dated_today, minutes: of.minutes, put_back: of.put_back, fits: of.fits });
+    }
+    // Whole days, then by time, then at no time; the sort keeps the day's order within each.
+    out.sort_by_key(|p| match (p.all_day, p.start > 0) {
+        (true, _) => (0, 0),
+        (false, true) => (1, p.start),
+        (false, false) => (2, 0),
+    });
     out
 }
 
@@ -932,11 +1018,44 @@ mod tests {
         let block = |kind: &'static str, key: &str| crate::dayview::Block { kind, key: key.into(), ..crate::dayview::Block::default() };
         let laid = crate::dayview::DayView { blocks: vec![block("meal", "lunch"), block("done", "done-today"), block("task", "laid"), block("task", "laid"), block("event", "/c/early.ics")], unlaid: vec!["unfit".into(), "laid".into()], ..crate::dayview::DayView::default() };
         let keys = |placed: &[Placed]| placed.iter().map(|p| (p.kind, p.key.clone(), p.done)).collect::<Vec<_>>();
-        let today = placed(day(), &zone, Some(&laid), &events, &tasks);
+        let none = std::collections::BTreeSet::new();
+        let today = placed(day(), &zone, Some(&laid), &events, &tasks, &none);
         assert_eq!(keys(&today), [("event", "/c/early.ics".to_string(), false), ("event", "/c/late.ics".to_string(), false), ("task", "done-today".to_string(), true), ("task", "laid".to_string(), false), ("task", "unfit".to_string(), false), ("task", "due".to_string(), false)]);
         assert_eq!(today[0].uri, "sioul:event/early");
-        let other = placed(day(), &zone, None, &events, &tasks);
+        let other = placed(day(), &zone, None, &events, &tasks, &none);
         assert_eq!(keys(&other), [("event", "/c/early.ics".to_string(), false), ("event", "/c/late.ics".to_string(), false), ("task", "due".to_string(), false)], "another day: what is due on it");
+    }
+
+    /// Tasks-availability T2: each task of the day carries its facts. A task laid
+    /// in two parts is one row from its first start to its last end; one the
+    /// hours do not hold has no time and does not fit; a step takes its bigger
+    /// task's date and hour; a task put back says so; the list by time puts an
+    /// appointment between two tasks and the task at no time last.
+    #[test]
+    fn the_day_s_tasks_carry_their_facts() {
+        let zone = jiff::tz::TimeZone::UTC;
+        let at = |h: i8| day().at(h, 0, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
+        let task = |uid: &str, due: &str| crate::tasks::Task { uid: uid.into(), title: uid.into(), due: due.into(), estimate: 20, ..crate::tasks::Task::default() };
+        let step = crate::tasks::Task { relations: vec![crate::tasks::Relation { kind: "PARENT".into(), uid: "leave".into(), ..Default::default() }], ..task("bags", "") };
+        let tasks = [task("shop", "2026-12-15T19:00"), task("call", ""), task("leave", "2026-12-15T18:15"), step, task("unfit", "2026-12-15")];
+        let block = |key: &str, from: i64, to: i64| crate::dayview::Block { kind: "task", key: key.into(), start: from, end: to, ..crate::dayview::Block::default() };
+        let laid = crate::dayview::DayView { blocks: vec![block("call", at(9), at(10)), block("shop", at(14), at(14) + 900), block("shop", at(15), at(15) + 900), block("bags", at(17), at(17) + 1200)], unlaid: vec!["unfit".into()], ..crate::dayview::DayView::default() };
+        let later: std::collections::BTreeSet<String> = ["shop".to_string()].into();
+        let facts = of_the_day(day(), &zone, Some(&laid), &tasks, &later);
+        let of = |uid: &str| facts.iter().find(|f| f.uid == uid).cloned().unwrap();
+        let shop = of("shop");
+        assert_eq!((shop.at, shop.end, shop.minutes, shop.by, shop.dated_today, shop.fits, shop.put_back), (at(14), at(15) + 900, 30, at(19), true, true, true), "{shop:?}");
+        assert_eq!((of("call").dated_today, of("call").by, of("call").minutes), (false, 0, 60));
+        assert_eq!((of("bags").dated_today, of("bags").by), (true, at(18) + 900), "the step takes its bigger task's date and hour");
+        let unfit = of("unfit");
+        assert_eq!((unfit.at, unfit.fits, unfit.dated_today, unfit.minutes), (0, false, true, 20));
+        assert_eq!(facts.iter().filter(|f| f.uid == "shop").count(), 1, "one row a task");
+        // One list by time: an appointment between two tasks, the task at no time last.
+        let events = [crate::agenda::Occurrence { key: "/c/doctor.ics".into(), uid: "doctor".into(), summary: "doctor".into(), start: at(11), end: at(12), ..crate::agenda::Occurrence::default() }];
+        let placed = placed(day(), &zone, Some(&laid), &events, &tasks, &later);
+        let keys: Vec<&str> = placed.iter().map(|p| p.key.as_str()).collect();
+        assert_eq!(keys, ["call", "/c/doctor.ics", "shop", "bags", "unfit"], "{placed:?}");
+        assert!(placed[2].dated && placed[2].put_back && placed[2].by == at(19) && !placed[4].fits);
     }
 
     /// A conflict copy holding more than list lines (review 27 R27-1): a

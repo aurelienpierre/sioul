@@ -53,6 +53,12 @@ pub fn day(s: &Session, args: &Args) -> Result<Answer, String> {
     events.sort_by_key(|e| e.start);
     let today = day.to_string();
     let tasks: Vec<&sioul_core::tasks::Task> = loaded.tasks.iter().filter(|t| t.status.is_open() && (t.due.get(..10) == Some(today.as_str()) || t.start.get(..10) == Some(today.as_str())) && consent.allows(&links::task_uri(&t.uid))).collect();
+    // Each task's facts on that day (tasks-availability T2, `days::of_the_day`): the hour it is asked
+    // by, dated that day, its minutes, put back for later today.
+    let now = sioul_core::zone::now();
+    let later = if day == now.date() { sioul_core::today::Today::load(&sioul_core::today::Today::default_path(), day).later } else { Default::default() };
+    let facts = days::of_the_day(day, &zone, None, &loaded.tasks, &later);
+    let fact = |uid: &str| facts.iter().find(|f| f.uid == uid).cloned().unwrap_or_default();
     let lines: Vec<serde_json::Value> = page.lines.iter().enumerate().map(|(n, (_, l))| json!({ "line": n + 1, "words": l.words, "link": l.link, "struck": l.struck })).collect();
     let mut text = vec![format!("{day}")];
     text.extend(events.iter().map(|e| format!("  ▏ {}  <{}>", one_line(&e.summary), links::event_uri(&e.uid))));
@@ -66,7 +72,11 @@ pub fn day(s: &Session, args: &Args) -> Result<Answer, String> {
         data: json!({
             "date": today,
             "events": events.iter().map(|e| json!({ "uri": links::event_uri(&e.uid), "title": e.summary, "start": e.start, "end": e.end })).collect::<Vec<_>>(),
-            "tasks": tasks.iter().map(|t| json!({ "uri": links::task_uri(&t.uid), "title": t.title })).collect::<Vec<_>>(),
+            "tasks": tasks.iter().map(|t| {
+                let f = fact(&t.uid);
+                let by = jiff::Timestamp::from_second(f.by).ok().filter(|_| f.by > 0).map(|b| b.to_zoned(zone.clone()).strftime("%Y-%m-%dT%H:%M").to_string()).unwrap_or_default();
+                json!({ "uri": links::task_uri(&t.uid), "title": t.title, "by": by, "dated_today": f.dated_today, "minutes": f.minutes, "put_back": f.put_back })
+            }).collect::<Vec<_>>(),
             "lines": lines,
             "note": note,
         }),

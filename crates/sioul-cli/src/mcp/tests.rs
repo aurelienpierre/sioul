@@ -7314,6 +7314,40 @@ fn later_today(room: i64) -> Option<i64> {
     (start + room < midnight).then_some(start)
 }
 
+/// Tasks-availability T2: `list_tasks` view `today` gives every task of the day with its facts
+/// (`of_the_day`): a task asked for today is there, dated today, with its minutes; put back for
+/// later today, it says so; `day` gives the same facts on its tasks.
+#[test]
+fn the_day_s_tasks_are_read_with_their_facts_through_mcp() {
+    let _home = home_lock();
+    let mut server = server();
+    let today = sioul_core::zone::now().date();
+    let made = call(&mut server, "add_task", json!({ "title": "Zz asked for today", "due": today.to_string(), "estimate": 25 }));
+    assert_eq!(made["isError"], false, "{made}");
+    let uid = made["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let fact = |server: &mut Server| {
+        let day = call(server, "list_tasks", json!({ "view": "today" }));
+        assert_eq!(day["isError"], false, "{day}");
+        day["structuredContent"]["of_the_day"].as_array().unwrap().iter().find(|t| t["uid"] == uid.as_str()).cloned().unwrap_or_else(|| panic!("{day}"))
+    };
+    let row = fact(&mut server);
+    assert_eq!((row["dated_today"].as_bool(), row["put_back"].as_bool(), row["done"].as_bool()), (Some(true), Some(false), Some(false)), "{row}");
+    assert!(row["minutes"].as_u64().is_some_and(|m| m >= 25) && row.get("fits").is_some() && row.get("budget_waived").is_some(), "{row}");
+    assert_eq!(call(&mut server, "put_off", json!({ "task": uid }))["isError"], false);
+    assert_eq!(fact(&mut server)["put_back"].as_bool(), Some(true));
+    let page = call(&mut server, "day", json!({}));
+    if page["isError"] == false {
+        let listed = page["structuredContent"]["tasks"].as_array().unwrap().iter().find(|t| t["uri"] == format!("sioul:task/{uid}")).cloned().unwrap_or_default();
+        assert_eq!((listed["dated_today"].as_bool(), listed["put_back"].as_bool()), (Some(true), Some(true)), "{page}");
+    }
+    // Left as found for the other tests: today's choices, and the task.
+    let path = sioul_core::today::Today::default_path();
+    let mut kept = sioul_core::today::Today::load(&path, today);
+    kept.later.remove(&uid);
+    kept.save(&path).unwrap();
+    assert_eq!(call(&mut server, "delete_task", json!({ "task": uid }))["isError"], false);
+}
+
 /// The rows of the task `uid` in Today, as `list_tasks today` gives them: (kind, start, end).
 fn today_rows(server: &mut Server, uid: &str) -> Vec<(String, String, String)> {
     let day = call(server, "list_tasks", json!({ "view": "today" }));
