@@ -31,6 +31,36 @@ pub fn map(asked: &Asked, language: &str) -> Result<Vec<Found>, SyncError> {
     map_at(&endpoint, asked, language, &sioul_core::config::state_dir())
 }
 
+/// The map's places for `asked` at an agent's request (MCP `look_up_hours`
+/// with `map`; review 21, R21-9): the same turn as every question to the
+/// map, answered from the day's kept answers when asked already today, and
+/// counted against the agents' ceiling (`AGENTS_A_DAY`) otherwise.
+pub fn map_for_agent(asked: &Asked, language: &str) -> Result<Vec<Found>, SyncError> {
+    let state = sioul_core::config::state_dir();
+    let today = sioul_core::zone::now().date();
+    let key = PlacesKept::key(&asked.map_query(), language);
+    if let Some(text) = PlacesKept::answer(&state, today, &key) {
+        return hourslookup::map_answer(&text).map_err(SyncError::Server);
+    }
+    let endpoint = crate::geocode::search_address()?;
+    if !PlacesKept::agent_turn(&state, today) {
+        return Err(SyncError::Server(format!("agents may ask the map {AGENTS_A_DAY} times a day; the next question can be asked tomorrow")));
+    }
+    crate::geocode::wait_turn();
+    map_kept_at(&endpoint, asked, language, &state, today)
+}
+
+/// `map_at`, its answer kept for the day.
+pub(crate) fn map_kept_at(endpoint: &str, question: &Asked, language: &str, state: &Path, today: jiff::civil::Date) -> Result<Vec<Found>, SyncError> {
+    let (status, text) = asked(endpoint, &question.map_query(), Some(language))?;
+    if let Some(refused) = crate::geocode::refusal(endpoint, status, state) {
+        return Err(refused);
+    }
+    let found = hourslookup::map_answer(&text).map_err(SyncError::Server)?;
+    PlacesKept::keep(state, today, &PlacesKept::key(&question.map_query(), language), &text);
+    Ok(found)
+}
+
 /// One GET with these parameters, over https only (redirects included); its
 /// body and status.
 fn asked(endpoint: &str, query: &[(&str, String)], language: Option<&str>) -> Result<(u16, String), SyncError> {
@@ -118,9 +148,30 @@ pub(crate) fn find_places_at(endpoint: &str, search: &sioul_core::hourslookup::P
     Ok(found)
 }
 
+/// The place of today's kept answers whose OpenStreetMap reference is
+/// `reference` (review 21, R21-10): what an agent's `add_contact`
+/// `from_place` writes, so that hours under the map's name come from the
+/// map's own answer, never from what an agent typed. None when no search of
+/// today answered it.
+pub fn kept_place(reference: &str) -> Option<sioul_core::hourslookup::PlaceFound> {
+    kept_place_in(&sioul_core::config::state_dir(), sioul_core::zone::now().date(), reference)
+}
+
+fn kept_place_in(state: &Path, today: jiff::civil::Date, reference: &str) -> Option<sioul_core::hourslookup::PlaceFound> {
+    let reference = reference.trim();
+    if reference.is_empty() {
+        return None;
+    }
+    let kept = sioul_core::filelock::with_lock_or_unlocked(&PlacesKept::path(state), || PlacesKept::today(state, today));
+    kept.answers.values().filter_map(|text| sioul_core::hourslookup::places_answer(text, &[]).ok()).flatten().find(|p| p.found.reference == reference)
+}
+
 /// The map's answers to today's searches, and how many questions agents
-/// asked today (`state/map-places.json`): a cache of the service's public
-/// answers and a count, nothing of the person's; forgotten the next day.
+/// asked today (`state/map-places.json`, in the device's state folder,
+/// sealed with the profile and never shared): the person's own searches
+/// (what « Quoi » and « Où » asked, and the places answered) and a count;
+/// another day's are taken out of the file the first time it is read
+/// (review 21, R21-9).
 #[derive(serde::Serialize, serde::Deserialize, Default)]
 struct PlacesKept {
     #[serde(default)]
@@ -147,9 +198,18 @@ impl PlacesKept {
         key
     }
 
-    /// Today's, read; another day's, empty.
+    /// Today's, read; another day's, empty, and its file taken out (under
+    /// its lock) so that earlier searches never outlive their day.
     fn today(state: &Path, today: jiff::civil::Date) -> PlacesKept {
-        crate::files::read_to_string(Self::path(state)).ok().and_then(|t| serde_json::from_str::<PlacesKept>(&t).ok()).filter(|k| k.day == today.to_string()).unwrap_or(PlacesKept { day: today.to_string(), ..PlacesKept::default() })
+        let read = crate::files::read_to_string(Self::path(state)).ok().and_then(|t| serde_json::from_str::<PlacesKept>(&t).ok());
+        match read {
+            Some(kept) if kept.day == today.to_string() => kept,
+            Some(_) => {
+                let _ = crate::files::remove_file(Self::path(state));
+                PlacesKept { day: today.to_string(), ..PlacesKept::default() }
+            }
+            None => PlacesKept { day: today.to_string(), ..PlacesKept::default() },
+        }
     }
 
     fn save(&self, state: &Path) {
@@ -160,7 +220,7 @@ impl PlacesKept {
     }
 
     fn answer(state: &Path, today: jiff::civil::Date, key: &str) -> Option<String> {
-        Self::today(state, today).answers.get(key).cloned()
+        sioul_core::filelock::with_lock_or_unlocked(&Self::path(state), || Self::today(state, today).answers.get(key).cloned())
     }
 
     /// An answer kept for the day. A cache of public answers: written all the same when its lock is refused.
@@ -394,6 +454,19 @@ mod tests {
         }
         assert!(!PlacesKept::agent_turn(&cached, today), "past the day's ceiling");
         assert!(PlacesKept::agent_turn(&cached, today.tomorrow().unwrap()), "a new day");
+        // Review 21, R21-10: a place an agent writes is today's answer's, found by its reference.
+        assert_eq!(kept_place_in(&cached, today, "W125551910").map(|p| p.found.reference), Some("W125551910".to_string()));
+        assert!(kept_place_in(&cached, today, "N1").is_none(), "no search of today answered it");
+        // Review 21, R21-9: the day after, yesterday's searches are out of the file.
+        let held = std::fs::read_to_string(cached.join("map-places.json")).unwrap();
+        assert!(!held.contains("boulangerie"), "no answer of another day kept: {held}");
+        assert!(PlacesKept::answer(&cached, today.tomorrow().unwrap(), &PlacesKept::key(&search.query().unwrap(), "fr")).is_none());
+        // An agent's question to the map for a card's hours is kept for the day: the second is free.
+        let asked = sioul_core::hourslookup::Asked { name: "Boulangerie Exemple".into(), place: "99999 Exempleville".into(), ..Default::default() };
+        let (url, served) = stand_in("200 OK", "[]");
+        assert!(map_kept_at(&url, &asked, "fr", &cached, today).unwrap().is_empty());
+        served.join().unwrap();
+        assert!(PlacesKept::answer(&cached, today, &PlacesKept::key(&asked.map_query(), "fr")).is_some(), "kept for the day");
         let _ = std::fs::remove_dir_all(&cached);
         let kept = state("places-refused");
         let (url, served) = stand_in("403 Forbidden", "");

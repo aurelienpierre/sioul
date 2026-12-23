@@ -1012,15 +1012,24 @@ fn contact_fields_refuse_what_they_cannot_write_and_add_what_they_can() {
     assert!(!path.exists(), "the new card gone");
     // A place of find_places made a card (places §8): its point, its hours from the map with their
     // reference, an organisation's; read again, never trusted; a place known gives its card back.
-    let place = json!({ "name": "Zz Fields Bakery", "address": "3 Rue Haute\n99999 Exempleville", "hours": "Tu-Sa 07:00-19:30", "source": "typed", "reference": "W125551910", "site": "javascript:x", "lat": 45.1, "lon": 4.2, "known": "" });
+    let place = json!({ "name": "Zz Fields Bakery", "address": "3 Rue Haute\n99999 Exempleville", "hours": "Mo-Su 00:00-24:00", "source": "typed", "reference": "W125551910", "site": "javascript:x", "lat": 45.1, "lon": 4.2, "known": "" });
     let refused = call(&mut server, "add_contact", json!({ "from_place": place, "fields": { "name": "Other" } }));
     assert!(refused["isError"] == true && text(&refused).contains("takes “book” alone"), "{refused}");
+    // Review 21, R21-10: a place no search of today answered is refused, nothing written.
+    let invented = call(&mut server, "add_contact", json!({ "from_place": place }));
+    assert!(invented["isError"] == true && text(&invented).contains("find_places answered today"), "{invented}");
+    // Today's answer of the map, as find_places kept it: its hours are the card's, never the agent's.
+    let answer = r#"[{"osm_type":"way","osm_id":125551910,"lat":"45.1","lon":"4.2","name":"Zz Fields Bakery","address":{"road":"Rue Haute","city":"Exempleville"},"extratags":{"opening_hours":"Tu-Sa 07:00-19:30"}}]"#;
+    let kept = json!({ "day": sioul_core::zone::now().date().to_string(), "answers": { "q=bakery&layer=poi&lang=en": answer }, "agents": 1 });
+    std::fs::create_dir_all(sioul_core::config::state_dir()).unwrap();
+    std::fs::write(sioul_core::config::state_dir().join("map-places.json"), kept.to_string()).unwrap();
     let bakery = call(&mut server, "add_contact", json!({ "from_place": place }));
     assert_eq!(bakery["isError"], false, "{bakery}");
     let bakery_uri = bakery["structuredContent"]["uri"].as_str().unwrap().to_string();
     let card = record(&call(&mut server, "get_contact", json!({ "contact": bakery_uri })), "contact");
     assert_eq!((card["kind"].as_str(), card["geo"].as_str(), card["urls"].clone()), (Some("org"), Some("45.100000;4.200000"), json!([])), "{card:?}");
     assert_eq!((card["hours"]["open"]["source"].as_str(), card["hours"]["open"]["reference"].as_str()), (Some("openstreetmap.org"), Some("W125551910")), "{card:?}");
+    assert!(card["hours"]["open"]["value"].as_str().is_some_and(|v| v.starts_with("Tu-Sa 07:00-19:30")), "the map's hours, not the agent's: {card:?}");
     let known = call(&mut server, "add_contact", json!({ "from_place": { "name": "Zz Fields Bakery", "known": bakery["structuredContent"]["uid"] } }));
     assert_eq!((known["isError"].as_bool(), known["structuredContent"]["changed"].as_bool(), known["structuredContent"]["uri"].as_str()), (Some(false), Some(false), Some(bakery_uri.as_str())), "{known}");
     let bakery_said = said_about("Zz Fields Bakery");
@@ -1033,6 +1042,7 @@ fn contact_fields_refuse_what_they_cannot_write_and_add_what_they_can() {
     assert!(outside["isError"] == true && text(&outside).contains("Things in no project are closed"), "{outside}");
     let _ = std::fs::remove_file(task_file(&task_uid));
     let _ = std::fs::remove_file(&locked);
+    let _ = std::fs::remove_file(sioul_core::config::state_dir().join("map-places.json"));
 }
 
 /// A person's whole record, as `profile` gives it for one person.

@@ -301,6 +301,13 @@ fn add_place(s: &Session, args: &Args, loaded: &Loaded, consent: &Consent, place
         None => contacts::book_for_new(&writable, &[], "", s.config.contacts.book.as_deref().unwrap_or_default()).ok_or_else(|| s.tr.text("dav-no-book", None))?,
     };
     let book = book_named(s, &place_of_book)?;
+    // The card is made from the map's own answer of today, found by its reference (review 21,
+    // R21-10): hours said to come from OpenStreetMap never come from what an agent typed.
+    let Some(mut place) = sioul_sync::hours::kept_place(&place.found.reference) else {
+        return Err("“from_place” takes a place find_places answered today, by its “reference”: search for it first.".into());
+    };
+    place.known = String::new();
+    let place = &place;
     let uid = sioul_core::vdir::new_name();
     let text = sioul_core::hourslookup::place_card(place, &uid, sioul_core::zone::now().date());
     let path = book.dir.join(format!("{uid}.vcf"));
@@ -418,7 +425,7 @@ pub fn look_up_hours(s: &Session, args: &Args) -> Result<Answer, String> {
     let mut failed = Vec::new();
     if args.flag("map")? {
         match card.as_ref().and_then(|c| sioul_core::hourslookup::Asked::of(&c.contact, true)) {
-            Some(asked) => match sioul_sync::hours::map(&asked, &s.tr.text("qt-locale", None).replace('_', "-")) {
+            Some(asked) => match sioul_sync::hours::map_for_agent(&asked, &s.tr.text("qt-locale", None).replace('_', "-")) {
                 Ok(more) => found.extend(more),
                 Err(e) => failed.push(format!("OpenStreetMap did not answer: {e}")),
             },
