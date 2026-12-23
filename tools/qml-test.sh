@@ -153,7 +153,7 @@ with_accessibility() {
 </busconfig>
 CONF
     env -u DISPLAY -u WAYLAND_DISPLAY -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR="$run" XDG_CONFIG_HOME="$run" \
-        QT_FORCE_STDERR_LOGGING=1 TZ=Europe/Paris RUNNER="$runner" STAND_INS="$tests/stand-ins" FILE="$file" \
+        QT_FORCE_STDERR_LOGGING=1 QML_XHR_ALLOW_FILE_READ=1 TZ=Europe/Paris RUNNER="$runner" STAND_INS="$tests/stand-ins" FILE="$file" \
         dbus-run-session --config-file="$run/bus.conf" -- sh -c '
             weston --no-config --backend=headless --socket=qml-test --idle-time=0 > "$XDG_RUNTIME_DIR/weston.log" 2>&1 &
             weston=$!

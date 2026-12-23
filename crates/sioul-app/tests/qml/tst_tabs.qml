@@ -160,7 +160,19 @@ Item {
         function test_the_agenda_s_tabs_fit_a_phone_s_bar() {
             tabs.theme = fingerTheme
             tabs.width = 352
-            for (const names of [["Ce qui vient", "Jour", "Semaine", "Mois", "Liste"], ["What comes", "Day", "Week", "Month", "List"]]) {
+            // The names as the catalogues give them (review 25 R25-20): a view renamed is measured again.
+            const named = language => {
+                const file = new XMLHttpRequest()
+                file.open("GET", Qt.resolvedUrl("../../../sioul-core/locales/" + language + "/sioul.ftl"), false)
+                file.send()
+                return ["agenda", "day", "week", "month", "list"].map(mode => {
+                    const line = file.responseText.split("\n").find(l => l.startsWith("agenda-mode-" + mode + " = "))
+                    verify(line !== undefined, language + ": agenda-mode-" + mode)
+                    return line.slice(("agenda-mode-" + mode + " = ").length).trim()
+                })
+            }
+            for (const names of [named("fr"), named("en")]) {
+                verify(names.every(n => n.length > 0), JSON.stringify(names))
                 tabs.model = names.map((n, i) => ({ id: "v" + i, text: n }))
                 tabs.current = "v1"
                 waitForRendering(tabs)

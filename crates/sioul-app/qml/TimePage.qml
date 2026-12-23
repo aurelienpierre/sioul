@@ -372,7 +372,7 @@ Item {
             }
 
             // Where estimates are off, by area: the tasks done in the period, time spent beside
-            // the first estimate (`timereport::estimates_by_area`); four lines at most.
+            // the first estimate (`timereport::estimates_by_area`); five lines at most (the four domains and « Sans domaine »).
             GridLayout {
                 objectName: "timeByArea"
                 visible: page.shown !== null && (page.shown.by_area || []).length > 0
