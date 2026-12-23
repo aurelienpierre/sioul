@@ -16,7 +16,9 @@
 // Keys, no letter among them: Tab and Shift+Tab the next cell and the one
 // before; ↑ ↓ the row above or under in the same column; Enter writes the
 // row and goes down in the column where the row was begun; Escape gives the
-// cell back its value.
+// cell back its value. A code typed in any cell (a hand scanner types it,
+// then Enter) is never a count: it goes to its supply's row, the caret in «
+// Compté »; unknown, the last row begins with it as its EAN.
 
 pragma ComponentBehavior: Bound
 
@@ -80,6 +82,8 @@ ColumnLayout {
 
     // Each cell by "row:field", to move the caret (↑ ↓, Enter).
     property var cells: ({})
+    // A code no supply has, given to the last row as its EAN.
+    property string freshEan: ""
     // What each row was begun with (its first cell typed in), by row: Enter goes down there.
     property var begun: ({})
     property int tokens: 0
@@ -103,6 +107,37 @@ ColumnLayout {
         if (row.fresh && (field === "category" || field === "unit"))
             return row[field] || ""
         return ""
+    }
+
+    // Whether words typed are a product's code: 12 to 14 digits whose last is their check
+    // digit (GTIN), never a count.
+    function isCode(text) {
+        const digits = String(text || "").replace(/\s/g, "")
+        if (!/^\d{12,14}$/.test(digits))
+            return false
+        let sum = 0
+        for (let i = digits.length - 2, weight = 3; i >= 0; i--, weight = 4 - weight)
+            sum += Number(digits[i]) * weight
+        return (10 - sum % 10) % 10 === Number(digits[digits.length - 1])
+    }
+
+    // The same product's code, an EAN-13 and its GTIN-14 with a 0 before it alike.
+    function sameCode(a, b) {
+        const bare = t => String(t || "").replace(/\s/g, "").replace(/^0+/, "")
+        return bare(a) !== "" && bare(a) === bare(b)
+    }
+
+    // A code typed in a cell: the caret to its supply's « Compté » (its name when « Compté »
+    // is not shown); unknown, the last row begins with it as its EAN.
+    function toCode(code) {
+        const at = table.rows.findIndex(r => !r.fresh && table.sameCode(r.ean, code))
+        const counted = table.shownColumns.some(c => c.field === "counted")
+        if (at >= 0) {
+            table.focusCell(at, counted ? "counted" : "name")
+            return
+        }
+        table.freshEan = String(code).replace(/\s/g, "")
+        table.focusCell(table.rows.length - 1, "name")
     }
 
     function cellAt(index, field) {
@@ -191,8 +226,9 @@ ColumnLayout {
             required property var modelData
             required property int index
             readonly property var row: line.modelData
-            // What was typed in this row, by field, and its count, until the row is written.
-            property var typed: ({})
+            // What was typed in this row, by field, and its count, until the row is written; the
+            // last row begun by a code holds it as its EAN.
+            property var typed: line.row.fresh && table.freshEan !== "" ? ({ ean: table.freshEan }) : ({})
             property string count: ""
 
             objectName: "inventoryRow-" + (line.row.id || "new")
@@ -204,9 +240,32 @@ ColumnLayout {
             // The row written; what was typed then belongs to the list.
             function written() {
                 if (table.writeRow(line.index, line.typed, line.count)) {
+                    if (line.row.fresh)
+                        table.freshEan = ""
                     line.typed = ({})
                     line.count = ""
                 }
+            }
+
+            // Enter in a cell: a code goes to its row and writes nothing; else the row is written
+            // and the caret goes down in the column the row was begun in.
+            function entered(cell, field) {
+                if (field !== "ean" && table.isCode(cell.text)) {
+                    const code = cell.text
+                    cell.text = table.valueOf(line.row, field)
+                    if (field === "counted") {
+                        line.count = ""
+                    } else {
+                        const typed = Object.assign({}, line.typed)
+                        delete typed[field]
+                        line.typed = typed
+                    }
+                    table.toCode(code)
+                    return
+                }
+                const column = table.begun[line.index] || field
+                line.written()
+                table.focusCell(line.index + 1, column)
             }
 
             Repeater {
@@ -266,16 +325,8 @@ ColumnLayout {
                                 typed[slot.field] = cell.text
                             line.typed = typed
                         }
-                        Keys.onReturnPressed: {
-                            const column = table.begun[line.index] || slot.field
-                            line.written()
-                            table.focusCell(line.index + 1, column)
-                        }
-                        Keys.onEnterPressed: {
-                            const column = table.begun[line.index] || slot.field
-                            line.written()
-                            table.focusCell(line.index + 1, column)
-                        }
+                        Keys.onReturnPressed: line.entered(cell, slot.field)
+                        Keys.onEnterPressed: line.entered(cell, slot.field)
                         Keys.onUpPressed: table.focusCell(line.index - 1, slot.field)
                         Keys.onDownPressed: table.focusCell(line.index + 1, slot.field)
                         Keys.onEscapePressed: {

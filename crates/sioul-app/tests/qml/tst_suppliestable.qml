@@ -56,7 +56,7 @@ Item {
             sioul: mock
             theme: testTheme
             window: shell
-            groups: [{ category: "Post", supplies: [root.row("stamps", "Stamps", "Post", "sheet", "12"), root.row("envelopes", "Envelopes", "Post", "box", "40")] }]
+            groups: [{ category: "Post", supplies: [root.row("stamps", "Stamps", "Post", "sheet", "12"), Object.assign(root.row("envelopes", "Envelopes", "Post", "box", "40"), { ean: "3017620422003" })] }]
             ownFields: [{ id: "colour", name: "Colour" }]
         }
     }
@@ -179,6 +179,32 @@ Item {
             compare(shell.opened[0].kind, "supply")
             compare(shell.opened[0].itemId, "stamps")
             verify(shell.opened[0].details === true, "every field ready on its card")
+        }
+
+        // A code typed in a cell by a hand scanner is never a count: it goes to its supply's row,
+        // the caret in « Compté », nothing written; an unknown one begins the last row as its EAN;
+        // a number whose check digit is wrong is a count as any.
+        function test_a_code_goes_to_its_row() {
+            const table = made()
+            verify(table.isCode("3017620422003") && table.isCode("03017620422003") && !table.isCode("3017620422004") && !table.isCode("12"))
+            const count = find(table, "inventoryCell-stamps-counted")
+            count.forceActiveFocus()
+            for (const digit of "3017620422003")
+                keyClick(Qt.Key_0 + Number(digit))
+            keyClick(Qt.Key_Return)
+            compare(mock.rows.length, 0, "a code writes nothing")
+            compare(count.text, "", "nor stays as a count")
+            verify(find(table, "inventoryCell-envelopes-counted").activeFocus, "its row's « Compté »")
+            count.forceActiveFocus()
+            for (const digit of "4006381333931")
+                keyClick(Qt.Key_0 + Number(digit))
+            keyClick(Qt.Key_Return)
+            compare(mock.rows.length, 0)
+            verify(find(table, "inventoryCell-new-name").activeFocus, "unknown: the last row")
+            keyClick(Qt.Key_I)
+            keyClick(Qt.Key_Return)
+            compare(mock.rows.length, 1)
+            compare(mock.rows[0].fields.ean, "4006381333931", "begun with its code")
         }
 
         // A phone: the cells stacked two by two, each under its name; nothing wider than 412 points.
