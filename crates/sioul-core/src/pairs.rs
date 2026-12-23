@@ -1343,6 +1343,8 @@ pub struct LegView {
     pub unconfirmed: bool,
     /// How it goes (`X-SIOUL-WAY`): its id, "" unsaid (the row's icon).
     pub way: String,
+    /// A journey with a guest that did not move with it (journeys J5), said; "" otherwise.
+    pub stuck: String,
 }
 
 /// A task to do before an appointment, as its card lists it under « À faire
@@ -1477,7 +1479,7 @@ pub fn appointment_view(event: &agenda::Occurrence, links: &[tasks::Link], tasks
             // A journey of a time of a series, or of a whole day, is where its own file says (J4).
             let here = crate::moves::Instants { start: l.start, end: l.end };
             let at = if event.recurring || event.all_day { here } else { crate::anchors::effective(here, &l.anchor, crate::moves::Instants { start: event.start, end: event.end }) };
-            (l.anchor.side, LegView { uid: l.uid.clone(), key: l.key.clone(), title: l.title.clone(), start: at.start, end: at.end, when: span(at.start, at.end), unconfirmed: l.anchor.unconfirmed.is_some(), way: l.way.map_or("", crate::anchors::Way::id).to_string() })
+            (l.anchor.side, LegView { uid: l.uid.clone(), key: l.key.clone(), title: l.title.clone(), start: at.start, end: at.end, when: span(at.start, at.end), unconfirmed: l.anchor.unconfirmed.is_some(), way: l.way.map_or("", crate::anchors::Way::id).to_string(), stuck: crate::anchors::stuck_said(l.with_guests, &l.anchor, crate::moves::Instants { start: event.start, end: event.end }, tr, zone) })
         })
         .collect();
     views.sort_by_key(|(_, v)| v.start);
@@ -3238,8 +3240,8 @@ mod tests {
         let anchor = |side, gap, was, unconfirmed: bool| crate::anchors::Anchor { appointment: "doctor".into(), side, gap, timetable: unconfirmed, was: Some(was), unconfirmed: unconfirmed.then_some(was), cancelled_with: false };
         let legs = [
             // Set for 14:00, not followed yet: said where it will be (14:10).
-            crate::anchors::LegSeen { uid: "bus".into(), key: "/c/bus.ics".into(), title: "Bus 24".into(), start: t("2026-10-29T13:10"), end: t("2026-10-29T13:35"), anchor: anchor(crate::anchors::Side::Before, 25 * 60, t("2026-10-29T14:00"), true), way: Some(crate::anchors::Way::Bus) },
-            crate::anchors::LegSeen { uid: "home".into(), key: "/c/home.ics".into(), title: "Walk home".into(), start: t("2026-10-29T15:40"), end: t("2026-10-29T16:00"), anchor: anchor(crate::anchors::Side::After, 10 * 60, t("2026-10-29T15:30"), false), way: None },
+            crate::anchors::LegSeen { uid: "bus".into(), key: "/c/bus.ics".into(), title: "Bus 24".into(), start: t("2026-10-29T13:10"), end: t("2026-10-29T13:35"), anchor: anchor(crate::anchors::Side::Before, 25 * 60, t("2026-10-29T14:00"), true), way: Some(crate::anchors::Way::Bus), with_guests: false },
+            crate::anchors::LegSeen { uid: "home".into(), key: "/c/home.ics".into(), title: "Walk home".into(), start: t("2026-10-29T15:40"), end: t("2026-10-29T16:00"), anchor: anchor(crate::anchors::Side::After, 10 * 60, t("2026-10-29T15:30"), false), way: None, with_guests: true },
         ];
         let link = |uid: &str| vec![tasks::Link { uri: format!("sioul:event/{uid}"), label: String::new(), rel: APPOINTMENT.into() }];
         let all = [
@@ -3255,6 +3257,9 @@ mod tests {
         assert_eq!(view.coming_back.iter().map(|l| l.title.as_str()).collect::<Vec<_>>(), ["Walk home"]);
         // Each row says its way (journeys J2: the row's icon), "" unsaid.
         assert_eq!((view.getting_there[0].way.as_str(), view.coming_back[0].way.as_str()), ("bus", ""));
+        // Journeys J5: a journey with a guest set for 15:30 does not move with the appointment
+        // now ending at 15:30 (same: nothing said); the bus has no guest: nothing said.
+        assert_eq!((view.getting_there[0].stuck.as_str(), view.coming_back[0].stuck.as_str()), ("", ""));
         assert_eq!((view.before.iter().map(|s| s.uid.as_str()).collect::<Vec<_>>(), view.steps_after.iter().map(|s| s.uid.as_str()).collect::<Vec<_>>()), (vec!["card"], vec!["next"]));
         assert_eq!(view.also.iter().map(|s| s.uid.as_str()).collect::<Vec<_>>(), ["papers"]);
         assert_eq!(view.line, "Leave at 14:10 · Bus 24 (timetable not checked) · Next: Find the card");

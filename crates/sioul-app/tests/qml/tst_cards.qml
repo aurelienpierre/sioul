@@ -71,6 +71,8 @@ Item {
         property string mealTo: "13:00"
         property var events: ({
             "/c/bus.ics": { id: "event:c/bus.ics", key: "/c/bus.ics", uid: "bus", start: 3999997800, end: 3999999300, all_day: false, summary: "Bus 24", when: "Monday · 08:30 – 08:55", before: 0, after: 0, location: "", categories: ["Health", "Errands"], calendar: "Personal", color: null, recurring: false, cancelled: false, tentative: false, read_only: false, with_others: false, task: "", list: "", notes: "", organizer: "", attendees: [], why: "" },
+            "/c/car.ics": { id: "event:c/car.ics", key: "/c/car.ics", uid: "car", start: 3999997800, end: 3999999300, all_day: false, summary: "By car", when: "Monday · 08:30 – 08:55", before: 0, after: 0, location: "", categories: ["Health", "Errands"], calendar: "Personal", color: null, recurring: false, cancelled: false, tentative: false, read_only: false, with_others: false, task: "", list: "", notes: "", organizer: "", attendees: [], why: "" },
+            "/c/ride.ics": { id: "event:c/ride.ics", key: "/c/ride.ics", uid: "ride", start: 3999997800, end: 3999999300, all_day: false, summary: "Ride", when: "Monday · 08:30 – 08:55", before: 0, after: 0, location: "", categories: ["Health", "Errands"], calendar: "Personal", color: null, recurring: false, cancelled: false, tentative: false, read_only: false, with_others: false, task: "", list: "", notes: "", organizer: "", attendees: [], why: "" },
             "/c/lesson.ics": { id: "event:c/lesson.ics", key: "/c/lesson.ics", uid: "lesson", start: 4000020000, end: 4000023600, all_day: false, summary: "Lesson", when: "Monday · 14:33 – 15:33", before: 0, after: 0, location: "", calendar: "Lessons", color: null, recurring: false, cancelled: false, tentative: false, read_only: false, with_others: false, task: "", list: "", notes: "", organizer: "", attendees: [], why: "", marked_busy: false, busy_writable: true, busy_why: "", whose: "Kim's agenda", another_persons: true },
             "/c/dentist.ics": { id: "event:c/dentist.ics", key: "/c/dentist.ics", uid: "dentist", start: 4000000000, end: 4000003600, all_day: false, summary: "Dentist", when: "Monday · 09:00 – 10:00", before: 15, after: 0, location: "Rue Blanche", calendar: "Personal", color: null, recurring: false, cancelled: false, tentative: false, read_only: false, with_others: false, task: "", list: "", notes: "", organizer: "", attendees: [], why: "", marked_busy: true, busy_writable: true },
             "/c/board.ics": { id: "event:c/board.ics", key: "/c/board.ics", uid: "board", start: 4000172800, end: 4000176400, all_day: false, summary: "Board", when: "Wednesday · 09:00 – 10:00", before: 0, after: 0, location: "", calendar: "Personal", color: null, recurring: false, cancelled: false, tentative: false, read_only: false, with_others: true, task: "", list: "", notes: "", organizer: "chair@example.org", attendees: [], why: "", marked_busy: true, busy_writable: false },
@@ -294,6 +296,11 @@ Item {
         // Part F's view of an appointment: the dentist's, when to leave and its next step.
         function appointmentView(key, start) {
             // A leg's own card: what it is to its appointment (part E).
+            // Journeys J5: a car journey whose driver, asked, cannot see it; one asked of the person.
+            if (key === "/c/car.ics")
+                return JSON.stringify({ uid: "car", key: key, title: "By car", line: "", before: [], more: 0, bring: [], getting_there: [], coming_back: [], steps_after: [], also: [], leg_of: { uid: "dentist", key: "/c/dentist.ics", title: "Dentist", start: 4000000000, side: "before", unconfirmed: false, line: "Before Dentist (09:00) · moves with it", way: "car", driver: { name: "Sam", address: "sam@example.org", answer: "needs-action" }, driver_mine: false, driver_sees: false, stuck: "The appointment moved to 10:00: this journey, with a guest, did not move." } })
+            if (key === "/c/ride.ics")
+                return JSON.stringify({ uid: "ride", key: key, title: "Ride", line: "", before: [], more: 0, bring: [], getting_there: [], coming_back: [], steps_after: [], also: [], leg_of: { uid: "dentist", key: "/c/dentist.ics", title: "Dentist", start: 4000000000, side: "before", unconfirmed: false, line: "Before Dentist (09:00) · moves with it", way: "car", driver: { name: "Me", address: "me@example.org", answer: "needs-action" }, driver_mine: true, driver_sees: true, stuck: "" } })
             if (key === "/c/bus.ics")
                 return JSON.stringify({ uid: "bus", key: key, title: "Bus 24", line: "", before: [], more: 0, bring: [], getting_there: [], coming_back: [], steps_after: [], also: [], leg_of: { uid: "dentist", key: "/c/dentist.ics", title: "Dentist", start: 4000000000, side: "before", unconfirmed: true, line: "Before Dentist (09:00) · moves with it", way: "bus" } })
             if (key !== "/c/dentist.ics")
@@ -324,6 +331,12 @@ Item {
         }
         function setJourneyWay(key, way) {
             mock.calls.push({ what: "setJourneyWay", key: key, way: way })
+        }
+        function setJourneyDriver(key, name, address) {
+            mock.calls.push({ what: "setJourneyDriver", key: key, name: name, address: address })
+        }
+        function answerDrive(key, yes) {
+            mock.calls.push({ what: "answerDrive", key: key, yes: yes })
         }
         function invitationOf(key) { return key === "/c/board.ics" ? "/mail/board.eml" : "" }
         function answerInvitation(key, answer) { mock.calls.push({ what: "answerInvitation", key: key, answer: answer }) }
@@ -3462,6 +3475,38 @@ Item {
             wait(20)
             verify(!offered(fresh.eventCard).offered, "it has journeys")
             mock.withLegs = false
+        }
+
+        // Journeys J5: « Qui conduit » on a journey by car; someone else's answer said in a word,
+        // « L'inviter… » when they cannot see it, the stuck line of a journey with a guest; a drive
+        // asked of the person answered from the card; nothing of it on a bus.
+        function test_who_drives_a_journey() {
+            const host = makeHost()
+            host.show({ kind: "leg", srcKey: "/c/car.ics", srcStart: 3999997800 })
+            wait(20)
+            const row = root.all(host.eventCard, c => c.objectName === "eventDriver")[0]
+            verify(row !== undefined && row.visible)
+            compare(row.title, "journey-driver")
+            compare(row.people.map(p => p.address).join(), "sam@example.org")
+            const state = root.all(host.eventCard, c => c.objectName === "eventDriverState")[0]
+            verify(state.visible)
+            verify(root.all(state, c => c.text === "journey-driver-asked:Sam").length >= 1)
+            const invite = root.all(host.eventCard, c => c.objectName === "eventDriverInvite")[0]
+            verify(invite.visible, "they cannot see it: invited by the person's press")
+            verify(root.all(host.eventCard, c => c.objectName === "eventJourneyStuck" && c.visible).length >= 1, "the stuck line said")
+            mock.calls = []
+            row.changed([])
+            compare(JSON.stringify(mock.calls.filter(c => c.what === "setJourneyDriver")), JSON.stringify([{ what: "setJourneyDriver", key: "/c/car.ics", name: "", address: "" }]), "the person drives")
+            host.show({ kind: "leg", srcKey: "/c/ride.ics", srcStart: 3999997800 })
+            wait(20)
+            const asked = root.all(host.eventCard, c => c.objectName === "eventDriveAsked")[0]
+            verify(asked.visible)
+            mock.calls = []
+            root.all(host.eventCard, c => c.objectName === "eventDriveYes")[0].clicked()
+            compare(JSON.stringify(mock.calls.filter(c => c.what === "answerDrive")), JSON.stringify([{ what: "answerDrive", key: "/c/ride.ics", yes: true }]))
+            host.show({ kind: "leg", srcKey: "/c/bus.ics", srcStart: 3999997800 })
+            wait(20)
+            verify(root.all(host.eventCard, c => c.objectName === "eventDriver" && c.visible).length === 0, "a bus has no driver to say")
         }
 
         // The way back (review of ab7daa4, M1): what an appointment over set aside by itself is

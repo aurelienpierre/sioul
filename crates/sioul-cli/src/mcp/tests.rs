@@ -5212,6 +5212,20 @@ fn legs_move_and_go_with_their_appointment() {
     assert_eq!(sioul_core::anchors::way_of(&std::fs::read_to_string(&bus).unwrap()), Some(sioul_core::anchors::Way::Train));
     let read_back = call(&mut server, "get_event", json!({ "event": leg_uri }));
     assert_eq!(read_back["structuredContent"]["fields"]["way"].as_str(), Some("train"), "{read_back}");
+    // Journeys J5: who drives, read and written on the journey alone; nobody invited.
+    let driven = call(&mut server, "update_event", json!({ "event": leg_uri, "fields": { "driver": { "name": "Sam", "address": "sam@example.org" } } }));
+    assert_eq!(driven["isError"], false, "{driven}");
+    let bus_text = std::fs::read_to_string(&bus).unwrap();
+    assert!(bus_text.contains("X-SIOUL-TAKEN-BY;CN=Sam;PARTSTAT=NEEDS-ACTION") && !bus_text.contains("ATTENDEE"), "{bus_text}");
+    let read_driver = call(&mut server, "get_event", json!({ "event": leg_uri }));
+    assert_eq!((read_driver["structuredContent"]["fields"]["driver"]["address"].as_str(), read_driver["structuredContent"]["fields"]["driver"]["answer"].as_str()), (Some("sam@example.org"), Some("needs-action")), "{read_driver}");
+    let no_address = call(&mut server, "update_event", json!({ "event": leg_uri, "fields": { "driver": { "name": "Sam" } } }));
+    assert!(no_address["isError"] == true && text(&no_address).contains("an e-mail address"), "{no_address}");
+    let not_journey = call(&mut server, "update_event", json!({ "event": uri, "fields": { "driver": { "name": "Sam", "address": "sam@example.org" } } }));
+    assert!(not_journey["isError"] == true && text(&not_journey).contains("on a journey alone"), "{not_journey}");
+    let me = call(&mut server, "update_event", json!({ "event": leg_uri, "fields": { "driver": null } }));
+    assert_eq!(me["isError"], false, "{me}");
+    assert!(!std::fs::read_to_string(&bus).unwrap().contains("X-SIOUL-TAKEN-BY"), "the person drives");
     let rocket = call(&mut server, "update_event", json!({ "event": leg_uri, "fields": { "way": "rocket" } }));
     assert!(rocket["isError"] == true && text(&rocket).contains("“way” is walk"), "{rocket}");
     let not_a_journey = call(&mut server, "update_event", json!({ "event": uri, "fields": { "way": "car" } }));

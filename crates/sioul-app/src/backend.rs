@@ -2031,6 +2031,15 @@ pub mod qobject {
         #[qinvokable]
         fn set_journey_way(self: Pin<&mut Sioul>, key: &QString, way: &QString);
 
+        /// Who drives a journey (« Qui conduit »): `address` "" when the person drives, else
+        /// that person asked; on a thread of its own, said with Undo.
+        #[qinvokable]
+        fn set_journey_driver(self: Pin<&mut Sioul>, key: &QString, name: &QString, address: &QString);
+
+        /// The person's answer to a journey asked of them (« Je m'en charge », « Pas cette fois »).
+        #[qinvokable]
+        fn answer_drive(self: Pin<&mut Sioul>, key: &QString, yes: bool);
+
         /// A step folded into its bigger task's checklist: {"uid"} (the bigger
         /// task's), {"error"}, or {"losses", "said"} to ask first.
         #[qinvokable]
@@ -10584,6 +10593,14 @@ impl qobject::Sioul {
 
     fn set_journey_way(self: Pin<&mut Self>, key: &QString, way: &QString) {
         pim::set_journey_way(&self.qt_thread(), &self.shared(), &key.to_string(), &way.to_string());
+    }
+
+    fn set_journey_driver(self: Pin<&mut Self>, key: &QString, name: &QString, address: &QString) {
+        pim::set_journey_driver(&self.qt_thread(), &self.shared(), &key.to_string(), &name.to_string(), &address.to_string());
+    }
+
+    fn answer_drive(self: Pin<&mut Self>, key: &QString, yes: bool) {
+        pim::answer_drive(&self.qt_thread(), &self.shared(), &key.to_string(), yes);
     }
 
     fn make_step_of(self: Pin<&mut Self>, uid: &QString, bigger: &QString, confirmed: bool) -> QString {

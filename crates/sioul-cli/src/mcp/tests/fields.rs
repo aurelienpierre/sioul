@@ -463,7 +463,8 @@ fn every_field_of_an_event_is_read_and_written_through_mcp() {
     let changed = changed.as_object().unwrap().clone();
     // Written apart, below: a whole day (its clock then goes); what it is for (the person's own file).
     // The tasks before it, tied at their own end: `both_ends_of_a_wait_and_the_tasks_before_an_event` (tests.rs).
-    let apart = ["all_day", "area", "before"];
+    // A journey's way and its driver, on a journey alone: `legs_move_and_go_with_their_appointment` (tests.rs).
+    let apart = ["all_day", "area", "before", "way", "driver"];
     for name in fields::writable("event") {
         assert!(changed.contains_key(&name) || apart.contains(&name.as_str()), "the guard's sample leaves out {name}: set it here, so that it is written and read back");
     }

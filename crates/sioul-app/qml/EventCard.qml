@@ -1292,7 +1292,7 @@ CardFrame {
 
         // "13:10 – 13:35 Bus 24", its doubt said.
         function legText(leg) {
-            return leg.when + "  " + (leg.unconfirmed ? card.sioul.textWith("legs-unconfirmed", "leg", leg.title) : leg.title)
+            return leg.when + "  " + (leg.unconfirmed ? card.sioul.textWith("legs-unconfirmed", "leg", leg.title) : leg.title) + ((leg.stuck || "") !== "" ? "\n" + leg.stuck : "")
         }
 
         // « + » ▸ « Trajet » (journeys J2): the journey's editor in place, made at the choice of
@@ -1378,6 +1378,83 @@ CardFrame {
                                 part.read()
                             }
                         }
+                    }
+                    // Who drives (journeys J5, « Qui conduit »): offered by car or another way, or
+                    // once said; one person, asked on the holder line (never a guest).
+                    AssigneesRow {
+                        objectName: "eventDriver"
+                        readonly property var driver: part.legOf !== null ? part.legOf.driver || null : null
+                        visible: driver !== null || (card.mine && part.legOf !== null && ["car", "other"].indexOf(part.legOf.way || "") >= 0)
+                        Layout.fillWidth: true
+                        sioul: card.sioul
+                        theme: card.theme
+                        title: card.sioul.text("journey-driver")
+                        editable: card.mine
+                        people: driver !== null ? [{ name: driver.name || "", address: driver.address || "", contact: "" }] : []
+                        onChanged: people => {
+                            const last = people.length > 0 ? people[people.length - 1] : null
+                            card.sioul.setJourneyDriver(card.event.key, last ? last.name : "", last ? last.address : "")
+                            part.shown = Object.assign({}, part.shown, { leg_of: Object.assign({}, part.legOf, { driver: last ? { name: last.name, address: last.address, answer: "needs-action" } : null, driver_mine: false }) })
+                        }
+                    }
+                    // Asked of the person: « On vous demande de conduire. », and the two answers.
+                    RowLayout {
+                        objectName: "eventDriveAsked"
+                        visible: part.legOf !== null && part.legOf.driver_mine === true && (part.legOf.driver || {}).answer === "needs-action"
+                        Layout.fillWidth: true
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: card.sioul.text("journey-driver-asks")
+                            wrapMode: Text.Wrap
+                            color: card.theme.text
+                        }
+                        Button {
+                            objectName: "eventDriveYes"
+                            text: card.sioul.text("holder-i-take-it")
+                            onClicked: card.sioul.answerDrive(card.event.key, true)
+                        }
+                        Button {
+                            objectName: "eventDriveNo"
+                            text: card.sioul.text("holder-not-this-time")
+                            onClicked: card.sioul.answerDrive(card.event.key, false)
+                        }
+                    }
+                    // Someone else's answer, in a word; « L'inviter… » when they cannot see the journey
+                    // (no agenda they share): the event's form, its guests, by the person's own press.
+                    RowLayout {
+                        objectName: "eventDriverState"
+                        readonly property var driver: part.legOf !== null ? part.legOf.driver || null : null
+                        visible: driver !== null && part.legOf.driver_mine !== true
+                        Layout.fillWidth: true
+
+                        Label {
+                            Layout.fillWidth: true
+                            readonly property string who: parent.driver ? parent.driver.name || parent.driver.address || "" : ""
+                            text: !parent.driver ? "" : card.sioul.textWith(parent.driver.answer === "accepted" ? "journey-driver-takes" : parent.driver.answer === "declined" ? "journey-driver-declined" : "journey-driver-asked", "who", who)
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            color: card.theme.muted
+                        }
+                        Button {
+                            objectName: "eventDriverInvite"
+                            visible: card.mine && part.legOf !== null && part.legOf.driver_sees !== true
+                            text: card.sioul.text("journey-invite")
+                            onClicked: card.edit()
+                        }
+                    }
+                    // A journey with a guest its appointment moved away from (J5): said, never moved.
+                    CopyText {
+                        objectName: "eventJourneyStuck"
+                        sioul: card.sioul
+                        theme: card.theme
+                        activeFocusOnTab: false
+                        copyButton: false
+                        visible: part.legOf !== null && (part.legOf.stuck || "") !== ""
+                        Layout.fillWidth: true
+                        text: part.legOf ? part.legOf.stuck || "" : ""
+                        wrapMode: TextEdit.Wrap
+                        color: card.theme.muted
                     }
                     CopyText {
                         sioul: card.sioul

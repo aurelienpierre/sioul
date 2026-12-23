@@ -22,6 +22,8 @@ Flow {
     property var people: []
     // Whether they may be changed here.
     property bool editable: false
+    // The row's words before the people (a task's « Assignée à », a journey's « Qui conduit »).
+    property string title: row.sioul.text("task-assigned-to")
 
     // The whole list after a change.
     signal changed(var people)
@@ -60,7 +62,7 @@ Flow {
         objectName: "assignedTitle"
         height: field.visible ? field.implicitHeight : implicitHeight
         verticalAlignment: Text.AlignVCenter
-        text: row.sioul.text("task-assigned-to")
+        text: row.title
         textFormat: Text.PlainText
         color: row.theme.muted
     }

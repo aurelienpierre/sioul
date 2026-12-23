@@ -134,6 +134,32 @@ pub fn with_way(text: &str, way: Option<Way>) -> Option<String> {
     }
 }
 
+/// Who drives a journey (journeys J5, « Qui conduit »): the line that says
+/// who takes charge of an event (`holders::TAKEN_BY`, the one a child's
+/// event and the assignees use), never a guest; none when the person drives.
+pub fn driver_of(text: &str, zone: &TimeZone) -> Option<crate::holders::Holder> {
+    crate::holders::taken(text, None, zone).to
+}
+
+/// A journey's text with who drives it said (`Some`, asked: its answer as
+/// given) or taken off (`None`: the person drives); every other line kept.
+/// None when it holds no event.
+pub fn with_driver(text: &str, driver: Option<crate::holders::Holder>, zone: &TimeZone) -> Option<String> {
+    crate::holders::with_taken(text, None, &crate::holders::Taken { to: driver, back: None }, zone)
+}
+
+/// A driver's answer asked again (journeys J5): a journey whose hours
+/// changed goes back to asked, its answer's instant dropped, so the driver
+/// answers for the new hours. The text as it was when nobody answered.
+fn asked_again(text: &str, zone: &TimeZone) -> String {
+    match driver_of(text, zone) {
+        Some(driver) if driver.answer != crate::holders::Answer::NeedsAction => {
+            with_driver(text, Some(crate::holders::Holder { answer: crate::holders::Answer::NeedsAction, since: None, ..driver }), zone).unwrap_or_else(|| text.to_string())
+        }
+        _ => text.to_string(),
+    }
+}
+
 /// What a leg's file says of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Anchor {
@@ -305,7 +331,8 @@ impl Followed {
 /// appointment's stamps on it; None when nothing changes or it does not read.
 fn rewritten(text: &str, to: Instants, anchor: &Anchor, stamp: &str, zone: &TimeZone) -> Option<String> {
     let (start, end) = agenda::first_times(text, zone)?;
-    let timed = if (start, end) == (to.start, to.end) { text.to_string() } else { agenda::retimed_text(text, to.start, to.end, Some(stamp).filter(|s| !s.is_empty()), zone)? };
+    // Its hours changed: its driver's answer asked again (journeys J5).
+    let timed = if (start, end) == (to.start, to.end) { text.to_string() } else { asked_again(&agenda::retimed_text(text, to.start, to.end, Some(stamp).filter(|s| !s.is_empty()), zone)?, zone) };
     let ours = |l: &str| matches!(crate::lines::name(l).as_str(), n if n == ANCHOR || n == UNCONFIRMED);
     let without = agenda::remove_lines(&timed, ours)?;
     let mut added = vec![line(anchor)];
@@ -668,6 +695,9 @@ pub struct LegSeen {
     pub anchor: Anchor,
     /// How it goes (`X-SIOUL-WAY`), when its file was read; None unsaid.
     pub way: Option<Way>,
+    /// A journey with a guest: a meeting with others, which Sioul never
+    /// moves (journeys J5); said when its appointment moved without it.
+    pub with_guests: bool,
 }
 
 /// The legs of the appointment `uid` among occurrences read together (the
@@ -675,7 +705,7 @@ pub struct LegSeen {
 /// within reach of it alone (journeys J4).
 pub fn legs_seen_in(uid: &str, occurrences: &[Occurrence], near: Option<Instants>) -> Vec<LegSeen> {
     let within = |o: &Occurrence| near.is_none_or(|n| (n.start - o.end).abs().min((o.start - n.end).abs()) <= LEG_REACH);
-    occurrences.iter().filter(|o| within(o)).filter_map(|o| o.anchor.as_ref().filter(|a| a.appointment == uid && !o.cancelled).map(|a| LegSeen { uid: o.uid.clone(), key: o.key.clone(), title: o.summary.clone(), start: o.start, end: o.end, anchor: a.clone(), way: None })).collect()
+    occurrences.iter().filter(|o| within(o)).filter_map(|o| o.anchor.as_ref().filter(|a| a.appointment == uid && !o.cancelled).map(|a| LegSeen { uid: o.uid.clone(), key: o.key.clone(), title: o.summary.clone(), start: o.start, end: o.end, anchor: a.clone(), way: None, with_guests: o.with_others })).collect()
 }
 
 /// The legs of the appointment `uid` among `events`, each read from its file
@@ -699,7 +729,7 @@ pub fn legs_seen_of(uid: &str, events: &[EventRef], near: Option<Instants>, zone
                 }
                 _ => agenda::first_times(&text, zone)?,
             };
-            Some(LegSeen { uid: leg.uid.clone(), key: leg.key.clone(), title: leg.summary.clone(), start, end, anchor: leg.anchor.clone()?, way: way_of(&text) })
+            Some(LegSeen { uid: leg.uid.clone(), key: leg.key.clone(), title: leg.summary.clone(), start, end, anchor: leg.anchor.clone()?, way: way_of(&text), with_guests: !leg.guests.is_empty() })
         })
         .collect()
 }
@@ -718,6 +748,12 @@ pub struct LegOf {
     pub line: String,
     /// How the journey goes (`X-SIOUL-WAY`): its id, "" unsaid (the way's pill on its card).
     pub way: String,
+    /// Who drives it (journeys J5), none when the person does.
+    pub driver: Option<crate::holders::Holder>,
+    /// A journey with a guest its appointment moved away from: « Le
+    /// rendez-vous est passé à 15:00 : ce trajet, avec une personne invitée,
+    /// n'a pas bougé. » "" otherwise.
+    pub stuck: String,
 }
 
 /// The leg `text` to its appointment, found among `events`; None for an
@@ -731,7 +767,27 @@ pub fn leg_of(text: &str, events: &[EventRef], tr: &crate::i18n::Translator, zon
     args.set("appointment", appointment.summary.clone());
     args.set("time", clock);
     let side = tr.text(if anchor.side == Side::Before { "leg-before" } else { "leg-after" }, Some(&args));
-    Some(LegOf { uid: appointment.uid.clone(), key: appointment.key.clone(), title: appointment.summary.clone(), start: followed.instants.start, side: anchor.side, unconfirmed: anchor.unconfirmed.is_some(), line: format!("{side} · {}", tr.text("leg-moves-with", None)), way: way_of(text).map_or("", Way::id).to_string() })
+    Some(LegOf { uid: appointment.uid.clone(), key: appointment.key.clone(), title: appointment.summary.clone(), start: followed.instants.start, side: anchor.side, unconfirmed: anchor.unconfirmed.is_some(), line: format!("{side} · {}", tr.text("leg-moves-with", None)), way: way_of(text).map_or("", Way::id).to_string(), driver: driver_of(text, zone), stuck: stuck_line(text, &anchor, followed.instants, tr, zone) })
+}
+
+/// « Le rendez-vous est passé à 15:00 : ce trajet, avec une personne
+/// invitée, n'a pas bougé. » for a journey with a guest (a meeting with
+/// others, never moved by Sioul) whose appointment's instant is no longer
+/// the one it was set for (journeys J5); "" otherwise.
+pub fn stuck_line(text: &str, anchor: &Anchor, appointment: Instants, tr: &crate::i18n::Translator, zone: &TimeZone) -> String {
+    stuck_said(agenda::guests(text) > 0, anchor, appointment, tr, zone)
+}
+
+/// `stuck_line` for a journey read already (`with_guests`).
+pub fn stuck_said(with_guests: bool, anchor: &Anchor, appointment: Instants, tr: &crate::i18n::Translator, zone: &TimeZone) -> String {
+    let at = instant(anchor.side, appointment);
+    if !with_guests || anchor.was.is_none_or(|was| was == at) {
+        return String::new();
+    }
+    let clock = jiff::Timestamp::from_second(appointment.start).map(|t| t.to_zoned(zone.clone()).strftime("%H:%M").to_string()).unwrap_or_default();
+    let mut args = crate::i18n::args();
+    args.set("time", clock);
+    tr.text("journey-stuck", Some(&args))
 }
 
 /// A step's text said to come after its appointment (`after`), or before it
@@ -1449,5 +1505,29 @@ mod tests {
         let journey = new_leg(&edit, &first, &[], Side::Before, true, &paris()).unwrap();
         let Step::Write(moved) = upkept(&journey, &fair("20270329", "20270330"), Some(first.instants), 0, Pull::default(), &now()) else { panic!("followed") };
         assert_eq!(times(&moved), (t("2027-03-29T08:00"), t("2027-03-29T09:00")), "two days later, 8:00 on the clock across the change of 28 March");
+    }
+
+    /// Journeys J5: who drives is the line for who takes charge (`X-SIOUL-TAKEN-BY`), never a
+    /// guest; the journey followed to new hours asks the driver again; a journey with a guest
+    /// never follows (a meeting with others), and says so once its appointment moved.
+    #[test]
+    fn who_drives_is_asked_again_when_the_hours_change() {
+        let sam = crate::holders::Holder { name: "Sam".into(), address: "sam@example.org".into(), answer: crate::holders::Answer::Accepted, since: Some(t("2026-10-20T10:00")), back: false };
+        let driven = with_driver(&bus(), Some(sam.clone()), &paris()).unwrap();
+        assert!(driven.contains("X-SIOUL-TAKEN-BY;CN=Sam;PARTSTAT=ACCEPTED") && !driven.contains("ATTENDEE"), "{driven}");
+        assert_eq!(driver_of(&driven, &paris()), Some(sam.clone()));
+        let later = appointment("2026-10-29T15:00", "2026-10-29T15:30");
+        let seen = Some(Instants { start: t("2026-10-29T14:00"), end: t("2026-10-29T14:30") });
+        let Step::Write(moved) = upkept(&driven, &later, seen, 0, Pull { syncs: true, began: None }, &now()) else { panic!("followed") };
+        let asked = driver_of(&moved, &paris()).unwrap();
+        assert_eq!((asked.answer, asked.since, asked.address.as_str()), (crate::holders::Answer::NeedsAction, None, "sam@example.org"), "asked again for the new hours");
+        assert_eq!(driver_of(&with_driver(&driven, None, &paris()).unwrap(), &paris()), None, "the person drives");
+        // With a guest: said once its appointment moved, never followed.
+        let invited = bus().replace("SUMMARY:bus\r\n", "SUMMARY:bus\r\nORGANIZER:mailto:me@example.org\r\nATTENDEE:mailto:sam@example.org\r\n");
+        let a = parse(&invited).unwrap();
+        let tr = crate::i18n::Translator::new("en");
+        assert!(!stuck_line(&invited, &a, later.instants, &tr, &paris()).is_empty());
+        assert!(stuck_line(&invited, &a, Instants { start: t("2026-10-29T14:00"), end: t("2026-10-29T14:30") }, &tr, &paris()).is_empty(), "not moved: nothing said");
+        assert!(stuck_line(&bus(), &parse(&bus()).unwrap(), later.instants, &tr, &paris()).is_empty(), "no guest: it follows, nothing said");
     }
 }

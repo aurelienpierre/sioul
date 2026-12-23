@@ -1788,7 +1788,16 @@ pub(crate) fn appointment_card(shared: &Shared, key: &str, start: i64) -> String
     // Its legs, each read from its file (part E: Getting there, Coming back); a leg's own: what it is to its appointment.
     let legs = sioul_core::anchors::legs_seen_of(&o.uid, events, o.recurring.then_some(sioul_core::moves::Instants { start: o.start, end: o.end }), &zone);
     let leg_of = sioul_core::anchors::leg_of(&text, events, tr(), &zone);
-    json(&sioul_core::pairs::appointment_view(&o, &links, &tasks, &legs, leg_of, tr(), &zone))
+    let mut view = serde_json::to_value(sioul_core::pairs::appointment_view(&o, &links, &tasks, &legs, leg_of, tr(), &zone)).unwrap_or_default();
+    // Who drives it, as the card says it (journeys J5): asked of the person, or of someone else
+    // in an agenda that person shares (who then sees it), else only noted (« L'inviter… »).
+    if let Some(driver) = view.get("leg_of").and_then(|l| l.get("driver")).filter(|d| !d.is_null()).cloned() {
+        let own = agenda::own_addresses();
+        let mine = driver.get("address").and_then(serde_json::Value::as_str).is_some_and(|a| own.iter().any(|o| o.eq_ignore_ascii_case(a.trim())));
+        view["leg_of"]["driver_mine"] = serde_json::Value::Bool(mine);
+        view["leg_of"]["driver_sees"] = serde_json::Value::Bool(calendar.shared_by().is_some());
+    }
+    json(&view)
 }
 
 /// The days from `from`, `count` of them: each date.

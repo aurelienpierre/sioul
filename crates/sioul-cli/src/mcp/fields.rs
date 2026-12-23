@@ -907,6 +907,7 @@ pub(super) fn event_record(s: &Session, consent: &Consent, world: &World, found:
                 .filter(|a| consent.allows(&links::event_uri(&a.appointment)))
                 .map_or(Value::Null, |a| json!({ "event": links::event_uri(&a.appointment), "side": a.side, "timetable": a.timetable, "unconfirmed": a.unconfirmed.is_some() })),
             "way" => json!(sioul_core::anchors::way_of(&found.text).map_or("", sioul_core::anchors::Way::id)),
+            "driver" => sioul_core::anchors::driver_of(&found.text, &sioul_core::zone::current()).map_or(Value::Null, |d| json!(d)),
             // Every task to do before it (« À faire avant »), those kept from agents left out.
             "before" => json!(sioul_core::pairs::preparations_of(world.tasks, &reference).into_iter().map(|t| links::task_uri(&t.uid)).filter(|uri| consent.allows(uri)).collect::<Vec<_>>()),
             "recurring" => json!(reference.recurring),
@@ -944,6 +945,8 @@ pub(super) struct EventAsked {
     pub before: Option<Vec<String>>,
     /// A journey's way (`way`, journeys J1): Some(None) takes it off.
     pub way: Option<Option<sioul_core::anchors::Way>>,
+    /// Who drives a journey (`driver`, journeys J5): Some(None) takes it off.
+    pub driver: Option<Option<sioul_core::holders::Holder>>,
 }
 
 /// An event's `before` as given: tasks the agent may see and change, by
@@ -982,6 +985,10 @@ impl EventAsked {
             Some(way) => sioul_core::anchors::with_way(text, way).ok_or("This event's file does not read.")?,
             None => text.to_string(),
         };
+        let text = match &self.driver {
+            Some(driver) => sioul_core::anchors::with_driver(&text, driver.clone(), &sioul_core::zone::current()).ok_or("This event's file does not read.")?,
+            None => text,
+        };
         let text = match &self.status {
             Some(status) if !status.is_empty() => agenda::with_status(&text, status).ok_or("This event's file does not read.")?,
             Some(_) => agenda::remove_lines(&text, |l| sioul_core::lines::name(l) == "STATUS").ok_or("This event's file does not read.")?,
@@ -995,7 +1002,7 @@ impl EventAsked {
 
     /// Whether it asks anything.
     pub(super) fn is_empty(&self) -> bool {
-        self.status.is_none() && self.categories.is_none() && self.projects.is_none() && self.way.is_none()
+        self.status.is_none() && self.categories.is_none() && self.projects.is_none() && self.way.is_none() && self.driver.is_none()
     }
 }
 
@@ -1052,6 +1059,27 @@ pub(super) fn event_fields(s: &Session, consent: &Consent, record: Option<&Map<S
                     None
                 } else {
                     Some(sioul_core::anchors::Way::parse(&word).ok_or_else(|| format!("“way” is walk, bike, car, bus, train, other, or \"\"; not “{}”.", one_line(&word)))?)
+                });
+            }
+            // Who drives a journey (journeys J5): its holder line, asked; nobody is invited.
+            "driver" => {
+                let journey = match journey {
+                    Some(journey) => journey,
+                    None => args.text("anchor")?.is_some_and(|a| !a.trim().is_empty()),
+                };
+                if !journey {
+                    return Err("“driver” is said on a journey alone: an event tied before or after its appointment (made with “anchor”).".into());
+                }
+                asked.driver = Some(if value.is_null() {
+                    None
+                } else {
+                    let name: String = value.get("name").map(|v| read::<String>("driver.name", v)).transpose()?.unwrap_or_default();
+                    let address: String = value.get("address").map(|v| read::<String>("driver.address", v)).transpose()?.unwrap_or_default();
+                    let address = address.trim().trim_start_matches("mailto:").to_string();
+                    if !address.contains('@') || address.contains(char::is_whitespace) {
+                        return Err("“driver” is {name, address}: an e-mail address, or null when the person drives.".into());
+                    }
+                    Some(sioul_core::holders::Holder { name: one_line(&name), address, answer: sioul_core::holders::Answer::NeedsAction, since: None, back: false })
                 });
             }
             "before" => asked.before = Some(before_given(consent, value)?),

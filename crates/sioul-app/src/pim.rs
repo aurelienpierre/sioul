@@ -2113,6 +2113,79 @@ pub(crate) fn set_journey_way(qt: &QtThread, shared: &Arc<Shared>, key: &str, wa
     });
 }
 
+/// Who drives a journey, chosen on its card (journeys J5, « Qui conduit »):
+/// `address` "" when the person drives; else that person asked (their
+/// answer to come), on the holder line, never a guest. Written on a thread
+/// of its own, said with Undo; what went wrong said on the status line.
+pub(crate) fn set_journey_driver(qt: &QtThread, shared: &Arc<Shared>, key: &str, name: &str, address: &str) {
+    let driver = (!address.trim().is_empty()).then(|| sioul_core::holders::Holder { name: name.trim().to_string(), address: address.trim().trim_start_matches("mailto:").to_string(), answer: sioul_core::holders::Answer::NeedsAction, since: None, back: false });
+    journey_write(qt, shared, key, move |text, own, zone| {
+        let written = sioul_core::anchors::with_driver(text, driver.clone(), zone).ok_or_else(|| tr().text("leg-times", None))?;
+        let line = match &driver {
+            Some(d) => say("journey-driver-set", &[("who", if d.name.is_empty() { d.address.clone() } else { d.name.clone() })]),
+            None => say("journey-driver-takes", &[("who", tr().text("journey-driver-me", None))]),
+        };
+        let _ = own;
+        Ok((written, line))
+    });
+}
+
+/// The driver's answer on a journey asked of the person (journeys J5): yes
+/// (« Je m'en charge ») or not this time, with its instant; refused when it
+/// asks someone else. On a thread of its own, said with Undo.
+pub(crate) fn answer_drive(qt: &QtThread, shared: &Arc<Shared>, key: &str, yes: bool) {
+    let now = sioul_core::zone::now().timestamp().as_second();
+    journey_write(qt, shared, key, move |text, own, zone| {
+        let written = drive_answered(text, yes, now, own, zone)?;
+        Ok((written, tr().text(if yes { "holder-i-take-it" } else { "holder-not-this-time" }, None)))
+    });
+}
+
+/// A journey's text with the person's answer to drive it; refused when its
+/// driver is not the person (`own`, the person's addresses).
+fn drive_answered(text: &str, yes: bool, now: i64, own: &[String], zone: &TimeZone) -> Result<String, String> {
+    let driver = sioul_core::anchors::driver_of(text, zone).filter(|d| d.among(own)).ok_or_else(|| tr().text("leg-gone", None))?;
+    let answer = if yes { sioul_core::holders::Answer::Accepted } else { sioul_core::holders::Answer::Declined };
+    sioul_core::anchors::with_driver(text, Some(sioul_core::holders::Holder { answer, since: Some(now), ..driver }), zone).ok_or_else(|| tr().text("leg-times", None))
+}
+
+/// One change of a journey's file, on a thread of its own: refused for an
+/// event that is no journey, a calendar only read, a meeting with others;
+/// `change` gives the new text and what to say. Said with Undo.
+fn journey_write(qt: &QtThread, shared: &Arc<Shared>, key: &str, change: impl FnOnce(&str, &[String], &TimeZone) -> Result<(String, String), String> + Send + 'static) {
+    let (qt, shared, key) = (qt.clone(), shared.clone(), key.to_string());
+    crate::spawn_named("journey-write", move || {
+        let done = || -> Result<(), String> {
+            let path = ours(&key).ok_or_else(|| tr().text("agenda-gone", None))?;
+            if collection_of(&path).is_some_and(|c| c.read_only) {
+                return Err(tr().text("agenda-read-only", None));
+            }
+            let text = crate::files::read_to_string(&path).map_err(|_| tr().text("agenda-gone", None))?;
+            if sioul_core::anchors::parse(&text).is_none() {
+                return Err(tr().text("leg-gone", None));
+            }
+            let own = agenda::own_addresses();
+            if agenda::meeting_with_others(&text, &own) {
+                return Err(tr().text("journey-meeting", None));
+            }
+            let (written, line) = change(&text, &own, &sioul_core::zone::current())?;
+            if written == text {
+                return Ok(());
+            }
+            let files = sioul_core::composed::Change { written: vec![(path, written)], ..sioul_core::composed::Change::default() }.write()?;
+            crate::agents::say(&qt, &shared, sioul_core::agentwrites::Said { at: 0, line, files });
+            Ok(())
+        };
+        match done() {
+            Ok(()) => {
+                crate::work::show_work(&qt, &shared);
+                show_pim(&qt, &shared);
+            }
+            Err(e) => tell(&qt, &shared, e),
+        }
+    });
+}
+
 /// A journey's text with its way: refused for an event that is no journey and
 /// for a meeting with others (`own`, the person's addresses).
 fn journey_way_text(text: &str, way: sioul_core::anchors::Way, own: &[String]) -> Result<String, String> {
@@ -3888,5 +3961,20 @@ mod tests {
         assert_eq!(journey_way_text(&plain, sioul_core::anchors::Way::Bike, &[]).err(), Some(tr().text("leg-gone", None)));
         let meeting = journey.replace("SUMMARY:Trajet\r\n", "SUMMARY:Trajet\r\nORGANIZER:mailto:someone@example.org\r\nATTENDEE:mailto:other@example.org\r\n");
         assert_eq!(journey_way_text(&meeting, sioul_core::anchors::Way::Car, &[]).err(), Some(tr().text("journey-meeting", None)));
+    }
+
+    /// Journeys J5: the person answers a journey asked of them, yes or not this time, with its
+    /// instant; a journey asking someone else is refused, nothing written.
+    #[test]
+    fn the_person_answers_a_drive_asked_of_them_alone() {
+        let zone = TimeZone::UTC;
+        let journey = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:j\r\nDTSTART:20961002T083000Z\r\nDTEND:20961002T085500Z\r\nSUMMARY:Trajet\r\nRELATED-TO;RELTYPE=PARENT:appt\r\nX-SIOUL-ANCHOR;GAP=PT5M:BEFORE\r\nX-SIOUL-TAKEN-BY;CN=Me;PARTSTAT=NEEDS-ACTION:mailto:me@example.org\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        let own = vec!["me@example.org".to_string()];
+        let yes = drive_answered(journey, true, 4_000_000_000, &own, &zone).unwrap();
+        let driver = sioul_core::anchors::driver_of(&yes, &zone).unwrap();
+        assert_eq!((driver.answer, driver.since), (sioul_core::holders::Answer::Accepted, Some(4_000_000_000)));
+        let no = drive_answered(journey, false, 4_000_000_000, &own, &zone).unwrap();
+        assert_eq!(sioul_core::anchors::driver_of(&no, &zone).map(|d| d.answer), Some(sioul_core::holders::Answer::Declined));
+        assert!(drive_answered(journey, true, 4_000_000_000, &["other@example.org".to_string()], &zone).is_err(), "asked of someone else");
     }
 }
