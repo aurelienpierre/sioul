@@ -12966,6 +12966,7 @@ rules-tell-body-item = { $event ->
         [contact-changes] A contact changed: { $title }
         [contact-birthday-nears] A birthday within a week: { $title }
         [task-names-office] A task names a public service: { $title }
+        [task-follows-hours] A task now follows a place with opening hours: { $title }
         [event-names-office] An event names a public service: { $title }
         [contact-names-office] A card names a public service: { $title }
         [contact-hours-due] A public service's hours are worth checking again: { $title }
@@ -15238,3 +15239,14 @@ place-search-made = Card made: { $name }.
 place-search-line = Look for a place on OpenStreetMap…
 new-contact-card = Type a card
 new-contact-place = Look for a place…
+
+# A task that follows a card with hours, ticked by a preset (phase 18, places §7).
+rules-event-task-follows-hours = now follows a place with opening hours
+rules-action-task-follow-hours = tick « Only while it is open »
+rule-do-task-follow-hours = tick « Only while it is open », so that it follows its place's hours
+rule-preset-name-place-hours-followed = A task follows its place's opening hours
+rule-preset-place-hours-followed = When a task's place, or the office a call or an outing is tied to, is a card with opening hours, the task is ticked « Only while it is open » and is planned when the place is open. Untick it: that holds, until the task follows another place.
+rule-act-hours-followed = { $wrote ->
+        [no] { $Subject } already follows its place's hours.
+       *[yes] { $Subject }: ticked « Only while it is open », it follows its place's hours.
+    }

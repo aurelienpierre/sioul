@@ -60,7 +60,8 @@ fn tasks_in(lists: &[crate::vdir::Collection]) -> Vec<Item> {
 /// An engine of `device` over `lists`, every other preset off; public
 /// services' hours as `config` says (on unless said).
 fn engine(dir: &Path, device: &str, lists: Vec<crate::vdir::Collection>, mut config: crate::config::Config) -> Engine<'static> {
-    for id in crate::wiring::declare::BY_ENGINE.iter().filter(|id| !crate::wiring::declare::PUBLIC_HOURS_PRESETS.contains(id)) {
+    // A preset the test's config turns on itself stays on (`place-hours-followed`, phase 18).
+    for id in crate::wiring::declare::BY_ENGINE.iter().filter(|id| !crate::wiring::declare::PUBLIC_HOURS_PRESETS.contains(id) && config.presets.get(**id).and_then(|p| p.on) != Some(true)) {
         config.presets.insert((*id).to_string(), crate::config::PresetSettings { on: Some(false), ..Default::default() });
     }
     let mut engine = Engine::of(&config, device, &noon(), Rules::default(), None, crate::porch::Senders::default(), Vec::new());
@@ -277,4 +278,73 @@ fn the_four_presets_share_one_switch() {
     }
     assert!(crate::wiring::declare::follows("task", "names-office", "contact", "office-card") && !crate::wiring::declare::follows("contact", "names-office", "contact", "office-card"));
     assert_eq!(objects::base_of("sioul:task/t-1#names-office-0a1b"), "sioul:task/t-1");
+}
+
+/// Places §7, preset H.5 `place-hours-followed` (phase 18): a call tied to a card with
+/// opening hours is ticked « Seulement quand c'est ouvert » by the rules, once, said with
+/// Undo; an untick by the person holds (the same card never ticks again); Undo unticks; the
+/// preset turned off ticks nothing. No code ticks it any more (`opening::ticks` is gone).
+#[test]
+fn a_task_following_a_card_with_hours_is_ticked_once_and_an_untick_holds() {
+    let _book_file = book_lock();
+    let dir = scratch("follows");
+    let book = book("follows");
+    let card = crate::contacts::with_hours(
+        "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:zz-office\r\nFN:Zz Office\r\nORG:Zz Office\r\nEND:VCARD\r\n",
+        &crate::opening::CardHours { open: Some(crate::opening::Hours { value: "Mo-Fr 09:00-12:00; PH off".into(), source: crate::opening::TYPED.into(), ..Default::default() }), ..Default::default() },
+    )
+    .unwrap();
+    std::fs::write(book.dir.join("zz-office.vcf"), card).unwrap();
+    let calls = list(&dir, "calls");
+    let kind = crate::tasks::concept_line(&format!("{}call", crate::tasks::KIND_CONCEPT));
+    let task = format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Other//EN\r\nBEGIN:VTODO\r\nUID:t-call\r\nDTSTAMP:20261122T090000Z\r\nCREATED:20261122T090000Z\r\nSUMMARY:Call the office\r\n{kind}\r\nCONTACT;ALTREP=\"urn:uuid:zz-office\":Zz Office\r\nSTATUS:NEEDS-ACTION\r\nEND:VTODO\r\nEND:VCALENDAR\r\n");
+    let file = calls.dir.join("t-call.ics");
+    std::fs::write(&file, &task).unwrap();
+    let zone = jiff::tz::TimeZone::UTC;
+    let read = || {
+        let tasks: Vec<crate::tasks::Task> = std::fs::read_dir(&calls.dir).unwrap().filter_map(|f| crate::tasks::read(&f.ok()?.path(), &calls, &zone)).collect();
+        let mut items = crate::wiring::objects::steps_counted(&tasks);
+        crate::wiring::objects::mark_follows(&mut items, &tasks, &crate::opening::Cards::of(&crate::contacts::all()));
+        items
+    };
+    let ticked = || crate::tasks::read(&file, &calls, &zone).unwrap().office_hours;
+    let items = read();
+    assert_eq!(items[0].memo.get(crate::wiring::objects::FOLLOWS).map(String::as_str), Some("zz-office"));
+    let mut config = crate::config::Config::default();
+    config.contacts.public_hours = Some(false);
+    let on = |config: &crate::config::Config| engine(&dir, "desk", vec![calls.clone()], config.clone());
+    let mut with_preset = config.clone();
+    let kinds: std::collections::BTreeSet<&'static str> = ["task"].into();
+    let tr = Translator::new("en");
+    // Off (as `engine` sets every other preset): nothing ticked.
+    let mut memory = Memory::load(&dir.join("memory-off.json"));
+    assert!(on(&config).on_items(&items, &kinds, &mut memory, &tr).done.is_empty());
+    assert!(!ticked());
+    // On: ticked once, said with Undo.
+    with_preset.presets.insert("place-hours-followed".into(), crate::config::PresetSettings { on: Some(true), ..Default::default() });
+    let mut memory = Memory::load(&dir.join("memory.json"));
+    let first = on(&with_preset).on_items(&items, &kinds, &mut memory, &tr);
+    let done: Vec<(&str, bool)> = first.done.iter().map(|d| (d.act.act.as_str(), d.act.wrote)).collect();
+    assert_eq!(done, [("hours-followed", true)], "{:?}", first.refused);
+    assert!(ticked());
+    let line = crate::wiring::words::act_line(&first.done[0].act, &Default::default(), &tr);
+    assert!(line.contains("Only while it is open") && !line.contains("rule-"), "{line}");
+    // Unticked by the person: the same card never ticks it again.
+    let text = std::fs::read_to_string(&file).unwrap();
+    let task_now = crate::tasks::task_of_text(&text, &zone).unwrap();
+    let unticked = crate::tasks::apply(&text, &crate::tasks::TaskEdit { office_hours: false, ..crate::tasks::TaskEdit::of(&task_now) }, &zone, &noon()).unwrap();
+    std::fs::write(&file, &unticked).unwrap();
+    let again = on(&with_preset).on_items(&read(), &kinds, &mut memory, &tr);
+    assert!(again.done.is_empty() && !ticked(), "an untick holds: {:?}", again.done);
+    // Undo of the first act unticks (the file as the rule left it).
+    std::fs::write(&file, &text).unwrap();
+    let here = on(&with_preset);
+    let lists = vec![calls.clone()];
+    let find = |id: &str| lists.iter().find(|l| format!("{}/{}", l.account, l.id) == id).cloned();
+    let all = || lists.clone();
+    let u = crate::wiring::dispatch::Undoing { place: &here.place, places: None, find_list: &find, all_lists: &all, now_ms: noon().timestamp().as_millisecond() };
+    assert!(crate::wiring::dispatch::put_back(&first.done[0].act, &u).unwrap());
+    assert!(!ticked());
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&book.dir);
 }

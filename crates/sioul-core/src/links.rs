@@ -1367,15 +1367,9 @@ impl Loaded {
             Kind::Task => {
                 let task = self.tasks.iter().find(|t| t.uid == id).filter(|t| !t.read_only)?;
                 let text = crate::files::read_to_string(&task.key).ok()?;
-                let mut lines = vec![self.tie_line(other, true)];
-                // A call or an outing given an office whose card has hours needs it open: ticked by
-                // itself, once, which an untick corrects (`opening::ticks`).
-                if kind_of(other) == Kind::Contact {
-                    let added = [crate::tasks::ContactRef { name: String::new(), uri: other.to_string() }];
-                    if crate::opening::ticks(&task.kind, task.office_hours, &task.kind, &task.contacts, &added, &crate::opening::Cards::of(&self.contacts)) {
-                        lines.push(crate::tasks::concept_line(crate::tasks::OFFICE_CONCEPT));
-                    }
-                }
+                // A call or an outing given an office whose card has hours is ticked « Seulement
+                // quand c'est ouvert » by the rules' preset `place-hours-followed`, never here.
+                let lines = vec![self.tie_line(other, true)];
                 let text = crate::tasks::add_lines(&text, &lines, now).ok()?;
                 Some(Rewrite { kind: Kind::Task, path: PathBuf::from(&task.key), text })
             }
@@ -1772,8 +1766,8 @@ mod tests {
         // A card tied to a task: named as tasks are written since 26 November 2026, `urn:uuid:`.
         let jane = loaded.tie("sioul:contact/jane", "sioul:task/t", &now).unwrap();
         assert!(jane.text.contains("CONTACT;ALTREP=\"urn:uuid:jane\":Jane") && !jane.text.contains("sioul:contact"), "{}", jane.text);
-        // A call given an office whose card has hours: ticked "Needs an open office" by itself,
-        // once (`opening::ticks`); a card without hours ticks nothing.
+        // A call given an office whose card has hours: the tie alone; the rules' preset
+        // `place-hours-followed` ticks it (phase 18), never the tie.
         let call_file = dir.join("c.ics");
         let kind = crate::tasks::concept_line(&format!("{}call", crate::tasks::KIND_CONCEPT));
         std::fs::write(&call_file, format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:c\r\nSUMMARY:Call the office\r\n{kind}\r\nEND:VTODO\r\nEND:VCALENDAR\r\n")).unwrap();
@@ -1786,7 +1780,7 @@ mod tests {
         let with_office = Loaded { tasks: call.into_iter().collect(), contacts: vec![office, Contact { uid: "jane".into(), name: "Jane".into(), ..Contact::default() }], ..Loaded::default() };
         let ticked = with_office.tie("sioul:contact/office", "sioul:task/c", &now).unwrap();
         let read = crate::tasks::task_of_text(&ticked.text, &jiff::tz::TimeZone::UTC).unwrap();
-        assert!(read.office_hours, "{}", ticked.text);
+        assert!(!read.office_hours && read.contacts.iter().any(|c| crate::contacts::names_card(&c.uri, "office")), "{}", ticked.text);
         let plain = with_office.tie("sioul:contact/jane", "sioul:task/c", &now).unwrap();
         assert!(!crate::tasks::task_of_text(&plain.text, &jiff::tz::TimeZone::UTC).unwrap().office_hours);
         // A client's address is never written into a task, an event or a note (docs/clients.md).

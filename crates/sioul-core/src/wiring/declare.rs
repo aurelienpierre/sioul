@@ -52,7 +52,7 @@ use serde::Serialize;
 /// ahead), and a rule calls a template for it, « Avant chaque fois »
 /// (`task/call-template`), one turn per time or per day; a Sioul of phase 16
 /// keeps such a rule and never runs it.
-pub const PHASE: u8 = EACH_TIME;
+pub const PHASE: u8 = PLACES;
 
 /// The phase of the invoices issued at another service (Pennylane's branch):
 /// the type `external-invoice`, its event, fields, actions and presets F.9
@@ -762,6 +762,8 @@ const TASK: TypeDecl = TypeDecl {
         event("turn-skipped", TURNS),
         // A public service named by its title or its place, first or anew (`objects::names_office`).
         event("names-office", PUBLIC_HOURS),
+        // It follows a card with hours, first or anew: its place's, or its office's for a call or an outing (`objects::follows_hours`).
+        event("follows-hours", PLACES),
     ],
     fields: &[
         later("title", WORDS, 2),
@@ -978,6 +980,20 @@ const TASK: TypeDecl = TypeDecl {
             run: Some(super::eachtime::run_call_template),
             back: Some(super::eachtime::back_called),
             records: &["called", "boxed"],
+        },
+        // « Seulement quand c'est ouvert » ticked, the task now following a card with hours (preset H.5, places §7).
+        ActionDecl {
+            id: "follow-hours",
+            group: "self",
+            params: &[],
+            writes: Writes::Task,
+            undo: true,
+            once: "rules-once-record",
+            refuses: &["rules-refused-read-only", "rules-refused-no-task"],
+            phase: PLACES,
+            run: Some(super::kept::run_follow_hours),
+            back: Some(super::kept::back_task_edit),
+            records: &["hours-followed"],
         },
         // A task's first estimate (preset B.7): its own module, as today.
         ActionDecl { id: "estimate", group: "self", writes: Writes::Task, ..LATER },
@@ -1894,6 +1910,8 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         ("supply", "resupply") => &["supply/runs-low"],
         // What prepared an appointment, set aside once it is over (phase 12).
         ("task", "set-aside-preparation") => &["event/is-over"],
+        // A task that now follows a card with hours, ticked to follow them (preset H.5).
+        ("task", "follow-hours") => &["task/follows-hours"],
         // A task's time blocks ended once it is done or set aside (phase 12).
         ("event", "end") => &["task/is-done", "task/is-set-aside"],
         // What waited for a turn skipped, and what it waited for (phase 13).
@@ -2031,6 +2049,12 @@ pub const TURNS: u8 = 13;
 /// number to change if the branches land in another order (whichever lands
 /// second takes the next).
 pub const EACH_TIME: u8 = 17;
+
+/// Phase 18 (23 December 2026, places §7): a task that follows a card with
+/// hours ticked « Seulement quand c'est ouvert » by a preset, no longer in
+/// code (the event `task/follows-hours`, the action `task/follow-hours`,
+/// preset H.5 `place-hours-followed`).
+pub const PLACES: u8 = 18;
 
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.
@@ -2408,6 +2432,8 @@ const PRESETS: &[PresetDecl] = &[
     PresetDecl { conditions: &[("office", "exists", &[])], setting: Some(PUBLIC_HOURS_SWITCH), ..preset("office-card-for-event", "H.2", ("event", "names-office"), ("contact", "office-card"), PUBLIC_HOURS) },
     PresetDecl { conditions: &[("office", "exists", &[])], setting: Some(PUBLIC_HOURS_SWITCH), ..preset("office-hours-on-card", "H.3", ("contact", "names-office"), ("contact", "look-up-hours"), PUBLIC_HOURS) },
     PresetDecl { setting: Some(PUBLIC_HOURS_SWITCH), ..preset("office-hours-refreshed", "H.4", ("contact", "hours-due"), ("contact", "look-up-hours"), PUBLIC_HOURS) },
+    // A task whose place or office is a card with hours follows them (places §7): on until you turn it off; an untick holds.
+    preset("place-hours-followed", "H.5", ("task", "follows-hours"), ("task", "follow-hours"), PLACES),
     PresetDecl { params: &[("list", "supplies.list")], ..preset("resupply-task", "B.2", ("supply", "runs-low"), ("supply", "resupply"), 5) },
     preset("repeating-task-next-turn", "B.3", ("task", "is-done"), ("task", "set-date"), NOT_PLANNED),
     // A bigger task without an estimate of its own, which does not come back, done with its last step (phase 12).
@@ -2586,6 +2612,7 @@ pub const BY_ENGINE: &[&str] = &[
     "office-card-for-event",
     "office-hours-on-card",
     "office-hours-refreshed",
+    "place-hours-followed",
 ];
 
 /// Presets the engine runs that stay off until you turn them on (phase 4):
@@ -2867,6 +2894,7 @@ mod tests {
                 ("task", "back-in-hand"),
                 ("task", "turn-skipped"),
                 ("task", "names-office"),
+                ("task", "follows-hours"),
                 ("event", "is-made"),
                 ("event", "moves"),
                 ("event", "is-over"),
@@ -2961,6 +2989,7 @@ mod tests {
                 ("task", "skip-waiting-turns"),
                 ("task", "free-waited-turn"),
                 ("task", "call-template"),
+                ("task", "follow-hours"),
                 ("event", "make"),
                 ("event", "move"),
                 ("event", "give-category"),

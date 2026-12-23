@@ -1701,13 +1701,8 @@ fn create_as(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, target: &Coll
     // A supply line in a list someone shares with the person names them (F6; review-2 S6: every
     // task made here, whatever made it: the form, Add ▾, a letter, a paper, Health's errands).
     edit = owned_supplies(edit, &[], &format!("{}/{}", target.account, target.id));
-    // A call or an outing made with an office whose card has hours needs it open (`opening::ticks`):
-    // its contacts, and those held by « Lier à… » before its title, as a tie made later ticks it
-    // (`links::Loaded::holding`; review 8 R8-11).
-    let with_held = contacts_with_held(&edit.contacts, ties);
-    if sioul_core::opening::ticks(&edit.kind, edit.office_hours, "", &[], &with_held, &sioul_core::opening::Cards::of(&loaded(shared).contacts)) {
-        edit.office_hours = true;
-    }
+    // A call or an outing made with an office whose card has hours is ticked « Seulement quand
+    // c'est ouvert » by the rules' preset `place-hours-followed` (places §7), never here.
     if !edit.parent.is_empty() && edit.sort_order.is_none() {
         let all = tasks::all(&zone);
         edit.sort_order = Some(tasks::next_in_sequence(tasks::steps_of(&all, &edit.parent), &now));
@@ -1943,41 +1938,6 @@ pub(crate) fn rename_category(qt: &QtThread, shared: &Arc<Shared>, from: &str, t
     }
     show_work(qt, shared);
     problem.map_or(Ok(()), Err)
-}
-
-/// The open calls and outings tied to an office's card ticked "Needs an
-/// open office", because the card got hours for the first time by the
-/// person's act on this device, its form saved or a lookup picked
-/// (`opening::to_tick`; review of 20 November 2026, 3): each over its file
-/// as it is now (`changed_in_file`), its list told. Never on a card's
-/// arrival by sync, which writes no task: the tick travels with the task.
-/// An untick made after holds, as nothing ticks again. How many were ticked.
-pub(crate) fn tick_for_office(shared: &Shared, uid: &str, hours: &sioul_core::opening::CardHours) -> usize {
-    let loaded = loaded(shared);
-    let mut accounts = BTreeSet::new();
-    let mut ticked = 0;
-    for task in sioul_core::opening::to_tick(&loaded.tasks, uid, hours) {
-        let path = Path::new(&task.key);
-        let written = crate::files::read_to_string(path)
-            .map_err(|e| e.to_string())
-            .and_then(|current| changed_in_file(&current, |edit| edit.office_hours = true).map(|text| (current, text)))
-            .and_then(|(current, text)| if text == current { Ok(false) } else { vdir::write_item(path, &text).map(|()| true) });
-        if written == Ok(true) {
-            ticked += 1;
-            if let Some(account) = account_of(path) {
-                accounts.insert(account);
-            }
-        }
-    }
-    for account in accounts {
-        pim::nudge(shared, &account);
-    }
-    if ticked > 0
-        && let Ok(mut cache) = shared.loaded.lock()
-    {
-        *cache = None;
-    }
-    ticked
 }
 
 /// A note moved to the vault's trash, "Undo" offered; returns what went wrong, else "".
@@ -2683,11 +2643,8 @@ pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &s
         }
         // The task's Busy as written (review B15): the file's, unless the form changed it since it read the task.
         let mut written_busy = edit.busy;
-        // Its tick for an open office, the form's word when it changed it, else set by itself
-        // when an office whose card has hours came with this save, or the task became a call
-        // or an outing with such an office already tied (`opening::ticks`).
-        let tick_said = read.as_ref().is_some_and(|r| r.office_hours != edit.office_hours);
-        let cards = sioul_core::opening::Cards::of(&loaded(shared).contacts);
+        // Its tick for an open office is the form's word; one set by itself comes from the rules'
+        // preset `place-hours-followed` (places §7), never from this save.
         change(qt, shared, uid, |text| {
             let zone = sioul_core::zone::current();
             // Over the file as it is now: the fields the form changed since it read the task, the rest as the file has them (§5.2).
@@ -2696,9 +2653,6 @@ pub(crate) fn save_said(qt: &QtThread, shared: &Arc<Shared>, uid: &str, edit: &s
                 (Some(read), Some(now)) => TaskEdit::of(now).changed_over(read, &edit),
                 _ => edit.clone(),
             };
-            if !tick_said && let Some(was) = &was && sioul_core::opening::ticks(&edit.kind, edit.office_hours, &was.kind, &was.contacts, &edit.contacts, &cards) {
-                edit.office_hours = true;
-            }
             written_busy = edit.busy;
             if notes_undo && let Some(was) = &was {
                 let (edit_notes, refusal) = guarded_notes(&was.notes, notes_base.as_deref(), &edit.notes, notes_cleared);
@@ -3286,18 +3240,6 @@ fn loop_in_new(known: &[Task], uid: &str, text: &str, edit: &TaskEdit, zone: &ji
     let mut all: Vec<Task> = known.iter().filter(|t| t.uid != uid).cloned().collect();
     all.extend(tasks::task_of_text(text, zone));
     tasks::loop_among(&all, uid, &edit.waits_for, false).or_else(|| tasks::loop_among(&all, uid, &edit.frees, true))
-}
-
-/// A task's contacts with the contacts' cards among `ties` (held by « Lier à… »
-/// on a card not made yet), each once.
-fn contacts_with_held(contacts: &[ContactRef], ties: &[String]) -> Vec<ContactRef> {
-    let mut all = contacts.to_vec();
-    for tie in ties.iter().map(|t| t.trim()).filter(|t| links::kind_of(t) == LinkKind::Contact) {
-        if !all.iter().any(|c| c.uri == tie) {
-            all.push(ContactRef { name: String::new(), uri: tie.to_string() });
-        }
-    }
-    all
 }
 
 /// The waits a save adds to the task `uid` (`was`, as its file reads): those
@@ -5743,21 +5685,6 @@ mod tests {
         assert_eq!(found[1]["read_only"], serde_json::json!(true));
         assert_eq!(found_tasks(&all, "call", "").len(), 12, "at most twelve");
         assert_eq!(found_tasks(&all, "call", "t00").len(), 12, "one left out, still twelve");
-    }
-
-    /// The contacts held on a card not made yet count with its own for an open office (review
-    /// 8 R8-11): a call held with an office whose card has hours is ticked, as a tie made later
-    /// ticks it.
-    #[test]
-    fn a_contact_held_before_the_title_counts_for_office_hours() {
-        let (tax, hall) = (links::contact_uri("tax"), links::contact_uri("town-hall"));
-        let held = contacts_with_held(&[ContactRef { name: "Tax".into(), uri: tax.clone() }], &[tax.clone(), hall.clone(), "sioul:project/garden".into()]);
-        assert_eq!(held.iter().map(|c| c.uri.clone()).collect::<Vec<_>>(), [tax, hall], "each card once, the project left out");
-        let open = sioul_core::opening::Hours { value: "Mo-Fr 09:00-12:00".into(), ..sioul_core::opening::Hours::default() };
-        let card = sioul_core::contacts::Contact { uid: "town-hall".into(), name: "Town hall".into(), hours: sioul_core::opening::CardHours { open: Some(open), ..sioul_core::opening::CardHours::default() }, ..sioul_core::contacts::Contact::default() };
-        let cards = sioul_core::opening::Cards::of(&[card]);
-        assert!(sioul_core::opening::ticks("call", false, "", &[], &held, &cards), "the held office's hours tick it");
-        assert!(!sioul_core::opening::ticks("call", false, "", &[], &[], &cards), "none held: nothing ticked");
     }
 
     /// A fresh card's save (`save_said`) checks only the waits it adds (review 8 R8-2): a loop

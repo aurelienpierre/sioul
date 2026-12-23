@@ -983,17 +983,17 @@ fn contact_fields_refuse_what_they_cannot_write_and_add_what_they_can() {
         assert!(text(&refused).contains(said), "{asked}: {}", text(&refused));
     }
     assert_eq!(std::fs::read_to_string(&path).unwrap(), text_before, "nothing written");
-    // Hours it gets for the first time: its open call tied to it ticked "Needs an open office", one Undo for both.
+    // Hours it gets: the card alone written; its open call is ticked by the rules' preset
+    // `place-hours-followed` at Sioul's next pass (phase 18), never by this tool.
     let call_task = call(&mut server, "add_task", json!({ "title": "Zz fields, call the office", "kind": "call", "fields": { "contacts": [{ "name": "Zz Fields Office", "uri": uri }] } }));
     assert_eq!(call_task["isError"], false, "{call_task}");
     let task_uid = call_task["structuredContent"]["uid"].as_str().unwrap().to_string();
     let hours = call(&mut server, "update_contact", json!({ "contact": uri, "fields": { "hours": { "open": { "value": "Mo-Fr 09:00-12:00; PH off", "source": "typed", "checked": "2026-12-13", "holidays_open": false } } } }));
     assert_eq!(hours["isError"], false, "{hours}");
-    assert_eq!(hours["structuredContent"]["ticked"], 1, "{hours}");
+    assert_eq!(hours["structuredContent"]["ticked"], 0, "{hours}");
     let task = record(&call(&mut server, "get_task", json!({ "task": task_uid })), "task");
-    assert_eq!(task["office_hours"].as_bool(), Some(true), "{task:?}");
+    assert_eq!(task["office_hours"].as_bool(), Some(false), "{task:?}");
     assert!(said_about("Zz Fields Office").put_back(), "Undo");
-    assert_eq!(record(&call(&mut server, "get_task", json!({ "task": task_uid })), "task")["office_hours"].as_bool(), Some(false), "the tick put back");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), text_before, "the card put back");
     // A card in a book that can only be read is never written.
     vdir::prepare(Kind::Contacts, "zzbooks", "readonly", "Zz read only", None).unwrap();

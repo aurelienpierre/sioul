@@ -31,7 +31,6 @@ use sioul_core::fields::{self as table, Access};
 use sioul_core::links::{self, Loaded};
 use sioul_core::opening::{self, CardHours, Hours};
 use sioul_core::persons::Persons;
-use sioul_core::tasks::{self, TaskEdit};
 use sioul_core::vdir::{self, Collection, Kind};
 use std::path::{Path, PathBuf};
 
@@ -524,37 +523,15 @@ pub fn update_contact(s: &Session, args: &Args) -> Result<Answer, String> {
     } else if text != card.text {
         change.written.push((card.path.clone(), text.clone()));
     }
-    // Its open calls and outings follow hours it gets for the first time, as the window ticks
-    // them (`opening::to_tick`): each one the agent may change, through the task's own change.
-    let mut ticked = 0usize;
-    if let Some(hours) = asked.hours.as_ref().filter(|h| h.counts() && !card.contact.hours.counts()) {
-        let zone = sioul_core::zone::current();
-        let now = sioul_core::zone::now();
-        for task in opening::to_tick(&loaded.tasks, &card.contact.uid, hours) {
-            if task.read_only || super::items::may_change(&consent, &links::task_uri(&task.uid)).is_err() {
-                continue;
-            }
-            let Ok(current) = crate::files::read_to_string(&task.key) else { continue };
-            let Some(mut edit) = tasks::task_of_text(&current, &zone).map(|t| TaskEdit::of(&t)) else { continue };
-            edit.office_hours = true;
-            if let Ok(written) = tasks::apply(&current, &edit, &zone, &now)
-                && written != current
-            {
-                change.written.push((PathBuf::from(&task.key), written));
-                ticked += 1;
-            }
-        }
-    }
+    // Its open calls and outings follow hours it gets through the rules' preset
+    // `place-hours-followed` (places §7), run by Sioul's next pass, never by this tool.
     if change.is_empty() {
         return unchanged();
     }
     let files = change.write()?;
-    if ticked > 0 {
-        line = format!("{line} {}", s.tr.text("hours-saved-ticked", Some(&s.tr.counted(ticked))));
-    }
     super::items::say_in_window(line.clone(), files);
     let book = target.unwrap_or(card.book);
-    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo; the next sync sends it."), data: json!({ "uri": uri, "changed": true, "book": format!("{}/{}", book.account, book.id), "ticked": ticked, "sent": false }) })
+    Ok(Answer { text: format!("{line} Sioul's window says so, with Undo; the next sync sends it."), data: json!({ "uri": uri, "changed": true, "book": format!("{}/{}", book.account, book.id), "ticked": 0, "sent": false }) })
 }
 
 pub fn add_contact(s: &Session, args: &Args) -> Result<Answer, String> {

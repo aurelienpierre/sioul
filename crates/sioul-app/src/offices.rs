@@ -334,7 +334,7 @@ struct Written {
 /// on this device, and sends it; when it gets hours Sioul counts for the
 /// first time, its open calls and outings are ticked (`work::tick_for_office`).
 /// Nothing written when nothing changes. No window needed: the tests run it.
-fn card_saved(shared: &Shared, path: &Path, contact: &Contact, hours: &CardHours) -> Result<Written, String> {
+fn card_saved(shared: &Shared, path: &Path, _contact: &Contact, hours: &CardHours) -> Result<Written, String> {
     let text = crate::files::read_to_string(path).map_err(|e| e.to_string())?;
     let Some(written) = contacts::with_hours(&text, hours) else { return Ok(Written::default()) };
     vdir::write_item(path, &written)?;
@@ -344,9 +344,9 @@ fn card_saved(shared: &Shared, path: &Path, contact: &Contact, hours: &CardHours
     if let Ok(mut cache) = shared.loaded.lock() {
         *cache = None;
     }
-    let first = !contact.hours.counts() && hours.counts();
-    let ticked = if first { crate::work::tick_for_office(shared, &contact.uid, hours) } else { 0 };
-    Ok(Written { changed: true, ticked })
+    // Its open calls and outings now follow its hours through the rules' preset
+    // `place-hours-followed` (places §7), which the window's next pass runs, with Undo.
+    Ok(Written { changed: true, ticked: 0 })
 }
 
 /// The window told: the contacts and the plan read again.
@@ -729,8 +729,8 @@ mod tests {
     /// cannot count in the free line, the tick for public holidays kept on
     /// the line; saved again unchanged, nothing written, the card's own
     /// uncounted part left where it was (review 20); the card's office's
-    /// open calls and outings ticked the first time it gets hours, and only
-    /// then, so that an untick holds (review 3).
+    /// open calls and outings are never ticked here: the rules' preset
+    /// `place-hours-followed` ticks them (places §7, phase 18).
     #[test]
     fn the_form_saved_on_a_card() {
         let place = Place::new("Offices form");
@@ -739,16 +739,13 @@ mod tests {
         let call = place.task("form-call", "call", "form-hall");
         let letter = place.task("form-letter", "write", "form-hall");
         let written = saved(&shared, &key, &typed("lu-ve 9-12, 14-17; fermé en août", "By appointment", false)).unwrap();
-        assert_eq!(written, Written { changed: true, ticked: 1 });
+        assert_eq!(written, Written { changed: true, ticked: 0 });
         let (_, contact) = card(&key).unwrap();
         let open = contact.hours.open.clone().unwrap();
         assert_eq!((open.value.as_str(), open.source.as_str()), ("Mo-Fr 09:00-12:00,14:00-17:00; PH off", opening::TYPED));
         assert_eq!(contact.hours.note, "By appointment; fermé en août");
         assert!(std::fs::read_to_string(&key).unwrap().contains("X-OTHER-APP:kept"));
-        assert!(Place::ticked(&call) && !Place::ticked(&letter), "the call follows its office now; a letter needs none");
-        // Unticked by the person, then the hours changed: the untick holds.
-        let unticked = tasks::apply(&std::fs::read_to_string(&call).unwrap(), &TaskEdit { office_hours: false, ..TaskEdit::of(&tasks::task_of_text(&std::fs::read_to_string(&call).unwrap(), &jiff::tz::TimeZone::system()).unwrap()) }, &jiff::tz::TimeZone::system(), &jiff::Zoned::now()).unwrap();
-        vdir::write_item(&call, &unticked).unwrap();
+        assert!(!Place::ticked(&call) && !Place::ticked(&letter), "no code ticks them: the rules' preset does");
         let again = saved(&shared, &key, &typed("lu-ve 9-12", "By appointment; fermé en août", false)).unwrap();
         assert_eq!(again, Written { changed: true, ticked: 0 });
         assert!(!Place::ticked(&call));
@@ -791,9 +788,9 @@ mod tests {
         assert_eq!(hours.note, "Sa 10:00-12:00; Aug off");
     }
 
-    /// A card that arrives by sync with hours ticks nothing: the tasks are
-    /// read and planned again as an arrival makes them, and no task's file
-    /// changes; the same hours saved by the person tick it (review 3).
+    /// A card that arrives by sync with hours ticks nothing here: the tasks
+    /// are read and planned again as an arrival makes them, and no task's
+    /// file changes; nor does the person's save (the rules tick, phase 18).
     #[test]
     fn a_card_arriving_by_sync_ticks_nothing() {
         let place = Place::new("Offices sync");
@@ -807,11 +804,11 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&call).unwrap(), before, "no task written");
         assert!(!Place::ticked(&call));
         crate::work::forget_plan();
-        // The person's own save of hours on a card that had none ticks it.
+        // The person's own save writes no task either: the rules' preset ticks it (phase 18).
         let other = place.card("sync-other", "FN:Example office\r\nORG:Example office\r\n");
         let tied = place.task("sync-tied", "out", "sync-other");
-        assert_eq!(saved(&shared, &other, &typed("mo-fr 9-17", "", false)).unwrap().ticked, 1);
-        assert!(Place::ticked(&tied));
+        assert_eq!(saved(&shared, &other, &typed("mo-fr 9-17", "", false)).unwrap().ticked, 0);
+        assert!(!Place::ticked(&tied));
         assert!(!key.is_empty());
     }
 

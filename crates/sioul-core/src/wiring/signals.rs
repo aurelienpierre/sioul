@@ -37,6 +37,8 @@ pub fn raise_for(path: &Path) {
         raise("event");
     } else if path.starts_with(crate::vdir::Kind::Contacts.root()) {
         raise("contact");
+        // A task reads its cards' hours (`objects::FOLLOWS`): read again when a card changes.
+        raise("task");
     }
 }
 

@@ -154,6 +154,21 @@ pub fn run_tag_task(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, 
     })
 }
 
+/// « Seulement quand c'est ouvert » ticked (phase 18, places §7, preset
+/// `place-hours-followed`): the task follows the hours of the card it now
+/// follows (`opening::card_followed`). Ticked already: nothing written. An
+/// untick by the person holds: the preset acts once per card followed.
+pub fn run_follow_hours(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    let zone = e.zone.clone();
+    edit_tasks(e, c, "hours-followed", &|text, task, now| {
+        if task.office_hours || !task.status.is_open() {
+            return Ok(None);
+        }
+        let edit = TaskEdit { office_hours: true, ..TaskEdit::of(task) };
+        crate::tasks::apply(text, &edit, &zone, now).map(|after| Some((after, String::new()))).map_err(|_| "rules-refused-write")
+    })
+}
+
 /// Set it aside (dropped, kept in the done list to bring back), when no step of it is still open.
 pub fn run_set_aside(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
     let zone = e.zone.clone();
@@ -273,6 +288,7 @@ pub fn back_task_edit(act: &Act, u: &Undoing) -> Result<bool, String> {
             crate::tasks::apply(&text, &edit, &zone, &now)?
         }
         "aside" => crate::tasks::set_status(&text, if act.was == "InProcess" { Status::InProcess } else { Status::NeedsAction }, &zone, &now)?,
+        "hours-followed" => crate::tasks::apply(&text, &TaskEdit { office_hours: false, ..TaskEdit::of(&task) }, &zone, &now)?,
         _ => return Ok(true),
     };
     crate::vdir::write_item(&path, &back)?;

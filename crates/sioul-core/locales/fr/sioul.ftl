@@ -13432,6 +13432,7 @@ rules-tell-body-item = { $event ->
         [contact-changes] Un contact a changé : { $title }
         [contact-birthday-nears] Un anniversaire dans la semaine : { $title }
         [task-names-office] Une tâche nomme un service public : { $title }
+        [task-follows-hours] Une tâche suit maintenant un lieu qui a des horaires : { $title }
         [event-names-office] Un événement nomme un service public : { $title }
         [contact-names-office] Une fiche nomme un service public : { $title }
         [contact-hours-due] Les horaires d’un service public sont à revérifier : { $title }
@@ -15707,3 +15708,14 @@ place-search-made = Fiche créée : { $name }.
 place-search-line = Chercher un lieu sur OpenStreetMap…
 new-contact-card = Saisir une fiche
 new-contact-place = Chercher un lieu…
+
+# Une tâche qui suit une fiche avec des horaires, cochée par un préréglage (phase 18, lieux §7).
+rules-event-task-follows-hours = suit maintenant un lieu qui a des horaires
+rules-action-task-follow-hours = cocher « Seulement quand c’est ouvert »
+rule-do-task-follow-hours = cocher « Seulement quand c’est ouvert », pour qu’elle suive les horaires de son lieu
+rule-preset-name-place-hours-followed = Une tâche suit les horaires de son lieu
+rule-preset-place-hours-followed = Quand le lieu d’une tâche, ou l’organisme auquel un appel ou une sortie est relié, est une fiche avec des horaires, la tâche est cochée « Seulement quand c’est ouvert » et prévue quand le lieu est ouvert. Décochez-la : cela tient, jusqu’à ce que la tâche suive un autre lieu.
+rule-act-hours-followed = { $wrote ->
+        [no] { $Subject } suit déjà les horaires de son lieu.
+       *[yes] { $Subject } : cochée « Seulement quand c’est ouvert », elle suit les horaires de son lieu.
+    }

@@ -890,36 +890,26 @@ fn whole_week() -> Vec<AdminWindow> {
 /// The kinds of task that need their office open when it has hours: a call, going out.
 pub const OFFICE_KINDS: &[&str] = &["call", "out"];
 
-/// Whether a task is to be ticked "Needs an open office" by itself (decided
-/// 20 November 2026): a call or an outing, not ticked, that now involves an
-/// office whose card has the hours it would follow (the phone's or the
-/// counter's for a call, the counter's for an outing) that `before` (its
-/// offices as its file had them) did not, or that has just become a call or
-/// an outing (`kind_before`, its kind as its file had it; "" for a new task)
-/// with such an office. What Sioul sets counts until corrected: it is never
-/// set again for an office already there, so an untick holds.
-pub fn ticks(kind: &str, ticked: bool, kind_before: &str, before: &[crate::tasks::ContactRef], after: &[crate::tasks::ContactRef], cards: &Cards) -> bool {
-    if ticked || !OFFICE_KINDS.contains(&kind) {
-        return false;
+/// The card whose hours a task would follow once ticked « Seulement quand
+/// c'est ouvert » (places §7, preset `place-hours-followed`): its place when
+/// that is a card with hours Sioul counts (not for a call, which follows
+/// its contact's phone), else, for a call or an outing, the first card tied
+/// by `CONTACT` with the hours it would follow (the phone's or the
+/// counter's for a call, the counter's for an outing). Its UID; None for
+/// none. What the rules compare from one look to the next: a new card, or a
+/// card that got hours, is a new reason to tick; the same one never again,
+/// so an untick holds.
+pub fn card_followed(task: &crate::tasks::Task, cards: &Cards) -> Option<String> {
+    let call = task.kind == "call";
+    if !call && !task.place.contact.trim().is_empty()
+        && let Some(office) = cards.get(&task.place.contact).filter(|o| o.hours.followed(false).is_some())
+    {
+        return Some(office.uid.clone());
     }
-    let follows = |uri: &str| cards.get(uri).is_some_and(|office| office.hours.followed(kind == "call").is_some());
-    let became = !OFFICE_KINDS.contains(&kind_before);
-    let had = |uri: &str| before.iter().any(|b| crate::links::id_of(&b.uri).trim() == crate::links::id_of(uri).trim() || crate::contacts::same_card(&b.uri, uri));
-    after.iter().any(|c| (became || !had(&c.uri)) && follows(&c.uri))
-}
-
-/// The open calls and outings tied to the office's card `uid` that are not
-/// ticked "Needs an open office", and would follow `hours`: those ticked
-/// when the card gets hours for the first time by the person's act on this
-/// device (its form saved, a pick; review 3). A card that arrives by sync
-/// never asks: the tick travels with the task.
-pub fn to_tick<'a>(tasks: &'a [crate::tasks::Task], uid: &str, hours: &CardHours) -> Vec<&'a crate::tasks::Task> {
-    let uid = uid.trim();
-    if uid.is_empty() {
-        return Vec::new();
+    if !OFFICE_KINDS.contains(&task.kind.as_str()) {
+        return None;
     }
-    let tied = |t: &crate::tasks::Task| t.contacts.iter().any(|c| (crate::links::kind_of(&c.uri) == crate::links::Kind::Contact && crate::links::id_of(&c.uri).trim() == uid) || crate::contacts::names_card(&c.uri, uid));
-    tasks.iter().filter(|t| t.status.is_open() && !t.read_only && !t.office_hours && OFFICE_KINDS.contains(&t.kind.as_str()) && tied(t) && hours.followed(t.kind == "call").is_some()).collect()
+    task.contacts.iter().find_map(|c| cards.get(&c.uri).filter(|o| o.hours.followed(call).is_some()).map(|o| o.uid.clone()))
 }
 
 /// "9:00", "14:30".
@@ -1344,61 +1334,31 @@ mod tests {
         assert!(stale(&checked("2025-11-19"), today) && !stale(&checked("2025-11-20"), today) && !stale(&checked(""), today));
     }
 
+    /// Places §7: the card whose hours a task follows once ticked, what the preset
+    /// `place-hours-followed` compares: a call's or an outing's office with hours, an errand's
+    /// place card; never a letter's, nor a card without hours; a call follows phone hours.
     #[test]
     fn a_call_or_an_outing_is_ticked_when_its_office_comes() {
         let cards = cards();
         let tax = vec![ContactRef { name: "Office tax".into(), uri: crate::links::contact_uri("tax") }];
-        assert!(ticks("call", false, "call", &[], &tax, &cards));
-        assert!(ticks("out", false, "", &[], &tax, &cards));
-        assert!(!ticks("write", false, "write", &[], &tax, &cards), "a letter needs no open office");
-        assert!(!ticks("call", true, "call", &[], &tax, &cards), "ticked already");
-        // The office already there: an untick holds.
-        assert!(!ticks("call", false, "call", &tax, &tax, &cards));
+        let with = |kind: &str, contacts: &[ContactRef]| Task { kind: kind.into(), contacts: contacts.to_vec(), ..Task::default() };
+        assert_eq!(card_followed(&with("call", &tax), &cards).as_deref(), Some("tax"));
+        assert_eq!(card_followed(&with("out", &tax), &cards).as_deref(), Some("tax"));
+        assert_eq!(card_followed(&with("write", &tax), &cards), None, "a letter needs no open office");
         let nobody = vec![ContactRef { name: "Sam".into(), uri: crate::links::contact_uri("sam") }];
-        assert!(!ticks("call", false, "call", &[], &nobody, &cards), "a card without hours");
-        // A task already tied that becomes a call in its form: ticked (review 3).
-        assert!(ticks("call", false, "write", &tax, &tax, &cards));
-        assert!(!ticks("out", false, "call", &tax, &tax, &cards), "a call become an outing: an untick holds");
-        // A call to a card with opening hours only follows those.
-        let hall = vec![ContactRef { name: "Office hall".into(), uri: crate::links::contact_uri("hall") }];
-        assert!(ticks("call", false, "call", &[], &hall, &cards));
-        let follows = hours_for(&involving("call", &["hall"], ""), &cards, &window::default_office_hours());
-        assert!(matches!(&follows.whose, Whose::Card { phone: false, .. }));
+        assert_eq!(card_followed(&with("call", &nobody), &cards), None, "a card without hours");
+        let tax_now = vec![ContactRef { name: "Office tax".into(), uri: "urn:uuid:tax".into() }];
+        assert_eq!(card_followed(&with("call", &tax_now), &cards).as_deref(), Some("tax"), "the same office in the other form");
         // A card with phone hours only: a call follows them, an outing does not (review 16).
         let line = vec![ContactRef { name: "Office line".into(), uri: crate::links::contact_uri("line") }];
-        assert!(ticks("call", false, "call", &[], &line, &cards));
-        assert!(!ticks("out", false, "out", &[], &line, &cards));
-        // The office named as tasks are written since 26 November 2026, `urn:uuid:<UID>`: the same office.
-        let tax_now = vec![ContactRef { name: "Office tax".into(), uri: "urn:uuid:tax".into() }];
-        assert!(ticks("call", false, "call", &[], &tax_now, &cards));
-        assert!(!ticks("call", false, "call", &tax, &tax_now, &cards) && !ticks("call", false, "call", &tax_now, &tax, &cards), "there already, in the other form: an untick holds");
+        assert_eq!(card_followed(&with("call", &line), &cards).as_deref(), Some("line"));
+        assert_eq!(card_followed(&with("out", &line), &cards), None);
+        // An errand of no kind at a card's address follows that card.
+        let errand = Task { place: crate::location::Place { contact: "urn:uuid:hall".into(), ..Default::default() }, ..Task::default() };
+        assert_eq!(card_followed(&errand, &cards).as_deref(), Some("hall"));
+        let follows = hours_for(&involving("call", &["hall"], ""), &cards, &window::default_office_hours());
+        assert!(matches!(&follows.whose, Whose::Card { phone: false, .. }));
         let hall_now = Task { kind: "call".into(), office_hours: true, contacts: vec![ContactRef { name: "Office hall".into(), uri: "urn:uuid:hall".into() }], ..Task::default() };
         assert_eq!(hours_for(&hall_now, &cards, &window::default_office_hours()).whose, follows.whose, "its card's hours, either way");
-    }
-
-    /// The tasks ticked when a card gets hours by the person's act: its open
-    /// calls and outings not ticked yet, tied to it, that would follow them;
-    /// never one done, ticked, read-only, of another kind or another card's.
-    #[test]
-    fn the_tasks_tied_to_a_card_that_gets_hours() {
-        let tied = |uid: &str, kind: &str, to: &str| Task { uid: uid.into(), kind: kind.into(), contacts: vec![ContactRef { name: String::new(), uri: crate::links::contact_uri(to) }], ..Task::default() };
-        let tasks = vec![
-            tied("call", "call", "hall"),
-            tied("out", "out", "hall"),
-            tied("letter", "write", "hall"),
-            Task { office_hours: true, ..tied("ticked", "call", "hall") },
-            Task { status: crate::tasks::Status::Completed, ..tied("done", "call", "hall") },
-            Task { read_only: true, ..tied("shared", "call", "hall") },
-            tied("other", "call", "elsewhere"),
-            // Named as tasks are written since 26 November 2026.
-            Task { contacts: vec![ContactRef { name: String::new(), uri: "urn:uuid:hall".into() }], ..tied("call-now", "call", "hall") },
-        ];
-        let open = CardHours { open: Some(Hours { value: "Mo-Fr 09:00-12:00".into(), ..Hours::default() }), ..CardHours::default() };
-        let uids = |hours: &CardHours| to_tick(&tasks, "hall", hours).iter().map(|t| t.uid.clone()).collect::<Vec<_>>();
-        assert_eq!(uids(&open), ["call", "out", "call-now"]);
-        // Phone hours alone: the calls, not the outing.
-        let phone = CardHours { phone: Some(Hours { value: "Mo-Fr 09:00-12:00".into(), ..Hours::default() }), ..CardHours::default() };
-        assert_eq!(uids(&phone), ["call", "call-now"]);
-        assert!(uids(&CardHours::default()).is_empty());
     }
 }

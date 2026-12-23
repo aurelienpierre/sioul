@@ -137,10 +137,15 @@ pub const OFFICE: &str = "office";
 /// refresh: something tied to it is planned within a week (phase 16).
 pub const HOURS_DUE: &str = "hours-due";
 
+/// A task's memo: the card whose hours it would follow once ticked « Seulement
+/// quand c'est ouvert » (`opening::card_followed`), "" for none (phase 18,
+/// places §7, preset `place-hours-followed`).
+pub const FOLLOWS: &str = "follows";
+
 /// What a reader works out from an object's other fields: never part of its
 /// digest, so that a newer Sioul reading more of the same object never makes
 /// it "change".
-pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE];
+pub const DERIVED: &[&str] = &[OFFICE, HOURS_DUE, FOLLOWS];
 
 /// What an item says of where a task is in the time (`in_background`), kept
 /// out of its digest: the field "in the background", and the memos of when
@@ -342,8 +347,25 @@ pub fn tasks_here() -> Vec<Item> {
     for item in items.iter_mut().filter(|i| i.kind == "task") {
         tasks_office(item, &words);
     }
+    mark_follows(&mut items, &tasks, &crate::opening::Cards::of(&crate::contacts::all()));
     in_background(&mut items, &crate::background::read(), crate::zone::now().timestamp().as_second());
     items
+}
+
+/// Each open task's card whose hours it would follow (`FOLLOWS`), "" for none,
+/// so that "it follows a card with hours" is told apart from a memory kept
+/// before phase 18 (`follows_hours`). A task ticked already or done follows
+/// none: nothing to tick.
+pub fn mark_follows(items: &mut [Item], tasks: &[Task], cards: &crate::opening::Cards) {
+    let by_uid: BTreeMap<&str, &Task> = tasks.iter().map(|t| (t.uid.as_str(), t)).collect();
+    for item in items.iter_mut().filter(|i| i.kind == "task") {
+        let follows = by_uid
+            .get(crate::links::id_of(&item.address).as_str())
+            .filter(|t| t.status.is_open() && !t.office_hours && !t.read_only)
+            .and_then(|t| crate::opening::card_followed(t, cards))
+            .unwrap_or_default();
+        item.memo.insert(FOLLOWS, follows);
+    }
 }
 
 /// The words of public services in use (`[offices]` of the country's pack and your changes).
@@ -752,6 +774,26 @@ fn names_office(item: &Item, before: Option<&Mark>, moment: &Moment) -> Option<H
     Some(Happening::of("names-office", at, moment_object(&item.address, "names-office", &short_digest(now.as_bytes()))))
 }
 
+/// A task that now follows a card with hours (phase 18, places §7): made so
+/// (when it was made), or following another card than this device saw it
+/// follow (a card tied, a place set, a card that got hours). A memory kept
+/// before phase 18 raises nothing: an upgrade ticks nothing that was there.
+fn follows_hours(item: &Item, before: Option<&Mark>, moment: &Moment) -> Option<Happening> {
+    let now = item.memo.get(FOLLOWS).filter(|m| !m.is_empty())?;
+    let at = match before {
+        Some(before) => {
+            let was = before.memo.get(FOLLOWS)?;
+            if was == now {
+                return None;
+            }
+            moment.now
+        }
+        None if item.created > 0 => item.created,
+        None => return None,
+    };
+    Some(Happening::of("follows-hours", at, moment_object(&item.address, "follows-hours", &short_digest(now.as_bytes()))))
+}
+
 fn memo_of<'m>(before: Option<&'m Mark>, key: &str) -> Option<&'m str> {
     before.and_then(|b| b.memo.get(key)).map(String::as_str)
 }
@@ -761,6 +803,7 @@ fn memo_of<'m>(before: Option<&'m Mark>, key: &str) -> Option<&'m str> {
 pub fn task_happened(item: &Item, before: Option<&Mark>, moment: &Moment) -> Vec<Happening> {
     let mut out = lifecycle(item, before, moment);
     out.extend(names_office(item, before, moment));
+    out.extend(follows_hours(item, before, moment));
     if let Some(done) = item.done {
         out.push(Happening::of("is-done", done, item.address.clone()));
     }
