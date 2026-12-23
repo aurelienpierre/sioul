@@ -993,6 +993,11 @@ fn add_leg(s: &Session, args: &Args) -> Result<Answer, String> {
     let projects = agenda::event_ref(&found.text, &found.path.display().to_string(), &zone).map(|r| r.projects).unwrap_or_default();
     let edit = EventEdit { title, location: args.line("location")?.unwrap_or_default(), notes: args.body("notes")?, start, end, ..EventEdit::default() };
     let mut text = sioul_core::anchors::new_leg(&edit, &appointment, &projects, side, args.flag("timetable")?, &zone).map_err(|e| s.tr.text(&e, None))?;
+    // Its way (journeys J1): a line of its own.
+    if let Some(word) = args.text("way")?.filter(|w| !w.trim().is_empty()) {
+        let way = sioul_core::anchors::Way::parse(&word).ok_or_else(|| format!("“way” is walk, bike, car, bus, train or other; not “{}”.", one_line(&word)))?;
+        text = sioul_core::anchors::with_way(&text, Some(way)).ok_or("The leg's file does not read.")?;
+    }
     // Its step (part 7): one of the preparation's open steps with no time of its own, that the agent may see.
     let mut written = Vec::new();
     if let Some(asked) = args.text("step")? {

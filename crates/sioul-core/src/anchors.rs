@@ -70,6 +70,69 @@ impl Side {
     }
 }
 
+/// How a journey goes (journeys design A2): a line of its own,
+/// `X-SIOUL-WAY:WALK`, never a parameter of the anchor's line, which an older
+/// Sioul writes again whole. It gives the journey's icon, its first title and
+/// whether « D'après un horaire » starts ticked; nothing else.
+pub const WAY: &str = "X-SIOUL-WAY";
+
+/// The ways of travelling (journeys design A2): six, « Autre » covering a plane or a boat.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Way {
+    Walk,
+    Bike,
+    Car,
+    Bus,
+    Train,
+    Other,
+}
+
+impl Way {
+    /// Every way, in the order the editor offers them.
+    pub const ALL: [Way; 6] = [Way::Walk, Way::Bike, Way::Car, Way::Bus, Way::Train, Way::Other];
+
+    /// Its id, lower case, as MCP and the window say it ("walk").
+    pub fn id(self) -> &'static str {
+        match self {
+            Way::Walk => "walk",
+            Way::Bike => "bike",
+            Way::Car => "car",
+            Way::Bus => "bus",
+            Way::Train => "train",
+            Way::Other => "other",
+        }
+    }
+
+    /// A way named by its id or its line's value, any case; None for another word.
+    pub fn parse(text: &str) -> Option<Way> {
+        let text = text.trim().to_ascii_lowercase();
+        Way::ALL.into_iter().find(|w| w.id() == text)
+    }
+
+    /// Whether one goes when one wants (walk, bike, car), so that the return
+    /// is offered with the same length (« Aller et retour »); a bus and a
+    /// train keep a timetable.
+    pub fn when_wanted(self) -> bool {
+        matches!(self, Way::Walk | Way::Bike | Way::Car)
+    }
+}
+
+/// The way a journey's file says (its main VEVENT's `X-SIOUL-WAY`); None unsaid or unknown.
+pub fn way_of(text: &str) -> Option<Way> {
+    own_lines(text).iter().find(|l| crate::lines::name(l) == WAY).and_then(|l| Way::parse(crate::lines::value(l)))
+}
+
+/// `text` with its way said (`Some`) or taken off (`None`), every other line
+/// kept; None when the text holds no event.
+pub fn with_way(text: &str, way: Option<Way>) -> Option<String> {
+    let without = agenda::remove_lines(text, |l| crate::lines::name(l) == WAY)?;
+    match way {
+        Some(way) => agenda::add_lines(&without, &[format!("{WAY}:{}", way.id().to_ascii_uppercase())]),
+        None => Some(without),
+    }
+}
+
 /// What a leg's file says of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Anchor {
@@ -963,4 +1026,23 @@ mod tests {
         repeating.recurring = true;
         assert!(new_leg(&edit, &repeating, &[], Side::Before, false, &paris()).is_err());
     }
+    /// Journeys J1: the way is a line of its own, read and written, any case; a word that is
+    /// no way reads as none; taking it off keeps every other line; the anchor's line is untouched.
+    #[test]
+    fn a_journey_s_way_is_a_line_of_its_own() {
+        let leg = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:leg-1\r\nDTSTART:20261223T120000Z\r\nDTEND:20261223T123000Z\r\nSUMMARY:Trajet\r\nRELATED-TO;RELTYPE=PARENT:appt\r\nX-SIOUL-ANCHOR;GAP=PT0S:BEFORE\r\nX-OTHER:kept\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        assert_eq!(way_of(leg), None);
+        let biked = with_way(leg, Some(Way::Bike)).unwrap();
+        assert!(biked.contains("X-SIOUL-WAY:BIKE") && biked.contains("X-OTHER:kept") && biked.contains("X-SIOUL-ANCHOR;GAP=PT0S:BEFORE"), "{biked}");
+        assert_eq!(way_of(&biked), Some(Way::Bike));
+        let trained = with_way(&biked, Some(Way::Train)).unwrap();
+        assert_eq!((way_of(&trained), trained.matches("X-SIOUL-WAY").count()), (Some(Way::Train), 1));
+        assert_eq!(way_of(&trained.replace("X-SIOUL-WAY:TRAIN", "X-SIOUL-WAY:rocket")), None);
+        let none = with_way(&trained, None).unwrap();
+        assert!(!none.contains("X-SIOUL-WAY") && none.contains("X-OTHER:kept"));
+        assert_eq!(parse(&biked).map(|a| a.side), Some(Side::Before), "the anchor read as before");
+        assert!(Way::Car.when_wanted() && !Way::Train.when_wanted());
+        assert_eq!(Way::parse(" Walk "), Some(Way::Walk));
+    }
+
 }

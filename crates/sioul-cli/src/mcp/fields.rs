@@ -906,6 +906,7 @@ pub(super) fn event_record(s: &Session, consent: &Consent, world: &World, found:
             "leg_of" => sioul_core::anchors::parse(&found.text)
                 .filter(|a| consent.allows(&links::event_uri(&a.appointment)))
                 .map_or(Value::Null, |a| json!({ "event": links::event_uri(&a.appointment), "side": a.side, "timetable": a.timetable, "unconfirmed": a.unconfirmed.is_some() })),
+            "way" => json!(sioul_core::anchors::way_of(&found.text).map_or("", sioul_core::anchors::Way::id)),
             // Every task to do before it (« À faire avant »), those kept from agents left out.
             "before" => json!(sioul_core::pairs::preparations_of(world.tasks, &reference).into_iter().map(|t| links::task_uri(&t.uid)).filter(|uri| consent.allows(uri)).collect::<Vec<_>>()),
             "recurring" => json!(reference.recurring),
@@ -941,6 +942,8 @@ pub(super) struct EventAsked {
     /// The tasks to do before it (`before`), by UID, each one the agent may
     /// change: tied and untied once the event exists (`items::before_written`).
     pub before: Option<Vec<String>>,
+    /// A journey's way (`way`, journeys J1): Some(None) takes it off.
+    pub way: Option<Option<sioul_core::anchors::Way>>,
 }
 
 /// An event's `before` as given: tasks the agent may see and change, by
@@ -975,10 +978,14 @@ pub(super) fn area_given(value: &Value) -> Result<String, String> {
 impl EventAsked {
     /// The event's text with what was asked: its status, categories and projects.
     pub(super) fn written(&self, text: &str) -> Result<String, String> {
-        let text = match &self.status {
-            Some(status) if !status.is_empty() => agenda::with_status(text, status).ok_or("This event's file does not read.")?,
-            Some(_) => agenda::remove_lines(text, |l| sioul_core::lines::name(l) == "STATUS").ok_or("This event's file does not read.")?,
+        let text = match self.way {
+            Some(way) => sioul_core::anchors::with_way(text, way).ok_or("This event's file does not read.")?,
             None => text.to_string(),
+        };
+        let text = match &self.status {
+            Some(status) if !status.is_empty() => agenda::with_status(&text, status).ok_or("This event's file does not read.")?,
+            Some(_) => agenda::remove_lines(&text, |l| sioul_core::lines::name(l) == "STATUS").ok_or("This event's file does not read.")?,
+            None => text,
         };
         if self.categories.is_none() && self.projects.is_none() {
             return Ok(text);
@@ -988,7 +995,7 @@ impl EventAsked {
 
     /// Whether it asks anything.
     pub(super) fn is_empty(&self) -> bool {
-        self.status.is_none() && self.categories.is_none() && self.projects.is_none()
+        self.status.is_none() && self.categories.is_none() && self.projects.is_none() && self.way.is_none()
     }
 }
 
@@ -1028,6 +1035,19 @@ pub(super) fn event_fields(s: &Session, consent: &Consent, record: Option<&Map<S
             }
             "categories" => asked.categories = Some(if value.is_null() { Vec::new() } else { read::<Vec<String>>("categories", value)?.iter().map(|c| one_line(c)).collect() }),
             "area" => asked.area = Some(area_given(value)?),
+            // A journey's way (journeys J1): its own line, only on a journey.
+            "way" => {
+                let journey = record.map_or(args.text("anchor")?.is_some_and(|a| !a.trim().is_empty()), |r| r.get("leg_of").is_some_and(|l| !l.is_null()));
+                if !journey {
+                    return Err("“way” is a journey's: an event made with “anchor”, before or after its appointment (leg_of).".into());
+                }
+                let word: String = if value.is_null() { String::new() } else { read("way", value)? };
+                asked.way = Some(if word.trim().is_empty() {
+                    None
+                } else {
+                    Some(sioul_core::anchors::Way::parse(&word).ok_or_else(|| format!("“way” is walk, bike, car, bus, train, other, or \"\"; not “{}”.", one_line(&word)))?)
+                });
+            }
             "before" => asked.before = Some(before_given(consent, value)?),
             "projects" => {
                 let projects: Vec<String> = if value.is_null() { Vec::new() } else { read("projects", value)? };

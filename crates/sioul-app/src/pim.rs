@@ -1880,13 +1880,20 @@ fn google(calendar: &Collection) -> bool {
 }
 
 /// The calendar a leg of the appointment in `appointment` (its file's
-/// calendar) goes into: that one, when it can be written and is no Google
-/// calendar; else the calendar for new events, never a Google one.
+/// calendar) goes into: that one, when it can be written, is no Google
+/// calendar and is nobody else's shared with the person (journeys J1: the person's
+/// drive to a dinner in a shared agenda would show in the other person's day
+/// as theirs); else the calendar for new events, never a Google one.
 fn leg_calendar(appointment: &Collection) -> Option<Collection> {
-    if !appointment.read_only && appointment.takes("VEVENT") && !google(appointment) {
+    if leg_stays_in(appointment.read_only, appointment.takes("VEVENT"), google(appointment), appointment.shared_by().is_some()) {
         return Some(appointment.clone());
     }
     agenda::default_calendar().filter(|c| !google(c))
+}
+
+/// Whether a leg goes into its appointment's own calendar (`leg_calendar`).
+fn leg_stays_in(read_only: bool, takes_events: bool, google: bool, shared_with_me: bool) -> bool {
+    !read_only && takes_events && !google && !shared_with_me
 }
 
 /// What a leg made says: before or after which appointment, and in which
@@ -3773,5 +3780,14 @@ mod tests {
         let _ = std::fs::remove_dir_all(&home.dir);
         let _ = std::fs::remove_dir_all(&team.dir);
         let _ = std::fs::remove_file(&state_path);
+    }
+
+    /// Journeys J1: a journey of an appointment in an agenda someone else shares with the
+    /// person goes to the person's calendar for new events, as one Google's or one read only.
+    #[test]
+    fn a_journey_of_a_shared_agenda_goes_to_her_own_calendar() {
+        assert!(leg_stays_in(false, true, false, false));
+        assert!(!leg_stays_in(false, true, false, true), "someone else's shared agenda");
+        assert!(!leg_stays_in(true, true, false, false) && !leg_stays_in(false, true, true, false) && !leg_stays_in(false, false, false, false));
     }
 }

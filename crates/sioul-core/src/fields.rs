@@ -186,6 +186,7 @@ const EVENT_FACTS: &[Fact] = &[
     ("task_block", ReadOnly, "bool", "The time block of a task (X-SIOUL-TASK).", "Written with its task: update_task's at and block_minutes move it.", ""),
     ("before", ReadWrite, "Vec<String>", "The tasks to do before it (« À faire avant »), sioul:task/<uid> each, the one its own line names first.", "", "Each task tied as attach_to_event ties it (its link to the event, and the event's line when it may be written: never a meeting with others); one taken out is untied as detach_from_event, never deleted."),
     ("leg_of", ReadOnly, "Option<Anchor>", "For a leg (a ride or a walk), the appointment it is before or after.", "Made by add_event with anchor; it moves with its appointment.", ""),
+    ("way", ReadWrite, "String", "How a journey goes: \"walk\", \"bike\", \"car\", \"bus\", \"train\", \"other\", or \"\" unsaid (X-SIOUL-WAY).", "", "Its own line on a journey (a leg: leg_of), \"\" taking it off; refused on any other event (anchors::with_way)."),
     ("recurring", ReadOnly, "bool", "It comes back (RRULE, RDATE).", "Computed from repeat and the dates another program added.", ""),
     ("created", ReadOnly, "i64", "When it was made (CREATED), Unix seconds; 0 when unsaid.", "Stamped by Sioul when the event is made.", ""),
     ("modified", ReadOnly, "i64", "When it was last changed (LAST-MODIFIED, else DTSTAMP), Unix seconds; 0 when unsaid: what the rules name a move by.", "Stamped by Sioul, and by most programs, at each change.", ""),

@@ -5195,11 +5195,25 @@ fn legs_move_and_go_with_their_appointment() {
     let step_task = tasks::all(&jiff::tz::TimeZone::system()).into_iter().find(|t| t.uid == step_uid).unwrap();
     assert!(step_task.links.iter().any(sioul_core::blocks::is_block_link), "the step pinned to it");
     let _ = std::fs::remove_file(&walk_file);
-    let leg = call(&mut server, "add_event", json!({ "title": "Bus 24", "start": "2099-11-24T13:10", "end": "2099-11-24T13:35", "anchor": uri, "timetable": true }));
+    let leg = call(&mut server, "add_event", json!({ "title": "Bus 24", "start": "2099-11-24T13:10", "end": "2099-11-24T13:35", "anchor": uri, "timetable": true, "way": "bus" }));
     assert_eq!(leg["isError"], false, "{leg}");
     let bus = event_file_of(leg["structuredContent"]["uid"].as_str().unwrap());
     let got = call(&mut server, "get_event", json!({ "event": uri }));
     assert_eq!((got["structuredContent"]["legs"][0]["title"].as_str(), got["structuredContent"]["legs"][0]["side"].as_str()), (Some("Bus 24"), Some("before")), "{got}");
+    // Journeys J1: its way, read on the appointment's legs and on the leg, written on the leg alone.
+    assert_eq!(got["structuredContent"]["legs"][0]["way"].as_str(), Some("bus"), "{got}");
+    let leg_uri = format!("sioul:event/{}", leg["structuredContent"]["uid"].as_str().unwrap());
+    let trained = call(&mut server, "update_event", json!({ "event": leg_uri, "fields": { "way": "train" } }));
+    assert_eq!(trained["isError"], false, "{trained}");
+    assert_eq!(sioul_core::anchors::way_of(&std::fs::read_to_string(&bus).unwrap()), Some(sioul_core::anchors::Way::Train));
+    let read_back = call(&mut server, "get_event", json!({ "event": leg_uri }));
+    assert_eq!(read_back["structuredContent"]["fields"]["way"].as_str(), Some("train"), "{read_back}");
+    let rocket = call(&mut server, "update_event", json!({ "event": leg_uri, "fields": { "way": "rocket" } }));
+    assert!(rocket["isError"] == true && text(&rocket).contains("“way” is walk"), "{rocket}");
+    let not_a_journey = call(&mut server, "update_event", json!({ "event": uri, "fields": { "way": "car" } }));
+    assert!(not_a_journey["isError"] == true && text(&not_a_journey).contains("journey's"), "{not_a_journey}");
+    let back = call(&mut server, "update_event", json!({ "event": leg_uri, "fields": { "way": "bus" } }));
+    assert_eq!(back["isError"], false, "{back}");
     let (doctor_before, bus_before) = (std::fs::read_to_string(&doctor).unwrap(), std::fs::read_to_string(&bus).unwrap());
     // Moved: the leg with it, said, one Undo for both.
     let moved = call(&mut server, "update_event", json!({ "event": uri, "start": "2099-11-24T15:00", "end": "2099-11-24T15:30" }));

@@ -215,7 +215,7 @@ pub fn get_event(s: &Session, args: &Args) -> Result<Answer, String> {
     data["legs_kept_back"] = json!(kept_legs.len());
     // What a leg is before or after, only when the agent may see that appointment (review of ab7daa4, M2).
     if let Some(anchor) = sioul_core::anchors::parse(&found.text).filter(|a| consent.allows(&links::event_uri(&a.appointment))) {
-        data["leg_of"] = json!({ "event": links::event_uri(&anchor.appointment), "side": anchor.side, "timetable": anchor.timetable, "unconfirmed": anchor.unconfirmed.is_some() });
+        data["leg_of"] = json!({ "event": links::event_uri(&anchor.appointment), "side": anchor.side, "timetable": anchor.timetable, "unconfirmed": anchor.unconfirmed.is_some(), "way": sioul_core::anchors::way_of(&found.text).map_or("", sioul_core::anchors::Way::id) });
     }
     let mut when = if edit.start == edit.end { edit.start.clone() } else { format!("{} – {}", edit.start, edit.end) };
     if !clock.is_empty() {
@@ -230,7 +230,7 @@ fn leg_json(leg: &sioul_core::agenda::EventRef, zone: &TimeZone) -> Option<Value
     let text = crate::files::read_to_string(&leg.key).ok()?;
     let edit = agenda::on_zone(agenda::edit_of_text(&text, zone)?, zone);
     let anchor = sioul_core::anchors::parse(&text)?;
-    Some(json!({ "uri": links::event_uri(&leg.uid), "title": edit.title, "start": edit.start, "end": edit.end, "side": anchor.side, "timetable": anchor.timetable, "unconfirmed": anchor.unconfirmed.is_some() }))
+    Some(json!({ "uri": links::event_uri(&leg.uid), "title": edit.title, "start": edit.start, "end": edit.end, "side": anchor.side, "timetable": anchor.timetable, "unconfirmed": anchor.unconfirmed.is_some(), "way": sioul_core::anchors::way_of(&text).map_or("", sioul_core::anchors::Way::id) }))
 }
 
 /// A number of minutes given, 0 to a day; none when absent.
