@@ -5418,9 +5418,12 @@ fn legs_move_and_go_with_their_appointment() {
     let added = call(&mut server, "add_event", json!({ "title": "Doctor", "start": "2099-11-24T14:00", "end": "2099-11-24T14:30" }));
     let uri = added["structuredContent"]["uri"].as_str().unwrap().to_string();
     let doctor = PathBuf::from(added["structuredContent"]["file"].as_str().unwrap());
+    let files = || std::fs::read_dir(doctor.parent().unwrap()).unwrap().count();
+    let before = files();
     let refused = call(&mut server, "add_event", json!({ "title": "Bus 24", "start": "2099-11-24T13:10", "end": "2099-11-24T13:35", "anchor": uri, "step": "some-step" }));
-    // Refused, nothing written: `step` is no argument of add_event (its words said first, L6 of the final pass).
+    // Refused, nothing written: `step` is no argument of add_event (L6 of the final pass, review 36 R36-7).
     assert!(refused["isError"] == true && text(&refused).contains("takes no argument “step”"), "a journey is an event of its own (review 21, R21-13.2): {refused}");
+    assert_eq!(files(), before, "nothing written");
     let leg = call(&mut server, "add_event", json!({ "title": "Bus 24", "start": "2099-11-24T13:10", "end": "2099-11-24T13:35", "anchor": uri, "timetable": true, "way": "bus" }));
     assert_eq!(leg["isError"], false, "{leg}");
     let bus = event_file_of(leg["structuredContent"]["uid"].as_str().unwrap());

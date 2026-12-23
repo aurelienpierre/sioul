@@ -1107,11 +1107,9 @@ pub fn add_event(s: &Session, args: &Args) -> Result<Answer, String> {
 /// events, said; in its projects; of a series, a series of its own (journeys
 /// J4). Refused for an appointment that is a leg or a task's time block, one
 /// kept from agents. A journey is an event of its own, never a step's time (the
-/// owner's word of 22 December; review 21, R21-13.2): `step` is refused.
+/// owner's word of 22 December; review 21, R21-13.2): `step` is no argument of add_event,
+/// refused before the tool runs (review 36 R36-7).
 fn add_leg(s: &Session, args: &Args) -> Result<Answer, String> {
-    if args.has("step") {
-        return Err("“step” is no longer taken: a journey is an event of its own, never a step's time. Add the journey alone; the step stays a step.".into());
-    }
     let loaded = Loaded::read(&s.config);
     let consent = access::of(s, &loaded);
     let found = super::items::find_event(&consent, &args.needed("anchor")?)?;
