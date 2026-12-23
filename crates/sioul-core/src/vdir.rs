@@ -1756,12 +1756,14 @@ fn keep_base(path: &Path) {
 }
 
 /// Whether a collection's state (`text`, as `State::save` writes it) holds
-/// an item `file` synced as `hash`: its `[[items]]` entry alone looked at,
-/// by its lines `file = …` and `hash = …`, nothing parsed.
+/// an item `file` synced as `hash`: its `[[item]]` entry alone looked at
+/// (`State::items` is written under that name), by its lines `file = …` and
+/// `hash = …`, nothing parsed. Until 23 December 2026 it looked for
+/// `[[items]]`, which no state holds: no base was ever kept (CI 51373292242).
 fn agreed_in(text: &str, file: &str, hash: &str) -> bool {
     let quoted = |value: &str| toml::Value::String(value.to_string()).to_string();
     let (file_line, hash_line) = (format!("file = {}", quoted(file)), format!("hash = {}", quoted(hash)));
-    text.split("[[items]]").skip(1).any(|entry| {
+    text.split("[[item]]").skip(1).any(|entry| {
         let entry = entry.split("\n[").next().unwrap_or(entry);
         let mut lines = entry.lines().map(str::trim);
         let (mut has_file, mut has_hash) = (false, false);
