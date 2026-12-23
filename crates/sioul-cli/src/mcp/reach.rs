@@ -155,6 +155,7 @@ pub const GATES: &[(&str, Gate)] = &[
     ("add_supply", Gate::Type(&["supplies"])),
     ("update_supply", Gate::Type(&["supplies"])),
     ("supply_stock", Gate::Type(&["supplies"])),
+    ("prepare_supplies", Gate::Type(&["tasks", "agenda"])),
     ("add_movement", Gate::Type(&["money"])),
     ("update_movement", Gate::Type(&["money"])),
     ("delete_movement", Gate::Type(&["money"])),

@@ -2250,6 +2250,26 @@ pub const TOOLS: &[Tool] = &[
     },
     // Money movements: records, never payments.
     Tool {
+        name: "prepare_supplies",
+        title: "Prepare what things need",
+        description: "What the card's « Préparer… » does (shared supplies B5): for events and tasks (`for`, their addresses, the earlier first), makes « Les courses » (what: shopping), a task that gathers their needs, before the first event and tied to the others; or « La liste à emporter » (what: bring), a task before the first event whose notes hold a checklist, one group per person who said they have something and « À trouver : » for the rest. assigned_to: the people it is assigned to, by address (the person alone when left out). list: the task list (the usual one when left out). Sioul makes no list on a server. Said in Sioul's window with Undo. Only when the person asked for it.",
+        writes: true,
+        idempotent: false,
+        open_world: false,
+        schema: || {
+            object(
+                json!({
+                    "for": { "type": "array", "items": { "type": "string" }, "description": "The events and tasks it is for, by their addresses." },
+                    "what": { "type": "string", "enum": ["shopping", "bring"], "description": "shopping: « Les courses »; bring: « La liste à emporter »." },
+                    "assigned_to": { "type": "array", "items": { "type": "string" }, "description": "Mail addresses of the people it is assigned to." },
+                    "list": { "type": "string", "description": "The task list, account/id." },
+                }),
+                &["for", "what"],
+            )
+        },
+        run: super::filed::prepare_supplies,
+    },
+    Tool {
         name: "add_movement",
         title: "Write a money movement",
         description: "Writes one money movement of the person's own, as the window's New movement does: a line of the budget file, in a budget opened to agents, with who, what moved the account (`net`) or what the payer paid (`gross`), its fees, the day, the day it was paid, planned or done, a note and ties. It changes nothing else, and moves no money: it is a record. Amounts are signed: + money in, − money out; gross less fees is the net. Said in Sioul's window with Undo. Only when the person asked for it.",

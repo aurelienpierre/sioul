@@ -311,9 +311,32 @@ pub(crate) fn event_card_whole(shared: &Shared, key: &str, start: i64, moved: bo
         "appointment": if task { serde_json::Value::Null } else { parse(appointment_card(shared, &at, when)) },
         "invitation": if with_others { crate::pim::invitation_of(shared, &at) } else { String::new() },
         "refused": parse(crate::refused::of_item(&at)),
+        // An open task that gathers for it (« Les courses »): its UID and how many of this event's
+        // needs it still misses (« il manque 4 », « tout y est »); null while none does. Here, off
+        // the window's thread: it reads the files of that task's events.
+        "gathering": card.get("uid").and_then(serde_json::Value::as_str).map_or(serde_json::Value::Null, |uid| gathering_of(shared, uid)),
         "card": card,
     })
     .to_string()
+}
+
+/// The open task that gathers for the event `uid` (shared supplies B4), as
+/// its card says it: {uid, missing}; null while none does. Read from what is
+/// loaded and the events' files of its set (off the window's thread, as the
+/// card's answer is made).
+fn gathering_of(shared: &Shared, uid: &str) -> serde_json::Value {
+    let loaded = crate::work::loaded(shared);
+    let uri = sioul_core::links::event_uri(uid);
+    let Some(task) = loaded.tasks.iter().find(|t| t.gathers && t.status.is_open() && sioul_core::supplyneeds::set_of(t, &loaded.tasks).contains(&uri)) else { return serde_json::Value::Null };
+    let own = sioul_core::own_time::current();
+    let event = |e_uid: &str| {
+        let e = loaded.events.iter().find(|e| e.uid == e_uid)?;
+        let text = crate::files::read_to_string(&e.key).ok()?;
+        Some(sioul_core::supplyneeds::Source { uri: sioul_core::links::event_uri(e_uid), title: e.summary.clone(), when: e.start, needs: sioul_core::supplyneeds::event_needs(e_uid, &text, &own) })
+    };
+    let (sources, _) = sioul_core::supplyneeds::sources_of(task, &loaded.tasks, event, |_| true);
+    let missing = sioul_core::supplyneeds::missing_by_source(&sources, &task.supplies_held).into_iter().find(|(u, _)| *u == uri).map_or(0, |(_, n)| n);
+    serde_json::json!({ "uid": task.uid, "missing": missing })
 }
 
 /// One time of an event as its card shows it (`EventCard.qml`), read from its
@@ -473,6 +496,9 @@ fn event_card_as(shared: &Shared, key: &str, start: i64, own: &dyn Fn() -> Vec<S
     card["area"] = serde_json::json!(if o.area.is_empty() { agenda_area.clone() } else { o.area.clone() });
     card["area_own"] = serde_json::json!(!o.area.is_empty());
     card["area_agenda"] = serde_json::json!(agenda_area);
+    // What it needs (« Ce qu'il faut », shared supplies B4), each as its line says it: its own
+    // lines, else the person's own file's for an event that may not be written.
+    card["needs"] = serde_json::json!(sioul_core::supplyneeds::event_needs(&o.uid, &text, &sioul_core::own_time::current()).iter().map(sioul_core::supplyneeds::Need::text).collect::<Vec<_>>());
     // Time for you (docs/areas.md, "Time for you"): whether it counts as one; an invitation
     // whose hours fall in one, said once on its card (nothing answered by itself).
     card["for_you"] = serde_json::json!(o.for_you);

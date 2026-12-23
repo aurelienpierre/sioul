@@ -62,8 +62,10 @@ enum Dim {
     Volume,
 }
 
-/// One need: a name, and a quantity in a unit when it says one.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// One need: a name, and a quantity in a unit when it says one. Read from
+/// {name, quantity, unit}, or from its words as typed (« 250 g beurre »),
+/// so that a card's field and an agent may give either.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize)]
 pub struct Need {
     pub name: String,
     /// None: a need with no quantity (« Champagne »).
@@ -72,6 +74,29 @@ pub struct Need {
     /// `mg`, `g`, `kg`, `ml`, `cl`, `l`, or "" (a count, or no quantity).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub unit: String,
+}
+
+impl<'de> Deserialize<'de> for Need {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Need, D::Error> {
+        #[derive(Deserialize)]
+        struct Fields {
+            name: String,
+            #[serde(default)]
+            quantity: Option<Qty>,
+            #[serde(default)]
+            unit: String,
+        }
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Said {
+            Words(String),
+            Fields(Fields),
+        }
+        match Said::deserialize(deserializer)? {
+            Said::Words(words) => parse(&words).ok_or_else(|| serde::de::Error::custom("a need names something")),
+            Said::Fields(f) => Ok(Need { name: f.name, quantity: f.quantity, unit: f.unit }),
+        }
+    }
 }
 
 impl Need {
@@ -366,6 +391,91 @@ pub fn sources_of(task: &crate::tasks::Task, tasks: &[crate::tasks::Task], event
         out.push(Source { uri: crate::links::task_uri(&task.uid), title: task.title.clone(), when: 0, needs: task.supplies_needed.clone() });
     }
     (out, left)
+}
+
+// ---------------------------------------------------------------- « Préparer ce qu'il faut »
+
+/// What the sheet « Préparer ce qu'il faut » makes (B5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Prepare {
+    /// « Les courses »: a task that gathers, before the things chosen.
+    Shopping,
+    /// « La liste à emporter »: a plain checklist in a task before the first thing.
+    Bring,
+}
+
+impl Prepare {
+    pub fn parse(word: &str) -> Option<Prepare> {
+        match word.trim() {
+            "shopping" => Some(Prepare::Shopping),
+            "bring" => Some(Prepare::Bring),
+            _ => None,
+        }
+    }
+}
+
+/// The list to bring's notes (B5, design §4.6): one group per person who
+/// said they have something, their name as the line gives it (else their
+/// address), then « À trouver : » for what nobody holds yet; each item a
+/// need's words. Ticks of a list made before are the person's: never written here.
+pub fn bring_notes(lines: &[Line], to_find: &str) -> String {
+    let mut groups: Vec<(String, Vec<String>)> = Vec::new();
+    let mut find: Vec<String> = Vec::new();
+    for line in lines {
+        let item = |q: Option<Qty>| Need { name: line.name.clone(), quantity: q, unit: if q.is_some() { line.unit.clone() } else { String::new() } }.text();
+        let holders: Vec<&HeldShown> = line.held.iter().filter(|h| h.quantity.is_some_and(|q| !q.is_zero())).collect();
+        for h in &holders {
+            let who = if h.who.trim().is_empty() { h.by.clone() } else { h.who.trim().to_string() };
+            let shown = item(h.quantity.map(|q| line.needed.map_or(q, |n| q.min(n))));
+            match groups.iter_mut().find(|(w, _)| *w == who) {
+                Some((_, items)) => items.push(shown),
+                None => groups.push((who, vec![shown])),
+            }
+        }
+        if holders.is_empty() || line.missing.is_some_and(|m| !m.is_zero()) {
+            find.push(item(line.missing.filter(|m| !m.is_zero()).or(line.needed)));
+        }
+    }
+    let mut out: Vec<String> = Vec::new();
+    for (who, items) in groups {
+        out.push(format!("{who}\u{a0}:"));
+        out.extend(items.iter().map(|i| format!("- [ ] {i}")));
+        out.push(String::new());
+    }
+    if !find.is_empty() {
+        out.push(to_find.to_string());
+        out.extend(find.iter().map(|i| format!("- [ ] {i}")));
+    }
+    out.join("\n").trim_end().to_string()
+}
+
+/// The task the sheet makes for `things` (the earlier first), not written:
+/// its title from `title_of` and the first thing's title, before the first
+/// event (« Avant »), tied to the others as gathering for them; « Les
+/// courses » marked as gathering, « La liste à emporter » with its checklist
+/// (`bring_notes`, from what the things need and `held`). None without a thing.
+pub fn prepared(what: Prepare, things: &[Source], held: &[Held], title: &str, to_find: &str) -> Option<crate::tasks::TaskEdit> {
+    use crate::tasks::{Link, TaskEdit};
+    let mut ordered: Vec<&Source> = things.iter().collect();
+    ordered.sort_by_key(|s| (s.when == 0, s.when));
+    let first = ordered.first()?;
+    let mut links: Vec<Link> = Vec::new();
+    let mut before = false;
+    for thing in &ordered {
+        let rel = if !before && thing.uri.starts_with("sioul:event/") {
+            before = true;
+            crate::pairs::APPOINTMENT
+        } else {
+            GATHERS_REL
+        };
+        links.push(Link { uri: thing.uri.clone(), label: String::new(), rel: rel.to_string() });
+    }
+    let mut edit = TaskEdit { title: format!("{title}{}", first.title.trim()), links, ..TaskEdit::default() };
+    match what {
+        Prepare::Shopping => edit.gathers = true,
+        Prepare::Bring => edit.notes = bring_notes(&sum(things, held), to_find),
+    }
+    Some(edit)
 }
 
 // ---------------------------------------------------------------- what people have
@@ -701,6 +811,14 @@ mod tests {
         }
     }
 
+    /// A need reads from its fields or from its words as typed.
+    #[test]
+    fn a_need_reads_from_its_words_or_its_fields() {
+        let both: Vec<Need> = serde_json::from_str(r#"["250 g beurre", {"name": "Œufs", "quantity": 6}, {"name": "Champagne"}]"#).unwrap();
+        assert_eq!(both.iter().map(Need::text).collect::<Vec<_>>(), ["250 g beurre", "6 Œufs", "Champagne"]);
+        assert!(serde_json::from_str::<Vec<Need>>(r#"["  "]"#).is_err(), "no name");
+    }
+
     /// Another program's comma list is several needs; a crafted name stays one line.
     #[test]
     fn another_program_s_list_and_crafted_names() {
@@ -847,6 +965,27 @@ mod tests {
         assert_eq!(sources.iter().map(|s| s.uri.as_str()).collect::<Vec<_>>(), ["sioul:event/meal-1", "sioul:task/cook", "sioul:task/shop"]);
         let lines = sum(&sources, &[]);
         assert_eq!(lines.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["œufs", "lait", "Sacs-poubelle"]);
+    }
+
+    /// « Préparer ce qu'il faut »: the shopping before the first meal, tied to
+    /// the second as gathering for it; the list to bring, a group per person
+    /// who has something and « À trouver : » for the rest.
+    #[test]
+    fn the_sheet_makes_the_shopping_or_the_list_to_bring() {
+        let meals = [source("sioul:event/b", 200, &["200 g beurre", "Champagne"]), source("sioul:event/a", 100, &["250 g beurre", "6 œufs"])];
+        let shop = prepared(Prepare::Shopping, &meals, &[], "Courses : ", "À trouver :").unwrap();
+        assert_eq!(shop.title, "Courses : sioul:event/a");
+        assert!(shop.gathers && shop.notes.is_empty());
+        assert_eq!(shop.links.iter().map(|l| (l.uri.as_str(), l.rel.as_str())).collect::<Vec<_>>(), [("sioul:event/a", crate::pairs::APPOINTMENT), ("sioul:event/b", GATHERS_REL)]);
+        let held = [Held { by: "noe@example.org".into(), who: "Noé".into(), name: "œufs".into(), quantity: q(6), ..Held::default() }, Held { by: "a@example.org".into(), name: "beurre".into(), quantity: q(300), unit: "g".into(), ..Held::default() }];
+        let bring = prepared(Prepare::Bring, &meals[1..], &held, "À emporter : ", "À trouver :").unwrap();
+        assert!(!bring.gathers);
+        assert_eq!(bring.notes, "a@example.org\u{a0}:\n- [ ] 250 g beurre\n\nNoé\u{a0}:\n- [ ] 6 œufs", "{}", bring.notes);
+        let none = prepared(Prepare::Bring, &meals, &[], "À emporter : ", "À trouver :").unwrap();
+        assert!(none.notes.starts_with("À trouver :\n- [ ] 450 g beurre"), "{}", none.notes);
+        let items = crate::checklist::items(&none.notes);
+        assert_eq!(items.iter().map(|i| i.group.as_str()).collect::<Vec<_>>(), ["À trouver", "À trouver", "À trouver"], "one group the checklist reads");
+        assert!(prepared(Prepare::Shopping, &[], &[], "x", "y").is_none());
     }
 
     #[test]

@@ -624,6 +624,7 @@ CardFrame {
         part.shown = card.there && !card.isTask ? whole.appointment || ({}) : null
         card.invitation = card.there && card.event.with_others === true ? whole.invitation || "" : ""
         card.refused = card.there && whole.refused ? whole.refused : null
+        card.gathering = card.there && !card.isTask && whole.gathering ? whole.gathering : null
         invitation.shown = card.there && card.event.organized === true && whole.invitation_line ? whole.invitation_line : ({ line: "", act: "" })
     }
 
@@ -1655,6 +1656,70 @@ CardFrame {
         onEditAsked: card.editing = true
         onDoneAsked: card.editing = false
     }
+    // What it needs (« Ce qu'il faut », shared supplies B4), after its notes: shown on an event
+    // that has some, or chosen in « + ». At its heading's right, one thing: « Préparer… » while
+    // no task gathers for it, then the words that open that task (« il manque 4 », « tout y est »).
+    // Made only on an event that shows it (the card's budget of objects).
+    Loader {
+        objectName: "eventNeeds"
+        active: card.there && !card.isTask && !card.making && ((card.event.needs || []).length > 0 || card.added.needs === true)
+        visible: active
+        Layout.fillWidth: true
+
+        sourceComponent: Component {
+            ColumnLayout {
+                spacing: 2
+
+                RowLayout {
+                    Layout.fillWidth: true
+
+                    DetailHead {
+                        text: card.sioul.text("needs-section")
+                    }
+                    Button {
+                        objectName: "eventNeedsPrepare"
+                        visible: card.there && (card.event.needs || []).length > 0
+                        flat: true
+                        text: card.gathering === null ? card.sioul.text("needs-prepare") : card.gathering.missing > 0 ? card.sioul.textArgs("needs-missing-count", JSON.stringify({ n: card.gathering.missing })) : card.sioul.text("needs-all-there")
+                        onClicked: {
+                            if (card.gathering !== null)
+                                card.host.follow({ kind: "task", owner: card.gathering.uid, title: "" })
+                            else
+                                prepareMenu.popup()
+                        }
+
+                        SioulMenu {
+                            id: prepareMenu
+
+                            objectName: "eventNeedsPrepareMenu"
+
+                            MenuItem {
+                                objectName: "eventPrepare:shopping"
+                                text: card.sioul.text("needs-shopping")
+                                onTriggered: card.said(card.sioul.prepareSupplies(JSON.stringify(["sioul:event/" + card.event.uid]), "shopping"))
+                            }
+                            MenuItem {
+                                objectName: "eventPrepare:bring"
+                                text: card.sioul.text("needs-bring")
+                                onTriggered: card.said(card.sioul.prepareSupplies(JSON.stringify(["sioul:event/" + card.event.uid]), "bring"))
+                            }
+                        }
+                    }
+                }
+                NeedLines {
+                    objectName: "eventNeedLines"
+                    Layout.fillWidth: true
+                    sioul: card.sioul
+                    theme: card.theme
+                    // The person's own words: in the event, or their own file for one that may not be written.
+                    editable: card.there && (card.mine || card.event.with_others === true || card.event.read_only === true)
+                    value: card.there ? card.event.needs || [] : []
+                    onEdited: value => card.change({ field: "needs", value: value }, { needs: value })
+                }
+            }
+        }
+    }
+
     // The details it has, each under its heading: getting there, what to bring, coming back.
     ColumnLayout {
         visible: part.shown !== null && ((part.shown.set_aside || []).length > 0 || (part.shown.bring || []).length > 0 || (part.shown.getting_there || []).length > 0 || (part.shown.coming_back || []).length > 0 || (part.shown.steps_after || []).length > 0 || (part.shown.also || []).length > 0)
@@ -2182,6 +2247,8 @@ CardFrame {
     // Its line among what did not reach its server, read with the event; null when it has none.
     // (A page's stand-in for Sioul without it: none.)
     property var refused: null
+    // An open task that gathers for it (« Les courses », shared supplies B4): {uid, missing}; null for none.
+    property var gathering: null
 
     // Its card among what did not reach its server: the cause and the ways out (RefusedCard.qml).
     Later {
@@ -2788,6 +2855,13 @@ CardFrame {
                                 beforeLoader.item.forceActiveFocus()
                         })
                     }
+                }
+                // « Ce qu'il faut » (shared supplies B4): what it needs, a line each.
+                Add {
+                    objectName: "eventAdd:needs"
+                    offered: card.there && !card.isTask && !card.shows("needs") && (card.event.needs || []).length === 0
+                    text: card.sioul.text("needs-section")
+                    onTriggered: card.add("needs")
                 }
                 Add {
                     objectName: "eventAdd:margins"

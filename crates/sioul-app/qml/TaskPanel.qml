@@ -241,7 +241,7 @@ Panel {
     property bool freeing: false
     // « Libère autre chose » finds an appointment too: « Avant un rendez-vous » is no line of
     // its own (creation design §3).
-    readonly property var detailLines: ["steps", "notes", "project", "assigned", "waits", "frees", "margins", "costs", "where", "billing", "kind", "busy", "supplies", "stepOf"]
+    readonly property var detailLines: ["steps", "notes", "project", "assigned", "waits", "frees", "margins", "costs", "where", "billing", "kind", "busy", "supplies", "needs", "stepOf"]
     // The pairing's mark of a task's appointment (`pairs::APPOINTMENT`), held on a new task.
     readonly property string appointmentRel: "tag:aurelienpierre.com,2026:sioul/rel/appointment"
 
@@ -415,6 +415,9 @@ Panel {
             return e.busy === true
         case "supplies":
             return (e.supplies || []).length > 0
+        // « Ce qu'il faut » (shared supplies B4): shown on a task that needs something, or gathers.
+        case "needs":
+            return (e.supplies_needed || []).length > 0 || e.gathers === true
         case "appointment":
             return !!panel.detail.appointment
         case "stepOf":
@@ -3507,6 +3510,86 @@ Panel {
                             choices: suppliesPlanned.supplies ? suppliesPlanned.supplies.choices : []
                             value: panel.edit && panel.edit.supplies ? panel.edit.supplies : []
                             onEdited: value => panel.change("supplies", value)
+                        }
+                    }
+                }
+                // What it needs (« Ce qu'il faut », shared supplies B4): its own lines, typed in
+                // one go; a task that gathers shows its working list first, a box a line.
+                Loader {
+                    id: needsSection
+
+                    readonly property var gathered: panel.detail && panel.detail.gathered ? panel.detail.gathered : null
+
+                    objectName: "taskNeeds"
+                    active: panel.sectionsOn && panel.edit !== null && panel.shows("needs")
+                    visible: needsSection.active
+                    Layout.fillWidth: true
+
+                    sourceComponent: ColumnLayout {
+                        spacing: 4
+
+                        RowLayout {
+                            Layout.fillWidth: true
+
+                            DetailHead {
+                                text: panel.sioul.text("needs-section")
+                            }
+                            Label {
+                                objectName: "taskNeedsCount"
+                                visible: needsSection.gathered !== null
+                                text: needsSection.gathered === null ? "" : needsSection.gathered.to_buy > 0 ? panel.sioul.textArgs("needs-to-buy", JSON.stringify({ n: needsSection.gathered.to_buy })) : panel.sioul.text("needs-all-there")
+                                color: panel.theme.muted
+                                Layout.topMargin: 10
+                            }
+                        }
+                        Repeater {
+                            model: needsSection.gathered !== null ? needsSection.gathered.rows : []
+
+                            delegate: ColumnLayout {
+                                id: row
+
+                                required property var modelData
+                                required property int index
+
+                                Layout.fillWidth: true
+                                spacing: 0
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+
+                                    CheckBox {
+                                        objectName: "taskNeedTick:" + row.index
+                                        checked: row.modelData.done === true
+                                        enabled: panel.canEdit
+                                        text: panel.theme.plain((row.modelData.needed !== "" ? row.modelData.needed + " " : "") + row.modelData.name)
+                                        Layout.fillWidth: true
+                                        Accessible.name: text + (row.modelData.missing !== "" ? ", " + row.modelData.missing : "")
+                                        onToggled: panel.sioul.tickNeed(panel.uid, row.modelData.name, checked)
+                                    }
+                                    Label {
+                                        visible: row.modelData.missing !== ""
+                                        text: row.modelData.missing
+                                        color: panel.theme.muted
+                                    }
+                                }
+                                Label {
+                                    visible: row.modelData.held !== ""
+                                    text: panel.theme.plain(row.modelData.held)
+                                    font.pixelSize: 12
+                                    color: panel.theme.muted
+                                    wrapMode: Text.Wrap
+                                    Layout.fillWidth: true
+                                    Layout.leftMargin: 30
+                                }
+                            }
+                        }
+                        NeedLines {
+                            Layout.fillWidth: true
+                            sioul: panel.sioul
+                            theme: panel.theme
+                            editable: panel.canEdit
+                            value: (panel.edit.supplies_needed || []).map(n => (n.quantity !== null && n.quantity !== undefined ? String(n.quantity).replace(".", Qt.locale(panel.sioul.text("qt-locale")).decimalPoint) + " " + (n.unit ? n.unit + " " : "") : "") + n.name)
+                            onEdited: value => panel.change("supplies_needed", value)
                         }
                     }
                 }

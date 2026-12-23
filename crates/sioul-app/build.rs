@@ -284,6 +284,7 @@ fn main() {
         "qml/CodeScan.qml",
         "qml/CodeCamera.qml",
         "qml/SupplyLines.qml",
+        "qml/NeedLines.qml",
         "qml/SuppliesUsed.qml",
         // A route that makes a task of each message: its form.
         "qml/RouteTask.qml",

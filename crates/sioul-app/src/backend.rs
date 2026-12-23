@@ -1691,6 +1691,18 @@ pub mod qobject {
         #[qinvokable]
         fn set_felt(self: Pin<&mut Sioul>, uid: &QString, felt: &QString) -> QString;
 
+        /// A line of a task that gathers ticked by the person (« I got the
+        /// rest »: their word grows by what is missing, counted as bought),
+        /// or unticked; written off the window's thread; returns "" at once.
+        #[qinvokable]
+        fn tick_need(self: Pin<&mut Sioul>, uid: &QString, name: &QString, on: bool) -> QString;
+
+        /// « Préparer ce qu'il faut »: « Les courses » (`what` "shopping") or
+        /// « La liste à emporter » ("bring") for the things `uris` (a JSON list
+        /// of addresses); made off the window's thread, said with Undo.
+        #[qinvokable]
+        fn prepare_supplies(self: Pin<&mut Sioul>, uris: &QString, what: &QString) -> QString;
+
         /// The task waits for `other`, or no longer; with `gap_minutes`, or
         /// `gap_months` calendar months (which win when given), that long after
         /// `other` is done (`work::set_waits`); at most `at_most_minutes` (0:
@@ -9761,6 +9773,14 @@ impl qobject::Sioul {
 
     fn set_felt(self: Pin<&mut Self>, uid: &QString, felt: &QString) -> QString {
         QString::from(&work::set_felt(&self.qt_thread(), &self.shared(), &uid.to_string(), &felt.to_string()))
+    }
+
+    fn prepare_supplies(self: Pin<&mut Self>, uris: &QString, what: &QString) -> QString {
+        QString::from(&work::prepare_supplies(&self.qt_thread(), &self.shared(), &uris.to_string(), &what.to_string()))
+    }
+
+    fn tick_need(self: Pin<&mut Self>, uid: &QString, name: &QString, on: bool) -> QString {
+        QString::from(&work::tick_need(&self.qt_thread(), &self.shared(), &uid.to_string(), &name.to_string(), on))
     }
 
     fn set_waits(self: Pin<&mut Self>, uid: &QString, other: &QString, wait: bool, gap_minutes: i32, gap_months: i32, at_most_minutes: i32, at_end: &QString) -> QString {

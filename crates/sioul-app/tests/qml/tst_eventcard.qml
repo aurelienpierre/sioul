@@ -118,6 +118,13 @@ Item {
             Qt.callLater(() => mock.eventMade(token, problem === "" ? "made" : "", problem))
         }
 
+        // « Préparer… » asked (shared supplies B5): [uris, what] each; a task that gathers for « dinner ».
+        property var prepared: []
+        property var gathering: null
+        function prepareSupplies(uris, what) {
+            mock.prepared.push([uris, what])
+            return ""
+        }
         function text(key) { return mock.words[key] || key }
         function fill(text, args) {
             let out = text
@@ -166,7 +173,7 @@ Item {
             if (!card)
                 return JSON.stringify({ card: {} })
             const prepared = asked.key === "garage" ? { line: "Partir à 15:35", rid: "", to_do_before: [{ uid: "g1", title: "Retrouver la carte grise" }, { uid: "g2", title: "Vérifier la pression des pneus" }], before_tasks: [{ uid: "g1", title: "Retrouver la carte grise", done: false, read_only: false, steps: [{ uid: "g1a", title: "Chercher dans la boîte à gants" }] }, { uid: "g2", title: "Vérifier la pression des pneus", done: false, read_only: true, steps: [{ uid: "g2a", title: "Trouver le manomètre" }] }] } : asked.key === "full" ? { line: "Partir à 13:10 (bus 24).", to_do_before: [{ uid: "f1", title: "Découper les cartons de couverture" }, { uid: "f2", title: "Emporter le fil de lin" }], getting_there: [{ uid: "bus", key: "bus", title: "Bus 24, arrêt Halles", start: 1, end: 2, when: "13:10 – 13:35", unconfirmed: false }] } : {}
-            const answer = JSON.stringify({ card: card, form: { edit: { title: card.summary, repeat: card.recurring ? "weekly" : "", every: 1, ends: "", demands: {}, remind: "" }, calendar: "local/" + card.calendar }, calendars: ["Personnel", "Loisirs", "Travail"].map(n => ({ id: "local/" + n, name: n, color: null })), categories: ["Banque", "Chorale", "Impression", "Logement", "Reliure", "Santé", "Véhicule"], reminds: card.task !== "" ? null : [{ value: "", label: "Comme d’habitude (30 minutes)" }, { value: "none", label: "Pas pour celui-ci" }, { value: "15", label: "15 minutes avant" }], reminder: { line: "", remind: asked.key === "full" ? "15" : "", writable: true, free: false }, pairing: { task: null, adoptable: [], can: true }, appointment: prepared, invitation: asked.key === "theirs" ? "/mail/invite.eml" : "", invitation_line: null, refused: null })
+            const answer = JSON.stringify({ card: card, form: { edit: { title: card.summary, repeat: card.recurring ? "weekly" : "", every: 1, ends: "", demands: {}, remind: "" }, calendar: "local/" + card.calendar }, calendars: ["Personnel", "Loisirs", "Travail"].map(n => ({ id: "local/" + n, name: n, color: null })), categories: ["Banque", "Chorale", "Impression", "Logement", "Reliure", "Santé", "Véhicule"], reminds: card.task !== "" ? null : [{ value: "", label: "Comme d’habitude (30 minutes)" }, { value: "none", label: "Pas pour celui-ci" }, { value: "15", label: "15 minutes avant" }], reminder: { line: "", remind: asked.key === "full" ? "15" : "", writable: true, free: false }, pairing: { task: null, adoptable: [], can: true }, appointment: prepared, invitation: asked.key === "theirs" ? "/mail/invite.eml" : "", invitation_line: null, refused: null, gathering: asked.key === "dinner" ? mock.gathering : null })
             mock.answered(kind + " " + json, answer)
             return answer
         }
@@ -448,6 +455,63 @@ Item {
             field.text = "Contre-visite"
             field.accepted()
             compare(mock.changes, [{ key: "garage", field: "edit", value: { title: "Contre-visite" } }])
+        }
+
+        // Shared supplies B4: « Ce qu'il faut » on an event's card, after its notes: its lines as
+        // typed; one typed adds a line, a line emptied goes; « Préparer… » makes « Les courses »
+        // or « La liste à emporter »; once a task gathers for it, its words say what is missing.
+        // Nothing wider than the card at 412 points, in French and without a language.
+        function test_what_it_needs_data() {
+            return [{ tag: "fr", words: true }, { tag: "no-locale", words: false }]
+        }
+        function test_what_it_needs(data) {
+            const words = mock.words
+            if (!data.words)
+                mock.words = {}
+            root.compact = true
+            win.width = 412
+            win.height = 891
+            mock.prepared = []
+            mock.gathering = null
+            mock.events = Object.assign({}, mock.events, { dinner: mock.made("dinner", { summary: "Dîner chez Sam", when: "samedi 19 décembre · 19:30 – 22:00", when_pill: "sam. 19 déc. · 19:30 – 22:00", needs: ["250 g Beurre doux", "6 Œufs", "Champagne"] }), light: mock.made("light", { summary: "Marché", when_pill: "sam. 19 déc. · 9:00 – 10:00" }) })
+            let host = open("light")
+            verify(!shown(host.eventCard, "eventNeeds"), "a card shows what a thing has")
+            host.destroy()
+            host = open("dinner")
+            const card = host.eventCard
+            verify(shown(card, "eventNeeds"))
+            compare(root.find(card, "needLine:0").text, "250 g Beurre doux")
+            const block = root.find(card, "eventNeeds")
+            verify(block.mapToItem(card, block.width, 0).x <= card.width + 0.5, "inside the card at 412 points")
+            const button = root.find(card, "eventNeedsPrepare")
+            verify(button.mapToItem(card, button.width, 0).x <= card.width + 0.5, "« Préparer… » inside the card: " + button.text)
+            compare(button.text, mock.text("needs-prepare"))
+            mock.changes = []
+            const add = root.find(card, "needAdd")
+            add.text = "1 l lait"
+            add.accepted()
+            compare(mock.changes, [{ key: "dinner", field: "needs", value: ["250 g Beurre doux", "6 Œufs", "Champagne", "1 l lait"] }])
+            mock.changes = []
+            const first = root.find(card, "needLine:2")
+            first.text = ""
+            first.editingFinished()
+            compare(mock.changes.length, 1)
+            compare(mock.changes[0].value.indexOf("Champagne"), -1, "emptied, it goes")
+            button.clicked()
+            tryVerify(() => popup("eventPrepare:shopping") !== null)
+            popup("eventPrepare:shopping").triggered()
+            compare(mock.prepared, [[JSON.stringify(["sioul:event/dinner"]), "shopping"]])
+            host.destroy()
+            // A task gathers for it: its words, which open it.
+            mock.gathering = { uid: "shop", missing: 2 }
+            host = open("dinner")
+            compare(root.find(host.eventCard, "eventNeedsPrepare").text, mock.textArgs("needs-missing-count", JSON.stringify({ n: 2 })))
+            host.destroy()
+            mock.gathering = null
+            mock.words = words
+            root.compact = false
+            win.width = 520
+            win.height = 800
         }
 
         function test_its_time_asks_once_as_the_editor_closes() {

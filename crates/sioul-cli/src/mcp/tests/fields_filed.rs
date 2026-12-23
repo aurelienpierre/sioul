@@ -757,5 +757,24 @@ fn a_task_that_gathers_says_what_people_have() {
     let any = call(&mut server, "supplies_for", json!({ "for": [meal_uri, format!("sioul:task/{uid}")] }));
     assert_eq!(any["isError"], false, "{any}");
     assert!(any["structuredContent"]["lines"].as_array().unwrap().iter().any(|l| l["name"] == "Beurre doux" && l["needed"] == 250), "{any}");
+    // « Préparer… » (B5): the list to bring, before the meal, what people have in their groups.
+    let bring = call(&mut server, "prepare_supplies", json!({ "for": [meal_uri], "what": "bring" }));
+    assert_eq!(bring["isError"], false, "{bring}");
+    let made = bring["structuredContent"]["uid"].as_str().unwrap().to_string();
+    let list = call(&mut server, "get_task", json!({ "task": made }));
+    let fields = &list["structuredContent"]["fields"];
+    assert!(fields["title"].as_str().is_some_and(|t| t.starts_with("To bring:")), "{list}");
+    assert_eq!(fields["appointment"].as_str(), Some(meal_uri.as_str()), "before the meal: {list}");
+    let items: Vec<String> = list["structuredContent"]["checklist"].as_array().unwrap().iter().map(|i| i["text"].as_str().unwrap_or_default().to_string()).collect();
+    assert!(items.iter().any(|i| i == "6 Œufs") && items.iter().any(|i| i == "Champagne"), "{items:?}");
+    let shop = call(&mut server, "prepare_supplies", json!({ "for": [meal_uri], "what": "shopping" }));
+    assert_eq!(shop["isError"], false, "{shop}");
+    let gathering = call(&mut server, "get_task", json!({ "task": shop["structuredContent"]["uid"] }));
+    assert_eq!(gathering["structuredContent"]["fields"]["gathers"], true, "{gathering}");
+    let refused = call(&mut server, "prepare_supplies", json!({ "for": [meal_uri], "what": "party" }));
+    assert_eq!(refused["isError"], true, "{refused}");
+    for uid in [made, shop["structuredContent"]["uid"].as_str().unwrap().to_string()] {
+        let _ = std::fs::remove_file(super::fields::task_file(&uid));
+    }
     let _ = std::fs::remove_file(&file);
 }

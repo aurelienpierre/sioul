@@ -1197,6 +1197,32 @@ pub(crate) fn set_event_area(qt: &QtThread, shared: &Arc<Shared>, key: &str, are
     Ok(())
 }
 
+/// An event's needs set from its card (« Ce qu'il faut », shared supplies
+/// B4), each as typed (« 250 g beurre »), where its categories are kept
+/// (`categories_home`): the event, or the person's own file; said with Undo.
+pub(crate) fn set_event_needs(qt: &QtThread, shared: &Arc<Shared>, key: &str, needs: &[String]) -> Result<(), String> {
+    let path = ours(key).ok_or_else(|| tr().text("agenda-gone", None))?;
+    let text = crate::files::read_to_string(&path).map_err(|e| e.to_string())?;
+    let home = categories_home(&path, &text);
+    let own = sioul_core::own_time::default_path();
+    let uid = uid_of(&text).unwrap_or_default();
+    let before = sioul_core::supplyneeds::event_needs(&uid, &text, &sioul_core::own_time::current());
+    let wanted: Vec<sioul_core::supplyneeds::Need> = needs.iter().filter_map(|n| sioul_core::supplyneeds::parse(n)).collect();
+    if !sioul_core::supplyneeds::set_event_needs(&path, home, &own, &wanted, &jiff::Timestamp::now())? {
+        return Ok(());
+    }
+    let accounts: Vec<String> = if home == sioul_core::event_categories::Home::Event { account_of(&path).into_iter().collect() } else { Vec::new() };
+    mail::offer_back(qt, shared, tr().text("event-saved", None), {
+        let accounts = accounts.clone();
+        move |qt, shared| match sioul_core::supplyneeds::set_event_needs(&path, home, &sioul_core::own_time::default_path(), &before, &jiff::Timestamp::now()) {
+            Ok(_) => undone(qt, shared, &accounts),
+            Err(problem) => problem,
+        }
+    });
+    let _ = undone(qt, shared, &accounts);
+    Ok(())
+}
+
 /// An event's categories set from its card, where they are kept
 /// (`categories_home`), said with Undo.
 pub(crate) fn set_event_categories(qt: &QtThread, shared: &Arc<Shared>, key: &str, categories: &[String]) -> Result<(), String> {

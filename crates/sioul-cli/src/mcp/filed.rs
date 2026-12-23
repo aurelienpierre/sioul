@@ -879,6 +879,61 @@ pub fn supplies_for(s: &Session, args: &Args) -> Result<Answer, String> {
     Ok(Answer { text, data: json!({ "lines": lines, "kept_from_agents": left }) })
 }
 
+/// « Préparer ce qu'il faut » (`prepare_supplies`, shared supplies B5): the
+/// shopping or the list to bring for the things named, made through
+/// add_task's own path (said in the window with Undo); what people said
+/// they have from a task that already gathers for the first of them.
+pub fn prepare_supplies(s: &Session, args: &Args) -> Result<Answer, String> {
+    let what = args.text("what")?.and_then(|w| sioul_core::supplyneeds::Prepare::parse(&w)).ok_or("“what” is shopping or bring.")?;
+    let wanted = args.list("for")?;
+    if wanted.is_empty() {
+        return Err("“for” names the events and tasks, by their addresses (sioul:event/…, sioul:task/…).".into());
+    }
+    let loaded = Loaded::read(&s.config);
+    let consent = access::of(s, &loaded);
+    let world = loaded.world();
+    let own = sioul_core::own_time::current();
+    let mut things = Vec::new();
+    for uri in &wanted {
+        let uri = world.canonical(uri);
+        let id = links::id_of(&uri);
+        let thing = match links::kind_of(&uri) {
+            links::Kind::Event => loaded.events.iter().find(|e| e.uid == id).map(|e| {
+                let text = crate::files::read_to_string(&e.key).unwrap_or_default();
+                sioul_core::supplyneeds::Source { uri: uri.clone(), title: e.summary.clone(), when: e.start, needs: sioul_core::supplyneeds::event_needs(&id, &text, &own) }
+            }),
+            links::Kind::Task => loaded.tasks.iter().find(|t| t.uid == id).map(|t| sioul_core::supplyneeds::Source { uri: uri.clone(), title: t.title.clone(), when: 0, needs: t.supplies_needed.clone() }),
+            _ => None,
+        };
+        match thing {
+            Some(thing) if consent.allows(&uri) => things.push(thing),
+            _ => return Err(format!("“{}” names no event or task an agent may see here.", one_line(&uri))),
+        }
+    }
+    let first = things.iter().min_by_key(|t| (t.when == 0, t.when)).map(|t| t.uri.clone()).unwrap_or_default();
+    let held: Vec<sioul_core::supplyneeds::Held> = loaded.tasks.iter().find(|t| t.gathers && t.status.is_open() && sioul_core::supplyneeds::set_of(t, &loaded.tasks).contains(&first)).map(|t| t.supplies_held.clone()).unwrap_or_default();
+    let (title, to_find) = (s.tr.text(if what == sioul_core::supplyneeds::Prepare::Shopping { "supplies-shopping-title" } else { "supplies-bring-title" }, None), s.tr.text("supplies-to-find", None));
+    let edit = sioul_core::supplyneeds::prepared(what, &things, &held, &title, &to_find).ok_or("Nothing to prepare for.")?;
+    let assigned: Vec<Value> = args.list("assigned_to")?.iter().map(|a| json!({ "name": "", "address": a.trim().trim_start_matches("mailto:"), "contact": "" })).collect();
+    // Before the first event through the pairing's own door (`appointment`), the others tied as gathered for.
+    let (before, others): (Vec<_>, Vec<_>) = edit.links.iter().cloned().partition(|l| l.rel == sioul_core::pairs::APPOINTMENT);
+    let mut fields = json!({ "links": others, "gathers": edit.gathers });
+    if let Some(first) = before.first() {
+        fields["appointment"] = json!(first.uri);
+    }
+    if !edit.notes.is_empty() {
+        fields["notes"] = json!(edit.notes);
+    }
+    if !assigned.is_empty() {
+        fields["assigned_to"] = json!(assigned);
+    }
+    let mut asked = json!({ "title": edit.title, "fields": fields });
+    if let Some(list) = args.text("list")? {
+        asked["list"] = json!(list);
+    }
+    super::write::add_task(s, &Args::of(asked.as_object().ok_or("Nothing to prepare for.")?))
+}
+
 pub fn supplies(s: &Session, args: &Args) -> Result<Answer, String> {
     let root = records_root(s)?;
     let archived = args.flag("archived")?;

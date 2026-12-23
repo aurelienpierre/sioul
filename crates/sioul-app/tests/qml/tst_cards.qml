@@ -415,6 +415,14 @@ Item {
                     detail.card.status = "completed"
                 return JSON.stringify(detail)
             }
+            if (uid === "t40") {
+                // Shared supplies B4: a task that gathers for a meal, two lines of its working list.
+                const detail = mock.taskDetail(uid, "Courses : Dîner chez Sam")
+                detail.edit.gathers = true
+                detail.edit.supplies_needed = [{ name: "Sacs-poubelle", quantity: null }]
+                detail.gathered = { things: [{ uri: "sioul:event/dinner", title: "Dîner chez Sam", missing: 1 }], rows: [{ name: "Beurre doux", needed: "250\u00a0g", missing: "manque 150\u00a0g", done: false, held: "Camille 100\u00a0g" }, { name: "Œufs", needed: "6", missing: "", done: true, held: "Noé 6" }], to_buy: 1, there: 1 }
+                return JSON.stringify(detail)
+            }
             if (uid === "t13") {
                 // Two rounds that say what was done in them (16z).
                 const detail = mock.taskDetail(uid, "Write the report")
@@ -600,6 +608,10 @@ Item {
         // The writes under way or failed, by UID (`taskSaves`): "" when none.
         property string taskSaves: ""
         function searchTasks(text) { return "[]" }
+        function tickNeed(uid, name, on) {
+            mock.calls.push({ what: "tickNeed", uid: uid, name: name, on: on })
+            return ""
+        }
         function setSuppliesUsed(uid, uses) {
             mock.calls.push({ what: "setSuppliesUsed", uid: uid, uses: JSON.parse(uses) })
             return ""
@@ -2322,6 +2334,44 @@ Item {
             wait(50)
             verify(!root.find(host.taskPanel, "taskSupplies").visible)
             verify(!host.taskPanel.offers("supplies"), "nothing kept: not offered")
+        }
+
+        // Shared supplies B4: « Ce qu'il faut » on a task's card: a task that gathers shows its
+        // working list, a box a line, what is missing at its right and what each person has under
+        // it; a tick says « I got the rest »; its own needs typed below. At 412 points, nothing
+        // wider than the card.
+        function test_a_task_that_gathers_shows_its_working_list() {
+            const host = makeHost()
+            host.width = 412
+            host.show({ kind: "step", owner: "t40" })
+            wait(50)
+            const panel = host.taskPanel
+            const section = root.find(panel, "taskNeeds")
+            verify(section !== null && section.visible, "it gathers: shown")
+            const count = root.find(panel, "taskNeedsCount")
+            compare(count.text, mock.textArgs("needs-to-buy", JSON.stringify({ n: 1 })))
+            const butter = root.find(panel, "taskNeedTick:0")
+            verify(!butter.checked && root.find(panel, "taskNeedTick:1").checked)
+            verify(butter.mapToItem(panel, butter.width, 0).x <= panel.width + 0.5, "inside the card at 412 points")
+            mock.calls = []
+            butter.toggle()
+            butter.toggled()
+            compare(mock.calls.filter(c => c.what === "tickNeed"), [{ what: "tickNeed", uid: "t40", name: "Beurre doux", on: true }])
+            compare(root.find(panel, "needLine:0").text, "Sacs-poubelle")
+            mock.calls = []
+            const add = root.find(section, "needAdd")
+            add.text = "2 l eau"
+            add.accepted()
+            wait(20)
+            const saved = mock.calls.filter(c => c.what === "saveTask")
+            compare(saved.length, 1, JSON.stringify(mock.calls))
+            compare(JSON.stringify(saved[0].edit.supplies_needed), JSON.stringify(["Sacs-poubelle", "2 l eau"]))
+            // A task that needs nothing and gathers nothing: no section, « Ce qu'il faut » in « + ».
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            verify(!root.find(host.taskPanel, "taskNeeds").visible)
+            verify(host.taskPanel.offers("needs"))
+            host.width = 520
         }
 
         // A task done keeps its section "Supplies used": a line put right days later.
@@ -4205,9 +4255,11 @@ Item {
         // seven or eight items each, « À faire avant » with its boxes and the notes' block: 278,
         // and 305 with a meal's card too; its editors and menus made at their first press.
         // 253 until 22 December 2026; « À faire avant » (creation design §4) adds its field's
-        // and its ×'s loaders, made only where they act.
-        readonly property int event: 255
-        readonly property int both: 280
+        // and its ×'s loaders, made only where they act. 23 December 2026, « Ce qu'il faut »
+        // (shared supplies B4): its loader, made only on an event that needs something, and its
+        // line in « + »: 282 measured (event 257, both 282).
+        readonly property int event: 257
+        readonly property int both: 282
         readonly property int phoneWithTask: 677
     }
 }
