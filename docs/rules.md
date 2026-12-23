@@ -415,7 +415,8 @@ Tests: `offices_tests` (a task's card made and tied once the directory answered,
 - **Undo** takes a turn it made out while it is as made (`back_called`); a box it added stays.
 - **Words**: `rules-event-event-time-comes`, `rule-heading-event-time-comes`, `rules-action-task-call-template`, `rule-do-task-call-template`, the parameters' `rules-param-*`, the acts `rule-act-called` and `rule-act-boxed`.
 - **Older devices**: a Sioul of phase 16 or before keeps such a rule (`needs = 17`) and never runs it; it reads the turns as plain tasks with their dates.
-- **Not yet**: the form « Collectes » that makes the agenda, the templates and the two rules in one go (the bins' design, step 3); the cancellation of a turn with its time (`preparation-cancelled`, 15at); a turn's time going to the template's record of turns.
+- **The form « Collectes »** (`bins.rs`; [tasks.md](tasks.md#the-bins)) makes two rules of this kind in one go, as the person's own (or an agent's, `by = "agent"`): `bins-out-<agenda>` (by day, from `out_from` the day before, by the collection) and `bins-back-<agenda>` (by day, `after`, by `back_by` that day), on the agenda it made or subscribed.
+- **Not yet**: the cancellation of a turn with its time (`preparation-cancelled`, 15at); a turn's time going to the template's record of turns.
 
 Tests: `wiring::eachtime_tests::each_collection_day_calls_one_turn_of_the_template`; `eachtime::tests` (`the_rule_s_parameters_make_the_window`, `a_turn_s_uid_is_the_template_s_and_the_time_s`, `a_day_s_names_are_boxes_once`); `tiewindow::tests`; `pairs::tests::a_window_writes_the_tie_s_dates_and_follows_its_time`; MCP's `a_task_s_window_is_read_and_written_through_mcp`.
 

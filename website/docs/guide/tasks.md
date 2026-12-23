@@ -381,6 +381,7 @@ A task ends: **Done** closes it. A **routine** comes back: the dishes, the wash,
 - **Do it again**: a routine done today offers **Do it again**, one more turn today (two washes); its rhythm does not move.
 - **▶ Step by step**: a routine or a task with steps or a list to tick plays them one at a time in a small window on top: the step, "Then: …", **Done**, **Open**, **Skip**, **Stop**. A line with minutes ("10 min Open the Porch") has a timer; a line without has none. **The admin hours' sequence**, made from what is there each time, is under **Your admin** in the tab, with ▶ alone.
 - **Its time**: the minutes of each turn, and a turn ticked without a timer counts its usual length, marked estimated. The [Time page](projects.md) gives the routines' time by domain, household first.
+- **The bins** follow the collection days, not a rhythm of their own. **Add** on **Put the bins out and back in** opens **Collections**: either your town's calendar address, or the days by hand (a name, a day, every week or every other week, this week or the next, an hour), then **Out the day before from** (19:00) and **Back in by** (10:00). Sioul makes an agenda of the collections on your devices (never on a server), two routines of the household, **Put the bins out** and **Bring the bins back in**, and the two rules that call them for each collection day: one task a day, whatever the number of bins, each bin a box. A turn not done goes quietly once its time is over. **A fine applies**, off unless ticked, makes **Bring the bins back in** ring half an hour before its time. Everything it made stays yours to change: the days in the agenda, the times on the Rules page, the ring on the task.
 - A routine has no project unless you give it one: its domain stands for it. Sequences made before are routines now, their steps as a list to tick, said once with **Undo**.
 
 #### Why it works this way {#routines-why}
@@ -388,6 +389,7 @@ A task ends: **Done** closes it. A **routine** comes back: the dishes, the wash,
 - Work that comes back is a different kind of work: it is used up as it is done and never ends. A list that marks it as late counts what was not done, and a count of misses makes people stop (Silverman & Barasch 2023); one missed day does not harm a habit (Lally et al. 2010). So nothing is late, nothing is counted against you, and what waits is said as work to plan, in minutes, with "about".
 - Keeping track is work people drop (Epstein et al. 2015): the time comes from the tick, never from a duty to start a timer.
 - That a growing length in minutes is felt as calm was not tested: a design choice of Sioul's, which you can turn off on each routine.
+- A collection is a fact of your town, not a task of yours: it is an event, which every calendar program reads, and a holiday that moves it moves both gestures. Calm is the default, as a fine is a cost and not a person depending on you; the ring is there for who wants it.
 
 #### Compared with other apps {#routines-compared}
 
