@@ -157,8 +157,10 @@ pub fn first_day(stream: &Stream, today: Date) -> Date {
 }
 
 /// A stream's event, a repeating series of free time that reminds nothing,
-/// its UID `uid`. Written on `zone`'s clock, as the agenda writes its own.
-pub fn stream_event(stream: &Stream, uid: &str, today: Date, zone: &TimeZone) -> Result<String, String> {
+/// its UID `uid`, in the one category `category` (« Déchets », trash days
+/// §1.1: a topic like any other, never a sub-kind). Written on `zone`'s
+/// clock, as the agenda writes its own.
+pub fn stream_event(stream: &Stream, uid: &str, category: &str, today: Date, zone: &TimeZone) -> Result<String, String> {
     let minute = minute_of(&stream.at).ok_or("bins-refused-time")?;
     let day = first_day(stream, today);
     let start = day.to_datetime(jiff::civil::Time::new(i8::try_from(minute / 60).unwrap_or(0), i8::try_from(minute % 60).unwrap_or(0), 0, 0).map_err(|e| e.to_string())?);
@@ -173,7 +175,12 @@ pub fn stream_event(stream: &Stream, uid: &str, today: Date, zone: &TimeZone) ->
         remind: "none".into(),
         ..crate::agenda::EventEdit::default()
     };
-    crate::agenda::new_event_with_uid(&edit, uid, zone)
+    let text = crate::agenda::new_event_with_uid(&edit, uid, zone)?;
+    let category = category.trim();
+    if category.is_empty() {
+        return Ok(text);
+    }
+    Ok(crate::agenda::with_lists(&text, Some(&[category.to_string()]), None).unwrap_or(text))
 }
 
 /// The two gestures, as tasks « Quand je veux » of « Ménage » at home, marked
@@ -215,6 +222,8 @@ pub fn rules(form: &Form, calendar: &str, out_uid: &str, back_uid: &str) -> [Rul
     back.insert("after".to_string(), Param::Flag(true));
     back.insert("by-days".to_string(), Param::Number(0));
     back.insert("by-time".to_string(), Param::Text(form.back_by.trim().to_string()));
+    // « Rentrer » waits for that day's « Sortir » (trash days §1.2): no bin out, nothing to bring back.
+    back.insert("waits-for".to_string(), Param::Text(out_uid.to_string()));
     let id = |side: &str| format!("bins-{side}-{}", crate::config::slug(calendar));
     [
         Rule { id: id("out"), on: true, when: when.clone(), then: Then { kind: "task".into(), action: "call-template".into(), with: out }, ..Rule::default() },
@@ -270,7 +279,7 @@ pub fn make(form: &Form, places: &Places<'_>, tr: &crate::i18n::Translator, take
         made.agenda = format!("{}/{}", calendar.account, calendar.id);
         for stream in &form.streams {
             let id = uid();
-            let text = match stream_event(stream, &id, now.date(), zone) {
+            let text = match stream_event(stream, &id, &tr.text("bins-category", None), now.date(), zone) {
                 Ok(text) => text,
                 Err(e) => return Err(undone(made, places, e)),
             };
@@ -373,7 +382,8 @@ mod tests {
     #[test]
     fn a_stream_is_a_free_repeating_event() {
         let wednesday: Date = "2026-12-16".parse().unwrap();
-        let text = stream_event(&Stream { name: "Trash".into(), ..tuesday(true, true) }, "bins-trash", wednesday, &TimeZone::UTC).unwrap();
+        let text = stream_event(&Stream { name: "Trash".into(), ..tuesday(true, true) }, "bins-trash", "Waste", wednesday, &TimeZone::UTC).unwrap();
+        assert_eq!(crate::agenda::categories_in(&text), ["Waste"], "the one category of the collections (trash days §1.1)");
         let unfolded = crate::lines::unfold(&text).join("\n");
         assert!(unfolded.contains("SUMMARY:Trash"), "{unfolded}");
         assert!(unfolded.contains("INTERVAL=2"), "{unfolded}");
@@ -382,7 +392,8 @@ mod tests {
         assert!(unfolded.contains("20261222T040000"), "{unfolded}");
         assert!(unfolded.contains("20261222T050000"), "an hour: {unfolded}");
         assert!(unfolded.contains("X-SIOUL-REMIND:NONE"), "{unfolded}");
-        let weekly = stream_event(&tuesday(false, false), "bins-recycling", wednesday, &TimeZone::UTC).unwrap();
+        let weekly = stream_event(&tuesday(false, false), "bins-recycling", "", wednesday, &TimeZone::UTC).unwrap();
+        assert!(crate::agenda::categories_in(&weekly).is_empty());
         assert!(!crate::lines::unfold(&weekly).join("\n").contains("INTERVAL=2"));
     }
 
@@ -451,6 +462,8 @@ mod tests {
         assert_eq!(out.then.with.get("after"), None);
         assert_eq!(back.then.with.get("after"), Some(&Param::Flag(true)));
         assert_eq!(back.then.with.get("by-time"), Some(&Param::Text("09:00".into())));
+        assert_eq!(back.then.with.get("waits-for"), Some(&Param::Text("u-out".into())), "« Rentrer » waits for that day's « Sortir »");
+        assert_eq!(out.then.with.get("waits-for"), None);
         assert_ne!(out.id, back.id);
         assert!(out.problem().is_none() && back.problem().is_none(), "rules that can run");
         let window = |r: &Rule, after: bool| {

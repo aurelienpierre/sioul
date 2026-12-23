@@ -984,6 +984,9 @@ const TASK: TypeDecl = TypeDecl {
                 param("from-time", Value::Time, false),
                 param("by-days", Value::Number, false),
                 param("by-time", Value::Time, false),
+                // The turn waits for another template's turn of the same time or day (« Rentrer »
+                // after that day's « Sortir », trash days §1.2): that template, by UID or title.
+                param("waits-for", Value::Text, false),
             ],
             writes: Writes::Task,
             undo: true,

@@ -135,6 +135,14 @@ fn template_named<'t>(all: &'t [crate::tasks::Task], words: &str) -> Option<&'t 
     all.iter().filter(|t| t.template()).find(|t| t.uid == words.trim()).or_else(|| all.iter().filter(|t| t.template()).find(|t| crate::words::folded(&t.title) == wanted))
 }
 
+/// The turn another template makes for the same time or day (`key`), which
+/// this turn waits for (`waits-for`: « Rentrer les bacs » after that day's
+/// « Sortir les bacs »): its UID, the same on every device; None when that
+/// template is not here.
+fn waited_turn(all: &[crate::tasks::Task], words: &str, key: &str) -> Option<String> {
+    template_named(all, words).map(|t| turn_uid(&t.uid, key))
+}
+
 /// « Avant chaque fois »: the template called for the time that comes (see the module).
 pub fn run_call_template(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
     let item = c.subject.item().filter(|i| i.kind == "event").ok_or("rules-problem-param")?.clone();
@@ -173,6 +181,7 @@ pub fn run_call_template(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doi
         (this.clone(), Vec::new(), format!("time\n{}\n{}", this.uid, this.rid))
     };
     let uid = turn_uid(&template.uid, &key);
+    let waits = param(c, "waits-for").and_then(|words| waited_turn(&all, &words, &key)).filter(|w| *w != uid);
     let result = links::task_uri(&uid);
     let list_id = format!("{}/{}", list.account, list.id);
     let base = Act { result: result.clone(), list: list_id.clone(), ..c.base.clone() };
@@ -209,6 +218,10 @@ pub fn run_call_template(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doi
     let made = crate::tasks::new_task(&edit, &uid, &zone, &stamp)
         .and_then(|t| crate::tasks::add_lines(&t, &[format!("{}:{}", crate::tasks::TEMPLATE, template.uid), format!("{}:{}", engine::RULE, crate::lines::escape(&c.rule.id))], &stamp))
         .and_then(|t| crate::pairs::turn_tied(&t, &tied.uid, &tied.rid, tied.start, tied.end, window, after, &stamp))
+        .and_then(|t| match &waits {
+            Some(first) => crate::tasks::add_lines(&t, &[crate::tasks::relation_line("DEPENDS-ON", first, 0)], &stamp),
+            None => Ok(t),
+        })
         .map_err(|_| "rules-refused-write")?;
     let path = list.dir.join(format!("{uid}.ics"));
     if c.mode != Mode::Preview {
@@ -246,6 +259,22 @@ mod tests {
         assert_eq!(turn_uid("bins-out", "day\n2026-12-22"), turn_uid("bins-out", "day\n2026-12-22"));
         assert_ne!(turn_uid("bins-out", "day\n2026-12-22"), turn_uid("bins-out", "day\n2026-12-29"));
         assert_ne!(turn_uid("bins-out", "day\n2026-12-22"), turn_uid("bins-back", "day\n2026-12-22"));
+    }
+
+    /// « Rentrer » waits for that day's « Sortir »: the other template's turn of the same day, by
+    /// its UID or its title, the same UID as that turn has on every device; none for a template not here.
+    #[test]
+    fn a_turn_waits_for_the_other_template_s_turn_of_that_day() {
+        let template = |uid: &str, title: &str| {
+            let text = crate::tasks::new_task(&TaskEdit { title: title.into(), rhythm: Rhythm::WhenWanted, ..TaskEdit::default() }, uid, &jiff::tz::TimeZone::UTC, &jiff::Zoned::now()).unwrap();
+            crate::tasks::task_of_text(&text, &jiff::tz::TimeZone::UTC).unwrap()
+        };
+        let all = vec![template("bins-out", "Sortir les bacs"), template("bins-back", "Rentrer les bacs")];
+        assert!(all[0].template(), "a template: « quand je veux »");
+        let key = "day\n2026-12-22";
+        assert_eq!(waited_turn(&all, "bins-out", key), Some(turn_uid("bins-out", key)));
+        assert_eq!(waited_turn(&all, "sortir LES bacs", key), Some(turn_uid("bins-out", key)), "by its title too");
+        assert_eq!(waited_turn(&all, "nothing", key), None);
     }
 
     /// A day's names become boxes once each, after the template's own.
