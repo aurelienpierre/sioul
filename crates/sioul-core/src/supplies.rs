@@ -856,6 +856,55 @@ pub fn change(root: &Path, id: &str, change: &Change) -> Result<String, Refused>
     })
 }
 
+/// Supply `id` taken out of `root`'s list, its table given back as the list held it (its
+/// items, its own fields, every key a newer Sioul wrote), so that its Undo puts back the same
+/// supply under the same id (`put_supply_back`). Its movements stay: its history is theirs.
+pub fn take_supply(root: &Path, id: &str) -> Result<String, Refused> {
+    let file = file_in(root);
+    crate::filelock::with_lock(&file, || {
+        let text = crate::files::read_list(&file).ok().flatten().ok_or_else(|| Refused::new("supplies-gone", id))?;
+        let mut doc: DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| Refused::new("supplies-unreadable", format!("{}: {e}", file.display())))?;
+        let list = doc.get_mut(TABLE).and_then(Node::as_array_of_tables_mut).ok_or_else(|| Refused::new("supplies-gone", id))?;
+        let at = list.iter().position(|t| t.get("id").and_then(Node::as_str) == Some(id)).ok_or_else(|| Refused::new("supplies-gone", id))?;
+        let table = list.get(at).cloned().ok_or_else(|| Refused::new("supplies-gone", id))?;
+        list.remove(at);
+        write_whole(&file, &doc.to_string()).map_err(|e| Refused::new("supplies-unreadable", e))?;
+        crate::changes::said(crate::changes::Kind::Supplies);
+        let mut kept = DocumentMut::new();
+        let mut one = ArrayOfTables::new();
+        one.push(table);
+        kept.insert(TABLE, Node::ArrayOfTables(one));
+        Ok(kept.to_string())
+    })
+}
+
+/// A supply taken out (`take_supply`) put back whole at the end of the list, under its own
+/// id; its id. Refused when a supply of that id is there again, and never written over a
+/// list that does not read.
+pub fn put_supply_back(root: &Path, kept: &str) -> Result<String, Refused> {
+    let file = file_in(root);
+    let read: DocumentMut = kept.parse().map_err(|e: toml_edit::TomlError| Refused::new("supplies-unreadable", e.to_string()))?;
+    let table = read.get(TABLE).and_then(Node::as_array_of_tables).and_then(|list| list.get(0)).cloned().ok_or_else(|| Refused::new("supplies-gone", ""))?;
+    let id = table.get("id").and_then(Node::as_str).ok_or_else(|| Refused::new("supplies-gone", ""))?.to_string();
+    crate::filelock::with_lock(&file, || {
+        let text = match crate::files::read_list(&file) {
+            Ok(Some(text)) => text,
+            Ok(None) => String::new(),
+            Err(e) => return Err(Refused::new("supplies-unreadable", format!("{}: {e}", file.display()))),
+        };
+        let mut doc: DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| Refused::new("supplies-unreadable", format!("{}: {e}", file.display())))?;
+        if List::of_text(&text).map_err(|e| Refused::new("supplies-unreadable", e))?.get(&id).is_some() {
+            return Err(Refused::new("supplies-there-again", id.clone()));
+        }
+        doc.entry(TABLE).or_insert(Node::ArrayOfTables(ArrayOfTables::new())).as_array_of_tables_mut().ok_or_else(|| Refused::new("supplies-unreadable", format!("{}: `{TABLE}`", file.display())))?.push(table);
+        let written = doc.to_string();
+        List::of_text(&written).map_err(|e| Refused::new("supplies-unreadable", e))?;
+        write_whole(&file, &written).map_err(|e| Refused::new("supplies-unreadable", e))?;
+        crate::changes::said(crate::changes::Kind::Supplies);
+        Ok(id)
+    })
+}
+
 /// Custom fields' values written in a supply's table (`fields.<id>`), each
 /// key by key; an empty text takes the value out, and the table with its last.
 fn set_fields(table: &mut toml_edit::Table, fields: &BTreeMap<String, toml::Value>) {
@@ -1120,6 +1169,29 @@ pub fn record(root: &Path, device: &str, lines: &[Move], made: &[Made]) -> Resul
                 table.insert("at", toml_edit::value(one.at));
                 list.push(table);
             }
+        }
+        write_whole(&file, &doc.to_string())?;
+        crate::changes::said(crate::changes::Kind::Supplies);
+        Ok(())
+    })
+}
+
+/// The line `id` taken out of this device's own file, under its lock (a count taken back by
+/// its Undo: the inventory's row given back); every other line kept. None there: nothing done.
+pub fn unrecord(root: &Path, device: &str, id: &str) -> Result<(), String> {
+    let file = moves_dir(root).join(device_file(device));
+    crate::filelock::with_lock(&file, || {
+        let text = match crate::files::read_list_in(&file, root) {
+            Ok(Some(text)) => text,
+            Ok(None) => return Ok(()),
+            Err(e) => return Err(format!("{}: {e}", file.display())),
+        };
+        let mut doc: DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| format!("{}: {e}", file.display()))?;
+        let Some(list) = doc.get_mut("move").and_then(Node::as_array_of_tables_mut) else { return Ok(()) };
+        let before = list.len();
+        list.retain(|t| t.get("id").and_then(Node::as_str) != Some(id));
+        if list.len() == before {
+            return Ok(());
         }
         write_whole(&file, &doc.to_string())?;
         crate::changes::said(crate::changes::Kind::Supplies);

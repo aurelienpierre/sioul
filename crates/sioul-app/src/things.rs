@@ -25,7 +25,7 @@ use sioul_core::sheets::{self, Editor, Sheet, Spot};
 use std::sync::Arc;
 
 /// The types whose card reads and writes here, in the plan's order.
-pub(crate) const MOVED: &[&str] = &["project", "contract"];
+pub(crate) const MOVED: &[&str] = &["project", "contract", "supply"];
 
 /// The sheet of a type moved to the card, or why not.
 fn sheet_of(kind: &str) -> Result<&'static Sheet, String> {
@@ -44,6 +44,9 @@ pub(crate) fn uri(kind: &str, id: &str) -> String {
         "person" => sioul_core::links::person_uri(id),
         "contact" => sioul_core::links::contact_uri(id),
         "movement" => sioul_core::links::movement_uri(id),
+        // No address `links` reads (`links::kind_of` would call them « other »): the links'
+        // bar hides « Lier à… » and « Liens » for them until `links` knows them.
+        "time" | "routine" => String::new(),
         _ => format!("sioul:{kind}/{id}"),
     }
 }
@@ -69,6 +72,7 @@ fn read(kind: &str, id: &str) -> Result<Value, String> {
             let c = contracts.get(id).ok_or_else(|| tr().text("papers-gone", None))?;
             Ok(json!({ "kind": c.kind.id(), "title": c.title, "party": c.party, "reference": c.reference, "preset": c.preset, "started": day(c.started), "renews": day(c.renews), "every": c.every, "notice_days": c.notice_days, "cancel": c.cancel, "covers": c.covers, "notes": c.notes, "paper": c.paper, "ended": day(c.ended) }))
         }
+        "supply" => crate::supplies::record(id),
         _ => Err(tr().text("thing-gone", None)),
     }
 }
@@ -111,7 +115,27 @@ fn write(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, record: &Val
             crate::backend::show(qt, shared);
             Ok(made)
         }
+        // A new one with its first count; one there key by key, every field the card holds
+        // (`supplies::Change` writes only the keys it is given).
+        "supply" if id.is_empty() => crate::supplies::made(record),
+        "supply" => {
+            for (field, value) in record.as_object().into_iter().flatten() {
+                crate::supplies::write_field(id, field, value)?;
+            }
+            Ok(id.to_string())
+        }
         _ => Err(tr().text("thing-gone", None)),
+    }
+}
+
+/// One field of thing `id` written alone by its type's own writer, every other key left as
+/// its file holds it, for the types whose writer takes one key at a time (a supply's
+/// `supplies::Change`: a whole record would write back what the card did not touch); None:
+/// the type is written whole (`write`). I/O: off the window's thread.
+fn write_field(kind: &str, id: &str, field: &str, value: &Value) -> Option<Result<(), String>> {
+    match kind {
+        "supply" => Some(crate::supplies::write_field(id, field, value)),
+        _ => None,
     }
 }
 
@@ -124,6 +148,8 @@ fn unmake(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> String {
             crate::backend::show(qt, shared);
             problem
         }
+        // Made a moment ago: nothing but its first count holds it.
+        "supply" => crate::supplies::take(id).err().unwrap_or_default(),
         _ => tr().text("thing-gone", None),
     }
 }
@@ -217,6 +243,10 @@ fn options(sheet: &Sheet) -> Value {
     let kinds: &[&str] = if sheet.kind == "project" { &sioul_core::projects::KINDS } else { &["work", "admin", "leisure", "household"] };
     let areas = kinds.iter().map(|a| json!({ "value": a, "word": tr().text(&format!("area-{a}"), None) })).collect::<Vec<_>>();
     out.insert("areas".into(), Value::Array(areas));
+    // The fields a person made for every supply (`[supplies.field.<id>]`): {id, name, kind, unit, choices}.
+    if sheet.spots.iter().any(|s| s.editor == Editor::Own) {
+        out.insert("own".into(), serde_json::from_str(&crate::supplies::fields()).unwrap_or_else(|_| json!([])));
+    }
     for spot in sheet.spots.iter().filter(|s| matches!(s.editor, Editor::Choice | Editor::Choices | Editor::Category)) {
         if out.contains_key(spot.from) {
             continue;
@@ -238,6 +268,12 @@ fn options(sheet: &Sheet) -> Value {
                 .unwrap_or_default(),
             "papers" => crate::papers::wallet().map(|wallet| wallet.papers.iter().map(|p| json!({ "value": p.id, "word": p.title })).collect()).unwrap_or_default(),
             "projects" => crate::projects::store().map(|store| store.projects.iter().filter(|p| p.state() == sioul_core::projects::State::Open).map(|p| json!({ "value": p.id, "word": p.title })).collect()).unwrap_or_default(),
+            // The categories in use, each once, as the page's filter reads them.
+            "supply-categories" => load_config()
+                .records_root()
+                .and_then(|root| sioul_core::supplies::List::load(&root).ok())
+                .map(|list| list.supplies.iter().map(|s| s.category.trim().to_string()).filter(|c| !c.is_empty()).collect::<std::collections::BTreeSet<_>>().into_iter().map(|c| json!({ "value": c, "word": c })).collect())
+                .unwrap_or_default(),
             _ => Vec::new(),
         };
         out.insert(spot.from.to_string(), Value::Array(list));
@@ -378,7 +414,12 @@ fn changed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field: &st
     if before == value {
         return Ok(());
     }
-    write(qt, shared, kind, id, &with_field(&record, field, value.clone()))?;
+    match write_field(kind, id, field, &value) {
+        Some(written) => written?,
+        None => {
+            write(qt, shared, kind, id, &with_field(&record, field, value.clone()))?;
+        }
+    }
     let title = title_of(sheet, &with_field(&record, field, value));
     let line = say("thing-changed", &[("title", title), ("field", tr().text(spot.word, None))]);
     let (kind, id, field) = (kind.to_string(), id.to_string(), field.to_string());
@@ -396,7 +437,10 @@ fn put_back(qt: &QtThread, shared: &Arc<Shared>, kind: String, id: String, field
     queue.put(
         "formwrites",
         Box::new(move || {
-            let problem = read(&kind, &id).and_then(|record| write(&qt, &shared, &kind, &id, &with_field(&record, &field, before))).err().unwrap_or_default();
+            let problem = match write_field(&kind, &id, &field, &before) {
+                Some(written) => written.err().unwrap_or_default(),
+                None => read(&kind, &id).and_then(|record| write(&qt, &shared, &kind, &id, &with_field(&record, &field, before))).err().unwrap_or_default(),
+            };
             if !problem.is_empty() {
                 set_status(&qt, problem.clone());
             }
@@ -496,6 +540,78 @@ fn made(qt: &QtThread, shared: &Arc<Shared>, kind: &str, edit: &str, ties: &str)
     Ok((id, problems.join(" ")))
 }
 
+// ---------------------------------------------------------------- the supplies' inventory
+
+/// One row of the supplies' inventory written (« Inventaire », side cards step 10): `fields`
+/// the cells changed, each as the card sends it (`value_for`, by the supply's sheet), and
+/// `count` the number typed in « Compté » ("" for none: a supply not counted stays as it
+/// was); `id` "" for the last row, which makes a supply with its first count. One order of
+/// the forms' thread, one change with one « Annuler », which takes the row back. The window
+/// told by `thing_written` with `token`: {kind, id, row, problem}.
+pub(crate) fn change_row(qt: &QtThread, shared: &Arc<Shared>, token: String, id: String, fields: String, count: String) {
+    let (qt, queue, shared) = (qt.clone(), shared.form_writes.clone(), Arc::clone(shared));
+    queue.put(
+        "formwrites",
+        Box::new(move || {
+            let (written, problem) = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| row(&qt, &shared, &id, &fields, &count))).unwrap_or_else(|_| Err(broke())) {
+                Ok(written) => (written, String::new()),
+                Err(problem) => (id.clone(), problem),
+            };
+            if !problem.is_empty() {
+                set_status(&qt, problem.clone());
+            }
+            let answer = json!({ "kind": "supply", "id": written, "row": true, "problem": problem }).to_string();
+            let _ = qt.queue(move |mut sioul| sioul.as_mut().thing_written(QString::from(&token), QString::from(&answer)));
+        }),
+    );
+}
+
+/// The cells of a row read as a supply's record keeps them (`value_for`); a field the
+/// supply's sheet does not place refused; a new row without its name refused, said why.
+pub(crate) fn row_values(id: &str, sent: &Value) -> Result<Map<String, Value>, String> {
+    let sheet = sheets::sheet("supply").ok_or_else(|| tr().text("thing-gone", None))?;
+    let mut values = Map::new();
+    for (field, value) in sent.as_object().into_iter().flatten() {
+        let spot = sheet.spots.iter().find(|s| s.field == field).ok_or_else(|| tr().text("thing-gone", None))?;
+        values.insert(field.clone(), value_for(spot, value)?);
+    }
+    if id.is_empty() && values.get("name").and_then(Value::as_str).is_none_or(|name| name.trim().is_empty()) {
+        return Err(say("thing-not-made-empty", &[("field", tr().text(sheet.asked().word, None))]));
+    }
+    Ok(values)
+}
+
+/// `change_row`'s work: the row written, its Undo offered; the supply's id.
+fn row(qt: &QtThread, shared: &Arc<Shared>, id: &str, fields: &str, count: &str) -> Result<String, String> {
+    let sent: Value = serde_json::from_str(fields).unwrap_or_default();
+    let values = row_values(id, &sent)?;
+    let done = crate::supplies::row_written(id, &values, count)?;
+    // A count may make a supply low, or no longer: its task to resupply follows the plan.
+    if !count.trim().is_empty() {
+        crate::work::show_work(qt, shared);
+    }
+    let written = done["id"].as_str().unwrap_or_default().to_string();
+    let name = done["name"].as_str().unwrap_or_default().to_string();
+    let line = say("supplies-row-written", &[("name", name.clone())]);
+    crate::mail::offer_back(qt, shared, line, move |qt, shared| {
+        // Taken back by the forms' thread too: Undo runs on the window's.
+        let (done, name) = (done.clone(), name.clone());
+        let (qt2, queue, shared2) = (qt.clone(), shared.form_writes.clone(), Arc::clone(shared));
+        queue.put(
+            "formwrites",
+            Box::new(move || {
+                let problem = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::supplies::row_taken_back(&done))).unwrap_or_else(|_| Err(broke())).err().unwrap_or_default();
+                set_status(&qt2, if problem.is_empty() { say("supplies-row-taken-back", &[("name", name)]) } else { problem.clone() });
+                crate::work::show_work(&qt2, &shared2);
+                let answer = json!({ "kind": "supply", "id": done["id"], "row": true, "problem": problem }).to_string();
+                let _ = qt2.queue(move |mut sioul| sioul.as_mut().thing_written(QString::default(), QString::from(&answer)));
+            }),
+        );
+        String::new()
+    });
+    Ok(written)
+}
+
 // ---------------------------------------------------------------- removing
 
 /// Thing `id` of `kind` removed from its card (Delete on its links' bar), on the forms' thread,
@@ -564,6 +680,8 @@ fn taken(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> Result<Va
             crate::backend::show(qt, shared);
             serde_json::to_value(kept).map_err(|e| e.to_string())
         }
+        // Its table as the list held it: its lots and its own fields come back with it.
+        "supply" => Ok(json!({ "raw": crate::supplies::take(id)? })),
         _ => Err(tr().text("thing-gone", None)),
     }
 }
@@ -582,6 +700,7 @@ fn put_whole(qt: &QtThread, shared: &Arc<Shared>, kind: &str, kept: &Value) -> R
             crate::backend::show(qt, shared);
             Ok(id)
         }
+        "supply" => crate::supplies::put_back(kept["raw"].as_str().unwrap_or_default()),
         _ => Err(tr().text("thing-gone", None)),
     }
 }
@@ -758,5 +877,75 @@ mod tests {
             let body = code.split(public).nth(1).unwrap().split("\n}\n").next().unwrap();
             assert!(body.contains("catch_unwind"), "{public}: {body}");
         }
+    }
+
+    /// A supply's card holds what its own writer takes: every field of its sheet is one
+    /// `supplies::set_field` writes (its first count apart), and a field is written alone,
+    /// never the whole record (`write_field`; the map's trap: a whole write would put back
+    /// what the card did not touch).
+    #[test]
+    fn a_supply_s_record_is_its_form() {
+        sioul_core::config::stand_ins_only();
+        let sheet = sheets::sheet("supply").unwrap();
+        let mut change = sioul_core::supplies::Change::default();
+        for spot in sheet.spots {
+            let value = match spot.editor {
+                Editor::Amount | Editor::Number => json!(12.5),
+                Editor::Category => json!(["Post"]),
+                Editor::Own => json!({ "colour": "red" }),
+                _ => json!("words"),
+            };
+            crate::supplies::set_field(&mut change, spot.field, &value).unwrap_or_else(|e| panic!("{}: {e}", spot.field));
+        }
+        assert_eq!((change.buy.as_deref(), change.category.as_deref(), change.low_at.as_deref()), (Some("12.5"), Some("Post"), Some("12.5")));
+        assert!(change.fields.is_some_and(|f| f.contains_key("colour")));
+        let mut one = sioul_core::supplies::Change::default();
+        crate::supplies::set_field(&mut one, "low_at", &json!(10.0)).unwrap();
+        assert_eq!(one, sioul_core::supplies::Change { low_at: Some("10".into()), ..Default::default() }, "one key alone");
+        assert!(crate::supplies::set_field(&mut one, "colour", &json!("x")).is_err(), "no such field");
+        assert!(write_field("supply", "s1", "low_at", &json!(3)).is_some() && write_field("project", "p1", "title", &json!("x")).is_none(), "a supply is written field by field");
+        let made = made_record(sheet, &json!({}), &json!({ "name": "Stamps", "category": ["Post"] }), &json!({ "name": "Stamps", "stock": "40", "buy": "1,39 €" })).unwrap();
+        assert_eq!((made["stock"].clone(), made["buy"].clone(), made["category"].clone()), (json!(40.0), json!(1.39), json!(["Post"])));
+    }
+
+    /// A supply read and written back changes nothing: its record is every key its writer
+    /// takes, in the list's own words (a round trip, the map's whole-record trap).
+    #[test]
+    fn a_supply_read_then_written_is_the_same() {
+        sioul_core::config::stand_ins_only();
+        let supply = sioul_core::supplies::Supply { id: "stamps".into(), name: "Stamps".into(), category: "Post".into(), area: "work".into(), unit: "sheet".into(), buy: "1,39".into(), low_at: sioul_core::supplies::Qty::parse("10"), ean: "3017620422003".into(), note: "Kept dry".into(), ..Default::default() };
+        let record = crate::supplies::record_of(&supply);
+        let mut change = sioul_core::supplies::Change::default();
+        for (field, value) in record.as_object().unwrap() {
+            crate::supplies::set_field(&mut change, field, value).unwrap();
+        }
+        assert_eq!((change.name.as_deref(), change.category.as_deref(), change.area.as_deref(), change.unit.as_deref()), (Some("Stamps"), Some("Post"), Some("work"), Some("sheet")));
+        assert_eq!((change.buy.as_deref(), change.low_at.as_deref(), change.ean.as_deref(), change.note.as_deref()), (Some("1.39"), Some("10"), Some("3017620422003"), Some("Kept dry")));
+    }
+
+    /// An inventory's row: its cells read as the card reads them (a price typed in French, a
+    /// threshold); the last row needs its name; a cell no field of a supply names refused.
+    #[test]
+    fn an_inventory_row_reads_its_cells() {
+        sioul_core::config::stand_ins_only();
+        let values = row_values("stamps", &json!({ "buy": "1,39 €", "low_at": "10", "category": "Post" })).unwrap();
+        assert_eq!((values["buy"].clone(), values["low_at"].clone(), values["category"].clone()), (json!(1.39), json!(10.0), json!(["Post"])));
+        assert!(row_values("", &json!({ "unit": "box" })).is_err(), "a new row without its name");
+        assert!(row_values("", &json!({ "name": "Envelopes" })).is_ok());
+        assert!(row_values("stamps", &json!({ "colour": "red" })).is_err());
+        assert!(row_values("stamps", &json!({ "low_at": "many" })).is_err(), "a number that does not read");
+        let code = include_str!("things.rs").split("#[cfg(test)]").next().unwrap().to_string();
+        let body = code.split("pub(crate) fn change_row(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(body.contains("form_writes") && body.contains("queue.put(") && body.contains("catch_unwind"), "{body}");
+        let backend = include_str!("backend.rs");
+        let invokable = backend.split("    fn change_row(&self").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(invokable.contains("things::change_row("), "{invokable}");
+    }
+
+    /// Time spent and routines have no address `links` reads: the links' bar has none.
+    #[test]
+    fn a_kind_links_does_not_read_has_no_address() {
+        assert_eq!((uri("time", "k1"), uri("routine", "r1")), (String::new(), String::new()));
+        assert!(uri("supply", "stamps").starts_with("sioul:supply/"));
     }
 }

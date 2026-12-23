@@ -1026,3 +1026,27 @@ fn a_line_added_in_a_shared_list_names_the_person_everywhere() {
     let money = include_str!("wiring/money.rs");
     assert!(money.contains("crate::supplies::Stocks::of(&me, &(e.all_lists)())") && money.contains("crate::tasks::Me::of(&crate::persons::Persons::load("), "one constructor for both");
 }
+
+/// A supply taken out and put back (the side card's Delete, the inventory's row taken back) is
+/// the same supply: its id, its fields, its items, every key; put back twice, refused. A count
+/// taken back leaves its device's file, the other lines kept.
+#[test]
+fn a_supply_taken_out_comes_back_whole_and_a_count_is_taken_back() {
+    let root = folder("take-back");
+    three(&root);
+    let before = List::load(&root).unwrap().get("stamps").cloned().unwrap();
+    let kept = take_supply(&root, "stamps").unwrap();
+    assert!(List::load(&root).unwrap().get("stamps").is_none(), "taken out");
+    assert!(List::load(&root).unwrap().get("cards").is_some(), "the others stay");
+    assert_eq!(take_supply(&root, "stamps").unwrap_err().word, "supplies-gone");
+    assert_eq!(put_supply_back(&root, &kept).unwrap(), "stamps");
+    assert_eq!(List::load(&root).unwrap().get("stamps").cloned().unwrap(), before);
+    assert!(put_supply_back(&root, &kept).is_err(), "there again: refused");
+    record(&root, "dev-a", &[line("c1", 10, "stamps", Kind::Count, "12"), line("c2", 11, "cards", Kind::Count, "3")], &[]).unwrap();
+    assert_eq!(stock(&root, "dev-a", "stamps"), q("12"));
+    unrecord(&root, "dev-a", "c1").unwrap();
+    assert_eq!(stock(&root, "dev-a", "stamps"), Qty::ZERO, "the count taken back");
+    assert_eq!(stock(&root, "dev-a", "cards"), q("3"), "the other line kept");
+    unrecord(&root, "dev-a", "nowhere").unwrap();
+    let _ = std::fs::remove_dir_all(&root);
+}

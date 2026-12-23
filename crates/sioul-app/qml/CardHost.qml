@@ -48,7 +48,7 @@ Item {
     readonly property DoseCard doseCard: doseLoader.item as DoseCard
     readonly property ThingCard thingCard: thingLoader.item as ThingCard
     // The types whose card is the one side card (ThingCard.qml), as `things::MOVED` says them.
-    readonly property var thingKinds: ["project", "contract"]
+    readonly property var thingKinds: ["project", "contract", "supply"]
     // A card naming health is open (a dose's, a prescription's date, an errand's task): the
     // phone's Recents keep Sioul's picture out meanwhile (RecentsGuard.qml, main.qml).
     readonly property bool healthShown: host.open && (host.ref.card === "dose"
@@ -186,6 +186,10 @@ Item {
                 host.thingCard.startNew(host.ref.kind, host.ref.fill || ({}), host.ref.details === true)
             else if (host.thingCard.kind !== host.ref.kind || host.thingCard.thingId !== (host.ref.itemId || host.ref.srcKey) || host.thingCard.making)
                 host.thingCard.show(host.ref.kind, host.ref.itemId || host.ref.srcKey, host.ref.details === true)
+            // The same thing opened again: every field shown as this opening asks (the
+            // inventory's), never as the last one left it.
+            else
+                host.thingCard.allDetails = host.ref.details === true
         })
     }
 

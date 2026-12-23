@@ -1453,6 +1453,14 @@ SioulWindow {
         projectsPage.open(id)
     }
 
+    // A supply's own card on its page (its stock, its lots, its history), from its side card's « Sa page ».
+    function openSupply(id) {
+        cardHost.leave()
+        window.page = 17
+        if (window.suppliesPage)
+            suppliesPage.open(id)
+    }
+
     // Money ▸ Invoices, a draft in its editor: a project's Make the invoice, a contact's Bill this client.
     function openInvoiceDraft(id) {
         cardHost.leave()

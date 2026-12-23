@@ -1946,6 +1946,13 @@ pub mod qobject {
         #[qinvokable]
         fn remove_thing(self: &Sioul, token: &QString, kind: &QString, id: &QString);
 
+        /// One row of the supplies' inventory written (`things::change_row`): the cells changed
+        /// (`fields`, JSON {field: value}) and the count typed (`count`, "" for none); `id` ""
+        /// makes a supply. By the forms' thread, one change with one « Annuler »; told by
+        /// `thing_written` with `token`: {kind, id, row, problem}.
+        #[qinvokable]
+        fn change_row(self: &Sioul, token: &QString, id: &QString, fields: &QString, count: &QString);
+
         /// The appointments whose title holds `query`, a repeating one by its times to come
         /// (`search_things`' "occurrence" rows), looked for off the window's thread and
         /// brought by `appointments_found` (a task's « Libère » field, creation design §3).
@@ -10150,6 +10157,10 @@ impl qobject::Sioul {
 
     fn remove_thing(&self, token: &QString, kind: &QString, id: &QString) {
         crate::things::remove(&self.qt_thread(), &self.shared(), token.to_string(), kind.to_string(), id.to_string());
+    }
+
+    fn change_row(&self, token: &QString, id: &QString, fields: &QString, count: &QString) {
+        crate::things::change_row(&self.qt_thread(), &self.shared(), token.to_string(), id.to_string(), fields.to_string(), count.to_string());
     }
 
     fn ask_appointments(&self, query: &QString, from: &QString) {

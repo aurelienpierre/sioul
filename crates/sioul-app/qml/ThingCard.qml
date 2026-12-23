@@ -410,7 +410,8 @@ CardFrame {
     // The blocks shown: those that say something or were asked, every one with « Tous les détails ».
     readonly property var blockSpots: card.spots.filter(s => s.place === "block" && (card.hasValue(s) || card.added[s.field] === true || card.allDetails))
     // « Tous les détails »: every detail with nothing said yet, as a field under its name.
-    readonly property var allSpots: card.allDetails ? card.spots.filter(s => s.place === "detail" && s.editor !== "own" && !card.hasValue(s) && card.added[s.field] !== true) : []
+    // A supply's own fields among them (`own`): every field ready, the inventory's precision.
+    readonly property var allSpots: card.allDetails ? card.spots.filter(s => s.place === "detail" && (s.editor === "own" || (!card.hasValue(s) && card.added[s.field] !== true))) : []
 
     function pillOf(field) {
         for (let i = 0; i < pillRepeater.count; i++) {
@@ -569,7 +570,7 @@ CardFrame {
     function optionsOf(spot) {
         if (!card.there || !card.thing.options)
             return []
-        return card.thing.options[spot.editor === "area" ? "areas" : spot.from] || []
+        return card.thing.options[spot.editor === "area" ? "areas" : spot.editor === "own" ? "own" : spot.from] || []
     }
 
     // The editor of a pill, under it; a sheet on a phone (LinePopup.qml).
@@ -670,13 +671,14 @@ CardFrame {
         }
     }
 
-    // A project's page, for what it gathers (its tasks, its time, its mail): « Sa page ».
+    // A project's page, for what it gathers (its tasks, its time, its mail); a supply's, for
+    // its stock, its lots and its history: « Sa page ».
     actions: [
         Button {
             objectName: "thingPage"
-            visible: card.there && !card.making && card.kind === "project"
+            visible: card.there && !card.making && (card.kind === "project" || card.kind === "supply")
             text: card.sioul.text("thing-own-page")
-            onClicked: card.window.openProject(card.thing.id)
+            onClicked: card.kind === "supply" ? card.window.openSupply(card.thing.id) : card.window.openProject(card.thing.id)
         }
     ]
 
@@ -799,6 +801,44 @@ CardFrame {
             onEditingFinished: {
                 if (textArea.text !== String(editor.value || ""))
                     editor.written(textArea.text)
+            }
+        }
+        // The fields a person made for every thing of the type (a supply's own): one line each,
+        // under its name; the value an object of them by id.
+        Repeater {
+            model: editor.kind === "own" ? editor.options : []
+
+            delegate: ColumnLayout {
+                id: own
+
+                required property var modelData
+
+                Layout.fillWidth: true
+                spacing: 2
+
+                Label {
+                    Layout.fillWidth: true
+                    text: own.modelData.name
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: card.theme.muted
+                }
+                TextField {
+                    id: ownField
+
+                    objectName: "thingOwn-" + own.modelData.id
+                    Layout.fillWidth: true
+                    text: editor.value && editor.value[own.modelData.id] !== undefined && editor.value[own.modelData.id] !== null ? String(editor.value[own.modelData.id]) : ""
+                    Accessible.name: own.modelData.name
+                    onEditingFinished: {
+                        const was = editor.value && editor.value[own.modelData.id] !== undefined && editor.value[own.modelData.id] !== null ? String(editor.value[own.modelData.id]) : ""
+                        if (ownField.text !== was) {
+                            const all = Object.assign({}, editor.value || {})
+                            all[own.modelData.id] = ownField.text
+                            editor.written(all)
+                        }
+                    }
+                }
             }
         }
         // Lines, « Ajouter » at the end.

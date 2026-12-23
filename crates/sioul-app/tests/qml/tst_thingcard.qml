@@ -27,6 +27,7 @@ Item {
 
     function openThing(item, fromCard) { root.opened.push(item) }
     function openProject(id) { root.opened.push({ kind: "project-page", id: id }) }
+    function openSupply(id) { root.opened.push({ kind: "supply-page", id: id }) }
     function linkFrom(source) {}
     function openChain(source) {}
 
@@ -61,9 +62,35 @@ Item {
             { field: "client", place: "detail", editor: "line", word: w("project-field-client"), from: "", only_new: false, on: null, off: null },
             { field: "rate", place: "detail", editor: "amount", word: w("project-field-rate"), from: "", only_new: false, on: null, off: null },
             { field: "budget", place: "detail", editor: "choice", word: w("project-field-budget"), from: "budgets", only_new: false, on: null, off: null },
-            { field: "ai", place: "detail", editor: "flag", word: w("thing-project-kept-from-agents"), from: "false", only_new: true, on: false, off: null }
+            { field: "ai", place: "detail", editor: "flag", word: w("thing-project-kept-from-agents"), from: "false", only_new: true, on: false, off: true }
         ]
         return all.filter(s => making || !s.only_new)
+    }
+
+    // A supply's table (sheets.rs, SUPPLY), its words French.
+    function supplySpots(making) {
+        const w = mock.text
+        const all = [
+            { field: "name", place: "asked", editor: "line", word: w("supplies-field-name"), from: "", only_new: false },
+            { field: "category", place: "pill", editor: "category", word: w("supplies-field-category"), from: "supply-categories", only_new: false },
+            { field: "area", place: "pill", editor: "area", word: w("supplies-field-for"), from: "", only_new: false },
+            { field: "stock", place: "pill", editor: "number", word: w("thing-supply-stock"), from: "", only_new: true },
+            { field: "low_at", place: "pill", editor: "number", word: w("supplies-field-low-at"), from: "", only_new: false },
+            { field: "packaging", place: "detail", editor: "line", word: w("supplies-field-packaging"), from: "", only_new: false },
+            { field: "unit", place: "detail", editor: "line", word: w("supplies-field-unit"), from: "", only_new: false },
+            { field: "ean", place: "detail", editor: "line", word: w("supplies-field-ean"), from: "", only_new: false },
+            { field: "buy", place: "detail", editor: "amount", word: w("supplies-field-buy-before-vat"), from: "", only_new: false },
+            { field: "buy_vat", place: "detail", editor: "amount", word: w("supplies-field-buy-vat"), from: "", only_new: false },
+            { field: "sell", place: "detail", editor: "amount", word: w("supplies-field-sell"), from: "", only_new: false },
+            { field: "bought_by", place: "detail", editor: "number", word: w("supplies-field-bought-by"), from: "", only_new: false },
+            { field: "reference", place: "detail", editor: "line", word: w("supplies-field-reference"), from: "", only_new: false },
+            { field: "sku", place: "detail", editor: "line", word: w("supplies-field-sku"), from: "", only_new: false },
+            { field: "link", place: "detail", editor: "line", word: w("supplies-field-link"), from: "", only_new: false },
+            { field: "project", place: "detail", editor: "choice", word: w("thing-supply-project"), from: "projects", only_new: false },
+            { field: "note", place: "block", editor: "text", word: w("supplies-field-note"), from: "", only_new: false },
+            { field: "fields", place: "detail", editor: "own", word: w("thing-supply-own"), from: "", only_new: false }
+        ]
+        return all.filter(s => making || !s.only_new).map(s => Object.assign({ on: null, off: null }, s))
     }
 
     function options() {
@@ -86,6 +113,7 @@ Item {
         property var removed: []
         // The projects as Sioul keeps them.
         property var projects: ({})
+        property var supplies: ({ "s1": { name: "Timbres", category: ["Poste"], area: "work", low_at: 10, packaging: "", unit: "", ean: "", buy: null, buy_vat: null, sell: null, bought_by: null, reference: "", sku: "", link: "", project: "", note: "", fields: {} } })
 
         signal answered(string key, string answer)
         signal thingWritten(string token, string answer)
@@ -124,6 +152,15 @@ Item {
             if (kind === "new-thing") {
                 const record = Object.assign({ status: "", kind: "", area: "admin", ai: true }, asked.fill || {})
                 return JSON.stringify({ kind: asked.kind, id: "", uri: "", title: record.title || "", sheet: { kind: "project", "new": mock.text("thing-new-project"), spots: root.spots(true), presets: { status: "", kind: "" }, blocks: [] }, shown: mock.shownOf(record), record: record, now: { area: "admin", ai: true }, options: root.options(), making: true })
+            }
+            if (kind === "thing-card" && asked.kind === "supply") {
+                const supply = mock.supplies[asked.id]
+                if (!supply)
+                    return JSON.stringify({ kind: asked.kind, id: asked.id, problem: mock.text("thing-gone") })
+                const shown = {}
+                for (const spot of root.supplySpots(false))
+                    shown[spot.field] = spot.editor === "own" || supply[spot.field] === undefined || supply[spot.field] === null || supply[spot.field] === "" ? "" : String(supply[spot.field])
+                return JSON.stringify({ kind: "supply", id: asked.id, uri: "sioul:supply/" + asked.id, title: supply.name, sheet: { kind: "supply", "new": mock.text("thing-new-supply"), spots: root.supplySpots(false), presets: {}, blocks: ["supply-lots", "supply-planned", "supply-history"] }, shown: shown, record: supply, options: { areas: root.options().areas, "supply-categories": [{ value: "Poste", word: "Poste" }], projects: [], own: [{ id: "colour", name: "Couleur", kind: "text", unit: "", choices: [] }] }, making: false })
             }
             if (kind === "thing-card") {
                 const record = mock.projects[asked.id]
@@ -419,6 +456,35 @@ Item {
             compare(host.thingCard.heldTies[0].uri, "mid:contrat@example.org")
             verify(host.show({ kind: "contract", itemId: "c1" }))
             compare(host.ref.card, "thing")
+        }
+
+        // The owner's precision of 23 December 2026: a supply's card opened from the inventory
+        // shows every field at once, her own fields among them, with no press on « + Détail »;
+        // « Sa page » opens its stock, its lots and its history; a field changed is one order.
+        function test_a_supply_from_the_inventory_shows_every_field() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.thingKinds.indexOf("supply") >= 0)
+            verify(host.show({ kind: "supply", itemId: "s1", details: true }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && host.thingCard.kind === "supply", 5000)
+            const card = host.thingCard
+            verify(card.allDetails, "every field ready")
+            compare(mock.asked.filter(a => a.kind === "thing-card").pop().args, { kind: "supply", id: "s1" })
+            for (const spot of card.spots.filter(s => s.place === "detail" || s.place === "pill" || s.place === "block")) {
+                const shown = root.find(card, "thingPill-" + spot.field) !== null || root.find(card, "thingAll-" + spot.field) !== null || root.find(card, "thingBlock-" + spot.field) !== null
+                verify(shown, spot.field + " shown without « + Détail »")
+            }
+            tryVerify(() => root.find(card, "thingOwn-colour") !== null, 2000, "her own field, ready")
+            verify(!root.find(card, "thingAddDetail").visible, "nothing left behind « + Détail »")
+            card.change(card.spots.find(s => s.field === "packaging"), "boîte de 10")
+            compare(mock.changes.pop(), { kind: "supply", id: "s1", field: "packaging", value: "boîte de 10" })
+            const page = root.find(card, "thingPage")
+            verify(page.visible)
+            page.clicked()
+            compare(root.opened.pop(), { kind: "supply-page", id: "s1" })
+            host.close()
+            verify(host.show({ kind: "supply", itemId: "s1" }))
+            tryVerify(() => host.thingCard.there && host.thingCard.kind === "supply", 5000)
+            verify(!host.thingCard.allDetails, "from elsewhere: the card opens short")
         }
 
         // Its words: every word the card says is in the French catalogue.

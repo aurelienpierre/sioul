@@ -788,6 +788,190 @@ pub(crate) fn moved(qt: &QtThread, shared: &Arc<Shared>, id: &str, kind: &str, q
     }
 }
 
+// ---------------------------------------------------------------- the side card and the inventory
+
+/// An amount as a supply keeps it (as typed: "12,50") read as a number for the card; words
+/// that do not read as one stay as they are; none, null.
+fn amount_value(text: &str) -> serde_json::Value {
+    let typed: String = text.replace(['\u{a0}', '\u{202f}', ' ', '€'], "").replace('−', "-").replace(',', ".");
+    if typed.is_empty() {
+        return serde_json::Value::Null;
+    }
+    typed.parse::<f64>().ok().and_then(serde_json::Number::from_f64).map_or_else(|| serde_json::json!(text), serde_json::Value::Number)
+}
+
+/// Supply `supply` as its side card reads it, by the fields of its sheet
+/// (`sioul_core::sheets`): its category a list of one, its amounts numbers, its own fields
+/// by id. Its first count is a new one's alone (`stock`), never read.
+pub(crate) fn record_of(supply: &Supply) -> serde_json::Value {
+    let quantity = |q: Option<Qty>| q.map_or(serde_json::Value::Null, |q| serde_json::json!(q.as_f64()));
+    serde_json::json!({
+        "name": supply.name, "category": if supply.category.is_empty() { Vec::new() } else { vec![supply.category.clone()] }, "area": supply.area,
+        "low_at": quantity(supply.low_at), "packaging": supply.packaging, "unit": supply.unit, "ean": supply.ean,
+        "buy": amount_value(&supply.buy), "buy_vat": amount_value(&supply.buy_vat), "sell": amount_value(&supply.sell),
+        "bought_by": quantity(supply.bought_by), "reference": supply.reference, "sku": supply.sku, "link": supply.link,
+        "project": supply.project, "note": supply.note, "fields": serde_json::to_value(&supply.fields).unwrap_or_default(),
+    })
+}
+
+/// Supply `id` as its side card reads it (`record_of`). I/O: off the window's thread.
+pub(crate) fn record(id: &str) -> Result<serde_json::Value, String> {
+    let root = root().ok_or_else(|| tr().text("error-no-store", None))?;
+    let list = List::load(&root)?;
+    list.get(id).map(record_of).ok_or_else(|| say("supplies-gone", &[("what", id.to_string())]))
+}
+
+/// One field of the side card set in a supply's change (`supplies::Change`), as the list
+/// keeps it: words as typed; a number as its digits; a category the last ticked (a supply
+/// has one); its own fields by id. A field the card does not write is refused.
+pub(crate) fn set_field(change: &mut Change, field: &str, value: &serde_json::Value) -> Result<(), String> {
+    use serde_json::Value;
+    let text = match value {
+        Value::Null => String::new(),
+        Value::String(words) => words.clone(),
+        Value::Number(n) => n.as_f64().map(|f| if f.fract() == 0.0 { format!("{}", f as i64) } else { f.to_string() }).unwrap_or_default(),
+        Value::Array(list) => list.iter().filter_map(Value::as_str).filter(|w| !w.trim().is_empty()).last().unwrap_or_default().to_string(),
+        Value::Bool(b) => b.to_string(),
+        Value::Object(_) => String::new(),
+    };
+    let slot = match field {
+        "name" => &mut change.name,
+        "category" => &mut change.category,
+        "area" => &mut change.area,
+        "unit" => &mut change.unit,
+        "buy" => &mut change.buy,
+        "sell" => &mut change.sell,
+        "low_at" => &mut change.low_at,
+        "bought_by" => &mut change.bought_by,
+        "project" => &mut change.project,
+        "ean" => &mut change.ean,
+        "sku" => &mut change.sku,
+        "packaging" => &mut change.packaging,
+        "reference" => &mut change.reference,
+        "buy_vat" => &mut change.buy_vat,
+        "link" => &mut change.link,
+        "note" => &mut change.note,
+        "fields" => {
+            let own: BTreeMap<String, toml::Value> = match value {
+                Value::Object(fields) => fields.iter().filter(|(_, v)| !v.is_null()).filter_map(|(id, v)| serde_json::from_value::<toml::Value>(v.clone()).ok().map(|v| (id.clone(), v))).collect(),
+                _ => BTreeMap::new(),
+            };
+            change.fields = Some(own);
+            return Ok(());
+        }
+        // A new one's first count is written by `made`, never as a field.
+        "stock" => return Ok(()),
+        _ => return Err(tr().text("thing-gone", None)),
+    };
+    *slot = Some(text);
+    Ok(())
+}
+
+/// One field of supply `id` written from its side card, the others left as the list holds
+/// them (one key of `supplies::Change`, never the whole record). I/O: off the window's thread.
+pub(crate) fn write_field(id: &str, field: &str, value: &serde_json::Value) -> Result<(), String> {
+    let root = root().ok_or_else(|| tr().text("error-no-store", None))?;
+    let mut change = Change::default();
+    set_field(&mut change, field, value)?;
+    supplies::change(&root, id, &change).map(|_| ()).map_err(|refused| refused.sentence(tr()))
+}
+
+/// A new supply made from its side card's record (every field it holds), with its first count
+/// (`stock`) when one was given; its id. I/O: off the window's thread.
+pub(crate) fn made(record: &serde_json::Value) -> Result<String, String> {
+    let root = root().ok_or_else(|| tr().text("error-no-store", None))?;
+    let mut change = Change::default();
+    for (field, value) in record.as_object().into_iter().flatten() {
+        set_field(&mut change, field, value)?;
+    }
+    let first = match &record["stock"] {
+        serde_json::Value::Null => None,
+        serde_json::Value::Number(n) => Some(Qty::parse(&n.to_string()).filter(|q| *q >= Qty::ZERO).ok_or_else(|| say("supplies-number-unreadable", &[("what", n.to_string())]))?),
+        other => {
+            let typed = other.as_str().unwrap_or_default().trim().to_string();
+            if typed.is_empty() { None } else { Some(Qty::parse(&typed).filter(|q| *q >= Qty::ZERO).ok_or_else(|| say("supplies-number-unreadable", &[("what", typed.clone())]))?) }
+        }
+    };
+    let id = supplies::change(&root, "", &change).map_err(|refused| refused.sentence(tr()))?;
+    if let Some(count) = first {
+        let now = sioul_core::zone::now().timestamp().as_second();
+        supplies::record(&root, &device(), &[supplies::by_hand(&id, Kind::Count, count, now)], &[])?;
+    }
+    Ok(id)
+}
+
+/// Supply `id` taken out of the list (Delete on its card), its table kept for its Undo.
+pub(crate) fn take(id: &str) -> Result<String, String> {
+    let root = root().ok_or_else(|| tr().text("error-no-store", None))?;
+    supplies::take_supply(&root, id).map_err(|refused| refused.sentence(tr()))
+}
+
+/// What `take` kept put back: the same supply, the same id.
+pub(crate) fn put_back(kept: &str) -> Result<String, String> {
+    let root = root().ok_or_else(|| tr().text("error-no-store", None))?;
+    supplies::put_supply_back(&root, kept).map_err(|refused| refused.sentence(tr()))
+}
+
+/// One row of the inventory written (« Inventaire »): its fields changed (`fields`, as
+/// their records keep them), and a count typed (`count`, "" for none), written as «
+/// Recompter… » writes it; a new row (`id` "") made with its first count. What it did, for
+/// its Undo (`row_taken_back`): {id, name, made, before: {field: value}, count_line}.
+/// I/O: off the window's thread.
+pub(crate) fn row_written(id: &str, fields: &serde_json::Map<String, serde_json::Value>, count: &str) -> Result<serde_json::Value, String> {
+    let root = root().ok_or_else(|| tr().text("error-no-store", None))?;
+    let count = count.trim();
+    let counted = if count.is_empty() { None } else { Some(Qty::parse(count).filter(|q| *q >= Qty::ZERO).ok_or_else(|| say("supplies-number-unreadable", &[("what", count.to_string())]))?) };
+    let mut change = Change::default();
+    for (field, value) in fields {
+        set_field(&mut change, field, value)?;
+    }
+    let (id, made, before, name) = if id.is_empty() {
+        let id = supplies::change(&root, "", &change).map_err(|refused| refused.sentence(tr()))?;
+        let name = fields.get("name").and_then(|n| n.as_str()).unwrap_or_default().to_string();
+        (id, true, serde_json::Map::new(), name)
+    } else {
+        let list = List::load(&root)?;
+        let supply = list.get(id).ok_or_else(|| say("supplies-gone", &[("what", id.to_string())]))?;
+        let was = record_of(supply);
+        let before: serde_json::Map<String, serde_json::Value> = fields.keys().map(|f| (f.clone(), was.get(f).cloned().unwrap_or(serde_json::Value::Null))).collect();
+        if !fields.is_empty() {
+            supplies::change(&root, id, &change).map_err(|refused| refused.sentence(tr()))?;
+        }
+        (id.to_string(), false, before, supply.name_shown().to_string())
+    };
+    let mut count_line = String::new();
+    if let Some(quantity) = counted {
+        let now = sioul_core::zone::now().timestamp().as_second();
+        let line = supplies::by_hand(&id, Kind::Count, quantity, now);
+        count_line = line.id.clone();
+        supplies::record(&root, &device(), &[line], &[])?;
+    }
+    Ok(serde_json::json!({ "id": id, "name": name, "made": made, "before": before, "count_line": count_line }))
+}
+
+/// A row of the inventory taken back (its Undo, Ctrl+Z): its count's line out of this
+/// device's file, its fields as they were; a supply the row made, removed (it has no other
+/// history). I/O: off the window's thread.
+pub(crate) fn row_taken_back(done: &serde_json::Value) -> Result<(), String> {
+    let root = root().ok_or_else(|| tr().text("error-no-store", None))?;
+    let id = done["id"].as_str().unwrap_or_default();
+    if let Some(line) = done["count_line"].as_str().filter(|l| !l.is_empty()) {
+        supplies::unrecord(&root, &device(), line)?;
+    }
+    if done["made"].as_bool() == Some(true) {
+        return supplies::take_supply(&root, id).map(|_| ()).map_err(|refused| refused.sentence(tr()));
+    }
+    let mut change = Change::default();
+    let before = done["before"].as_object().cloned().unwrap_or_default();
+    if before.is_empty() {
+        return Ok(());
+    }
+    for (field, value) in &before {
+        set_field(&mut change, field, value)?;
+    }
+    supplies::change(&root, id, &change).map(|_| ()).map_err(|refused| refused.sentence(tr()))
+}
+
 /// One line of a task's supplies, as the panel and the status line show it.
 #[derive(Debug, Clone, Default, Serialize)]
 struct UseRow {
