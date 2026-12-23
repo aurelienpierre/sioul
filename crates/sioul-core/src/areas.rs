@@ -117,6 +117,34 @@ impl Area {
     }
 }
 
+/// The settings' format from which `household` may be written where a
+/// domain is kept in the settings and their lists (`config::FORMAT` 6, M2).
+/// A Sioul of 0.5.4 or of this batch before M2 reads `household` alone as
+/// nothing said where it reads a domain as words (accounts, sites, devices,
+/// agendas, budgets, supplies, projects), and refuses the whole file where it
+/// reads a domain strictly (an app's area in `app-notes.toml`): a device put
+/// back to such a build after the person wrote it would lose that file. The
+/// format marks that this build wrote the file; going back across it is
+/// refused by the install recipe (docs/building.md).
+pub const HOUSEHOLD_FORMAT: u32 = 6;
+
+/// Whether `text`, a domain as written, holds « Ménage ».
+pub fn names_household(text: &str) -> bool {
+    Area::parse(text).is_some_and(|a| a.household)
+}
+
+/// `household` in `text`, written where the settings' format is `format`
+/// (None: no settings file yet, a new profile, nothing older to keep):
+/// refused under `HOUSEHOLD_FORMAT`, with what to do.
+pub fn household_held(text: &str, format: Option<i64>) -> Result<(), String> {
+    match format {
+        Some(f) if f < i64::from(HOUSEHOLD_FORMAT) && names_household(text) => Err(format!(
+            "{text}: « household » is written once the settings are in format {HOUSEHOLD_FORMAT} (format {f} here); open Sioul's window once with this version, then try again"
+        )),
+        _ => Ok(()),
+    }
+}
+
 impl Serialize for Area {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(&self.id())
@@ -849,6 +877,13 @@ pub fn new_task_area(list: Option<Area>, now: Time, how: NewTaskArea) -> Area {
     }
 }
 
+/// Sioul 0.5.4's readers of a domain, as released
+/// (`tests/fixtures/older/areas_0_5_4.rs`), for the tests alone.
+#[cfg(test)]
+#[allow(dead_code, clippy::all, clippy::pedantic)]
+#[path = "../tests/fixtures/older/areas_0_5_4.rs"]
+mod older_0_5_4;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1486,6 +1521,32 @@ mod tests {
     /// (Travail, Vos démarches, Ménage, Loisirs); `admin+household` reads back the same; French
     /// words too; until it has hours (M2), a thing for it is for every kind (any hours, every
     /// view); a task with the category « lessive » says it, one that says work keeps work.
+    #[test]
+    fn an_older_sioul_reads_household_as_pinned_here() {
+        use super::older_0_5_4 as older;
+        // Where 0.5.4 reads a domain as words (accounts, sites, devices, agendas, budgets,
+        // supplies, projects): « Ménage » alone is nothing said, with another kind it is that kind.
+        assert_eq!(older::Area::parse("household"), None);
+        assert_eq!(older::Area::parse("admin+household").map(older::Area::id).as_deref(), Some("admin"));
+        assert_eq!(older::Area::parse("work+household+leisure").map(older::Area::id).as_deref(), Some("work+leisure"));
+        // Where it reads a domain strictly (an app's area, `app-notes.toml`): the whole file is lost.
+        let notes = "[app.\"org.example.chat\"]\nkind = \"automaton\"\narea = \"household\"\n\n[app.\"org.example.bank\"]\nkind = \"people\"\narea = \"admin\"\n";
+        assert!(toml::from_str::<older::Choices>(notes).is_err());
+        assert!(older::Choices::load(notes).app.is_empty(), "every app's choice read as none");
+        let mixed = notes.replace("area = \"household\"", "area = \"leisure+household\"");
+        assert_eq!(older::Choices::load(&mixed).app.len(), 2, "with another kind it reads");
+        // This Sioul reads both.
+        let now: crate::appnotes::Choices = toml::from_str(notes).unwrap();
+        assert_eq!(now.app("org.example.chat").area, Some(Area::HOUSEHOLD));
+        // So the settings hold it back until they are in format 6.
+        assert!(household_held("household", Some(5)).is_err());
+        assert!(household_held("admin+household", Some(5)).is_err());
+        assert!(household_held("admin", Some(5)).is_ok());
+        assert!(household_held("household", Some(i64::from(HOUSEHOLD_FORMAT))).is_ok());
+        assert!(household_held("household", None).is_ok(), "a new profile has nothing older to keep");
+        assert_eq!(HOUSEHOLD_FORMAT, crate::config::FORMAT, "format 6 is the settings' own");
+    }
+
     #[test]
     fn household_is_a_fourth_kind() {
         let both = Area::parse("admin+household").unwrap();

@@ -294,7 +294,8 @@ pub struct Config {
     /// the matrix's row of the working day before is taken out
     /// (`migrate_attention`); 5 once every availability's horizon of before
     /// is a year (`migrate_horizons`, with its own marker `[agenda]
-    /// year_ahead`); unset, 1. An
+    /// year_ahead`); 6 once « Ménage » may be written where a domain is kept
+    /// (`migrate_household`, `areas::HOUSEHOLD_FORMAT`); unset, 1. An
     /// older Sioul passes over it.
     #[serde(default)]
     pub format: Option<u32>,
@@ -308,8 +309,92 @@ pub struct Config {
 /// matrix's row "Events, the working day before" (`[attention] day-before`)
 /// was taken out (`migrate_attention`); 5 from 23 December 2026 (0.6.0),
 /// when every availability's horizon became a year, the person's to shorten
-/// on its card (`migrate_horizons`).
-pub const FORMAT: u32 = 5;
+/// on its card (`migrate_horizons`); 6 from 23 December 2026 (0.6.0), when
+/// « Ménage » (`household`) may be written where a domain is kept, and its
+/// hours have a list of their own (`[[household_window]]`,
+/// `migrate_household`). A build of before reads `household` alone as nothing
+/// said in the settings, but refuses an app's area that says it
+/// (`app-notes.toml`): until the file is marked 6, no writer puts it there
+/// (`write_document`, `areas::household_held`), and the install recipe
+/// refuses to put a build of before back over a file marked 6.
+pub const FORMAT: u32 = 6;
+
+/// The settings marked format 6 (`FORMAT`): from then on « Ménage » may be
+/// written where a domain is kept (`areas::HOUSEHOLD_FORMAT`). Nothing else
+/// moves: the hours of « Ménage » are a list of their own
+/// (`[[household_window]]`), which a build of before passes over. Returns
+/// whether it wrote. Run once at the start, on the migrations' thread
+/// (`backend::migrate_at_start`); a file not there yet is left (the first
+/// one written by this build is marked then).
+pub fn migrate_household(path: &Path) -> Result<bool, String> {
+    if !path.present() {
+        return Ok(false);
+    }
+    crate::filelock::with_lock(path, || {
+        let mut doc = read_document(path)?;
+        if doc.get("format").and_then(Item::as_integer).is_some_and(|f| f >= i64::from(crate::areas::HOUSEHOLD_FORMAT)) {
+            return Ok(false);
+        }
+        mark_format(&mut doc);
+        write_document(path, &doc)?;
+        Ok(true)
+    })
+}
+
+/// The settings' format of the file at `path`: None when there is no file
+/// yet (a new profile), 1 when it says none.
+pub fn format_at(path: &Path) -> Option<i64> {
+    let text = crate::files::read_to_string(path).ok()?;
+    let doc: DocumentMut = text.parse().ok()?;
+    Some(doc.get("format").and_then(Item::as_integer).unwrap_or(1))
+}
+
+/// `household` in `area`, written into one of the settings' own lists kept
+/// outside `config.toml` (budgets, projects, supplies, an app's area): held
+/// back until the settings at `config` are in format 6 (`areas::household_held`).
+pub fn household_held_by(config: &Path, area: &str) -> Result<(), String> {
+    crate::areas::household_held(area, format_at(config))
+}
+
+/// Every domain the settings hold that says « Ménage », by where it is
+/// (`account.3.area`, `device.<id>.at.work`): any key named `area`, and the
+/// devices' cells, down every table and list.
+fn household_places(doc: &DocumentMut) -> std::collections::BTreeSet<String> {
+    fn walk(item: &Item, at: &str, out: &mut std::collections::BTreeSet<String>) {
+        match item {
+            Item::Table(table) => {
+                for (key, inner) in table.iter() {
+                    walk(inner, &format!("{at}.{key}"), out);
+                }
+            }
+            Item::ArrayOfTables(list) => {
+                for (n, table) in list.iter().enumerate() {
+                    for (key, inner) in table.iter() {
+                        walk(inner, &format!("{at}.{n}.{key}"), out);
+                    }
+                }
+            }
+            Item::Value(toml_edit::Value::InlineTable(table)) => {
+                for (key, inner) in table.iter() {
+                    walk(&Item::Value(inner.clone()), &format!("{at}.{key}"), out);
+                }
+            }
+            Item::Value(value) => {
+                let mut parts = at.rsplit('.');
+                let (last, parent) = (parts.next(), parts.next());
+                if (last == Some("area") || parent == Some("at")) && value.as_str().is_some_and(crate::areas::names_household) {
+                    out.insert(at.to_string());
+                }
+            }
+            Item::None => {}
+        }
+    }
+    let mut out = std::collections::BTreeSet::new();
+    for (key, item) in doc.iter() {
+        walk(item, key, &mut out);
+    }
+    out
+}
 
 /// Every availability's horizon made a year (`availability::HORIZON`),
 /// once, by a marker of its own that travels with the settings
@@ -4274,6 +4359,30 @@ pub(crate) fn write_document(path: &Path, doc: &DocumentMut) -> Result<(), Strin
     let fail = |e: std::io::Error| format!("{}: {e}", path.display());
     let target = crate::files::canonicalize(path).ok().filter(|_| path.is_symlink());
     let path = target.as_deref().unwrap_or(path);
+    // « Ménage » written where a domain is kept only once the file is in format 6 (M2): a build of
+    // before refuses an app's area that says it, and reads it as nothing said elsewhere. A place that
+    // already held it (written by a newer device and carried here) is kept as it is.
+    // A file with no format at all was born in this session, after the start's migrations (a file
+    // of before is marked at the start): it is marked as it takes « Ménage », so that going back to a
+    // build of before is refused for it too.
+    let marked;
+    let doc = match doc.get("format").and_then(Item::as_integer) {
+        Some(format) if format < i64::from(crate::areas::HOUSEHOLD_FORMAT) => {
+            let older: Option<DocumentMut> = crate::files::read_to_string(path).ok().and_then(|old| old.parse().ok());
+            let had = older.as_ref().map(household_places).unwrap_or_default();
+            if let Some(new) = household_places(doc).into_iter().find(|at| !had.contains(at)) {
+                return Err(format!("{}: {new}: {}", path.display(), crate::areas::household_held("household", Some(format)).err().unwrap_or_default()));
+            }
+            doc
+        }
+        None if !household_places(doc).is_empty() => {
+            let mut copy = doc.clone();
+            mark_format(&mut copy);
+            marked = copy;
+            &marked
+        }
+        _ => doc,
+    };
     let text = doc.to_string();
     // What Sioul could read before, it reads after: a value of the wrong kind
     // (a number with decimals where a whole one goes) is refused, never written.
@@ -5789,6 +5898,59 @@ reach = \"write\"
         // No file: nothing written, nothing made.
         assert!(!migrate_horizons(&dir.join("none.toml")).unwrap());
         assert!(!dir.join("none.toml").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// M2: « Ménage » is written where a domain is kept only once the settings
+    /// are in format 6, which the migration marks once, moving nothing else; a
+    /// place that already said it (carried from a newer device) is kept, and a
+    /// new profile has nothing older to keep.
+    #[test]
+    fn household_is_written_in_the_settings_once_they_are_in_format_6() {
+        crate::config::stand_ins_only();
+        let dir = crate::config::state_dir().join(format!("household-format-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        let desk = "0d0f3a52-6f0c-4f4e-9b62-2f0f6f1f7a11";
+        std::fs::write(&path, "# mine\nlanguage = \"en\"\nformat = 5\n").unwrap();
+        let refused = crate::device_said::set_area(&path, desk, "household").unwrap_err();
+        assert!(refused.contains(&format!("device.{desk}.area")) && refused.contains("format 6"), "{refused}");
+        assert!(crate::device_said::set_area(&path, desk, "admin+household").is_err(), "with another kind too");
+        crate::device_said::set_area(&path, desk, "admin").unwrap();
+        assert!(set_value(&path, &format!("device.{desk}.at.work"), &SettingValue::Text("household".into())).is_err(), "a device's cell");
+        // Carried from a newer device: kept through a write of something else.
+        let carried = std::fs::read_to_string(&path).unwrap().replace("area = \"admin\"", "area = \"household\"");
+        std::fs::write(&path, &carried).unwrap();
+        set_value(&path, "language", &SettingValue::Text("fr".into())).unwrap();
+        assert!(std::fs::read_to_string(&path).unwrap().contains("area = \"household\""));
+        assert_eq!(household_held_by(&path, "household").map_err(|_| ()), Err(()), "the lists kept apart read the same format");
+        // The migration marks format 6 once, and nothing else moves.
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(migrate_household(&path).unwrap());
+        let after = std::fs::read_to_string(&path).unwrap();
+        assert!(after.contains("format = 6") && !after.contains("format = 5"), "{after}");
+        assert_eq!(after.lines().filter(|l| !l.starts_with("format")).collect::<Vec<_>>(), text.lines().filter(|l| !l.starts_with("format")).collect::<Vec<_>>(), "nothing else moved");
+        assert!(!migrate_household(&path).unwrap());
+        assert_eq!((format_at(&path), format_at(&dir.join("none.toml"))), (Some(6), None), "what `sioul share formats` prints as `config 6`");
+        crate::device_said::set_area(&path, desk, "household").unwrap();
+        assert!(household_held_by(&path, "household").is_ok());
+        // No file: nothing written; a new profile writes it freely.
+        assert!(!migrate_household(&dir.join("none.toml")).unwrap() && !dir.join("none.toml").exists());
+        assert!(household_held_by(&dir.join("none.toml"), "household").is_ok());
+        let fresh = dir.join("fresh.toml");
+        crate::device_said::set_area(&fresh, desk, "household").unwrap();
+        // An app's area (`app-notes.toml`, beside the settings): refused at format 5, as an older
+        // Sioul would lose every app's choice; kept when it already said it.
+        std::fs::write(&path, "format = 5\n").unwrap();
+        let apps = dir.join("app-notes.toml");
+        let mut choices = crate::appnotes::Choices::default();
+        choices.app.insert("org.example.chat".into(), crate::appnotes::AppChoice { area: Some(crate::areas::Area::HOUSEHOLD), ..Default::default() });
+        assert!(choices.save(&apps).is_err() && !apps.exists());
+        std::fs::write(&path, "format = 6\n").unwrap();
+        choices.save(&apps).unwrap();
+        std::fs::write(&path, "format = 5\n").unwrap();
+        choices.app.get_mut("org.example.chat").unwrap().label = "Chat".into();
+        choices.save(&apps).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

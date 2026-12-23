@@ -6302,6 +6302,10 @@ fn migrate_at_start() {
     if let Err(e) = config::migrate_horizons(&config_path()) {
         eprintln!("{e}");
     }
+    // « Ménage » may be written where a domain is kept: the settings marked format 6, nothing moved (M2).
+    if let Err(e) = config::migrate_household(&config_path()) {
+        eprintln!("{e}");
+    }
     // What AI agents reach on a profile from before 15 December 2026, kept as it was (rule 5).
     if let Err(e) = config::migrate_agents_defaults(&config_path()) {
         eprintln!("{e}");

@@ -61,6 +61,9 @@ pub(crate) enum ShareCommand {
     /// With `--devices`, also what each other device of the sharing says it writes, from its
     /// sealed entry (the key from the keyring): `device <kind> <id> <part> <format>`, so that an
     /// install on the phone refuses a package that cannot read what the phone writes.
+    /// First, `config <n>`: the settings file's own format (`config::FORMAT`, the line `format`
+    /// of `config.toml`, which travels with the settings): a build whose own is lower must not be
+    /// put back (from 6, an app's area may say « Ménage », which a build of 5 refuses to read).
     Formats {
         #[arg(long)]
         devices: bool,
@@ -79,6 +82,9 @@ pub(crate) fn share(s: &Session, command: ShareCommand) -> Result<(), String> {
         ShareCommand::Formats { devices } => {
             let state = sioul_core::config::state_dir();
             let here = sioul_sync::share::Here::load(&state);
+            if let Some(format) = sioul_core::config::format_at(&sioul_core::config::default_path()) {
+                println!("config {format}");
+            }
             for (part, format) in sioul_sync::share::written_part_formats(&state.join("share").join("memory.json"), &here.id) {
                 println!("{part} {format}");
             }

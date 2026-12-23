@@ -871,7 +871,26 @@ impl Choices {
     }
 
     pub fn save(&self, path: &Path) -> Result<(), String> {
+        self.household_held(path)?;
         write_whole(path, &toml::to_string(self).map_err(|e| e.to_string())?)
+    }
+
+    /// An app's area newly saying « Ménage », refused until the settings
+    /// beside this file are in format 6 (`areas::household_held`): a Sioul of
+    /// before reads an app's area strictly, and would lose every app's choice.
+    /// An app that already said it keeps it.
+    fn household_held(&self, path: &Path) -> Result<(), String> {
+        let saying = |c: &Choices| c.app.iter().filter(|(_, a)| a.area.is_some_and(|a| a.household)).map(|(p, _)| p.clone()).collect::<Vec<_>>();
+        let new = saying(self);
+        if new.is_empty() {
+            return Ok(());
+        }
+        let had = saying(&Choices::load(path));
+        let format = crate::config::format_at(&path.with_file_name("config.toml"));
+        match new.iter().find(|p| !had.contains(p)) {
+            Some(package) => crate::areas::household_held("household", format).map_err(|e| format!("{}: {package}: {e}", path.display())),
+            None => Ok(()),
+        }
     }
 
     pub fn app(&self, package: &str) -> AppChoice {
