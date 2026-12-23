@@ -494,8 +494,9 @@ Item {
             compare(root.opened.pop(), { kind: "supply-page", id: "s1" })
             host.close()
             verify(host.show({ kind: "supply", itemId: "s1" }))
+            // The same card shows the same supply already: what the opening asks lands a moment later (`thingFollows`).
             tryVerify(() => host.thingCard.there && host.thingCard.kind === "supply", 5000)
-            verify(!host.thingCard.allDetails, "from elsewhere: the card opens short")
+            tryVerify(() => !host.thingCard.allDetails, 2000, "from elsewhere: the card opens short")
         }
 
         // A paper (side cards, step 5): a new one where you are, its file and title given (an
@@ -560,6 +561,9 @@ Item {
         function test_a_line_added_stays_until_it_holds_words() {
             const host = createTemporaryObject(hostComponent, win.contentItem)
             verify(host.thingKinds.indexOf("routine") >= 0)
+            // The card's window is the one in front, as the person's is: a caret shows only there.
+            win.requestActivate()
+            tryVerify(() => win.active, 2000, "the card's window in front")
             verify(host.show({ kind: "routine", itemId: "morning" }))
             tryVerify(() => host.thingCard !== null && host.thingCard.there && host.thingCard.kind === "routine", 5000)
             const card = host.thingCard
