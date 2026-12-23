@@ -1935,8 +1935,10 @@ impl Needs {
                 });
                 break;
             }
-            if k.end <= stamp && stamp < k.end + UP_OFFERED_MIN * 60 {
-                found = Some(if up { moment(k, "over", true, vec!["take-back"]) } else { moment(k, "over", down, vec!["up"]) });
+            // Over by the clock or the expected waking, nothing said of the morning: « I'm getting up »
+            // stays offered a while. Said already: nothing more (the status line's Undo took its turn).
+            if k.end <= stamp && stamp < k.end + UP_OFFERED_MIN * 60 && !up {
+                found = Some(moment(k, "over", down, vec!["up"]));
             }
         }
         if found.as_ref().is_none_or(|m| m.state == "over") {
@@ -3343,6 +3345,14 @@ mod tests {
         assert_eq!(at("2026-10-07T12:35", true), None, "during « It's too much », nothing");
         let evening = at("2026-10-07T21:00", false).unwrap();
         assert!(evening.rest.contains(&"to-bed") || evening.first.contains(&"to-bed"), "{evening:?}");
+        // Last night's waking not said yet: « I'm getting up » offered after the expected waking, a while.
+        let morning = at("2026-10-07T10:00", false).unwrap();
+        assert_eq!((morning.kind, morning.state, morning.first.clone()), ("sleep", "over", vec!["up"]));
+        // Said: nothing more of that night.
+        let mut up = days.clone();
+        up.change(jiff::civil::date(2026, 10, 6), "sleep", |b| b.up = "09:40".into());
+        let now = instant("2026-10-07T10:00");
+        assert!(needs.moment(&up, &needs.kept_around(&now, &up, &[]), &[], &now, false).is_none_or(|m| m.kind != "sleep"));
     }
 
     /// « Put back » of a meal the chain took out sets it at its place by
