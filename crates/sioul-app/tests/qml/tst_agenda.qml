@@ -356,7 +356,7 @@ Item {
         function test_the_tasks_day_is_this_page_given_the_day() {
             const page = test.createTemporaryObject(pageComponent, root, { width: 1000, height: 860, modes: ["day"], mode: "day", embedded: true })
             test.waitForRendering(page)
-            verify(!root.find(page, "agendaModes").visible, "no switch to the other ways")
+            verify(root.all(page, c => typeof c.objectName === "string" && c.objectName.indexOf("agendaModes") === 0 && c.visible).length === 0, "no switch to the other ways")
             verify(!root.all(page, o => o.view === "agenda" && o.visible).length, "no Agenda ⚙")
             compare(mock.asked[mock.asked.length - 1], 1, "its one day asked")
             // What comes' fifteen days, asked by the Agenda: not laid as the Day's columns.
@@ -735,6 +735,11 @@ Item {
         function test_a_phone_s_tabs_ride_in_the_window_s_bar() {
             const wide = makePage()
             compare(wide.barTabs, null, "a computer's page keeps its tabs")
+            // On a computer, the tabs and the tools on one row (design B).
+            wait(50)
+            const rows = root.all(wide, c => c.objectName === "agendaModes" && c.visible)
+            compare(rows.length, 1)
+            compare(rows[0].parent.objectName, "agendaHeadLine", "on the tools' row")
             shell.compact = true
             const phone = makePage(412)
             wait(50)

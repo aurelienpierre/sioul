@@ -979,10 +979,11 @@ Item {
             // What comes, the day, the week, the month and the search: tabs across
             // the page (Tabs.qml). Tasks ▸ The day gives the Day alone, without them.
             Tabs {
-                objectName: "agendaModes"
+                // A wide window has them on the tools' row (design B); the name follows the one shown, for tests.
+                objectName: visible ? "agendaModes" : "agendaModesAbove"
                 name: page.sioul.text("ui-agenda")
                 // « Liste » draws them on its own head, with ⋮ and ⚙ at their right; a phone's ride in the bar.
-                visible: page.modes.length > 1 && !page.searching && page.barTabs === null
+                visible: page.modes.length > 1 && !page.searching && page.barTabs === null && page.narrow
                 Layout.fillWidth: true
                 theme: page.theme
                 model: page.modes.map(m => ({ id: m, text: page.sioul.text("agenda-mode-" + m) }))
@@ -998,6 +999,20 @@ Item {
                 // One height for all on the line (Theme.qml's `controlHeight`).
                 Component.onCompleted: page.theme.fitHead(children)
 
+                // A wide window: the views' tabs and the tools on one row (agenda-views design B), each tab
+                // its name's width at the row's start.
+                Tabs {
+                    objectName: visible ? "agendaModes" : "agendaModesInRow"
+                    name: page.sioul.text("ui-agenda")
+                    visible: page.modes.length > 1 && !page.searching && page.barTabs === null && !page.narrow
+                    Layout.preferredWidth: implicitWidth
+                    Layout.maximumWidth: implicitWidth
+                    rule: false
+                    theme: page.theme
+                    model: page.modes.map(m => ({ id: m, text: page.sioul.text("agenda-mode-" + m) }))
+                    current: page.mode
+                    onChosen: id => page.mode = id
+                }
                 Button {
                     visible: !page.searching
                     text: page.sioul.text("agenda-today")
