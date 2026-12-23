@@ -15677,3 +15677,32 @@ prepare-list = List
 prepare-make = Prepare
 needs-prepare-more = More choices…
 batch-prepare = Prepare what is needed…
+rotation-weeks = A pattern runs over one to eight weeks.
+rotation-start = Its first day is a Monday.
+rotation-holders = It needs two holders at least, and each turn one of them.
+rotation-turn-time = Each turn starts and ends on a day of the cycle at a time, as 16:30.
+rotation-school-time = The drop-off and pick-up times read as 8:30 and 16:30.
+rotation-turn-title = { $about }: with { $name }
+rotation-pattern-title = { $about }: pattern from { $day }
+rotation-pattern-words = A cycle of { $weeks } weeks from { $day }. { $turns } The rest of the time: with { $rest }.
+rotation-turn-in-words = Week { $week }: with { $name } from { $from } to { $to }.
+rotation-changed = Changed on { $day }: with { $name }.
+rotation-had = The pattern had: with { $name }.
+rotation-until = With { $name } until { $until }
+rotation-laid = { $count ->
+        [one] One turn laid in { $calendar }.
+       *[other] { $count } turns laid in { $calendar }.
+    }
+rotation-title = Rotation
+rotation-about = What it is about
+rotation-holder = Holder { $n }
+rotation-pattern = Pattern
+rotation-preset-weekend-and-wednesday = A Wednesday, then a weekend
+rotation-preset-every-other-weekend = Every other weekend
+rotation-preset-alternate-weeks = Alternate weeks
+rotation-preset-two-two-three = 2-2-3
+rotation-start-day = From Monday
+rotation-through-school = Handovers through school
+rotation-lay = Lay the turns
+rotation-holder-name = Name
+rotation-holder-address = Address

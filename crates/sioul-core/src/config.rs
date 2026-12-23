@@ -272,6 +272,12 @@ pub struct Config {
     /// the file; the sharing carries it whole.
     #[serde(rename = "for_you", default, deserialize_with = "crate::for_you::lenient")]
     pub for_you: Vec<crate::for_you::ForYou>,
+    /// Rotations (`[[rotation]]`, the custody planner's first phase,
+    /// `rotation::Rotation`): who holds what, turn by turn, and the pattern
+    /// that lays the turns. Read leniently; a Sioul before it passes the list
+    /// over and keeps it in the file; the sharing carries it whole.
+    #[serde(rename = "rotation", default, deserialize_with = "crate::rotation::lenient")]
+    pub rotations: Vec<crate::rotation::Rotation>,
     /// When offices are open, for tasks that need one; Monday to Friday 9:00–17:00 when unsaid.
     #[serde(rename = "office_hours", default)]
     pub office_hours: Vec<AdminWindow>,

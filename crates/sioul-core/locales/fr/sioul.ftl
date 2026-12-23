@@ -16146,3 +16146,32 @@ prepare-list = Liste
 prepare-make = Préparer
 needs-prepare-more = Plus de choix…
 batch-prepare = Préparer ce qu’il faut…
+rotation-weeks = Un rythme dure d’une à huit semaines.
+rotation-start = Son premier jour est un lundi.
+rotation-holders = Il faut au moins deux personnes, et une pour chaque tour.
+rotation-turn-time = Chaque tour commence et finit un jour du cycle à une heure, comme 16:30.
+rotation-school-time = Les heures de dépôt et de sortie se lisent comme 8:30 et 16:30.
+rotation-turn-title = { $about } : avec { $name }
+rotation-pattern-title = { $about } : rythme depuis le { $day }
+rotation-pattern-words = Un cycle de { $weeks } semaines depuis le { $day }. { $turns } Le reste du temps : avec { $rest }.
+rotation-turn-in-words = Semaine { $week } : avec { $name } de { $from } à { $to }.
+rotation-changed = Changé le { $day } : avec { $name }.
+rotation-had = Le rythme prévoyait : avec { $name }.
+rotation-until = Avec { $name } jusqu’à { $until }
+rotation-laid = { $count ->
+        [one] Un tour posé dans { $calendar }.
+       *[other] { $count } tours posés dans { $calendar }.
+    }
+rotation-title = Roulement
+rotation-about = De quoi il s’agit
+rotation-holder = Personne { $n }
+rotation-pattern = Rythme
+rotation-preset-weekend-and-wednesday = Un mercredi, puis un week-end
+rotation-preset-every-other-weekend = Un week-end sur deux
+rotation-preset-alternate-weeks = Une semaine sur deux
+rotation-preset-two-two-three = 2-2-3
+rotation-start-day = Depuis le lundi
+rotation-through-school = Relais par l’école
+rotation-lay = Poser les tours
+rotation-holder-name = Nom
+rotation-holder-address = Adresse
