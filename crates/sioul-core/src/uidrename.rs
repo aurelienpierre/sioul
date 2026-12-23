@@ -161,8 +161,13 @@ pub fn renamed_in_toml(text: &str, old: &str, new: &str) -> Option<String> {
 pub struct Places {
     /// The writable collections' folders of tasks and events.
     pub items: Vec<PathBuf>,
-    /// Sioul's own records that name things by their UID (TOML).
+    /// Sioul's own records that name things by their UID (TOML), each
+    /// rewritten under its file's lock, as its own writers do (`filelock`).
     pub records: Vec<PathBuf>,
+    /// The health state (`health::HealthState`): its errands' tasks renamed
+    /// through its one writer, `HealthState::update`, under its lock and
+    /// with its witness (review 26 R26-2); never as a file.
+    pub health: Option<PathBuf>,
 }
 
 impl Places {
@@ -170,25 +175,80 @@ impl Places {
     /// ties, its own lines about events, the time noted (each month and the
     /// running timer) and the health state.
     pub fn here() -> Places {
-        let mut records = vec![crate::links::LocalLinks::default_path(), crate::own_time::default_path(), crate::health::HealthState::default_path()];
+        let mut records = vec![crate::links::LocalLinks::default_path(), crate::own_time::default_path()];
         if let Ok(entries) = crate::files::read_dir(crate::timelog::folder()) {
             records.extend(entries.filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "toml")));
         }
-        Places { items: crate::vdir::collections(crate::vdir::Kind::Calendars).into_iter().filter(|c| !c.read_only).map(|c| c.dir).collect(), records }
+        Places { items: crate::vdir::collections(crate::vdir::Kind::Calendars).into_iter().filter(|c| !c.read_only).map(|c| c.dir).collect(), records, health: Some(crate::health::HealthState::default_path()) }
     }
 }
 
+/// The health state's errands that named `old` name `new`, through its one
+/// writer (`HealthState::update`: its lock, its witness), the doses' marks
+/// read and written under that lock and never touched; nothing when none
+/// names it, or when the record cannot be trusted. Whether one was renamed.
+fn renamed_errands(path: &Path, old: &str, new: &str) -> bool {
+    use crate::health::HealthState;
+    let Ok(state) = HealthState::read(path) else { return false };
+    if !state.errands.values().any(|uid| uid == old) {
+        return false;
+    }
+    let now = jiff::Timestamp::now().as_second();
+    HealthState::update(path, now, |s| {
+        let mut renamed = false;
+        for uid in s.errands.values_mut().filter(|uid| *uid == old) {
+            *uid = new.to_string();
+            renamed = true;
+        }
+        renamed
+    })
+    .unwrap_or(false)
+}
+
+/// What `rename` returns for the health state: its path, the UID before and after (no text: the
+/// record is never put back as a file).
+fn health_change(path: &Path, old: &str, new: &str) -> FileChange {
+    FileChange { path: path.to_path_buf(), before: Some(format!("{HEALTH_UID}{old}")), after: Some(format!("{HEALTH_UID}{new}")) }
+}
+
+/// What starts a health change's before and after: a UID follows. A file's text never starts with a NUL.
+const HEALTH_UID: &str = "\u{0}errand-uid:";
+
+/// One change of `rename` put back while it is as the rename left it (the
+/// Undo of « Send it as a new item »): a task's or an event's file through
+/// the agents' Undo (`Said::put_back`); a record under its file's lock, its
+/// text read again there; the health state's errands named by the old UID
+/// again through `HealthState::update`, whatever else changed in it since (a
+/// dose marked meanwhile stays). Whether it was put back.
+pub fn put_back(change: &FileChange) -> bool {
+    if let (Some(before), Some(after)) = (change.before.as_deref().and_then(|b| b.strip_prefix(HEALTH_UID)), change.after.as_deref().and_then(|a| a.strip_prefix(HEALTH_UID))) {
+        return renamed_errands(&change.path, after, before) || crate::health::HealthState::read(&change.path).is_ok_and(|s| !s.errands.values().any(|u| u == after));
+    }
+    if change.path.extension().is_some_and(|x| x == "toml") {
+        let (Some(before), Some(after)) = (change.before.as_deref(), change.after.as_deref()) else { return false };
+        let put: Result<bool, String> = crate::filelock::with_lock(&change.path, || {
+            if crate::files::read_to_string(&change.path).ok().as_deref() != Some(after) {
+                return Ok(false);
+            }
+            crate::files::write(&change.path, before).map(|()| true).map_err(|e| e.to_string())
+        });
+        return put.unwrap_or(false);
+    }
+    crate::agentwrites::Said { at: 0, line: String::new(), files: vec![change.clone()] }.put_back()
+}
+
 /// Everything at `places` that named `old` names `new`: each file written,
-/// returned as it was and as written, for Undo. A file that cannot be written
-/// is passed over (its tie reads as a thing not here, hidden, never lost).
+/// returned as it was and as written, for Undo (`put_back`). A record is
+/// read and written under its file's lock (the time log's writers take the
+/// same), the health state through its own writer. A file that cannot be
+/// written is passed over (its tie reads as a thing not here, hidden, never lost).
 pub fn rename(places: &Places, old: &str, new: &str) -> Vec<FileChange> {
     let mut out = Vec::new();
     if old.trim().is_empty() || old == new {
         return out;
     }
-    let mut write = |path: &Path, before: String, after: String, item: bool| {
-        let written = if item { crate::vdir::write_item(path, &after) } else { crate::files::write(path, &after).map_err(|e| e.to_string()) };
-        if written.is_ok() {
+    let mut write = |path: &Path, before: String, after: String| {
+        if crate::vdir::write_item(path, &after).is_ok() {
             out.push(FileChange { path: path.to_path_buf(), before: Some(before), after: Some(after) });
         }
     };
@@ -200,16 +260,23 @@ pub fn rename(places: &Places, old: &str, new: &str) -> Vec<FileChange> {
                 continue;
             }
             if let Some(after) = renamed_in_item(&text, old, new) {
-                write(&path, text, after, true);
+                write(&path, text, after);
             }
         }
     }
     for path in &places.records {
-        if let Ok(text) = crate::files::read_to_string(path)
-            && let Some(after) = renamed_in_toml(&text, old, new)
-        {
-            write(path, text, after, false);
-        }
+        let done: Result<Option<FileChange>, String> = crate::filelock::with_lock(path, || {
+            let Ok(text) = crate::files::read_to_string(path) else { return Ok(None) };
+            let Some(after) = renamed_in_toml(&text, old, new) else { return Ok(None) };
+            crate::files::write(path, &after).map_err(|e| e.to_string())?;
+            Ok(Some(FileChange { path: path.to_path_buf(), before: Some(text), after: Some(after) }))
+        });
+        out.extend(done.ok().flatten());
+    }
+    if let Some(path) = &places.health
+        && renamed_errands(path, old, new)
+    {
+        out.push(health_change(path, old, new));
     }
     out
 }
@@ -277,7 +344,7 @@ mod tests {
         std::fs::write(dir.join("links.toml"), "[[link]]\nfrom = \"sioul:task/sent-1\"\nto = \"mid:x@example.org\"\n").unwrap();
         std::fs::write(dir.join("own-time.toml"), "[\"sent-1\"]\nbefore = 10\n").unwrap();
         std::fs::write(dir.join("2026-12.toml"), "[[session]]\nid = \"s1\"\ntask = \"sent-1\"\nstart = 1\n").unwrap();
-        let places = Places { items: vec![items.clone()], records: vec![dir.join("links.toml"), dir.join("own-time.toml"), dir.join("2026-12.toml"), dir.join("missing.toml")] };
+        let places = Places { items: vec![items.clone()], records: vec![dir.join("links.toml"), dir.join("own-time.toml"), dir.join("2026-12.toml"), dir.join("missing.toml")], health: None };
         let changes = rename(&places, "sent-1", "fresh-2");
         assert_eq!(changes.len(), 4, "the task, links.toml, own-time.toml, the time noted");
         assert!(std::fs::read_to_string(dir.join("2026-12.toml")).unwrap().contains("task = \"fresh-2\""), "the minutes worked follow");
@@ -286,6 +353,46 @@ mod tests {
         assert!(std::fs::read_to_string(dir.join("links.toml")).unwrap().contains("sioul:task/fresh-2"));
         assert!(std::fs::read_to_string(dir.join("own-time.toml")).unwrap().contains("fresh-2"));
         assert!(changes.iter().all(|c| c.before.is_some() && c.after.is_some()), "each kept for Undo");
+        // Undo, record by record: one changed since keeps the new UID.
+        std::fs::write(dir.join("own-time.toml"), "[\"fresh-2\"]\nbefore = 15\n").unwrap();
+        let back: Vec<bool> = changes.iter().map(put_back).collect();
+        assert_eq!(back.iter().filter(|b| **b).count(), 3, "{back:?}");
+        assert!(std::fs::read_to_string(dir.join("2026-12.toml")).unwrap().contains("task = \"sent-1\""));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Review 26 R26-2: the health state's errands are renamed through its
+    /// one writer (lock, witness), and so is their Undo: a dose marked taken
+    /// between the rename and its Undo stays, and the record reads after each.
+    #[test]
+    fn the_health_state_is_renamed_through_its_own_writer() {
+        use crate::health::HealthState;
+        crate::config::stand_ins_only();
+        let dir = std::env::temp_dir().join(format!("sioul-uidrename-health-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("health-state.toml");
+        HealthState::update(&path, 1_000, |s| {
+            s.errands.insert("refill:zz".into(), "sent-1".into());
+            s.taken.insert("dose-a".into(), 900);
+        })
+        .unwrap();
+        let places = Places { items: Vec::new(), records: Vec::new(), health: Some(path.clone()) };
+        let changes = rename(&places, "sent-1", "fresh-2");
+        assert_eq!(changes.len(), 1);
+        let state = HealthState::read(&path).expect("its witness is current after the rename");
+        assert_eq!(state.errands.get("refill:zz").map(String::as_str), Some("fresh-2"));
+        assert_eq!(state.taken.get("dose-a"), Some(&900), "the doses' marks untouched");
+        // A dose marked meanwhile, through its own writer.
+        HealthState::update(&path, 2_000, |s| {
+            s.taken.insert("dose-b".into(), 1_900);
+        })
+        .unwrap();
+        assert!(put_back(&changes[0]));
+        let state = HealthState::read(&path).expect("its witness is current after the Undo");
+        assert_eq!(state.errands.get("refill:zz").map(String::as_str), Some("sent-1"));
+        assert_eq!(state.taken.get("dose-b"), Some(&1_900), "a dose marked meanwhile stays");
+        assert!(rename(&places, "nobody", "x").is_empty(), "nothing names it: nothing written");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

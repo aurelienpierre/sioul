@@ -219,7 +219,8 @@ pub fn unrenew(renewed: &Renewed) -> Result<(), Refused> {
         vdir::remove_item(&renewed.to)?;
         // What named it names the old UID again, each file while it is as the rename left it (A2);
         // one changed since keeps the fresh UID, and the Undo says so (review 25 R25-8).
-        let left = renewed.renamed.iter().filter(|f| !sioul_core::agentwrites::Said { at: 0, line: String::new(), files: vec![(*f).clone()] }.put_back()).count();
+        // Each through its own writer: a record under its lock, the health state through its own (review 26 R26-2).
+        let left = renewed.renamed.iter().filter(|f| !sioul_core::uidrename::put_back(f)).count();
         let old = component(&renewed.from, 0).unwrap_or_default();
         refused::change(&log_path(), |log| {
             if let Some(e) = log.get_mut(&key) {
