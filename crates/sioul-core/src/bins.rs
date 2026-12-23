@@ -398,7 +398,7 @@ mod tests {
         assert_eq!(Form { streams: vec![Stream { name: " ".into(), ..tuesday(false, false) }], ..good.clone() }.refusal(), Some("bins-refused-name"));
         assert_eq!(Form { streams: vec![Stream { weekday: 8, ..tuesday(false, false) }], ..good.clone() }.refusal(), Some("bins-refused-day"));
         assert_eq!(Form { back_by: "25:00".into(), ..good.clone() }.refusal(), Some("bins-refused-time"));
-        assert_eq!(Form { streams: vec![Stream { at: "4h".into(), ..tuesday(false, false) }], ..good }.refusal(), Some("bins-refused-time"));
+        assert_eq!(Form { streams: vec![Stream { at: "4h".into(), ..tuesday(false, false) }], ..good.clone() }.refusal(), Some("bins-refused-time"));
         // Regression (review 25 R25-17): « Rentrer avant » at or before a collection's end, refused.
         assert_eq!(Form { streams: vec![Stream { at: "14:00".into(), ..tuesday(false, false) }], ..good.clone() }.refusal(), Some("bins-refused-back"));
         assert_eq!(Form { streams: vec![Stream { at: "09:00".into(), ..tuesday(false, false) }], ..good.clone() }.refusal(), Some("bins-refused-back"), "ending at 10:00, back by 10:00");
