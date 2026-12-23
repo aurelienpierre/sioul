@@ -28,6 +28,10 @@ pub const VIEWS: &[&str] = &["mail", "tasks", "routines", "agenda", "projects", 
 /// The fields of a view's display, as the file and the agents name them.
 pub const FIELDS: &[&str] = &["states", "areas", "hours", "categories", "project", "sources_off", "own", "sort", "reverse", "columns"];
 
+/// The columns the supplies' inventory may show (« Colonnes », SuppliesTable.qml), beside
+/// `fields.<id>`, a field of the person's own.
+pub const SUPPLY_COLUMNS: &[&str] = &["name", "category", "counted", "area", "low_at", "packaging", "unit", "ean", "buy", "buy_vat", "sell", "bought_by", "reference", "sku", "link", "project", "note"];
+
 /// The four domains, as `areas` names them.
 pub const AREAS: &[&str] = &["work", "admin", "household", "leisure"];
 
@@ -205,6 +209,16 @@ pub fn set_field_in(path: &Path, view: &str, field: &str, value: &str) -> Result
     }
     let value = in_view_words(view, field, value);
     view_words(view, field, &value)?;
+    // Columns are the inventory's alone, each a supply's field (review 34 R34-10: refused before
+    // writing, never kept as a word the table ignores).
+    if field == "columns" {
+        if view != "supplies" {
+            return Err(format!("The {view} view shows no columns: only the supplies' inventory does."));
+        }
+        if let Some(wrong) = list(&value).iter().find(|c| !SUPPLY_COLUMNS.contains(&c.as_str()) && c.strip_prefix("fields.").is_none_or(|id| id.trim().is_empty())) {
+            return Err(format!("“{wrong}” is no column of the inventory: {}, or fields.<id> for a field of the person's own.", SUPPLY_COLUMNS.join(", ")));
+        }
+    }
     let display = with_field(of(path, view), field, &value)?;
     set_in(path, view, &display)
 }
@@ -350,6 +364,12 @@ mod tests {
         assert!(std::fs::read_to_string(&file).unwrap().contains("columns"));
         assert_eq!(set_field_in(&file, "supplies", "columns", ""), Ok(true));
         assert!(of(&file, "supplies").columns.is_empty());
+        // Review 34 R34-10: a word that is no column, or columns on another view, refused, nothing written.
+        let before = std::fs::read_to_string(&file).ok();
+        assert!(set_field_in(&file, "supplies", "columns", "name, colour").unwrap_err().contains("“colour” is no column"));
+        assert!(set_field_in(&file, "supplies", "columns", "fields.").is_err());
+        assert!(set_field_in(&file, "projects", "columns", "name").unwrap_err().contains("shows no columns"));
+        assert_eq!(std::fs::read_to_string(&file).ok(), before, "nothing written");
         std::fs::write(&file, "[supplies]\ncategories = [\"Post\"]\n").unwrap();
         assert_eq!(of(&file, "supplies").categories, ["Post"], "an older file reads");
         std::fs::remove_dir_all(&dir).unwrap();
