@@ -146,8 +146,14 @@ pub struct Seen {
 
 /// The folders a shared list reads (`shared_folders`, pure): its own, and
 /// those of its account seen by the very same people.
+///
+/// A list known only by its owner (`owner:…`, shared with this person by
+/// someone else) matches no other folder: on its owner's device the same two
+/// collections read as other audiences, and the two devices would read
+/// different folders (review 29 R29-14).
 pub fn folders_seen(list: &Seen, others: &[Seen]) -> std::collections::BTreeSet<std::path::PathBuf> {
-    let mut out: std::collections::BTreeSet<std::path::PathBuf> = others.iter().filter(|c| c.account == list.account && !c.people.is_empty() && c.people == list.people).map(|c| c.dir.clone()).collect();
+    let owner_only = list.people.iter().all(|p| p.starts_with("owner:"));
+    let mut out: std::collections::BTreeSet<std::path::PathBuf> = others.iter().filter(|c| !owner_only && c.account == list.account && !c.people.is_empty() && c.people == list.people).map(|c| c.dir.clone()).collect();
     out.insert(list.dir.clone());
     out
 }

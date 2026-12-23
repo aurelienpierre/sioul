@@ -264,6 +264,11 @@ fn a_shared_list_reads_only_folders_seen_by_the_same_people() {
     ];
     let seen = folders_seen(&list, &others);
     assert_eq!(seen.into_iter().collect::<Vec<_>>(), [std::path::PathBuf::from("/cloud/bring"), std::path::PathBuf::from("/cloud/meals")]);
+    // Review 29 R29-14: a list Sam shares with the person reads « owner:sam » here, as a calendar
+    // Sam shares with the person and a third does; on Sam's device they differ. Here, its own folder alone.
+    let theirs = at("/cloud/sam-bring", "cloud", &["owner:sam@example.org"]);
+    let seen = folders_seen(&theirs, &[at("/cloud/sam-club", "cloud", &["owner:sam@example.org"])]);
+    assert_eq!(seen.into_iter().collect::<Vec<_>>(), [std::path::PathBuf::from("/cloud/sam-bring")], "the same on both devices: its own folder");
 }
 
 /// Review 28 R28-6, scenario B: a list with no appointment whose first
