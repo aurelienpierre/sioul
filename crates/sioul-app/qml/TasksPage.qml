@@ -1414,6 +1414,10 @@ Item {
                                 // The admin hours' sequence, made from what is there now (`routines`, its first).
                                 onPlayAdmin: page.window.playRoutine(JSON.parse(page.sioul.routines())[0])
                                 onOpened: uid => page.open(uid)
+                                onFormAsked: which => {
+                                    if (which === "collections")
+                                        binsForm.now().show()
+                                }
                             }
                         }
                     }
@@ -1831,6 +1835,18 @@ Item {
                 sioul: page.sioul
                 theme: page.theme
                 onPlay: routine => page.window.playRoutine(routine)
+            }
+        }
+    }
+
+    // « Collectes », from the offered bins (bins.rs).
+    Later {
+        id: binsForm
+
+        sourceComponent: Component {
+            BinsForm {
+                sioul: page.sioul
+                theme: page.theme
             }
         }
     }

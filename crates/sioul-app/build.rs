@@ -310,6 +310,8 @@ fn main() {
         "qml/RoutinesDialog.qml",
         // The tab « Routines » of Tasks (chores-routines R5).
         "qml/RoutinesView.qml",
+        // « Collectes »: the bins set up from the collection days (bins.rs).
+        "qml/BinsForm.qml",
         "qml/RoutinePanel.qml",
         "qml/RoutinePlayer.qml",
         "qml/ContractDialog.qml",

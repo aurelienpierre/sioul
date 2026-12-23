@@ -3286,6 +3286,67 @@ pub(crate) fn take_routine(qt: &QtThread, shared: &Arc<Shared>, id: &str) {
     });
 }
 
+/// The form « Collectes » made (`bins::make`, the bins' design §1.6): refused
+/// at once when it lacks something (its words, before anything is written),
+/// else "" and made on a thread of its own: the agenda (a local one with the
+/// streams' events, or the town's calendar subscribed and read at once), the
+/// two routines in the usual list and the two rules; said with one Undo.
+pub(crate) fn make_bins(qt: &QtThread, shared: &Arc<Shared>, form: &str) -> String {
+    let form: sioul_core::bins::Form = match serde_json::from_str(form) {
+        Ok(form) => form,
+        Err(_) => return tr().text("bins-refused-nothing", None),
+    };
+    if let Some(word) = form.refusal() {
+        return tr().text(word, None);
+    }
+    let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    crate::spawn_named("bins-make", move || {
+        let made = || -> Result<(sioul_core::bins::Made, String), String> {
+            let target = target_list("")?;
+            let config = load_config();
+            let config_path = crate::backend::config_path();
+            let rules_path = sioul_core::wiring::store::path();
+            let taken = sioul_core::routines::taken(&loaded(&shared).tasks).contains(sioul_core::bins::PRESET);
+            let places = sioul_core::bins::Places { list: &target, config_path: &config_path, config: &config, rules_path: &rules_path, by: "" };
+            let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
+            let made = sioul_core::bins::make(&form, &places, tr(), taken, &mut vdir::new_name, &zone, &now)?;
+            Ok((made, target.account.clone()))
+        };
+        match made() {
+            Ok((made, account)) => {
+                if !made.subscribed.is_empty() {
+                    if let Some(config) = crate::backend::config_read() {
+                        sioul_core::subscribed::settle(&config);
+                    }
+                    crate::subscriptions::refresh_now(&qt, &shared, &made.subscribed);
+                }
+                pim::nudge(&shared, &account);
+                show_work(&qt, &shared);
+                mail::offer_back(&qt, &shared, tr().text("bins-made", None), move |qt, shared| {
+                    let config = load_config();
+                    let (config_path, rules_path) = (crate::backend::config_path(), sioul_core::wiring::store::path());
+                    let target = match target_list("") {
+                        Ok(target) => target,
+                        Err(e) => return e,
+                    };
+                    let places = sioul_core::bins::Places { list: &target, config_path: &config_path, config: &config, rules_path: &rules_path, by: "" };
+                    match sioul_core::bins::unmake(&made, &places) {
+                        Ok(true) => {
+                            pim::nudge(shared, &account);
+                            show_work(qt, shared);
+                            String::new()
+                        }
+                        Ok(false) => tr().text("undo-too-late", None),
+                        Err(e) => e,
+                    }
+                });
+            }
+            Err(e) => tell(&qt, &shared, e),
+        }
+    });
+    String::new()
+}
+
 /// How many turns each template has had, from the turns' record: what the new-task line
 /// orders its offers by. Read on the plan's thread, only when a template exists.
 fn template_uses(tasks: &[Task]) -> BTreeMap<String, usize> {

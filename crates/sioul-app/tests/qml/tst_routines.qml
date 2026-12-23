@@ -116,6 +116,19 @@ Item {
             verify(find(view, "routineOffered_dishes") !== null, "unfolded by its heading")
         }
 
+        // The bins go through « Collectes »: their « Ajouter » asks the form, never takes them alone.
+        function test_the_bins_open_their_form() {
+            mock.calls = []
+            const offered = root.offered.concat([{ id: "bins", title: "Sortir et rentrer les bacs", group: "Maison", said: "5 min · avant et après chaque collecte · saute", form: "collections" }])
+            const view = createTemporaryObject(made, root, { model: { today: [], resting: [], stopped: [], offered: offered, today_said: "" } })
+            let asked = ""
+            view.formAsked.connect(f => asked = f)
+            waitForRendering(view)
+            find(find(view, "routineOffered_bins"), "routineAdd").clicked()
+            compare(asked, "collections")
+            compare(mock.calls.length, 0, "nothing taken")
+        }
+
         // R7: « Le créneau des démarches » under « Vos démarches », ▶ alone; absent when the head leaves it out.
         function test_the_admin_hours_sequence_is_played_from_the_tab() {
             const view = createTemporaryObject(made, root, { model: Object.assign({}, root.two, { admin: true }) })

@@ -1633,6 +1633,11 @@ pub mod qobject {
         #[qinvokable]
         fn take_routine(self: Pin<&mut Sioul>, id: &QString);
 
+        /// The form « Collectes » (JSON, `bins::Form`): what it lacks, in
+        /// words, at once; else "" and the bins set up off the window's thread.
+        #[qinvokable]
+        fn make_bins(self: Pin<&mut Sioul>, form: &QString) -> QString;
+
         /// Saves the task form (JSON); an empty UID makes a new task in `list`.
         /// Returns {"uid": …} or {"error": …}.
         #[qinvokable]
@@ -9710,6 +9715,10 @@ impl qobject::Sioul {
 
     fn take_routine(self: Pin<&mut Self>, id: &QString) {
         work::take_routine(&self.qt_thread(), &self.shared(), &id.to_string());
+    }
+
+    fn make_bins(self: Pin<&mut Self>, form: &QString) -> QString {
+        QString::from(&work::make_bins(&self.qt_thread(), &self.shared(), &form.to_string()))
     }
 
     fn set_task_turn(self: Pin<&mut Self>, uid: &QString, what: &QString, value: &QString) {

@@ -29,6 +29,8 @@ ColumnLayout {
     signal played(var routine)
     // ▶ on « Le créneau des démarches », made by Sioul from what is there each time (R7).
     signal playAdmin()
+    // « Ajouter » on a routine taken through a form (the bins: « Collectes »), by the form's name.
+    signal formAsked(string form)
     // The routines taken here meanwhile, until the list says so: « ajoutée ». The tab made again
     // forgets them: a routine taken leaves the offer by itself, one taken back by Undo (or whose
     // take failed) is offered again (review 23 R23-12).
@@ -279,7 +281,8 @@ ColumnLayout {
                 objectName: "routineAdd"
                 visible: view.added[offeredRow.modelData.id] !== true
                 text: view.sioul.text("routine-tab-add")
-                onClicked: view.take(offeredRow.modelData.id)
+                // One with a form opens it: the form says when it is taken (the bins' days first).
+                onClicked: offeredRow.modelData.form ? view.formAsked(offeredRow.modelData.form) : view.take(offeredRow.modelData.id)
             }
         }
     }
