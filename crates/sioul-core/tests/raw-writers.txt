@@ -244,7 +244,6 @@ sioul-app/src/taskwrites.rs	write_kept	1	crate::files::write_whole(&path, &tempo
 sioul-app/src/taskwrites.rs	resume_with	1	crate::files::remove_file(&path)
 # sioul-app/src/taskwrites.rs: a Done pressed while the window was away, kept for its next start under its own lock (state, this device's own): no item.
 sioul-app/src/taskwrites.rs	keep_in	1	crate::files::write_whole(path, &temporary, crate::backend::json(&kept))
-sioul-app/src/taskwrites.rs	take_kept	1	crate::files::remove_file(path)
 
 # sioul-app/src/door.rs: Java's door to Sioul's own files on a phone (the texts' last question, a picture message's part), written whole: no item.
 sioul-app/src/door.rs	write	1	crate::files::write_whole(path, &beside, bytes)
@@ -293,8 +292,6 @@ sioul-app/src/texts.rs	call	1	crate::files::remove_dir_all(opened_folder())
 # sioul-app/src/topics.rs: the topics started on day one, kept for the Porch's card that names them once (state): no item.
 sioul-app/src/topics.rs	day_one_by_itself	1	sioul_core::filelock::replace(&card_path(), text.as_bytes())
 
-# sioul-app/src/work.rs: the turns a tight day left out on this device (state, its own), for the day's end: no item.
-sioul-app/src/work.rs	keep_yields	1	sioul_core::filelock::replace(&path, text.as_bytes())
 # sioul-app/src/work.rs: how the pages were left (state), written by the view's writer (viewstate.rs): no item.
 sioul-app/src/work.rs	save_to	1	crate::files::write(path, text)
 
@@ -403,8 +400,6 @@ sioul-core/src/agents.rs	note_client_locked	1	crate::files::remove_file(&fresh)
 # sioul-core/src/agentwrites.rs: the time of the newest agent's change the window said, for the next start (state): no item.
 sioul-core/src/agentwrites.rs	mark_seen	1	crate::files::write(seen, at.to_string())
 
-# sioul-core/src/anchors.rs: whether a leg may be a step's time, as the window found it (state): no item.
-sioul-core/src/anchors.rs	say_steps_offered	1	crate::files::write(&path, format!("{word}\n"))
 
 # sioul-core/src/background.rs: the tasks in the background (`time/background.toml`, beside the timer's `running.toml`): no item.
 sioul-core/src/background.rs	change_in	1	crate::files::write_whole(&path, &path.with_extension("toml.new"), text)
