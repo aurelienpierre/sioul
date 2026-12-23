@@ -3565,6 +3565,7 @@ time-billed-stays = This time is on an invoice: it stays.
 time-kind-measured = timed
 time-kind-typed = noted by hand
 time-kind-corrected = timed, then corrected
+time-kind-estimated = estimated: done without a timer, at its estimate; never billed
 time-kind-unknown = not known how
 time-bad-hours = The hours read as 09:00 and 10:30.
 time-gone = That stretch is no longer there: it may have been changed elsewhere.

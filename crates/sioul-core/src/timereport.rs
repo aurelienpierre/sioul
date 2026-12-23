@@ -67,6 +67,36 @@ pub fn entries(sessions: &[Session], tasks: &[Task], projects: &[Project], zone:
         .collect()
 }
 
+/// The key of a task's estimated time (`estimated`): `estimated:<UID>`.
+pub const ESTIMATED_KEY: &str = "estimated:";
+
+/// Whether an entry is a task's time worked out from its estimate (`estimated`).
+pub fn is_estimated(entry: &Entry) -> bool {
+    entry.key.starts_with(ESTIMATED_KEY)
+}
+
+/// The tasks done once from `from` to `to` without a minute in the record
+/// (no stretch, measured or noted, ever), each counted at its estimate,
+/// ending when it was ticked (tasks-availability §4.5, T9): worked out where
+/// minutes are listed, never written, marked « estimé » (`is_estimated`), and
+/// never billed. A routine's turns have their own record (`routines_by_domain`).
+pub fn estimated(sessions: &[Session], tasks: &[Task], projects: &[Project], zone: &TimeZone, from: Date, to: Date) -> Vec<Entry> {
+    let timed: std::collections::BTreeSet<&str> = sessions.iter().filter(|s| !s.task.is_empty()).map(|s| s.task.as_str()).collect();
+    let stand_ins: Vec<Session> = tasks
+        .iter()
+        .filter(|t| t.status == crate::tasks::Status::Completed && !t.comes_back() && t.estimate > 0 && !timed.contains(t.uid.as_str()))
+        .filter_map(|t| {
+            let done = t.completed?;
+            let day = jiff::Timestamp::from_second(done).ok()?.to_zoned(zone.clone()).date();
+            (day >= from && day <= to).then(|| Session { task: t.uid.clone(), start: done - i64::from(t.estimate) * 60, minutes: t.estimate, unbilled: true, done: true, ..Session::default() })
+        })
+        .collect();
+    entries(&stand_ins, tasks, projects, zone)
+        .into_iter()
+        .map(|entry| Entry { key: format!("{ESTIMATED_KEY}{}", entry.task), billable: false, ..entry })
+        .collect()
+}
+
 /// What each stretch of time is for, as the Time page's filter reads it
 /// (docs/areas.md, "A page's filter by area"), made once per reading of the
 /// page: each project's area once (`Project::area_of`: what its record
@@ -517,6 +547,26 @@ pub fn view(all: &[Entry], projects: &[Project], sessions_by_hand: &dyn Fn(&str)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Tasks-availability T9: a task done once without a minute in the record counts at its
+    /// estimate, marked estimated, in its project, ending at its tick; never billed, even for a
+    /// client; one with a stretch, a routine, one without an estimate, or done outside the
+    /// period does not.
+    #[test]
+    fn a_task_done_without_a_timer_counts_estimated_never_billed() {
+        let zone = TimeZone::UTC;
+        let tick = jiff::civil::date(2026, 12, 15).at(17, 0, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
+        let client = Project { id: "lumen".into(), title: "Studio Lumen".into(), kind: Some("project".into()), ..Project::default() };
+        let done = |uid: &str, estimate: u32| Task { uid: uid.into(), title: uid.into(), estimate, status: crate::tasks::Status::Completed, completed: Some(tick), projects: vec!["lumen".into()], ..Task::default() };
+        let tasks = vec![done("report", 45), done("timed", 30), Task { repeat: "daily".into(), ..done("routine", 10) }, done("unsaid", 0), Task { completed: Some(tick - 40 * 86_400), ..done("old", 20) }];
+        let sessions = vec![Session { task: "timed".into(), start: tick - 1800, minutes: 25, ..Session::default() }];
+        let day = jiff::civil::date(2026, 12, 15);
+        let found = estimated(&sessions, &tasks, &[client], &zone, day, day);
+        assert_eq!(found.len(), 1, "{found:?}");
+        let entry = &found[0];
+        assert_eq!((entry.task.as_str(), entry.minutes, entry.start + 45 * 60, entry.project.as_str()), ("report", 45, tick, "lumen"));
+        assert!(is_estimated(entry) && !entry.billable, "estimated, never billed");
+    }
 
     /// Chores-routines R8 (§5.5) and M4's fourth series: the routines' time by domain, « Ménage »
     /// first, a line a routine, its steps' stretches counted with it, the turns ticked without a

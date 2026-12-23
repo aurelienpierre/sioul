@@ -499,17 +499,20 @@ pub(crate) fn time(shared: &Shared, period: &str, anchor: &str, project: &str) -
     let stretches = timereport::StretchAreas::of(&loaded.projects, &loaded.tasks, &task_areas);
     // Time on a project that says no area shows while every area is ticked, as that project is listed.
     let shows = |e: &Entry| !project.is_empty() || if stretches.unsaid(e) { ticked == sioul_core::areas::Area::ALL } else { stretches.area_of(e).is_none_or(|area| area.meets(ticked)) };
-    let mut view = timereport::view(&all, &loaded.projects, &|key| by_hand.contains(key), period, anchor, Some(project).filter(|p| !p.is_empty()), config.invoice.rate, today, tr(), &shows);
-    // How each stretch's minutes were known, said quietly: timed, typed, corrected, or not known.
+    // A task done once without a minute in the record counts at its estimate, marked « estimé »,
+    // never billed (tasks-availability T9): worked out here, never written.
+    let (from, to) = timereport::bounds(period, anchor);
+    let with_estimated: Vec<Entry> = all.iter().cloned().chain(timereport::estimated(&sessions, &loaded.tasks, &loaded.projects, &sioul_core::zone::current(), from, to)).collect();
+    let mut view = timereport::view(&with_estimated, &loaded.projects, &|key| by_hand.contains(key), period, anchor, Some(project).filter(|p| !p.is_empty()), config.invoice.rate, today, tr(), &shows);
+    // How each stretch's minutes were known, said quietly: timed, typed, corrected, estimated, or not known.
     let kinds: std::collections::BTreeMap<String, Option<timelog::Kind>> = sessions.iter().map(|s| (s.key(), s.kind)).collect();
     for entry in &mut view.entries {
         let kind = kinds.get(&entry.key).copied().flatten();
-        entry.kind = timelog::Kind::id(kind).to_string();
+        entry.kind = if entry.key.starts_with(timereport::ESTIMATED_KEY) { "estimated".to_string() } else { timelog::Kind::id(kind).to_string() };
         entry.kind_said = tr().text(&format!("time-kind-{}", entry.kind), None);
     }
     // Where estimates are off, by area: the tasks done in the period that the page shows (one
     // project's; else those of an area ticked), their time beside their first estimate.
-    let (from, to) = timereport::bounds(period, anchor);
     let counts = |t: &sioul_core::tasks::Task| if project.is_empty() { task_areas.of(t).meets(ticked) } else { t.projects.iter().any(|p| p == project) };
     let leans = |t: &sioul_core::tasks::Task| table_area(&task_areas, t, project, ticked);
     let by_area = timereport::estimates_by_area(&all, &loaded.tasks, &leans, &counts, from, to, &sioul_core::zone::current());

@@ -3596,6 +3596,7 @@ time-billed-stays = Ce temps est sur une facture : il reste.
 time-kind-measured = chronométré
 time-kind-typed = noté à la main
 time-kind-corrected = chronométré, puis corrigé
+time-kind-estimated = estimé : fait sans minuteur, compté à son estimation ; jamais facturé
 time-kind-unknown = on ne sait pas comment
 time-bad-hours = Les heures s’écrivent 09:00 et 10:30.
 time-gone = Ce moment n’est plus là : il a peut-être été changé ailleurs.
