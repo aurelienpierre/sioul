@@ -3355,6 +3355,56 @@ mod tests {
         assert!(needs.moment(&up, &needs.kept_around(&now, &up, &[]), &[], &now, false).is_none_or(|m| m.kind != "sleep"));
     }
 
+    /// Over many days drawn at random (a fixed seed: the same days on every
+    /// run), the chain keeps its promises: what was said or set by hand never
+    /// moves; a block it moves never lies over an event nor runs into the
+    /// night; it writes nothing, and the same day laid twice is the same.
+    #[test]
+    fn the_chain_keeps_its_promises_on_random_days() {
+        let needs = usual();
+        let rules = ChainRules::shipped();
+        let mut seed: u64 = 0x5107_1a7e;
+        let mut draw = |n: u64| {
+            seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+            (seed >> 33) % n
+        };
+        let (night, today) = (jiff::civil::date(2026, 10, 6), jiff::civil::date(2026, 10, 7));
+        let midnight = stamp("2026-10-07T00:00");
+        for _ in 0..400 {
+            let mut days = Days::default();
+            match draw(4) {
+                0 => days.change(night, "sleep", |b| b.up = format!("{:02}:{:02}", 5 + draw(8), draw(12) * 5)),
+                1 => days.change(night, "sleep", |b| b.down = format!("{:02}:{:02}", draw(4), draw(12) * 5)),
+                _ => {}
+            }
+            if draw(3) == 0 {
+                days.change(today, "meal:1", |b| {
+                    b.at = format!("{:02}:{:02}", 11 + draw(5), draw(12) * 5);
+                    b.taken = true;
+                });
+            }
+            let held: Vec<(i64, i64)> = (0..draw(4)).map(|_| {
+                let from = midnight + (8 * 60 + i64::try_from(draw(14 * 12)).unwrap() * 5) * 60;
+                (from, from + (30 + i64::try_from(draw(16)).unwrap() * 15) * 60)
+            }).collect();
+            let before = days.clone();
+            let chain = needs.chain_on(today, &zone(), &days, &held, &rules);
+            assert_eq!(chain, needs.chain_on(today, &zone(), &days, &held, &rules), "the same day, the same chain");
+            assert_eq!(days, before, "nothing written");
+            let tonight = needs.night_of(today, &zone(), &days, 0).map(|k| k.start).unwrap();
+            let laid = needs.day_blocks(today, &zone(), &days, &|key: &str| chain.shift(key));
+            for k in laid.iter().filter(|k| chain.shift(&k.key) != 0) {
+                let said = days.get(today, &k.key).is_some_and(|b| b.taken || !b.at.is_empty());
+                assert!(!said, "{}: said, never moved ({days:?})", k.key);
+                if chain.is_off(&k.key) || chain.no_room_of(&k.key).is_some() {
+                    continue;
+                }
+                assert!(k.end <= tonight, "{} runs into the night: {} ({days:?}, {held:?})", k.key, hm(k.end));
+                assert!(!held.iter().any(|&(from, to)| from < k.end && to > k.start), "{} over an event: {}–{} ({held:?})", k.key, hm(k.start), hm(k.end));
+            }
+        }
+    }
+
     /// « Put back » of a meal the chain took out sets it at its place by
     /// hand that day: the chain keeps it there.
     #[test]
