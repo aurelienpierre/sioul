@@ -6778,6 +6778,7 @@ set-calmer-colours-help = Loud colours on websites are softened. Greys and soft 
 set-calmer-colours-off = Off
 set-calmer-colours-little = A little
 set-calmer-colours-more = More
+set-calmer-colours-grey = Black and white
 colour-said-converted = This screen's profile is used: “{ $profile }”.
 colour-said-converted-unnamed = This screen's profile is used.
 colour-said-desktop = Your desktop already adapts colours to the screen: nothing more to do.

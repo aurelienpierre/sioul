@@ -443,8 +443,8 @@ msgstr "**Couleurs adaptées à l’écran**, dans le ⚙ de cette page (sous la
 
 #. item
 #: docs/guide/sites.md:141
-msgid "**Calmer colours on sites**, under it: Off, A little, More. Loud colours are softened, their lightness and hue kept; greys, soft tints and faces barely move. It works on every computer, with or without a profile."
-msgstr "**Couleurs plus calmes sur les sites**, juste dessous : Non, Un peu, Davantage. Les couleurs vives sont adoucies, leur clarté et leur teinte gardées ; les gris, les teintes douces et les visages bougent à peine. Cela marche sur tout ordinateur, avec ou sans profil."
+msgid "**Calmer colours on sites**, under it: Off, A little, More, Black and white. Loud colours are softened, their lightness and hue kept; greys, soft tints and faces barely move. **Black and white** takes every colour away, lightness kept, on the sites, a bookmark's page and a message's HTML. It works on every computer, with or without a profile."
+msgstr "**Couleurs plus calmes sur les sites**, juste dessous : Non, Un peu, Davantage, Noir et blanc. Les couleurs vives sont adoucies, leur clarté et leur teinte gardées ; les gris, les teintes douces et les visages bougent à peine. **Noir et blanc** retire toutes les couleurs, la clarté gardée, sur les sites, la page d’un signet et le HTML d’un message. Cela marche sur tout ordinateur, avec ou sans profil."
 
 #. item
 #: docs/guide/sites.md:142

@@ -51,15 +51,19 @@ pub(crate) enum Calmer {
     Little,
     /// "More": at 0.08.
     More,
+    /// "Black and white" (15cb): no chroma at all, lightness kept.
+    Grey,
 }
 
 impl Calmer {
     /// As `cpp/screencolours.cpp` passes it: 0 off, 1 "A little", 2 "More"
-    /// (the configuration's "", "little", "more", mapped by `SitesPage.qml`).
+    /// 3 "Black and white" (the configuration's "", "little", "more", "grey",
+    /// mapped by `SitesPage.qml` and `BookmarkView.qml`).
     fn from_index(index: i32) -> Calmer {
         match index {
             1 => Calmer::Little,
             2 => Calmer::More,
+            3 => Calmer::Grey,
             _ => Calmer::Off,
         }
     }
@@ -71,6 +75,7 @@ impl Calmer {
             Calmer::Off => None,
             Calmer::Little => Some(0.12),
             Calmer::More => Some(0.08),
+            Calmer::Grey => Some(0.0),
         }
     }
 }
@@ -290,11 +295,15 @@ fn chroma(linear: [f64; 3]) -> f64 {
     lab[1].hypot(lab[2])
 }
 
-/// A colour's chroma softly limited at `limit` (OKLCh), its lightness and hue kept.
+/// A colour's chroma softly limited at `limit` (OKLCh), its lightness and hue
+/// kept; a limit of 0 takes the chroma away (« Noir et blanc », 15cb).
 fn soften(linear: [f64; 3], limit: f64) -> [f64; 3] {
     let mut lab = oklab(linear);
     let c = lab[1].hypot(lab[2]);
-    if c > 1e-9 {
+    if limit <= 0.0 {
+        lab[1] = 0.0;
+        lab[2] = 0.0;
+    } else if c > 1e-9 {
         let k = limit * (c / limit).tanh() / c;
         lab[1] *= k;
         lab[2] *= k;
@@ -623,6 +632,18 @@ mod tests {
         // most, a few codes at most (docs/colour.md, "Profiles of tables").
         let (worst, mean) = differences(&tables, &bytes);
         assert!(worst <= 4.0 && mean < 0.2, "worst {worst:.3}, mean {mean:.3}");
+    }
+
+    #[test]
+    fn black_and_white_takes_every_colour_s_chroma_and_keeps_its_lightness() {
+        let grey = tables(None, Calmer::Grey).unwrap().expect("black and white changes colours");
+        for colour in [[0.9, 0.1, 0.1], [0.15, 0.8, 0.4], [0.2, 0.3, 0.9], [0.5, 0.5, 0.5]] {
+            let soft = soften(colour, 0.0);
+            assert!(chroma(soft) < 0.002, "{colour:?} -> {soft:?}");
+            assert!((oklab(soft)[0] - oklab(colour)[0]).abs() < 0.01, "lightness kept: {colour:?}");
+        }
+        assert_eq!(Calmer::from_index(3), Calmer::Grey);
+        assert!(!grey.cube.is_empty());
     }
 
     #[test]

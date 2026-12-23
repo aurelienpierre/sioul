@@ -25,9 +25,24 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtWebEngine
+import com.aurelienpierre.sioul
 
 Item {
     id: holder
+
+    // colour: the Sites page's ⚙ (screen colours, calmer colours, black and white), as the sites
+    // follow them, whether the Sites page was made or not (docs/colour.md).
+    readonly property var colourSettings: holder.sioul.reading ? JSON.parse(holder.sioul.reading) : ({})
+    Binding {
+        target: ScreenColours
+        property: "screenConversion"
+        value: holder.colourSettings.screen_colours !== false
+    }
+    Binding {
+        target: ScreenColours
+        property: "calmer"
+        value: ({ "little": 1, "more": 2, "grey": 3 })[holder.colourSettings.calmer_colours] || 0
+    }
 
     required property var sioul
     required property var theme
@@ -115,6 +130,10 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             profile: holder.window.sitesWeb().profile()
+            // colour: the page as the sites are, in the screen's own colours, calmer or in black
+            // and white when asked (ColourEffect.qml, docs/colour.md; 15cb).
+            layer.enabled: visible && ScreenColours.revision >= 0 && ScreenColours.active(Screen.name)
+            layer.effect: ColourEffect {}
             onLoadingChanged: info => {
                 if (info.status === WebEngineView.LoadStartedStatus) {
                     captureBar.loadStarted()

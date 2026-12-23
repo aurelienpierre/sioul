@@ -6809,6 +6809,7 @@ set-calmer-colours-help = Les couleurs vives des sites sont adoucies. Les gris e
 set-calmer-colours-off = Non
 set-calmer-colours-little = Un peu
 set-calmer-colours-more = Davantage
+set-calmer-colours-grey = Noir et blanc
 colour-said-converted = Le profil de cet écran est utilisé : « { $profile } ».
 colour-said-converted-unnamed = Le profil de cet écran est utilisé.
 colour-said-desktop = Votre bureau adapte déjà les couleurs à l’écran : rien de plus à faire.

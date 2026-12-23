@@ -5,7 +5,7 @@ A screen wider than sRGB, an Adobe RGB laptop panel or a P3 monitor, shows sRGB 
 ## What the person sees
 The Sites page's ⚙ holds two lines, under **Colours**, since only the Sites page reads them; they are kept in the configuration and shared with the other settings:
 - **Colours for this screen**, a switch, on unless turned off (`screen_colours = false` in the configuration). Under it, one sentence says what this screen gets: its profile's own name ("This screen's profile is used: “…”."), or that the desktop adapts colours itself (Wayland, macOS), or that the screen has no profile and colours are shown as they are. Before the Sites page has been made in this session, the sentence is not there yet.
-- **Calmer colours on sites**: Off, A little, More (`calmer_colours = "little"` or `"more"`). Loud colours on websites are softened; greys and soft tints stay as they are.
+- **Calmer colours on sites**: Off, A little, More, Black and white (`calmer_colours = "little"`, `"more"` or `"grey"`). Loud colours on websites are softened; greys and soft tints stay as they are. Black and white (15cb) takes every colour's chroma away, its lightness kept (`Calmer::Grey`, index 3 of `ScreenColours.calmer`): on the sites and pop-ups, a bookmark's page (BookmarkView.qml, the same effect), and a message's HTML (Reader.qml, Qt Quick's `MultiEffect` with saturation −1, on phones too). An older Sioul reads `"grey"` as off.
 
 Both apply at once to every site and every site pop-up, without reloading a page. A phone shows neither line: its sites open in the browser.
 

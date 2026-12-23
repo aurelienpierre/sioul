@@ -616,6 +616,19 @@ Item {
             compare(body.mapToItem(shown, 0, 0).x, pad, "the text where the task card's text is")
         }
 
+        // 15cb: « Noir et blanc » in the Sites page's ⚙ shows a message's HTML in grey too; any
+        // other choice leaves it as it is.
+        function test_black_and_white_greys_a_message_s_html() {
+            const before = mock.reading
+            mock.reading = JSON.stringify({ subject: "Grey", from_name: "Ana", from_address: "ana@example.org", to: [], others: false, text: "Hi", attachments: [], uri: "mid:g@example.org", flagged: false, calmer_colours: "grey" })
+            const shown = createTemporaryObject(readerComponent, root)
+            verify(shown.blackAndWhite)
+            verify(find(shown, "readerHtml").layer.enabled)
+            mock.reading = JSON.stringify({ subject: "Grey", calmer_colours: "little" })
+            verify(!shown.blackAndWhite && !find(shown, "readerHtml").layer.enabled)
+            mock.reading = before
+        }
+
         function test_the_message_s_minimal_and_full_head() {
             const shown = readerShown(900, { received_at: "noa@work.example.org" })
             verify(find(shown, "cardType") !== null && find(shown, "cardType").visible)

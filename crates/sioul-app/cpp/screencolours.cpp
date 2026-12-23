@@ -304,7 +304,8 @@ int ScreenColours::calmer() const
 
 void ScreenColours::setCalmer(int calmer)
 {
-    calmer = qBound(0, calmer, 2);
+    // 0 off, 1 « Un peu », 2 « Plus », 3 « Noir et blanc » (15cb).
+    calmer = qBound(0, calmer, 3);
     if (m_calmer == calmer)
         return;
     m_calmer = calmer;

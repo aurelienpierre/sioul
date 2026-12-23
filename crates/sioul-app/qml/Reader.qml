@@ -19,6 +19,7 @@ pragma ComponentBehavior: Bound
 
 import QtQml.Models
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
@@ -34,6 +35,11 @@ Panel {
     // its buttons 4 points nearer the edge (their own padding), each framed part inside
     // with the same padding.
     readonly property int pad: reader.theme.cardPadding
+    // « Noir et blanc » chosen in the Sites page's ⚙ (15cb): a message's HTML shown in grey too.
+    readonly property bool blackAndWhite: {
+        const said = typeof reader.sioul.reading === "string" && reader.sioul.reading !== "" ? JSON.parse(reader.sioul.reading) : {}
+        return said.calmer_colours === "grey"
+    }
     leftPadding: reader.pad
     rightPadding: reader.pad
     bottomPadding: reader.pad
@@ -1710,6 +1716,7 @@ Panel {
                 TextEdit {
                     id: htmlBody
 
+                    objectName: "readerHtml"
                     visible: reader.reading !== null && reader.reading.html !== null
                     Layout.fillWidth: true
                     Layout.topMargin: 4
@@ -1717,6 +1724,11 @@ Panel {
                     text: reader.reading && reader.reading.html ? reader.theme.spaced(reader.withLinks(reader.fitted(reader.reading.html.main, htmlBody.width))) : ""
                     textFormat: TextEdit.RichText
                     readOnly: true
+                    // « Noir et blanc » (15cb, the Sites page's ⚙): the message's pictures and colours in grey.
+                    layer.enabled: reader.blackAndWhite
+                    layer.effect: MultiEffect {
+                        saturation: -1.0
+                    }
                     // Reached by Tab and named for a screen reader, which read nothing of it before (accessibility pass 1).
                     activeFocusOnTab: true
                     Accessible.name: reader.sioul.text("mail-body-name")

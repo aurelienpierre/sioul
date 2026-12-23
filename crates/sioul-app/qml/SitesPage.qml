@@ -119,7 +119,7 @@ Item {
     Binding {
         target: ScreenColours
         property: "calmer"
-        value: ({ "little": 1, "more": 2 })[page.colourSettings.calmer_colours] || 0
+        value: ({ "little": 1, "more": 2, "grey": 3 })[page.colourSettings.calmer_colours] || 0
     }
 
     // A minute in a chat, counted while you look at it; covered, then back after their time.
