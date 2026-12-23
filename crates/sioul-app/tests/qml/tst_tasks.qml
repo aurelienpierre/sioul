@@ -76,6 +76,7 @@ Item {
         }
         function notNow(uid) { mock.asked = mock.asked.concat(["notNow " + uid]) }
         function notToday(uid) { mock.asked = mock.asked.concat(["notToday " + uid]) }
+        function resumeNow(uid) { mock.asked = mock.asked.concat(["resumeNow " + uid]) }
         property var started: []
         function focusStart(uid, minutes) { mock.started = mock.started.concat([uid + " " + minutes]) }
         // "Work now", the lists asked again on showing, and the agendas' form (review m6).
@@ -310,6 +311,42 @@ Item {
         // Now's card puts its step off with the same menu as a task's card (PutOffMenu.qml, the
         // light cards): Not now later today, Not today tomorrow (absent when the step is not
         // negotiable), Give up; one button in Not now's place, so the card keeps its height.
+        // Tasks-availability T5 (§4.4): what was put back for later today is never out of sight:
+        // a fold « Plus tard aujourd'hui », open as shipped, each row with its tick; its menu
+        // brings it back now. Nothing put back: no fold.
+        function test_now_lists_what_was_put_back() {
+            const was = shell.moment
+            shell.moment = { quiet: false, sleep: false, reason: "work", line: "" }
+            mock.asked = []
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            const shown = JSON.parse(mock.tasks)
+            const back = Object.assign({}, mock.row, { uid: "shopping", title: "Zz shopping" })
+            shown.now = Object.assign({}, shown.now, { now: mock.row, put_back: [back] })
+            page.tasksText = JSON.stringify(shown)
+            tryVerify(() => all(page, i => i.objectName === "nowFold:later" && i.visible).length === 1, 2000, "the fold, with what was put back")
+            compare(all(page, i => i.objectName === "nowFold:later" && i.visible)[0].text, "▾  task-later-today", "open as shipped")
+            verify(page.laterShown)
+            tryVerify(() => all(page, i => i.visible && i.text === "Zz shopping").length > 0, 2000, "its row in sight")
+            let menu = null
+            for (let i = 0; i < page.data.length; ++i)
+                if (page.data[i].objectName === "nowResumeMenu")
+                    menu = page.data[i]
+            verify(menu !== null, "its menu")
+            menu.task = back
+            compare(menu.itemAt(0).objectName, "nowResume")
+            menu.itemAt(0).triggered()
+            compare(mock.asked, ["resumeNow shopping"], "« Reprendre maintenant »")
+            page.laterShown = false
+            tryVerify(() => all(page, i => i.visible && i.text === "Zz shopping").length === 0, 2000, "folded on a press")
+            shown.now = Object.assign({}, shown.now, { put_back: [] })
+            page.tasksText = JSON.stringify(shown)
+            tryVerify(() => all(page, i => i.objectName === "nowFold:later" && i.visible).length === 0, 2000, "nothing put back: no fold")
+            page.laterShown = true
+            page.tasksText = mock.tasks
+            shell.moment = was
+        }
+
         function test_now_puts_its_step_off_as_a_card_does() {
             const was = shell.moment
             shell.moment = { quiet: false, sleep: false, reason: "work", line: "" }

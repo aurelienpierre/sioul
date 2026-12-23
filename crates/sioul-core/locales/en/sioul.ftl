@@ -14992,6 +14992,8 @@ task-give-up-said-steps = { $n ->
     }
 task-not-today-firm = This task is not negotiable: it stays on its date asked. “Not now” puts it later today.
 task-offered-again = Offered again now.
+task-later-today = Later today
+task-resume-now = Resume now
 task-set-later = Put back for later today.
 task-new-line = A new task, in one line
 task-title-field = Title

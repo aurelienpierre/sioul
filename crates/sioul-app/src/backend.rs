@@ -1757,6 +1757,10 @@ pub mod qobject {
         #[qinvokable]
         fn not_today(self: Pin<&mut Sioul>, uid: &QString);
 
+        /// « Reprendre maintenant »: a task put back for later today offered again now.
+        #[qinvokable]
+        fn resume_now(self: Pin<&mut Sioul>, uid: &QString);
+
         /// How today is: "clear", "haze", "fog".
         #[qinvokable]
         fn set_weather(self: Pin<&mut Sioul>, weather: &QString);
@@ -9934,6 +9938,12 @@ impl qobject::Sioul {
 
     fn not_today(self: Pin<&mut Self>, uid: &QString) {
         work::not_today(&self.qt_thread(), &self.shared(), &uid.to_string());
+    }
+
+    fn resume_now(self: Pin<&mut Self>, uid: &QString) {
+        let (qt, shared, uid) = (self.qt_thread(), self.shared(), uid.to_string());
+        // Today's file read and written on a thread of its own, never the window's.
+        std::thread::spawn(move || work::resume_now(&qt, &shared, &uid));
     }
 
     fn plan_again(self: Pin<&mut Self>) {

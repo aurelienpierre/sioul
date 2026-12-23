@@ -179,9 +179,42 @@ pub fn with_open_steps(tasks: &[crate::tasks::Task], uid: &str) -> Vec<String> {
     out
 }
 
+/// « Pas maintenant » in an order of tasks (tasks-availability rule 3, T5):
+/// what was put back (`later`) goes after the tasks of the day (`of_day`)
+/// not put back, and before any task of another day; put back and of no
+/// day, last, as before. The rest keeps its order, and the tasks put back
+/// keep theirs among themselves. Alone in its day, a task put back comes
+/// back at once. One helper for the plan's next step (`plan::plan`) and
+/// Now (`taskview::now`), so that they agree.
+pub fn put_back_in<T: Clone>(order: &[T], later: impl Fn(&T) -> bool, of_day: impl Fn(&T) -> bool) -> Vec<T> {
+    let keep: Vec<T> = order.iter().filter(|t| !later(t)).cloned().collect();
+    let cut = keep.iter().rposition(&of_day).map_or(0, |p| p + 1);
+    let (back_day, back_other): (Vec<T>, Vec<T>) = order.iter().filter(|t| later(t)).cloned().partition(&of_day);
+    let mut out = Vec::with_capacity(order.len());
+    out.extend_from_slice(&keep[..cut]);
+    out.extend(back_day);
+    out.extend_from_slice(&keep[cut..]);
+    out.extend(back_other);
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Tasks-availability T5: put back, a task of the day goes after the day's other tasks and
+    /// before another day's; alone in its day it comes back at once; put back and of no day, last.
+    #[test]
+    fn not_now_comes_back_before_another_day_s_tasks() {
+        let of_day = |t: &&str| t.starts_with("day");
+        let order = ["day-a", "other-x", "day-b", "other-y"];
+        let back = |uids: &'static [&'static str]| move |t: &&str| uids.contains(t);
+        assert_eq!(put_back_in(&order, back(&["day-a"]), of_day), ["day-b", "day-a", "other-x", "other-y"]);
+        assert_eq!(put_back_in(&["day-a", "other-x", "other-y"], back(&["day-a"]), of_day), ["day-a", "other-x", "other-y"], "alone in its day: at once");
+        assert_eq!(put_back_in(&order, back(&["other-x"]), of_day), ["day-a", "day-b", "other-y", "other-x"], "of no day: last");
+        assert_eq!(put_back_in(&order, back(&["day-b", "day-a"]), of_day), ["day-a", "day-b", "other-x", "other-y"], "among themselves, their order");
+        assert_eq!(put_back_in(&order, back(&[]), of_day), order, "nothing put back: as it was");
+    }
 
     #[test]
     fn a_new_day_starts_clean() {

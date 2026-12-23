@@ -124,6 +124,8 @@ Item {
     property bool startedShown: false
     property bool doneShown: false
     property bool joyShown: false
+    // « Plus tard aujourd'hui », open as shipped (tasks-availability §4.4, choice 7).
+    property bool laterShown: true
     // What the head asks of Liste, Tableau and Gantt: the view's kept display (`taskhead`,
     // `viewdisplay`), as last made (`shown.display`), or as just chosen while the job makes
     // the views again (`held`), so that a tick never turns back for a moment.
@@ -1306,6 +1308,8 @@ Item {
                                 // Behind a key: two other choices, what is started, done this week.
                                 Repeater {
                                     model: page.window.moment.reason === "free-time" ? [] : [
+                                        // What was put back for later today, never out of sight on its day (§4.4).
+                                        { key: "later", label: "task-later-today", items: page.shown && page.shown.now.put_back ? page.shown.now.put_back : [] },
                                         { key: "others", label: "task-other-choices", items: page.shown ? page.shown.now.others : [] },
                                         { key: "started", label: "task-started", items: page.shown ? page.shown.now.started : [] },
                                         { key: "joy", label: "task-joy", items: page.shown ? page.shown.now.joy : [] },
@@ -1317,7 +1321,7 @@ Item {
 
                                         required property var modelData
                                         readonly property string placeKey: fold.modelData.key
-                                        readonly property bool open: fold.modelData.key === "others" ? page.othersShown : fold.modelData.key === "started" ? page.startedShown : fold.modelData.key === "joy" ? page.joyShown : page.doneShown
+                                        readonly property bool open: fold.modelData.key === "later" ? page.laterShown : fold.modelData.key === "others" ? page.othersShown : fold.modelData.key === "started" ? page.startedShown : fold.modelData.key === "joy" ? page.joyShown : page.doneShown
 
                                         visible: fold.modelData.items.length > 0
                                         Layout.fillWidth: true
@@ -1326,8 +1330,11 @@ Item {
                                         BareButton {
                                             flat: true
                                             text: (fold.open ? "▾  " : "▸  ") + page.sioul.text(fold.modelData.label)
+                                            objectName: "nowFold:" + fold.modelData.key
                                             onClicked: {
-                                                if (fold.modelData.key === "others")
+                                                if (fold.modelData.key === "later")
+                                                    page.laterShown = !page.laterShown
+                                                else if (fold.modelData.key === "others")
                                                     page.othersShown = !page.othersShown
                                                 else if (fold.modelData.key === "started")
                                                     page.startedShown = !page.startedShown
@@ -1351,7 +1358,8 @@ Item {
                                                 compact: true
                                                 selected: page.opened === modelData.uid
                                                 onOpen: uid => page.open(uid)
-                                                onMenu: task => taskMenu.now().show(task)
+                                                // Put back: « Reprendre maintenant » first (§4.4).
+                                                onMenu: task => fold.modelData.key === "later" ? resumeMenu.show(task) : taskMenu.now().show(task)
                                                 onTick: page.tick(modelData)
                                             }
                                         }
@@ -1889,6 +1897,29 @@ Item {
         onShown: {
             page.anyway = true
             page.sioul.showTasksAnyway(true)
+        }
+    }
+
+    // A task put back for later today: offered again now, or opened (tasks-availability §4.4).
+    SioulMenu {
+        id: resumeMenu
+
+        objectName: "nowResumeMenu"
+        property var task: null
+
+        function show(task) {
+            resumeMenu.task = task
+            resumeMenu.popup()
+        }
+
+        MenuItem {
+            objectName: "nowResume"
+            text: page.sioul.text("task-resume-now")
+            onTriggered: page.sioul.resumeNow(resumeMenu.task.uid)
+        }
+        MenuItem {
+            text: page.sioul.text("day-line-open")
+            onTriggered: page.open(resumeMenu.task.uid)
         }
     }
 }

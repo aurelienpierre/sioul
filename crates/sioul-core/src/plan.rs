@@ -1563,11 +1563,15 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     let mut ready: Vec<usize> = (0..n).filter(|&i| open[i] && open_steps[i] == 0 && free_now(i) && (column(i) == Column::Doing || (column(i) == Column::Ready && (!optional[i] || free_turn[i])))).collect();
     let best_ready = best_of(&ready);
     ready.sort_by_key(|&i| keyed(&best_ready, i));
-    // "Not now" (`Settings::later`): after the other tasks free now, by name, a step before its
-    // free siblings too; the plan's order and its days are left as they are, so that the task
-    // keeps its day and never goes past its date asked (the light cards, review 3 and 8).
+    // "Not now" (`Settings::later`; tasks-availability rule 3, T5): a task of the day put back goes
+    // after the day's other tasks free now and before any other day's (`today::put_back_in`); put
+    // back and of no day, after every other. A step before its free siblings too; the plan's order
+    // and its days are left as they are, so that the task keeps its day and never goes past its
+    // date asked (the light cards, review 3 and 8).
     let later = |i: usize| settings.later.contains(&tasks[i].uid);
-    ready.sort_by_key(|&i| later(i));
+    // Of the day: asked for today (up its chain), starting today, or it must start today.
+    let day_owns = |i: usize| must_start_today(i) || tasks[i].start_date() == Some(today) || std::iter::once(i).chain(graph.ancestors(i)).find_map(|j| tasks[j].due_date()) == Some(today);
+    let ready = crate::today::put_back_in(&ready, |&i| later(i), |&i| day_owns(i));
     // Streams: tasks tied by waiting or by being steps of one bigger task (union-find).
     let mut root: Vec<usize> = (0..n).collect();
     fn find(root: &mut [usize], mut i: usize) -> usize {

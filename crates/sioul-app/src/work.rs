@@ -4035,18 +4035,55 @@ fn put_off(qt: &QtThread, shared: &Arc<Shared>, uid: &str, until_tomorrow: bool)
     }
     let mut today = Today::load(&Today::default_path(), now.date());
     // A bigger task: its open steps with it, the ones the plan proposes (review 5).
-    for each in sioul_core::today::with_open_steps(tasks, uid) {
+    let each: Vec<String> = sioul_core::today::with_open_steps(tasks, uid);
+    for one in &each {
         if until_tomorrow {
-            today.put_off(&each);
+            today.put_off(one);
         } else {
-            today.put_back(&each);
+            today.put_back(one);
         }
     }
     let said = tr().text(if until_tomorrow { "task-set-aside" } else { "task-set-later" }, None);
     // Not saved (its lock refused, the file there not read), its sentence says where it went.
-    let line = crate::backend::state_saved(&Today::default_path(), today.save(&Today::default_path()), said);
-    tell(qt, shared, line);
+    let saved = today.save(&Today::default_path());
+    let kept = saved.as_ref().is_ok_and(Option::is_none);
+    let line = crate::backend::state_saved(&Today::default_path(), saved, said);
+    if kept {
+        // « Annuler » on the status line (tasks-availability §4.4): offered again now, as it was.
+        mail::offer_back_quietly(qt, shared, line, move |qt, shared| resume_now_all(qt, shared, &each, false));
+    } else {
+        tell(qt, shared, line);
+    }
     show_work(qt, shared);
+}
+
+/// « Reprendre maintenant » (tasks-availability §4.4): a task put back for later today, or put off
+/// until tomorrow, offered again now, its open steps with it (`Today::bring_back`), said once.
+pub(crate) fn resume_now(qt: &QtThread, shared: &Arc<Shared>, uid: &str) {
+    let tasks = loaded(shared).tasks.clone();
+    let each = sioul_core::today::with_open_steps(&tasks, uid);
+    let problem = resume_now_all(qt, shared, &each, true);
+    if !problem.is_empty() {
+        tell(qt, shared, problem);
+    }
+}
+
+/// `resume_now` for `each` (a task and its open steps); `said`: the line says so. The problem, or "".
+fn resume_now_all(qt: &QtThread, shared: &Arc<Shared>, each: &[String], said: bool) -> String {
+    let date = sioul_core::zone::now().date();
+    let mut today = Today::load(&Today::default_path(), date);
+    for one in each {
+        today.bring_back(one);
+    }
+    let problem = match today.save(&Today::default_path()) {
+        Ok(_) => String::new(),
+        Err(e) => e,
+    };
+    if said && problem.is_empty() {
+        tell(qt, shared, tr().text("task-offered-again", None));
+    }
+    show_work(qt, shared);
+    problem
 }
 
 /// After a turn of `uid` ended (done or skipped): the turn kept in the record

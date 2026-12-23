@@ -888,6 +888,9 @@ pub struct NowView {
     pub joy: Vec<CardView>,
     /// After a heavy step done within two hours: something that gives back (energy "rest"), offered.
     pub rest: Option<CardView>,
+    /// « Plus tard aujourd'hui »: the tasks put back for later today (« Pas
+    /// maintenant »), each kept in sight with its tick (tasks-availability §4.4).
+    pub put_back: Vec<CardView>,
 }
 
 /// The open tasks that wait for this one, further down too, with a date
@@ -1017,10 +1020,10 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
         view.tied_note = cx.tr.text("task-only-tied", None);
     }
     let free: Vec<&Task> = if others.is_empty() { not_aside } else { others };
-    // "Not now" (`Plan::later`): after the others, by name, a step before its free siblings
-    // too, and on a fog day as well (the light cards, review 3).
-    let (put_back, kept): (Vec<&Task>, Vec<&Task>) = free.into_iter().partition(|t| cx.plan.later.contains(&t.uid));
-    let free: Vec<&Task> = kept.into_iter().chain(put_back).collect();
+    // "Not now" (`Plan::later`; tasks-availability rule 3, T5): a task of the day put back after the
+    // day's others and before any other day's, of no day after every other (`today::put_back_in`,
+    // the plan's own helper); a step before its free siblings too, and on a fog day as well.
+    let free: Vec<&Task> = crate::today::put_back_in(&free, |t| cx.plan.later.contains(&t.uid), |t| of_the_day(cx, t));
     // A step pinned to a time later (its block, `blocks`; or a time given today
     // by a drag before blocks) waits for it: the others come first; it is still
     // proposed when nothing else is free.
@@ -1183,7 +1186,24 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
     if cx.tasks.iter().any(|t| t.status == Status::Completed && level(t) == crate::demands::Level::Heavy && t.completed.is_some_and(|c| c >= lately)) {
         view.rest = cx.tasks.iter().find(|t| level(t) == crate::demands::Level::Rest && crate::plan::is_optional(t) && t.status.is_open() && cx.filter.wants(t) && cx.planned(&t.uid).is_some_and(|p| p.column != Column::Waiting && p.open_steps == 0)).map(|t| card(cx, t));
     }
+    // « Plus tard aujourd'hui » (tasks-availability §4.4, invariant 7): every task put back, open,
+    // never out of sight on its day, in the plan's order; not the one proposed now.
+    view.put_back = cx
+        .plan
+        .order
+        .iter()
+        .filter(|u| cx.plan.later.contains(*u))
+        .filter_map(|u| cx.task(u))
+        .filter(|t| t.status.is_open() && view.now.as_ref().is_none_or(|n| n.uid != t.uid))
+        .map(|t| card(cx, t))
+        .collect();
     view
+}
+
+/// Whether the day owns `task` (tasks-availability §4.1), as Now reads it: the plan lays it today
+/// or keeps it dated today, or it is asked for today or starts today.
+pub fn of_the_day(cx: &Context, task: &Task) -> bool {
+    cx.planned(&task.uid).is_some_and(|p| p.start == Some(cx.today) || p.dated_today) || task.due_date() == Some(cx.today) || task.start_date() == Some(cx.today)
 }
 
 /// One column of the board.
@@ -2838,6 +2858,28 @@ mod tests {
         for weather in [Weather::Clear, Weather::Fog] {
             assert_eq!(now(&cx, weather, &BTreeSet::new()).now.map(|c| c.uid).as_deref(), Some("shirts"), "{weather:?}");
         }
+    }
+
+    /// Tasks-availability T5 (§3.3, her day of 23 December): a task of the day put back comes
+    /// back after the day's other steps and before another day's, never after every free task;
+    /// Now lists it under « Plus tard aujourd'hui » meanwhile.
+    #[test]
+    fn now_lists_what_was_put_back() {
+        let today: Date = "2026-10-05".parse().unwrap();
+        let tasks = vec![Task { due: "2026-10-05".into(), estimate: 30, ..task("shop", "Shopping") }, Task { due: "2026-10-05".into(), estimate: 30, ..task("call", "Call") }, Task { due: "2026-10-12".into(), estimate: 45, ..task("other", "Another day's") }];
+        let later = Settings { later: ["shop".to_string()].into(), ..Settings::flat([60; 7]) };
+        let planned = plan(&tasks, today, &later, &BTreeMap::new(), &BTreeSet::new());
+        assert!(planned.items["other"].start > Some(today), "another day's: {:?}", planned.items["other"]);
+        let tr = Translator::new("en");
+        let everything = Filter::default();
+        let cx = Context { filter: &everything, offices: Offices::always(), tasks: &tasks, plan: &planned, today, tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+        let view = now(&cx, Weather::Clear, &BTreeSet::new());
+        assert_eq!(view.now.as_ref().map(|c| c.uid.as_str()), Some("call"));
+        assert_eq!(view.then.as_ref().map(|c| c.uid.as_str()), Some("shop"), "before another day's task");
+        assert_eq!(view.put_back.iter().map(|c| c.uid.as_str()).collect::<Vec<_>>(), ["shop"], "in sight under « Plus tard aujourd'hui »");
+        assert_eq!(planned.next.as_deref(), Some("call"), "the plan's next step agrees");
+        let ready: Vec<&str> = planned.ready.iter().map(String::as_str).collect();
+        assert_eq!(ready, ["call", "shop", "other"]);
     }
 
     /// Review 23 R23-10, one count: what waits of a routine reads the same on
