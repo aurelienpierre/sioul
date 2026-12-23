@@ -473,6 +473,7 @@ Item {
                 detail.edit.tight = "skips"
                 detail.spent_said = "35 min usually, last time Saturday"
                 detail.worked = 0
+                detail.play = { id: "task:t64", title: "Cook", auto: false, step: [{ title: "Chop", minutes: 10, open: "" }] }
                 return JSON.stringify(detail)
             }
             if (uid === "t63") {
@@ -4051,6 +4052,12 @@ Item {
             mock.calls = []
             root.find(menu.contentItem, "taskNotToday").triggered()
             compare(mock.calls.map(c => c.what + " " + c.uid), ["notToday t64"], "no turn written as done")
+            // R7: its checklist and no step: ▶ plays its items one at a time.
+            menu.close()
+            const play = root.find(panel, "taskChecklistPlay")
+            verify(play.visible, "▶ for a checklist")
+            play.clicked()
+            compare(shell.played.id, "task:t64")
             // A task with steps: Give up says it takes its open steps along (review 5).
             host.show({ kind: "step", owner: "t3" })
             wait(50)

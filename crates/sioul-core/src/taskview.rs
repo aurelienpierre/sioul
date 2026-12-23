@@ -1692,6 +1692,9 @@ pub struct DetailView {
     /// (review 23 R23-11: never the grey label, which says a routine's usual
     /// length at rest).
     pub worked: u32,
+    /// What ▶ plays one at a time (`routines::played`): its open steps, then
+    /// its checklist's open items; None when nothing is open (chores-routines R7).
+    pub play: Option<crate::routines::Routine>,
     /// A routine whose turn was done today and none is open today
     /// (`tasks::done_today`): its card's bar offers « Refaire » alone
     /// (chores-routines §4.4, §5.3).
@@ -1973,6 +1976,7 @@ pub fn detail(cx: &Context, task: &Task, sessions: &[crate::timelog::Session], r
         amount_said,
         done_today: crate::tasks::done_today(task, &crate::zone::current(), cx.today),
         worked: crate::turns::worked_on_turn(task, cx.spent.get(&task.uid).copied().unwrap_or(0)),
+        play: crate::routines::played(task, cx.tasks),
         waits_for,
         frees,
         sessions,

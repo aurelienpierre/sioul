@@ -2208,6 +2208,16 @@ Panel {
                     onEditAsked: panel.editing = true
                     onDoneAsked: panel.editing = false
                 }
+                // A checklist and no open step: ▶ goes through its open items one at a time, as a
+                // sequence's steps (chores-routines R7, `routines::played`); with steps, their own ▶ plays all.
+                BareButton {
+                    objectName: "taskChecklistPlay"
+                    visible: !panel.form && panel.detail !== null && panel.detail.play !== null && panel.detail.play !== undefined && panel.openSteps().length === 0
+                    icon.name: "media-playback-start"
+                    icon.color: panel.theme.text
+                    text: panel.sioul.text("task-step-by-step")
+                    onClicked: panel.window.playRoutine(panel.detail.play)
+                }
 
                 // What it says of itself in words: a date it has from its appointment (its own date
                 // asked is its pill's), what it waits for and frees, where you stopped, when it was
@@ -2401,7 +2411,8 @@ Panel {
                                 icon.name: "media-playback-start"
                                 icon.color: panel.theme.text
                                 text: panel.sioul.text("task-step-by-step")
-                                onClicked: panel.window.playRoutine(panel.stepByStep())
+                                // Its open steps, then its checklist's open items (`DetailView::play`).
+                                onClicked: panel.window.playRoutine(panel.detail && panel.detail.play ? panel.detail.play : panel.stepByStep())
                             }
                             Repeater {
                                 id: stepRows
