@@ -1590,6 +1590,27 @@ pub struct ItemState {
     /// server's (review of f85f504, L3).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub moved_over: bool,
+    /// This account's sync made it on its server (its first PUT, or a
+    /// Google list's POST, went from this device): the person's own, never
+    /// another account's (review 29 R29-3). False for what was pulled, and
+    /// for every item synced before this mark existed: not known. Kept
+    /// through later syncs of the item; an older Sioul drops it, and the
+    /// item counts as not known from then on.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub made: bool,
+}
+
+/// Whether this account's sync record says the item at `path` was made by
+/// the person's own devices: true when its collection's state marks it made
+/// here (`ItemState::made`), or holds no line for it yet (written here, not
+/// sent); false when it was pulled, or synced before the mark existed, or
+/// the collection is not synced at all.
+pub fn made_here(state: &State, path: &Path) -> bool {
+    let Some(file) = path.file_name().and_then(|f| f.to_str()) else { return false };
+    if state.url.trim().is_empty() {
+        return false;
+    }
+    state.items.iter().find(|i| i.file == file).is_none_or(|i| i.made)
 }
 
 impl State {

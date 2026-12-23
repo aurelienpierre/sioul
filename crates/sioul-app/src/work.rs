@@ -1730,7 +1730,11 @@ fn keep_off_newly_shared(qt: &QtThread, shared: &Arc<Shared>, loaded: &sioul_cor
         sioul_core::links::Kind::Contact => sioul_core::contacts::card_named(&loaded.contacts, uri).is_some(),
         _ => false,
     };
-    match sioul_core::pairs::kept_off_lists(tasks, &lists, now, &own, &mine).and_then(|change| change.write()) {
+    // Who made each task: this account's own sync record, each list's read once (review 29 R29-3).
+    let states: std::collections::BTreeMap<std::path::PathBuf, sioul_core::vdir::State> =
+        tasks::lists().into_iter().filter(|c| lists.iter().any(|(id, _)| *id == format!("{}/{}", c.account, c.id))).map(|c| (c.dir.clone(), sioul_core::vdir::State::load(&c.state_path()))).collect();
+    let made = |path: &std::path::Path| path.parent().and_then(|dir| states.get(dir)).is_some_and(|state| sioul_core::vdir::made_here(state, path));
+    match sioul_core::pairs::kept_off_lists(tasks, &lists, now, &own, &mine, &made).and_then(|change| change.write()) {
         Ok(files) => {
             if let Err(e) = sioul_core::pairs::note_swept(&noted, &ids) {
                 eprintln!("sioul: the shared lists swept: {e}");

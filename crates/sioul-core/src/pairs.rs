@@ -413,8 +413,14 @@ pub fn written_by_own_sioul(text: &str, own: &[String]) -> bool {
 /// this device's own `links.toml`, in one change (review 27 R27-4: « a list
 /// that becomes shared later »). `lists`: each list's "account/id" and
 /// audience, those swept already left out by the caller. Tasks that can only
-/// be read are left.
-pub fn kept_off_lists(tasks: &[Task], lists: &[(String, usize)], now: &Zoned, own: &[String], mine: &dyn Fn(&str) -> bool) -> Result<Change, String> {
+/// be read are left. Who wrote a task is decided by this account's own sync
+/// record (`made`, `vdir::made_here`: made on its server by the person's
+/// account, or written here and not sent yet), never by its words alone: a
+/// second Sioul user's task in a shared household list writes the same
+/// `PRODID` and no `ORGANIZER` (review 29 R29-3). A task whose maker is not
+/// known (pulled, or synced before the mark existed) is left as it is: a tie
+/// left in place is the state before the sweep.
+pub fn kept_off_lists(tasks: &[Task], lists: &[(String, usize)], now: &Zoned, own: &[String], mine: &dyn Fn(&str) -> bool, made: &dyn Fn(&Path) -> bool) -> Result<Change, String> {
     let mut change = Change::default();
     for task in tasks.iter().filter(|t| !t.read_only) {
         let Some((_, audience)) = lists.iter().find(|(id, _)| *id == task.list_id) else { continue };
@@ -428,6 +434,9 @@ pub fn kept_off_lists(tasks: &[Task], lists: &[(String, usize)], now: &Zoned, ow
             continue;
         }
         let path = PathBuf::from(&task.key);
+        if !made(&path) {
+            continue;
+        }
         let Ok(text) = crate::files::read_to_string(&path) else { continue };
         if !written_by_own_sioul(&text, own) {
             continue;
@@ -3559,11 +3568,11 @@ mod tests {
         (task.key, task.list_id) = (path.display().to_string(), "local/zz".into());
         let plain = Task { uid: "zz-plain".into(), key: dir.join("zz-plain.ics").display().to_string(), list_id: "local/zz".into(), ..Task::default() };
         let mine = |uri: &str| uri == "mid:zz@example.org";
-        let change = kept_off_lists(&[task.clone(), plain], &[("local/zz".into(), 2)], &now, &[], &mine).unwrap();
+        let change = kept_off_lists(&[task.clone(), plain], &[("local/zz".into(), 2)], &now, &[], &mine, &|_: &Path| true).unwrap();
         assert_eq!(change.written.len(), 1, "only the task with private ties");
         assert_eq!(change.ties.len(), 1, "the person's message alone: a name typed stays");
         assert!(change.written[0].1.contains("Zz Noé") && !change.written[0].1.contains("mid:zz@example.org"));
-        assert!(kept_off_lists(std::slice::from_ref(&task), &[("local/other".into(), 2)], &now, &[], &mine).unwrap().is_empty(), "another list: nothing");
+        assert!(kept_off_lists(std::slice::from_ref(&task), &[("local/other".into(), 2)], &now, &[], &mine, &|_: &Path| true).unwrap().is_empty(), "another list: nothing");
         // Review 28 R28-4: the other person's tasks are never touched: written by another program, organised by
         // someone else, or holding ties that resolve nowhere here.
         let other_program = text.replace("PRODID:-//Sioul//Sioul//EN", "PRODID:-//Other//Phone//EN");
@@ -3572,13 +3581,24 @@ mod tests {
             let path = dir.join(format!("zz-theirs-{n}.ics"));
             std::fs::write(&path, other).unwrap();
             let theirs = Task { key: path.display().to_string(), ..task.clone() };
-            assert!(kept_off_lists(&[theirs], &[("local/zz".into(), 2)], &now, &["me@example.org".into()], &mine).unwrap().is_empty(), "the other person's task: {other}");
+            assert!(kept_off_lists(&[theirs], &[("local/zz".into(), 2)], &now, &["me@example.org".into()], &mine, &|_: &Path| true).unwrap().is_empty(), "the other person's task: {other}");
         }
         let organised_by_me = text.replace("BEGIN:VTODO\r\n", "BEGIN:VTODO\r\nORGANIZER:mailto:Me@example.org\r\n");
         std::fs::write(&path, &organised_by_me).unwrap();
-        assert_eq!(kept_off_lists(std::slice::from_ref(&task), &[("local/zz".into(), 2)], &now, &["me@example.org".into()], &mine).unwrap().written.len(), 1, "organised by the person: swept");
+        assert_eq!(kept_off_lists(std::slice::from_ref(&task), &[("local/zz".into(), 2)], &now, &["me@example.org".into()], &mine, &|_: &Path| true).unwrap().written.len(), 1, "organised by the person: swept");
         std::fs::write(&path, &text).unwrap();
-        assert!(kept_off_lists(std::slice::from_ref(&task), &[("local/zz".into(), 2)], &now, &[], &|_: &str| false).unwrap().is_empty(), "ties that resolve nowhere here: someone else's");
+        assert!(kept_off_lists(std::slice::from_ref(&task), &[("local/zz".into(), 2)], &now, &[], &|_: &str| false, &|_: &Path| true).unwrap().is_empty(), "ties that resolve nowhere here: someone else's");
+        // Review 29 R29-3: two Sioul users share the list; the other's task reads as Sioul's with no
+        // ORGANIZER, the same words as the person's own. Pulled from the server, this account never
+        // made it: left as it is. Made on the server by this account: swept.
+        let pulled = crate::vdir::State { url: "https://dav.example.org/tasks/".into(), items: vec![crate::vdir::ItemState { file: "zz-move.ics".into(), ..crate::vdir::ItemState::default() }], ..crate::vdir::State::default() };
+        let made_here = |p: &Path| crate::vdir::made_here(&pulled, p);
+        assert!(kept_off_lists(std::slice::from_ref(&task), &[("local/zz".into(), 2)], &now, &[], &mine, &made_here).unwrap().is_empty(), "the other Sioul user's task: never swept");
+        let sent = crate::vdir::State { items: vec![crate::vdir::ItemState { file: "zz-move.ics".into(), made: true, ..crate::vdir::ItemState::default() }], ..pulled.clone() };
+        assert_eq!(kept_off_lists(std::slice::from_ref(&task), &[("local/zz".into(), 2)], &now, &[], &mine, &|p: &Path| crate::vdir::made_here(&sent, p)).unwrap().written.len(), 1, "made by this account: swept");
+        let unsent = crate::vdir::State { items: Vec::new(), ..pulled.clone() };
+        assert!(crate::vdir::made_here(&unsent, &path), "written here, not sent yet: the person's");
+        assert!(!crate::vdir::made_here(&crate::vdir::State::default(), &path), "a list never synced: not known");
         let noted = dir.join("swept.txt");
         note_swept(&noted, &["local/zz".into()]).unwrap();
         note_swept(&noted, &["local/b".into()]).unwrap();

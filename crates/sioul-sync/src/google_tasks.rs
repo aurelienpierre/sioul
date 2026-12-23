@@ -363,7 +363,7 @@ fn push(api: &Api, list: &str, dir: &Path, state: &mut State, state_path: &Path,
         let Some(id) = answer["id"].as_str() else { continue };
         google_of.insert(task.uid.clone(), id.to_string());
         let text = merged(&text, &answer, task.parent());
-        state.items.push(ItemState { href: id.to_string(), file: file.clone(), etag: answer["etag"].as_str().unwrap_or_default().to_string(), hash: vdir::content_hash(text.as_bytes()), ..ItemState::default() });
+        state.items.push(ItemState { href: id.to_string(), file: file.clone(), etag: answer["etag"].as_str().unwrap_or_default().to_string(), hash: vdir::content_hash(text.as_bytes()), made: true, ..ItemState::default() });
         // Known before anything else: killed now, it is not made twice.
         state.save(state_path).map_err(SyncError::Disk)?;
         vdir::write_item(&dir.join(&file), &text).map_err(SyncError::Disk)?;
@@ -422,7 +422,7 @@ fn pull(api: &Api, list: &str, dir: &Path, state: &mut State, report: &mut Repor
         // What Google sent, as it came (the sync's copy, as CalDAV's pull keeps it): a list
         // you keep read only in Sioul still follows its server (`agenda::guard`).
         vdir::store_item(&dir.join(&file), &text).map_err(SyncError::Disk)?;
-        let item = ItemState { href: id.to_string(), file, etag: etag.to_string(), hash: vdir::content_hash(text.as_bytes()), ..ItemState::default() };
+        let item = ItemState { href: id.to_string(), file, etag: etag.to_string(), hash: vdir::content_hash(text.as_bytes()), made: position.is_some_and(|i| state.items[i].made), ..ItemState::default() };
         match position {
             Some(i) => state.items[i] = item,
             None => state.items.push(item),

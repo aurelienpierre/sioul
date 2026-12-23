@@ -2100,7 +2100,7 @@ fn move_on_server(client: &Client, account: &str, kind: Kind) -> Result<usize, S
                 // just sent); its new ETag when said, else at the next pull (`ItemState::sent`).
                 let etag = answer.etag.unwrap_or_default();
                 let sent = if etag.is_empty() { sent_hash(&text) } else { String::new() };
-                to.items.push(ItemState { href: path_key(&target), file: new_file, etag, hash: agreed, size, mtime, sent, ..ItemState::default() });
+                to.items.push(ItemState { href: path_key(&target), file: new_file, etag, hash: agreed, size, mtime, sent, made: from.items[at].made, ..ItemState::default() });
                 to.save(&to_path).map_err(SyncError::Disk)?;
                 from.items.remove(at);
                 from.save(&from_path).map_err(SyncError::Disk)?;
@@ -2521,7 +2521,8 @@ fn push_items(client: &Client, kind: Kind, dir: &Path, listed: &Listed, state: &
                     refetch.insert(path_key(&href));
                 }
                 let sent = if etag.is_empty() { sent_hash(&text) } else { String::new() };
-                state.items.push(ItemState { href: path_key(&href), file, etag, hash: vdir::content_hash(text.as_bytes()), size, mtime, sent, ..ItemState::default() });
+                // Made on its server by this account (review 29 R29-3): the person's own.
+                state.items.push(ItemState { href: path_key(&href), file, etag, hash: vdir::content_hash(text.as_bytes()), size, mtime, sent, made: true, ..ItemState::default() });
                 state.save(state_path).map_err(SyncError::Disk)?;
             }
             // Already there: sent before and its answer lost, or another item
@@ -2938,7 +2939,7 @@ fn create_on_google(client: &Client, kind: Kind, listed: &Listed, file: &str, hr
     refetch.insert(at.clone());
     let etag = answer.etag.unwrap_or_default();
     let sent = if etag.is_empty() { sent_hash(text) } else { String::new() };
-    Ok(ItemState { href: at, file: file.to_string(), etag, hash: vdir::content_hash(text.as_bytes()), sent, ..ItemState::default() })
+    Ok(ItemState { href: at, file: file.to_string(), etag, hash: vdir::content_hash(text.as_bytes()), sent, made: true, ..ItemState::default() })
 }
 
 /// A hash of an item's text as sent, without what a scheduling server
@@ -3222,7 +3223,7 @@ fn store(dir: &Path, kind: Kind, state: &mut State, url: &str, (href, etag, data
             {
                 vdir::store_item(&path, kept).map_err(SyncError::Disk)?;
             }
-            state.items[i] = ItemState { href: href.to_string(), file, etag: etag.to_string(), hash: vdir::content_hash(crlf(data).as_bytes()), ..ItemState::default() };
+            state.items[i] = ItemState { href: href.to_string(), file, etag: etag.to_string(), hash: vdir::content_hash(crlf(data).as_bytes()), made: state.items[i].made, ..ItemState::default() };
             return Ok(());
         }
     }
@@ -3244,7 +3245,7 @@ fn store(dir: &Path, kind: Kind, state: &mut State, url: &str, (href, etag, data
                 vdir::store_item(&path, &crlf(data)).map_err(SyncError::Disk)?;
                 vdir::deletion_done(&path);
                 report.kept_both.push((kind_word(kind, data).to_string(), title_of(kind, data)));
-                state.items[i] = ItemState { href: href.to_string(), file, etag: etag.to_string(), hash, ..ItemState::default() };
+                state.items[i] = ItemState { href: href.to_string(), file, etag: etag.to_string(), hash, made: state.items[i].made, ..ItemState::default() };
                 report.received += 1;
                 report.brought.insert(path.clone());
                 return Ok(());
@@ -3255,7 +3256,7 @@ fn store(dir: &Path, kind: Kind, state: &mut State, url: &str, (href, etag, data
             }
             // Kept aside, here or since: the move taken back meets it (`ItemState::moved_over`).
             let moved_over = changed || (state.items[i].moved_over && hash == state.items[i].hash);
-            state.items[i] = ItemState { href: href.to_string(), file, etag: etag.to_string(), hash, moved_over, ..ItemState::default() };
+            state.items[i] = ItemState { href: href.to_string(), file, etag: etag.to_string(), hash, moved_over, made: state.items[i].made, ..ItemState::default() };
             return Ok(());
         }
         // It became a meeting with others there: its deletion would cancel it for its guests, which
@@ -3359,7 +3360,8 @@ fn store(dir: &Path, kind: Kind, state: &mut State, url: &str, (href, etag, data
         sioul_core::organizer::cancellations_settled(&written);
     }
     // Written now, its time not trusted yet (`SETTLED`): read once at the next sync.
-    let item = ItemState { href: href.to_string(), file, etag: etag.to_string(), hash, ..ItemState::default() };
+    // Who made it is kept through the server's changes (review 29 R29-3).
+    let item = ItemState { href: href.to_string(), file, etag: etag.to_string(), hash, made: position.is_some_and(|i| state.items[i].made), ..ItemState::default() };
     match position {
         Some(i) => state.items[i] = item,
         None => state.items.push(item),
