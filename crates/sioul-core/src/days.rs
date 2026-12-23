@@ -340,8 +340,11 @@ pub fn holds_all(page: &str, copy: &str) -> bool {
 /// the known names alone (review 27 R27-1), never a note the person named:
 /// the sharing's « 2026-12-15 (conflict 2026-12-15 16.05).md » (and « … 2 »
 /// when that name was taken), Nextcloud's « 2026-12-15 (conflicted copy
-/// 2026-12-15 160502).md », Syncthing's « 2026-12-15.sync-conflict-
-/// 20261215-160502-ABCDEFG.md ».
+/// 2026-12-15 160502).md » and its older « 2026-12-15_conflict-20261215-160502.md »,
+/// Syncthing's « 2026-12-15.sync-conflict-20261215-160502-ABCDEFG.md »,
+/// Sioul's plain-files sync's « 2026-12-15 (conflict, Phone, 2026-12-15
+/// 16.05).md » (review 28 R28-1), Dropbox's « 2026-12-15 (Sam's conflicted
+/// copy 2026-12-15).md ».
 pub fn is_conflict_copy(name: &str, day: jiff::civil::Date) -> bool {
     let Some(stem) = name.strip_suffix(".md") else { return false };
     let Some(rest) = stem.strip_prefix(&day.to_string()) else { return false };
@@ -355,9 +358,33 @@ pub fn is_conflict_copy(name: &str, day: jiff::civil::Date) -> bool {
         let after_ok = after.is_empty() || after.strip_prefix(' ').is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
         return date_ok && time_ok && after_ok;
     }
+    // Sioul's own plain-files sync (sioul-sync `plain::conflict_name`): « (conflict, Phone, 2026-12-15 16.05) »,
+    // the device's name of letters, digits, spaces, hyphens and underscores (« Phone 2 » when that name was taken).
+    if let Some(inner) = rest.strip_prefix(" (conflict, ") {
+        let Some(inner) = inner.strip_suffix(')') else { return false };
+        let Some((device, when)) = inner.rsplit_once(", ") else { return false };
+        let device_ok = !device.trim().is_empty() && device.chars().all(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_'));
+        let (date, time) = when.split_once(' ').unwrap_or((when, ""));
+        let date_ok = date.len() == 10 && date.parse::<jiff::civil::Date>().is_ok();
+        let time_ok = time.split_once('.').is_some_and(|(h, m)| digits(h, 2) && digits(m, 2));
+        return device_ok && date_ok && time_ok;
+    }
     // « (conflicted copy …) », as the last thing of the name.
     if let Some(inner) = rest.strip_prefix(" (conflicted copy ") {
         return inner.strip_suffix(')').is_some_and(|i| !i.is_empty() && !i.contains(['(', ')']));
+    }
+    // Dropbox's « (Sam's conflicted copy 2026-12-15) », « (1) » after it when that name was taken.
+    if let Some(inner) = rest.strip_prefix(" (") {
+        let (inner, after) = inner.split_once(')').unwrap_or((inner, "~"));
+        let after_ok = after.is_empty() || after.strip_prefix(" (").and_then(|n| n.strip_suffix(')')).is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+        if let Some((who, date)) = inner.split_once(" conflicted copy ") {
+            let who_ok = (who.ends_with("'s") || who.ends_with("’s")) && who.chars().count() > 2 && !who.contains('(');
+            return who_ok && date.len() == 10 && date.parse::<jiff::civil::Date>().is_ok() && after_ok;
+        }
+    }
+    // Nextcloud's older « _conflict-YYYYMMDD-HHMMSS ».
+    if let Some(inner) = rest.strip_prefix("_conflict-") {
+        return inner.split_once('-').is_some_and(|(d, t)| digits(d, 8) && digits(t, 6));
     }
     // « .sync-conflict-YYYYMMDD-HHMMSS-DEVICE ».
     if let Some(inner) = rest.strip_prefix(".sync-conflict-") {
@@ -728,6 +755,20 @@ mod tests {
         assert_eq!(joined(&text, &copy), text, "joined again: nothing more");
         assert!(!holds_all("---\n---\n- ici\n", "- ici\nAutre chose\n"), "a line missing: the copy stays");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Review 28 R28-1: Sioul's own plain-files sync names a copy by its
+    /// device (`sioul_sync::plain::conflict_name`, « Phone 2 » when the name
+    /// was taken); Dropbox and Nextcloud's older names are copies too; a note
+    /// named alike is not.
+    #[test]
+    fn the_plain_sync_s_dropbox_s_and_nextcloud_s_older_copies_are_copies() {
+        for copy in ["2026-12-15 (conflict, Pixel 7, 2026-12-15 16.05).md", "2026-12-15 (conflict, Phone 2, 2026-12-15 16.05).md", "2026-12-15 (conflict, this device, 2026-12-15 16.05).md", "2026-12-15 (Sam's conflicted copy 2026-12-15).md", "2026-12-15 (Sam’s conflicted copy 2026-12-15) (1).md", "2026-12-15_conflict-20261215-160502.md"] {
+            assert!(is_conflict_copy(copy, day()), "{copy}");
+        }
+        for note in ["2026-12-15 (conflict, avec la banque).md", "2026-12-15 (conflict, Phone, hier).md", "2026-12-15 (Sam conflicted copy 2026-12-15).md", "2026-12-15 (Sam's conflicted copy).md", "2026-12-15_conflict-notes.md", "2026-12-15 (conflict, (x), 2026-12-15 16.05).md"] {
+            assert!(!is_conflict_copy(note, day()), "{note}");
+        }
     }
 
     /// A note the person named like a copy is never taken for one: only the

@@ -22,7 +22,7 @@ date: 2026-12-15
 
 ## Two devices, one page
 
-A day's file travels as any note: the sharing (sealed) or the person's sync application. Two devices that wrote on one page apart leave a conflict copy beside it. Only the known names are taken for one, never a note the person named (`days::is_conflict_copy`): the sharing's « 2026-12-15 (conflict 2026-12-15 16.05).md » (`sioul_sync::share::conflict_name`, « … 2 » when that name was taken), Nextcloud's « 2026-12-15 (conflicted copy 2026-12-15 160502).md », Syncthing's « 2026-12-15.sync-conflict-20261215-160502-ABCDEFG.md ».
+A day's file travels as any note: the sharing (sealed) or the person's sync application. Two devices that wrote on one page apart leave a conflict copy beside it. Only the known names are taken for one, never a note the person named (`days::is_conflict_copy`): the sharing's « 2026-12-15 (conflict 2026-12-15 16.05).md » (`sioul_sync::share::conflict_name`, « … 2 » when that name was taken), Nextcloud's « 2026-12-15 (conflicted copy 2026-12-15 160502).md », Syncthing's « 2026-12-15.sync-conflict-20261215-160502-ABCDEFG.md », Sioul's own plain-files sync's « 2026-12-15 (conflict, Phone, 2026-12-15 16.05).md » (`sioul_sync::plain::conflict_name`, « Phone 2 » when that name was taken), Dropbox's « 2026-12-15 (Sam's conflicted copy 2026-12-15).md » and Nextcloud's older « 2026-12-15_conflict-20261215-160502.md ».
 
 At the next reading of that day (`days::read_day`, on a worker's thread) or the next line written on it, each copy is joined into the page (`days::join_copies`) under the page's lock (`filelock`, the one every writer of the page takes):
 
