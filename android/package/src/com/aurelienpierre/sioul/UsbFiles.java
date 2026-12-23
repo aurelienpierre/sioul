@@ -277,20 +277,29 @@ public final class UsbFiles extends ContentProvider
      */
     static boolean never(String path, File files)
     {
+        return never(path, files, true);
+    }
+
+    /**
+     * {@link #never}, its folders resolved ({@code resolved}) or as written
+     * (the app's own names of them, for a path as written: {@link #vaultPath}).
+     */
+    static boolean never(String path, File files, boolean resolved)
+    {
         for (String secret : NEVER) {
-            String folder = real(new File(files, secret));
+            String folder = folder(new File(files, secret), resolved);
             if (folder == null || within(path, folder))
                 return true;
         }
         for (List<String> named : NEVER_NAMED) {
-            String folder = real(new File(files, named.get(0)));
+            String folder = folder(new File(files, named.get(0)), resolved);
             if (folder == null)
                 return true;
             if (path.startsWith(folder + "/") && bare(path.substring(folder.length() + 1).split("/", 2)[0]).startsWith(named.get(1)))
                 return true;
         }
         for (String kept : HEALTH_FOLDERS) {
-            String folder = real(new File(files, kept));
+            String folder = folder(new File(files, kept), resolved);
             if (folder == null)
                 return true;
             if (!path.startsWith(folder + "/"))
@@ -348,6 +357,31 @@ public final class UsbFiles extends ContentProvider
         for (String segment : segments.subList(1, segments.size()))
             file = new File(file, segment);
         return file;
+    }
+
+    /** A folder's path, resolved or as written. */
+    private static String folder(File file, boolean resolved)
+    {
+        return resolved ? real(file) : file.getAbsolutePath();
+    }
+
+    /**
+     * The file handed to Rust for a read through the vault: the path as
+     * written ({@link #lexical}), once both it and the resolved path
+     * ({@link #resolve}) pass every refusal ({@link #never}, {@link #clients}),
+     * so that the refusal holds on the path actually read even where a
+     * segment is a link (review 18 R18-5); null when either is refused, or
+     * the file is a folder.
+     */
+    static File vaultPath(List<String> segments, File files, File cache)
+    {
+        File resolved = resolve(segments, files, cache);
+        if (resolved == null || resolved.isDirectory() || clients(resolved.getPath()))
+            return null;
+        File asWritten = lexical(segments, files, cache);
+        if (asWritten == null || never(asWritten.getAbsolutePath(), files, false) || clients(asWritten.getPath()))
+            return null;
+        return asWritten;
     }
 
     /** What an entry is: "link" (never followed in a listing), "folder", "file", or "other". */
@@ -437,12 +471,13 @@ public final class UsbFiles extends ContentProvider
         Context context = getContext();
         File file = resolve(uri.getPathSegments(), context.getFilesDir(), context.getCacheDir());
         if (throughVault(uri)) {
-            if (file == null || file.isDirectory() || clients(file.getPath()))
+            // Checked on the resolved path and on the path as written; Rust is handed the latter (R17-1, R18-5).
+            File handed = vaultPath(uri.getPathSegments(), context.getFilesDir(), context.getCacheDir());
+            if (handed == null)
                 throw new FileNotFoundException("Not one of Sioul's files that can be read through its store: " + uri.getPath());
             // Each read said, its path alone, never what it holds.
             Log.i(DoseAlarms.TAG, "USB: read through the vault: " + uri.getPath());
-            // Checked on the resolved path above; Rust is handed the path as the app names it (R17-1).
-            byte[] bytes = Door.readAlone(context, lexical(uri.getPathSegments(), context.getFilesDir(), context.getCacheDir()));
+            byte[] bytes = Door.readAlone(context, handed);
             if (bytes == null)
                 throw new FileNotFoundException("Sioul could not read it through its store (none there, or the store is not open yet): " + uri.getPath());
             try {

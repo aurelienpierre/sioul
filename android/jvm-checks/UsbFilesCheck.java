@@ -127,8 +127,10 @@ public final class UsbFilesCheck
         expect("clients: a hidden copy", UsbFiles.clients("/files/data/sioul/records/.sioul-clients.toml.new"), true);
         expect("clients: the settings", UsbFiles.clients("/files/config/sioul/config.toml"), false);
         String opened = body(Files.readString(new File(root, "android/package/src/com/aurelienpierre/sioul/UsbFiles.java").toPath(), StandardCharsets.UTF_8), "public ParcelFileDescriptor openFile(");
-        int allowedAt = opened.indexOf("allowed();"), resolved = opened.indexOf("resolve("), vault = opened.indexOf("throughVault(uri)"), said = opened.indexOf("read through the vault"), read = opened.indexOf("Door.readAlone(");
-        expect("vault: allowed, resolved (never given left out), clients refused, said, then read", allowedAt >= 0 && allowedAt < resolved && resolved < vault && vault < said && said < read && opened.contains("clients(file.getPath())"), true);
+        int allowedAt = opened.indexOf("allowed();"), resolved = opened.indexOf("resolve("), vault = opened.indexOf("throughVault(uri)"), bothChecked = opened.indexOf("vaultPath("), said = opened.indexOf("read through the vault"), read = opened.indexOf("Door.readAlone(");
+        expect("vault: allowed, resolved, both paths checked (never given, clients) by vaultPath, said, then read", allowedAt >= 0 && allowedAt < resolved && resolved < vault && vault < bothChecked && bothChecked < said && said < read && opened.contains("Door.readAlone(context, handed)"), true);
+        String handedBy = body(Files.readString(new File(root, "android/package/src/com/aurelienpierre/sioul/UsbFiles.java").toPath(), StandardCharsets.UTF_8), "static File vaultPath(");
+        expect("vault: vaultPath refuses clients and never on both paths", handedBy.contains("clients(resolved.getPath())") && handedBy.contains("never(asWritten.getAbsolutePath(), files, false)") && handedBy.contains("clients(asWritten.getPath())"), true);
 
         // The health records' names, from the sharing's list and the window's own (a new one cannot slip by).
         List<String> health = new ArrayList<>();
@@ -309,6 +311,16 @@ public final class UsbFilesCheck
             expect("vault: the resolved path is checked", checked != null && checked.getPath().equals(config.getCanonicalPath()), true);
             expect("vault: Rust is handed the app's own name of it", handed.getPath(), linkedFiles.getAbsolutePath() + "/config/sioul/config.toml");
             expect("vault: a refused path is never handed", UsbFiles.resolve(path("data", "sioul", "health.toml"), linkedFiles, linkedCache), null);
+            expect("vault: the path handed is the app's own", UsbFiles.vaultPath(settings, linkedFiles, linkedCache).getPath(), handed.getPath());
+            // Review 18 R18-5: a segment that is a link must not carry a refused name past the checks: the
+            // health folder as written links elsewhere, its resolved path passes, the path as written is refused.
+            File elsewhere = write(new File(files, "data/other-place/x/record.toml"));
+            new File(files, "data/sioul").mkdirs();
+            Files.createSymbolicLink(new File(files, "data/sioul/health").toPath(), elsewhere.getParentFile().toPath());
+            List<String> healthByLink = path("data", "sioul", "health", "record.toml");
+            expect("vault: the link's resolved path passes alone", UsbFiles.resolve(healthByLink, files, cache) != null, true);
+            expect("vault: the path as written is refused too", UsbFiles.vaultPath(healthByLink, files, cache), null);
+            expect("vault: a client's folder as written is refused", UsbFiles.vaultPath(path("data", "sioul", "clients", "a.toml"), files, cache), null);
             Door.use(new Door.Way() {
                 @Override
                 public byte[] read(String path)
