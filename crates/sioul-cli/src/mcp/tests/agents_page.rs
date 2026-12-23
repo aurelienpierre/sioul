@@ -419,6 +419,8 @@ fn a_feature_off_closes_its_tools() {
         "supplies_for", "prepare_supplies",
         // Its meals, naps and nights are the frame's (decision 2); with Health off it gives no medicine nor prescription.
         "health",
+        // A day's meals, naps and night changed, as the Health page does (health in the plan): the frame's too.
+        "need_day",
     ];
     for tool in super::super::tools::all() {
         let places: Vec<&str> = sioul_core::features::LIST.iter().filter(|e| e.tools.contains(&tool.name)).map(|e| e.id).chain(BACKBONE.iter().filter(|b| **b == tool.name).map(|_| "backbone")).collect();
