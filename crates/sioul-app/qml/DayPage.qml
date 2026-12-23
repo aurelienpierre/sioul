@@ -53,6 +53,12 @@ Item {
     property var shown: null
     // The hours shown in place of the page (the Agenda's Day), as this device last left it.
     property bool hoursShown: false
+    // A wide window (tasks-availability T10): the page and the hours side by side, the clock
+    // showing or hiding the hours beside the page rather than in its place.
+    readonly property bool wide: page.width >= 1100
+    readonly property bool sideBySide: page.wide && page.hoursShown
+    // The page's list and its field show: alone, or beside the hours on a wide window.
+    readonly property bool pageShown: !page.hoursShown || page.sideBySide
     // The Agenda's Day of the hours, once made: what TasksPage gives the window as `agendaDay`.
     readonly property var agendaDay: hoursLoader.item
     // What the two buttons would make of the words typed: {words, task, event}.
@@ -361,7 +367,7 @@ Item {
         // Today, with a task dated today with an hour: whether it fits, in one line (§4.6).
         Label {
             objectName: "dayByHour"
-            visible: !page.hoursShown && page.shown !== null && (page.shown.by_hour || "") !== ""
+            visible: page.pageShown && page.shown !== null && (page.shown.by_hour || "") !== ""
             Layout.fillWidth: true
             text: page.shown ? page.shown.by_hour || "" : ""
             textFormat: Text.PlainText
@@ -369,252 +375,261 @@ Item {
             color: page.theme.muted
         }
 
-        // The hours: the Agenda's Day itself, made the first time it is asked.
-        Loader {
-            id: hoursLoader
-
+        // The page, and the hours in its place; on a wide window side by side (T10).
+        RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            visible: page.hoursShown
-            active: page.hoursShown || hoursLoader.item !== null
-            sourceComponent: Component {
-                AgendaPage {
-                    objectName: "tasksDay"
-                    sioul: page.sioul
-                    theme: page.theme
-                    window: page.window
-                    modes: ["day"]
-                    mode: "day"
-                    embedded: true
-                }
-            }
-            onLoaded: {
-                if (page.date !== "")
-                    hoursLoader.item.showDay(page.day)
-            }
-        }
+            spacing: page.theme.gap
 
-        ListView {
-            id: list
+            ListView {
+                id: list
 
-            objectName: "dayLines"
-            visible: !page.hoursShown
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            clip: true
-            spacing: 0
-            model: page.rows
-            boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ScrollBar {}
-            // At the top with more written days before: seven more, the place kept.
-            onAtYBeginningChanged: {
-                if (list.atYBeginning && list.moving && page.shown && page.shown.more) {
-                    page.fromEnd = list.contentHeight - list.contentY
-                    page.earlier += 7
-                    page.load()
-                }
-            }
-
-            delegate: Loader {
-                id: rowLoader
-
-                required property var modelData
-                required property int index
-
-                width: ListView.view.width
-                sourceComponent: rowLoader.modelData.type === "head" ? headRow : rowLoader.modelData.type === "placed" ? placedRow : lineRow
-
-                Component {
-                    id: headRow
-
-                    Label {
-                        objectName: "dayHead:" + rowLoader.modelData.date
-                        topPadding: rowLoader.index === 0 ? 0 : page.theme.gap
-                        bottomPadding: 4
-                        // The day shown has its head at the top of the page already.
-                        visible: rowLoader.modelData.shown !== true
-                        height: visible ? implicitHeight : 0
-                        text: rowLoader.modelData.title
-                        textFormat: Text.PlainText
-                        color: page.theme.muted
-                        font.bold: true
+                objectName: "dayLines"
+                visible: page.pageShown
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                // Beside the hours: a share of the width, the hours taking the rest.
+                Layout.preferredWidth: page.sideBySide ? page.width * 0.45 : -1
+                clip: true
+                spacing: 0
+                model: page.rows
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar {}
+                // At the top with more written days before: seven more, the place kept.
+                onAtYBeginningChanged: {
+                    if (list.atYBeginning && list.moving && page.shown && page.shown.more) {
+                        page.fromEnd = list.contentHeight - list.contentY
+                        page.earlier += 7
+                        page.load()
                     }
                 }
 
-                // An appointment at its hour, a task of the day at the hour the day lays it: its
-                // card on a press; a task's circle is its tick; a right click or a long press
-                // opens a task's menu. On a phone the words go under the title.
-                Component {
-                    id: placedRow
+                delegate: Loader {
+                    id: rowLoader
 
-                    ItemDelegate {
-                        id: placedItem
+                    required property var modelData
+                    required property int index
 
-                        objectName: "dayPlaced:" + rowLoader.modelData.key
-                        readonly property var row: rowLoader.modelData
-                        readonly property bool event: placedItem.row.kind === "event"
-                        readonly property bool narrow: page.width < 600
-                        readonly property string words: page.wordsOf(placedItem.row)
+                    width: ListView.view.width
+                    sourceComponent: rowLoader.modelData.type === "head" ? headRow : rowLoader.modelData.type === "placed" ? placedRow : lineRow
 
-                        height: Math.max(placedItem.narrow && placedItem.words !== "" ? 56 : 44, implicitHeight)
-                        onClicked: page.window.openThing({ kind: placedItem.row.kind, uri: placedItem.row.uri, key: placedItem.row.key, start: placedItem.row.start, title: placedItem.row.title })
-                        onPressAndHold: {
-                            if (!placedItem.event)
-                                page.taskMenuFor(placedItem.row, placedItem)
+                    Component {
+                        id: headRow
+
+                        Label {
+                            objectName: "dayHead:" + rowLoader.modelData.date
+                            topPadding: rowLoader.index === 0 ? 0 : page.theme.gap
+                            bottomPadding: 4
+                            // The day shown has its head at the top of the page already.
+                            visible: rowLoader.modelData.shown !== true
+                            height: visible ? implicitHeight : 0
+                            text: rowLoader.modelData.title
+                            textFormat: Text.PlainText
+                            color: page.theme.muted
+                            font.bold: true
                         }
-                        TapHandler {
-                            acceptedButtons: Qt.RightButton
-                            onTapped: {
+                    }
+
+                    // An appointment at its hour, a task of the day at the hour the day lays it: its
+                    // card on a press; a task's circle is its tick; a right click or a long press
+                    // opens a task's menu. On a phone the words go under the title.
+                    Component {
+                        id: placedRow
+
+                        ItemDelegate {
+                            id: placedItem
+
+                            objectName: "dayPlaced:" + rowLoader.modelData.key
+                            readonly property var row: rowLoader.modelData
+                            readonly property bool event: placedItem.row.kind === "event"
+                            readonly property bool narrow: page.width < 600
+                            readonly property string words: page.wordsOf(placedItem.row)
+
+                            height: Math.max(placedItem.narrow && placedItem.words !== "" ? 56 : 44, implicitHeight)
+                            onClicked: page.window.openThing({ kind: placedItem.row.kind, uri: placedItem.row.uri, key: placedItem.row.key, start: placedItem.row.start, title: placedItem.row.title })
+                            onPressAndHold: {
                                 if (!placedItem.event)
                                     page.taskMenuFor(placedItem.row, placedItem)
                             }
-                        }
-                        contentItem: RowLayout {
-                            spacing: 8
-
-                            Label {
-                                objectName: "dayPlacedHour"
-                                Layout.preferredWidth: 48
-                                text: page.hourOf(placedItem.row)
-                                textFormat: Text.PlainText
-                                color: page.theme.muted
+                            TapHandler {
+                                acceptedButtons: Qt.RightButton
+                                onTapped: {
+                                    if (!placedItem.event)
+                                        page.taskMenuFor(placedItem.row, placedItem)
+                                }
                             }
-                            // A bar for an appointment.
-                            Rectangle {
-                                visible: placedItem.event
-                                Layout.preferredWidth: 4
-                                Layout.preferredHeight: 20
-                                radius: 2
-                                color: page.theme.accent
-                            }
-                            // A task's circle: its tick, filled once done.
-                            AbstractButton {
-                                id: tickButton
+                            contentItem: RowLayout {
+                                spacing: 8
 
-                                objectName: "dayTick:" + placedItem.row.key
-                                visible: !placedItem.event
-                                Layout.preferredWidth: 24
-                                Layout.preferredHeight: 24
-                                focusPolicy: Qt.TabFocus
-                                Accessible.role: Accessible.CheckBox
-                                Accessible.name: page.sioul.textWith("day-row-tick", "title", placedItem.row.title)
-                                Accessible.checked: placedItem.row.done
-                                onClicked: page.tick(placedItem.row)
-                                Keys.onReturnPressed: page.tick(placedItem.row)
-                                contentItem: Item {
-                                    Rectangle {
-                                        anchors.centerIn: parent
-                                        width: 14
-                                        height: 14
-                                        radius: 7
-                                        color: placedItem.row.done ? page.theme.muted : "transparent"
-                                        border.color: tickButton.activeFocus ? page.theme.accent : page.theme.edge
-                                        border.width: tickButton.activeFocus ? 2 : 1
+                                Label {
+                                    objectName: "dayPlacedHour"
+                                    Layout.preferredWidth: 48
+                                    text: page.hourOf(placedItem.row)
+                                    textFormat: Text.PlainText
+                                    color: page.theme.muted
+                                }
+                                // A bar for an appointment.
+                                Rectangle {
+                                    visible: placedItem.event
+                                    Layout.preferredWidth: 4
+                                    Layout.preferredHeight: 20
+                                    radius: 2
+                                    color: page.theme.accent
+                                }
+                                // A task's circle: its tick, filled once done.
+                                AbstractButton {
+                                    id: tickButton
+
+                                    objectName: "dayTick:" + placedItem.row.key
+                                    visible: !placedItem.event
+                                    Layout.preferredWidth: 24
+                                    Layout.preferredHeight: 24
+                                    focusPolicy: Qt.TabFocus
+                                    Accessible.role: Accessible.CheckBox
+                                    Accessible.name: page.sioul.textWith("day-row-tick", "title", placedItem.row.title)
+                                    Accessible.checked: placedItem.row.done
+                                    onClicked: page.tick(placedItem.row)
+                                    Keys.onReturnPressed: page.tick(placedItem.row)
+                                    contentItem: Item {
+                                        Rectangle {
+                                            anchors.centerIn: parent
+                                            width: 14
+                                            height: 14
+                                            radius: 7
+                                            color: placedItem.row.done ? page.theme.muted : "transparent"
+                                            border.color: tickButton.activeFocus ? page.theme.accent : page.theme.edge
+                                            border.width: tickButton.activeFocus ? 2 : 1
+                                        }
+                                    }
+                                    background: Item {}
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 0
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: placedItem.row.title
+                                        textFormat: Text.PlainText
+                                        wrapMode: Text.Wrap
+                                        font.strikeout: placedItem.row.done
+                                        color: placedItem.row.done ? page.theme.muted : page.theme.text
+                                    }
+                                    Label {
+                                        objectName: "dayPlacedWordsUnder"
+                                        visible: placedItem.narrow && placedItem.words !== ""
+                                        Layout.fillWidth: true
+                                        text: placedItem.words
+                                        textFormat: Text.PlainText
+                                        elide: Text.ElideRight
+                                        color: page.theme.muted
                                     }
                                 }
-                                background: Item {}
-                            }
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 0
-
+                                // The diamond of a date asked, on a task dated today (the Agenda's mark).
                                 Label {
-                                    Layout.fillWidth: true
-                                    text: placedItem.row.title
-                                    textFormat: Text.PlainText
-                                    wrapMode: Text.Wrap
-                                    font.strikeout: placedItem.row.done
-                                    color: placedItem.row.done ? page.theme.muted : page.theme.text
+                                    objectName: "dayPlacedDiamond"
+                                    visible: !placedItem.event && placedItem.row.dated === true && !placedItem.row.done
+                                    text: "◆"
+                                    color: page.theme.accent
                                 }
                                 Label {
-                                    objectName: "dayPlacedWordsUnder"
-                                    visible: placedItem.narrow && placedItem.words !== ""
-                                    Layout.fillWidth: true
+                                    objectName: "dayPlacedWords"
+                                    visible: !placedItem.narrow && placedItem.words !== ""
                                     text: placedItem.words
                                     textFormat: Text.PlainText
-                                    elide: Text.ElideRight
                                     color: page.theme.muted
                                 }
                             }
-                            // The diamond of a date asked, on a task dated today (the Agenda's mark).
-                            Label {
-                                objectName: "dayPlacedDiamond"
-                                visible: !placedItem.event && placedItem.row.dated === true && !placedItem.row.done
-                                text: "◆"
-                                color: page.theme.accent
+                        }
+                    }
+
+                    // A written line: a dash, or a task's circle, or an appointment's bar.
+                    Component {
+                        id: lineRow
+
+                        ItemDelegate {
+                            id: lineItem
+
+                            objectName: "dayLine:" + rowLoader.modelData.date + ":" + rowLoader.modelData.at
+                            readonly property var row: rowLoader.modelData
+                            readonly property bool editing: page.changing === lineItem.row.date + ":" + lineItem.row.at
+
+                            height: Math.max(44, implicitHeight)
+                            onClicked: {
+                                if (lineItem.row.kind === "line")
+                                    page.menuFor(lineItem.row, lineItem)
+                                else
+                                    page.openRow(lineItem.row)
                             }
-                            Label {
-                                objectName: "dayPlacedWords"
-                                visible: !placedItem.narrow && placedItem.words !== ""
-                                text: placedItem.words
-                                textFormat: Text.PlainText
-                                color: page.theme.muted
+                            onPressAndHold: page.menuFor(lineItem.row, lineItem)
+                            TapHandler {
+                                acceptedButtons: Qt.RightButton
+                                onTapped: page.menuFor(lineItem.row, lineItem)
+                            }
+                            contentItem: RowLayout {
+                                spacing: 8
+
+                                Label {
+                                    Layout.preferredWidth: 12
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: lineItem.row.kind === "task" ? (lineItem.row.done ? "●" : "○") : lineItem.row.kind === "event" ? "▏" : "–"
+                                    color: lineItem.row.kind === "event" ? page.theme.accent : page.theme.muted
+                                }
+                                Label {
+                                    visible: !lineItem.editing
+                                    Layout.fillWidth: true
+                                    text: lineItem.row.words
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.Wrap
+                                    font.strikeout: lineItem.row.struck || lineItem.row.done
+                                    color: lineItem.row.struck ? page.theme.muted : page.theme.text
+                                }
+                                TextField {
+                                    id: changeField
+
+                                    objectName: "dayChange"
+                                    visible: lineItem.editing
+                                    Layout.fillWidth: true
+                                    text: lineItem.row.words
+                                    onVisibleChanged: {
+                                        if (visible)
+                                            changeField.forceActiveFocus()
+                                    }
+                                    onAccepted: {
+                                        page.changing = ""
+                                        if (changeField.text.trim() !== "" && changeField.text.trim() !== lineItem.row.words)
+                                            page.write("change", lineItem.row, changeField.text.trim())
+                                    }
+                                    Keys.onEscapePressed: page.changing = ""
+                                }
                             }
                         }
                     }
                 }
+            }
+            // The hours: the Agenda's Day itself, made the first time it is asked.
+            Loader {
+                id: hoursLoader
 
-                // A written line: a dash, or a task's circle, or an appointment's bar.
-                Component {
-                    id: lineRow
-
-                    ItemDelegate {
-                        id: lineItem
-
-                        objectName: "dayLine:" + rowLoader.modelData.date + ":" + rowLoader.modelData.at
-                        readonly property var row: rowLoader.modelData
-                        readonly property bool editing: page.changing === lineItem.row.date + ":" + lineItem.row.at
-
-                        height: Math.max(44, implicitHeight)
-                        onClicked: {
-                            if (lineItem.row.kind === "line")
-                                page.menuFor(lineItem.row, lineItem)
-                            else
-                                page.openRow(lineItem.row)
-                        }
-                        onPressAndHold: page.menuFor(lineItem.row, lineItem)
-                        TapHandler {
-                            acceptedButtons: Qt.RightButton
-                            onTapped: page.menuFor(lineItem.row, lineItem)
-                        }
-                        contentItem: RowLayout {
-                            spacing: 8
-
-                            Label {
-                                Layout.preferredWidth: 12
-                                horizontalAlignment: Text.AlignHCenter
-                                text: lineItem.row.kind === "task" ? (lineItem.row.done ? "●" : "○") : lineItem.row.kind === "event" ? "▏" : "–"
-                                color: lineItem.row.kind === "event" ? page.theme.accent : page.theme.muted
-                            }
-                            Label {
-                                visible: !lineItem.editing
-                                Layout.fillWidth: true
-                                text: lineItem.row.words
-                                textFormat: Text.PlainText
-                                wrapMode: Text.Wrap
-                                font.strikeout: lineItem.row.struck || lineItem.row.done
-                                color: lineItem.row.struck ? page.theme.muted : page.theme.text
-                            }
-                            TextField {
-                                id: changeField
-
-                                objectName: "dayChange"
-                                visible: lineItem.editing
-                                Layout.fillWidth: true
-                                text: lineItem.row.words
-                                onVisibleChanged: {
-                                    if (visible)
-                                        changeField.forceActiveFocus()
-                                }
-                                onAccepted: {
-                                    page.changing = ""
-                                    if (changeField.text.trim() !== "" && changeField.text.trim() !== lineItem.row.words)
-                                        page.write("change", lineItem.row, changeField.text.trim())
-                                }
-                                Keys.onEscapePressed: page.changing = ""
-                            }
-                        }
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.preferredWidth: page.sideBySide ? page.width * 0.55 : -1
+                visible: page.hoursShown
+                active: page.hoursShown || hoursLoader.item !== null
+                sourceComponent: Component {
+                    AgendaPage {
+                        objectName: "tasksDay"
+                        sioul: page.sioul
+                        theme: page.theme
+                        window: page.window
+                        modes: ["day"]
+                        mode: "day"
+                        embedded: true
                     }
+                }
+                onLoaded: {
+                    if (page.date !== "")
+                        hoursLoader.item.showDay(page.day)
                 }
             }
         }
@@ -622,7 +637,7 @@ Item {
         // Once words are typed: what the two buttons would make of them, said beforehand.
         RowLayout {
             Layout.fillWidth: true
-            visible: !page.hoursShown && field.text.trim() !== ""
+            visible: page.pageShown && field.text.trim() !== ""
             spacing: 8
 
             Button {
@@ -644,7 +659,7 @@ Item {
             id: field
 
             objectName: "dayField"
-            visible: !page.hoursShown
+            visible: page.pageShown
             Layout.fillWidth: true
             placeholderText: page.shown && !page.shown.today ? page.sioul.textWith("day-write-for", "day", page.shown.title) : page.sioul.text("day-write")
             onTextChanged: offerTimer.restart()

@@ -192,6 +192,23 @@ Item {
             verify(!line.visible, "no task dated today with an hour: no line")
         }
 
+        // Tasks-availability T10: on a wide window the clock shows the hours beside the page, the
+        // page's list and its field kept; on a narrow one the hours take the page's place.
+        function test_a_wide_window_shows_the_page_and_the_hours_side_by_side() {
+            const page = made()
+            verify(!page.wide, "900 points: not wide")
+            root.width = 1200
+            page.hoursShown = true
+            verify(page.sideBySide && page.pageShown)
+            verify(find(page, "dayLines").visible, "the page beside the hours")
+            verify(find(page, "dayField").visible)
+            root.width = 800
+            verify(!page.sideBySide && !page.pageShown)
+            verify(!find(page, "dayLines").visible, "narrow: the hours in its place")
+            page.hoursShown = false
+            root.width = 900
+        }
+
         // A task's circle ticks it done and does not open its card; its menu says « Pas maintenant ».
         function test_a_tick_does_not_open_the_card() {
             const page = made()
