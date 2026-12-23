@@ -200,6 +200,7 @@ Item {
         function answerInvitation(file, answer) { mock.calls.push("answer " + answer) }
         function firstTime(which) { return false }
         function suggestsAddresses() { return false }
+        function placesNamed(word) { return JSON.stringify("garage du centre".startsWith(word.toLowerCase()) ? [{ typed: "@" + word, name: "Garage du Centre", address: "1 rue du Port", place: { contact: "sioul:contact/garage-card", address: "" } }] : []) }
         function suggestAddresses(typed, calendar) { mock.addressesSuggested(typed, JSON.stringify({ used: ["Rue Blanche"], found: [] })) }
         function eventPoint(geo, location) { return "{}" }
         function locatePlace(location) { return "" }
@@ -398,6 +399,24 @@ Item {
             place.accepted()
             tryCompare(mock.changes, "length", 1)
             compare(mock.changes[0], { key: "garage", field: "edit", value: { location: "Garage du Port", geo: "" } })
+            // « @ » names a card's address (places §2.3): its pointer and its words written together;
+            // nothing written takes the place off, its pointer too (review 19, R19-4).
+            mock.changes = []
+            pill(card, "eventPlacePill").clicked()
+            const named = popup("eventPlace")
+            named.text = "@gar"
+            named.textEdited()
+            wait(400)
+            named.accepted()
+            tryCompare(mock.changes, "length", 1)
+            compare(mock.changes[0], { key: "garage", field: "edit", value: { location: "1 rue du Port", geo: "", place: { contact: "sioul:contact/garage-card", address: "" } } })
+            mock.changes = []
+            pill(card, "eventPlacePill").clicked()
+            const emptied = popup("eventPlace")
+            emptied.text = ""
+            emptied.accepted()
+            tryCompare(mock.changes, "length", 1)
+            compare(mock.changes[0], { key: "garage", field: "edit", value: { location: "", geo: "", place: {} } })
             // The category, through the tasks' own picker.
             mock.changes = []
             pill(card, "eventCategory").clicked()

@@ -36,9 +36,13 @@ Popup {
     property var suggestions: []
     property int at: -1
     property string suggestSaid: ""
+    // « Carte » and « Itinéraire » offered (an event's); a task's editor shows the place alone.
+    property bool mapOffered: true
 
     // The place written, with its point when a suggested address was chosen ("" else).
     signal placeWritten(string place, string geo)
+    // A place named with « @ » chosen (places §2.3): its pointer and its address as the words.
+    signal pointerChosen(var place, string words)
     signal mapAsked
     signal directionsAsked
     signal formAsked
@@ -62,6 +66,11 @@ Popup {
     function choose(found) {
         field.text = found.value || found.label
         editor.suggestions = []
+        if (found.pointer !== undefined) {
+            editor.location = field.text.trim()
+            editor.pointerChosen(found.pointer, field.text.trim())
+            return
+        }
         if (found.lat !== undefined && typeof editor.sioul.keepPoint === "function")
             editor.sioul.keepPoint(found.label, found.lat, found.lon)
         editor.placeWritten(field.text.trim(), found.lat !== undefined ? found.lat.toFixed(6) + ";" + found.lon.toFixed(6) : "")
@@ -105,6 +114,14 @@ Popup {
                 interval: 300
                 onTriggered: {
                     const typed = field.text.trim()
+                    // « @ »: the person's places, then the cards with an address, from what is loaded;
+                    // a card with two addresses, two lines; nothing asked of a server (places §2.3).
+                    if (typed.startsWith("@")) {
+                        const named = typeof editor.sioul.placesNamed === "function" ? JSON.parse(editor.sioul.placesNamed(typed.slice(1)) || "[]") : []
+                        editor.suggestions = named.slice(0, 8).map(c => ({ label: c.address !== "" ? c.name + " · " + c.address : c.name, value: c.address, pointer: c.place }))
+                        editor.at = editor.suggestions.length > 0 ? 0 : -1
+                        return
+                    }
                     if (typed.length < 2) {
                         editor.suggestions = []
                         return
@@ -143,7 +160,7 @@ Popup {
                 highlighted: suggestion.index === editor.at
                 Layout.fillWidth: true
                 text: editor.theme.plain(suggestion.modelData.label)
-                icon.name: suggestion.modelData.lat !== undefined ? "mark-location" : "document-open-recent"
+                icon.name: suggestion.modelData.pointer !== undefined ? "contact-new" : suggestion.modelData.lat !== undefined ? "mark-location" : "document-open-recent"
                 onClicked: editor.choose(suggestion.modelData)
             }
         }
@@ -167,7 +184,7 @@ Popup {
             wrapMode: TextEdit.Wrap
         }
         Flow {
-            visible: editor.location !== ""
+            visible: editor.location !== "" && editor.mapOffered
             Layout.fillWidth: true
             spacing: 8
 

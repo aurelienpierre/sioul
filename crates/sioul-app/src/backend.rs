@@ -1620,6 +1620,11 @@ pub mod qobject {
         #[qinvokable]
         fn capture(self: &Sioul, line: &QString) -> QString;
 
+        /// The places a word after « @ » names (`capture::places_named`), from
+        /// what is loaded: [{typed, name, address, place}], as JSON.
+        #[qinvokable]
+        fn places_named(self: &Sioul, word: &QString) -> QString;
+
         /// A step of `parent` from a typed line, in its list. Returns {"uid"} or {"error"}.
         #[qinvokable]
         fn add_step(self: Pin<&mut Sioul>, line: &QString, parent: &QString) -> QString;
@@ -9614,6 +9619,10 @@ impl qobject::Sioul {
 
     fn capture(&self, line: &QString) -> QString {
         QString::from(&work::captured(&self.shared(), &line.to_string()))
+    }
+
+    fn places_named(&self, word: &QString) -> QString {
+        QString::from(&work::places_named(&self.shared(), &word.to_string()))
     }
 
     fn add_step(self: Pin<&mut Self>, line: &QString, parent: &QString) -> QString {

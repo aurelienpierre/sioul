@@ -2425,7 +2425,14 @@ CardFrame {
                 onPlaceWritten: (place, geo) => {
                     card.point = null
                     card.mapState = ""
-                    card.edits({ location: place, geo: geo }, { location: place, geo: geo })
+                    // Nothing written takes its place off, its pointer too (review 19, R19-4).
+                    card.edits(place === "" ? { location: "", geo: geo, place: {} } : { location: place, geo: geo }, { location: place, geo: geo })
+                }
+                // A place named with « @ » (places §2.3): one of the person's by its id, or a card's address.
+                onPointerChosen: (place, words) => {
+                    card.point = null
+                    card.mapState = ""
+                    card.edits({ location: words, geo: "", place: place }, { location: words, geo: "" })
                 }
                 onMapAsked: card.showMap()
                 onDirectionsAsked: card.directions()

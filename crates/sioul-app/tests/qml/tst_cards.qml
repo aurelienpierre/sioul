@@ -404,6 +404,14 @@ Item {
                 detail.rounds = [{ said: "Tuesday: 25 minutes", did: "the second part" }, { said: "Monday: 40 minutes", did: "the plan" }]
                 return JSON.stringify(detail)
             }
+            if (uid === "t14") {
+                // Windows to clean at home, in daylight and dry weather, two hours dry after (places §3, conditions §3).
+                const detail = mock.taskDetail(uid, "Clean the windows")
+                Object.assign(detail.edit, { location: "12 Example Road", place: { mine: ["home"] }, daylight: true, dry: true, dry_after: 120 })
+                detail.place_shown = { name: "Home", address: "12 Example Road", card: "", mine: true }
+                detail.place_said = "No dry or daylight slot before its date: laid on 24 December, at the least bad time."
+                return JSON.stringify(detail)
+            }
             if (uid === "t10") {
                 // A call tied to an office whose card has hours, unticked: it does not follow them.
                 const detail = mock.taskDetail(uid, "Call the tax office")
@@ -516,6 +524,11 @@ Item {
             }
             edit.title = words.join(" ")
             return JSON.stringify({ chips: chips, edit: edit })
+        }
+        // The places « @ » names (`capture::places_named`): a card with two addresses.
+        function placesNamed(word) {
+            mock.calls.push({ what: "placesNamed", word: word })
+            return JSON.stringify("example bakery".startsWith(word.toLowerCase()) ? [{ typed: "@" + word, name: "Example bakery · shop", address: "3 High Street", place: { contact: "sioul:contact/b1", address: "shop" } }, { typed: "@" + word, name: "Example bakery · stall", address: "Market square", place: { contact: "sioul:contact/b1", address: "stall" } }] : [])
         }
         // The form's dates refused, as `work::save` says it.
         property bool refuseDates: false
@@ -2417,6 +2430,55 @@ Item {
             did.accepted()
             compare(mock.calls.filter(c => c.what === "sayRound").length, 1, "nothing typed: nothing written")
             verify(!did.visible)
+        }
+
+        // Places §3 and conditions §3: a task with a place shows its pill (its short name) and «
+        // Où et quand » with its ticks, « sec encore » only while dry is ticked, the plan's line
+        // once; « Facturation » apart, shown only when said; a task with no place shows neither.
+        // The editor's « @ » lists a card's two addresses; a pick writes the pointer and its words.
+        function test_where_and_when() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t14" })
+            wait(50)
+            const panel = host.taskPanel
+            const pill = root.find(panel, "taskPlace")
+            verify(pill !== null && pill.visible)
+            compare(pill.word, "Home")
+            verify(root.find(panel, "taskDaylight").checked && root.find(panel, "taskDry").checked)
+            const after = root.find(panel, "taskDryAfter")
+            verify(after !== null && after.visible)
+            compare(after.value, 2)
+            compare(root.find(panel, "taskPlaceSaid").text, "No dry or daylight slot before its date: laid on 24 December, at the least bad time.")
+            verify(!root.find(panel, "taskBillingDetail").active, "« Facturation » only when said")
+            mock.calls = []
+            mouseClick(root.find(panel, "taskDry"))
+            wait(20)
+            const saved = mock.calls.filter(c => c.what === "saveTask")
+            verify(saved.length > 0 && saved[saved.length - 1].edit.dry === false, JSON.stringify(mock.calls))
+            // The shared editor: « @ » and a card's two addresses, one picked.
+            mouseClick(pill)
+            wait(20)
+            const field = root.within(panel, "eventPlaceEditor", "eventPlace")
+            verify(field !== null && field.visible)
+            field.text = "@Exa"
+            field.textEdited()
+            wait(400)
+            const editor = root.all(panel, c => c.objectName === "eventPlaceEditor")[0]
+            const choices = root.all(editor.contentItem, c => c.objectName === "eventPlaceSuggestion" && c.visible)
+            compare(choices.length, 2)
+            mock.calls = []
+            mouseClick(choices[1])
+            wait(20)
+            const picked = mock.calls.filter(c => c.what === "saveTask")
+            const last = picked[picked.length - 1].edit
+            compare(last.place.contact, "sioul:contact/b1")
+            compare(last.place.address, "stall")
+            compare(last.location, "Market square")
+            // A task with no place: no pill, no « Où et quand ».
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            verify(!root.find(host.taskPanel, "taskPlace").visible)
+            verify(!root.find(host.taskPanel, "taskOfficeDetail").active)
         }
 
         // 16z: what was done in each round shows beside the round, under its own heading; a task

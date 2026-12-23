@@ -2097,6 +2097,10 @@ pub(crate) fn task(shared: &Shared, uid: &str) -> String {
         busy_line: String,
         /// Its supplies (`supplies::of_task`): those to choose from, what it plans, what it used.
         supplies: serde_json::Value,
+        /// Its place as its pill shows it (`place_shown`): {name, address, card, mine}; null for none.
+        place_shown: serde_json::Value,
+        /// What the plan says once of its place and its conditions (`place_said`); "" for nothing.
+        place_said: String,
     }
     let config = load_config();
     let limited = tasks::lists()
@@ -2144,7 +2148,42 @@ pub(crate) fn task(shared: &Shared, uid: &str) -> String {
     let keeps_ties = sioul_core::pairs::links_kept(&config)(&task.list_id);
     let busy_line = crate::mirrors::busy_line(&config, &loaded.tasks, uid);
     let supplies = crate::supplies::of_task(shared, task);
-    crate::backend::json(&Shown { detail, lists: writable_lists(), list: &task.list_id, limited, budget, proposed, parent_title, appointment, keeps_ties, busy_line, supplies })
+    let place_shown = place_shown(task, &loaded);
+    let place_said = desk.plan.items.get(uid).map(|planned| place_said(planned, tr())).unwrap_or_default();
+    crate::backend::json(&Shown { detail, lists: writable_lists(), list: &task.list_id, limited, budget, proposed, parent_title, appointment, keeps_ties, busy_line, supplies, place_shown, place_said })
+}
+
+/// A task's place as its pill shows it (places §3): one of the person's
+/// places by its word in « Vos coordonnées » (« Domicile »), a card's
+/// present name and address through its pointer, else the words; null when
+/// it has none. Read from what is loaded, never a file.
+pub(crate) fn place_shown(task: &Task, loaded: &sioul_core::links::Loaded) -> serde_json::Value {
+    if task.place.is_empty() && task.location.trim().is_empty() {
+        return serde_json::Value::Null;
+    }
+    if let Some(token) = task.place.mine.first() {
+        let found = task.place.mine.iter().find_map(|t| loaded.my_places.iter().find(|(own, _, _)| own == t));
+        let (label, address) = found.map_or_else(|| (token.clone(), task.location.trim().to_string()), |(_, label, address)| (label.clone(), address.clone()));
+        let name = crate::eventplace::label_said(&label, "place");
+        return serde_json::json!({ "name": name, "address": address, "card": "", "mine": true });
+    }
+    let shown = sioul_core::location::shown(&task.location, &task.place, &loaded.contacts, None);
+    let name = if shown.name.trim().is_empty() { shown.address.clone() } else { shown.name.clone() };
+    serde_json::json!({ "name": name, "address": shown.address, "card": shown.card, "mine": false })
+}
+
+/// What the plan says once on a task's card of its place and its
+/// conditions (places §5, conditions §2): laid in hours of another kind
+/// because its place opens only then, or laid on its date asked with its
+/// conditions set aside; "" for nothing.
+pub(crate) fn place_said(planned: &sioul_core::plan::Planned, tr: &sioul_core::i18n::Translator) -> String {
+    if let Some(on) = planned.sky_waived {
+        return crate::backend::say("task-sky-waived", &[("date", tr.day_month(on))]);
+    }
+    match (planned.lent_hours, planned.start) {
+        (true, Some(on)) => crate::backend::say("task-place-lent", &[("date", tr.day_month(on))]),
+        _ => String::new(),
+    }
 }
 
 /// A task read again from its own file, its list's marks kept from `known`
@@ -2886,6 +2925,15 @@ pub(crate) fn captured(shared: &Shared, line: &str) -> String {
     let book = capture::PlaceBook::of(&loaded.my_places, &loaded.contacts);
     let words = sioul_core::words::current();
     crate::backend::json(&capture::capture_places(&words.capture, line, sioul_core::zone::now().date(), &projects, &load_config().task_kinds(tr()), &book))
+}
+
+/// The places a word after « @ » names, for the place's editor (the task's
+/// « Où et quand », an event's place): from what is loaded, never a file.
+pub(crate) fn places_named(shared: &Shared, word: &str) -> String {
+    let loaded = loaded(shared);
+    let book = capture::PlaceBook::of(&loaded.my_places, &loaded.contacts);
+    let words = sioul_core::words::current();
+    crate::backend::json(&capture::places_named(&words.capture, word.trim().trim_start_matches('@'), &book))
 }
 
 /// A step of `parent` from a typed line: in its bigger task's list, with its

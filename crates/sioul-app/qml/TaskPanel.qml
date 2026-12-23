@@ -236,12 +236,28 @@ Panel {
     property bool freeing: false
     // « Libère autre chose » finds an appointment too: « Avant un rendez-vous » is no line of
     // its own (creation design §3).
-    readonly property var detailLines: ["steps", "notes", "project", "assigned", "waits", "frees", "margins", "costs", "office", "kind", "busy", "supplies", "stepOf"]
+    readonly property var detailLines: ["steps", "notes", "project", "assigned", "waits", "frees", "margins", "costs", "where", "billing", "kind", "busy", "supplies", "stepOf"]
     // The pairing's mark of a task's appointment (`pairs::APPOINTMENT`), held on a new task.
     readonly property string appointmentRel: "tag:aurelienpierre.com,2026:sioul/rel/appointment"
 
     function keeps(field) {
         return panel.limited.indexOf(field) < 0
+    }
+
+    // Whether a place holds a pointer: the person's places or a card's address.
+    function hasPlace(place) {
+        return !!place && ((place.mine || []).length > 0 || (place.contact || "") !== "")
+    }
+
+    // The place written from the shared editor: words typed (a pointer they no longer name goes,
+    // Sioul drops it), a place chosen with « @ » (its pointer and its address as the words), or
+    // nothing, which takes the place off (review 19, R19-4).
+    function setPlace(words, pointer) {
+        if (pointer !== null)
+            panel.change("place", pointer)
+        else if (words === "")
+            panel.change("place", {})
+        panel.change("location", words)
     }
 
     signal closed
@@ -381,8 +397,11 @@ Panel {
             return !!e.margins && (e.margins.before > 0 || e.margins.after > 0)
         case "costs":
             return panel.costs.concat(["gain"]).some(n => panel.rating(n) !== null) || (e.energy || "") !== ""
-        case "office":
-            return e.office_hours === true || e.billable === true || e.billable === false || (panel.detail.office || null) !== null
+        // « Où et quand » (places §3): its place, its open hours followed, its conditions.
+        case "where":
+            return e.office_hours === true || (e.location || "") !== "" || panel.hasPlace(e.place) || e.daylight === true || e.dry === true || (panel.detail.office || null) !== null
+        case "billing":
+            return e.billable === true || e.billable === false
         case "kind":
             return (e.kind || "") !== ""
         case "busy":
@@ -1788,6 +1807,20 @@ Panel {
                             chosen: areaMenu.item !== null && areaMenu.item.visible
                             onClicked: areaMenu.now().popup(areaPill, 0, areaPill.height)
                         }
+                        // Its place (places §3): its short name, the editor under it; only when it has one.
+                        Pill {
+                            id: placePill
+                            theme: panel.theme
+                            wordsWidth: Math.min(panel.width < 500 ? 190 : 230, panel.width - 3 * panel.pad - 40)
+
+                            objectName: "taskPlace"
+                            iconName: "mark-location"
+                            visible: panel.detail !== null && !!panel.detail.place_shown
+                            enabled: panel.canEdit
+                            word: placePill.visible ? panel.detail.place_shown.name : ""
+                            Accessible.name: panel.sioul.textWith("task-pill-place", "name", placePill.word)
+                            onClicked: placeEditor.now().ask(placePill)
+                        }
                         // Self-care or chore (TODO 15g, tasks-model/model.md §9.1): « Corvée », « Soin de
                         // soi », « Ne pas le dire »; faint « Corvée ou soin de soi » while unsaid. A task
                         // done once says it for itself; one that comes back, for today's turn. On a phone,
@@ -2960,10 +2993,11 @@ Panel {
                         }
                     }
                 }
-                // An open office (a call, a form at a counter) and its hours, and its time billed.
+                // « Où et quand » (places §3, conditions §3): its place, through the editor an
+                // event's place has too; only while it is open; in daylight; in dry weather.
                 Loader {
                     objectName: "taskOfficeDetail"
-                    active: panel.sectionsOn && panel.shows("office")
+                    active: panel.sectionsOn && panel.shows("where")
                     visible: active
                     Layout.fillWidth: true
 
@@ -2972,14 +3006,78 @@ Panel {
                             spacing: 6
 
                             DetailHead {
-                                text: panel.sioul.text("task-detail-office")
+                                text: panel.sioul.text("task-detail-where")
                             }
-                            CheckBox {
-                                opacity: panel.keeps("office") ? 1 : 0.45
-                                enabled: panel.canEdit && panel.keeps("office")
-                                text: panel.sioul.text("task-office-hours")
-                                checked: panel.edit !== null && panel.edit.office_hours === true
-                                onToggled: panel.change("office_hours", checked)
+                            Button {
+                                id: placeButton
+
+                                objectName: "taskPlaceField"
+                                Layout.fillWidth: true
+                                enabled: panel.canEdit
+                                icon.name: "mark-location"
+                                icon.color: panel.theme.text
+                                text: panel.detail !== null && panel.detail.place_shown ? panel.detail.place_shown.name : (panel.edit !== null && (panel.edit.location || "") !== "" ? panel.edit.location : panel.sioul.text("task-place-none"))
+                                Accessible.name: panel.sioul.text("task-detail-where")
+                                onClicked: placeEditor.now().ask(placeButton)
+                            }
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: 12
+
+                                CheckBox {
+                                    objectName: "taskOpenOnly"
+                                    opacity: panel.keeps("office") ? 1 : 0.45
+                                    enabled: panel.canEdit && panel.keeps("office")
+                                    text: panel.sioul.text("task-office-hours")
+                                    checked: panel.edit !== null && panel.edit.office_hours === true
+                                    onToggled: panel.change("office_hours", checked)
+                                }
+                                CheckBox {
+                                    objectName: "taskDaylight"
+                                    enabled: panel.canEdit
+                                    text: panel.sioul.text("task-daylight")
+                                    checked: panel.edit !== null && panel.edit.daylight === true
+                                    onToggled: panel.change("daylight", checked)
+                                }
+                                CheckBox {
+                                    objectName: "taskDry"
+                                    enabled: panel.canEdit
+                                    text: panel.sioul.text("task-dry")
+                                    checked: panel.edit !== null && panel.edit.dry === true
+                                    onToggled: panel.change("dry", checked)
+                                }
+                            }
+                            // « sec encore N h après »: windows, laundry that must dry (conditions §1.1).
+                            RowLayout {
+                                visible: panel.edit !== null && panel.edit.dry === true
+                                spacing: 8
+
+                                Label {
+                                    text: panel.sioul.text("task-dry-after")
+                                    color: panel.theme.muted
+                                }
+                                SpinBox {
+                                    objectName: "taskDryAfter"
+                                    enabled: panel.canEdit
+                                    from: 0
+                                    to: 24
+                                    value: panel.edit !== null ? Math.round((panel.edit.dry_after || 0) / 60) : 0
+                                    textFromValue: (value, locale) => value + " h"
+                                    valueFromText: (text, locale) => parseInt(text) || 0
+                                    Accessible.name: panel.sioul.text("task-dry-after")
+                                    onValueModified: panel.change("dry_after", value * 60)
+                                }
+                            }
+                            // What the plan says once of its place and its conditions (places §5, conditions §2).
+                            Label {
+                                objectName: "taskPlaceSaid"
+                                visible: text !== ""
+                                Layout.fillWidth: true
+                                text: panel.detail !== null ? (panel.detail.place_said || "") : ""
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                font.pixelSize: 13
+                                color: panel.theme.muted
                             }
                             // Its office's own hours, when they are not offices' usual ones: one range
                             // of days, one or two of hours (a lunch break). Kept short on the task:
@@ -3000,8 +3098,8 @@ Panel {
                                     panel.change("office_times", (from === to ? from : from + "-" + to) + " " + hours)
                                 }
 
-                                // Hours typed on the task: for an office with no card, and old tasks; one whose card has hours follows it.
-                                visible: panel.edit !== null && panel.edit.office_hours === true && !(panel.detail.office && panel.detail.office.from === "card")
+                                // Hours typed on the task, an older task's (places §3: no longer offered, still followed and shown).
+                                visible: officeTimes.stored !== "" && panel.edit !== null && panel.edit.office_hours === true && !(panel.detail.office && panel.detail.office.from === "card")
                                 enabled: panel.canEdit && panel.keeps("office")
                                 Layout.leftMargin: 28
                                 spacing: 4
@@ -3221,6 +3319,23 @@ Panel {
                                         onClicked: Qt.openUrlExternally("tel:" + officeFollows.office.number.replace(/[^+0-9]/g, ""))
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+                // « Facturation » (places §3): its time billed or not, apart from its place.
+                Loader {
+                    objectName: "taskBillingDetail"
+                    active: panel.sectionsOn && panel.shows("billing")
+                    visible: active
+                    Layout.fillWidth: true
+
+                    sourceComponent: Component {
+                        ColumnLayout {
+                            spacing: 6
+
+                            DetailHead {
+                                text: panel.sioul.text("task-detail-billing")
                             }
                             // Its time billed or not; unsaid, as its project says (work for a client is billed).
                             RowLayout {
@@ -3631,6 +3746,24 @@ Panel {
         }
     }
 
+    // The place's editor, an event's own (places §3: one editor for both cards): the words, « @ »
+    // and its choices, the addresses suggested; made at its first use.
+    Later {
+        id: placeEditor
+
+        sourceComponent: Component {
+            EventPlaceEditor {
+                sioul: panel.sioul
+                theme: panel.theme
+                width: Math.min(400, panel.width - 2 * panel.pad)
+                location: panel.edit !== null ? (panel.edit.location || "") : ""
+                writable: panel.canEdit
+                mapOffered: false
+                onPlaceWritten: (place, geo) => panel.setPlace(place, null)
+                onPointerChosen: (place, words) => panel.setPlace(words, place)
+            }
+        }
+    }
     // The lists that keep tasks: another moves it there, its steps with it; a calendar that
     // keeps no task is shown greyed, with why. A new task is made there once it has its line.
     Later {
