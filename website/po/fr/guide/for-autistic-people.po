@@ -231,7 +231,7 @@ msgstr "« Quand un rendez-vous de mon projet Association est terminé, créer
 #. item
 #: docs/guide/for-autistic-people.md:66
 msgid "\"When a supply of my Workshop project runs low, make a task from my model *Order from the supplier*.\""
-msgstr "« Quand une fourniture de mon projet Atelier vient à manquer, créer une tâche d’après mon modèle *Commander au fournisseur*. »"
+msgstr "« Quand un article de mon projet Atelier vient à manquer, créer une tâche d’après mon modèle *Commander au fournisseur*. »"
 
 #. item
 #: docs/guide/for-autistic-people.md:67

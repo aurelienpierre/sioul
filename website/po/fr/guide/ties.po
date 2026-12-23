@@ -101,12 +101,12 @@ msgstr "Lier deux choses à la main"
 #. paragraph
 #: docs/guide/ties.md:31
 msgid "**Link to…** opens a search. Type a few words of a thing's title, then choose it: the two are tied. The list of kinds beside the results (above them on a phone, where it scrolls) narrows the search to one kind, or **All**: a task, an event, a message, a draft, a note, a contact, a person, a budget, a project, a paper, a contract, a letter, an invoice, a payment, a client, a site, a call, a bookmark, a supply, a text of the last week or one tied to something already. What is tied already says so."
-msgstr "**Lier à…** ouvre une recherche. Tapez quelques mots du titre d’une chose, puis choisissez-la : les deux sont liées. La liste des types à côté des résultats (au-dessus sur un téléphone, où elle défile) restreint la recherche à un type, ou à **Tout** : une tâche, un événement, un courriel, un brouillon, une note, un contact, une personne, un budget, un projet, un papier, un contrat, un courrier, une facture, un paiement, un client, un site, un appel, un signet, une fourniture, un SMS de la dernière semaine ou un SMS déjà lié à quelque chose. Ce qui est déjà lié le dit."
+msgstr "**Lier à…** ouvre une recherche. Tapez quelques mots du titre d’une chose, puis choisissez-la : les deux sont liées. La liste des types à côté des résultats (au-dessus sur un téléphone, où elle défile) restreint la recherche à un type, ou à **Tout** : une tâche, un événement, un courriel, un brouillon, une note, un contact, une personne, un budget, un projet, un papier, un contrat, un courrier, une facture, un paiement, un client, un site, un appel, un signet, un article, un SMS de la dernière semaine ou un SMS déjà lié à quelque chose. Ce qui est déjà lié le dit."
 
 #. paragraph
 #: docs/guide/ties.md:33
 msgid "A thing being made ties as well. On a new task's or a new event's card, **Link to…** holds what you choose, and **Ties** counts it, until the title makes the thing. The forms of a project, a paper, a supply, a budget, a payment, a contract, a bookmark and a contact have **Link to…** beside **Save**: what it holds, counted on it, is tied once you save, and nothing if you cancel."
-msgstr "Une chose en train d’être créée se lie aussi. Sur la carte d’une nouvelle tâche ou d’un nouvel événement, **Lier à…** garde ce que vous choisissez, et **Liens** le compte, jusqu’à ce que le titre crée la chose. Les formulaires d’un projet, d’un papier, d’une fourniture, d’un budget, d’un paiement, d’un contrat, d’un signet et d’un contact ont **Lier à…** à côté d’**Enregistrer** : ce qu’il garde, compté dessus, est lié dès l’enregistrement, et rien si vous annulez."
+msgstr "Une chose en train d’être créée se lie aussi. Sur la carte d’une nouvelle tâche ou d’un nouvel événement, **Lier à…** garde ce que vous choisissez, et **Liens** le compte, jusqu’à ce que le titre crée la chose. Les formulaires d’un projet, d’un papier, d’un article, d’un budget, d’un paiement, d’un contrat, d’un signet et d’un contact ont **Lier à…** à côté d’**Enregistrer** : ce qu’il garde, compté dessus, est lié dès l’enregistrement, et rien si vous annulez."
 
 #. heading
 #: docs/guide/ties.md:35
@@ -121,7 +121,7 @@ msgstr "**Ajouter** sur chaque carte fait quelque chose de nouveau, déjà lié 
 #. item
 #: docs/guide/ties.md:39
 msgid "From a **message**: a task of its subject, with its sender and its project; a note quoting it; **the sender, to your contacts** (when you do not have them yet); **the sender, as a client**; **the attachment, as a paper** (checked by your antivirus first); a contract; **a payment, from what the message says** (who, how much, which day); **an invoice to the sender**; **a rule for mail like this one**; and an event, a person, a project, a budget, a supply, a bookmark or a site. No message: **Reply** does that."
-msgstr "D’un **courriel** : une tâche de son sujet, avec son expéditeur et son projet ; une note qui le cite ; **l’expéditeur, dans vos contacts** (quand vous ne l’avez pas encore) ; **l’expéditeur, comme client** ; **la pièce jointe, comme papier** (vérifiée d’abord par votre antivirus) ; un contrat ; **un paiement, d’après ce que dit le message** (qui, combien, quel jour) ; **une facture à l’expéditeur** ; **une règle pour les courriels comme celui-ci** ; et un événement, une personne, un projet, un budget, une fourniture, un signet ou un site. Pas de courriel : **Répondre** le fait."
+msgstr "D’un **courriel** : une tâche de son sujet, avec son expéditeur et son projet ; une note qui le cite ; **l’expéditeur, dans vos contacts** (quand vous ne l’avez pas encore) ; **l’expéditeur, comme client** ; **la pièce jointe, comme papier** (vérifiée d’abord par votre antivirus) ; un contrat ; **un paiement, d’après ce que dit le message** (qui, combien, quel jour) ; **une facture à l’expéditeur** ; **une règle pour les courriels comme celui-ci** ; et un événement, une personne, un projet, un budget, un article, un signet ou un site. Pas de courriel : **Répondre** le fait."
 
 #. item
 #: docs/guide/ties.md:40
@@ -136,7 +136,7 @@ msgstr "D’un **événement** : **une tâche pour le préparer**, à faire po
 #. item
 #: docs/guide/ties.md:42
 msgid "From a **text** of your phone: a task of its first words, with whom it is with; an event; a note quoting it; **their number, to your contacts** (when none of your contacts has it); **a payment, from what the text says**; and a person, a project, a paper, a contract, a budget, a supply, a bookmark or a site ([Texts](texts.md#making-something-from-a-text))."
-msgstr "D’un **SMS** de votre téléphone : une tâche de ses premiers mots, avec la personne avec qui vous échangez ; un événement ; une note qui le cite ; **son numéro, dans vos contacts** (quand aucun de vos contacts ne l’a) ; **un paiement, d’après ce que dit le SMS** ; et une personne, un projet, un papier, un contrat, un budget, une fourniture, un signet ou un site ([SMS](texts.md#making-something-from-a-text))."
+msgstr "D’un **SMS** de votre téléphone : une tâche de ses premiers mots, avec la personne avec qui vous échangez ; un événement ; une note qui le cite ; **son numéro, dans vos contacts** (quand aucun de vos contacts ne l’a) ; **un paiement, d’après ce que dit le SMS** ; et une personne, un projet, un papier, un contrat, un budget, un article, un signet ou un site ([SMS](texts.md#making-something-from-a-text))."
 
 #. item
 #: docs/guide/ties.md:43

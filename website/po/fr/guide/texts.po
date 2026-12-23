@@ -181,7 +181,7 @@ msgstr "**Un paiement, d’après ce que dit le SMS** : le montant et le jour 
 #. item
 #: docs/guide/texts.md:47
 msgid "Any other kind Sioul keeps: a person, a project, a paper, a contract, a budget, a supply, a bookmark, a site."
-msgstr "Tout autre type de chose que Sioul garde : une personne, un projet, un papier, un contrat, un budget, une fourniture, un signet, un site."
+msgstr "Tout autre type de chose que Sioul garde : une personne, un projet, un papier, un contrat, un budget, un article, un signet, un site."
 
 #. paragraph
 #: docs/guide/texts.md:49
