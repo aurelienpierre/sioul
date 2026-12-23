@@ -63,6 +63,11 @@ CardFrame {
     property int tokens: 0
     // The host's opening it was last shown for (CardHost.qml, `thingFollows`).
     property int openedAt: -1
+    // Lines added by « Ajouter » with no words yet, by field (kept on the card alone: a line is
+    // written once it holds words, review 31 R31-4), and the line the caret is in, given back
+    // to it when the card is read again.
+    property var pendingLines: ({})
+    property var focusLine: null
     // The field whose editor is open under its pill, and that pill.
     property var editing: null
     property Item editAnchor: card
@@ -117,6 +122,8 @@ CardFrame {
         card.heldTies = []
         card.makingToken = ""
         card.titleEditing = false
+        card.pendingLines = ({})
+        card.focusLine = null
         card.cardAsk.args = JSON.stringify({ kind: kind, id: id })
         card.cardAsk.again()
     }
@@ -148,6 +155,8 @@ CardFrame {
         card.makingOpened = -1
         card.added = ({})
         card.allDetails = details === true
+        card.pendingLines = ({})
+        card.focusLine = null
         card.thing = null
         const given = Object.assign({}, card.fill)
         delete given.tie
@@ -902,22 +911,45 @@ CardFrame {
                 }
             }
         }
-        // Lines, « Ajouter » at the end.
+        // Lines, « Ajouter » at the end: a line added stays on the card, empty, the caret in it,
+        // and is written once it holds words (review 31 R31-4).
         Repeater {
             id: lines
 
-            model: editor.kind === "lines" && Array.isArray(editor.value) ? editor.value : []
+            readonly property var kept: editor.kind === "lines" && Array.isArray(editor.value) ? editor.value : []
+            readonly property int waiting: editor.kind === "lines" && editor.spot ? card.pendingLines[editor.spot.field] || 0 : 0
+
+            model: lines.kept.concat(Array(lines.waiting).fill(""))
 
             delegate: TextField {
                 id: line
 
                 required property var modelData
                 required property int index
+                readonly property bool fresh: line.index >= lines.kept.length
 
+                objectName: "thingLine-" + (editor.spot ? editor.spot.field : "") + "-" + line.index
                 Layout.fillWidth: true
                 text: typeof line.modelData === "string" ? line.modelData : line.modelData && line.modelData.value ? line.modelData.value : ""
+                Component.onCompleted: {
+                    if (card.focusLine && editor.spot && card.focusLine.field === editor.spot.field && card.focusLine.index === line.index)
+                        Qt.callLater(() => line.forceActiveFocus())
+                }
+                onActiveFocusChanged: {
+                    if (line.activeFocus && editor.spot)
+                        card.focusLine = { field: editor.spot.field, index: line.index }
+                }
                 onEditingFinished: {
-                    const all = (editor.value || []).slice()
+                    if (line.fresh) {
+                        if (line.text.trim() === "")
+                            return
+                        const pending = Object.assign({}, card.pendingLines)
+                        pending[editor.spot.field] = Math.max(0, (pending[editor.spot.field] || 0) - 1)
+                        card.pendingLines = pending
+                        editor.written(lines.kept.concat([line.text]))
+                        return
+                    }
+                    const all = lines.kept.slice()
                     if (typeof all[line.index] === "string" && all[line.index] !== line.text) {
                         all[line.index] = line.text
                         editor.written(all.filter(l => typeof l !== "string" || l.trim() !== ""))
@@ -929,7 +961,17 @@ CardFrame {
             objectName: "thingAddLine"
             visible: editor.kind === "lines"
             text: card.sioul.text("thing-add-line")
-            onClicked: editor.written((Array.isArray(editor.value) ? editor.value : []).concat([""]))
+            onClicked: {
+                const pending = Object.assign({}, card.pendingLines)
+                pending[editor.spot.field] = (pending[editor.spot.field] || 0) + 1
+                card.focusLine = { field: editor.spot.field, index: lines.kept.length + pending[editor.spot.field] - 1 }
+                card.pendingLines = pending
+                Qt.callLater(() => {
+                    const added = lines.itemAt(card.focusLine ? card.focusLine.index : -1)
+                    if (added)
+                        added.forceActiveFocus()
+                })
+            }
         }
 
         // The choices, with what it holds that no list names (a category of its own).

@@ -25,7 +25,7 @@ use sioul_core::sheets::{self, Editor, Sheet, Spot};
 use std::sync::Arc;
 
 /// The types whose card reads and writes here, in the plan's order.
-pub(crate) const MOVED: &[&str] = &["project", "contract", "supply", "paper", "budget", "time"];
+pub(crate) const MOVED: &[&str] = &["project", "contract", "supply", "paper", "budget", "time", "routine"];
 
 /// The sheet of a type moved to the card, or why not.
 fn sheet_of(kind: &str) -> Result<&'static Sheet, String> {
@@ -79,6 +79,12 @@ fn read(kind: &str, id: &str) -> Result<Value, String> {
             Ok(budget_record(b))
         }
         "time" => Ok(time_record(&time_session(id)?)),
+        // A sequence of timed steps: its steps one a line, as its form wrote them (« 10 min … »).
+        "routine" => {
+            let config = load_config();
+            let routine = config.routines.iter().find(|r| r.id == id).ok_or_else(|| tr().text("thing-gone", None))?;
+            Ok(json!({ "title": routine.title, "step": sioul_core::routines::steps_text(&routine.steps).lines().map(str::to_string).collect::<Vec<_>>(), "auto": routine.auto }))
+        }
         "paper" => {
             let wallet = crate::papers::wallet()?;
             let paper = wallet.get(id).ok_or_else(|| tr().text("papers-gone", None))?;
@@ -168,6 +174,44 @@ fn time_written(qt: &QtThread, shared: &Arc<Shared>, id: &str, record: &Value) -
     written
 }
 
+/// A sequence written from its card: its title, its steps one a line (« 10 min … »), whether
+/// it moves on by itself; a new one under an id made from its title; one there changed in
+/// place, what it became among the routines kept. Its id. I/O: off the window's thread.
+fn routine_written(id: &str, record: &Value) -> Result<String, String> {
+    let title = record["title"].as_str().unwrap_or_default().trim().to_string();
+    if title.is_empty() {
+        return Err(tr().text("routine-no-title", None));
+    }
+    let text = match &record["step"] {
+        Value::Array(lines) => lines.iter().filter_map(Value::as_str).collect::<Vec<_>>().join("\n"),
+        other => other.as_str().unwrap_or_default().to_string(),
+    };
+    let steps = sioul_core::routines::parse_steps(&text);
+    if steps.is_empty() {
+        return Err(tr().text("routine-no-steps", None));
+    }
+    let auto = record["auto"].as_bool().unwrap_or(false);
+    let mut written = String::new();
+    sioul_core::routines::change(&crate::backend::config_path(), |routines| {
+        let id = if id.is_empty() {
+            let taken: Vec<String> = routines.iter().map(|r| r.id.clone()).chain(std::iter::once("admin".to_string())).collect();
+            sioul_core::projects::new_id(&title, &taken)
+        } else {
+            id.to_string()
+        };
+        match routines.iter_mut().find(|r| r.id == id) {
+            Some(place) => {
+                place.title = title.clone();
+                place.auto = auto;
+                place.steps = steps;
+            }
+            None => routines.push(sioul_core::routines::Routine { id: id.clone(), title: title.clone(), auto, steps, ..sioul_core::routines::Routine::default() }),
+        }
+        written = id;
+    })?;
+    Ok(written)
+}
+
 /// A budget as its card reads it: the fields of its sheet, in its form's words (`BudgetEdit`),
 /// and its id (for its Undo, never written).
 fn budget_record(b: &sioul_core::budget::Budget) -> Value {
@@ -225,6 +269,7 @@ fn write(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, record: &Val
             saved(id, &crate::projects::save_budget(qt, shared, id, &edit.to_string()))
         }
         "time" => time_written(qt, shared, id, record),
+        "routine" => routine_written(id, record),
         "paper" => {
             // Whom it is for, by person: their ties written, the holder's words made from them;
             // nobody said, as it was. Its tags as the form typed them.
@@ -289,6 +334,7 @@ fn unmake(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> String {
         // Its lines stay in the file.
         "budget" => crate::projects::remove_budget(qt, shared, id),
         "time" => time_session(id).map(|s| crate::projects::remove_time(qt, shared, &s.key())).unwrap_or_else(|e| e),
+        "routine" => crate::work::remove_routine(id),
         // Its file stays where it is; its ties to persons go with it.
         "paper" => {
             let problem = crate::papers::remove(id);
@@ -851,6 +897,15 @@ fn taken(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> Result<Va
             crate::backend::show(qt, shared);
             serde_json::to_value(kept).map_err(|e| e.to_string())
         }
+        // The sequence whole (what it became among the routines too).
+        "routine" => {
+            let routine = load_config().routines.into_iter().find(|r| r.id == id).ok_or_else(|| tr().text("thing-gone", None))?;
+            let problem = crate::work::remove_routine(id);
+            if !problem.is_empty() {
+                return Err(problem);
+            }
+            serde_json::to_value(&routine).map_err(|e| e.to_string())
+        }
         // The stretch whole, its own id and all it holds; billed, it stays.
         "time" => {
             let session = time_session(id)?;
@@ -905,6 +960,16 @@ fn put_whole(qt: &QtThread, shared: &Arc<Shared>, kind: &str, kept: &Value) -> R
             Ok(id)
         }
         "supply" => crate::supplies::put_back(kept["raw"].as_str().unwrap_or_default()),
+        "routine" => {
+            let routine: sioul_core::routines::Routine = serde_json::from_value(kept.clone()).map_err(|e| e.to_string())?;
+            let id = routine.id.clone();
+            sioul_core::routines::change(&crate::backend::config_path(), |routines| {
+                if !routines.iter().any(|r| r.id == routine.id) {
+                    routines.push(routine);
+                }
+            })?;
+            Ok(id)
+        }
         "time" => {
             let session: sioul_core::timelog::Session = serde_json::from_value(kept.clone()).map_err(|e| e.to_string())?;
             sioul_core::timelog::record(&session)?;
@@ -1254,7 +1319,8 @@ mod tests {
         let main = include_str!("../qml/main.qml");
         for function in ["    function newThing(", "    function addLinked("] {
             let Some(body) = main.split(function).nth(1).map(|b| b.split("\n    }\n").next().unwrap_or_default()) else { continue };
-            for kind in MOVED {
+            // « Nouveau ▸ Routine » is a task's routine (the tab « Routines »), not a sequence.
+            for kind in MOVED.iter().filter(|k| **k != "routine") {
                 for branch in body.split(&format!("kind === \"{kind}\")")).skip(1) {
                     let branch = branch.split("} else if").next().unwrap_or_default();
                     // A paper kept from an attachment goes through the antivirus first, then its card.
@@ -1266,5 +1332,20 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A sequence's card holds its steps one a line, as its form wrote them, and its writer
+    /// reads them back; none, nothing is made, said why.
+    #[test]
+    fn a_routine_s_record_is_its_form() {
+        sioul_core::config::stand_ins_only();
+        let sheet = sheets::sheet("routine").unwrap();
+        let record = made_record(sheet, &json!({}), &json!({}), &json!({ "title": "Morning", "step": ["10 min Stretch", "", "5 min Tea"], "auto": true })).unwrap();
+        assert_eq!((record["step"].clone(), record["auto"].clone()), (json!(["10 min Stretch", "5 min Tea"]), json!(true)), "an empty line dropped");
+        let text = record["step"].as_array().unwrap().iter().filter_map(Value::as_str).collect::<Vec<_>>().join("\n");
+        assert_eq!(sioul_core::routines::parse_steps(&text).len(), 2);
+        assert!(routine_written("", &json!({ "title": "Evening", "step": [] })).is_err(), "no step: nothing made");
+        assert!(routine_written("", &json!({ "title": " ", "step": ["5 min Tea"] })).is_err(), "no title: nothing made");
+        assert_eq!(uri("routine", "morning"), "", "no address: no ties");
     }
 }

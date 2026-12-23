@@ -114,6 +114,7 @@ Item {
         property var removed: []
         // The projects as Sioul keeps them.
         property var projects: ({})
+        property var routines: ({ "morning": { title: "Matin", step: ["10 min Étirements"], auto: false } })
         property var supplies: ({ "s1": { name: "Timbres", category: ["Poste"], area: "work", low_at: 10, packaging: "", unit: "", ean: "", buy: null, buy_vat: null, sell: null, bought_by: null, reference: "", sku: "", link: "", project: "", note: "", fields: {} } })
 
         signal answered(string key, string answer)
@@ -153,6 +154,15 @@ Item {
             if (kind === "new-thing") {
                 const record = Object.assign({ status: "", kind: "", area: "admin", ai: true }, asked.fill || {})
                 return JSON.stringify({ kind: asked.kind, id: "", uri: "", title: record.title || "", sheet: { kind: "project", "new": mock.text("thing-new-project"), spots: root.spots(true), presets: { status: "", kind: "" }, blocks: [] }, shown: mock.shownOf(record), record: record, now: { area: "admin", ai: true }, options: root.options(), making: true })
+            }
+            if (kind === "thing-card" && asked.kind === "routine") {
+                const routine = mock.routines[asked.id]
+                const spots = [
+                    { field: "title", place: "asked", editor: "line", word: mock.text("routines-title"), from: "", only_new: false, on: null, off: null },
+                    { field: "step", place: "block", editor: "lines", word: mock.text("routines-steps"), from: "", only_new: false, on: null, off: null },
+                    { field: "auto", place: "detail", editor: "flag", word: mock.text("thing-routine-auto"), from: "", only_new: false, on: true, off: false }
+                ]
+                return JSON.stringify({ kind: "routine", id: asked.id, uri: "", title: routine.title, sheet: { kind: "routine", "new": mock.text("thing-new-routine"), spots: spots, presets: {}, blocks: [] }, shown: { title: routine.title, step: routine.step.join(", "), auto: routine.auto ? mock.text("thing-routine-auto") : "" }, record: routine, options: {}, making: false })
             }
             if (kind === "thing-card" && asked.kind === "supply") {
                 const supply = mock.supplies[asked.id]
@@ -542,6 +552,34 @@ Item {
             compare(card.thingId, "t9", "its id followed")
             compare(host.ref.itemId, "t9")
             tryVerify(() => card.there && card.thing.id === "t9", 5000)
+        }
+
+        // A sequence's steps (side cards, step 11; review 31 R31-4): « Ajouter » shows an empty
+        // line, the caret in it, kept on the card while the card is read again, and written only
+        // once it holds words; no address, so no « Lier à… ».
+        function test_a_line_added_stays_until_it_holds_words() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.thingKinds.indexOf("routine") >= 0)
+            verify(host.show({ kind: "routine", itemId: "morning" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && host.thingCard.kind === "routine", 5000)
+            const card = host.thingCard
+            verify(card.toolSource === null, "no address: the links' bar offers no ties")
+            tryVerify(() => root.find(card, "thingLine-step-0") !== null, 2000)
+            root.find(card, "thingAddLine").clicked()
+            tryVerify(() => root.find(card, "thingLine-step-1") !== null, 2000, "an empty line")
+            tryVerify(() => root.find(card, "thingLine-step-1").activeFocus, 2000, "the caret in it")
+            compare(mock.changes.length, 0, "nothing written while it is empty")
+            card.written(JSON.stringify({ kind: "routine", id: "morning", now: "morning", field: "auto", problem: "" }))
+            wait(50)
+            tryVerify(() => root.find(card, "thingLine-step-1") !== null, 2000, "still there once read again")
+            tryVerify(() => root.find(card, "thingLine-step-1").activeFocus, 2000, "the caret still in it")
+            const line = root.find(card, "thingLine-step-1")
+            line.text = "5 min Thé"
+            line.editingFinished()
+            compare(mock.changes.length, 1)
+            compare(mock.changes[0].field, "step")
+            compare(mock.changes[0].value, ["10 min Étirements", "5 min Thé"])
+            compare(card.pendingLines.step, 0, "no line waiting any more")
         }
 
         // Its words: every word the card says is in the French catalogue.

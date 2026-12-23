@@ -1869,6 +1869,7 @@ Item {
 
                 sioul: page.sioul
                 theme: page.theme
+                window: page.window
                 onPlay: routine => page.window.playRoutine(routine)
             }
         }

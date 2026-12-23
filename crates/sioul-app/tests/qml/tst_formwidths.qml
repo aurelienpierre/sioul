@@ -116,7 +116,7 @@ Item {
     Component { id: medicineMade; MedicineDialog { sioul: mock; theme: testTheme } }
     Component { id: prescriptionMade; PrescriptionDialog { sioul: mock; theme: testTheme } }
     Component { id: clientMade; ClientProfileDialog { sioul: mock; theme: testTheme } }
-    Component { id: routinesMade; RoutinesDialog { sioul: mock; theme: testTheme } }
+    Component { id: routinesMade; RoutinesDialog { sioul: mock; theme: testTheme; window: windowMock } }
     Component { id: personMade; PersonDialog { sioul: mock; theme: testTheme; window: windowMock } }
     Component { id: supplyMade; SupplyCard { sioul: mock; theme: testTheme; window: windowMock } }
     Component { id: siteMade; SiteEditDialog { sioul: mock; theme: testTheme } }

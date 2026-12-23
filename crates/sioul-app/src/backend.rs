@@ -2870,13 +2870,6 @@ pub mod qobject {
         #[qinvokable]
         fn routines(self: &Sioul) -> QString;
 
-        /// A routine saved (new when `id` is empty): its title, its steps one a line, whether it moves on by itself.
-        #[qinvokable]
-        fn save_routine(self: Pin<&mut Sioul>, id: &QString, title: &QString, steps: &QString, by_itself: bool) -> QString;
-
-        /// A routine taken out.
-        #[qinvokable]
-        fn remove_routine(self: Pin<&mut Sioul>, id: &QString) -> QString;
 
         /// Sharing with your other computers, as JSON (`share::status`); `folder` is the one being chosen, if any.
         #[qinvokable]
@@ -10614,14 +10607,6 @@ impl qobject::Sioul {
 
     fn routines(&self) -> QString {
         QString::from(&work::routines(&self.shared()))
-    }
-
-    fn save_routine(self: Pin<&mut Self>, id: &QString, title: &QString, steps: &QString, by_itself: bool) -> QString {
-        QString::from(&work::save_routine(&id.to_string(), &title.to_string(), &steps.to_string(), by_itself))
-    }
-
-    fn remove_routine(self: Pin<&mut Self>, id: &QString) -> QString {
-        QString::from(&work::remove_routine(&id.to_string()))
     }
 
     fn share_status(&self, folder: &QString) -> QString {
