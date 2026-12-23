@@ -105,6 +105,8 @@ fn check() -> Result<(), String> {
                 parts: None,
                 book: None,
                 geo: None,
+                busy_urls: None,
+                calendar_urls: None,
             };
             let before: std::collections::BTreeSet<String> = lines::unfold(&text).into_iter().filter(|l| lines::name(l) != "REV").collect();
             let after: std::collections::BTreeSet<String> = lines::unfold(&contacts::apply(&text, &edit)).into_iter().filter(|l| lines::name(l) != "REV").collect();
