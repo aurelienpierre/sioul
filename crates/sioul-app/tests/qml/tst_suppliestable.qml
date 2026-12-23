@@ -158,7 +158,7 @@ Item {
             keyClick(Qt.Key_Return)
             compare(mock.rows.length, 1)
             compare(mock.rows[0].id, "", "a new one")
-            compare(mock.rows[0].fields, { name: "T", category: "Post", unit: "box" })
+            compare(mock.rows[0].fields, { name: "t", category: "Post", unit: "box" }, "a key without Shift types a small letter")
             compare(mock.rows[0].count, "3", "its first count")
         }
 
@@ -281,7 +281,7 @@ Item {
             keyClick(Qt.Key_Return)
             compare(mock.rows.length, 1, "one supply, never two")
             mock.thingWritten("another-token", JSON.stringify({ kind: "supply", row: true, problem: "" }))
-            compare(find(table, "inventoryCell-new-name").text, "T", "another row's answer changes nothing here")
+            compare(find(table, "inventoryCell-new-name").text, "t", "another row's answer changes nothing here")
             mock.thingWritten(mock.rows[0].token, JSON.stringify({ kind: "supply", id: "t", row: true, problem: "" }))
             compare(find(table, "inventoryCell-new-name").text, "", "made: the last row empty again")
         }
