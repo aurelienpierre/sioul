@@ -236,6 +236,101 @@ pub fn places_answer(json: &str, contacts: &[crate::contacts::Contact]) -> Resul
         .collect())
 }
 
+/// OpenStreetMap's reference of a place as Sioul keeps it (`N123`, `W125551910`,
+/// `R45`): its type's letter and up to twenty digits, nothing else, so that a
+/// reference never carries anything into the question that asks for it again.
+pub fn osm_reference(text: &str) -> Option<String> {
+    let text = text.trim();
+    let (letter, digits) = text.split_at_checked(1)?;
+    (matches!(letter, "N" | "W" | "R") && !digits.is_empty() && digits.len() <= 20 && digits.chars().all(|c| c.is_ascii_digit())).then(|| text.to_string())
+}
+
+/// The question that asks the map again for one place by its reference
+/// (places §4, « Les chercher à nouveau… »): one request to `/lookup`, its
+/// reference alone; none for a reference that is not OpenStreetMap's.
+pub fn lookup_query(reference: &str) -> Option<Vec<(&'static str, String)>> {
+    let reference = osm_reference(reference)?;
+    Some(vec![("osm_ids", reference), ("format", "jsonv2".into()), ("extratags", "1".into()), ("addressdetails", "1".into())])
+}
+
+/// The lookup's address beside the search's (Nominatim's `…/search` →
+/// `…/lookup`); none when the service chosen has no address ending so (a
+/// service that is not Nominatim is never asked by reference).
+pub fn lookup_endpoint(search: &str) -> Option<String> {
+    let search = search.trim().trim_end_matches('/');
+    let base = search.strip_suffix("/search").or_else(|| search.strip_suffix("/search.php"))?;
+    Some(format!("{base}/lookup"))
+}
+
+/// A place given back by the window or an agent (`add_contact`'s
+/// `from_place`), read as Sioul would have read it, never trusted: its
+/// source the map's, its hours written again from what Sioul counts, its
+/// reference and site only when they read as one, its point only on the
+/// globe, its words cut to one card's room. An error for a place with no name.
+pub fn place_given(value: &serde_json::Value) -> Result<PlaceFound, String> {
+    let mut place: PlaceFound = serde_json::from_value(value.clone()).map_err(|e| e.to_string())?;
+    let found = &mut place.found;
+    let cut = |t: &str, most: usize| t.trim().chars().filter(|c| *c == '\n' || !c.is_control()).take(most).collect::<String>();
+    found.name = cut(&found.name, 200).replace('\n', " ");
+    if found.name.is_empty() {
+        return Err("a place needs its name".into());
+    }
+    found.source = crate::opening::MAP.into();
+    found.address = cut(&found.address, 400);
+    found.phone = cut(&found.phone, 40).replace('\n', " ");
+    found.note = crate::opening::cut(found.note.trim(), crate::opening::MOST_NOTE);
+    let parsed = crate::opening::parse(&found.hours);
+    found.holidays_open = found.holidays_open || (parsed.holidays_said && !parsed.holidays_off);
+    found.hours = if parsed.windows.is_empty() { String::new() } else { crate::opening::written(&parsed.windows, !found.holidays_open) };
+    found.reference = osm_reference(&found.reference).unwrap_or_default();
+    found.site = if web_address(&found.site) { found.site.trim().to_string() } else { String::new() };
+    found.page = String::new();
+    found.updated = String::new();
+    let on_globe = |lat: Option<f64>, lon: Option<f64>| matches!((lat, lon), (Some(a), Some(o)) if a.is_finite() && o.is_finite() && a.abs() <= 90.0 && o.abs() <= 180.0);
+    if !on_globe(place.lat, place.lon) {
+        place.lat = None;
+        place.lon = None;
+    }
+    place.known = place.known.trim().chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '@')).take(200).collect();
+    Ok(place)
+}
+
+/// The card a place found makes (places §2.1, §4): an organisation's card
+/// (`KIND:org` in 4.0, Apple's mark in 3.0) with its name, its address
+/// (labelled « work », as a service's card), its number, its site, its point
+/// (`GEO`) and its hours with their source (« D'OpenStreetMap », checked
+/// `today`) and its reference, which a refresh asks by (`lookup_query`).
+/// No category: the person gives one if they want.
+pub fn place_card(place: &PlaceFound, uid: &str, today: jiff::civil::Date) -> String {
+    let found = &place.found;
+    let edit = crate::contacts::ContactEdit {
+        name: found.name.trim().to_string(),
+        org: found.name.trim().to_string(),
+        phones: if found.phone.trim().is_empty() { Vec::new() } else { vec![crate::contacts::Labeled { label: "work".into(), value: found.phone.trim().to_string() }] },
+        addresses: if found.address.trim().is_empty() { Vec::new() } else { vec![crate::contacts::Labeled { label: "work".into(), value: found.address.trim().to_string() }] },
+        urls: if found.site.trim().is_empty() { Vec::new() } else { vec![found.site.trim().to_string()] },
+        geo: match (place.lat, place.lon) {
+            (Some(lat), Some(lon)) => Some(crate::agenda::geo_value(lat, lon)),
+            _ => None,
+        },
+        ..crate::contacts::ContactEdit::default()
+    };
+    let card = crate::contacts::new_card_with_uid(&edit, uid);
+    let card = crate::contacts::as_office(&card).unwrap_or(card);
+    let hours = picked(&crate::opening::CardHours::default(), found, today);
+    if hours == crate::opening::CardHours::default() {
+        return card;
+    }
+    crate::contacts::with_hours(&card, &hours).unwrap_or(card)
+}
+
+/// The words a place's field takes once its card is picked: its name, then
+/// its address on one line (« Boulangerie des Exemples, 3 Rue Haute, 99999
+/// Exempleville »), as « @ » writes a card's address.
+pub fn place_words(found: &Found) -> String {
+    std::iter::once(found.name.trim()).chain(found.address.lines().map(str::trim)).filter(|p| !p.is_empty()).collect::<Vec<_>>().join(", ")
+}
+
 /// Whether an office at `place` is in France: a line with a five-digit
 /// postal code and "France" last; or the postal code's line last and the
 /// person's region France (Germany, Italy, Spain and Finland write five
@@ -571,5 +666,53 @@ mod tests {
         assert_eq!((found[0].found.reference.as_str(), found[0].lat, found[0].lon, found[0].found.site.as_str()), ("W125551910", Some(45.1), Some(4.2), "https://bakery.example.org"));
         assert!(!found[0].found.hours.is_empty() && found[0].known.is_empty());
         assert_eq!((found[1].found.reference.as_str(), found[1].known.as_str()), ("N42", "c-fournil"), "« Déjà dans vos contacts »");
+    }
+
+    /// Places §4, §10 row 4: a place picked makes an organisation's card with
+    /// its point, its address, its site and its hours from OpenStreetMap with
+    /// their reference; what comes back from the window or an agent is read
+    /// again, never trusted; a refresh asks by the reference alone.
+    #[test]
+    fn a_place_picked_makes_its_card_and_is_asked_again_by_reference() {
+        assert_eq!(osm_reference(" W125551910 "), Some("W125551910".into()));
+        for bad in ["", "W", "X12", "W12a", "N1;2", "w12", "Ẃ1"] {
+            assert_eq!(osm_reference(bad), None, "{bad}");
+        }
+        let query = lookup_query("N42").unwrap();
+        assert_eq!(query[0], ("osm_ids", "N42".to_string()));
+        assert!(lookup_query("12345").is_none());
+        assert_eq!(lookup_endpoint("https://nominatim.openstreetmap.org/search").as_deref(), Some("https://nominatim.openstreetmap.org/lookup"));
+        assert_eq!(lookup_endpoint("https://geo.example.org/nominatim/search/").as_deref(), Some("https://geo.example.org/nominatim/lookup"));
+        assert_eq!(lookup_endpoint("https://geo.example.org/api"), None);
+
+        let given = serde_json::json!({
+            "name": "Boulangerie des Exemples\u{0007}", "address": "3 Rue Haute\n99999 Exempleville", "phone": "+33 9 99 99 99 99",
+            "hours": "Tu-Sa 07:00-19:30", "source": "typed", "reference": "W125551910", "site": "javascript:alert(1)",
+            "lat": 45.1, "lon": 4.2, "known": "", "page": "https://evil.example.org"
+        });
+        let place = place_given(&given).unwrap();
+        assert_eq!(place.found.name, "Boulangerie des Exemples");
+        assert_eq!(place.found.source, crate::opening::MAP, "the map's, whatever is said");
+        assert_eq!((place.found.site.as_str(), place.found.page.as_str()), ("", ""));
+        assert_eq!(place.found.hours, "Tu-Sa 07:00-19:30; PH off");
+        assert!(place_given(&serde_json::json!({ "name": "  " })).is_err());
+        let off = place_given(&serde_json::json!({ "name": "Far", "lat": 120.0, "lon": 4.0, "reference": "W1 OR 1" })).unwrap();
+        assert_eq!((off.lat, off.lon, off.found.reference.as_str()), (None, None, ""));
+
+        let today = jiff::civil::date(2026, 12, 23);
+        let book = crate::vdir::Collection { kind: crate::vdir::Kind::Contacts, account: "a".into(), id: "contacts".into(), dir: std::path::PathBuf::from("/nowhere"), name: "Contacts".into(), color: None, read_only: false, components: vec![] };
+        let read_card = |text: &str| crate::contacts::contact(&crate::lines::unfold(text), std::path::Path::new("/nowhere/p.vcf"), &book);
+        let card = place_card(&place, "zz-bakery", today);
+        let read = read_card(&card);
+        assert_eq!((read.uid.as_str(), read.name.as_str(), read.card), ("zz-bakery", "Boulangerie des Exemples", "org"), "{card}");
+        assert_eq!(read.geo, "45.100000;4.200000");
+        assert_eq!(read.addresses[0].value, "3 Rue Haute\n99999 Exempleville");
+        let hours = read.hours.open.expect("its hours");
+        assert_eq!((hours.source.as_str(), hours.reference.as_str(), hours.checked.as_str()), (crate::opening::MAP, "W125551910", "2026-12-23"));
+        assert!(read.categories.is_empty(), "no category");
+        // A place with no hours: a card all the same, without hours.
+        let bare = PlaceFound { found: Found { name: "Fournil du Port".into(), ..Found::default() }, ..PlaceFound::default() };
+        assert!(read_card(&place_card(&bare, "zz-port", today)).hours.open.is_none());
+        assert_eq!(place_words(&place.found), "Boulangerie des Exemples, 3 Rue Haute, 99999 Exempleville");
     }
 }

@@ -86,6 +86,28 @@ pub(crate) fn find_places_at(endpoint: &str, search: &sioul_core::hourslookup::P
     sioul_core::hourslookup::places_answer(&text, contacts).map_err(SyncError::Server)
 }
 
+/// One place asked again by its OpenStreetMap reference (places §4, « Les
+/// chercher à nouveau… »), on the person's press or an agent's request: one
+/// request to the lookup beside the map's search service (Nominatim's
+/// `/lookup`), its reference alone, its turn waited for; none asked when
+/// the service is set to none, refused today, has no lookup, or the
+/// reference is not OpenStreetMap's.
+pub fn look_again(reference: &str, language: &str, contacts: &[sioul_core::contacts::Contact]) -> Result<Vec<sioul_core::hourslookup::PlaceFound>, SyncError> {
+    let search = crate::geocode::search_address()?;
+    let Some(endpoint) = hourslookup::lookup_endpoint(&search) else { return Ok(Vec::new()) };
+    crate::geocode::wait_turn();
+    look_again_at(&endpoint, reference, language, contacts, &sioul_core::config::state_dir())
+}
+
+pub(crate) fn look_again_at(endpoint: &str, reference: &str, language: &str, contacts: &[sioul_core::contacts::Contact], state: &Path) -> Result<Vec<sioul_core::hourslookup::PlaceFound>, SyncError> {
+    let Some(query) = hourslookup::lookup_query(reference) else { return Ok(Vec::new()) };
+    let (status, text) = asked(endpoint, &query, Some(language))?;
+    if let Some(refused) = crate::geocode::refusal(endpoint, status, state) {
+        return Err(refused);
+    }
+    sioul_core::hourslookup::places_answer(&text, contacts).map_err(SyncError::Server)
+}
+
 // ---------------------------------------------------------------- public services, by themselves
 
 /// At most this many questions are asked at each step (each one or two
@@ -233,6 +255,37 @@ mod tests {
         let line = request.lines().next().unwrap();
         assert!(line.contains("extratags=1") && line.contains("format=jsonv2") && line.contains("addressdetails=1"), "{line}");
         assert!(request.to_lowercase().contains("accept-language: fr"), "{request}");
+    }
+
+    /// Places §10 row 4: a search sends its two fields and `layer=poi`,
+    /// nothing else of the person's; a refresh asks `/lookup` by the
+    /// reference alone; a 403 stops the map for the day; a reference that is
+    /// not OpenStreetMap's asks nothing.
+    #[test]
+    fn a_place_search_sends_two_fields_and_a_refresh_its_reference() {
+        let body = r#"[{"osm_type":"way","osm_id":125551910,"lat":"45.1","lon":"4.2","name":"Boulangerie des Exemples","address":{"road":"Rue Haute","city":"Exempleville"},"extratags":{"opening_hours":"Tu-Sa 07:00-19:30"}}]"#;
+        let (url, served) = stand_in("200 OK", body);
+        let search = sioul_core::hourslookup::PlaceSearch { what: "boulangerie".into(), r#where: "Exempleville".into() };
+        let found = find_places_at(&url, &search, "fr", &[], &state("places")).unwrap();
+        assert_eq!(found[0].found.reference, "W125551910");
+        let request = served.join().unwrap();
+        let line = request.lines().next().unwrap();
+        assert!(line.contains("layer=poi") && (line.contains("q=boulangerie%2C+Exempleville") || line.contains("q=boulangerie%2C%20Exempleville")), "{line}");
+        assert!(!request.to_lowercase().contains("cookie") && !request.to_lowercase().contains("from:"), "{request}");
+
+        let (url, served) = stand_in("200 OK", body);
+        let again = look_again_at(&url, "W125551910", "fr", &[], &state("again")).unwrap();
+        assert_eq!(again.len(), 1);
+        let line = served.join().unwrap().lines().next().unwrap().to_string();
+        assert!(line.contains("osm_ids=W125551910") && !line.contains("q="), "{line}");
+        assert_eq!(look_again_at("http://127.0.0.1:9/never", "W1; DROP", "fr", &[], &state("bad")).unwrap(), Vec::new(), "nothing asked");
+
+        let kept = state("places-refused");
+        let (url, served) = stand_in("403 Forbidden", "");
+        assert!(matches!(find_places_at(&url, &search, "fr", &[], &kept), Err(SyncError::Said(crate::geocode::SAID_WAIT, _))));
+        served.join().unwrap();
+        assert!(sioul_core::mapsearch::waiting(&kept, sioul_core::zone::now().date(), &url));
+        let _ = std::fs::remove_dir_all(&kept);
     }
 
     /// A refusal or a page that is no answer: said, never read as nothing
