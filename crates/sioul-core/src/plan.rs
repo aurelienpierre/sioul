@@ -1925,7 +1925,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                             (out.start[i], out.on_start[i]) = (Some(day), part);
                         }
                         // Laid on its date asked only because its conditions were set aside there.
-                        if waive_sky && place_room(i, day, false) < part.min(need) {
+                        if waive_sky && place_room(i, day, false, whole && !alone) < part.min(need) {
                             out.sky_waived[i] = Some(day);
                         }
                         if minutes == 0 {
@@ -3569,6 +3569,9 @@ mod tests {
         let after = Task { dry_after: 60, ..task.clone() };
         assert_eq!(least_bad(&after, &free, 45 * 60, &sky, &zone), Some(start + 3600));
         assert_eq!(least_bad(&task, &[], 45 * 60, &sky, &zone), None);
+        // Due by 01:00 (review 20, R20-9.4): the day's layout asks the gaps before that hour first,
+        // where the least bad start is the one there is, never the drier one after the hour.
+        assert_eq!(least_bad(&task, &[(start, start + 3600)], 45 * 60, &sky, &zone), Some(start));
     }
 
     /// The home's point is the weather's place, checked.

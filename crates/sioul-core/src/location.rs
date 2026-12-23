@@ -47,11 +47,17 @@ pub const PLACE_LINE: &str = "X-SIOUL-PLACE";
 /// pointer unread: the words are shown (review 19, R19-6).
 pub const WORDS: &str = "X-SIOUL-WORDS";
 
-/// The mark of a place's words (`WORDS`): FNV-1a over their trimmed text,
-/// in eight hex digits, the same on every device and every version.
+/// The mark of a place's words (`WORDS`): FNV-1a over their text as it reads
+/// back from the file (escaped then unescaped: line ends one, control
+/// characters gone), NFC-normalized, its runs of spaces one, trimmed (review
+/// 20, R20-9.2: a program that normalizes text no longer looks like a change
+/// of place); in eight hex digits, the same on every device and every version.
 pub fn words_mark(words: &str) -> String {
+    use unicode_normalization::UnicodeNormalization;
+    let read_back: String = lines::unescape(&lines::escape(words)).nfc().collect();
+    let tidy = read_back.split_whitespace().collect::<Vec<_>>().join(" ");
     let mut hash: u32 = 0x811c_9dc5;
-    for byte in words.trim().bytes() {
+    for byte in tidy.bytes() {
         hash ^= u32::from(byte);
         hash = hash.wrapping_mul(0x0100_0193);
     }
@@ -455,6 +461,12 @@ mod tests {
         let place = Place { contact: "sioul:contact/c-1".into(), ..Place::default() };
         let line = location_line("3 rue Haute", &place, false).unwrap();
         assert_eq!(of_line(&line).contact, "urn:uuid:c-1");
+        // Review 20, R20-9.2: words that read the same once normalized (line ends, a composed
+        // accent, runs of spaces) have one mark; other words another.
+        assert_eq!(words_mark("Café  du\r\nPort"), words_mark("Cafe\u{301} du\nPort"));
+        assert_eq!(words_mark("Café du Port"), words_mark(" Cafe\u{301} du Port "));
+        assert_ne!(words_mark("Café du Port"), words_mark("Cafe du Port"));
+        assert_eq!(words_mark("Boulangerie, 3 rue Haute"), "e7bbd210", "plain words keep the mark written before");
         let edited = line.replace(":3 rue Haute", ":5 avenue Basse");
         assert!(of_line(&edited).is_empty(), "{edited}");
         assert_eq!(plain(&line), "LOCATION:3 rue Haute", "the mark is the person's filing too: guests never read it");

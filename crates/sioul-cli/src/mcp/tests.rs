@@ -5380,6 +5380,10 @@ fn events_and_tasks_are_changed_one_by_one() {
     let refused = call(&mut server, "update_event", json!({ "event": "meeting-1", "remind": "soon", "fields": { "place": { "contact": "sioul:contact/zz-hall" } } }));
     assert_eq!(refused["isError"], true, "{refused}");
     assert_eq!(std::fs::read(&store).ok(), store_before, "refused: no place written");
+    // Review 20, R20-9.7: a handle on a meeting is refused, saying the shape it takes.
+    let handled = call(&mut server, "update_event", json!({ "event": "meeting-1", "fields": { "place": "@Zz Hall" } }));
+    assert!(handled["isError"] == true && text(&handled).contains("a handle such as"), "{handled}");
+    assert_eq!(std::fs::read(&store).ok(), store_before, "refused: no place written");
     let placed = call(&mut server, "update_event", json!({ "event": "meeting-1", "fields": { "place": { "contact": "sioul:contact/zz-hall" } } }));
     assert_eq!(placed["isError"], false, "{placed}");
     assert_eq!(std::fs::read_to_string(&meeting).unwrap(), kept, "the meeting byte for byte");

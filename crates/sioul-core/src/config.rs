@@ -963,17 +963,40 @@ pub struct TaskSettings {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
 pub struct DrySettings {
     /// The chance of rain must be under it, percent (30 when unsaid).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "lenient_number")]
     pub rain_chance: Option<u8>,
     /// The rain falling in an hour must be at most this, mm (0 when unsaid).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "lenient_number")]
     pub rain_mm: Option<u32>,
     /// The temperature must be at least this, °C (3 when unsaid).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "lenient_number")]
     pub min_temperature: Option<i32>,
     /// The gusts must be under this, km/h (40 when unsaid).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "lenient_number")]
     pub gusts: Option<u32>,
+}
+
+/// A threshold as written by hand or by a later Sioul (review 20, R20-9.3): a
+/// whole number, or a decimal one rounded (`rain_mm = 0.5`); anything else,
+/// or a number out of the type's range, reads as unsaid, never failing the
+/// whole settings file.
+fn lenient_number<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: TryFrom<i64>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Number {
+        Whole(i64),
+        Decimal(f64),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Number::deserialize(deserializer)? {
+        Number::Whole(n) => T::try_from(n).ok(),
+        Number::Decimal(x) if x.is_finite() && x.abs() < 1e12 => T::try_from(x.round() as i64).ok(),
+        Number::Decimal(_) | Number::Other(_) => None,
+    })
 }
 
 impl DrySettings {
@@ -5192,6 +5215,15 @@ reach = \"write\"
         set_value(&path, "tasks.dry.gusts", &SettingValue::Text(String::new())).unwrap();
         assert_eq!(Config::load(&path).unwrap().tasks.dry.gusts, None, "back to its default");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Review 20, R20-9.3: thresholds written by hand as decimals read rounded; a value that
+    /// is no number reads as unsaid; the rest of the settings still read.
+    #[test]
+    fn dry_thresholds_read_leniently() {
+        let read: Config = toml::from_str("language = \"fr\"\n[tasks.dry]\nrain_mm = 0.5\nmin_temperature = -2.5\ngusts = \"strong\"\nrain_chance = 300\n").unwrap();
+        assert_eq!(read.language.as_deref(), Some("fr"));
+        assert_eq!((read.tasks.dry.rain_mm, read.tasks.dry.min_temperature, read.tasks.dry.gusts, read.tasks.dry.rain_chance), (Some(1), Some(-3), None, None));
     }
 
     #[test]

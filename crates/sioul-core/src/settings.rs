@@ -862,10 +862,14 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             Builder::range(s, 0.0, 100.0, 5.0, "%");
             let s = b.push("tasks.dry.rain_mm", "dry-rain-mm", Kind::Int, SettingValue::Int(i64::from(dry.rain_mm.unwrap_or(usual.rain_mm as u32))));
             Builder::range(s, 0.0, 50.0, 1.0, "mm");
+            // Its unit says it all: no sentence under it (review 20, R20-9.6).
+            s.help.clear();
             let s = b.push("tasks.dry.min_temperature", "dry-min-temperature", Kind::Int, SettingValue::Int(i64::from(dry.min_temperature.unwrap_or(usual.min_temperature as i32))));
             Builder::range(s, -30.0, 40.0, 1.0, "°C");
+            s.help.clear();
             let s = b.push("tasks.dry.gusts", "dry-gusts", Kind::Int, SettingValue::Int(i64::from(dry.gusts.unwrap_or(usual.gusts as u32))));
             Builder::range(s, 0.0, 200.0, 5.0, "km/h");
+            s.help.clear();
             // What a day holds, as the plan learns it from your days (docs/capacity.md).
             b.group = tr.text("set-planning-group", None);
             let s = b.push("planning.start", "planning-start", Kind::Choice, SettingValue::Text(config.planning.start.clone().unwrap_or_default()));

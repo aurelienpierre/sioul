@@ -611,7 +611,7 @@ fn check_task(s: &Session, loaded: &Loaded, consent: &Consent, was: &TaskEdit, n
                 }
             }
             "location" => next.location = one_line(&next.location),
-            "place" => place_checked(&world, consent, &mut next.place, &mut next.location, false)?,
+            "place" => place_checked(&world, consent, &mut next.place, &mut next.location, false, patch.contains_key("location"))?,
             "notes" => next.notes = super::tools::text_lines(&next.notes).trim_end().to_string(),
             "categories" => next.categories = next.categories.iter().map(|c| one_line(c)).filter(|c| !c.trim().is_empty()).collect(),
             "kind" if !next.kind.trim().is_empty() => {
@@ -701,7 +701,11 @@ fn check_task(s: &Session, loaded: &Loaded, consent: &Consent, was: &TaskEdit, n
 /// see, never both; an empty place (`{}`) takes the place off. A card
 /// given with no words (`location`) writes the card's name and address as
 /// the words, which every other program reads.
-pub(super) fn place_checked(world: &World, consent: &Consent, place: &mut Option<sioul_core::location::Place>, location: &mut String, event: bool) -> Result<(), String> {
+///
+/// `words_given`: the call gave `location` too. A card given without them
+/// writes the card's words over the old ones (review 20, R20-9.8: the old
+/// words, kept, named another place than the pointer).
+pub(super) fn place_checked(world: &World, consent: &Consent, place: &mut Option<sioul_core::location::Place>, location: &mut String, event: bool, words_given: bool) -> Result<(), String> {
     let Some(given) = place.as_ref() else { return Ok(()) };
     let shape = "“place” is {\"mine\": [\"home\", \"work\" or \"me/<id>\"]} for the person's own places, or {\"contact\": \"sioul:contact/<UID>\", \"address\": \"<its label>\"} for a card's address; never both";
     if !given.mine.is_empty() && !given.contact.trim().is_empty() {
@@ -722,7 +726,7 @@ pub(super) fn place_checked(world: &World, consent: &Consent, place: &mut Option
     }
     if !given.contact.trim().is_empty() {
         super::write::known(world, consent, &super::items::contact_address(&given.contact))?;
-        if location.trim().is_empty() {
+        if location.trim().is_empty() || !words_given {
             let shown = sioul_core::location::shown("", given, world.contacts, None);
             let words = [shown.name.trim(), shown.address.trim()].into_iter().filter(|w| !w.is_empty()).collect::<Vec<_>>().join(", ");
             if words.is_empty() {
@@ -1067,7 +1071,7 @@ pub(super) fn event_fields(s: &Session, consent: &Consent, record: Option<&Map<S
         check_event(s, &mut next, &patch)?;
         if patch.contains_key("place") {
             let loaded = Loaded::read(&s.config);
-            place_checked(&loaded.world(), consent, &mut next.place, &mut next.location, true)?;
+            place_checked(&loaded.world(), consent, &mut next.place, &mut next.location, true, patch.contains_key("location"))?;
         }
         *edit = next;
     }

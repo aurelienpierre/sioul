@@ -742,8 +742,12 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         let early = fitted(&before_hour);
         let mut pieces = if early.is_empty() { fitted(&free) } else { early };
         // Its conditions set aside on its date asked: whole, at its least bad hour (conditions §2).
-        if waived && let Some(at) = crate::plan::least_bad(task, &free, length, &settings.sky, &zone) {
-            pieces = vec![(at, at + length)];
+        // Its hour asked first: the gaps before it, while they hold it (review 20, R20-9.4).
+        if waived {
+            let before = (!before_hour.is_empty()).then(|| crate::plan::least_bad(task, &before_hour, length, &settings.sky, &zone)).flatten();
+            if let Some(at) = before.or_else(|| crate::plan::least_bad(task, &free, length, &settings.sky, &zone)) {
+                pieces = vec![(at, at + length)];
+            }
         }
         if pieces.is_empty() {
             view.more += 1;

@@ -612,6 +612,11 @@ fn fields_refuse_what_they_cannot_write_and_add_what_they_can() {
     let at_home = call(&mut server, "update_task", json!({ "task": uid, "fields": { "place": "@maison" } }));
     assert_eq!(at_home["isError"], false, "{at_home}");
     assert!(std::fs::read_to_string(&file).unwrap().contains("needs/place/home"));
+    // Review 20, R20-9.8: a card given as an object with no words writes the card's words over the old ones.
+    let over = call(&mut server, "update_task", json!({ "task": uid, "fields": { "place": { "contact": "sioul:contact/zz-fields-bakery" } } }));
+    assert_eq!(over["isError"], false, "{over}");
+    let read_back = record(&call(&mut server, "get_task", json!({ "task": uid })), "task");
+    assert!(read_back.get("location").and_then(Value::as_str).is_some_and(|w| w.starts_with("Zz Bakery")), "the card's words, not the home's: {read_back:?}");
     let at_bakery = call(&mut server, "update_task", json!({ "task": uid, "fields": { "place": "@Zz Bakery" } }));
     assert_eq!(at_bakery["isError"], false, "{at_bakery}");
     let read_back = record(&call(&mut server, "get_task", json!({ "task": uid })), "task");

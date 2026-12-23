@@ -2448,6 +2448,7 @@ Item {
             const after = root.find(panel, "taskDryAfter")
             verify(after !== null && after.visible)
             compare(after.value, 2)
+            compare(after.displayText, "task-dry-after-hours:2", "its unit from the words (review 20, R20-9.6)")
             compare(root.find(panel, "taskPlaceSaid").text, "No dry or daylight slot before its date: laid on 24 December, at the least bad time.")
             verify(!root.find(panel, "taskBillingDetail").active, "« Facturation » only when said")
             mock.calls = []

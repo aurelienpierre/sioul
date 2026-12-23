@@ -46,6 +46,8 @@ psl = "2"
 # convert_case): nothing new but the emoji table.
 unicode-properties = "0.1"
 unicode-segmentation = "1"
+# A place's words compared as they read once normalized (location::words_mark, review 20).
+unicode-normalization = "0.1"
 sha1 = "0.10"
 sha2 = "0.10"
 # Factur-X invoices (einvoice.rs): the XML a PDF carries, Flate-compressed.

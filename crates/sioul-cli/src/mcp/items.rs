@@ -607,12 +607,16 @@ fn own_time_of_meeting(s: &Session, args: &Args, found: &Found, record: &serde_j
     // here, written last, after every other field is checked (review 19, R19-5).
     let mut new_place: Option<sioul_core::location::Place> = None;
     if let Some(value) = given.and_then(|g| g.get("place")).filter(|v| record.get("place") != Some(*v)) {
+        // A handle names words too, and a meeting's words are its guests' (review 20, R20-9.7).
+        if value.is_string() {
+            return Err("A meeting with others takes its place as {\"mine\": [\"me/<id>\"]} (profile gives the ids) or {\"contact\": \"sioul:contact/<UID>\", \"address\": \"<its label>\"}: a handle such as « @maison » is read for a task or an event of the person's own alone, as it writes the place's words, which a meeting's guests own.".into());
+        }
         let mut place: Option<sioul_core::location::Place> = if value.is_null() { None } else { Some(serde_json::from_value(value.clone()).map_err(|e| format!("“place”: {e}"))?) };
         let loaded = Loaded::read(&s.config);
         let consent = access::of(s, &loaded);
         // A meeting's words are its guests' LOCATION, never written here.
         let mut words = file.location.clone();
-        super::fields::place_checked(&loaded.world(), &consent, &mut place, &mut words, true)?;
+        super::fields::place_checked(&loaded.world(), &consent, &mut place, &mut words, true, true)?;
         new_place = Some(place.unwrap_or_default());
     }
     let remind_of = |remind: &str| -> Result<String, String> {

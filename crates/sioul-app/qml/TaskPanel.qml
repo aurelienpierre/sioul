@@ -3072,7 +3072,8 @@ Panel {
                                     from: 0
                                     to: 24
                                     value: panel.edit !== null ? Math.round((panel.edit.dry_after || 0) / 60) : 0
-                                    textFromValue: (value, locale) => value + " h"
+                                    // « 2 h », its space the language's own (review 20, R20-9.6).
+                                    textFromValue: (value, locale) => panel.sioul.textWith("task-dry-after-hours", "hours", String(value))
                                     valueFromText: (text, locale) => parseInt(text) || 0
                                     Accessible.name: panel.sioul.text("task-dry-after")
                                     onValueModified: panel.change("dry_after", value * 60)
