@@ -5679,6 +5679,8 @@ fn write_setting(qt: &QtThread, shared: &Arc<Shared>, order: crate::settingswrit
     show(qt, shared);
     pim::show_pim(qt, shared);
     work::show_work(qt, shared);
+    // The sequences « Pas à pas » become routines, once (chores-routines R7).
+    work::convert_sequences(qt, shared);
     let _ = qt.queue(move |mut sioul| sioul.as_mut().setting_written(QString::from(&key), QString::default()));
 }
 

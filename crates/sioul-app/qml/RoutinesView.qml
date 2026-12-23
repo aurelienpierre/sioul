@@ -27,6 +27,8 @@ ColumnLayout {
     signal opened(string uid)
     // ▶: its steps and its checklist, played one at a time (RoutinePanel.qml's sequence).
     signal played(var routine)
+    // ▶ on « Le créneau des démarches », made by Sioul from what is there each time (R7).
+    signal playAdmin()
     // The routines taken here meanwhile, until the list says so: « ajoutée ». The tab made again
     // forgets them: a routine taken leaves the offer by itself, one taken back by Undo (or whose
     // take failed) is offered again (review 23 R23-12).
@@ -169,6 +171,40 @@ ColumnLayout {
                 ToolTip.text: view.sioul.text("routine-tab-do-today")
                 onClicked: view.sioul.setTaskTurn(restRow.modelData.uid, "call", "")
             }
+        }
+    }
+
+    // « Vos démarches »: the admin hours' sequence, made from what is there each time, ▶ alone;
+    // nothing of it is recorded (chores-routines §4.2).
+    Label {
+        visible: view.model.admin === true
+        text: view.sioul.text("area-admin")
+        font.bold: true
+        color: view.theme.text
+        topPadding: 8
+    }
+    RowLayout {
+        objectName: "routineAdmin"
+        visible: view.model.admin === true
+        Layout.fillWidth: true
+
+        Label {
+            Layout.fillWidth: true
+            leftPadding: 12
+            text: view.sioul.text("routine-admin")
+            color: view.theme.text
+            elide: Text.ElideRight
+        }
+        Button {
+            objectName: "routinePlayAdmin"
+            flat: true
+            icon.name: "media-playback-start"
+            icon.color: view.theme.text
+            display: AbstractButton.IconOnly
+            Accessible.name: view.sioul.text("task-step-by-step")
+            ToolTip.visible: hovered
+            ToolTip.text: view.sioul.text("task-step-by-step")
+            onClicked: view.playAdmin()
         }
     }
 

@@ -464,9 +464,8 @@ Item {
                     current: page.mode
                     onChosen: id => page.mode = id
                 }
-                // « Pas à pas » left the head: the tab « Routines » took its room (chores-routines
-                // §4.2); its sequences stay in ⋮ until they become routines (step R7).
-                moreActions: [routinesAction]
+                // « Pas à pas » left the head and ⋮: the tab « Routines » took its room, its sequences
+                // became routines played by ▶, the admin hours' one listed there (chores-routines §4.2, R7).
                 settings: SettingsButton {
                     id: tasksSettings
 
@@ -1412,6 +1411,8 @@ Item {
                                 model: page.shown && page.shown.routines ? page.shown.routines : ({})
                                 stoppedShown: page.routineStates.indexOf("stopped") >= 0
                                 onPlayed: routine => page.window.playRoutine(routine)
+                                // The admin hours' sequence, made from what is there now (`routines`, its first).
+                                onPlayAdmin: page.window.playRoutine(JSON.parse(page.sioul.routines())[0])
                                 onOpened: uid => page.open(uid)
                             }
                         }
@@ -1820,12 +1821,6 @@ Item {
         }
     }
 
-    Action {
-        id: routinesAction
-
-        text: page.sioul.text("routines")
-        onTriggered: routinesDialog.now().show()
-    }
     Later {
         id: routinesDialog
 

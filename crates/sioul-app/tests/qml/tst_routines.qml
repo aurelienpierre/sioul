@@ -116,6 +116,20 @@ Item {
             verify(find(view, "routineOffered_dishes") !== null, "unfolded by its heading")
         }
 
+        // R7: « Le créneau des démarches » under « Vos démarches », ▶ alone; absent when the head leaves it out.
+        function test_the_admin_hours_sequence_is_played_from_the_tab() {
+            const view = createTemporaryObject(made, root, { model: Object.assign({}, root.two, { admin: true }) })
+            let asked = 0
+            view.playAdmin.connect(() => asked += 1)
+            waitForRendering(view)
+            verify(find(view, "routineAdmin").visible)
+            find(view, "routinePlayAdmin").clicked()
+            compare(asked, 1)
+            view.model = root.two
+            waitForRendering(view)
+            verify(!find(view, "routineAdmin").visible, "left out by the head")
+        }
+
         // ▶ on a row that has something open to play, none on one that has not; the stopped
         // folded under their count, unfolded by « Arrêtées » in the head's État.
         function test_a_row_plays_its_steps_and_the_stopped_unfold() {

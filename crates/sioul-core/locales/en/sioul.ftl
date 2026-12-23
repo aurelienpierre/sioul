@@ -15490,5 +15490,6 @@ routine-mark = Routine
 routine-take-up = Resume
 routine-again = Do it again
 routine-again-said = { $title }: one more time today.
+routine-sequences-converted = Now routines: { $titles }.
 routine-tab-do-today = Do today
 routine-tab-taken = “{ $title }” added.

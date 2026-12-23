@@ -371,6 +371,10 @@ pub struct View {
     pub resting: Vec<Row>,
     pub stopped: Vec<Row>,
     pub offered: Vec<Offered>,
+    /// « Le créneau des démarches » listed under « Vos démarches », ▶ alone
+    /// (R7): made by Sioul from what is there each time, never recorded;
+    /// shown unless the head's words, domains, categories or states leave it out.
+    pub admin: bool,
 }
 
 /// What ▶ plays of a routine or a task (« Pas à pas », chores-routines
@@ -513,6 +517,7 @@ pub fn view(tasks: &[crate::tasks::Task], sessions: &[crate::timelog::Session], 
     }
     let sum = length(total);
     out.today_said = if about { say("routine-tab-today-about", &[("length", sum)]) } else { say("routine-tab-today", &[("length", sum)]) };
+    out.admin = narrow.shows("resting") && narrow.keeps_offered(&tr.text("routine-admin", None), "admin");
     let taken = taken(tasks);
     for preset in shipped().into_iter().filter(|p| !taken.contains(&p.id)) {
         let title = tr.text(&format!("routine-preset-{}", preset.id), None);
@@ -740,6 +745,8 @@ mod tests {
         let linen = view(&tagged, &[], &fr, today, 30, &zone, &Narrow::of_json(r#"{"categories":["linge","none"]}"#, crate::areas::Area::ALL), &of);
         assert_eq!((titles(&linen.today), titles(&linen.resting)), (vec!["Vaisselle".to_string()], vec!["Draps".to_string(), "Lessive".to_string()]), "categories combine with OR, « none » for none");
         assert!(linen.offered.is_empty(), "the offer carries no category");
+        assert!(v.admin, "the admin hours' sequence, under « Vos démarches »");
+        assert!(!narrowed(r#"{"areas":["household"]}"#).admin && !narrowed(r#"{"words":"lessive"}"#).admin, "left out with the admin domain or by the words");
         let resting = narrowed(r#"{"states":["resting"]}"#);
         assert!(resting.today.is_empty() && resting.resting.len() == 2 && resting.stopped.len() == 1, "the stopped are listed whatever the state says");
         let hours = view(&household, &[], &fr, today, 30, &zone, &Narrow::of_json(r#"{"hours":true,"areas":null}"#, crate::areas::Area::ADMIN), &of);
