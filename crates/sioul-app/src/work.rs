@@ -4112,7 +4112,8 @@ pub(crate) fn hour_budget_line(by: Option<sioul_core::days::ByHour>) -> String {
 fn holding_now(now: &Zoned) -> Option<(sioul_core::today::Until, String)> {
     let shown = plan_shown().filter(|s| s.made_on == now.date())?;
     let settings = &shown.desk.settings;
-    let kept = settings.needs.kept_with(now.date(), now.time_zone(), &settings.needs_days, &|key: &str| settings.shifts.get(key).copied().unwrap_or(0));
+    // As the day's chain laid them with the plan: one it took out holds nothing.
+    let kept: Vec<_> = settings.needs.kept_with(now.date(), now.time_zone(), &settings.needs_days, &|key: &str| settings.shifts.get(key).copied().unwrap_or(0)).into_iter().filter(|k| !settings.chain.is_off(&k.key)).collect();
     sioul_core::today::anchor_now(shown.read(), &kept, now.timestamp().as_second())
 }
 
@@ -4162,7 +4163,7 @@ pub(crate) fn later_choices() -> String {
         out.push((end, serde_json::json!({ "after": links::event_uri(&event.uid), "after_start": if event.recurring { event.start } else { 0 }, "from": end, "title": event.summary })));
     }
     let settings = &shown.desk.settings;
-    for need in settings.needs.kept_with(now.date(), now.time_zone(), &settings.needs_days, &|key: &str| settings.shifts.get(key).copied().unwrap_or(0)).into_iter().filter(|k| matches!(k.kind, "meal" | "nap") && k.end > stamp) {
+    for need in settings.needs.kept_with(now.date(), now.time_zone(), &settings.needs_days, &|key: &str| settings.shifts.get(key).copied().unwrap_or(0)).into_iter().filter(|k| matches!(k.kind, "meal" | "nap") && k.end > stamp && !settings.chain.is_off(&k.key)) {
         let title = if need.name.is_empty() { tr().text(if need.kind == "meal" { "later-after-meal" } else { "later-after-nap" }, None) } else { need.name.clone() };
         out.push((need.end, serde_json::json!({ "after": format!("need:{}", need.key), "after_start": 0, "from": need.end, "title": title })));
     }
