@@ -5505,7 +5505,7 @@ fn legs_move_and_go_with_their_appointment() {
     let open_leg = agenda.dir.join("open-walk.ics");
     std::fs::write(&open_leg, format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:open-walk\r\nDTSTAMP:20261001T000000Z\r\nDTSTART:20991124T083000Z\r\nDTEND:20991124T084500Z\r\nSUMMARY:Walk\r\nRELATED-TO;RELTYPE=PARENT:{zeugma_uid}\r\nX-SIOUL-ANCHOR;GAP=PT15M;WAS=20991124T090000Z:BEFORE\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")).unwrap();
     let got = call(&mut server, "get_event", json!({ "event": "open-walk" }));
-    assert_eq!(got["isError"], false, "{got}");
+    assert_eq!(got["isError"], false, "{got}\n{}", std::fs::read_to_string(std::env::var("XDG_CONFIG_HOME").map(|c| std::path::PathBuf::from(c).join("sioul/config.toml")).unwrap_or_default()).unwrap_or_default());
     assert!(got["structuredContent"]["leg_of"].is_null() && !got.to_string().contains(&zeugma_uid), "{got}");
 }
 

@@ -610,7 +610,8 @@ fn fields_refuse_what_they_cannot_write_and_add_what_they_can() {
     // Review 19, R19-4: the person's places set, then taken off with an empty place.
     let home_work = call(&mut server, "update_task", json!({ "task": uid, "fields": { "place": { "mine": ["home", "work"] } } }));
     assert_eq!(home_work["isError"], false, "{home_work}");
-    assert!(std::fs::read_to_string(&file).unwrap().contains("needs/place/home"));
+    let written = std::fs::read_to_string(&file).unwrap();
+    assert!(written.contains("needs/place/home"), "{home_work}\n{written}");
     let off = call(&mut server, "update_task", json!({ "task": uid, "fields": { "place": {} } }));
     assert_eq!(off["isError"], false, "{off}");
     let read_back = record(&call(&mut server, "get_task", json!({ "task": uid })), "task");
