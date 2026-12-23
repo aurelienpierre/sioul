@@ -207,6 +207,30 @@ Item {
             return planning
         }
 
+        // Shared availability, step 5 (the amendment of 23 December 2026): the other people's busy
+        // time drawn over the hours in their colours, as the job added them up; two busy at once
+        // brighter than one; a time free for everyone untouched; each layer named for a screen reader.
+        function test_agenda_others_busy_time_is_drawn_in_their_colours() {
+            const days = week()
+            const at = m => days[1].start + m * 60
+            days[1].together = [
+                { start: at(600), end: at(660), busy: ["person:sam"], maybe: [], colour: "#0072b2", alpha: 40 },
+                { start: at(660), end: at(720), busy: ["person:sam", "card:lou"], maybe: [], colour: "#e6ffb2", alpha: 60 },
+                { start: at(900), end: at(960), busy: [], maybe: ["card:lou"], colour: "#734f00", alpha: 28 }
+            ]
+            const planning = makeWeek({ days: days, together: [{ id: "person:sam", name: "Sam", colour: "#0072b2", on: true }, { id: "card:lou", name: "Lou", colour: "#e69f00", on: true }] })
+            const layers = root.all(planning, c => c.objectName === "togetherLayer" && c.visible)
+            compare(layers.length, 3, "one per stretch where someone is busy, nothing where everyone is free")
+            const one = layers.find(l => l.modelData.busy.length === 1)
+            const two = layers.find(l => l.modelData.busy.length === 2)
+            verify(two.color.a > one.color.a, "two busy at once are brighter than one")
+            verify(Qt.colorEqual(Qt.rgba(two.color.r, two.color.g, two.color.b, 1), "#e6ffb2"), "the colour the job added up")
+            compare(two.y, one.y + one.height, "one after the other, at their hours")
+            compare(one.Accessible.name, "together-busy")
+            compare(layers.find(l => l.modelData.busy.length === 0).Accessible.name, "together-maybe")
+            compare(planning.layerSaid({ busy: ["person:sam", "card:lou"], maybe: [], start: at(660), end: at(720) }), "together-busy")
+        }
+
         // M4, the Week's band: « Ménage » takes the chart's fifth colour, the three others theirs.
         function test_agenda_household_hours_take_their_own_colour() {
             const planning = makeWeek()

@@ -277,6 +277,29 @@ Item {
             verify(!find(head, "viewShowAll").visible)
         }
 
+        // « Temps libre commun » (shared availability): a value with a colour draws its swatch at
+        // the end of its line; pressing it asks for another colour, never ticks the box; a value
+        // without one draws none.
+        function test_a_value_s_colour_is_a_swatch_to_press() {
+            const head = make()
+            head.areaFilter.options = [{ id: "work", text: "Sam", colour: "#0072b2" }, { id: "admin", text: "Démarches" }]
+            let pressed = ""
+            head.areaFilter.swatchPicked.connect(id => pressed = id)
+            const list = head.areaFilter.unfold()
+            tryVerify(() => list.opened)
+            const swatch = find(list.contentItem, "swatch:areas:work")
+            verify(swatch && swatch.visible && Qt.colorEqual(swatch.color, "#0072b2"))
+            verify(!find(list.contentItem, "swatch:areas:admin").visible, "no colour, no swatch")
+            const before = root.areas
+            verify(swatch.mapToItem(list.contentItem, 0, 0).x + swatch.width <= list.contentItem.width + 1, "within the list")
+            // Its own press (the offscreen runner's synthetic click on a button inside this popup's
+            // row did not arrive here; the phone's sheet tests a real tap: tst_agendafilter.qml).
+            swatch.clicked()
+            compare(pressed, "work")
+            compare(root.areas, before, "the box is not ticked by its swatch")
+            list.close()
+        }
+
         function test_the_checkbox_list_holds_several_ticks_and_stays_open() {
             const head = make()
             const list = head.areaFilter.unfold()

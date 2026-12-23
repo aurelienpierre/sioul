@@ -70,6 +70,8 @@ Item {
     signal extraToggled(string id, bool on)
     // "Gérer…": the page's ⚙ on the right card.
     signal manage
+    // A value's colour swatch pressed (an option with a `colour`: « Temps libre commun »'s people).
+    signal swatchPicked(string id)
 
     // FilterIcons.qml's names of one word, also named here as a table of icons, so that
     // tools/bundle-icons.py and the icons' test read them (one word is read only there).
@@ -219,18 +221,49 @@ Item {
             Repeater {
                 model: filter.multi ? filter.options : []
 
-                delegate: CheckBox {
-                    id: box
+                delegate: RowLayout {
+                    id: line
 
                     required property var modelData
 
-                    objectName: "filter:" + filter.kind + ":" + box.modelData.id
                     Layout.fillWidth: true
-                    text: filter.theme.plain(String(box.modelData.text))
-                    checked: (filter.chosen || []).indexOf(box.modelData.id) >= 0
-                    onToggled: {
-                        filter.toggle(box.modelData.id, box.checked)
-                        box.checked = Qt.binding(() => (filter.chosen || []).indexOf(box.modelData.id) >= 0)
+                    spacing: 4
+
+                    CheckBox {
+                        id: box
+
+                        objectName: "filter:" + filter.kind + ":" + line.modelData.id
+                        Layout.fillWidth: true
+                        text: filter.theme.plain(String(line.modelData.text))
+                        checked: (filter.chosen || []).indexOf(line.modelData.id) >= 0
+                        onToggled: {
+                            filter.toggle(line.modelData.id, box.checked)
+                            box.checked = Qt.binding(() => (filter.chosen || []).indexOf(line.modelData.id) >= 0)
+                        }
+                    }
+                    // A value's colour (« Temps libre commun »: each person's), pressed to change it.
+                    AbstractButton {
+                        id: swatch
+
+                        readonly property color color: line.modelData.colour || "transparent"
+
+                        objectName: "swatch:" + filter.kind + ":" + line.modelData.id
+                        visible: !!line.modelData.colour
+                        Layout.rightMargin: 6
+                        Layout.preferredWidth: 22
+                        Layout.preferredHeight: 22
+                        padding: 3
+                        Accessible.name: filter.sioul.textArgs("together-colour", JSON.stringify({ name: String(line.modelData.text) }))
+                        onClicked: filter.swatchPicked(line.modelData.id)
+
+                        background: Rectangle {
+                            anchors.fill: parent
+                            anchors.margins: 3
+                            radius: 3
+                            color: swatch.color
+                            border.width: 1
+                            border.color: filter.theme.line
+                        }
                     }
                 }
             }

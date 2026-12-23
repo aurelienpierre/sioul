@@ -47,10 +47,18 @@ Button {
     property var window: null
     // "Keep these as a set" opened.
     property bool naming: false
+    // « Temps libre commun » on a phone (shared availability §6): the other people with an agenda
+    // here, each {id, name, colour, on, said}, a headed part of this sheet; none elsewhere.
+    property var together: []
+
+    // « Temps libre commun »'s people ticked now, by id; a person's swatch pressed.
+    signal togetherPicked(var ids)
+    signal togetherSwatch(string id)
 
     readonly property var groups: filter.shown && filter.shown.groups ? filter.shown.groups : []
     // Some agenda the hours, or your word, leave out now: the button says so by its look alone.
-    readonly property bool narrowed: filter.groups.some(g => g.agendas.some(a => !a.on))
+    // Someone's busy time drawn counts too, so that a layer never shows without a mark of where it comes from.
+    readonly property bool narrowed: filter.groups.some(g => g.agendas.some(a => !a.on)) || filter.together.some(p => p.on)
 
     objectName: "agendaFilter"
     // A filter: square corners (Theme.qml's `corners`); heard as a button.
@@ -430,6 +438,60 @@ Button {
                                                 filter.whoDoesWhat(line.modelData.id)
                                             }
                                         }
+                                    }
+                                }
+                            }
+                        }
+
+                        // « Temps libre commun »: its own headed part, a box and a colour for each person.
+                        Label {
+                            objectName: "agendaTogetherTitle"
+                            visible: filter.together.length > 0
+                            Layout.fillWidth: true
+                            Layout.topMargin: 8
+                            text: filter.sioul.text("together-filter")
+                            textFormat: Text.PlainText
+                            font.pixelSize: 16
+                            font.weight: Font.DemiBold
+                            color: filter.theme.text
+                        }
+                        Repeater {
+                            model: filter.together
+
+                            delegate: CheckBox {
+                                id: person
+
+                                required property var modelData
+
+                                objectName: "agendaTogether:" + person.modelData.id
+                                Layout.fillWidth: true
+                                rightPadding: 32
+                                text: filter.theme.plain(person.modelData.name + (person.modelData.said ? " · " + person.modelData.said : ""))
+                                checked: person.modelData.on === true
+                                onToggled: {
+                                    const ids = filter.together.filter(p => p.id === person.modelData.id ? person.checked : p.on).map(p => p.id)
+                                    filter.togetherPicked(ids)
+                                }
+
+                                Rectangle {
+                                    objectName: "agendaTogetherSwatch:" + person.modelData.id
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: 8
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 18
+                                    height: 18
+                                    radius: 3
+                                    color: person.modelData.colour
+                                    border.width: 1
+                                    border.color: filter.theme.line
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: filter.sioul.textArgs("together-colour", JSON.stringify({ name: person.modelData.name }))
+                                    Accessible.onPressAction: filter.togetherSwatch(person.modelData.id)
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        anchors.margins: -8
+                                        onClicked: filter.togetherSwatch(person.modelData.id)
                                     }
                                 }
                             }

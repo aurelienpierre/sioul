@@ -394,6 +394,27 @@ Item {
         : null
     // A grid of hours or days: Jour, Semaine, Mois.
     readonly property bool grid: !page.embedded && (page.mode === "day" || page.mode === "week" || page.mode === "month")
+    // « Temps libre commun »'s people, as the agenda's job made them (agenda.rs `together`).
+    readonly property var togetherPeople: page.shown && page.shown.together ? page.shown.together : []
+    // The colours offered in turn by a person's swatch: Okabe and Ito's for colour-blind readers,
+    // as `together::PALETTE` (sioul-core) orders them.
+    readonly property var togetherPalette: ["#0072b2", "#e69f00", "#009e73", "#cc79a7", "#56b4e9", "#d55e00", "#f0e442"]
+
+    // The people ticked kept on this device, off the window's thread; the days read again.
+    function setTogether(ids) {
+        page.sioul.setTogether(JSON.stringify(ids), "{}")
+    }
+
+    // A person's swatch pressed: the next colour of the palette for them.
+    function nextTogetherColour(id) {
+        const person = page.togetherPeople.find(p => p.id === id)
+        if (!person)
+            return
+        const at = page.togetherPalette.indexOf(String(person.colour).toLowerCase())
+        const colours = {}
+        colours[id] = page.togetherPalette[(at + 1) % page.togetherPalette.length]
+        page.sioul.setTogether(JSON.stringify(page.togetherPeople.filter(p => p.on).map(p => p.id)), JSON.stringify(colours))
+    }
     // The words the grids are searched by ("" for every event), Rust's to apply (`agenda::search_days`).
     property string gridWords: ""
     // The grid shown holds no event for the words: one line offers « Liste » with them.
@@ -1098,6 +1119,25 @@ Item {
                     iconOnly: page.width < 1000
                     Layout.preferredWidth: page.width < 1000 ? page.theme.controlHeight : -1
                 }
+                // « Temps libre commun » (shared availability §4.1 and its amendment): the other people
+                // with an agenda here, each with their colour, ticked to draw their busy time in the
+                // Day and the Week. Hidden while nobody else has an agenda here; on a phone, a part of
+                // the agendas' sheet instead (AgendaFilter.qml's `together`).
+                FilterDrop {
+                    id: togetherDrop
+
+                    objectName: "agendaTogether"
+                    visible: !page.narrow && (page.mode === "day" || page.mode === "week") && page.togetherPeople.length > 0
+                    sioul: page.sioul
+                    theme: page.theme
+                    kind: "together"
+                    name: page.sioul.text("together-filter")
+                    options: page.togetherPeople.map(p => ({ id: p.id, text: p.name + (p.said ? " · " + p.said : ""), colour: p.colour }))
+                    chosen: page.togetherPeople.filter(p => p.on).map(p => p.id)
+                    usual: []
+                    onPicked: ids => page.setTogether(ids)
+                    onSwatchPicked: id => page.nextTogetherColour(id)
+                }
                 ListFilterMark {
                     host: page
                     visible: !page.narrow && page.listFilterOffered
@@ -1175,6 +1215,9 @@ Item {
                 AgendaFilter {
                     id: filterButtonNarrow
 
+                    together: page.mode === "day" || page.mode === "week" ? page.togetherPeople : []
+                    onTogetherPicked: ids => page.setTogether(ids)
+                    onTogetherSwatch: id => page.nextTogetherColour(id)
                     visible: page.filterShown.groups.length > 0
                     Layout.preferredWidth: page.theme.controlHeight
                     sioul: page.sioul
@@ -1500,6 +1543,7 @@ Item {
             WeekPlanning {
                 id: timeline
 
+                together: page.togetherPeople
                 visible: page.mode === "week" || page.mode === "day"
                 Layout.fillWidth: true
                 Layout.fillHeight: true

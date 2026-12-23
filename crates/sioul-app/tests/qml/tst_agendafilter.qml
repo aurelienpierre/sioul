@@ -31,6 +31,7 @@ Item {
 
         function text(key) { return key }
         function textWith(key, name, value) { return key + ":" + value }
+        function textArgs(key, args) { return key }
         function turnAgendas(ids, on) {
             mock.turned = mock.turned.concat([{ ids: JSON.parse(ids), on: on }])
             return ""
@@ -194,6 +195,34 @@ Item {
             verify(list.y + list.height <= root.height && list.y > root.height / 4, "from the bottom: " + list.y + " + " + list.height)
             const lines = root.all(list.contentItem, c => c.objectName === "agendaLine" && c.visible)
             verify(lines.every(l => l.mapToItem(root, 0, 0).x + l.width <= root.width + 1), "nothing past the right edge")
+        }
+
+        // « Temps libre commun » on a phone (shared availability §6): a headed part of the sheet,
+        // a box and a colour for each person; ticking says the people ticked, the swatch asks the
+        // next colour; the button takes the selected look while someone's time is drawn; none, no part.
+        function test_on_a_phone_free_together_is_a_part_of_the_sheet() {
+            const filter = make(root.shown, true)
+            filter.together = [{ id: "person:sam", name: "Sam", colour: "#0072b2", on: false, said: "" }, { id: "card:lou", name: "Lou", colour: "#e69f00", on: true, said: "non lu" }]
+            verify(filter.narrowed, "Lou's time drawn: the button says so")
+            const list = filter.open()
+            wait(80)
+            verify(root.all(list.contentItem, c => c.objectName === "agendaTogetherTitle")[0].visible)
+            const sam = root.all(list.contentItem, c => c.objectName === "agendaTogether:person:sam")[0]
+            const lou = root.all(list.contentItem, c => c.objectName === "agendaTogether:card:lou")[0]
+            verify(!sam.checked && lou.checked && lou.text.indexOf("non lu") > 0)
+            verify(sam.mapToItem(root, 0, 0).x + sam.width <= root.width + 1, "nothing past the right edge")
+            let picked = null
+            let swatch = ""
+            filter.togetherPicked.connect(ids => picked = ids)
+            filter.togetherSwatch.connect(id => swatch = id)
+            mouseClick(sam, 10, sam.height / 2)
+            compare(picked, ["person:sam", "card:lou"])
+            const samSwatch = root.all(list.contentItem, c => c.objectName === "agendaTogetherSwatch:person:sam")[0]
+            verify(Qt.colorEqual(samSwatch.color, "#0072b2"))
+            mouseClick(samSwatch, samSwatch.width / 2, samSwatch.height / 2)
+            compare(swatch, "person:sam")
+            filter.together = []
+            verify(!root.all(list.contentItem, c => c.objectName === "agendaTogetherTitle")[0].visible, "nobody: no part")
         }
 
         // Sets (part 4): each set a button, the one showing marked; a tap chooses it;

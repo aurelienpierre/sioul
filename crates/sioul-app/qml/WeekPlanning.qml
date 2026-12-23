@@ -53,6 +53,17 @@ ColumnLayout {
     required property var locale
     // The days shown (the agenda's JSON, version 3), and the hours they show.
     property var days: []
+    // « Temps libre commun »: the other people with an agenda here, by id, each {id, name,
+    // colour, on}: the words of their busy layers (each day's `together`, agenda.rs).
+    property var together: []
+
+    // A layer's words for a screen reader: who is busy then, and when.
+    function layerSaid(layer) {
+        const named = ids => (ids || []).map(id => (planning.together.find(p => p.id === id) || { name: "" }).name).filter(n => n !== "").join(", ")
+        const at = s => Qt.formatTime(new Date(s * 1000), "HH:mm")
+        const busy = (layer.busy || []).length > 0
+        return planning.sioul.textArgs(busy ? "together-busy" : "together-maybe", JSON.stringify({ who: named(busy ? layer.busy : layer.maybe), from: at(layer.start), to: at(layer.end) }))
+    }
     // Conflicting pairs of the days (`conflicts`): {a, b, tight}, each a row, a bracket between them.
     property var brackets: []
     property var frame: ({ from: 7 * 60, to: 22 * 60 })
@@ -547,6 +558,7 @@ ColumnLayout {
                 today: day.today === true,
                 start: day.start,
                 hours: JSON.stringify(day.hours || []),
+                together: JSON.stringify(day.together || []),
                 chips: JSON.stringify((day.head || []).filter(p => planning.shown(planning.rowOf(p, day, i)))),
                 plan: day.plan || "",
                 more: day.more || "",
@@ -2136,8 +2148,10 @@ ColumnLayout {
                     required property int index
                     required property string date
                     required property string hours
+                    required property string together
                     required property real start
                     readonly property var stretches: JSON.parse(column.hours)
+                    readonly property var layers: JSON.parse(column.together || "[]")
 
                     x: planning.gutter + column.index * planning.dayWidth
                     width: planning.dayWidth
@@ -2170,6 +2184,34 @@ ColumnLayout {
                             height: Math.max(0, planning.yOf(Math.min(planning.frame.to, stretch.to)) - stretch.y)
                             color: planning.areaColor(stretch.modelData.kind.split("+")[0])
                             opacity: 0.06
+                        }
+                    }
+                    // « Temps libre commun » (the amendment of 23 December 2026): each other person's busy
+                    // time in their colour, added up where several are busy (`together::layers`), a fill
+                    // with an edge over the hours; perhaps busy, its edge alone stronger than its fill.
+                    // What is free for everyone stays as it is; your own events are drawn in full.
+                    Repeater {
+                        model: column.layers
+
+                        delegate: Rectangle {
+                            id: layer
+
+                            required property var modelData
+                            readonly property int from: Math.round((layer.modelData.start - column.start) / 60)
+                            readonly property int to: Math.round((layer.modelData.end - column.start) / 60)
+                            readonly property bool sure: (layer.modelData.busy || []).length > 0
+
+                            objectName: "togetherLayer"
+                            visible: layer.height > 0
+                            x: planning.lane
+                            y: planning.yOf(Math.max(planning.frame.from, layer.from))
+                            width: planning.dayWidth - planning.lane - 1
+                            height: Math.max(0, planning.yOf(Math.min(planning.frame.to, layer.to)) - layer.y)
+                            color: Qt.alpha(layer.modelData.colour, layer.modelData.alpha / 100)
+                            border.width: 1
+                            border.color: Qt.alpha(layer.modelData.colour, layer.sure ? 0.9 : 0.6)
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: planning.layerSaid(layer.modelData)
                         }
                     }
                 }
