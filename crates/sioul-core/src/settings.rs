@@ -2383,6 +2383,9 @@ mod tests {
         assert_eq!(keys("contacts"), vec!["addressbooks", "contacts.book", "contacts.batches", "map.search", "contacts.public_hours", "map.geocode", "map.tiles", "contacts.region", "looks.group"]);
         // The sites' colours, which only the Sites page reads; Bitwarden is Accounts' card alone.
         assert_eq!(keys("sites"), vec!["screen_colours", "calmer_colours"]);
+        // 15cb: black and white, the fourth choice of calmer colours.
+        let calmer = for_view("sites", &config, &tr, &[], None).into_iter().find(|s| s.key == "calmer_colours").unwrap();
+        assert_eq!(calmer.choices.iter().map(|c| c.value.clone()).collect::<Vec<_>>(), ["", "little", "more", "grey"].map(|v| SettingValue::Text(v.into())));
         // Bitwarden, Accounts' card: its account, its server, the lock after a time (the
         // vault's state once an e-mail is set: `the_vault_s_card_holds_its_account`).
         assert_eq!(keys("bitwarden"), vec!["bitwarden.email", "bitwarden.server", "bitwarden.lock_after"]);
