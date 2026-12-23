@@ -190,6 +190,11 @@ pub struct Occurrence {
     /// day's time where a whole day otherwise takes none (`overlaps::takes_time`).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub opaque: bool,
+    /// Its own file says TRANSP:OPAQUE, whatever its agenda says (`opaque`
+    /// adds the agenda's mark): how another person's whole day is read as
+    /// busy for them (`together::theirs`), their agenda counting or not as yours.
+    #[serde(skip)]
+    pub own_opaque: bool,
     /// It counts as time for you (the owner's decision of 13 December 2026,
     /// `for_you`): its own line `X-SIOUL-FOR-YOU:TRUE`, or, for a meeting
     /// with others, the person's own file (`own_time::Own::for_you`), never
@@ -881,7 +886,7 @@ fn read_occurrences_in(path: &Path, calendar: &Collection, marks: &crate::agenda
             }
         };
         let rid = if component.is_recurrent_or_override() { changed.get(&event.comp_id).cloned().unwrap_or_else(|| rid_of_start(start, all_day, zone)) } else { String::new() };
-        found.push(Occurrence { agenda: marks.id.clone(), theirs: marks.theirs, counted: marks.counted, busy, work: marks.work, outside_work: marks.outside_work, child: marks.child, other_person: marks.other_person, authored: marks.authored, stands_for: stands_for.clone(), opaque, rid, ..occurrence });
+        found.push(Occurrence { agenda: marks.id.clone(), theirs: marks.theirs, counted: marks.counted, busy, work: marks.work, outside_work: marks.outside_work, child: marks.child, other_person: marks.other_person, authored: marks.authored, stands_for: stands_for.clone(), opaque, own_opaque: transp.eq_ignore_ascii_case("OPAQUE"), rid, ..occurrence });
     }
     found
 }

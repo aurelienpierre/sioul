@@ -832,6 +832,15 @@ pub fn blocks(events: &[Occurrence], availability: &Availability, words: &Words,
     merged
 }
 
+/// Whether an event read from someone's agenda is where that source stops
+/// being known: a timed block of three hundred days or more, as the closing
+/// block "Not known yet" of a Sioul mirror is (a year from its horizon on),
+/// and as no appointment is. Its title cannot say it: an agenda read for its
+/// availability shows its own name on every block (`agenda::file_occurrences_as`).
+pub fn not_known(event: &Occurrence) -> bool {
+    !event.all_day && event.end - event.start >= 300 * DAY
+}
+
 /// The events Sioul knows as health, by UID, which never take an agenda's
 /// word (research §6.3): a child's event of the health or dentist kind
 /// (`holders::kind_of`, as `consent::Consent::keep_agendas` reads it), your
@@ -1216,6 +1225,18 @@ mod tests {
 
     fn mine(agendas: &[&str]) -> Availability {
         Availability { id: "a1".into(), agendas: agendas.iter().map(|a| a.to_string()).collect(), ..Availability::default() }
+    }
+
+    /// A mirror's closing block reads as where its source stops being known
+    /// (`together::theirs`); an appointment, a whole day or a long trip do not.
+    #[test]
+    fn a_closing_block_is_where_a_source_stops_being_known() {
+        let availability = Availability { closing: true, ..mine(&["a/b"]) };
+        let last = blocks(&[], &availability, &WORDS, &BTreeSet::new(), &TaskTime::default(), (0, 10 * DAY)).pop().unwrap();
+        assert!(not_known(&event("a/b", "x", last.start, last.end, "Busy")));
+        assert!(!not_known(&event("a/b", "y", 0, 3 * 3600, "Busy")));
+        let trip = Occurrence { all_day: true, ..event("a/b", "z", 0, 320 * DAY, "Away") };
+        assert!(!not_known(&trip));
     }
 
     /// Two availabilities on one calendar (settings of before 26 November

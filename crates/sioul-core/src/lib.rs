@@ -453,6 +453,7 @@ pub mod tiewindow;
 pub mod uidrename;
 pub mod topics;
 pub mod timeline;
+pub mod together;
 pub mod timelog;
 pub mod timereport;
 pub mod today;
