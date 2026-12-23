@@ -85,10 +85,33 @@ pub fn description_html_tickable(markdown: &str) -> String {
     drawn(markdown, true)
 }
 
+/// A checklist item's line without what a routine's step opens at its end
+/// (« 10 min Ouvrir le Porche <porch> », `routines::item_of`): the file
+/// keeps it for ▶, the card never shows it raw (review 24 R24-17). Every
+/// other line as written; the lines stay where they are.
+fn without_openings(markdown: &str) -> String {
+    let is_item = |l: &str| {
+        let t = l.trim_start();
+        ["- [ ]", "- [x]", "- [X]", "- [-]", "* [ ]", "* [x]", "* [X]", "* [-]"].iter().any(|p| t.starts_with(p))
+    };
+    markdown
+        .split('\n')
+        .map(|line| {
+            let end = line.trim_end_matches('\r');
+            match end.strip_suffix('>').and_then(|t| t.rsplit_once(" <")) {
+                Some((words, open)) if is_item(line) && !open.is_empty() && !open.contains(char::is_whitespace) => format!("{words}{}", &line[end.len()..]),
+                _ => line.to_string(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 fn drawn(markdown: &str, tickable: bool) -> String {
     if markdown.trim().is_empty() {
         return String::new();
     }
+    let markdown = &without_openings(markdown);
     // Where each line starts, and the lines of the checklist's items.
     let starts: Vec<usize> = std::iter::once(0).chain(markdown.match_indices('\n').map(|(at, _)| at + 1)).collect();
     let line_of = |offset: usize| starts.partition_point(|&s| s <= offset).saturating_sub(1);
@@ -433,5 +456,14 @@ mod tests {
         assert!(html.contains("sioul-check:4\"") && html.contains("sioul-check:6\""), "{html}");
         // "[-]" anywhere but an item's start is words.
         assert!(description_html_tickable("A [-] B").contains("A [-] B"));
+    }
+
+    /// Review 24 R24-17: what a routine's step opens, at its item's end, is never
+    /// drawn raw; the item's box keeps its line; any other line as written.
+    #[test]
+    fn a_step_s_opening_is_not_drawn() {
+        let html = description_html_tickable("Morning\n- [ ] 10 min Open the Porch <porch>\n- [ ] Water <sioul:task/ab12>");
+        assert!(!html.contains("porch&gt;") && !html.contains("&lt;porch") && !html.contains("sioul:task/ab12"), "{html}");
+        assert!(html.contains("Open the Porch") && html.contains("sioul-check:1\"") && html.contains("sioul-check:2\""), "{html}");
     }
 }

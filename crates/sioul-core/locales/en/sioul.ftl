@@ -15526,3 +15526,4 @@ bins-refused-taken = The bins are set up already: change them on their cards and
 bins-refused-list = The usual task list can only be read.
 routine-needs-form = This routine is set up through its form: its days come first.
 area-filter-routines-none = No domain
+routine-taken-already = “{ $title }” is among your routines already.

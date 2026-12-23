@@ -15995,3 +15995,4 @@ bins-refused-taken = Les bacs sont déjà en place : changez-les sur leurs fic
 bins-refused-list = La liste de tâches habituelle ne peut qu’être lue.
 routine-needs-form = Cette routine se met en place par son formulaire : ses jours d’abord.
 area-filter-routines-none = Sans domaine
+routine-taken-already = « { $title } » est déjà parmi vos routines.

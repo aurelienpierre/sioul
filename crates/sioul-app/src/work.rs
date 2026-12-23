@@ -3284,6 +3284,10 @@ pub(crate) fn take_routine(qt: &QtThread, shared: &Arc<Shared>, id: &str) {
     crate::spawn_named("routine-take", move || {
         let taken = || -> Result<(String, Vec<sioul_core::agentwrites::FileChange>, String), String> {
             let preset = sioul_core::routines::shipped().into_iter().find(|p| p.id == id).ok_or_else(|| tr().text("task-gone", None))?;
+            // Taken once (review 24 R24-17): a second press, before the tab knows the first, writes nothing.
+            if sioul_core::routines::taken(&loaded(&shared).tasks).contains(&preset.id) {
+                return Err(say("routine-taken-already", &[("title", tr().text(&format!("routine-preset-{}", preset.id), None))]));
+            }
             let target = target_list("")?;
             let config = load_config();
             let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
@@ -7183,6 +7187,11 @@ mod tests {
         let from = source.find("fn routines_shown(").expect("routines_shown");
         let body = &source[from..from + source[from..].find("\n}\n").expect("its end")];
         assert!(body.contains("admin_routine(desk)"), "made on the plan's thread with its desk");
+        // Review 24 R24-17: the window's take refuses a routine taken already, before writing.
+        let from = source.find("pub(crate) fn take_routine(").expect("take_routine");
+        let body = &source[from..from + source[from..].find("\n}\n").expect("its end")];
+        let guard = body.find("routine-taken-already").expect("the guard");
+        assert!(guard < body.find("write_item").expect("its write"), "checked before anything is written");
     }
 
     /// Stop said with Undo (the light cards, 15 December 2026): a task card's Start
