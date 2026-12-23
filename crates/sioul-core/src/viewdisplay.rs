@@ -26,7 +26,7 @@ use std::path::{Path, PathBuf};
 pub const VIEWS: &[&str] = &["mail", "tasks", "routines", "agenda", "projects", "time", "budgets", "movements", "invoices", "supplies", "letters", "bookmarks", "notes", "papers", "texts", "contacts"];
 
 /// The fields of a view's display, as the file and the agents name them.
-pub const FIELDS: &[&str] = &["states", "areas", "hours", "categories", "project", "sources_off", "own", "sort", "reverse"];
+pub const FIELDS: &[&str] = &["states", "areas", "hours", "categories", "project", "sources_off", "own", "sort", "reverse", "columns"];
 
 /// The four domains, as `areas` names them.
 pub const AREAS: &[&str] = &["work", "admin", "household", "leisure"];
@@ -61,6 +61,11 @@ pub struct Display {
     /// The order reversed.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub reverse: bool,
+    /// The columns of a table, by its fields' names, in their order (the supplies' «
+    /// Inventaire »: "name", "counted", a field of the person's own as "fields.<id>"…); empty:
+    /// the table's usual columns. Older devices read past it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub columns: Vec<String>,
 }
 
 /// The file, in Sioul's state folder.
@@ -146,6 +151,7 @@ pub fn with_field(mut display: Display, field: &str, value: &str) -> Result<Disp
         "own" => display.own = value.trim().to_string(),
         "sort" => display.sort = value.trim().to_string(),
         "reverse" => display.reverse = yes_or_no(field, value)?,
+        "columns" => display.columns = list(value),
         other => return Err(format!("“{other}” is none of a view's display fields: {}.", FIELDS.join(", "))),
     }
     Ok(display)
@@ -215,6 +221,7 @@ pub fn field_text(display: &Display, field: &str) -> String {
         "own" => display.own.clone(),
         "sort" => display.sort.clone(),
         "reverse" => if display.reverse { "yes" } else { "no" }.to_string(),
+        "columns" => display.columns.join(","),
         _ => String::new(),
     }
 }
@@ -257,7 +264,7 @@ mod tests {
     fn every_field_is_set_and_read_as_text() {
         let dir = scratch("fields");
         let file = dir.join("view-display.toml");
-        for (field, value) in [("states", "todo,doing"), ("areas", "work,admin"), ("hours", "yes"), ("categories", "home,none"), ("project", "garden"), ("sources_off", "a/b,c/d"), ("own", "me"), ("sort", "created"), ("reverse", "yes")] {
+        for (field, value) in [("states", "todo,doing"), ("areas", "work,admin"), ("hours", "yes"), ("categories", "home,none"), ("project", "garden"), ("sources_off", "a/b,c/d"), ("own", "me"), ("sort", "created"), ("reverse", "yes"), ("columns", "name,counted,fields.colour")] {
             assert_eq!(set_field_in(&file, "tasks", field, value), Ok(true), "{field}");
             assert_eq!(field_text(&of(&file, "tasks"), field), value, "{field}");
         }
@@ -328,5 +335,23 @@ mod tests {
     fn a_display_holds_no_time_and_never_expires() {
         let text = toml::to_string(&BTreeMap::from([("mail".to_string(), Display { areas: Some(vec!["work".into()]), ..Display::default() })])).unwrap();
         assert!(!text.contains("until") && !text.contains("expires"), "{text}");
+    }
+
+    /// The inventory's columns (side cards, step 10): kept per device in their order, read
+    /// back as written, emptied back to the usual; a file of an older device, without them,
+    /// reads as the usual columns.
+    #[test]
+    fn the_inventory_s_columns_are_kept_in_their_order() {
+        let dir = scratch("columns");
+        let file = dir.join("view-display.toml");
+        assert!(of(&file, "supplies").columns.is_empty(), "the usual columns");
+        assert_eq!(set_field_in(&file, "supplies", "columns", "name, counted, ean, fields.colour"), Ok(true));
+        assert_eq!(of(&file, "supplies").columns, ["name", "counted", "ean", "fields.colour"]);
+        assert!(std::fs::read_to_string(&file).unwrap().contains("columns"));
+        assert_eq!(set_field_in(&file, "supplies", "columns", ""), Ok(true));
+        assert!(of(&file, "supplies").columns.is_empty());
+        std::fs::write(&file, "[supplies]\ncategories = [\"Post\"]\n").unwrap();
+        assert_eq!(of(&file, "supplies").categories, ["Post"], "an older file reads");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

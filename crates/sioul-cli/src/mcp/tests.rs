@@ -7943,7 +7943,7 @@ fn an_agent_reads_and_sets_what_a_view_s_head_shows() {
     let listed = call(&mut server, "view_display", json!({ "action": "list" }));
     assert_eq!(listed["structuredContent"]["views"]["mail"]["areas"], "all", "{listed}");
     assert_eq!(listed["structuredContent"]["views"]["mail"]["hours"], "no", "{listed}");
-    for (field, value) in [("states", "open,closed"), ("areas", "work,leisure"), ("hours", "yes"), ("categories", "home"), ("project", "garden"), ("sources_off", "a/b"), ("own", "me"), ("sort", "created"), ("reverse", "yes")] {
+    for (field, value) in [("states", "open,closed"), ("areas", "work,leisure"), ("hours", "yes"), ("categories", "home"), ("project", "garden"), ("sources_off", "a/b"), ("own", "me"), ("sort", "created"), ("reverse", "yes"), ("columns", "name,counted")] {
         let set = call(&mut server, "view_display", json!({ "action": "set", "view": "projects", "field": field, "value": value }));
         assert_eq!((set["isError"].clone(), set["structuredContent"]["changed"].clone()), (json!(false), json!(true)), "{field}: {set}");
         let listed = call(&mut server, "view_display", json!({ "action": "list" }));
@@ -7951,6 +7951,10 @@ fn an_agent_reads_and_sets_what_a_view_s_head_shows() {
     }
     let again = call(&mut server, "view_display", json!({ "action": "set", "view": "projects", "field": "sort", "value": "created" }));
     assert_eq!(again["structuredContent"]["changed"], false, "{again}");
+    // The supplies' inventory's columns (side cards, step 10), a field of the person's own among them.
+    let columns = call(&mut server, "view_display", json!({ "action": "set", "view": "supplies", "field": "columns", "value": "name,counted,ean,fields.colour" }));
+    assert_eq!(columns["isError"], false, "{columns}");
+    assert_eq!(call(&mut server, "view_display", json!({ "action": "list" }))["structuredContent"]["views"]["supplies"]["columns"], "name,counted,ean,fields.colour");
     // The tab « Routines » (chores-routines R5): its states alone, in its own words.
     let routines = call(&mut server, "view_display", json!({ "action": "set", "view": "routines", "field": "states", "value": "today,stopped" }));
     assert_eq!(routines["isError"], false, "{routines}");

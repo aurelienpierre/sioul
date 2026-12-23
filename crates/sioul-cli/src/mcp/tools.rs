@@ -1393,7 +1393,7 @@ pub const TOOLS: &[Tool] = &[
                 json!({
                     "action": { "type": "string", "enum": ["list", "set"], "description": "List every view's display, or set one field of one." },
                     "view": { "type": "string", "enum": sioul_core::viewdisplay::VIEWS, "description": "For set: the view." },
-                    "field": { "type": "string", "enum": sioul_core::viewdisplay::FIELDS, "description": "For set: states, areas, categories and sources_off are lists between commas (areas: work, admin, household, leisure, or all); hours and reverse are yes or no; project, own and sort one word." },
+                    "field": { "type": "string", "enum": sioul_core::viewdisplay::FIELDS, "description": "For set: states, areas, categories and sources_off are lists between commas (areas: work, admin, household, leisure, or all); hours and reverse are yes or no; project, own and sort one word; columns a list between commas of a table's fields in their order (view supplies, its « Inventaire »: name, counted, category, area, low_at, packaging, unit, ean, buy, buy_vat, sell, bought_by, reference, sku, link, project, note, fields.<id> for a field of the person's own; nothing for the usual)." },
                     "value": { "type": "string", "description": "For set: the field's value as text; empty: back to the view's usual state for that field." }
                 }),
                 &["action"],
