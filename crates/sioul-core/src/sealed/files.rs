@@ -687,6 +687,25 @@ fn read_in(path: &Path, via: Via<'_>) -> io::Result<Vec<u8>> {
     })
 }
 
+/// The whole file at `path`, read through `store` alone, with nothing mounted
+/// in this process and nothing written: a phone's USB diagnosis reads a
+/// sealed profile so (`sioul-app`'s `door::read_alone`), the store opened for
+/// that read and dropped after it, so that a store put back in clear since is
+/// never read stale. A path the store keeps in clear (a lock, a cache Sioul
+/// leaves plain, a link) is read from the disk, as `read` does.
+pub fn read_with(store: &Arc<Store>, path: &Path) -> io::Result<Vec<u8>> {
+    let path = normal(path);
+    match within(store, &path, Via::of(None)) {
+        Some(Route::Plain(p)) => std::fs::read(p),
+        Some(Route::Sealed(store, logical)) => match store.read(&logical).map_err(io_error)? {
+            Some(opened) => Ok(opened.bytes),
+            None => Err(not_found(&path)),
+        },
+        Some(Route::Top(..)) => Err(io::Error::new(io::ErrorKind::IsADirectory, format!("{}: a folder", path.display()))),
+        Some(Route::Closed) | None => Err(io::Error::new(io::ErrorKind::PermissionDenied, format!("{}: outside the store's folders", path.display()))),
+    }
+}
+
 /// The whole file and what `metadata` says of the very content read (one
 /// generation in a store, never the bytes of one and the stamp of the next).
 pub fn read_with_metadata<P: AsRef<Path>>(path: P) -> io::Result<(Vec<u8>, Metadata)> {

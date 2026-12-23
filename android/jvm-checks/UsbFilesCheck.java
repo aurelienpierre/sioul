@@ -127,7 +127,7 @@ public final class UsbFilesCheck
         expect("clients: a hidden copy", UsbFiles.clients("/files/data/sioul/records/.sioul-clients.toml.new"), true);
         expect("clients: the settings", UsbFiles.clients("/files/config/sioul/config.toml"), false);
         String opened = body(Files.readString(new File(root, "android/package/src/com/aurelienpierre/sioul/UsbFiles.java").toPath(), StandardCharsets.UTF_8), "public ParcelFileDescriptor openFile(");
-        int allowedAt = opened.indexOf("allowed();"), resolved = opened.indexOf("resolve("), vault = opened.indexOf("throughVault(uri)"), said = opened.indexOf("read through the vault"), read = opened.indexOf("Door.read(");
+        int allowedAt = opened.indexOf("allowed();"), resolved = opened.indexOf("resolve("), vault = opened.indexOf("throughVault(uri)"), said = opened.indexOf("read through the vault"), read = opened.indexOf("Door.readAlone(");
         expect("vault: allowed, resolved (never given left out), clients refused, said, then read", allowedAt >= 0 && allowedAt < resolved && resolved < vault && vault < said && said < read && opened.contains("clients(file.getPath())"), true);
 
         // The health records' names, from the sharing's list and the window's own (a new one cannot slip by).
@@ -295,6 +295,39 @@ public final class UsbFilesCheck
                 expect("listing refused: " + String.join("/", asked), refused, "Not one of Sioul's files that can be read: " + String.join("/", asked));
             }
             expect("the doses' record and the notes stay where they were", doses.isFile() && notes.isFile(), true);
+
+            // Review 17 R17-1: the app's files folder named through a link (Android's /data/user/0 → /data/data):
+            // the checks run on the resolved path, Rust is handed the path as the app names it.
+            File user0 = new File(base, "user/0");
+            user0.getParentFile().mkdirs();
+            Files.createSymbolicLink(user0.toPath(), new File(base, "data").toPath());
+            File linkedFiles = new File(user0, "com.aurelienpierre.sioul/files");
+            File linkedCache = new File(user0, "com.aurelienpierre.sioul/cache");
+            List<String> settings = path("config", "sioul", "config.toml");
+            File checked = UsbFiles.resolve(settings, linkedFiles, linkedCache);
+            File handed = UsbFiles.lexical(settings, linkedFiles, linkedCache);
+            expect("vault: the resolved path is checked", checked != null && checked.getPath().equals(config.getCanonicalPath()), true);
+            expect("vault: Rust is handed the app's own name of it", handed.getPath(), linkedFiles.getAbsolutePath() + "/config/sioul/config.toml");
+            expect("vault: a refused path is never handed", UsbFiles.resolve(path("data", "sioul", "health.toml"), linkedFiles, linkedCache), null);
+            Door.use(new Door.Way() {
+                @Override
+                public byte[] read(String path)
+                {
+                    return path.startsWith(linkedFiles.getAbsolutePath() + "/") ? "read".getBytes(StandardCharsets.UTF_8) : null;
+                }
+
+                @Override
+                public boolean write(String path, byte[] bytes)
+                {
+                    return false;
+                }
+            });
+            try {
+                expect("vault: read alone through the stand-in, by the app's own path", new String(Door.readAlone(null, handed), StandardCharsets.UTF_8), "read");
+                expect("vault: the resolved path would not be known", Door.readAlone(null, checked), null);
+            } finally {
+                Door.use(null);
+            }
         } finally {
             try (var walk = Files.walk(base.toPath())) {
                 walk.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
@@ -333,6 +366,16 @@ public final class UsbFilesCheck
         String allowed = body(source, "private void allowed()");
         expect("source: the caller's uid, then the switch", allowed.contains("shell(Binder.getCallingUid())") && allowed.contains("on(context)"), true);
         // Only a read through the vault is said, its path alone (the owner's decision of 22 December 2026).
+        // Review 17 R17-2: a read through the vault starts nothing of Sioul's: never Door.read (which
+        // loads and starts Sioul's library), only Door.readAlone; Java's copy wiped once handed.
+        expect("source: the vault read starts nothing of Sioul's", !open.contains("Door.read(") && open.contains("Door.readAlone(") && source.contains("Arrays.fill(bytes, (byte) 0);"), true);
+        String door = Files.readString(new File(root, "android/package/src/com/aurelienpierre/sioul/Door.java").toPath(), StandardCharsets.UTF_8);
+        String alone = body(door, "public byte[] readAlone(Context context, String path)");
+        expect("source: Door.readAlone loads the library alone, never DoseAlarms.load", alone.contains("DoseAlarms.library(context)") && !alone.contains("DoseAlarms.load("), true);
+        String cpp = Files.readString(new File(root, "android/main.cpp").toPath(), StandardCharsets.UTF_8);
+        int readerAt = cpp.indexOf("Java_com_aurelienpierre_sioul_Door_nativeReadAlone(");
+        String reader = readerAt < 0 ? "" : cpp.substring(readerAt, cpp.indexOf("\n}\n", readerAt));
+        expect("source: main.cpp's read alone runs none of Sioul's start", reader.contains("sioul_android_init_reader(") && !reader.contains("initialize(") && !reader.contains("sioul_android_init("), true);
         expect("source: Sioul logs only a read through the vault", source.split("Log\\.", -1).length - 1 == 1 && source.contains("Log.i(DoseAlarms.TAG, \"USB: read through the vault: \" + uri.getPath());"), true);
         expect("source: no root for the whole files folder nor the whole cache", source.contains("case \"files\"") || source.contains("return cache;") || source.contains("return files;"), false);
         expect("source: turned off, the processes left running", source.contains("PackageManager.DONT_KILL_APP"), true);

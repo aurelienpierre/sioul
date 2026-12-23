@@ -236,8 +236,13 @@
              access (Shizuku). Read only, inside config, data, state and
              Sioul's cache, never an OpenPGP key's secret part, the home
              card's codes nor a health record; in a process of its own,
-             without Qt. Exported for the shell, which is not an app; no app
-             is granted its addresses. -->
+             never Qt. A plain read and a listing load nothing of Sioul's; a
+             read through the vault (?through=vault) loads Sioul's library
+             there and starts none of Sioul's start (no security key, no
+             putting back in clear finished, no store kept): the store opened
+             for that read alone, nothing written (Door.readAlone). Exported
+             for the shell, which is not an app; no app is granted its
+             addresses. -->
         <provider
             android:name="com.aurelienpierre.sioul.UsbFiles"
             android:authorities="${applicationId}.debug"

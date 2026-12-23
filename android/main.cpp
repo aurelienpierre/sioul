@@ -120,6 +120,10 @@ extern "C" void sioul_seal_stop();
 extern "C" int sioul_android_read(const char *path, uint8_t **bytes, size_t *length);
 extern "C" void sioul_android_bytes_free(uint8_t *bytes, size_t length);
 extern "C" bool sioul_android_write(const char *path, const uint8_t *bytes, size_t length);
+// A read alone for the USB diagnosis (UsbFiles.java, ?through=vault; door.rs, review 17
+// R17-2): the keyring reached, nothing else of Sioul's start; the store opened per read.
+extern "C" bool sioul_android_init_reader(void *vm, void *context);
+extern "C" int sioul_android_read_alone(const char *path, uint8_t **bytes, size_t *length);
 
 namespace {
 
@@ -1379,6 +1383,33 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_aurelienpierre_sioul_Door_nativ
     uint8_t *bytes = nullptr;
     size_t length = 0;
     if (sioul_android_read(utf8(env, path).constData(), &bytes, &length) != 0)
+        return nullptr;
+    const jbyteArray out = length <= static_cast<size_t>(INT32_MAX) ? env->NewByteArray(static_cast<jsize>(length)) : nullptr;
+    if (out && length > 0)
+        env->SetByteArrayRegion(out, 0, static_cast<jsize>(length), reinterpret_cast<const jbyte *>(bytes));
+    sioul_android_bytes_free(bytes, length);
+    if (threw(env))
+        return nullptr;
+    return out;
+}
+
+// The USB provider's read through the store (Door.readAlone, in the :files process): Sioul's
+// folders set, the keyring lent to Rust once, and none of Sioul's start (no security key, no
+// putting back in clear finished, no store kept): then the file read alone. Any thread.
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_aurelienpierre_sioul_Door_nativeReadAlone(JNIEnv *env, jclass, jobject context, jstring path)
+{
+    if (!path || !context)
+        return nullptr;
+    static std::once_flag once;
+    std::call_once(once, [env, context] {
+        const LocalFrame frame(env);
+        setFolders(env, context);
+        // Lent to Rust for good: a global reference, never released.
+        sioul_android_init_reader(javaVm, env->NewGlobalRef(context));
+    });
+    uint8_t *bytes = nullptr;
+    size_t length = 0;
+    if (sioul_android_read_alone(utf8(env, path).constData(), &bytes, &length) != 0)
         return nullptr;
     const jbyteArray out = length <= static_cast<size_t>(INT32_MAX) ? env->NewByteArray(static_cast<jsize>(length)) : nullptr;
     if (out && length > 0)

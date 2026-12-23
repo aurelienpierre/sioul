@@ -30,9 +30,9 @@
 #     adb shell content read --uri content://com.aurelienpierre.sioul.debug/state/sioul/extensions/planity.log
 #
 # read-vault PATH reads a file as Sioul reads it, through its store, for a
-# sealed phone: its words in clear on this computer (text only: what the
-# shell passes), never a key, a health record nor a client's file; each such
-# read said in the phone's log (adb logcat -s sioul).
+# sealed phone: any file of Sioul's four folders but keys, health records and
+# clients' files, in clear on this computer, only while Diagnosis is on; each
+# such read said in the phone's log (adb logcat -s sioul).
 #
 # A listing's first line is the one asked ("."); a link is said as one and
 # never followed by pull. Sioul answers the shell's uid alone (a computer
@@ -169,16 +169,21 @@ case $verb in
         read_file "$path"
         ;;
     read-vault)
-        # As Sioul reads it, through its store: a sealed phone's settings and state, in clear on
-        # this computer. Never keys, health nor clients' files; each read said in the phone's log.
+        # As Sioul reads it, through its store: any file of Sioul's four folders of a sealed phone
+        # but keys, health and clients' files, in clear on this computer, only while Diagnosis is
+        # on; each read said in the phone's log. The file goes straight to standard output, every
+        # byte and its last newline kept; the phone's refusal comes on the shell's error output
+        # (adb's shell protocol 2, Android 7 and later), never read from the file's words
+        # (review 17 R17-3: a log that held "Exception" was said refused).
         [[ $# -eq 1 ]] || usage
         path=$(clean "$1")
         [[ -n $path ]] || usage
-        said=$("$adb" shell -T content read --uri "'$(uri "$path")?through=vault'" 2>&1) || refused "$said" "$path"
-        if grep -q -e "^Error" -e "Exception" <<< "$said"; then
+        status=0
+        # The file to standard output (descriptor 3), the shell's error output into $said.
+        { said=$("$adb" shell -T content read --uri "'$(uri "$path")?through=vault'" 2>&1 1>&3 3>&-) || status=$?; } 3>&1
+        if [[ $status -ne 0 || -n $said ]]; then
             refused "$said" "$path"
         fi
-        printf '%s' "$said"
         ;;
     pull)
         [[ $# -ge 1 && $# -le 2 ]] || usage

@@ -37,9 +37,21 @@ final class Door
 
         /** The file written whole; whether it was. */
         boolean write(String path, byte[] bytes);
+
+        /**
+         * The whole file read alone ({@link Door#readAlone}): nothing of Sioul's
+         * start run, the store opened for this read only. A stand-in reads as
+         * {@link #read}.
+         */
+        default byte[] readAlone(Context context, String path)
+        {
+            return read(path);
+        }
     }
 
     private static native byte[] nativeRead(String path);
+
+    private static native byte[] nativeReadAlone(Context context, String path);
 
     private static native boolean nativeWrite(String path, byte[] bytes);
 
@@ -55,6 +67,16 @@ final class Door
         public boolean write(String path, byte[] bytes)
         {
             return nativeWrite(path, bytes);
+        }
+
+        @Override
+        public byte[] readAlone(Context context, String path)
+        {
+            // Started here already (a process that runs Sioul): its own door, its store open.
+            if (DoseAlarms.started())
+                return nativeRead(path);
+            DoseAlarms.library(context);
+            return nativeReadAlone(context.getApplicationContext(), path);
         }
     };
 
@@ -82,6 +104,25 @@ final class Door
             return way(context).read(file.getAbsolutePath());
         } catch (Throwable e) {
             Log.w(DoseAlarms.TAG, "Door: " + file.getName() + " not read: " + e.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    /**
+     * A file of Sioul's read alone, for the USB provider's read through the
+     * store (UsbFiles.java, {@code ?through=vault}; review 17 R17-2): Sioul's
+     * library loaded but none of Sioul's start (no security key listened for,
+     * no putting back in clear finished, no store kept for the process), the
+     * store opened for this read alone and closed after it, nothing written.
+     * Null when there is none or it could not be read.
+     */
+    static byte[] readAlone(Context context, File file)
+    {
+        try {
+            Way given = way;
+            return (given != null ? given : RUST).readAlone(context, file.getAbsolutePath());
+        } catch (Throwable e) {
+            Log.w(DoseAlarms.TAG, "Door: " + file.getName() + " not read alone: " + e.getClass().getSimpleName());
             return null;
         }
     }

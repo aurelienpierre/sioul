@@ -69,10 +69,16 @@ import org.json.JSONObject;
  * record ({@link #HEALTH}). Passwords and tokens are in the keyring, sealed
  * by a key that never leaves Android's KeyStore.</li>
  * </ul>
- * In a process of its own ({@code :files}), which loads neither Qt nor Sioul's
- * library: a listing never starts the window. Sioul logs nothing it is asked;
- * Android logs a refusal's message (its DatabaseUtils, at the binder's edge),
- * which says at most the path asked.
+ * In a process of its own ({@code :files}), which never loads Qt: a listing
+ * never starts the window. A plain read and a listing load nothing of Sioul's.
+ * A read through the vault ({@link #THROUGH}) loads Sioul's library there and
+ * starts none of Sioul's start (no security key listened for, no putting back
+ * in clear finished, no store kept for the process): the keyring is reached
+ * to read the store's key, the store opened for that read alone and closed
+ * after it, nothing written ({@link Door#readAlone}, review 17 R17-2). Sioul
+ * logs only a read through the vault, its path alone; Android logs a
+ * refusal's message (its DatabaseUtils, at the binder's edge), which says at
+ * most the path asked.
  */
 public final class UsbFiles extends ContentProvider
 {
@@ -117,12 +123,13 @@ public final class UsbFiles extends ContentProvider
     /**
      * A file's address with {@code ?through=vault} is read "through the vault"
      * (the owner's decision of 22 December 2026): as Sioul itself reads it,
-     * through its store's door ({@link Door#read}), so that a sealed phone's
-     * settings and state can be read over USB when its sharing needs debugging.
-     * Only while Diagnosis is on, as every read here ({@link #allowed}); never
-     * what is never given ({@link #never}: the keys, health, the home card,
-     * other devices' records), never a client's file ({@link #clients}); each
-     * read said in Android's log, its path alone.
+     * through its store ({@link Door#readAlone}), so that a sealed phone's
+     * files can be read over USB when it needs debugging. Any file of Sioul's
+     * four folders but health, keys and clients' files: never what is never
+     * given ({@link #never}: the keys, health, the home card, other devices'
+     * records), never a client's file ({@link #clients}). Only while
+     * Diagnosis is on, as every read here ({@link #allowed}); each read said
+     * in Android's log, its path alone.
      */
     static final String THROUGH = "through";
     static final String VAULT = "vault";
@@ -155,6 +162,9 @@ public final class UsbFiles extends ContentProvider
                 out.write(bytes);
             } catch (IOException e) {
                 // The reader went away: nothing more to say.
+            } finally {
+                // Java's copy of what was read in clear, wiped once handed (Rust's was, review 17 R17-8).
+                Arrays.fill(bytes, (byte) 0);
             }
         }, "sioul-usb-vault").start();
         return pipe[0];
@@ -321,6 +331,25 @@ public final class UsbFiles extends ContentProvider
         return new File(path);
     }
 
+    /**
+     * The file an address's segments name, as written (no link followed): what
+     * Rust is handed for a read through the vault, once {@link #resolve} checked
+     * the resolved path (review 17 R17-1). Rust knows Sioul's folders by the
+     * names the app was given ({@code getFilesDir()}, {@code /data/user/0/…}),
+     * where the resolved path may read {@code /data/data/…}. Null as resolve's.
+     */
+    static File lexical(List<String> segments, File files, File cache)
+    {
+        if (segments == null || segments.isEmpty())
+            return null;
+        File file = rootOf(segments.get(0), files, cache);
+        if (file == null)
+            return null;
+        for (String segment : segments.subList(1, segments.size()))
+            file = new File(file, segment);
+        return file;
+    }
+
     /** What an entry is: "link" (never followed in a listing), "folder", "file", or "other". */
     static String kind(File file)
     {
@@ -412,7 +441,8 @@ public final class UsbFiles extends ContentProvider
                 throw new FileNotFoundException("Not one of Sioul's files that can be read through its store: " + uri.getPath());
             // Each read said, its path alone, never what it holds.
             Log.i(DoseAlarms.TAG, "USB: read through the vault: " + uri.getPath());
-            byte[] bytes = Door.read(context, file);
+            // Checked on the resolved path above; Rust is handed the path as the app names it (R17-1).
+            byte[] bytes = Door.readAlone(context, lexical(uri.getPathSegments(), context.getFilesDir(), context.getCacheDir()));
             if (bytes == null)
                 throw new FileNotFoundException("Sioul could not read it through its store (none there, or the store is not open yet): " + uri.getPath());
             try {

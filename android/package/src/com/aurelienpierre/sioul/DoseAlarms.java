@@ -112,6 +112,8 @@ final class DoseAlarms
     private static final long CONFIRMED_MS = 12 * 60 * 60 * 1000L;
 
     private static boolean loaded;
+    /** Sioul's library loaded in this process, started or not ({@link #library}). */
+    private static boolean libraryLoaded;
     /** Whether this process armed the alarms since it began: its first hand arms them all again (a stop by force forgets them). */
     private static boolean armedHere;
 
@@ -151,6 +153,27 @@ final class DoseAlarms
     {
         if (loaded)
             return;
+        library(context);
+        nativeInit(context.getApplicationContext());
+        loaded = true;
+    }
+
+    /** Whether Sioul's library was started in this process ({@link #load}). */
+    static synchronized boolean started()
+    {
+        return loaded;
+    }
+
+    /**
+     * Sioul's library loaded in this process, and nothing of it started: the
+     * USB provider's read through the store ({@link Door#readAlone}, review 17
+     * R17-2) needs Rust without Sioul's start (no security key listened for,
+     * no putting back in clear finished, no store kept).
+     */
+    static synchronized void library(Context context)
+    {
+        if (libraryLoaded)
+            return;
         String name = "sioul";
         try {
             PackageManager packages = context.getPackageManager();
@@ -166,8 +189,7 @@ final class DoseAlarms
         for (String abi : Build.SUPPORTED_ABIS) {
             try {
                 System.loadLibrary(name + "_" + abi);
-                nativeInit(context.getApplicationContext());
-                loaded = true;
+                libraryLoaded = true;
                 return;
             } catch (UnsatisfiedLinkError e) {
                 if (first == null)

@@ -42,6 +42,43 @@ pub(crate) fn read(path: &Path) -> io::Result<Option<Vec<u8>>> {
     }
 }
 
+/// Whether `path` lies inside one of `folders` (absolute, no `..`): what a
+/// read alone may reach.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+fn inside(folders: &sioul_core::sealed::Folders, path: &Path) -> bool {
+    path.is_absolute()
+        && !path.components().any(|c| matches!(c, std::path::Component::ParentDir))
+        && [&folders.config, &folders.data, &folders.state, &folders.cache].iter().any(|root| path.starts_with(root))
+}
+
+/// A file of Sioul's read alone, for a phone's USB diagnosis (`UsbFiles.java`,
+/// `?through=vault`; review 17 R17-2): in a process where nothing of Sioul's
+/// start ran (no security key listened for, no putting back in clear
+/// finished, no store kept for the process), and writing nothing. A sealed
+/// profile's store is opened for this read alone with the key `key` gives
+/// (the keyring's, read quietly), and dropped after it, so that a store put
+/// back in clear since is never read stale; a profile in clear is read from
+/// the disk. `Ok(None)` when there is no such file.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub(crate) fn read_alone(folders: &sioul_core::sealed::Folders, path: &Path, key: impl FnOnce(&sioul_core::sealed::Folders) -> Result<sioul_core::sealed::RootKey, String>) -> io::Result<Option<Vec<u8>>> {
+    if !inside(folders, path) {
+        return Err(refused(path));
+    }
+    let sealed = sioul_core::sealed::Store::id(folders).map_err(|e| io::Error::other(e.to_string()))?.is_some();
+    let read = if sealed {
+        let key = key(folders).map_err(|why| io::Error::new(io::ErrorKind::PermissionDenied, format!("the store's key is not had: {why}")))?;
+        let store = std::sync::Arc::new(sioul_core::sealed::Store::open(folders, &key, sioul_core::sealed::Options::for_profile("usb")).map_err(|e| io::Error::other(e.to_string()))?);
+        sioul_core::sealed::files::read_with(&store, path)
+    } else {
+        std::fs::read(path)
+    };
+    match read {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
 /// A file of Sioul's written whole, as Sioul writes its own (beside, then in
 /// place; in a store one sealed write): a reader finds the old content or the
 /// new, never half.
@@ -95,6 +132,57 @@ mod android {
             Ok(None) => 1,
             Err(e) => {
                 eprintln!("sioul: Java's door: {e}");
+                2
+            }
+        }
+    }
+
+    /// What a read alone needs (`sioul_android_read_alone`, review 17 R17-2), in a
+    /// process where Sioul's start never runs (the USB provider's `:files`): the
+    /// keyring reached through Java, to read the store's key quietly, and nothing
+    /// else: no security key listened for, no putting back in clear finished, no
+    /// store opened for the process. Called once by android/main.cpp.
+    ///
+    /// # Safety
+    /// `vm` is the process's JavaVM and `context` a global reference to the
+    /// application's Context, never released; called once.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn sioul_android_init_reader(vm: *mut std::ffi::c_void, context: *mut std::ffi::c_void) -> bool {
+        // SAFETY: as the caller promises.
+        match unsafe { sioul_sync::android::init(vm, context) } {
+            Ok(()) => true,
+            Err(e) => {
+                eprintln!("Sioul: Android's keyring is not available to read through the store: {e}");
+                false
+            }
+        }
+    }
+
+    /// A file of Sioul's read alone for Java's USB diagnosis (`super::read_alone`):
+    /// the same answers as `sioul_android_read`.
+    ///
+    /// # Safety
+    /// As `sioul_android_read`.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn sioul_android_read_alone(path: *const c_char, bytes: *mut *mut u8, len: *mut usize) -> i32 {
+        if bytes.is_null() || len.is_null() {
+            return 2;
+        }
+        let Some(path) = path_of(path) else { return 2 };
+        let folders = sioul_core::sealed::Folders::of_profile();
+        match super::read_alone(&folders, &path, |folders| sioul_sync::storekey::root_key(folders).map_err(|e| format!("{e:?}"))) {
+            Ok(Some(read)) => {
+                let boxed = read.into_boxed_slice();
+                // SAFETY: both point to writable places, as the caller promises.
+                unsafe {
+                    *len = boxed.len();
+                    *bytes = Box::into_raw(boxed).cast::<u8>();
+                }
+                0
+            }
+            Ok(None) => 1,
+            Err(e) => {
+                eprintln!("sioul: a read through the store over USB: {e}");
                 2
             }
         }
@@ -186,6 +274,44 @@ mod tests {
             assert_eq!(write(&path, b"x").map_err(|e| e.kind()), Err(io::ErrorKind::PermissionDenied), "{}", path.display());
         }
         assert!(!base.join("dose-alarms.json").exists());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// Review 17 R17-2: a read alone opens the store for itself, with nothing
+    /// mounted in the process, and reads what Sioul wrote sealed; a store put
+    /// back in clear is read from the disk at the next read, never stale; a
+    /// path outside the four folders is refused; a key that is not had says so.
+    #[test]
+    fn a_read_alone_opens_the_store_for_itself_and_is_never_stale() {
+        let base = std::env::temp_dir().join(format!("sioul-door-alone-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let folders = Folders::under(&base);
+        for f in [&folders.config, &folders.data, &folders.state, &folders.cache] {
+            std::fs::create_dir_all(f).unwrap();
+        }
+        let key = || RootKey::from_bytes([7u8; 32]);
+        let settings = folders.config.join("config.toml");
+        {
+            let store = Store::create_with(&folders, &sioul_core::sealed::new_id(), &key(), Options::for_profile("test")).unwrap();
+            let _mounted = sioul_core::sealed::files::mount(std::sync::Arc::new(store));
+            write(&settings, b"language = \"fr\"\n").unwrap();
+        }
+        // Unmounted: nothing of the store is held by this process any more.
+        assert!(!settings.exists(), "sealed on the disk");
+        assert_eq!(read_alone(&folders, &settings, |_| Ok(key())).unwrap().as_deref(), Some(&b"language = \"fr\"\n"[..]));
+        assert_eq!(read_alone(&folders, &folders.state.join("none.json"), |_| Ok(key())).unwrap(), None);
+        let refused = read_alone(&folders, &folders.config.join("config.toml"), |_| Err("locked".to_string())).unwrap_err();
+        assert!(refused.to_string().contains("locked"), "{refused}");
+        for outside in [base.join("dose-alarms.json"), folders.config.join("../../dose-alarms.json"), std::path::PathBuf::from("config.toml")] {
+            assert_eq!(read_alone(&folders, &outside, |_| Ok(key())).map_err(|e| e.kind()), Err(io::ErrorKind::PermissionDenied), "{}", outside.display());
+        }
+        // Put back in clear (no store any more): the next read reads the disk.
+        let _ = std::fs::remove_dir_all(&base);
+        for f in [&folders.config, &folders.data, &folders.state, &folders.cache] {
+            std::fs::create_dir_all(f).unwrap();
+        }
+        std::fs::write(&settings, b"language = \"en\"\n").unwrap();
+        assert_eq!(read_alone(&folders, &settings, |_| panic!("no key asked in clear")).unwrap().as_deref(), Some(&b"language = \"en\"\n"[..]));
         let _ = std::fs::remove_dir_all(&base);
     }
 
