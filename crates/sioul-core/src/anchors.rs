@@ -397,7 +397,7 @@ pub fn upkept(text: &str, appointment: &Followed, seen: Option<Instants>, since:
     }
     // A journey of a series is a series of its own, derived from the two files alone (J4).
     if appointment.recurring {
-        return series_step(text, &anchor, appointment, zone);
+        return series_step(text, &anchor, appointment, zone, false);
     }
     let Some((start, end)) = agenda::first_times(text, zone) else { return Step::Nothing };
     let leg = Instants { start, end };
@@ -470,7 +470,8 @@ fn moved_with_at(text: &str, was: Instants, appointment: &Followed, zone: &TimeZ
     let leg = Instants { start, end };
     let before = Anchor { was: anchor.was.or(Some(instant(anchor.side, was))), ..anchor.clone() };
     if appointment.recurring {
-        return match series_step(text, &before, appointment, zone) {
+        // The person's own act here: never held back by this device's clock (R22-6).
+        return match series_step(text, &before, appointment, zone, true) {
             Step::Write(new) => Some(new),
             _ => None,
         };
@@ -502,9 +503,18 @@ pub const SERIES_MADE: &str = "X-SIOUL-SERIES-MADE";
 /// distance from the series' first time; then the whole of it derived from
 /// the two files (`in_series`). Nothing written when it was last set from a
 /// newer copy of the series than this device holds.
-fn series_step(text: &str, anchor: &Anchor, appointment: &Followed, zone: &TimeZone) -> Step {
+fn series_step(text: &str, anchor: &Anchor, appointment: &Followed, zone: &TimeZone, forced: bool) -> Step {
+    // The copies of the series it was set from (review 22 R22-6): `<stamp>/<digest>,<digest>…`, the
+    // newest last. A copy it was set from before, older than the last, is one this device has not
+    // caught up from: nothing (two devices never set it back and forth, a copy with no stamp too).
+    // A copy never seen, with a stamp older than the one held, is an older one too, unless it is the
+    // person's own act here (`forced`: a gesture, whatever this device's clock says).
     let held = own_lines(text).iter().find(|l| crate::lines::name(l) == SERIES_STAMP).map(|l| crate::lines::value(l).trim().to_string()).unwrap_or_default();
-    if !held.is_empty() && !appointment.stamp.is_empty() && held.as_str() > appointment.stamp.as_str() {
+    let (held_stamp, seen) = held_copies(&held);
+    let digest = crate::notices::digest(&appointment.text);
+    let older_seen = seen.iter().position(|d| *d == digest).is_some_and(|at| at + 1 < seen.len());
+    let older_stamp = !held_stamp.is_empty() && !appointment.stamp.is_empty() && held_stamp > appointment.stamp.as_str() && !seen.contains(&digest.as_str());
+    if !forced && (older_seen || older_stamp) {
         return Step::Nothing;
     }
     let Some((start, end)) = agenda::master_times(text, zone) else { return Step::Nothing };
@@ -518,6 +528,30 @@ fn series_step(text: &str, anchor: &Anchor, appointment: &Followed, zone: &TimeZ
         Anchor { was: Some(at), unconfirmed: if moved && anchor.timetable { Some(at) } else { anchor.unconfirmed }, ..anchor.clone() }
     };
     in_series(text, appointment, &set, zone).filter(|new| new != text).map_or(Step::Nothing, Step::Write)
+}
+
+/// How many copies of the series a journey remembers it was set from (`SERIES_STAMP`).
+const COPIES_KEPT: usize = 4;
+
+/// A journey's `SERIES_STAMP` value read: the stamp, and the digests of the
+/// copies of the series it was set from, the newest last (none in a value of
+/// before, the stamp alone).
+fn held_copies(value: &str) -> (&str, Vec<&str>) {
+    match value.split_once('/') {
+        Some((stamp, digests)) => (stamp, digests.split(',').map(str::trim).filter(|d| !d.is_empty()).collect()),
+        None => (value, Vec::new()),
+    }
+}
+
+/// The `SERIES_STAMP` value once set from `appointment`: its stamp, and the
+/// digests held before with this copy's last (at most `COPIES_KEPT`).
+fn copies_after(text: &str, appointment: &Followed) -> String {
+    let held = own_lines(text).iter().find(|l| crate::lines::name(l) == SERIES_STAMP).map(|l| crate::lines::value(l).trim().to_string()).unwrap_or_default();
+    let digest = crate::notices::digest(&appointment.text);
+    let mut seen: Vec<String> = held_copies(&held).1.into_iter().filter(|d| *d != digest).map(str::to_string).collect();
+    seen.push(digest);
+    let skip = seen.len().saturating_sub(COPIES_KEPT);
+    format!("{}/{}", appointment.stamp, seen[skip..].join(","))
 }
 
 /// A journey of a repeating appointment as the series says it (journeys J4):
@@ -609,7 +643,7 @@ fn in_series(text: &str, appointment: &Followed, set: &Anchor, zone: &TimeZone) 
         out = agenda::add_lines(&out, &added)?;
     }
     // Its anchor, and the copy of the series it was set from.
-    let lines = vec![line(set), format!("{SERIES_STAMP}:{}", appointment.stamp)];
+    let lines = vec![line(set), format!("{SERIES_STAMP}:{}", copies_after(text, appointment))];
     let present: Vec<String> = own_lines(&out).into_iter().filter(|l| matches!(crate::lines::name(l).as_str(), n if n == ANCHOR || n == SERIES_STAMP)).collect();
     let unconfirmed: Vec<String> = set.unconfirmed.map(|u| format!("{UNCONFIRMED}:{}", moves::utc(u))).into_iter().collect();
     let had_unconfirmed: Vec<String> = own_lines(&out).into_iter().filter(|l| crate::lines::name(l) == UNCONFIRMED).collect();
@@ -1601,6 +1635,30 @@ mod tests {
             _ => moved.clone(),
         };
         assert_eq!(journey_times(&after, "2026-11-18T00:00", "2026-11-20T00:00"), [(t("2026-11-19T14:25"), t("2026-11-19T14:40"))], "the person's move kept");
+    }
+
+    /// Review 22 R22-6: « never set back » rests on the copies of the series a journey was set
+    /// from, not on a clock alone: two copies with no stamp never set it back and forth; the
+    /// person's own move here, its stamp older than the one held (a clock behind), is followed.
+    #[test]
+    fn a_journey_series_is_never_set_back_whatever_the_clocks() {
+        let bare = weekly().text.replace("LAST-MODIFIED:20261020T100000Z\r\n", "").replace("DTSTAMP:20261020T100000Z\r\n", "");
+        let x = Followed::of(&bare, Path::new("/c/doctor.ics"), &paris()).unwrap();
+        assert!(x.stamp.is_empty());
+        let edit = agenda::EventEdit { title: "Bike".into(), start: "2026-10-29T13:40".into(), end: "2026-10-29T13:55".into(), ..agenda::EventEdit::default() };
+        let journey = new_leg(&edit, &x, &[], Side::Before, false, &paris()).unwrap();
+        let later = bare.replace("DTSTART;TZID=Europe/Paris:20261029T140000", "DTSTART;TZID=Europe/Paris:20261029T150000").replace("DTEND;TZID=Europe/Paris:20261029T143000", "DTEND;TZID=Europe/Paris:20261029T153000");
+        let y = Followed::of(&later, Path::new("/c/doctor.ics"), &paris()).unwrap();
+        let Step::Write(moved) = upkept(&journey, &y, None, 0, Pull::default(), &now()) else { panic!("the newer copy followed") };
+        assert_eq!(upkept(&moved, &x, None, 0, Pull::default(), &now()), Step::Nothing, "the older copy, no stamp: never set back");
+        // A clock behind: the series moved here with a stamp older than the one held.
+        let stamped = weekly();
+        let journey = new_leg(&edit, &stamped, &[], Side::Before, false, &paris()).unwrap();
+        let behind_text = stamped.text.replace("DTSTART;TZID=Europe/Paris:20261029T140000", "DTSTART;TZID=Europe/Paris:20261029T150000").replace("DTEND;TZID=Europe/Paris:20261029T143000", "DTEND;TZID=Europe/Paris:20261029T153000").replace("LAST-MODIFIED:20261020T100000Z", "LAST-MODIFIED:20261019T100000Z");
+        let behind = Followed::of(&behind_text, Path::new("/c/doctor.ics"), &paris()).unwrap();
+        assert_eq!(upkept(&journey, &behind, None, 0, Pull::default(), &now()), Step::Nothing, "a pass: an older stamp never seen is an older copy");
+        let followed = moved_with_at(&journey, stamped.instants, &behind, &paris(), now().timestamp().as_second()).expect("the person's own move is followed");
+        assert_eq!(agenda::master_times(&followed, &paris()).map(|(s, _)| s), Some(t("2026-10-29T14:40")));
     }
 
     /// Review 22 R22-7: a server that rewrites the journey's rule in another order, or its
