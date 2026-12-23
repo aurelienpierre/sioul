@@ -496,6 +496,96 @@ fn made(qt: &QtThread, shared: &Arc<Shared>, kind: &str, edit: &str, ties: &str)
     Ok((id, problems.join(" ")))
 }
 
+// ---------------------------------------------------------------- removing
+
+/// Thing `id` of `kind` removed from its card (Delete on its links' bar), on the forms' thread,
+/// never the window's; said with « Annuler », which puts back the same thing under the same id
+/// with all it held (`taken`, `put_whole`). The window told by `thing_written` with `token`:
+/// {kind, id, removed, problem}.
+pub(crate) fn remove(qt: &QtThread, shared: &Arc<Shared>, token: String, kind: String, id: String) {
+    let (qt, queue, shared) = (qt.clone(), shared.form_writes.clone(), Arc::clone(shared));
+    queue.put(
+        "formwrites",
+        Box::new(move || {
+            let problem = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| removed(&qt, &shared, &kind, &id))).unwrap_or_else(|_| Err(broke())).err().unwrap_or_default();
+            if !problem.is_empty() {
+                set_status(&qt, problem.clone());
+            }
+            let answer = json!({ "kind": kind, "id": id, "removed": problem.is_empty(), "problem": problem }).to_string();
+            let _ = qt.queue(move |mut sioul| sioul.as_mut().thing_written(QString::from(&token), QString::from(&answer)));
+        }),
+    );
+}
+
+/// `remove`'s work: what the thing held kept, the thing taken out, its Undo offered.
+fn removed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> Result<(), String> {
+    let sheet = sheet_of(kind)?;
+    let title = read(kind, id).map(|record| title_of(sheet, &record)).unwrap_or_default();
+    let kept = taken(qt, shared, kind, id)?;
+    let line = say("thing-removed", &[("kind", tr().text(&format!("chain-kind-{kind}"), None)), ("title", title)]);
+    let (kind, id) = (kind.to_string(), id.to_string());
+    crate::mail::offer_back(qt, shared, line, move |qt, shared| {
+        // Put back by the forms' thread too: Undo runs on the window's.
+        let (kind, id, kept) = (kind.clone(), id.clone(), kept.clone());
+        let (qt2, queue, shared2) = (qt.clone(), shared.form_writes.clone(), Arc::clone(shared));
+        queue.put(
+            "formwrites",
+            Box::new(move || {
+                let problem = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| put_whole(&qt2, &shared2, &kind, &kept))).unwrap_or_else(|_| Err(broke())).err().unwrap_or_default();
+                if !problem.is_empty() {
+                    set_status(&qt2, problem.clone());
+                }
+                let answer = json!({ "kind": kind, "id": id, "problem": problem }).to_string();
+                let _ = qt2.queue(move |mut sioul| sioul.as_mut().thing_written(QString::default(), QString::from(&answer)));
+            }),
+        );
+        String::new()
+    });
+    Ok(())
+}
+
+/// Thing `id` of `kind` taken out, what it held given back whole as its type keeps it (a
+/// project's entry as its file held it, with its files, routes and models; a contract as its
+/// list held it), for `put_whole`. I/O: off the window's thread.
+fn taken(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> Result<Value, String> {
+    match kind {
+        "project" => {
+            let kept = crate::projects::store().and_then(|store| sioul_core::projects::take_project(&store.file(), id));
+            crate::work::refresh(qt, shared);
+            Ok(json!({ "raw": kept? }))
+        }
+        "contract" => {
+            let kept = sioul_core::contracts::Contracts::change(&records_root()?, |contracts| {
+                let kept = contracts.get(id).cloned();
+                contracts.remove(id);
+                kept
+            })?
+            .ok_or_else(|| tr().text("papers-gone", None))?;
+            crate::backend::show(qt, shared);
+            serde_json::to_value(kept).map_err(|e| e.to_string())
+        }
+        _ => Err(tr().text("thing-gone", None)),
+    }
+}
+
+/// What `taken` kept put back: the same id, all it held. Its id. I/O: off the window's thread.
+fn put_whole(qt: &QtThread, shared: &Arc<Shared>, kind: &str, kept: &Value) -> Result<String, String> {
+    match kind {
+        "project" => {
+            let back = crate::projects::store().and_then(|store| sioul_core::projects::put_project_back(&store.file(), kept["raw"].as_str().unwrap_or_default()));
+            crate::work::refresh(qt, shared);
+            back
+        }
+        "contract" => {
+            let contract: sioul_core::contracts::Contract = serde_json::from_value(kept.clone()).map_err(|e| e.to_string())?;
+            let id = sioul_core::contracts::Contracts::change(&records_root()?, |contracts| contracts.put(contract))?;
+            crate::backend::show(qt, shared);
+            Ok(id)
+        }
+        _ => Err(tr().text("thing-gone", None)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -569,13 +659,13 @@ mod tests {
     #[test]
     fn the_card_writes_off_the_window_s_thread() {
         let backend = include_str!("backend.rs");
-        for (invokable, call) in [("    fn change_thing(&self", "things::change("), ("    fn make_thing(&self", "things::make(")] {
+        for (invokable, call) in [("    fn change_thing(&self", "things::change("), ("    fn make_thing(&self", "things::make("), ("    fn remove_thing(&self", "things::remove(")] {
             let body = backend.split(invokable).nth(1).unwrap().split("\n    }\n").next().unwrap();
             assert!(body.contains(call), "{body}");
         }
         let source = include_str!("things.rs");
         let code = source.split("#[cfg(test)]").next().unwrap();
-        for public in ["pub(crate) fn change(", "pub(crate) fn make(", "fn put_back("] {
+        for public in ["pub(crate) fn change(", "pub(crate) fn make(", "pub(crate) fn remove(", "fn put_back("] {
             let body = code.split(public).nth(1).unwrap().split("\n}\n").next().unwrap();
             assert!(body.contains("form_writes") && body.contains("queue.put("), "{public}: {body}");
         }
@@ -664,7 +754,7 @@ mod tests {
     #[test]
     fn a_write_that_breaks_is_answered() {
         let code = include_str!("things.rs").split("#[cfg(test)]").next().unwrap().to_string();
-        for public in ["pub(crate) fn change(", "pub(crate) fn make("] {
+        for public in ["pub(crate) fn change(", "pub(crate) fn make(", "pub(crate) fn remove("] {
             let body = code.split(public).nth(1).unwrap().split("\n}\n").next().unwrap();
             assert!(body.contains("catch_unwind"), "{public}: {body}");
         }

@@ -129,7 +129,7 @@ Item {
                 const record = mock.projects[asked.id]
                 if (!record)
                     return JSON.stringify({ kind: asked.kind, id: asked.id, problem: mock.text("thing-gone") })
-                return JSON.stringify({ kind: "project", id: asked.id, uri: "sioul:project/" + asked.id, title: record.title, sheet: { kind: "project", "new": mock.text("thing-new-project"), spots: root.spots(false), presets: {}, blocks: [] }, shown: mock.shownOf(record), record: record, options: root.options(), making: false })
+                return JSON.stringify({ kind: asked.kind, id: asked.id, uri: "sioul:" + asked.kind + "/" + asked.id, title: record.title, sheet: { kind: "project", "new": mock.text("thing-new-project"), spots: root.spots(false), presets: {}, blocks: [] }, shown: mock.shownOf(record), record: record, options: root.options(), making: false })
             }
             return ""
         }
@@ -148,9 +148,9 @@ Item {
                 mock.projects = Object.assign({}, mock.projects, { "p-new": Object.assign({ status: "", kind: "", area: "admin", rate: 0, client: "", budget: "", outcome: "" }, sent.now || {}, sent.fill || {}, sent.held) })
             Qt.callLater(() => mock.thingMade(token, JSON.stringify({ kind: kind, id: problem === "" ? "p-new" : "", uri: problem === "" ? "sioul:project/p-new" : "", problem: problem })))
         }
-        function removeProject(id) {
+        function removeThing(token, kind, id) {
             mock.removed = mock.removed.concat([id])
-            return ""
+            Qt.callLater(() => mock.thingWritten(token, JSON.stringify({ kind: kind, id: id, removed: true, problem: "" })))
         }
     }
 
@@ -360,6 +360,22 @@ Item {
             verify(card.deletable)
             card.deleteAsked()
             compare(mock.removed, ["p1"])
+            tryVerify(() => host.ref === null, 2000, "the card closes at once")
+        }
+
+        // Delete on a contract's card (review 31 R31-6): offered, sent to the forms' thread
+        // (`removeThing`), never removed on the window's; the card closes; a new card has none.
+        function test_a_contract_s_delete_goes_off_the_window_s_thread() {
+            mock.projects = Object.assign({}, mock.projects, { "c1": { title: "Assurance habitation", status: "", kind: "", area: "", rate: 0, client: "", budget: "", outcome: "" } })
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.show({ kind: "contract", itemId: "c1" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && host.thingCard.kind === "contract", 5000)
+            verify(host.thingCard.deletable, "a contract's Delete is not greyed")
+            host.thingCard.deleteAsked()
+            compare(mock.removed, ["c1"])
+            tryVerify(() => host.ref === null, 2000)
+            const fresh = newProject()
+            verify(!fresh.thingCard.deletable, "nothing to delete before it is made")
         }
 
         // Pills are reached by Tab (the card's keys, §2.7); a click leaves the caret where it is.

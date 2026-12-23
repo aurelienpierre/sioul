@@ -1940,6 +1940,12 @@ pub mod qobject {
         #[qinvokable]
         fn make_thing(self: &Sioul, token: &QString, kind: &QString, edit: &QString, ties: &QString);
 
+        /// A thing removed from its side card (`things::remove`, Delete on its links' bar), by
+        /// the forms' thread, said with « Annuler », which puts back the same thing under the
+        /// same id; told by `thing_written` with `token`: {kind, id, removed, problem}.
+        #[qinvokable]
+        fn remove_thing(self: &Sioul, token: &QString, kind: &QString, id: &QString);
+
         /// The appointments whose title holds `query`, a repeating one by its times to come
         /// (`search_things`' "occurrence" rows), looked for off the window's thread and
         /// brought by `appointments_found` (a task's « Libère » field, creation design §3).
@@ -2475,10 +2481,6 @@ pub mod qobject {
         /// on a thread of its own; said in the status line.
         #[qinvokable]
         fn move_in_notes(self: Pin<&mut Sioul>, path: &QString, into: &QString, folder: bool);
-
-        /// A project taken out of the list; returns what went wrong, else "".
-        #[qinvokable]
-        fn remove_project(self: Pin<&mut Sioul>, id: &QString) -> QString;
 
         /// A project closed, archived or opened again ("open", "waiting",
         /// "closed", "archived"), its open tasks left, marked done or taken
@@ -10154,6 +10156,10 @@ impl qobject::Sioul {
         crate::things::make(&self.qt_thread(), &self.shared(), token.to_string(), kind.to_string(), edit.to_string(), ties.to_string());
     }
 
+    fn remove_thing(&self, token: &QString, kind: &QString, id: &QString) {
+        crate::things::remove(&self.qt_thread(), &self.shared(), token.to_string(), kind.to_string(), id.to_string());
+    }
+
     fn ask_appointments(&self, query: &QString, from: &QString) {
         work::ask_appointments(&self.qt_thread(), &self.shared(), query.to_string(), from.to_string());
     }
@@ -10308,10 +10314,6 @@ impl qobject::Sioul {
 
     fn move_in_notes(self: Pin<&mut Self>, path: &QString, into: &QString, folder: bool) {
         work::move_in_notes(&self.qt_thread(), &self.shared(), &path.to_string(), &into.to_string(), folder);
-    }
-
-    fn remove_project(self: Pin<&mut Self>, id: &QString) -> QString {
-        QString::from(&crate::projects::remove(&self.qt_thread(), &self.shared(), &id.to_string()))
     }
 
     fn set_project_state(self: Pin<&mut Self>, id: &QString, state: &QString, tasks: &QString) -> QString {

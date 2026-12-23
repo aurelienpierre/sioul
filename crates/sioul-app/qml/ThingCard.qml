@@ -75,7 +75,7 @@ CardFrame {
     titlePlaceholder: card.making ? card.askedSpot.word : ""
     heldCount: card.heldTies.length
     toolSource: card.there && !card.making && (card.thing.uri || "") !== "" ? { uri: card.thing.uri, kind: card.kind, key: card.thing.id, title: card.thing.title } : null
-    deletable: card.there && !card.making && card.kind === "project"
+    deletable: card.there && !card.making
     onDeleteAsked: card.remove()
     onTitleWritten: title => {
         if (card.making)
@@ -353,16 +353,14 @@ CardFrame {
         card.heldTies = card.heldTies.concat([{ uri: item.uri, title: item.title || "", kind: item.kind || "" }])
     }
 
-    // Delete on the links' bar: a project taken out of the list, its tasks, notes, mail and
-    // time kept, as its page's « Retirer » does.
+    // Delete on the links' bar: the thing taken out by the forms' thread (`removeThing`; a
+    // project's tasks, notes, mail and time kept), said in the status line with « Annuler »,
+    // which puts back the same thing with all it held. The card closes at once.
     function remove() {
         if (!card.there || card.making)
             return
-        const problem = card.kind === "project" ? card.sioul.removeProject(card.thing.id) : ""
-        if (problem !== "") {
-            card.said(problem)
-            return
-        }
+        card.tokens += 1
+        card.sioul.removeThing("thing-" + card.tokens + "-" + Date.now(), card.kind, card.thing.id)
         card.host.close()
     }
 

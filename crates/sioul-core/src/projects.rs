@@ -1353,6 +1353,54 @@ pub fn remove_project(file: &Path, project_id: &str) -> Result<(), String> {
     })
 }
 
+/// Project `project_id` taken out of the list, as `remove_project`, its entry given back as
+/// the file held it (its files, routes, models and every key a newer Sioul wrote), so that its
+/// Undo puts back the same project under the same id (`put_project_back`).
+pub fn take_project(file: &Path, project_id: &str) -> Result<String, String> {
+    use toml_edit::ArrayOfTables;
+    crate::filelock::with_lock(file, || {
+        let mut doc = read_doc(file, false)?;
+        let mut taken: Option<Table> = None;
+        for name in [TABLE, OLD_TABLE] {
+            if let Some(list) = doc.get_mut(name).and_then(Item::as_array_of_tables_mut) {
+                while let Some(at) = list.iter().position(|t| id_of(t) == Some(project_id)) {
+                    if taken.is_none() {
+                        taken = list.get(at).cloned();
+                    }
+                    list.remove(at);
+                }
+            }
+        }
+        let Some(table) = taken else { return Err(format!("{}: no project {project_id}", file.display())) };
+        write_doc(file, &doc)?;
+        let mut kept = DocumentMut::new();
+        let mut list = ArrayOfTables::new();
+        list.push(table);
+        kept.insert(TABLE, Item::ArrayOfTables(list));
+        Ok(kept.to_string())
+    })
+}
+
+/// A project taken out (`take_project`) put back whole at the end of the list, under its own
+/// id; its id. Refused when a project of that id is there again.
+pub fn put_project_back(file: &Path, kept: &str) -> Result<String, String> {
+    use toml_edit::ArrayOfTables;
+    let fail = |e: String| format!("{}: {e}", file.display());
+    let read: DocumentMut = kept.parse().map_err(|e: toml_edit::TomlError| fail(e.to_string()))?;
+    let table = read.get(TABLE).and_then(Item::as_array_of_tables).and_then(|list| list.get(0)).cloned().ok_or_else(|| fail("no project to put back".into()))?;
+    let id = id_of(&table).ok_or_else(|| fail("a project with no id".into()))?.to_string();
+    crate::filelock::with_lock(file, || {
+        let mut doc = read_doc(file, true)?;
+        if ids_in(&doc).contains(&id) {
+            return Err(fail(format!("project {id} is there again")));
+        }
+        let name = table_of(&doc, file);
+        doc.entry(name).or_insert(Item::ArrayOfTables(ArrayOfTables::new())).as_array_of_tables_mut().ok_or_else(|| fail(format!("`{name}` is not a list of tables")))?.push(table);
+        write_doc(file, &doc)?;
+        Ok(id)
+    })
+}
+
 /// What a route's table holds that this Sioul writes: every other key (a
 /// newer Sioul's) stays as it is when the route is written again.
 const ROUTE_KEYS: [&str; 7] = ["id", "from_domains", "from_addresses", "subject_contains", "text_contains", "attachment_contains", "makes"];
@@ -1729,6 +1777,27 @@ pub fn save_route_task(file: &Path, project_id: &str, route: &RouteValue, model:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A project taken out and put back (the side card's Delete and its Undo, review 31
+    /// R31-6) is the same project: its id, its files, its models, a newer Sioul's keys; put
+    /// back twice, the second is refused.
+    #[test]
+    fn a_project_taken_out_comes_back_whole() {
+        let dir = scratch("project-take-back");
+        let file = dir.join(FILE);
+        std::fs::write(&file, "[[project]]\nid = \"garden\"\ntitle = \"Garden\"\nfiles = [\"garden/\"]\nlater = \"a newer Sioul's\"\n\n[[project.model]]\nid = \"order\"\nname = \"Order seeds\"\n\n[[project]]\nid = \"shed\"\ntitle = \"Shed\"\n").unwrap();
+        let before = ProjectStore::load(&dir).unwrap().get("garden").unwrap().clone();
+        let kept = take_project(&file, "garden").unwrap();
+        assert!(ProjectStore::load(&dir).unwrap().get("garden").is_none(), "taken out");
+        assert!(ProjectStore::load(&dir).unwrap().get("shed").is_some(), "the others stay");
+        assert!(take_project(&file, "garden").is_err(), "no such project now");
+        assert_eq!(put_project_back(&file, &kept).unwrap(), "garden");
+        let after = ProjectStore::load(&dir).unwrap().get("garden").unwrap().clone();
+        assert_eq!((after.title.as_str(), after.files.clone(), after.models.len()), (before.title.as_str(), before.files.clone(), 1));
+        assert!(std::fs::read_to_string(&file).unwrap().contains("later = \"a newer Sioul's\""), "every key kept");
+        assert!(put_project_back(&file, &kept).is_err(), "there again: refused");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// A project's files and models written whole, in place (`set_files`,
     /// `set_models`, what agents' update_project writes): each once, in the

@@ -16256,3 +16256,4 @@ thing-new-routine = Nouvelle séquence
 thing-routine-auto = Chaque étape commence seule
 thing-gone = Ce n’est plus là, ou cela ne se change pas ici.
 thing-own-page = Sa page
+thing-removed = { $kind } : { $title }, c’est retiré.
