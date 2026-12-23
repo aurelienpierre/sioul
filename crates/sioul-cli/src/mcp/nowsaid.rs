@@ -80,7 +80,28 @@ pub(super) fn card(s: &Session, overrides: &Overrides, blocks: &Blocks, mode: &M
         "back": offered.back.map(statements::Back::id),
         "too_much": mode.paused(),
         "everywhere": everywhere(&s.config),
+        "need": need_of(s, blocks, mode, now),
     })
+}
+
+/// The moment of a meal, a nap or the night (health in the plan): its key,
+/// kind, state, whether the person said it, when it began and ends, and what
+/// `say_now` may say of it now (`say`). The person's own health: null while
+/// it is kept from agents, as the server's instructions say.
+fn need_of(s: &Session, blocks: &Blocks, mode: &Mode, now: &Zoned) -> Value {
+    if !sioul_core::agents::Access::of(&s.config).opens(sioul_core::agents::Protection::OwnHealth) {
+        return Value::Null;
+    }
+    let needs = sioul_core::needs::Needs::read(&sioul_core::health::Health::default_path());
+    let days = sioul_core::needs::Days::load(&sioul_core::needs::Days::default_path());
+    let Some(moment) = needs.moment(&days, &blocks.kept, &[], now, mode.paused()) else { return Value::Null };
+    // The card's words as `say_now`'s actions: "to-bed" is to_bed; « I'm eating » and « I've finished » are meal_now's.
+    let say: Vec<String> = moment.first.iter().chain(moment.rest.iter()).map(|word| match *word {
+        "eat" => "meal_now start".to_string(),
+        "finished" => "meal_now end".to_string(),
+        other => other.replace('-', "_"),
+    }).collect();
+    json!({ "key": moment.key, "kind": moment.kind, "state": moment.state, "said": moment.said, "since": instant(moment.since, now), "until": instant(moment.until, now), "say": say })
 }
 
 /// The card's offers in a sentence or two, for `now`'s text.
@@ -107,6 +128,11 @@ pub(super) fn card_lines(card: &Value) -> Vec<String> {
         lines.push("“Too much” holds: everything is on hold; only coming back ends it (say_now back_from_too_much, only if the person asks).".into());
     } else if !offers.is_empty() {
         lines.push(format!("say_now offers now: {}.", offers.join("; ")));
+    }
+    // The person's own meals, naps and night, only when the person asks (person_asked).
+    let needs: Vec<&str> = card["need"]["say"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+    if card["too_much"] != true && !needs.is_empty() {
+        lines.push(format!("{} {} ({}): the person may say {}, only as they ask you.", card["need"]["key"].as_str().unwrap_or_default(), card["need"]["state"].as_str().unwrap_or_default(), if card["need"]["said"] == true { "said" } else { "as planned" }, needs.join(", ")));
     }
     lines
 }
@@ -197,6 +223,10 @@ pub(super) fn now_written(s: &Session, config: &Config, path: &Path, action: &st
 /// so; « C'est trop » and its end only with `person_asked`.
 pub(super) fn say_now(s: &Session, args: &Args) -> Result<Answer, String> {
     let action = args.needed("action")?;
+    // A meal, a nap or the night (health in the plan): the person's own health, only as asked.
+    if super::health::NEED_ACTIONS.contains(&action.as_str()) {
+        return super::health::need_said(s, args, &action);
+    }
     if matches!(action.as_str(), "too_much" | "back_from_too_much") && !(args.has("person_asked") && args.flag("person_asked")?) {
         return Err("“Too much” is the person's own press: say it only when the person asked you to, with person_asked true. Nothing was changed.".into());
     }

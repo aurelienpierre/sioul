@@ -68,6 +68,125 @@ pub fn health(s: &Session, _args: &Args) -> Result<Answer, String> {
     Ok(answer_of(&kept_by_features(health, &s.config), &days))
 }
 
+/// What `say_now` says of a meal, a nap or the night (health in the plan,
+/// docs/mcp.md): `to_bed` (« I'm going to bed »), `up` (« I'm getting up »:
+/// the nap going on, else the night), `nap` (« I'm having a nap »: `block`,
+/// else the nap nearest in time), `later` and `not_today` (of `block`), and
+/// `take_back` (the night's last statement taken back, or `block` back to
+/// usual today). `at`, a time already past, says the night's bedtime or
+/// waking afterwards. The person's own health: open to agents, and said only
+/// when the person asked (`person_asked`). Written as the window writes it,
+/// said there with Undo. The household's health is never reached here: the
+/// meals, naps and nights are the person's own.
+pub const NEED_ACTIONS: &[&str] = &["to_bed", "up", "nap", "later", "not_today", "take_back"];
+
+/// `say_now` of one of `NEED_ACTIONS`.
+pub fn need_said(s: &Session, args: &Args, action: &str) -> Result<Answer, String> {
+    if !(args.has("person_asked") && args.flag("person_asked")?) {
+        return Err("Bed, waking, a nap, “Later”, “Not today” and their Undo are the person's own words: say them only when the person asked you to, with person_asked true. Nothing was changed.".into());
+    }
+    open(s)?;
+    let block = args.text("block")?.unwrap_or_default().trim().to_string();
+    let at = args.text("at")?.unwrap_or_default().trim().to_string();
+    let now = sioul_core::zone::now();
+    let needs = sioul_core::needs::Needs::read(&Health::default_path()).with_chain(sioul_core::needs::ChainRules::of(&s.config));
+    let held = held_today(&now);
+    let path = Days::default_path();
+    let said = need_written(s, &path, &needs, action, &block, &at, &now, &held)?;
+    Ok(Answer { text: super::settings::told(said.clone()), data: json!({ "action": action, "changed": said.is_some() }) })
+}
+
+/// Today's events with their margins, from yesterday to tomorrow night, as the window holds them.
+fn held_today(now: &jiff::Zoned) -> Vec<(i64, i64)> {
+    let midnight = now.date().to_zoned(now.time_zone().clone()).map_or_else(|_| now.timestamp().as_second(), |z| z.timestamp().as_second());
+    sioul_core::plan::event_spans(&sioul_core::agenda::occurrences(midnight - 86_400, midnight + 2 * 86_400), 0)
+}
+
+/// One of `NEED_ACTIONS` written in the days' file (`path`) at `now`: the
+/// sentence said in the window, none when nothing changed.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn need_written(s: &Session, path: &std::path::Path, needs: &sioul_core::needs::Needs, action: &str, block: &str, at: &str, now: &jiff::Zoned, held: &[(i64, i64)]) -> Result<Option<String>, String> {
+    use sioul_core::needs::DayEdit;
+    let stamp = now.timestamp().as_second();
+    let refused = |problem: sioul_core::needs::DayProblem| format!("That cannot be said now ({problem:?}): nothing was changed.");
+    let named = |what: &str| if block.is_empty() { Err(format!("{what} names its block: `now` gives it (meal:1, nap:0, an added one's key). Nothing was changed.")) } else { Ok(block.to_string()) };
+    let edit = |key: String, action: &str| DayEdit { key, action: action.to_string(), from: at.to_string(), ..DayEdit::default() };
+    let word = action.replace('_', "-");
+    super::settings::change_and_say(
+        path,
+        || -> Result<(), String> {
+            Days::change_file(path, now.date(), |days| -> Result<(), String> {
+                let today = needs.blocks_of(now.date(), now.time_zone(), days, &|_| 0);
+                let nap_going = today.iter().find(|k| k.kind == "nap" && k.taken && k.at <= stamp && stamp < k.end).map(|k| k.key.clone());
+                let night = |down: bool| if down { needs.night_to_bed(now, days) } else { needs.night_to_end(now, days) };
+                let (date, change) = match action {
+                    "to_bed" => (night(true).unwrap_or(now.date()), edit("sleep".into(), "down")),
+                    "up" => match nap_going {
+                        Some(nap) if at.is_empty() => (now.date(), edit(nap, "finished")),
+                        _ => (night(false).unwrap_or(now.date()), edit("sleep".into(), "up")),
+                    },
+                    "nap" => {
+                        let nap = if block.is_empty() { today.iter().filter(|k| k.kind == "nap" && k.end > stamp).min_by_key(|k| (k.at - stamp).abs()).map(|k| k.key.clone()) } else { Some(block.to_string()) };
+                        (now.date(), DayEdit { from: String::new(), ..edit(nap.ok_or("No nap is set today: nothing was changed.")?, "now") })
+                    }
+                    "later" => (now.date(), DayEdit { from: String::new(), ..edit(named("later")?, "later") }),
+                    "not_today" => (now.date(), DayEdit { from: String::new(), ..edit(named("not_today")?, "off") }),
+                    "take_back" if block.is_empty() || block == "sleep" => {
+                        // The night's last statement taken back: its waking if said, else its bedtime.
+                        let Some(night) = night(false).or_else(|| night(true)) else { return Err("No night is going on or just over: nothing was changed.".into()) };
+                        days.change(night, "sleep", |b| if b.up.is_empty() { b.down = String::new() } else { b.up = String::new() });
+                        return Ok(());
+                    }
+                    "take_back" => {
+                        days.forget(now.date(), block);
+                        return Ok(());
+                    }
+                    other => return Err(format!("action is one of {}; not “{}”. Nothing was changed.", NEED_ACTIONS.join(", "), one_line(other))),
+                };
+                needs.change_day(days, date, &change, now, held).map_err(refused)
+            })?
+        },
+        |_: &()| {
+            let time = jiff::Timestamp::from_second(stamp).map(|t| t.to_zoned(now.time_zone().clone()).strftime("%H:%M").to_string()).unwrap_or_default();
+            s.say("agent-need-said", &[("what", s.tr.text(&format!("need-say-{word}"), None)), ("time", time)])
+        },
+    )
+}
+
+/// `need_day`: one change of one day's meal, nap or night, as the Health
+/// page makes it (`Needs::change_day`): `later`, `move`, `times`, `quiet`,
+/// `loud`, `off`, `on`, `usual`, `add`, `had`, `now`, `finished`, `down`,
+/// `up`, `no-alarm`, `alarm`. Only when the person asked; said in the
+/// window with Undo. The person's own health only.
+pub fn need_day(s: &Session, args: &Args) -> Result<Answer, String> {
+    open(s)?;
+    use sioul_core::needs::DayEdit;
+    let now = sioul_core::zone::now();
+    let date = args.date("date")?.unwrap_or(now.date());
+    let minutes = |name: &str| -> Result<Option<u32>, String> { if args.has(name) { Ok(Some(u32::try_from(args.number(name, 0, 0, 600)?).unwrap_or(0))) } else { Ok(None) } };
+    let edit = DayEdit {
+        key: args.text("key")?.unwrap_or_default(),
+        action: args.needed("action")?,
+        from: args.text("from")?.unwrap_or_default(),
+        to: args.text("to")?.unwrap_or_default(),
+        bed: args.text("bed")?.unwrap_or_default(),
+        before: minutes("before")?,
+        after: minutes("after")?,
+        minutes: args.number("minutes", 0, -720, 720)?,
+        kind: args.text("kind")?.unwrap_or_default(),
+        name: args.text("name")?.unwrap_or_default(),
+    };
+    let needs = sioul_core::needs::Needs::read(&Health::default_path()).with_chain(sioul_core::needs::ChainRules::of(&s.config));
+    let held = held_today(&now);
+    let path = Days::default_path();
+    let said = super::settings::change_and_say(
+        &path,
+        || -> Result<(), String> { Days::change_file(&path, now.date(), |days| needs.change_day(days, date, &edit, &now, &held))?.map_err(|problem| format!("That day's change was refused ({problem:?}): nothing was changed.")) },
+        |_: &()| s.say("agent-day-changed", &[("day", date.to_string())]),
+    )?;
+    Ok(Answer { text: super::settings::told(said.clone()), data: json!({ "date": date.to_string(), "key": edit.key, "action": edit.action, "changed": said.is_some() }) })
+}
+
 /// With Health switched off (Settings ▸ Features), its medicines and prescriptions left out;
 /// the frame (meals, naps, nights, the pause to move) stays, as the Health page keeps it (the
 /// owner's decision 2 of 22 December 2026; review 16 R16-5).

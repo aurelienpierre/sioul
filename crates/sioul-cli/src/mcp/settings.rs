@@ -537,7 +537,8 @@ pub(super) fn meal_now(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     let asked = meal_named(&args.text("meal")?.unwrap_or_default());
     let now = sioul_core::zone::now();
-    let needs = sioul_core::needs::Needs::read(&sioul_core::health::Health::default_path());
+    // The day's chain as the settings say it, as the window lays the day (health in the plan).
+    let needs = sioul_core::needs::Needs::read(&sioul_core::health::Health::default_path()).with_chain(sioul_core::needs::ChainRules::of(&s.config));
     let midnight = now.date().to_zoned(now.time_zone().clone()).map_or_else(|_| now.timestamp().as_second(), |z| z.timestamp().as_second());
     let held = sioul_core::plan::event_spans(&sioul_core::agenda::occurrences(midnight - 86_400, midnight + 2 * 86_400), 0);
     let said = meal_written(s, &sioul_core::needs::Days::default_path(), &needs, &action, &asked, &now, &held)?;

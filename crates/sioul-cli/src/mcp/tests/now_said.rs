@@ -114,3 +114,38 @@ fn an_agent_says_what_now_is_for_as_the_card_does() {
     assert!(write("nap", None, "16:31", &none).unwrap_err().contains("action is"));
     let _ = std::fs::remove_file(&path);
 }
+
+/// Health in the plan (docs/mcp.md, `say_now`'s night and nap): an agent
+/// says bed, waking, a nap, « Not today » and its Undo as the window does,
+/// on a days' file of the test's own: last night found as lived after a
+/// late bed, the nap going on ended by « I'm getting up », a block named
+/// where it must be, an action this version does not know refused, nothing
+/// written for a refusal.
+#[test]
+fn an_agent_says_bed_and_up_as_the_window_does() {
+    let _home = home_lock();
+    let s = session();
+    let path = home().root.join("data/sioul/need-said-agent-test.toml");
+    let _ = std::fs::remove_file(&path);
+    let needs = needs();
+    let on = |text: &str| -> jiff::Zoned { format!("2026-10-{text}[Europe/Paris]").parse().unwrap() };
+    let write = |action: &str, block: &str, when: &str| crate::mcp::health::need_written(&s, &path, &needs, action, block, "", &on(when), &[]);
+    let (friday, saturday) = (jiff::civil::date(2026, 10, 2), jiff::civil::date(2026, 10, 3));
+    assert!(write("to_bed", "", "02T23:10").unwrap().is_some_and(|said| said.contains("23:10")));
+    assert_eq!(Days::load(&path).get(friday, "sleep").map(|b| b.down.clone()), Some("23:10".to_string()));
+    assert!(write("up", "", "03T07:40").unwrap().is_some());
+    assert_eq!(Days::load(&path).get(friday, "sleep").map(|b| (b.down.clone(), b.up.clone())), Some(("23:10".to_string(), "07:40".to_string())), "last night's, its bedtime kept");
+    assert!(write("nap", "", "03T14:05").unwrap().is_some());
+    assert!(Days::load(&path).get(saturday, "nap:0").is_some_and(|b| b.taken && b.down == "14:05"));
+    assert!(write("up", "", "03T14:20").unwrap().is_some());
+    assert_eq!(Days::load(&path).get(saturday, "nap:0").map(|b| b.up.clone()), Some("14:20".to_string()), "the nap going on, not the night");
+    assert!(write("not_today", "meal:2", "03T15:00").unwrap().is_some());
+    assert!(Days::load(&path).get(saturday, "meal:2").is_some_and(|b| b.off));
+    assert!(write("take_back", "meal:2", "03T15:01").unwrap().is_some());
+    assert_eq!(Days::load(&path).get(saturday, "meal:2"), None);
+    let before = Days::load(&path);
+    assert!(write("later", "", "03T15:02").is_err(), "« Later » names its block");
+    assert!(write("jump", "", "03T15:02").is_err());
+    assert_eq!(Days::load(&path), before, "nothing written for a refusal");
+    let _ = std::fs::remove_file(&path);
+}

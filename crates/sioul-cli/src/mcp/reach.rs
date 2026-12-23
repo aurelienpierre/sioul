@@ -112,6 +112,8 @@ pub const GATES: &[(&str, Gate)] = &[
     ("hours", Gate::Type(&["settings"])),
     ("meal_now", Gate::Type(&["settings"])),
     ("say_now", Gate::Type(&["settings"])),
+    // One day's meal, nap or night changed: the person's own health, a write.
+    ("need_day", Gate::Protection(Protection::OwnHealth)),
     ("agenda_settings", Gate::Type(&["settings", "agenda"])),
     ("devices", Gate::Type(&["settings"])),
     // What each view's head shows on this device (viewdisplay): a setting of the window.

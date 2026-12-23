@@ -7487,6 +7487,7 @@ need-line-going = { $name } jusqu’à { $until }
 need-line-night-going = Nuit depuis { $time }
 need-line-no-room = { $name } : plus de place
 agent-need-said = Un agent IA a dit « { $what } » à { $time }, à votre demande.
+agent-day-changed = Un agent IA a changé les repas, les siestes ou la nuit du { $day }, à votre demande.
 # Le menu du temps libre dans la ligne d’état, et le retour.
 free-menu-keep = Garder ma fin habituelle ({ $time })
 free-menu-nothing = Rien du tout
