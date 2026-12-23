@@ -279,6 +279,10 @@ fn a_rule_on_the_clock_tells_at_the_moment_s_start_never_in_a_pause_or_a_do_not_
     let came = pass(&engine(&dir, "desk", vec![day], &nine, true), &work, "clock", &mut memory);
     assert_eq!(came.notices.len(), 1, "{:?}", came.refused);
     assert_eq!(super::moments_of(&mode(Time::Any, Reason::NoHours, None)), Vec::<&str>::new(), "no hours set: no moment");
+    // Review 23 R23-14: overlapping hours say each kind open, « Ménage » as leisure; never admin where none is open.
+    let overlap = |open: crate::areas::Area| super::moments_of(&mode(Time::Several(open), Reason::Working, None));
+    assert_eq!(overlap(crate::areas::Area { household: true, ..crate::areas::Area::WORK }), ["work", "leisure"]);
+    assert_eq!(overlap(crate::areas::Area::MIXED), ["work", "admin"]);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

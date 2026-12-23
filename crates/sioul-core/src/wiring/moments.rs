@@ -198,7 +198,7 @@ pub fn text_happened(item: &Item, _: Option<&Mark>, _: &Moment) -> Vec<Happening
 // ---------------------------------------------------------------- the clock
 
 /// What a moment of the day is, as rules name it (`declare::MOMENTS`):
-/// the pause first; work and admin both when their hours overlap; nothing
+/// the pause first; each kind open when hours overlap, « Ménage »'s as leisure; nothing
 /// when no hours are set at all (`areas::Time::Any`: everything comes).
 pub fn moments_of(mode: &crate::quiet::Mode) -> Vec<&'static str> {
     use crate::areas::Time;
@@ -212,7 +212,20 @@ pub fn moments_of(mode: &crate::quiet::Mode) -> Vec<&'static str> {
         Time::Leisure | Time::Household => vec!["leisure"],
         Time::Meals => vec!["meals"],
         Time::Sleep => vec!["sleep"],
-        Time::Several(_) => vec!["work", "admin"],
+        // Hours that overlap: each kind open says its moment, « Ménage »'s as leisure (review 23 R23-14).
+        Time::Several(open) => {
+            let mut moments = Vec::new();
+            if open.work {
+                moments.push("work");
+            }
+            if open.admin {
+                moments.push("admin");
+            }
+            if open.household {
+                moments.push("leisure");
+            }
+            moments
+        }
         Time::Any => Vec::new(),
     }
 }

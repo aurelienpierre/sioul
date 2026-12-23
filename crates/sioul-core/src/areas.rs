@@ -383,7 +383,7 @@ impl Line {
             Time::Any => self.is_for(),
             Time::Several(open) => {
                 let at = |on: bool, time: Time| if on { self.cell(time, week) } else { Area::default() };
-                at(open.work, Time::Work).with(at(open.admin, Time::Admin))
+                at(open.work, Time::Work).with(at(open.admin, Time::Admin)).with(at(open.household, Time::Household))
             }
             one => self.changed(one).unwrap_or_else(|| self.usual(one, week)),
         }
@@ -477,7 +477,7 @@ impl Cells {
                 Time::Any => any,
                 Time::Several(open) => {
                     let at = |on: bool, time: Time| if on { slot(time).and_then(|s| at[s]).unwrap_or_default() } else { Area::default() };
-                    at(open.work, Time::Work).with(at(open.admin, Time::Admin))
+                    at(open.work, Time::Work).with(at(open.admin, Time::Admin)).with(at(open.household, Time::Household))
                 }
                 one => slot(one).and_then(|s| at[s]).unwrap_or_default(),
             },
@@ -649,7 +649,7 @@ impl Here {
             Time::Any => Area::ALL.but(self.unheld),
             Time::Several(open) => {
                 let at = |on: bool, time: Time| if on { slot(time).map_or(Area::default(), |s| self.somewhere[s]) } else { Area::default() };
-                at(open.work, Time::Work).with(at(open.admin, Time::Admin))
+                at(open.work, Time::Work).with(at(open.admin, Time::Admin)).with(at(open.household, Time::Household))
             }
             one => slot(one).map_or(Area::default(), |s| self.somewhere[s]),
         };
@@ -1137,6 +1137,12 @@ mod tests {
         // Both at once: the cells of both; no hours at all: what the device is for.
         assert_eq!((phone.cell(Time::Several(Area::MIXED), own), computer.cell(Time::Several(Area::MIXED), own)), (Area::ADMIN, Area::WORK));
         assert_eq!((phone.cell(Time::Any, Week::default()), unsaid.cell(Time::Any, Week::default())), (Area::PERSONAL, Area::ALL));
+        // Review 23 R23-14: work's hours and those of « Ménage » at once: the leisure cell of a phone
+        // for leisure comes forward too, and anywhere keeps both halves.
+        let chores = Week { household_hours: true, ..own };
+        let overlap = Time::Several(Area { household: true, ..Area::WORK });
+        assert_eq!((phone.cell(overlap, chores), computer.cell(overlap, chores)), (Area::LEISURE, Area::WORK));
+        assert_eq!(among(computer, &[phone], chores).anywhere(overlap, chores), Area::WORK.with(Area::LEISURE));
         // On each device, a thing comes forward when its area meets the cell.
         let at = |mine: Line, others: &[Line]| among(mine, others, own);
         let (on_computer, on_phone) = (at(computer, &[phone]), at(phone, &[computer]));
