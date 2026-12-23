@@ -3564,7 +3564,7 @@ Panel {
                                         text: panel.theme.plain((row.modelData.needed !== "" ? row.modelData.needed + " " : "") + row.modelData.name)
                                         Layout.fillWidth: true
                                         Accessible.name: text + (row.modelData.missing !== "" ? ", " + row.modelData.missing : "")
-                                        onToggled: panel.sioul.tickNeed(panel.uid, row.modelData.name, checked)
+                                        onToggled: panel.sioul.tickNeed(panel.uid, row.modelData.key || row.modelData.name, checked)
                                     }
                                     Label {
                                         visible: row.modelData.missing !== ""

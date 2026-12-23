@@ -2200,10 +2200,14 @@ pub(crate) fn prepare_supplies(qt: &QtThread, shared: &Arc<Shared>, uris: &str, 
 
 /// A line of a task that gathers ticked by the person (« I got the rest »,
 /// shared supplies B4), or unticked (taken back): their word on it written
-/// (`supplyneeds::ticked`, `unticked`), off the window's thread. Returns ""
-/// at once; what went wrong is said on the status line.
-pub(crate) fn tick_need(qt: &QtThread, shared: &Arc<Shared>, uid: &str, name: &str, on: bool) -> String {
-    let (qt, shared, uid, name) = (qt.clone(), Arc::clone(shared), uid.to_string(), name.to_string());
+/// (`supplyneeds::ticked`, `unticked`), off the window's thread. The line is
+/// named by its row's `key` (`need_key`: its name and its unit, two lines of
+/// one name told apart; review 26 R26-11). Returns "" at once; what went
+/// wrong is said on the status line, and the card is shown again on every
+/// path, so that its box says what the task holds.
+pub(crate) fn tick_need(qt: &QtThread, shared: &Arc<Shared>, uid: &str, key: &str, on: bool) -> String {
+    let name = key.to_string();
+    let (qt, shared, uid) = (qt.clone(), Arc::clone(shared), uid.to_string());
     crate::spawn_named("tick-need", move || {
         let ticked = || -> Result<(), String> {
             let task = find(&shared, &uid).map_err(|_| tr().text("task-gone", None))?;
@@ -2218,17 +2222,17 @@ pub(crate) fn tick_need(qt: &QtThread, shared: &Arc<Shared>, uid: &str, name: &s
             };
             let (sources, _) = sioul_core::supplyneeds::sources_of(&task, &loaded.tasks, event, |_| true);
             let lines = sioul_core::supplyneeds::sum(&sources, &task.supplies_held);
-            let line = lines.iter().find(|l| l.name == name).ok_or_else(|| tr().text("task-gone", None))?;
+            let line = lines.iter().find(|l| need_key(l) == name || (!name.contains('\t') && l.name == name)).ok_or_else(|| tr().text("task-gone", None))?;
             let stamp = jiff::Timestamp::now().strftime("%Y%m%dT%H%M%SZ").to_string();
             let said = if on { sioul_core::supplyneeds::ticked(line, &me, "", &stamp) } else { sioul_core::supplyneeds::unticked(line, &me, &stamp) };
             let Some(said) = said else { return Ok(()) };
             change(&qt, &shared, &uid, |text| sioul_core::supplyneeds::with_held(text, &[said], &jiff::Timestamp::now()).ok_or_else(|| tr().text("task-gone", None)))?;
-            show_work(&qt, &shared);
             Ok(())
         };
         if let Err(problem) = ticked() {
             tell(&qt, &shared, problem);
         }
+        show_work(&qt, &shared);
     });
     String::new()
 }
@@ -2237,8 +2241,11 @@ pub(crate) fn tick_need(qt: &QtThread, shared: &Arc<Shared>, uid: &str, name: &s
 /// things (address, title, how many of their needs are missing, the earlier
 /// first) and its working list (`supplyneeds::sum`: name, unit, needed,
 /// held, missing), each line's words ready; null for a task that does not
-/// gather. Off the window's thread, as the detail is: the events of its set
-/// read from their files.
+/// gather. Called by the card's `task` on the window's thread, so it reads
+/// no file: the events' needs are those read with them (`EventRef::needs`,
+/// in memory), the person's own for an event that may not be written from
+/// the own file's copy kept in memory (`own_time::current`, read again only
+/// when it changed; review 26 R26-4).
 pub(crate) fn gathered_of(task: &Task, loaded: &sioul_core::links::Loaded) -> serde_json::Value {
     use sioul_core::supplyneeds::{self as needs, Source};
     if !task.gathers {
@@ -2247,8 +2254,9 @@ pub(crate) fn gathered_of(task: &Task, loaded: &sioul_core::links::Loaded) -> se
     let own = sioul_core::own_time::current();
     let event = |uid: &str| -> Option<Source> {
         let e = loaded.events.iter().find(|e| e.uid == uid)?;
-        let text = crate::files::read_to_string(&e.key).ok()?;
-        Some(Source { uri: links::event_uri(uid), title: e.summary.clone(), when: e.start, needs: needs::event_needs(uid, &text, &own) })
+        let mine = own.events.get(uid).filter(|o| !o.needs.is_empty());
+        let needs = mine.map_or_else(|| e.needs.clone(), |o| o.needs.iter().filter_map(|n| needs::parse(n)).collect());
+        Some(Source { uri: links::event_uri(uid), title: e.summary.clone(), when: e.start, needs })
     };
     let (sources, _) = needs::sources_of(task, &loaded.tasks, event, |_| true);
     let lines = needs::sum(&sources, &task.supplies_held);
@@ -2265,6 +2273,7 @@ pub(crate) fn gathered_of(task: &Task, loaded: &sioul_core::links::Loaded) -> se
             let held: Vec<String> = l.held.iter().filter(|h| h.quantity.is_some()).map(|h| format!("{} {}", if h.who.is_empty() { h.by.clone() } else { h.who.clone() }, qty(h.quantity.unwrap_or_default(), &l.unit))).collect();
             serde_json::json!({
                 "name": l.name,
+                "key": need_key(l),
                 "needed": l.needed.map(|q| qty(q, &l.unit)).unwrap_or_default(),
                 "missing": l.missing.filter(|m| !m.is_zero()).map(|m| say("supplies-missing", &[("quantity", qty(m, &l.unit))])).unwrap_or_default(),
                 "done": l.missing.is_some_and(|m| m.is_zero()) || (l.missing.is_none() && !l.missing_unsaid),
@@ -2274,6 +2283,12 @@ pub(crate) fn gathered_of(task: &Task, loaded: &sioul_core::links::Loaded) -> se
         .collect();
     let to_buy = rows.iter().filter(|r| r["done"] == false).count();
     serde_json::json!({ "things": things, "rows": rows, "to_buy": to_buy, "there": rows.len() - to_buy })
+}
+
+/// A line of the working list as its box names it to `tick_need`: its name
+/// and its unit (two lines of one name, in grams and as a count, are two).
+fn need_key(line: &sioul_core::supplyneeds::Line) -> String {
+    format!("{}\t{}", line.name, line.unit)
 }
 
 /// A task's place as its pill shows it (places §3): one of the person's
@@ -5951,6 +5966,24 @@ pub(crate) fn mail_note(qt: &QtThread, shared: &Arc<Shared>, path: &str) -> Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Review 26 R26-4 and R26-11: a task that gathers is shown from what is in memory, its
+    /// events' needs read with them (their files are never opened: here there are none); two
+    /// lines of one name, in grams and as a count, have two keys for their boxes.
+    #[test]
+    fn a_gathering_task_s_list_is_read_from_memory_and_keyed_by_name_and_unit() {
+        sioul_core::config::stand_ins_only();
+        let meal = sioul_core::agenda::EventRef { uid: "zz-meal".into(), summary: "Zz dinner".into(), start: 1, key: "/nowhere/zz-meal.ics".into(), needs: vec![sioul_core::supplyneeds::parse("250 g Beurre").unwrap(), sioul_core::supplyneeds::parse("2 Beurre").unwrap()], ..Default::default() };
+        let shop = Task { uid: "zz-shop".into(), title: "Zz shopping".into(), gathers: true, links: vec![Link { uri: links::event_uri("zz-meal"), label: String::new(), rel: sioul_core::pairs::APPOINTMENT.into() }], ..Task::default() };
+        let loaded = sioul_core::links::Loaded { tasks: vec![shop.clone()], events: vec![meal], ..Default::default() };
+        let shown = gathered_of(&shop, &loaded);
+        let rows = shown["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 2, "{shown}");
+        let keys: Vec<&str> = rows.iter().map(|r| r["key"].as_str().unwrap()).collect();
+        assert_eq!(keys, ["Beurre\tg", "Beurre\t"], "two lines of one name, two keys");
+        assert_eq!(shown["things"][0]["title"], "Zz dinner");
+        assert!(gathered_of(&Task { gathers: false, ..shop }, &loaded).is_null());
+    }
 
     /// « Attend » or « Libère » refused at once from the tasks in memory (review 10 R10-8): a
     /// loop, a wait taken away that an end only read holds, a wait between two tasks both only
