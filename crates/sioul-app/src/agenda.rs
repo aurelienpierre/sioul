@@ -311,6 +311,8 @@ pub(crate) fn event_card_whole(shared: &Shared, key: &str, start: i64, moved: bo
         "form": parse(pim::event(&at)),
         "calendars": parse(pim::calendars()),
         "categories": crate::work::categories_in_use(shared),
+        // « Trouver un moment… »: the other people with an agenda here (shared availability §5); none: no line.
+        "find_time": crate::together::people(shared),
         "reminds": reminds,
         "invitation_line": if organized { parse(crate::pim::invitation_line(&at)) } else { serde_json::Value::Null },
         "reminder": reminder,
@@ -1425,6 +1427,13 @@ pub(crate) fn occurrences_between(from: i64, to: i64, removed: &std::collections
 }
 
 /// `occurrences_between`, the plan found current handed over (`read_between_with`).
+/// Every agenda's events between two instants, as the views read them,
+/// before any filter (« Trouver un moment… », `together::find_view`).
+pub(crate) fn every_event_between(shared: &Shared, from: i64, to: i64) -> Vec<Occurrence> {
+    let (removed, skipped) = mail::hidden_pim(shared);
+    occurrences_between_with(from, to, &removed, &skipped, &tasks_known(shared), None)
+}
+
 fn occurrences_between_with(from: i64, to: i64, removed: &std::collections::BTreeSet<std::path::PathBuf>, skipped: &std::collections::BTreeSet<(std::path::PathBuf, i64)>, tasks: &[sioul_core::tasks::Task], current: Option<&work::PlanShown>) -> Vec<Occurrence> {
     let mut items = pim::without_waiting(read_between_with(from, to, &sioul_core::zone::current(), current), removed, skipped);
     agenda::mark_tasks(&mut items, tasks);

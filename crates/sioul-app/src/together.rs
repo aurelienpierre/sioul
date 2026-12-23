@@ -69,6 +69,133 @@ pub(crate) fn made(all: &[Occurrence], window: (i64, i64), ticked: &[String], co
     (people, together::layers(&known, &chosen, window))
 }
 
+/// The other people with an agenda here, each in their colour, ticked or not
+/// on this device: what « Trouver un moment… » offers in « Avec ».
+pub(crate) fn people(shared: &crate::backend::Shared) -> Vec<PersonShown> {
+    let (ticked, colours) = sioul_core::agendaview::together_in(&sioul_core::agendaview::path());
+    made(&[], (0, 0), &[], &colours, &crate::work::loaded(shared), 0).0.into_iter().map(|p| PersonShown { on: ticked.contains(&p.id), ..p }).collect()
+}
+
+/// « Trouver un moment… » (design §5): up to three times for the event's
+/// length within a window, free for you and for the people asked, from what
+/// the plan keeps of your time and the agendas of theirs here
+/// (`together::find`), each with whom it rests on in a few words; none:
+/// what to say, and a wider window to search. `asked`: {with: [ids],
+/// minutes, from, to (Unix seconds; to 0: fourteen days), before, after,
+/// work, near: [weekday, minute] | null, keep: [start, end] | null, ignore:
+/// the event's own UID}. Off the window's thread: it reads every agenda.
+pub(crate) fn find_view(shared: &crate::backend::Shared, asked: &str) -> String {
+    let asked: serde_json::Value = serde_json::from_str(asked).unwrap_or_default();
+    let zone = sioul_core::zone::current();
+    let now = sioul_core::zone::now();
+    let stamp = now.timestamp().as_second();
+    let from = asked["from"].as_i64().filter(|f| *f > 0).unwrap_or(stamp);
+    let to = asked["to"].as_i64().filter(|t| *t > from).unwrap_or(from + 14 * 86_400).min(from + 60 * 86_400);
+    let with: Vec<String> = asked["with"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default();
+    let ignore = asked["ignore"].as_str().unwrap_or_default().to_string();
+    let pair = |key: &str| asked[key].as_array().and_then(|a| Some((a.first()?.as_i64()?, a.get(1)?.as_i64()?)));
+    let request = together::Request {
+        window: (from, to),
+        minutes: u32::try_from(asked["minutes"].as_u64().unwrap_or(60)).unwrap_or(60).clamp(5, 24 * 60),
+        before: u32::try_from(asked["before"].as_u64().unwrap_or(0)).unwrap_or(0),
+        after: u32::try_from(asked["after"].as_u64().unwrap_or(0)).unwrap_or(0),
+        work: asked["work"].as_bool().unwrap_or(false),
+        near: pair("near").and_then(|(d, m)| Some((u8::try_from(d).ok()?, u16::try_from(m).ok()?))),
+        keep: pair("keep"),
+    };
+    let loaded = crate::work::loaded(shared);
+    // Every agenda's events, the one being planned never counted against itself.
+    let all: Vec<Occurrence> = crate::agenda::every_event_between(shared, from - 86_400, to + 86_400).into_iter().filter(|o| ignore.is_empty() || o.uid != ignore).collect();
+    let (people, _) = made(&all, (from, to), &with, &BTreeMap::new(), &loaded, stamp);
+    let config = load_config();
+    let settings = crate::work::plan_shown().map(|p| p.settings().clone()).unwrap_or_else(|| {
+        let needs = sioul_core::needs::Needs::read(&sioul_core::health::Health::default_path());
+        sioul_core::plan::Settings::of_hours(&config.day_hours(), sioul_core::areas::TaskAreas::usual()).with_needs(&needs, BTreeMap::new()).with_for_you(&config.for_you, &BTreeMap::new())
+    });
+    let mut known = vec![together::mine(&settings, &all, (from, to), &zone, now.date())];
+    let collections = sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars);
+    let read = sioul_core::agendas::last_read(&collections, &config);
+    let persons = sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path());
+    let agendas: Vec<sioul_core::agendas::Agenda> = sioul_core::agendas::all(&config).into_iter().map(|a| a.with_persons(&persons)).collect();
+    let owners = together::owners(&agendas, &sioul_core::agendas::addresses(&collections, &config), &loaded.contacts, &persons);
+    for id in &with {
+        let Some(who) = Who::parse(id).filter(|w| *w != Who::Me) else { continue };
+        let places = owners.get(&who).cloned().unwrap_or_default();
+        let sources: Vec<(String, Option<i64>)> = places.iter().map(|p| (p.clone(), read.get(p).copied().flatten())).collect();
+        known.push(together::theirs(who, &sources, &all, (from, to)));
+    }
+    // Your work hours over the window, day by day.
+    let mut work_hours = Vec::new();
+    let mut day = jiff::Timestamp::from_second(from).map(|t| t.to_zoned(zone.clone()).date()).unwrap_or(now.date());
+    while day.to_zoned(zone.clone()).map_or(false, |z| z.timestamp().as_second() < to) {
+        work_hours.extend(settings.hours_on(day, &zone).into_iter().filter(|h| h.2.work).map(|h| (h.0, h.1)));
+        let Ok(next) = day.tomorrow() else { break };
+        day = next;
+    }
+    let found = together::find(&request, &known, &work_hours, stamp, &zone);
+    let name = |id: &str| people.iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or_default();
+    let words = |p: &together::Proposal| rests_on_words(p, &found.rests_on, &name, stamp);
+    let times: Vec<serde_json::Value> = found.times.iter().map(|p| serde_json::json!({ "start": p.start, "end": p.end, "sure": p.sure, "in_work_hours": p.in_work_hours, "said": words(p) })).collect();
+    let none = if found.times.is_empty() && !found.kept {
+        let at = |s: i64| jiff::Timestamp::from_second(s).map(|t| t.to_zoned(zone.clone()).strftime("%a %H:%M").to_string()).unwrap_or_default();
+        let mut args = sioul_core::i18n::args();
+        args.set("from", at(from));
+        args.set("to", at(to));
+        tr().text("together-none", Some(&args))
+    } else {
+        String::new()
+    };
+    serde_json::json!({ "people": people, "kept": found.kept, "times": times, "none": none, "wider": found.wider.map(|(a, b)| serde_json::json!({ "from": a, "to": b })) }).to_string()
+}
+
+/// Whom a time rests on, at the end of its line (design §5): « vous et Sam »,
+/// « vous · Sam peut-être », « vous · Sam non lu », « lu hier », « Sam ne
+/// peut pas », « pendant le travail ».
+pub(crate) fn rests_on_words(time: &together::Proposal, rests_on: &[(Who, Basis)], name: &dyn Fn(&str) -> String, now: i64) -> String {
+    let say = |key: &str, who: &str| {
+        let mut args = sioul_core::i18n::args();
+        args.set("who", who.to_string());
+        tr().text(key, Some(&args))
+    };
+    let mut with = vec![tr().text("together-you", None)];
+    let mut after: Vec<String> = Vec::new();
+    for (who, basis) in rests_on {
+        let id = who.id();
+        let named = name(&id);
+        if time.cannot.contains(&id) {
+            after.push(say("together-cannot", &named));
+            continue;
+        }
+        match basis {
+            Basis::Unread { .. } => after.push(say("together-person-unread", &named)),
+            _ if !time.sure => after.push(say("together-person-maybe", &named)),
+            _ => {
+                with.push(named);
+                let read = said_of(basis, now);
+                if !read.is_empty() {
+                    after.push(read);
+                }
+            }
+        }
+    }
+    let mut line = if with.len() > 1 {
+        let mut args = sioul_core::i18n::args();
+        args.set("first", with[..with.len() - 1].join(", "));
+        args.set("last", with[with.len() - 1].clone());
+        tr().text("together-and", Some(&args))
+    } else {
+        with.remove(0)
+    };
+    if time.in_work_hours {
+        after.push(tr().text("together-during-work", None));
+    }
+    for part in after {
+        line.push_str(" · ");
+        line.push_str(&part);
+    }
+    line
+}
+
 /// What a person's time rests on, in one or two words: nothing when read
 /// within a day; « lu hier », « lu il y a 3 jours »; « non lu » when not read.
 pub(crate) fn said_of(basis: &Basis, now: i64) -> String {
@@ -137,6 +264,23 @@ mod tests {
         assert_eq!(card_named(&cards, "Lou"), None, "two of that name: none guessed");
         assert_eq!(card_named(&cards, "lou2@example.org").map(|c| c.uid.as_str()), Some("c"));
         assert_eq!(card_named(&cards, "Nobody"), None);
+    }
+
+    /// Whom a time rests on, at the end of its line (design §5).
+    #[test]
+    fn whom_a_time_rests_on_is_said_at_the_end_of_its_line() {
+        let now = 10 * 86_400;
+        let name = |id: &str| if id == "person:sam" { "Sam".to_string() } else { "Lou".to_string() };
+        let time = |sure: bool, work: bool, cannot: &[&str]| together::Proposal { start: 0, end: 1, sure, in_work_hours: work, cannot: cannot.iter().map(|c| c.to_string()).collect() };
+        let read = Basis::Read { as_of: now, until: None };
+        let sam = (Who::Person("sam".into()), read);
+        let lou = (Who::Card("lou".into()), Basis::Unread { why: sioul_core::together::Why::NeverRead });
+        let words = rests_on_words(&time(true, false, &[]), std::slice::from_ref(&sam), &name, now);
+        assert!(words.contains("Sam") && !words.contains(" · "), "{words}");
+        let words = rests_on_words(&time(false, true, &[]), &[sam.clone(), lou.clone()], &name, now);
+        assert!(words.contains("Lou") && words.matches(" · ").count() >= 2, "{words}");
+        let words = rests_on_words(&time(true, false, &["person:sam"]), &[sam], &name, now);
+        assert!(words.contains("Sam") && words.contains(" · "), "{words}");
     }
 
     /// The words of what a time rests on: nothing today, days after, « non lu ».

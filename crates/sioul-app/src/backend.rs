@@ -4254,7 +4254,8 @@ pub mod qobject {
         /// "agenda-list" (the Agenda's « Liste », `thingsearch::agenda_list`).
         /// "day-page" (« La journée »: {date, earlier}, `daypage::view`),
         /// "day-offer" (its buttons' words: {date, words}, `daypage::offers`),
-        /// "prepare-sheet" (« Préparer ce qu'il faut »: {for}, `work::prepare_sheet`).
+        /// "prepare-sheet" (« Préparer ce qu'il faut »: {for}, `work::prepare_sheet`),
+        /// "find-time" (« Trouver un moment… »: {with, minutes, from, to, …}, `together::find_view`).
         #[qinvokable]
         fn ask(self: &Sioul, kind: &QString, json: &QString) -> QString;
         /// As `ask`, its answer said by `answered` even when unchanged: a page
@@ -12658,6 +12659,11 @@ impl qobject::Sioul {
             "new-event" => {
                 let (shared, asked) = (self.shared(), json.clone());
                 Arc::new(move || crate::agenda::new_event_whole(&shared, &asked))
+            }
+            // « Trouver un moment… »: up to three times free for you and the people asked (`together::find_view`).
+            "find-time" => {
+                let (shared, asked) = (self.shared(), json.clone());
+                Arc::new(move || crate::together::find_view(&shared, &asked))
             }
             // « La journée »: a day's page and the earlier written days (`daypage::view`).
             "day-page" => {

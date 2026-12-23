@@ -90,6 +90,7 @@ fn main() {
         "qml/DayHead.qml",
         "qml/DayPage.qml",
         "qml/PrepareSheet.qml",
+        "qml/FindTime.qml",
         "qml/Paths.qml",
         "qml/WhichTimes.qml",
         "qml/DoseMark.qml",

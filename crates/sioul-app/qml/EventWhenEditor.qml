@@ -38,6 +38,9 @@ Popup {
     // Its repeat too (never a task's block).
     property bool repeatable: true
     property bool formOffered: true
+    // « Trouver un moment… » (shared availability §5): the other people with an agenda here;
+    // none, no line. An action: a rounded button under the hours.
+    property var findPeople: []
 
     readonly property var repeats: ["", "daily", "weekly", "monthly", "yearly"]
     readonly property var endings: ["", "until", "count"]
@@ -55,6 +58,12 @@ Popup {
     function wall(seconds) {
         const ms = seconds * 1000
         return new Date(ms + (typeof editor.sioul.zoneOffset === "function" ? editor.sioul.zoneOffset(seconds) + new Date(ms).getTimezoneOffset() * 60000 : 0))
+    }
+
+    // A moment as the form writes it: "2026-10-05T09:00" on the clock Sioul shows.
+    function clockOf(seconds) {
+        const d = editor.wall(seconds)
+        return d.getFullYear() + "-" + editor.two(d.getMonth() + 1) + "-" + editor.two(d.getDate()) + "T" + editor.two(d.getHours()) + ":" + editor.two(d.getMinutes())
     }
 
     function two(n) {
@@ -239,6 +248,23 @@ Popup {
             text: editor.sioul.text("agenda-all-day")
             onToggled: editor.follow()
         }
+        Item {
+            visible: findButton.visible
+            implicitWidth: 1
+            implicitHeight: 1
+        }
+        Button {
+            id: findButton
+
+            objectName: "eventFindTime"
+            visible: editor.writable && !allDay.checked && editor.findPeople.length > 0
+            text: editor.sioul.text("together-find")
+            onClicked: {
+                const times = editor.times()
+                const length = times && times.start && times.end ? Math.round((new Date(times.end) - new Date(times.start)) / 60000) : 60
+                finder.begin(editor.findPeople, length > 0 ? length : 60, editor.event ? editor.event.uid || "" : "")
+            }
+        }
         Head {
             visible: repeatBox.visible
             text: editor.sioul.text("event-repeat")
@@ -379,5 +405,14 @@ Popup {
                 editor.formAsked()
             }
         }
+    }
+
+    // « Trouver un moment… »'s card: a time chosen goes into the hours, saved as they are.
+    FindTime {
+        id: finder
+
+        sioul: editor.sioul
+        theme: editor.theme
+        onPicked: (start, end) => editor.timesChanged({ start: editor.clockOf(start), end: editor.clockOf(end), all_day: false })
     }
 }

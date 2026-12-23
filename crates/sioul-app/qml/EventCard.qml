@@ -52,6 +52,8 @@ CardFrame {
     // When it is reminded, and its own choice: {line, remind, writable}.
     property var reminder: ({})
     property var reminds: []
+    // « Trouver un moment… »: the other people with an agenda here (`find_time`); none: no line.
+    property var findPeople: []
     // Its form's fields, the agendas it can go to, the categories in use, the reminder's choices.
     property var form: null
     property var calendars: []
@@ -620,6 +622,7 @@ CardFrame {
         card.calendars = whole.calendars || []
         card.categories = whole.categories || []
         card.reminds = card.reminder.writable && whole.reminds ? whole.reminds : []
+        card.findPeople = whole.find_time || []
         pairing.shown = card.there && !card.isTask && whole.pairing !== undefined ? whole.pairing : null
         part.shown = card.there && !card.isTask ? whole.appointment || ({}) : null
         card.invitation = card.there && card.event.with_others === true ? whole.invitation || "" : ""
@@ -2651,6 +2654,7 @@ CardFrame {
                 repeatable: card.mine
                 formOffered: card.mine
                 why: card.reason
+                findPeople: card.findPeople
                 onTimesChanged: times => card.setTimes(times)
                 onRepeatChanged: fields => card.edits(fields, null)
                 onRemindChosen: value => {
