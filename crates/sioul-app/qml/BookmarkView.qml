@@ -36,11 +36,15 @@ Item {
     Binding {
         target: ScreenColours
         property: "screenConversion"
+        // The setting's value stays once this view goes (review 28 R28-12): never an older one put back.
+        restoreMode: Binding.RestoreNone
         value: holder.colourSettings.screen_colours !== false
     }
     Binding {
         target: ScreenColours
         property: "calmer"
+        // The setting's value stays once this view goes (review 28 R28-12): never an older one put back.
+        restoreMode: Binding.RestoreNone
         value: ({ "little": 1, "more": 2, "grey": 3 })[holder.colourSettings.calmer_colours] || 0
     }
 

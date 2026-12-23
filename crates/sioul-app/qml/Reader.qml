@@ -1724,10 +1724,44 @@ Panel {
                     text: reader.reading && reader.reading.html ? reader.theme.spaced(reader.withLinks(reader.fitted(reader.reading.html.main, htmlBody.width))) : ""
                     textFormat: TextEdit.RichText
                     readOnly: true
-                    // « Noir et blanc » (15cb, the Sites page's ⚙): the message's pictures and colours in grey.
-                    layer.enabled: reader.blackAndWhite
-                    layer.effect: MultiEffect {
+                    // « Noir et blanc » (15cb, the Sites page's ⚙): the message's pictures and colours in grey,
+                    // through the part of it on screen alone (review 28 R28-12): one layer as tall as a long
+                    // newsletter is past a phone's largest texture, blurred or not drawn at all. The text itself
+                    // stays where it is, hidden from drawing alone: links, selection and the screen reader keep it.
+                    readonly property real seenTop: {
+                        readingScroll.contentItem.contentY
+                        htmlBody.y
+                        htmlBody.height
+                        const flick = readingScroll.contentItem
+                        const top = flick.contentItem ? htmlBody.mapToItem(flick.contentItem, 0, 0).y : 0
+                        return Math.max(0, Math.min(htmlBody.height, flick.contentY - top))
+                    }
+                    readonly property real seenHeight: Math.max(0, Math.min(readingScroll.height, htmlBody.height - htmlBody.seenTop))
+
+                    ShaderEffectSource {
+                        id: greySource
+
+                        objectName: "readerHtmlSeen"
+                        sourceItem: reader.blackAndWhite ? htmlBody : null
+                        hideSource: reader.blackAndWhite
+                        live: true
+                        visible: false
+                        sourceRect: Qt.rect(0, htmlBody.seenTop, htmlBody.width, htmlBody.seenHeight)
+                        width: htmlBody.width
+                        height: htmlBody.seenHeight
+                    }
+                    MultiEffect {
+                        objectName: "readerHtmlGrey"
+                        // Drawn beside the text, not inside it: a hidden source hides its children too.
+                        parent: htmlBody.parent
+                        visible: reader.blackAndWhite
+                        source: greySource
                         saturation: -1.0
+                        x: htmlBody.x
+                        y: htmlBody.y + htmlBody.seenTop
+                        z: 1
+                        width: htmlBody.width
+                        height: htmlBody.seenHeight
                     }
                     // Reached by Tab and named for a screen reader, which read nothing of it before (accessibility pass 1).
                     activeFocusOnTab: true

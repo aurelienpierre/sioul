@@ -623,9 +623,14 @@ Item {
             mock.reading = JSON.stringify({ subject: "Grey", from_name: "Ana", from_address: "ana@example.org", to: [], others: false, text: "Hi", attachments: [], uri: "mid:g@example.org", flagged: false, calmer_colours: "grey" })
             const shown = createTemporaryObject(readerComponent, root)
             verify(shown.blackAndWhite)
-            verify(find(shown, "readerHtml").layer.enabled)
+            const html = find(shown, "readerHtml")
+            const seen = find(shown, "readerHtmlSeen")
+            // Review 28 R28-12: never one layer as tall as the message, only the part on screen.
+            verify(!html.layer.enabled, "no layer of the whole message")
+            verify(seen.hideSource && seen.sourceItem === html)
+            verify(seen.height <= find(shown, "readerBody").height, "the part on screen alone")
             mock.reading = JSON.stringify({ subject: "Grey", calmer_colours: "little" })
-            verify(!shown.blackAndWhite && !find(shown, "readerHtml").layer.enabled)
+            verify(!shown.blackAndWhite && !seen.hideSource && seen.sourceItem === null)
             mock.reading = before
         }
 
