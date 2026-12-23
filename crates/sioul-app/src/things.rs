@@ -92,10 +92,38 @@ fn read(kind: &str, id: &str) -> Result<Value, String> {
             let holders = of.store.holders_of(paper, &of.local, &of.own);
             // Its file by its whole path in the wallet's folder: written back, it is the same file, never copied again.
             let file = wallet.file_path(paper).map(|f| f.display().to_string()).unwrap_or_default();
-            Ok(json!({ "title": paper.title, "kind": paper.kind.id(), "holder": holders.persons, "file": file, "until": day(paper.until), "issued": day(paper.issued), "tags": paper.tags, "notes": paper.notes }))
+            Ok(paper_record(paper, &holders, &file))
         }
         _ => Err(tr().text("thing-gone", None)),
     }
+}
+
+/// A paper's record on its card: whom it is for as persons (`holder`), and, beside them, the
+/// words of a holder that names nobody (`texts`, « Pour : Mamie » with no Mamie among the
+/// persons), sent back with every change so that its writer keeps them (review 34 R34-3).
+fn paper_record(paper: &sioul_core::papers::Paper, holders: &sioul_core::persons::Holders, file: &str) -> Value {
+    json!({ "title": paper.title, "kind": paper.kind.id(), "holder": holders.persons, "texts": holders.texts, "file": file, "until": day(paper.until), "issued": day(paper.issued), "tags": paper.tags, "notes": paper.notes })
+}
+
+/// What a paper's card sends its writer (`papers::save_made`): whom it is for by person
+/// (`for`, their ties written, the holder's words made from them; nobody said, as it was), the
+/// holder's words that name nobody (`texts`) as read, its tags as the form typed them.
+fn paper_edit(record: &Value) -> Value {
+    let mut edit = record.clone();
+    let persons: Option<Vec<String>> = match &record["holder"] {
+        Value::Array(list) => Some(list.iter().filter_map(Value::as_str).map(str::to_string).collect()),
+        Value::String(one) if !one.trim().is_empty() => Some(vec![one.trim().to_string()]),
+        _ => None,
+    };
+    if let Some(fields) = edit.as_object_mut() {
+        fields.remove("holder");
+        if let Some(persons) = persons {
+            fields.insert("for".into(), json!(persons));
+        }
+        let tags = record["tags"].as_array().map(|list| list.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", ")).unwrap_or_default();
+        fields.insert("tags".into(), json!(tags));
+    }
+    edit
 }
 
 /// A stretch of time spent by its card's id: its own id (`Session::id`), or, for one an older
@@ -271,23 +299,7 @@ fn write(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, record: &Val
         "time" => time_written(qt, shared, id, record),
         "routine" => routine_written(id, record),
         "paper" => {
-            // Whom it is for, by person: their ties written, the holder's words made from them;
-            // nobody said, as it was. Its tags as the form typed them.
-            let mut edit = record.clone();
-            let persons: Option<Vec<String>> = match &record["holder"] {
-                Value::Array(list) => Some(list.iter().filter_map(Value::as_str).map(str::to_string).collect()),
-                Value::String(one) if !one.trim().is_empty() => Some(vec![one.trim().to_string()]),
-                _ => None,
-            };
-            if let Some(fields) = edit.as_object_mut() {
-                fields.remove("holder");
-                if let Some(persons) = persons {
-                    fields.insert("for".into(), json!(persons));
-                }
-                let tags = record["tags"].as_array().map(|list| list.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", ")).unwrap_or_default();
-                fields.insert("tags".into(), json!(tags));
-            }
-            let made = crate::papers::save_made(id, &edit.to_string())?;
+            let made = crate::papers::save_made(id, &paper_edit(record).to_string())?;
             papers_said(qt);
             Ok(made)
         }
@@ -1258,6 +1270,23 @@ mod tests {
         for spot in sheet.spots {
             assert!(read.contains(&format!("\"{}\"", spot.field)), "“{}” is read", spot.field);
         }
+    }
+
+    /// Review 34 R34-3: a paper « Pour : Mamie », Mamie among no persons. A change of its
+    /// title on the card sends the words back to its writer, which writes the holder from them:
+    /// « Mamie » is kept (it was dropped, `texts` never read).
+    #[test]
+    fn a_paper_s_holder_that_names_nobody_survives_a_change() {
+        sioul_core::config::stand_ins_only();
+        let paper = sioul_core::papers::Paper { title: "Library card".into(), holder: "Mamie".into(), ..Default::default() };
+        let holders = sioul_core::persons::Holders { persons: Vec::new(), texts: vec!["Mamie".into()] };
+        let record = paper_record(&paper, &holders, "");
+        let edit = paper_edit(&with_field(&record, "title", json!("Library card 2027")));
+        assert_eq!((edit["title"].as_str(), edit["for"].clone(), edit["texts"].clone()), (Some("Library card 2027"), json!([]), json!(["Mamie"])));
+        assert!(edit.get("holder").is_none(), "whom it is for goes as persons and words");
+        let persons = sioul_core::persons::Persons::default();
+        let texts: Vec<String> = serde_json::from_value(edit["texts"].clone()).unwrap();
+        assert_eq!(sioul_core::persons::holder_text(&persons, &[], &texts, "you"), "Mamie", "the writer's holder words");
     }
 
     /// A budget's card holds what its form's writer takes (`BudgetEdit`): an amount typed in
