@@ -385,6 +385,25 @@ pub(super) fn before_checked(s: &Session, consent: &Consent, events: &[agenda::E
     Ok(())
 }
 
+/// An event's needs and categories written in the person's own file
+/// (`home` the own file: an event that may not take them), each when given:
+/// the file's change, for Undo; none when nothing changed.
+fn own_written(found: &Found, home: sioul_core::event_categories::Home, needs: Option<&[sioul_core::supplyneeds::Need]>, categories: Option<&[String]>) -> Result<Vec<FileChange>, String> {
+    if needs.is_none() && categories.is_none() {
+        return Ok(Vec::new());
+    }
+    let path = sioul_core::own_time::default_path();
+    let was = crate::files::read_to_string(&path).ok();
+    let mut changed = false;
+    if let Some(needs) = needs {
+        changed |= sioul_core::supplyneeds::set_event_needs(&found.path, home, &path, needs, &jiff::Timestamp::now())?;
+    }
+    if let Some(categories) = categories {
+        changed |= sioul_core::event_categories::set(&found.path, home, &path, categories)?;
+    }
+    Ok(if changed { vec![FileChange::of(&path, was)] } else { Vec::new() })
+}
+
 /// `update_event` past its area and its tasks before: a meeting's own time,
 /// categories in the person's own file, then the event's own fields.
 fn update_event_fields(s: &Session, args: &Args, loaded: &Loaded, consent: &Consent, found: Found, record: &serde_json::Map<String, Value>, given: Option<serde_json::Map<String, Value>>) -> Result<Answer, String> {
@@ -398,36 +417,40 @@ fn update_event_fields(s: &Session, args: &Args, loaded: &Loaded, consent: &Cons
     // Its categories where the event may not take them (a calendar read only, a Google
     // calendar): the person's own file, through the one door (`event_categories`).
     let home = event_categories_home(s, &found);
-    // Its needs where the event may not take them: the person's own file, by the same door (B1).
-    if home == sioul_core::event_categories::Home::OwnFile
-        && let Some(value) = given.as_mut().and_then(|g| g.remove("supplies_needed"))
-        && record.get("supplies_needed") != Some(&value)
-    {
-        let path = sioul_core::own_time::default_path();
-        let was = crate::files::read_to_string(&path).ok();
-        if sioul_core::supplyneeds::set_event_needs(&found.path, home, &path, &super::fields::needs_given(&value)?, &jiff::Timestamp::now())? {
-            let title = agenda::edit_of_text(&found.text, &sioul_core::zone::current()).map(|e| e.title).unwrap_or_default();
-            say_in_window(s.say("agent-event-changed", &[("title", one_line(&title))]), vec![FileChange::of(&path, was)]);
+    // Its needs and its categories where the event may not take them: the person's own file, by
+    // the one door (B1). Read and checked first; written only once every other field given is
+    // checked too, beside the event's own change, one Undo (review 26 R26-14).
+    let mut own_needs: Option<Vec<sioul_core::supplyneeds::Need>> = None;
+    let mut own_categories: Option<Vec<String>> = None;
+    if home == sioul_core::event_categories::Home::OwnFile {
+        if let Some(value) = given.as_mut().and_then(|g| g.remove("supplies_needed"))
+            && record.get("supplies_needed") != Some(&value)
+        {
+            own_needs = Some(super::fields::needs_given(&value)?);
         }
-        if given.as_ref().is_none_or(|g| g.iter().all(|(k, v)| record.get(k) == Some(v))) && !args.given().iter().any(|name| !matches!(*name, "event" | "fields")) {
-            return Ok(Answer { text: "Its needs are kept in the person's own file.".into(), data: json!({ "uri": links::event_uri(&found.uid), "changed": true, "sent": false }) });
-        }
-    }
-    if home == sioul_core::event_categories::Home::OwnFile
-        && let Some(value) = given.as_mut().and_then(|g| g.remove("categories"))
-    {
+        let categories_asked = match given.as_mut().and_then(|g| g.remove("categories")) {
+            Some(value) => {
+                if record.get("categories") != Some(&value) {
+                    own_categories = Some(categories_given(&value)?);
+                }
+                true
+            }
+            None => false,
+        };
         let more = args.given().iter().any(|name| !matches!(*name, "event" | "fields")) || given.as_ref().is_some_and(|g| g.iter().any(|(k, v)| record.get(k) != Some(v)));
-        if found.calendar.read_only && more {
+        if more && found.calendar.read_only && (own_needs.is_some() || categories_asked) {
             return Err(s.tr.text("agenda-read-only", None));
         }
-        let path = sioul_core::own_time::default_path();
-        let was = crate::files::read_to_string(&path).ok();
-        let changed = record.get("categories") != Some(&value) && sioul_core::event_categories::set(&found.path, home, &path, &categories_given(&value)?)?;
-        let title = agenda::edit_of_text(&found.text, &sioul_core::zone::current()).map(|e| e.title).unwrap_or_default();
-        if changed {
-            say_in_window(s.say("agent-event-changed", &[("title", one_line(&title))]), vec![FileChange::of(&path, was)]);
-        }
-        if !more {
+        if !more && (own_needs.is_some() || categories_asked) {
+            let title = agenda::edit_of_text(&found.text, &sioul_core::zone::current()).map(|e| e.title).unwrap_or_default();
+            let files = own_written(&found, home, own_needs.as_deref(), own_categories.as_deref())?;
+            let changed = !files.is_empty();
+            if changed {
+                say_in_window(s.say("agent-event-changed", &[("title", one_line(&title))]), files);
+            }
+            if !categories_asked {
+                return Ok(Answer { text: "Its needs are kept in the person's own file.".into(), data: json!({ "uri": links::event_uri(&found.uid), "changed": changed, "sent": false }) });
+            }
             let text = if changed { s.say("agent-event-changed", &[("title", one_line(&title))]) } else { "Nothing changed: the event already says so.".into() };
             return Ok(Answer { text, data: json!({ "uri": links::event_uri(&found.uid), "changed": changed, "categories_from": home.word(), "sent": false }) });
         }
@@ -567,6 +590,8 @@ fn update_event_fields(s: &Session, args: &Args, loaded: &Loaded, consent: &Cons
         change.written.insert(0, (found.path.clone(), own));
     }
     let mut files = if change.is_empty() { Vec::new() } else { change.write()? };
+    // Its needs and categories in the person's own file, now that every field is checked and written (R26-14).
+    files.extend(own_written(&found, home, own_needs.as_deref(), own_categories.as_deref())?);
     // Its categories written in the event: the person's own for it, which would hide them, taken out.
     if let Some(categories) = asked.categories.as_ref().filter(|_| home == sioul_core::event_categories::Home::Event)
         && sioul_core::own_time::current().events.get(&found.uid).is_some_and(|o| !o.categories.is_empty())

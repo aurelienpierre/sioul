@@ -829,3 +829,33 @@ fn a_shared_list_s_task_names_no_card_through_mcp() {
     let _ = std::fs::remove_file(&own_file);
     let _ = std::fs::remove_dir_all(&list.dir);
 }
+
+/// Review 26 R26-14: an event of a calendar the person may only read keeps
+/// its needs in the person's own file; asked with another field of the
+/// event, refused before anything is written, the own file untouched.
+#[test]
+fn an_event_s_own_needs_are_written_only_once_every_field_is_checked() {
+    use sioul_core::vdir::{self, Kind};
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let id = format!("zz-read-needs-{}", std::process::id());
+    vdir::prepare(Kind::Calendars, vdir::LOCAL, &id, "Zz read needs", None).unwrap();
+    let calendar = vdir::every_collection(Kind::Calendars).into_iter().find(|c| c.account == vdir::LOCAL && c.id == id).unwrap();
+    std::fs::write(calendar.dir.join("zz-read-meal.ics"), "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Other//EN\r\nBEGIN:VEVENT\r\nUID:zz-read-meal\r\nDTSTAMP:20991101T090000Z\r\nDTSTART:20991110T190000Z\r\nDTEND:20991110T210000Z\r\nSUMMARY:Zz read meal\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n").unwrap();
+    let mut state = vdir::State::load(&calendar.state_path());
+    state.read_only = true;
+    state.save(&calendar.state_path()).unwrap();
+    let own = sioul_core::own_time::default_path();
+    let before = std::fs::read_to_string(&own).ok();
+    let needs = json!([{ "name": "Pain" }]);
+    let refused = call(&mut server, "update_event", json!({ "event": "sioul:event/zz-read-meal", "fields": { "supplies_needed": needs, "title": "Zz renamed" } }));
+    assert_eq!(refused["isError"], true, "{refused}");
+    assert_eq!(std::fs::read_to_string(&own).ok(), before, "refused: nothing written in the own file");
+    let kept = call(&mut server, "update_event", json!({ "event": "sioul:event/zz-read-meal", "fields": { "supplies_needed": needs } }));
+    assert_eq!(kept["isError"], false, "{kept}");
+    assert!(sioul_core::own_time::load(&own).events.get("zz-read-meal").is_some_and(|o| o.needs == ["Pain"]), "in the person's own file");
+    let _ = sioul_core::own_time::set(&own, "zz-read-meal", None);
+    let _ = std::fs::remove_dir_all(&calendar.dir);
+    let _ = std::fs::remove_file(calendar.state_path());
+}
