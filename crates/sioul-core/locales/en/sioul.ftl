@@ -11659,6 +11659,7 @@ supplies-no-address = Sioul does not know your address yet: add it in Your detai
 supplies-shopping-title = Shopping:{" "}
 supplies-bring-title = To bring:{" "}
 supplies-to-find = To find:
+supplies-group = { $who }:
 supplies-prepared = It is prepared.
 supplies-used-section = Supplies used
 supplies-used-title = What it used

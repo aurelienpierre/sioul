@@ -88,7 +88,7 @@ fn prepared(tasks: &crate::vdir::Collection) {
     let zone = jiff::tz::TimeZone::UTC;
     let made = "2026-11-22T09:00".parse::<jiff::civil::DateTime>().unwrap().to_zoned(zone.clone()).unwrap();
     let meal = Source { uri: crate::links::event_uri("zz-meal"), title: "Zz dinner".into(), when: 1, needs: vec![needs::parse("250 g Beurre").unwrap(), needs::parse("6 Œufs").unwrap()] };
-    let bring = needs::prepared(Prepare::Bring, &[meal], &[], "To bring: ", "To find:").unwrap();
+    let bring = needs::prepared(Prepare::Bring, &[meal], &[], "To bring: ", "To find:", "\u{1}:").unwrap();
     assert!(bring.brings);
     std::fs::write(tasks.dir.join("zz-bring.ics"), crate::tasks::new_task(&bring, "zz-bring", &zone, &made).unwrap()).unwrap();
     let before = vec![Link { uri: crate::links::event_uri("zz-meal"), label: String::new(), rel: crate::pairs::APPOINTMENT.into() }];
@@ -103,7 +103,7 @@ fn notes_of(tasks: &crate::vdir::Collection, uid: &str) -> String {
 }
 
 /// Design §4.6 and B5: the meal's needs change, the list to bring follows once (a quantity on a
-/// line not ticked, a new thing added, a ticked line untouched), said with Undo; then Noé says he
+/// line not ticked, a new thing added, a ticked line untouched), said with Undo; then Noé says they
 /// has the eggs in the shopping, and the list gets his group; a plain preparation's checklist is
 /// never written; Undo puts the notes back; two homes write the same bytes from the same state.
 #[test]
@@ -150,7 +150,7 @@ fn a_list_to_bring_follows_its_meal_and_what_people_have() {
     assert_eq!(notes_of(&homes[0], "zz-other"), "- [ ] Call", "no list to bring: never written");
     let bytes = |tasks: &crate::vdir::Collection| std::fs::read_to_string(tasks.dir.join("zz-bring.ics")).unwrap();
     assert_eq!(bytes(&homes[0]), bytes(&homes[1]), "two homes, the same state: the same bytes");
-    // Noé says he has eight eggs, in the shopping: his group comes, the eggs to find stay (never taken out).
+    // Noé says they have eight eggs, in the shopping: their group comes, the eggs to find stay (never taken out).
     for tasks in &homes {
         let path = tasks.dir.join("zz-shop.ics");
         let said = Held { by: "noe@example.org".into(), who: "Noé".into(), name: "Œufs".into(), quantity: Some(crate::supplies::Qty::whole(8)), since: "20261123T113000Z".into(), ..Held::default() };
@@ -165,7 +165,7 @@ fn a_list_to_bring_follows_its_meal_and_what_people_have() {
         assert_eq!(done, [("bring-listed", true)], "{home}: {:?}", out.refused);
         held_acts.push(out.done[0].act.clone());
     }
-    assert_eq!(notes_of(&homes[0], "zz-bring"), "Noé\u{a0}:\n- [ ] 8 Œufs\n\nTo find:\n- [ ] 500 g Beurre\n- [x] 6 Œufs\n- [ ] Pain");
+    assert_eq!(notes_of(&homes[0], "zz-bring"), "Noé:\n- [ ] 8 Œufs\n\nTo find:\n- [ ] 500 g Beurre\n- [x] 6 Œufs\n- [ ] Pain");
     assert_eq!(bytes(&homes[0]), bytes(&homes[1]));
     // A pass with nothing new does nothing.
     let here = engine(&dir.join("desk"), "desk", vec![homes[0].clone()], calendar.clone());

@@ -103,7 +103,10 @@ fn to_find(notes: &str, tr: &crate::i18n::Translator) -> String {
 /// nothing changes.
 pub fn followed_notes(list: &Task, sources: &[Source], held: &[Held], tr: &crate::i18n::Translator) -> Option<String> {
     let find = to_find(&list.notes, tr);
-    let fresh = needs::bring_notes(&needs::sum(sources, held), &find);
+    let mut said = crate::i18n::args();
+    said.set("who", needs::WHO);
+    let group = tr.text("supplies-group", Some(&said));
+    let fresh = needs::bring_notes(&needs::sum(sources, held), &find, &group);
     needs::followed(&list.notes, &fresh, &find)
 }
 

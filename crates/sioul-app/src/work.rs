@@ -2178,7 +2178,7 @@ pub(crate) fn prepare_supplies(qt: &QtThread, shared: &Arc<Shared>, uris: &str, 
             let first = things.iter().min_by_key(|t| (t.when == 0, t.when)).map(|t| t.uri.clone()).unwrap_or_default();
             let held = loaded.tasks.iter().find(|t| t.gathers && t.status.is_open() && sioul_core::supplyneeds::set_of(t, &loaded.tasks).contains(&first)).map(|t| t.supplies_held.clone()).unwrap_or_default();
             let title = tr().text(if what == sioul_core::supplyneeds::Prepare::Shopping { "supplies-shopping-title" } else { "supplies-bring-title" }, None);
-            let mut edit = sioul_core::supplyneeds::prepared(what, &things, &held, &title, &tr().text("supplies-to-find", None)).ok_or_else(|| tr().text("task-gone", None))?;
+            let mut edit = sioul_core::supplyneeds::prepared(what, &things, &held, &title, &tr().text("supplies-to-find", None), &say("supplies-group", &[("who", sioul_core::supplyneeds::WHO.to_string())])).ok_or_else(|| tr().text("task-gone", None))?;
             // As a new task's form presets it (its domain, as its list's hours say).
             let form = form_edit(&new_form(&shared, "", "", 0.0, ""));
             edit.area = form.area;

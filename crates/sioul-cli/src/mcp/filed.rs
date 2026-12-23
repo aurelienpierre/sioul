@@ -911,7 +911,7 @@ pub fn prepare_supplies(s: &Session, args: &Args) -> Result<Answer, String> {
     let first = things.iter().min_by_key(|t| (t.when == 0, t.when)).map(|t| t.uri.clone()).unwrap_or_default();
     let held: Vec<sioul_core::supplyneeds::Held> = loaded.tasks.iter().find(|t| t.gathers && t.status.is_open() && sioul_core::supplyneeds::set_of(t, &loaded.tasks).contains(&first)).map(|t| t.supplies_held.clone()).unwrap_or_default();
     let (title, to_find) = (s.tr.text(if what == sioul_core::supplyneeds::Prepare::Shopping { "supplies-shopping-title" } else { "supplies-bring-title" }, None), s.tr.text("supplies-to-find", None));
-    let edit = sioul_core::supplyneeds::prepared(what, &things, &held, &title, &to_find).ok_or("Nothing to prepare for.")?;
+    let edit = sioul_core::supplyneeds::prepared(what, &things, &held, &title, &to_find, &s.say("supplies-group", &[("who", sioul_core::supplyneeds::WHO.to_string())])).ok_or("Nothing to prepare for.")?;
     let assigned: Vec<Value> = args.list("assigned_to")?.iter().map(|a| json!({ "name": "", "address": a.trim().trim_start_matches("mailto:"), "contact": "" })).collect();
     // Before the first event through the pairing's own door (`appointment`), the others tied as gathered for.
     let (before, others): (Vec<_>, Vec<_>) = edit.links.iter().cloned().partition(|l| l.rel == sioul_core::pairs::APPOINTMENT);

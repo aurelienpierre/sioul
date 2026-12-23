@@ -430,18 +430,28 @@ impl Prepare {
     }
 }
 
+/// Where a person's name goes in a group's words (`group`, the language's
+/// `supplies-group`: « Noé : » with a narrow no-break space in French, "Noé:"
+/// in English; review 26 R26-12).
+pub const WHO: &str = "\u{1}";
+
+/// A group's words for `who`, from the language's `group` (`WHO` for the name).
+pub fn group_words(group: &str, who: &str) -> String {
+    if group.contains(WHO) { group.replace(WHO, who) } else { format!("{who}:") }
+}
+
 /// The list to bring's notes (B5, design §4.6): one group per person who
 /// said they have something, their name as the line gives it (else their
 /// address), then « À trouver : » for what nobody holds yet; each item a
 /// need's words. Ticks of a list made before are the person's: never written here.
-pub fn bring_notes(lines: &[Line], to_find: &str) -> String {
+pub fn bring_notes(lines: &[Line], to_find: &str, group: &str) -> String {
     let mut groups: Vec<(String, Vec<String>)> = Vec::new();
     let mut find: Vec<String> = Vec::new();
     for line in lines {
         let item = |q: Option<Qty>| Need { name: line.name.clone(), quantity: q, unit: if q.is_some() { line.unit.clone() } else { String::new() } }.text();
         let holders: Vec<&HeldShown> = line.held.iter().filter(|h| h.quantity.is_some_and(|q| !q.is_zero())).collect();
         for h in &holders {
-            let who = if h.who.trim().is_empty() { h.by.clone() } else { h.who.trim().to_string() };
+            let who = group_words(group, if h.who.trim().is_empty() { &h.by } else { h.who.trim() });
             let shown = item(h.quantity.map(|q| line.needed.map_or(q, |n| q.min(n))));
             match groups.iter_mut().find(|(w, _)| *w == who) {
                 Some((_, items)) => items.push(shown),
@@ -454,7 +464,7 @@ pub fn bring_notes(lines: &[Line], to_find: &str) -> String {
     }
     let mut out: Vec<String> = Vec::new();
     for (who, items) in groups {
-        out.push(format!("{who}\u{a0}:"));
+        out.push(who);
         out.extend(items.iter().map(|i| format!("- [ ] {i}")));
         out.push(String::new());
     }
@@ -470,7 +480,7 @@ pub fn bring_notes(lines: &[Line], to_find: &str) -> String {
 /// event (« Avant »), tied to the others as gathering for them; « Les
 /// courses » marked as gathering, « La liste à emporter » with its checklist
 /// (`bring_notes`, from what the things need and `held`). None without a thing.
-pub fn prepared(what: Prepare, things: &[Source], held: &[Held], title: &str, to_find: &str) -> Option<crate::tasks::TaskEdit> {
+pub fn prepared(what: Prepare, things: &[Source], held: &[Held], title: &str, to_find: &str, group: &str) -> Option<crate::tasks::TaskEdit> {
     use crate::tasks::{Link, TaskEdit};
     let mut ordered: Vec<&Source> = things.iter().collect();
     ordered.sort_by_key(|s| (s.when == 0, s.when));
@@ -490,7 +500,7 @@ pub fn prepared(what: Prepare, things: &[Source], held: &[Held], title: &str, to
     match what {
         Prepare::Shopping => edit.gathers = true,
         Prepare::Bring => {
-            edit.notes = bring_notes(&sum(things, held), to_find);
+            edit.notes = bring_notes(&sum(things, held), to_find, group);
             edit.brings = true;
         }
     }
@@ -1134,19 +1144,19 @@ mod tests {
     #[test]
     fn the_sheet_makes_the_shopping_or_the_list_to_bring() {
         let meals = [source("sioul:event/b", 200, &["200 g beurre", "Champagne"]), source("sioul:event/a", 100, &["250 g beurre", "6 œufs"])];
-        let shop = prepared(Prepare::Shopping, &meals, &[], "Courses : ", "À trouver :").unwrap();
+        let shop = prepared(Prepare::Shopping, &meals, &[], "Courses : ", "À trouver :", "\u{1}\u{202f}:").unwrap();
         assert_eq!(shop.title, "Courses : sioul:event/a");
         assert!(shop.gathers && shop.notes.is_empty());
         assert_eq!(shop.links.iter().map(|l| (l.uri.as_str(), l.rel.as_str())).collect::<Vec<_>>(), [("sioul:event/a", crate::pairs::APPOINTMENT), ("sioul:event/b", GATHERS_REL)]);
         let held = [Held { by: "noe@example.org".into(), who: "Noé".into(), name: "œufs".into(), quantity: q(6), ..Held::default() }, Held { by: "a@example.org".into(), name: "beurre".into(), quantity: q(300), unit: "g".into(), ..Held::default() }];
-        let bring = prepared(Prepare::Bring, &meals[1..], &held, "À emporter : ", "À trouver :").unwrap();
+        let bring = prepared(Prepare::Bring, &meals[1..], &held, "À emporter : ", "À trouver :", "\u{1}\u{202f}:").unwrap();
         assert!(!bring.gathers && bring.brings && !shop.brings, "the list to bring is marked as one, the shopping is not");
-        assert_eq!(bring.notes, "a@example.org\u{a0}:\n- [ ] 250 g beurre\n\nNoé\u{a0}:\n- [ ] 6 œufs", "{}", bring.notes);
-        let none = prepared(Prepare::Bring, &meals, &[], "À emporter : ", "À trouver :").unwrap();
+        assert_eq!(bring.notes, "a@example.org\u{202f}:\n- [ ] 250 g beurre\n\nNoé\u{202f}:\n- [ ] 6 œufs", "{}", bring.notes);
+        let none = prepared(Prepare::Bring, &meals, &[], "À emporter : ", "À trouver :", "\u{1}\u{202f}:").unwrap();
         assert!(none.notes.starts_with("À trouver :\n- [ ] 450 g beurre"), "{}", none.notes);
         let items = crate::checklist::items(&none.notes);
         assert_eq!(items.iter().map(|i| i.group.as_str()).collect::<Vec<_>>(), ["À trouver", "À trouver", "À trouver"], "one group the checklist reads");
-        assert!(prepared(Prepare::Shopping, &[], &[], "x", "y").is_none());
+        assert!(prepared(Prepare::Shopping, &[], &[], "x", "y", "z").is_none());
     }
 
     /// The list to bring follows (design §4.6, preset `bring-list-follows`):
