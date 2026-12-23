@@ -13291,6 +13291,7 @@ rule-heading-external-invoice-is-updated = Quand une facture d’un autre servic
 rule-heading-site-offers-file = Quand un site propose un fichier
 rule-heading-site-notifies = Quand un site vous notifie
 rule-heading-clock-moment-begins = Quand un moment de la journée commence
+rule-heading-clock-moment-ends = Quand un moment de la journée finit
 rule-heading-clock-day-comes = Quand un nouveau jour arrive
 rule-heading-movement-day-comes = Quand le jour d’un paiement arrive
 rule-if-message-spam = { $test ->
