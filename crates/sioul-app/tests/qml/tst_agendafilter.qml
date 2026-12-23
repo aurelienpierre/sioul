@@ -225,6 +225,24 @@ Item {
             verify(!root.all(list.contentItem, c => c.objectName === "agendaTogetherTitle")[0].visible, "nobody: no part")
         }
 
+        // Shared availability step 5 at a phone's 412 × 891 points: with three people of long
+        // names in « Temps libre commun », nothing past the screen's edge (the window's OVERFLOW
+        // check), the sheet within the screen, and the head's button as tall as without them.
+        function test_on_a_phone_free_together_overflows_nothing_and_keeps_the_head() {
+            root.height = 891
+            const filter = make(root.shown, true)
+            const before = filter.height
+            filter.together = [{ id: "person:sam", name: "Samuel-Alexandre de la Fontaine-Exemple", colour: "#0072b2", on: true, said: "lu il y a 3 jours" }, { id: "card:lou", name: "Lou", colour: "#e69f00", on: true, said: "non lu" }, { id: "card:kim", name: "Kim Exemple", colour: "#009e73", on: false, said: "" }]
+            compare(filter.height, before, "the head's height unchanged")
+            const list = filter.open()
+            wait(80)
+            verify(list.y >= 0 && list.y + list.height <= root.height + 1, "the sheet within the screen: " + list.y + " + " + list.height)
+            const past = root.all(list.contentItem, c => c.visible && c.width > 0 && c.mapToItem(root, 0, 0).x + c.width > root.width + 1)
+            compare(past.map(c => c.objectName || String(c)), [], "OVERFLOW: nothing past the right edge")
+            filter.together = []
+            root.height = 860
+        }
+
         // Sets (part 4): each set a button, the one showing marked; a tap chooses it;
         // "Save this choice under a name…" names the agendas shown, with the times ticked; × forgets.
         // Beside a child's agenda alone, "Who does what" opens its week.
