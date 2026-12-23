@@ -1069,7 +1069,17 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
         if let (Some(at), Some(now)) = (sky_now, cx.offices.now.as_ref()) {
             let (dry, light) = crate::conditions::holds_until(first, at, &cx.offices.sky, now.time_zone());
             let hour = |t: i64| jiff::Timestamp::from_second(t).map(|t| t.to_zoned(now.time_zone().clone()).strftime("%H:%M").to_string()).unwrap_or_default();
-            let parts: Vec<String> = [dry.map(|t| cx.say("task-why-dry-until", &[("time", hour(t))])), light.map(|t| cx.say("task-why-light-until", &[("time", hour(t))]))].into_iter().flatten().collect();
+            // The day too when it is not today (review 20, R20-7): « Sec jusqu'à demain 15:00 ».
+            let dry_line = |t: i64| {
+                let Ok(end) = jiff::Timestamp::from_second(t).map(|t| t.to_zoned(now.time_zone().clone())) else { return String::new() };
+                let days = (end.date() - now.date()).get_days();
+                match days {
+                    ..=0 => cx.say("task-why-dry-until", &[("time", hour(t))]),
+                    1 => cx.say("task-why-dry-until-tomorrow", &[("time", hour(t))]),
+                    _ => cx.say("task-why-dry-until-on", &[("weekday", cx.tr.text(&format!("weekday-{}", end.weekday().to_monday_one_offset()), None)), ("time", hour(t))]),
+                }
+            };
+            let parts: Vec<String> = [dry.map(dry_line).filter(|l| !l.is_empty()), light.map(|t| cx.say("task-why-light-until", &[("time", hour(t))]))].into_iter().flatten().collect();
             if !parts.is_empty() {
                 let line = parts.join(" · ");
                 let mut letters = line.chars();
@@ -2273,6 +2283,15 @@ mod tests {
         assert!(morning.why.iter().any(|w| *w == format!("Dry until 15:00 · daylight until {light}")), "{:?}", morning.why);
         let wet = now_at(15);
         assert!(wet.now.is_none() && wet.sky_note.starts_with("Steps in daylight or dry weather wait for it: "), "{wet:?}");
+        // Review 20, R20-7: rain only tomorrow from 15:00: the day is said.
+        let tomorrow_hours: Vec<crate::weather::Hour> = (0..72).map(|i| crate::weather::Hour { at: at(i), temperature: 8.0, rain: Some(if i == 40 { 80 } else { 10 }), code: 3, day: true, precipitation: Some(if i == 40 { 1.0 } else { 0.0 }), gusts: Some(10.0) }).collect();
+        let later_sky = crate::conditions::Sky { forecast: Some(crate::weather::Forecast { fetched: first, hours: tomorrow_hours, days: Vec::new() }), ..sky.clone() };
+        let later = {
+            let moment = jiff::Timestamp::from_second(at(10)).unwrap().to_zoned(jiff::tz::TimeZone::UTC);
+            let cx = Context { filter: &filter, offices: Offices { now: Some(moment), sky: later_sky, ..Offices::always() }, tasks: &tasks, plan: &plan, today: "2026-12-23".parse().unwrap(), tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+            now(&cx, Weather::Clear, &BTreeSet::new())
+        };
+        assert!(later.why.iter().any(|w| w.starts_with("Dry until tomorrow 15:00")), "{:?}", later.why);
         // No forecast and no point: nothing held back, nothing said.
         let blind = {
             let moment = jiff::Timestamp::from_second(at(15)).unwrap().to_zoned(jiff::tz::TimeZone::UTC);

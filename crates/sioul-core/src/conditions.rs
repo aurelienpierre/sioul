@@ -242,13 +242,18 @@ pub fn holds_until(task: &crate::tasks::Task, from: i64, sky: &Sky, zone: &jiff:
         daylight(date, lat, lon).filter(|(start, end)| *start <= from && from < *end).map(|(_, end)| end)
     });
     let dry = if task.dry {
-        let mut until = None;
+        // Until the first wet quarter: an hour that cannot be told holds nothing back and never
+        // ends the run (review 20, R20-7); no wet quarter within the forecast's hours, nothing said.
         let mut at = from;
-        while at < from + LOOK_AHEAD && dry_between(sky.forecast.as_ref(), at, at + LOOK_STEP, 0, sky.now, &sky.limits, zone) == Fit::Yes {
+        let mut wet = None;
+        while at < from + LOOK_AHEAD {
+            if dry_between(sky.forecast.as_ref(), at, at + LOOK_STEP, 0, sky.now, &sky.limits, zone) == Fit::Wet {
+                wet = Some(at);
+                break;
+            }
             at += LOOK_STEP;
-            until = Some(at);
         }
-        until.filter(|u| *u < from + LOOK_AHEAD)
+        wet.filter(|w| *w > from)
     } else {
         None
     };
@@ -373,6 +378,11 @@ mod tests {
         assert!(next > at(24) && next < at(36), "{next}");
         assert_eq!(next_fit(&windows, at(10), 45, &sky, &zone), Some(at(10)));
         assert_eq!(holds_until(&crate::tasks::Task::default(), at(10), &sky, &zone), (None, None), "none asked");
+        // Review 20, R20-7: the forecast's hours end at 20:00 with no rain: what comes after cannot be
+        // told, holds nothing back, and no time is said; wet now, nothing either.
+        let short = Sky { forecast: Some(Forecast { fetched: first, hours: (0..21).map(|i| hour(at(i), 10, 0.0, 8.0, 10.0)).collect(), days: Vec::new() }), ..sky.clone() };
+        assert_eq!(holds_until(&windows, at(10), &short, &zone).0, None, "unknown is no end of the dry run");
+        assert_eq!(holds_until(&windows, at(15), &sky, &zone).0, None, "wet now: no « dry until »");
     }
 
     /// Review 19, R19-3: a stamp holds the rain of the hour that ends at it. Rain stamped
