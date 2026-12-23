@@ -568,6 +568,10 @@ pub fn run_tell(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'st
     e.tell(c)
 }
 
+pub fn run_propose_times(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
+    e.propose_times(c)
+}
+
 pub fn run_mark_done(e: &Engine<'_>, c: &mut Call<'_, '_>) -> Result<Vec<Doing>, &'static str> {
     e.mark_done(c)
 }

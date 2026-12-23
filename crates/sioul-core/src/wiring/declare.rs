@@ -54,8 +54,9 @@ use serde::Serialize;
 /// keeps such a rule and never runs it. Phase 18 (`PLACES`): places' presets;
 /// phase 19 (`JOURNEYS`): journeys in the rules; phase 20 (`ROUTINES`): what
 /// waits of a routine; phase 21 (`SUPPLIES`): what a thing needs and what
-/// people have change, and the list to bring follows them.
-pub const PHASE: u8 = SUPPLIES;
+/// people have change, and the list to bring follows them; phase 22
+/// (`TOGETHER`): « Proposer des moments » on an appointment.
+pub const PHASE: u8 = TOGETHER;
 
 /// The phase of the invoices issued at another service (Pennylane's branch):
 /// the type `external-invoice`, its event, fields, actions and presets F.9
@@ -1120,6 +1121,21 @@ const EVENT: TypeDecl = TypeDecl {
             back: Some(super::kept::back_event_edit),
             records: &["categorised"],
         },
+        // « Proposer des moments » (shared availability, design §8): times free for you and its people,
+        // told once about the event; it writes nothing, so its Undo has nothing to take back.
+        ActionDecl {
+            id: "propose-times",
+            group: "tell",
+            params: &[ParamDecl { id: "level", value: Value::Level, required: false, fixed: true, from: &[] }, param("words", Value::Text, false)],
+            writes: Writes::Notice,
+            undo: false,
+            once: "rules-once-tell",
+            refuses: &["rules-refused-no-event", "rules-refused-nobody-else"],
+            phase: TOGETHER,
+            run: Some(super::dispatch::run_propose_times),
+            back: None,
+            records: &[],
+        },
         // The time blocks kept for a task that is done or set aside (phase 12, presets B.6): those to come
         // taken out, one under way ended at that moment, as the window's Done always did (`blocks::closing`);
         // never a meeting with others, one that comes back, nor a calendar you may only read.
@@ -1985,6 +2001,8 @@ pub fn after(then_kind: &str, action: &str) -> &'static [&'static str] {
         ("task", "renew-place-text") => &["contact/address-changes"],
         // A task's time blocks ended once it is done or set aside (phase 12).
         ("event", "end") => &["task/is-done", "task/is-set-aside"],
+        // Times proposed for an appointment, after what happens to it (shared availability §8).
+        ("event", "propose-times") => &["event"],
         // What waited for a turn skipped, and what it waited for (phase 13).
         ("task", "skip-waiting-turns" | "free-waited-turn") => &["task/turn-skipped"],
         // A bookmark's category and folder, after the bookmark.
@@ -2143,6 +2161,11 @@ pub const ROUTINES: u8 = 20;
 /// « the tasks before this », with presets B.13 to B.15
 /// (`bring-list-follows*`); a Sioul of phase 20 keeps such a rule and never runs it.
 pub const SUPPLIES: u8 = 21;
+
+/// Phase 22 (23 December 2026, shared availability §8): the action
+/// `event/propose-times`, « Proposer des moments »; a Sioul of phase 21 keeps
+/// such a rule and never runs it. No preset ships with it.
+pub const TOGETHER: u8 = 22;
 
 /// The phase a rule that plans a movement by proposing it needs (`proposes`):
 /// a Sioul of phase 9 would plan its line without asking.

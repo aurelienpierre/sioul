@@ -1296,6 +1296,125 @@ impl<'a> Engine<'a> {
         Ok(vec![Doing { act: Act { act: "tell".into(), result: level.clone(), wrote: level == "now", ..c.base.clone() }, notice, ..Doing::default() }])
     }
 
+    /// « Proposer des moments » (shared availability, design §8): for an
+    /// event, up to three times free for you and the people its cards name
+    /// (`together::event_people`, `event_request`, `find`), told once about
+    /// that event, as `tell` tells (its level, the moment's word), the times
+    /// in its words. It writes nothing: no file, no invitation, no move; the
+    /// event's own time is never counted against it. Refused when the event
+    /// names nobody but you. Reads every agenda, the cards and your hours:
+    /// the engine's pass runs off the window's thread.
+    pub(crate) fn propose_times(&self, c: &mut Call) -> Result<Vec<Doing>, &'static str> {
+        let rule = c.rule;
+        let tr = c.tr;
+        let level = Self::fixed(rule, "level").unwrap_or_else(|| "now".to_string());
+        if !declare::LEVELS.iter().any(|l| l.id == level) {
+            return Err("rules-problem-value");
+        }
+        if c.mode == Mode::Asked {
+            return Ok(Vec::new());
+        }
+        let Subject::Item(item) = c.subject else { return Err("rules-refused-no-event") };
+        if item.kind != "event" || item.start == 0 {
+            return Err("rules-refused-no-event");
+        }
+        let persons = crate::persons::Persons::load(&crate::persons::Persons::default_path());
+        let people = crate::together::event_people(&item.contacts, &persons);
+        if people.len() < 2 {
+            return Err("rules-refused-nobody-else");
+        }
+        if matches!(c.mode, Mode::Arrival | Mode::Retry) && level == "now" && !self.tells_here {
+            return Err("rules-refused-elsewhere");
+        }
+        let now = self.now.timestamp().as_second();
+        let request = crate::together::event_request(item.start, item.end, now, &self.zone);
+        let uid = links::id_of(&item.address);
+        let contacts = crate::contacts::all();
+        let found = self.times_for(&people, &request, &uid, &persons, &contacts);
+        let name = |who: &crate::together::Who| match who {
+            crate::together::Who::Person(id) => persons.get(id).map(|p| p.name.clone()).unwrap_or_default(),
+            crate::together::Who::Card(uid) => contacts.iter().find(|c| c.uid == *uid).map(|c| c.name.clone()).unwrap_or_default(),
+            crate::together::Who::Me => String::new(),
+        };
+        let at = |t: i64| jiff::Timestamp::from_second(t).map(|t| t.to_zoned(self.zone.clone())).ok();
+        let lines: Vec<String> = found
+            .times
+            .iter()
+            .filter_map(|time| {
+                let (start, end) = (at(time.start)?, at(time.end)?);
+                let mut line = format!("{} {}–{}", tr.day_short(start.date()), start.strftime("%H:%M"), end.strftime("%H:%M"));
+                let cannot: Vec<String> = time.cannot.iter().filter_map(|id| crate::together::Who::parse(id)).map(|w| name(&w)).filter(|n| !n.is_empty()).collect();
+                if !cannot.is_empty() {
+                    let mut args = crate::i18n::args();
+                    args.set("who", cannot.join(", "));
+                    line = format!("{line} ({})", tr.text("together-cannot", Some(&args)));
+                }
+                Some(line)
+            })
+            .collect();
+        let mut args = crate::i18n::args();
+        args.set("title", item.title.clone());
+        let body = if lines.is_empty() {
+            args.set("to", at(request.window.1).map(|z| tr.day_short(z.date())).unwrap_or_default());
+            tr.text("rules-propose-none", Some(&args))
+        } else {
+            args.set("times", lines.join(" · "));
+            tr.text("rules-propose-times", Some(&args))
+        };
+        let title = Self::fixed(rule, "words").map(|w| crate::masking::text(&w)).unwrap_or_else(|| tr.text("rules-propose-title", None));
+        let object = c.base.object.clone();
+        let notice = (level == "now").then(|| {
+            Notice::new(object.clone(), notice::Kind::Own(crate::attention::Kind::Told), title, body.clone())
+                .action(tr.text("notify-open-message", None), notice::Act::Open { address: item.address.clone(), hint: String::new() })
+                .of_rule(rule.id.clone(), None)
+        });
+        if let Some(notice) = &notice
+            && matches!(c.mode, Mode::Arrival | Mode::Retry)
+            && !(self.moment)(notice)
+        {
+            return Err("rules-refused-moment");
+        }
+        // Nothing written: no Undo to give (`dispatch::put_back` passes an act that wrote nothing).
+        Ok(vec![Doing { act: Act { act: "propose-times".into(), result: body, wrote: false, ..c.base.clone() }, notice, ..Doing::default() }])
+    }
+
+    /// `propose_times`' reading: your time as the plan's settings keep it, each
+    /// other person's from their agendas here (`together::owners`), the
+    /// event `ignore` never counted, and the times `together::find` gives.
+    fn times_for(&self, people: &[crate::together::Who], request: &crate::together::Request, ignore: &str, persons: &crate::persons::Persons, contacts: &[crate::contacts::Contact]) -> crate::together::Found {
+        use crate::together::{self, Who};
+        let (from, to) = request.window;
+        let all: Vec<crate::agenda::Occurrence> = crate::agenda::occurrences(from - 86_400, to + 86_400).into_iter().filter(|o| o.uid != ignore).collect();
+        let collections = crate::vdir::collections(crate::vdir::Kind::Calendars);
+        let agendas: Vec<crate::agendas::Agenda> = crate::agendas::all(&self.config).into_iter().map(|a| a.with_persons(persons)).collect();
+        let owners = together::owners(&agendas, &crate::agendas::addresses(&collections, &self.config), contacts, persons);
+        let read = crate::agendas::last_read(&collections, &self.config);
+        let needs = crate::needs::Needs::read(&crate::health::Health::default_path());
+        let overrides = crate::quiet::Overrides::load(&crate::quiet::Overrides::default_path());
+        let settings = crate::plan::Settings::of_hours(&self.config.day_hours(), crate::areas::TaskAreas::usual())
+            .with_needs(&needs, std::collections::BTreeMap::new())
+            .with_days(crate::needs::Days::load(&crate::needs::Days::default_path()))
+            .with_for_you(&self.config.for_you, &overrides.for_you);
+        let known: Vec<together::Known> = people
+            .iter()
+            .map(|who| match who {
+                Who::Me => together::mine(&settings, &all, (from, to), &self.zone, self.now.date()),
+                _ => {
+                    let sources: Vec<(String, Option<i64>)> = owners.get(who).cloned().unwrap_or_default().into_iter().map(|p| { let at = read.get(&p).copied().flatten(); (p, at) }).collect();
+                    together::theirs(who.clone(), &sources, &all, (from, to))
+                }
+            })
+            .collect();
+        let mut work_hours = Vec::new();
+        let mut day = jiff::Timestamp::from_second(from).map(|t| t.to_zoned(self.zone.clone()).date()).unwrap_or(self.now.date());
+        while day.to_zoned(self.zone.clone()).is_ok_and(|z| z.timestamp().as_second() < to) {
+            work_hours.extend(settings.hours_on(day, &self.zone).into_iter().filter(|h| h.2.work).map(|h| (h.0, h.1)));
+            let Ok(next) = day.tomorrow() else { break };
+            day = next;
+        }
+        together::find(request, &known, &work_hours, self.now.timestamp().as_second(), &self.zone)
+    }
+
     /// Mark done the tasks the object is for: after a message you sent, those
     /// its draft was tied to, as Send wrote it (`SENT_FOR`: the sent message
     /// `source` of the task); after a task's last step done, that task itself

@@ -485,3 +485,51 @@ fn a_turn_that_went_by_itself_is_never_put_off() {
     let later = crate::tasks::Task { due: "2026-03-07".into(), ..shower.clone() };
     assert!(events(&of(&later), &of(&ahead)).contains(&"is-put-off"), "put off before its day: said");
 }
+
+/// Shared availability, step 10: « Proposer des moments » on an appointment
+/// tells once, about that appointment, the times found for you and the
+/// people its cards name; it writes nothing (no file, no tie, no Undo to
+/// give); an appointment that names nobody but you is refused with its
+/// reason; another device's record keeps it from telling again; no preset
+/// turns it on.
+#[test]
+fn proposing_times_tells_once_and_writes_nothing() {
+    crate::config::stand_ins_only();
+    let dir = std::env::temp_dir().join(format!("sioul-wiring-items-propose-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let propose = rule("r-propose", "event", "is-made", vec![condition("title", "has-words", &["dentist"])], ("event", "propose-times"), &[]);
+    assert!(declare::follows("event", "is-made", "event", "propose-times"));
+    assert!(declare::presets().iter().all(|p| p.rule.then.action != "propose-times"), "no preset proposes times");
+    let engine = |device: &str, acts: &Acts| {
+        let mut rules = Rules::default();
+        rules.rules = vec![propose.clone()];
+        let mut config = crate::config::Config::default();
+        for id in declare::BY_ENGINE {
+            config.presets.insert((*id).to_string(), crate::config::PresetSettings { on: Some(false), ..Default::default() });
+        }
+        let mut engine = Engine::of(&config, device, &noon(), rules, None, crate::porch::Senders::default(), Vec::new());
+        engine.acts = acts.clone();
+        engine.place = engine::Place { device: device.into(), acts: dir.join("acts"), ties: dir.join(format!("{device}-links.toml")), topics: dir.join("topics") };
+        engine.tells_here = true;
+        engine
+    };
+    let tr = Translator::new("en");
+    // Alone: nothing to propose, said.
+    let alone = vec![event_item(EVENT)];
+    let out = engine("desk", &Acts::default()).on_items(&alone, &kinds_of(&alone), &mut Memory::load(&dir.join("alone.json")), &tr);
+    assert!(out.notices.is_empty() && out.refused.iter().any(|r| r.why == "rules-refused-nobody-else"), "{:?}", out.refused);
+    // With a card: told once, nothing written.
+    let mut with = event_item(&EVENT.replace("UID:e-dentist", "UID:e-dentist-sam"));
+    with.contacts = vec!["c-sam".into()];
+    let items = vec![with];
+    let out = engine("desk", &Acts::default()).on_items(&items, &kinds_of(&items), &mut Memory::load(&dir.join("memory.json")), &tr);
+    assert!(out.problems.is_empty(), "{:?}", out.problems);
+    assert_eq!(out.done.iter().map(|d| (d.act.rule.as_str(), d.act.act.as_str(), d.act.wrote)).collect::<Vec<_>>(), [("r-propose", "propose-times", false)]);
+    assert_eq!(out.notices.len(), 1);
+    assert!(out.notices[0].body.contains("Dentist"), "{}", out.notices[0].body);
+    assert!(!dir.join("desk-links.toml").exists() || LocalLinks::load(&dir.join("desk-links.toml")).links.is_empty(), "no tie");
+    let again = engine("phone", &Acts::read(&dir.join("acts"))).on_items(&items, &kinds_of(&items), &mut Memory::load(&dir.join("phone.json")), &tr);
+    assert!(again.done.is_empty() && again.notices.is_empty(), "told once on every device: {:?}", again.done);
+    let _ = std::fs::remove_dir_all(&dir);
+}

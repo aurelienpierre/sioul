@@ -507,6 +507,32 @@ pub fn attachable(agendas: &[crate::agendas::Agenda], addresses: &std::collectio
     out
 }
 
+/// Whom the rules' act « Proposer des moments » counts for an event (design
+/// §8): you, then the people its cards name (`objects::Item::contacts`,
+/// their UIDs), a card one of your people names counted as that person,
+/// each once, in order.
+pub fn event_people(cards: &[String], persons: &crate::persons::Persons) -> Vec<Who> {
+    let mut out = vec![Who::Me];
+    for uid in cards.iter().map(|c| c.trim().trim_start_matches("sioul:contact/")).filter(|u| !u.is_empty()) {
+        let who = persons.persons.iter().find(|p| p.cards.iter().any(|c| c == uid)).map_or_else(|| Who::Card(uid.to_string()), |p| Who::Person(p.id.clone()));
+        if !out.contains(&who) {
+            out.push(who);
+        }
+    }
+    out
+}
+
+/// What « Proposer des moments » asks for an event from `start` to `end`
+/// (design §8): its length (a quarter of an hour at least, a day at most),
+/// from now to two weeks after the later of now and its start, near its own
+/// weekday and time of day. Its own time is not kept: the act is asked
+/// because that time no longer suits (a handover moved, « une autre fois »).
+pub fn event_request(start: i64, end: i64, now: i64, zone: &TimeZone) -> Request {
+    let minutes = u32::try_from(((end - start) / 60).clamp(15, 24 * 60)).unwrap_or(60);
+    let near = jiff::Timestamp::from_second(start).ok().map(|t| t.to_zoned(zone.clone())).map(|z| (z.weekday().to_monday_zero_offset().unsigned_abs(), u16::try_from(i32::from(z.hour()) * 60 + i32::from(z.minute())).unwrap_or(0)));
+    Request { window: (now, now.max(start) + 14 * 86_400), minutes, near, ..Request::default() }
+}
+
 /// The edges of every span given and of the window, in order.
 fn cuts(people: &[Known], window: (i64, i64)) -> Vec<i64> {
     let mut cuts = vec![window.0, window.1];
@@ -875,6 +901,23 @@ mod tests {
         let mirror = crate::agendas::Agenda { mirror: true, ..agenda("a/mirror", "") };
         let offered = attachable(&[agenda("a/sam", ""), agenda("a/club", ""), agenda("a/local", ""), mine, mirror], &addresses, &card);
         assert_eq!(offered, vec![("a/club".to_string(), "a/club".to_string(), false), ("a/sam".to_string(), "a/sam".to_string(), true)], "without an address, yours or a mirror: not offered");
+    }
+
+    /// Step 10: the act counts you, then each card's person once (a card of
+    /// one of your people is that person), and asks the event's length near
+    /// its own weekday and time, from now to two weeks past its start.
+    #[test]
+    fn proposing_times_for_an_event_counts_its_people_near_its_own_time() {
+        let mut persons = crate::persons::Persons::default();
+        persons.persons.push(crate::persons::Person { id: "sam".into(), name: "Sam".into(), cards: vec!["c-sam".into(), "c-sam-work".into()], ..crate::persons::Person::default() });
+        let people = event_people(&["c-sam".into(), "sioul:contact/c-lou".into(), "c-sam-work".into(), String::new()], &persons);
+        assert_eq!(people, [Who::Me, Who::Person("sam".into()), Who::Card("c-lou".into())]);
+        assert_eq!(event_people(&[], &persons), [Who::Me], "nobody else: you alone");
+        // Tuesday 15 December 2026, 14:30–16:00, asked on Monday the 14th at noon.
+        let request = event_request(at(15, 14, 30), at(15, 16, 0), at(14, 12, 0), &zone());
+        assert_eq!((request.minutes, request.near, request.keep), (90, Some((1, 14 * 60 + 30)), None));
+        assert_eq!(request.window, (at(14, 12, 0), at(15, 14, 30) + 14 * 86_400));
+        assert_eq!(event_request(0, 60, 1000, &zone()).minutes, 15, "a quarter of an hour at least");
     }
 
     /// The amendment's test: two overlapping busy slots draw the sum of both
