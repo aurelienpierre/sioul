@@ -76,6 +76,9 @@ Item {
         function shareAgenda(id, who, access) { mock.calls = mock.calls.concat([["share", id, who, access]]) }
         function unshareAgenda(id, who) { mock.calls = mock.calls.concat([["unshare", id, who]]) }
         function agendaLink(id, on) { mock.calls = mock.calls.concat([["link", id, on]]) }
+        // « Un contact… » (shared availability §3.3): the agenda and the words typed.
+        function attachAgenda(place, words) { mock.calls = mock.calls.concat([["attach", place, words]]) }
+        function completions(text) { return "[]" }
         function newAgenda(text) { mock.calls = mock.calls.concat([["new", JSON.parse(text)]]); return JSON.stringify({ place: "google/abc", problem: "" }) }
         function removedCopies() { return JSON.stringify({ copies: [], into: [] }) }
     }
@@ -193,6 +196,22 @@ Item {
 
         function test_every_property_at_a_glance_data() {
             return [{ tag: "computer", width: 1344, wide: true }, { tag: "phone", width: 412, wide: false }]
+        }
+
+        // « Un contact… » last in « À qui il est »: the contacts' field opens, and what it says
+        // goes to the backend with the agenda's place; never written as a role.
+        function test_whose_an_agenda_is_as_a_contact() {
+            const setup = make()
+            const whose = root.named(line(setup, 1), "agendaRowWhose")[0]
+            compare(whose.choices[whose.choices.length - 1], "contact")
+            compare(whose.labels[whose.labels.length - 1], "together-contact")
+            const before = mock.calls.length
+            whose.chosen("contact")
+            const dialog = setup.contactAsked
+            tryVerify(() => dialog.opened)
+            setup.contactWords.text = "Sam <sam@example.org>"
+            dialog.accept()
+            compare(mock.calls.slice(before), [["attach", setup.view.agendas[1].id, "Sam <sam@example.org>"]], "never a role")
         }
 
         // One row per agenda, no fold: its name, account, whose, what for, when it reaches you, what

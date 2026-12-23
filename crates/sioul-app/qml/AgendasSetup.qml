@@ -247,6 +247,17 @@ ColumnLayout {
     }
 
     // One field written ("" back to what Sioul saw); the agendas read again.
+    // « Un contact… »'s dialog and its field (the tests' handles).
+    readonly property alias contactAsked: contactDialog
+    readonly property alias contactWords: contactField
+
+    // « Un contact… »: the contacts' field for this agenda; its card's line written by the backend.
+    function askContact(agenda) {
+        contactDialog.place = agenda.id
+        contactField.text = ""
+        contactDialog.open()
+    }
+
     function save(id, field, value) {
         setup.problem = setup.sioul.setAgendaField(id, field, value)
         setup.read()
@@ -784,13 +795,14 @@ ColumnLayout {
                                 visible: !one.mirror
                                 width: parent.width
                                 theme: setup.theme
-                                choices: ["yours", "child", "parent", "partner", "someone", "shared"]
-                                labels: choices.map(w => setup.sioul.text("agenda-whose-" + w))
+                                // « Un contact… » last (shared availability §3.3): its owner's card, chosen among the contacts.
+                                choices: ["yours", "child", "parent", "partner", "someone", "shared", "contact"]
+                                labels: choices.map(w => w === "contact" ? setup.sioul.text("together-contact") : setup.sioul.text("agenda-whose-" + w))
                                 current: one.modelData.whose
                                 // Whose name, beside the role: chosen in its card.
                                 shown: setup.whoseWords(one.modelData)
                                 Accessible.name: setup.sioul.text("agenda-whose") + " · " + one.modelData.name
-                                onChosen: value => setup.save(one.modelData.id, "whose", value)
+                                onChosen: value => value === "contact" ? setup.askContact(one.modelData) : setup.save(one.modelData.id, "whose", value)
                             }
                         }
 
@@ -1165,6 +1177,31 @@ ColumnLayout {
                         setup.setPerson(agendaPersonForm.place, agendaPersonForm.field, id)
                 }
             }
+        }
+    }
+
+    // Whose an agenda is, as a card (shared availability §3.3): a contact typed or completed,
+    // its line written in that card on a thread of its own, said with Undo.
+    Dialog {
+        id: contactDialog
+
+        property string place: ""
+
+        objectName: "agendaContactDialog"
+        modal: true
+        anchors.centerIn: parent
+        title: setup.sioul.text("together-contact")
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        onAccepted: setup.sioul.attachAgenda(contactDialog.place, contactField.text)
+
+        AddressField {
+            id: contactField
+
+            objectName: "agendaContactField"
+            sioul: setup.sioul
+            theme: setup.theme
+            width: Math.min(360, setup.width - 48)
+            onAccepted: contactDialog.accept()
         }
     }
 }

@@ -82,9 +82,62 @@ pub(crate) fn said_of(basis: &Basis, now: i64) -> String {
     }
 }
 
+/// The card `words` name, as typed in the agenda's « Un contact… » (an
+/// address field's « Name <address> », an address, or a name): by its
+/// address first, else the one card of that name, case aside. None when no
+/// card, or several, answer.
+pub(crate) fn card_named<'a>(contacts: &'a [sioul_core::contacts::Contact], words: &str) -> Option<&'a sioul_core::contacts::Contact> {
+    let words = words.trim().trim_end_matches([',', ';']).trim();
+    let address = words.rsplit_once('<').map(|(_, a)| a.trim_end_matches('>').trim()).unwrap_or(words);
+    if address.contains('@') {
+        return sioul_core::contacts::by_address(contacts, address);
+    }
+    let name = words.split('<').next().unwrap_or(words).trim();
+    let mut found = contacts.iter().filter(|c| !name.is_empty() && c.name.trim().eq_ignore_ascii_case(name));
+    let first = found.next()?;
+    found.next().is_none().then_some(first)
+}
+
+/// The agenda at `place` tied to the card `words` name (« Un contact… » on
+/// its row in Agenda ⚙ ▸ Vos agendas; "" for nobody): the line written in
+/// that card and taken out of any other (`together::owner_writes`), in one
+/// change; its files for Undo, and the line said, or what went wrong. On a
+/// thread of its own: it reads and writes the cards.
+pub(crate) fn attach(place: &str, words: &str, contacts: &[sioul_core::contacts::Contact]) -> Result<(Vec<sioul_core::agentwrites::FileChange>, String), String> {
+    let config = load_config();
+    let persons = sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path());
+    let agenda = sioul_core::agendas::all(&config).into_iter().find(|a| a.id == place).map(|a| a.with_persons(&persons)).ok_or_else(|| tr().text("together-no-agenda", None))?;
+    let card = if words.trim().is_empty() { None } else { Some(card_named(contacts, words).ok_or_else(|| tr().text("together-no-card", None))?) };
+    let addresses = sioul_core::agendas::addresses(&sioul_core::vdir::collections(sioul_core::vdir::Kind::Calendars), &config);
+    let writes = together::owner_writes(&agenda, addresses.get(place).map(String::as_str), contacts, card.map(|c| c.uid.as_str())).map_err(|refused| match refused {
+        together::OwnerRefused::Yours => tr().text("together-yours", None),
+        together::OwnerRefused::NoAddress => tr().text("together-no-address", None),
+        together::OwnerRefused::NoCard => tr().text("together-no-card", None),
+        together::OwnerRefused::ReadOnly(_) => tr().text("contact-read-only", None),
+    })?;
+    let files = sioul_core::composed::Change { written: writes, ..sioul_core::composed::Change::default() }.write()?;
+    let mut args = sioul_core::i18n::args();
+    args.set("agenda", agenda.name.clone());
+    args.set("name", card.map(|c| c.name.clone()).unwrap_or_default());
+    let line = tr().text(if card.is_some() { "together-attached" } else { "together-detached" }, Some(&args));
+    Ok((files, line))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// « Un contact… »'s words: a card by its address, else by its one name.
+    #[test]
+    fn a_card_is_named_by_its_address_or_its_one_name() {
+        let card = |uid: &str, name: &str, email: &str| sioul_core::contacts::Contact { uid: uid.into(), name: name.into(), emails: vec![sioul_core::contacts::Labeled { label: String::new(), value: email.into() }], ..sioul_core::contacts::Contact::default() };
+        let cards = vec![card("a", "Sam Exemple", "sam@example.org"), card("b", "Lou", "lou@example.org"), card("c", "Lou", "lou2@example.org")];
+        assert_eq!(card_named(&cards, "Sam Exemple <sam@example.org>, ").map(|c| c.uid.as_str()), Some("a"));
+        assert_eq!(card_named(&cards, "sam exemple").map(|c| c.uid.as_str()), Some("a"));
+        assert_eq!(card_named(&cards, "Lou"), None, "two of that name: none guessed");
+        assert_eq!(card_named(&cards, "lou2@example.org").map(|c| c.uid.as_str()), Some("c"));
+        assert_eq!(card_named(&cards, "Nobody"), None);
+    }
 
     /// The words of what a time rests on: nothing today, days after, « non lu ».
     #[test]

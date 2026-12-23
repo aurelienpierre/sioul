@@ -236,6 +236,78 @@ pub fn owners(agendas: &[crate::agendas::Agenda], addresses: &std::collections::
     out
 }
 
+/// Why an agenda cannot be tied to a card (`owner_writes`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OwnerRefused {
+    /// One of your own agendas, or a mirror of your availability: tying it to
+    /// a card would give your time to whoever reads that card.
+    Yours,
+    /// It has no address (kept on this device only): nothing to write in a card.
+    NoAddress,
+    /// No card here by that UID.
+    NoCard,
+    /// The card's address book cannot be written: its name.
+    ReadOnly(String),
+}
+
+/// The cards written so that `agenda`, at `address`, is the card `wanted`'s
+/// (its UID; none: nobody's), each as (file, its new text): the line
+/// (`FBURL` for an agenda read for its availability, else `CALURI`, the
+/// other line of that address taken out) added in that card, and taken out
+/// of every other card that names the address (design §3.3). Nothing when
+/// it holds already. Every check before any text is made: refused, nothing
+/// is to be written. Reads the cards' files.
+pub fn owner_writes(agenda: &crate::agendas::Agenda, address: Option<&str>, contacts: &[crate::contacts::Contact], wanted: Option<&str>) -> Result<Vec<(std::path::PathBuf, String)>, OwnerRefused> {
+    use crate::contacts::{CalendarLine, address_key, with_calendar_line};
+    if agenda.mirror || (agenda.whose == crate::agendas::Whose::Yours && !agenda.read_only()) {
+        return Err(OwnerRefused::Yours);
+    }
+    let address = address.map(str::trim).filter(|a| !a.is_empty()).ok_or(OwnerRefused::NoAddress)?;
+    let key = address_key(address);
+    let writable = |card: &crate::contacts::Contact| -> Result<(std::path::PathBuf, String), OwnerRefused> {
+        let path = std::path::PathBuf::from(&card.key);
+        if card.read_only || crate::vdir::address_book_read_only(&path) == Some(true) {
+            return Err(OwnerRefused::ReadOnly(card.book.clone()));
+        }
+        crate::files::read_to_string(&path).map(|text| (path, text)).map_err(|_| OwnerRefused::NoCard)
+    };
+    let new = match wanted.map(str::trim).filter(|w| !w.is_empty()) {
+        Some(uid) => {
+            let uid = uid.strip_prefix("sioul:contact/").unwrap_or(uid);
+            Some(contacts.iter().find(|c| c.uid == uid).ok_or(OwnerRefused::NoCard)?)
+        }
+        None => None,
+    };
+    let names = |card: &crate::contacts::Contact| card.busy_urls.iter().chain(&card.calendar_urls).filter(|u| address_key(u) == key).cloned().collect::<Vec<_>>();
+    let mut out = Vec::new();
+    for card in contacts.iter().filter(|c| !names(c).is_empty() && new.is_none_or(|n| n.uid != c.uid)) {
+        let (path, text) = writable(card)?;
+        let mut after = text.clone();
+        for url in names(card) {
+            for line in [CalendarLine::Busy, CalendarLine::Calendar] {
+                after = with_calendar_line(&after, line, &url, false).unwrap_or(after);
+            }
+        }
+        if after != text {
+            out.push((path, after));
+        }
+    }
+    if let Some(card) = new {
+        let (path, text) = writable(card)?;
+        let line = CalendarLine::for_access(agenda.access);
+        let other = if line == CalendarLine::Busy { CalendarLine::Calendar } else { CalendarLine::Busy };
+        let mut after = text.clone();
+        for url in names(card) {
+            after = with_calendar_line(&after, other, &url, false).unwrap_or(after);
+        }
+        after = with_calendar_line(&after, line, address, true).unwrap_or(after);
+        if after != text {
+            out.push((path, after));
+        }
+    }
+    Ok(out)
+}
+
 /// The edges of every span given and of the window, in order.
 fn cuts(people: &[Known], window: (i64, i64)) -> Vec<i64> {
     let mut cuts = vec![window.0, window.1];
@@ -608,6 +680,36 @@ mod tests {
         assert_eq!((white[0].colour.as_str(), white[0].alpha), ("#ffff00", 80));
         assert_eq!(cut(&drawn, 35, 65).iter().map(|l| (l.start, l.end)).collect::<Vec<_>>(), [(35, 40), (40, 60), (60, 65)]);
         assert!(PALETTE.iter().all(|c| rgb(c).is_some()) && rgb("red").is_none());
+    }
+
+    /// Step 6: tying an agenda to a card writes its line there and takes it
+    /// out of the card that named it before; your own agenda, an agenda with
+    /// no address, a card unknown are refused with nothing to write.
+    #[test]
+    fn an_agenda_is_tied_to_one_card_at_a_time() {
+        let dir = std::env::temp_dir().join(format!("sioul-together-owner-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let address = "https://cloud.example.org/sam/busy/";
+        let write = |name: &str, extra: &str| {
+            let path = dir.join(format!("{name}.vcf"));
+            std::fs::write(&path, format!("BEGIN:VCARD\r\nVERSION:3.0\r\nUID:{name}\r\nFN:{name}\r\n{extra}END:VCARD\r\n")).unwrap();
+            let card = crate::contacts::contact(&crate::lines::unfold(&std::fs::read_to_string(&path).unwrap()), &path, &crate::vdir::Collection { kind: crate::vdir::Kind::Contacts, account: "a".into(), id: "b".into(), dir: dir.clone(), name: "Book".into(), color: None, read_only: false, components: vec![] });
+            card
+        };
+        let old = write("old", &format!("FBURL:{address}\r\n"));
+        let sam = write("sam", "");
+        let theirs = agenda("a/sam", "");
+        let writes = owner_writes(&theirs, Some(address), &[old.clone(), sam.clone()], Some("sam")).unwrap();
+        assert_eq!(writes.len(), 2, "the old card's line out, the new one's in");
+        assert!(!writes.iter().find(|(p, _)| p.ends_with("old.vcf")).unwrap().1.contains("FBURL"));
+        assert!(writes.iter().find(|(p, _)| p.ends_with("sam.vcf")).unwrap().1.contains(&format!("FBURL:{address}")), "read for its availability: FBURL");
+        assert_eq!(owner_writes(&theirs, Some(address), &[old.clone()], Some("old")).unwrap(), Vec::new(), "it holds already");
+        let mine = crate::agendas::Agenda { whose: crate::agendas::Whose::Yours, access: crate::agendas::Access::Write, ..agenda("a/mine", "") };
+        assert_eq!(owner_writes(&mine, Some(address), &[sam.clone()], Some("sam")), Err(OwnerRefused::Yours));
+        assert_eq!(owner_writes(&theirs, None, &[sam.clone()], Some("sam")), Err(OwnerRefused::NoAddress));
+        assert_eq!(owner_writes(&theirs, Some(address), &[sam], Some("nobody")), Err(OwnerRefused::NoCard));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

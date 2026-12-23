@@ -81,57 +81,27 @@ fn owners_in(s: &Session, contacts: &[sioul_core::contacts::Contact], consent: &
 /// only), a card unknown or kept from agents, a card in an address book that
 /// cannot be written.
 fn owner_change(s: &Session, agenda: &Agenda, wanted: &Value) -> Result<sioul_core::composed::Change, String> {
-    use sioul_core::contacts::{self, CalendarLine, address_key};
-    if agenda.mirror || (agenda.whose == Whose::Yours && !agenda.read_only()) {
-        return Err("“owner” is for another person's agenda: this one is yours (or a calendar of busy blocks Sioul keeps for your availability), and an agent never writes your own agenda's address into a card. Nothing was changed.".into());
-    }
+    use sioul_core::contacts::address_key;
+    use sioul_core::together::OwnerRefused;
     let wanted = text_of("owner", wanted)?;
     let addresses = agendas::addresses(&vdir::collections(Kind::Calendars), &s.config);
-    let address = addresses.get(&agenda.id).cloned().ok_or("“owner”: this agenda has no address to write in a card (it is kept on this device only). Nothing was changed.")?;
+    let address = addresses.get(&agenda.id).cloned();
     let loaded = sioul_core::links::Loaded::read(&s.config);
     let consent = super::access::of(s, &loaded);
-    let card_of = |uid: &str| -> Result<(sioul_core::contacts::Contact, PathBuf, String), String> {
-        let uri = if uid.starts_with("sioul:contact/") { uid.to_string() } else { sioul_core::links::contact_uri(uid) };
-        let card = contacts::card_named(&loaded.contacts, &uri).cloned().ok_or_else(|| format!("“owner”: no contact “{}” here; search_contacts gives contacts' addresses (sioul:contact/…).", one_line(uid)))?;
-        if !consent.allows(&sioul_core::links::contact_uri(&card.uid)) {
-            return Err(super::access::kept("This contact"));
-        }
-        let path = PathBuf::from(&card.key);
-        if card.read_only || vdir::address_book_read_only(&path) == Some(true) {
-            return Err(s.tr.text("contact-read-only", None));
-        }
-        let text = crate::files::read_to_string(&path).map_err(|e| e.to_string())?;
-        Ok((card, path, text))
-    };
-    let key = address_key(&address);
-    let new = if wanted.is_empty() { None } else { Some(card_of(&wanted)?) };
-    let mut change = sioul_core::composed::Change::default();
-    for card in loaded.contacts.iter().filter(|c| c.busy_urls.iter().chain(&c.calendar_urls).any(|u| address_key(u) == key)) {
-        if new.as_ref().is_some_and(|(n, ..)| n.uid == card.uid) {
-            continue;
-        }
-        let (_, path, text) = card_of(&card.uid)?;
-        let mut out = text.clone();
-        for line in [CalendarLine::Busy, CalendarLine::Calendar] {
-            for url in card.busy_urls.iter().chain(&card.calendar_urls).filter(|u| address_key(u) == key) {
-                out = contacts::with_calendar_line(&out, line, url, false).unwrap_or(out);
-            }
-        }
-        change.written.push((path, out));
+    // The cards it touches, the new one and those that name it now: none kept from agents.
+    let key = address.as_deref().map(address_key).unwrap_or_default();
+    let uid = wanted.trim().strip_prefix("sioul:contact/").unwrap_or(wanted.trim()).to_string();
+    let touched = loaded.contacts.iter().filter(|c| (!uid.is_empty() && c.uid == uid) || (!key.is_empty() && c.busy_urls.iter().chain(&c.calendar_urls).any(|u| address_key(u) == key)));
+    if touched.into_iter().any(|c| !consent.allows(&sioul_core::links::contact_uri(&c.uid))) {
+        return Err(super::access::kept("This contact"));
     }
-    if let Some((card, path, text)) = new {
-        let line = CalendarLine::for_access(agenda.access);
-        let other = if line == CalendarLine::Busy { CalendarLine::Calendar } else { CalendarLine::Busy };
-        // The other line of the same address goes: one agenda is read one way.
-        let mut out = text;
-        for url in card.busy_urls.iter().chain(&card.calendar_urls).filter(|u| address_key(u) == key) {
-            out = contacts::with_calendar_line(&out, other, url, false).unwrap_or(out);
-        }
-        out = contacts::with_calendar_line(&out, line, &address, true).unwrap_or(out);
-        change.written.push((path, out));
-    }
-    change.written.retain(|(path, text)| crate::files::read_to_string(path).ok().as_deref() != Some(text.as_str()));
-    Ok(change)
+    let writes = sioul_core::together::owner_writes(agenda, address.as_deref(), &loaded.contacts, Some(uid.as_str()).filter(|u| !u.is_empty())).map_err(|refused| match refused {
+        OwnerRefused::Yours => "“owner” is for another person's agenda: this one is yours (or a calendar of busy blocks Sioul keeps for your availability), and an agent never writes your own agenda's address into a card. Nothing was changed.".to_string(),
+        OwnerRefused::NoAddress => "“owner”: this agenda has no address to write in a card (it is kept on this device only). Nothing was changed.".to_string(),
+        OwnerRefused::NoCard => format!("“owner”: no contact “{}” here; search_contacts gives contacts' addresses (sioul:contact/…).", one_line(&wanted)),
+        OwnerRefused::ReadOnly(_) => s.tr.text("contact-read-only", None),
+    })?;
+    Ok(sioul_core::composed::Change { written: writes, ..sioul_core::composed::Change::default() })
 }
 
 /// Whether its name and colour are the person's to change, as Agenda ⚙'s

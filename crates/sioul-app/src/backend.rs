@@ -1123,6 +1123,13 @@ pub mod qobject {
         #[qinvokable]
         fn set_together(self: Pin<&mut Sioul>, ids: &QString, colours: &QString);
 
+        /// The agenda at `place` tied to the card `words` name (« Un contact… »
+        /// on its row in Agenda ⚙ ▸ Vos agendas; "" for nobody): the card's
+        /// line written on a thread of its own, said with Undo, or what went
+        /// wrong said in the status line (`together::attach`).
+        #[qinvokable]
+        fn attach_agenda(self: Pin<&mut Sioul>, place: &QString, words: &QString);
+
         /// The agenda filter: the agendas `ids` (a JSON list of places) turned
         /// on or off by hand, until work's hours change (`agenda::turn`);
         /// returns what went wrong, else "".
@@ -9156,6 +9163,28 @@ impl qobject::Sioul {
             let problem = crate::agenda::set_together(&ids, &colours);
             if !problem.is_empty() {
                 eprintln!("sioul: « Temps libre commun »: {problem}");
+            }
+            crate::agenda::show_agenda(&qt, &shared);
+        });
+    }
+
+    fn attach_agenda(self: Pin<&mut Self>, place: &QString, words: &QString) {
+        let (place, words, qt, shared) = (place.to_string(), words.to_string(), self.qt_thread(), self.shared());
+        crate::spawn_named("together-attach", move || {
+            let loaded = crate::work::loaded(&shared);
+            match crate::together::attach(&place, &words, &loaded.contacts) {
+                Ok((files, line)) => {
+                    let said = sioul_core::agentwrites::Said { at: 0, line: String::new(), files };
+                    crate::mail::offer_back(&qt, &shared, line, move |qt, shared| {
+                        if said.put_back() {
+                            crate::agenda::show_agenda(qt, shared);
+                            String::new()
+                        } else {
+                            tr().text("undo-too-late", None)
+                        }
+                    });
+                }
+                Err(problem) => set_status(&qt, problem),
             }
             crate::agenda::show_agenda(&qt, &shared);
         });
