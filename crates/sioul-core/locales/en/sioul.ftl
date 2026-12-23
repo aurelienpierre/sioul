@@ -15575,3 +15575,14 @@ rule-act-bring-listed = { $wrote ->
         [no] { $Subject } already says what to bring.
        *[yes] { $Subject }: what to bring was brought up to date.
     }
+
+# « La journée », a page one writes on (bullet journal 15o).
+set-days-folder = Folder of the days' pages
+set-days-folder-help = In your notes folder: one file a day you write on.
+set-days-enter = Enter on the day's page
+set-days-enter-help = What a line typed on the day's page becomes when you press Enter.
+set-days-enter-line = A line, as typed
+set-days-enter-task = A task
+
+# An agent wrote on a day's page (bullet journal 15o).
+agent-day-written = An agent wrote on the page of { $day }.

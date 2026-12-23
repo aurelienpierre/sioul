@@ -16044,3 +16044,14 @@ rule-act-bring-listed = { $wrote ->
         [no] { $Subject } dit déjà quoi emporter.
        *[yes] { $Subject } : ce qu’il faut emporter est à jour.
     }
+
+# « La journée », une page où l’on écrit (bullet journal 15o).
+set-days-folder = Dossier des pages des journées
+set-days-folder-help = Dans votre dossier de notes : un fichier par jour où vous écrivez.
+set-days-enter = Entrée sur la page de la journée
+set-days-enter-help = Ce que devient une ligne écrite sur la page de la journée quand vous appuyez sur Entrée.
+set-days-enter-line = Une ligne, telle quelle
+set-days-enter-task = Une tâche
+
+# Un agent a écrit sur la page d’une journée (bullet journal 15o).
+agent-day-written = Un agent a écrit sur la page du { $day }.

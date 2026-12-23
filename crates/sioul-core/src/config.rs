@@ -69,6 +69,15 @@ pub struct Config {
     /// name, kept so that every configuration reads as before.
     #[serde(rename = "case_store")]
     pub notes_root: Option<String>,
+    /// « La journée » (bullet journal 15o): the folder of the notes the
+    /// days' pages go into, from the notes folder ("Journées"); asked once at
+    /// the first line, `days::FOLDER` while unsaid (`days_folder`).
+    #[serde(default)]
+    pub days_folder: Option<String>,
+    /// What Enter does on the day's page: "line" (the words kept as a line,
+    /// unsaid) or "task" (a task made of them).
+    #[serde(default)]
+    pub days_enter: Option<String>,
     /// Projects, budgets and the bank's movements (`sioul-projects.toml`,
     /// `sioul-budgets.toml`, `sioul-bank.toml`) travel sealed with the sharing
     /// between your devices, for a notes folder no sync carries; else they
@@ -2681,6 +2690,12 @@ impl Config {
     /// The notes folder, with `~` expanded. On a phone, unset: Sioul's own
     /// folder in its private storage (`Phone::private_notes`), as every
     /// version has had it; written down at the first start (`settle_phone_notes`).
+    /// The folder of the days' pages, in the notes folder (`days::path_of`):
+    /// as said, else `days::FOLDER`; None without a notes folder.
+    pub fn days_dir(&self) -> Option<PathBuf> {
+        self.notes_root_path().map(|root| root.join(crate::days::folder_of(self.days_folder.as_deref().unwrap_or_default())))
+    }
+
     pub fn notes_root_path(&self) -> Option<PathBuf> {
         self.notes_root_path_on(Phone::here().as_ref())
     }

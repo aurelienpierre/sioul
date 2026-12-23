@@ -410,6 +410,8 @@ fn a_feature_off_closes_its_tools() {
         "brands", "bookmarks", "read_bookmark", "search_bookmarks", "add_bookmark", "update_bookmark", "update_capture", "folders", "change_folder", "move_note",
         "spam_status", "spam_eval", "spam_dry_run", "spam_review", "spam_job", "spam_label", "spam_fetch", "spam_train",
         "update_text", "update_text_draft", "update_call", "update_phone_message", "update_note", "sites", "add_site", "update_site",
+        // « La journée » (bullet journal 15o): the day's page, a note per written day.
+        "day", "write_day",
         // Its meals, naps and nights are the frame's (decision 2); with Health off it gives no medicine nor prescription.
         "health",
     ];

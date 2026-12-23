@@ -857,6 +857,10 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             s.choices = std::iter::once(Choice { value: SettingValue::Text(String::new()), label: tr.text("set-task-blocks-own", None) }).chain(calendars).collect();
             s.places = places_of(&s.choices, crate::vdir::Kind::Calendars, config, tr);
             b.push("tasks.block_alarms", "task-block-alarms", Kind::Bool, SettingValue::Bool(config.tasks.block_alarms));
+            // « La journée » (bullet journal 15o): where its pages go in the notes, and what Enter does there.
+            b.push("days_folder", "days-folder", Kind::Text, SettingValue::Text(config.days_folder.clone().unwrap_or_else(|| crate::days::FOLDER.to_string())));
+            let s = b.push("days_enter", "days-enter", Kind::Choice, SettingValue::Text(config.days_enter.clone().unwrap_or_else(|| "line".into())));
+            s.choices = [("line", "set-days-enter-line"), ("task", "set-days-enter-task")].iter().map(|(v, l)| Choice { value: SettingValue::Text(v.to_string()), label: tr.text(l, None) }).collect();
             // A wait after a step done told once it is over (docs/reminders.md): its door, the row in Settings ▸ Reminders.
             b.door("reminders.waits", "reminders-waits");
             // What « Par temps sec » means (conditions §1.2): set once, each unsaid its default.
@@ -2287,7 +2291,7 @@ mod tests {
         let switch = |key: &str| rows.iter().find(|s| s.key == key).map(|s| s.value.clone());
         assert_eq!((switch("account.f.forged_move"), switch("account.f.mark_phishing")), (Some(SettingValue::Bool(false)), Some(SettingValue::Bool(false))));
         assert_eq!(keys("accounts"), vec!["fetch_minutes", "ai_key"]);
-        assert_eq!(keys("tasks"), vec!["office_hours", "tasks.kind", "tasks.estimate", "tasks.list", "tasks.new_area", "tasks.blocks", "tasks.block_alarms", "door.reminders.waits", "tasks.dry.rain_chance", "tasks.dry.rain_mm", "tasks.dry.min_temperature", "tasks.dry.gusts", "planning.start", "planning.window_days", "planning.even_days", "planning.gain_slots", "planning.pace", "quiet.work", "quiet.personal", "looks.category"]);
+        assert_eq!(keys("tasks"), vec!["office_hours", "tasks.kind", "tasks.estimate", "tasks.list", "tasks.new_area", "tasks.blocks", "tasks.block_alarms", "days_folder", "days_enter", "door.reminders.waits", "tasks.dry.rain_chance", "tasks.dry.rain_mm", "tasks.dry.min_temperature", "tasks.dry.gusts", "planning.start", "planning.window_days", "planning.even_days", "planning.gain_slots", "planning.pace", "quiet.work", "quiet.personal", "looks.category"]);
         assert_eq!(for_view("tasks", &config, &tr, &[("acct/plan".into(), "Plan".into())], None).iter().find(|s| s.key == "tasks.list").unwrap().choices.len(), 2);
         // A lane's help holds no setting: the senders you know are Porch ⚙'s alone, the
         // automatic senders' words Settings ▸ Words'.

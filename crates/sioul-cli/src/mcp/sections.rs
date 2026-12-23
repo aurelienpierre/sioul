@@ -90,6 +90,9 @@ pub(super) const RANGES: &[(&str, Takes)] = &[
     ("tasks.dry.gusts", Takes::Whole(0, 200)),
     ("planning.window_days", Takes::Whole(14, 90)),
     ("planning.pace", Takes::OneOf(&["adaptive", "steady"])),
+    // « La journée » (bullet journal 15o): its pages' folder, one line, and what Enter does.
+    ("days_folder", Takes::Text),
+    ("days_enter", Takes::OneOf(&["line", "task"])),
     ("agenda.day_start", Takes::Whole(0, 23)),
     ("agenda.between", Takes::Whole(0, 240)),
     ("agenda.new_event", Takes::Whole(5, 1440)),

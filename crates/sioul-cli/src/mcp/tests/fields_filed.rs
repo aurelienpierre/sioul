@@ -859,3 +859,56 @@ fn an_event_s_own_needs_are_written_only_once_every_field_is_checked() {
     let _ = std::fs::remove_dir_all(&calendar.dir);
     let _ = std::fs::remove_file(calendar.state_path());
 }
+
+/// « La journée » through MCP (bullet journal 15o): a day nobody wrote on
+/// reads empty and makes no file; a line added makes the page with its date,
+/// said with Undo; strike, change, tie to a task and remove name the line by
+/// its number and its words, and a line changed since is refused, nothing
+/// written; a conflict copy's lines are read joined. The folder and Enter are
+/// settings an agent reads and writes.
+#[test]
+fn a_day_s_page_is_read_and_written_line_by_line() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let set = call(&mut server, "edit_config", json!({ "action": "set", "key": "days_folder", "value": "Zz jours" }));
+    assert_eq!(set["isError"], false, "{set}");
+    let enter = call(&mut server, "edit_config", json!({ "action": "set", "key": "days_enter", "value": "task" }));
+    assert_eq!(enter["isError"], false, "{enter}");
+    let config = sioul_core::config::Config::load(&home().config).unwrap();
+    assert_eq!((config.days_folder.as_deref(), config.days_enter.as_deref()), (Some("Zz jours"), Some("task")));
+    let dir = config.days_dir().unwrap();
+    let empty = call(&mut server, "day", json!({ "date": "2099-02-03" }));
+    assert_eq!(empty["isError"], false, "{empty}");
+    assert_eq!(empty["structuredContent"]["lines"], json!([]));
+    assert!(!dir.join("2099-02-03.md").exists(), "a day nobody wrote on: no file");
+    let add = |server: &mut super::super::protocol::Server, words: &str| call(server, "write_day", json!({ "date": "2099-02-03", "action": "add", "words": words }));
+    assert_eq!(add(&mut server, "Le plombier passe le matin")["isError"], false);
+    assert_eq!(add(&mut server, "Racheter des piles")["isError"], false);
+    let file = dir.join("2099-02-03.md");
+    assert!(std::fs::read_to_string(&file).unwrap().starts_with("---\ndate: 2099-02-03\n---\n- Le plombier passe le matin\n"));
+    assert!(said_about("page of 2099-02-03").files.iter().any(|f| f.path == file), "said with Undo");
+    let struck = call(&mut server, "write_day", json!({ "date": "2099-02-03", "action": "strike", "line": 2, "was": "Racheter des piles" }));
+    assert_eq!(struck["isError"], false, "{struck}");
+    let stale = call(&mut server, "write_day", json!({ "date": "2099-02-03", "action": "change", "line": 1, "was": "Autre chose", "words": "x" }));
+    assert_eq!(stale["isError"], true, "{stale}");
+    let task = call(&mut server, "add_task", json!({ "title": "Zz appeler le plombier" }));
+    let uri = task["structuredContent"]["uri"].as_str().unwrap().to_string();
+    let tied = call(&mut server, "write_day", json!({ "date": "2099-02-03", "action": "tie", "line": 1, "was": "Le plombier passe le matin", "link": uri }));
+    assert_eq!(tied["isError"], false, "{tied}");
+    let read = call(&mut server, "day", json!({ "date": "2099-02-03" }));
+    let lines = read["structuredContent"]["lines"].as_array().unwrap().clone();
+    assert_eq!((lines[0]["words"].as_str(), lines[0]["link"].as_str(), lines[1]["struck"].as_bool()), (Some("Zz appeler le plombier"), Some(uri.as_str()), Some(true)), "{read}");
+    // Another device's copy, from a conflict: read joined.
+    std::fs::write(dir.join("2099-02-03 (conflict 2099-02-03 16.05).md"), "---\ndate: 2099-02-03\n---\n- Écrit sur le téléphone\n").unwrap();
+    let joined = call(&mut server, "day", json!({ "date": "2099-02-03" }));
+    assert_eq!(joined["structuredContent"]["lines"].as_array().unwrap().len(), 3, "{joined}");
+    // Its line came first (nothing before it on that device): the struck line is now the third.
+    assert_eq!(joined["structuredContent"]["lines"][0]["words"], "Écrit sur le téléphone", "{joined}");
+    let removed = call(&mut server, "write_day", json!({ "date": "2099-02-03", "action": "remove", "line": 3, "was": "Racheter des piles" }));
+    assert_eq!(removed["isError"], false, "{removed}");
+    let wrong = call(&mut server, "write_day", json!({ "date": "2099-02-03", "action": "paint" }));
+    assert_eq!(wrong["isError"], true);
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_file(super::fields::task_file(&uri.trim_start_matches("sioul:task/").to_string()));
+}

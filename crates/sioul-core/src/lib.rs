@@ -266,6 +266,7 @@ pub mod coredump;
 // crashlog: a crash log on every system, named at the next start (docs/crash-log.md).
 pub mod crashlog;
 pub mod dated;
+pub mod days;
 pub mod due;
 pub mod ahead;
 pub mod dayview;
