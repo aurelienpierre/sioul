@@ -16,10 +16,12 @@
 //!   program dropped Sioul's lines.
 //! - **The pattern lays turns ahead**: a cycle of some weeks with its named
 //!   turns, the rest of the time with one holder; laid up to a horizon (twelve
-//!   months), only beyond the last turn laid, never over a turn that exists,
-//!   never in the past, each turn's UID derived from the rotation and its
-//!   take, so that two devices, or two holders' Siouls, lay the same events
-//!   (`to_lay`). It is written too as a whole-day event on its first Monday,
+//!   months), only beyond the last turn this arrangement laid, never over one
+//!   of its turns, whoever wrote it, never in the past, each turn's UID
+//!   derived from the rotation and its take, so that the person's own devices
+//!   lay the same events (`to_lay`). The other holder's Sioul has a rotation
+//!   of its own id, so other UIDs: what keeps the two from writing a turn
+//!   twice is that neither lays over the other's (review 30 R30-11). It is written too as a whole-day event on its first Monday,
 //!   in words and in one line for Sioul (`pattern_text`).
 //! - **Through a place** (a school): one holder drops off in the morning, the
 //!   other picks up in the afternoon; the school hours between are nobody's
@@ -174,8 +176,10 @@ pub struct Turn {
     pub end: i64,
 }
 
-/// A turn's UID, the same on every device and in every holder's Sioul: the
-/// rotation and its first take (design §3.2).
+/// A turn's UID, the same on each of the person's devices (the rotation's id
+/// travels with their settings): the rotation and its first take (design
+/// §3.2). Another holder's Sioul has its own rotation id, so its own UIDs
+/// (review 30 R30-11): `to_lay` never lays over that holder's turns.
 pub fn turn_uid(rotation: &str, take: &DateTime) -> String {
     uuid_v5(&NAMESPACE, &format!("turn\n{rotation}\n{}", take.strftime("%Y%m%dT%H%M%S")))
 }

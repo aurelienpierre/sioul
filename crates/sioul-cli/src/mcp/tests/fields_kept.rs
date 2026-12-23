@@ -825,7 +825,7 @@ fn free_together_s_people_and_colours_are_read_and_written_through_mcp() {
     let coloured = set(&mut server, "together_colour.card:zz-together-sam", "#CC79A7");
     assert_eq!(coloured["isError"], false, "{coloured}");
     let listed = call(&mut server, "view_display", json!({ "action": "list" }));
-    assert_eq!(listed["structuredContent"]["agenda_together"], json!({ "together": ["card:zz-together-sam"], "colours": { "card:zz-together-sam": "#cc79a7" } }), "{listed}");
+    assert_eq!(listed["structuredContent"]["agenda_together"], json!({ "together": ["card:zz-together-sam"], "colours": { "card:zz-together-sam": "#cc79a7" }, "left_out": 0 }), "{listed}");
     let none = set(&mut server, "together", "[]");
     assert_eq!(none["isError"], false, "{none}");
     let _ = std::fs::remove_file(&card);

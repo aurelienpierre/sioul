@@ -773,12 +773,18 @@ pub(super) fn view_display(s: &Session, args: &Args) -> Result<Answer, String> {
         // Only the people this agent may know of (review 29 R29-15): the others left out, as everywhere.
         let people = together_people(s);
         let (ticked, colours) = sioul_core::agendaview::together_in(&sioul_core::agendaview::path());
+        let before = ticked.len();
         let ticked: Vec<String> = ticked.into_iter().filter(|id| people.contains_key(id)).collect();
         let colours: std::collections::BTreeMap<String, String> = colours.into_iter().filter(|(id, _)| people.contains_key(id)).collect();
+        // How many were left out, never who (the agents' rule for every list; review 30 R30-12).
+        let left_out = before - ticked.len();
         if !ticked.is_empty() {
             lines.push(format!("agenda: free together with {}.", ticked.join(", ")));
         }
-        return Ok(Answer { text: lines.join("\n"), data: json!({ "views": views, "agenda_together": { "together": ticked, "colours": colours } }) });
+        if left_out > 0 {
+            lines.push(format!("{left_out} left out of free together: people kept from you."));
+        }
+        return Ok(Answer { text: lines.join("\n"), data: json!({ "views": views, "agenda_together": { "together": ticked, "colours": colours, "left_out": left_out } }) });
     }
     let view = args.needed("view")?;
     let field = args.needed("field")?;
