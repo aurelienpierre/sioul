@@ -347,6 +347,7 @@ fn main() {
         "qml/RecentsGuard.qml",
         "qml/DoubtLine.qml",
         "qml/Description.qml",
+        "qml/BoxTap.qml",
         "qml/NeedsSection.qml",
         "qml/ForYouSettings.qml",
         "qml/ForYouMenu.qml",

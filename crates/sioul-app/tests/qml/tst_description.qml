@@ -43,7 +43,7 @@ Item {
             mock.drawn.push(markdown)
             mock.tickable = tickable
             if (tickable)
-                return "<table><tr><td><a href=\"sioul-check:3\">\u2610</a></td><td>Carte Vitale</td></tr></table>"
+                return "<table><tr><td><a href=\"sioul-check:3\">\u2610</a></td><td>Carte Vitale, renewed on <a href=\"https://ameli.example.org/\">ameli</a> before the appointment at the counter of the office</td></tr></table>"
             return "<p>Join <a href=\"https://meet.example.org/abc\">the call</a> or <a href=\"mailto:desk@example.org?subject=Hi\">write</a></p>\n"
         }
     }
@@ -89,6 +89,34 @@ Item {
             notes.tickable = false
             stand.written = []
             checked.clear()
+        }
+
+        // TODO 16af, the owner's word: a tap on an item's words, away from its tiny box (on any of
+        // its wrapped lines), ticks it; a tap on a link inside the item says the link, ticks nothing.
+        function test_a_tap_on_an_item_s_words_ticks_its_box() {
+            notes.tickable = true
+            waitForRendering(notes)
+            const tap = findChild(notes, "descriptionBoxTap")
+            verify(tap !== null, "the tap on the words")
+            const words = tap.parent
+            const text = words.getText(0, words.length)
+            const tapAt = index => {
+                const place = words.positionToRectangle(index)
+                mouseClick(words, place.x + 1, place.y + place.height / 2)
+            }
+            tapAt(text.indexOf("Vitale") + 2)
+            tryCompare(checked, "count", 1, 3000, "a tap on its words ticks it")
+            compare([checked.signalArguments[0][0], checked.signalArguments[0][1]], [3, "toggle"])
+            wait(700)
+            // Its last line, wrapped under the first at this width.
+            tapAt(text.indexOf("office") + 2)
+            tryCompare(checked, "count", 2, 3000, "a tap on its wrapped line ticks it too")
+            wait(700)
+            tapAt(text.indexOf("ameli") + 2)
+            wait(900)
+            compare(checked.count, 2, "the link inside the item ticks nothing")
+            compare(notes.pointed, "https://ameli.example.org/", "the link said, as any link")
+            notes.tickable = false
         }
 
         // Your own list: a box ticks at once, by its line; its menu says the three states (docs/tasks.md, "Checklists").

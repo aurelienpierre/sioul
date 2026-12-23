@@ -9,8 +9,9 @@
 // leads is said under the notes before it opens: under the pointer on a
 // computer, after a first tap on a touch screen, as in a message.
 // Your own notes' checklist is ticked here (docs/tasks.md, "Checklists"): a
-// tap on a box ticks it or takes the tick away; its menu (a right click, a
-// long press) says done, to do, or not needed this time.
+// tap on a box, or anywhere on its item's words (BoxTap.qml), ticks it or
+// takes the tick away; its menu (a right click, a long press) says done, to
+// do, or not needed this time.
 
 pragma ComponentBehavior: Bound
 
@@ -134,6 +135,12 @@ ColumnLayout {
 
         HoverHandler {
             cursorShape: words.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor
+        }
+        // A tap on an item's words, away from its box and any link, ticks its box (TODO 16af).
+        BoxTap {
+            objectName: "descriptionBoxTap"
+            enabled: notes.tickable
+            onBox: link => notes.follow(link)
         }
         TapHandler {
             acceptedButtons: Qt.RightButton

@@ -1548,6 +1548,11 @@ Item {
                                     HoverHandler {
                                         cursorShape: parent.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor
                                     }
+                                    // A tap on an item's words, away from its box and any link, ticks its box (TODO 16af).
+                                    BoxTap {
+                                        enabled: !page.editing
+                                        onBox: link => page.follow(link)
+                                    }
                                 }
                             }
                         }

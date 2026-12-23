@@ -88,7 +88,7 @@ Item {
         // The note's blocks, as `compose::markdown_blocks` cuts it.
         readonly property var blocks: [{ html: "<h1>Fernhill Library</h1>\n", kind: "h1" }, { html: "<p>For Iris Calloway and Oskar.</p>\n", kind: "p" }]
             .concat(...mock.parts.map(p => [{ html: "<h2>" + p + "</h2>\n", kind: "h2" }, { html: "<p>" + mock.paragraph + "</p>\n", kind: "p" }]))
-            .concat([{ html: "<ul>\n<li><a href=\"sioul-check:" + mock.boxLine + "\">" + (mock.ticked ? "\u2611" : "\u2610") + "</a>\u00a0Opening hours right under the photo</li>\n</ul>\n", kind: "ul" }])
+            .concat([{ html: "<ul>\n<li><a href=\"sioul-check:" + mock.boxLine + "\">" + (mock.ticked ? "\u2611" : "\u2610") + "</a>\u00a0Opening hours right under the <a href=\"#launch\">photo</a></li>\n</ul>\n", kind: "ul" }])
             .map((b, i) => ({ html: b.html, kind: b.kind, picture: false, key: "b" + i + (mock.ticked ? "x" : "") }))
         function noteStamp(path) {
             return path === "Projects/Fernhill Library.md" ? mock.stamp : ""
@@ -440,6 +440,39 @@ Item {
 
         // The block that draws the checklist's box, and a click on the box itself.
         function clickBox() {
+            const block = boxBlock()
+            const at = block.getText(0, block.length).search(/[\u2610\u2611]/)
+            const box = block.positionToRectangle(at)
+            const next = block.positionToRectangle(at + 1)
+            mouseClick(block, (box.x + next.x) / 2, box.y + box.height / 2)
+        }
+
+        // A tap on the words of the box's block, `words` found in it.
+        function tapWords(words) {
+            const block = boxBlock()
+            const at = block.getText(0, block.length).indexOf(words)
+            verify(at >= 0, words)
+            const place = block.positionToRectangle(at + 2)
+            mouseClick(block, place.x + 1, place.y + place.height / 2)
+        }
+
+        // TODO 16af, the owner's word: a tap on an item's words, away from its tiny box, ticks
+        // it, on a phone as anywhere; a tap on a link inside the item follows it, ticks nothing.
+        function test_a_tap_on_an_item_s_words_ticks_its_box() {
+            openAt(412)
+            verify(!page.editing)
+            tapWords("hours")
+            tryVerify(() => mock.ticks.length === 1, 3000, "a tap on its words ticks it")
+            compare([mock.ticks[0].line, mock.ticks[0].state], [mock.boxLine, "toggle"])
+            tryVerify(() => page.blocks.some(b => b.html.indexOf("\u2611") >= 0), 2000, "read again, ticked")
+            wait(700)
+            tapWords("photo")
+            wait(900)
+            compare(mock.ticks.length, 1, "the link inside the item ticks nothing")
+        }
+
+        // The block that draws the checklist's box, brought into view.
+        function boxBlock() {
             const list = named(page, "noteReadList")
             waitForRendering(page)
             list.positionViewAtEnd()
@@ -450,10 +483,7 @@ Item {
                 block = all(list.contentItem, "noteBlock", []).find(b => typeof b.getText === "function" && b.visible && /[\u2610\u2611]/.test(b.getText(0, b.length)))
                 return block !== undefined
             }, 2000, "the box is drawn")
-            const at = block.getText(0, block.length).search(/[\u2610\u2611]/)
-            const box = block.positionToRectangle(at)
-            const next = block.positionToRectangle(at + 1)
-            mouseClick(block, (box.x + next.x) / 2, box.y + box.height / 2)
+            return block
         }
 
         // A box of the checklist, clicked while the note is read: ticked through the
