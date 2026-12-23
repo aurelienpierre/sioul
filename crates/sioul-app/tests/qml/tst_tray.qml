@@ -66,6 +66,9 @@ TestCase {
             words.pressed = words.pressed.concat(["done eating"])
             return ""
         }
+        function sayNeed(action, key) {
+            words.pressed = words.pressed.concat(["need " + action + " " + key])
+        }
         function pauseNow() {
             words.pressed = words.pressed.concat(["too much"])
         }
@@ -141,6 +144,20 @@ TestCase {
         compare(meal.text, "meal-done")
         meal.triggered()
         compare(words.pressed, ["eat ", "done eating"])
+        shownWindow.moment = { dnd: { on: false, state: "usual", paused: false } }
+    }
+
+    // Health in the plan: the line is the moment's first statement when there is one,
+    // « I'm getting up » while the night said goes on, said as the card « Now » says it.
+    function test_the_menu_says_the_moment_s_first_statement() {
+        words.pressed = []
+        const line = root.entry("trayMealNow")
+        shownWindow.moment = { dnd: { on: false, state: "usual", paused: false }, meal: { offered: true, eating: false },
+            need: { key: "sleep", kind: "sleep", state: "going-on", first: [{ action: "up", text: "I'm getting up" }, { action: "take-back", text: "Undo" }] } }
+        verify(line.visible)
+        compare(line.text, "I'm getting up")
+        line.triggered()
+        compare(words.pressed, ["need up sleep"])
         shownWindow.moment = { dnd: { on: false, state: "usual", paused: false } }
     }
 

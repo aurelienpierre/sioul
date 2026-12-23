@@ -122,10 +122,18 @@ Platform.SystemTrayIcon {
         Platform.MenuItem {
             objectName: "trayMealNow"
             readonly property var meal: tray.window.moment && tray.window.moment.meal ? tray.window.moment.meal : ({})
+            // The moment's first statement, as the card « Now »'s first row (health in the plan):
+            // « Je me lève » while the night said goes on, « Je fais la sieste » at a nap's time.
+            readonly property var need: tray.window.moment && tray.window.moment.need ? tray.window.moment.need : ({})
+            readonly property var first: (need.first || []).length > 0 ? need.first[0] : null
 
-            visible: meal.offered === true
-            text: meal.eating === true ? tray.sioul.text("meal-done") : tray.sioul.text("meal-now")
+            visible: first !== null || meal.offered === true
+            text: first !== null ? first.text : meal.eating === true ? tray.sioul.text("meal-done") : tray.sioul.text("meal-now")
             onTriggered: {
+                if (first !== null) {
+                    tray.sioul.sayNeed(first.action, need.key || "")
+                    return
+                }
                 const problem = meal.eating === true ? tray.sioul.doneEating() : tray.sioul.eatNow("")
                 if (problem !== "")
                     tray.sioul.status = problem
