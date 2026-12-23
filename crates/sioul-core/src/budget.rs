@@ -2492,7 +2492,9 @@ mod tests {
         assert_eq!(food(&after), food(&before));
         assert_eq!(after.lines.len(), before.lines.len(), "its lines stay");
         let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.starts_with("# mine") && text.contains("later = \"a newer Sioul's\""), "{text}");
+        // The comment before its header is its own (toml_edit's prefix): it goes and comes back with it (review 36 R36-5).
+        assert!(text.contains("# mine") && text.contains("later = \"a newer Sioul's\""), "{text}");
+        assert!(text.contains("links = [\"sioul:project/home\"]") && text.contains("[[budget]]\nid = \"holidays\""), "its ties, and the other budget's own table: {text}");
         assert!(put_budget_back(&path, &kept).is_err(), "there again: refused");
         std::fs::remove_file(&path).unwrap();
     }

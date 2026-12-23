@@ -1901,7 +1901,6 @@ impl Needs {
         chain
     }
 
-    /// A usual block's time on `date`, as Settings ▸ Hours have it (Unix seconds); one added, its own.
     /// A usual meal's or nap's length as set, its minutes and the time to come back after it,
     /// in seconds; none for one added that day.
     fn usual_length(&self, key: &str) -> Option<i64> {
@@ -1918,6 +1917,7 @@ impl Needs {
         Some(i64::from(block.minutes + block.after) * 60)
     }
 
+    /// A usual block's time on `date`, as Settings ▸ Hours have it (Unix seconds); one added, its own.
     fn usual_at(&self, date: Date, key: &str, zone: &TimeZone) -> Option<i64> {
         if is_added(key) {
             return None;
