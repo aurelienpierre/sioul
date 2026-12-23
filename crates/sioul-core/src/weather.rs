@@ -33,7 +33,9 @@ pub fn read_kept(path: &Path) -> Option<Forecast> {
 /// One hour of forecast.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Hour {
-    /// Its start, Unix seconds.
+    /// Its stamp, Unix seconds: the instant of its temperature; its rain,
+    /// chance of rain and gusts are those of the hour that ends here
+    /// (Open-Meteo's « preceding hour »; `conditions::dry_between`).
     pub at: i64,
     pub temperature: f32,
     /// The chance of rain, in percent; none when the model does not say.

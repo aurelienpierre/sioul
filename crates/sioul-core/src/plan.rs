@@ -660,7 +660,7 @@ pub fn least_bad(task: &Task, free: &[(i64, i64)], length: i64, sky: &crate::con
     let after = i64::from(task.dry_after) * 60;
     let rain = |at: i64| -> u8 {
         let until = at + length + if task.dry { after } else { 0 };
-        sky.forecast.as_ref().map_or(0, |f| f.hours.iter().filter(|h| h.at < until && h.at + 3600 > at).filter_map(|h| h.rain).max().unwrap_or(0))
+        sky.forecast.as_ref().map_or(0, |f| f.hours.iter().filter(|h| h.at > at && h.at - 3600 < until).filter_map(|h| h.rain).max().unwrap_or(0))
     };
     starts.into_iter().min_by_key(|&at| (rain(at), at))
 }
@@ -3480,10 +3480,11 @@ mod tests {
         let sky = crate::conditions::Sky { forecast: Some(crate::weather::Forecast { fetched: start, hours, days: Vec::new() }), ..crate::conditions::Sky::default() };
         let task = Task { dry: true, ..task("laundry", 45) };
         let free = [(start, start + 6 * 3600)];
-        assert_eq!(least_bad(&task, &free, 45 * 60, &sky, &zone), Some(start + 2 * 3600));
+        // Each stamp is the hour before it (review 19, R19-3): 01:00 to 01:45 is stamped 02:00, 20 %.
+        assert_eq!(least_bad(&task, &free, 45 * 60, &sky, &zone), Some(start + 3600));
         // An hour dry after it: the start whose time and hour after hold the least rain.
         let after = Task { dry_after: 60, ..task.clone() };
-        assert_eq!(least_bad(&after, &free, 45 * 60, &sky, &zone), Some(start + 2 * 3600));
+        assert_eq!(least_bad(&after, &free, 45 * 60, &sky, &zone), Some(start + 3600));
         assert_eq!(least_bad(&task, &[], 45 * 60, &sky, &zone), None);
     }
 

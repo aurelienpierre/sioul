@@ -60,9 +60,24 @@ impl Default for DryLimits {
     }
 }
 
-/// Whether an hour of forecast is dry by these limits.
+/// Whether an hour of forecast is dry by these limits: its rain and gusts
+/// (`sky_is_dry`) and its temperature.
 pub fn hour_is_dry(hour: &crate::weather::Hour, limits: &DryLimits) -> bool {
-    hour.rain.unwrap_or(0) < limits.rain_chance && hour.precipitation.unwrap_or(0.0) <= limits.rain_mm && hour.temperature >= limits.min_temperature && hour.gusts.unwrap_or(0.0) < limits.gusts
+    sky_is_dry(hour, limits) && hour.temperature >= limits.min_temperature
+}
+
+/// Whether the hour that ends at a stamp is dry by its rain, its chance of
+/// rain and its gusts. Open-Meteo gives these three for the hour before
+/// the stamp (« Preceding hour sum / probability / max », its forecast
+/// documentation, read 23 December 2026); the temperature is the instant's.
+fn sky_is_dry(hour: &crate::weather::Hour, limits: &DryLimits) -> bool {
+    hour.rain.unwrap_or(0) < limits.rain_chance && hour.precipitation.unwrap_or(0.0) <= limits.rain_mm && hour.gusts.unwrap_or(0.0) < limits.gusts
+}
+
+/// An hour whose model says neither a chance of rain nor rain falling
+/// tells nothing of the rain (review 19, R19-8.3).
+fn rain_unsaid(hour: &crate::weather::Hour) -> bool {
+    hour.rain.is_none() && hour.precipitation.is_none()
 }
 
 /// Whether a day of forecast is dry by these limits (days 4 to 9): its
@@ -90,13 +105,24 @@ pub enum Fit {
 pub fn dry_between(forecast: Option<&Forecast>, start: i64, end: i64, after: i64, now: i64, limits: &DryLimits, zone: &jiff::tz::TimeZone) -> Fit {
     let Some(forecast) = forecast.filter(|f| now.saturating_sub(f.fetched) <= FORECAST_STALE) else { return Fit::Unknown };
     let until = end.saturating_add(after.max(0)).max(start + 1);
-    let last_hour = forecast.hours.last().map(|h| h.at + 3600);
-    if last_hour.is_some_and(|last| until <= last) {
-        let covering: Vec<&crate::weather::Hour> = forecast.hours.iter().filter(|h| h.at < until && h.at + 3600 > start).collect();
+    // A stamp covers the hour that ends at it (Open-Meteo's rain, chance and gusts are the
+    // preceding hour's: review 19, R19-3): the forecast reaches `until` when its last stamp does.
+    let last_stamp = forecast.hours.last().map(|h| h.at);
+    if last_stamp.is_some_and(|last| until <= last) {
+        let covering: Vec<&crate::weather::Hour> = forecast.hours.iter().filter(|h| h.at > start && h.at - 3600 < until).collect();
         if covering.is_empty() {
             return Fit::Unknown;
         }
-        return if covering.iter().all(|h| hour_is_dry(h, limits)) { Fit::Yes } else { Fit::Wet };
+        if covering.iter().any(|h| !sky_is_dry(h, limits)) {
+            return Fit::Wet;
+        }
+        // The temperature is an instant's: those inside the time, else the covering hours' own.
+        let inside: Vec<&&crate::weather::Hour> = covering.iter().filter(|h| h.at >= start && h.at <= until).collect();
+        let cold = if inside.is_empty() { covering.iter().any(|h| h.temperature < limits.min_temperature) } else { inside.iter().any(|h| h.temperature < limits.min_temperature) };
+        if cold {
+            return Fit::Wet;
+        }
+        return if covering.iter().any(|h| rain_unsaid(h)) { Fit::Unknown } else { Fit::Yes };
     }
     let day = |at: i64| jiff::Timestamp::from_second(at).ok().map(|t| t.to_zoned(zone.clone()).date());
     let (Some(first), Some(last)) = (day(start), day(until - 1)) else { return Fit::Unknown };
@@ -105,6 +131,7 @@ pub fn dry_between(forecast: Option<&Forecast>, start: i64, end: i64, after: i64
     loop {
         match forecast.days.iter().find(|d| d.date == date) {
             Some(d) if !day_is_dry(d, limits) => return Fit::Wet,
+            Some(d) if d.rain.is_none() && d.rain_sum.is_none() => all_known = false,
             Some(_) => {}
             None => all_known = false,
         }
@@ -243,8 +270,8 @@ mod tests {
         let zone = jiff::tz::TimeZone::UTC;
         let first = utc("2026-12-23", 0, 0);
         let mut hours: Vec<Hour> = (0..72).map(|i| hour(first + i * 3600, 10, 0.0, 8.0, 15.0)).collect();
-        // Rain on the 23rd from 15:00 to 17:00.
-        for h in hours.iter_mut().filter(|h| h.at >= first + 15 * 3600 && h.at < first + 17 * 3600) {
+        // Rain on the 23rd from 15:00 to 17:00: the stamps 16:00 and 17:00 (each its hour before).
+        for h in hours.iter_mut().filter(|h| h.at > first + 15 * 3600 && h.at <= first + 17 * 3600) {
             (h.rain, h.precipitation) = (Some(80), Some(1.2));
         }
         let days = vec![
@@ -259,6 +286,9 @@ mod tests {
         assert_eq!(dry(at(13), at(14), 0), Fit::Yes, "dry, nothing after");
         assert_eq!(dry(at(13), at(14), 2 * 3600), Fit::Wet, "it must stay dry two hours after: the rain at 15:00 comes");
         assert_eq!(dry(at(15), at(16), 0), Fit::Wet);
+        assert_eq!(dry(at(14), at(15), 0), Fit::Yes, "the stamp 15:00 is the hour from 14:00, dry");
+        assert_eq!(dry(at(13), at(14), 3600), Fit::Yes, "dry an hour after: until 15:00");
+        assert_eq!(dry(at(17), at(18), 0), Fit::Yes, "the rain ends at 17:00");
         assert_eq!(dry(utc("2026-12-27", 10, 0), utc("2026-12-27", 11, 0), 0), Fit::Yes, "a dry day beyond the hours");
         assert_eq!(dry(utc("2026-12-28", 10, 0), utc("2026-12-28", 11, 0), 0), Fit::Wet, "a wet day");
         assert_eq!(dry(utc("2027-01-20", 10, 0), utc("2027-01-20", 11, 0), 0), Fit::Unknown, "beyond the days: nothing known");
@@ -275,5 +305,39 @@ mod tests {
         assert_eq!(fits(&windows, at(18), at(19), &sky, &zone), Fit::Dark);
         assert_eq!(fits(&crate::tasks::Task::default(), at(15), at(16), &sky, &zone), Fit::Yes, "no condition asked");
         assert_eq!(fits(&windows, at(10), at(11), &Sky::default(), &zone), Fit::Unknown, "nothing known: nothing held back");
+    }
+
+    /// Review 19, R19-3: a stamp holds the rain of the hour that ends at it. Rain stamped
+    /// exactly at a task's end makes the task wet; rain stamped at the end of its drying time
+    /// does too; the hour stamped at its start is the hour before it, and does not. R19-8.3: an
+    /// hour whose model says nothing of the rain is unknown, never dry.
+    #[test]
+    fn a_forecast_hour_is_the_hour_that_ends_at_its_stamp() {
+        let zone = jiff::tz::TimeZone::UTC;
+        let first = utc("2026-12-23", 0, 0);
+        let at = |h: i64| first + h * 3600;
+        let wet_at = |stamp: i64| {
+            let hours: Vec<Hour> = (0..72).map(|i| if first + i * 3600 == stamp { hour(first + i * 3600, 90, 2.0, 8.0, 10.0) } else { hour(first + i * 3600, 10, 0.0, 8.0, 10.0) }).collect();
+            Forecast { fetched: first, hours, days: Vec::new() }
+        };
+        let limits = DryLimits::default();
+        let rain_at_end = wet_at(at(15));
+        assert_eq!(dry_between(Some(&rain_at_end), at(14), at(15), 0, first, &limits, &zone), Fit::Wet, "rain from 14:00 to 15:00, stamped 15:00");
+        assert_eq!(dry_between(Some(&rain_at_end), at(15), at(16), 0, first, &limits, &zone), Fit::Yes, "the stamp 15:00 is the hour before the task");
+        let rain_at_dry_end = wet_at(at(17));
+        assert_eq!(dry_between(Some(&rain_at_dry_end), at(13), at(14), 3 * 3600, first, &limits, &zone), Fit::Wet, "the last hour of its drying time, 16:00 to 17:00");
+        assert_eq!(dry_between(Some(&rain_at_dry_end), at(13), at(14), 2 * 3600, first, &limits, &zone), Fit::Yes);
+        // Past the last stamp: by the day, none here: unknown.
+        assert_eq!(dry_between(Some(&rain_at_end), at(70), at(72), 0, first, &limits, &zone), Fit::Unknown);
+        // Nothing said of the rain.
+        let mut unsaid = wet_at(0);
+        for h in &mut unsaid.hours {
+            (h.rain, h.precipitation) = (None, None);
+        }
+        assert_eq!(dry_between(Some(&unsaid), at(10), at(11), 0, first, &limits, &zone), Fit::Unknown);
+        // Cold at an instant inside the time.
+        let mut cold = wet_at(0);
+        cold.hours[11].temperature = 1.0;
+        assert_eq!(dry_between(Some(&cold), at(10), at(12), 0, first, &limits, &zone), Fit::Wet, "1 °C at 11:00");
     }
 }
