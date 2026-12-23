@@ -2,9 +2,10 @@
 // Copyright © 2026 Aurélien Pierre
 
 // A supply's card (docs/supplies.md), modal, its sections headed: What it
-// is (the product: the fields most used first, the rest behind "More", its
-// own fields among them; each saved as it changes; its EAN with "Read a
-// code", "Look it up" and "Compare prices", each only on a press), From a
+// is, for a new product made from a code (the fields most used first, the
+// rest behind "More", its own fields among them; its EAN with "Read a code",
+// "Look it up" and "Compare prices", each only on a press; a product kept
+// is changed on its side card, « Modifier »), From a
 // code (what a code just read says, and what it can fill), In stock (the
 // number, with Received… and Count again…), Items (each lot or box that
 // came in, first expired first: its count, its day in, its expiry, its
@@ -507,8 +508,26 @@ SafeDialog {
                 }
             }
 
-            // What it is: the product, its fields changed in place; the most used first, the rest behind "More".
+            // A supply kept: its fields on the one side card (ThingCard.qml, side cards step 9),
+            // never a second way here; this card keeps its stock, its items and its history.
+            Button {
+                objectName: "supplyEdit"
+                visible: !card.fresh && card.window !== null && typeof card.window.openCard === "function"
+                text: card.sioul.text("ui-edit")
+                icon.name: "document-edit"
+                icon.color: card.theme.text
+                onClicked: {
+                    const id = card.supplyId
+                    const name = card.shown ? card.shown.name : ""
+                    card.close()
+                    card.window.openCard({ kind: "supply", itemId: id, title: name })
+                }
+            }
+
+            // What a new product is: its fields, the most used first, the rest behind "More"
+            // (a product made here from a code; one kept is changed on its side card).
             Section {
+                visible: card.fresh
                 theme: card.theme
                 title: card.sioul.text("supplies-card-what")
                 Layout.fillWidth: true

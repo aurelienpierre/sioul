@@ -175,6 +175,9 @@ Item {
         function openTask(uid) {
             shell.opened.push(uid)
         }
+        function openCard(ref) {
+            shell.opened.push(ref)
+        }
     }
 
     SuppliesPage {
@@ -392,12 +395,9 @@ Item {
             const card = page.card.item
             tryVerify(() => card.opened)
             compare(find(card.contentItem, "supplyStock").text, "12")
-            const low = find(card.contentItem, "supplyLowAt")
-            low.text = "8"
-            low.editingFinished()
-            const saved = mock.calls.filter(c => c.what === "saveSupply")
-            compare(saved.length, 1, JSON.stringify(mock.calls))
-            compare(JSON.stringify(saved[0].change), JSON.stringify({ low_at: "8" }), "the field alone")
+            // Its fields on its side card alone (side cards, step 9): none here.
+            verify(!find(card.contentItem, "supplyLowAt").visible, "no second way to change a field")
+            verify(find(card.contentItem, "supplyEdit").visible)
             // Pressed (the card is taller than a phone: the button may sit below the fold).
             find(card.contentItem, "supplyReceived").clicked()
             compare(card.asking, "received")
@@ -416,7 +416,12 @@ Item {
             card.moved()
             compare(card.problem, "supplies-number-unreadable")
             compare(card.asking, "count")
-            card.close()
+            // « Modifier »: this card closes, its side card opens for its fields.
+            shell.opened = []
+            find(card.contentItem, "supplyEdit").clicked()
+            tryVerify(() => !card.opened)
+            compare(shell.opened.length, 1)
+            compare([shell.opened[0].kind, shell.opened[0].itemId], ["supply", "stamps"])
         }
 
         // A supply's card closes by its ✕ at its top right (DialogHead.qml), no foot under
@@ -470,9 +475,9 @@ Item {
             card.close()
         }
 
-        // "More" shows the rest of the fields, its own fields among them; they hide again.
+        // "More" shows the rest of a new product's fields, its own fields among them.
         function test_more_shows_the_rest() {
-            page.open("stamps")
+            page.startNew()
             const card = page.card.item
             tryVerify(() => card.opened)
             verify(find(card.contentItem, "supplyEan").visible, "the EAN first")
@@ -484,8 +489,7 @@ Item {
             verify(shown.indexOf("supplies-field-buy-vat") >= 0 && shown.indexOf("supplies-field-sku") >= 0 && shown.indexOf("Colour") >= 0, shown.join(" | "))
             compare(past(card.contentItem, []).join("; "), "", "nothing past a phone's edge")
             card.fieldChanged("colour", "Kraft")
-            const saved = mock.calls.filter(c => c.what === "saveSupply")
-            compare(JSON.stringify(saved[0].change), JSON.stringify({ fields: { colour: "Kraft" } }))
+            compare(card.freshFields.colour, "Kraft", "kept until it is made")
             card.close()
         }
 
