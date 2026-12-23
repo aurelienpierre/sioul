@@ -361,10 +361,9 @@ fn kept_off_text_beside(text: &str, audience: usize, now: &Zoned, kept: Option<&
     let Some(read) = crate::tasks::task_of_text(text, now.time_zone()) else { return Ok((text.to_string(), Vec::new())) };
     let mut edit = crate::tasks::TaskEdit::of(&read);
     let apart = crate::links::kept_off_shared(&mut edit, kept, audience);
-    if apart.is_empty() {
-        return Ok((text.to_string(), Vec::new()));
-    }
-    let text = crate::tasks::apply(text, &edit, now.time_zone(), now)?;
+    let text = if apart.is_empty() { text.to_string() } else { crate::tasks::apply(text, &edit, now.time_zone(), now)? };
+    // A call-back task names whom it is for by a digest of the card there (review 28 R28-5).
+    let text = crate::callback::digested(&text, now)?;
     Ok((text, apart.into_iter().map(|to| crate::links::Edge { from: crate::links::task_uri(&read.uid), to, how: "link".into() }).collect()))
 }
 
@@ -440,7 +439,7 @@ pub fn kept_off_lists(tasks: &[Task], lists: &[(String, usize)], now: &Zoned, ow
             ..Task::default()
         };
         let (after, ties) = kept_off_text_beside(&text, *audience, now, Some(&theirs))?;
-        if !ties.is_empty() && after != text {
+        if after != text {
             change.written.push((path, after));
             change.ties.extend(ties);
         }

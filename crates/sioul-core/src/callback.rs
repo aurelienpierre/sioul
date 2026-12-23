@@ -252,19 +252,25 @@ pub fn person_digest(contact: &str) -> String {
 /// A call-back task's text as it goes into the list `audience` people see:
 /// over one, its card's tie and its `CONTACT` out (kept in this device's own
 /// `links.toml`: the ties returned) and its `PERSON` line a digest
-/// (`person_digest`). As it is for a list the person alone sees.
+/// (`person_digest`). As it is for a list the person alone sees. The same as
+/// every way into a shared list (`pairs::kept_off_text`, review 28 R28-5).
 pub fn for_list(text: &str, audience: usize, now: &Zoned) -> Result<(String, Vec<crate::links::Edge>), String> {
-    let (text, ties) = crate::pairs::kept_off_text(text, audience, now)?;
-    if audience <= 1 {
-        return Ok((text, ties));
-    }
-    let Some(person) = lines::unfold(&text).iter().find(|l| lines::name(l) == PERSON).map(|l| lines::unescape(lines::value(l).trim())) else { return Ok((text, ties)) };
+    crate::pairs::kept_off_text(text, audience, now)
+}
+
+/// A task's `PERSON` line (`X-SIOUL-CALL-BACK`) made a digest of the card
+/// (`person_digest`), as a task in a list others see holds it; the text as
+/// it is without one, or with one already a digest. Every way a task reaches
+/// a shared list takes it (`pairs::kept_off_text`: a move, the sweep, a call
+/// made there; review 28 R28-5). The digest hides the card's id, not who is
+/// called: the task's title names them.
+pub fn digested(text: &str, now: &Zoned) -> Result<String, String> {
+    let Some(person) = lines::unfold(text).iter().find(|l| lines::name(l) == PERSON).map(|l| lines::unescape(lines::value(l).trim())) else { return Ok(text.to_string()) };
     if person.starts_with("digest:") {
-        return Ok((text, ties));
+        return Ok(text.to_string());
     }
     let hidden = person_digest(&person);
-    let text = tasks::replace_lines(&text, |l| lines::name(l) == PERSON, vec![format!("{PERSON}:{hidden}")], now)?;
-    Ok((text, ties))
+    tasks::replace_lines(text, |l| lines::name(l) == PERSON, vec![format!("{PERSON}:{hidden}")], now)
 }
 
 /// A call's start in `zone`.
@@ -446,6 +452,29 @@ mod tests {
             assert_eq!(joined.matches("CONTACT").count(), 1, "{joined}");
             assert_eq!(book.close(&call("12:00", 1, 120, NOA), &zone), Some(uid.clone()), "{person}");
         }
+    }
+
+    /// Review 28 R28-5: a call-back task that reaches a list others see, by
+    /// any way (made there, moved there, swept), holds no `CONTACT` and names
+    /// whom it is for by a digest; the next call still joins it.
+    #[test]
+    fn a_call_back_task_in_a_shared_list_names_its_person_by_a_digest() {
+        let tr = Translator::new("en");
+        let zone = TimeZone::get("Europe/Paris").unwrap();
+        let now = zoned(at("09:30"), &zone);
+        let mut book = Book::default();
+        let Some(Did::Made(uid)) = book.call_back(&call("09:30", 3, 0, NOA), &tr, &zone) else { panic!("no task made") };
+        let text = book.text(&uid).unwrap().to_string();
+        assert_eq!(for_list(&text, 1, &now).unwrap(), (text.clone(), Vec::new()), "a list the person alone sees");
+        // Moved or swept into a shared list: the one way, `pairs::kept_off_text`.
+        let (shared, ties) = crate::pairs::kept_off_text(&text, 2, &now).unwrap();
+        assert!(!shared.contains("CONTACT") && !shared.contains("noa-1"), "{shared}");
+        assert!(shared.contains(&format!("{PERSON}:{}", person_digest("sioul:contact/noa-1"))), "{shared}");
+        assert_eq!(ties.iter().map(|e| e.to.as_str()).collect::<Vec<_>>(), ["sioul:contact/noa-1"]);
+        assert_eq!(digested(&shared, &now).unwrap(), shared, "a digest stays as it is");
+        let kept = Kept::read(Path::new("noa.ics"), &shared, &zone).unwrap();
+        let mut book = Book::of(&[kept]);
+        assert_eq!(book.call_back(&call("11:00", 3, 0, NOA), &tr, &zone), Some(Did::Joined(uid.clone())), "the next call joins it by its digest");
     }
 
     #[test]
