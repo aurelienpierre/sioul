@@ -408,7 +408,8 @@ fn an_availability_s_placeholders_words_and_horizon_are_read_and_written_through
     let _home = home_lock();
     let home = home();
     let path = home.root.join("config/sioul/config-availability.toml");
-    std::fs::write(&path, "language = \"en\"\n\n[agenda]\n\n[[agenda.availabilities]]\nid = \"sam\"\nname = \"For Sam\"\nagendas = [\"local/bookings\", \"local/personal\"]\nrounding = 0\nhorizon = 365\nclosing = false\n").unwrap();
+    // The special permission on (the owner's decision of 23 December 2026: these fields need it).
+    std::fs::write(&path, "language = \"en\"\n\n[mcp]\nshare_availability = true\n\n[agenda]\n\n[[agenda.availabilities]]\nid = \"sam\"\nname = \"For Sam\"\nagendas = [\"local/bookings\", \"local/personal\"]\nrounding = 0\nhorizon = 365\nclosing = false\n").unwrap();
     let s = crate::Session { config: sioul_core::config::Config::load(&path).unwrap(), config_path: path.clone(), tr: sioul_core::i18n::Translator::new("en") };
     let ask = |map: Value| map.as_object().cloned().unwrap();
     let set = |map: Value| sections::set_in(&s, &path, &super::super::tools::Args::of(&ask(map)));
@@ -461,6 +462,50 @@ fn an_availability_s_shares_are_written_only_with_the_person_s_permission() {
         assert!(set(json!({ "key": "agenda.availabilities.sam.id", "value": "other" })).is_err(), "its id never");
         assert!(set(json!({ "key": "mcp.share_availability", "value": !permission })).is_err(), "the permission is the person's own switch");
     }
+}
+
+/// The owner's decision of 23 December 2026: the special permission
+/// `mcp.share_availability` also gates an availability's agendas, how far
+/// ahead it shows (`horizon`), its words per agenda (`words`) and its
+/// placeholders' words (`not_busy`). Each of the four: without it, refused
+/// before anything is written, naming the permission; with it, written; read
+/// always. Its name, a field outside the permission, is written either way.
+#[test]
+fn an_availability_s_agendas_horizon_and_words_are_written_only_with_the_person_s_permission() {
+    use super::super::sections;
+    let _home = home_lock();
+    let home = home();
+    let path = home.root.join("config/sioul/config-availability-gated.toml");
+    let file = |permission: bool| format!("language = \"en\"\n\n[mcp]\nshare_availability = {permission}\n\n[agenda]\n\n[[agenda.availabilities]]\nid = \"sam\"\nname = \"For Sam\"\nagendas = [\"local/personal\"]\nhorizon = 365\n");
+    let four = [
+        ("agenda.availabilities.sam.agendas", json!(["local/personal", "local/bookings"])),
+        ("agenda.availabilities.sam.horizon", json!(90)),
+        ("agenda.availabilities.sam.words", json!({ "local/personal": "Busy" })),
+        ("agenda.availabilities.sam.not_busy", json!({ "local/personal": ["Indisponible"] })),
+    ];
+    for permission in [false, true] {
+        for (key, value) in &four {
+            std::fs::write(&path, file(permission)).unwrap();
+            let s = crate::Session { config: sioul_core::config::Config::load(&path).unwrap(), config_path: path.clone(), tr: sioul_core::i18n::Translator::new("en") };
+            let ask = |map: Value| map.as_object().cloned().unwrap();
+            let set = |map: Value| sections::set_in(&s, &path, &super::super::tools::Args::of(&ask(map)));
+            let read = |key: &str| sections::read_in(&s, &path, &super::super::tools::Args::of(&ask(json!({ "key": key })))).map(|a| a.data["values"].clone());
+            assert!(read(key).is_ok(), "{key}: read always");
+            let before = std::fs::read_to_string(&path).unwrap();
+            let answer = set(json!({ "key": key, "value": value }));
+            if permission {
+                assert!(answer.as_ref().err().is_none(), "{key}: {:?}", answer.as_ref().err());
+                assert_eq!(&read(key).unwrap(), value, "{key}: written as given");
+            } else {
+                let why = answer.err().unwrap_or_else(|| panic!("{key}: refused without the permission"));
+                assert!(why.contains("Share your availabilities") && why.contains("Nothing was changed"), "{key}: {why}");
+                assert_eq!(std::fs::read_to_string(&path).unwrap(), before, "{key}: refused before writing");
+            }
+            // Its name is not gated.
+            assert!(set(json!({ "key": "agenda.availabilities.sam.name", "value": "For S." })).is_ok(), "{key}: the name is written either way");
+        }
+    }
+    let _ = std::fs::remove_file(&path);
 }
 
 /// Review 16 R16-1: Health switched off by an agent says what the window's own switch says,

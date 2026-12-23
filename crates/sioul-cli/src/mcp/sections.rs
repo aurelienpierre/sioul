@@ -239,15 +239,16 @@ fn refusal(key: &str, value: &Value, share_availability: bool) -> Option<String>
     if key == "format" {
         return Some("“format” is the file's format, Sioul's own: its migrations write it.".to_string());
     }
-    // An availability is written field by field, never whole. Who sees it (its shares) and the
-    // calendars kept for it (its mirrors) change only under the person's special permission
-    // (Settings ▸ AI agents, `Protection::ShareAvailability`: the owner's decision of 23 December
-    // 2026, review 15 R15-7); read always.
+    // An availability is written field by field, never whole. What it shows (its agendas, how
+    // far ahead, the words said per agenda, the placeholders' words left out), who sees it (its
+    // shares) and the calendars kept for it (its mirrors) change only under the person's special
+    // permission (Settings ▸ AI agents, `Protection::ShareAvailability`: the owner's decisions of
+    // 23 December 2026, review 15 R15-7); read always.
     match key.split('.').collect::<Vec<_>>().as_slice() {
-        ["agenda", "availabilities"] | ["agenda", "availabilities", _] => return Some("An availability is written field by field, as agenda.availabilities.<id>.<field> (its name, agendas, words, not_busy, rounding, horizon, closing, for_you, and with the person's permission shares and mirrors), never whole.".to_string()),
+        ["agenda", "availabilities"] | ["agenda", "availabilities", _] => return Some("An availability is written field by field, as agenda.availabilities.<id>.<field> (its name, rounding, closing, for_you, and with the person's permission agendas, horizon, words, not_busy, shares and mirrors), never whole.".to_string()),
         ["agenda", "availabilities", _, "id", ..] => return Some("An availability's id is Sioul's own: it never changes.".to_string()),
-        ["agenda", "availabilities", _, "shares" | "mirrors", ..] if !share_availability => {
-            return Some("Who sees an availability and the calendars kept for it change only with the person's special permission “Share your availabilities” in Settings ▸ AI agents, which is off: the person turns it on there if they want it.".to_string());
+        ["agenda", "availabilities", _, "agendas" | "horizon" | "not_busy" | "words" | "shares" | "mirrors", ..] if !share_availability => {
+            return Some("An availability's agendas, how far ahead it shows, its words, who sees it and the calendars kept for it change only with the person's special permission “Share your availabilities” in Settings ▸ AI agents, which is off: the person turns it on there if they want it.".to_string());
         }
         _ => {}
     }
