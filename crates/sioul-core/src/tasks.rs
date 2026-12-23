@@ -2980,8 +2980,11 @@ pub fn skip_turn(text: &str, zone: &TimeZone, now: &Zoned) -> Result<String, Str
 /// its rule's last turn.
 pub fn lapsed(text: &str, zone: &TimeZone, today: Date) -> Result<Option<String>, String> {
     let task = task_of_text(text, zone).ok_or("no task")?;
-    // A turn brought to a day that passed and left undone goes back to the day it was for (R24-14).
+    // A turn brought to a day that passed and left undone goes back to the day it was for (R24-14);
+    // a line whose day is past already is stale (an older Sioul kept it into a later turn, or the
+    // turn was moved by hand): ignored, never a jump back into the past (review 25 R25-14).
     if let (Some(back), Some(current)) = (task.brought_from, turn_day(&task))
+        && back >= today
         && current < today
         && task.status.is_open()
         && !task.template()
@@ -3129,7 +3132,9 @@ pub fn turn_today(text: &str, zone: &TimeZone, now: &Zoned) -> Result<String, St
     edit.at = String::new();
     let brought = apply(text, &edit, zone, now)?;
     // The day it was for, so that an extra turn left undone goes back to it at the day's end (R24-14).
-    let brought = replace_lines(&brought, |l| lines::name(l) == BROUGHT, vec![format!("{BROUGHT}:{}", task.brought_from.unwrap_or(current).strftime("%Y%m%d"))], now)?;
+    // A stale line (its day past) is never carried on (review 25 R25-14).
+    let was_for = task.brought_from.filter(|d| *d >= today).unwrap_or(current);
+    let brought = replace_lines(&brought, |l| lines::name(l) == BROUGHT, vec![format!("{BROUGHT}:{}", was_for.strftime("%Y%m%d"))], now)?;
     // Fixed dates: the series' own day, so that this turn done goes back to the rhythm's next date.
     if task.rhythm == Rhythm::Fixed && task.series_day.is_none_or(|d| d > today) {
         let anchor = task.series_day.filter(|d| *d <= current).unwrap_or(current);
@@ -4617,6 +4622,14 @@ mod tests {
         let twice = set_status(&again, Status::Completed, &zone, &monday(12)).unwrap();
         assert!(!twice.contains(BROUGHT), "{twice}");
         assert_eq!(task_of_text(&twice, &zone).unwrap().start, "2026-12-28");
+        // Regression (review 25 R25-14): a line whose day is past (an older Sioul kept it into a later
+        // turn, or the turn was moved by hand) is ignored: the turn never jumps back into the past.
+        let stale = back.replace("X-SIOUL-SERIES-DAY", "X-SIOUL-BROUGHT:20261201\r\nX-SIOUL-SERIES-DAY");
+        let stale = if stale.contains("X-SIOUL-BROUGHT") { stale } else { back.replace("END:VTODO", "X-SIOUL-BROUGHT:20261201\r\nEND:VTODO") };
+        let read = task_of_text(&stale, &zone).unwrap();
+        assert_eq!(read.brought_from, Some(jiff::civil::date(2026, 12, 1)));
+        let later = jiff::civil::date(2026, 12, 30);
+        assert!(lapsed(&stale, &zone, later).unwrap().is_none_or(|t| task_of_text(&t, &zone).unwrap().start.as_str() >= "2026-12-28"), "never back to the 1st");
         // The 31st counted back a month keeps the 31st, never a shorter month's end.
         let rent = Task { repeat: "monthly".into(), every: 1, ..Task::default() };
         assert_eq!(previous_of(&rent, jiff::civil::date(2027, 3, 31), jiff::civil::date(2027, 3, 10)), jiff::civil::date(2027, 1, 31));
