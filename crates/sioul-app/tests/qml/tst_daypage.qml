@@ -170,6 +170,8 @@ Item {
             compare(order(), ["zz-first", "/c/zz-dentist.ics", "zz-shop", "15:00 Zz call the bank", "zz-unfit", "Zz plain"])
             const shop = page.rows.find(r => r.key === "zz-shop")
             compare(page.wordsOf(shop), "day-row-by:" + page.clock(base + 36000) + " · day-row-minutes:30 · day-row-later")
+            // Its moment said (T7): the same words as Now's fold.
+            compare(page.wordsOf(Object.assign({}, shop, { put_back_said: "after Oven, 09:15" })), "day-row-by:" + page.clock(base + 36000) + " · day-row-minutes:30 · after Oven, 09:15")
             compare(page.hourOf(page.rows.find(r => r.key === "zz-unfit")), "–", "a task the hours do not hold")
             compare(page.wordsOf(page.rows.find(r => r.key === "/c/zz-dentist.ics")), "day-row-until:" + page.clock(base + 9000))
             // The line's hour changed: it moves.
