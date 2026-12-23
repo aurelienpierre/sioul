@@ -3232,7 +3232,10 @@ pub fn turn_today(text: &str, zone: &TimeZone, now: &Zoned) -> Result<String, St
     let was_for = task.brought_from.filter(|d| *d >= today).unwrap_or(current);
     let brought = replace_lines(&brought, |l| lines::name(l) == BROUGHT, vec![format!("{BROUGHT}:{}", was_for.strftime("%Y%m%d"))], now)?;
     // Fixed dates: the series' own day, so that this turn done goes back to the rhythm's next date.
-    if task.rhythm == Rhythm::Fixed && task.series_day.is_none_or(|d| d > today) {
+    // Written again whatever it was: `apply` above takes the line out with the start moved, so a
+    // series day already at or before today was lost, and the turn done counted the rhythm from
+    // today (CI 51373292242: the bins on Thursdays came back on Mondays after « Refaire »).
+    if task.rhythm == Rhythm::Fixed {
         let anchor = task.series_day.filter(|d| *d <= current).unwrap_or(current);
         // A series made for a day still to come counts from the day before its first turn.
         let anchor = if anchor > today { previous_of(&task, anchor, today) } else { anchor };
@@ -4643,6 +4646,33 @@ mod tests {
         assert_eq!(skip_turn(&text, &paris(), &at("2026-11-21")).unwrap(), text);
         // Not a template: calling it changes nothing.
         assert_eq!(call_template(LETTER, day, &paris(), &at("2026-11-21")).unwrap(), LETTER);
+    }
+
+    /// Regression (CI 51373292242): a routine on fixed dates that has ended a
+    /// turn already (its series day written, before today) and is brought to
+    /// today keeps that series day: done, it goes back to its own weekday,
+    /// never to today's. Before, `apply` took the line out and nothing wrote
+    /// it back, and the bins of every Thursday came back on Mondays.
+    #[test]
+    fn a_fixed_routine_brought_to_today_a_second_week_keeps_its_day() {
+        let zone = paris();
+        let day = |d: i8, h: i8| jiff::civil::date(2026, 12, d).at(h, 0, 0, 0).to_zoned(zone.clone()).unwrap();
+        let edit = TaskEdit { title: "Bins".into(), repeat: "weekly".into(), every: 1, start: "2026-12-17".into(), ..TaskEdit::default() };
+        let weekly = new_task(&edit, "bins", &zone, &day(14, 8)).unwrap();
+        // Done on its Thursday: the next turn is the next Thursday, its series day written.
+        let rolled = set_status(&weekly, Status::Completed, &zone, &day(17, 9)).unwrap();
+        let rested = task_of_text(&rolled, &zone).unwrap();
+        assert_eq!(rested.start, "2026-12-24", "{rolled}");
+        assert!(rested.series_day.is_some_and(|d| d <= day(21, 9).date()), "{rolled}");
+        // Brought to Monday the 21st, done: back to Thursday the 24th, then the 31st.
+        let brought = turn_today(&rolled, &zone, &day(21, 9)).unwrap();
+        assert_eq!(turn_day(&task_of_text(&brought, &zone).unwrap()), Some(day(21, 9).date()));
+        assert!(brought.contains(SERIES_DAY), "the series day kept: {brought}");
+        let done = set_status(&brought, Status::Completed, &zone, &day(21, 10)).unwrap();
+        assert_eq!(task_of_text(&done, &zone).unwrap().start, "2026-12-24", "{done}");
+        // « Refaire » the same day: still Thursday.
+        let again = set_status(&turn_today(&done, &zone, &day(21, 11)).unwrap(), Status::Completed, &zone, &day(21, 12)).unwrap();
+        assert_eq!(task_of_text(&again, &zone).unwrap().start, "2026-12-24", "{again}");
     }
 
     /// Chores-routines §4.4, « Refaire »: a routine done today opens one more
