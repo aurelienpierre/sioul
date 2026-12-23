@@ -1264,8 +1264,8 @@ CardFrame {
         // Those ticked here, kept ticked until the event is read again without them.
         property var done: ({})
         // Never on an appointment that will not be (cancelled, declined), nor a task's block opened
-        // as an event (review of ab7daa4, later 15).
-        readonly property bool legsTaken: card.there && !card.making && !card.isTask && part.legOf === null && card.event.recurring !== true && card.event.all_day !== true && card.event.cancelled !== true && card.event.declined !== true && (card.event.task || "") === ""
+        // as an event (review of ab7daa4, later 15). A series and a whole day take journeys (J4).
+        readonly property bool legsTaken: card.there && !card.making && !card.isTask && part.legOf === null && card.event.cancelled !== true && card.event.declined !== true && (card.event.task || "") === ""
 
         function read() {
             card.read()
@@ -2748,7 +2748,7 @@ CardFrame {
                 // one that has journeys of its own, nor a meeting with others (`mine`).
                 Add {
                     objectName: "eventCardJourneyFor"
-                    offered: part.shown !== null && card.mine && part.legOf === null && (part.shown.getting_there || []).length === 0 && (part.shown.coming_back || []).length === 0 && card.event.recurring !== true && card.event.all_day !== true && card.event.cancelled !== true && (card.event.task || "") === ""
+                    offered: part.shown !== null && card.mine && part.legOf === null && (part.shown.getting_there || []).length === 0 && (part.shown.coming_back || []).length === 0 && card.event.recurring !== true && card.event.cancelled !== true && (card.event.task || "") === ""
                     text: card.sioul.text("journey-for")
                     onTriggered: card.menuOf("journeyFor").ask(addPill)
                 }

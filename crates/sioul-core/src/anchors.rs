@@ -29,9 +29,10 @@
 //!   devices write the same bytes.
 //! - **Cancelled** with its appointment: the legs to come are cancelled with
 //!   a mark (`X-SIOUL-CANCELLED-WITH`), and come back when it does.
-//! - **Never** for an appointment gone, repeating or of a whole day, nor a
-//!   leg of a calendar you only read or a meeting with others: nothing is
-//!   written, nothing lost.
+//! - **Never** for an appointment gone, nor a leg of a calendar you only
+//!   read or a meeting with others: nothing is written, nothing lost. A
+//!   journey of a series is a series of its own (`in_series`, journeys J4);
+//!   one of a whole day follows it by whole days.
 //! - **Read**: the appointment's time kept before and after comes from its
 //!   legs while it has some (`mark`): from the earliest leg's start, to the
 //!   latest leg's end; its own margins come back without legs.
@@ -266,6 +267,9 @@ pub struct Followed {
     pub all_day: bool,
     /// Its LAST-MODIFIED, else its DTSTAMP, in UTC: the stamps a leg moved with it takes.
     pub stamp: String,
+    /// Its file's text: what a journey of a series takes its rule, its
+    /// left-out times and its changed times from (journeys J4).
+    pub text: String,
 }
 
 impl Followed {
@@ -282,12 +286,18 @@ impl Followed {
         let lines = own_lines(text);
         let stamp_of = |name: &str| lines.iter().find(|l| crate::lines::name(l) == name).map(|l| crate::lines::value(l).trim().to_string()).filter(|v| moves::read_utc(v).is_some());
         let stamp = stamp_of("LAST-MODIFIED").or_else(|| stamp_of("DTSTAMP")).unwrap_or_default();
-        Some(Followed { uid: reference.uid, path: path.to_path_buf(), instants: Instants { start, end }, cancelled: reference.cancelled, recurring: reference.recurring, all_day, stamp })
+        Some(Followed { uid: reference.uid, path: path.to_path_buf(), instants: Instants { start, end }, cancelled: reference.cancelled, recurring: reference.recurring, all_day, stamp, text: text.to_string() })
     }
 
-    /// Whether legs follow it at all: one time, at a time.
-    fn followable(&self) -> bool {
-        !self.recurring && !self.all_day
+    /// The instants a journey of it is measured from: a series' own first
+    /// time as its rule starts it (`agenda::master_times`), else its first time.
+    fn measured(&self, zone: &TimeZone) -> Instants {
+        if self.recurring
+            && let Some((start, end)) = agenda::master_times(&self.text, zone)
+        {
+            return Instants { start, end };
+        }
+        self.instants
     }
 }
 
@@ -339,11 +349,15 @@ pub enum Step {
 pub fn upkept(text: &str, appointment: &Followed, seen: Option<Instants>, since: i64, pull: Pull, now: &Zoned) -> Step {
     let zone = now.time_zone();
     let Some(anchor) = parse(text) else { return Step::Nothing };
-    if anchor.appointment != appointment.uid || !appointment.followable() {
+    if anchor.appointment != appointment.uid {
         return Step::Nothing;
     }
     if let Some(changed) = cancelled(text, appointment, now.timestamp().as_second(), zone) {
         return Step::Write(changed);
+    }
+    // A journey of a series is a series of its own, derived from the two files alone (J4).
+    if appointment.recurring {
+        return series_step(text, &anchor, appointment, zone);
     }
     let Some((start, end)) = agenda::first_times(text, zone) else { return Step::Nothing };
     let leg = Instants { start, end };
@@ -372,16 +386,23 @@ pub fn upkept(text: &str, appointment: &Followed, seen: Option<Instants>, since:
     match moves::verdict(was == at, saw, since, pull) {
         Verdict::Consistent => Step::Nothing,
         Verdict::Wait => Step::Wait,
-        Verdict::Follow => followed(text, &anchor, leg, appointment).map_or(Step::Nothing, Step::Write),
+        Verdict::Follow => followed(text, &anchor, leg, appointment, zone).map_or(Step::Nothing, Step::Write),
     }
 }
 
 /// The untouched leg moved with its appointment: by as much as the instant
 /// it follows, its `WAS` that instant, a timetable leg marked unconfirmed.
-fn followed(text: &str, anchor: &Anchor, leg: Instants, appointment: &Followed) -> Option<String> {
+/// A journey of an appointment of a whole day follows it by whole days on
+/// the clock (journeys J4), whatever a change of the clocks between.
+fn followed(text: &str, anchor: &Anchor, leg: Instants, appointment: &Followed, zone: &TimeZone) -> Option<String> {
     let at = instant(anchor.side, appointment.instants);
     let by = at - anchor.was?;
-    let to = Instants { start: leg.start + by, end: leg.end + by };
+    let to = if appointment.all_day {
+        let days = (by as f64 / 86_400.0).round() as i64;
+        Instants { start: by_days(leg.start, days, zone)?, end: by_days(leg.end, days, zone)? }
+    } else {
+        Instants { start: leg.start + by, end: leg.end + by }
+    };
     let set = Anchor { was: Some(at), unconfirmed: if anchor.timetable { Some(at) } else { None }, ..anchor.clone() };
     // The appointment's zone for the times: the leg's own form is kept by `retimed_text`.
     rewritten(text, to, &set, &appointment.stamp, &TimeZone::UTC)
@@ -398,7 +419,7 @@ pub fn moved_with(text: &str, was: Instants, appointment: &Followed, zone: &Time
 /// `moved_with` at `now` (Unix seconds): a leg already over stays as it was.
 fn moved_with_at(text: &str, was: Instants, appointment: &Followed, zone: &TimeZone, now: i64) -> Option<String> {
     let anchor = parse(text)?;
-    if anchor.appointment != appointment.uid || !appointment.followable() {
+    if anchor.appointment != appointment.uid {
         return None;
     }
     let (start, end) = agenda::first_times(text, zone)?;
@@ -407,10 +428,154 @@ fn moved_with_at(text: &str, was: Instants, appointment: &Followed, zone: &TimeZ
     }
     let leg = Instants { start, end };
     let before = Anchor { was: anchor.was.or(Some(instant(anchor.side, was))), ..anchor.clone() };
+    if appointment.recurring {
+        return match series_step(text, &before, appointment, zone) {
+            Step::Write(new) => Some(new),
+            _ => None,
+        };
+    }
     if !untouched(leg, &before) {
         return rewritten(text, leg, &anchored(leg, appointment.instants, &anchor), &appointment.stamp, zone);
     }
-    followed(text, &before, leg, appointment)
+    followed(text, &before, leg, appointment, zone)
+}
+
+/// `at` moved by `days` days on the clock in `zone`.
+fn by_days(at: i64, days: i64, zone: &TimeZone) -> Option<i64> {
+    let zoned = jiff::Timestamp::from_second(at).ok()?.to_zoned(zone.clone());
+    let moved = zoned.datetime().checked_add(jiff::Span::new().days(days)).ok()?;
+    moved.to_zoned(zone.clone()).ok().map(|z| z.timestamp().as_second())
+}
+
+/// The line a journey of a series keeps: the stamp of its appointment's file
+/// it was last set from (`Followed::stamp`), so that a device holding an
+/// older copy of the series never sets it back (journeys J4).
+pub const SERIES_STAMP: &str = "X-SIOUL-SERIES-STAMP";
+
+/// The line on a journey's time changed alone because the series' time was
+/// (journeys J4): such a time follows the series, one moved by hand is kept.
+pub const SERIES_MADE: &str = "X-SIOUL-SERIES-MADE";
+
+/// A journey of a series at a pass or a gesture (journeys J4): set by hand
+/// (its first time moved), its distance taken again; else it keeps its
+/// distance from the series' first time; then the whole of it derived from
+/// the two files (`in_series`). Nothing written when it was last set from a
+/// newer copy of the series than this device holds.
+fn series_step(text: &str, anchor: &Anchor, appointment: &Followed, zone: &TimeZone) -> Step {
+    let held = own_lines(text).iter().find(|l| crate::lines::name(l) == SERIES_STAMP).map(|l| crate::lines::value(l).trim().to_string()).unwrap_or_default();
+    if !held.is_empty() && !appointment.stamp.is_empty() && held.as_str() > appointment.stamp.as_str() {
+        return Step::Nothing;
+    }
+    let Some((start, end)) = agenda::master_times(text, zone) else { return Step::Nothing };
+    let leg = Instants { start, end };
+    let measured = appointment.measured(zone);
+    let at = instant(anchor.side, measured);
+    let set = if anchor.was.is_none() || !untouched(leg, anchor) {
+        anchored(leg, measured, anchor)
+    } else {
+        let moved = anchor.was != Some(at);
+        Anchor { was: Some(at), unconfirmed: if moved && anchor.timetable { Some(at) } else { anchor.unconfirmed }, ..anchor.clone() }
+    };
+    in_series(text, appointment, &set, zone).filter(|new| new != text).map_or(Step::Nothing, Step::Write)
+}
+
+/// A journey of a repeating appointment as the series says it (journeys J4):
+/// the series' rule (`RRULE`) on the journey's own event; its first time at
+/// `set`'s distance from the series' first time, its own length kept; each
+/// time of the series moved alone or cancelled, the journey's of that time
+/// moved alike or left out, at the same distance; each time the series
+/// leaves out (`EXDATE`), left out of the journey; a time of the journey
+/// moved alone by hand, where the series' was not, kept. Its stamps are the
+/// series' (`Followed::stamp`): two devices write the same bytes, and running
+/// twice writes nothing. `RDATE` is not carried (its dates are the series'
+/// own); a time of the journey deleted alone comes back.
+fn in_series(text: &str, appointment: &Followed, set: &Anchor, zone: &TimeZone) -> Option<String> {
+    let measured = appointment.measured(zone);
+    let (start, end) = agenda::master_times(text, zone)?;
+    let length = (end - start).max(60);
+    let appointment_length = measured.end - measured.start;
+    let at = |s: i64, e: i64| match set.side {
+        Side::Before => (s - set.gap - length, s - set.gap),
+        Side::After => (e + set.gap, e + set.gap + length),
+    };
+    let mut out = text.to_string();
+    // Its rule: the series'.
+    let rules = agenda::master_lines(&appointment.text, &["RRULE"]);
+    if agenda::master_lines(&out, &["RRULE", "RDATE", "EXRULE"]) != rules {
+        out = agenda::remove_lines(&out, |l| matches!(crate::lines::name(l).as_str(), "RRULE" | "RDATE" | "EXRULE"))?;
+        out = agenda::add_lines(&out, &rules)?;
+    }
+    // Its first time.
+    let first = at(measured.start, measured.end);
+    if (start, end) != first {
+        out = agenda::master_retimed(&out, first.0, first.1, &appointment.stamp, zone)?;
+    }
+    // The series' times moved alone or cancelled, by the instant the journey's time is named by.
+    let changed: std::collections::BTreeMap<i64, (i64, i64, bool)> = agenda::overrides(&appointment.text, zone)
+        .into_iter()
+        .filter(|o| o.cancelled || (o.start, o.end) != (o.rid, o.rid + appointment_length))
+        .map(|o| {
+            let (from, to) = at(o.start, o.end);
+            (at(o.rid, o.rid + appointment_length).0, (from, to, o.cancelled))
+        })
+        .collect();
+    // The journey's own changed times: those the series made (marked `SERIES_MADE`)
+    // kept only while the series' time is changed so; those moved by hand kept while the
+    // series' time is not changed and the rule still holds that time.
+    let mine = agenda::overrides(&out, zone);
+    let ruled = out.clone();
+    let keep = |rid: i64| {
+        let Some(m) = mine.iter().find(|m| m.rid == rid) else { return true };
+        let derived = m.lines.iter().any(|l| crate::lines::name(l) == SERIES_MADE);
+        match changed.get(&rid) {
+            Some(&(from, to, cancelled)) => derived && !cancelled && (m.start, m.end) == (from, to) && !m.cancelled,
+            None => !derived && agenda::rule_times(&ruled, rid - 1, rid + 1, zone).is_some_and(|times| times.iter().any(|(t, _)| *t == rid)),
+        }
+    };
+    out = agenda::keep_overrides(&out, &keep, zone)?;
+    let present: std::collections::BTreeSet<i64> = agenda::overrides(&out, zone).into_iter().map(|m| m.rid).collect();
+    let mark = vec![format!("{SERIES_MADE}:{}", appointment.stamp)];
+    for (&rid, &(from, to, cancelled)) in &changed {
+        if !cancelled && !present.contains(&rid) {
+            out = agenda::override_stamped(&out, rid, from, to, &appointment.stamp, &mark, zone)?;
+        }
+    }
+    // Its times left out: the series' and those cancelled alone, at the same distance.
+    let mut wanted: std::collections::BTreeSet<i64> = agenda::left_out_times(&appointment.text, zone).into_iter().map(|t| at(t, t + appointment_length).0).collect();
+    wanted.extend(changed.iter().filter(|(_, v)| v.2).map(|(rid, _)| *rid));
+    let have: std::collections::BTreeSet<i64> = agenda::left_out_times(&out, zone).into_iter().collect();
+    if have != wanted {
+        out = agenda::remove_lines(&out, |l| crate::lines::name(l) == "EXDATE")?;
+        out = agenda::leave_out(&out, &wanted.into_iter().collect::<Vec<_>>(), &[], zone)?;
+    }
+    // Its anchor, and the copy of the series it was set from.
+    let lines = vec![line(set), format!("{SERIES_STAMP}:{}", appointment.stamp)];
+    let present: Vec<String> = own_lines(&out).into_iter().filter(|l| matches!(crate::lines::name(l).as_str(), n if n == ANCHOR || n == SERIES_STAMP)).collect();
+    let unconfirmed: Vec<String> = set.unconfirmed.map(|u| format!("{UNCONFIRMED}:{}", moves::utc(u))).into_iter().collect();
+    let had_unconfirmed: Vec<String> = own_lines(&out).into_iter().filter(|l| crate::lines::name(l) == UNCONFIRMED).collect();
+    if present != lines || had_unconfirmed != unconfirmed {
+        out = agenda::remove_lines(&out, |l| matches!(crate::lines::name(l).as_str(), n if n == ANCHOR || n == UNCONFIRMED || n == SERIES_STAMP))?;
+        out = agenda::add_lines(&out, &lines.into_iter().chain(unconfirmed).collect::<Vec<_>>())?;
+    }
+    Some(out)
+}
+
+/// The anchor of a journey at `leg` beside `appointment`: its side and
+/// distance from where it stands (before when it ends by the appointment's
+/// start, after when it starts from its end, else `side`). For a series,
+/// measured from its time nearest the journey (the one shown on the card),
+/// its `WAS` the series' first time (journeys J4).
+fn anchor_for(leg: Instants, appointment: &Followed, side: Side, timetable: bool, zone: &TimeZone) -> Anchor {
+    let base = Anchor { appointment: appointment.uid.clone(), side, gap: 0, timetable, was: None, unconfirmed: None, cancelled_with: false };
+    if !appointment.recurring {
+        return anchored(leg, appointment.instants, &base);
+    }
+    let measured = appointment.measured(zone);
+    let times = agenda::turns(&appointment.text, leg.start - 2 * 86_400, leg.end + 2 * 86_400, zone);
+    let distance = |t: &agenda::Turn| (t.start - leg.end).abs().min((leg.start - t.end).abs());
+    let near = times.iter().filter(|t| !t.cancelled).min_by_key(|t| distance(t)).map_or(measured, |t| Instants { start: t.start, end: t.end });
+    let set = anchored(leg, near, &base);
+    Anchor { was: Some(instant(set.side, measured)), ..set }
 }
 
 /// A leg's anchor after it was moved by hand here (a drag, its form): its
@@ -429,25 +594,30 @@ pub fn set_by_hand(text: &str, appointment: Instants, zone: &TimeZone) -> Option
 /// distance from the times given, in the appointment's projects (a leg is
 /// its appointment's, for consent too).
 pub fn new_leg(edit: &agenda::EventEdit, appointment: &Followed, projects: &[String], side: Side, timetable: bool, zone: &TimeZone) -> Result<String, String> {
-    if !appointment.followable() {
-        return Err("leg-repeating".into());
-    }
     let text = agenda::new_event(edit, zone)?;
     let (start, end) = agenda::first_times(&text, zone).ok_or("leg-times")?;
     let leg = Instants { start, end };
-    let base = Anchor { appointment: appointment.uid.clone(), side, gap: 0, timetable, was: None, unconfirmed: None, cancelled_with: false };
-    let anchor = Anchor { side, ..anchored(leg, appointment.instants, &base) };
-    let anchor = Anchor {
-        gap: match side {
-            Side::Before => appointment.instants.start - leg.end,
-            Side::After => leg.start - appointment.instants.end,
-        },
-        was: Some(instant(side, appointment.instants)),
-        ..anchor
+    let anchor = if appointment.recurring {
+        anchor_for(leg, appointment, side, timetable, zone)
+    } else {
+        Anchor {
+            gap: match side {
+                Side::Before => appointment.instants.start - leg.end,
+                Side::After => leg.start - appointment.instants.end,
+            },
+            was: Some(instant(side, appointment.instants)),
+            side,
+            ..anchor_for(leg, appointment, side, timetable, zone)
+        }
     };
     let mut added = vec![format!("RELATED-TO;RELTYPE=PARENT:{}", appointment.uid), line(&anchor)];
     added.extend(projects.iter().map(|p| crate::tasks::project_line(p)));
-    agenda::add_lines(&text, &added).ok_or_else(|| "leg-times".to_string())
+    let text = agenda::add_lines(&text, &added).ok_or_else(|| "leg-times".to_string())?;
+    // A journey of a series: a series of its own, as the series says it (J4).
+    if appointment.recurring {
+        return in_series(&text, appointment, &anchor, zone).ok_or_else(|| "leg-times".to_string());
+    }
+    Ok(text)
 }
 
 /// Whether a leg may be a step's time here, as the window last found it
@@ -500,20 +670,35 @@ pub struct LegSeen {
     pub way: Option<Way>,
 }
 
-/// The legs of the appointment `uid` among occurrences read together (the agenda's).
-pub fn legs_seen_in(uid: &str, occurrences: &[Occurrence]) -> Vec<LegSeen> {
-    occurrences.iter().filter_map(|o| o.anchor.as_ref().filter(|a| a.appointment == uid && !o.cancelled).map(|a| LegSeen { uid: o.uid.clone(), key: o.key.clone(), title: o.summary.clone(), start: o.start, end: o.end, anchor: a.clone(), way: None })).collect()
+/// The legs of the appointment `uid` among occurrences read together (the
+/// agenda's); for a time of a series (`near`), those of its journeys' times
+/// within reach of it alone (journeys J4).
+pub fn legs_seen_in(uid: &str, occurrences: &[Occurrence], near: Option<Instants>) -> Vec<LegSeen> {
+    let within = |o: &Occurrence| near.is_none_or(|n| (n.start - o.end).abs().min((o.start - n.end).abs()) <= LEG_REACH);
+    occurrences.iter().filter(|o| within(o)).filter_map(|o| o.anchor.as_ref().filter(|a| a.appointment == uid && !o.cancelled).map(|a| LegSeen { uid: o.uid.clone(), key: o.key.clone(), title: o.summary.clone(), start: o.start, end: o.end, anchor: a.clone(), way: None })).collect()
 }
 
 /// The legs of the appointment `uid` among `events`, each read from its file
-/// (an appointment's card, read alone).
-pub fn legs_seen_of(uid: &str, events: &[EventRef], zone: &TimeZone) -> Vec<LegSeen> {
+/// (an appointment's card, read alone). For a time of a series (`near`), a
+/// journey that repeats gives its own time nearest it, within reach
+/// (journeys J4).
+pub fn legs_seen_of(uid: &str, events: &[EventRef], near: Option<Instants>, zone: &TimeZone) -> Vec<LegSeen> {
     legs_of(uid, events)
         .into_iter()
         .filter(|leg| !leg.cancelled)
         .filter_map(|leg| {
             let text = crate::files::read_to_string(&leg.key).ok()?;
-            let (start, end) = agenda::first_times(&text, zone)?;
+            let (start, end) = match (leg.recurring, near) {
+                (true, Some(n)) => {
+                    let distance = |t: &agenda::Turn| (n.start - t.end).abs().min((t.start - n.end).abs());
+                    let t = agenda::turns(&text, n.start - LEG_REACH - 86_400, n.end + LEG_REACH + 86_400, zone).into_iter().filter(|t| !t.cancelled).min_by_key(distance)?;
+                    if distance(&t) > LEG_REACH {
+                        return None;
+                    }
+                    (t.start, t.end)
+                }
+                _ => agenda::first_times(&text, zone)?,
+            };
             Some(LegSeen { uid: leg.uid.clone(), key: leg.key.clone(), title: leg.summary.clone(), start, end, anchor: leg.anchor.clone()?, way: way_of(&text) })
         })
         .collect()
@@ -565,13 +750,11 @@ pub fn step_side(text: &str, after: bool, now: &Zoned) -> Result<String, String>
 /// it ends by the appointment's start, after when it starts from its end,
 /// else `side`), in the appointment's projects; a tie to another
 /// appointment is replaced. A timetable unless its way is one left for when
-/// one wants (a ticket's hours are the train's). Refused for an appointment
-/// that repeats or lasts the day (until J4), for itself, and for a meeting
-/// with others (`meeting_with_others`, `own` the person's addresses: never written).
+/// one wants (a ticket's hours are the train's). Refused for the appointment
+/// itself, and for a meeting with others (`meeting_with_others`, `own` the
+/// person's addresses: never written). A journey of a series is a series of
+/// its own (journeys J4).
 pub fn tied_to(text: &str, appointment: &Followed, projects: &[String], side: Side, own: &[String], zone: &TimeZone) -> Result<String, String> {
-    if !appointment.followable() {
-        return Err("leg-repeating".into());
-    }
     if agenda::meeting_with_others(text, own) {
         return Err("journey-meeting".into());
     }
@@ -583,19 +766,23 @@ pub fn tied_to(text: &str, appointment: &Followed, projects: &[String], side: Si
     let (start, end) = agenda::first_times(&text, zone).ok_or("leg-times")?;
     let leg = Instants { start, end };
     let timetable = way_of(&text).is_none_or(|w| !w.when_wanted());
-    let base = Anchor { appointment: appointment.uid.clone(), side, gap: 0, timetable, was: None, unconfirmed: None, cancelled_with: false };
-    let anchor = anchored(leg, appointment.instants, &base);
+    let anchor = anchor_for(leg, appointment, side, timetable, zone);
     let mut added = vec![format!("RELATED-TO;RELTYPE=PARENT:{}", appointment.uid), line(&anchor)];
     let had: Vec<String> = own.projects;
     added.extend(projects.iter().filter(|p| !had.contains(p)).map(|p| crate::tasks::project_line(p)));
-    agenda::add_lines(&text, &added).ok_or_else(|| "leg-times".to_string())
+    let text = agenda::add_lines(&text, &added).ok_or_else(|| "leg-times".to_string())?;
+    if appointment.recurring {
+        return in_series(&text, appointment, &anchor, zone).ok_or_else(|| "leg-times".to_string());
+    }
+    Ok(text)
 }
 
 /// The events an event `of` may be made a journey of (« Trajet pour… »):
 /// those starting or ending within three hours of it, nearest first, then
 /// the others of its day, in time order; never itself, a journey, a task's
-/// time, an event cancelled, one that repeats or lasts the day (until J4).
-/// Read from the events as last loaded: no file is read.
+/// time, an event cancelled; a series or a whole day taken by its first time
+/// (journeys J4: the journey then repeats with it). Read from the events as
+/// last loaded: no file is read.
 pub fn journey_targets<'a>(of: &EventRef, events: &'a [EventRef], zone: &TimeZone) -> Vec<&'a EventRef> {
     let day = |at: i64| jiff::Timestamp::from_second(at).ok().map(|t| t.to_zoned(zone.clone()).date());
     let today = day(of.start);
@@ -610,7 +797,7 @@ pub fn journey_targets<'a>(of: &EventRef, events: &'a [EventRef], zone: &TimeZon
     };
     let mut near: Vec<&EventRef> = Vec::new();
     let mut rest: Vec<&EventRef> = Vec::new();
-    for e in events.iter().filter(|e| e.uid != of.uid && e.anchor.is_none() && e.task.is_empty() && !e.cancelled && !e.recurring && !e.all_day && e.start > 0) {
+    for e in events.iter().filter(|e| e.uid != of.uid && e.anchor.is_none() && e.task.is_empty() && !e.cancelled && e.start > 0) {
         if distance(e) <= LEG_REACH {
             near.push(e);
         } else if today.is_some() && day(e.start) == today {
@@ -653,19 +840,26 @@ pub fn legs_of<'a>(uid: &str, events: &'a [EventRef]) -> Vec<&'a EventRef> {
 /// will be once followed (`effective`); its own stored margins without legs
 /// (D18). A leg with its appointment there is marked so (`leg_of`), and the
 /// appointment says when a leg's timetable was not checked (`legs_doubt`).
-/// A leg cancelled, of an appointment repeating or of a whole day, counts for
-/// nothing; one farther than `LEG_REACH` from its appointment, or from a leg
+/// A leg cancelled counts for nothing; one of a time of a series, or of a
+/// whole day, is paired with the time of its appointment nearest it, as it
+/// is (journeys J4); one farther than `LEG_REACH` from its appointment, or from a leg
 /// of it that counts, stands as an event of its own.
 pub fn mark(occurrences: &mut [Occurrence]) {
-    let appointments: Vec<(usize, String, Instants)> = occurrences.iter().enumerate().filter(|(_, o)| !o.recurring && !o.all_day && o.anchor.is_none()).map(|(i, o)| (i, o.uid.clone(), Instants { start: o.start, end: o.end })).collect();
+    // Every appointment, a time of a series or of a whole day too (journeys J4): a journey's
+    // time is paired with the time of its appointment nearest it.
+    let appointments: Vec<(usize, String, Instants, bool)> = occurrences.iter().enumerate().filter(|(_, o)| o.anchor.is_none()).map(|(i, o)| (i, o.uid.clone(), Instants { start: o.start, end: o.end }, o.recurring || o.all_day)).collect();
     let mut found: Vec<(usize, usize, Instants, bool)> = Vec::new();
     for (j, leg) in occurrences.iter().enumerate() {
         let Some(anchor) = leg.anchor.as_ref() else { continue };
         if leg.cancelled || leg.all_day {
             continue;
         }
-        let Some(&(i, _, at)) = appointments.iter().find(|(_, uid, _)| *uid == anchor.appointment) else { continue };
-        found.push((i, j, effective(Instants { start: leg.start, end: leg.end }, anchor, at), anchor.unconfirmed.is_some()));
+        let here = Instants { start: leg.start, end: leg.end };
+        let distance = |at: &Instants| (at.start - here.end).abs().min((here.start - at.end).abs());
+        let Some(&(i, _, at, as_is)) = appointments.iter().filter(|(_, uid, _, _)| *uid == anchor.appointment).min_by_key(|(_, _, at, _)| distance(at)) else { continue };
+        // A journey of a series is set by the series' own times; of a whole day, by whole days: as it is.
+        let set = if as_is { here } else { effective(here, anchor, at) };
+        found.push((i, j, set, anchor.unconfirmed.is_some()));
     }
     // Within reach: from the appointment outwards, each leg within `LEG_REACH` of it or of the
     // last one that counts; one beside it, overlapping it, counts as before (no margin of it).
@@ -971,7 +1165,7 @@ mod tests {
     }
 
     /// Cancelled with its appointment, a leg to come is cancelled with a mark;
-    /// brought back with it; never one for an appointment repeating or of a whole day.
+    /// brought back with it.
     #[test]
     fn cancelled_and_brought_back_with_its_appointment() {
         let pull = Pull { syncs: true, began: None };
@@ -983,9 +1177,6 @@ mod tests {
         let on = appointment("2026-10-29T14:00", "2026-10-29T14:30");
         let Step::Write(back) = upkept(&cancelled, &on, Some(on.instants), 0, pull, &now()) else { panic!("back") };
         assert!(!back.contains("STATUS:CANCELLED") && !back.contains(CANCELLED_WITH));
-        let mut repeating = appointment("2026-10-29T15:00", "2026-10-29T15:30");
-        repeating.recurring = true;
-        assert_eq!(upkept(&bus(), &repeating, Some(on.instants), 0, pull, &now()), Step::Nothing);
     }
 
     /// A gesture moves the legs with the appointment: the same rule, a leg moved by
@@ -1016,6 +1207,24 @@ mod tests {
         assert_eq!((all[0].margins.before, all[0].margins.after), (50, 30), "from 14:10 to 16:00");
         assert_eq!((all[1].leg_of.as_str(), all[2].leg_of.as_str()), ("doctor", "doctor"));
         assert_eq!((all[3].margins.before, all[3].margins.after), (5, 5), "no legs: its own");
+    }
+
+    /// Journeys J4: each time of a series' journey is paired with the series' time nearest
+    /// it, as it is (never moved by the series' first time): Monday's bike makes Monday's
+    /// margin, the next Monday's the next.
+    #[test]
+    fn a_series_journey_s_times_make_each_time_s_margin() {
+        let anchor = Some(Anchor { appointment: "choir".into(), side: Side::Before, gap: 600, timetable: false, was: Some(t("2026-10-26T19:00")), unconfirmed: None, cancelled_with: false });
+        let o = |uid: &str, start: &str, end: &str, anchor: Option<Anchor>| Occurrence { uid: uid.into(), start: t(start), end: t(end), anchor, recurring: true, ..Occurrence::default() };
+        let mut all = vec![
+            o("choir", "2026-11-02T19:00", "2026-11-02T21:00", None),
+            o("choir", "2026-11-09T19:00", "2026-11-09T21:00", None),
+            o("bike", "2026-11-02T18:30", "2026-11-02T18:50", anchor.clone()),
+            o("bike", "2026-11-09T18:30", "2026-11-09T18:50", anchor),
+        ];
+        mark(&mut all);
+        assert_eq!((all[0].margins.before, all[1].margins.before), (30, 30), "each time its own journey");
+        assert_eq!((all[2].leg_of.as_str(), all[3].leg_of.as_str()), ("choir", "choir"));
     }
 
     /// A leg farther than three hours from its appointment, or from a leg of
@@ -1088,9 +1297,6 @@ mod tests {
         assert!(text.contains("REFID:health-admin"), "in its appointment's projects: {text}");
         let alone = untied(&text).unwrap();
         assert!(parse(&alone).is_none() && !alone.contains("RELATED-TO"), "{alone}");
-        let mut repeating = doctor.clone();
-        repeating.recurring = true;
-        assert!(new_leg(&edit, &repeating, &[], Side::Before, false, &paris()).is_err());
     }
     /// Journeys J1: the way is a line of its own, read and written, any case; a word that is
     /// no way reads as none; taking it off keeps every other line; the anchor's line is untouched.
@@ -1136,14 +1342,11 @@ mod tests {
         let meeting = event("lunch", "2026-10-29T12:00", "2026-10-29T13:00", "ORGANIZER:mailto:someone@example.org\r\nATTENDEE:mailto:other@example.org\r\n");
         assert_eq!(tied_to(&meeting, &doctor, &[], Side::Before, &[], &paris()).err().as_deref(), Some("journey-meeting"));
         assert!(tied_to(&event("doctor", "2026-10-29T14:00", "2026-10-29T14:30", ""), &doctor, &[], Side::Before, &[], &paris()).is_err(), "never itself");
-        let mut repeating = doctor.clone();
-        repeating.recurring = true;
-        assert_eq!(tied_to(&ticket, &repeating, &[], Side::Before, &[], &paris()).err().as_deref(), Some("leg-repeating"));
     }
 
     /// « Trajet pour… » lists the events within three hours, nearest first, then the rest of
-    /// the day in time order; never itself, a journey, a task's time, a cancelled, repeating
-    /// or all-day one, nor another day's.
+    /// the day in time order; never itself, a journey, a task's time, a cancelled one, nor
+    /// another day's; a series is offered (journeys J4).
     #[test]
     fn a_journey_is_offered_the_events_around_it_then_its_day() {
         let at = |uid: &str, start: &str, end: &str| EventRef { uid: uid.into(), summary: uid.into(), start: t(start), end: t(end), ..EventRef::default() };
@@ -1169,6 +1372,82 @@ mod tests {
         weekly.recurring = true;
         events.push(weekly);
         let found: Vec<&str> = journey_targets(&ticket, &events, &paris()).into_iter().map(|e| e.uid.as_str()).collect();
-        assert_eq!(found, ["lunch", "doctor", "morning", "evening"]);
+        assert_eq!(found, ["lunch", "doctor", "weekly", "morning", "evening"]);
+    }
+
+    /// A weekly appointment, Thursdays 14:00–14:30 in Paris from 29 October 2026, its
+    /// 12 November left out and its 19 November moved to 15:00.
+    fn weekly() -> Followed {
+        let text = String::from("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:doctor\r\nDTSTAMP:20261020T100000Z\r\nLAST-MODIFIED:20261020T100000Z\r\nDTSTART;TZID=Europe/Paris:20261029T140000\r\nDTEND;TZID=Europe/Paris:20261029T143000\r\nRRULE:FREQ=WEEKLY\r\nEXDATE;TZID=Europe/Paris:20261112T140000\r\nSUMMARY:doctor\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:doctor\r\nDTSTAMP:20261020T100000Z\r\nRECURRENCE-ID;TZID=Europe/Paris:20261119T140000\r\nDTSTART;TZID=Europe/Paris:20261119T150000\r\nDTEND;TZID=Europe/Paris:20261119T153000\r\nSUMMARY:doctor\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
+        Followed::of(&text, Path::new("/c/doctor.ics"), &paris()).unwrap()
+    }
+
+    /// The journey's times between two instants.
+    fn journey_times(text: &str, from: &str, to: &str) -> Vec<(i64, i64)> {
+        agenda::turns(text, t(from), t(to), &paris()).into_iter().filter(|x| !x.cancelled).map(|x| (x.start, x.end)).collect()
+    }
+
+    /// Journeys J4: a journey made on the card of the series' third time (5 November) is a
+    /// series of its own: the same rule, its first time at the same distance from the series'
+    /// first, the left-out time left out, the time moved alone moved alike; the same bytes from
+    /// the same two files, and a second pass writes nothing.
+    #[test]
+    fn a_journey_of_a_series_repeats_with_it() {
+        let series = weekly();
+        let edit = agenda::EventEdit { title: "Bike".into(), start: "2026-11-05T13:40".into(), end: "2026-11-05T13:55".into(), ..agenda::EventEdit::default() };
+        let journey = new_leg(&edit, &series, &[], Side::Before, false, &paris()).unwrap();
+        assert!(journey.contains("RRULE:FREQ=WEEKLY"), "{journey}");
+        let a = parse(&journey).unwrap();
+        assert_eq!((a.side, a.gap, a.was), (Side::Before, 5 * 60, Some(t("2026-10-29T14:00"))), "measured from the time shown, set from the first");
+        let times = journey_times(&journey, "2026-10-28T00:00", "2026-11-27T00:00");
+        assert_eq!(times, [(t("2026-10-29T13:40"), t("2026-10-29T13:55")), (t("2026-11-05T13:40"), t("2026-11-05T13:55")), (t("2026-11-19T14:40"), t("2026-11-19T14:55")), (t("2026-11-26T13:40"), t("2026-11-26T13:55"))], "12 November left out, 19 November moved with it");
+        let again = in_series(&journey, &series, &a, &paris()).unwrap();
+        assert_eq!(again, journey, "written once");
+        let pull = Pull::default();
+        assert_eq!(upkept(&journey, &series, None, 0, pull, &now()), Step::Nothing, "a pass writes nothing");
+        // Across the change of the clocks (25 October): 29 October is in winter time, the rule's times stay 13:40 on the clock.
+        assert!(times.iter().all(|(s, _)| jiff::Timestamp::from_second(*s).unwrap().to_zoned(paris()).hour() >= 13));
+    }
+
+    /// Journeys J4: the series moved an hour later follows (every time); one more time moved
+    /// alone follows alone; one cancelled alone is left out; a journey moved by hand keeps its
+    /// new distance; a device holding an older copy of the series writes nothing.
+    #[test]
+    fn a_journey_of_a_series_follows_the_series_and_its_times() {
+        let series = weekly();
+        let edit = agenda::EventEdit { title: "Bike".into(), start: "2026-10-29T13:40".into(), end: "2026-10-29T13:55".into(), ..agenda::EventEdit::default() };
+        let journey = new_leg(&edit, &series, &[], Side::Before, false, &paris()).unwrap();
+        let later_text = series.text.replace("DTSTART;TZID=Europe/Paris:20261029T140000", "DTSTART;TZID=Europe/Paris:20261029T150000").replace("DTEND;TZID=Europe/Paris:20261029T143000", "DTEND;TZID=Europe/Paris:20261029T153000").replace("EXDATE;TZID=Europe/Paris:20261112T140000", "EXDATE;TZID=Europe/Paris:20261112T150000").replace("RECURRENCE-ID;TZID=Europe/Paris:20261119T140000", "RECURRENCE-ID;TZID=Europe/Paris:20261119T150000").replace("DTSTART;TZID=Europe/Paris:20261119T150000\r\nDTEND;TZID=Europe/Paris:20261119T153000", "DTSTART;TZID=Europe/Paris:20261119T160000\r\nDTEND;TZID=Europe/Paris:20261119T163000").replace("LAST-MODIFIED:20261020T100000Z", "LAST-MODIFIED:20261021T100000Z");
+        let later = Followed::of(&later_text, Path::new("/c/doctor.ics"), &paris()).unwrap();
+        let Step::Write(moved) = upkept(&journey, &later, None, 0, Pull::default(), &now()) else { panic!("the series moved: followed") };
+        let times = journey_times(&moved, "2026-10-28T00:00", "2026-11-27T00:00");
+        assert_eq!(times, [(t("2026-10-29T14:40"), t("2026-10-29T14:55")), (t("2026-11-05T14:40"), t("2026-11-05T14:55")), (t("2026-11-19T15:40"), t("2026-11-19T15:55")), (t("2026-11-26T14:40"), t("2026-11-26T14:55"))]);
+        assert!(moved.contains("X-SIOUL-SERIES-STAMP:20261021T100000Z"));
+        // An older copy of the series on another device: nothing written.
+        assert_eq!(upkept(&moved, &series, None, 0, Pull::default(), &now()), Step::Nothing, "never set back from an older copy");
+        // 26 November cancelled alone: left out of the journey too.
+        let cancelled_text = later_text.replace("END:VCALENDAR\r\n", "BEGIN:VEVENT\r\nUID:doctor\r\nDTSTAMP:20261020T100000Z\r\nRECURRENCE-ID;TZID=Europe/Paris:20261126T150000\r\nDTSTART;TZID=Europe/Paris:20261126T150000\r\nDTEND;TZID=Europe/Paris:20261126T153000\r\nSTATUS:CANCELLED\r\nSUMMARY:doctor\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
+        let cancelled = Followed::of(&cancelled_text, Path::new("/c/doctor.ics"), &paris()).unwrap();
+        let Step::Write(gone) = upkept(&moved, &cancelled, None, 0, Pull::default(), &now()) else { panic!("a time cancelled alone") };
+        assert!(!journey_times(&gone, "2026-11-25T00:00", "2026-11-27T00:00").iter().any(|(s, _)| *s == t("2026-11-26T14:40")), "left out");
+        // Its first time moved by hand twenty minutes earlier: its distance taken again, kept.
+        let by_hand = agenda::master_retimed(&gone, t("2026-10-29T14:20"), t("2026-10-29T14:35"), "20261022T100000Z", &paris()).unwrap();
+        let Step::Write(kept) = upkept(&by_hand, &cancelled, None, 0, Pull::default(), &now()) else { panic!("its anchor taken again") };
+        assert_eq!(parse(&kept).map(|a| a.gap), Some(25 * 60));
+    }
+
+    /// Journeys J4: a journey of an appointment of a whole day keeps its own hours and follows
+    /// it by whole days, across the change of the clocks too.
+    #[test]
+    fn a_journey_of_a_whole_day_follows_it_by_days() {
+        let day = |from: &str, to: &str| format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:doctor\r\nDTSTAMP:20261020T100000Z\r\nLAST-MODIFIED:20261020T100000Z\r\nDTSTART;VALUE=DATE:{from}\r\nDTEND;VALUE=DATE:{to}\r\nSUMMARY:fair\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
+        let fair = |from: &str, to: &str| Followed::of(&day(from, to), Path::new("/c/doctor.ics"), &paris()).unwrap();
+        // A fair on Saturday 27 March 2027, moved to Monday 29: the clocks change on the 28th.
+        let first = fair("20270327", "20270328");
+        assert!(first.all_day);
+        let edit = agenda::EventEdit { title: "Train".into(), start: "2027-03-27T08:00".into(), end: "2027-03-27T09:00".into(), ..agenda::EventEdit::default() };
+        let journey = new_leg(&edit, &first, &[], Side::Before, true, &paris()).unwrap();
+        let Step::Write(moved) = upkept(&journey, &fair("20270329", "20270330"), Some(first.instants), 0, Pull::default(), &now()) else { panic!("followed") };
+        assert_eq!(times(&moved), (t("2027-03-29T08:00"), t("2027-03-29T09:00")), "two days later, 8:00 on the clock across the change of 28 March");
     }
 }

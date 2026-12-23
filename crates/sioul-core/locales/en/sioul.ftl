@@ -10049,7 +10049,6 @@ leg-untied = No longer tied to { $appointment }.
 leg-made = { $leg }, before { $appointment }.
 leg-made-after = { $leg }, after { $appointment }.
 leg-elsewhere = In { $calendar }: the appointment's calendar does not take it.
-leg-repeating = Legs are for an appointment at one time: not one that repeats, nor one that lasts the whole day.
 leg-times = The leg's times do not read.
 leg-gone = Its appointment is not here.
 legs-moved-with = Moved with it: { $legs }.

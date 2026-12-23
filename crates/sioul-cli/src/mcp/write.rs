@@ -960,9 +960,9 @@ pub fn add_event(s: &Session, args: &Args) -> Result<Answer, String> {
 /// A leg (part E): a ride or a walk before or after the appointment `anchor`,
 /// moving with it; in its calendar when it can be written and is no Google
 /// calendar (which may not keep a leg's lines), else in the calendar for new
-/// events, said; in its projects. Refused for an appointment that repeats or
-/// lasts the whole day, one that is a leg or a task's time block, one kept
-/// from agents. A journey is an event of its own, never a step's time (the
+/// events, said; in its projects; of a series, a series of its own (journeys
+/// J4). Refused for an appointment that is a leg or a task's time block, one
+/// kept from agents. A journey is an event of its own, never a step's time (the
 /// owner's word of 22 December; review 21, R21-13.2): `step` is refused.
 fn add_leg(s: &Session, args: &Args) -> Result<Answer, String> {
     if args.has("step") {

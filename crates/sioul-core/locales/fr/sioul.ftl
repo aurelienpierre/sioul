@@ -10113,7 +10113,6 @@ leg-untied = N’est plus lié à { $appointment }.
 leg-made = { $leg }, avant { $appointment }.
 leg-made-after = { $leg }, après { $appointment }.
 leg-elsewhere = Dans { $calendar } : l’agenda du rendez-vous ne le prend pas.
-leg-repeating = Les trajets vont avec un rendez-vous à une heure : pas un rendez-vous qui se répète, ni un qui dure toute la journée.
 leg-times = Les heures du trajet ne se lisent pas.
 leg-gone = Son rendez-vous n’est pas ici.
 legs-moved-with = Trajets déplacés avec lui : { $legs }.

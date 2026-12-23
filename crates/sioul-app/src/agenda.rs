@@ -1760,7 +1760,7 @@ fn appointment_lines(items: &mut [timeline::Item], occurrences: &[Occurrence], t
         let Some(o) = occurrences.iter().find(|o| &o.key == key && o.start == *start) else { continue };
         let links = crate::files::read_to_string(&o.key).ok().and_then(|text| agenda::event_ref(&text, &o.key, zone)).map(|r| r.links).unwrap_or_default();
         // Its legs read with it (part E): Leave at from the first, their titles on its line.
-        let legs = sioul_core::anchors::legs_seen_in(&o.uid, occurrences);
+        let legs = sioul_core::anchors::legs_seen_in(&o.uid, occurrences, o.recurring.then_some(sioul_core::moves::Instants { start: o.start, end: o.end }));
         let view = sioul_core::pairs::appointment_view(o, &links, tasks, &legs, None, tr(), zone);
         // An agenda for its availability alone titles its blocks by its own name already.
         let named = if o.other_person && !o.busy { whose.get(&o.agenda).cloned().unwrap_or_default() } else { String::new() };
@@ -1786,7 +1786,7 @@ pub(crate) fn appointment_card(shared: &Shared, key: &str, start: i64) -> String
     work::fresher_notes(shared, &mut tasks);
     let events = known.as_ref().map(|l| l.events.as_slice()).unwrap_or_default();
     // Its legs, each read from its file (part E: Getting there, Coming back); a leg's own: what it is to its appointment.
-    let legs = sioul_core::anchors::legs_seen_of(&o.uid, events, &zone);
+    let legs = sioul_core::anchors::legs_seen_of(&o.uid, events, o.recurring.then_some(sioul_core::moves::Instants { start: o.start, end: o.end }), &zone);
     let leg_of = sioul_core::anchors::leg_of(&text, events, tr(), &zone);
     json(&sioul_core::pairs::appointment_view(&o, &links, &tasks, &legs, leg_of, tr(), &zone))
 }

@@ -3635,6 +3635,125 @@ pub fn remove_lines(text: &str, drop: impl Fn(&str) -> bool) -> Option<String> {
     Some(lines::fold(&source))
 }
 
+/// The main VEVENT's own DTSTART and DTEND (DURATION read as its end), as
+/// instants: a series' first time as its rule starts it, whatever its
+/// left-out times (journeys J4); None when they do not read.
+pub fn master_times(text: &str, zone: &TimeZone) -> Option<(i64, i64)> {
+    let source = lines::unfold(text);
+    let master = master_range(&source)?;
+    let block = &source[master];
+    let own: Vec<&String> = own_lines(block).collect();
+    let start = own.iter().find(|l| lines::name(l) == "DTSTART").and_then(|l| instant_in(l, zone))?;
+    let end = own
+        .iter()
+        .find(|l| lines::name(l) == "DTEND")
+        .and_then(|l| instant_in(l, zone))
+        .or_else(|| own.iter().find(|l| lines::name(l) == "DURATION").and_then(|l| crate::tasks::minutes_of(lines::value(l)).map(|m| start + m * 60)))
+        .unwrap_or(start);
+    Some((start, end))
+}
+
+/// The main VEVENT's own lines named `names` (its alarms aside), unfolded, as written.
+pub fn master_lines(text: &str, names: &[&str]) -> Vec<String> {
+    let source = lines::unfold(text);
+    let Some(master) = master_range(&source) else { return Vec::new() };
+    own_lines(&source[master]).filter(|l| names.contains(&lines::name(l).as_str())).cloned().collect()
+}
+
+/// A series' time given an event of its own (RECURRENCE-ID), read from the
+/// file alone (journeys J4).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Override {
+    /// The instant its RECURRENCE-ID names.
+    pub rid: i64,
+    pub start: i64,
+    pub end: i64,
+    pub cancelled: bool,
+    /// Its own lines (its alarms aside), unfolded.
+    pub lines: Vec<String>,
+}
+
+/// A series' times given an event of their own (`Override`), in file order.
+pub fn overrides(text: &str, zone: &TimeZone) -> Vec<Override> {
+    cut(text)
+        .events
+        .iter()
+        .filter_map(|event| {
+            let own: Vec<&String> = own_lines(event).collect();
+            let rid = own.iter().find(|l| lines::name(l) == "RECURRENCE-ID").and_then(|l| instant_in(l, zone))?;
+            let start = own.iter().find(|l| lines::name(l) == "DTSTART").and_then(|l| instant_in(l, zone))?;
+            let end = own
+                .iter()
+                .find(|l| lines::name(l) == "DTEND")
+                .and_then(|l| instant_in(l, zone))
+                .or_else(|| own.iter().find(|l| lines::name(l) == "DURATION").and_then(|l| crate::tasks::minutes_of(lines::value(l)).map(|m| start + m * 60)))
+                .unwrap_or(start);
+            let cancelled = own.iter().any(|l| lines::name(l) == "STATUS" && lines::value(l).trim().eq_ignore_ascii_case("CANCELLED"));
+            Some(Override { rid, start, end, cancelled, lines: own.into_iter().cloned().collect() })
+        })
+        .collect()
+}
+
+/// A series' text with its main VEVENT's times set to `start`–`end`, in its
+/// own form, stamped `stamp` (UTC): what a journey of a repeating
+/// appointment takes when the series moves (journeys J4), the same bytes on
+/// every device. Its rule, left-out times and changed times are left as
+/// they are. None when it does not read or `end` is not after `start`.
+pub fn master_retimed(text: &str, start: i64, end: i64, stamp: &str, zone: &TimeZone) -> Option<String> {
+    let (from, to) = (Timestamp::from_second(start).ok()?, Timestamp::from_second(end).ok()?);
+    if to <= from {
+        return None;
+    }
+    let mut source = lines::unfold(text);
+    let master = master_range(&source)?;
+    let like = source[master.clone()].iter().find(|l| lines::name(l) == "DTSTART").cloned()?;
+    let block = retimed_stamped(&source[master.clone()], &like, from, to, None, &[], zone, Some(stamp));
+    source.splice(master, block);
+    Some(lines::fold(&source))
+}
+
+/// A series' text with only the changed times (RECURRENCE-ID) whose instant
+/// `keep` says kept; every other line as it was (journeys J4).
+pub fn keep_overrides(text: &str, keep: &dyn Fn(i64) -> bool, zone: &TimeZone) -> Option<String> {
+    let mut source = lines::unfold(text);
+    let master = master_range(&source)?;
+    let mut ranges = event_ranges(&source);
+    ranges.retain(|r| *r != master);
+    let mut dropped = false;
+    for range in ranges.into_iter().rev() {
+        let rid = own_lines(&source[range.clone()]).find(|l| lines::name(l) == "RECURRENCE-ID").and_then(|l| instant_in(l, zone));
+        if rid.is_some_and(|rid| !keep(rid)) {
+            source.drain(range);
+            dropped = true;
+        }
+    }
+    if !dropped {
+        return Some(text.to_string());
+    }
+    Some(lines::fold(&source))
+}
+
+/// A series' text with the time named `rid` given an event of its own at
+/// `start`–`end`, made from its main VEVENT as `moved` makes one, stamped
+/// `stamp` (UTC) rather than now, so that two devices write the same bytes,
+/// `extra` lines of its own beside (journeys J4). None when it does not read.
+pub fn override_stamped(text: &str, rid: i64, start: i64, end: i64, stamp: &str, extra: &[String], zone: &TimeZone) -> Option<String> {
+    let (instance, from, to) = (Timestamp::from_second(rid).ok()?, Timestamp::from_second(start).ok()?, Timestamp::from_second(end).ok()?);
+    if to <= from {
+        return None;
+    }
+    let mut source = lines::unfold(text);
+    let master = master_range(&source)?;
+    let like = source[master.clone()].iter().find(|l| lines::name(l) == "DTSTART").cloned()?;
+    let recurrence = written_like(&like, "RECURRENCE-ID", instance, zone);
+    let mut block = retimed_stamped(&source[master.clone()], &like, from, to, Some(recurrence), &["RRULE", "RDATE", "EXDATE", "EXRULE", "RECURRENCE-ID"], zone, Some(stamp));
+    // Its own extra lines, before its alarms, else before its end.
+    let at = block.iter().enumerate().skip(1).find(|(_, l)| lines::name(l) == "BEGIN").map_or(block.len().saturating_sub(1), |(i, _)| i);
+    block.splice(at..at, extra.iter().cloned());
+    source.splice(master.end..master.end, block);
+    Some(lines::fold(&source))
+}
+
 /// One changed time of a series (its own VEVENT, whose RECURRENCE-ID is
 /// `rid`) marked busy or free, that time alone (review B7): its TRANSP lines
 /// written again, every other line and every other VEVENT as they were, its

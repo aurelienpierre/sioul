@@ -2090,7 +2090,7 @@ pub(crate) fn task(shared: &Shared, uid: &str) -> String {
                 let now = moment.timestamp().as_second();
                 let ours = |o: &&sioul_core::agenda::Occurrence| o.uid == uid && if task.occurrence.is_empty() { o.end > now } else { o.rid == task.occurrence };
                 let time = desk.read.iter().filter(ours).min_by_key(|o| o.start).cloned().unwrap_or_else(|| sioul_core::agenda::Occurrence { key: event.key.clone(), uid: uid.clone(), summary: event.summary.clone(), start: event.start, end: event.start, cancelled: event.cancelled, rid: task.occurrence.clone(), ..Default::default() });
-                let legs = sioul_core::anchors::legs_seen_in(&uid, &desk.read);
+                let legs = sioul_core::anchors::legs_seen_in(&uid, &desk.read, time.recurring.then_some(sioul_core::moves::Instants { start: time.start, end: time.end }));
                 let mut view = serde_json::to_value(sioul_core::pairs::appointment_view(&time, &event.links, &loaded.tasks, &legs, None, tr(), &zone)).unwrap_or_default();
                 if event.start <= 0 {
                     view["when"] = serde_json::Value::String(String::new());

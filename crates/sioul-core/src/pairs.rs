@@ -1474,7 +1474,9 @@ pub fn appointment_view(event: &agenda::Occurrence, links: &[tasks::Link], tasks
         .iter()
         .filter(|l| l.anchor.appointment == event.uid)
         .map(|l| {
-            let at = crate::anchors::effective(crate::moves::Instants { start: l.start, end: l.end }, &l.anchor, crate::moves::Instants { start: event.start, end: event.end });
+            // A journey of a time of a series, or of a whole day, is where its own file says (J4).
+            let here = crate::moves::Instants { start: l.start, end: l.end };
+            let at = if event.recurring || event.all_day { here } else { crate::anchors::effective(here, &l.anchor, crate::moves::Instants { start: event.start, end: event.end }) };
             (l.anchor.side, LegView { uid: l.uid.clone(), key: l.key.clone(), title: l.title.clone(), start: at.start, end: at.end, when: span(at.start, at.end), unconfirmed: l.anchor.unconfirmed.is_some(), way: l.way.map_or("", crate::anchors::Way::id).to_string() })
         })
         .collect();
