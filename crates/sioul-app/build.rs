@@ -281,6 +281,7 @@ fn main() {
         "qml/PaperDialog.qml",
         // Supplies: the page, a supply's card, a task's lines of supplies, what a task done used.
         "qml/SuppliesPage.qml",
+        "qml/SuppliesTable.qml",
         // Bookmarks (docs/bookmarks.md): the page and Sioul's view of a page, on computers only as the Sites page; the card and the capture bar.
         "qml/BookmarksPage.qml",
         "qml/BookmarkView.qml",

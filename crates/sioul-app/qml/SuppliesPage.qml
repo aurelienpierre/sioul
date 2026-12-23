@@ -8,6 +8,8 @@
 // with its stock, its threshold and its prices; the archived folded under
 // them. No colour of alarm, no count of what is low. A press opens the
 // supply's card (SupplyCard.qml); ⚙ says where its tasks to resupply go.
+// « Inventaire », the third tab, is the same supplies as a table, every field
+// a cell (SuppliesTable.qml), its columns kept on this device.
 
 pragma ComponentBehavior: Bound
 
@@ -23,8 +25,14 @@ Item {
     required property var window
 
     property var shown: ({ store: false, problem: "", keeps: false, calm: [], all: [], archived: [], elsewhere: 0, categories: [], projects: [] })
-    // The calm view ("now", the default) or every supply ("all").
+    // The calm view ("now", the default), every supply ("all"), or the inventory's table ("inventory").
     property string tab: "now"
+    // The inventory's columns, kept on this device (`view_display`'s `columns`); none: the usual ones.
+    property var columns: []
+    // The fields a person made for every supply, read once the inventory opens: [{id, name}].
+    property var ownFields: []
+    // The inventory's table, made the first time its tab opens, then kept.
+    property bool inventoryMade: false
     // The archived, unfolded under the full view.
     property bool archivedShown: false
     // A narrow screen (a phone): a supply's numbers under its name.
@@ -47,6 +55,28 @@ Item {
         suppliesPlace.keep(() => {
             page.shown = JSON.parse(page.sioul.suppliesPage())
         })
+    }
+
+    // The inventory's columns as this device keeps them.
+    function readColumns() {
+        const kept = JSON.parse(page.sioul.viewDisplay("supplies") || "{}")
+        page.columns = kept.columns || []
+    }
+
+    // Columns ticked in « Colonnes »: kept on this device, the view's other choices as they are.
+    function keepColumns(ids) {
+        const kept = JSON.parse(page.sioul.viewDisplay("supplies") || "{}")
+        kept.columns = ids
+        page.columns = ids
+        page.sioul.setViewDisplay("supplies", JSON.stringify(kept))
+    }
+
+    onTabChanged: {
+        if (page.tab === "inventory") {
+            page.inventoryMade = true
+            page.readColumns()
+            page.ownFields = JSON.parse(page.sioul.supplyFields() || "[]")
+        }
     }
 
     // A new supply, its card empty; from Add… (`fill`), its name and its tie.
@@ -97,6 +127,11 @@ Item {
             if (page.visible)
                 page.reload()
         }
+
+        function onViewDisplaysChanged() {
+            if (page.tab === "inventory")
+                page.readColumns()
+        }
     }
 
     // A supply changed: the page keeps its place (ListPlace.qml).
@@ -129,7 +164,7 @@ Item {
                 Layout.fillWidth: true
                 sioul: page.sioul
                 theme: page.theme
-                tools: page.tab === "all" && page.shown.keeps
+                tools: (page.tab === "all" || page.tab === "inventory") && page.shown.keeps
                 searchText: page.query
                 filtersSet: page.categories.length > 0 ? 1 : 0
                 onSearched: words => page.query = words
@@ -142,7 +177,7 @@ Item {
                     visible: page.shown.keeps
                     theme: page.theme
                     name: page.sioul.text("ui-supplies")
-                    model: [{ id: "now", text: page.sioul.text("supplies-tab-now") }, { id: "all", text: page.sioul.text("supplies-tab-all") }]
+                    model: [{ id: "now", text: page.sioul.text("supplies-tab-now") }, { id: "all", text: page.sioul.text("supplies-tab-all") }, { id: "inventory", text: page.sioul.text("supplies-tab-inventory") }]
                     current: page.tab
                     onChosen: id => page.tab = id
                 }
@@ -175,6 +210,19 @@ Item {
                     usual: (page.shown.all || []).map(g => g.category)
                     onPicked: ids => page.categories = ids.length === (page.shown.all || []).length ? [] : ids
                 }
+                // The inventory's columns: every field of a supply, her own among them (a filter: square).
+                FilterDrop {
+                    objectName: "inventoryColumns"
+                    visible: page.tab === "inventory"
+                    sioul: page.sioul
+                    theme: page.theme
+                    kind: "columns"
+                    name: page.sioul.text("supplies-columns")
+                    options: inventory.item ? inventory.item.allColumns.filter(c => c.field !== "name").map(c => ({ id: c.field, text: c.word })) : []
+                    chosen: inventory.item ? inventory.item.shownColumns.map(c => c.field).filter(f => f !== "name") : []
+                    usual: inventory.item ? inventory.item.usualColumns.filter(f => f !== "name") : []
+                    onPicked: ids => page.keepColumns(ids)
+                }
             }
             // What the page is for, while nothing is kept yet.
             Label {
@@ -203,8 +251,29 @@ Item {
                 color: page.theme.muted
             }
 
+            // « Inventaire »: the table, made the first time the tab opens.
+            Loader {
+                id: inventory
+
+                objectName: "suppliesInventory"
+                active: page.inventoryMade
+                visible: page.tab === "inventory" && page.shown.keeps
+                Layout.fillWidth: true
+                sourceComponent: Component {
+                    SuppliesTable {
+                        sioul: page.sioul
+                        theme: page.theme
+                        window: page.window
+                        groups: page.groups
+                        columns: page.columns
+                        ownFields: page.ownFields
+                        narrow: page.narrow
+                    }
+                }
+            }
+
             Repeater {
-                model: page.groups
+                model: page.tab === "inventory" ? [] : page.groups
 
                 delegate: ColumnLayout {
                     id: group

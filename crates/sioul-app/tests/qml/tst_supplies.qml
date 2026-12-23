@@ -151,6 +151,19 @@ Item {
         function settings(view) {
             return "[]"
         }
+        // The views' displays kept on this device (`view_display`), and the inventory's rows.
+        property var display: ({})
+        function viewDisplay(view) {
+            return JSON.stringify(mock.display[view] || {})
+        }
+        function setViewDisplay(view, display) {
+            const all = Object.assign({}, mock.display)
+            all[view] = JSON.parse(display)
+            mock.display = all
+        }
+        function changeRow(token, id, fields, count) {
+            mock.calls.push({ what: "changeRow", id: id, fields: JSON.parse(fields), count: count })
+        }
     }
 
     // The window, as the page sees it.
@@ -314,6 +327,32 @@ Item {
             page.query = ""
             page.tab = "now"
             verify(!find(page, "viewHeadToolsLine").visible, "a door: no tools' line")
+        }
+
+        // « Inventaire », the third tab (side cards, step 10): the same supplies as a table, made
+        // the first time it opens; « Colonnes » offers every field, her own among them, and keeps
+        // what is ticked on this device; the search and Catégorie narrow it as « Tout ».
+        function test_the_inventory_is_a_third_tab() {
+            const tabs = find(page, "suppliesTabs")
+            verify(tabs.model.some(t => t.id === "inventory"), "a third tab")
+            verify(find(page, "inventoryHead") === null, "not made before it opens")
+            tabs.chosen("inventory")
+            compare(page.tab, "inventory")
+            tryVerify(() => find(page, "inventoryRow-stamps") !== null, 2000, "a row per supply")
+            verify(find(page, "inventoryRow-new") !== null, "the last row makes one")
+            verify(find(page, "supplyRow:stamps") === null, "the list's rows give way to the table")
+            const columns = find(page, "inventoryColumns")
+            verify(columns.visible)
+            verify(columns.options.some(o => o.id === "fields.colour"), "her own field is a column")
+            columns.picked(["counted", "ean", "fields.colour"])
+            compare(mock.display.supplies.columns, ["counted", "ean", "fields.colour"], "kept on this device")
+            tryVerify(() => find(page, "inventoryCell-stamps-fields.colour") !== null, 2000)
+            verify(find(page, "inventoryCell-stamps-unit") === null, "unticked: gone")
+            page.query = "cat"
+            tryVerify(() => find(page, "inventoryRow-stamps") === null && find(page, "inventoryRow-food") !== null, 2000, "the search narrows the table")
+            page.query = ""
+            page.tab = "now"
+            mock.display = ({})
         }
 
         // Nothing kept yet: one sentence saying what the page is for; no tabs; « Nouveau » makes one.

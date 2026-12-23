@@ -1,0 +1,194 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// Stocks ▸ « Inventaire » (SuppliesTable.qml, the side cards' design of 23
+// December 2026, §3), on a stand-in for Sioul that keeps what each row
+// writes (`changeRow`): Enter writes the row and goes down in the column the
+// row was begun in; a count left pale writes nothing; the last row makes a
+// supply with its first count, its category and unit those of the row
+// above; every field of a supply agents write is a column; a supply's card
+// opened from the table shows every field. Fiction only. Run by tools/qml-test.sh.
+
+import QtQuick
+import QtQuick.Controls.Basic
+import QtTest
+import "../../qml"
+
+Item {
+    id: root
+
+    width: 900
+    height: 700
+
+    Theme {
+        id: testTheme
+    }
+
+    QtObject {
+        id: mock
+
+        property var rows: []
+        function text(key) { return key }
+        function changeRow(token, id, fields, count) {
+            mock.rows = mock.rows.concat([{ token: token, id: id, fields: JSON.parse(fields), count: count }])
+        }
+    }
+
+    // The window, as the table sees it.
+    QtObject {
+        id: shell
+
+        property var opened: []
+        function openCard(ref) {
+            shell.opened = shell.opened.concat([ref])
+        }
+    }
+
+    function row(id, name, category, unit, stock) {
+        return { id: id, name: name, category: category, area: "admin", unit: unit, buy: "1.39", sell: "", low_at: "10", bought_by: "", project: "", ean: "", sku: "", packaging: "", reference: "", buy_vat: "", link: "", note: "", fields: { colour: "red" }, stock_text: stock }
+    }
+
+    Component {
+        id: tableMade
+
+        SuppliesTable {
+            width: 860
+            sioul: mock
+            theme: testTheme
+            window: shell
+            groups: [{ category: "Post", supplies: [root.row("stamps", "Stamps", "Post", "sheet", "12"), root.row("envelopes", "Envelopes", "Post", "box", "40")] }]
+            ownFields: [{ id: "colour", name: "Colour" }]
+        }
+    }
+
+    TestCase {
+        name: "SuppliesTable"
+        when: windowShown
+
+        function init() {
+            mock.rows = []
+            shell.opened = []
+        }
+
+        function find(item, name) {
+            if (!item)
+                return null
+            if (item.objectName === name)
+                return item
+            for (const kid of item.children || []) {
+                const found = find(kid, name)
+                if (found)
+                    return found
+            }
+            return null
+        }
+
+        function made() {
+            const table = createTemporaryObject(tableMade, root)
+            verify(table !== null)
+            waitForRendering(table)
+            return table
+        }
+
+        // Counting: a number typed in « Compté », Enter, the count written alone; the caret goes
+        // down in « Compté », where the row was begun, as a spreadsheet does.
+        function test_enter_goes_down_in_the_column_begun() {
+            const table = made()
+            const count = find(table, "inventoryCell-stamps-counted")
+            verify(count !== null)
+            compare(count.placeholderText, "12", "what Sioul expects, in pale")
+            count.forceActiveFocus()
+            keyClick(Qt.Key_1)
+            keyClick(Qt.Key_1)
+            keyClick(Qt.Key_Return)
+            compare(mock.rows.length, 1)
+            compare(mock.rows[0].id, "stamps")
+            compare(mock.rows[0].count, "11")
+            compare(mock.rows[0].fields, {}, "a count alone")
+            const below = find(table, "inventoryCell-envelopes-counted")
+            verify(below.activeFocus, "down, in « Compté »")
+        }
+
+        // A count left pale writes nothing; ↑ ↓ move in the same column.
+        function test_a_pale_count_writes_nothing() {
+            const table = made()
+            const count = find(table, "inventoryCell-stamps-counted")
+            count.forceActiveFocus()
+            keyClick(Qt.Key_Return)
+            compare(mock.rows.length, 0, "nothing typed, nothing written")
+            const unit = find(table, "inventoryCell-envelopes-unit")
+            unit.forceActiveFocus()
+            keyClick(Qt.Key_Up)
+            verify(find(table, "inventoryCell-stamps-unit").activeFocus)
+        }
+
+        // Entering: a field typed is written with its row; Escape gives a cell back its value.
+        function test_a_field_typed_is_written_with_its_row() {
+            const table = made()
+            const unit = find(table, "inventoryCell-stamps-unit")
+            unit.forceActiveFocus()
+            unit.selectAll()
+            keyClick(Qt.Key_B)
+            keyClick(Qt.Key_Escape)
+            compare(unit.text, "sheet", "given back")
+            unit.selectAll()
+            keyClick(Qt.Key_P)
+            keyClick(Qt.Key_Return)
+            compare(mock.rows.length, 1)
+            compare(mock.rows[0].fields, { unit: "p" })
+            compare(mock.rows[0].count, "")
+        }
+
+        // The last row makes a supply: its name, its first count; its category and unit those
+        // of the row above, in pale, until others are typed.
+        function test_the_last_row_makes_a_supply_with_its_first_count() {
+            const table = made()
+            const name = find(table, "inventoryCell-new-name")
+            verify(name !== null, "the last row")
+            compare(find(table, "inventoryCell-new-category").placeholderText, "Post")
+            compare(find(table, "inventoryCell-new-unit").placeholderText, "box")
+            name.forceActiveFocus()
+            keyClick(Qt.Key_T)
+            keyClick(Qt.Key_Tab)
+            keyClick(Qt.Key_Tab)
+            verify(find(table, "inventoryCell-new-counted").activeFocus, "Tab across to « Compté »")
+            keyClick(Qt.Key_3)
+            keyClick(Qt.Key_Return)
+            compare(mock.rows.length, 1)
+            compare(mock.rows[0].id, "", "a new one")
+            compare(mock.rows[0].fields, { name: "T", category: "Post", unit: "box" })
+            compare(mock.rows[0].count, "3", "its first count")
+        }
+
+        // The owner's precision of 23 December 2026: every field of a supply that agents write is
+        // a column to tick, her own fields among them; a supply's card opened from the table
+        // shows every field at once.
+        function test_every_field_is_a_column_and_the_card_shows_all() {
+            const table = made()
+            const fields = table.allColumns.map(c => c.field)
+            for (const field of ["name", "category", "area", "low_at", "packaging", "unit", "ean", "buy", "buy_vat", "sell", "bought_by", "reference", "sku", "link", "project", "note", "counted", "fields.colour"])
+                verify(fields.indexOf(field) >= 0, field + " is a column")
+            compare(table.shownColumns.map(c => c.field), ["name", "category", "counted", "low_at", "packaging", "unit", "ean", "buy", "buy_vat"], "the usual columns, in a supply's order")
+            table.columns = ["counted", "fields.colour"]
+            waitForRendering(table)
+            verify(find(table, "inventoryCell-stamps-fields.colour") !== null, "her own field as a cell")
+            compare(find(table, "inventoryCell-stamps-fields.colour").text, "red")
+            verify(find(table, "inventoryCell-stamps-name") !== null, "its name always")
+            find(table, "inventoryOpen-stamps").clicked()
+            compare(shell.opened.length, 1)
+            compare(shell.opened[0].kind, "supply")
+            compare(shell.opened[0].itemId, "stamps")
+            verify(shell.opened[0].details === true, "every field ready on its card")
+        }
+
+        // A phone: the cells stacked two by two, each under its name; nothing wider than 412 points.
+        function test_a_phone_stacks_the_cells() {
+            const table = made()
+            table.narrow = true
+            table.width = 392
+            waitForRendering(table)
+            const cell = find(table, "inventoryCell-stamps-ean")
+            verify(cell.mapToItem(table, cell.width, 0).x <= table.width + 0.5, "inside the page")
+        }
+    }
+}
