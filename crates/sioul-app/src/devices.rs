@@ -181,7 +181,7 @@ fn write(hours: &crate::hours::Hours, change: impl FnOnce(&mut Entry)) -> bool {
         // It has the store of tasks in the background: it travels once every device says so.
         entry.background = sioul_sync::share::BACKGROUND_SHARED;
         // It has the store of turns that ended: they travel once every device says so.
-        entry.turns = sioul_sync::share::TURNS_SHARED;
+        entry.turns = sioul_sync::share::TURNS_MINUTES;
         // It has the stores of the lists you left and the conflicts set aside: they travel once every device says so.
         entry.answers = sioul_sync::share::ANSWERS_SHARED;
         // It reads the others' notes sealed: theirs go without their plain fields once every device says so.

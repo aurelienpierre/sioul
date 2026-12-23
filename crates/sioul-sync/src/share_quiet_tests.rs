@@ -1951,14 +1951,14 @@ fn the_turns_wait_for_a_device_that_has_the_store() {
     let mut now = NOW;
     entry(&desk, &folder, &key, |e| {
         e.start(now / 1000);
-        e.turns = TURNS_SHARED;
+        e.turns = TURNS_MINUTES;
     });
     entry(&phone, &folder, &key, |e| e.start(now / 1000));
     let dir = |c: &Computer| c.roots.data.join("turns");
     let turn = |task: &str, at: i64| Ended { task: task.into(), day: "2026-12-15".into(), how: "done".into(), at, ticked: Vec::new(), ..Ended::default() };
     let held = |c: &Computer| all_in(&dir(c)).into_iter().map(|t| t.task).collect::<Vec<_>>();
     // 15 December 2026, at 09:00 and 10:00 UTC.
-    record_in(&dir(&desk), &turn("laundry", 1_765_789_200)).unwrap();
+    record_in(&dir(&desk), &Ended { minutes: Some(25), known: "measured".into(), ..turn("laundry", 1_765_789_200) }).unwrap();
     record_in(&dir(&phone), &turn("plants", 1_765_792_800)).unwrap();
     let rounds = |now: &mut i64| {
         for _ in 0..2 {
@@ -1970,12 +1970,18 @@ fn the_turns_wait_for_a_device_that_has_the_store() {
     };
     rounds(&mut now);
     assert_eq!((held(&desk), held(&phone)), (vec!["laundry".to_string()], vec!["plants".to_string()]), "each its own while the phone has no store");
-    // The phone updated: its entry says it has the store; the next exchanges join both.
+    // The phone on a build that has the store but not the minutes (review 22 R22-10): still apart,
+    // so that it never writes the desk's minutes back without them.
     entry(&phone, &folder, &key, |e| e.turns = TURNS_SHARED);
+    rounds(&mut now);
+    assert_eq!((held(&desk), held(&phone)), (vec!["laundry".to_string()], vec!["plants".to_string()]), "each its own while the phone drops minutes");
+    // The phone updated: its entry says level 2; the next exchanges join both, minutes kept.
+    entry(&phone, &folder, &key, |e| e.turns = TURNS_MINUTES);
     rounds(&mut now);
     for c in [&desk, &phone] {
         assert_eq!(held(c), ["laundry", "plants"], "{}", c.id);
     }
+    assert_eq!(all_in(&dir(&phone)).into_iter().find(|t| t.task == "laundry").and_then(|t| t.minutes), Some(25), "the desk's minutes reach the phone");
     // The same turn recorded on both stays one; a turn taken out by Undo leaves everywhere.
     record_in(&dir(&phone), &turn("laundry", 1_765_789_200)).unwrap();
     forget_in(&dir(&desk), "plants", 1_765_792_800).unwrap();

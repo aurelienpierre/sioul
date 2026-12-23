@@ -271,7 +271,7 @@ fn says_formats(c: &Computer, folder: &Path, key: &[u8; 32], answers: u32, setti
         e.rules = RULES_SHARED;
         e.apart = APART_SHARED;
         e.background = BACKGROUND_SHARED;
-        e.turns = TURNS_SHARED;
+        e.turns = TURNS_MINUTES;
         e.answers = answers;
         e.part_formats = if settings > 2 { [("settings".to_string(), settings)].into() } else { BTreeMap::new() };
     })

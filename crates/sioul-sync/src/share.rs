@@ -473,6 +473,14 @@ pub const TURNS: &str = "data/turns/";
 /// What a device's entry says once its Sioul has the turns' store (`devices::Entry::turns`).
 pub const TURNS_SHARED: u32 = 1;
 
+/// What a device's entry says once its Sioul keeps a turn's minutes, how they
+/// are known and its periods (R3; review 22 R22-10). A Sioul of level 1 has
+/// the store but reads a turn without those keys and writes its year's file
+/// back whole: once it held them, they would be gone everywhere. So turns
+/// travel from a device of level 2 only once every other device says 2
+/// (`turns_minutes_open`); until then each device keeps its own.
+pub const TURNS_MINUTES: u32 = 2;
+
 /// Whether the turns that ended travel: at least one other device counts
 /// (`present`), and every one of them says in its sealed entry that its Sioul
 /// has the store (`devices::Entry::turns`), as the pairs of cards not one
@@ -480,8 +488,14 @@ pub const TURNS_SHARED: u32 = 1;
 /// itself, and an older Sioul (0.5.x), which has no such store, never holds a
 /// record it would keep waiting at every exchange.
 fn turns_shared(sharing: &Sharing, memory: &Memory, now_ms: i64) -> bool {
+    turns_at(sharing, memory, now_ms, TURNS_SHARED)
+}
+
+/// Whether every other device that counts (at least one) says the turns'
+/// `level` in its sealed entry.
+fn turns_at(sharing: &Sharing, memory: &Memory, now_ms: i64, level: u32) -> bool {
     let present = present(sharing.folder, sharing.key, sharing.computer, memory, now_ms);
-    !present.is_empty() && present.iter().all(|(_, entry, _)| entry.as_ref().is_some_and(|e| e.turns >= TURNS_SHARED))
+    !present.is_empty() && present.iter().all(|(_, entry, _)| entry.as_ref().is_some_and(|e| e.turns >= level))
 }
 
 /// Sioul's own lines of meetings with others (`sioul_core::meeting_lines`:
@@ -4263,6 +4277,13 @@ struct Memory {
     /// An older Sioul reads a memory with it and writes it back without it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     turns_open: bool,
+    /// The turns travel in their shape with minutes (`TURNS_MINUTES`): every
+    /// device said level 2 once (review 22 R22-10). Until then the turns stay
+    /// out of this device's exchanges, even with `turns_open`, so that a
+    /// Sioul of level 1 never writes them back without their minutes.
+    /// Missing: not yet. An older Sioul writes the memory back without it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    turns_minutes_open: bool,
     /// How far each other computer's records were read: its round and the bytes read in it.
     #[serde(default)]
     read: BTreeMap<String, (u32, u64)>,
@@ -7919,6 +7940,9 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
     if turns && !memory.turns_open && turns_shared(sharing, &memory, now_ms) {
         memory.turns_open = true;
     }
+    if turns && !memory.turns_minutes_open && turns_at(sharing, &memory, now_ms, TURNS_MINUTES) {
+        memory.turns_minutes_open = true;
+    }
     let answers = stores.iter().any(|s| s.name == UNSUBSCRIBED || s.name == SET_ASIDE);
     if answers && !memory.answers_open && answers_shared(sharing, &memory, now_ms) {
         memory.answers_open = true;
@@ -7942,7 +7966,7 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
             || (s.name == CLIENT_FILES_STORE && (!memory.client_files_open || !client_files_here(s)))
             || (s.name == APART && !memory.apart_open)
             || (s.name == BACKGROUND && !memory.background_open)
-            || (s.name == TURNS && !memory.turns_open)
+            || (s.name == TURNS && !(memory.turns_open && memory.turns_minutes_open))
             || ((s.name == UNSUBSCRIBED || s.name == SET_ASIDE) && !memory.answers_open)
     };
     let stores: &[Store] = if stores.iter().any(left_out) {
