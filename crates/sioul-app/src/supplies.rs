@@ -933,7 +933,10 @@ pub(crate) fn put_away(id: &str) -> Result<serde_json::Value, String> {
 /// `put_away` in `root`, this device being `device`.
 fn put_away_in(root: &std::path::Path, device: &str, id: &str) -> Result<serde_json::Value, String> {
     let moves = supplies::read_moves(root, device);
-    if moves.lines.iter().any(|line| line.supply == id) {
+    // Never taken out once it may have a history: a movement line, its items (lots that came
+    // in), or a device's file that did not read, which may hold its lines (review 34 R34-8).
+    let items = List::load(root).ok().and_then(|list| list.get(id).map(|s| !s.items.is_empty())).unwrap_or(false);
+    if moves.lines.iter().any(|line| line.supply == id) || items || !moves.unreadable.is_empty() {
         supplies::change(root, id, &Change { archived: Some(true), ..Change::default() }).map_err(|refused| refused.sentence(tr()))?;
         return Ok(serde_json::json!({ "archived": id }));
     }
@@ -1349,6 +1352,10 @@ mod tests {
         assert_eq!(kept["archived"], "stamps");
         assert!(List::load(&root).unwrap().get("stamps").is_some_and(|s| s.archived), "archived, still listed");
         assert_eq!(bring_back_in(&root, &kept).unwrap(), "stamps");
+        // Review 34 R34-8: a supply with items of its own, or while a device's file does not read, may have a history: archived.
+        std::fs::write(supplies::file_in(&root), "[[supply]]\nid = \"stamps\"\nname = \"Stamps\"\n\n[[supply]]\nid = \"tape\"\nname = \"Tape\"\n\n[[supply]]\nid = \"glue\"\nname = \"Glue\"\n\n[[supply.item]]\nid = \"g1\"\nbatch = \"G-1\"\n").unwrap();
+        assert_eq!(put_away_in(&root, "dev-a", "glue").unwrap()["archived"], "glue", "its items are a history");
+        assert_eq!(bring_back_in(&root, &serde_json::json!({ "archived": "glue" })).unwrap(), "glue");
         assert!(List::load(&root).unwrap().get("stamps").is_some_and(|s| !s.archived));
         let kept = put_away_in(&root, "dev-a", "tape").unwrap();
         assert!(kept["raw"].is_string() && List::load(&root).unwrap().get("tape").is_none(), "no history: taken out");
