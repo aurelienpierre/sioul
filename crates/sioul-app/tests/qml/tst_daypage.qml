@@ -179,6 +179,19 @@ Item {
             compare(order()[0], "08:00 Zz call the bank")
         }
 
+        // Tasks-availability T8 (§4.6): a day with a task dated today with an hour says in one
+        // line whether it fits; a day without, nothing.
+        function test_the_head_says_whether_the_hour_holds() {
+            mock.pageText = JSON.stringify(Object.assign({}, root.page, { by_hour: "By 18:15: about 1 h 35 of steps, 2 h 40 of room." }))
+            const page = made()
+            const line = find(page, "dayByHour")
+            verify(line.visible)
+            compare(line.text, "By 18:15: about 1 h 35 of steps, 2 h 40 of room.")
+            mock.pageText = JSON.stringify(root.page)
+            page.load()
+            verify(!line.visible, "no task dated today with an hour: no line")
+        }
+
         // A task's circle ticks it done and does not open its card; its menu says « Pas maintenant ».
         function test_a_tick_does_not_open_the_card() {
             const page = made()

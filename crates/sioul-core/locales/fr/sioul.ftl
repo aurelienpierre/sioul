@@ -5770,6 +5770,7 @@ paper-steps-passport = Une pré-demande sur ants.gouv.fr avec un timbre fiscal a
 paper-steps-residence = La demande sur le site de l’ANEF (administration-etrangers-en-france.interieur.gouv.fr), dès quatre mois avant la fin.
 paper-steps-driving = Sur ants.gouv.fr.
 paper-steps-health-cover = La redemander sur votre compte ameli (ou par le formulaire), deux à quatre mois avant la fin : elle ne se renouvelle pas seule.
+time-budget-hour = D’ici { $hour } : environ { $need } d’étapes, { $room } de place.
 time-budget = Jusqu’au { $date } : environ { $need } d’étapes, { $room } de place.
 time-budget-short = Jusqu’au { $date } : environ { $need } d’étapes, { $room } de place. Demander plus de temps, ou alléger le plan ?
 task-field-energy = Ce que ça coûte

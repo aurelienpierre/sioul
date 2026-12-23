@@ -5742,6 +5742,7 @@ paper-steps-passport = In France: a pre-request on ants.gouv.fr with a timbre fi
 paper-steps-residence = In France: the request on the ANEF site (administration-etrangers-en-france.interieur.gouv.fr), from four months before it ends.
 paper-steps-driving = In France: on ants.gouv.fr.
 paper-steps-health-cover = Ask again on your ameli account (or with the form), two to four months before it ends: it does not renew by itself.
+time-budget-hour = By { $hour }: about { $need } of steps, { $room } of room.
 time-budget = Until { $date }: about { $need } of steps, { $room } of room.
 time-budget-short = Until { $date }: about { $need } of steps, { $room } of room. More time asked, or a lighter plan?
 task-field-energy = What it takes

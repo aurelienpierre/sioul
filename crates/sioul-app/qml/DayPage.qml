@@ -358,6 +358,17 @@ Item {
             }
         }
 
+        // Today, with a task dated today with an hour: whether it fits, in one line (§4.6).
+        Label {
+            objectName: "dayByHour"
+            visible: !page.hoursShown && page.shown !== null && (page.shown.by_hour || "") !== ""
+            Layout.fillWidth: true
+            text: page.shown ? page.shown.by_hour || "" : ""
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: page.theme.muted
+        }
+
         // The hours: the Agenda's Day itself, made the first time it is asked.
         Loader {
             id: hoursLoader

@@ -781,6 +781,40 @@ pub fn of_the_day(day: jiff::civil::Date, zone: &jiff::tz::TimeZone, laid: Optio
     out
 }
 
+/// The time budget to an hour of today (tasks-availability §4.6, T8): the
+/// latest hour asked today among the open tasks dated today with an hour
+/// (`at`), the minutes of those asked by then (`need`), and the room of the
+/// day's hours from `now` to that hour less its appointments, meals, naps and
+/// what keeps time around them (`room`). None on a day with no task dated
+/// today with an hour still to come: the line is said only then.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub struct ByHour {
+    pub at: i64,
+    pub need: u32,
+    pub room: u32,
+}
+
+/// `ByHour` from today's layout (`laid`) and its tasks' facts (`of_the_day`).
+pub fn by_the_hour(laid: &crate::dayview::DayView, facts: &[OfDay], now: i64) -> Option<ByHour> {
+    let open = || facts.iter().filter(|f| !f.done && f.dated_today && f.by > now);
+    let at = open().map(|f| f.by).max()?;
+    let need: u32 = open().filter(|f| f.by <= at).map(|f| f.minutes).sum();
+    let busy: Vec<(i64, i64)> = laid.blocks.iter().filter(|b| !matches!(b.kind, "task" | "done" | "gain" | "slack")).map(|b| (b.start, b.end)).collect();
+    let hours: Vec<(i64, i64, crate::areas::Area)> = laid.hours.iter().map(|h| (h.start.max(now), h.end.min(at), crate::areas::Area::ALL)).filter(|h| h.1 > h.0).collect();
+    // Overlapping hours of several kinds count once.
+    let mut merged: Vec<(i64, i64, crate::areas::Area)> = Vec::new();
+    let mut sorted = hours;
+    sorted.sort_by_key(|h| h.0);
+    for h in sorted {
+        match merged.last_mut() {
+            Some(last) if h.0 <= last.1 => last.1 = last.1.max(h.1),
+            _ => merged.push(h),
+        }
+    }
+    let room = crate::plan::less(&merged, &busy).iter().map(|r| (r.1 - r.0) / 60).sum::<i64>();
+    Some(ByHour { at, need, room: u32::try_from(room.max(0)).unwrap_or(0) })
+}
+
 /// What Sioul places on `day`, one list by time: its appointments
 /// (`events`, that day's occurrences as the agenda reads them; not a task's
 /// time block, not cancelled) and its tasks (`of_the_day`), whole days first,
@@ -1065,6 +1099,25 @@ mod tests {
         let keys: Vec<&str> = placed.iter().map(|p| p.key.as_str()).collect();
         assert_eq!(keys, ["call", "/c/doctor.ics", "shop", "bags", "unfit"], "{placed:?}");
         assert!(placed[2].dated && placed[2].put_back && placed[2].by == at(19) && !placed[4].fits);
+    }
+
+    /// Tasks-availability T8 (§4.6): « D'ici 18:15 : environ 1 h 35 d'étapes, 2 h 40 de place. »
+    /// The latest hour asked today, the minutes of the tasks asked by then, the hours' room to
+    /// it less an appointment and a meal; nothing on a day with no task dated with an hour.
+    #[test]
+    fn the_time_budget_until_an_hour_of_today() {
+        let zone = jiff::tz::TimeZone::UTC;
+        let at = |h: i8, m: i8| day().at(h, m, 0, 0).to_zoned(zone.clone()).unwrap().timestamp().as_second();
+        let stretch = |from: i64, to: i64| crate::dayview::Stretch { start: from, end: to, kind: "admin".into() };
+        let block = |kind: &'static str, from: i64, to: i64| crate::dayview::Block { kind, start: from, end: to, ..crate::dayview::Block::default() };
+        let laid = crate::dayview::DayView { hours: vec![stretch(at(9, 0), at(19, 0)), stretch(at(14, 0), at(17, 0))], blocks: vec![block("event", at(15, 0), at(16, 0)), block("meal", at(12, 0), at(13, 0)), block("task", at(10, 0), at(11, 0))], ..crate::dayview::DayView::default() };
+        let fact = |uid: &str, by: i64, minutes: u32| OfDay { uid: uid.into(), by, dated_today: true, minutes, ..OfDay::default() };
+        let facts = [fact("pack", at(18, 15), 60), fact("water", at(18, 15), 35), fact("early", at(11, 0), 20), OfDay { done: true, ..fact("done", at(18, 15), 30) }, OfDay { dated_today: false, ..fact("other", 0, 45) }];
+        let line = by_the_hour(&laid, &facts, at(14, 0)).unwrap();
+        assert_eq!(line, ByHour { at: at(18, 15), need: 95, room: 255 - 60 }, "from 14:00 to 18:15 less the appointment");
+        let morning = by_the_hour(&laid, &facts, at(9, 0)).unwrap();
+        assert_eq!((morning.need, morning.room), (115, 555 - 60 - 60), "the early one too; the meal and the appointment out");
+        assert_eq!(by_the_hour(&laid, &facts[4..], at(9, 0)), None, "no task dated today with an hour: no line");
     }
 
     /// A conflict copy holding more than list lines (review 27 R27-1): a

@@ -92,6 +92,10 @@ pub(crate) struct PageShown {
     pub enter: String,
     /// Why nothing could be read (no notes folder); "" otherwise.
     pub problem: String,
+    /// Today, with a task dated today with an hour: « D'ici 18:15 : environ 1 h 35
+    /// d'étapes, 2 h 40 de place. » (tasks-availability §4.6); "" otherwise.
+    #[serde(default)]
+    pub by_hour: String,
 }
 
 /// A day as its head says it: « Aujourd'hui, mercredi 23 décembre »,
@@ -185,6 +189,8 @@ pub(crate) fn view(shared: &Shared, asked: &str) -> String {
     // The tasks put back for later today (« Pas maintenant »): their rows say so (tasks-availability §4.4).
     let later = shown.as_ref().map(|s| s.plan().later.clone()).unwrap_or_default();
     let placed = days::placed(date, &zone, laid.as_ref(), &occurrences, &loaded.tasks, &later);
+    // The time budget to an hour of today, in the page's head (T8).
+    let by_hour = laid.as_ref().map(|laid| crate::work::hour_budget_line(days::by_the_hour(laid, &days::of_the_day(date, &zone, Some(laid), &loaded.tasks, &later), now.timestamp().as_second()))).unwrap_or_default();
     let mut page = PageShown {
         date: date.to_string(),
         title: day_title(date, today),
@@ -198,6 +204,7 @@ pub(crate) fn view(shared: &Shared, asked: &str) -> String {
         proposed: String::new(),
         enter: config.days_enter.clone().filter(|e| e == "task").unwrap_or_else(|| "line".into()),
         problem: String::new(),
+        by_hour,
     };
     let Some(dir) = days_dir(&config, &told) else {
         page.problem = tr().text("error-no-store", None);

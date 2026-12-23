@@ -453,8 +453,22 @@ impl Desk {
         say(id, &[("date", tr().day(date)), ("need", span(budget.need)), ("room", span(budget.room))])
     }
 
-    /// The next date asked within a week, among the tasks shown, and its time budget.
+    /// « D'ici 18:15 : environ 1 h 35 d'étapes, 2 h 40 de place. » (tasks-availability §4.6, T8):
+    /// on a day with a task dated today with an hour, the time budget to that hour; "" otherwise.
+    fn hour_budget(&self) -> String {
+        let now = sioul_core::zone::now();
+        let laid = sioul_core::dayview::lay_on(now.date(), &now, &self.read, &self.plan, &self.loaded.tasks, &self.settings, sioul_core::dayview::Drawn::ALL);
+        let facts = sioul_core::days::of_the_day(now.date(), now.time_zone(), Some(&laid), &self.loaded.tasks, &self.today.later);
+        hour_budget_line(sioul_core::days::by_the_hour(&laid, &facts, now.timestamp().as_second()))
+    }
+
+    /// The next date asked within a week, among the tasks shown, and its time budget; on a day
+    /// with a task dated today with an hour, the time budget to that hour instead (T8).
     fn next_budget(&self) -> String {
+        let by_hour = self.hour_budget();
+        if !by_hour.is_empty() {
+            return by_hour;
+        }
         let today = sioul_core::zone::now().date();
         let week = today.checked_add(jiff::Span::new().days(7)).unwrap_or(today);
         let shown = |t: &&Task| self.filter.quiet.as_ref().is_none_or(|q| q.keeps(t));
@@ -4105,6 +4119,19 @@ fn put_off(qt: &QtThread, shared: &Arc<Shared>, uid: &str, until_tomorrow: bool)
         tell(qt, shared, line);
     }
     show_work(qt, shared);
+}
+
+/// The words of the time budget to an hour of today (`days::by_the_hour`): the same sentence
+/// when the steps are more than the room, no word added (§4.6); "" without one.
+pub(crate) fn hour_budget_line(by: Option<sioul_core::days::ByHour>) -> String {
+    let Some(by) = by else { return String::new() };
+    let span = |minutes: u32| match (minutes / 60, minutes % 60) {
+        (0, m) => format!("{m} min"),
+        (h, 0) => format!("{h} h"),
+        (h, m) => format!("{h} h {m:02}"),
+    };
+    let hour = Timestamp::from_second(by.at).map(|t| t.to_zoned(sioul_core::zone::current()).strftime("%H:%M").to_string()).unwrap_or_default();
+    say("time-budget-hour", &[("hour", hour), ("need", span(by.need)), ("room", span(by.room))])
 }
 
 /// What holds the person now (tasks-availability T7): an event under way, read as the plan read
