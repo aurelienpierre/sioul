@@ -280,14 +280,10 @@ pub fn task_to_event(task: &Task, others: &[Task], blocks: &[PathBuf], edit: &Ev
     // What the task was tied to, the event is (its blocks aside: they go).
     // Its tie to an appointment it prepared is the task's, which goes (`pairs`).
     let mut links: Vec<String> = task.links.iter().filter(|l| !crate::blocks::is_block_link(l) && !crate::pairs::is_pair_link(l)).map(crate::tasks::link_line).collect();
-    // An errand made an appointment keeps a tie to the errand it was: the
-    // record still knows that UID once the task is gone, so the appointment
-    // stays health whatever it is renamed (`Consent::keep_errands`; the check
-    // of ef8c0ca, item 2). Its title, which names the prescription, is yours to keep or change.
-    let recorded = crate::health::HealthState::errand_uids(&crate::health::HealthState::default_path()).unwrap_or_default();
-    if crate::health::is_errand(task, &recorded) {
-        links.push(crate::tasks::link_line(&crate::tasks::Link { uri: crate::links::task_uri(&task.uid), label: String::new(), rel: "related".into() }));
-    }
+    // An errand made an appointment stays health whatever it is renamed: it keeps
+    // the errand's UID (A1), which the record still knows once the task is gone
+    // (`Consent::keep_errands`; the check of ef8c0ca, item 2). No tie to itself
+    // is written (review 25 R25-19: it travelled to whoever shares the calendar).
     let text = crate::agenda::add_lines(&text, &links).unwrap_or(text);
     let mut gone = vec![PathBuf::from(&task.key)];
     for path in blocks {
@@ -295,20 +291,34 @@ pub fn task_to_event(task: &Task, others: &[Task], blocks: &[PathBuf], edit: &Ev
             gone.push(path.clone());
         }
     }
-    Ok(Replacement { gone, made: Vec::new(), to: kept_place(Path::new(&task.key), &task.uid, &target.dir, || crate::agenda::new_path(target)), text })
+    Ok(Replacement { gone, made: Vec::new(), to: kept_place(Path::new(&task.key), &task.uid, &target.dir, || crate::agenda::new_path(target))?, text })
 }
 
 /// Where a converted item goes (shared ties A1): in the collection it is in,
 /// its own file, rewritten in place (one `PUT` at the same address, which a
 /// server reads as the same item changing type); in another, a file named by
-/// its UID when that is a plain name and free, else `fresh`.
-fn kept_place(from: &Path, uid: &str, dir: &Path, fresh: impl FnOnce() -> PathBuf) -> PathBuf {
+/// its UID when that is a plain name and free, else `fresh`. Refused when an
+/// item of another collection already holds the UID under any file name
+/// (review 25 R25-5: a UID is unique per collection, and its server would
+/// refuse the second, RFC 4791 §5.3.2.1).
+fn kept_place(from: &Path, uid: &str, dir: &Path, fresh: impl FnOnce() -> PathBuf) -> Result<PathBuf, Refused> {
     if from.parent() == Some(dir) {
-        return from.to_path_buf();
+        return Ok(from.to_path_buf());
+    }
+    if holds_uid(dir, uid) {
+        return Err(Refused::Word("convert-uid-there"));
     }
     let plain = !uid.is_empty() && uid.len() <= 200 && uid.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '@')) && !uid.starts_with('.');
     let named = dir.join(format!("{uid}.ics"));
-    if plain && !named.exists() { named } else { fresh() }
+    Ok(if plain && !named.exists() { named } else { fresh() })
+}
+
+/// Whether an item of the collection at `dir` holds `uid`.
+fn holds_uid(dir: &Path, uid: &str) -> bool {
+    let Ok(entries) = crate::files::read_dir(dir) else { return false };
+    entries.filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "ics")).any(|p| {
+        crate::files::read_to_string(&p).is_ok_and(|text| crate::lines::unfold(&text).iter().any(|l| crate::lines::name(l) == "UID" && crate::lines::value(l).trim() == uid))
+    })
 }
 
 /// An event made a task in `list`, planned, nothing written: its file
@@ -360,7 +370,7 @@ pub fn event_to_task(path: &Path, list: &Collection, place: &dyn Fn(&Task) -> Re
     // Its UID kept (shared ties A1).
     let uid = unfolded.iter().find(|l| lines::name(l) == "UID").map(|l| lines::value(l).trim().to_string()).filter(|u| !u.is_empty()).unwrap_or_else(crate::vdir::new_name);
     let mut task_text = crate::tasks::new_task(&edit, &uid, &zone, now)?;
-    let task_path = kept_place(path, &uid, &list.dir, || list.dir.join(format!("{}.ics", crate::vdir::new_name())));
+    let task_path = kept_place(path, &uid, &list.dir, || list.dir.join(format!("{}.ics", crate::vdir::new_name())))?;
     let mut made = Vec::new();
     let at = |text: &str| text.parse::<DateTime>().ok().and_then(|d| d.to_zoned(zone.clone()).ok()).map(|z| z.timestamp().as_second());
     if !event.all_day
@@ -484,7 +494,11 @@ mod tests {
         let apart = Collection { dir: other.clone(), id: "other".into(), ..both.clone() };
         let there = event_to_task(&path, &apart, &|_| Ok(apart.clone()), false, &now).unwrap();
         assert_eq!(there.to, other.join("bank-uid.ics"));
-        assert_eq!(kept_place(&path, "odd/uid", &other, || other.join("fresh.ics")), other.join("fresh.ics"), "a UID that is no plain name");
+        assert_eq!(kept_place(&path, "odd/uid", &other, || other.join("fresh.ics")).unwrap(), other.join("fresh.ics"), "a UID that is no plain name");
+        // Regression (review 25 R25-5): an item of the other collection holds the UID under another name: refused.
+        std::fs::write(other.join("someone-else.ics"), crate::agenda::new_event_with_uid(&edit, "bank-uid", &zone()).unwrap()).unwrap();
+        assert_eq!(event_to_task(&path, &apart, &|_| Ok(apart.clone()), false, &now).err(), Some(Refused::Word("convert-uid-there")));
+        assert_eq!(event_to_task(&path, &both, &|_| Ok(both.clone()), false, &now).map(|r| r.to).ok(), Some(path.clone()), "in place: its own file, whatever the other collection holds");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

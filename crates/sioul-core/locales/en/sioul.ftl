@@ -9759,6 +9759,7 @@ conversion-lost-waiting = { $n ->
    *[other] { $n } tasks waiting for it stop waiting
 }
 task-done-stays = A task done stays a task: it is the record of work done.
+convert-uid-there = An item of this identity is already there: open it, or choose another calendar or list.
 
 # A text not read yet, on the Porch: one notice, opening it in Texts (23 October 2026).
 # A text's row on the Porch, when it came 5 minutes or more after it was sent.

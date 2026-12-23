@@ -9820,6 +9820,7 @@ conversion-lost-waiting = { $n ->
    *[other] { $n } tâches qui l’attendent cessent de l’attendre
 }
 task-done-stays = Une tâche faite reste une tâche : c’est la trace du travail fait.
+convert-uid-there = Un élément de cette identité y est déjà : ouvrez-le, ou choisissez un autre agenda ou une autre liste.
 
 # A text not read yet, on the Porch: one notice, opening it in Texts (23 October 2026).
 # A text's row on the Porch, when it came 5 minutes or more after it was sent.
