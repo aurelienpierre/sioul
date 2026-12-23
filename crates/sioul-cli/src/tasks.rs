@@ -281,6 +281,8 @@ pub(crate) fn settings_read(s: &Session, weather: Weather, situation: &sioul_cor
         tasks,
         // Set by each caller from the events it loaded (`pairs::appointments_here`).
         appointments: None,
+        // The forecast the window keeps: « Par temps sec » laid as the window lays it.
+        forecast: sioul_core::weather::read_kept(&sioul_core::weather::cache_in(&sioul_core::config::state_dir())),
     });
     (settings, reach, read)
 }

@@ -286,6 +286,8 @@ fn settings(weather: Weather, situation: &sioul_core::quiet::Situation, loaded: 
         tasks: &loaded.tasks,
         // The events there are: a task that prepares one gone waits for a date (`pairs`).
         appointments: Some(sioul_core::pairs::appointments_here(&loaded.events, now.time_zone())),
+        // The forecast kept at the weather's place: what « Par temps sec » is laid by (conditions §1.3).
+        forecast: sioul_core::weather::read_kept(&crate::backend::weather_cache()),
     })
 }
 

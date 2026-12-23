@@ -667,11 +667,11 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
             }
         }
         // A call to an office only while it is open: its own hours, else its office's card's, else
-        // offices' usual ones; closed on a public holiday.
-        if task.office_hours {
-            let open: Vec<(i64, i64)> = settings.office_for(task).spans_on(&settings.holidays, date, &zone).iter().map(|(o, c)| (o.timestamp().as_second(), c.timestamp().as_second())).collect();
-            runs = runs.iter().flat_map(|&(from, to, area)| open.iter().filter(move |&&(o, c)| from.max(o) < to.min(c)).map(move |&(o, c)| (from.max(o), to.min(c), area))).collect();
-        }
+        // offices' usual ones; closed on a public holiday. « De jour » and « Par temps sec » where
+        // they hold, unless its date asked came with no good hour before it (`Planned::sky_waived`):
+        // then its least bad hour (below).
+        let waived = planned.sky_waived == Some(date);
+        runs = settings.open_to(task, date, &zone, &runs, waived);
         // The end of work moved by free time: light steps only, and those there first (docs/pauses.md).
         let light = matches!(step.level, crate::demands::Level::Light | crate::demands::Level::Rest);
         if !light && !moved.is_empty() {
@@ -740,7 +740,11 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         // Before its hour while the gaps there hold it; else where it fits, as any step (the plan says it is tight).
         let before_hour: Vec<(i64, i64)> = due_at(task).map(|at| free.iter().filter(|(from, _)| *from < at).map(|&(from, to)| (from, to.min(at))).collect()).unwrap_or_default();
         let early = fitted(&before_hour);
-        let pieces = if early.is_empty() { fitted(&free) } else { early };
+        let mut pieces = if early.is_empty() { fitted(&free) } else { early };
+        // Its conditions set aside on its date asked: whole, at its least bad hour (conditions §2).
+        if waived && let Some(at) = crate::plan::least_bad(task, &free, length, &settings.sky, &zone) {
+            pieces = vec![(at, at + length)];
+        }
         if pieces.is_empty() {
             view.more += 1;
             view.unlaid.push(task.uid.clone());

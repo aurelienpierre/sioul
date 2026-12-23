@@ -13,7 +13,7 @@
 #[allow(unused_imports)]
 use crate::files::Probe as _;
 use crate::window::AdminWindow;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use toml_edit::{Array, ArrayOfTables, DocumentMut, Item, Table, value};
 
@@ -950,6 +950,46 @@ pub struct TaskSettings {
     /// unsaid (Sioul reminds of blocks as of events; a phone would remind twice).
     #[serde(default)]
     pub block_alarms: bool,
+    /// What « Par temps sec » means (`[tasks.dry]`, Tasks ⚙, conditions
+    /// §1.2): each threshold unsaid takes its default. An older Sioul ignores
+    /// the table.
+    #[serde(default)]
+    pub dry: DrySettings,
+}
+
+/// The thresholds of « Par temps sec », in whole numbers: a chance of rain
+/// under `rain_chance` %, at most `rain_mm` mm falling in an hour, at least
+/// `min_temperature` °C, gusts under `gusts` km/h (`conditions::DryLimits`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
+pub struct DrySettings {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rain_chance: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rain_mm: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_temperature: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gusts: Option<u32>,
+}
+
+impl DrySettings {
+    /// The limits these say, each unsaid one its default; out of range, the nearest bound.
+    pub fn limits(&self) -> crate::conditions::DryLimits {
+        let usual = crate::conditions::DryLimits::default();
+        crate::conditions::DryLimits {
+            rain_chance: self.rain_chance.map_or(usual.rain_chance, |v| v.min(100)),
+            rain_mm: self.rain_mm.map_or(usual.rain_mm, |v| v.min(50) as f32),
+            min_temperature: self.min_temperature.map_or(usual.min_temperature, |v| v.clamp(-30, 40) as f32),
+            gusts: self.gusts.map_or(usual.gusts, |v| v.min(200) as f32),
+        }
+    }
+}
+
+impl TaskSettings {
+    /// What « Par temps sec » means (`DrySettings::limits`).
+    pub fn dry_limits(&self) -> crate::conditions::DryLimits {
+        self.dry.limits()
+    }
 }
 
 /// What a day holds, as the plan learns it from your days (docs/capacity.md).

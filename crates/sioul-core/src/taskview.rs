@@ -412,6 +412,28 @@ impl Offices {
         }
     }
 
+    /// When a task's place, asked open and followed by its card or its own
+    /// hours, closes before `minutes` from now could be done there (places
+    /// §5: « Ferme à 19:30 : trop court maintenant »): its closing time.
+    pub fn closes_too_soon(&self, task: &Task, minutes: u32) -> Option<jiff::Zoned> {
+        self.closes_within(task, minutes)
+    }
+
+    /// When a task's place, asked open, closes within `minutes` from now
+    /// (its own hours or its card's; never the usual ones): its closing time.
+    fn closes_within(&self, task: &Task, minutes: u32) -> Option<jiff::Zoned> {
+        if !task.office_hours {
+            return None;
+        }
+        let followed = self.follows(task);
+        if matches!(followed.whose, crate::opening::Whose::Usual | crate::opening::Whose::Unknown) {
+            return None;
+        }
+        let now = self.now.as_ref()?;
+        let close = followed.open_until(&self.holidays, now)?;
+        (close.timestamp().as_second() < now.timestamp().as_second() + i64::from(minutes) * 60).then_some(close)
+    }
+
     /// When a task's own office opens next (its hours or its card's); None for the usual hours (`next` says them).
     pub fn opening_for(&self, task: &Task) -> Option<jiff::Zoned> {
         let followed = self.follows(task);
@@ -919,17 +941,36 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
     let untied = |t: &&Task| cx.plan.streams.get(&t.uid).is_none_or(|s| !aside_streams.contains(s));
     // A call to an office waits for its office to open: said once, quietly,
     // with the soonest opening among them.
-    let closed: Vec<&Task> = ready.iter().copied().filter(|t| !cx.offices.open_for(t) && !aside.contains(&t.uid)).collect();
+    // A place that closes before the step could be done there is closed for it (places §5).
+    let doable = |t: &Task| t.margins.before.saturating_add(cx.planned(&t.uid).map_or(0, |p| p.left).saturating_sub(t.margins.before + t.margins.after));
+    let too_soon = |t: &Task| cx.offices.closes_too_soon(t, doable(t).max(1));
+    let shut = |t: &Task| !cx.offices.open_for(t) || too_soon(t).is_some();
+    let closed: Vec<&Task> = ready.iter().copied().filter(|t| shut(*t) && !aside.contains(&t.uid)).collect();
     if !closed.is_empty() {
         let own = closed.iter().filter_map(|t| cx.offices.opening_for(t)).min_by_key(jiff::Zoned::timestamp);
         let usual = closed.iter().any(|t| cx.offices.follows(t).whose == crate::opening::Whose::Usual);
-        let when = match own {
-            Some(own) if !usual => cx.tr.when(&own),
-            _ => cx.offices.next.clone(),
+        let place = |t: &&Task| !t.place.contact.trim().is_empty() && matches!(cx.offices.follows(t).whose, crate::opening::Whose::Card { .. });
+        // Its place's card: the sixth reason, « Son lieu est fermé », with the hour it opens; open
+        // but closing too soon, said with its name and its hour (places §5).
+        let short = closed.iter().find_map(|t| too_soon(*t).filter(|_| cx.offices.open_for(t)).map(|close| (*t, close)));
+        view.office_note = match (short, usual) {
+            (Some((t, close)), false) if closed.len() == 1 => {
+                let name = match cx.offices.follows(t).whose {
+                    crate::opening::Whose::Card { name, .. } => name,
+                    _ => String::new(),
+                };
+                cx.say("task-place-closes-soon", &[("place", name), ("time", close.strftime("%H:%M").to_string())])
+            }
+            _ => {
+                let when = match own {
+                    Some(own) if !usual => cx.tr.when(&own),
+                    _ => cx.offices.next.clone(),
+                };
+                if !usual && closed.iter().all(place) { cx.say("task-place-closed", &[("when", when)]) } else { cx.say("task-office-closed", &[("when", when)]) }
+            }
         };
-        view.office_note = cx.say("task-office-closed", &[("when", when)]);
     }
-    let not_aside: Vec<&Task> = ready.iter().copied().filter(|t| !aside.contains(&t.uid) && cx.offices.open_for(t)).collect();
+    let not_aside: Vec<&Task> = ready.iter().copied().filter(|t| !aside.contains(&t.uid) && !shut(*t)).collect();
     let others: Vec<&Task> = not_aside.iter().copied().filter(untied).collect();
     if others.is_empty() && !not_aside.is_empty() {
         view.tied_note = cx.tr.text("task-only-tied", None);
@@ -995,6 +1036,10 @@ pub fn now(cx: &Context, weather: Weather, aside: &std::collections::BTreeSet<St
         // Heavy on a foggy day: only because nothing else is free.
         if crate::capacity::level_of(first) == crate::demands::Level::Heavy && weather == Weather::Fog && !firm {
             why.push(cx.tr.text("task-why-heavy-fog", None));
+        }
+        // Its place closes within the hour after it could be done: « Ferme bientôt », with its hour (places §5).
+        if let Some(close) = cx.offices.closes_within(first, doable(*first).saturating_add(60)) {
+            why.push(cx.say("task-why-closes-soon", &[("time", close.strftime("%H:%M").to_string())]));
         }
         // A step of a composed task (§7.2): which step of what, and what it comes before; never
         // a count of what is left.
@@ -2125,6 +2170,42 @@ mod tests {
         let outing = Task { contacts: vec![crate::tasks::ContactRef { name: String::new(), uri: crate::links::contact_uri("line") }], ..out };
         assert_eq!(by_line.follows(&outing).whose, crate::opening::Whose::Usual);
         assert!(office_view(&cx, &task("plain", "Read")).is_none());
+    }
+
+    /// Places §5: Now says « Son lieu est fermé » with the hour it opens, and, open but closing
+    /// before the step could be done there, « Ferme à 19:30 : trop court maintenant »; open long
+    /// enough but closing within the hour after, the step comes with « Ferme bientôt ».
+    #[test]
+    fn now_says_when_a_place_closes() {
+        let bakery = crate::contacts::Contact { uid: "bakery".into(), name: "Example bakery".into(), hours: crate::opening::CardHours { open: Some(crate::opening::Hours { value: "Mo-Sa 07:00-19:30".into(), ..Default::default() }), ..Default::default() }, ..Default::default() };
+        let bread = Task { kind: "out".into(), office_hours: true, estimate: 45, place: crate::location::Place { contact: crate::links::contact_uri("bakery"), ..Default::default() }, ..task("bread", "Buy bread") };
+        let tasks = vec![bread];
+        let tr = Translator::new("en");
+        let filter = Filter::default();
+        let at = |when: &str| {
+            let now: jiff::Zoned = when.parse().unwrap();
+            Offices { open: true, next: String::new(), now: Some(now), cards: crate::opening::Cards::of(std::slice::from_ref(&bakery)), usual: crate::window::default_office_hours(), holidays: BTreeSet::new() }
+        };
+        let plan = plan(&tasks, "2026-11-23".parse().unwrap(), &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
+        let now_at = |when: &str| {
+            let cx = Context { filter: &filter, offices: at(when), tasks: &tasks, plan: &plan, today: "2026-11-23".parse().unwrap(), tr: &tr, projects: &[], spent: &BTreeMap::new(), stopped: &BTreeMap::new(), outings: &BTreeMap::new() };
+            now(&cx, Weather::Clear, &BTreeSet::new())
+        };
+        // Monday 23 November 2026, 18:00: 45 minutes hold before 19:30, which comes within the hour after.
+        let early = now_at("2026-11-23T18:00[Europe/Paris]");
+        assert_eq!(early.now.as_ref().map(|c| c.uid.as_str()), Some("bread"));
+        assert!(early.why.iter().any(|w| w == "Closes soon, at 19:30."), "{:?}", early.why);
+        assert!(early.office_note.is_empty());
+        // 19:00: too short now.
+        let late = now_at("2026-11-23T19:00[Europe/Paris]");
+        assert!(late.now.is_none());
+        assert_eq!(late.office_note, "Example bakery closes at 19:30: too short now.");
+        // 20:00: closed, with the hour it opens.
+        let closed = now_at("2026-11-23T20:00[Europe/Paris]");
+        assert!(closed.now.is_none() && closed.office_note.starts_with("Its place is closed: it opens "), "{}", closed.office_note);
+        // 10:00: open all day long, nothing said.
+        let morning = now_at("2026-11-23T10:00[Europe/Paris]");
+        assert!(morning.office_note.is_empty() && !morning.why.iter().any(|w| w.starts_with("Closes soon")), "{:?}", morning.why);
     }
 
     #[test]

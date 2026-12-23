@@ -292,6 +292,11 @@ pub struct Settings {
     /// with (TODO 15ad), given by whoever makes the plan rather than read
     /// from a process-wide clock (`settings_from`'s `now`, a life played).
     pub now: Option<i64>,
+    /// The sky a task with conditions is laid under (`conditions::Sky`): the
+    /// forecast kept, the home's point (the weather's place) for the light and
+    /// the forecast, the limits of « Par temps sec » (Tasks ⚙). Its default
+    /// knows nothing: no condition holds anything back.
+    pub sky: crate::conditions::Sky,
 }
 
 impl Default for Settings {
@@ -344,6 +349,7 @@ impl Settings {
             kept: Vec::new(),
             later: BTreeSet::new(),
             now: None,
+            sky: crate::conditions::Sky::default(),
         }
     }
 
@@ -527,11 +533,70 @@ impl Settings {
         if self.anything {
             return Area::ALL;
         }
+        let own = self.own_kinds(task);
+        // A place whose card is never open in the hours of its own kind (a shop open only in
+        // work hours, for an errand of your admin): any of your hours where it is open (places
+        // §5, the person's answer 5), said once on its card (`Settings::lent_hours`).
+        if self.lent_hours(task, own) { Area::ALL } else { own }
+    }
+
+    /// The kinds of hours a task takes by what it is for (`usable` before a
+    /// place's card lends it others).
+    pub fn own_kinds(&self, task: &Task) -> Area {
+        if self.anything {
+            return Area::ALL;
+        }
         let area = self.areas.of(task);
         if task.office_hours && area.admin && !area.work {
             return Area::MIXED;
         }
         Area { work: in_view(area, Time::Work, self.hours), admin: in_view(area, Time::Admin, self.hours), leisure: in_view(area, Time::Leisure, self.hours) }
+    }
+
+    /// Whether a task that follows its place's card (`opening::Whose::Card`,
+    /// asked open) takes any of your hours because the card is never open in
+    /// those of its own kinds (`own`) over a usual week, though it is in others.
+    pub fn lent_hours(&self, task: &Task, own: Area) -> bool {
+        if !task.office_hours || self.anything {
+            return false;
+        }
+        let followed = self.office_for(task);
+        if !matches!(followed.whose, crate::opening::Whose::Card { .. }) {
+            return false;
+        }
+        self.week_overlap(&followed, own) == 0 && self.week_overlap(&followed, Area::ALL) > 0
+    }
+
+    /// The minutes of a usual week (any week: Monday 1 January 2024, on
+    /// the clock) where `followed` is open inside your hours of `kinds`.
+    fn week_overlap(&self, followed: &crate::opening::Followed, kinds: Area) -> i64 {
+        (0..7)
+            .map(|d| {
+                let date = Date::constant(2024, 1, 1 + d as i8);
+                let hours: Vec<(i64, i64, Area)> = stretches(&self.windows, date, &TimeZone::UTC, self.anything).into_iter().filter(|h| h.2.meets(kinds)).collect();
+                let open: Vec<(i64, i64)> = crate::window::spans_on(&followed.windows, date, &TimeZone::UTC).iter().map(|(o, c)| (o.timestamp().as_second(), c.timestamp().as_second())).collect();
+                within(&hours, &open).iter().map(|h| h.1 - h.0).sum::<i64>() / 60
+            })
+            .sum()
+    }
+
+    /// The stretches of `runs` a task may take on `date` by its place and its
+    /// conditions (places §5, conditions §2): while its place is open when it
+    /// asks for it (its hours, its card's, else offices' usual ones; closed on
+    /// a public holiday), and where « De jour » and « Par temps sec » hold
+    /// (`conditions::fits`; what cannot be told holds nothing back). With
+    /// `waive_sky`, its conditions are set aside: its date asked came with no
+    /// good hour before it (`Planned::sky_waived`).
+    pub fn open_to(&self, task: &Task, date: Date, zone: &TimeZone, runs: &[(i64, i64, Area)], waive_sky: bool) -> Vec<(i64, i64, Area)> {
+        let mut runs = runs.to_vec();
+        if task.office_hours {
+            let open: Vec<(i64, i64)> = self.office_for(task).spans_on(&self.holidays, date, zone).iter().map(|(o, c)| (o.timestamp().as_second(), c.timestamp().as_second())).collect();
+            runs = within(&runs, &open);
+        }
+        if !waive_sky && (task.daylight || task.dry) {
+            runs = runs.into_iter().flat_map(|run| under_sky(task, run, &self.sky, zone)).collect();
+        }
+        runs
     }
 
     /// The hours a task that needs an open office follows: its own, else its
@@ -544,6 +609,60 @@ impl Settings {
     pub fn rest_days(&self) -> [bool; 7] {
         std::array::from_fn(|d| self.week[d].total() == 0)
     }
+}
+
+/// `runs` inside the `open` spans: each run cut to what of it they cover.
+pub fn within(runs: &[(i64, i64, Area)], open: &[(i64, i64)]) -> Vec<(i64, i64, Area)> {
+    runs.iter().flat_map(|&(from, to, area)| open.iter().filter(move |&&(o, c)| from.max(o) < to.min(c)).map(move |&(o, c)| (from.max(o), to.min(c), area))).collect()
+}
+
+/// The length of the pieces a run is read in against the sky, seconds.
+const SKY_PIECE: i64 = 15 * 60;
+
+/// The parts of `run` where a task's conditions hold or cannot be told
+/// (`conditions::fits`), read in quarters of an hour: a run of good
+/// quarters holds a step whose time after it stays dry, as each quarter's
+/// own time after it was read.
+fn under_sky(task: &Task, run: (i64, i64, Area), sky: &crate::conditions::Sky, zone: &TimeZone) -> Vec<(i64, i64, Area)> {
+    let (from, to, area) = run;
+    let mut out: Vec<(i64, i64, Area)> = Vec::new();
+    let mut at = from;
+    while at < to {
+        let end = ((at.div_euclid(SKY_PIECE) + 1) * SKY_PIECE).min(to);
+        let good = !matches!(crate::conditions::fits(task, at, end, sky, zone), crate::conditions::Fit::Wet | crate::conditions::Fit::Dark);
+        if good {
+            match out.last_mut() {
+                Some(last) if last.1 == at => last.1 = end,
+                _ => out.push((at, end, area)),
+            }
+        }
+        at = end;
+    }
+    out
+}
+
+/// The least bad start in `free` for a step of `length` seconds whose
+/// conditions were set aside on its date asked (conditions §2): in
+/// daylight when the day has any that holds it, then the lowest chance of
+/// rain over its time and the time after it; the first such start.
+pub fn least_bad(task: &Task, free: &[(i64, i64)], length: i64, sky: &crate::conditions::Sky, zone: &TimeZone) -> Option<i64> {
+    let mut starts: Vec<i64> = Vec::new();
+    for &(from, to) in free {
+        let mut at = from;
+        while at + length <= to {
+            starts.push(at);
+            at += SKY_PIECE;
+        }
+    }
+    let dark = |at: i64| task.daylight && crate::conditions::in_daylight(at, at + length, sky.point, zone) == crate::conditions::Fit::Dark;
+    let light: Vec<i64> = starts.iter().copied().filter(|&at| !dark(at)).collect();
+    let starts = if light.is_empty() { starts } else { light };
+    let after = i64::from(task.dry_after) * 60;
+    let rain = |at: i64| -> u8 {
+        let until = at + length + if task.dry { after } else { 0 };
+        sky.forecast.as_ref().map_or(0, |f| f.hours.iter().filter(|h| h.at < until && h.at + 3600 > at).filter_map(|h| h.rain).max().unwrap_or(0))
+    };
+    starts.into_iter().min_by_key(|&at| (rain(at), at))
 }
 
 /// What the plan's settings are made from, each program reading it its own
@@ -571,6 +690,10 @@ pub struct Inputs<'a> {
     /// The events there are, by UID (`pairs::appointments_here`): what a task
     /// that prepares one waits for.
     pub appointments: Option<BTreeMap<String, crate::pairs::Appointment>>,
+    /// The forecast kept at the weather's place (`weather::cache_in`), read
+    /// by each program off the window's thread: what « Par temps sec » is
+    /// laid by. None: nothing known, nothing held back.
+    pub forecast: Option<crate::weather::Forecast>,
 }
 
 /// The room for tasks: your hours, each kind for its own tasks, less the
@@ -580,7 +703,7 @@ pub struct Inputs<'a> {
 /// days off closed. What the record says of you (`capacity`) is each
 /// program's to add.
 pub fn settings_from(inputs: Inputs) -> Settings {
-    let Inputs { config, now, read, pins, needs, days, hour_blocks, weather, situation, projects, tasks, appointments } = inputs;
+    let Inputs { config, now, read, pins, needs, days, hour_blocks, weather, situation, projects, tasks, appointments, forecast } = inputs;
     // Meals move past the blocks as past any event, as the window moves them.
     let held = event_spans(read, 0);
     // A block is its task's time, never an event of its own (docs/tasks.md, "Pinned to a time").
@@ -606,7 +729,20 @@ pub fn settings_from(inputs: Inputs) -> Settings {
     settings.appointments = appointments;
     // The lists you keep out of your plan (review R7): your word, whatever your hours.
     settings.out_of_plan = crate::agendas::out_of_plan(config);
+    // The sky of « De jour » and « Par temps sec »: the home's point, the weather's place
+    // (a task done elsewhere has no forecast of its own).
+    settings.sky = crate::conditions::Sky { forecast, point: home_point(config), limits: config.tasks.dry_limits(), now: now.timestamp().as_second() };
     settings
+}
+
+/// The home's point, latitude and longitude: the weather's place
+/// (`[weather] latitude`, `longitude`), what the light and the forecast of
+/// a task's conditions are read at. None when unset.
+pub fn home_point(config: &crate::config::Config) -> Option<(f64, f64)> {
+    match (config.weather.latitude, config.weather.longitude) {
+        (Some(lat), Some(lon)) if lat.is_finite() && lon.is_finite() && lat.abs() <= 90.0 && lon.abs() <= 180.0 => Some((lat, lon)),
+        _ => None,
+    }
 }
 
 /// One task in the plan.
@@ -672,6 +808,16 @@ pub struct Planned {
     /// Assigned to others alone (`Task::for_others`): never laid, offered
     /// nor counted for you; open, what waits for it waits still.
     pub others: bool,
+    /// Its date asked, when no hour before it met its conditions (« De
+    /// jour », « Par temps sec »): laid that day at its least bad hour
+    /// (`plan::least_bad`), its card says so once, never « late ».
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sky_waived: Option<Date>,
+    /// Its place's card is never open in the hours of its own kind: it takes
+    /// any of your hours where it is open (`Settings::lent_hours`), its card
+    /// says why once.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub lent_hours: bool,
 }
 
 /// Whether a task's own tags make it optional (`words.tasks.optional`, the
@@ -1039,7 +1185,25 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     let parked: Vec<bool> = appointment.iter().map(|a| matches!(a, Some(None))).collect();
     // Its appointment gone, a preparation waits for a date: nothing holds it.
     let edge: Vec<Option<Firm>> = edge.into_iter().zip(&parked).map(|(firm, &parked)| firm.filter(|_| !parked)).collect();
-    let preds: Vec<Vec<(usize, Gap)>> = (0..n).map(|i| graph.predecessors(i)).collect();
+    let mut preds: Vec<Vec<(usize, Gap)>> = (0..n).map(|i| graph.predecessors(i)).collect();
+    // The pantry step (places §6): a step at a card's address (a shop) waits for the steps before
+    // it in its sequence that are done at one of your places (« Vérifier ce qu'il reste » at
+    // home): it is never offered before them, and the day lays them first.
+    for children in &graph.children {
+        let mut steps = children.clone();
+        steps.sort_by(|&a, &b| crate::tasks::in_sequence(tasks[a], tasks[b]));
+        for (k, &errand) in steps.iter().enumerate() {
+            if tasks[errand].place.contact.trim().is_empty() {
+                continue;
+            }
+            for &check in &steps[..k] {
+                if !tasks[check].place.mine.is_empty() && tasks[check].place.contact.trim().is_empty() && !preds[errand].iter().any(|&(p, _)| p == check) {
+                    preds[errand].push((check, Gap::default()));
+                }
+            }
+        }
+    }
+    let preds = preds;
     // A routine at rest (« Quand je veux ») that an open task waits for (review 18 R18-4, the
     // reviewer's recommendation adopted): offered as that task's prerequisite, as if called,
     // and written nowhere; a firm waiter's day then holds it too (below). Done, it rests again.
@@ -1376,6 +1540,21 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     let followed: Vec<crate::opening::Followed> = tasks.iter().map(|t| settings.office_for(t)).collect();
     let office_days: Vec<[bool; 7]> = followed.iter().map(|f| if f.whose == crate::opening::Whose::Usual { settings.office_days } else { crate::window::days_open(&f.windows) }).collect();
     let office_closed = |i: usize, day: Date| followed[i].holidays_off && settings.holidays.contains(&day);
+    // The day's test by minutes (places §5): a task that asks its place open, or for daylight or dry
+    // weather, goes on a day only when the minutes where its place is open, its conditions hold
+    // and its hours are free (meals and times for you aside, today from now) hold its step. A place
+    // never open in any of your hours keeps the weekday's test alone, as before.
+    let by_minutes: Vec<bool> = (0..n).map(|i| tasks[i].daylight || tasks[i].dry || (tasks[i].office_hours && settings.week_overlap(&followed[i], Area::ALL) > 0)).collect();
+    let sky_asked = |i: usize| tasks[i].daylight || tasks[i].dry;
+    let place_room = |i: usize, day: Date, waive_sky: bool| -> u32 {
+        let mut kept = settings.kept_on(day, &plan_zone, today);
+        if day == today {
+            kept.push((i64::MIN, moment));
+        }
+        let runs: Vec<(i64, i64, Area)> = less(&settings.hours_on(day, &plan_zone).into_iter().filter(|h| h.2.meets(usable[i])).collect::<Vec<_>>(), &kept);
+        let open = settings.open_to(tasks[i], day, &plan_zone, &runs, waive_sky);
+        u32::try_from(open.iter().map(|r| (r.1 - r.0) / 60).sum::<i64>()).unwrap_or(0)
+    };
     // Pinned to a time (a block, `blocks`): on the block's day, its time held there already (`with_pins`).
     let pins: Vec<Option<&crate::blocks::Pin>> = tasks.iter().map(|t| settings.pins.get(&t.uid).filter(|_| t.status.is_open())).collect();
     // A step given a time today by a drag before blocks (`Task::at`, read still): today, whatever the room.
@@ -1440,7 +1619,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
         let mut loaded: BTreeMap<Date, Load> = BTreeMap::new();
         // The minutes laid each day, summed and squared: what its free time grows with.
         let mut sums: BTreeMap<Date, (f32, f32)> = BTreeMap::new();
-        let mut out = Layout { start: vec![None; n], finish: vec![None; n], on_start: vec![0; n], days: BTreeMap::new(), left: BTreeMap::new(), eased: BTreeSet::new(), yields_on: vec![None; n], shortened: vec![false; n] };
+        let mut out = Layout { start: vec![None; n], finish: vec![None; n], on_start: vec![0; n], days: BTreeMap::new(), left: BTreeMap::new(), eased: BTreeSet::new(), yields_on: vec![None; n], shortened: vec![false; n], sky_waived: vec![None; n] };
         // The kinds of hours and the heavy steps what is not negotiable holds on each day.
         let mut firm_kinds: BTreeMap<Date, Area> = BTreeMap::new();
         let mut firm_heavy: BTreeSet<Date> = BTreeSet::new();
@@ -1584,7 +1763,13 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 if heavy_full && firm_heavy.contains(&day) && !settings.closed.contains(&day) {
                     out.eased.insert(day);
                 }
-                if !(heavy_full || settings.closed.contains(&day) || (tasks[i].office_hours && (!office_days[i][weekday] || office_closed(i, day)))) {
+                // Its conditions set aside from its date asked on, when no good hour came before it
+                // (conditions §2: laid on that day at its least bad hour, said once).
+                let waive_sky = sky_asked(i) && due_by[i].is_some_and(|due| day >= due);
+                let need = if whole { minutes } else { minutes.min(SHORTEST) };
+                let at_place = by_minutes[i].then(|| place_room(i, day, waive_sky));
+                let place_shut = at_place.is_some_and(|m| m < need && !alone) || (alone && at_place == Some(0));
+                if !(heavy_full || settings.closed.contains(&day) || (tasks[i].office_hours && (!office_days[i][weekday] || office_closed(i, day))) || place_shut) {
                     let room = settings.room_on(day);
                     let percent = if day == today { settings.today_percent } else { 100 };
                     let taken = used.entry(day).or_insert_with(|| vec![0; room.0.len()]);
@@ -1599,6 +1784,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                     let after = if joins[i].is_some() { 0 } else { settings.pause };
                     let pause = if first { 0 } else { after };
                     let open_here: u32 = kinds.iter().map(|&k| free_in(k, taken)).sum::<u32>().saturating_sub(pause);
+                    // No more than its place and its sky leave of the day.
+                    let open_here = at_place.filter(|_| !alone).map_or(open_here, |m| open_here.min(m));
                     // The moved end's minutes not taken yet stay for light steps.
                     let kept_light = if day == today { settings.light_only.saturating_sub(light_used) } else { 0 };
                     let open_here = if light[i] { open_here } else { open_here.saturating_sub(kept_light) };
@@ -1695,6 +1882,10 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                         if out.start[i].is_none() {
                             (out.start[i], out.on_start[i]) = (Some(day), part);
                         }
+                        // Laid on its date asked only because its conditions were set aside there.
+                        if waive_sky && place_room(i, day, false) < part.min(need) {
+                            out.sky_waived[i] = Some(day);
+                        }
                         if minutes == 0 {
                             break;
                         }
@@ -1760,7 +1951,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             slack.insert(date, kept);
         }
     }
-    let Layout { start, finish, on_start, days: mut placed_days, eased, yields_on, shortened, .. } = placed;
+    let Layout { start, finish, on_start, days: mut placed_days, eased, yields_on, shortened, sky_waived, .. } = placed;
     // "Not now": last of today, when today holds it; else where the plan laid it.
     if let Some(steps) = placed_days.get_mut(&today) {
         steps.sort_by_key(|&(i, _)| later(i));
@@ -1800,6 +1991,8 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 yields_on: yields_on[i],
                 shortened: shortened[i],
                 others: tasks[i].for_others,
+                sky_waived: sky_waived[i],
+                lent_hours: open[i] && settings.lent_hours(tasks[i], settings.own_kinds(tasks[i])),
             },
         );
     }
@@ -1834,6 +2027,8 @@ struct Layout {
     yields_on: Vec<Option<Date>>,
     /// Laid at its short length (`Planned::shortened`).
     shortened: Vec<bool>,
+    /// Laid on its date asked with its conditions set aside (`Planned::sky_waived`).
+    sky_waived: Vec<Option<Date>>,
 }
 
 /// The part of a step worth starting in `free` minutes: the whole rest; for a
@@ -3157,5 +3352,154 @@ mod tests {
         let made = plan(&[form, waiting], monday, &settings, &BTreeMap::new(), &BTreeSet::new());
         assert_eq!(made.items["canteen"].start, Some(wednesday));
         assert_eq!(made.items["canteen"].column, Column::Waiting);
+    }
+
+    /// A card with its hours, for the places' tests.
+    fn shop(uid: &str, hours: &str) -> crate::contacts::Contact {
+        crate::contacts::Contact { uid: uid.into(), name: uid.into(), hours: crate::opening::CardHours { open: Some(crate::opening::Hours { value: hours.into(), ..Default::default() }), ..Default::default() }, ..Default::default() }
+    }
+
+    /// An errand at a card's address, asked open (places §2.4).
+    fn errand(uid: &str, minutes: u32, card: &str) -> Task {
+        Task { office_hours: true, place: crate::location::Place { contact: crate::links::contact_uri(card), ..Default::default() }, ..task(uid, minutes) }
+    }
+
+    /// Places §5, §10 row 3: the day's test by minutes. A shop open on Saturday from 9:00 to
+    /// 10:30 and the person's Saturday starting at 10:00 leave half an hour: a step of 25 minutes goes
+    /// there, one of 45 waits for Monday afternoon, when the shop and the person's hours meet longer. A
+    /// public holiday keeps it closed; a card typed on the task still comes first.
+    #[test]
+    fn a_place_s_day_is_tested_by_its_minutes() {
+        let windows = vec![window("saturday", "10:00", "18:00", "admin"), window("monday", "09:00", "17:00", "admin")];
+        let mut settings = Settings::of_hours(&windows, TaskAreas::usual());
+        settings.cards = crate::opening::Cards::of(&[shop("bakery", "Sa 09:00-10:30; Mo 14:00-18:00; PH off")]);
+        // Thursday 1 October 2026.
+        let thursday = day("2026-10-01");
+        let made = plan(&[errand("bread", 25, "bakery"), errand("cake", 45, "bakery")], thursday, &settings, &BTreeMap::new(), &BTreeSet::new());
+        assert_eq!(made.items["bread"].start, Some(day("2026-10-03")), "half an hour on Saturday holds it");
+        assert_eq!(made.items["cake"].start, Some(day("2026-10-05")), "45 minutes do not fit in half an hour");
+        // Monday a public holiday (invented): the cake waits for the Saturday after.
+        settings.holidays.insert(day("2026-10-05"));
+        let made = plan(&[errand("cake", 25, "bakery")], day("2026-10-04"), &settings, &BTreeMap::new(), &BTreeSet::new());
+        assert_eq!(made.items["cake"].start, Some(day("2026-10-10")));
+        // Hours typed on the task: still followed, first (Tuesday has no hours: Monday 12th).
+        let typed = Task { office_times: "mo 09:00-12:00".into(), ..errand("typed", 45, "bakery") };
+        let made = plan(&[typed], day("2026-10-06"), &settings, &BTreeMap::new(), &BTreeSet::new());
+        assert_eq!(made.items["typed"].start, Some(day("2026-10-12")));
+        // A call follows its contact's phone hours, not the place's (`opening::hours_for`).
+        let call = Task { kind: "call".into(), ..errand("call", 15, "bakery") };
+        assert_eq!(settings.office_for(&call).whose, crate::opening::Whose::Usual, "a call's place gives it no hours");
+    }
+
+    /// Places §5, the person's answer 5: a shop open only outside the hours of the errand's own kind
+    /// (work hours, here, the shop open on Saturday in the admin hours) lends it those hours,
+    /// said once on its card (`Planned::lent_hours`); a shop open in its own hours lends nothing.
+    #[test]
+    fn a_place_open_only_in_other_hours_lends_them() {
+        let windows = vec![window("monday", "09:00", "12:00", "work"), window("saturday", "10:00", "16:00", "admin")];
+        let mut settings = Settings::of_hours(&windows, TaskAreas::usual());
+        settings.cards = crate::opening::Cards::of(&[shop("print", "Sa 10:00-16:00"), shop("office", "Mo 09:00-17:00")]);
+        let work = |t: Task| Task { categories: vec!["work".into()], ..t };
+        let posters = work(errand("posters", 30, "print"));
+        let paper = work(errand("paper", 30, "office"));
+        assert!(settings.lent_hours(&posters, settings.own_kinds(&posters)));
+        assert!(!settings.lent_hours(&paper, settings.own_kinds(&paper)));
+        let made = plan(&[posters, paper], day("2026-10-01"), &settings, &BTreeMap::new(), &BTreeSet::new());
+        assert_eq!((made.items["posters"].start, made.items["posters"].lent_hours), (Some(day("2026-10-03")), true));
+        assert_eq!((made.items["paper"].start, made.items["paper"].lent_hours), (Some(day("2026-10-05")), false));
+    }
+
+    /// Places §6, §10 row 3: the pantry step. « Vérifier ce qu'il reste » at home comes before «
+    /// Acheter ce qui manque » at the shop: the shop's step waits for it, never offered first;
+    /// once it is done, the shop's step is free. A step at home after the shop's waits for nothing.
+    #[test]
+    fn the_shop_s_step_waits_for_the_pantry_s() {
+        let parent = |t: Task, place: i64| Task { relations: vec![Relation { kind: "PARENT".into(), uid: "shopping".into(), gap: 0, months: 0, ..Default::default() }], sort_order: Some(place), ..t };
+        let check = parent(Task { place: crate::location::Place { mine: vec!["home".into()], ..Default::default() }, ..task("check", 10) }, 100);
+        let buy = parent(errand("buy", 30, "bakery"), 200);
+        let put_away = parent(Task { place: crate::location::Place { mine: vec!["home".into()], ..Default::default() }, ..task("put-away", 10) }, 300);
+        let tasks = vec![task("shopping", 0), buy.clone(), check.clone(), put_away];
+        let made = plan(&tasks, today(), &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
+        assert_eq!(made.items["buy"].waits_for, vec!["check".to_string()]);
+        assert!(!made.ready.contains(&"buy".to_string()), "{:?}", made.ready);
+        assert!(made.items["put-away"].waits_for.is_empty());
+        let done = vec![task("shopping", 0), buy, Task { status: Status::Completed, ..check }];
+        let made = plan(&done, today(), &Settings::default(), &BTreeMap::new(), &BTreeSet::new());
+        assert!(made.items["buy"].waits_for.is_empty());
+    }
+
+    /// Conditions §2, §6 (the window-cleaning week, shortened): « Laver les vitres », in
+    /// daylight and dry weather with two hours dry after it, is laid on the first day whose
+    /// light and forecast hold it; with no forecast, nothing is held back; asked for today,
+    /// whatever the sky, it is laid today, its conditions set aside once (`sky_waived`).
+    #[test]
+    fn a_task_with_conditions_waits_for_its_sky() {
+        let zone = crate::zone::current();
+        let today = day("2026-12-21");
+        let midnight = midnight_of(today, &zone);
+        let every_day = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+        let windows: Vec<AdminWindow> = every_day.iter().map(|d| window(d, "00:00", "23:59", "admin")).collect();
+        let windows_task = Task { daylight: true, dry: true, dry_after: 120, ..task("windows", 45) };
+        // Rain all of today, dry from tomorrow's midnight on.
+        let hours: Vec<crate::weather::Hour> = (0..72)
+            .map(|k| {
+                let at = midnight + k * 3600;
+                let wet = at < midnight + 86_400;
+                crate::weather::Hour { at, temperature: 8.0, rain: Some(if wet { 80 } else { 10 }), code: 3, day: true, precipitation: Some(if wet { 1.0 } else { 0.0 }), gusts: Some(10.0) }
+            })
+            .collect();
+        let sky = crate::conditions::Sky { forecast: Some(crate::weather::Forecast { fetched: midnight, hours, days: Vec::new() }), point: Some((48.8566, 2.3522)), limits: crate::conditions::DryLimits::default(), now: midnight };
+        let settings = Settings { now: Some(midnight), sky: sky.clone(), ..Settings::of_hours(&windows, TaskAreas::usual()) };
+        let made = plan(std::slice::from_ref(&windows_task), today, &settings, &BTreeMap::new(), &BTreeSet::new());
+        assert_eq!(made.items["windows"].start, Some(day("2026-12-22")), "the rain today, dry tomorrow");
+        assert_eq!(made.items["windows"].sky_waived, None);
+        // No forecast: nothing held back.
+        let blind = Settings { sky: crate::conditions::Sky { point: None, ..crate::conditions::Sky::default() }, ..settings.clone() };
+        let made = plan(std::slice::from_ref(&windows_task), today, &blind, &BTreeMap::new(), &BTreeSet::new());
+        assert_eq!(made.items["windows"].start, Some(today));
+        // Asked for today: laid today all the same, said once.
+        let asked = Task { due: "2026-12-21".into(), ..windows_task.clone() };
+        let made = plan(&[asked], today, &settings, &BTreeMap::new(), &BTreeSet::new());
+        assert_eq!((made.items["windows"].start, made.items["windows"].sky_waived), (Some(today), Some(today)));
+        // The day's stretches the task may take tomorrow lie in daylight and end two hours before any rain.
+        let tomorrow = day("2026-12-22");
+        let all: Vec<(i64, i64, Area)> = vec![(midnight_of(tomorrow, &zone), midnight_of(day("2026-12-23"), &zone), Area::ALL)];
+        let open = settings.open_to(&windows_task, tomorrow, &zone, &all, false);
+        let (rise, set) = crate::conditions::daylight(tomorrow, 48.8566, 2.3522).unwrap();
+        assert!(!open.is_empty() && open.iter().all(|r| r.0 >= rise - SKY_PIECE && r.1 <= set + SKY_PIECE), "{open:?}");
+    }
+
+    /// Conditions §2: set aside on its date asked, the task takes the hour with the lowest
+    /// chance of rain over its time and the time after it, the first such.
+    #[test]
+    fn the_least_bad_hour_has_the_least_rain() {
+        let zone = TimeZone::UTC;
+        let start = 1_798_000_000 / 3600 * 3600;
+        let rain = [80, 60, 20, 20, 50, 90];
+        let hours: Vec<crate::weather::Hour> = rain.iter().enumerate().map(|(k, r)| crate::weather::Hour { at: start + k as i64 * 3600, temperature: 8.0, rain: Some(*r), code: 61, day: true, precipitation: Some(1.0), gusts: Some(10.0) }).collect();
+        let sky = crate::conditions::Sky { forecast: Some(crate::weather::Forecast { fetched: start, hours, days: Vec::new() }), ..crate::conditions::Sky::default() };
+        let task = Task { dry: true, ..task("laundry", 45) };
+        let free = [(start, start + 6 * 3600)];
+        assert_eq!(least_bad(&task, &free, 45 * 60, &sky, &zone), Some(start + 2 * 3600));
+        // An hour dry after it: the start whose time and hour after hold the least rain.
+        let after = Task { dry_after: 60, ..task.clone() };
+        assert_eq!(least_bad(&after, &free, 45 * 60, &sky, &zone), Some(start + 2 * 3600));
+        assert_eq!(least_bad(&task, &[], 45 * 60, &sky, &zone), None);
+    }
+
+    /// The home's point is the weather's place, checked.
+    #[test]
+    fn the_sky_is_read_at_the_weather_s_place() {
+        let mut config = crate::config::Config::default();
+        assert_eq!(home_point(&config), None);
+        (config.weather.latitude, config.weather.longitude) = (Some(48.85), Some(2.35));
+        assert_eq!(home_point(&config), Some((48.85, 2.35)));
+        config.weather.latitude = Some(120.0);
+        assert_eq!(home_point(&config), None, "no such latitude");
+        // The thresholds of « Par temps sec » (Tasks ⚙), each unsaid its default, each kept in bounds.
+        let usual = crate::conditions::DryLimits::default();
+        assert_eq!(config.tasks.dry_limits(), usual);
+        let set: crate::config::Config = toml::from_str("[tasks.dry]\nrain_chance = 40\nmin_temperature = 5\ngusts = 900\n").unwrap();
+        assert_eq!(set.tasks.dry_limits(), crate::conditions::DryLimits { rain_chance: 40, min_temperature: 5.0, gusts: 200.0, ..usual });
     }
 }
