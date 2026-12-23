@@ -453,6 +453,9 @@ fn following_lines(of: &Of) -> Option<(Vec<String>, Vec<String>, String)> {
         match name.as_str() {
             "SUMMARY" if hidden => out.push(format!("SUMMARY:{}", lines::escape(of.away))),
             "LOCATION" if hidden => {}
+            // The place's words, never Sioul's pointer: a stand-in may sit in an agenda others
+            // read (a work calendar), and the card's UID is the person's filing (review 19, R19-8.1).
+            "LOCATION" => out.push(crate::location::plain(line)),
             _ => out.push(line.clone()),
         }
     }
@@ -668,7 +671,8 @@ pub fn invitation(child: &str, invite: &Invite) -> Option<String> {
     for line in own(&source, &parts[at]) {
         let name = lines::name(line);
         if ["DTSTART", "DTEND", "DURATION", "RRULE", "RDATE", "EXDATE", "SUMMARY", "LOCATION"].contains(&name.as_str()) && lines::raw_name(line) == name {
-            out.push(line.clone());
+            // The holder reads the place's words alone (review 19, R19-8.1).
+            out.push(if name == "LOCATION" { crate::location::plain(line) } else { line.clone() });
         }
     }
     out.push(person_line("ORGANIZER", organizer, ""));
@@ -1248,6 +1252,12 @@ mod tests {
         assert_eq!(stands_for(&made).as_deref(), Some("dentist-1"));
         // Made again, on another device: the same bytes, the same UID: one copy.
         assert_eq!(stand_in(&of(DENTIST, "me/personal", false), 1_799_999_999).unwrap(), made);
+        // A child's event whose place points to a card: the stand-in, and the holder's
+        // invitation, carry the words alone (review 19, R19-8.1).
+        let pointed = DENTIST.replace("LOCATION:12 rue des Lilas", "LOCATION;ALTREP=\"urn:uuid:c-dentist\";X-SIOUL-ADR=work:12 rue des Lilas");
+        let standing = stand_in(&of(&pointed, "work/main", true), 1_793_000_000).unwrap();
+        assert!(flat(&standing).contains("LOCATION:12 rue des Lilas") && !standing.contains("c-dentist") && !standing.contains("X-SIOUL-ADR"), "{standing}");
+        assert!(followed(&standing, &of(&pointed, "work/main", true), 1_793_000_000).is_none(), "the same words: nothing to follow");
         // Its lines dropped by a server: its UID still says it.
         let dropped: String = lines::fold(&lines::unfold(&made).into_iter().filter(|l| !l.starts_with("RELATED-TO") && !l.starts_with("X-SIOUL-LINK") && !l.starts_with("URL")).collect::<Vec<_>>());
         assert_eq!(stands_for(&dropped), None);

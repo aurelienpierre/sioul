@@ -312,7 +312,8 @@ pub fn capture_with(w: &CaptureWords, line: &str, today: Date, projects: &[Strin
 /// or card whose name it starts, one choice per address. Empty for none.
 pub fn places_named(w: &CaptureWords, word: &str, book: &PlaceBook) -> Vec<PlaceChoice> {
     let typed = format!("@{word}");
-    let fold = |s: &str| crate::text::fold(s).into_iter().filter(|c| !c.is_whitespace()).collect::<String>();
+    // Folded, spaces and hyphens aside: « @chez-moi » is « chezmoi » (review 19, R19-8.7).
+    let fold = |s: &str| crate::text::fold(s).into_iter().filter(|c| !c.is_whitespace() && *c != '-').collect::<String>();
     let wanted = fold(word);
     if wanted.is_empty() {
         return Vec::new();
@@ -329,8 +330,10 @@ pub fn places_named(w: &CaptureWords, word: &str, book: &PlaceBook) -> Vec<Place
         }
     }
     let mut out = Vec::new();
+    // A card named exactly so wins over those whose names it only starts (review 19, R19-8.7).
+    let exact = book.cards.iter().any(|(_, name, _)| fold(name) == wanted);
     for (card, name, addresses) in &book.cards {
-        if !fold(name).starts_with(&wanted) {
+        if !fold(name).starts_with(&wanted) || (exact && fold(name) != wanted) {
             continue;
         }
         for (label, address) in addresses {
@@ -373,10 +376,12 @@ pub fn capture_places(w: &CaptureWords, line: &str, today: Date, projects: &[Str
         true
     });
 
-    // "@place" anywhere, after a day and a kind (`@courses` stays a kind): one place at most.
+    // "@place" anywhere, after a day and a kind (`@courses` stays a kind): one place at most. A
+    // word that names several places waits: a later word that names one wins (review 19,
+    // R19-8.7); none does, the first such word's places are listed.
     words.retain(|word| {
         let Some(name) = word.strip_prefix('@') else { return true };
-        if edit.place.is_some() || !choices.is_empty() {
+        if edit.place.is_some() {
             return true;
         }
         let mut found = places_named(w, name, book);
@@ -387,9 +392,14 @@ pub fn capture_places(w: &CaptureWords, line: &str, today: Date, projects: &[Str
             chips.push(chip("place", word, one.name));
             return false;
         }
-        choices = found;
+        if choices.is_empty() {
+            choices = found;
+        }
         true
     });
+    if edit.place.is_some() {
+        choices.clear();
+    }
 
     // Then from the end, as long as words say something.
     loop {
@@ -551,6 +561,15 @@ mod tests {
         assert_eq!(several.choices.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Camille Renard · home", "Camille Renard · work"]);
         assert_eq!(several.choices[1].place.address, "work");
         assert!(read("Rien @personne").choices.is_empty() && read("Rien @personne").edit.title == "Rien @personne");
+        // Review 19, R19-8.7: a later word that names one place wins over an earlier one that names
+        // several; handles compare without hyphens; a card named exactly so wins over a prefix.
+        let later = read("x @Ca @maison");
+        assert_eq!((later.edit.place.map(|p| p.mine), later.edit.title.as_str(), later.choices.len()), (Some(vec!["home".to_string()]), "x @Ca", 0));
+        assert_eq!(read("Ranger @chez-moi").edit.place.map(|p| p.mine), Some(vec!["home".to_string()]));
+        let mut two = book.clone();
+        two.cards.push(("sioul:contact/c2".into(), "Camille".into(), vec![(String::new(), "5 rue Basse, Lyon".into())]));
+        let exact = capture_places(&w, "Rendre le livre @Camille", today(), &[], &[], &two);
+        assert_eq!(exact.edit.place.map(|p| p.contact), Some("sioul:contact/c2".to_string()), "{:?}", exact.choices);
         for (language, home, work) in [("de", "@zuhause", "@büro"), ("es", "@casa", "@oficina"), ("it", "@casa", "@ufficio")] {
             let config: crate::config::Config = toml::from_str(&format!("[words]\nlanguages = [\"{language}\"]\n")).unwrap();
             let w = crate::words::Words::of(&config).capture.clone();

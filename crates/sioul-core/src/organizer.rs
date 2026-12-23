@@ -2745,12 +2745,6 @@ mod tests {
         assert!(!significant(text, &for_guests(&block)) && !told(text, &for_guests(&block)), "nothing a server mails for");
     }
 
-    /// N6: a child's event given a guest through the door: who takes it
-    /// and its kind out of the file, kept aside for the meeting's own lines
-    /// (`meeting_lines`), put back for the children's upkeep to read; the
-    /// stand-in of a child's event given a guest sends no `sioul:` address,
-    /// in its file nor in a draft, its details kept (the probe
-    /// `probe2_child_event_loses_holder_and_kind` turned).
     /// Places design §2.2: a meeting's place pointer (a card's address) is
     /// the person's filing: its guests read the words alone, in the file
     /// and in the drafts; the pointer goes to the person's own store as
@@ -2768,6 +2762,12 @@ mod tests {
         assert!(!invitation.contains("urn:uuid:c-1") && invitation.contains("3 rue Haute"), "{invitation}");
     }
 
+    /// N6: a child's event given a guest through the door: who takes it
+    /// and its kind out of the file, kept aside for the meeting's own lines
+    /// (`meeting_lines`), put back for the children's upkeep to read; the
+    /// stand-in of a child's event given a guest sends no `sioul:` address,
+    /// in its file nor in a draft, its details kept (the probe
+    /// `probe2_child_event_loses_holder_and_kind` turned).
     #[test]
     fn a_child_s_holder_and_kind_are_kept_aside() {
         let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:child-1\r\nDTSTAMP:20261001T000000Z\r\nDTSTART:20991110T090000Z\r\nDTEND:20991110T100000Z\r\nSUMMARY:Tom: dentist\r\nX-SIOUL-CONCEPT:tag:aurelienpierre.com,2026:sioul/child-kind/health\r\nX-SIOUL-TAKEN-BY;CN=Sam;PARTSTAT=ACCEPTED;SINCE=20261103T090000Z:mailto:sam@example.org\r\nORGANIZER;CN=Camille:mailto:me@example.org\r\nATTENDEE;SCHEDULE-AGENT=CLIENT:mailto:dr@example.net\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
