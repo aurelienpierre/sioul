@@ -806,7 +806,8 @@ pub fn of_the_day(day: jiff::civil::Date, zone: &jiff::tz::TimeZone, laid: Optio
         }
         let asked = asked_up_chain(task, tasks, zone).filter(|(date, _)| *date == day);
         let minutes = if at > 0 && end > at { u32::try_from((end - at) / 60).unwrap_or(0) } else { task.estimate };
-        let uncounted = task.not_yours || optional_up_chain(task, tasks) || crate::tasks::steps_of(tasks, &task.uid).iter().any(|s| s.status.is_open());
+        // A bigger task beside one of its open steps listed: marked below, once every one is known.
+        let uncounted = task.not_yours || optional_up_chain(task, tasks);
         out.push(OfDay { uid: task.uid.clone(), at, end, by: asked.and_then(|(_, by)| by).unwrap_or(0), dated_today: asked.is_some(), fits, minutes, put_back: later.contains(&task.uid), done: done || !task.status.is_open(), uncounted });
     };
     if let Some(laid) = laid {
@@ -824,6 +825,15 @@ pub fn of_the_day(day: jiff::civil::Date, zone: &jiff::tz::TimeZone, laid: Optio
     for uid in not_laid(day, laid, tasks) {
         if let Some(task) = task_of(&uid) {
             push(task, 0, 0, false, false);
+        }
+    }
+    // A bigger task listed beside one of its open steps is counted by its steps; with none of
+    // them listed, it stands for them and counts (review 33 R33-3: the departure « avant 18:15 »,
+    // its steps not laid that day, was left out of « D'ici »).
+    let listed: std::collections::BTreeSet<String> = out.iter().map(|o| o.uid.clone()).collect();
+    for fact in &mut out {
+        if crate::tasks::steps_of(tasks, &fact.uid).iter().any(|s| s.status.is_open() && listed.contains(&s.uid)) {
+            fact.uncounted = true;
         }
     }
     out
@@ -1156,6 +1166,16 @@ mod tests {
         let uncounted = |uid: &str| facts.iter().find(|f| f.uid == uid).map(|f| f.uncounted);
         assert_ne!(uncounted("leave"), Some(false), "the bigger task, when listed, beside its step: {facts:?}");
         assert_eq!((uncounted("bags"), uncounted("shop"), uncounted("joy"), uncounted("theirs")), (Some(false), Some(false), Some(true), Some(true)), "{facts:?}");
+        // Review 33 R33-3: none of its steps listed, the bigger task stands for them and counts;
+        // listed beside its open step, it does not.
+        let alone = crate::dayview::DayView { blocks: vec![block("call", at(9), at(10))], ..crate::dayview::DayView::default() };
+        let facts = of_the_day(day(), &zone, Some(&alone), &all, &later);
+        assert_eq!(facts.iter().find(|f| f.uid == "leave").map(|f| f.uncounted), Some(false), "the departure listed alone counts: {facts:?}");
+        assert!(facts.iter().all(|f| f.uid != "bags"), "its step not listed: {facts:?}");
+        let both = crate::dayview::DayView { blocks: vec![block("leave", at(16), at(16) + 600), block("bags", at(17), at(17) + 1200)], ..crate::dayview::DayView::default() };
+        let facts = of_the_day(day(), &zone, Some(&both), &all, &later);
+        let uncounted = |uid: &str| facts.iter().find(|f| f.uid == uid).map(|f| f.uncounted);
+        assert_eq!((uncounted("leave"), uncounted("bags")), (Some(true), Some(false)), "the step counts, its bigger task not twice: {facts:?}");
     }
 
     /// Tasks-availability T8 (§4.6): « D'ici 18:15 : environ 1 h 35 d'étapes, 2 h 40 de place. »
