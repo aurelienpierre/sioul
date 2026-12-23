@@ -200,8 +200,8 @@ msgstr "Écrire à l’école ou à l’autre parent de lui-même : une invita
 
 #. item
 #: docs/guide/for-parents.md:59
-msgid "Give what another parent shares of their time to anyone, an AI agent included: it only says \"Sam is busy then\" when you choose who takes an event."
-msgstr "Donner à qui que ce soit, un agent d’IA compris, ce qu’un autre parent partage de son temps : cela dit seulement « Sam est occupé à ce moment-là » quand vous choisissez qui se charge d’un événement."
+msgid "Give what another parent shares of their time to anyone: it only says \"Sam is busy then\" when you choose who takes an event. An AI agent gets times free for both of you, never their busy times, and only once you opened that parent to agents on their page."
+msgstr "Donner à qui que ce soit ce qu’un autre parent partage de son temps : cela dit seulement « Sam est occupé à ce moment-là » quand vous choisissez qui se charge d’un événement. Un agent d’IA reçoit des moments libres pour vous deux, jamais ses heures prises, et seulement une fois que vous avez ouvert ce parent aux agents sur sa page."
 
 #. item
 #: docs/guide/for-parents.md:60

@@ -283,6 +283,14 @@ Agenda ⚙ ▸ **Your availability** holds what you give of your time, and to wh
 
 An AI agent never shares your availability: these are your own presses.
 
+## Free together {#free-together}
+
+When someone shares their calendar with you, Sioul can show when you are both free.
+
+- **Whose a calendar is**: in Agenda ⚙ ▸ Your agendas, « Whose it is » ▸ « A contact… », then choose the person. Sioul writes one standard line in their contact card. Undo takes it back.
+- **In the Day and the Week**: « Free together » lists the people whose calendar is here. Tick someone: their busy times show over the hours, in their colour. Where several people are busy at once, the colour is brighter. What stays uncoloured is free for everyone ticked. Press a colour to change it. On a phone, the list is in the calendars' sheet.
+- **Find a time**: in an event's hours, « Find a time… » proposes up to three times free for you and the people ticked, never during your meals, naps, night or time for you. Each time says whom it rests on: « not read » when someone's calendar was never read, « perhaps » when they may be busy. When no time suits everyone, it proposes the times when the fewest people are busy and names who cannot come. Choosing a time fills the event; nothing is saved or sent until you save.
+
 ## Children's events {#childrens-events}
 
 A child's agenda says who may take its events: you, and the other parent, a person chosen in the list, with the address their invitations go to, in the Agenda settings, **Your agendas**, in its **Details…**. A custody day titled with either of their names counts. There too: how they answer (by an invitation in their mail, or in their own Sioul, which reads the child's agenda), and who usually takes each kind ("Sam takes Tom's dentist"). So far, the copy in your own agenda and the invitations to the other parent were tested against stand-ins only, not against Google, Outlook or Nextcloud.
@@ -412,6 +420,8 @@ A series pauses by the standard means, dates left out of it, so that every calen
 A calendar of a server that holds a meeting with others is never removed: it stays, meetings and all. A calendar of this device alone has no server to tell anyone, so its meetings go with it, kept in the copy set aside, which you can save as a calendar file; Sioul never writes them into another calendar, where a server could tell their guests. A server that schedules meetings must cancel each one for every guest when its calendar is deleted (RFC 6638), and moving a meeting by writing a copy elsewhere sends a new invitation and then a cancellation. So Sioul moves your other events and tasks first, each keeping its identity, and lets you decide about the meetings. Removal has no Undo, since a calendar deleted on its server cannot be called back; the copy set aside is the way back.
 
 More in [what the research says](../dev/research.md), findings 46 to 54, 66, 71, 72 and 91.
+
+- **Free together reads only what people chose to share.** Sioul never asks a server for someone's busy times, never says that someone is away, and never counts how often they are free: a shared calendar can be used to watch someone, and these limits keep it a help to plan.
 
 ## Compared with other apps {#compared-with-other-apps}
 

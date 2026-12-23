@@ -56,7 +56,7 @@ Noa, Léa (12) and Sam, Léa's other parent, in the invented town of Exemplevill
 - Count or compare what each parent did: it keeps acts ("Sam took it on 3 November"), never a score.
 - Watch a child: no location, no reading of a child's messages.
 - Write to the school or to the other parent by itself: an invitation waits in your Drafts.
-- Give what another parent shares of their time to anyone, an AI agent included: it only says "Sam is busy then" when you choose who takes an event.
+- Give what another parent shares of their time to anyone: it only says "Sam is busy then" when you choose who takes an event. An AI agent gets times free for both of you, never their busy times, and only once you opened that parent to agents on their page.
 - Decide custody, or keep a record meant as proof.
 
 ## Not there yet {#not-there-yet}

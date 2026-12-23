@@ -852,3 +852,5 @@ Sioul is designed for the people for whom admin costs most. Each group below has
 - Toli, A., Webb, T. L. & Hardy, G. E. (2016). Does forming implementation intentions help people with mental health problems to achieve goals? A meta-analysis of experimental studies with clinical and analogue samples. *British Journal of Clinical Psychology* 55(1), 69–90. doi:10.1111/bjc.12086
 - Wery, J. J. & Diliberto, J. A. (2017). The effect of a specialized dyslexia font, OpenDyslexic, on reading rate and accuracy. *Annals of Dyslexia* 67(2), 114–127. doi:10.1007/s11881-016-0127-1
 - Zorzi, M. et al. (2012). Extra-large letter spacing improves reading in dyslexia. *PNAS* 109(28), 11455–11459. doi:10.1073/pnas.1205566109
+
+- **Shared availability** (22 December 2026): when chosen people are free at once, read from the agendas of theirs already here, tied to a person by their card's `FBURL` or `CALURI` line (RFC 6350 §6.9, RFC 2739), drawn as each person's busy time in a colour for colour-blind readers (Okabe and Ito); never a server asked for someone's busy time. Detail: [research/shared-availability.md](research/shared-availability.md).
