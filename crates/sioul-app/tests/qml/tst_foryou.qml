@@ -226,6 +226,17 @@ Item {
         }
 
         // None yet: the sentence, the reason and "Keep a time"; Sioul proposes none.
+        // Review 23: a row that changes nothing as things stand (the hours of « Ménage » with no work or
+        // admin hours) is greyed, with no sentence added; any other row is not.
+        function test_an_idle_row_is_greyed() {
+            const idle = createTemporaryObject(rowComponent, root, { setting: { key: "window.household", kind: "windows", label: "set-windows-household", help: "set-windows-household-help", group: "", section: "hours", choices: [], min: 0, max: 0, step: 1, unit: "", value: [], idle: true } })
+            waitForRendering(idle)
+            verify(!idle.enabled && idle.opacity < 1, "greyed")
+            const busy = createTemporaryObject(rowComponent, root)
+            waitForRendering(busy)
+            verify(busy.enabled && busy.opacity === 1)
+        }
+
         function test_none_yet() {
             const before = root.setting
             const row = createTemporaryObject(rowComponent, root, { setting: { key: "for_you", kind: "foryou", label: "set-for-you", help: "set-for-you-help", group: "", section: "hours", choices: [], min: 0, max: 0, step: 1, unit: "", value: [] } })

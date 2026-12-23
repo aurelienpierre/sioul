@@ -208,6 +208,11 @@ pub struct Setting {
     /// The tab it is in, on a page with tabs (Settings): "look", "hours", "reminders", "files", "invoices".
     #[serde(skip_serializing_if = "String::is_empty")]
     pub section: String,
+    /// It changes nothing as things stand, and its row is greyed, with no
+    /// sentence added: the hours of « Ménage » while no work or admin hours
+    /// are set (review 23; every time is then open to everything).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub idle: bool,
 }
 
 /// Where each of `choices` is kept, a collection of `kind` named by its
@@ -235,7 +240,7 @@ impl Builder<'_> {
     fn push(&mut self, key: &str, id: &str, kind: Kind, value: SettingValue) -> &mut Setting {
         let label = self.tr.text(&format!("set-{id}"), None);
         let help = self.tr.text(&format!("set-{id}-help"), None);
-        self.out.push(Setting { key: key.to_string(), kind, label, help, value, choices: Vec::new(), places: Vec::new(), rows: Vec::new(), min: 0.0, max: 0.0, step: 1.0, unit: String::new(), group: self.group.clone(), section: self.section.clone() });
+        self.out.push(Setting { key: key.to_string(), kind, label, help, value, choices: Vec::new(), places: Vec::new(), rows: Vec::new(), min: 0.0, max: 0.0, step: 1.0, unit: String::new(), group: self.group.clone(), section: self.section.clone(), idle: false });
         let last = self.out.len() - 1;
         &mut self.out[last]
     }
@@ -249,7 +254,7 @@ impl Builder<'_> {
 
     /// A row whose words are given rather than found by an id (the words tab's).
     fn said(&mut self, key: &str, kind: Kind, label: String, help: String, value: SettingValue) -> &mut Setting {
-        self.out.push(Setting { key: key.to_string(), kind, label, help, value, choices: Vec::new(), places: Vec::new(), rows: Vec::new(), min: 0.0, max: 0.0, step: 1.0, unit: String::new(), group: self.group.clone(), section: self.section.clone() });
+        self.out.push(Setting { key: key.to_string(), kind, label, help, value, choices: Vec::new(), places: Vec::new(), rows: Vec::new(), min: 0.0, max: 0.0, step: 1.0, unit: String::new(), group: self.group.clone(), section: self.section.clone(), idle: false });
         let last = self.out.len() - 1;
         &mut self.out[last]
     }
@@ -264,7 +269,7 @@ impl Builder<'_> {
     /// A sentence to read, nothing to change.
     fn note(&mut self, about: String, lines: Vec<String>) {
         let key = format!("note.{}", self.out.len());
-        self.out.push(Setting { key, kind: Kind::Note, label: about, help: lines.join("\n"), value: SettingValue::Text(String::new()), choices: Vec::new(), places: Vec::new(), rows: Vec::new(), min: 0.0, max: 0.0, step: 1.0, unit: String::new(), group: self.group.clone(), section: self.section.clone() });
+        self.out.push(Setting { key, kind: Kind::Note, label: about, help: lines.join("\n"), value: SettingValue::Text(String::new()), choices: Vec::new(), places: Vec::new(), rows: Vec::new(), min: 0.0, max: 0.0, step: 1.0, unit: String::new(), group: self.group.clone(), section: self.section.clone(), idle: false });
     }
 
     fn range(setting: &mut Setting, min: f64, max: f64, step: f64, unit: &str) {
@@ -1124,7 +1129,8 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             b.push("window", "windows", Kind::Windows, week(&of("work")));
             b.push("window.admin", "windows-admin", Kind::Windows, week(&of("admin")));
             // « Ménage »'s own week, in a list of its own (`[[household_window]]`, M2).
-            b.push("window.household", "windows-household", Kind::Windows, week(&config.household_windows));
+            // Greyed while no work or admin hours are set: alone, they change nothing (review 23).
+            b.push("window.household", "windows-household", Kind::Windows, week(&config.household_windows)).idle = config.week_hours().is_empty();
             // Time for you (docs/areas.md, "Time for you"): a third part under the two weeks,
             // what is kept for you; leisure stays every other time.
             b.group = tr.text("capacity-gain-slot", None);
@@ -2352,6 +2358,11 @@ mod tests {
             hours,
             [("agenda.time_zone", Kind::Zone, ""), ("window", Kind::Windows, "Working hours and quiet time"), ("window.admin", Kind::Windows, "Working hours and quiet time"), ("window.household", Kind::Windows, "Working hours and quiet time"), ("for_you", Kind::ForYou, "Time for you"), ("needs", Kind::Needs, "Meals, rest and sleep"), ("time_off", Kind::TimeOff, "Vacations and holidays")].map(|(k, kind, g)| (k.to_string(), kind, g.to_string()))
         );
+        // Review 23: the hours of « Ménage » are greyed while no work or admin hours are set; not once there are.
+        let household = |c: &Config| for_view("parameters", c, &tr, &[], None).into_iter().find(|s| s.key == "window.household").map(|s| s.idle);
+        assert_eq!(household(&Config::default()), Some(true), "alone they change nothing");
+        let worked: Config = toml::from_str("[[window]]\nday = \"mon\"\nstart = \"09:00\"\nend = \"17:00\"\n").unwrap();
+        assert_eq!(household(&worked), Some(false));
         // What reaches you: its switches in their own tab; the matrix is the tab's (`attention::grid`), no setting of it here.
         let attention: Vec<Setting> = for_view("parameters", &config, &tr, &[], None).into_iter().filter(|s| s.section == "attention").collect();
         assert_eq!(attention.iter().map(|s| s.key.as_str()).collect::<Vec<_>>(), ["reminders.mail", "reminders.mail_newsletters", "reminders.gather", "notices.informative_minutes", "reminders.gathered", "free_time.nothing", "dnd.button", "dnd.focus", "dnd.pauses", "dnd.sleep"]);

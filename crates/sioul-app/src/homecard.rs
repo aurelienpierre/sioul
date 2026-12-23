@@ -1875,6 +1875,7 @@ pub(crate) fn setting(group: &str, section: &str, on: bool) -> sioul_core::setti
         unit: String::new(),
         group: group.to_string(),
         section: section.to_string(),
+        idle: false,
     }
 }
 

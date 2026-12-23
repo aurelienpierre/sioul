@@ -20,6 +20,11 @@ ColumnLayout {
     // The setting, as the core describes it (`settings::Setting`): its key, kind, name,
     // words, value and choices.
     required property var setting
+    // A setting that changes nothing as things stand (`Setting::idle`: the hours of « Ménage »
+    // while no work or admin hours are set): greyed, no sentence added (review 23).
+    enabled: field.setting.idle !== true
+    opacity: field.setting.idle === true ? 0.5 : 1
+
     // Sioul's backend (backend.rs): its words in your language and what it does.
     required property var sioul
     // The window's colours, sizes and fonts (Theme.qml).
