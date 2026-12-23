@@ -3162,7 +3162,11 @@ fn rest(text: &str, task: &Task, how: TurnEnd, at: i64, zone: &TimeZone, now: &Z
     edit.status = Status::NeedsAction;
     edit.notes = crate::checklist::reopened(&task.notes);
     let rested = apply_with(text, &edit, zone, now, None)?;
-    let turn = Turn { how, at, day: turn_day(task) };
+    // A routine at rest has no date of its own: its turn is the day it ended (a tick in another
+    // program, `reopened_if_closed`, included), so that « done today » and the record read it
+    // (CI 51373292242: the turn of a routine ticked elsewhere said no day).
+    let ended_on = jiff::Timestamp::from_second(at).ok().filter(|_| at > 0).map(|t| t.to_zoned(zone.clone()).date());
+    let turn = Turn { how, at, day: turn_day(task).or(ended_on) };
     let mut added = vec![turn_line(&turn)];
     added.extend(turn_used_lines(task, &turn));
     replace_lines(&rested, |l| matches!(lines::name(l).as_str(), TURN_ENDED | crate::supplies::TURN_USED), added, now)

@@ -330,6 +330,8 @@ mod tests {
         let old = Filter::load(&path);
         assert_eq!((old.groups.clone(), old.group.as_str(), old.ungrouped), (vec!["Clients".to_string()], "", true));
         old.save(&path).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "group = \"Clients\"\nungrouped = true\n", "read the same: nothing written");
+        Filter { phone: Want::Has, ..old }.save(&path).unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.contains("groups = [\"Clients\"]") && !text.contains("group ="), "{text}");
         std::fs::write(&path, "books = 12").unwrap();

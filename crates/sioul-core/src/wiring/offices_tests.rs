@@ -532,7 +532,8 @@ fn a_place_s_words_follow_its_card() {
     let task = crate::tasks::read(&task_file, &errands, &zone).unwrap();
     assert_eq!(task.location, "Zz Shop, 5 New Square, 99999 Exempleville");
     assert_eq!(crate::tasks::read(&own_file, &errands, &zone).unwrap().location, "Boulangerie (côté gare)", "the person's own words stay");
-    assert!(std::fs::read_to_string(&mine_file).unwrap().contains("5 New Square"));
+    // Its LOCATION line, unfolded: a long line with its ALTREP is folded at 75 octets.
+    assert!(crate::lines::unfold(&std::fs::read_to_string(&mine_file).unwrap()).iter().any(|l| l.contains("5 New Square")), "{}", std::fs::read_to_string(&mine_file).unwrap());
     assert_eq!(std::fs::read_to_string(&theirs_file).unwrap(), event("e-order-theirs"), "someone else's shared agenda: byte for byte");
     assert!(crate::contacts::same_card(&task.place.contact, "sioul:contact/zz-shop"), "the pointer kept: {:?}", task.place);
     // Undo: its words back, the pointer still there.

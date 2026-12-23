@@ -1611,7 +1611,8 @@ mod tests {
         let said = crate::tasks::Task { area: "work".into(), ..wash.clone() };
         assert_eq!(areas.of(&said), Area::WORK, "what was said is never replaced");
         let shopping = crate::tasks::Task { categories: vec!["courses".into()], ..crate::tasks::Task::default() };
-        assert!(!areas.by_tags(&shopping).household, "« courses » is not among its words");
+        // « courses » is not among its words: the task says nothing, so every area (B67), « Ménage » no more than the others.
+        assert_eq!((areas.said_by_tags(&shopping), areas.of(&shopping)), (None, Area::ALL), "« courses » is not among its words");
     }
 
     /// Review 24 R24-9: a step that says no domain (made from a checklist item,

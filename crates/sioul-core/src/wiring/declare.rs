@@ -3119,7 +3119,9 @@ mod tests {
                 ("site", "notifies"),
                 ("site", "offers-file"),
                 ("clock", "moment-begins"),
-                ("clock", "day-comes")
+                ("clock", "day-comes"),
+                // A moment's end (J.1, J.2: the first meal follows waking, a nap the meal).
+                ("clock", "moment-ends")
             ]
         );
         assert!(!offered("call", "rings") && offered("call", "is-missed"), "a call's ring is the screening's alone");
