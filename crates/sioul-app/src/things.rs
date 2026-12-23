@@ -1246,4 +1246,25 @@ mod tests {
         let older = sioul_core::timelog::Session { id: String::new(), ..session };
         assert_eq!(time_id(&older), older.key());
     }
+
+    /// « Nouveau » and « Ajouter » keep the page for every type moved to the side card (side
+    /// cards, step 11): their branches in the window open the card where you are, never a page.
+    #[test]
+    fn a_moved_type_s_new_card_stays_on_the_page() {
+        let main = include_str!("../qml/main.qml");
+        for function in ["    function newThing(", "    function addLinked("] {
+            let Some(body) = main.split(function).nth(1).map(|b| b.split("\n    }\n").next().unwrap_or_default()) else { continue };
+            for kind in MOVED {
+                for branch in body.split(&format!("kind === \"{kind}\")")).skip(1) {
+                    let branch = branch.split("} else if").next().unwrap_or_default();
+                    // A paper kept from an attachment goes through the antivirus first, then its card.
+                    if branch.contains("keepAttachmentAsPaper") {
+                        continue;
+                    }
+                    assert!(!branch.contains("window.page ="), "{function} {kind}: {branch}");
+                    assert!(branch.contains("cardHost.startNew(\"") || branch.contains("contractFrom"), "{function} {kind}: {branch}");
+                }
+            }
+        }
+    }
 }

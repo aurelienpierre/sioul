@@ -664,9 +664,8 @@ SioulWindow {
             else if (draft.error)
                 sioul.status = draft.error
         } else if (kind === "supply") {
-            window.page = 17
-            if (window.suppliesPage)
-                suppliesPage.startNew(fill)
+            // Its side card where you are, its name and its tie given (side cards, step 9).
+            cardHost.startNew("supply", { name: fill.title || "", tie: fill.tie || "" })
         } else if (kind === "bookmark") {
             window.page = 18
             if (window.bookmarksPage)
@@ -676,8 +675,8 @@ SioulWindow {
             if (window.sitesPage)
                 sitesPage.startAdd(fill.tie)
         } else if (kind === "time") {
-            window.page = 8
-            timePage.startNew(fill)
+            // Its side card where you are, on its task or its project (side cards, step 5).
+            cardHost.startNew("time", { project: fill.project || "", task: fill.task || "" })
         }
     }
 
@@ -726,15 +725,12 @@ SioulWindow {
             else if (draft.error)
                 sioul.status = draft.error
         } else if (kind === "supply") {
-            window.page = 17
-            if (window.suppliesPage)
-                suppliesPage.startNew({})
+            cardHost.startNew("supply", {})
         } else if (kind === "project") {
             // Its side card where you are, the page unchanged (side cards, step 4).
             cardHost.startNew("project", {})
         } else if (kind === "time") {
-            window.page = 8
-            timePage.startNew()
+            cardHost.startNew("time", {})
         } else if (kind === "movement") {
             window.page = 9
             budgetsPage.startNew()
