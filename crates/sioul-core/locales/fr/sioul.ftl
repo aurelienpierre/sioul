@@ -2141,7 +2141,7 @@ chain-kind-client = Client
 chain-kind-site = Site
 chain-kind-call = Appel
 chain-kind-bookmark = Signet
-chain-kind-supply = Fourniture
+chain-kind-supply = Article
 chain-kind-text = SMS
 chain-kind-web = Page web
 chain-kind-file = Fichier
@@ -2211,8 +2211,8 @@ chain-count-bookmark = { $n } { $n ->
        *[other] signets
     }
 chain-count-supply = { $n } { $n ->
-        [one] fourniture
-       *[other] fournitures
+        [one] article
+       *[other] articles
     }
 chain-count-text = { $n } { $n ->
         [one] SMS
@@ -2985,7 +2985,7 @@ set-ai-type-clients = Clients
 set-ai-type-papers = Papiers
 set-ai-type-letters = Courriers
 set-ai-type-contracts = Contrats
-set-ai-type-supplies = Fournitures
+set-ai-type-supplies = Articles des Stocks
 set-ai-type-texts = SMS
 set-ai-type-phone = Les messages des autres applications du téléphone
 set-ai-type-rules = Règles
@@ -3336,7 +3336,7 @@ add-budget = Un budget
 add-invoice-sender = Une facture à l’expéditeur
 add-invoice-contact = Une facture à ce contact
 add-invoice-client = Une facture à ce client
-add-supply = Une fourniture
+add-supply = Un article
 add-bookmark = Un signet
 add-site = Un site
 add-time-task = Du temps passé sur cette tâche
@@ -3365,7 +3365,7 @@ link-kind-movement = Paiements
 link-kind-client = Clients
 link-kind-call = Appels
 link-kind-bookmark = Signets
-link-kind-supply = Fournitures
+link-kind-supply = Articles
 link-kind-text = SMS
 link-kind-web = Web
 link-kind-file = Fichiers
@@ -4681,7 +4681,7 @@ new-bookmark-file = Un signet vers un fichier…
 new-letter-received = Une lettre reçue…
 new-budget = Un budget
 new-invoice = Une facture
-new-supply = Une fourniture
+new-supply = Un article
 ui-parameters = Paramètres
 settings-tab-look = Affichage
 settings-tab-hours = Heures
@@ -12341,7 +12341,7 @@ rules-type-message = Un courriel
 rules-type-task = Une tâche
 rules-type-event = Un rendez-vous
 rules-type-movement = Un mouvement d’argent
-rules-type-supply = Une fourniture
+rules-type-supply = Un article
 rules-type-call = Un appel
 rules-type-paper = Un papier
 rules-type-letter = Une lettre papier
@@ -12511,7 +12511,7 @@ rules-action-event-move = le déplacer
 rules-action-event-pause = suspendre sa série
 rules-action-movement-join = le joindre au mouvement dont il parle
 rules-action-movement-plan = prévoir un mouvement d’argent
-rules-action-supply-take-out = sortir les fournitures du stock
+rules-action-supply-take-out = sortir les articles du stock
 rules-action-call-decline = le refuser
 rules-action-paper-keep = le garder comme papier
 rules-action-letter-read = la lire
@@ -12722,7 +12722,7 @@ rules-section-event = Rendez-vous
 rules-section-note = Notes
 rules-section-contact = Contacts
 rules-section-movement = Mouvements d’argent
-rules-section-supply = Fournitures
+rules-section-supply = Articles
 rules-section-call = Appels
 rules-section-text = Textos
 rules-section-paper = Papiers
@@ -12887,7 +12887,7 @@ rule-preset-name-site-file-kept = Le fichier d’un site, gardé comme papier
 rule-preset-name-invoice-due-told = L’échéance d’une facture impayée, dite
 rule-preset-name-supplies-used = Ce qu’une tâche finie a utilisé, retiré
 rule-preset-name-letter-task-done = Une lettre traitée une fois sa tâche faite
-rule-preset-name-resupply-task = Une fourniture qui s’épuise, rachetée
+rule-preset-name-resupply-task = Un article qui s’épuise, racheté
 rule-preset-name-external-invoice-client = Une facture d’un autre service, reliée à son client
 rule-preset-name-external-invoice-project = Une facture d’un autre service, reliée à son projet
 rule-preset-name-external-invoice-event = Une facture d’un autre service, reliée à son rendez-vous
@@ -13412,7 +13412,7 @@ rule-preset-spam-leaves-list = Quand vous dites qu’un courriel est indésirabl
 rule-preset-invitation-replies-read = Quand vous ouvrez un courriel qui répond à une invitation, sa réponse est reportée dans l’événement.
 rule-preset-money-mail-planned = Quand un courriel parle d’un paiement, d’une facture, d’une commande ou d’un remboursement, Sioul le propose comme une ligne de vos budgets.
 rule-preset-money-mail-joined = Quand un courriel parle d’un paiement déjà compté dans vos budgets, il lui est joint sans question.
-rule-preset-supplies-used = Quand une tâche est faite, les fournitures qu’elle prévoyait sont retirées de votre stock.
+rule-preset-supplies-used = Quand une tâche est faite, les articles qu’elle prévoyait sont retirées de votre stock.
 rule-preset-resupply-task = Quand un stock devient bas, une tâche pour en racheter est créée, une seule fois.
 rule-preset-external-invoice-client = Quand une facture d’un autre service arrive ou change, elle est reliée au client que prouve la fiche de son client sur le service, jamais au seul nom.
 rule-preset-external-invoice-project = Quand une facture d’un autre service arrive ou change, elle est reliée au projet de son client quand le client a exactement un projet ouvert.
@@ -13529,8 +13529,8 @@ rules-tell-body-item = { $event ->
         [invoice-is-partly-paid] Une facture est payée en partie : { $title }
         [invoice-is-paid] Une facture est payée : { $title }
         [invoice-is-due] Une facture arrive à échéance : { $title }
-        [supply-runs-low] Une fourniture vient à manquer : { $title }
-        [supply-comes-in] Une fourniture est arrivée : { $title }
+        [supply-runs-low] Un article vient à manquer : { $title }
+        [supply-comes-in] Un article est arrivé : { $title }
         [text-arrives] Un texto est arrivé : { $title }
         [text-is-sent] Vous avez envoyé un texto : { $title }
         [clock-moment-begins] Un moment de votre journée commence : { $title }
@@ -14361,7 +14361,7 @@ rules-field-task-repeats = qu’elle revient
 rules-field-task-place = son lieu
 rules-field-task-billable = son temps facturé
 rules-field-task-notes = ses notes
-rules-field-task-supplies = des fournitures prévues
+rules-field-task-supplies = des articles prévus
 rules-field-task-letter = une lettre pour laquelle elle a été faite
 rules-field-event-place = son lieu
 rules-field-event-category = sa catégorie
@@ -14658,7 +14658,7 @@ rules-refused-no-budget = Le budget qu’elle nomme n’est plus là.
 rules-refused-no-amount = Aucun montant n’est indiqué.
 rules-refused-movement-gone = Le mouvement n’est plus là.
 rules-refused-no-preset = Ce n’est l’échéance d’aucun paiement récurrent.
-rules-refused-no-supplies = Les fournitures n’ont pas encore de liste sur cet appareil.
+rules-refused-no-supplies = Les articles n’ont pas encore de liste sur cet appareil.
 budget-origin-rule = Prévu par une de vos règles le { $date }
 rule-act-planned = { $wrote ->
         [no] { $Subject } était déjà compté.
@@ -14677,8 +14677,8 @@ rule-act-contract-made = { $wrote ->
        *[yes] { $Subject } : un contrat noté.
     }
 rule-act-taken-out = { $wrote ->
-        [no] { $Subject } : ses fournitures étaient déjà sorties.
-       *[yes] { $Subject } : ses fournitures sorties du stock.
+        [no] { $Subject } : ses articles étaient déjà sortis.
+       *[yes] { $Subject } : ses articles sortis du stock.
     }
 rule-act-came-in = { $wrote ->
         [no] { $Subject } : ce qu’elle a apporté était déjà dit.
@@ -14856,8 +14856,8 @@ set-bookmark-looks = Icônes et couleurs des catégories
 set-bookmark-looks-help = Les catégories de vos signets. Chacune peut montrer une icône avant son nom, et une couleur si vous en voulez une ; sans l’une ni l’autre, c’est son nom seul. Les signets gardent leurs propres catégories.
 looks-none-bookmark = Pas encore de catégorie : donnez-en une à un signet, et elle apparaît ici.
 set-supply-looks = Icônes et couleurs des catégories
-set-supply-looks-help = Les catégories de vos fournitures, qui titrent leurs groupes. Chacune peut montrer une icône avant son nom, et une couleur si vous en voulez une ; sans l’une ni l’autre, c’est son nom seul. Les fournitures gardent leurs propres catégories.
-looks-none-supply = Pas encore de catégorie : donnez-en une à une fourniture, et elle apparaît ici.
+set-supply-looks-help = Les catégories de vos articles, qui titrent leurs groupes. Chacune peut montrer une icône avant son nom, et une couleur si vous en voulez une ; sans l’une ni l’autre, c’est son nom seul. Les articles gardent leurs propres catégories.
+looks-none-supply = Pas encore de catégorie : donnez-en une à un article, et elle apparaît ici.
 set-paper-looks = Icônes et couleurs des étiquettes
 set-paper-looks-help = Les étiquettes de vos papiers. Chacune peut montrer une icône avant son nom, et une couleur si vous en voulez une ; sans l’une ni l’autre, c’est son nom seul. Les papiers gardent leurs propres étiquettes.
 looks-none-paper = Pas encore d’étiquette : donnez-en une à un papier, et elle apparaît ici.
@@ -16177,3 +16177,52 @@ rotation-through-school = Relais par l’école
 rotation-lay = Poser les tours
 rotation-holder-name = Nom
 rotation-holder-address = Adresse
+
+# Une fiche à côté de la page pour chaque type (fiches, 23 décembre 2026) : sheets.rs, ThingCard.qml.
+thing-add-detail = + Détail
+thing-all-details = Tous les détails
+thing-yes = Oui
+thing-no = Non
+thing-none = Aucun
+thing-add-line = Ajouter
+thing-made = { $kind } : { $title }, c’est fait.
+thing-changed = { $title } : { $field }, c’est changé.
+thing-not-made-empty = Rien n’est fait sans { $field }.
+thing-new-project = Nouveau projet
+thing-project-for-client = Pour un client
+thing-project-kept-from-agents = Gardé des agents d’IA
+thing-new-paper = Nouveau papier
+thing-new-budget = Nouveau budget
+thing-budget-since = Commence le
+thing-new-contract = Nouveau contrat
+thing-contract-every = Se renouvelle
+thing-contract-paper = Son papier
+thing-new-time = Nouveau temps passé
+thing-time-done = Tâche faite à la fin
+thing-time-did = Ce qui a été fait
+thing-new-supply = Nouvel article
+thing-supply-stock = En stock
+thing-supply-project = Projet
+thing-supply-own = Vos propres champs
+thing-new-contact = Nouveau contact
+thing-contact-org = Une organisation
+thing-new-movement = Nouveau mouvement
+thing-new-bookmark = Nouveau signet
+thing-bookmark-address = Adresse
+thing-new-client = Nouveau client
+thing-client-name = Nom
+thing-client-kind = Type
+thing-client-card = Sa fiche de contact
+thing-client-billing-address = Adresse de facturation
+thing-client-language = Langue
+thing-client-agreed = D’accord le
+thing-new-site = Nouveau site
+thing-site-announced-by = Annoncé par le courriel de
+thing-site-realtime = Ses notifications tout de suite
+thing-new-person = Nouvelle personne
+thing-person-name = Nom
+thing-person-card = Sa fiche de contact
+thing-person-since = Depuis
+thing-person-until = Jusqu’au
+thing-new-routine = Nouvelle séquence
+thing-routine-auto = Chaque étape commence seule

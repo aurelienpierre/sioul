@@ -284,6 +284,8 @@ pub mod dose_reminders;
 pub mod faces;
 // fields: each data type's fields and how agents reach each one (the standing rule of 12 December 2026).
 pub mod fields;
+// sheets: each type's side card as a table: the field asked, its pills, its details, its editors (side cards, 23 December 2026).
+pub mod sheets;
 pub mod filelock;
 pub mod contacts;
 pub mod addressbooks;
