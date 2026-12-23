@@ -443,7 +443,17 @@ impl Blocks {
     /// From Health's needs and each day's changes (`days`), the meals pushed
     /// past `held` (events with their margins, `plan::event_spans`).
     pub fn of(needs: &crate::needs::Needs, days: &crate::needs::Days, held: &[(i64, i64)], now: &Zoned) -> Blocks {
-        let kept = needs.kept_around(now, days, held);
+        Blocks::made(needs, needs.kept_around(now, days, held))
+    }
+
+    /// The same with the nights as planned and no chain
+    /// (`Needs::kept_around_planned`): what the doses read of sleep, which
+    /// nothing said of a night changes (docs/health.md, « Doses during sleep »).
+    pub fn planned(needs: &crate::needs::Needs, days: &crate::needs::Days, held: &[(i64, i64)], now: &Zoned) -> Blocks {
+        Blocks::made(needs, needs.kept_around_planned(now, days, held))
+    }
+
+    fn made(needs: &crate::needs::Needs, kept: Vec<crate::needs::Kept>) -> Blocks {
         let meals = (needs.meals_on && needs.meals.iter().any(|m| m.on)) || kept.iter().any(|k| k.kind == "meal");
         let naps = (needs.naps_on && needs.naps.iter().any(|n| n.on)) || kept.iter().any(|k| k.kind == "nap");
         Blocks { kept, meals, sleep: needs.sleep_on || naps, night: needs.sleep_on }
@@ -461,7 +471,8 @@ impl Blocks {
     /// an agent's server reads its own configuration, maybe another file).
     pub fn read_with(now: &Zoned, events: &[crate::agenda::Occurrence], list: &[crate::for_you::ForYou]) -> Blocks {
         // Health's `[needs]` alone: no medicine read here (an agent's `now`, docs/mcp.md).
-        let needs = crate::needs::Needs::read(&crate::health::Health::default_path());
+        // The day's chain as the settings say it (`needs::ChainRules::of`).
+        let needs = crate::needs::Needs::read(&crate::health::Health::default_path()).with_chain(crate::config::Config::load(&crate::config::default_path()).map_or_else(|_| crate::needs::ChainRules::shipped(), |config| crate::needs::ChainRules::of(&config)));
         let days = crate::needs::Days::load(&crate::needs::Days::default_path());
         // The day's changes in quiet.toml.
         let changes = Overrides::load(&Overrides::default_path()).for_you;

@@ -139,10 +139,12 @@ pub(crate) fn blocks(hours: &Hours, now: &Zoned) -> Blocks {
     // As the doses read it (`health::needs`): its last read when it does not
     // read here, so that "Doses during sleep: stay silent" holds then too
     // (review of 36002ea's check, low 21).
-    let needs = crate::health::needs();
+    let config = load_config();
+    // The day's chain as the settings' presets say it (docs/health.md, « The day that follows »).
+    let needs = crate::health::needs().with_chain(sioul_core::needs::ChainRules::of(&config));
     let (spans, marked) = held(hours, now);
     let changes = Overrides::load(&quiet_path).for_you;
-    let blocks = Blocks::of(&needs, &sioul_core::needs::Days::load(&days), &spans, now).with_for_you(&load_config().for_you, &changes, &marked, now);
+    let blocks = Blocks::of(&needs, &sioul_core::needs::Days::load(&days), &spans, now).with_for_you(&config.for_you, &changes, &marked, now);
     *hours.0.blocks.lock().unwrap_or_else(|e| e.into_inner()) = Some((key, blocks.clone()));
     blocks
 }
@@ -279,10 +281,29 @@ pub(crate) fn doses_silent(hours: &Hours) -> bool {
     !comes(hours, Kind::Doses)
 }
 
+/// The blocks as the doses read them: the nights as planned, no chain
+/// (`quiet::Blocks::planned`). What is said of a night (« I'm going to bed »,
+/// « I'm getting up ») never changes what the doses do during sleep: their
+/// code reads sleep from here alone (`waking`, `woken`). Read whole, nothing kept.
+fn planned_blocks(hours: &Hours, now: &Zoned) -> Blocks {
+    let needs = crate::health::needs();
+    let (spans, marked) = held(hours, now);
+    let changes = Overrides::load(&Overrides::default_path()).for_you;
+    Blocks::planned(&needs, &sioul_core::needs::Days::load(&sioul_core::needs::Days::default_path()), &spans, now).with_for_you(&load_config().for_you, &changes, &marked, now)
+}
+
+/// What now is for by the nights as planned (`planned_blocks`): the doses' reading.
+fn planned_mode_at(hours: &Hours, now: &Zoned) -> Mode {
+    let config = load_config();
+    let overrides = Overrides::load(&Overrides::default_path());
+    quiet::mode(&config.day_hours(), &sioul_core::vacations::DaysOff::of(&config), &overrides, &planned_blocks(hours, now), now)
+}
+
 /// When this sleep ends (Unix seconds), while asleep: waking, or a nap's end;
-/// while paused, in five minutes: the pause ends when you come back.
+/// while paused, in five minutes: the pause ends when you come back. The
+/// night as planned (`planned_mode_at`).
 pub(crate) fn waking(hours: &Hours) -> Option<i64> {
-    let mode = hours_mode_at(hours, &sioul_core::zone::now());
+    let mode = planned_mode_at(hours, &sioul_core::zone::now());
     if mode.paused() {
         return Some(sioul_core::zone::now().timestamp().as_second() + 5 * 60);
     }
@@ -311,7 +332,8 @@ pub(crate) fn woken(hours: &Hours) -> Option<(i64, i64)> {
     if !held_in(Column::Sleep) {
         return paused;
     }
-    let blocks = blocks(hours, &now);
+    // The nights as planned: the doses' reading (`planned_blocks`).
+    let blocks = planned_blocks(hours, &now);
     // Not while a next one goes on (a nap right after the night).
     if blocks.at(stamp, &["sleep", "nap"]).is_some() {
         return None;
@@ -332,7 +354,7 @@ mod tests {
     /// whole, nothing kept anywhere (no handle, no static), off the window's
     /// thread: the "before" of the dose functions' equality.
     fn blocks_read_whole(now: &Zoned) -> Blocks {
-        let needs = crate::health::needs();
+        let needs = crate::health::needs().with_chain(sioul_core::needs::ChainRules::of(&load_config()));
         let stamp = now.timestamp().as_second();
         let midnight = now.date().to_zoned(now.time_zone().clone()).map_or(stamp, |z| z.timestamp().as_second());
         let events = sioul_core::agenda::occurrences(midnight - 86_400, midnight + 2 * 86_400);
@@ -359,6 +381,39 @@ mod tests {
                 return read;
             }
         }
+    }
+
+    /// The doses read the night as planned (« Doses during sleep », the
+    /// dose code untouched by health in the plan): a night said, late to bed
+    /// and late up, changes nothing of what they read.
+    #[test]
+    fn the_doses_read_the_night_as_planned_whatever_was_said() {
+        sioul_core::config::stand_ins_only();
+        let _health = crate::health::health_files_held();
+        let _files = crate::everywhere::FILES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let health = sioul_core::health::Health::default_path();
+        std::fs::create_dir_all(health.parent().unwrap()).unwrap();
+        std::fs::write(&health, "[needs]\nsleep_on = true\nnaps_on = true\nmeals_on = true\n").unwrap();
+        let days = sioul_core::needs::Days::default_path();
+        let _ = std::fs::remove_file(&days);
+        let reads = || {
+            within_a_minute(|| {
+                let hours = Hours::default();
+                (doses_silent(&hours), waking(&hours), woken(&hours), woke_from(&hours), night_set(&hours), planned_blocks(&hours, &sioul_core::zone::now()))
+            })
+        };
+        let unsaid = reads();
+        let today = sioul_core::zone::now().date();
+        let mut said = sioul_core::needs::Days::default();
+        for night in [today.yesterday().unwrap(), today] {
+            said.change(night, "sleep", |b| {
+                b.down = "01:30".into();
+                b.up = "09:40".into();
+            });
+        }
+        said.save(&days, today).unwrap();
+        assert_eq!(reads(), unsaid, "a night said changes nothing the doses read");
+        let _ = std::fs::remove_file(&days);
     }
 
     /// The rule of 16 December 2026 ("make it thread-safe, avoid global

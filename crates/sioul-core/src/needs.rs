@@ -148,9 +148,20 @@ pub struct Needs {
     /// Minutes "Later" moves a block, today only.
     #[serde(default = "quarter")]
     pub later: u32,
+    /// The day's chain as the settings' presets say it (`ChainRules::of`),
+    /// set by whoever read the settings (`Needs::with_chain`): never part of
+    /// the health file. Unset, the chain moves nothing but meals past events.
+    #[serde(skip)]
+    pub chain: ChainSet,
 }
 
 impl Needs {
+    /// The same needs, the chain's presets as `rules` say them.
+    pub fn with_chain(mut self, rules: ChainRules) -> Needs {
+        self.chain = ChainSet(rules);
+        self
+    }
+
     /// The health file's `[needs]` alone (`Health::default_path`): the times
     /// kept free, for the plan and for what now is for, read where no
     /// medicine may be kept (`sioul mcp`: docs/mcp.md). Nothing else of the
@@ -200,14 +211,178 @@ impl Needs {
             sleep: field(&self.sleep, &shown.sleep, &current.sleep),
             heads_up: field(&self.heads_up, &shown.heads_up, &current.heads_up),
             later: field(&self.later, &shown.later, &current.later),
+            chain: self.chain,
         }
     }
 }
 
 impl Default for Needs {
     fn default() -> Needs {
-        Needs { meals_on: false, meals: three_meals(), naps_on: false, naps: a_nap(), sleep_on: false, sleep: Sleep::default(), heads_up: quarter(), later: quarter() }
+        Needs { meals_on: false, meals: three_meals(), naps_on: false, naps: a_nap(), sleep_on: false, sleep: Sleep::default(), heads_up: quarter(), later: quarter(), chain: ChainSet::default() }
     }
+}
+
+/// The preset « the first meal follows waking » (docs/rules.md, phase 23).
+pub const FIRST_MEAL_FOLLOWS_WAKING: &str = "first-meal-follows-waking";
+/// The preset « a nap follows the meal before it ».
+pub const NAP_FOLLOWS_MEAL: &str = "nap-follows-meal";
+/// The preset « meals keep their spacing ».
+pub const MEALS_KEEP_SPACING: &str = "meals-keep-spacing";
+
+/// How long before the night's start « I'm going to bed » is offered, in
+/// minutes (a guess, design §5.1).
+pub const TO_BED_OFFERED_MIN: i64 = 120;
+/// How long after the night's end, as lived, « I'm getting up » stays
+/// offered, in minutes (a guess, design §5.3).
+pub const UP_OFFERED_MIN: i64 = 240;
+/// A meal's delay under these minutes moves nothing (a guess, design §6.3).
+pub const SPACING_IGNORED_MIN: i64 = 10;
+/// The most the night may start later to make room for the last meal, in
+/// minutes (« Go to bed later », a guess, design §7.2).
+pub const BED_LATER_MAX_MIN: i64 = 30;
+
+/// The chain's three presets as the settings say them (design §6): each
+/// `None` when its preset is off, else its minutes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ChainRules {
+    /// The first meal follows the night's end, when it usually comes within these minutes of waking.
+    pub first_meal_follows: Option<u32>,
+    /// A nap follows the end of the meal before it, when it usually comes within these minutes.
+    pub nap_follows: Option<u32>,
+    /// A nap the chain would start after this time is off that day.
+    pub nap_not_after: Option<Time>,
+    /// A meal later than its place moves the next one by as much; a moved
+    /// meal ending less than these minutes before the next one is off that day.
+    pub keep_spacing: Option<u32>,
+}
+
+impl ChainRules {
+    /// All three off: the day as the clock and the events lay it.
+    pub fn none() -> ChainRules {
+        ChainRules::default()
+    }
+
+    /// As Sioul ships them: all three on, two hours, three hours, three hours, no limit on a nap.
+    pub fn shipped() -> ChainRules {
+        ChainRules { first_meal_follows: Some(120), nap_follows: Some(180), nap_not_after: None, keep_spacing: Some(180) }
+    }
+
+    /// As the settings say them (`[presets.<id>]`: on, and its parameters),
+    /// read once by the caller and passed in; never read inside the chain.
+    pub fn of(config: &crate::config::Config) -> ChainRules {
+        use crate::wiring::call::{preset_on, preset_settings};
+        let shipped = ChainRules::shipped();
+        let minutes = |id: &str, param: &str, default: Option<u32>| -> Option<u32> {
+            if !preset_on(config, id) {
+                return None;
+            }
+            preset_settings(config, id).params.get(param).and_then(|v| v.trim().parse::<u32>().ok()).or(default)
+        };
+        let not_after = if preset_on(config, NAP_FOLLOWS_MEAL) { preset_settings(config, NAP_FOLLOWS_MEAL).params.get("not_after").and_then(|v| time_of(v)) } else { None };
+        ChainRules {
+            first_meal_follows: minutes(FIRST_MEAL_FOLLOWS_WAKING, "within", shipped.first_meal_follows),
+            nap_follows: minutes(NAP_FOLLOWS_MEAL, "within", shipped.nap_follows),
+            nap_not_after: not_after,
+            keep_spacing: minutes(MEALS_KEEP_SPACING, "least_gap", shipped.keep_spacing),
+        }
+    }
+}
+
+/// The chain's presets carried with the needs read (`Needs::chain`): two
+/// needs read from the same file are equal whatever presets came with them.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ChainSet(pub ChainRules);
+
+impl PartialEq for ChainSet {
+    fn eq(&self, _: &ChainSet) -> bool {
+        true
+    }
+}
+
+impl Eq for ChainSet {}
+
+/// Why the chain took a block out of its day.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Off {
+    /// A moved meal too close to the meal after it (its key).
+    Spacing(String),
+    /// A nap past the limit set on the preset.
+    NapLimit,
+}
+
+/// A way out of « no room » (design §7.2), worked out by the chain.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Way {
+    /// Shorter: these minutes, eating (or the nap) at `at` (Unix seconds).
+    Shorter { minutes: u32, at: i64 },
+    /// The night later: the meal at `at`, bed at `bed` (Unix seconds).
+    BedLater { at: i64, bed: i64 },
+    /// Not that day.
+    NotToday,
+}
+
+/// A block with no place left that day (design §7.1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NoRoom {
+    pub key: String,
+    /// What holds the time it would need (Unix seconds).
+    pub blocked_by: Vec<(i64, i64)>,
+    /// The ways out, three at most, `NotToday` last.
+    pub ways: Vec<Way>,
+}
+
+/// A day as the chain lays it (`Needs::chain_on`): worked out, never written.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Chain {
+    /// Each block moved, in minutes from where that day has it, by key.
+    pub moves: BTreeMap<String, i64>,
+    /// The blocks taken out that day by the chain, and why.
+    pub off: BTreeMap<String, Off>,
+    /// The blocks with no place left.
+    pub no_room: Vec<NoRoom>,
+    /// Why each block moved: "follows-waking", "follows-meal", "spacing", "pushed".
+    pub why: BTreeMap<String, &'static str>,
+    /// The end of the night ending that morning, as lived and capped by the
+    /// morning's first event (Unix seconds); none with no night.
+    pub night_end: Option<i64>,
+}
+
+impl Chain {
+    /// The minutes `key` moves that day.
+    pub fn shift(&self, key: &str) -> i64 {
+        self.moves.get(key).copied().unwrap_or(0)
+    }
+
+    /// Whether the chain took `key` out that day.
+    pub fn is_off(&self, key: &str) -> bool {
+        self.off.contains_key(key)
+    }
+
+    /// `key`'s lack of room, if it has none left.
+    pub fn no_room_of(&self, key: &str) -> Option<&NoRoom> {
+        self.no_room.iter().find(|n| n.key == key)
+    }
+}
+
+/// What a meal, a nap or the night is at an instant, and what may be said
+/// of it then (design §4.2, §5.1): worked out, never stored.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct NeedMoment {
+    pub key: String,
+    pub kind: &'static str,
+    pub name: String,
+    /// "coming", "getting-ready", "time", "going-on", "over", "no-room".
+    pub state: &'static str,
+    /// When it starts (winding down, getting it ready) and ends, as laid (Unix seconds).
+    pub since: i64,
+    pub at: i64,
+    pub until: i64,
+    /// Started by a statement (« I'm eating », « I'm having a nap », « I'm going to bed »).
+    pub said: bool,
+    /// What may be said first: "eat", "finished", "nap", "up", "to-bed", "later", "not-today", "take-back".
+    pub first: Vec<&'static str>,
+    /// What may be said besides, the nearest in time first ("nap" by day, "to-bed" in the evening).
+    pub rest: Vec<&'static str>,
 }
 
 /// One time kept free on a day: a meal, a nap, the night, or a time for
@@ -346,6 +521,21 @@ pub struct DayBlock {
     /// again.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub taken: bool,
+    /// The night or a nap: when bed was said that day (« I'm going to bed »,
+    /// « I'm having a nap », or typed afterwards), "23:10"; the night's
+    /// before noon, the next morning's, as `at`. The night as lived starts
+    /// then (`Needs::night_of`); the night as planned, its alarm included,
+    /// does not move. An older Sioul (0.5) passes it over and drops it when
+    /// it writes that day again.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub down: String,
+    /// The night or a nap: when getting up was said (« I'm getting up »), "07:05".
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub up: String,
+    /// The question « no room left » was given for that block that day, on
+    /// some device: no other device gives it again (design §7.3).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub told: bool,
 }
 
 /// One of a day's meals that "I'm eating now" may start (`Needs::meal_choices`).
@@ -495,7 +685,7 @@ impl Days {
                 })*
             };
         }
-        undone!(at, wake, minutes, before, after);
+        undone!(at, wake, minutes, before, after, down, up);
         if back == now {
             return false;
         }
@@ -666,6 +856,38 @@ fn at(date: Date, time: Time, zone: &TimeZone) -> Option<i64> {
     date.to_datetime(time).to_zoned(zone.clone()).ok().map(|z| z.timestamp().as_second())
 }
 
+/// The ways out for a block with no room (design §7.2): shorter, in the
+/// gap a quarter of an hour long at least after what holds it and before
+/// `wall`; the night later by `BED_LATER_MAX_MIN` at most, for a meal the
+/// night holds back; not that day, always, last.
+fn ways_out(blocked: &[(i64, i64)], wall: i64, tonight: Option<i64>, length: i64, lead: i64, block: &Kept) -> Vec<Way> {
+    let mut ways = Vec::new();
+    let after = blocked.iter().map(|&(_, to)| to).max().unwrap_or(block.start);
+    let from = after + (300 - after.rem_euclid(300)) % 300;
+    let room = wall - from - lead;
+    if room >= 15 * 60 && room < length - lead {
+        ways.push(Way::Shorter { minutes: u32::try_from(room / 60).unwrap_or(15), at: from + lead });
+    }
+    if block.kind == "meal"
+        && let Some(night) = tonight
+        && wall == night
+    {
+        let needed = from + length - night;
+        if needed > 0 && needed <= BED_LATER_MAX_MIN * 60 {
+            ways.push(Way::BedLater { at: from + lead, bed: night + needed });
+        }
+    }
+    ways.push(Way::NotToday);
+    ways
+}
+
+/// `text` ("01:30") as the first such time after `after` (or at it, when
+/// `or_at`), on `night` or the morning after (Unix seconds); none for no time.
+fn first_after(night: Date, text: &str, after: i64, zone: &TimeZone, or_at: bool) -> Option<i64> {
+    let time = time_of(text)?;
+    [Some(night), night.tomorrow().ok()].into_iter().flatten().filter_map(|d| at(d, time, zone)).find(|s| if or_at { *s >= after } else { *s > after })
+}
+
 impl Needs {
     /// What is kept free around `now`, in order of start: today's and
     /// tomorrow's meals and naps (those added for the day too), and the
@@ -680,13 +902,22 @@ impl Needs {
         let today = now.date();
         let midnight = at(today, Time::midnight(), zone).unwrap_or(0);
         let mut out = Vec::new();
+        // Each day as the chain lays it (design §6): the nights as lived, the
+        // meals and naps that follow them, those taken out that day left out.
+        let mut ends: BTreeMap<Date, i64> = BTreeMap::new();
         for date in [Some(today), today.tomorrow().ok()].into_iter().flatten() {
-            let pushed = self.past_events_on(date, zone, days, held);
-            out.extend(self.day_blocks(date, zone, days, &|key: &str| pushed.get(key).copied().unwrap_or(0)));
+            let chain = self.chain_on(date, zone, days, held, &self.chain.0);
+            out.extend(self.day_blocks(date, zone, days, &|key: &str| chain.shift(key)).into_iter().filter(|k| !chain.is_off(&k.key)));
+            if let (Some(end), Ok(night)) = (chain.night_end, date.yesterday()) {
+                ends.insert(night, end);
+            }
         }
         if self.sleep_on {
             for night in [today.yesterday().ok(), Some(today), today.tomorrow().ok()].into_iter().flatten() {
                 if let Some(mut kept) = self.night_of(night, zone, days, 0) {
+                    if let Some(end) = ends.get(&night) {
+                        kept.end = *end;
+                    }
                     // The night ending this morning said its notices yesterday, unless it began after midnight.
                     kept.notices = kept.notices && kept.start >= midnight;
                     out.push(kept);
@@ -695,6 +926,51 @@ impl Needs {
         }
         out.sort_by_key(|k| k.start);
         out
+    }
+
+    /// `kept_around` as it was before the night could be said: the nights as
+    /// planned, the meals pushed past events alone (`past_events_on`), no
+    /// chain. What the doses read of sleep (« Doses during sleep »): their
+    /// code is not changed by what is said of a night (`quiet::Blocks::planned`).
+    pub fn kept_around_planned(&self, now: &Zoned, days: &Days, held: &[(i64, i64)]) -> Vec<Kept> {
+        let zone = now.time_zone();
+        let today = now.date();
+        let midnight = at(today, Time::midnight(), zone).unwrap_or(0);
+        let mut out = Vec::new();
+        for date in [Some(today), today.tomorrow().ok()].into_iter().flatten() {
+            let pushed = self.past_events_on(date, zone, days, held);
+            out.extend(self.day_blocks(date, zone, days, &|key: &str| pushed.get(key).copied().unwrap_or(0)));
+        }
+        if self.sleep_on {
+            for night in [today.yesterday().ok(), Some(today), today.tomorrow().ok()].into_iter().flatten() {
+                if let Some(mut kept) = self.night_planned(night, zone, days) {
+                    kept.notices = kept.notices && kept.start >= midnight;
+                    out.push(kept);
+                }
+            }
+        }
+        out.sort_by_key(|k| k.start);
+        out
+    }
+
+    /// What is kept free on `date`, as the chain lays that day (`chain`, made
+    /// by `chain_on` for that date): `kept_with` moved by the chain, the
+    /// blocks it took out left out, the night ending that morning ending
+    /// where the chain says.
+    pub fn laid(&self, date: Date, zone: &TimeZone, days: &Days, chain: &Chain) -> Vec<Kept> {
+        let morning = date.yesterday().ok();
+        let mut out: Vec<Kept> = self.kept_with(date, zone, days, &|key: &str| chain.shift(key)).into_iter().filter(|k| !chain.is_off(&k.key)).collect();
+        if let (Some(end), Some(night)) = (chain.night_end, morning.and_then(|d| self.night_of(d, zone, days, 0))) {
+            for k in out.iter_mut().filter(|k| k.kind == "sleep" && k.start == night.start) {
+                k.end = end;
+            }
+        }
+        out
+    }
+
+    /// `date`'s own blocks (`blocks_of`) as the chain lays them.
+    pub fn laid_blocks(&self, date: Date, zone: &TimeZone, days: &Days, chain: &Chain) -> Vec<Kept> {
+        self.blocks_of(date, zone, days, &|key: &str| chain.shift(key)).into_iter().filter(|k| !chain.is_off(&k.key)).collect()
     }
 
     /// What is kept free on `date`, in order: each meal and nap on that
@@ -749,7 +1025,7 @@ impl Needs {
             start: start_at - i64::from(before) * 60,
             at: start_at,
             end: start_at + i64::from(minutes + after) * 60,
-            taken: kind == "meal" && changes.and_then(|c| c.get(&key)).is_some_and(|c| c.taken),
+            taken: matches!(kind, "meal" | "nap") && changes.and_then(|c| c.get(&key)).is_some_and(|c| c.taken),
             opening: false,
             key,
             kind,
@@ -795,11 +1071,54 @@ impl Needs {
     /// The night starting the evening of `night` (its bedtime after
     /// midnight: the next morning), as changed that day, moved `shift`
     /// minutes; none when off that day.
+    /// As lived (design §5.3): from the bedtime said (« I'm going to bed »:
+    /// sleep begins then, winding down gone), to the waking said (« I'm
+    /// getting up »), else to the expected waking, the later of the waking
+    /// that day has and the bedtime said plus the usual night's length, never
+    /// later than an alarm ringing that morning (the morning's first event:
+    /// `chain_on`). Nothing said: as planned. What sleep, do-not-disturb, the
+    /// bar and the plan read; the alarm reads the night as planned
+    /// (`night_planned`).
     fn night_of(&self, night: Date, zone: &TimeZone, days: &Days, shift: i64) -> Option<Kept> {
+        let planned = self.night_planned_moved(night, zone, days, shift)?;
+        Some(self.lived(night, zone, days, planned))
+    }
+
+    /// The night starting the evening of `night` as planned, none when off that day.
+    fn night_planned(&self, night: Date, zone: &TimeZone, days: &Days) -> Option<Kept> {
+        self.night_planned_moved(night, zone, days, 0)
+    }
+
+    /// `night_planned`, moved `shift` minutes.
+    fn night_planned_moved(&self, night: Date, zone: &TimeZone, days: &Days, shift: i64) -> Option<Kept> {
         if days.get(night, "sleep").is_some_and(|c| c.off) {
             return None;
         }
         self.night_at(night, zone, days, shift)
+    }
+
+    /// The night `planned` as said that day (`DayBlock::down`, `DayBlock::up`).
+    fn lived(&self, night: Date, zone: &TimeZone, days: &Days, planned: Kept) -> Kept {
+        let Some(change) = days.get(night, "sleep") else { return planned };
+        let noon = at(night, Time::constant(12, 0, 0, 0), zone).unwrap_or(planned.start);
+        let down = first_after(night, &change.down, noon, zone, false);
+        let (start, bed) = down.map_or((planned.start, planned.at), |d| (d, d));
+        let end = match first_after(night, &change.up, start, zone, true) {
+            Some(up) => up,
+            None if down.is_some() => {
+                let expected = planned.end.max(bed + (planned.end - planned.at));
+                let alarm = self.alarm_of(night, zone, days).filter(|a| !a.skipped && a.at > start).map(|a| a.at);
+                alarm.map_or(expected, |a| expected.min(a))
+            }
+            None => planned.end,
+        };
+        Kept { start, at: bed, end: end.max(start), ..planned }
+    }
+
+    /// Whether the night starting the evening of `night` was said in some
+    /// way (`down` or `up`): the bed or the waking as lived.
+    pub fn night_said(&self, night: Date, days: &Days) -> bool {
+        days.get(night, "sleep").is_some_and(|c| !c.down.is_empty() || !c.up.is_empty())
     }
 
     /// The night starting the evening of `night` at its times as that day
@@ -886,7 +1205,8 @@ impl Needs {
             if !self.sleep_on {
                 return None;
             }
-            let kept = self.night_of(date, zone, days, 0)?;
+            // The night as planned: what is said of it never moves its alarm (design §5.3).
+            let kept = self.night_planned(date, zone, days)?;
             (kept.end, kept.start)
         } else {
             let nap = self.day_blocks(date, zone, days, &|_| 0).into_iter().find(|k| k.key == key && k.kind == "nap")?;
@@ -995,8 +1315,8 @@ impl Needs {
     /// "finished"). Returns its key.
     pub fn done_eating(&self, days: &mut Days, now: &Zoned, held: &[(i64, i64)]) -> Result<String, DayProblem> {
         let (date, zone, stamp) = (now.date(), now.time_zone(), now.timestamp().as_second());
-        let pushed = self.past_events_on(date, zone, days, held);
-        let kept = self.blocks_of(date, zone, days, &|key: &str| pushed.get(key).copied().unwrap_or(0));
+        let chain = self.chain_on(date, zone, days, held, &self.chain.0);
+        let kept = self.laid_blocks(date, zone, days, &chain);
         let key = Self::eating(&kept, stamp).map(|k| k.key.clone()).ok_or(DayProblem::NotEating)?;
         self.change_day(days, date, &DayEdit { key: key.clone(), action: "finished".into(), ..DayEdit::default() }, now, held)?;
         Ok(key)
@@ -1014,7 +1334,9 @@ impl Needs {
         // From the night before yesterday (one ending late this morning, its bedtime past noon or after midnight).
         let mut night = now.date().checked_sub(jiff::Span::new().days(2)).unwrap_or(now.date());
         for _ in 0..ahead + 3 {
-            if let Some(alarm) = self.alarm_of(night, zone, days).filter(|a| !a.skipped && a.at > stamp && a.at <= until) {
+            // Up already that morning (« I'm getting up »): no ring after it.
+            let up = days.get(night, "sleep").filter(|c| !c.up.is_empty()).and_then(|_| self.night_of(night, zone, days, 0)).map(|k| k.end);
+            if let Some(alarm) = self.alarm_of(night, zone, days).filter(|a| !a.skipped && a.at > stamp && a.at <= until && up.is_none_or(|up| up > a.at)) {
                 out.push(alarm);
             }
             // That day's naps whose alarm rings at their end.
@@ -1121,13 +1443,17 @@ impl Needs {
     /// `held`), and are kept as times on the clock; lengths only where they
     /// differ from the usual ones.
     pub fn change_day(&self, days: &mut Days, date: Date, edit: &DayEdit, now: &Zoned, held: &[(i64, i64)]) -> Result<(), DayProblem> {
+        // The night said (« I'm going to bed », « I'm getting up »): its own finder of the night (design §5.3).
+        if edit.key == "sleep" && matches!(edit.action.as_str(), "down" | "up") {
+            return self.night_said_now(days, date, edit, now);
+        }
         let going_on = || edit.key == "sleep" && self.night_times(date, now.time_zone(), days).is_some_and(|k| k.end > now.timestamp().as_second());
         if date < now.date() && !going_on() {
             return Err(DayProblem::Past);
         }
         let zone = now.time_zone().clone();
-        let pushed = self.past_events_on(date, &zone, days, held);
-        let blocks = self.blocks_of(date, &zone, days, &|key: &str| pushed.get(key).copied().unwrap_or(0));
+        let chain = self.chain_on(date, &zone, days, held, &self.chain.0);
+        let blocks = self.blocks_of(date, &zone, days, &|key: &str| chain.shift(key));
         let current = blocks.iter().find(|k| k.key == edit.key);
         // Over already: it stays where it was (the window offered no drag; the
         // writer says it all the same, whoever asks). The night's alarm is no
@@ -1230,26 +1556,37 @@ impl Needs {
             // over already, taken out or quiet that day. Nothing to get ready; its notices
             // given (`quiet`, which an older Sioul reads too); marked started by hand. It
             // replaces that day's meal, never adds a second one.
+            // « I'm having a nap » (design §5.1): a nap of today starts now the same way,
+            // its bedtime said (`down`) for the record; its minutes to come back kept.
             "now" => {
-                if night || date != now.date() || !self.is_meal(date, key, days) {
+                let nap = self.is_nap(date, key, days);
+                if night || date != now.date() || !(nap || self.is_meal(date, key, days)) {
                     return Err(DayProblem::Unknown);
                 }
                 let start = clock(stamp.div_euclid(60) * 60, &zone);
                 days.change(date, key, |b| {
-                    b.at = start;
-                    b.before = own(0, usual.map(|u| u.1));
+                    b.at = start.clone();
+                    if !nap {
+                        b.before = own(0, usual.map(|u| u.1));
+                    }
                     if !added {
                         b.minutes = None;
                     }
                     b.off = false;
                     b.quiet = true;
                     b.taken = true;
+                    if nap {
+                        b.down = start;
+                        b.up = String::new();
+                    }
                 });
             }
             // "I've finished" (the status line): the meal going on, eating begun, ends now,
             // to the minute ahead, one minute at least; on its day, its other choices kept.
+            // « I'm getting up » from a nap: the same, its waking said (`up`); its minutes to
+            // come back still counted after it.
             "finished" => {
-                let Some(k) = current.filter(|k| k.kind == "meal") else { return Err(DayProblem::Unknown) };
+                let Some(k) = current.filter(|k| matches!(k.kind, "meal" | "nap")) else { return Err(DayProblem::Unknown) };
                 if over {
                     return Err(DayProblem::Over);
                 }
@@ -1257,7 +1594,18 @@ impl Needs {
                     return Err(DayProblem::Times);
                 }
                 let minutes = u32::try_from((stamp - k.at + 59) / 60).unwrap_or(1).max(1);
-                days.change(date, key, |b| b.minutes = own(minutes, usual.map(|u| u.0)));
+                let nap = k.kind == "nap";
+                let (laid_at, up) = (clock(k.at, &zone), clock(stamp, &zone));
+                days.change(date, key, |b| {
+                    b.minutes = own(minutes, usual.map(|u| u.0));
+                    if nap {
+                        // Where it was laid, kept: the chain no longer moves a nap had.
+                        if b.at.is_empty() {
+                            b.at = laid_at;
+                        }
+                        b.up = up;
+                    }
+                });
             }
             "quiet" | "loud" => days.change(date, key, |b| b.quiet = edit.action == "quiet"),
             "off" if added => days.forget(date, key),
@@ -1302,6 +1650,329 @@ impl Needs {
             _ => return Err(DayProblem::Unknown),
         }
         Ok(())
+    }
+
+    /// « I'm going to bed » (`down`) and « I'm getting up » (`up`) of the
+    /// night, now or at `edit.from` typed afterwards (then on `date`'s night,
+    /// yesterday's at the earliest). Bed now: the night the clock names, the
+    /// one starting yesterday evening before noon, tonight's after (from
+    /// `TO_BED_OFFERED_MIN` before its start); said again after getting up
+    /// the same night, the night goes on, its first bedtime kept. Up now: the
+    /// night going on as lived, or ended less than `UP_OFFERED_MIN` ago
+    /// (never the night as planned: after a late bed, the waking still finds
+    /// last night). Neither moves the night as planned, nor its alarm.
+    fn night_said_now(&self, days: &mut Days, date: Date, edit: &DayEdit, now: &Zoned) -> Result<(), DayProblem> {
+        if !self.sleep_on {
+            return Err(DayProblem::Unknown);
+        }
+        let zone = now.time_zone().clone();
+        let stamp = now.timestamp().as_second();
+        let typed = !edit.from.trim().is_empty();
+        let text = if typed { hh_mm(time_of(&edit.from).ok_or(DayProblem::Times)?) } else { clock(stamp, &zone) };
+        if typed && now.date().yesterday().is_ok_and(|yesterday| date < yesterday) {
+            return Err(DayProblem::Past);
+        }
+        let night = if typed {
+            date
+        } else if edit.action == "down" {
+            self.night_to_bed(now, days).ok_or(DayProblem::Times)?
+        } else {
+            self.night_to_end(now, days).ok_or(DayProblem::Times)?
+        };
+        let up_said = days.get(night, "sleep").is_some_and(|c| !c.up.is_empty());
+        match edit.action.as_str() {
+            // Back to bed after getting up, the same night: the night goes on.
+            "down" if !typed && up_said => days.change(night, "sleep", |b| b.up = String::new()),
+            "down" => days.change(night, "sleep", |b| b.down = text),
+            _ => {
+                // A waking before the bedtime said does not read.
+                let start = self.night_of(night, &zone, days, 0).map(|k| k.start);
+                let up = first_after(night, &text, start.unwrap_or(i64::MIN), &zone, true);
+                if up.is_none_or(|up| start.is_some_and(|s| up < s)) {
+                    return Err(DayProblem::Times);
+                }
+                days.change(night, "sleep", |b| b.up = text);
+            }
+        }
+        Ok(())
+    }
+
+    /// The night « I'm going to bed » names at `now`: before noon, the one
+    /// that began yesterday evening; after, tonight's, from
+    /// `TO_BED_OFFERED_MIN` before its start (winding down). None otherwise.
+    pub fn night_to_bed(&self, now: &Zoned, days: &Days) -> Option<Date> {
+        if !self.sleep_on {
+            return None;
+        }
+        let today = now.date();
+        if now.hour() < 12 {
+            return today.yesterday().ok().filter(|night| self.night_planned(*night, now.time_zone(), days).is_some());
+        }
+        let planned = self.night_planned(today, now.time_zone(), days)?;
+        (now.timestamp().as_second() >= planned.start - TO_BED_OFFERED_MIN * 60).then_some(today)
+    }
+
+    /// The night « I'm getting up » ends at `now`: tonight's or last
+    /// night's, as lived, begun and not ended more than `UP_OFFERED_MIN` ago.
+    pub fn night_to_end(&self, now: &Zoned, days: &Days) -> Option<Date> {
+        if !self.sleep_on {
+            return None;
+        }
+        let stamp = now.timestamp().as_second();
+        let today = now.date();
+        [Some(today), today.yesterday().ok()].into_iter().flatten().find(|night| self.night_of(*night, now.time_zone(), days, 0).is_some_and(|k| k.start <= stamp && stamp < k.end + UP_OFFERED_MIN * 60))
+    }
+
+    /// `date` as the chain lays it (design §6), from the needs, that day's
+    /// changes (`days`), the events and pinned blocks holding time (`held`:
+    /// their spans with their margins, Unix seconds) and the presets
+    /// (`rules`). Never the clock: two devices lay the same day whatever the
+    /// minute. Fixed: what was said (`taken`, the night's `down` and `up`),
+    /// a time set that day by hand, one added that day, the night. In the
+    /// order of the blocks' times: the first meal follows the night's end,
+    /// a nap the end of the meal before it, each at its usual distance; a
+    /// meal later than its place moves the next one by as much, that one
+    /// alone; each meal and nap pushed past what holds time; a nap past its
+    /// limit, or a moved meal too close to the next, off that day; the last
+    /// meal held before the night, or « no room ». Moves by whole five
+    /// minutes; under `SPACING_IGNORED_MIN`, none. Nothing written.
+    pub fn chain_on(&self, date: Date, zone: &TimeZone, days: &Days, held: &[(i64, i64)], rules: &ChainRules) -> Chain {
+        let mut chain = Chain::default();
+        // Fixed: said, set that day by hand, or added that day.
+        let fixed = |key: &str| is_added(key) || days.get(date, key).is_some_and(|c| c.taken || !c.at.is_empty());
+        // The night ending that morning, as lived, capped by the morning's first event once said.
+        let morning = date.yesterday().ok().filter(|_| self.sleep_on);
+        let woke = morning.and_then(|night| {
+            let lived = self.night_of(night, zone, days, 0)?;
+            let planned = self.night_planned(night, zone, days)?;
+            let open = days.get(night, "sleep").is_some_and(|c| !c.down.is_empty() && c.up.is_empty());
+            let first = held.iter().map(|&(from, _)| from).filter(|from| *from > lived.at && *from < lived.end).min();
+            let end = match first {
+                Some(first) if open && lived.end > planned.end => lived.end.min(first.max(planned.end)),
+                _ => lived.end,
+            };
+            Some((planned.end, end))
+        });
+        chain.night_end = woke.map(|(_, end)| end);
+        // Tonight's start: no meal nor nap enters it (winding down included).
+        let tonight = if self.sleep_on { self.night_of(date, zone, days, 0).map(|k| k.start) } else { None };
+        let mut blocks = self.day_blocks(date, zone, days, &|_| 0);
+        blocks.sort_by_key(|k| k.at);
+        let five = |seconds: i64| (seconds + 299).div_euclid(300) * 5;
+        let pushed_past = |mut start: i64, length: i64| -> (i64, Vec<(i64, i64)>) {
+            let mut blocked = Vec::new();
+            for _ in 0..8 {
+                let Some(&(from, to)) = held.iter().filter(|&&(from, to)| from < start + length && to > start).max_by_key(|&&(_, to)| to) else { break };
+                blocked.push((from, to));
+                start += five(to - start) * 60;
+            }
+            (start, blocked)
+        };
+        let meals: Vec<&Kept> = blocks.iter().filter(|k| k.kind == "meal").collect();
+        let first_meal = meals.first().map(|k| k.key.clone());
+        let last_meal = meals.last().map(|k| k.key.clone());
+        // The laid place of each block worked so far (start, at, end), and each meal's own delay passed on.
+        let mut laid: BTreeMap<String, (i64, i64, i64)> = BTreeMap::new();
+        let mut passed: i64 = 0;
+        for block in &blocks {
+            let key = block.key.clone();
+            let (lead, length) = (block.at - block.start, block.end - block.start);
+            if fixed(&key) {
+                if block.kind == "meal" {
+                    passed = (block.at - self.usual_at(date, &key, zone).unwrap_or(block.at)).max(0);
+                }
+                laid.insert(key, (block.start, block.at, block.end));
+                continue;
+            }
+            let mut target = block.at;
+            let mut why: Option<&'static str> = None;
+            let mut inherited = 0;
+            if block.kind == "meal" {
+                // The first meal follows the night's end.
+                if let (Some(within), Some((usual_end, end)), true) = (rules.first_meal_follows, woke, first_meal.as_deref() == Some(key.as_str())) {
+                    let distance = block.at - usual_end;
+                    if (0..=i64::from(within) * 60).contains(&distance) && (end - usual_end).abs() >= SPACING_IGNORED_MIN * 60 {
+                        target = end + distance;
+                        why = Some("follows-waking");
+                    }
+                }
+                // The meal before it started later than its place: as much later, this one alone.
+                if rules.keep_spacing.is_some() && why.is_none() && passed >= SPACING_IGNORED_MIN * 60 {
+                    target = block.at + passed;
+                    inherited = passed;
+                    why = Some("spacing");
+                }
+            } else if let Some(within) = rules.nap_follows {
+                // A nap follows the end of the meal before it, as laid; a meal off: the clock.
+                let nap_usual = self.usual_at(date, &key, zone).unwrap_or(block.at);
+                if let Some(meal) = meals.iter().rev().find(|m| self.usual_at(date, &m.key, zone).unwrap_or(m.at) < nap_usual) {
+                    let distance = self.usual_at(date, &meal.key, zone).map(|u| nap_usual - (u + (meal.end - meal.at)));
+                    if let (Some(distance), Some(&(_, _, end)), false) = (distance, laid.get(&meal.key), chain.is_off(&meal.key))
+                        && (0..=i64::from(within) * 60).contains(&distance)
+                        && (end + distance - block.at).abs() >= SPACING_IGNORED_MIN * 60
+                    {
+                        target = end + distance;
+                        why = Some("follows-meal");
+                    }
+                }
+            }
+            // By whole five minutes, later rounded up.
+            let mut start = block.at + five(target - block.at) * 60 - lead;
+            let (pushed, blocked) = pushed_past(start, length);
+            if pushed != start {
+                start = pushed;
+                why = why.or(Some("pushed"));
+            }
+            let mut end = start + length;
+            let at_ = start + lead;
+            // The walls: tonight's start; for a nap, the next meal's getting it ready too.
+            let next_meal = meals.iter().find(|m| m.at > block.at).map(|m| m.start);
+            let wall = if block.kind == "nap" { [tonight, next_meal].into_iter().flatten().min() } else { tonight };
+            let leaves_day = jiff::Timestamp::from_second(at_).map(|t| t.to_zoned(zone.clone()).date()).ok() != Some(date);
+            if block.kind == "nap" && rules.nap_not_after.and_then(|limit| at(date, limit, zone)).is_some_and(|limit| at_ > limit) {
+                chain.off.insert(key, Off::NapLimit);
+                continue;
+            }
+            if (start != block.start && wall.is_some_and(|wall| end > wall)) || leaves_day {
+                let wall = wall.unwrap_or(end);
+                // The last meal moves only as far as the night allows.
+                let held_back = wall - length;
+                let free = held_back >= block.start && pushed_past(held_back, length).0 == held_back && block.kind == "meal" && Some(&key) == last_meal.as_ref();
+                if free && !leaves_day {
+                    start = held_back - held_back.rem_euclid(300);
+                    end = start + length;
+                } else if block.kind == "meal" && Some(&key) != last_meal.as_ref() && why == Some("spacing") {
+                    let next = meals.iter().find(|m| m.at > block.at).map(|m| m.key.clone()).unwrap_or_default();
+                    chain.off.insert(key, Off::Spacing(next));
+                    passed = 0;
+                    continue;
+                } else {
+                    chain.no_room.push(NoRoom { ways: ways_out(&blocked, wall, tonight, length, lead, block), key: key.clone(), blocked_by: blocked });
+                    if block.kind == "meal" {
+                        passed = 0;
+                    }
+                    laid.insert(key, (block.start, block.at, block.end));
+                    continue;
+                }
+            }
+            // A moved meal too close to the meal after it (as that one would be): off that day, never the last.
+            if let (Some(gap), "meal", true) = (rules.keep_spacing, block.kind, start != block.start) {
+                let own = (start + lead - block.at) - inherited;
+                if let Some(next) = meals.iter().find(|m| m.at > block.at) {
+                    let next_at = next.at + if own >= SPACING_IGNORED_MIN * 60 { own } else { 0 };
+                    if end + i64::from(gap) * 60 > next_at && Some(&key) != last_meal.as_ref() {
+                        chain.off.insert(key, Off::Spacing(next.key.clone()));
+                        passed = 0;
+                        continue;
+                    }
+                }
+            }
+            if block.kind == "meal" {
+                passed = if rules.keep_spacing.is_some() { (start + lead - block.at - inherited).max(0) } else { 0 };
+            }
+            let moved = (start - block.start) / 60;
+            if moved != 0 {
+                chain.moves.insert(key.clone(), moved);
+                if let Some(why) = why {
+                    chain.why.insert(key.clone(), why);
+                }
+            }
+            laid.insert(key, (start, start + lead, end));
+        }
+        chain
+    }
+
+    /// A usual block's time on `date`, as Settings ▸ Hours have it (Unix seconds); one added, its own.
+    fn usual_at(&self, date: Date, key: &str, zone: &TimeZone) -> Option<i64> {
+        if is_added(key) {
+            return None;
+        }
+        let (kind, index) = key.split_once(':')?;
+        let index: usize = index.parse().ok()?;
+        let block = match kind {
+            "meal" => self.meals.get(index)?,
+            "nap" => self.naps.get(index)?,
+            _ => return None,
+        };
+        time_of(&block.at).and_then(|time| at(date, time, zone))
+    }
+
+    /// What `kept` (the blocks laid around now, `kept_around`) is at `now`,
+    /// and what may be said then (design §4.2, §5.1, §5.2): the night first,
+    /// then a nap, then a meal; during « It's too much » (`paused`), nothing.
+    /// During the night or a nap said, only « I'm getting up » and « Undo »;
+    /// « I'm going to bed » from `TO_BED_OFFERED_MIN` before the night's
+    /// start; « I'm getting up » until `UP_OFFERED_MIN` after its end.
+    pub fn moment(&self, days: &Days, kept: &[Kept], no_room: &[String], now: &Zoned, paused: bool) -> Option<NeedMoment> {
+        if paused {
+            return None;
+        }
+        let stamp = now.timestamp().as_second();
+        let zone = now.time_zone();
+        let date_of = |seconds: i64| jiff::Timestamp::from_second(seconds).map(|t| t.to_zoned(zone.clone()).date()).unwrap_or(now.date());
+        let moment = |k: &Kept, state: &'static str, said: bool, first: Vec<&'static str>| NeedMoment { key: k.key.clone(), kind: k.kind, name: k.name.clone(), state, since: k.start, at: k.at, until: k.end, said, first, rest: Vec::new() };
+        let mut found: Option<NeedMoment> = None;
+        // The night: going on, as lived; or ended lately, « I'm getting up » still offered.
+        for k in kept.iter().filter(|k| k.kind == "sleep") {
+            let night = date_of(k.at - 12 * 3600);
+            let change = days.get(night, "sleep");
+            let (down, up) = (change.is_some_and(|c| !c.down.is_empty()), change.is_some_and(|c| !c.up.is_empty()));
+            if k.start <= stamp && stamp < k.end {
+                found = Some(if down {
+                    moment(k, "going-on", true, vec!["up", "take-back"])
+                } else if stamp < k.at {
+                    moment(k, "getting-ready", false, vec!["to-bed"])
+                } else {
+                    moment(k, "time", false, vec!["to-bed", "up"])
+                });
+                break;
+            }
+            if k.end <= stamp && stamp < k.end + UP_OFFERED_MIN * 60 {
+                found = Some(if up { moment(k, "over", true, vec!["take-back"]) } else { moment(k, "over", down, vec!["up"]) });
+            }
+        }
+        if found.as_ref().is_none_or(|m| m.state == "over") {
+            // A nap going on, said or at its time.
+            if let Some(k) = kept.iter().find(|k| k.kind == "nap" && k.at <= stamp && stamp < k.end) {
+                found = Some(if k.taken { moment(k, "going-on", true, vec!["up", "take-back"]) } else { moment(k, "time", false, vec!["nap", "later", "not-today"]) });
+            } else if let Some(k) = kept.iter().filter(|k| k.kind == "meal" && k.start <= stamp && stamp < k.end).min_by_key(|k| !k.taken) {
+                found = Some(if k.taken {
+                    moment(k, "going-on", true, vec!["finished", "take-back"])
+                } else if stamp < k.at {
+                    moment(k, "getting-ready", false, vec!["eat", "later", "not-today"])
+                } else {
+                    moment(k, "time", false, vec!["eat", "later", "not-today"])
+                });
+            } else if let Some(k) = kept.iter().filter(|k| no_room.contains(&k.key) && k.kind != "sleep" && k.end > stamp).min_by_key(|k| k.start) {
+                found = Some(moment(k, "no-room", false, vec!["not-today"]));
+            }
+        }
+        // Besides, the nearest in time: a nap by day, bed in the evening.
+        let asleep = found.as_ref().is_some_and(|m| m.state == "going-on" && m.kind != "meal");
+        let mut rest: Vec<&'static str> = Vec::new();
+        if !asleep {
+            let tonight = kept.iter().filter(|k| k.kind == "sleep" && k.start > stamp).map(|k| k.start).min();
+            if tonight.is_some_and(|start| stamp >= start - TO_BED_OFFERED_MIN * 60) {
+                rest.push("to-bed");
+            }
+            if self.naps_on && kept.iter().any(|k| k.kind == "nap" && k.end > stamp && date_of(k.at) == now.date()) {
+                rest.push("nap");
+            }
+        }
+        match found {
+            Some(mut m) => {
+                rest.retain(|r| !m.first.contains(r));
+                m.rest = rest;
+                Some(m)
+            }
+            None if !rest.is_empty() => {
+                let next = kept.iter().filter(|k| k.start > stamp && k.kind != "for-you").min_by_key(|k| k.start)?;
+                let mut m = moment(next, "coming", false, Vec::new());
+                m.rest = rest;
+                Some(m)
+            }
+            None => None,
+        }
     }
 
     /// `key`'s usual block (Settings ▸ Hours) given the times one day keeps
@@ -1464,7 +2135,8 @@ mod tests {
         assert_eq!(eat(&mut longer, "meal:1", "now", (15, 10)), Ok(()));
         assert!(meals_of(&longer).contains(&("meal:1".into(), "05 15:10".into(), "05 15:40".into(), false, true)));
         assert_eq!(eat(&mut days, "sleep", "now", (15, 10)), Err(DayProblem::Unknown));
-        assert_eq!(eat(&mut days, "nap:0", "now", (15, 10)), Err(DayProblem::Unknown));
+        // A nap said now (« I'm having a nap », health in the plan): no longer refused.
+        assert_eq!(eat(&mut days, "nap:0", "now", (15, 10)), Ok(()));
         let tomorrow = jiff::civil::date(2026, 10, 6);
         let now = jiff::civil::date(2026, 10, 5).at(15, 10, 0, 0).to_zoned(zone()).unwrap();
         assert_eq!(needs.change_day(&mut days, tomorrow, &DayEdit { key: "meal:1".into(), action: "now".into(), ..DayEdit::default() }, &now, &[]), Err(DayProblem::Unknown));
@@ -2416,5 +3088,274 @@ mod tests {
         // Tomorrow's own blocks as usual; only the night ending its morning changed.
         assert!(days.0.get(&tomorrow).is_none());
         assert_eq!(rows(&needs.kept_with(tomorrow, &zone(), &days, &none)).first().map(String::as_str), Some("sleep 06 23:30–07 08:45 quiet"));
+    }
+
+    // Health in the plan (design §5, §6): nights and naps said, the chain.
+
+    fn usual() -> Needs {
+        Needs { meals_on: true, naps_on: true, sleep_on: true, ..Needs::default() }
+    }
+
+    fn instant(text: &str) -> Zoned {
+        format!("{text}[Europe/Paris]").parse().unwrap()
+    }
+
+    fn stamp(text: &str) -> i64 {
+        instant(text).timestamp().as_second()
+    }
+
+    fn say(needs: &Needs, days: &mut Days, key: &str, action: &str, now: &str) -> Result<(), DayProblem> {
+        let now = instant(now);
+        needs.change_day(days, now.date(), &DayEdit { key: key.into(), action: action.into(), ..DayEdit::default() }, &now, &[])
+    }
+
+    /// 7 October 2026's breakfast, lunch, nap and dinner as the chain lays them with `rules`: "08:00", "off" or "no room".
+    fn laid_day(needs: &Needs, days: &Days, held: &[(i64, i64)], rules: &ChainRules) -> Vec<String> {
+        let date = jiff::civil::date(2026, 10, 7);
+        let chain = needs.chain_on(date, &zone(), days, held, rules);
+        let blocks = needs.day_blocks(date, &zone(), days, &|key: &str| chain.shift(key));
+        ["meal:0", "meal:1", "nap:0", "meal:2"]
+            .iter()
+            .map(|key| {
+                if chain.is_off(key) {
+                    "off".to_string()
+                } else if chain.no_room_of(key).is_some() {
+                    "no room".to_string()
+                } else {
+                    blocks.iter().find(|k| k.key == *key).map(|k| hm(k.at)[3..].to_string()).unwrap_or_default()
+                }
+            })
+            .collect()
+    }
+
+    /// The worked days of design §6.8, one by one, the three presets as shipped.
+    #[test]
+    fn the_worked_days_of_the_chain() {
+        let needs = usual();
+        let rules = ChainRules::shipped();
+        let (night, today) = (jiff::civil::date(2026, 10, 6), jiff::civil::date(2026, 10, 7));
+        assert_eq!(laid_day(&needs, &Days::default(), &[], &rules), ["08:00", "12:30", "14:00", "19:30"], "nothing said");
+        let mut days = Days::default();
+        assert_eq!(say(&needs, &mut days, "sleep", "up", "2026-10-07T06:10"), Ok(()));
+        assert_eq!(days.get(night, "sleep").map(|b| b.up.as_str()), Some("06:10"), "last night's waking");
+        assert_eq!(laid_day(&needs, &days, &[], &rules), ["07:10", "12:30", "14:00", "19:30"], "up at 06:10");
+        let mut days = Days::default();
+        assert_eq!(say(&needs, &mut days, "sleep", "up", "2026-10-07T10:00"), Ok(()));
+        assert_eq!(laid_day(&needs, &days, &[], &rules), ["11:00", "15:30", "17:00", "19:30"], "up at 10:00");
+        let mut days = Days::default();
+        days.change(night, "sleep", |b| b.up = "12:15".into());
+        assert_eq!(laid_day(&needs, &days, &[], &rules), ["13:15", "off", "14:00", "19:30"], "up at 12:15: lunch too close to dinner");
+        let mut days = Days::default();
+        assert_eq!(say(&needs, &mut days, "meal:1", "now", "2026-10-07T13:40"), Ok(()));
+        assert_eq!(laid_day(&needs, &days, &[], &rules), ["08:00", "13:40", "15:10", "20:40"], "lunch said at 13:40");
+        let mut days = Days::default();
+        assert_eq!(say(&needs, &mut days, "meal:1", "finished", "2026-10-07T12:50"), Ok(()));
+        assert_eq!(laid_day(&needs, &days, &[], &rules), ["08:00", "12:30", "13:50", "19:30"], "lunch over at 12:50");
+        let appointment = [(stamp("2026-10-07T11:45"), stamp("2026-10-07T14:15"))];
+        assert_eq!(laid_day(&needs, &Days::default(), &appointment, &rules), ["08:00", "14:35", "16:05", "21:30"], "an appointment at noon");
+        let evening = [(stamp("2026-10-07T18:15"), stamp("2026-10-07T22:30"))];
+        assert_eq!(laid_day(&needs, &Days::default(), &evening, &rules), ["08:00", "12:30", "14:00", "no room"], "appointments all evening");
+        let mut days = Days::default();
+        days.change(night, "sleep", |b| b.down = "01:30".into());
+        assert_eq!(laid_day(&needs, &days, &[], &rules), ["10:30", "15:00", "16:30", "19:30"], "bed at 01:30, nothing said in the morning");
+        // The chain writes nothing: only what was said is in the file.
+        assert!(days.0.get(&today).is_none());
+    }
+
+    /// Each preset off is off; all three off, the day as the clock and the events lay it.
+    #[test]
+    fn the_chain_s_presets_off_are_off() {
+        let needs = usual();
+        let mut days = Days::default();
+        days.change(jiff::civil::date(2026, 10, 6), "sleep", |b| b.up = "10:00".into());
+        assert_eq!(laid_day(&needs, &days, &[], &ChainRules::none()), ["08:00", "12:30", "14:00", "19:30"]);
+        let no_first = ChainRules { first_meal_follows: None, ..ChainRules::shipped() };
+        assert_eq!(laid_day(&needs, &days, &[], &no_first), ["08:00", "12:30", "14:00", "19:30"]);
+        let no_nap = ChainRules { nap_follows: None, ..ChainRules::shipped() };
+        assert_eq!(laid_day(&needs, &days, &[], &no_nap), ["11:00", "15:30", "14:00", "19:30"]);
+        let no_spacing = ChainRules { keep_spacing: None, ..ChainRules::shipped() };
+        assert_eq!(laid_day(&needs, &days, &[], &no_spacing), ["11:00", "12:30", "14:00", "19:30"]);
+        // A limit on the nap: past it, the nap is off that day, no question.
+        let limit = ChainRules { nap_not_after: Some(Time::constant(16, 30, 0, 0)), ..ChainRules::shipped() };
+        assert_eq!(laid_day(&needs, &days, &[], &limit), ["11:00", "15:30", "off", "19:30"]);
+        assert_eq!(needs.chain_on(jiff::civil::date(2026, 10, 7), &zone(), &days, &[], &limit).off.get("nap:0"), Some(&Off::NapLimit));
+    }
+
+    /// The chain never reads the clock, and nothing said is today's day.
+    #[test]
+    fn the_chain_never_reads_the_clock_and_nothing_said_moves_nothing() {
+        let needs = usual();
+        let date = jiff::civil::date(2026, 10, 7);
+        let days = Days::default();
+        let one = needs.chain_on(date, &zone(), &days, &[], &ChainRules::shipped());
+        let two = needs.chain_on(date, &zone(), &days, &[], &ChainRules::shipped());
+        assert_eq!(one, two);
+        assert!(one.moves.is_empty() && one.off.is_empty() && one.no_room.is_empty(), "{one:?}");
+        for rules in [ChainRules::shipped(), ChainRules::none()] {
+            let chain = needs.chain_on(date, &zone(), &days, &[], &rules);
+            assert_eq!(rows(&needs.laid(date, &zone(), &days, &chain)), rows(&needs.kept_with(date, &zone(), &days, &none)));
+        }
+        // Never the last meal off: with no room, a question, not a silent cancellation.
+        let evening = [(stamp("2026-10-07T18:15"), stamp("2026-10-07T22:30"))];
+        let chain = needs.chain_on(date, &zone(), &days, &evening, &ChainRules::shipped());
+        assert!(!chain.is_off("meal:2"));
+        assert_eq!(chain.no_room_of("meal:2").map(|n| n.ways.last().cloned()), Some(Some(Way::NotToday)));
+    }
+
+    /// A night said late holds sleep until the expected waking; the night as
+    /// planned (the doses', the alarm's) does not move.
+    #[test]
+    fn a_night_said_late_holds_sleep_until_the_expected_waking() {
+        let needs = usual();
+        let night = jiff::civil::date(2026, 10, 6);
+        let mut days = Days::default();
+        assert_eq!(say(&needs, &mut days, "sleep", "down", "2026-10-07T01:30"), Ok(()));
+        assert_eq!(days.get(night, "sleep").map(|b| b.down.as_str()), Some("01:30"));
+        let asleep = |at: &str| crate::quiet::Blocks::of(&needs, &days, &[], &instant(at)).at(stamp(at), &["sleep"]).is_some();
+        assert!(!asleep("2026-10-07T00:30"), "up until bed was said");
+        assert!(asleep("2026-10-07T01:30") && asleep("2026-10-07T09:00"));
+        assert!(!asleep("2026-10-07T09:30"), "the expected waking: bed plus the usual eight hours");
+        let planned = |at: &str| crate::quiet::Blocks::planned(&needs, &days, &[], &instant(at)).at(stamp(at), &["sleep"]).is_some();
+        assert!(planned("2026-10-07T00:30") && !planned("2026-10-07T08:00"), "the doses read the night as planned");
+        // Nothing said in the night as planned, its alarm included.
+        assert_eq!(needs.night_times(night, &zone(), &days).map(|k| hm(k.end)), Some("07 07:00".to_string()));
+        // An alarm ringing that morning caps the night said; it still rings at its time.
+        let ringing = Needs { sleep: Sleep { alarm: [true; 7], ..Sleep::default() }, ..usual() };
+        assert_eq!(ringing.waking_of(night, "sleep", &zone(), &days).map(|w| hm(w.at)), Some("07 07:00".to_string()));
+        let kept = ringing.kept_around(&instant("2026-10-07T03:00"), &days, &[]);
+        assert_eq!(kept.iter().find(|k| k.kind == "sleep" && k.start == stamp("2026-10-07T01:30")).map(|k| hm(k.end)), Some("07 07:00".to_string()));
+        // The morning's first event caps it too, never before the waking planned.
+        let chain = needs.chain_on(jiff::civil::date(2026, 10, 7), &zone(), &days, &[(stamp("2026-10-07T08:45"), stamp("2026-10-07T10:00"))], &ChainRules::shipped());
+        assert_eq!(chain.night_end.map(hm), Some("07 08:45".to_string()));
+    }
+
+    /// « I'm getting up » after a late bed still finds last night; said
+    /// again after getting up, the night goes on; with no night near, refused.
+    #[test]
+    fn up_and_back_to_bed_find_the_night_as_lived() {
+        let needs = usual();
+        let night = jiff::civil::date(2026, 10, 7);
+        let mut days = Days::default();
+        assert_eq!(say(&needs, &mut days, "sleep", "down", "2026-10-07T15:00"), Err(DayProblem::Times), "too early for tonight");
+        assert_eq!(say(&needs, &mut days, "sleep", "down", "2026-10-07T23:10"), Ok(()));
+        assert_eq!(say(&needs, &mut days, "sleep", "up", "2026-10-08T03:00"), Ok(()));
+        assert_eq!(days.get(night, "sleep").map(|b| (b.down.as_str(), b.up.as_str())), Some(("23:10", "03:00")));
+        assert_eq!(say(&needs, &mut days, "sleep", "down", "2026-10-08T04:10"), Ok(()), "back to bed");
+        assert_eq!(days.get(night, "sleep").map(|b| (b.down.as_str(), b.up.as_str())), Some(("23:10", "")), "the first bedtime kept");
+        assert_eq!(say(&needs, &mut days, "sleep", "up", "2026-10-08T09:20"), Ok(()), "after the expected waking, within four hours");
+        assert_eq!(days.get(night, "sleep").map(|b| b.up.as_str()), Some("09:20"));
+        let mut none_near = Days::default();
+        assert_eq!(say(&needs, &mut none_near, "sleep", "up", "2026-10-08T16:00"), Err(DayProblem::Times));
+        assert!(none_near.0.is_empty());
+        // Typed afterwards on the night's card, its date given.
+        let mut typed = Days::default();
+        let now = instant("2026-10-08T10:00");
+        assert_eq!(needs.change_day(&mut typed, night, &DayEdit { key: "sleep".into(), action: "down".into(), from: "0:45".into(), ..DayEdit::default() }, &now, &[]), Ok(()));
+        assert_eq!(typed.get(night, "sleep").map(|b| b.down.as_str()), Some("00:45"));
+    }
+
+    /// After « I'm getting up », no alarm rings that morning.
+    #[test]
+    fn no_ring_after_getting_up() {
+        let needs = Needs { sleep: Sleep { alarm: [true; 7], ..Sleep::default() }, ..usual() };
+        let now = instant("2026-10-07T06:00");
+        let mut days = Days::default();
+        let rings = |days: &Days| needs.wakings(&now, days, 1).iter().any(|a| a.at == stamp("2026-10-07T07:00"));
+        assert!(rings(&days));
+        assert_eq!(say(&needs, &mut days, "sleep", "up", "2026-10-07T06:00"), Ok(()));
+        assert!(!rings(&days), "up at 06:00: the 07:00 alarm does not ring");
+        // « I'm going to bed » never moves the alarm.
+        let mut late = Days::default();
+        assert_eq!(say(&needs, &mut late, "sleep", "down", "2026-10-07T01:30"), Ok(()));
+        assert_eq!(needs.wakings(&instant("2026-10-07T01:31"), &late, 1).first().map(|a| hm(a.at)), Some("07 07:00".to_string()));
+    }
+
+    /// « I'm having a nap » then « I'm getting up »: the nap moved to when it
+    /// was said, its bed and waking kept for the record; Undo puts both back.
+    #[test]
+    fn a_nap_said_and_ended() {
+        let needs = usual();
+        let date = jiff::civil::date(2026, 10, 7);
+        let mut days = Days::default();
+        assert_eq!(say(&needs, &mut days, "nap:0", "now", "2026-10-07T14:30"), Ok(()));
+        let said = days.get(date, "nap:0").cloned().unwrap();
+        assert_eq!((said.at.as_str(), said.down.as_str(), said.taken, said.quiet), ("14:30", "14:30", true, true));
+        assert!(needs.blocks_of(date, &zone(), &days, &none).iter().any(|k| k.key == "nap:0" && k.taken), "a nap said is marked as a meal is");
+        assert_eq!(say(&needs, &mut days, "nap:0", "finished", "2026-10-07T14:42"), Ok(()));
+        let ended = days.get(date, "nap:0").cloned().unwrap();
+        assert_eq!((ended.up.as_str(), ended.minutes), ("14:42", Some(12)));
+        // Undo of the waking, field by field: bed kept, waking gone.
+        assert!(days.put_back(date, "nap:0", Some(&said), Some(&ended)));
+        assert_eq!(days.get(date, "nap:0").map(|b| (b.down.as_str(), b.up.as_str())), Some(("14:30", "")));
+    }
+
+    /// A night said is read by an older Sioul as planned: its fields are
+    /// unknown there, and a file with fields unknown here reads too.
+    #[test]
+    fn an_older_sioul_reads_a_night_said_as_planned() {
+        #[derive(Deserialize)]
+        struct Older {
+            #[serde(default)]
+            at: String,
+            #[serde(default)]
+            quiet: bool,
+        }
+        let mut days = Days::default();
+        days.change(jiff::civil::date(2026, 10, 6), "sleep", |b| {
+            b.down = "01:30".into();
+            b.up = "09:40".into();
+            b.told = true;
+        });
+        let text = toml::to_string(&days).unwrap();
+        let older: BTreeMap<String, BTreeMap<String, Older>> = toml::from_str(&text).unwrap();
+        assert_eq!(older["2026-10-06"]["sleep"].at, "");
+        assert!(!older["2026-10-06"]["sleep"].quiet);
+        let newer: Days = toml::from_str(&format!("{text}later = 3\n")).unwrap();
+        assert_eq!(newer.get(jiff::civil::date(2026, 10, 6), "sleep").map(|b| (b.down.as_str(), b.up.as_str(), b.told)), Some(("01:30", "09:40", true)));
+    }
+
+    /// What may be said at an instant: the night said, only « I'm getting up »
+    /// and Undo; a meal at its time, « I'm eating », « Later », « Not today »;
+    /// during « It's too much », nothing.
+    #[test]
+    fn what_may_be_said_now() {
+        let needs = usual();
+        let mut days = Days::default();
+        assert_eq!(say(&needs, &mut days, "sleep", "down", "2026-10-07T01:30"), Ok(()));
+        let at = |text: &str, paused: bool| {
+            let now = instant(text);
+            needs.moment(&days, &needs.kept_around(&now, &days, &[]), &[], &now, paused)
+        };
+        let night = at("2026-10-07T03:00", false).unwrap();
+        assert_eq!((night.kind, night.state, night.first.clone()), ("sleep", "going-on", vec!["up", "take-back"]));
+        assert!(night.rest.is_empty(), "during the night, nothing else");
+        let lunch = at("2026-10-07T12:35", false).unwrap();
+        assert_eq!((lunch.key.as_str(), lunch.state, lunch.first.clone()), ("meal:1", "time", vec!["eat", "later", "not-today"]));
+        assert!(lunch.rest.contains(&"nap"));
+        assert_eq!(at("2026-10-07T12:35", true), None, "during « It's too much », nothing");
+        let evening = at("2026-10-07T21:00", false).unwrap();
+        assert!(evening.rest.contains(&"to-bed") || evening.first.contains(&"to-bed"), "{evening:?}");
+    }
+
+    /// The doses' reading of sleep is the night as planned, a night said or
+    /// not: what now is for, read with those blocks, is the same at every
+    /// quarter of an hour of the day (the dose code is frozen).
+    #[test]
+    fn the_doses_read_the_same_with_a_night_said_and_without() {
+        let needs = Needs { sleep: Sleep { alarm: [true; 7], ..Sleep::default() }, ..usual() };
+        let mut said = Days::default();
+        said.change(jiff::civil::date(2026, 10, 6), "sleep", |b| {
+            b.down = "01:30".into();
+            b.up = "09:40".into();
+        });
+        said.change(jiff::civil::date(2026, 10, 7), "sleep", |b| b.down = "21:05".into());
+        let mode = |days: &Days, now: &Zoned| crate::quiet::mode(&[], &crate::vacations::DaysOff::default(), &crate::quiet::Overrides::default(), &crate::quiet::Blocks::planned(&needs, days, &[], now), now);
+        let mut now = instant("2026-10-06T20:00");
+        while now < instant("2026-10-08T12:00") {
+            let (with, without) = (mode(&said, &now), mode(&Days::default(), &now));
+            assert_eq!((with.sleeps(), with.until.clone()), (without.sleeps(), without.until.clone()), "{now}");
+            assert_eq!(crate::quiet::Blocks::planned(&needs, &said, &[], &now), crate::quiet::Blocks::planned(&needs, &Days::default(), &[], &now), "{now}");
+            now = now.checked_add(jiff::Span::new().minutes(15)).unwrap();
+        }
     }
 }
