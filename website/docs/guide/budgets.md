@@ -61,15 +61,15 @@ Its **⋮**, on a phone too (a long press or a right click open the same menu): 
 
 ### A budget, open {#a-budget-open}
 
-**Open**, on a budget's card in Overview, or its row in the Budgets tab, opens it on its words and the end of its period, then its balance by **Days**, **Weeks**, **Months** or **Years**, what is planned dotted, and its movements, newest first. The arrows at the top go to the period before and the period after; **Edit** opens its form.
+**Open**, on a budget's card in Overview, or its row in the Budgets tab, opens it on its words and the end of its period, then its balance by **Days**, **Weeks**, **Months** or **Years**, what is planned dotted, and its movements, newest first. The arrows at the top go to the period before and the period after; **Edit** opens its card, where each field changes in place with **Undo**.
 
 **Add a movement**: **Once**, or **Recurring** (every month or every year, on a day). An amount is negative for money out (`-650`) and positive for money in (`1200`). For what is spent little by little, such as food, see [Daily spending](#daily-spending).
 
 A right click on a line you wrote, or a long press on a touch screen: a task, an event or a note made from it, **Link to…** something that exists, **Change this line…**, **Delete this line** (asked once). If the line changed in the file meanwhile (on another device, or by hand), nothing is changed, and Sioul says so: look at it again.
 
-A budget can be **For** one of your people (a child's pocket money, an account you keep for a parent you help): chosen in its form, it shows on their page ([Your people](contacts.md#household)).
+A budget can be **For** one of your people (a child's pocket money, an account you keep for a parent you help): chosen on its card, it shows on their page ([Your people](contacts.md#household)).
 
-**Take this budget out**, in its form, keeps its lines in the file, as they were written; they no longer count.
+**Delete**, on its card, keeps its lines in the file, as they were written; they no longer count. **Undo** brings the budget back.
 
 ## Reserves {#reserves}
 

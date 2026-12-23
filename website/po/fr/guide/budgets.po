@@ -189,8 +189,8 @@ msgstr "Un budget, ouvert"
 
 #. paragraph
 #: docs/guide/budgets.md:64
-msgid "**Open**, on a budget's card in Overview, or its row in the Budgets tab, opens it on its words and the end of its period, then its balance by **Days**, **Weeks**, **Months** or **Years**, what is planned dotted, and its movements, newest first. The arrows at the top go to the period before and the period after; **Edit** opens its form."
-msgstr "**Ouvrir**, sur la carte d’un budget dans l’Aperçu, ou sa ligne dans l’onglet Budgets, l’ouvre sur ses mots et la fin de sa période, puis sur son solde par **Jours**, **Semaines**, **Mois** ou **Années**, ce qui est prévu en pointillés, et sur ses mouvements, du plus récent au plus ancien. Les flèches en haut mènent à la période d’avant et à la période d’après ; **Modifier** ouvre son formulaire."
+msgid "**Open**, on a budget's card in Overview, or its row in the Budgets tab, opens it on its words and the end of its period, then its balance by **Days**, **Weeks**, **Months** or **Years**, what is planned dotted, and its movements, newest first. The arrows at the top go to the period before and the period after; **Edit** opens its card, where each field changes in place with **Undo**."
+msgstr "**Ouvrir**, sur la carte d’un budget dans l’Aperçu, ou sa ligne dans l’onglet Budgets, l’ouvre sur ses mots et la fin de sa période, puis sur son solde par **Jours**, **Semaines**, **Mois** ou **Années**, ce qui est prévu en pointillés, et sur ses mouvements, du plus récent au plus ancien. Les flèches en haut mènent à la période d’avant et à la période d’après ; **Modifier** ouvre sa carte, où chaque champ change sur place avec **Annuler**."
 
 #. paragraph
 #: docs/guide/budgets.md:66
@@ -204,13 +204,13 @@ msgstr "Un clic droit sur une ligne que vous avez écrite, ou un appui long sur 
 
 #. paragraph
 #: docs/guide/budgets.md:70
-msgid "A budget can be **For** one of your people (a child's pocket money, an account you keep for a parent you help): chosen in its form, it shows on their page ([Your people](contacts.md#household))."
-msgstr "Un budget peut être **Pour** une personne de vos proches (l’argent de poche d’un enfant, un compte que vous tenez pour un parent que vous aidez) : choisi dans son formulaire, il se montre sur sa page ([Vos proches](contacts.md#household))."
+msgid "A budget can be **For** one of your people (a child's pocket money, an account you keep for a parent you help): chosen on its card, it shows on their page ([Your people](contacts.md#household))."
+msgstr "Un budget peut être **Pour** une personne de vos proches (l’argent de poche d’un enfant, un compte que vous tenez pour un parent que vous aidez) : choisi sur sa carte, il se montre sur sa page ([Vos proches](contacts.md#household))."
 
 #. paragraph
 #: docs/guide/budgets.md:72
-msgid "**Take this budget out**, in its form, keeps its lines in the file, as they were written; they no longer count."
-msgstr "**Retirer ce budget**, dans son formulaire, garde ses lignes dans le fichier, telles qu’elles ont été écrites ; elles ne comptent plus."
+msgid "**Delete**, on its card, keeps its lines in the file, as they were written; they no longer count. **Undo** brings the budget back."
+msgstr "**Supprimer**, sur sa carte, garde ses lignes dans le fichier, telles qu’elles ont été écrites ; elles ne comptent plus. **Annuler** ramène le budget."
 
 #. heading
 #: docs/guide/budgets.md:74
