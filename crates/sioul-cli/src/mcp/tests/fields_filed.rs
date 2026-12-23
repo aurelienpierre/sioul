@@ -834,6 +834,11 @@ fn a_shared_list_s_task_names_no_card_through_mcp() {
     let local = sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path());
     assert!(local.links.iter().any(|e| e.from == sioul_core::links::task_uri(&named_uid) && e.to == sioul_core::links::name_uri("Zz Noé")), "the name kept locally");
     assert!(named["content"][0]["text"].as_str().unwrap_or_default().contains("Zz Noé"), "said: {named}");
+    // Pinned to a time as well: what was kept off is still said (review 28 R28-10).
+    let tomorrow = sioul_core::zone::now().date().tomorrow().unwrap().at(10, 0, 0, 0).strftime("%Y-%m-%dT%H:%M").to_string();
+    let pinned = call(&mut server, "add_task", json!({ "title": "Zz named and pinned", "list": format!("local/{id}"), "at": tomorrow, "estimate": 30, "fields": { "contacts": [{ "name": "Zz Lou" }] } }));
+    assert_eq!(pinned["isError"], false, "{pinned}");
+    assert!(pinned["content"][0]["text"].as_str().unwrap_or_default().contains("Zz Lou"), "said beside the time: {pinned}");
     let _ = std::fs::remove_file(&own_file);
     let _ = std::fs::remove_dir_all(&list.dir);
 }

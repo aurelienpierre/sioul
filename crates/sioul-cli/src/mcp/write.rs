@@ -660,7 +660,8 @@ pub fn add_task(s: &Session, args: &Args) -> Result<Answer, String> {
     let mut planned = serde_json::Value::Null;
     let mut said = kept_off_said(s, &apart);
     if let Some(plan) = pin {
-        said = format!("\n{}", plan.said(&zone));
+        // Beside what was kept off a shared list, never in its place (review 28 R28-10).
+        said.push_str(&format!("\n{}", plan.said(&zone)));
         planned = json!({ "at": read::instant(plan.start), "end": read::instant(plan.end) });
         for change in plan.write(&path, &now)? {
             match files.iter_mut().find(|f| f.path == change.path) {
