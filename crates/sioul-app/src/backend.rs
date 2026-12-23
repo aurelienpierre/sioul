@@ -4937,6 +4937,9 @@ pub(crate) struct Shared {
     pub(crate) last_view_early: Mutex<Option<std::sync::mpsc::Receiver<Option<crate::lastview::Shown>>>>,
     /// The start's views' jobs started (`start_jobs`): at `start`, or with the first frame.
     pub(crate) jobs_started: AtomicBool,
+    /// The sequences' conversion running (`work::convert_sequences`, review 24
+    /// R24-1): one run at a time, never two reading the same sequences.
+    pub(crate) sequences_converting: AtomicBool,
     /// The Porch's triages kept for the next start (`porchcopy`): read back
     /// once, a making since the last write, and the write waiting `porchcopy::GATHER`.
     pub(crate) triages_restored: AtomicBool,
@@ -5684,8 +5687,6 @@ fn write_setting(qt: &QtThread, shared: &Arc<Shared>, order: crate::settingswrit
     show(qt, shared);
     pim::show_pim(qt, shared);
     work::show_work(qt, shared);
-    // The sequences « Pas à pas » become routines, once (chores-routines R7).
-    work::convert_sequences(qt, shared);
     let _ = qt.queue(move |mut sioul| sioul.as_mut().setting_written(QString::from(&key), QString::default()));
 }
 
@@ -6338,6 +6339,8 @@ pub(crate) fn start_jobs(qt: &QtThread, shared: &Arc<Shared>) {
     show(qt, shared);
     pim::show_pim(qt, shared);
     work::show_work(qt, shared);
+    // The sequences « Pas à pas » become routines, once, at the window's start (chores-routines R7; review 24 R24-1).
+    work::convert_sequences(qt, shared);
 }
 
 /// Computes the views on a thread and shows them, unless newer ones came first.

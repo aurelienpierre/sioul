@@ -34,7 +34,8 @@ pub(super) fn routine_record(routine: &Routine) -> Map<String, Value> {
 pub fn routines(s: &Session, args: &Args) -> Result<Answer, String> {
     let mut lines = Vec::new();
     let mut out = Vec::new();
-    for routine in s.config.routines.iter().filter(|r| r.converted.is_empty()) {
+    let states = sioul_core::routines::states(&s.config_path);
+    for routine in sioul_core::routines::unconverted(&s.config.routines, &states) {
         let minutes: u32 = routine.steps.iter().map(|step| step.minutes).sum();
         lines.push(format!("{} <{}>: {} steps, {minutes} min{}.", one_line(&routine.title), routine.id, routine.steps.len(), if routine.auto { ", each step starting by itself" } else { "" }));
         out.push(json!({ "routine": routine.id, "title": routine.title, "fields": routine_record(routine) }));
@@ -51,6 +52,8 @@ pub fn routines(s: &Session, args: &Args) -> Result<Answer, String> {
     let estimate = s.config.tasks.estimate.unwrap_or(30);
     let areas = sioul_core::areas::TaskAreas::of_config(&s.config, &loaded.projects);
     let mut tasks = Vec::new();
+    // Every list says how many were left out, never which (review 24 R24-17).
+    let left_out = loaded.tasks.iter().filter(|t| t.comes_back() && t.parent().is_none() && !consent.allows(&links::task_uri(&t.uid))).count();
     for task in loaded.tasks.iter().filter(|t| t.comes_back() && t.parent().is_none() && consent.allows(&links::task_uri(&t.uid))) {
         let is = if task.status == sioul_core::tasks::Status::Cancelled {
             "stopped"
@@ -66,7 +69,7 @@ pub fn routines(s: &Session, args: &Args) -> Result<Answer, String> {
         }
         let rhythm = if task.template() { "when-wanted".to_string() } else { format!("{}, every {}{}", task.repeat, task.every.max(1), if task.rhythm == sioul_core::tasks::Rhythm::SinceDone { ", since the last time" } else { "" }) };
         let played = sioul_core::routines::played(task, &loaded.tasks);
-        let sequence = s.config.routines.iter().find(|r| r.converted == task.uid);
+        let sequence = s.config.routines.iter().find(|r| r.converted == task.uid || (r.converted.is_empty() && states.get(&r.id).map(String::as_str) == Some(sioul_core::routines::CONVERTED) && sioul_core::routines::sequence_uid(&r.id) == task.uid));
         lines.push(format!("{} <{}>: {rhythm}, {is}.", one_line(&task.title), links::task_uri(&task.uid)));
         tasks.push(json!({
             "uri": links::task_uri(&task.uid), "uid": task.uid, "title": task.title, "rhythm": rhythm, "state": is,
@@ -80,42 +83,66 @@ pub fn routines(s: &Session, args: &Args) -> Result<Answer, String> {
     if out.is_empty() && tasks.is_empty() {
         lines.push("No routine yet (the admin window's routine is Sioul's, made from what is there now).".into());
     }
-    Ok(Answer { text: lines.join("\n"), data: json!({ "routines": out, "tasks": tasks }) })
+    if left_out > 0 {
+        lines.push(format!("{left_out} left out (kept from agents)."));
+    }
+    Ok(Answer { text: lines.join("\n"), data: json!({ "routines": out, "tasks": tasks, "left_out": left_out }) })
 }
 
-/// A sequence just written (`id`) made a routine at once, as the window
-/// converts one at its start (chores-routines R7, `routines::sequence_task`):
-/// the task « quand je veux » in the list new tasks go to, its entry marked
-/// `converted`. Nothing when there is no task list (it is played from where
-/// it is). The task's address; what was written is said with the sentence.
-pub(super) fn convert_one(s: &Session, path: &Path, id: &str) -> Result<Option<String>, String> {
-    let Some(sequence) = sioul_core::routines::read_from(path)?.into_iter().find(|r| r.id == id && r.converted.is_empty()) else { return Ok(None) };
-    let Ok(list) = super::write::target_list(s, None) else { return Ok(None) };
+/// A new sequence made a routine with its own write (chores-routines R7;
+/// review 24 R24-5, R24-6): its task « quand je veux » written first in the
+/// list new tasks go to (`routines::sequence_task`; one there already, made by
+/// another device from the same id, is kept as it is), then the sequence
+/// written marked `converted` in the same write as its entry; when that write
+/// fails, the task this call wrote is taken back and nothing is kept. Without
+/// a task list, the sequence alone is written, played from where it is. The
+/// sentence said and the task's address.
+pub(super) fn add_converted(s: &Session, path: &Path, asked: Asked) -> Result<(Option<String>, Option<String>), String> {
+    let Some(routine) = asked.routine.clone() else { return Ok((written(path, &asked)?, None)) };
+    let Ok(list) = super::write::target_list(s, None) else { return Ok((written(path, &asked)?, None)) };
     let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
-    let (uid, text) = sioul_core::routines::sequence_task(&sequence, &zone, &now)?;
+    let (uid, text) = sioul_core::routines::sequence_task(&routine, &zone, &now)?;
     let file = list.dir.join(format!("{uid}.ics"));
-    if !file.exists() {
-        sioul_core::vdir::write_item(&file, &text)?;
+    let wrote = !file.exists();
+    if wrote {
+        sioul_core::vdir::write_item(&file, &text).map_err(|e| format!("{e} Nothing was written."))?;
     }
-    if let Err(e) = sioul_core::routines::change(path, |all| {
-        if let Some(r) = all.iter_mut().find(|r| r.id == id) {
-            r.converted.clone_from(&uid);
+    let marked = Asked { routine: Some(Routine { converted: uid.clone(), ..routine.clone() }), ..asked };
+    let said = match written(path, &marked) {
+        Ok(said) => said,
+        Err(e) => {
+            // Only what this call wrote is taken back (R24-6).
+            if wrote {
+                let _ = crate::files::remove_file(&file);
+            }
+            return Err(format!("{e} Nothing was kept."));
         }
-    }) {
-        let _ = crate::files::remove_file(&file);
-        return Err(e);
+    };
+    // `[sequences]`, which outlives the entry's mark on an older device's save (R24-3).
+    if let Err(e) = sioul_core::routines::mark(path, &[(routine.id.clone(), uid.clone())], true) {
+        eprintln!("sioul mcp: the sequence's state is not kept: {e}");
     }
-    super::items::say_in_window(s.say("agent-routine-made", &[("title", one_line(&sequence.title))]), vec![sioul_core::agentwrites::FileChange { path: file, before: None, after: Some(text) }]);
-    Ok(Some(links::task_uri(&uid)))
+    if wrote {
+        super::items::say_in_window(s.say("agent-routine-made", &[("title", one_line(&routine.title))]), vec![sioul_core::agentwrites::FileChange { path: file, before: None, after: Some(text) }]);
+    }
+    Ok((said, Some(links::task_uri(&uid))))
 }
 
 /// A routine named by a task's address or UID (one that comes back), for
 /// update_routine and delete_routine: the arguments as update_task and
 /// delete_task take them. None for a sequence's id (`[[routine]]`).
 fn as_task(s: &Session, args: &Args) -> Result<Option<Map<String, Value>>, String> {
-    let wanted = args.needed("routine")?;
-    if !wanted.starts_with("sioul:task/") && s.config.routines.iter().any(|r| r.id == wanted) {
-        return Ok(None);
+    let mut wanted = args.needed("routine")?;
+    if !wanted.starts_with("sioul:task/")
+        && let Some(sequence) = s.config.routines.iter().find(|r| r.id == wanted)
+    {
+        // A converted sequence's id names its routine, the task (review 24 R24-7); the entry is an older device's.
+        let states = sioul_core::routines::states(&s.config_path);
+        if sioul_core::routines::unconverted(std::slice::from_ref(sequence), &states).is_empty() {
+            wanted = if sequence.converted.is_empty() { sioul_core::routines::sequence_uid(&sequence.id) } else { sequence.converted.clone() };
+        } else {
+            return Ok(None);
+        }
     }
     let mut map = args.joined(Map::new());
     map.remove("routine");
@@ -126,6 +153,7 @@ fn as_task(s: &Session, args: &Args) -> Result<Option<Map<String, Value>>, Strin
 /// What an agent's change of the routines asks, checked before anything is
 /// written: the routine by its id, as it will be (none: taken out), and the
 /// window's sentence.
+#[derive(Clone)]
 pub(super) struct Asked {
     pub(super) id: String,
     pub(super) routine: Option<Routine>,
@@ -353,15 +381,16 @@ pub fn add_routine(s: &Session, args: &Args) -> Result<Answer, String> {
         return take_preset(s, &preset, args.text("list")?.as_deref(), args.raw("collections"));
     }
     let given = super::fields::given(args)?.ok_or("add_routine needs “fields”: its title, and its steps (step), each {title, minutes, open}.")?;
+    // It writes a task in no project: refused before anything is written while those are closed (review 24 R24-18).
+    let loaded = Loaded::read(&s.config);
+    super::write::may_write(&super::access::of(s, &loaded), &[])?;
     let asked = asked(s, None, Some(&given))?;
     let path = super::settings::writable_config(s)?;
-    let said = match &asked {
-        Some(asked) => written(&path, asked)?,
-        None => None,
+    // The sequence is a routine at once (R7): a task « quand je veux » whose checklist is its steps, written with it.
+    let (said, task) = match asked.clone() {
+        Some(asked) => add_converted(s, &path, asked)?,
+        None => (None, None),
     };
-    // The sequence is a routine at once (R7): a task « quand je veux » whose checklist is its steps.
-    let id = asked.as_ref().map(|a| a.id.clone()).unwrap_or_default();
-    let task = if said.is_some() { convert_one(s, &path, &id)? } else { None };
     let mut answered = answer(asked, said);
     answered.data["task"] = json!(task);
     Ok(answered)

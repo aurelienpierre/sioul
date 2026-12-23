@@ -157,6 +157,78 @@ pub fn change(config_path: &std::path::Path, change: impl FnOnce(&mut Vec<Routin
     })
 }
 
+/// What became of each sequence, kept in the configuration's own table
+/// `[sequences]` (review 24 R24-2, R24-3): `<id> = "converted"` once made a
+/// routine, `"kept"` once the person undid that. It outlives `converted` on
+/// the entry, which an older Sioul's writer drops when it saves any sequence,
+/// and travels with the settings as an entry of its own: a sequence converted
+/// or kept is never converted again, on any device. An older Sioul keeps the
+/// table as it keeps every key it does not know.
+pub const STATES: &str = "sequences";
+/// A sequence made a routine (`STATES`).
+pub const CONVERTED: &str = "converted";
+/// A sequence whose conversion was undone: it stays a sequence (`STATES`).
+pub const KEPT: &str = "kept";
+
+/// The states `[sequences]` says, by the sequence's id, from a configuration's text.
+pub fn states_of(text: &str) -> std::collections::BTreeMap<String, String> {
+    let Ok(doc) = text.parse::<toml_edit::DocumentMut>() else { return Default::default() };
+    doc.get(STATES).and_then(|t| t.as_table_like()).map(|t| t.iter().filter_map(|(k, v)| v.as_str().map(|v| (k.to_string(), v.to_string()))).collect()).unwrap_or_default()
+}
+
+/// The states at `config_path` now; none when it is not there or does not read.
+pub fn states(config_path: &std::path::Path) -> std::collections::BTreeMap<String, String> {
+    crate::files::read_to_string(config_path).map(|t| states_of(&t)).unwrap_or_default()
+}
+
+/// The sequences still to be made routines: not marked on their entry, not
+/// said converted or kept in `[sequences]`, with steps.
+pub fn waiting<'a>(sequences: &'a [Routine], states: &std::collections::BTreeMap<String, String>) -> Vec<&'a Routine> {
+    sequences.iter().filter(|r| r.converted.is_empty() && !states.contains_key(&r.id) && !r.steps.is_empty()).collect()
+}
+
+/// The sequences still played as sequences (listed, played by the window and
+/// MCP): neither marked converted on their entry nor in `[sequences]`.
+pub fn unconverted<'a>(sequences: &'a [Routine], states: &std::collections::BTreeMap<String, String>) -> Vec<&'a Routine> {
+    sequences.iter().filter(|r| r.converted.is_empty() && states.get(&r.id).is_none_or(|s| s != CONVERTED)).collect()
+}
+
+/// Sequences marked made routines (`converted`: each entry's mark its
+/// routine's UID, `[sequences]` « converted »), or kept as sequences (the
+/// marks taken off, `[sequences]` « kept »), in one write under the file's lock.
+pub fn mark(config_path: &std::path::Path, marks: &[(String, String)], converted: bool) -> Result<(), String> {
+    crate::filelock::with_lock(config_path, || {
+        let fail = |e: String| format!("{}: {e}", config_path.display());
+        let text = match crate::files::read_to_string(config_path) {
+            Ok(text) => text,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+            Err(e) => return Err(fail(e.to_string())),
+        };
+        #[derive(Deserialize, Default)]
+        struct Listed {
+            #[serde(default)]
+            routine: Vec<Routine>,
+        }
+        let mut routines = toml::from_str::<Listed>(&text).map_err(|e| fail(e.to_string()))?.routine;
+        for routine in routines.iter_mut() {
+            if let Some((_, uid)) = marks.iter().find(|(id, _)| *id == routine.id) {
+                routine.converted = if converted { uid.clone() } else { String::new() };
+            }
+        }
+        let mut doc: toml_edit::DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| fail(e.to_string()))?;
+        if !doc.contains_key(STATES) {
+            doc.insert(STATES, toml_edit::Item::Table(toml_edit::Table::new()));
+        }
+        let table = doc[STATES].as_table_mut().ok_or_else(|| fail(format!("{STATES} is not a table")))?;
+        for (id, _) in marks {
+            table.insert(id, toml_edit::value(if converted { CONVERTED } else { KEPT }));
+        }
+        let temporary = config_path.with_extension("toml.new");
+        crate::files::write(&temporary, doc.to_string()).and_then(|()| crate::files::rename(&temporary, config_path)).map_err(|e| fail(e.to_string()))?;
+        save_locked(config_path, &routines)
+    })
+}
+
 /// The sequences as the configuration at `config_path` holds them now; none
 /// when it is not there yet.
 pub fn read_from(config_path: &std::path::Path) -> Result<Vec<Routine>, String> {
@@ -604,6 +676,38 @@ mod tests {
             assert_eq!(std::fs::read(&path).unwrap(), broken);
         }
         assert_eq!(parse_steps("Rest 99999999h"), vec![Step { title: "Rest 99999999h".into(), minutes: 0, open: String::new() }], "too long: no time read, no timer");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Review 24 R24-2, R24-3: a sequence converted, then kept by Undo, is
+    /// never waiting again; nor one whose entry's mark an older Sioul dropped
+    /// when it saved the sequences (`[sequences]` outlives it).
+    #[test]
+    fn a_sequence_converted_or_kept_never_waits_again() {
+        crate::config::stand_ins_only();
+        let dir = std::env::temp_dir().join(format!("sioul-routines-states-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        let step = Step { title: "Water".into(), minutes: 5, open: String::new() };
+        let morning = Routine { id: "morning".into(), title: "Morning".into(), steps: vec![step.clone()], ..Routine::default() };
+        let evening = Routine { id: "evening".into(), title: "Evening".into(), steps: vec![step], ..Routine::default() };
+        std::fs::write(&path, "language = \"en\"\n").unwrap();
+        save(&path, &[morning.clone(), evening.clone()]).unwrap();
+        let all = || read_from(&path).unwrap();
+        assert_eq!(waiting(&all(), &states(&path)).len(), 2);
+        mark(&path, &[("morning".into(), sequence_uid("morning")), ("evening".into(), sequence_uid("evening"))], true).unwrap();
+        assert!(waiting(&all(), &states(&path)).is_empty());
+        assert!(unconverted(&all(), &states(&path)).is_empty());
+        // Undo: evening kept a sequence, listed again, never converted again.
+        mark(&path, &[("evening".into(), sequence_uid("evening"))], false).unwrap();
+        assert!(waiting(&all(), &states(&path)).is_empty(), "kept");
+        assert_eq!(unconverted(&all(), &states(&path)).iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["evening"]);
+        // An older Sioul's save drops the entries' marks; `[sequences]` stays.
+        save(&path, &[morning, evening]).unwrap();
+        assert!(all().iter().all(|r| r.converted.is_empty()), "the marks gone");
+        assert!(waiting(&all(), &states(&path)).is_empty(), "never converted again");
+        assert_eq!(std::fs::read_to_string(&path).unwrap().matches("language").count(), 1, "the rest of the settings kept");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

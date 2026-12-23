@@ -908,7 +908,8 @@ pub(crate) fn routines(shared: &Shared) -> String {
     let admin = admin_routine(&desk);
     let mut out = vec![Shown { text: steps_text(&admin.steps), routine: admin, builtin: true }];
     // A sequence that became a routine is the routine's now (R7): its entry is kept for an older device alone.
-    out.extend(load_config().routines.into_iter().filter(|r| r.converted.is_empty()).map(|r| Shown { text: steps_text(&r.steps), routine: r, builtin: false }));
+    let states = sioul_core::routines::states(&crate::backend::config_path());
+    out.extend(sioul_core::routines::unconverted(&load_config().routines, &states).into_iter().cloned().map(|r| Shown { text: steps_text(&r.steps), routine: r, builtin: false }));
     crate::backend::json(&out)
 }
 
@@ -3189,66 +3190,88 @@ fn routines_shown(shared: &Shared, desk: &Desk, display: &sioul_core::viewdispla
 }
 
 /// The sequences « Pas à pas » become routines (chores-routines §7, R7), once,
-/// on a thread of its own at the window's start: each sequence not converted
-/// yet becomes a task « quand je veux » in the usual list (`routines::sequence_task`,
+/// on a thread of its own at the window's start (`start_jobs`; one run at a
+/// time, `Shared::sequences_converting`, review 24 R24-1), once the tasks are
+/// read: each sequence not converted nor kept yet (`routines::waiting`)
+/// becomes a task « quand je veux » in the usual list (`routines::sequence_task`,
 /// its UID made from the sequence's id, so that another device converting it
-/// finds the same task and writes none), and its entry is marked `converted`,
-/// kept for a device of the sharing that runs an older Sioul. With no task
-/// list at all, nothing moves: the sequence is played from where it is. Said
-/// once on the status line, with Undo (the tasks taken out, the marks taken
-/// back).
+/// finds the same task and writes none), and is marked in the configuration
+/// (`routines::mark`: its entry and `[sequences]`, which an older Sioul keeps).
+/// With no task list at all, nothing moves: the sequence is played from where
+/// it is. Said once on the status line, with Undo: the tasks it wrote taken
+/// out while they are as written, never one it did not write (R24-6), and the
+/// sequences marked « kept », so that no later run, here or on another
+/// device, converts them again (R24-2).
 pub(crate) fn convert_sequences(qt: &QtThread, shared: &Arc<Shared>) {
+    if shared.sequences_converting.swap(true, Ordering::SeqCst) {
+        return;
+    }
     let (qt, shared) = (qt.clone(), Arc::clone(shared));
     crate::spawn_named("sequences-convert", move || {
-        let waiting: Vec<sioul_core::routines::Routine> = load_config().routines.into_iter().filter(|r| r.converted.is_empty() && !r.steps.is_empty()).collect();
-        if waiting.is_empty() {
-            return;
+        converted_once(&qt, &shared);
+        shared.sequences_converting.store(false, Ordering::SeqCst);
+    });
+}
+
+/// `convert_sequences`' run, on its thread.
+fn converted_once(qt: &QtThread, shared: &Arc<Shared>) {
+    let path = crate::backend::config_path();
+    let config = load_config();
+    let states = sioul_core::routines::states(&path);
+    let waiting: Vec<sioul_core::routines::Routine> = sioul_core::routines::waiting(&config.routines, &states).into_iter().cloned().collect();
+    if waiting.is_empty() {
+        return;
+    }
+    // The tasks read first: a task another device made from the same sequence is found, never written over.
+    let mut known = loaded_known(shared);
+    for _ in 0..240 {
+        if known.is_some() {
+            break;
         }
-        let Ok(target) = target_list("") else { return };
-        let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
-        let known: std::collections::BTreeSet<String> = loaded(&shared).tasks.iter().map(|t| t.uid.clone()).collect();
-        let mut written: Vec<PathBuf> = Vec::new();
-        let mut marked: Vec<(String, String)> = Vec::new();
-        for sequence in &waiting {
-            let Ok((uid, text)) = sioul_core::routines::sequence_task(sequence, &zone, &now) else { continue };
-            if !known.contains(&uid) {
-                let path = target.dir.join(format!("{uid}.ics"));
-                if let Err(e) = vdir::write_item(&path, &text) {
-                    eprintln!("sioul: a sequence is not made a routine: {e}");
-                    continue;
-                }
-                written.push(path);
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        known = loaded_known(shared);
+    }
+    let Some(known) = known else { return };
+    let Ok(target) = target_list("") else { return };
+    let (zone, now) = (sioul_core::zone::current(), sioul_core::zone::now());
+    let known: std::collections::BTreeSet<String> = known.tasks.iter().map(|t| t.uid.clone()).collect();
+    let mut written: Vec<(PathBuf, String)> = Vec::new();
+    let mut marked: Vec<(String, String)> = Vec::new();
+    for sequence in &waiting {
+        let Ok((uid, text)) = sioul_core::routines::sequence_task(sequence, &zone, &now) else { continue };
+        let path = target.dir.join(format!("{uid}.ics"));
+        if !known.contains(&uid) && !path.exists() {
+            if let Err(e) = vdir::write_item(&path, &text) {
+                eprintln!("sioul: a sequence is not made a routine: {e}");
+                continue;
             }
-            marked.push((sequence.id.clone(), uid));
+            written.push((path, text));
         }
-        let mark = |marks: &[(String, String)], on: bool| {
-            sioul_core::routines::change(&crate::backend::config_path(), |all| {
-                for routine in all.iter_mut() {
-                    if let Some((_, uid)) = marks.iter().find(|(id, _)| *id == routine.id) {
-                        routine.converted = if on { uid.clone() } else { String::new() };
-                    }
-                }
-            })
-        };
-        if let Err(e) = mark(&marked, true) {
-            // Not marked: the tasks made are taken out again, so that nothing is made twice.
-            for path in &written {
-                let _ = crate::files::remove_file(path);
-            }
-            eprintln!("sioul: the sequences made routines are not marked: {e}");
-            return;
+        marked.push((sequence.id.clone(), uid));
+    }
+    if let Err(e) = sioul_core::routines::mark(&path, &marked, true) {
+        // Not marked: the tasks this run wrote are taken out again, so that nothing is made twice.
+        for (file, _) in &written {
+            let _ = crate::files::remove_file(file);
         }
-        pim::nudge(&shared, &target.account);
-        show_work(&qt, &shared);
-        let titles = waiting.iter().filter(|s| marked.iter().any(|(id, _)| *id == s.id)).map(|s| s.title.clone()).collect::<Vec<_>>().join(", ");
-        mail::offer_back_quietly(&qt, &shared, say("routine-sequences-converted", &[("titles", titles)]), move |qt, shared| {
-            for path in &written {
-                let _ = crate::files::remove_file(path);
+        eprintln!("sioul: the sequences made routines are not marked: {e}");
+        return;
+    }
+    pim::nudge(shared, &target.account);
+    show_work(qt, shared);
+    let titles = waiting.iter().filter(|s| marked.iter().any(|(id, _)| *id == s.id)).map(|s| s.title.clone()).collect::<Vec<_>>().join(", ");
+    let account = target.account.clone();
+    mail::offer_back_quietly(qt, shared, say("routine-sequences-converted", &[("titles", titles)]), move |qt, shared| {
+        // Only what this run wrote, and only while it is as written.
+        for (file, text) in &written {
+            if crate::files::read_to_string(file).ok().as_deref() == Some(text.as_str()) {
+                let _ = crate::files::remove_file(file);
             }
-            let said = mark(&marked, false).err().unwrap_or_default();
-            show_work(qt, shared);
-            said
-        });
+        }
+        let said = sioul_core::routines::mark(&crate::backend::config_path(), &marked, false).err().unwrap_or_default();
+        pim::nudge(shared, &account);
+        show_work(qt, shared);
+        said
     });
 }
 

@@ -368,7 +368,7 @@ fn every_field_of_a_routine_is_read_and_written_through_mcp() {
 /// update_routine and call_routine reach it by its address, delete_routine takes it out.
 #[test]
 fn a_sequence_added_the_old_way_is_a_routine() {
-    use super::super::routines::{asked, convert_one, routines, written};
+    use super::super::routines::{add_converted, asked, routines};
     use super::super::tools::Args;
     let _home = home_lock();
     let home = home();
@@ -377,10 +377,20 @@ fn a_sequence_added_the_old_way_is_a_routine() {
     write_config_with(&path, &std::fs::read_to_string(&home.config).unwrap(), "language", "\"en\"");
     let sample = json!({ "title": "Zz r7 morning", "auto": true, "step": [{ "title": "Water", "minutes": 5 }, { "title": "Open the Porch", "minutes": 10, "open": "porch" }] });
     let made = asked(&session_on(&path), None, Some(sample.as_object().unwrap())).unwrap().expect("a change");
-    written(&path, &made).unwrap().expect("written");
-    let uri = convert_one(&session_on(&path), &path, &made.id).unwrap().expect("a routine");
+    let (said, uri) = add_converted(&session_on(&path), &path, made.clone()).unwrap();
+    assert!(said.is_some(), "written");
+    let uri = uri.expect("a routine");
     assert_eq!(uri, "sioul:task/sioul-sequence-zz-r7-morning");
-    assert!(convert_one(&session_on(&path), &path, &made.id).unwrap().is_none(), "once");
+    // Marked in its entry and in `[sequences]`, in one write with it (review 24 R24-5, R24-3).
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("converted = \"sioul-sequence-zz-r7-morning\""), "{text}");
+    assert_eq!(sioul_core::routines::states_of(&text).get(&made.id).map(String::as_str), Some(sioul_core::routines::CONVERTED));
+    // Its id names the routine for update_routine (review 24 R24-7).
+    let ask = json!({ "routine": made.id, "fields": { "title": "Zz r7 morning by id" } });
+    let by_id = super::super::routines::update_routine(&session_on(&path), &Args::of(ask.as_object().unwrap()));
+    assert!(by_id.is_ok(), "{:?}", by_id.err());
+    let routine = sioul_core::routines::read_from(&path).unwrap().into_iter().find(|r| r.id == made.id).unwrap();
+    assert_eq!(routine.title, "Zz r7 morning", "the hidden entry left as it was: the task was changed");
     let listed = routines(&session_on(&path), &Args::of(&Map::new())).unwrap().data;
     assert!(listed["routines"].as_array().unwrap().is_empty(), "no longer a sequence: {listed}");
     let task = listed["tasks"].as_array().unwrap().iter().find(|t| t["uri"] == uri.as_str()).cloned().unwrap_or_else(|| panic!("{listed}"));
