@@ -87,6 +87,16 @@ ColumnLayout {
         function onBudgetsChanged() {
             detail.reload()
         }
+        // Taken out on its side card: back to the list; changed there: read again.
+        function onThingWritten(token, answer) {
+            const read = JSON.parse(answer || "{}")
+            if (read.kind !== "budget" || read.id !== detail.budget)
+                return
+            if (read.removed === true)
+                detail.back()
+            else
+                detail.reload()
+        }
         // The detail asked (`reload`), the answer to what is asked now only.
         function onAnswered(key, answer) {
             if (key === "budget-detail " + detail.asked() && answer !== "")
@@ -128,7 +138,8 @@ ColumnLayout {
             text: detail.sioul.text("ui-edit")
             icon.name: "document-edit"
             icon.color: detail.theme.text
-            onClicked: budgetDialog.now().edit(detail.budget, detail.shown)
+            // Its fields on its side card beside the page (side cards, step 5).
+            onClicked: detail.window.openCard({ kind: "budget", itemId: detail.budget })
         }
         Button {
             implicitWidth: 40
@@ -443,21 +454,6 @@ ColumnLayout {
             theme: detail.theme
             window: detail.window
             budget: detail.budget
-        }
-    }
-
-    Later {
-        id: budgetDialog
-
-        sourceComponent: Component {
-            BudgetDialog {
-                id: budgetDialogForm
-
-                sioul: detail.sioul
-                theme: detail.theme
-                onSaved: detail.reload()
-                onRemoved: detail.back()
-            }
         }
     }
 

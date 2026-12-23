@@ -699,13 +699,20 @@ CardFrame {
     }
 
     // A project's page, for what it gathers (its tasks, its time, its mail); a supply's, for
-    // its stock, its lots and its history: « Sa page ».
+    // its stock, its lots and its history; a budget's, for its movements: « Sa page ».
     actions: [
         Button {
             objectName: "thingPage"
-            visible: card.there && !card.making && (card.kind === "project" || card.kind === "supply")
+            visible: card.there && !card.making && ["project", "supply", "budget"].indexOf(card.kind) >= 0
             text: card.sioul.text("thing-own-page")
-            onClicked: card.kind === "supply" ? card.window.openSupply(card.thing.id) : card.window.openProject(card.thing.id)
+            onClicked: {
+                if (card.kind === "supply")
+                    card.window.openSupply(card.thing.id)
+                else if (card.kind === "budget")
+                    card.window.openPage("budget", card.thing.id)
+                else
+                    card.window.openProject(card.thing.id)
+            }
         },
         // A paper's file: « Ouvrir », with the desktop's own application (a program never, its folder instead).
         Button {

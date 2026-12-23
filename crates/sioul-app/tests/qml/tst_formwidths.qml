@@ -111,7 +111,6 @@ Item {
     }
 
     Component { id: movementMade; MovementDialog { sioul: mock; theme: testTheme } }
-    Component { id: budgetMade; BudgetDialog { sioul: mock; theme: testTheme } }
     Component { id: timeMade; TimeDialog { sioul: mock; theme: testTheme } }
     Component { id: bankMade; BankAccountDialog { sioul: mock; theme: testTheme } }
     Component { id: reserveMade; ReserveDialog { sioul: mock; theme: testTheme } }
@@ -216,7 +215,6 @@ Item {
                     d.more = true
                 }
             },
-            { name: "budget", made: budgetMade, show: d => d.edit("", null, null) },
             { name: "time spent", made: timeMade, show: d => d.begin("p", "") },
             { name: "bank account", made: bankMade, show: d => d.edit(null) },
             { name: "reserve", made: reserveMade, show: d => d.edit(null) },

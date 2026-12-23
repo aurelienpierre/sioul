@@ -25,7 +25,7 @@ use sioul_core::sheets::{self, Editor, Sheet, Spot};
 use std::sync::Arc;
 
 /// The types whose card reads and writes here, in the plan's order.
-pub(crate) const MOVED: &[&str] = &["project", "contract", "supply", "paper"];
+pub(crate) const MOVED: &[&str] = &["project", "contract", "supply", "paper", "budget"];
 
 /// The sheet of a type moved to the card, or why not.
 fn sheet_of(kind: &str) -> Result<&'static Sheet, String> {
@@ -73,6 +73,11 @@ fn read(kind: &str, id: &str) -> Result<Value, String> {
             Ok(json!({ "kind": c.kind.id(), "title": c.title, "party": c.party, "reference": c.reference, "preset": c.preset, "started": day(c.started), "renews": day(c.renews), "every": c.every, "notice_days": c.notice_days, "cancel": c.cancel, "covers": c.covers, "notes": c.notes, "paper": c.paper, "ended": day(c.ended) }))
         }
         "supply" => crate::supplies::record(id),
+        "budget" => {
+            let ledger = sioul_core::budget::Ledger::load(&records_root()?)?;
+            let b = ledger.budgets.iter().find(|b| b.id == id).ok_or_else(|| tr().text("thing-gone", None))?;
+            Ok(budget_record(b))
+        }
         "paper" => {
             let wallet = crate::papers::wallet()?;
             let paper = wallet.get(id).ok_or_else(|| tr().text("papers-gone", None))?;
@@ -84,6 +89,13 @@ fn read(kind: &str, id: &str) -> Result<Value, String> {
         }
         _ => Err(tr().text("thing-gone", None)),
     }
+}
+
+/// A budget as its card reads it: the fields of its sheet, in its form's words (`BudgetEdit`),
+/// and its id (for its Undo, never written).
+fn budget_record(b: &sioul_core::budget::Budget) -> Value {
+    let period = if b.period == sioul_core::budget::Period::Year { "year" } else { "month" };
+    json!({ "id": b.id, "title": b.title, "area": b.area.clone().unwrap_or_default(), "period": period, "target": b.target.cents() as f64 / 100.0, "since": day(b.since), "starts_with": b.starts_with.clone().unwrap_or_default(), "set_aside": b.set_aside.unwrap_or(0.0), "declare": b.declare.clone().unwrap_or_default(), "person": sioul_core::budget::person_of(b).unwrap_or_default() })
 }
 
 /// Sioul's lists' folder, or why there is none.
@@ -123,6 +135,17 @@ fn write(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, record: &Val
             })?;
             crate::backend::show(qt, shared);
             Ok(made)
+        }
+        // Its form's own writer: what the card holds is every key of `BudgetEdit` but its ties,
+        // which stay as the file holds them (None).
+        "budget" => {
+            let mut edit = record.clone();
+            if let Some(fields) = edit.as_object_mut() {
+                fields.insert("target".into(), json!(record["target"].as_f64().unwrap_or(0.0)));
+                fields.insert("set_aside".into(), json!(record["set_aside"].as_f64().unwrap_or(0.0)));
+                fields.retain(|_, v| !v.is_null());
+            }
+            saved(id, &crate::projects::save_budget(qt, shared, id, &edit.to_string()))
         }
         "paper" => {
             // Whom it is for, by person: their ties written, the holder's words made from them;
@@ -185,6 +208,8 @@ fn unmake(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> String {
         }
         // Made a moment ago: nothing but its first count holds it.
         "supply" => crate::supplies::take(id).err().unwrap_or_default(),
+        // Its lines stay in the file.
+        "budget" => crate::projects::remove_budget(qt, shared, id),
         // Its file stays where it is; its ties to persons go with it.
         "paper" => {
             let problem = crate::papers::remove(id);
@@ -310,6 +335,16 @@ fn options(sheet: &Sheet) -> Value {
             "papers" => crate::papers::wallet().map(|wallet| wallet.papers.iter().map(|p| json!({ "value": p.id, "word": p.title })).collect()).unwrap_or_default(),
             "projects" => crate::projects::store().map(|store| store.projects.iter().filter(|p| p.state() == sioul_core::projects::State::Open).map(|p| json!({ "value": p.id, "word": p.title })).collect()).unwrap_or_default(),
             // The categories in use, each once, as the page's filter reads them.
+            "budget-periods" => ["month", "year"].iter().map(|p| json!({ "value": p, "word": tr().text(&format!("budget-period-{p}"), None) })).collect(),
+            // The calendar month first, then the incomes a period may start with, as its form offered them.
+            "presets-in" => std::iter::once(json!({ "value": "", "word": tr().text("budget-starts-first", None) }))
+                .chain(load_config().records_root().and_then(|root| sioul_core::budget::Ledger::load(&root).ok()).map(|ledger| ledger.presets.iter().filter(|p| p.amount.cents() > 0).filter_map(|p| Some(json!({ "value": p.id.clone()?, "word": p.label }))).collect::<Vec<_>>()).unwrap_or_default())
+                .collect(),
+            "budget-declare" => ["month", "quarter"].iter().map(|d| json!({ "value": d, "word": tr().text(&format!("budget-declare-{d}"), None) })).collect(),
+            // Nobody said, then the household, as its form offered them.
+            "persons" => std::iter::once(json!({ "value": "", "word": tr().text("budget-for-nobody", None) }))
+                .chain(crate::persons::paper_choices(&crate::persons::store()).into_iter().filter(|p| p["id"] != sioul_core::persons::ME).map(|p| json!({ "value": p["id"], "word": p["name"] })))
+                .collect(),
             "paper-kinds" => sioul_core::papers::Kind::ALL.iter().map(|k| json!({ "value": k.id(), "word": tr().text(&format!("paper-kind-{}", k.id()), None) })).collect(),
             // You first, then the household, as the papers' « Pour » offered them.
             "holders" => crate::persons::paper_choices(&crate::persons::store()).into_iter().map(|p| json!({ "value": p["id"], "word": p["name"] })).collect(),
@@ -728,6 +763,17 @@ fn taken(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> Result<Va
             crate::backend::show(qt, shared);
             serde_json::to_value(kept).map_err(|e| e.to_string())
         }
+        // Its record and its ties, whole.
+        "budget" => {
+            let ledger = sioul_core::budget::Ledger::load(&records_root()?)?;
+            let b = ledger.budgets.iter().find(|b| b.id == id).ok_or_else(|| tr().text("thing-gone", None))?;
+            let kept = json!({ "record": budget_record(b), "links": b.links });
+            let problem = crate::projects::remove_budget(qt, shared, id);
+            if !problem.is_empty() {
+                return Err(problem);
+            }
+            Ok(kept)
+        }
         // Its table as the list held it: its lots and its own fields come back with it.
         "supply" => Ok(json!({ "raw": crate::supplies::take(id)? })),
         // The paper as the wallet held it (its renewal, its file's name), and whom it was for.
@@ -762,6 +808,13 @@ fn put_whole(qt: &QtThread, shared: &Arc<Shared>, kind: &str, kept: &Value) -> R
             Ok(id)
         }
         "supply" => crate::supplies::put_back(kept["raw"].as_str().unwrap_or_default()),
+        // Under its own id, with its ties as they were (`links`, which the card never writes).
+        "budget" => {
+            let id = kept["record"]["id"].as_str().unwrap_or_default().to_string();
+            let mut edit = kept["record"].clone();
+            edit["links"] = kept["links"].clone();
+            write(qt, shared, "budget", &id, &edit)
+        }
         "paper" => {
             let paper: sioul_core::papers::Paper = serde_json::from_value(kept["paper"].clone()).map_err(|e| e.to_string())?;
             let places = load_config().places().ok_or_else(|| tr().text("papers-no-store", None))?;
@@ -1034,6 +1087,24 @@ mod tests {
         let write = source.split("fn write(").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(write.contains("\"for\"") && write.contains("papers::save_made("), "whom it is for written as persons");
         let read = source.split("fn read(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        for spot in sheet.spots {
+            assert!(read.contains(&format!("\"{}\"", spot.field)), "“{}” is read", spot.field);
+        }
+    }
+
+    /// A budget's card holds what its form's writer takes (`BudgetEdit`): an amount typed in
+    /// French, its period, its person; its ties never written by the card.
+    #[test]
+    fn a_budget_s_record_is_its_form() {
+        sioul_core::config::stand_ins_only();
+        let sheet = sheets::sheet("budget").unwrap();
+        let record = made_record(sheet, &json!({}), &json!({}), &json!({ "title": "Studio", "target": "1 200,50 €", "set_aside": "22", "since": "2026-10-01", "person": "lou", "declare": "quarter" })).unwrap();
+        assert_eq!((record["period"].as_str(), record["area"].as_str()), (Some("month"), Some("admin")), "each month, your admin");
+        let edit: sioul_core::budget::BudgetEdit = serde_json::from_value(record).unwrap();
+        assert_eq!((edit.title.as_str(), edit.target, edit.set_aside, edit.person.as_deref()), ("Studio", 1200.5, Some(22.0), Some("lou")));
+        assert_eq!((edit.since.as_deref(), edit.declare.as_deref(), edit.links.is_none()), (Some("2026-10-01"), Some("quarter"), true));
+        let source = include_str!("things.rs").split("#[cfg(test)]").next().unwrap().to_string();
+        let read = source.split("fn budget_record(").nth(1).unwrap().split("\n}\n").next().unwrap();
         for spot in sheet.spots {
             assert!(read.contains(&format!("\"{}\"", spot.field)), "“{}” is read", spot.field);
         }

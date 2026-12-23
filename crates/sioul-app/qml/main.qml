@@ -655,8 +655,8 @@ SioulWindow {
             window.page = 9
             budgetsPage.startNew(fill)
         } else if (kind === "budget") {
-            window.page = 9
-            budgetsPage.startBudget(fill)
+            // Its side card where you are, its title and its tie given (side cards, step 5).
+            cardHost.startNew("budget", { title: fill.title || "", tie: fill.tie || "" })
         } else if (kind === "invoice") {
             const draft = JSON.parse(sioul.newInvoiceDraft(JSON.stringify({ client: fill.client })) || "{}")
             if (draft.draft)
@@ -717,8 +717,7 @@ SioulWindow {
             if (window.bookmarksPage)
                 bookmarksPage.startAdd(null, kind === "bookmark-file" ? "file" : "web")
         } else if (kind === "budget") {
-            window.page = 9
-            budgetsPage.startBudget({})
+            cardHost.startNew("budget", {})
         } else if (kind === "invoice") {
             // A blank draft, its client chosen in the editor (InvoicesTab.qml).
             const draft = JSON.parse(sioul.newInvoiceDraft(JSON.stringify({ client: "" })) || "{}")

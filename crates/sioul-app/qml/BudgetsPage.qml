@@ -237,10 +237,9 @@ Item {
         page.contractsNow().start(prefill)
     }
 
-    // A new budget from Add… (`fill`, `work::add_fill`): its title and its tie.
+    // A new budget on its side card where you are; from Add… (`fill`, `work::add_fill`), its title and its tie.
     function startBudget(fill) {
-        page.showTab(1)
-        newBudget.now().edit("", null, fill || null)
+        page.window.openCard({ kind: "budget", making: true, fill: { title: fill ? fill.title || "" : "", tie: fill ? fill.tie || "" : "" } })
     }
 
     function openFirst() {
@@ -370,7 +369,7 @@ Item {
                 view: page.window.compact && page.tab !== 0 ? null : page.view
                 onOpenBudget: id => page.openId = id
                 onActed: (text, ask) => page.acted(text, ask)
-                onNewBudget: newBudget.now().edit("", null)
+                onNewBudget: page.startBudget(null)
             }
             // Never holds the window while it is made.
             Loader {
@@ -431,21 +430,6 @@ Item {
                     page.draftAsked = ""
                     page.invoiceAsked = ""
                 }
-            }
-        }
-    }
-
-    Later {
-        id: newBudget
-
-        sourceComponent: Component {
-            BudgetDialog {
-                id: newBudgetForm
-
-                sioul: page.sioul
-                theme: page.theme
-                incomes: page.view ? page.view.incomes : []
-                onSaved: id => page.openId = id
             }
         }
     }

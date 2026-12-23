@@ -93,7 +93,7 @@ Item {
     Component {
         id: dialogKind
 
-        // As most forms (ConfirmDialog.qml, BudgetDialog.qml…): nothing set for the focus.
+        // As most forms (ConfirmDialog.qml, LineDialog.qml…): nothing set for the focus.
         SafeDialog {
             property bool cancelled: false
 

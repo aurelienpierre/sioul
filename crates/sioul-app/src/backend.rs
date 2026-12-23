@@ -2488,13 +2488,6 @@ pub mod qobject {
         #[qinvokable]
         fn set_project_state(self: Pin<&mut Sioul>, id: &QString, state: &QString, tasks: &QString) -> QString;
 
-        /// A budget made (`id` empty) or changed (JSON); returns {"id"} or {"error"}.
-        #[qinvokable]
-        fn save_budget(self: Pin<&mut Sioul>, id: &QString, edit: &QString) -> QString;
-
-        /// A budget taken out, by its id; returns what went wrong.
-        #[qinvokable]
-        fn remove_budget(self: Pin<&mut Sioul>, what: &QString) -> QString;
 
         /// A line of the budgets' file taken out, by its address and its row
         /// as the page showed it (JSON: day, value, label), found again by
@@ -10299,14 +10292,6 @@ impl qobject::Sioul {
         QString::from(&crate::projects::set_state(&self.qt_thread(), &self.shared(), &id.to_string(), &state.to_string(), &tasks.to_string()))
     }
 
-    fn save_budget(self: Pin<&mut Self>, id: &QString, edit: &QString) -> QString {
-        let edit = edit.to_string();
-        let answer = crate::projects::save_budget(&self.qt_thread(), &self.shared(), &id.to_string(), &edit);
-        let saved = saved_id(&id.to_string(), &answer);
-        work::tie_made(&self.qt_thread(), &self.shared(), &edit, &saved.map(|id| sioul_core::links::budget_whole_uri(&id)).unwrap_or_default());
-        QString::from(&answer)
-    }
-
     fn letters(&self) -> QString {
         QString::from(&crate::letters::view())
     }
@@ -10727,10 +10712,6 @@ impl qobject::Sioul {
 
     fn change_line(self: Pin<&mut Self>, uri: &QString, shown: &QString, label: &QString, amount: f64, date: &QString) -> QString {
         QString::from(&crate::projects::change_line(&self.qt_thread(), &self.shared(), &uri.to_string(), &shown.to_string(), &label.to_string(), amount, &date.to_string()))
-    }
-
-    fn remove_budget(self: Pin<&mut Self>, what: &QString) -> QString {
-        QString::from(&crate::projects::remove_budget(&self.qt_thread(), &self.shared(), &what.to_string()))
     }
 
     fn remove_line(self: Pin<&mut Self>, uri: &QString, shown: &QString) -> QString {

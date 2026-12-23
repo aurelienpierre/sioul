@@ -257,7 +257,6 @@ fn main() {
         "qml/PdfView.qml",
         "qml/AudioPlayer.qml",
         "qml/MemoRecorder.qml",
-        "qml/BudgetDialog.qml",
         "qml/ConfirmDialog.qml",
         "qml/HealthPage.qml",
         "qml/WeatherApplet.qml",

@@ -28,6 +28,7 @@ Item {
     function openThing(item, fromCard) { root.opened.push(item) }
     function openProject(id) { root.opened.push({ kind: "project-page", id: id }) }
     function openSupply(id) { root.opened.push({ kind: "supply-page", id: id }) }
+    function openPage(kind, id) { root.opened.push({ kind: kind + "-page", id: id }) }
     function linkFrom(source) {}
     function openChain(source) {}
 
@@ -502,6 +503,25 @@ Item {
             compare(host.thingCard.wordsOf({ editor: "file", from: "" }, "file:///stand-in/mon%20scan.pdf"), "mon scan.pdf", "a file by its name")
             verify(host.show({ kind: "paper", itemId: "passeport" }))
             compare(host.ref.card, "thing")
+        }
+
+        // A budget (side cards, step 5): a new one where you are, its title and tie given; an
+        // existing one's card has « Sa page », which opens its movements; Delete is offered.
+        function test_a_budget_opens_on_the_side_card() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.thingKinds.indexOf("budget") >= 0)
+            verify(host.startNew("budget", { title: "Atelier", tie: "sioul:project/p1" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.making && host.thingCard.kind === "budget", 5000)
+            compare(mock.asked.filter(a => a.kind === "new-thing").pop().args.fill.title, "Atelier")
+            mock.projects = Object.assign({}, mock.projects, { "b1": { title: "Atelier", status: "", kind: "", area: "admin", rate: 0, client: "", budget: "", outcome: "" } })
+            host.close()
+            verify(host.show({ kind: "budget", itemId: "b1" }))
+            tryVerify(() => host.thingCard.there && host.thingCard.kind === "budget" && !host.thingCard.making, 5000)
+            const page = root.find(host.thingCard, "thingPage")
+            verify(page.visible)
+            page.clicked()
+            compare(root.opened.pop(), { kind: "budget-page", id: "b1" })
+            verify(host.thingCard.deletable)
         }
 
         // Its words: every word the card says is in the French catalogue.
