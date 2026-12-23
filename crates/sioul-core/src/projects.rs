@@ -1363,7 +1363,10 @@ pub fn take_project(file: &Path, project_id: &str) -> Result<String, String> {
         let mut taken: Option<Table> = None;
         for name in [TABLE, OLD_TABLE] {
             if let Some(list) = doc.get_mut(name).and_then(Item::as_array_of_tables_mut) {
-                while let Some(at) = list.iter().position(|t| id_of(t) == Some(project_id)) {
+                // `let … else`, not `while let`: the position's iterator is dropped before the
+                // list is changed (a `while let` scrutinee keeps it to the end of the body).
+                loop {
+                    let Some(at) = list.iter().position(|t| id_of(t) == Some(project_id)) else { break };
                     if taken.is_none() {
                         taken = list.get(at).cloned();
                     }
