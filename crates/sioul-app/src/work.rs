@@ -1734,7 +1734,8 @@ fn create_as(qt: &QtThread, shared: &Arc<Shared>, edit: &TaskEdit, target: &Coll
     let text = tasks::new_task(&edit, &uid, &zone, &now)?;
     // Its ties held on its card before it was made (« Lier à… »): its own lines, in the one
     // write; a client's in the local file once it is (`links::Loaded::task_tie_lines`).
-    let (tie_lines, apart) = loaded(shared).task_tie_lines(&uid, ties);
+    // A card's or a mail's tie stays off a list others see (review 25 R25-9): the local file holds it.
+    let (tie_lines, apart) = loaded(shared).task_tie_lines(&uid, ties, target.audience());
     let text = if tie_lines.is_empty() { text } else { tasks::add_lines(&text, &tie_lines, &now)? };
     // A wait that would close a loop, either way, is refused before anything is written, as
     // `set_waits` and MCP refuse it (review 8 R8-2): the task read as it will be, among the others.

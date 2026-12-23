@@ -332,6 +332,13 @@ pub fn digest_uri(account: &str, digest: &str) -> String {
 }
 
 /// The id an address of a kind carries: "sioul:task/abc" → "abc".
+/// The kinds a tie to which stays on the person's own devices when the other
+/// end is shared with others (review 25 R25-9): a card, which carries a
+/// person's name, and a mail, whose address names its sender's domain.
+fn private_tie(kind: Kind) -> bool {
+    matches!(kind, Kind::Contact | Kind::Mail)
+}
+
 pub fn id_of(uri: &str) -> String {
     let rest = uri.strip_prefix("sioul:").and_then(|r| r.split_once('/')).map_or(uri, |(_, id)| id);
     let rest = rest.strip_prefix("uid:").unwrap_or(rest);
@@ -1391,6 +1398,12 @@ impl Loaded {
         if kind_of(holder) == Kind::Client || kind_of(other) == Kind::Client {
             return None;
         }
+        // A card's name and a message's address stay on the person's own devices when the
+        // holder is shared (A3; review 25 R25-9, decided in the owner's place): a tie to a
+        // contact or a mail is then never written into it, and goes to the local file.
+        if private_tie(kind_of(other)) && matches!(kind_of(holder), Kind::Task | Kind::Event) && self.audience(holder) > 1 {
+            return None;
+        }
         let id = id_of(holder);
         match kind_of(holder) {
             Kind::Task => {
@@ -1421,9 +1434,10 @@ impl Loaded {
     /// The ties a task not written yet holds from its card (« Lier à… »
     /// before its title, creation design §2), written into its own text as
     /// `tie` would write them into it once made: the lines, and apart what a
-    /// task never holds (a client's: the local file's, `LocalLinks`). Itself,
-    /// a repeat and an empty address are left out.
-    pub fn task_tie_lines(&self, uid: &str, others: &[String]) -> (Vec<String>, Vec<String>) {
+    /// task never holds (a client's: the local file's, `LocalLinks`), nor,
+    /// in a list others see (`audience` over 1), a contact's or a mail's
+    /// (review 25 R25-9). Itself, a repeat and an empty address are left out.
+    pub fn task_tie_lines(&self, uid: &str, others: &[String], audience: usize) -> (Vec<String>, Vec<String>) {
         let world = self.world();
         let me = task_uri(uid);
         let (mut lines, mut apart) = (Vec::new(), Vec::new());
@@ -1433,7 +1447,7 @@ impl Loaded {
             if other.is_empty() || other == me || !seen.insert(other.clone()) {
                 continue;
             }
-            if kind_of(&other) == Kind::Client {
+            if kind_of(&other) == Kind::Client || (audience > 1 && private_tie(kind_of(&other))) {
                 apart.push(other);
             } else {
                 lines.push(self.tie_line(&other, true));
@@ -1738,7 +1752,7 @@ mod tests {
     fn a_new_task_s_held_ties_are_its_own_lines() {
         let loaded = Loaded::default();
         let held = ["sioul:project/garden", "sioul:task/new-1", "sioul:project/garden", "sioul:client/c-1", "  ", "sioul:note/plan.md", "sioul:event/e"].map(str::to_string);
-        let (lines, apart) = loaded.task_tie_lines("new-1", &held);
+        let (lines, apart) = loaded.task_tie_lines("new-1", &held, 1);
         assert_eq!(apart, ["sioul:client/c-1"]);
         assert_eq!(lines.len(), 3, "{lines:?}");
         assert_eq!(lines[0], crate::tasks::project_line("garden"));
@@ -2214,6 +2228,44 @@ mod tests {
         assert!(loaded.world().related("sioul:task/shopping").iter().all(|r| r.uri != "sioul:task/theirs-alone"), "hidden");
         let _ = std::fs::remove_dir_all(&shared.dir);
         let _ = std::fs::remove_dir_all(&mine.dir);
+    }
+
+    /// Regression (review 25 R25-9, decided in the owner's place): a tie to a
+    /// contact or a mail is never written into a task of a list others see,
+    /// whether the person shares it or someone shares it with the person; it
+    /// goes to the local file (`tie` gives none). A private list holds it as
+    /// before; a tie between two tasks is written as before.
+    #[test]
+    fn a_tie_to_a_card_or_a_mail_stays_off_a_shared_list() {
+        crate::config::stand_ins_only();
+        let shared = crate::vdir::create_fresh(crate::vdir::Kind::Calendars, crate::vdir::LOCAL, "Ties to cards shared", None, &["VTODO"]).unwrap();
+        let mine = crate::vdir::create_fresh(crate::vdir::Kind::Calendars, crate::vdir::LOCAL, "Ties to cards mine", None, &["VTODO"]).unwrap();
+        let theirs = crate::vdir::create_fresh(crate::vdir::Kind::Calendars, crate::vdir::LOCAL, "Ties to cards theirs", None, &["VTODO"]).unwrap();
+        let mut state = crate::vdir::State::load(&shared.state_path());
+        state.shared_with = vec!["sam@example.org".into()];
+        state.save(&shared.state_path()).unwrap();
+        let mut state = crate::vdir::State::load(&theirs.state_path());
+        state.owned = Some(false);
+        state.save(&theirs.state_path()).unwrap();
+        let write = |dir: &Path, uid: &str| {
+            let path = dir.join(format!("{uid}.ics"));
+            std::fs::write(&path, format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VTODO\r\nUID:{uid}\r\nSUMMARY:{uid}\r\nEND:VTODO\r\nEND:VCALENDAR\r\n")).unwrap();
+            Task { uid: uid.into(), title: uid.into(), key: path.to_string_lossy().into_owned(), ..Task::default() }
+        };
+        let tasks = vec![write(&shared.dir, "c-shared"), write(&mine.dir, "c-mine"), write(&theirs.dir, "c-theirs")];
+        let loaded = Loaded { tasks, ..Loaded::default() };
+        let now = jiff::Zoned::now();
+        for other in ["sioul:contact/doctor-card", "mid:note@example.org"] {
+            assert!(loaded.tie("sioul:task/c-shared", other, &now).is_none(), "a list the person shares: {other}");
+            assert!(loaded.tie(other, "sioul:task/c-theirs", &now).is_none(), "a list shared with the person: {other}");
+            assert_eq!(loaded.tie("sioul:task/c-mine", other, &now).map(|c| c.path), Some(mine.dir.join("c-mine.ics")), "a private list holds it: {other}");
+        }
+        assert!(loaded.tie("sioul:task/c-shared", "sioul:task/c-theirs", &now).is_some(), "two shared things: written as before");
+        let (lines, apart) = loaded.task_tie_lines("new-2", &["sioul:contact/doctor-card".to_string(), "sioul:task/c-shared".to_string()], 2);
+        assert_eq!((lines.len(), apart), (1, vec!["sioul:contact/doctor-card".to_string()]), "a new task of a shared list");
+        for dir in [&shared.dir, &mine.dir, &theirs.dir] {
+            let _ = std::fs::remove_dir_all(dir);
+        }
     }
 
     /// Shared ties A1: an address names a UID, its type word a hint. A task made
