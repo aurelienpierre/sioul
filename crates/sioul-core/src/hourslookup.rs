@@ -239,7 +239,7 @@ pub fn places_answer(json: &str, contacts: &[crate::contacts::Contact]) -> Resul
 /// OpenStreetMap's reference of a place as Sioul keeps it (`N123`, `W125551910`,
 /// `R45`): its type's letter and up to twenty digits, nothing else, so that a
 /// reference never carries anything into the question that asks for it again.
-pub fn osm_reference(text: &str) -> Option<String> {
+pub fn osm_reference_of(text: &str) -> Option<String> {
     let text = text.trim();
     let (letter, digits) = text.split_at_checked(1)?;
     (matches!(letter, "N" | "W" | "R") && !digits.is_empty() && digits.len() <= 20 && digits.chars().all(|c| c.is_ascii_digit())).then(|| text.to_string())
@@ -249,7 +249,7 @@ pub fn osm_reference(text: &str) -> Option<String> {
 /// (places §4, « Les chercher à nouveau… »): one request to `/lookup`, its
 /// reference alone; none for a reference that is not OpenStreetMap's.
 pub fn lookup_query(reference: &str) -> Option<Vec<(&'static str, String)>> {
-    let reference = osm_reference(reference)?;
+    let reference = osm_reference_of(reference)?;
     Some(vec![("osm_ids", reference), ("format", "jsonv2".into()), ("extratags", "1".into()), ("addressdetails", "1".into())])
 }
 
@@ -282,7 +282,7 @@ pub fn place_given(value: &serde_json::Value) -> Result<PlaceFound, String> {
     let parsed = crate::opening::parse(&found.hours);
     found.holidays_open = found.holidays_open || (parsed.holidays_said && !parsed.holidays_off);
     found.hours = if parsed.windows.is_empty() { String::new() } else { crate::opening::written(&parsed.windows, !found.holidays_open) };
-    found.reference = osm_reference(&found.reference).unwrap_or_default();
+    found.reference = osm_reference_of(&found.reference).unwrap_or_default();
     found.site = if web_address(&found.site) { found.site.trim().to_string() } else { String::new() };
     found.page = String::new();
     found.updated = String::new();
@@ -674,9 +674,9 @@ mod tests {
     /// again, never trusted; a refresh asks by the reference alone.
     #[test]
     fn a_place_picked_makes_its_card_and_is_asked_again_by_reference() {
-        assert_eq!(osm_reference(" W125551910 "), Some("W125551910".into()));
+        assert_eq!(osm_reference_of(" W125551910 "), Some("W125551910".into()));
         for bad in ["", "W", "X12", "W12a", "N1;2", "w12", "Ẃ1"] {
-            assert_eq!(osm_reference(bad), None, "{bad}");
+            assert_eq!(osm_reference_of(bad), None, "{bad}");
         }
         let query = lookup_query("N42").unwrap();
         assert_eq!(query[0], ("osm_ids", "N42".to_string()));
