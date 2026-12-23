@@ -236,6 +236,156 @@ pub fn owners(agendas: &[crate::agendas::Agenda], addresses: &std::collections::
     out
 }
 
+/// What « Trouver un moment… » asks (design §2.3): a time `minutes` long in
+/// `window`, with `before` and `after` kept free for you around it (getting
+/// ready, getting there and back); a work thing searched inside your work
+/// hours first, anything else outside them first (`work`); `near` the
+/// weekday (Monday 0) and minute agreed last time, put first; `keep` a time
+/// already agreed, kept when it still fits.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct Request {
+    pub window: (i64, i64),
+    pub minutes: u32,
+    pub before: u32,
+    pub after: u32,
+    pub work: bool,
+    pub near: Option<(u8, u16)>,
+    pub keep: Option<(i64, i64)>,
+}
+
+/// One time proposed: `sure` when nobody is perhaps busy then and everyone
+/// counted was read; `in_work_hours` when it takes some of your work hours;
+/// `cannot` who is busy then, by id, when no time suits everyone (the
+/// amendment: the times with the fewest people busy, naming them).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Proposal {
+    pub start: i64,
+    pub end: i64,
+    pub sure: bool,
+    pub in_work_hours: bool,
+    pub cannot: Vec<String>,
+}
+
+/// What « Trouver un moment… » answers: `kept` when the time agreed still
+/// fits (nothing to say); three times at most; whom they rest on; a wider
+/// window to offer when none suits everyone.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct Found {
+    pub kept: bool,
+    pub times: Vec<Proposal>,
+    pub rests_on: Vec<(Who, Basis)>,
+    pub wider: Option<(i64, i64)>,
+}
+
+/// How long ahead a time with someone else may start at the soonest: two hours.
+const NOTICE: i64 = 2 * 3600;
+/// Proposals start on quarters of an hour.
+const QUARTER: i64 = 900;
+
+/// One start looked at by `find`.
+#[derive(Debug, Clone)]
+struct Candidate {
+    start: i64,
+    end: i64,
+    sure: bool,
+    in_work: bool,
+    cannot: Vec<String>,
+    pass: u8,
+}
+
+/// « Trouver un moment… » (design §2.3, §5 and the amendment): walks the
+/// window by quarters of an hour, from now on (two hours ahead when someone
+/// else is counted); a time fits when its length is free for everyone and
+/// `before` and `after` are free for you as well (`Who::Me` among `people`:
+/// your meals, naps, night and times for you are busy there, so never
+/// offered). A personal thing outside your work hours first (`work_hours`,
+/// Unix seconds), then inside, marked; a work thing the other way round. Sure
+/// times first, then the nearest to `near`, then the earliest; one per free
+/// stretch, so that the three differ, then further starts an hour apart.
+/// None fits everyone: the times with the fewest others busy, naming them,
+/// and `wider`, the window three times as long, fourteen days more at most.
+pub fn find(request: &Request, people: &[Known], work_hours: &[(i64, i64)], now: i64, zone: &TimeZone) -> Found {
+    let rests_on: Vec<(Who, Basis)> = people.iter().filter(|k| k.who != Who::Me).map(|k| (k.who.clone(), k.basis)).collect();
+    let length = i64::from(request.minutes.max(5)) * 60;
+    let (before, after) = (i64::from(request.before) * 60, i64::from(request.after) * 60);
+    let me = people.iter().find(|k| k.who == Who::Me);
+    let others: Vec<&Known> = people.iter().filter(|k| k.who != Who::Me).collect();
+    // Another's busy time that is the time agreed itself never counts against it.
+    let busy_of = |k: &Known, from: i64, to: i64| k.busy.iter().any(|&(a, b)| a < to && b > from && Some((a, b)) != request.keep);
+    let me_free = |from: i64, to: i64| me.is_none_or(|m| !m.busy.iter().any(|&(a, b)| a < to && b > from && Some((a, b)) != request.keep));
+    let unsure = |from: i64, to: i64| others.iter().any(|k| !k.read() || covers(&k.maybe, from, to) || k.until().is_some_and(|u| to > u));
+    let in_work = |from: i64, to: i64| covers(work_hours, from, to);
+    let fits = |from: i64, to: i64| me_free(from - before, to + after) && others.iter().all(|k| !busy_of(k, from, to));
+    let mut found = Found { rests_on, ..Found::default() };
+    if let Some((from, to)) = request.keep
+        && from >= request.window.0
+        && to <= request.window.1
+        && from >= now
+        && fits(from, to)
+    {
+        found.kept = true;
+        return found;
+    }
+    let soonest = if others.is_empty() { now } else { now + NOTICE };
+    let first = (request.window.0.max(soonest) + QUARTER - 1).div_euclid(QUARTER) * QUARTER;
+    let mut candidates: Vec<Candidate> = Vec::new();
+    let mut start = first;
+    while start + length <= request.window.1 && candidates.len() < 20_000 {
+        let end = start + length;
+        if me_free(start - before, end + after) {
+            let work = in_work(start, end);
+            let wrong_hours = if request.work { !work_hours.is_empty() && !(work_hours.iter().any(|&(a, b)| a <= start && end <= b)) } else { work };
+            let cannot: Vec<String> = others.iter().filter(|k| busy_of(k, start, end)).map(|k| k.who.id()).collect();
+            candidates.push(Candidate { start, end, sure: !unsure(start, end), in_work: work, cannot, pass: u8::from(wrong_hours) });
+        }
+        start += QUARTER;
+    }
+    let near_distance = |at: i64| -> i64 {
+        let Some((day, minute)) = request.near else { return 0 };
+        let Ok(t) = jiff::Timestamp::from_second(at) else { return 0 };
+        let z = t.to_zoned(zone.clone());
+        let here = i64::from(z.weekday().to_monday_zero_offset()) * 1440 + i64::from(z.hour()) * 60 + i64::from(z.minute());
+        let there = i64::from(day % 7) * 1440 + i64::from(minute);
+        let d = (here - there).rem_euclid(7 * 1440);
+        d.min(7 * 1440 - d)
+    };
+    let everyone = candidates.iter().any(|c| c.cannot.is_empty());
+    // The fewest others busy, when no time suits everyone.
+    let fewest = candidates.iter().map(|c| c.cannot.len()).min().unwrap_or(0);
+    let wanted: Vec<&Candidate> = candidates.iter().filter(|c| if everyone { c.cannot.is_empty() } else { c.cannot.len() == fewest && fewest < others.len().max(1) }).collect();
+    let key = |c: &Candidate| (c.pass, !c.sure, near_distance(c.start), c.start);
+    // Free stretches: candidates one quarter apart, of the same pass and the same people who cannot come.
+    let mut stretches: Vec<Vec<&Candidate>> = Vec::new();
+    for c in wanted {
+        match stretches.last_mut() {
+            Some(last) if last.last().is_some_and(|l| l.start + QUARTER == c.start && l.pass == c.pass && l.cannot == c.cannot) => last.push(c),
+            _ => stretches.push(vec![c]),
+        }
+    }
+    let mut best: Vec<&Candidate> = stretches.iter().filter_map(|s| s.iter().min_by_key(|c| key(c)).copied()).collect();
+    best.sort_by_key(|c| key(c));
+    let mut chosen: Vec<&Candidate> = best.into_iter().take(3).collect();
+    if chosen.len() < 3 {
+        let mut more: Vec<&Candidate> = stretches.iter().flatten().copied().collect();
+        more.sort_by_key(|c| key(c));
+        for c in more {
+            if chosen.len() >= 3 {
+                break;
+            }
+            if chosen.iter().all(|k| (k.start - c.start).abs() >= 3600) {
+                chosen.push(c);
+            }
+        }
+        chosen.sort_by_key(|c| key(c));
+    }
+    found.times = chosen.into_iter().map(|c| Proposal { start: c.start, end: c.end, sure: c.sure, in_work_hours: c.in_work, cannot: c.cannot.clone() }).collect();
+    if !everyone {
+        let span = request.window.1 - request.window.0;
+        found.wider = Some((request.window.0, request.window.0 + (3 * span).min(span + 14 * 86_400)));
+    }
+    found
+}
+
 /// Why an agenda cannot be tied to a card (`owner_writes`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OwnerRefused {
@@ -710,6 +860,92 @@ mod tests {
         assert_eq!(owner_writes(&theirs, None, &[sam.clone()], Some("sam")), Err(OwnerRefused::NoAddress));
         assert_eq!(owner_writes(&theirs, Some(address), &[sam], Some("nobody")), Err(OwnerRefused::NoCard));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn read(who: Who, busy: Vec<(i64, i64)>) -> Known {
+        Known { who, busy, maybe: vec![], basis: Basis::Read { as_of: 0, until: None } }
+    }
+
+    fn ask(window: (i64, i64), minutes: u32) -> Request {
+        Request { window, minutes, ..Request::default() }
+    }
+
+    /// Step 7: never inside a meal or the night; with a window that leaves
+    /// nothing else, none fits everyone: the fewest busy offered, named, and a wider window.
+    #[test]
+    fn find_never_takes_a_meal_or_the_night_and_says_who_cannot_come() {
+        let mine = mine(&settings(), &[], (at(15, 0, 0), at(16, 0, 0)), &zone(), day(14));
+        let sam = read(Who::Person("sam".into()), vec![(at(15, 9, 0), at(15, 12, 0))]);
+        let now = at(14, 12, 0);
+        // 12:00–13:30: lunch from 12:10.
+        let found = find(&ask((at(15, 12, 0), at(15, 13, 30)), 60), &[mine.clone(), sam.clone()], &[], now, &zone());
+        assert!(found.times.is_empty() || found.times.iter().all(|t| !busy_at(&mine, t.start)), "{found:?}");
+        // Sam busy all of 9:00–12:00, Lou until 10:30: no time suits everyone there; the fewest
+        // busy offered, Sam named; with Sam alone, nothing to offer but a wider window.
+        let lou = read(Who::Card("lou".into()), vec![(at(15, 9, 0), at(15, 10, 30))]);
+        let found = find(&ask((at(15, 9, 0), at(15, 12, 0)), 60), &[mine.clone(), sam.clone(), lou], &[], now, &zone());
+        assert!(!found.times.is_empty() && found.times.iter().all(|t| t.cannot == ["person:sam"]), "{found:?}");
+        assert_eq!(found.wider, Some((at(15, 9, 0), at(15, 18, 0))));
+        let alone = find(&ask((at(15, 9, 0), at(15, 12, 0)), 60), &[mine, sam], &[], now, &zone());
+        assert!(alone.times.is_empty() && alone.wider.is_some(), "{alone:?}");
+    }
+
+    #[test]
+    fn before_and_after_are_kept_free_for_you_alone() {
+        let me = read(Who::Me, vec![(at(15, 9, 0), at(15, 10, 0))]);
+        let sam = read(Who::Person("sam".into()), vec![(at(15, 11, 0), at(15, 12, 0))]);
+        let request = Request { before: 30, after: 0, ..ask((at(15, 10, 0), at(15, 11, 0)), 30) };
+        let found = find(&request, &[me, sam], &[], at(14, 0, 0), &zone());
+        assert!(found.times.iter().all(|t| t.start >= at(15, 10, 30)), "your getting ready after your 9:00: {found:?}");
+        assert!(found.times.iter().any(|t| t.end == at(15, 11, 0)), "Sam's 11:00 is theirs: up to it is fine");
+    }
+
+    #[test]
+    fn three_times_differ_and_near_comes_first() {
+        let me = read(Who::Me, vec![(at(15, 10, 0), at(15, 11, 0)), (at(15, 13, 0), at(15, 14, 0))]);
+        let found = find(&ask((at(15, 8, 0), at(15, 16, 0)), 60), &[me.clone()], &[], at(14, 0, 0), &zone());
+        assert_eq!(found.times.len(), 3);
+        let starts: Vec<i64> = found.times.iter().map(|t| t.start).collect();
+        assert_eq!(starts, [at(15, 8, 0), at(15, 11, 0), at(15, 14, 0)], "one per free stretch, the earliest first");
+        // 14 December 2026 is a Monday: the 15th a Tuesday (1), 14:30 agreed last time.
+        let near = Request { near: Some((1, 14 * 60 + 30)), ..ask((at(15, 8, 0), at(15, 16, 0)), 60) };
+        assert_eq!(find(&near, &[me], &[], at(14, 0, 0), &zone()).times[0].start, at(15, 14, 30));
+    }
+
+    #[test]
+    fn a_personal_thing_goes_outside_work_first_and_is_marked_inside() {
+        let me = read(Who::Me, vec![]);
+        let work = vec![(at(15, 9, 0), at(15, 17, 0))];
+        let found = find(&ask((at(15, 8, 0), at(15, 18, 0)), 60), &[me.clone()], &work, at(14, 0, 0), &zone());
+        assert!(!found.times[0].in_work_hours && found.times.iter().filter(|t| !t.in_work_hours).count() >= 2, "{found:?}");
+        let inside = find(&ask((at(15, 9, 0), at(15, 17, 0)), 60), &[me.clone()], &work, at(14, 0, 0), &zone());
+        assert!(inside.times.iter().all(|t| t.in_work_hours));
+        let work_thing = find(&Request { work: true, ..ask((at(15, 8, 0), at(15, 18, 0)), 60) }, &[me], &work, at(14, 0, 0), &zone());
+        assert!(work_thing.times[0].in_work_hours);
+    }
+
+    #[test]
+    fn a_time_agreed_that_still_fits_is_kept_and_never_counted_against_itself() {
+        let agreed = (at(15, 10, 0), at(15, 10, 15));
+        // Their own copy of the handover is in their agenda: it never counts against itself.
+        let sam = read(Who::Person("sam".into()), vec![agreed]);
+        let me = read(Who::Me, vec![]);
+        let request = Request { keep: Some(agreed), ..ask((at(15, 8, 0), at(15, 18, 0)), 15) };
+        assert!(find(&request, &[me.clone(), sam.clone()], &[], at(14, 0, 0), &zone()).kept);
+        let busy_me = read(Who::Me, vec![(at(15, 10, 0), at(15, 11, 0))]);
+        let moved = find(&Request { keep: Some(agreed), ..request.clone() }, &[busy_me, sam], &[], at(14, 0, 0), &zone());
+        assert!(!moved.kept && !moved.times.is_empty());
+    }
+
+    #[test]
+    fn someone_unread_leaves_your_times_unsure_and_named() {
+        let me = read(Who::Me, vec![]);
+        let found = find(&ask((at(15, 8, 0), at(15, 12, 0)), 60), &[me, Known::unread(Who::Card("lou".into()), Why::NeverRead)], &[], at(14, 0, 0), &zone());
+        assert!(!found.times.is_empty() && found.times.iter().all(|t| !t.sure));
+        assert_eq!(found.rests_on, [(Who::Card("lou".into()), Basis::Unread { why: Why::NeverRead })]);
+        // Never in the past, and two hours ahead with someone else.
+        let soon = find(&ask((at(15, 8, 0), at(15, 12, 0)), 60), &[read(Who::Me, vec![]), read(Who::Person("sam".into()), vec![])], &[], at(15, 8, 0), &zone());
+        assert!(soon.times.iter().all(|t| t.start >= at(15, 10, 0)), "{soon:?}");
     }
 
     #[test]
