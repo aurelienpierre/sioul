@@ -62,7 +62,9 @@ ColumnLayout {
         const named = ids => (ids || []).map(id => (planning.together.find(p => p.id === id) || { name: "" }).name).filter(n => n !== "").join(", ")
         const at = s => Qt.formatTime(new Date(s * 1000), "HH:mm")
         const busy = (layer.busy || []).length > 0
-        return planning.sioul.textArgs(busy ? "together-busy" : "together-maybe", JSON.stringify({ who: named(busy ? layer.busy : layer.maybe), from: at(layer.start), to: at(layer.end) }))
+        // Time not known (never read, or past « Pas encore connu »): said so, never as free (R29-2).
+        const unknown = !busy && (layer.unknown || []).length > 0 && (layer.unknown || []).length === (layer.maybe || []).length
+        return planning.sioul.textArgs(busy ? "together-busy" : unknown ? "together-unknown" : "together-maybe", JSON.stringify({ who: named(busy ? layer.busy : layer.maybe), from: at(layer.start), to: at(layer.end) }))
     }
     // Conflicting pairs of the days (`conflicts`): {a, b, tight}, each a row, a bracket between them.
     property var brackets: []

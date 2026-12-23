@@ -235,6 +235,8 @@ Item {
             compare(one.Accessible.name, "together-busy")
             compare(layers.find(l => l.modelData.busy.length === 0).Accessible.name, "together-maybe")
             compare(planning.layerSaid({ busy: ["person:sam", "card:lou"], maybe: [], start: at(660), end: at(720) }), "together-busy")
+            // Time not known (R29-2): said so, never free.
+            compare(planning.layerSaid({ busy: [], maybe: ["card:lou"], unknown: ["card:lou"], start: at(660), end: at(720) }), "together-unknown")
         }
 
         // M4, the Week's band: « Ménage » takes the chart's fifth colour, the three others theirs.

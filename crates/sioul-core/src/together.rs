@@ -643,6 +643,9 @@ pub struct Layer {
     pub end: i64,
     pub busy: Vec<String>,
     pub maybe: Vec<String>,
+    /// Among `maybe`, those whose time is not known then: never read, or
+    /// past where their source stops (« Pas encore connu »; review 29 R29-2).
+    pub unknown: Vec<String>,
     pub colour: String,
     pub colour_light: String,
     pub alpha: u8,
@@ -675,9 +678,26 @@ pub fn distance(a: (u8, u8, u8), b: (u8, u8, u8)) -> f64 {
 /// page multiplied, each person darker. The opacity is 25 % + 55 % times the
 /// share of the people ticked who are busy (a person perhaps busy counting
 /// half), so that it never stops growing until everyone is.
+///
+/// Time that is not known is never drawn as free (review 29 R29-2): a
+/// person never read is perhaps busy over the whole window, and anyone past
+/// where their source stops being known (`Known::until`) from there on.
 pub fn layers(people: &[Known], colours: &[String], window: (i64, i64)) -> Vec<Layer> {
     let others: Vec<(usize, &Known)> = people.iter().enumerate().filter(|(_, k)| k.who != Who::Me).collect();
-    let known: Vec<Known> = others.iter().map(|(_, k)| (*k).clone()).collect();
+    let unknown_from = |k: &Known| if k.read() { k.until().filter(|u| *u < window.1).map(|u| u.max(window.0)) } else { Some(window.0) };
+    let known: Vec<Known> = others
+        .iter()
+        .map(|(_, k)| {
+            let mut k = (*k).clone();
+            if let Some(from) = unknown_from(&k) {
+                k.busy = crate::busy::merged(k.busy.iter().map(|&(a, b)| (a, b.min(from))).filter(|(a, b)| a < b).collect(), window.0, window.1);
+                let mut maybe = k.maybe.clone();
+                maybe.push((from, window.1));
+                k.maybe = crate::busy::merged(maybe, window.0, window.1);
+            }
+            k
+        })
+        .collect();
     let colour = |i: usize| -> (u8, u8, u8) {
         let at = others[i].0;
         colours.get(at).and_then(|c| rgb(c)).or_else(|| rgb(colour_of(at))).unwrap_or((128, 128, 128))
@@ -703,6 +723,7 @@ pub fn layers(people: &[Known], colours: &[String], window: (i64, i64)) -> Vec<L
                 end: c.end,
                 busy: c.busy.iter().map(|i| known[*i].who.id()).collect(),
                 maybe: c.maybe.iter().map(|i| known[*i].who.id()).collect(),
+                unknown: c.maybe.iter().filter(|i| unknown_from(&known[**i]).is_some_and(|from| from <= c.start)).map(|i| known[*i].who.id()).collect(),
                 colour: hex(sum),
                 colour_light: hex(product),
                 alpha: u8::try_from(alpha).unwrap_or(80),
@@ -1004,6 +1025,20 @@ mod tests {
         assert_eq!(yellow.colour_light, PALETTE[6]);
         let far = distance(composite(rgb(&yellow.colour_light).unwrap(), yellow.alpha, GROUND_LIGHT), GROUND_LIGHT);
         assert!(far > 40.0, "yellow alone on the light page: {far}");
+    }
+
+    /// Review 29, R29-2: a person ticked but never read is drawn perhaps busy
+    /// over the whole window, and a source that stops being known (« Pas
+    /// encore connu ») from there on; never as free time.
+    #[test]
+    fn time_not_known_is_drawn_as_perhaps_never_as_free() {
+        let unread = Known::unread(Who::Person("sam".into()), Why::NeverRead);
+        let drawn = layers(&[unread], &[], (0, 100));
+        assert_eq!(drawn.len(), 1);
+        assert_eq!((drawn[0].start, drawn[0].end, drawn[0].maybe.clone(), drawn[0].unknown.clone()), (0, 100, vec!["person:sam".to_string()], vec!["person:sam".to_string()]));
+        let until = Known { who: Who::Card("lou".into()), busy: vec![(10, 20), (55, 70)], maybe: vec![], basis: Basis::Read { as_of: 0, until: Some(60) } };
+        let drawn = layers(&[until], &[], (0, 100));
+        assert_eq!(drawn.iter().map(|l| (l.start, l.end, l.busy.len(), l.maybe.len(), l.unknown.len())).collect::<Vec<_>>(), [(10, 20, 1, 0, 0), (55, 60, 1, 0, 0), (60, 100, 0, 1, 1)], "busy until the source stops, not known after");
     }
 
     /// Step 6: tying an agenda to a card writes its line there and takes it

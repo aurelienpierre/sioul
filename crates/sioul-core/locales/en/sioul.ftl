@@ -5958,6 +5958,7 @@ together-read-days = { $n ->
 }
 together-busy = Busy: { $who }, from { $from } to { $to }.
 together-maybe = Perhaps busy: { $who }, from { $from } to { $to }.
+together-unknown = Not known: { $who }, from { $from } to { $to }.
 together-colour = Change the colour of { $name }
 together-you = you
 together-and = { $first } and { $last }
