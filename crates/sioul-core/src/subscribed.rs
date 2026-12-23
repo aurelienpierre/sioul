@@ -613,7 +613,19 @@ pub fn freebusy_as_events(text: &str) -> Option<String> {
         out.extend(["TRANSP:OPAQUE".to_string(), "END:VEVENT".to_string()]);
         out
     };
+    // Review 29 R29-13: a date and time as a period's end is checked (digits, `T`, `Z`), a day
+    // alone (`20270220`) read from its midnight, so that the « not known » block stays timed.
+    let instant = |value: &str| -> Option<String> {
+        let value = value.trim();
+        if value.len() == 8 && value.bytes().all(|b| b.is_ascii_digit()) {
+            return Some(format!("{value}T000000"));
+        }
+        let ok = value.len() >= 15 && value.bytes().all(|b| b.is_ascii_digit() || b == b'T' || b == b'Z') && value.as_bytes().get(8) == Some(&b'T');
+        ok.then(|| value.to_string())
+    };
     let mut out: Vec<String> = Vec::new();
+    let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    let mut periods = 0usize;
     let mut inside = false;
     let mut end_of_document: Option<String> = None;
     for line in &lines {
@@ -625,7 +637,9 @@ pub fn freebusy_as_events(text: &str) -> Option<String> {
         }
         if inside && name == "END" && value.eq_ignore_ascii_case("VFREEBUSY") {
             inside = false;
-            if let Some(end) = end_of_document.take() {
+            if let Some(end) = end_of_document.take()
+                && seen.insert(format!("freebusy-not-known-{end}"))
+            {
                 out.extend(event(format!("freebusy-not-known-{end}"), &end, "P366D", true));
             }
             continue;
@@ -635,7 +649,7 @@ pub fn freebusy_as_events(text: &str) -> Option<String> {
             continue;
         }
         match name.as_str() {
-            "DTEND" if !value.is_empty() => end_of_document = Some(value),
+            "DTEND" if !value.is_empty() => end_of_document = instant(&value),
             "FREEBUSY" => {
                 let kind = crate::lines::param(line, "FBTYPE").unwrap_or_default().to_ascii_uppercase();
                 if kind == "FREE" {
@@ -647,7 +661,15 @@ pub fn freebusy_as_events(text: &str) -> Option<String> {
                     if start.is_empty() || end.is_empty() || !start.chars().all(|c| c.is_ascii_alphanumeric()) || !end.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-')) {
                         continue;
                     }
-                    out.extend(event(format!("freebusy-{start}-{end}"), start, end, kind == "BUSY-TENTATIVE"));
+                    // The cap before the conversion (a 10 MB line is no 45 MB text), one event per period.
+                    periods += 1;
+                    if periods > MOST_EVENTS + 1 {
+                        break;
+                    }
+                    let uid = format!("freebusy-{start}-{end}");
+                    if seen.insert(uid.clone()) {
+                        out.extend(event(uid, start, end, kind == "BUSY-TENTATIVE"));
+                    }
                 }
             }
             _ => {}

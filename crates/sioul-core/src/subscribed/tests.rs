@@ -769,9 +769,14 @@ fn a_free_busy_document_reads_as_busy_times() {
     assert!(texts.iter().any(|t| t.contains("DTSTART:20270220T000000Z") && t.contains("DURATION:P366D") && t.contains("STATUS:TENTATIVE")), "past its end, not known");
     assert_eq!(read(ifb.as_bytes()).unwrap().items, feed.items, "the same names and texts at each reading");
     // The caps: a document of too many periods is refused, as a calendar of too many events.
-    let periods: Vec<String> = (0..=MOST_EVENTS).map(|n| format!("2026{:02}{:02}T{:02}0000Z/PT1H", 1 + n % 12, 1 + n % 28, n % 24)).collect();
+    let periods: Vec<String> = (0..=MOST_EVENTS).map(|n| format!("{}{:02}{:02}T{:02}0000Z/PT1H", 2026 + n / 8064, 1 + n % 12, 1 + (n / 12) % 28, (n / 336) % 24)).collect();
     let many = format!("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VFREEBUSY\r\nFREEBUSY:{}\r\nEND:VFREEBUSY\r\nEND:VCALENDAR\r\n", periods.join(","));
     assert!(read(many.as_bytes()).is_err(), "too many");
     // A calendar without free/busy is read as before.
     assert_eq!(freebusy_as_events(MOODLE), None);
+    // Review 29 R29-13: a day as its end, read from its midnight, the « not known » block timed;
+    // an end that is no date left out; a period given twice, one event.
+    let dated = freebusy_as_events("BEGIN:VCALENDAR\r\nBEGIN:VFREEBUSY\r\nDTEND;VALUE=DATE:20270220\r\nFREEBUSY:20261222T090000Z/PT1H\r\nEND:VFREEBUSY\r\nBEGIN:VFREEBUSY\r\nDTEND:not-a-date\r\nFREEBUSY:20261222T090000Z/PT1H\r\nEND:VFREEBUSY\r\nEND:VCALENDAR\r\n").unwrap();
+    assert!(dated.contains("DTSTART:20270220T000000") && !dated.contains("not-a-date"), "{dated}");
+    assert_eq!(dated.matches("UID:freebusy-20261222T090000Z-PT1H").count(), 1, "one event per period: {dated}");
 }
