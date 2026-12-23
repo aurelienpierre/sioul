@@ -2421,7 +2421,6 @@ pub(crate) fn vault() -> Option<(String, Option<(PathBuf, [u8; 32])>)> {
     Some((here.id, vault))
 }
 
-#[cfg(test)]
 /// Whether a leg may be a step's time (the unified agenda's part 7), read
 /// from the sharing's folder: every other device that counts says its Sioul
 /// keeps such a leg (`share::legs_as_steps`); no sharing set up, no other
