@@ -875,6 +875,8 @@ fn every_field_of_a_contact_is_read_and_written_through_mcp() {
     // Undo walks every file a change touched: one change at a time with the others that write the shared home.
     let _home = super::home_lock();
     let home = home();
+    // The shared home's settings put back whatever happens (review 30 R30-4).
+    let _back = super::SettingsBack::of(&home.config);
     // Its calendar lines are written with « Share your availabilities » (review 29 R29-4 as corrected).
     sioul_core::config::set_toml_literal(&home.config, "mcp.share_availability", "true").unwrap();
     let mut server = server();
@@ -965,7 +967,6 @@ fn every_field_of_a_contact_is_read_and_written_through_mcp() {
     assert!(other.items().is_empty(), "back where it was");
     assert_eq!(std::fs::read_to_string(&file).unwrap(), card, "put back byte for byte");
     let _ = std::fs::remove_file(&file);
-    sioul_core::config::set_toml_literal(&home.config, "mcp.share_availability", "false").unwrap();
 }
 
 /// What a card's `fields` refuse, nothing written: a card kept from agents

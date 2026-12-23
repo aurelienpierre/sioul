@@ -622,6 +622,26 @@ pub(crate) fn home_lock() -> std::sync::MutexGuard<'static, ()> {
     LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// The shared home's settings as they were, put back when it goes, a test that
+/// panics included (review 30 R30-4: a panic left « Share your
+/// availabilities » on for every later test, whose refusals then failed).
+pub(crate) struct SettingsBack {
+    path: std::path::PathBuf,
+    text: String,
+}
+
+impl SettingsBack {
+    pub(crate) fn of(path: &std::path::Path) -> SettingsBack {
+        SettingsBack { path: path.to_path_buf(), text: std::fs::read_to_string(path).unwrap_or_default() }
+    }
+}
+
+impl Drop for SettingsBack {
+    fn drop(&mut self) {
+        let _ = std::fs::write(&self.path, &self.text);
+    }
+}
+
 /// The tests that write the shared home, found by what they call (an
 /// agent's tools for tasks, letters, papers, projects and settings;
 /// a task or an event file written by hand; an Undo; a task list made; a

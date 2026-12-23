@@ -712,6 +712,8 @@ fn an_agenda_s_owner_is_a_line_in_a_card_through_mcp() {
     let _home = home_lock();
     let _persons = super::persons_lock();
     let home = home();
+    // The shared home's settings put back whatever happens (review 30 R30-4).
+    let _back = super::SettingsBack::of(&home.config);
     // The server's own session holds « Share your availabilities » (review 29 R29-4 as corrected).
     sioul_core::config::set_toml_literal(&home.config, "mcp.share_availability", "true").unwrap();
     let mut server = server();
@@ -728,6 +730,9 @@ fn an_agenda_s_owner_is_a_line_in_a_card_through_mcp() {
     }
     let path = home.root.join("config/sioul/config-owner-agendas.toml");
     write_config_with(&path, &std::fs::read_to_string(&home.config).unwrap(), "language", "\"en\"");
+    // This session's own settings say no until the test turns the permission on (R30-4: the
+    // copy of the server's held it, so the refusal below was never seen).
+    sioul_core::config::set_toml_literal(&path, "mcp.share_availability", "false").unwrap();
     let update = |at: &str, fields: &Value| {
         let arguments = json!({ "calendar": at, "fields": fields });
         let owned = path.clone();
@@ -787,7 +792,6 @@ fn an_agenda_s_owner_is_a_line_in_a_card_through_mcp() {
         let _ = std::fs::remove_file(c.state_path());
         let _ = std::fs::remove_dir_all(&c.dir);
     }
-    sioul_core::config::set_toml_literal(&home.config, "mcp.share_availability", "false").unwrap();
 }
 
 /// « Temps libre commun » through `view_display` (shared availability, step
