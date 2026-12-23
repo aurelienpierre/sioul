@@ -39,11 +39,19 @@ The page's placed part (`days::placed`): the day's appointments (its occurrences
 
 The same list reaches Today (review 27 R27-6): `dayview::today` keeps it as `DayView::of_the_day`, and the Day and the Week draw each as a quiet item like the others (`timeline::from_day`), at its own hour to start when it has one, else with the day; never in the line of steps that did not fit, never counted. A task due today with no hour to start is its date asked alone (drawn once).
 
+### One list by time (0.6.0, tasks-availability T2, T3, T8, T10)
+
+`days::of_the_day` gives each task of the day with its facts (`OfDay`: where the day lays it, `at` and `end`, one row for a task laid in parts; `by`, the hour it is asked by, its own or its bigger task's; `dated_today`; `fits`, false for one the hours do not hold; `minutes`; `put_back`; `done`). `days::placed` builds one list by time from it and the appointments: whole days, then what has a time by its start, then the tasks at no time. The page (`DayPage.qml`) shows each row with its hour (« – » for a task at no time), a bar for an appointment and a circle for a task, which is its tick (done without opening its card), the diamond and « avant 19:00 » on a task dated today, its minutes, « plus tard aujourd'hui » once put back, and « jusqu'à 14:45 » on an appointment; a right click or a long press opens Ouvrir, Fait, Pas maintenant, Pas aujourd'hui. Today opens at now. A written line that starts with an hour (« 15:00 appeler la banque », « 9h30 … »: `days::hour_first`, `daypage::with_hours`) sits among the timed rows at that hour; nothing is written, and a changed hour moves it. The other lines stay below. On a day with a task dated today with an hour, the head says in one line whether it fits (`days::by_the_hour`, « D'ici 18:15 : environ 1 h 35 d'étapes, 2 h 40 de place. »), as Now does in place of the week's time budget. On a wide window (1100 points or more) the clock shows the hours beside the page.
+
+Every « N de plus » of the agenda's bands opens what it counts (`MoreChips.qml`): a square button, a pop-up under it on a computer, a sheet on a phone, each row opening its card, a date asked of a task ticked there.
+
 ## In Notes
 
 A day's page is a note: Notes' tree shows its folder, a search finds its lines. A row of the days' folder whose name is a date (`notesview::day_of`, the folder from `Loaded::days_folder`) carries its day (`NoteRow::day`): pressing it opens « La journée » at that day, among its other lines, never the note's editor. Written days stay out of « Changed lately » and the dated lists, so that they never fill them: their folder is their one group.
 
 ## Agents
+
+`list_tasks` view `today` gives `of_the_day`, each task with `at`, `until`, `by`, `dated_today`, `fits`, `minutes`, `put_back`, `done`, `budget_waived`, `tight`; `day` gives `by`, `dated_today`, `minutes`, `put_back` on its tasks.
 
 `day` and `write_day` ([mcp.md](mcp.md#days)): behind the notes' type gate; a page whose folder is in a project closed to agents is refused; written under the notes' lock, said with Undo.
 
