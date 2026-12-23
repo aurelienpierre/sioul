@@ -31,7 +31,7 @@ archived = false       # kept with its history, out of the page's lists
 
 - **Read leniently** (`List::load`): a `[[supply]]` without an id that can be one, or with an id said twice, is passed over and counted (`skipped`); a field of another type reads as unsaid. A file that is no TOML is said on the page, and never written over.
 - **Written key by key** (`supplies::change`), under the file's lock, which the sharing takes too: a key changed keeps its place and its spaces, an empty text takes it out, every other key, supply and comment stays; what is written must read back as the list, else nothing is.
-- **Never deleted while it has a history**: **Archive** on its card; **Bring it back** in the archived fold. Delete on its side card takes the supply out of the list, its movements kept; its « Annuler » puts back the same table (`take_supply`, `put_supply_back`).
+- **Never deleted while it has a history**: **Archive** on its card; **Bring it back** in the archived fold. Delete on its side card archives a supply that has a history, and takes out only one with none (made a moment ago); its « Annuler » brings it back, or puts back the same table (`supplies::put_away`, `bring_back`; core `take_supply`, `put_supply_back`).
 - **Its side card** (`ThingCard.qml`, `things.rs`): every field of the sheet's SUPPLY, written one key at a time through `supplies::change` (`supplies::set_field`: a category is the last ticked, numbers as their digits, the person's own fields by id); a new one made with its first count. Its stock, its items, its history and the movements said by hand stay on its own card (`SupplyCard.qml`), which the side card's « Sa page » opens.
 
 ## The inventory

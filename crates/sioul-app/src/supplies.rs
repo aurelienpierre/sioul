@@ -910,16 +910,42 @@ pub(crate) fn made(record: &serde_json::Value) -> Result<String, String> {
     Ok(id)
 }
 
-/// Supply `id` taken out of the list (Delete on its card), its table kept for its Undo.
+/// Supply `id` taken out of the list (the Undo of its making), its table given back.
 pub(crate) fn take(id: &str) -> Result<String, String> {
     let root = root().ok_or_else(|| tr().text("error-no-store", None))?;
     supplies::take_supply(&root, id).map_err(|refused| refused.sentence(tr()))
 }
 
-/// What `take` kept put back: the same supply, the same id.
-pub(crate) fn put_back(kept: &str) -> Result<String, String> {
+/// Supply `id` put away by its side card's Delete: archived when it has a history, since a
+/// supply is never deleted then (docs/supplies.md), else taken out of the list (one made a
+/// moment ago). What was done, for its Undo (`bring_back`): {archived: id} or {raw: its table}.
+pub(crate) fn put_away(id: &str) -> Result<serde_json::Value, String> {
     let root = root().ok_or_else(|| tr().text("error-no-store", None))?;
-    supplies::put_supply_back(&root, kept).map_err(|refused| refused.sentence(tr()))
+    put_away_in(&root, &device(), id)
+}
+
+/// `put_away` in `root`, this device being `device`.
+fn put_away_in(root: &std::path::Path, device: &str, id: &str) -> Result<serde_json::Value, String> {
+    let moves = supplies::read_moves(root, device);
+    if moves.lines.iter().any(|line| line.supply == id) {
+        supplies::change(root, id, &Change { archived: Some(true), ..Change::default() }).map_err(|refused| refused.sentence(tr()))?;
+        return Ok(serde_json::json!({ "archived": id }));
+    }
+    let raw = supplies::take_supply(root, id).map_err(|refused| refused.sentence(tr()))?;
+    Ok(serde_json::json!({ "raw": raw }))
+}
+
+/// What `put_away` did undone: archived, brought back; taken out, put back whole. Its id.
+pub(crate) fn bring_back(kept: &serde_json::Value) -> Result<String, String> {
+    let root = root().ok_or_else(|| tr().text("error-no-store", None))?;
+    bring_back_in(&root, kept)
+}
+
+fn bring_back_in(root: &std::path::Path, kept: &serde_json::Value) -> Result<String, String> {
+    if let Some(id) = kept["archived"].as_str() {
+        return supplies::change(root, id, &Change { archived: Some(false), ..Change::default() }).map_err(|refused| refused.sentence(tr()));
+    }
+    supplies::put_supply_back(root, kept["raw"].as_str().unwrap_or_default()).map_err(|refused| refused.sentence(tr()))
 }
 
 /// One row of the inventory written (« Inventaire »): its fields changed (`fields`, as
@@ -1235,6 +1261,28 @@ pub(crate) fn upkeep(qt: &QtThread, shared: &Arc<Shared>, tasks: &[Task]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Delete on a supply's side card: one with a history is archived, never deleted, and comes
+    /// back with Undo; one with none (made a moment ago) is taken out and put back whole.
+    #[test]
+    fn a_supply_with_a_history_is_archived_never_deleted() {
+        sioul_core::config::stand_ins_only();
+        let root = std::env::temp_dir().join(format!("sioul-app-supplies-put-away-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(supplies::file_in(&root), "[[supply]]\nid = \"stamps\"\nname = \"Stamps\"\n\n[[supply]]\nid = \"tape\"\nname = \"Tape\"\n").unwrap();
+        supplies::record(&root, "dev-a", &[supplies::by_hand("stamps", Kind::Count, Qty::parse("12").unwrap(), 100)], &[]).unwrap();
+        let kept = put_away_in(&root, "dev-a", "stamps").unwrap();
+        assert_eq!(kept["archived"], "stamps");
+        assert!(List::load(&root).unwrap().get("stamps").is_some_and(|s| s.archived), "archived, still listed");
+        assert_eq!(bring_back_in(&root, &kept).unwrap(), "stamps");
+        assert!(List::load(&root).unwrap().get("stamps").is_some_and(|s| !s.archived));
+        let kept = put_away_in(&root, "dev-a", "tape").unwrap();
+        assert!(kept["raw"].is_string() && List::load(&root).unwrap().get("tape").is_none(), "no history: taken out");
+        assert_eq!(bring_back_in(&root, &kept).unwrap(), "tape");
+        assert!(List::load(&root).unwrap().get("tape").is_some());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     /// « Pas encore comptés » (the inventory): a count dated today counts; a count of another
     /// day, or a use today, does not.

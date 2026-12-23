@@ -926,8 +926,8 @@ fn taken(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> Result<Va
             }
             Ok(kept)
         }
-        // Its table as the list held it: its lots and its own fields come back with it.
-        "supply" => Ok(json!({ "raw": crate::supplies::take(id)? })),
+        // Archived when it has a history (never deleted then), else its table as the list held it.
+        "supply" => crate::supplies::put_away(id),
         // The paper as the wallet held it (its renewal, its file's name), and whom it was for.
         "paper" => {
             let wallet = crate::papers::wallet()?;
@@ -959,7 +959,7 @@ fn put_whole(qt: &QtThread, shared: &Arc<Shared>, kind: &str, kept: &Value) -> R
             crate::backend::show(qt, shared);
             Ok(id)
         }
-        "supply" => crate::supplies::put_back(kept["raw"].as_str().unwrap_or_default()),
+        "supply" => crate::supplies::bring_back(kept),
         "routine" => {
             let routine: sioul_core::routines::Routine = serde_json::from_value(kept.clone()).map_err(|e| e.to_string())?;
             let id = routine.id.clone();
