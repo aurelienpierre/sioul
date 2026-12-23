@@ -632,7 +632,7 @@ mod tests {
     fn a_day_keeps_its_date_across_a_change_of_hour() {
         // Asked in summer time (UTC+2): the day after the change to winter time
         // starts at 23:00 UTC, the one after it at 00:00 UTC +1.
-        let d = Daily { time: vec![1_792_879_200, 1_792_969_200], weather_code: vec![Some(0), Some(3)], temperature_2m_max: vec![Some(10.0), Some(9.0)], temperature_2m_min: vec![Some(2.0), Some(1.0)], precipitation_probability_max: vec![None, Some(30)] };
+        let d = Daily { time: vec![1_792_879_200, 1_792_969_200], weather_code: vec![Some(0), Some(3)], temperature_2m_max: vec![Some(10.0), Some(9.0)], temperature_2m_min: vec![Some(2.0), Some(1.0)], precipitation_probability_max: vec![None, Some(30)], precipitation_sum: Vec::new(), wind_gusts_10m_max: Vec::new() };
         let days = daily(&d, 7200);
         assert_eq!(days.iter().map(|d| d.date).collect::<Vec<_>>(), [Date::constant(2026, 10, 25), Date::constant(2026, 10, 26)]);
     }
