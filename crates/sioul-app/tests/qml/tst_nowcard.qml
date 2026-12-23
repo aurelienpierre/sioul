@@ -373,7 +373,14 @@ Item {
             compare(mock.said, ["need up sleep", "need take-back sleep"])
             verify(!named(again.contentItem, "now-rest").visible)
             again.close()
+            // The bar: a meal at its time says so in the door's place, its icon in the accent colour.
+            compare(line.nowDoor.timeWords, "Night since 01:30")
+            shell.moment = lunch
+            compare(line.nowDoor.timeWords, "Lunch: it's time")
+            verify(line.nowDoor.needCalls)
             shell.moment = root.workHours()
+            verify(!line.nowDoor.needCalls)
+            compare(line.nowDoor.timeWords, "Work until 12:30, then lunch")
             mock.said = []
         }
 

@@ -35,7 +35,12 @@ LineButton {
     // What reaches you in a few words; "" while As usual.
     readonly property string reach: door.moment.dnd_short || ""
     // What now is for: with the need that follows where there is room, its few words on a phone.
-    readonly property string timeWords: door.compact ? (door.now.short || "") : (door.now.then || door.now.short || "")
+    // A meal or a nap at its time, a block with no room left, the night said (health in the plan):
+    // its few words in the bar's place, « Déjeuner : c'est l'heure », the icon in the accent colour.
+    readonly property var need: door.moment.need || ({})
+    readonly property bool needCalls: door.need.state === "time" || door.need.state === "no-room"
+    readonly property bool needSaid: door.needCalls || (door.need.kind === "sleep" && door.need.state === "going-on")
+    readonly property string timeWords: door.needSaid && (door.need.line || "") !== "" ? door.need.line : door.compact ? (door.now.short || "") : (door.now.then || door.now.short || "")
     // The time's icon, by its kind.
     readonly property var kindIcons: ({ work: "chronometer", admin: "x-office-document", household: "go-home", leisure: "love", "time-off": "transport-mode-flight", meal: "food", nap: "system-suspend", night: "system-suspend", "for-you": "emblem-favorite", free: "flower-shape", hold: "sioul-too-much", any: "clock" })
     readonly property string kindIcon: door.kindIcons[door.now.kind] || "clock"
@@ -92,7 +97,7 @@ LineButton {
             width: 16
             height: 16
             iconName: door.icon.name
-            color: door.theme.muted
+            color: door.needCalls ? door.theme.accent : door.theme.muted
             size: 16
         }
         Label {
