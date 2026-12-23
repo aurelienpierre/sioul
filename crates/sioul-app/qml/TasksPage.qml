@@ -1411,8 +1411,12 @@ Item {
                                 model: page.shown && page.shown.routines ? page.shown.routines : ({})
                                 stoppedShown: page.routineStates.indexOf("stopped") >= 0
                                 onPlayed: routine => page.window.playRoutine(routine)
-                                // The admin hours' sequence, made from what is there now (`routines`, its first).
-                                onPlayAdmin: page.window.playRoutine(JSON.parse(page.sioul.routines())[0])
+                                // The admin hours' sequence, made with the tab on the plan's thread (`admin_play`,
+                                // review 24 R24-13): never a plan made on the window's thread.
+                                onPlayAdmin: {
+                                    if (model.admin_play)
+                                        page.window.playRoutine(model.admin_play)
+                                }
                                 onOpened: uid => page.open(uid)
                                 onFormAsked: which => {
                                     if (which === "collections")

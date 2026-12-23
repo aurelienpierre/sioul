@@ -400,6 +400,10 @@ pub struct View {
     /// (R7): made by Sioul from what is there each time, never recorded;
     /// shown unless the head's words, domains, categories or states leave it out.
     pub admin: bool,
+    /// What « Vos démarches »'s ▶ plays, made by the caller with the plan it
+    /// holds (never on the window's thread, review 24 R24-13); none here.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub admin_play: Option<Routine>,
 }
 
 /// What ▶ plays of a routine or a task (« Pas à pas », chores-routines
@@ -787,6 +791,7 @@ mod tests {
         assert_eq!((titles(&linen.today), titles(&linen.resting)), (vec!["Vaisselle".to_string()], vec!["Draps".to_string(), "Lessive".to_string()]), "categories combine with OR, « none » for none");
         assert!(linen.offered.is_empty(), "the offer carries no category");
         assert!(v.admin, "the admin hours' sequence, under « Vos démarches »");
+        assert!(v.admin_play.is_none(), "made by the caller, with its plan (review 24 R24-13)");
         assert!(!narrowed(r#"{"areas":["household"]}"#).admin && !narrowed(r#"{"words":"lessive"}"#).admin, "left out with the admin domain or by the words");
         let resting = narrowed(r#"{"states":["resting"]}"#);
         assert!(resting.today.is_empty() && resting.resting.len() == 2 && resting.stopped.len() == 1, "the stopped are listed whatever the state says");

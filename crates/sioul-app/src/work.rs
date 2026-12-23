@@ -896,7 +896,7 @@ thread_local! {
 /// The routines, as the page lists them: the admin window's first (made from
 /// what is there now), then yours, each with its steps as lines to change.
 pub(crate) fn routines(shared: &Shared) -> String {
-    use sioul_core::routines::{Routine, Step, steps_text};
+    use sioul_core::routines::{Routine, steps_text};
     #[derive(Serialize)]
     struct Shown {
         #[serde(flatten)]
@@ -905,16 +905,25 @@ pub(crate) fn routines(shared: &Shared) -> String {
         builtin: bool,
     }
     let desk = Desk::new(loaded(shared), shared);
+    let admin = admin_routine(&desk);
+    let mut out = vec![Shown { text: steps_text(&admin.steps), routine: admin, builtin: true }];
+    // A sequence that became a routine is the routine's now (R7): its entry is kept for an older device alone.
+    out.extend(load_config().routines.into_iter().filter(|r| r.converted.is_empty()).map(|r| Shown { text: steps_text(&r.steps), routine: r, builtin: false }));
+    crate::backend::json(&out)
+}
+
+/// « Le créneau des démarches », made from what is there now (the Porch, the
+/// plan's next task, a stop): from a plan already made, never on the
+/// window's thread (review 24 R24-13: the tab's ▶ plays the one the tab was
+/// made with, on the plan's thread).
+fn admin_routine(desk: &Desk) -> sioul_core::routines::Routine {
+    use sioul_core::routines::{Routine, Step};
     let mut steps = vec![Step { title: tr().text("routine-admin-porch", None), minutes: 10, open: "porch".into() }];
     if let Some(next) = desk.plan.next.as_deref().and_then(|uid| desk.task(uid)) {
         steps.push(Step { title: say("routine-admin-next", &[("title", next.title.clone())]), minutes: desk.plan.items.get(&next.uid).map_or(25, |p| p.left.clamp(5, 45)), open: links::task_uri(&next.uid) });
     }
     steps.push(Step { title: tr().text("routine-admin-stop", None), minutes: 3, open: String::new() });
-    let admin = Routine { id: "admin".into(), title: tr().text("routine-admin", None), auto: false, steps, ..Routine::default() };
-    let mut out = vec![Shown { text: steps_text(&admin.steps), routine: admin, builtin: true }];
-    // A sequence that became a routine is the routine's now (R7): its entry is kept for an older device alone.
-    out.extend(load_config().routines.into_iter().filter(|r| r.converted.is_empty()).map(|r| Shown { text: steps_text(&r.steps), routine: r, builtin: false }));
-    crate::backend::json(&out)
+    Routine { id: "admin".into(), title: tr().text("routine-admin", None), auto: false, steps, ..Routine::default() }
 }
 
 /// A routine saved (new when `id` is empty) from its title and its steps, one a line; returns what went wrong, else "".
@@ -3173,7 +3182,10 @@ fn routines_shown(shared: &Shared, desk: &Desk, display: &sioul_core::viewdispla
     let own = crate::viewdisplays::now(shared, ROUTINES_VIEW);
     let narrow = sioul_core::routines::Narrow { words: words.to_string(), areas: ticked.filter(|a| *a != Area::ALL), categories: display.categories.clone(), states: own.states.unwrap_or_default() };
     let now = sioul_core::zone::now();
-    sioul_core::routines::view(&desk.loaded.tasks, &desk.sessions, tr(), now.date(), desk.settings.default_estimate, now.time_zone(), &narrow, areas)
+    let mut view = sioul_core::routines::view(&desk.loaded.tasks, &desk.sessions, tr(), now.date(), desk.settings.default_estimate, now.time_zone(), &narrow, areas);
+    // What its ▶ plays, made here on the plan's thread with the desk at hand (review 24 R24-13).
+    view.admin_play = view.admin.then(|| admin_routine(desk));
+    view
 }
 
 /// The sequences « Pas à pas » become routines (chores-routines §7, R7), once,
@@ -7132,6 +7144,21 @@ mod tests {
         assert!(tick.contains("crate::work::focus_said(&qt_time, &shared_time)"), "the window's minute shows what changed elsewhere");
         let host = include_str!("../qml/CardHost.qml");
         assert!(host.contains("panel.focusSaid(host.sioul.focusStart(uid, minutes))"), "the card says why a start failed");
+    }
+
+    /// Review 24 R24-13: ▶ on « Vos démarches » plays the sequence the tab was
+    /// made with on the plan's thread (`admin_play`), never `routines()`, which
+    /// makes a plan on the window's thread.
+    #[test]
+    fn the_admin_sequence_is_made_with_the_tab() {
+        let page = include_str!("../qml/TasksPage.qml");
+        let from = page.find("onPlayAdmin:").expect("the tab's ▶");
+        let handler = &page[from..from + page[from..].find("onOpened").expect("its end")];
+        assert!(handler.contains("admin_play") && !handler.contains("sioul.routines("), "{handler}");
+        let source = include_str!("work.rs");
+        let from = source.find("fn routines_shown(").expect("routines_shown");
+        let body = &source[from..from + source[from..].find("\n}\n").expect("its end")];
+        assert!(body.contains("admin_routine(desk)"), "made on the plan's thread with its desk");
     }
 
     /// Stop said with Undo (the light cards, 15 December 2026): a task card's Start
