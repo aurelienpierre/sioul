@@ -3027,9 +3027,20 @@ pub const KEEP_CLOSED: &str = "X-SIOUL-KEEP-CLOSED";
 /// Undo of a routine's repair writes back (review 19, R19-1), so that no
 /// device, a new one included, sets that completion right again. An older
 /// Sioul and other programs keep the line and ignore it.
+///
+/// A file closed with no `COMPLETED` line (RFC 5545 makes it optional) was
+/// dated by its `LAST-MODIFIED`, which this very write moves: `COMPLETED:<at>`
+/// is written beside the kept line, so that the instant it names stays put
+/// and the repair never comes back (review 20, R20-2).
 pub fn kept_closed(text: &str, at: i64, now: &Zoned) -> Result<String, String> {
     let stamp = jiff::Timestamp::from_second(at).map_err(|e| e.to_string())?.strftime("%Y%m%dT%H%M%SZ").to_string();
-    replace_lines(text, |l| lines::name(l) == KEEP_CLOSED, vec![format!("{KEEP_CLOSED}:{stamp}")], now)
+    let source = lines::unfold(text);
+    let has_completed = master_range(&source).is_some_and(|range| own_lines(&source, &range).iter().any(|&i| lines::name(&source[i]) == "COMPLETED"));
+    let mut written = vec![format!("{KEEP_CLOSED}:{stamp}")];
+    if !has_completed {
+        written.push(format!("COMPLETED:{stamp}"));
+    }
+    replace_lines(text, |l| lines::name(l) == KEEP_CLOSED, written, now)
 }
 
 /// How far back this device sets right a routine another program closed
@@ -4141,6 +4152,16 @@ mod tests {
         let again = kept.replace("COMPLETED:20261222T193000Z", "COMPLETED:20261224T080000Z");
         let later = jiff::civil::date(2026, 12, 24).at(9, 0, 0, 0).to_zoned(paris()).unwrap().date();
         assert!(reopened_if_closed(&again, &paris(), computer, later).is_some(), "a new completion");
+        // Review 20, R20-2: closed with no COMPLETED line, dated by its LAST-MODIFIED, which the
+        // Undo's write moves: the kept instant is written as COMPLETED too, and the repair never loops.
+        let bare = elsewhere("X-SIOUL-RHYTHM:WHEN-WANTED\r\nSTATUS:COMPLETED\r\nLAST-MODIFIED:20261222T193000Z\r\n");
+        assert!(reopened_if_closed(&bare, &paris(), computer, december_22()).is_some(), "dated by its LAST-MODIFIED: set right");
+        let kept_bare = kept_closed(&bare, at, &now).unwrap();
+        assert!(kept_bare.contains("COMPLETED:20261222T193000Z") && !kept_bare.contains("LAST-MODIFIED:20261222T193000Z"), "{kept_bare}");
+        for since in [computer, phone, new_device] {
+            assert!(reopened_if_closed(&kept_bare, &paris(), since, december_22()).is_none(), "taken back: no loop");
+        }
+        assert_eq!(kept_closed(&kept, at, &now).unwrap().matches("COMPLETED:2026").count(), 1, "a file with COMPLETED gets none more");
     }
 
     /// Chores-routines R2: a routine « quand je veux » ticked in another
