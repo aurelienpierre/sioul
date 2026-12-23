@@ -132,6 +132,10 @@ pub struct DayView {
     pub unlaid: Vec<String>,
     /// Why today holds what it holds, in at most two lines (`capacity::reasons`); set by the caller.
     pub said: Vec<String>,
+    /// Today's open tasks due or starting today that the plan did not lay
+    /// nor keep among `unlaid` (`days::not_laid`, review 27 R27-6): drawn
+    /// as quiet items at their own time, or with the day (`timeline::from_day`).
+    pub of_the_day: Vec<String>,
 }
 
 /// After a heavy step, this long before anything but a light one (criterion 29: more than 10 min).
@@ -245,7 +249,8 @@ pub struct Today {
 /// Today laid from every task and from those `keeps` keeps (`Today`); with no
 /// filter, the same layout twice.
 pub fn today(now: &Zoned, events: &[Occurrence], plan: &Plan, tasks: &[Task], keeps: Option<&crate::quiet::QuietTasks>, settings: &Settings) -> Today {
-    let drawn = day(now, events, plan, tasks, settings);
+    let mut drawn = day(now, events, plan, tasks, settings);
+    drawn.of_the_day = crate::days::not_laid(now.date(), Some(&drawn), tasks);
     let kept = match keeps {
         Some(quiet) => day(now, events, plan, &tasks.iter().filter(|t| quiet.keeps(t)).cloned().collect::<Vec<_>>(), settings),
         None => drawn.clone(),

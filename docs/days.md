@@ -33,6 +33,12 @@ At the next reading of that day (`days::read_day`, on a worker's thread) or the 
 
 The join is done at the reading, not inside the sharing's receive (sync-sensitive), so that the sharing and every sync application take the same path. An agent's reading (`days::day_text`) joins in memory and writes nothing.
 
+## What Sioul places, and Today
+
+The page's placed part (`days::placed`): the day's appointments (its occurrences as the agenda reads them, not a task's time block, not cancelled), whole days first, then by their time; then, today, the plan's tasks in its order (those done today kept) and those it could not fit (`DayView::unlaid`); then, any day, the open tasks due or starting that day that the plan neither laid nor kept (`days::not_laid`).
+
+The same list reaches Today (review 27 R27-6): `dayview::today` keeps it as `DayView::of_the_day`, and the Day and the Week draw each as a quiet item like the others (`timeline::from_day`), at its own hour to start when it has one, else with the day; never in the line of steps that did not fit, never counted. A task due today with no hour to start is its date asked alone (drawn once).
+
 ## Agents
 
 `day` and `write_day` ([mcp.md](mcp.md#days)): behind the notes' type gate; a page whose folder is in a project closed to agents is refused; written under the file's lock (`filelock`), said with Undo.

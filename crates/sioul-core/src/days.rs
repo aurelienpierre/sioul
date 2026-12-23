@@ -537,9 +537,27 @@ pub fn placed(day: jiff::civil::Date, zone: &jiff::tz::TimeZone, laid: Option<&c
             }
         }
     }
+    for uid in not_laid(day, laid, tasks) {
+        if let Some(task) = task_of(&uid) {
+            push(&mut out, task, false);
+        }
+    }
+    out
+}
+
+/// The open tasks due or starting on `day` that the plan's layout of it
+/// (`laid`, when there is one) neither lays nor keeps among those it could
+/// not fit (`DayView::unlaid`), by UID, in the tasks' order: a task the
+/// hours did not lay is still on its day (review 27 R27-6). One list for
+/// « La journée » (`placed`) and Today (`DayView::of_the_day`).
+pub fn not_laid(day: jiff::civil::Date, laid: Option<&crate::dayview::DayView>, tasks: &[crate::tasks::Task]) -> Vec<String> {
     let today = day.to_string();
+    let in_plan = |uid: &str| laid.is_some_and(|l| l.unlaid.iter().any(|u| u == uid) || l.blocks.iter().any(|b| (b.kind == "task" || b.kind == "done") && b.key == uid));
+    let mut out: Vec<String> = Vec::new();
     for task in tasks.iter().filter(|t| t.status.is_open() && (t.due.get(..10) == Some(today.as_str()) || t.start.get(..10) == Some(today.as_str()))) {
-        push(&mut out, task, false);
+        if !in_plan(&task.uid) && !out.contains(&task.uid) {
+            out.push(task.uid.clone());
+        }
     }
     out
 }

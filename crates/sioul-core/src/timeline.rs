@@ -575,6 +575,40 @@ pub fn from_day(day: &DayView, date: Date, tasks: &[crate::tasks::Task]) -> Vec<
             holds_time: false,
         });
     }
+    // Today's tasks due or starting today that the plan did not lay (review 27 R27-6): quiet items like
+    // the others, at their own start when it has a time, else with the day; never a sentence nor a count.
+    // One due today with no hour to start is drawn already as its date asked (`dated`): not twice; one
+    // with an hour to start today is drawn at that hour too (« Sortir la poubelle » from 18:00, due today).
+    let today = date.to_string();
+    let zone = crate::zone::current();
+    for uid in &day.of_the_day {
+        let Some(task) = task_of(uid) else { continue };
+        let at = (task.start.len() > 10).then(|| task.start.parse::<jiff::civil::DateTime>().ok()).flatten().filter(|t| t.date() == date);
+        if at.is_none() && task.due.get(..10) == Some(today.as_str()) {
+            continue;
+        }
+        let time = match at.and_then(|t| t.to_zoned(zone.clone()).ok()) {
+            Some(at) => Time::At { at: at.timestamp().as_second() },
+            None => Time::Day { date, until: date },
+        };
+        out.push(Item {
+            id: format!("of-the-day:{uid}"),
+            kind: Kind::Step,
+            time,
+            certainty: Certainty::Planned,
+            source: Source::Task { uid: uid.clone(), list: task.list_id.clone() },
+            can: step_can(Some(task)),
+            privacy: Privacy::Admin,
+            title: task.title.clone(),
+            line: String::new(),
+            said: String::new(),
+            tone: Tone::Quiet,
+            colour: None,
+            address: crate::links::task_uri(uid),
+            owner: uid.clone(),
+            holds_time: false,
+        });
+    }
     out
 }
 
@@ -1261,7 +1295,9 @@ pub fn dress(days: &mut [Day], d: &Dressing) -> Frame {
             match placed.item.kind {
                 Kind::Night => day.edges.push(placed),
                 Kind::Dose => day.doses.push(placed),
-                Kind::Step if matches!(placed.item.time, Time::Day { .. }) => unlaid.push(placed),
+                // The plan's steps that found no time: said in the day's line. A task of the day the plan
+                // did not lay (`DayView::of_the_day`) is drawn with the day, as a quiet item (review 27 R27-6).
+                Kind::Step if matches!(placed.item.time, Time::Day { .. }) && matches!(placed.item.source, Source::Plan { .. }) => unlaid.push(placed),
                 _ if placed.all_day => head.push(placed),
                 _ => timed.push(placed),
             }
@@ -2321,5 +2357,23 @@ mod tests {
             assert_eq!(at_(before), "Next: 20:00 Concert.", "{first:?}");
             assert_eq!(at_(after), "Next: 20:00 Concert. Date asked: CAF form, Friday 9 October: four days left.", "{first:?}");
         }
+    }
+
+    /// Review 27 R27-6: a task starting today that the plan did not lay is on
+    /// today all the same, as a quiet item at its own hour or with the day,
+    /// never in the line of steps that did not fit; one due today with no
+    /// hour to start is its date asked alone.
+    #[test]
+    fn today_shows_the_tasks_of_the_day_the_plan_did_not_lay() {
+        let date: Date = "2026-12-14".parse().unwrap();
+        let task = |uid: &str, start: &str, due: &str| crate::tasks::Task { uid: uid.into(), title: uid.into(), start: start.into(), due: due.into(), list_id: "local/tasks".into(), status: crate::tasks::Status::NeedsAction, ..crate::tasks::Task::default() };
+        let tasks = vec![task("kefir", "2026-12-14", ""), task("bin", "2026-12-14T18:00", "2026-12-14"), task("due-only", "", "2026-12-14"), task("laid", "2026-12-14", "")];
+        let mut day = DayView { blocks: vec![Block { kind: "task", key: "laid".into(), start: 100, end: 200, title: "laid".into(), ..Block::default() }], ..DayView::default() };
+        day.of_the_day = crate::days::not_laid(date, Some(&day), &tasks);
+        assert_eq!(day.of_the_day, ["kefir", "bin", "due-only"], "the laid one is laid");
+        let items = from_day(&day, date, &tasks);
+        let of_the_day: Vec<(&str, bool)> = items.iter().filter(|i| i.id.starts_with("of-the-day:")).map(|i| (i.owner.as_str(), matches!(i.time, Time::At { .. }))).collect();
+        assert_eq!(of_the_day, [("kefir", false), ("bin", true)], "at its hour, else with the day; the one due alone is its date");
+        assert!(items.iter().filter(|i| i.id.starts_with("of-the-day:")).all(|i| i.tone == Tone::Quiet && matches!(i.source, Source::Task { .. })));
     }
 }
