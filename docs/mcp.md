@@ -172,6 +172,20 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `long_on` | read and written | The version chosen for one turn, `[day, true]` for the long one, `[day, false]` for the short; null takes it off. |
 | `put_back` | read only | Put back for later today (« Pas maintenant », `today.toml`'s `[until]`): `{after, from, put}`, what it waits for the end of (an event's or a task's address, `need:<key>` for a meal or a nap, "" for none), the instant it comes back (0: after the day's other steps), when it was said; null when not put back. Written by `put_off` (`until` "later" or an hour of today, with `after`), taken out by `put_off` until "now" or "tomorrow" (tasks-availability T7). |
 | `optional_on` | read and written | The day it is free for (offered, never laid), `YYYY-MM-DD`, null taking it off (`tasks::set_optional_on`); the preset `turn-skipped-frees-first` writes it when what waited for its turn skips its own ([rules.md](rules.md#phase-13-a-turn-skipped-and-what-it-reaches-15-december-2026)). |
+| `place` | read and written | Its place by a site's card (`[[site]]` id) or the person's own words, as the form sets it (journeys and offices). |
+| `daylight` | read and written | Done in daylight only (« De jour »): laid between sunrise and sunset at its place. |
+| `dry` | read and written | Done in dry weather only (« Par temps sec »): laid in hours the forecast says dry. |
+| `dry_after` | read and written | Minutes it must stay dry after it (X-SIOUL-DRY-AFTER), at most a day; 0 none; only with `dry`. |
+| `play_auto` | read and written | Played step by step, each step moving on by itself when its time is up. |
+| `every_winter` | read and written | A delay that follows the season: its winter value, `every` its summer one; 0 none. |
+| `south` | read and written | Its seasons are the south's; set from the weather's place when the delay follows the season. |
+| `turn_used` | read only | Written when a turn ends, from what it planned (X-SIOUL-TURN-USED). |
+| `turn_used_at` | read only | Written with `turn_used`: the end of that turn. |
+| `brought_from` | read only | Written when « Faire aujourd'hui » or « Refaire » brings a turn to today (X-SIOUL-BROUGHT): left undone, the turn goes back to that day. |
+| `preset` | read only | Written once, when the routine is taken (add_routine with preset). |
+| `amount_on` | read and written | What waits of a routine's open turn as the person said it, with its day (X-SIOUL-AMOUNT). |
+| `amount` | read only | Computed from its rhythm, its usual length and the minutes worked on its turns. |
+| `turns` | read only | Its turns kept in the record (turns/<year>.toml): written when a turn ends. |
 
 #### An event's fields
 
@@ -220,6 +234,10 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `recurring` | read only | Computed. |
 | `created` | read only | Stamped by Sioul. |
 | `modified` | read only | Stamped by Sioul, and most programs, at each change (LAST-MODIFIED, else DTSTAMP): what the rules name a move by. |
+| `place` | read and written | Its place by a site's card (`[[site]]` id) or the person's own words, as the form sets it. |
+| `supplies_needed` | read and written | What it needs (RESOURCES); for an event that may not be written, kept in the person's own file (own-time.toml). |
+| `way` | read and written | A journey's way (X-SIOUL-WAY): its id, "" unsaid. |
+| `driver` | read and written | Who drives a journey, as the form sets it. |
 
 #### An external invoice's fields
 
@@ -357,6 +375,7 @@ The guard of these types is `crates/sioul-cli/src/mcp/tests/fields_kept.rs`; wha
 | `key` | read only | What update_time and delete_time name it by. |
 | `when` | read only | `start` in the person's time zone. |
 | `title` | read only | Its task's or its project's. |
+| `other` | read only | What a later version of Sioul writes in the stretch: kept as it is, written by that version. |
 
 #### The timer's fields
 
@@ -913,7 +932,7 @@ The guard: `crates/sioul-cli/src/mcp/tests/fields_money.rs`, one test per type, 
 
 #### The settings' fields
 
-Every key of Sioul's catalogue of config.toml (`config::KEY_CATALOG_JSON`, `fields::table("setting")`), read and written by `edit_config`, but these, the person's own switches for agents, read only (`fields::ACCESS_SWITCHES`): `mcp` (things in no project, texts and calls, work and school accounts, the spam filter's tools, and the protections of step 9), `clients.protect.agents_files`, `clients.protect.keep_tied`, `features.ai`. `format` is internal (the file's format, written by its migrations), and a device's line (`device.<key>.…`) is written through `devices`. A key the catalogue adds is in the table at once, read and written.
+Every key of Sioul's catalogue of config.toml (`config::KEY_CATALOG_JSON`, `fields::table("setting")`), read and written by `edit_config`, but these, the person's own switches for agents, read only (`fields::ACCESS_SWITCHES`): `mcp` (things in no project, texts and calls, work and school accounts, the spam filter's tools, and the protections of step 9), `clients.protect.agents_files`, `clients.protect.keep_tied`, `features.ai`, `agents.own_health` (the person's own health kept from agents, or opened). `format` is internal (the file's format, written by its migrations), and a device's line (`device.<key>.…`) is written through `devices`. A key the catalogue adds is in the table at once, read and written.
 
 ### Reading and changing settings
 
