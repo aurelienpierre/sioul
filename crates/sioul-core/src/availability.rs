@@ -409,7 +409,11 @@ impl Single {
 /// or meet in a conflict, so the agenda's events leave them out
 /// (`agenda::occurrences`); Agenda ⚙ ▸ Your agendas still lists them.
 pub fn mirror_places() -> Vec<(String, String)> {
-    let config = crate::agendas::read_config();
+    mirror_places_of(&crate::agendas::read_config())
+}
+
+/// `mirror_places`, from the settings given.
+pub fn mirror_places_of(config: &crate::config::Config) -> Vec<(String, String)> {
     let mut places: Vec<(String, String)> = config.agenda.availabilities.iter().flat_map(|a| a.mirrors.iter()).filter(|m| !m.calendar.is_empty()).map(|m| (m.account.clone(), m.calendar.clone())).collect();
     // The single share of before, until it is read as an availability.
     if let Some(single) = config.agenda.availability.as_ref().filter(|a| !a.calendar.is_empty()) {

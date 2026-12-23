@@ -145,6 +145,32 @@ fn settled(path: &Path) {
     std::fs::File::options().write(true).open(path).unwrap().set_modified(SystemTime::now() - Duration::from_secs(3600)).unwrap();
 }
 
+/// The owner's bug of 23 December 2026: the busy blocks of an availability's
+/// mirror showed in the Agenda's « Liste » as « Occupé », beside each event
+/// they copy. The kept reading, which the window's lists and searches read,
+/// leaves a mirror's events out as soon as the settings name it, and takes
+/// them back once they no longer do; its tasks are untouched.
+#[test]
+fn a_mirror_s_busy_blocks_are_never_among_the_events() {
+    let place = Place::new("mirror");
+    place.event("block", "Busy");
+    place.task("errand", "Post the letter", None);
+    let mirrored: Config = toml::from_str(&format!(
+        "case_store = \"{}\"\n\n[[agenda.availabilities]]\nid = \"for-sam\"\n\n[[agenda.availabilities.mirrors]]\naccount = \"{}\"\ncalendar = \"{}\"\n",
+        place.notes.display().to_string().replace('\\', "/"),
+        place.calendar.account,
+        place.calendar.id
+    ))
+    .unwrap();
+    let in_calendar = |loaded: &Loaded| loaded.events.iter().filter(|e| Path::new(&e.key).parent() == Some(place.calendar.dir.as_path())).count();
+    let mut kept = away();
+    let (seen, _) = kept.refresh(&mirrored, &Told::everything(), &BTreeSet::new());
+    assert_eq!(in_calendar(&seen), 0, "a mirror's block is no event of yours");
+    assert!(seen.tasks.iter().any(|t| t.uid == format!("{}-errand", place.mark)), "its tasks stay");
+    let (plain, _) = kept.refresh(&place.config, &looks(), &BTreeSet::new());
+    assert_eq!(in_calendar(&plain), 1, "no longer a mirror: its event is one again");
+}
+
 /// A change said by its writer (`changes::said_of`, a task's file named):
 /// that file alone is read again, and the reading and the index equal a
 /// full read's; nothing else is read.

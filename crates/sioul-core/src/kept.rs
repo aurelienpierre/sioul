@@ -454,6 +454,8 @@ pub struct Kept {
     made_tasks: Option<(Vec<Task>, Vec<EventRef>)>,
     made_hidden: BTreeSet<PathBuf>,
     made_persons: Option<Stamp>,
+    /// The availabilities' mirrors the events were made without (`availability::mirror_places_of`).
+    made_mirrors: Vec<(String, String)>,
     made_contacts: Option<Vec<Contact>>,
     made_vault: Option<Arc<Vault>>,
     made_drafts: Option<Vec<Draft>>,
@@ -1032,10 +1034,13 @@ impl Kept {
     fn assemble(&mut self, config: &Config, hidden: &BTreeSet<PathBuf>, read_at: SystemTime) -> Loaded {
         // Tasks and events: calendar by calendar, each one's files in their order (`vdir::Collection::items`).
         let persons = Stamp::read(&crate::persons::Persons::default_path());
-        if self.made_tasks.is_none() || self.dirty_cal || *hidden != self.made_hidden || persons != self.made_persons {
+        // Never the busy blocks of an availability's mirror among the events (`agenda::event_refs`).
+        let mirrors = crate::availability::mirror_places_of(config);
+        if self.made_tasks.is_none() || self.dirty_cal || *hidden != self.made_hidden || persons != self.made_persons || mirrors != self.made_mirrors {
             let (mut tasks, mut events) = (Vec::new(), Vec::new());
             for calendar in &self.calendars {
                 let holds_tasks = calendar.holds("VTODO");
+                let mirror = mirrors.iter().any(|(account, id)| calendar.account == *account && calendar.id == *id);
                 for (path, file) in self.cal.range(calendar.dir.clone()..).take_while(|(path, _)| path.starts_with(&calendar.dir)) {
                     if path.parent() != Some(calendar.dir.as_path()) {
                         continue;
@@ -1043,7 +1048,7 @@ impl Kept {
                     if holds_tasks && let Some(task) = &file.task {
                         tasks.push(task.clone());
                     }
-                    if let Some(event) = &file.event {
+                    if let Some(event) = file.event.as_ref().filter(|_| !mirror) {
                         events.push(event.clone());
                     }
                 }
@@ -1055,6 +1060,7 @@ impl Kept {
             self.made_tasks = Some((tasks, events));
             self.made_hidden = hidden.clone();
             self.made_persons = persons;
+            self.made_mirrors = mirrors;
             self.dirty_cal = false;
         }
 
