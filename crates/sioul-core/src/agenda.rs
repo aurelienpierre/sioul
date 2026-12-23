@@ -2292,13 +2292,15 @@ pub fn place_of(text: &str) -> crate::location::Place {
 pub fn with_own_place(text: &str, place: &crate::location::Place) -> String {
     let source = lines::unfold(text);
     let Some(range) = master_range(&source) else { return text.to_string() };
+    // The meeting's words it is written for (review 19, R19-6): moved by its organizer, it is left unread.
+    let words = source[range.clone()].iter().find(|l| lines::name(l) == "LOCATION").map(|l| crate::location::words_of(l)).unwrap_or_default();
     let mut out: Vec<String> = Vec::with_capacity(source.len() + 1);
     for (i, line) in source.iter().enumerate() {
         if range.contains(&i) && lines::name(line) == crate::location::PLACE_LINE {
             continue;
         }
         if i + 1 == range.end
-            && let Some(own) = crate::location::place_line(place)
+            && let Some(own) = crate::location::place_line(place, &words)
         {
             out.push(own);
         }
@@ -5228,7 +5230,7 @@ mod tests {
         let mine = Place { mine: vec!["me/p1".into()], ..Place::default() };
         let edit = EventEdit { title: "Dinner".into(), location: "12 rue des Lilas".into(), place: Some(mine.clone()), start: "2099-03-01T19:00".into(), end: "2099-03-01T21:00".into(), ..EventEdit::default() };
         let text = new_event(&edit, &zone).unwrap();
-        assert!(lines::unfold(&text).contains(&"LOCATION;ALTREP=\"sioul:person/me/place/p1\":12 rue des Lilas".to_string()), "{text}");
+        assert!(lines::unfold(&text).contains(&"LOCATION;ALTREP=\"sioul:person/me/place/p1\";X-SIOUL-WORDS=1f5daf43:12 rue des Lilas".to_string()), "{text}");
         let read = edit_of_text(&text, &zone).unwrap();
         assert_eq!(read.place, Some(mine.clone()));
         // Left out by a form: kept; the title alone changed.

@@ -2761,8 +2761,8 @@ mod tests {
         let guests = for_guests(text);
         assert!(guests.contains("LOCATION:3 rue Haute") && !guests.contains("urn:uuid:c-1") && !guests.contains("X-SIOUL-ADR"), "{guests}");
         let aside = aside_of(text);
-        assert!(aside.lines.iter().any(|(time, line)| time.is_empty() && line == "X-SIOUL-PLACE;X-SIOUL-ADR=work:urn:uuid:c-1"), "{:?}", aside.lines);
-        let put_back = format!("{}X-SIOUL-PLACE;X-SIOUL-ADR=work:urn:uuid:c-1\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", guests.split("END:VEVENT").next().unwrap());
+        assert!(aside.lines.iter().any(|(time, line)| time.is_empty() && line == "X-SIOUL-PLACE;X-SIOUL-ADR=work;X-SIOUL-WORDS=afbe066f:urn:uuid:c-1"), "{:?}", aside.lines);
+        let put_back = format!("{}X-SIOUL-PLACE;X-SIOUL-ADR=work;X-SIOUL-WORDS=afbe066f:urn:uuid:c-1\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", guests.split("END:VEVENT").next().unwrap());
         assert_eq!(crate::agenda::place_of(&put_back).contact, "urn:uuid:c-1", "read back from the person's own line");
         let invitation = request(text).unwrap();
         assert!(!invitation.contains("urn:uuid:c-1") && invitation.contains("3 rue Haute"), "{invitation}");

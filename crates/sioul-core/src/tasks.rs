@@ -1907,7 +1907,8 @@ impl TaskEdit {
             title: self.title.trim().to_string(),
             notes: self.notes.trim().to_string(),
             location: self.location.trim().to_string(),
-            place: self.place.as_ref().map(crate::location::Place::tidy).filter(|p| !p.is_empty()),
+            // An empty place given is « take it off » (review 19, R19-4); None, « left out ».
+            place: self.place.as_ref().map(crate::location::Place::tidy),
             dry_after: if self.dry { self.dry_after.min(24 * 60) } else { 0 },
             start: self.start.trim().to_string(),
             due: self.due.trim().to_string(),
@@ -2746,6 +2747,11 @@ fn apply_with(text: &str, edit: &TaskEdit, zone: &TimeZone, now: &Zoned, used: O
     }
     if edit.location != old.location && edit.place == old.place {
         edit.place = edit.place.take().map(|p| crate::location::Place { contact: String::new(), address: String::new(), ..p }).filter(|p| !p.is_empty());
+    }
+    // An empty place given takes the card and the person's places off (review 19, R19-4): no
+    // place, as `TaskEdit::of` reads a file that has none.
+    if edit.place.as_ref().is_some_and(crate::location::Place::is_empty) {
+        edit.place = None;
     }
     // Its own reminders left out of the edit stay as the file has them.
     if edit.also_remind.is_none() {
@@ -3761,7 +3767,7 @@ mod tests {
         let card = Place { contact: "sioul:contact/c-1".into(), address: "work".into(), mine: Vec::new() };
         let edit = TaskEdit { title: "Bread".into(), location: "Boulangerie, 3 rue Haute".into(), place: Some(card), ..TaskEdit::default() };
         let text = new_task(&edit, "t-place", &zone, &now).unwrap();
-        assert!(lines::unfold(&text).contains(&"LOCATION;ALTREP=\"urn:uuid:c-1\";X-SIOUL-ADR=work:Boulangerie\\, 3 rue Haute".to_string()), "{text}");
+        assert!(lines::unfold(&text).contains(&"LOCATION;ALTREP=\"urn:uuid:c-1\";X-SIOUL-ADR=work;X-SIOUL-WORDS=e7bbd210:Boulangerie\\, 3 rue Haute".to_string()), "{text}");
         let task = task_of_text(&text, &zone).unwrap();
         assert_eq!((task.location.as_str(), task.place.contact.as_str(), task.place.address.as_str()), ("Boulangerie, 3 rue Haute", "urn:uuid:c-1", "work"));
         // A form that knows nothing of pointers: the place kept.
@@ -3782,10 +3788,15 @@ mod tests {
         assert_eq!(read.location, "Boulangerie, 3 rue Haute", "the words stay");
         let none = apply(&at_home, &TaskEdit { place: Some(Place::default()), ..TaskEdit::of(&read) }, &zone, &now).unwrap();
         assert!(!lines::unfold(&none).join("\n").contains("needs/place/") && task_of_text(&none, &zone).unwrap().place.is_empty(), "{none}");
+        // Review 19, R19-4: an empty place takes a card's pointer off too, the words kept.
+        let off = apply(&text, &TaskEdit { place: Some(Place::default()), ..TaskEdit::of(&task) }, &zone, &now).unwrap();
+        let read = task_of_text(&off, &zone).unwrap();
+        assert!(read.place.is_empty() && read.location == "Boulangerie, 3 rue Haute" && !off.contains("ALTREP"), "{off}");
+        assert!(TaskEdit { place: Some(Place::default()), ..TaskEdit::default() }.tidy().place.is_some(), "« take it off » survives tidy");
         // Words alone, as 0.1.0 writes them or a program that dropped ALTREP: read so, written back as they were.
         let plain = task_of_text(LETTER, &zone).unwrap();
         assert!(plain.place.is_empty());
-        let dropped = text.replace("LOCATION;ALTREP=\"urn:uuid:c-1\";X-SIOUL-ADR=work:", "LOCATION:");
+        let dropped = text.replace("LOCATION;ALTREP=\"urn:uuid:c-1\";X-SIOUL-ADR=work;X-SIOUL-WORDS=e7bbd210:", "LOCATION:");
         let read = task_of_text(&dropped, &zone).unwrap();
         assert!(read.place.is_empty() && read.location == "Boulangerie, 3 rue Haute");
         assert_eq!(apply(&dropped, &TaskEdit::of(&read), &zone, &now).unwrap(), dropped, "nothing changed, nothing written");

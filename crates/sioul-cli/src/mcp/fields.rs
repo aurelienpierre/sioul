@@ -603,7 +603,7 @@ fn check_task(s: &Session, loaded: &Loaded, consent: &Consent, was: &TaskEdit, n
                 }
             }
             "location" => next.location = one_line(&next.location),
-            "place" => place_checked(&world, consent, &mut next.place, false)?,
+            "place" => place_checked(&world, consent, &mut next.place, &mut next.location, false)?,
             "notes" => next.notes = super::tools::text_lines(&next.notes).trim_end().to_string(),
             "categories" => next.categories = next.categories.iter().map(|c| one_line(c)).filter(|c| !c.trim().is_empty()).collect(),
             "kind" if !next.kind.trim().is_empty() => {
@@ -687,7 +687,13 @@ fn check_task(s: &Session, loaded: &Loaded, consent: &Consent, was: &TaskEdit, n
 /// an event's place is by id, one); or a card the agent may see, as
 /// `sioul:contact/<UID>` or `urn:uuid:<UID>`, with its address's label;
 /// never both. Tidied as it is written (`location::Place::tidy`).
-pub(super) fn place_checked(world: &World, consent: &Consent, place: &mut Option<sioul_core::location::Place>, event: bool) -> Result<(), String> {
+/// A place given by an agent, checked before anything is written (review 19,
+/// R19-4, R19-7): the person's places only as Sioul reads them ("home",
+/// "work", `me/<id>` of a place the profile holds), a card the agent may
+/// see, never both; an empty place (`{}`) takes the place off. A card
+/// given with no words (`location`) writes the card's name and address as
+/// the words, which every other program reads.
+pub(super) fn place_checked(world: &World, consent: &Consent, place: &mut Option<sioul_core::location::Place>, location: &mut String, event: bool) -> Result<(), String> {
     let Some(given) = place.as_ref() else { return Ok(()) };
     let shape = "“place” is {\"mine\": [\"home\", \"work\" or \"me/<id>\"]} for the person's own places, or {\"contact\": \"sioul:contact/<UID>\", \"address\": \"<its label>\"} for a card's address; never both";
     if !given.mine.is_empty() && !given.contact.trim().is_empty() {
@@ -699,10 +705,25 @@ pub(super) fn place_checked(world: &World, consent: &Consent, place: &mut Option
     if event && (given.mine.len() > 1 || given.mine.iter().any(|t| sioul_core::location::id_of(t.trim()).is_none())) {
         return Err("An event's own place is one of the person's places by its id, {\"mine\": [\"me/<id>\"]} (profile gives the ids): an event happens at one address.".into());
     }
+    let ids: Vec<&str> = given.mine.iter().filter_map(|t| sioul_core::location::id_of(t.trim())).collect();
+    if !ids.is_empty() {
+        let profile = sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path());
+        if let Some(unknown) = ids.iter().find(|id| !profile.me.places.contains_key(**id)) {
+            return Err(format!("No place of the person's has the id “{}”: `profile` gives their ids.", one_line(unknown)));
+        }
+    }
     if !given.contact.trim().is_empty() {
         super::write::known(world, consent, &super::items::contact_address(&given.contact))?;
+        if location.trim().is_empty() {
+            let shown = sioul_core::location::shown("", given, world.contacts, None);
+            let words = [shown.name.trim(), shown.address.trim()].into_iter().filter(|w| !w.is_empty()).collect::<Vec<_>>().join(", ");
+            if words.is_empty() {
+                return Err("This card has no name nor address to write as the place's words: give “location” too.".into());
+            }
+            *location = words;
+        }
     }
-    *place = Some(given.tidy()).filter(|p| !p.is_empty());
+    *place = Some(given.tidy());
     Ok(())
 }
 
@@ -990,7 +1011,7 @@ pub(super) fn event_fields(s: &Session, consent: &Consent, record: Option<&Map<S
         check_event(s, &mut next, &patch)?;
         if patch.contains_key("place") {
             let loaded = Loaded::read(&s.config);
-            place_checked(&loaded.world(), consent, &mut next.place, true)?;
+            place_checked(&loaded.world(), consent, &mut next.place, &mut next.location, true)?;
         }
         *edit = next;
     }

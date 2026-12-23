@@ -5368,6 +5368,25 @@ fn events_and_tasks_are_changed_one_by_one() {
     // A meeting's other fields still refused.
     let refused = call(&mut server, "update_event", json!({ "event": "meeting-1", "fields": { "categories": ["Board"], "location": "Room 2" } }));
     assert_eq!(refused["isError"], true, "{refused}");
+    // Its place (review 19, R19-5): the pointer in the person's own store, the meeting byte for
+    // byte, said with Undo; a call refused on another field writes nothing, the place included.
+    let book = vdir::collections(Kind::Contacts).into_iter().find(|c| c.account == vdir::LOCAL).expect("the local address book");
+    let hall = book.dir.join("zz-hall.vcf");
+    std::fs::write(&hall, "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:zz-hall\r\nKIND:org\r\nFN:Zz Hall\r\nADR:;;1 Example Square;Exempleville;;69000;France\r\nEND:VCARD\r\n").unwrap();
+    let store = sioul_core::meeting_lines::default_path();
+    let store_before = std::fs::read(&store).ok();
+    let refused = call(&mut server, "update_event", json!({ "event": "meeting-1", "remind": "soon", "fields": { "place": { "contact": "sioul:contact/zz-hall" } } }));
+    assert_eq!(refused["isError"], true, "{refused}");
+    assert_eq!(std::fs::read(&store).ok(), store_before, "refused: no place written");
+    let placed = call(&mut server, "update_event", json!({ "event": "meeting-1", "fields": { "place": { "contact": "sioul:contact/zz-hall" } } }));
+    assert_eq!(placed["isError"], false, "{placed}");
+    assert_eq!(std::fs::read_to_string(&meeting).unwrap(), kept, "the meeting byte for byte");
+    assert!(std::fs::read_to_string(&store).unwrap().contains("X-SIOUL-PLACE"), "in the person's own store");
+    let got = call(&mut server, "get_event", json!({ "event": "meeting-1" }));
+    assert_eq!(got["structuredContent"]["fields"]["place"]["contact"].as_str().map(|c| c.ends_with("zz-hall")), Some(true), "{got}");
+    assert!(said_about("Board").put_back(), "Undo");
+    assert_eq!(std::fs::read(&store).ok(), store_before, "put back");
+    let _ = std::fs::remove_file(&hall);
     let _ = sioul_core::own_time::set(&own_path, "meeting-1", None);
     // An event of the person's own: its CATEGORIES line, said "set".
     let tagged = call(&mut server, "update_event", json!({ "event": uri, "fields": { "categories": ["Santé"] } }));

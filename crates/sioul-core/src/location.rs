@@ -41,6 +41,34 @@ pub const ADR: &str = "X-SIOUL-ADR";
 /// value the pointer, its `X-SIOUL-ADR` the address's label.
 pub const PLACE_LINE: &str = "X-SIOUL-PLACE";
 
+/// The parameter beside a pointer that names the words it was written for:
+/// eight hex digits of their hash (`words_mark`). Words changed since (an
+/// organizer moved a meeting, another program edited the place) leave the
+/// pointer unread: the words are shown (review 19, R19-6).
+pub const WORDS: &str = "X-SIOUL-WORDS";
+
+/// The mark of a place's words (`WORDS`): FNV-1a over their trimmed text,
+/// in eight hex digits, the same on every device and every version.
+pub fn words_mark(words: &str) -> String {
+    let mut hash: u32 = 0x811c_9dc5;
+    for byte in words.trim().bytes() {
+        hash ^= u32::from(byte);
+        hash = hash.wrapping_mul(0x0100_0193);
+    }
+    format!("{hash:08x}")
+}
+
+/// Whether a line's pointer still holds for `words`: no mark (written before
+/// the mark, or by hand), or the mark of these words.
+fn holds_for(line: &str, words: &str) -> bool {
+    lines::param(line, WORDS).is_none_or(|mark| mark.trim().eq_ignore_ascii_case(&words_mark(words)))
+}
+
+/// The words of a `LOCATION` line, unescaped and trimmed.
+pub fn words_of(line: &str) -> String {
+    lines::unescape(lines::value(line)).trim().to_string()
+}
+
 /// The pointer to one of the person's own places, before its id.
 pub const MINE: &str = "sioul:person/me/place/";
 
@@ -66,12 +94,17 @@ pub struct Place {
     pub address: String,
 }
 
-/// Whether a token names one of the person's own places: a label
-/// (lowercase letters, digits, hyphens: "home", "work") or `me/<id>`.
+/// The labels a task's place is written by (places §2.2): the home and the
+/// work of whoever does it; every other place of the person's is by id.
+pub const LABELS: [&str; 2] = ["home", "work"];
+
+/// Whether a token names one of the person's own places, as Sioul reads
+/// them: "home", "work", or `me/<id>` (review 19, R19-7: another label
+/// named nothing anyone resolves).
 pub fn is_mine(token: &str) -> bool {
     match token.strip_prefix(BY_ID) {
         Some(id) => !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'),
-        None => crate::tasks::is_kind_id(token),
+        None => LABELS.contains(&token),
     }
 }
 
@@ -152,6 +185,7 @@ pub fn location_line(text: &str, place: &Place, for_event: bool) -> Option<Strin
         if !place.contact.is_empty() && !place.address.is_empty() {
             head.push_str(&format!(";{ADR}={}", lines::param_value(&place.address)));
         }
+        head.push_str(&format!(";{WORDS}={}", words_mark(text)));
     }
     Some(format!("{head}:{}", lines::escape(text)))
 }
@@ -170,8 +204,15 @@ pub fn mine_of_concept(value: &str) -> Option<String> {
 /// The pointer a `LOCATION` line (or a meeting's `X-SIOUL-PLACE` line,
 /// its pointer then its value) holds: a card's, its address's label with
 /// it; the person's place by id; nothing for words alone.
+/// A `LOCATION` whose words changed since its pointer was written (its
+/// `X-SIOUL-WORDS`) holds none: the words name another place now. A
+/// meeting's line is checked against its `LOCATION` by `of_event_lines`.
 pub fn of_line(line: &str) -> Place {
-    let pointer = if lines::name(line) == PLACE_LINE { lines::value(line).trim().to_string() } else { lines::param(line, "ALTREP").unwrap_or_default().trim().to_string() };
+    let aside = lines::name(line) == PLACE_LINE;
+    if !aside && !holds_for(line, &words_of(line)) {
+        return Place::default();
+    }
+    let pointer = if aside { lines::value(line).trim().to_string() } else { lines::param(line, "ALTREP").unwrap_or_default().trim().to_string() };
     of_pointer(&pointer, &lines::param(line, ADR).unwrap_or_default())
 }
 
@@ -222,7 +263,7 @@ pub fn plain(line: &str) -> String {
     let mut out = parts.first().copied().unwrap_or("LOCATION").to_string();
     for part in parts.iter().skip(1) {
         let name = part.split('=').next().unwrap_or_default().trim().to_ascii_uppercase();
-        if name != "ALTREP" && name != ADR {
+        if name != "ALTREP" && name != ADR && name != WORDS {
             out.push(';');
             out.push_str(part);
         }
@@ -238,29 +279,33 @@ pub fn aside_line(location: &str) -> Option<String> {
     if place.is_empty() {
         return None;
     }
-    place_line(&place)
+    place_line(&place, &words_of(location))
 }
 
-/// The `X-SIOUL-PLACE` line for a place (an event's pointer); None for none.
-pub fn place_line(place: &Place) -> Option<String> {
+/// The `X-SIOUL-PLACE` line for a place (an event's pointer), marked with
+/// the meeting's words it was written for (`WORDS`); None for none.
+pub fn place_line(place: &Place, words: &str) -> Option<String> {
     let place = place.tidy();
     let pointer = place.pointer(true);
     if pointer.is_empty() {
         return None;
     }
     let label = if place.contact.is_empty() || place.address.is_empty() { String::new() } else { format!(";{ADR}={}", lines::param_value(&place.address)) };
-    Some(format!("{PLACE_LINE}{label}:{}", one_line(&pointer)))
+    Some(format!("{PLACE_LINE}{label};{WORDS}={}:{}", words_mark(words), one_line(&pointer)))
 }
 
 /// An event's place, from its main event (`master`, its own lines): the
 /// pointer on `LOCATION`, else a meeting's `X-SIOUL-PLACE` put back from
-/// the person's own store.
+/// the person's own store while the meeting's words are those it was
+/// written for (an organizer who moved the meeting moved its place).
 pub fn of_event_lines(master: &[String]) -> Place {
-    let from_location = master.iter().find(|l| lines::name(l) == "LOCATION").map(|l| of_line(l)).unwrap_or_default();
+    let location = master.iter().find(|l| lines::name(l) == "LOCATION");
+    let from_location = location.map(|l| of_line(l)).unwrap_or_default();
     if !from_location.is_empty() {
         return from_location;
     }
-    master.iter().find(|l| lines::name(l) == PLACE_LINE).map(|l| of_line(l)).unwrap_or_default()
+    let words = location.map(|l| words_of(l)).unwrap_or_default();
+    master.iter().find(|l| lines::name(l) == PLACE_LINE).filter(|l| holds_for(l, &words)).map(|l| of_line(l)).unwrap_or_default()
 }
 
 /// What Sioul shows of a place, read through its pointer when what it
@@ -337,7 +382,7 @@ mod tests {
     fn a_card_s_address_is_written_with_its_pointer_and_read_back() {
         let place = Place { contact: "sioul:contact/c-1".into(), address: "work".into(), mine: Vec::new() };
         let line = location_line("Boulangerie des Tilleuls, 3 rue Haute, Lyon", &place, false).unwrap();
-        assert!(line.starts_with("LOCATION;ALTREP=\"urn:uuid:c-1\";X-SIOUL-ADR=work:"), "{line}");
+        assert!(line.starts_with("LOCATION;ALTREP=\"urn:uuid:c-1\";X-SIOUL-ADR=work;X-SIOUL-WORDS=1c01a7ea:"), "{line}");
         assert!(line.ends_with(":Boulangerie des Tilleuls\\, 3 rue Haute\\, Lyon"), "{line}");
         let read = of_line(&line);
         assert_eq!(read.contact, "urn:uuid:c-1");
@@ -371,7 +416,7 @@ mod tests {
         assert_eq!(concepts.iter().map(|c| mine_of_concept(lines::value(c))).collect::<Vec<_>>(), [Some("home".to_string()), Some("me/Ab3_x".to_string())]);
         assert_eq!(location_line("Chez moi", &place, false).as_deref(), Some("LOCATION:Chez moi"), "a task's own places are concepts, not ALTREP");
         let event = location_line("12 rue des Lilas", &place, true).unwrap();
-        assert_eq!(event, "LOCATION;ALTREP=\"sioul:person/me/place/Ab3_x\":12 rue des Lilas");
+        assert_eq!(event, "LOCATION;ALTREP=\"sioul:person/me/place/Ab3_x\";X-SIOUL-WORDS=1f5daf43:12 rue des Lilas");
         assert_eq!(of_line(&event).mine, ["me/Ab3_x"]);
         assert_eq!(location_line("x", &Place { mine: vec!["home".into()], ..Place::default() }, true).as_deref(), Some("LOCATION:x"), "a label on an event is resolved by its writer first");
     }
@@ -391,11 +436,31 @@ mod tests {
         let line = "LOCATION;LANGUAGE=fr;ALTREP=\"urn:uuid:c-1\";X-SIOUL-ADR=home:12 rue des Lilas";
         assert_eq!(plain(line), "LOCATION;LANGUAGE=fr:12 rue des Lilas");
         let aside = aside_line(line).unwrap();
-        assert_eq!(aside, "X-SIOUL-PLACE;X-SIOUL-ADR=home:urn:uuid:c-1");
+        assert_eq!(aside, "X-SIOUL-PLACE;X-SIOUL-ADR=home;X-SIOUL-WORDS=1f5daf43:urn:uuid:c-1");
         assert_eq!(of_line(&aside), of_line(line));
         let master = vec!["UID:m-1".to_string(), "LOCATION:12 rue des Lilas".to_string(), aside.clone()];
         assert_eq!(of_event_lines(&master).contact, "urn:uuid:c-1");
         assert_eq!(aside_line("LOCATION:12 rue des Lilas"), None);
+        // Review 19, R19-6: the organizer moved the meeting, a new LOCATION came in: the pointer
+        // aside was written for other words, and is left unread; the new words are shown.
+        let moved = vec!["UID:m-1".to_string(), "LOCATION:Salle 4\\, mairie".to_string(), aside];
+        assert!(of_event_lines(&moved).is_empty());
+    }
+
+    /// Review 19, R19-6: a pointer holds for the words it was written for. Another program
+    /// that edits the words and keeps the parameters leaves no pointer (the words are shown,
+    /// the old shop's hours never followed); a line marked by hand or before the mark holds.
+    #[test]
+    fn a_pointer_holds_only_for_its_words() {
+        let place = Place { contact: "sioul:contact/c-1".into(), ..Place::default() };
+        let line = location_line("3 rue Haute", &place, false).unwrap();
+        assert_eq!(of_line(&line).contact, "urn:uuid:c-1");
+        let edited = line.replace(":3 rue Haute", ":5 avenue Basse");
+        assert!(of_line(&edited).is_empty(), "{edited}");
+        assert_eq!(plain(&line), "LOCATION:3 rue Haute", "the mark is the person's filing too: guests never read it");
+        assert_eq!(of_line("LOCATION;ALTREP=\"urn:uuid:c-1\":3 rue Haute").contact, "urn:uuid:c-1", "no mark: holds");
+        assert_eq!(words_mark("  3 rue Haute "), words_mark("3 rue Haute"));
+        assert_eq!(words_mark("3 rue Haute"), "afbe066f", "the same on every device and version");
     }
 
     /// Through the pointer: the card's present name and address; the

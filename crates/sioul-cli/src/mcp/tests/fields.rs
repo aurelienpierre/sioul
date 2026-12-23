@@ -368,8 +368,16 @@ fn a_task_s_window_is_read_and_written_through_mcp() {
 /// puts it back; a whole day last, its clock gone.
 #[test]
 fn every_field_of_an_event_is_read_and_written_through_mcp() {
+    // The shared home's lock first, then the household's, always in this order.
     let _home = super::home_lock();
+    let _persons = persons_lock();
     home();
+    // The person's place the sample names by its id (review 19, R19-7: an id the profile does not hold is refused).
+    let profile_path = sioul_core::persons::Persons::default_path();
+    let profile_before = std::fs::read(&profile_path).ok();
+    let mut profile = sioul_core::persons::Persons::load(&profile_path);
+    profile.me.places.insert("zz-fields-hall".into(), sioul_core::persons::Place { label: "Hall".into(), lines: vec!["1 Example Road".into()], city: "Exempleville".into(), ..Default::default() });
+    profile.save(&profile_path).unwrap();
     let mut server = server();
     let zone = sioul_core::zone::current();
     let agenda_calendar = vdir::collections(Kind::Calendars).into_iter().find(|c| c.name == "Agenda").unwrap();
@@ -505,7 +513,24 @@ fn every_field_of_an_event_is_read_and_written_through_mcp() {
     assert_eq!(back["isError"], false, "{back}");
     let fifth = record(&call(&mut server, "get_event", json!({ "event": uri })), "event");
     assert_eq!((fifth["area"].as_str(), fifth["area_own"].as_bool()), (Some(agenda_area.as_str()), Some(false)), "back to its agenda's");
+    // Review 19, R19-4: an empty place takes the event's pointer off, its words kept; R19-7: a
+    // place id the profile does not hold is refused before anything is written.
+    let at_hall = call(&mut server, "update_event", json!({ "event": uri, "fields": { "place": { "mine": ["me/zz-fields-hall"] } } }));
+    assert_eq!(at_hall["isError"], false, "{at_hall}");
+    let bytes = std::fs::read(&file).unwrap();
+    let unknown = call(&mut server, "update_event", json!({ "event": uri, "fields": { "place": { "mine": ["me/zz-nowhere"] } } }));
+    assert!(unknown["isError"] == true && super::text(&unknown).contains("No place of the person's has the id"), "{unknown}");
+    assert_eq!(std::fs::read(&file).unwrap(), bytes, "refused: nothing written");
+    let off = call(&mut server, "update_event", json!({ "event": uri, "fields": { "place": {} } }));
+    assert_eq!(off["isError"], false, "{off}");
+    let sixth = record(&call(&mut server, "get_event", json!({ "event": uri })), "event");
+    assert!(sixth.get("place").is_none_or(|p| p.is_null() || *p == json!({})), "{sixth:?}");
+    assert!(!std::fs::read_to_string(&file).unwrap().contains("ALTREP"), "the pointer taken off");
     let _ = std::fs::remove_file(&file);
+    match profile_before {
+        Some(bytes) => std::fs::write(&profile_path, bytes).unwrap(),
+        None => drop(std::fs::remove_file(&profile_path)),
+    }
 }
 
 /// What `fields` refuses, nothing written: a field the type does not have
@@ -548,6 +573,9 @@ fn fields_refuse_what_they_cannot_write_and_add_what_they_can() {
         (json!({ "task": uid, "fields": { "energy": "huge" } }), "“energy” is light, heavy, rest"),
         (json!({ "task": uid, "fields": { "place": { "mine": ["home"], "contact": "sioul:contact/alex-fields" } } }), "never both"),
         (json!({ "task": uid, "fields": { "place": { "mine": ["my flat"] } } }), "“place” is"),
+        // Review 19, R19-7: a label Sioul does not read, an id the profile does not hold.
+        (json!({ "task": uid, "fields": { "place": { "mine": ["garden"] } } }), "“place” is"),
+        (json!({ "task": uid, "fields": { "place": { "mine": ["me/zz-nowhere"] } } }), "No place of the person's has the id"),
         (json!({ "task": uid, "fields": { "dry": true, "dry_after": 2000 } }), "“dry_after” is how many minutes"),
         (json!({ "task": uid, "fields": { "place": { "contact": "sioul:contact/nobody-here" } } }), "Sioul knows nothing"),
         (json!({ "task": uid, "fields": { "wait_gaps": { "nobody": 60 } } }), "speak of a task waited for"),
@@ -561,6 +589,25 @@ fn fields_refuse_what_they_cannot_write_and_add_what_they_can() {
         assert!(text(&refused).contains(said), "{arguments}: {}", text(&refused));
     }
     assert_eq!(std::fs::read_to_string(&file).unwrap(), kept, "nothing written");
+    // Review 19, R19-4: the person's places set, then taken off with an empty place.
+    let home_work = call(&mut server, "update_task", json!({ "task": uid, "fields": { "place": { "mine": ["home", "work"] } } }));
+    assert_eq!(home_work["isError"], false, "{home_work}");
+    assert!(std::fs::read_to_string(&file).unwrap().contains("needs/place/home"));
+    let off = call(&mut server, "update_task", json!({ "task": uid, "fields": { "place": {} } }));
+    assert_eq!(off["isError"], false, "{off}");
+    let read_back = record(&call(&mut server, "get_task", json!({ "task": uid })), "task");
+    assert!(read_back.get("place").is_none_or(|p| p.is_null() || *p == json!({})), "{read_back:?}");
+    assert!(!std::fs::read_to_string(&file).unwrap().contains("needs/place/"), "taken off");
+    // R19-7: a card given with no words writes its name and address as the words.
+    let book = vdir::collections(Kind::Contacts).into_iter().find(|c| c.account == vdir::LOCAL).expect("the local address book");
+    let card = book.dir.join("zz-fields-bakery.vcf");
+    std::fs::write(&card, "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:zz-fields-bakery\r\nKIND:org\r\nFN:Zz Bakery\r\nADR;TYPE=work:;;3 Example Street;Exempleville;;69000;France\r\nEND:VCARD\r\n").unwrap();
+    let carded = call(&mut server, "update_task", json!({ "task": uid, "fields": { "location": "", "place": { "contact": "sioul:contact/zz-fields-bakery" } } }));
+    assert_eq!(carded["isError"], false, "{carded}");
+    let read_back = record(&call(&mut server, "get_task", json!({ "task": uid })), "task");
+    let words = read_back.get("location").and_then(Value::as_str).unwrap_or_default().to_string();
+    assert!(words.starts_with("Zz Bakery") && words.contains("3 Example Street"), "the words every other program reads: {read_back:?}");
+    let _ = std::fs::remove_file(&card);
     let _ = std::fs::remove_file(&file);
     // A new event with its categories, status and costs; a project closed to agents refused.
     let day = sioul_core::zone::now().date().checked_add(12.days()).unwrap();
