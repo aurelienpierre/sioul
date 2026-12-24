@@ -51,14 +51,29 @@ Item {
     // What Free time and the pauses offer now: whether there is nothing, the usual
     // end, the moved end, whether it can be kept.
     readonly property var pauses: line.window.pauses
-    // A writer's refusal of a file that does not read, in the window's words with what can be
-    // done (« Set it aside »); "" for any other line (review 40 R40-3).
-    readonly property string unreadable: line.sioul.status !== "" && typeof line.sioul.unreadableSaid === "function" ? line.sioul.unreadableSaid(line.sioul.status) : ""
+    // A writer's refusal of a file that does not read, answered by the backend off the window's
+    // thread ({of, key, line}, `askUnreadable`): null for any other line, or for an answer to an
+    // older line. While it is composed, its key and line are empty: neither the English error
+    // nor the button shows (review 40 R40-3).
+    readonly property var unreadableAnswer: {
+        const text = line.sioul.unreadableAnswer
+        if (typeof text !== "string" || text === "")
+            return null
+        try {
+            const answer = JSON.parse(text)
+            return answer.of === line.sioul.status ? answer : null
+        } catch (e) {
+            return null
+        }
+    }
+    // That refusal in the window's words with what can be done; "" for any other line.
+    readonly property string unreadable: line.unreadableAnswer !== null ? line.unreadableAnswer.line : ""
     // « Set it aside » only for Sioul's own memories that do not travel: a file the sharing
-    // carries is kept as it is, its sentence with no button (review 41 R41-1).
-    readonly property bool setAsideOffered: line.unreadable !== "" && typeof line.sioul.setAsideOffered === "function" && line.sioul.setAsideOffered(line.sioul.status)
+    // carries is kept as it is, its sentence (key file-unreadable-kept) with no button (review
+    // 41 R41-1). The key alone is tested: nothing read here.
+    readonly property bool setAsideOffered: line.unreadable !== "" && line.unreadableAnswer.key === "file-unreadable"
     // What happened last: Undo's line while it waits, else what a process said.
-    readonly property string sentence: line.sioul.undoLine !== "" ? line.sioul.undoLine + line.undoMore : (line.unreadable !== "" ? line.unreadable : line.sioul.status)
+    readonly property string sentence: line.sioul.undoLine !== "" ? line.sioul.undoLine + line.undoMore : (line.unreadableAnswer !== null ? line.unreadable : line.sioul.status)
     // After a move on the agenda's timeline, what the plan moved around it ("2 tasks
     // moved around it."), said while its Undo is (main.qml's `undoMore`).
     readonly property string undoMore: line.window.undoMore && line.window.undoMore.line === line.sioul.undoLine ? " " + line.window.undoMore.more : ""
@@ -96,10 +111,19 @@ Item {
         soundsApplet.chosen()
     }
 
+    // The backend's answer for the line asked (`unreadableAnswer`), off the window's thread.
+    function askUnreadable() {
+        if (typeof line.sioul.askUnreadable === "function")
+            line.sioul.askUnreadable(line.sioul.status)
+    }
+
+    Component.onCompleted: line.askUnreadable()
+
     Connections {
         target: line.sioul
 
         function onStatusChanged() {
+            line.askUnreadable()
             line.statusFresh = line.sioul.status !== ""
             if (line.statusFresh)
                 statusFor.restart()

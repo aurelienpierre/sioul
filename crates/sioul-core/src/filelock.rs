@@ -241,7 +241,7 @@ impl From<LockRefused> for NotSetAside {
 /// rights, a disk) is never moved, and the check is made under the file's
 /// lock, right before the move, so that no writer mends it in between
 /// (review 41 R41-4). Where it went. The window offers it only for a file
-/// the sharing does not carry (sioul-app's `pim::set_aside_offered`).
+/// the sharing does not carry (sioul-app's `pim::unreadable_answer`).
 pub fn set_aside_refused(error: &str, roots: &[PathBuf]) -> Result<PathBuf, NotSetAside> {
     let path = not_written_path(error).ok_or(NotSetAside::NoFile)?;
     if path.components().any(|c| matches!(c, std::path::Component::ParentDir)) || !roots.iter().any(|root| !root.as_os_str().is_empty() && path.starts_with(root)) {

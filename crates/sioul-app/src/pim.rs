@@ -1235,45 +1235,48 @@ fn meaning_written(own: &Path, key: &str, word: &str, rid: &str) -> Result<Optio
 /// A refusal of your own file for events in the window's words (review 39 R39-11): a later
 /// Sioul's word for a time; any other error as it is. A file that does not read stays the
 /// writer's refusal, which the status line says in its words with « Set it aside »
-/// (`unreadable_said`, review 40 R40-3).
+/// (`unreadable_answer`, review 40 R40-3).
 fn own_problem(error: String) -> String {
     if error == sioul_core::own_time::LATER_MEANING { tr().text("event-meaning-later", None) } else { error }
 }
 
-/// A writer's refusal of a file that does not read (`filelock::is_not_written`), in the
-/// window's words, with what the person can do in a sealed store, where no file is mended by
-/// hand (review 40 R40-3): « Set it aside », then try again. A file the sharing carries is
-/// kept as it is, and the sentence says so with no button (`set_aside_offered`, review 41
-/// R41-1). "" for any other line.
-pub(crate) fn unreadable_said(status: &str) -> String {
-    unreadable_said_in(status, &crate::share::travels)
+/// The status line's answer for a writer's refusal of a file that does not read
+/// (`filelock::is_not_written`): the refusal in the window's words, with what the person can do
+/// in a sealed store, where no file is mended by hand (review 40 R40-3), as JSON
+/// `{"of": status, "key", "line"}`. `key` is the sentence said: `file-unreadable` with « Set it
+/// aside », then try again; `file-unreadable-kept` for a file the sharing carries (ties, own
+/// time, meeting lines, do-not-disturb's people and switch, « not the same », the lists left,
+/// the conflicts set aside, the invoice journal…), kept as it is with no button: moved aside and
+/// written new, it would have its other entries taken out on every device at the next exchange
+/// (review 41 R41-1). "" for any other line. Off the window's thread: whether the sharing
+/// carries the file reads the configuration (`share::travels`); the status line tests the key
+/// alone.
+pub(crate) fn unreadable_answer(status: &str) -> String {
+    unreadable_answer_in(status, &crate::share::travels)
 }
 
-/// `unreadable_said`, `carried` saying which files the sharing carries (`share::travels`).
-fn unreadable_said_in(status: &str, carried: &dyn Fn(&Path) -> bool) -> String {
+/// `unreadable_answer`, `carried` saying which files the sharing carries.
+fn unreadable_answer_in(status: &str, carried: &dyn Fn(&Path) -> bool) -> String {
     let Some(path) = sioul_core::filelock::not_written_path(status) else { return String::new() };
+    let key = if carried(&path) { "file-unreadable-kept" } else { "file-unreadable" };
     let mut args = sioul_core::i18n::args();
     args.set("file", path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default());
-    tr().text(if carried(&path) { "file-unreadable-kept" } else { "file-unreadable" }, Some(&args))
+    serde_json::json!({ "of": status, "key": key, "line": tr().text(key, Some(&args)) }).to_string()
 }
 
-/// Whether « Set it aside » is offered for a writer's refusal: only for Sioul's own memories
-/// that do not travel (review 41 R41-1). A file the sharing carries (ties, own time, meeting
-/// lines, do-not-disturb's people and switch, « not the same », the lists left, the conflicts
-/// set aside, the invoice journal…), moved aside and written new, would have its other entries
-/// taken out on every device at the next exchange (`crate::share::travels`).
-pub(crate) fn set_aside_offered(status: &str) -> bool {
-    set_aside_offered_in(status, &crate::share::travels)
+/// What the status line holds while `unreadable_answer` is composed: a refusal said by no
+/// sentence yet (key and line empty), so that the English error never shows; "" for any other
+/// line. Reads nothing: asked on the window's thread.
+pub(crate) fn unreadable_waiting(status: &str) -> String {
+    if !sioul_core::filelock::is_not_written(status) {
+        return String::new();
+    }
+    serde_json::json!({ "of": status, "key": "", "line": "" }).to_string()
 }
 
-/// `set_aside_offered`, `carried` saying which files the sharing carries.
-fn set_aside_offered_in(status: &str, carried: &dyn Fn(&Path) -> bool) -> bool {
-    sioul_core::filelock::not_written_path(status).is_some_and(|path| !carried(&path))
-}
-
-/// « Set it aside » (`unreadable_said`): the file the refusal names moved aside whole, byte
+/// « Set it aside » (`unreadable_answer`): the file the refusal names moved aside whole, byte
 /// for byte, inside Sioul's own folders alone (`filelock::set_aside_refused`), never a file
-/// the sharing carries (`set_aside_offered`); what the status line says then. Off the window's
+/// the sharing carries (`share::travels`); what the status line says then. Off the window's
 /// thread: it reads and moves a file.
 pub(crate) fn set_aside_unreadable(status: &str) -> String {
     let roots = [sioul_core::config::config_dir(), sioul_core::config::data_dir(), sioul_core::config::state_dir(), sioul_core::config::cache_dir()];
@@ -3017,6 +3020,31 @@ pub(crate) fn add_account(qt: &QtThread, shared: &Arc<Shared>, address: String, 
 mod tests {
     use super::*;
 
+    /// The key and the sentence of a status line's answer (`unreadable_answer`), checked to be
+    /// the answer for `status`.
+    fn answered(answer: &str, status: &str) -> (String, String) {
+        let answer: serde_json::Value = serde_json::from_str(answer).unwrap_or_else(|e| panic!("{answer}: {e}"));
+        assert_eq!(answer["of"], status, "the answer names the line it answers");
+        (answer["key"].as_str().unwrap().to_string(), answer["line"].as_str().unwrap().to_string())
+    }
+
+    /// Review 42 (I/O off the window's thread): while a refusal's answer is composed, the line
+    /// holds an answer with no sentence and no key, so that neither the English error nor the
+    /// button shows; any other line, nothing to compose.
+    #[test]
+    fn a_refusal_waits_for_its_answer_with_no_sentence() {
+        let refused = "/somewhere/links.toml does not read (cut short): nothing was written, so that nothing it holds is lost. Mend or move the file, and try again.";
+        assert!(sioul_core::filelock::is_not_written(refused), "the writers' own form");
+        assert_eq!(answered(&unreadable_waiting(refused), refused), (String::new(), String::new()));
+        assert_eq!(unreadable_waiting("Saved."), "");
+        assert_eq!(unreadable_waiting(""), "");
+        let (key, _) = answered(&unreadable_answer_in(refused, &|_| true), refused);
+        assert_eq!(key, "file-unreadable-kept");
+        let (key, line) = answered(&unreadable_answer_in(refused, &|_| false), refused);
+        assert_eq!(key, "file-unreadable");
+        assert!(line.contains("links.toml"), "{line}");
+    }
+
     /// Review 40 R40-3: a writer's refusal of a file that does not read is said in the window's
     /// words, never the English error, and « Set it aside » moves the file aside whole, after
     /// which the write goes through; any other line says nothing here.
@@ -3031,10 +3059,11 @@ mod tests {
         let refused = sioul_core::links::LocalLinks::default().save(&links).unwrap_err();
         let mut args = sioul_core::i18n::args();
         args.set("file", "links.toml".to_string());
-        assert!(set_aside_offered(&refused), "a file the sharing does not carry");
-        assert_eq!(unreadable_said(&refused), tr().text("file-unreadable", Some(&args)));
-        assert!(!unreadable_said(&refused).contains("Mend"), "never the English error");
-        assert_eq!(unreadable_said("Saved."), "");
+        let (key, line) = answered(&unreadable_answer(&refused), &refused);
+        assert_eq!(key, "file-unreadable", "a file the sharing does not carry: « Set it aside »");
+        assert_eq!(line, tr().text("file-unreadable", Some(&args)));
+        assert!(!line.contains("Mend"), "never the English error");
+        assert_eq!(unreadable_answer("Saved."), "");
         let said = set_aside_unreadable(&refused);
         assert!(!links.exists(), "{said}");
         assert!(said.contains("links.toml.broken-"), "{said}");
@@ -3081,8 +3110,8 @@ mod tests {
             let mut args = sioul_core::i18n::args();
             args.set("file", path.file_name().unwrap().to_string_lossy().to_string());
             assert!(carried(path), "{}: the sharing carries it", path.display());
-            assert!(!set_aside_offered_in(&refused, &carried), "{}: no button", path.display());
-            assert_eq!(unreadable_said_in(&refused, &carried), tr().text("file-unreadable-kept", Some(&args)), "{}", path.display());
+            let said = tr().text("file-unreadable-kept", Some(&args));
+            assert_eq!(answered(&unreadable_answer_in(&refused, &carried), &refused), ("file-unreadable-kept".to_string(), said), "{}: its sentence, no button", path.display());
             assert_eq!(set_aside_unreadable_in(&refused, &own, &carried), tr().text("file-unreadable-kept", Some(&args)), "{}", path.display());
             assert_eq!(std::fs::read_to_string(path).unwrap(), "[[[ cut short", "{}: kept as it is", path.display());
         }
@@ -3093,8 +3122,8 @@ mod tests {
             let mut args = sioul_core::i18n::args();
             args.set("file", path.file_name().unwrap().to_string_lossy().to_string());
             assert!(!carried(&path), "{}: Sioul's own memory", path.display());
-            assert!(set_aside_offered_in(&refused, &carried), "{}: the button", path.display());
-            assert_eq!(unreadable_said_in(&refused, &carried), tr().text("file-unreadable", Some(&args)), "{}", path.display());
+            let said = tr().text("file-unreadable", Some(&args));
+            assert_eq!(answered(&unreadable_answer_in(&refused, &carried), &refused), ("file-unreadable".to_string(), said), "{}: the button", path.display());
             let said = set_aside_unreadable_in(&refused, &own, &carried);
             assert!(!path.exists(), "{said}");
             assert!(said.contains(&format!("{}.broken-", path.file_name().unwrap().to_string_lossy())), "{said}");

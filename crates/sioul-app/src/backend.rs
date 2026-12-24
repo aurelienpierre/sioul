@@ -48,6 +48,9 @@ pub mod qobject {
         #[qproperty(QString, accounts)]
         #[qproperty(QString, blocked)]
         #[qproperty(QString, status)]
+        // The status line's answer for a writer's refusal of a file that does not read, composed
+        // off the window's thread (`ask_unreadable`): JSON {of, key, line}; "" for any other line.
+        #[qproperty(QString, unreadable_answer)]
         // The last routine fetch of mail ("Mail fetched at 10:14."): the refresh button's tip
         // says it, never the status line, which keeps what now is for in sight.
         #[qproperty(QString, synced)]
@@ -1421,15 +1424,13 @@ pub mod qobject {
         #[qinvokable]
         fn status_said(self: &Sioul, key: &QString, status: &QString) -> QString;
 
-        /// A writer's refusal of a file that does not read, in the window's
-        /// words with « Set it aside »; "" for any other line (`pim::unreadable_said`).
+        /// The status line's answer for `status` asked (`unreadable_answer`): a
+        /// writer's refusal of a file that does not read is answered waiting at
+        /// once, then composed off the window's thread, since whether the
+        /// sharing carries the file reads the configuration
+        /// (`pim::unreadable_answer`); any other line, "" at once.
         #[qinvokable]
-        fn unreadable_said(self: &Sioul, status: &QString) -> QString;
-
-        /// Whether « Set it aside » is offered for that refusal: never for a
-        /// file the sharing carries (`pim::set_aside_offered`, review 41 R41-1).
-        #[qinvokable]
-        fn set_aside_offered(self: &Sioul, status: &QString) -> bool;
+        fn ask_unreadable(self: Pin<&mut Sioul>, status: &QString);
 
         /// « Set it aside »: the file the status line's refusal names moved
         /// aside whole, off the window's thread; the line then says where it
@@ -4729,6 +4730,7 @@ pub struct SioulRust {
     accounts: QString,
     blocked: QString,
     status: QString,
+    unreadable_answer: QString,
     synced: QString,
     busy: bool,
     found: QString,
@@ -9561,12 +9563,17 @@ impl qobject::Sioul {
         QString::from(&pim::status_said(&key.to_string(), &status.to_string()))
     }
 
-    fn unreadable_said(&self, status: &QString) -> QString {
-        QString::from(&pim::unreadable_said(&status.to_string()))
-    }
-
-    fn set_aside_offered(&self, status: &QString) -> bool {
-        pim::set_aside_offered(&status.to_string())
+    fn ask_unreadable(mut self: Pin<&mut Self>, status: &QString) {
+        let status = status.to_string();
+        self.as_mut().set_unreadable_answer(QString::from(&pim::unreadable_waiting(&status)));
+        if !sioul_core::filelock::is_not_written(&status) {
+            return;
+        }
+        let qt = self.qt_thread();
+        crate::spawn_named("backend", move || {
+            let answer = pim::unreadable_answer(&status);
+            let _ = qt.queue(move |mut sioul| sioul.as_mut().set_unreadable_answer(QString::from(&answer)));
+        });
     }
 
     fn set_aside_unreadable(self: Pin<&mut Self>, status: &QString) {

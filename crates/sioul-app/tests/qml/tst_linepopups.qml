@@ -45,11 +45,22 @@ Item {
         function findPlaces(name) {}
         function setWeatherPlace(name, latitude, longitude) {}
         function pauseNow() {}
-        // A writer's refusal said in the window's words (review 40 R40-3).
+        // A writer's refusal said in the window's words (review 40 R40-3), answered later, as
+        // the backend does off the window's thread: waiting at once (no key, no line), then its
+        // key. A file the sharing carries (ties) never offers « Set it aside » (review 41 R41-1).
         property var setAside: []
-        function unreadableSaid(line) { return line.indexOf("does not read") >= 0 ? (line.indexOf("/links.toml") >= 0 ? "file-unreadable-kept" : "file-unreadable") : "" }
-        // A file the sharing carries (ties) never offers « Set it aside » (review 41 R41-1).
-        function setAsideOffered(line) { return line.indexOf("does not read") >= 0 && line.indexOf("/links.toml") < 0 }
+        property string unreadableAnswer: ""
+        property var asked: []
+        function askUnreadable(line) {
+            asked = asked.concat([line])
+            const refused = line.indexOf("does not read") >= 0
+            unreadableAnswer = refused ? JSON.stringify({ of: line, key: "", line: "" }) : ""
+            if (refused)
+                Qt.callLater(() => {
+                    const key = line.indexOf("/links.toml") >= 0 ? "file-unreadable-kept" : "file-unreadable"
+                    unreadableAnswer = JSON.stringify({ of: line, key: key, line: key })
+                })
+        }
         function setAsideUnreadable(line) { setAside = setAside.concat([line]) }
     }
 
@@ -199,11 +210,14 @@ Item {
                 mock.setAside = []
                 // A file the sharing carries: its sentence, no button.
                 mock.status = "/data/sioul/links.toml does not read (cut short): nothing was written"
-                compare(line.sentence, "file-unreadable-kept")
+                compare(mock.asked[mock.asked.length - 1], mock.status, "the answer asked of the backend, nothing read here")
+                compare(line.sentence, "", "while it is composed: never the English error")
+                tryCompare(line, "sentence", "file-unreadable-kept")
                 wait(20)
                 verify(!button() || !button().visible, "no « Set it aside » for a file that travels")
                 mock.status = "/state/sioul/holder-questions.toml does not read (cut short): nothing was written"
-                compare(line.sentence, "file-unreadable")
+                verify(!button() || !button().visible, "no button while it is composed")
+                tryCompare(line, "sentence", "file-unreadable")
                 tryVerify(() => button() && button().visible, 2000, "« Set it aside » beside it")
                 compare(button().text, "file-set-aside-button")
                 button().chosen()
