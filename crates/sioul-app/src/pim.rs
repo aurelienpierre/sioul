@@ -1203,6 +1203,20 @@ pub(crate) fn set_event_area(qt: &QtThread, shared: &Arc<Shared>, key: &str, are
 /// Kept in your own file (`own_time`), for any event, never in the event's
 /// file; another person's own event is theirs to say. Said with Undo.
 pub(crate) fn set_event_meaning(qt: &QtThread, shared: &Arc<Shared>, key: &str, word: &str, rid: &str) -> Result<(), String> {
+    let Some(back) = meaning_written(&sioul_core::own_time::default_path(), key, word, rid)? else {
+        return Ok(());
+    };
+    mail::offer_back(qt, shared, tr().text("event-saved", None), move |qt, shared| match back.put_back(&sioul_core::own_time::default_path()) {
+        Ok(_) => undone(qt, shared, &[]),
+        Err(problem) => problem,
+    });
+    let _ = undone(qt, shared, &[]);
+    Ok(())
+}
+
+/// What `set_event_meaning` writes, the window aside: the word of event `key` in your own
+/// file `own`; None when it said so already, else what its Undo puts back.
+fn meaning_written(own: &Path, key: &str, word: &str, rid: &str) -> Result<Option<MeaningBack>, String> {
     let path = ours(key).ok_or_else(|| tr().text("agenda-gone", None))?;
     let text = crate::files::read_to_string(&path).map_err(|e| e.to_string())?;
     let uid = uid_of(&text).filter(|u| !u.is_empty()).ok_or_else(|| tr().text("agenda-gone", None))?;
@@ -1210,24 +1224,34 @@ pub(crate) fn set_event_meaning(qt: &QtThread, shared: &Arc<Shared>, key: &str, 
     if recurring && rid.is_empty() {
         return Err(tr().text("event-meaning-no-time", None));
     }
-    let own = sioul_core::own_time::default_path();
-    let before = sioul_core::own_time::load(&own).events.get(&uid).cloned();
-    let entry = |next: sioul_core::own_time::Own| if next == sioul_core::own_time::Own::default() { None } else { Some(next) };
+    let before = sioul_core::own_time::load(own).events.get(&uid).cloned();
     let next = before.clone().unwrap_or_default().with_meaning(recurring, rid, word);
-    if !sioul_core::own_time::set(&own, &uid, entry(next))? {
-        return Ok(());
+    if !sioul_core::own_time::set(own, &uid, own_entry(next))? {
+        return Ok(None);
     }
     let (was, was_on) = before.map(|b| (b.meaning, b.meaning_on)).unwrap_or_default();
-    mail::offer_back(qt, shared, tr().text("event-saved", None), move |qt, shared| {
-        let path = sioul_core::own_time::default_path();
-        let now = sioul_core::own_time::load(&path).events.get(&uid).cloned().unwrap_or_default();
-        match sioul_core::own_time::set(&path, &uid, entry(sioul_core::own_time::Own { meaning: was.clone(), meaning_on: was_on.clone(), ..now })) {
-            Ok(_) => undone(qt, shared, &[]),
-            Err(problem) => problem,
-        }
-    });
-    let _ = undone(qt, shared, &[]);
-    Ok(())
+    Ok(Some(MeaningBack { uid, was, was_on }))
+}
+
+/// An entry of your own file for events, none when it says nothing.
+fn own_entry(next: sioul_core::own_time::Own) -> Option<sioul_core::own_time::Own> {
+    if next == sioul_core::own_time::Own::default() { None } else { Some(next) }
+}
+
+/// What an event's word was before the card said another (`meaning_written`).
+struct MeaningBack {
+    uid: String,
+    was: String,
+    was_on: Option<sioul_core::own_time::MeaningOn>,
+}
+
+impl MeaningBack {
+    /// Undo: the word as it was, and the rest of the entry as your own file holds it now
+    /// (its domain, its busy said since are kept).
+    fn put_back(&self, own: &Path) -> Result<bool, String> {
+        let now = sioul_core::own_time::load(own).events.get(&self.uid).cloned().unwrap_or_default();
+        sioul_core::own_time::set(own, &self.uid, own_entry(sioul_core::own_time::Own { meaning: self.was.clone(), meaning_on: self.was_on.clone(), ..now }))
+    }
 }
 
 /// An event's needs set from its card (« Ce qu'il faut », shared supplies
@@ -2988,6 +3012,50 @@ mod tests {
         assert!(busy_of_time(series, false, "").unwrap().is_none(), "the series: through its form");
         let meeting = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:board\r\nDTSTART:20991104T130000Z\r\nDTEND:20991104T140000Z\r\nSUMMARY:Board\r\nORGANIZER:mailto:boss@example.org\r\nATTENDEE:mailto:someone@example.org\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
         assert!(busy_of_time(meeting, true, "").is_err(), "a meeting with others: never written");
+    }
+
+    /// An event's « Corvée ou soin de soi » said on its card (card-unity step 7): written in
+    /// your own file alone, the event's file untouched; said again, nothing written; Undo puts
+    /// the word back and keeps what was said of the event since (its domain); a repeating
+    /// event's for one of its times, refused without it, and its Undo leaves no entry where
+    /// nothing else was said.
+    #[test]
+    fn an_event_s_meaning_is_written_in_your_own_file_with_its_undo() {
+        sioul_core::config::stand_ins_only();
+        let calendar = vdir::create(Kind::Calendars, vdir::LOCAL, "meaning-said", None, &["VEVENT"]).unwrap();
+        let one = calendar.dir.join("meaning-said-one.ics");
+        let text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:meaning-said-one\r\nDTSTAMP:20991020T100000Z\r\nDTSTART:20991029T130000Z\r\nDTEND:20991029T133000Z\r\nSUMMARY:Laundry\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        vdir::write_item(&one, text).unwrap();
+        let weekly = calendar.dir.join("meaning-said-weekly.ics");
+        vdir::write_item(&weekly, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:meaning-said-weekly\r\nDTSTAMP:20991020T100000Z\r\nDTSTART:20991102T090000Z\r\nDTEND:20991102T100000Z\r\nRRULE:FREQ=WEEKLY\r\nSUMMARY:Choir\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n").unwrap();
+        let own = sioul_core::config::data_dir().join("meaning-said-own.toml");
+        let _ = std::fs::remove_file(&own);
+        let entry = |uid: &str| sioul_core::own_time::load(&own).events.get(uid).cloned();
+        let key = one.display().to_string();
+        let back = meaning_written(&own, &key, "care", "").unwrap().expect("written");
+        assert_eq!(entry("meaning-said-one").map(|e| e.meaning), Some("care".to_string()));
+        assert_eq!(std::fs::read_to_string(&one).unwrap(), text, "the event's file untouched");
+        assert!(meaning_written(&own, &key, "care", "").unwrap().is_none(), "said already: nothing written");
+        // Its domain said since: Undo puts the word back and keeps the domain.
+        let mut since = entry("meaning-said-one").unwrap();
+        since.area = "work".into();
+        sioul_core::own_time::set(&own, "meaning-said-one", Some(since)).unwrap();
+        assert!(back.put_back(&own).unwrap());
+        let undone = entry("meaning-said-one").unwrap();
+        assert_eq!((undone.meaning.as_str(), undone.area.as_str()), ("", "work"), "the word back, the domain kept");
+        assert!(meaning_written(&own, "/elsewhere/meaning.ics", "care", "").is_err(), "a file outside the agendas: refused");
+        // A repeating event: for one time, by its rid; refused without it.
+        let weekly_key = weekly.display().to_string();
+        assert!(meaning_written(&own, &weekly_key, "chore", "").is_err(), "a repeating event's word for one of its times");
+        assert!(entry("meaning-said-weekly").is_none(), "refused before writing");
+        let back = meaning_written(&own, &weekly_key, "chore", "20991102T090000Z").unwrap().unwrap();
+        let said = entry("meaning-said-weekly").unwrap();
+        assert_eq!(said.meaning_on.as_ref().map(|m| (m.rid.as_str(), m.meaning.as_str())), Some(("20991102T090000Z", "chore")));
+        assert_eq!((said.meaning.as_str(), said.meaning_for(true, "20991109T090000Z")), ("", ""), "the next time unsaid");
+        assert!(back.put_back(&own).unwrap());
+        assert!(entry("meaning-said-weekly").is_none(), "Undo: no entry left where nothing else was said");
+        let _ = std::fs::remove_dir_all(&calendar.dir);
+        let _ = std::fs::remove_file(&own);
     }
 
     /// An appointment and a bus 25 minutes before it, on 29 October 2099 (UTC).
