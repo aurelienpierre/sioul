@@ -3803,11 +3803,13 @@ mod tests {
         let made = plan(std::slice::from_ref(&bread), thursday, &settings, &BTreeMap::new(), &BTreeSet::new());
         let start = made.items["bread"].start.expect("laid");
         assert!(start <= day("2026-10-08"), "within the week, never years out: {start}");
-        // Hours of another kind that hold it on its best day: lent, and laid in them.
-        windows.push(window("friday", "08:00", "12:00", "leisure"));
+        // Hours of another kind that hold it on its best day: lent, and laid in them. « Ménage »'s
+        // (M2): an errand of admin at an office takes work's and admin's as its own, and leisure
+        // is every other time, never a window (`Settings::of_hours`).
+        windows.push(window("friday", "08:00", "12:00", "household"));
         let lending = Settings { cards: settings.cards.clone(), ..Settings::of_hours(&windows, TaskAreas::usual()) };
         assert!(lending.lent_hours(&bread, lending.own_kinds(&bread)), "a quarter of an hour a day lends nothing no more");
-        // An errand that says nothing is for every area (B67): the leisure hours are its own, nothing lent.
+        // An errand that says nothing is for every area (B67): « Ménage »'s hours are its own, nothing lent.
         let unsaid = errand("bread", 30, "bakery");
         assert!(!lending.lent_hours(&unsaid, lending.own_kinds(&unsaid)) && lending.usable(&unsaid) == Area::ALL);
         assert_eq!(longest_run(&[(0, 600, Area::ALL), (600, 1200, Area::ALL), (1800, 2000, Area::ALL)]), 1200, "runs back to back are one");
