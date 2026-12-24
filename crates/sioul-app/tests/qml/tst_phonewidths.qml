@@ -70,6 +70,21 @@ Item {
         function setViewFlag(name, on) {}
         function copyText(text) { return true }
         function setInvoiceSetting(key, value) { return "" }
+        // The settings page's rows (`settings("parameters")`), as the core gives them: the AI
+        // agents' grid of types, Invoices' block, Hours' week (review 40 R40-4).
+        property string features: ""
+        function settings(view) {
+            return JSON.stringify([
+                { section: "ai", group: mock.text("settings-tab-ai"), key: "mcp.reach", kind: "radios", label: mock.text("set-ai-reach"), help: mock.text("set-ai-reach-help"),
+                  value: ["mail:write", "texts:off", "phone:read"], rows: ["phone", "settings", "spam", "tasks", "mail"].map(t => ({ value: t, label: mock.text("set-ai-type-" + t) })),
+                  choices: ["off", "read", "write"].map(c => ({ value: c, label: mock.text("set-ai-reach-" + c) })) },
+                { section: "invoices", group: mock.text("settings-tab-invoices"), key: "invoice", kind: "invoicing", label: mock.text("set-invoicing"), help: mock.text("set-invoicing-help"), value: "" },
+                { section: "hours", group: mock.text("settings-tab-hours"), key: "hours.work", kind: "windows", label: mock.text("set-hours-work"), help: "",
+                  value: [{ day: "monday", start: "09:00", end: "12:30", minutes: 0 }, { day: "monday", start: "14:00", end: "17:30", minutes: 0 }] }
+            ])
+        }
+        function setSetting(key, value) { return "" }
+        function changeSetting(key, shown, value) { return "" }
         // Settings ▸ Sharing as the core gives it (`share::status_json`), sharing on, its longest lines.
         property bool sharing: true
         function shareStatus(folder) {
@@ -307,6 +322,37 @@ Item {
         }
     }
 
+    // The real settings page (ParametersPage.qml) as the window lays it on a phone: a page of the
+    // window's StackLayout, through its Loader, 412 points wide (main.qml's `pages`), its own
+    // margins, ScrollView and column; not a column set to 392 by the test (review 40 R40-4).
+    Component {
+        id: settingsWindow
+
+        Item {
+            property alias page: pageLoader.item
+
+            width: 412
+            height: 891
+
+            StackLayout {
+                anchors.fill: parent
+                currentIndex: 0
+
+                Loader {
+                    id: pageLoader
+
+                    sourceComponent: Component {
+                        ParametersPage {
+                            sioul: mock
+                            theme: phoneTheme
+                            android: true
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     TestCase {
         name: "PhoneWidths"
         when: windowShown
@@ -424,6 +470,50 @@ Item {
             const made = laid(storeBlock, data.lang)
             wait(50)
             compare(past(made).join("; "), "", "nothing past the phone's column")
+        }
+
+        function test_the_real_settings_page_keeps_within_a_phone_data() {
+            const out = []
+            for (const lang of ["fr", "en"])
+                for (const section of ["ai", "invoices", "hours", "files", "devices", "store"])
+                    out.push({ tag: section + " " + lang, lang: lang, section: section })
+            return out
+        }
+        // Review 40 R40-4: the real page, in the window's own place at 412 points, each section
+        // opened, every fold opened as the tour opens them: no part ends past the window's edge,
+        // and nothing widens the page's column past it.
+        function test_the_real_settings_page_keeps_within_a_phone(data) {
+            mock.words = data.lang === "fr" ? root.french : root.english
+            const shell = createTemporaryObject(settingsWindow, root)
+            verify(shell !== null && shell.page !== null)
+            const page = shell.page
+            page.reload()
+            page.open(data.section)
+            waitForRendering(shell)
+            wait(100)
+            // Every fold opened (the tour's `tourUnfold`), twice: a fold's body may hold folds.
+            for (let round = 0; round < 2; ++round) {
+                for (const item of walk(page, []))
+                    if (typeof item.want === "function" && item.folds === true)
+                        item.want(true)
+                waitForRendering(shell)
+                wait(100)
+            }
+            const sideways = item => item.contentWidth !== undefined && item.contentX !== undefined && item.clip && item.contentWidth > item.width + 1
+            const out = []
+            const look = item => {
+                if (!item || item.visible === false || sideways(item))
+                    return
+                if (item.width > 0 && item.height > 0) {
+                    const end = item.mapToItem(shell, item.width, 0).x
+                    if (end > shell.width + 1)
+                        out.push(String(item).split("(")[0] + (item.objectName ? " " + item.objectName : "") + (item.text ? " « " + String(item.text).slice(0, 40) + " »" : "") + " ends at " + Math.round(end))
+                }
+                for (const kid of item.children || [])
+                    look(kid)
+            }
+            look(page)
+            compare(out.slice(0, 12).join("; "), "", out.length + " parts past the window's 412 points")
         }
 
         function test_a_porch_row_fits_a_phone_data() {
