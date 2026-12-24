@@ -8167,7 +8167,34 @@ SioulWindow {
                         return false
                     tasksPage.openFirst()
                     return true
-                }, host), [() => {
+                }, host),
+                // Its « + » menu, opened then closed, nothing chosen in it (the tour changes nothing):
+                // its lines' words seen on the real profile (the review of 24 December 2026).
+                grabber.tourCard("card-task-more", "a task's card, its « + » menu open (closed again, nothing chosen)", () => {
+                    if (!tasksPage.shown || !tasksPage.shown.now.now)
+                        return false
+                    tasksPage.openFirst()
+                    Qt.callLater(() => {
+                        const plus = grabber.named(cardHost, "taskAddDetail")
+                        if (plus && plus.visible && plus.enabled)
+                            plus.clicked()
+                        else
+                            console.warn("tour: MISSING card-task-more: no « + » on the task's card")
+                    })
+                    return true
+                }, () => frame.Overlay.overlay),
+                // One message, opened then left: opened for the window's pictures, it is never marked
+                // read (`mail::opened` while SIOUL_GRAB is set), nothing sent, moved or changed.
+                grabber.tourGo(2), grabber.tourCard("card-message", "a message's card (the first of the list)", () => {
+                    if (!mailPage || mailPage.listItems.length === 0)
+                        return false
+                    mailPage.openFirst()
+                    return true
+                }, page, "right"), [() => {
+                    if (mailPage && mailPage.reading)
+                        mailPage.leaveMessage()
+                    return 0
+                }], grabber.tourGo(1), [() => {
                     if (!tasksPage.shown || !tasksPage.shown.now.now) {
                         console.warn("tour: MISSING card-chain: no task to start the chain of ties from")
                         return 0
