@@ -98,8 +98,8 @@ impl Memory {
 
     /// Written beside, then put in place.
     pub fn save(&self, path: &Path) -> Result<(), String> {
-        // Never over a file that does not read: what it holds would be lost (the audit of 24 December 2026).
-        crate::filelock::writable_over::<Memory>(path, crate::filelock::Form::Json)?;
+        // Sioul's own: a file that does not read is moved aside whole, and this one written new (review 40 R40-2).
+        crate::filelock::own_memory_over::<Memory>(path, crate::filelock::Form::Json)?;
         let text = serde_json::to_string(self).map_err(|e| e.to_string())?;
         if let Some(parent) = path.parent() {
             crate::files::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;

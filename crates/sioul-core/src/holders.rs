@@ -990,8 +990,8 @@ impl Asked {
     }
 
     pub fn save(&self, path: &Path) -> Result<(), String> {
-        // Never over a file that does not read: what it holds would be lost (the audit of 24 December 2026).
-        crate::filelock::writable_over::<Asked>(path, crate::filelock::Form::Toml)?;
+        // Sioul's own: a file that does not read is moved aside whole, and this one written new (review 40 R40-2).
+        crate::filelock::own_memory_over::<Asked>(path, crate::filelock::Form::Toml)?;
         let text = toml::to_string(self).map_err(|e| e.to_string())?;
         if let Some(folder) = path.parent() {
             crate::files::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;

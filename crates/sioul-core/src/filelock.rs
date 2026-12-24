@@ -155,6 +155,32 @@ pub fn writable_over<T: serde::de::DeserializeOwned>(path: &Path, form: Form) ->
     read_to_write::<T>(path, form).map(drop)
 }
 
+/// The guard a writer of Sioul's own memory or cache takes before it writes
+/// `path` whole (review 40 R40-2): such a file rebuilds itself, so one that
+/// does not read never blocks its feature for good. Missing, empty (no
+/// bytes, or white space alone: a device that stopped mid-write; JSON
+/// refuses an empty text where TOML reads it as empty) or reading as `T`:
+/// written as it is (`None`). There but not reading: moved aside whole,
+/// byte for byte, as `<name>.broken-<time>` (as `save_state_merged` does),
+/// said once in the log, and written new (`Some(copy)`). Only when it cannot
+/// even be moved aside is the write refused. The person's own content (ties,
+/// own time, meeting lines, « not the same », mappings, the invoice journal)
+/// keeps the strict refusal of `writable_over`.
+pub fn own_memory_over<T: serde::de::DeserializeOwned>(path: &Path, form: Form) -> Result<Option<PathBuf>, String> {
+    if files::read_to_string(path).is_ok_and(|text| text.trim_start_matches('\u{feff}').trim().is_empty()) {
+        return Ok(None);
+    }
+    match read_to_write::<T>(path, form) {
+        Ok(_) => Ok(None),
+        Err(why) if files::exists(path) => {
+            let copy = move_broken(path).map_err(|e| format!("{why} (it could not be moved aside: {e})"))?;
+            eprintln!("sioul: {} did not read; Sioul's own memory, moved aside whole as {} and written new.", path.display(), copy.display());
+            Ok(Some(copy))
+        }
+        Err(why) => Err(why),
+    }
+}
+
 /// The error a writer gives for a file that does not read: nothing written.
 fn not_written(path: &Path, why: &str) -> String {
     format!("{} does not read ({}){NOT_WRITTEN}", path.display(), why.trim())
@@ -1497,10 +1523,8 @@ mod tests {
         let dir = crate::config::data_dir().join(format!("load-to-write-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let at = |name: &str| dir.join(name);
-        let places = at("places.toml");
-        assert_left_whole(&places, || crate::places::Places::default().save(&places));
-        let asked = at("holder-questions.toml");
-        assert_left_whole(&asked, || crate::holders::Asked::default().save(&asked));
+        // Sioul's own memories and caches (places, the children's questions, the stars) are moved
+        // aside instead (`own_memory_over`, review 40 R40-2: `own_memories_that_do_not_read_are_moved_aside`).
         let switch = at("everywhere.toml");
         assert_left_whole(&switch, || crate::everywhere::Switch::default().save(&switch));
         let people = at("dnd-people.toml");
@@ -1513,8 +1537,6 @@ mod tests {
         assert_left_whole(&not_same, || crate::duplicates::NotTheSame::default().save(&not_same));
         let apps = at("app-notes.toml");
         assert_left_whole(&apps, || crate::appnotes::Choices::default().save(&apps));
-        let stars = at("stars.json");
-        assert_left_whole(&stars, || crate::stars::Memory::default().save(&stars));
         let aside = at("overlaps-set-aside.toml");
         assert_left_whole(&aside, || crate::overlaps::SetAside::default().save(&aside));
         let links = at("links.toml");
@@ -1524,9 +1546,64 @@ mod tests {
         let journal = crate::invoice::series::Journal::own_path(&dir, "this-device");
         assert_left_whole(&journal, || crate::invoice::series::Journal::default().save(&dir, "this-device"));
         // Missing: empty, and written.
-        assert!(crate::places::Places::default().save(&places).is_ok() && places.exists());
-        assert!(crate::stars::Memory::default().save(&stars).is_ok() && stars.exists());
         assert!(crate::invoice::series::Journal::default().save(&dir, "this-device").is_ok() && journal.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Review 40 R40-2: Sioul's own memories and caches that do not read are
+    /// moved aside whole (`.broken-<time>`, byte for byte) and written new,
+    /// so that the feature works again at once; an empty file (a 0-byte
+    /// JSON, which serde refuses) is written over, nothing in it to keep;
+    /// a missing one is written.
+    #[test]
+    fn own_memories_that_do_not_read_are_moved_aside() {
+        crate::config::stand_ins_only();
+        let dir = crate::config::data_dir().join(format!("own-memory-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        files::create_dir_all(&dir).unwrap();
+        let broken_beside = |path: &Path| -> Vec<PathBuf> {
+            let name = path.file_name().unwrap().to_string_lossy().to_string();
+            let mut found: Vec<PathBuf> = std::fs::read_dir(path.parent().unwrap()).unwrap().filter_map(Result::ok).map(|e| e.path()).filter(|p| p.file_name().unwrap().to_string_lossy().starts_with(&format!("{name}.broken-"))).collect();
+            found.sort();
+            found
+        };
+        let check = |path: &Path, write: &dyn Fn() -> Result<(), String>, reads: &dyn Fn() -> bool| {
+            let kinds: [&[u8]; 3] = [b"[[[ a hand edit cut short = \"", b"{\"cut short\": [1, 2", b"\xff\xfe\x00 not text \xc3"];
+            for bytes in kinds {
+                for old in broken_beside(path) {
+                    std::fs::remove_file(old).unwrap();
+                }
+                files::write(path, bytes).unwrap();
+                assert!(write().is_ok(), "{}: written new", path.display());
+                let aside = broken_beside(path);
+                assert_eq!(aside.len(), 1, "{}: moved aside once", path.display());
+                assert_eq!(files::read(&aside[0]).unwrap(), bytes, "{}: kept byte for byte", path.display());
+                assert!(reads(), "{}: the new one reads, and keeps what was written", path.display());
+            }
+            // Empty: nothing to keep, written over; missing: written.
+            for old in broken_beside(path) {
+                std::fs::remove_file(old).unwrap();
+            }
+            files::write(path, b"").unwrap();
+            assert!(write().is_ok() && broken_beside(path).is_empty() && reads(), "{}: an empty file is written over", path.display());
+            files::remove_file(path).unwrap();
+            assert!(write().is_ok() && reads(), "{}: a missing file is written", path.display());
+        };
+        let places = dir.join("places.toml");
+        let mut found = crate::places::Places::default();
+        found.set("1 rue de la Paix, Paris", None);
+        check(&places, &|| found.save(&places), &|| crate::places::Places::load(&places).asked("1 rue de la Paix, Paris"));
+        let asked = dir.join("holder-questions.toml");
+        let mut questions = crate::holders::Asked::default();
+        questions.said.insert("one".into());
+        check(&asked, &|| questions.save(&asked), &|| crate::holders::Asked::load(&asked).said.contains("one"));
+        let stars = dir.join("stars.json");
+        let memory = crate::stars::Memory { unmatched: 3, ..crate::stars::Memory::default() };
+        check(&stars, &|| memory.save(&stars), &|| crate::stars::Memory::load(&stars).unmatched == 3);
+        // A 0-byte JSON reads as empty (a first look), and is no error to write over.
+        files::write(&stars, b"").unwrap();
+        assert_eq!(crate::stars::Memory::load(&stars), crate::stars::Memory::default());
+        assert_eq!(own_memory_over::<crate::stars::Memory>(&stars, Form::Json), Ok(None));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
