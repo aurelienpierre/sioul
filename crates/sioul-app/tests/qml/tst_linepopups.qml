@@ -45,6 +45,10 @@ Item {
         function findPlaces(name) {}
         function setWeatherPlace(name, latitude, longitude) {}
         function pauseNow() {}
+        // A writer's refusal said in the window's words (review 40 R40-3).
+        property var setAside: []
+        function unreadableSaid(line) { return line.indexOf("does not read") >= 0 ? "file-unreadable" : "" }
+        function setAsideUnreadable(line) { setAside = setAside.concat([line]) }
     }
 
     // The air moderate, a pollen high: the fullest pop-up, a level and a raindrop beside each hour, the line for effort under them.
@@ -173,6 +177,36 @@ Item {
             shell.lastDoneMinutes = null
             mock.status = ""
             shell.asked = []
+        }
+
+        // Review 40 R40-3: a file that does not read, refused by its writer, is said in the
+        // window's words, never the English error, and « Set it aside » is offered beside it; any
+        // other line keeps its own words and no such button.
+        function test_a_refused_file_is_said_in_words_with_set_it_aside() {
+            for (const phone of [false, true]) {
+                const line = made(phone)
+                const all = (item, out) => {
+                    out = out || []
+                    for (let i = 0; i < (item.children || []).length; ++i) {
+                        out.push(item.children[i])
+                        all(item.children[i], out)
+                    }
+                    return out
+                }
+                const button = () => all(line).filter(i => i.objectName === "lineSetAside")[0]
+                mock.setAside = []
+                mock.status = "/data/sioul/links.toml does not read (cut short): nothing was written"
+                compare(line.sentence, "file-unreadable")
+                tryVerify(() => button() && button().visible, 2000, "« Set it aside » beside it")
+                compare(button().text, "file-set-aside-button")
+                button().chosen()
+                compare(mock.setAside, [mock.status])
+                mock.status = "Saved."
+                compare(line.sentence, "Saved.")
+                verify(!button() || !button().visible, "no button for any other line")
+                mock.status = ""
+                line.destroy()
+            }
         }
 
         // A phone's line at 412 points with a long « now » and the day's offer: the weather gives

@@ -1421,6 +1421,17 @@ pub mod qobject {
         #[qinvokable]
         fn status_said(self: &Sioul, key: &QString, status: &QString) -> QString;
 
+        /// A writer's refusal of a file that does not read, in the window's
+        /// words with « Set it aside »; "" for any other line (`pim::unreadable_said`).
+        #[qinvokable]
+        fn unreadable_said(self: &Sioul, status: &QString) -> QString;
+
+        /// « Set it aside »: the file the status line's refusal names moved
+        /// aside whole, off the window's thread; the line then says where it
+        /// went (`pim::set_aside_unreadable`).
+        #[qinvokable]
+        fn set_aside_unreadable(self: Pin<&mut Sioul>, status: &QString);
+
         /// What deleting a meeting you organize, or that one time of it,
         /// would tell its guests, said before it is asked, as `status_said`.
         #[qinvokable]
@@ -9543,6 +9554,15 @@ impl qobject::Sioul {
 
     fn status_said(&self, key: &QString, status: &QString) -> QString {
         QString::from(&pim::status_said(&key.to_string(), &status.to_string()))
+    }
+
+    fn unreadable_said(&self, status: &QString) -> QString {
+        QString::from(&pim::unreadable_said(&status.to_string()))
+    }
+
+    fn set_aside_unreadable(self: Pin<&mut Self>, status: &QString) {
+        let (qt, status) = (self.qt_thread(), status.to_string());
+        crate::spawn_named("backend", move || set_status(&qt, pim::set_aside_unreadable(&status)));
     }
 
     fn delete_said(&self, key: &QString, start: f64, only_this: bool) -> QString {

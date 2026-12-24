@@ -605,8 +605,14 @@ impl Days {
     /// then, never over a copy read earlier. Returns what `change` returns.
     pub fn change_file<R>(path: &Path, today: Date, change: impl FnOnce(&mut Days) -> R) -> Result<R, String> {
         crate::filelock::with_lock(path, || {
-            // A file there that does not read: an error, nothing written (the audit of 24 December 2026).
-            let mut days: Days = crate::filelock::load_to_write(path)?;
+            // A file there that does not read (a hand edit cut short): kept aside whole, byte for
+            // byte (`.broken-<time>`), then the change written over an empty one, as before the
+            // audit of 24 December 2026: nothing lost, and no press of a meal or a nap refused for
+            // good (review 40 R40-3). Refused only when it cannot even be set aside.
+            let mut days: Days = match crate::filelock::load_to_write(path) {
+                Ok(days) => days,
+                Err(_) => crate::filelock::set_aside_if_unreadable::<Days>(path, crate::filelock::Form::Toml).map(|_| Days::default())?,
+            };
             let before = days.clone();
             let out = change(&mut days);
             // Nothing changed (a change refused, a block let go where it was):
@@ -2747,8 +2753,19 @@ mod tests {
         std::fs::write(&path, "[2026-10-07\n").unwrap();
         assert_eq!(Days::load(&path), Days::default());
         assert!(dir.join("health-days.toml.unreadable").exists());
-        // Nor written over by a change (the audit of 24 December 2026): an error, the file left whole.
-        crate::filelock::assert_left_whole(&path, || Days::change_file(&path, day("2026-10-06"), |d| d.change(day("2026-10-07"), "meal:1", |b| b.at = "12:00".into())));
+        // A meal's press over it (review 40 R40-3): the broken file kept aside whole, byte for byte,
+        // then the change written: nothing lost, the press not refused.
+        let broken = b"[2026-10-07\n";
+        let aside = || -> Vec<PathBuf> { std::fs::read_dir(&dir).unwrap().filter_map(Result::ok).map(|e| e.path()).filter(|p| p.file_name().unwrap().to_string_lossy().starts_with("health-days.toml.broken-")).collect() };
+        assert!(aside().is_empty());
+        let pressed = Days::change_file(&path, day("2026-10-06"), |d| d.change(day("2026-10-07"), "meal:1", |b| b.at = "12:00".into()));
+        assert!(pressed.is_ok(), "{pressed:?}");
+        assert_eq!(aside().len(), 1, "kept aside once");
+        assert_eq!(std::fs::read(&aside()[0]).unwrap(), broken, "byte for byte");
+        assert_eq!(Days::load(&path).get(day("2026-10-07"), "meal:1").map(|b| b.at.as_str()), Some("12:00"), "the press written");
+        // Its Undo, the next press: as on any file.
+        assert!(Days::change_file(&path, day("2026-10-06"), |d| d.change(day("2026-10-07"), "meal:1", |b| b.at = "12:30".into())).is_ok());
+        assert_eq!(aside().len(), 1, "nothing more set aside");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -51,8 +51,11 @@ Item {
     // What Free time and the pauses offer now: whether there is nothing, the usual
     // end, the moved end, whether it can be kept.
     readonly property var pauses: line.window.pauses
+    // A writer's refusal of a file that does not read, in the window's words with what can be
+    // done (« Set it aside »); "" for any other line (review 40 R40-3).
+    readonly property string unreadable: line.sioul.status !== "" && typeof line.sioul.unreadableSaid === "function" ? line.sioul.unreadableSaid(line.sioul.status) : ""
     // What happened last: Undo's line while it waits, else what a process said.
-    readonly property string sentence: line.sioul.undoLine !== "" ? line.sioul.undoLine + line.undoMore : line.sioul.status
+    readonly property string sentence: line.sioul.undoLine !== "" ? line.sioul.undoLine + line.undoMore : (line.unreadable !== "" ? line.unreadable : line.sioul.status)
     // After a move on the agenda's timeline, what the plan moved around it ("2 tasks
     // moved around it."), said while its Undo is (main.qml's `undoMore`).
     readonly property string undoMore: line.window.undoMore && line.window.undoMore.line === line.sioul.undoLine ? " " + line.window.undoMore.more : ""
@@ -167,6 +170,18 @@ Item {
                 icon.name: "chronometer-reset"
                 text: line.sioul.text("free-keep-end")
                 onChosen: line.sioul.keepUsualEnd()
+            }
+            // A file that does not read, refused by its writer: set aside whole, at the person's
+            // word, so that the next try starts it new (a sealed store's file cannot be mended by hand).
+            LineButton {
+                objectName: "lineSetAside"
+                visible: line.sioul.undoLine === "" && line.unreadable !== ""
+                theme: line.theme
+                compact: line.compact
+                icon.name: "archive-insert"
+                text: line.sioul.text("file-set-aside-button")
+                tip: line.sioul.text("file-set-aside-tip")
+                onChosen: line.sioul.setAsideUnreadable(line.sioul.status)
             }
             // A meal, a nap or the night moved that day: that time every day (Settings ▸ Hours).
             LineButton {

@@ -991,7 +991,7 @@ impl Asked {
 
     pub fn save(&self, path: &Path) -> Result<(), String> {
         // Sioul's own: a file that does not read is moved aside whole, and this one written new (review 40 R40-2).
-        crate::filelock::own_memory_over::<Asked>(path, crate::filelock::Form::Toml)?;
+        crate::filelock::set_aside_if_unreadable::<Asked>(path, crate::filelock::Form::Toml)?;
         let text = toml::to_string(self).map_err(|e| e.to_string())?;
         if let Some(folder) = path.parent() {
             crate::files::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;

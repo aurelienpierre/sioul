@@ -157,7 +157,9 @@ pub fn writable_over<T: serde::de::DeserializeOwned>(path: &Path, form: Form) ->
 
 /// The guard a writer of Sioul's own memory or cache takes before it writes
 /// `path` whole (review 40 R40-2): such a file rebuilds itself, so one that
-/// does not read never blocks its feature for good. Missing, empty (no
+/// does not read never blocks its feature for good. The days' changes of
+/// meals and naps take it too (`needs::Days::change_file`, R40-3): their copy
+/// aside, then the press written, as before the audit. Missing, empty (no
 /// bytes, or white space alone: a device that stopped mid-write; JSON
 /// refuses an empty text where TOML reads it as empty) or reading as `T`:
 /// written as it is (`None`). There but not reading: moved aside whole,
@@ -166,7 +168,7 @@ pub fn writable_over<T: serde::de::DeserializeOwned>(path: &Path, form: Form) ->
 /// even be moved aside is the write refused. The person's own content (ties,
 /// own time, meeting lines, « not the same », mappings, the invoice journal)
 /// keeps the strict refusal of `writable_over`.
-pub fn own_memory_over<T: serde::de::DeserializeOwned>(path: &Path, form: Form) -> Result<Option<PathBuf>, String> {
+pub fn set_aside_if_unreadable<T: serde::de::DeserializeOwned>(path: &Path, form: Form) -> Result<Option<PathBuf>, String> {
     if files::read_to_string(path).is_ok_and(|text| text.trim_start_matches('\u{feff}').trim().is_empty()) {
         return Ok(None);
     }
@@ -174,7 +176,7 @@ pub fn own_memory_over<T: serde::de::DeserializeOwned>(path: &Path, form: Form) 
         Ok(_) => Ok(None),
         Err(why) if files::exists(path) => {
             let copy = move_broken(path).map_err(|e| format!("{why} (it could not be moved aside: {e})"))?;
-            eprintln!("sioul: {} did not read; Sioul's own memory, moved aside whole as {} and written new.", path.display(), copy.display());
+            eprintln!("sioul: {} did not read: moved aside whole as {}, and written new.", path.display(), copy.display());
             Ok(Some(copy))
         }
         Err(why) => Err(why),
@@ -192,6 +194,38 @@ const NOT_WRITTEN: &str = ": nothing was written, so that nothing it holds is lo
 /// Whether `error` is a writer's refusal of a file that does not read (`read_to_write`).
 pub fn is_not_written(error: &str) -> bool {
     error.ends_with(NOT_WRITTEN)
+}
+
+/// The file a writer's refusal names (`not_written`), when `error` is one.
+pub fn not_written_path(error: &str) -> Option<PathBuf> {
+    if !is_not_written(error) {
+        return None;
+    }
+    error.find(" does not read (").map(|at| PathBuf::from(&error[..at])).filter(|p| !p.as_os_str().is_empty())
+}
+
+/// At the person's word (« Set it aside » on the status line, review 40
+/// R40-3): the file a writer refused (`error`, `not_written`) moved aside
+/// whole, byte for byte, as `<name>.broken-<time>`, so that the next write
+/// starts it new; nothing of it is lost, and in a sealed store, where no
+/// file can be mended by hand, this is what the person can do. Only a file
+/// in one of Sioul's own folders (`roots`), still there and still not
+/// reading as text in its form (TOML or JSON) is moved. Where it went.
+pub fn set_aside_refused(error: &str, roots: &[PathBuf]) -> Result<PathBuf, String> {
+    let path = not_written_path(error).ok_or_else(|| "not a file refused".to_string())?;
+    if path.components().any(|c| matches!(c, std::path::Component::ParentDir)) || !roots.iter().any(|root| !root.as_os_str().is_empty() && path.starts_with(root)) {
+        return Err(format!("{}: not one of Sioul's own files", path.display()));
+    }
+    let reads = match files::read_to_string(&path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(format!("{}: not there any more", path.display())),
+        Err(_) => false,
+        Ok(text) if path.extension().is_some_and(|e| e == "json") => serde_json::from_str::<serde_json::Value>(&text).is_ok(),
+        Ok(text) => text.parse::<toml::Table>().is_ok(),
+    };
+    if reads {
+        return Err(format!("{}: it reads again", path.display()));
+    }
+    with_lock(&path, || move_broken(&path).map_err(|e| format!("{}: {e}", path.display())))
 }
 
 /// Bytes written beside `path` under a hidden name of their own, then renamed
@@ -1524,7 +1558,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let at = |name: &str| dir.join(name);
         // Sioul's own memories and caches (places, the children's questions, the stars) are moved
-        // aside instead (`own_memory_over`, review 40 R40-2: `own_memories_that_do_not_read_are_moved_aside`).
+        // aside instead (`set_aside_if_unreadable`, review 40 R40-2: `own_memories_that_do_not_read_are_moved_aside`).
         let switch = at("everywhere.toml");
         assert_left_whole(&switch, || crate::everywhere::Switch::default().save(&switch));
         let people = at("dnd-people.toml");
@@ -1547,6 +1581,31 @@ mod tests {
         assert_left_whole(&journal, || crate::invoice::series::Journal::default().save(&dir, "this-device"));
         // Missing: empty, and written.
         assert!(crate::invoice::series::Journal::default().save(&dir, "this-device").is_ok() && journal.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Review 40 R40-3: a writer's refusal names its file, and the person's
+    /// « Set it aside » moves that file aside whole, only inside Sioul's own
+    /// folders, only while it does not read; the next write starts it new.
+    #[test]
+    fn a_refused_file_is_set_aside_at_the_person_s_word() {
+        crate::config::stand_ins_only();
+        let root = crate::config::data_dir();
+        let dir = root.join(format!("set-aside-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        files::create_dir_all(&dir).unwrap();
+        let links = dir.join("links.toml");
+        let bytes: &[u8] = b"[[[ a hand edit cut short";
+        files::write(&links, bytes).unwrap();
+        let refused = crate::links::LocalLinks::default().save(&links).unwrap_err();
+        assert!(is_not_written(&refused), "{refused}");
+        assert_eq!(not_written_path(&refused), Some(links.clone()));
+        assert_eq!(not_written_path("Something else went wrong."), None);
+        assert!(set_aside_refused(&refused, &[dir.join("elsewhere")]).is_err(), "outside Sioul's folders: refused");
+        let copy = set_aside_refused(&refused, std::slice::from_ref(&root)).unwrap();
+        assert!(!links.exists() && files::read(&copy).unwrap() == bytes, "kept whole, byte for byte");
+        assert!(crate::links::LocalLinks::default().save(&links).is_ok(), "the next write starts it new");
+        assert!(set_aside_refused(&refused, std::slice::from_ref(&root)).is_err(), "it reads again: nothing moved");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1603,7 +1662,7 @@ mod tests {
         // A 0-byte JSON reads as empty (a first look), and is no error to write over.
         files::write(&stars, b"").unwrap();
         assert_eq!(crate::stars::Memory::load(&stars), crate::stars::Memory::default());
-        assert_eq!(own_memory_over::<crate::stars::Memory>(&stars, Form::Json), Ok(None));
+        assert_eq!(set_aside_if_unreadable::<crate::stars::Memory>(&stars, Form::Json), Ok(None));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

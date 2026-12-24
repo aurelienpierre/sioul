@@ -1233,14 +1233,40 @@ fn meaning_written(own: &Path, key: &str, word: &str, rid: &str) -> Result<Optio
 }
 
 /// A refusal of your own file for events in the window's words (review 39 R39-11): a later
-/// Sioul's word for a time, or a file that does not read; any other error as it is.
+/// Sioul's word for a time; any other error as it is. A file that does not read stays the
+/// writer's refusal, which the status line says in its words with « Set it aside »
+/// (`unreadable_said`, review 40 R40-3).
 fn own_problem(error: String) -> String {
-    if error == sioul_core::own_time::LATER_MEANING {
-        tr().text("event-meaning-later", None)
-    } else if sioul_core::filelock::is_not_written(&error) {
-        tr().text("own-time-unreadable", None)
-    } else {
-        error
+    if error == sioul_core::own_time::LATER_MEANING { tr().text("event-meaning-later", None) } else { error }
+}
+
+/// A writer's refusal of a file that does not read (`filelock::is_not_written`), in the
+/// window's words, with what the person can do in a sealed store, where no file is mended by
+/// hand (review 40 R40-3): « Set it aside », then try again. "" for any other line.
+pub(crate) fn unreadable_said(status: &str) -> String {
+    let Some(path) = sioul_core::filelock::not_written_path(status) else { return String::new() };
+    let mut args = sioul_core::i18n::args();
+    args.set("file", path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default());
+    tr().text("file-unreadable", Some(&args))
+}
+
+/// « Set it aside » (`unreadable_said`): the file the refusal names moved aside whole, byte
+/// for byte, inside Sioul's own folders alone (`filelock::set_aside_refused`); what the
+/// status line says then. Off the window's thread: it reads and moves a file.
+pub(crate) fn set_aside_unreadable(status: &str) -> String {
+    let roots = [sioul_core::config::config_dir(), sioul_core::config::data_dir(), sioul_core::config::state_dir(), sioul_core::config::cache_dir()];
+    let file = sioul_core::filelock::not_written_path(status).and_then(|p| p.file_name().map(|n| n.to_string_lossy().to_string())).unwrap_or_default();
+    let mut args = sioul_core::i18n::args();
+    args.set("file", file);
+    match sioul_core::filelock::set_aside_refused(status, &roots) {
+        Ok(copy) => {
+            args.set("copy", copy.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default());
+            tr().text("file-set-aside", Some(&args))
+        }
+        Err(why) => {
+            args.set("why", why);
+            tr().text("file-set-aside-failed", Some(&args))
+        }
     }
 }
 
@@ -2953,6 +2979,30 @@ pub(crate) fn add_account(qt: &QtThread, shared: &Arc<Shared>, address: String, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Review 40 R40-3: a writer's refusal of a file that does not read is said in the window's
+    /// words, never the English error, and « Set it aside » moves the file aside whole, after
+    /// which the write goes through; any other line says nothing here.
+    #[test]
+    fn a_refused_file_is_said_in_words_and_set_aside() {
+        sioul_core::config::stand_ins_only();
+        let dir = sioul_core::config::data_dir().join(format!("refused-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let links = dir.join("links.toml");
+        std::fs::write(&links, "[[[ cut short").unwrap();
+        let refused = sioul_core::links::LocalLinks::default().save(&links).unwrap_err();
+        let mut args = sioul_core::i18n::args();
+        args.set("file", "links.toml".to_string());
+        assert_eq!(unreadable_said(&refused), tr().text("file-unreadable", Some(&args)));
+        assert!(!unreadable_said(&refused).contains("Mend"), "never the English error");
+        assert_eq!(unreadable_said("Saved."), "");
+        let said = set_aside_unreadable(&refused);
+        assert!(!links.exists(), "{said}");
+        assert!(said.contains("links.toml.broken-"), "{said}");
+        assert!(sioul_core::links::LocalLinks::default().save(&links).is_ok(), "then written new");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// « Inviter… » hands a new event's held ties to the form as links: a project's becomes its
     /// projects, a client's is given back to be tied apart, the others stay (review 9 R9-10).
