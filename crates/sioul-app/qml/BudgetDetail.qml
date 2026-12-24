@@ -244,7 +244,10 @@ ColumnLayout {
                 id: stepButton
 
                 required property string modelData
+                // It chooses what the balance shows: square, as every filter (Theme.corners).
+                property bool chooses: true
 
+                objectName: "budgetStep:" + stepButton.modelData
                 text: detail.sioul.text("budget-step-" + stepButton.modelData)
                 checkable: true
                 checked: detail.step === stepButton.modelData

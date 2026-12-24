@@ -371,6 +371,9 @@ FocusScope {
             Button {
                 id: drawingChoice
 
+                // It chooses what the page shows: square, as every filter (Theme.corners).
+                property bool chooses: true
+
                 objectName: "chainDrawing"
                 checkable: true
                 autoExclusive: true
@@ -385,6 +388,8 @@ FocusScope {
             }
             Button {
                 id: outlineChoice
+
+                property bool chooses: true
 
                 objectName: "chainOutline"
                 checkable: true

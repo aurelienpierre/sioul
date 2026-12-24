@@ -116,6 +116,16 @@ Item {
             return out
         }
 
+        // « Chaîne » and « Liste » choose what the page shows: square, as every filter (the owner's
+        // rule of 22 December 2026, Theme.corners), where they were drawn rounded.
+        function test_the_view_s_two_choices_are_square() {
+            for (const name of ["chainDrawing", "chainOutline"]) {
+                const choice = findChild(page, name)
+                verify(choice !== null && testTheme.chooses(choice), name)
+                compare(testTheme.corners(choice), 0, name)
+            }
+        }
+
         // The drawing and the outline: the same things, in one order, which the keys follow.
         function test_one_order_for_both_views() {
             compare(uris(), ["sioul:project/flat", "sioul:task/rent", "mid:rent@example.org", "sioul:note/plan.md"])
