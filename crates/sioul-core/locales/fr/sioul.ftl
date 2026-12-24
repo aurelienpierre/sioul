@@ -8504,10 +8504,10 @@ spam-app-by-itself-replaced = Réappris de lui-même { $when } : sa table a re
 spam-app-by-itself-kept = Réappris de lui-même { $when } : la table en service reste, la nouvelle n’étant pas meilleure.
 spam-app-by-itself-stopped = Arrêté { $when }, débranché ou en économie d’énergie : il réessaiera plus tard.
 spam-app-by-itself-failed = Son réentraînement de lui-même { $when } n’a pas abouti : il réessaiera un jour plus tard.
-spam-app-by-itself-waited = Téléchargé de lui-même { $when } : l’apprentissage attend que votre courrier ait beaucoup changé.
+spam-app-by-itself-waited = Téléchargé de lui-même { $when } : l’apprentissage attend que votre courrier ait beaucoup changé.
 spam-app-first-running = Sioul apprend de vos courriels sur cet appareil, pour la première fois. Cela prend quelques minutes, pendant qu’il charge.
 spam-app-first-done = Sioul a appris de vos courriels sur cet appareil en { $minutes } min. Il réapprend une fois par semaine, pendant qu’il charge.
-spam-app-guard-long = L’apprentissage sur cet appareil s’est arrêté { $when } : il a duré plus de 30 minutes. Cet appareil se sert maintenant des tables de vos appareils qui apprennent. Il réessaiera quand votre courrier aura beaucoup changé, ou quand vous le demanderez.
+spam-app-guard-long = L’apprentissage sur cet appareil s’est arrêté { $when } : il a duré plus de 30 minutes. Cet appareil se sert maintenant des tables de vos appareils qui apprennent. Il réessaiera quand votre courrier aura beaucoup changé, ou quand vous le demanderez.
 spam-app-try-again = Réessayer
 spam-app-train-about = Télécharge ce dont l’apprentissage a besoin, de chaque dossier de { $addresses } (les en-têtes et le début de chaque texte, jamais les pièces jointes), puis apprend, sur cet appareil : « Entraîner maintenant » est votre accord, pour ces adresses. La première fois est longue ; « Arrêter » garde ce qui est venu, et la fois suivante reprend de là. La table ne change que si elle ne prend pas plus de vos courriels pour indésirables que celle en service.
 spam-app-train-microsoft = Pour une adresse Microsoft, appuyer sur « Entraîner maintenant » est l’accord que demandent les conditions de Microsoft : le réentraînement de lui-même, et les téléchargements et entraînements d’un agent d’IA, n’apprennent que des adresses Microsoft nommées ici lors de votre dernier appui.
@@ -14718,31 +14718,31 @@ rules-refused-no-supplies = Les articles n’ont pas encore de liste sur cet app
 budget-origin-rule = Prévu par une de vos règles le { $date }
 rule-act-planned = { $wrote ->
         [no] { $Subject } était déjà compté.
-       *[yes] { $Subject } : un mouvement prévu.
+       *[yes] { $Subject } : un mouvement prévu.
     }
 rule-act-same = { $wrote ->
-        [no] { $Subject } : rien de prévu à quoi le joindre.
-       *[yes] { $Subject } : le même que celui qui était prévu.
+        [no] { $Subject } : rien de prévu à quoi le joindre.
+       *[yes] { $Subject } : le même que celui qui était prévu.
     }
 rule-act-placed = { $wrote ->
         [no] { $Subject } avait déjà son budget.
-       *[yes] { $Subject } : placé dans son budget.
+       *[yes] { $Subject } : placé dans son budget.
     }
 rule-act-contract-made = { $wrote ->
-        [no] { $Subject } : son contrat était déjà noté.
-       *[yes] { $Subject } : un contrat noté.
+        [no] { $Subject } : son contrat était déjà noté.
+       *[yes] { $Subject } : un contrat noté.
     }
 rule-act-taken-out = { $wrote ->
-        [no] { $Subject } : ses articles étaient déjà sortis.
-       *[yes] { $Subject } : ses articles sortis du stock.
+        [no] { $Subject } : ses articles étaient déjà sortis.
+       *[yes] { $Subject } : ses articles sortis du stock.
     }
 rule-act-came-in = { $wrote ->
-        [no] { $Subject } : ce qu’elle a apporté était déjà dit.
-       *[yes] { $Subject } : ce qu’elle a apporté est dans le stock.
+        [no] { $Subject } : ce qu’elle a apporté était déjà dit.
+       *[yes] { $Subject } : ce qu’elle a apporté est dans le stock.
     }
 rule-act-resupplied = { $wrote ->
-        [no] { $Subject } : sa tâche de réassort est déjà là.
-       *[yes] { $Subject } : une tâche pour en racheter créée.
+        [no] { $Subject } : sa tâche de réassort est déjà là.
+       *[yes] { $Subject } : une tâche pour en racheter créée.
     }
 # Règles, phase 6 : textos, horloge, signets, projets (wiring::moments).
 rules-type-text = Un texto

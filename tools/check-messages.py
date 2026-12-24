@@ -137,6 +137,9 @@ def french_typography(values):
                 if space != " " and before is not None:
                     problems.append(f"fr/{name}:{number}: '{mark}' wants a narrow no-break space before it: {value.strip()[:90]}")
                     break
+        # After a placeable (« { $when } : »): the placeable taken out above hid a plain space.
+        if re.search(r"\}[ \u00a0]?[ ][:;?!]|\} [:;?!]", value):
+            problems.append(f"fr/{name}:{number}: a placeable and a plain space before ':' ';' '?' '!', French wants a narrow no-break space: {value.strip()[:90]}")
         if "'" in prose:
             problems.append(f"fr/{name}:{number}: straight apostrophe, French takes ’: {value.strip()[:90]}")
         if re.search(r"«[  ]|[  ]»", prose) or re.search(r"«[^ ]|[^ ]»", prose):
@@ -157,6 +160,10 @@ def self_test():
             ids, _, twice = messages("xx")
             assert ids == {"one", "two"}, ids
             assert len(twice) == 1 and "one is defined twice" in twice[0], twice
+            # A plain space between a placeable and its colon (the real profile's review of 24
+            # December 2026: fourteen such lines); a narrow no-break one is right.
+            said = french_typography([("t.ftl", 1, "Téléchargé { $when } : la suite."), ("t.ftl", 2, "Téléchargé { $when }\u202f: la suite.")])
+            assert len(said) == 1 and "t.ftl:1" in said[0], said
         finally:
             LOCALES = kept
         # A key built from a declared list of words: the member with no message is found, the
