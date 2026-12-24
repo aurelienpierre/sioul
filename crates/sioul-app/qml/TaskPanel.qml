@@ -717,7 +717,7 @@ Panel {
     // For the window's tests: the menus and editors of the card, made, by name
     // ("putOff", "when", "length", "category", "area", "list", "more", "start").
     function menu(name) {
-        const later = { putOff: putOffMenu, when: whenEditor, length: lengthMenu, category: categoryEditor, area: areaMenu, list: listMenu, more: moreMenu, start: startMenu, meaning: meaningMenu }[name]
+        const later = { putOff: putOffMenu, when: whenEditor, length: lengthMenu, category: categoryEditor, area: areaPill.menu, list: listMenu, more: moreMenu, start: startMenu, meaning: meaningPill.menu }[name]
         return later ? later.now() : null
     }
 
@@ -1397,16 +1397,6 @@ Panel {
 
     padding: 0
 
-    // A detail's heading, as each detail shown under the description.
-    component DetailHead: Label {
-        Layout.fillWidth: true
-        Layout.topMargin: panel.theme.cardHeadGap
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        font.weight: Font.DemiBold
-        color: panel.theme.text
-    }
-
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
@@ -1815,20 +1805,21 @@ Panel {
                         }
                         // What it is for (docs/areas.md): one domain or several; a new task's preset from the
                         // hours and its list; a task's with none of its own shows what its tags say, faintly.
-                        Pill {
+                        AreaPill {
                             id: areaPill
                             theme: panel.theme
+                            sioul: panel.sioul
                             wordsWidth: panel.width - 3 * panel.pad - 40
 
-                            objectName: "taskArea"
-                            iconName: "sioul-areas"
+                            name: "taskArea"
                             domains: panel.areaOn()
                             enabled: panel.canEdit
                             word: panel.areaOn().length > 0 ? panel.areaOn().map(a => panel.sioul.text("area-" + a)).join(", ") : panel.sioul.text("task-pill-area-empty")
                             faint: panel.areaOn().length === 0 || (panel.edit !== null && (panel.edit.area || "") === "" && !panel.form)
                             Accessible.name: panel.sioul.textWith("task-pill-area", "names", areaPill.word)
-                            chosen: areaMenu.item !== null && areaMenu.item.visible
-                            onClicked: areaMenu.now().popup(areaPill, 0, areaPill.height)
+                            // A new task's preset, said where it came from (its tags, its list, the hours).
+                            head: panel.form && panel.detail !== null && (panel.detail.area_preset === true || panel.detail.area_from === "tags") && !panel.areaByHand ? panel.sioul.text(panel.detail.area_from === "tags" ? "task-new-area-said-tags" : panel.detail.area_how === "list" ? "task-new-area-said-list" : "task-new-area-said") : ""
+                            onToggled: (id, on) => panel.setArea(id, on)
                         }
                         // Its place (places §3): its short name, the editor under it; only when it has one.
                         Pill {
@@ -1849,20 +1840,17 @@ Panel {
                         // done once says it for itself; one that comes back, for today's turn. On a phone,
                         // while unsaid, no pill: it wrapped the row (a row added, 16 December 2026); the
                         // length's menu offers « Corvée » and « Soin de soi » there instead.
-                        Pill {
+                        MeaningPill {
                             id: meaningPill
                             theme: panel.theme
+                            sioul: panel.sioul
                             wordsWidth: panel.width - 3 * panel.pad - 40
 
-                            objectName: "taskMeaning"
-                            iconName: "emblem-favorite"
+                            name: "taskMeaning"
+                            meaning: panel.meaningNow()
                             visible: !panel.theme.compact || panel.meaningNow() !== ""
                             enabled: panel.canEdit && panel.keeps("meaning")
-                            word: panel.meaningNow() === "" ? panel.sioul.text("task-pill-meaning-empty") : panel.sioul.text("task-meaning-" + panel.meaningNow())
-                            faint: panel.meaningNow() === ""
-                            Accessible.name: panel.sioul.textWith("task-pill-meaning", "name", meaningPill.word)
-                            chosen: meaningMenu.item !== null && meaningMenu.item.visible
-                            onClicked: meaningMenu.now().popup(meaningPill, 0, meaningPill.height)
+                            onSaid: word => panel.setMeaning(word)
                         }
                         // Its categories (TODO 15e), each a pill, typed or chosen as for contacts and mail;
                         // a pill tapped changes that one; faint « Category » while it has none.
@@ -2409,6 +2397,7 @@ Panel {
                             spacing: 6
 
                             DetailHead {
+                                theme: panel.theme
                                 text: panel.sioul.text("task-steps")
                             }
                             Button {
@@ -2528,6 +2517,7 @@ Panel {
                             spacing: 6
 
                             DetailHead {
+                                theme: panel.theme
                                 objectName: "taskWaitsHead"
                                 visible: !!panel.detail && panel.detail.waits_for.length > 0
                                 text: panel.sioul.text("task-waits-title")
@@ -2600,6 +2590,7 @@ Panel {
                             }
                             // What waits for it (« Libère »): a link each, opened here, and ×.
                             DetailHead {
+                                theme: panel.theme
                                 objectName: "taskFreesHead"
                                 visible: !!panel.detail && (panel.detail.frees || []).length > 0
                                 text: panel.sioul.text("task-frees-title")
@@ -2911,6 +2902,7 @@ Panel {
                             spacing: 4
 
                             DetailHead {
+                                theme: panel.theme
                                 text: panel.sioul.text("task-field-project")
                             }
                             PlainComboBox {
@@ -2938,6 +2930,7 @@ Panel {
                             spacing: 4
 
                             DetailHead {
+                                theme: panel.theme
                                 text: panel.sioul.text("task-detail-assigned")
                             }
                             AssigneesRow {
@@ -2968,6 +2961,7 @@ Panel {
                             rowSpacing: 6
 
                             DetailHead {
+                                theme: panel.theme
                                 Layout.columnSpan: 2
                                 text: panel.sioul.text("task-detail-margins")
                             }
@@ -3021,6 +3015,7 @@ Panel {
                             spacing: 6
 
                             DetailHead {
+                                theme: panel.theme
                                 text: panel.sioul.text("task-detail-costs")
                             }
                             // Once a cost is said, what it takes follows the ratings, shown, not chosen.
@@ -3074,6 +3069,7 @@ Panel {
                             spacing: 6
 
                             DetailHead {
+                                theme: panel.theme
                                 text: panel.sioul.text("task-detail-where")
                             }
                             Button {
@@ -3404,6 +3400,7 @@ Panel {
                             spacing: 6
 
                             DetailHead {
+                                theme: panel.theme
                                 text: panel.sioul.text("task-detail-billing")
                             }
                             // Its time billed or not; unsaid, as its project says (work for a client is billed).
@@ -3443,6 +3440,7 @@ Panel {
                             spacing: 4
 
                             DetailHead {
+                                theme: panel.theme
                                 text: panel.sioul.text("task-detail-kind")
                             }
                             PlainComboBox {
@@ -3521,6 +3519,7 @@ Panel {
                         spacing: 4
 
                         DetailHead {
+                            theme: panel.theme
                             text: panel.sioul.text("supplies-section")
                         }
                         SupplyLines {
@@ -3552,6 +3551,7 @@ Panel {
                             Layout.fillWidth: true
 
                             DetailHead {
+                                theme: panel.theme
                                 text: panel.sioul.text("needs-section")
                             }
                             Label {
@@ -3942,57 +3942,6 @@ Panel {
 
     // What it is for: work, your own admin, leisure; several can be ticked. A new task's is
     // preset, and the menu says why.
-    Later {
-        id: areaMenu
-
-        sourceComponent: Component {
-            SioulMenu {
-                MenuItem {
-                    visible: panel.form && panel.detail !== null && (panel.detail.area_preset === true || panel.detail.area_from === "tags") && !panel.areaByHand
-                    height: visible ? implicitHeight : 0
-                    enabled: false
-                    text: panel.sioul.text(panel.detail && panel.detail.area_from === "tags" ? "task-new-area-said-tags" : panel.detail && panel.detail.area_how === "list" ? "task-new-area-said-list" : "task-new-area-said")
-                }
-                Repeater {
-                    model: ["work", "admin", "household", "leisure"]
-
-                    delegate: MenuItem {
-                        required property string modelData
-
-                        objectName: "taskArea:" + modelData
-                        text: panel.sioul.text("area-" + modelData)
-                        checkable: true
-                        checked: panel.areaOn().indexOf(modelData) >= 0
-                        onTriggered: panel.setArea(modelData, checked)
-                    }
-                }
-            }
-        }
-    }
-
-    // Self-care or chore (`meaningPill`).
-    Later {
-        id: meaningMenu
-
-        sourceComponent: Component {
-            SioulMenu {
-                Repeater {
-                    model: ["chore", "care", ""]
-
-                    delegate: MenuItem {
-                        required property string modelData
-
-                        objectName: "taskMeaning:" + (modelData === "" ? "unsaid" : modelData)
-                        text: panel.sioul.text(modelData === "" ? "task-meaning-unsaid" : "task-meaning-" + modelData)
-                        checkable: true
-                        checked: panel.meaningNow() === modelData
-                        onTriggered: panel.setMeaning(modelData)
-                    }
-                }
-            }
-        }
-    }
-
     // Its length: with two versions, short or long for today first; the lengths (the short
     // one's), and « Another length… », which holds the long one too (no other word here:
     // the time spent is the title's label).

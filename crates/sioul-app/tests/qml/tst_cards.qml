@@ -4307,6 +4307,12 @@ Item {
                 waitForRendering(host)
                 const event = CardUnity.problems(card, { bar: card.barItem, title: card.titleItem, body: card.bodyItem, toolbar: card.toolbarItem }, testTheme)
                 compare(CardUnity.verdict("event, " + data.width, event, false), "")
+                // The shared pills (card-unity step 6): the same domain's pill on both, rows of pills
+                // touching on both, a pill's words cut at the same room.
+                verify(root.find(panel, "taskArea") instanceof AreaPill && root.find(card, "eventArea") instanceof AreaPill, "one domain's pill")
+                verify(root.find(panel, "taskMeaning") === null || root.find(panel, "taskMeaning") instanceof MeaningPill, "one pill for self-care or chore")
+                compare([root.find(panel, "taskPills").spacing, root.find(card, "eventPills").spacing], [0, 0], "rows of pills touching")
+                compare(root.find(card, "eventArea").wordsWidth, root.find(panel, "taskArea").wordsWidth, "a pill's words cut alike")
             } finally {
                 testTheme.compact = false
                 shell.compact = false

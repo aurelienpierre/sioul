@@ -138,6 +138,10 @@ fn main() {
         "qml/Pill.qml",
         // A domain's mark in its colours, in a domain's pill (card-unity).
         "qml/AreaMark.qml",
+        // The pills and headings every card shares (card-unity): a domain's, self-care or chore, a detail's heading.
+        "qml/AreaPill.qml",
+        "qml/MeaningPill.qml",
+        "qml/DetailHead.qml",
         "qml/CardBar.qml",
         "qml/CardTitle.qml",
         "qml/CategoryPicker.qml",

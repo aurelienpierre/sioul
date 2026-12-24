@@ -31,12 +31,6 @@ TaskPanel.qml | CardBar { | the task's bar, until it is the frame's
 TaskPanel.qml | CardTitle { | the task's title, until it is the frame's
 TaskPanel.qml | ThingActions { | the task's links' bar, until it is the frame's
 
-# The shared pills and headings (step 6).
-TaskPanel.qml | component DetailHead: Label { | until DetailHead.qml is shared
-EventCard.qml | component DetailHead: Label { | until DetailHead.qml is shared
-TaskPanel.qml | iconName: "sioul-areas" | the task's domain pill, until AreaPill.qml
-EventCard.qml | iconName: "sioul-areas" | the event's domain pill, until AreaPill.qml
-
 # Pages that show an object beside their list, not in the window's card place (steps 10 and 13).
 NotesPage.qml | Panel { notePanel | the note, until it stands on CardFrame
 NotesPage.qml | ThingActions { | the note's links' bar, until it is the frame's

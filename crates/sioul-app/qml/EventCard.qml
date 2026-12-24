@@ -182,7 +182,8 @@ CardFrame {
     readonly property string answer: card.invitation !== "" ? card.event && card.event.own_answer || "needs-action" : ""
     readonly property var fields: card.form && card.form.edit ? card.form.edit : ({})
     readonly property var margins: card.there ? { before: card.event.before || 0, after: card.event.after || 0 } : { before: 0, after: 0 }
-    readonly property real wordsRoom: card.narrow ? 190 : 230
+    // The widest a pill's words may be before they are cut, as on a task's card (card-unity).
+    readonly property real wordsRoom: card.width - 3 * card.pad - 40
 
     // One field changed: `shown` on the card at once, `order` written off the window's thread.
     // While it is being made: its form's fields kept in the form, the rest held until it is.
@@ -900,15 +901,6 @@ CardFrame {
             }
         }
     }
-    // A detail's heading, as on the task's card.
-    component DetailHead: Label {
-        Layout.fillWidth: true
-        Layout.topMargin: card.theme.cardHeadGap
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        font.weight: Font.DemiBold
-        color: card.theme.text
-    }
 
     // A rotation's turn (custody planner, phase 1; `rotations::turn_card`): whose it is until
     // when, what the pattern had when it differs, and its holder changed as agreed already
@@ -969,7 +961,8 @@ CardFrame {
         objectName: "eventPills"
         visible: card.there
         Layout.fillWidth: true
-        spacing: 6
+        // Rows touching, as a task's: a pill keeps its own air (card-unity).
+        spacing: 0
 
         Flow {
             objectName: "eventPillsFiled"
@@ -995,10 +988,10 @@ CardFrame {
             // What it is for (16u): its agenda's at first, faint; your own word for this event
             // chosen here, as on a task (work, admin, leisure, several), kept in your own file,
             // never in the event's; « Comme son agenda » gives it back.
-            Pill {
+            AreaPill {
                 id: areaPill
 
-                objectName: "eventArea"
+                name: "eventArea"
                 readonly property var areas: card.there ? (card.event.area || "").split("+").filter(a => a !== "") : []
                 readonly property bool own: card.there && card.event.area_own === true
                 // Your own word, kept in your own file: any event of an agenda of yours, a meeting
@@ -1006,17 +999,26 @@ CardFrame {
                 readonly property bool sayable: card.there && !card.isTask && card.event.another_persons !== true
 
                 theme: card.theme
+                sioul: card.sioul
                 wordsWidth: card.wordsRoom
                 visible: card.there && !card.isTask && (areaPill.areas.length > 0 || areaPill.sayable)
                 readOnly: !areaPill.sayable
                 faint: !areaPill.own
-                iconName: "sioul-areas"
                 domains: areaPill.areas
                 word: areaPill.areas.length > 0 ? areaPill.areas.map(a => card.sioul.text("area-" + a)).join(", ") : card.sioul.text("task-pill-area-empty")
                 Accessible.name: card.sioul.textWith("task-pill-area", "names", areaPill.word)
                 Accessible.description: card.there && !areaPill.own ? card.sioul.textWith("event-area-from", "agenda", card.event.calendar) : ""
-                chosen: areaPill.readOnly ? whyPopup.at(areaPill) : areaMenu.item !== null && areaMenu.item.visible
-                onClicked: areaPill.readOnly ? whyPopup.ask(areaPill, areaPill.word, card.sioul.textWith("event-area-from", "agenda", card.event.calendar)) : areaMenu.now().popup(areaPill, 0, areaPill.height)
+                // « Comme son agenda »: its agenda's again.
+                backWord: card.sioul.textWith("event-area-as-agenda", "agenda", card.there ? card.event.calendar : "")
+                backOn: card.there && card.event.area_own === true
+                chosen: areaPill.readOnly ? whyPopup.at(areaPill) : areaPill.menu.item !== null && areaPill.menu.item.visible
+                // Another person's own event: what it is for, and why it is not changed here.
+                onClicked: {
+                    if (areaPill.readOnly)
+                        whyPopup.ask(areaPill, areaPill.word, card.sioul.textWith("event-area-from", "agenda", card.event.calendar))
+                }
+                onToggled: (id, on) => card.setArea(id, on)
+                onBackAsked: card.change({ field: "area", value: "" }, { area: card.event.area_agenda || "", area_own: false })
             }
             // Its category, on any event, another's meeting too (`event_categories`); faint while unsaid.
             Repeater {
@@ -1541,6 +1543,7 @@ CardFrame {
         // What to do before it, each task with its box, which says it done; its words open it;
         // × unties it, never deleting it; its open steps under it, each with its box.
         DetailHead {
+            theme: card.theme
             objectName: "eventBeforeHead"
             visible: part.rows.length > 0 || (card.tiesBefore && card.added.before === true)
             text: card.sioul.text("appointment-to-do-before")
@@ -1740,6 +1743,7 @@ CardFrame {
                     Layout.fillWidth: true
 
                     DetailHead {
+                        theme: card.theme
                         text: card.sioul.text("needs-section")
                     }
                     Button {
@@ -1812,6 +1816,7 @@ CardFrame {
                     spacing: 4
 
                     DetailHead {
+                        theme: card.theme
                         visible: !!part.shown && ((part.shown.getting_there || []).length > 0)
                         text: card.sioul.text("appointment-getting-there")
                     }
@@ -1895,6 +1900,7 @@ CardFrame {
                     spacing: 4
 
                     DetailHead {
+                        theme: card.theme
                         visible: !!part.shown && ((part.shown.coming_back || []).concat(part.shown.steps_after || []).length > 0)
                         text: card.sioul.text("appointment-coming-back")
                     }
@@ -2050,6 +2056,7 @@ CardFrame {
                 // Time before and after reserved for the event itself (16u); getting there is a
                 // journey of its own, an event (« Trajet », below).
                 DetailHead {
+                    theme: card.theme
                     text: card.sioul.text("event-margins")
                 }
                 Flow {
@@ -2107,6 +2114,7 @@ CardFrame {
                 spacing: 6
 
                 DetailHead {
+                    theme: card.theme
                     text: card.sioul.text("task-detail-costs")
                 }
                 CostTiles {
@@ -2495,37 +2503,6 @@ CardFrame {
         const was = (card.event.area || "").split("+").filter(a => a !== "")
         const now = ["work", "admin", "household", "leisure"].filter(a => a === area ? on : was.indexOf(a) >= 0).join("+")
         card.change({ field: "area", value: now }, { area: now !== "" ? now : (card.event.area_agenda || ""), area_own: now !== "" && now !== (card.event.area_agenda || "") })
-    }
-
-    Later {
-        id: areaMenu
-
-        sourceComponent: Component {
-            SioulMenu {
-                objectName: "eventAreaMenu"
-
-                Repeater {
-                    model: ["work", "admin", "household", "leisure"]
-
-                    delegate: MenuItem {
-                        required property string modelData
-
-                        objectName: "eventArea:" + modelData
-                        text: card.sioul.text("area-" + modelData)
-                        checkable: true
-                        checked: card.there && (card.event.area || "").split("+").indexOf(modelData) >= 0
-                        onTriggered: card.setArea(modelData, checked)
-                    }
-                }
-                MenuSeparator {}
-                MenuItem {
-                    objectName: "eventArea:agenda"
-                    enabled: card.there && card.event.area_own === true
-                    text: card.sioul.textWith("event-area-as-agenda", "agenda", card.there ? card.event.calendar : "")
-                    onTriggered: card.change({ field: "area", value: "" }, { area: card.event.area_agenda || "", area_own: false })
-                }
-            }
-        }
     }
 
     // The agendas it can go to (`calendars`).
