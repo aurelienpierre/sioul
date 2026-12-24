@@ -68,6 +68,26 @@ Item {
         function viewFlag(name) { return false }
         function setViewFlag(name, on) {}
         function copyText(text) { return true }
+        function setInvoiceSetting(key, value) { return "" }
+        // Settings ▸ Invoices as the core gives it (`invoices::settings_view`), its longest French values.
+        function invoiceSettings() {
+            return JSON.stringify({
+                preset: "fr", chosen: true, presets: [{ id: "fr", name: "France, entreprise individuelle et société", supported: true, why_not: "" }],
+                limits: "Les règles de votre pays pour une facture émise en France, mentions obligatoires comprises.", why_not: "",
+                forms: [{ id: "ei", name: "Entrepreneur individuel (EI, micro-entreprise comprise)", company: false }], form: "ei", form_asked: true, company: false,
+                regimes: [{ id: "micro", name: "Micro-entreprise : franchise en base de TVA" }], regime: "micro",
+                schemes: [], scheme_now: "", name: "Atelier de reliure et de dorure à la main", address: "12 rue des Tanneurs, 44000 Nantes",
+                ids: [{ kind: "siret", value: "123 456 789 00012", printed: true }], id_kinds: [{ kind: "siret", name: "Numéro SIRET de l’établissement" }],
+                tax: [], banks: [{ holder: "Atelier de reliure", iban: "FR76 0000 0000 0000 0000 0000 000", bic: "AGRIFRPP000" }],
+                lines: [{ id: "penalty", text: "Pénalités de retard : 12 % (trois fois le taux d’intérêt légal), indemnité forfaitaire de 40 € pour frais de recouvrement", own: "", subject: "", off: false, preset: true }],
+                contributions: [], activities: [], activity_choices: [], asks: ["Le numéro SIRET de votre établissement, imprimé sur chaque facture"],
+                capital: "", country_default: "FR", credit_pattern: "", currency: "EUR", currency_default: "EUR", debits: false, declare: false, declares: false,
+                end_of_month: false, external_overlap: "", insurance: "", language: "fr", mention_default: "", next: "2026-017", older_siret: "",
+                pattern: "{YYYY}-{N:3}", pattern_default: "{YYYY}-{N:3}", pattern_problem: "", payment: "Virement bancaire à réception de la facture",
+                penalty_default: "", penalty_rate: 12, periods: [], platform: "", qr: false, reset: "never", started: "2026-01-01",
+                terms_days: 30, terms_default: 30, trade: "", unread: [], vat_period: "", vl: false
+            })
+        }
     }
 
     // A page's column on a phone: the screen less its margins.
@@ -125,6 +145,23 @@ Item {
         }
     }
 
+    // Settings ▸ Invoices (InvoiceSettings.qml), everything under More shown.
+    Component {
+        id: invoicesBlock
+
+        ColumnLayout {
+            width: page.width
+
+            InvoiceSettings {
+                Layout.fillWidth: true
+                sioul: mock
+                theme: phoneTheme
+                about: mock.text("set-invoicing-help")
+                more: true
+            }
+        }
+    }
+
     TestCase {
         name: "PhoneWidths"
         when: windowShown
@@ -169,6 +206,15 @@ Item {
         // et écriture » cut on every row): the choices wrap under their type's name.
         function test_settings_radios_fit_a_phone(data) {
             const made = laid(radiosRow, data.lang)
+            compare(past(made).join("; "), "", "nothing past the phone's column")
+        }
+
+        function test_invoice_settings_fit_a_phone_data() {
+            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }]
+        }
+        // Settings ▸ Invoices (the review: the whole block laid 629 points wide on a phone).
+        function test_invoice_settings_fit_a_phone(data) {
+            const made = laid(invoicesBlock, data.lang)
             compare(past(made).join("; "), "", "nothing past the phone's column")
         }
 
