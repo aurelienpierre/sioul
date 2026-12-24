@@ -745,20 +745,24 @@ pub fn least_bad(task: &Task, free: &[(i64, i64)], length: i64, sky: &crate::con
     let light: Vec<i64> = starts.iter().copied().filter(|&at| !dark(at)).collect();
     let starts = if light.is_empty() { starts } else { light };
     let after = i64::from(task.dry_after) * 60;
-    // (unknown, chance): a time the forecast's stamps do not reach, or an hour that says nothing
-    // of its chance of rain, is unknown, never dry (review 19, R19-8.3): it comes after every
-    // start whose chance is known, whatever that chance.
+    // (unknown, chance): a time the forecast's stamps do not reach, an hour that says neither its
+    // chance of rain nor the rain falling (`conditions::rain_unsaid`), or a forecast older than
+    // `conditions::FORECAST_STALE`, is unknown, never dry (review 19, R19-8.3; review 37 R37-2,
+    // as `conditions::dry_between` reads them): it comes after every start whose chance is known,
+    // whatever that chance. An hour that says its rain but not its chance: certain when it rains.
+    let fresh = sky.forecast.as_ref().filter(|f| sky.now.saturating_sub(f.fetched) <= crate::conditions::FORECAST_STALE);
     let rain = |at: i64| -> (bool, u8) {
         let until = at + length + if task.dry { after } else { 0 };
-        let Some(forecast) = sky.forecast.as_ref() else { return (true, 0) };
+        let Some(forecast) = fresh else { return (true, 0) };
         if forecast.hours.last().is_none_or(|last| last.at < until) {
             return (true, 0);
         }
-        let covering: Vec<Option<u8>> = forecast.hours.iter().filter(|h| h.at > at && h.at - 3600 < until).map(|h| h.rain).collect();
-        if covering.is_empty() || covering.iter().any(Option::is_none) {
+        let covering: Vec<&crate::weather::Hour> = forecast.hours.iter().filter(|h| h.at > at && h.at - 3600 < until).collect();
+        if covering.is_empty() || covering.iter().any(|h| crate::conditions::rain_unsaid(h)) {
             return (true, 0);
         }
-        (false, covering.into_iter().flatten().max().unwrap_or(0))
+        let chance = |h: &crate::weather::Hour| h.rain.unwrap_or(if h.precipitation.unwrap_or(0.0) > 0.0 { 100 } else { 0 });
+        (false, covering.into_iter().map(chance).max().unwrap_or(0))
     };
     starts.into_iter().min_by_key(|&at| (rain(at), at))
 }
@@ -4029,12 +4033,29 @@ mod tests {
         assert_eq!(least_bad(&task, &[(start + 4 * 3600, start + 8 * 3600)], 45 * 60, &sky, &zone), Some(start + 4 * 3600), "90 % known before the unknown");
         assert_eq!(least_bad(&task, &[(start + 6 * 3600, start + 8 * 3600)], 45 * 60, &sky, &zone), Some(start + 6 * 3600));
         assert_eq!(least_bad(&task, &free, 45 * 60, &crate::conditions::Sky::default(), &zone), Some(start), "no forecast: the first start");
-        // An hour that says nothing of its chance is unknown too: the next known hour is taken.
+        // An hour that says nothing of its rain, neither its chance nor the rain falling, is
+        // unknown too: the next known hour is taken (review 37 R37-2: both missing, not the chance alone).
         let mut unsaid = sky.clone();
         if let Some(f) = unsaid.forecast.as_mut() {
-            f.hours[2].rain = None;
+            (f.hours[2].rain, f.hours[2].precipitation) = (None, None);
         }
         assert_eq!(least_bad(&task, &free, 45 * 60, &unsaid, &zone), Some(start + 2 * 3600));
+        // Its chance unsaid, its rain said: known. Raining (1 mm), it is certain, so the 20 % after it
+        // wins; dry (0 mm), it is the driest start.
+        let mut chance_unsaid = sky.clone();
+        if let Some(f) = chance_unsaid.forecast.as_mut() {
+            f.hours[2].rain = None;
+        }
+        assert_eq!(least_bad(&task, &free, 45 * 60, &chance_unsaid, &zone), Some(start + 2 * 3600), "1 mm falling, the 20 % after it");
+        if let Some(f) = chance_unsaid.forecast.as_mut() {
+            f.hours[2].precipitation = Some(0.0);
+        }
+        assert_eq!(least_bad(&task, &free, 45 * 60, &chance_unsaid, &zone), Some(start + 3600), "no rain falling: the driest");
+        // A forecast older than FORECAST_STALE says nothing: every start unknown, the first taken.
+        let stale = crate::conditions::Sky { now: start + crate::conditions::FORECAST_STALE + 3600, ..sky.clone() };
+        assert_eq!(least_bad(&task, &free, 45 * 60, &stale, &zone), Some(start), "a stale forecast is unknown");
+        let fresh = crate::conditions::Sky { now: start + crate::conditions::FORECAST_STALE, ..sky.clone() };
+        assert_eq!(least_bad(&task, &free, 45 * 60, &fresh, &zone), Some(start + 3600), "twelve hours old still counts");
     }
 
     /// The home's point is the weather's place, checked.

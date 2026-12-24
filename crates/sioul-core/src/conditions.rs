@@ -76,7 +76,7 @@ fn sky_is_dry(hour: &crate::weather::Hour, limits: &DryLimits) -> bool {
 
 /// An hour whose model says neither a chance of rain nor rain falling
 /// tells nothing of the rain (review 19, R19-8.3).
-fn rain_unsaid(hour: &crate::weather::Hour) -> bool {
+pub fn rain_unsaid(hour: &crate::weather::Hour) -> bool {
     hour.rain.is_none() && hour.precipitation.is_none()
 }
 
