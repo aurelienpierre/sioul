@@ -1197,6 +1197,39 @@ pub(crate) fn set_event_area(qt: &QtThread, shared: &Arc<Shared>, key: &str, are
     Ok(())
 }
 
+/// Self-care or chore said on an event's card (« Corvée ou soin de soi »,
+/// card-unity step 7): "care", "chore", "" unsaid; a repeating event's for
+/// its time `rid` alone, as a task that comes back says it for one turn.
+/// Kept in your own file (`own_time`), for any event, never in the event's
+/// file; another person's own event is theirs to say. Said with Undo.
+pub(crate) fn set_event_meaning(qt: &QtThread, shared: &Arc<Shared>, key: &str, word: &str, rid: &str) -> Result<(), String> {
+    let path = ours(key).ok_or_else(|| tr().text("agenda-gone", None))?;
+    let text = crate::files::read_to_string(&path).map_err(|e| e.to_string())?;
+    let uid = uid_of(&text).filter(|u| !u.is_empty()).ok_or_else(|| tr().text("agenda-gone", None))?;
+    let recurring = agenda::edit_of(&path).is_some_and(|e| !e.repeat.is_empty());
+    if recurring && rid.is_empty() {
+        return Err(tr().text("event-meaning-no-time", None));
+    }
+    let own = sioul_core::own_time::default_path();
+    let before = sioul_core::own_time::load(&own).events.get(&uid).cloned();
+    let entry = |next: sioul_core::own_time::Own| if next == sioul_core::own_time::Own::default() { None } else { Some(next) };
+    let next = before.clone().unwrap_or_default().with_meaning(recurring, rid, word);
+    if !sioul_core::own_time::set(&own, &uid, entry(next))? {
+        return Ok(());
+    }
+    let (was, was_on) = before.map(|b| (b.meaning, b.meaning_on)).unwrap_or_default();
+    mail::offer_back(qt, shared, tr().text("event-saved", None), move |qt, shared| {
+        let path = sioul_core::own_time::default_path();
+        let now = sioul_core::own_time::load(&path).events.get(&uid).cloned().unwrap_or_default();
+        match sioul_core::own_time::set(&path, &uid, entry(sioul_core::own_time::Own { meaning: was.clone(), meaning_on: was_on.clone(), ..now })) {
+            Ok(_) => undone(qt, shared, &[]),
+            Err(problem) => problem,
+        }
+    });
+    let _ = undone(qt, shared, &[]);
+    Ok(())
+}
+
 /// An event's needs set from its card (« Ce qu'il faut », shared supplies
 /// B4), each as typed (« 250 g beurre »), where its categories are kept
 /// (`categories_home`): the event, or the person's own file; said with Undo.

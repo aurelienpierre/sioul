@@ -1020,6 +1020,20 @@ CardFrame {
                 onToggled: (id, on) => card.setArea(id, on)
                 onBackAsked: card.change({ field: "area", value: "" }, { area: card.event.area_agenda || "", area_own: false })
             }
+            // Self-care or chore (card-unity step 7), as on a task: your own word for it, kept in your
+            // own file, never in the event's; a repeating event's for this time alone. On a phone,
+            // while unsaid, no pill: its two lines are in « + ».
+            MeaningPill {
+                id: meaningPill
+
+                theme: card.theme
+                sioul: card.sioul
+                wordsWidth: card.wordsRoom
+                name: "eventMeaning"
+                meaning: card.there ? card.event.meaning || "" : ""
+                visible: card.there && !card.isTask && areaPill.sayable && (!card.theme.compact || meaningPill.meaning !== "")
+                onSaid: word => card.setMeaning(word)
+            }
             // Its category, on any event, another's meeting too (`event_categories`); faint while unsaid.
             Repeater {
                 model: !card.there || card.isTask ? [] : (card.event.categories || []).length > 0 ? card.event.categories : [""]
@@ -2499,6 +2513,11 @@ CardFrame {
     }
 
     // What it is for (16u): work, admin, leisure, several ticked; « Comme son agenda » last.
+    // Self-care or chore said on its pill or in « + »: a repeating event's for this time (`rid`).
+    function setMeaning(word) {
+        card.change({ field: "meaning", value: word, rid: card.event.rid || "" }, { meaning: word })
+    }
+
     function setArea(area, on) {
         const was = (card.event.area || "").split("+").filter(a => a !== "")
         const now = ["work", "admin", "household", "leisure"].filter(a => a === area ? on : was.indexOf(a) >= 0).join("+")
@@ -2886,6 +2905,19 @@ CardFrame {
                     offered: card.reminds.length > 0 && (card.reminder.remind || "") === ""
                     text: card.sioul.text("event-remind")
                     onTriggered: whenEditor.now().ask(whenPill)
+                }
+                // Self-care or chore, on a phone while unsaid: its pill is not shown there (`meaningPill`).
+                Repeater {
+                    model: card.theme.compact && meaningPill.meaning === "" && card.there && !card.isTask && areaPill.sayable ? ["chore", "care"] : []
+
+                    delegate: Add {
+                        required property string modelData
+
+                        objectName: "eventAdd:meaning-" + modelData
+                        offered: true
+                        text: card.sioul.text("task-meaning-" + modelData)
+                        onTriggered: card.setMeaning(modelData)
+                    }
                 }
                 Add {
                     objectName: "eventAdd:notes"

@@ -292,7 +292,38 @@ pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
         }
         _ => None,
     };
-    let Some(area) = area else { return update_event_rest(s, args, &loaded, &consent, found, &record, given) };
+    // Self-care or chore (card-unity step 7): the person's own word, in their own file as the
+    // area; one that does not repeat says it for itself (`meaning`), a repeating one for one of its
+    // times (`meaning_on`). Checked first, written last, as the area.
+    let recurring = record.get("recurring").and_then(Value::as_bool).unwrap_or(false);
+    let theirs = sioul_core::agendas::agenda_of(&found.calendar, &s.config).whose.another_person() && !agenda::with_others(&found.text);
+    let meaning = match given.as_mut().and_then(|g| g.remove("meaning")) {
+        Some(value) if record.get("meaning") != Some(&value) => {
+            if theirs {
+                return Err("This event is another person's own: self-care or chore is theirs to say, as on its card.".into());
+            }
+            if recurring {
+                return Err("A repeating event says self-care or chore for one of its times: “meaning_on” {rid, meaning}. Nothing was written.".into());
+            }
+            Some(super::fields::meaning_given(&value)?)
+        }
+        _ => None,
+    };
+    let meaning_on = match given.as_mut().and_then(|g| g.remove("meaning_on")) {
+        Some(value) if record.get("meaning_on") != Some(&value) => {
+            if theirs {
+                return Err("This event is another person's own: self-care or chore is theirs to say, as on its card.".into());
+            }
+            if !recurring {
+                return Err("“meaning_on” says one time of a repeating event; this one does not repeat: “meaning”. Nothing was written.".into());
+            }
+            Some(super::fields::meaning_on_given(&value)?)
+        }
+        _ => None,
+    };
+    if area.is_none() && meaning.is_none() && meaning_on.is_none() {
+        return update_event_rest(s, args, &loaded, &consent, found, &record, given);
+    }
     let more = args.given().iter().any(|name| !matches!(*name, "event" | "fields")) || given.as_ref().is_some_and(|g| g.iter().any(|(k, v)| record.get(k) != Some(v)));
     let uid = found.uid.clone();
     let title = agenda::edit_of_text(&found.text, &sioul_core::zone::current()).map(|e| e.title).unwrap_or_default();
@@ -301,7 +332,13 @@ pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
     let was = crate::files::read_to_string(&path).ok();
     // The entry as it is now: the rest may have written the meeting's own time there.
     let mine = sioul_core::own_time::load(&path).events.get(&uid).cloned().unwrap_or_default();
-    let new = sioul_core::own_time::Own { area, ..mine };
+    let mut new = sioul_core::own_time::Own { area: area.unwrap_or_else(|| mine.area.clone()), ..mine };
+    if let Some(meaning) = meaning {
+        new.meaning = meaning;
+    }
+    if let Some(on) = meaning_on {
+        new.meaning_on = on;
+    }
     let changed = sioul_core::own_time::set(&path, &uid, if new == sioul_core::own_time::Own::default() { None } else { Some(new) })?;
     if changed {
         say_in_window(s.say("agent-event-changed", &[("title", one_line(&title))]), vec![FileChange::of(&path, was)]);

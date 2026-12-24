@@ -402,6 +402,42 @@ Item {
             mock.findTime = []
         }
 
+        // Self-care or chore on an event (card-unity step 7), as on a task, with the same pill: faint
+        // « Corvée ou soin de soi » while unsaid; said, one order with its time (`rid`, "" for one
+        // that does not repeat), shown at once; on a phone, no pill while unsaid, its two lines in « + ».
+        function test_an_event_says_self_care_or_chore() {
+            const card = open("garage").eventCard
+            const meaning = pill(card, "eventMeaning")
+            verify(meaning instanceof MeaningPill && meaning.visible && meaning.faint, "faint while unsaid")
+            compare(meaning.word, mock.text("task-pill-meaning-empty"))
+            mock.changes = []
+            meaning.clicked()
+            wait(20)
+            const care = popup("eventMeaning:care")
+            verify(care !== null && !care.checked)
+            verify(popup("eventMeaning:unsaid") !== null, "« Ne pas le dire » offered")
+            care.triggered()
+            compare(mock.changes, [{ key: "garage", field: "meaning", value: "care", rid: "" }])
+            verify(!meaning.faint, "said: shown at once")
+            compare(meaning.word, mock.text("task-meaning-care"))
+            keyClick(Qt.Key_Escape)
+            root.compact = true
+            try {
+                const phone = open("garage").eventCard
+                verify(!shown(phone, "eventMeaning"), "a phone: no pill while unsaid")
+                pill(phone, "eventAddDetail").clicked()
+                wait(20)
+                verify(popup("eventAdd:meaning-care") !== null && popup("eventAdd:meaning-chore") !== null, "its two lines in « + »")
+                mock.changes = []
+                popup("eventAdd:meaning-chore").triggered()
+                compare(mock.changes.map(c => [c.field, c.value]), [["meaning", "chore"]])
+                verify(shown(phone, "eventMeaning"), "said: its pill")
+                keyClick(Qt.Key_Escape)
+            } finally {
+                root.compact = false
+            }
+        }
+
         function test_an_event_of_yours_edits_each_field_in_place() {
             const card = open("garage").eventCard
             compare(pill(card, "eventAgenda").word, "Personnel")

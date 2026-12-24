@@ -1078,6 +1078,16 @@ pub fn add_event(s: &Session, args: &Args) -> Result<Answer, String> {
     {
         unkept.push(format!("The event was made, but what it is for was not kept: {e}"));
     }
+    // Self-care or chore, when said (card-unity step 7): the person's own file, never the event's.
+    if let Some(meaning) = asked.meaning.as_ref().filter(|m| !m.is_empty())
+        && !uid.is_empty()
+    {
+        let path = sioul_core::own_time::default_path();
+        let mine = sioul_core::own_time::load(&path).events.get(&uid).cloned().unwrap_or_default();
+        if let Err(e) = sioul_core::own_time::set(&path, &uid, Some(sioul_core::own_time::Own { meaning: meaning.clone(), ..mine })) {
+            unkept.push(format!("The event was made, but self-care or chore was not kept: {e}"));
+        }
+    }
     // The tasks to do before it (`fields.before`, creation design §6), tied once it exists.
     if let Some(before) = asked.before.as_ref().filter(|b| !b.is_empty())
         && !uid.is_empty()

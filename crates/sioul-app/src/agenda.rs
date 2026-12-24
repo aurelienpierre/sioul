@@ -507,6 +507,8 @@ fn event_card_as(shared: &Shared, key: &str, start: i64, own: &dyn Fn() -> Vec<S
     card["area"] = serde_json::json!(if o.area.is_empty() { agenda_area.clone() } else { o.area.clone() });
     card["area_own"] = serde_json::json!(!o.area.is_empty());
     card["area_agenda"] = serde_json::json!(agenda_area);
+    // Self-care or chore, your own word for it (card-unity step 7): a repeating event's for this time.
+    card["meaning"] = serde_json::json!(o.meaning);
     // What it needs (« Ce qu'il faut », shared supplies B4), each as its line says it: its own
     // lines, else the person's own file's for an event that may not be written.
     card["needs"] = serde_json::json!(sioul_core::supplyneeds::event_needs(&o.uid, &text, &sioul_core::own_time::current()).iter().map(sioul_core::supplyneeds::Need::text).collect::<Vec<_>>());
@@ -590,7 +592,7 @@ pub(crate) fn new_event_whole(shared: &Shared, asked: &str) -> String {
     let last = serde_json::json!({
         "repeats": "", "pause": "", "people": [], "geo": "", "categories": [], "another_persons": false,
         "when_pill": when_pill(from, to, whole, &zone, now.timestamp().as_second()),
-        "area": area, "area_own": false, "area_agenda": area, "for_you": false,
+        "area": area, "area_own": false, "area_agenda": area, "for_you": false, "meaning": "",
     });
     for part in [more, last] {
         if let (Some(into), serde_json::Value::Object(from)) = (card.as_object_mut(), part) {

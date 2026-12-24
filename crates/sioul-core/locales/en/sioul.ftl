@@ -425,6 +425,7 @@ event-set-by = Set by { $name }, who organizes it.
 event-is-task-time = This is a task’s time.
 event-area-from = The domain of the agenda “{ $agenda }”.
 event-area-as-agenda = As its agenda says ({ $agenda })
+event-meaning-no-time = This time of the event is not known here: nothing was changed.
 event-margins = Preparation and tidying up
 event-field-before = Before: getting ready
 event-field-after = After: tidying up

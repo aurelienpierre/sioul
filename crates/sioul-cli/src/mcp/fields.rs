@@ -1057,6 +1057,9 @@ pub(super) fn event_record(s: &Session, consent: &Consent, world: &World, found:
             // The person's own word for it (`own_time::Own::area`, 16u), else its agenda's.
             "area" => json!(event_area(s, found).0),
             "area_own" => json!(event_area(s, found).1),
+            // Self-care or chore, the person's own word (`own_time::Own::meaning`, card-unity step 7).
+            "meaning" => json!(sioul_core::own_time::current().events.get(&found.uid).map_or("", |o| sioul_core::own_time::meaning_word(&o.meaning))),
+            "meaning_on" => sioul_core::own_time::current().events.get(&found.uid).and_then(|o| o.meaning_on.clone()).map_or(Value::Null, |on| json!({ "rid": on.rid, "meaning": sioul_core::own_time::meaning_word(&on.meaning) })),
             "projects" => json!(agenda::projects_in(&found.text)),
             "links" => json!(reference.links.iter().filter(|l| shows(consent, world, &l.uri)).collect::<Vec<_>>()),
             "relations" => json!(reference.related.iter().filter(|r| shows(consent, world, &format!("uid:{}", r.uid))).collect::<Vec<_>>()),
@@ -1101,6 +1104,9 @@ pub(super) struct EventAsked {
     /// What it is for (16u), as `area_given` reads it: kept in the person's own
     /// file once the event exists, never in its text.
     pub area: Option<String>,
+    /// Self-care or chore (card-unity step 7), as `meaning_given` reads it: kept
+    /// in the person's own file once the event exists, never in its text.
+    pub meaning: Option<String>,
     /// The tasks to do before it (`before`), by UID, each one the agent may
     /// change: tied and untied once the event exists (`items::before_written`).
     pub before: Option<Vec<String>>,
@@ -1129,6 +1135,30 @@ pub(super) fn before_given(consent: &Consent, value: &Value) -> Result<Vec<Strin
         }
     }
     Ok(before)
+}
+
+/// An event's `meaning` as given: "care", "chore", or "" unsaid ("self-care" read as "care").
+pub(super) fn meaning_given(value: &Value) -> Result<String, String> {
+    let words = value.as_str().ok_or("“meaning” is a text: care, chore, or \"\" for unsaid.")?;
+    let word = sioul_core::own_time::meaning_word(words);
+    if word.is_empty() && !words.trim().is_empty() {
+        return Err(format!("“meaning” is care, chore, or \"\" for unsaid; not “{}”.", one_line(words)));
+    }
+    Ok(word.to_string())
+}
+
+/// A repeating event's `meaning_on` as given: {rid, meaning} for one of its times, null for none.
+pub(super) fn meaning_on_given(value: &Value) -> Result<Option<sioul_core::own_time::MeaningOn>, String> {
+    if value.is_null() {
+        return Ok(None);
+    }
+    let rid = value.get("rid").and_then(Value::as_str).map(str::trim).unwrap_or_default();
+    let fine = (rid.len() == 8 || (rid.len() == 16 && rid.ends_with(['Z', 'z']))) && rid.chars().all(|c| c.is_ascii_digit() || matches!(c, 'T' | 'Z' | 'z'));
+    if !fine {
+        return Err("“meaning_on” is {rid, meaning}: rid as Sioul keys one time of the event (20261110T100000Z, or 20261110 for a whole day), or null for none.".into());
+    }
+    let meaning = meaning_given(value.get("meaning").unwrap_or(&Value::Null))?;
+    Ok((!meaning.is_empty()).then(|| sioul_core::own_time::MeaningOn { rid: rid.to_ascii_uppercase(), meaning }))
 }
 
 /// An event's `area` as given: "" for its agenda's, else work, admin,
@@ -1216,6 +1246,14 @@ pub(super) fn event_fields(s: &Session, consent: &Consent, record: Option<&Map<S
             "categories" => asked.categories = Some(if value.is_null() { Vec::new() } else { read::<Vec<String>>("categories", value)?.iter().map(|c| one_line(c)).collect() }),
             "supplies_needed" => asked.needs = Some(needs_given(value)?),
             "area" => asked.area = Some(area_given(value)?),
+            // A new event's self-care or chore; one that repeats says it for one time, once made.
+            "meaning" => {
+                if args.text("repeat")?.is_some_and(|r| !r.trim().is_empty()) || given.get("repeat").and_then(Value::as_str).is_some_and(|r| !r.trim().is_empty()) {
+                    return Err("A repeating event says self-care or chore for one of its times: “meaning_on” once it is made. Nothing was written.".into());
+                }
+                asked.meaning = Some(meaning_given(value)?);
+            }
+            "meaning_on" => return Err("“meaning_on” says one time of a repeating event that exists: update_event, once it is made. Nothing was written.".into()),
             // A journey's way (journeys J1): its own line, only on a journey.
             "way" => {
                 let journey = match journey {

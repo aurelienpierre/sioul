@@ -479,7 +479,8 @@ fn every_field_of_an_event_is_read_and_written_through_mcp() {
     // Written apart, below: a whole day (its clock then goes); what it is for (the person's own file).
     // The tasks before it, tied at their own end: `both_ends_of_a_wait_and_the_tasks_before_an_event` (tests.rs).
     // A journey's way and its driver, on a journey alone: `legs_move_and_go_with_their_appointment` (tests.rs).
-    let apart = ["all_day", "area", "before", "way", "driver"];
+    // Self-care or chore (the person's own file), below with the area.
+    let apart = ["all_day", "area", "before", "way", "driver", "meaning", "meaning_on"];
     for name in fields::writable("event") {
         assert!(changed.contains_key(&name) || apart.contains(&name.as_str()), "the guard's sample leaves out {name}: set it here, so that it is written and read back");
     }
@@ -529,6 +530,44 @@ fn every_field_of_an_event_is_read_and_written_through_mcp() {
     assert_eq!(back["isError"], false, "{back}");
     let fifth = record(&call(&mut server, "get_event", json!({ "event": uri })), "event");
     assert_eq!((fifth["area"].as_str(), fifth["area_own"].as_bool()), (Some(agenda_area.as_str()), Some(false)), "back to its agenda's");
+    // Self-care or chore (card-unity step 7): the person's own word, kept in their own file, the
+    // event's file untouched; one that does not repeat says it for itself (`meaning`), a repeating
+    // one for one of its times (`meaning_on`); the other, and a word not known, refused before
+    // anything is written; "" or null takes it away.
+    let repeats = fifth["recurring"].as_bool().unwrap_or(false);
+    let (said, other) = if repeats { ("meaning_on", "meaning") } else { ("meaning", "meaning_on") };
+    let (value, other_value, unknown) = if repeats {
+        (json!({ "rid": "20990101T100000Z", "meaning": "care" }), json!("care"), json!({ "rid": "20990101T100000Z", "meaning": "sometimes" }))
+    } else {
+        (json!("care"), json!({ "rid": "20990101", "meaning": "care" }), json!("sometimes"))
+    };
+    let fields_of = |name: &str, value: &Value| {
+        let mut fields = serde_json::Map::new();
+        fields.insert(name.to_string(), value.clone());
+        json!({ "event": uri, "fields": fields })
+    };
+    assert_eq!(fifth[said], if repeats { Value::Null } else { json!("") }, "unsaid at first");
+    let bytes = std::fs::read(&file).unwrap();
+    let own_before = std::fs::read(&own_path).ok();
+    let refused = call(&mut server, "update_event", fields_of(other, &other_value));
+    assert!(refused["isError"] == true && super::text(&refused).contains("Nothing was written"), "{refused}");
+    let wrong = call(&mut server, "update_event", fields_of(said, &unknown));
+    assert!(wrong["isError"] == true && super::text(&wrong).contains("“meaning”"), "{wrong}");
+    assert_eq!(std::fs::read(&own_path).ok(), own_before, "refused: the person's own file as it was");
+    let care = call(&mut server, "update_event", fields_of(said, &value));
+    assert_eq!(care["isError"], false, "{care}");
+    let sixth = record(&call(&mut server, "get_event", json!({ "event": uri })), "event");
+    assert_eq!(sixth[said], value, "read back as written");
+    assert_eq!(std::fs::read(&file).unwrap(), bytes, "the event's own file never holds it");
+    let kept = sioul_core::own_time::load(&own_path).events.get(&uid).cloned().unwrap_or_default();
+    assert_eq!(kept.meaning_for(repeats, "20990101T100000Z"), "care", "{kept:?}");
+    assert!(!sixth["for_you"].as_bool().unwrap_or(false) || fifth["for_you"].as_bool().unwrap_or(false), "« Soin de soi » binds nothing: not time for you");
+    let same = call(&mut server, "update_event", json!({ "event": uri, "fields": sixth }));
+    assert_eq!(same["structuredContent"]["changed"], false, "the whole record given back changes nothing: {same}");
+    let unsaid = call(&mut server, "update_event", fields_of(said, &if repeats { Value::Null } else { json!("") }));
+    assert_eq!(unsaid["isError"], false, "{unsaid}");
+    let seventh = record(&call(&mut server, "get_event", json!({ "event": uri })), "event");
+    assert_eq!(seventh[said], if repeats { Value::Null } else { json!("") }, "taken away");
     // Review 19, R19-4: an empty place takes the event's pointer off, its words kept; R19-7: a
     // place id the profile does not hold is refused before anything is written.
     let at_hall = call(&mut server, "update_event", json!({ "event": uri, "fields": { "place": { "mine": ["me/zz-fields-hall"] } } }));

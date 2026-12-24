@@ -443,6 +443,7 @@ event-set-by = Fixé par { $name }, qui organise.
 event-is-task-time = C’est le temps d’une tâche.
 event-area-from = Le domaine de l’agenda « { $agenda } ».
 event-area-as-agenda = Comme son agenda (« { $agenda } »)
+event-meaning-no-time = Ce moment de l’événement n’est pas connu ici : rien n’a changé.
 event-margins = Préparation et rangement
 event-field-before = Avant : se préparer
 event-field-after = Après : ranger

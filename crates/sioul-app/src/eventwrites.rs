@@ -230,7 +230,8 @@ fn task_file(uid: &str) -> Option<sioul_core::agentwrites::FileChange> {
 
 /// An order written, by its `field`: "status", "reminder", "busy" (with its
 /// `rid`), "check" (`line`, `state`), "when" (`start`, `end`, `all_day`,
-/// `at`, `only_this`), "notes" (`base`, `cleared`), "area", "categories",
+/// `at`, `only_this`), "notes" (`base`, `cleared`), "area", "meaning" (with
+/// its `rid` for a repeating one), "categories",
 /// "calendar", "before" (a task to do before it, `task`, tied or untied by
 /// `tie`, at the time `rid` of a repeating one: « À faire avant »),
 /// "before-new" (a task made from `title`, in the list for new tasks, then
@@ -245,6 +246,8 @@ fn written(qt: &QtThread, shared: &Arc<Shared>, key: &str, order: &Value) -> Res
         "busy" => said(pim::set_event_busy(qt, shared, key, order["value"].as_bool().unwrap_or(false), word("rid"))),
         "check" => said(pim::check_event_item(qt, shared, key, usize::try_from(order["line"].as_u64().unwrap_or(u64::MAX)).unwrap_or(usize::MAX), word("state"))),
         "area" => pim::set_event_area(qt, shared, key, word("value")).map(|()| key.to_string()),
+        // Self-care or chore (card-unity step 7): a repeating event's for its time `rid`.
+        "meaning" => pim::set_event_meaning(qt, shared, key, word("value"), word("rid")).map(|()| key.to_string()),
         // What it needs (« Ce qu'il faut »): each as typed, where its categories are kept.
         "needs" => pim::set_event_needs(qt, shared, key, &serde_json::from_value::<Vec<String>>(order["value"].clone()).map_err(|e| e.to_string())?).map(|()| key.to_string()),
         "categories" => pim::set_event_categories(qt, shared, key, &serde_json::from_value::<Vec<String>>(order["value"].clone()).map_err(|e| e.to_string())?).map(|()| key.to_string()),

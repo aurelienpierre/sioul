@@ -88,10 +88,38 @@ pub struct Own {
     /// when it writes the file.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub needs: Vec<String>,
+    /// Self-care or chore (« Corvée ou soin de soi », card-unity step 7, 24
+    /// December 2026): "care", "chore", "" unsaid; for an event that does not
+    /// repeat. Kept here for any event, as its area: your own word, never
+    /// written into the event, which others sharing its agenda read. It
+    /// binds nothing: « Soin de soi » does not make the event time for you
+    /// (`for_you`); a rule can. A Sioul of 0.6.0 without it keeps it as it is
+    /// (`other`); an older one drops it when it writes the file.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub meaning: String,
+    /// A repeating event's word for one of its times (`Occurrence::rid`), as a
+    /// task that comes back says it for one turn: the next time has none. The
+    /// last time said alone is kept. Kept and dropped as `meaning`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub meaning_on: Option<MeaningOn>,
     /// What a later version of Sioul writes in an entry, kept as it is and
     /// written back unchanged (`later::Later`, review 6 R6-1).
     #[serde(flatten)]
     pub other: crate::later::Later,
+}
+
+/// A repeating event's self-care or chore for one of its times (`Own::meaning_on`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MeaningOn {
+    /// Which time of its series, as `Occurrence::rid` says it ("20261110T100000Z", "20261110").
+    pub rid: String,
+    /// "care" or "chore".
+    pub meaning: String,
+}
+
+/// A meaning as written: "care", "chore", or "" for anything else (unsaid).
+pub fn meaning_word(word: &str) -> &'static str {
+    crate::tasks::Meaning::parse(word).word()
 }
 
 fn is_unsaid(demands: &Demands) -> bool {
@@ -118,14 +146,42 @@ impl Own {
             categories: kept.map(|k| k.categories.clone()).unwrap_or_default(),
             area: kept.map(|k| k.area.clone()).unwrap_or_default(),
             needs: kept.map(|k| k.needs.clone()).unwrap_or_default(),
+            meaning: kept.map(|k| k.meaning.clone()).unwrap_or_default(),
+            meaning_on: kept.and_then(|k| k.meaning_on.clone()),
             other: kept.map(|k| k.other.clone()).unwrap_or_default(),
         }
+    }
+
+    /// Self-care or chore for one time of the event (`rid`, "" for an event that
+    /// does not repeat): a repeating event's said for that time alone, else unsaid.
+    pub fn meaning_for(&self, recurring: bool, rid: &str) -> &'static str {
+        if !recurring {
+            return meaning_word(&self.meaning);
+        }
+        self.meaning_on.as_ref().filter(|on| !rid.is_empty() && on.rid == rid).map_or("", |on| meaning_word(&on.meaning))
+    }
+
+    /// The entry with self-care or chore said for one time (`rid`) of a repeating
+    /// event, or for the event itself (`recurring` false); "" takes it away.
+    pub fn with_meaning(&self, recurring: bool, rid: &str, word: &str) -> Own {
+        let word = meaning_word(word).to_string();
+        let mut next = self.clone();
+        if recurring {
+            next.meaning_on = (!word.is_empty() && !rid.is_empty()).then(|| MeaningOn { rid: rid.to_string(), meaning: word });
+            // Another time's word stays when this one's is taken away.
+            if self.meaning_on.as_ref().is_some_and(|on| on.rid != rid) && next.meaning_on.is_none() {
+                next.meaning_on = self.meaning_on.clone();
+            }
+        } else {
+            next.meaning = word;
+        }
+        next
     }
 
     /// Whether it holds your categories or your area alone (or what a later
     /// version keeps): no time of yours said around it.
     pub fn categories_only(&self) -> bool {
-        Own { categories: Vec::new(), area: String::new(), needs: Vec::new(), other: crate::later::Later::default(), ..self.clone() } == Own::default()
+        Own { categories: Vec::new(), area: String::new(), needs: Vec::new(), meaning: String::new(), meaning_on: None, other: crate::later::Later::default(), ..self.clone() } == Own::default()
     }
 
     pub fn margins(&self) -> Margins {
@@ -272,6 +328,8 @@ pub fn apply(occurrences: &mut [crate::agenda::Occurrence], own: &OwnTime) {
             // work (alone or with more) no longer is (review 6, R6-10).
             o.outside_work &= !area.work;
         }
+        // Self-care or chore, your own word for it (card-unity step 7): for its time, when it repeats.
+        o.meaning = mine.meaning_for(o.recurring, &o.rid).to_string();
         // An entry of categories alone says nothing of the time around it.
         if o.with_others && !mine.categories_only() {
             o.margins = mine.margins();
@@ -354,6 +412,53 @@ mod tests {
         let mut found = vec![Occurrence { uid: "late".into(), outside_work: true, ..Occurrence::default() }, Occurrence { uid: "still".into(), outside_work: true, ..Occurrence::default() }];
         apply(&mut found, &own);
         assert_eq!((found[0].outside_work, found[1].outside_work), (false, true));
+    }
+
+    /// Self-care or chore said on an event's card (card-unity step 7): kept in
+    /// the person's own file, read back, left out while unsaid; a repeating
+    /// event's said for one time does not reach the next; an older file reads;
+    /// an entry of it alone says nothing of a meeting's time around it.
+    #[test]
+    fn an_events_meaning_is_kept_for_it_or_for_one_time() {
+        use crate::agenda::Occurrence;
+        let dir = std::env::temp_dir().join(format!("sioul-own-time-meaning-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join(FILE);
+        let once = Own::default().with_meaning(false, "", "self-care");
+        assert_eq!(once.meaning, "care", "said as Sioul writes it");
+        assert!(set(&path, "swim", Some(once.clone())).unwrap());
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("meaning = \"care\"") && !text.contains("meaning_on"), "{text}");
+        assert_eq!(load(&path).events["swim"], once, "read back");
+        assert!(Own::default().with_meaning(false, "", "chore").with_meaning(false, "", "") == Own::default(), "unsaid: nothing kept");
+        // A repeating event: one time says it, the next does not hear of it.
+        let weekly = Own::default().with_meaning(true, "20261110T100000Z", "care");
+        assert_eq!((weekly.meaning_for(true, "20261110T100000Z"), weekly.meaning_for(true, "20261117T100000Z"), weekly.meaning.as_str()), ("care", "", ""));
+        assert!(set(&path, "yoga", Some(weekly.clone())).unwrap());
+        let mut seen = vec![
+            Occurrence { uid: "yoga".into(), recurring: true, rid: "20261110T100000Z".into(), ..Occurrence::default() },
+            Occurrence { uid: "yoga".into(), recurring: true, rid: "20261117T100000Z".into(), ..Occurrence::default() },
+            Occurrence { uid: "swim".into(), ..Occurrence::default() },
+            Occurrence { uid: "board".into(), with_others: true, margins: Margins { before: 10, after: 0 }, ..Occurrence::default() },
+        ];
+        assert!(set(&path, "board", Some(Own::default().with_meaning(false, "", "chore"))).unwrap());
+        apply(&mut seen, &load(&path));
+        let said: Vec<&str> = seen.iter().map(|o| o.meaning.as_str()).collect();
+        assert_eq!(said, ["care", "", "care", "chore"]);
+        assert_eq!(seen[3].margins.before, 10, "a meaning alone says nothing of a meeting's time around it");
+        assert!(!seen[2].for_you, "« Soin de soi » binds nothing: not time for you");
+        // Another time said, then taken away: the first time's word stays.
+        let other = weekly.with_meaning(true, "20261117T100000Z", "");
+        assert_eq!(other.meaning_on, weekly.meaning_on);
+        assert_eq!(weekly.with_meaning(true, "20261110T100000Z", "").meaning_on, None);
+        // The form keeps it, as it keeps the area.
+        assert_eq!(Own::of_edit(&crate::agenda::EventEdit::default(), Some(&weekly)).meaning_on, weekly.meaning_on);
+        // An older file reads; a file with it reads in a version that keeps what it does not know.
+        assert_eq!(toml::from_str::<OwnTime>("[event.old]\nbefore = 10\n").unwrap().events["old"].meaning, "");
+        let later = toml::from_str::<OwnTime>("[event.yoga]\nmeaning_on = { rid = \"20261110\", meaning = \"chore\" }\nmood = \"calm\"\n").unwrap();
+        assert_eq!(later.events["yoga"].meaning_for(true, "20261110"), "chore");
+        assert!(later.events["yoga"].other.0.contains_key("mood"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// What a later version wrote (an entry's key, a key beside the entries)

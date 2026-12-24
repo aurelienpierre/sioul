@@ -211,6 +211,10 @@ pub struct Occurrence {
     /// 16u): "work", "admin+leisure"…; "" as its agenda says.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub area: String,
+    /// Self-care or chore when you said it on its card (`own_time::Own::meaning`,
+    /// card-unity step 7): "care", "chore"; "" unsaid. A repeating event's, for this time.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub meaning: String,
 }
 
 /// Someone invited, and what they answered.
