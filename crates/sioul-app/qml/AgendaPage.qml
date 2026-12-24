@@ -1300,8 +1300,10 @@ Item {
                 onAsHours: page.stepAreas(page.sioul.stepAreasAsHours())
             }
 
-            // Today's head line, under the header: what now is for, what comes next.
-            // On a phone's Day, the day's whole days first (it keeps three lines above its hours).
+            // Today's head line, under the header: what now is for, what comes next, on the Day and
+            // in the Agenda; the Week says none (its days show it, the guide says how: the owner's
+            // rule of no notice rows, decided in her place on 24 December 2026). On a phone's Day,
+            // the day's whole days first (it keeps three lines above its hours).
             RowLayout {
                 id: headLine
 
@@ -1309,7 +1311,7 @@ Item {
                 readonly property var chips: headLine.day && page.narrow ? (headLine.day.head || []).filter(p => !(p.item.source && p.item.source.type === "calendar" && page.hide.calendars.indexOf(p.item.source.collection) >= 0)) : []
 
                 // Above What comes too, while it shows today (§4.2).
-                visible: (page.mode === "day" || page.mode === "week" || page.mode === "agenda") && (page.headNow !== null || headLine.chips.length > 0)
+                visible: (page.mode === "day" || page.mode === "agenda") && (page.headNow !== null || headLine.chips.length > 0)
                 Layout.fillWidth: true
                 spacing: 8
 
@@ -1328,7 +1330,7 @@ Item {
                     onChosen: chip => page.openRow(timeline.rowOf(chip, headLine.day, 0))
                 }
                 Label {
-                    objectName: "agendaHeadLine"
+                    objectName: "agendaHeadNow"
                     visible: page.headNow !== null
                     Layout.fillWidth: true
                     // What is left of the line, its words cut short: it never widens the page (found in the phone's pictures).

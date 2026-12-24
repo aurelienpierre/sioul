@@ -255,6 +255,24 @@ Item {
             compare(rows(), "Doctor")
         }
 
+        // What now is for and what comes next (`timeline::head_line`): said on the Day and in the
+        // Agenda; the Week says no such line (decided in the owner's place, 24 December 2026: no
+        // notice rows; the guide says how the week reads).
+        function test_the_week_says_no_head_line() {
+            const page = makePage()
+            const now = page.window.now
+            const head = [{ from: now - 60, until: now + 3600, text: "Work until 18:00. Then: 19:00 Choir.", said: "Work until 18:00. Then: 19:00 Choir." }]
+            mock.agenda = JSON.stringify({ version: 3, from: "2099-01-05", sentence: "", hidden: [], days: [day(0)], head: head })
+            page.mode = "week"
+            wait(50)
+            verify(page.headNow !== null, "a line to say now")
+            verify(!root.find(page, "agendaHeadNow").visible, "the Week: no line")
+            page.mode = "day"
+            wait(50)
+            tryVerify(() => root.find(page, "agendaHeadNow").visible, 2000, "the Day says it")
+            mock.agenda = ""
+        }
+
         // Show's « Tasks with a date » (the person's word of 15 December 2026): off unless said;
         // ticked, the view's choice is saved with it on, the other parts as they were.
         function test_show_offers_tasks_with_a_date_off_unless_said() {

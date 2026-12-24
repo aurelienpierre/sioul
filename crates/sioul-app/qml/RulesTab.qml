@@ -694,16 +694,8 @@ ColumnLayout {
         }
     }
 
-    Label {
-        Layout.fillWidth: true
-        Layout.maximumWidth: tab.theme.readable
-        text: tab.sioul.text("rules-about")
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        font.pixelSize: 13
-        lineHeight: 1.25
-        color: tab.theme.muted
-    }
+    // No paragraph of help at its head: the guide says what rules are (no help text on a page's
+    // head, decided in her place on 24 December 2026; the real profile's review).
     // Written by a newer Sioul, or not read: said once, nothing changed here.
     Label {
         objectName: "rulesNote"

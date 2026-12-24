@@ -519,8 +519,8 @@ msgstr "**Le zoom** : des heures plus hautes ou plus courtes, selon votre écr
 
 #. paragraph
 #: docs/guide/agenda.md:165
-msgid "While today shows, a line under the header says what now is for and what comes next (\"Work until 17:00. Next: 19:00 Dinner.\"), with the time to leave for an appointment."
-msgstr "Tant qu’aujourd’hui s’affiche, une ligne sous l’en-tête dit à quoi sert ce moment et ce qui vient ensuite (« Travail jusqu’à 17:00. Ensuite : 19:00 Dîner. »), avec l’heure de partir pour un rendez-vous."
+msgid "While today shows on the Day or in What comes, a line under the header says what now is for and what comes next (\"Work until 17:00. Next: 19:00 Dinner.\"), with the time to leave for an appointment. The Week says no such line: its days show what comes."
+msgstr "Tant qu’aujourd’hui s’affiche sur le Jour ou dans Ce qui vient, une ligne sous l’en-tête dit à quoi sert ce moment et ce qui vient ensuite (« Travail jusqu’à 17:00. Ensuite : 19:00 Dîner. »), avec l’heure de partir pour un rendez-vous. La Semaine ne dit pas cette ligne : ses jours montrent ce qui vient."
 
 #. paragraph
 #: docs/guide/agenda.md:167

@@ -162,7 +162,7 @@ The hours shown start half an hour before you wake and end half an hour after yo
 
 **The zoom**: hours taller or shorter, as suits your screen and your eyes. On a phone or a tablet, pinch the hours with two fingers; on a computer, hold Ctrl and turn the wheel, or press **−** and **+** at the bottom right of the hours, or Ctrl and + or Ctrl and −. The hour under your fingers or the pointer stays where it is. At first, a working day of ten hours fills the height of the view; whatever you choose is kept on this device alone (each screen has its own), for the Day and the Week, until you change it. Hours never get too short to read, nor taller than four points a minute.
 
-While today shows, a line under the header says what now is for and what comes next ("Work until 17:00. Next: 19:00 Dinner."), with the time to leave for an appointment.
+While today shows on the Day or in What comes, a line under the header says what now is for and what comes next ("Work until 17:00. Next: 19:00 Dinner."), with the time to leave for an appointment. The Week says no such line: its days show what comes.
 
 **Doses** show as small marks beside each day, never with the medicine's name: an empty ring before its time, a ring once it is due, filled once you took it, dotted while Sioul reads what your devices know, a warm ring when you should check before taking it. Sioul never shows a dose as "not taken": what a device cannot know, it shows as a doubt. Days to come show small ticks, and days gone by show none. Tap a mark to open [its card](#a-dose-s-card); with the keyboard, ↑ and ↓ reach the marks among the rest, and Enter opens one.
 

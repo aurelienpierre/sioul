@@ -378,6 +378,9 @@ Item {
             const words = all(table, i => i.text !== undefined && i.visible).map(i => i.text)
             verify(words.indexOf("area-filter-work") >= 0 && words.indexOf("1 h 30") >= 0 && words.indexOf("1 h") >= 0 && words.indexOf("area-filter-leisure") >= 0 && words.indexOf("45 min") >= 0, words.join(" | "))
             verify(words.indexOf("area-filter-admin") < 0, "no line for an area with nothing done")
+            // No help sentence under it: the guide says what its columns are (decided in the
+            // owner's place, 24 December 2026).
+            verify(words.indexOf("time-by-area-help") < 0, "no help sentence")
             // R8: the routines' time by domain, a line a routine under it, the estimated part said.
             const routines = named(page, "timeRoutines")
             verify(routines !== null && routines.visible, "the routines by domain")

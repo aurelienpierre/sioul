@@ -4017,7 +4017,6 @@ time-filter-help = Le temps s’affiche selon l’usage de son projet : tous l
 time-by-area = Fait pendant cette période, par domaine
 time-by-area-spent = Passé
 time-by-area-estimated = Première estimation
-time-by-area-help = Pour les tâches faites pendant cette période : le temps passé dessus à côté de ce qui était d’abord estimé. Le plan apprend des deux, dans chaque domaine.
 project-routes = Les courriels qui arrivent ici tout seuls
 project-mail-subject = Son objet contient
 project-mail-domain = Du domaine
@@ -12662,7 +12661,6 @@ rules-runs-topic = Lue chaque fois que les thèmes du courrier sont donnés.
 rules-file-type-any = Toutes les pièces jointes
 rules-for-me = Vous
 # Règles, la dernière place du menu : « quand ceci arrive, faire cela » (docs/rules.md, RulesTab.qml, RuleEditor.qml).
-rules-about = Les règles disent ce que Sioul fait de lui-même quand quelque chose arrive, à travers vos courriels, agendas, tâches et appels : une règle par ligne, chaque chose qu’elle fait dite une fois, avec Annuler.
 rules-none = Pas encore de règle. Ajoutez-en une ici, ou depuis un courriel : « Faire une règle de ceci… » dans son menu.
 rules-add = Ajouter une règle…
 rules-switch = Cette règle active

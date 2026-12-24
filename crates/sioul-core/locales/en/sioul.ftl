@@ -3986,7 +3986,6 @@ time-filter-help = Time shows by what its project is for: every area until you t
 time-by-area = Done in this period, by area
 time-by-area-spent = Spent
 time-by-area-estimated = First estimate
-time-by-area-help = For the tasks done in this period: the time spent on them beside what was first estimated. The plan learns from both, in every area.
 project-routes = Mail that comes here by itself
 project-mail-subject = Its subject has
 project-mail-domain = From the domain
@@ -12195,7 +12194,6 @@ rules-runs-topic = Read each time mail's topics are given.
 rules-file-type-any = Every attachment
 rules-for-me = You
 # Rules, the last place of the menu: "when this happens, do that" (docs/rules.md, RulesTab.qml, RuleEditor.qml).
-rules-about = Rules say what Sioul does by itself when something happens, across your mail, agenda, tasks and calls: one rule a row, each thing it does said once, with Undo.
 rules-none = No rule yet. Add one here, or from a message: “Make a rule from this…” in its menu.
 rules-add = Add a rule…
 rules-switch = This rule on

@@ -431,18 +431,8 @@ Item {
                         color: page.theme.text
                     }
                 }
-                Label {
-                    Layout.columnSpan: 3
-                    Layout.fillWidth: true
-                    // The help wraps: its one long line must not widen the table on a phone.
-                    Layout.preferredWidth: 0
-                    Layout.topMargin: 4
-                    text: page.sioul.text("time-by-area-help")
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    font.pixelSize: 12
-                    color: page.theme.muted
-                }
+                // No help sentence under the table: the guide says what its columns are (decided in
+                // her place on 24 December 2026; the real profile's review).
             }
 
             // The routines' time by domain, « Ménage » first, a line a routine under it, what was

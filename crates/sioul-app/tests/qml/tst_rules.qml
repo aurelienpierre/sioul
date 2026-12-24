@@ -1820,14 +1820,12 @@ Item {
             compare(title.text, "ui-rules")
             const table = find(page, "rulesTab")
             verify(table === page.table, "the table, in the page")
-            let about = null
-            for (let i = 0; i < table.children.length && about === null; i++)
-                if (table.children[i].visible && table.children[i].text !== undefined && table.children[i].text !== "")
-                    about = table.children[i]
-            compare(about.text, "rules-about", "one sentence first")
-            verify(about.mapToItem(page, 0, 0).y > title.mapToItem(page, 0, 0).y, "under the name")
+            // No paragraph of help at its head (decided in the owner's place, 24 December 2026): the
+            // guide holds it.
+            for (let i = 0; i < table.children.length; i++)
+                verify(!(table.children[i].visible && table.children[i].text === "rules-about"), "no help paragraph")
             const add = find(page, "rulesAdd")
-            verify(add.mapToItem(page, 0, 0).y > about.mapToItem(page, 0, 0).y, "then the table's Add a rule…")
+            verify(add.mapToItem(page, 0, 0).y > title.mapToItem(page, 0, 0).y, "under the name, the table's Add a rule…")
             compare(past(page, []), [], "nothing past the screen's edge")
         }
 
