@@ -1910,7 +1910,12 @@ Panel {
                             enabled: panel.canEdit
                             word: !whenPill.e ? "" : panel.template && (whenPill.e.start || "") === "" ? panel.sioul.text("repeat-when-wanted") : (whenPill.e.repeat || "") !== "" ? panel.repeatWords(whenPill.e) : (whenPill.e.due || "") !== "" ? panel.sioul.textWith("task-pill-due", "date", panel.dayWords(whenPill.e.due)) : (whenPill.e.start || "") !== "" ? panel.dayWords(whenPill.e.start) : panel.sioul.text("task-pill-when-empty")
                             faint: !whenPill.e || (!panel.template && (whenPill.e.repeat || "") === "" && (whenPill.e.due || "") === "" && (whenPill.e.start || "") === "")
+                            // A date the plan cannot keep at its pace: the pill in warm, the sentence in
+                            // its editor, where the date is changed (no notice row on a card, 16 December 2026).
+                            readonly property string tight: panel.card && panel.card.tight ? panel.card.tight : ""
+                            tint: whenPill.tight !== "" ? panel.theme.warm : "transparent"
                             Accessible.name: panel.sioul.textWith("task-pill-when", "when", whenPill.word)
+                            Accessible.description: whenPill.tight
                             chosen: whenEditor.item !== null && whenEditor.item.visible
                             onClicked: whenEditor.now().ask(whenPill)
                         }
@@ -2235,17 +2240,6 @@ Panel {
                     text: panel.detail ? (panel.detail.ratio_line || "") : ""
                     wrapMode: TextEdit.Wrap
                     color: panel.theme.muted
-                }
-                CopyText {
-                    sioul: panel.sioul
-                    theme: panel.theme
-                    activeFocusOnTab: false
-                    copyButton: false
-                    visible: panel.card !== null && !!panel.card.tight
-                    Layout.fillWidth: true
-                    text: panel.card && panel.card.tight ? panel.card.tight : ""
-                    wrapMode: TextEdit.Wrap
-                    color: panel.theme.warm
                 }
 
                 // The task it is a step of: opened by a tap; a task of its own again (×).
@@ -4118,6 +4112,19 @@ Panel {
                     columnSpacing: 10
                     rowSpacing: 6
 
+                    // A date the plan cannot keep at its pace, and what would keep it: said here, where
+                    // the date is changed, rather than in a row of the card's own.
+                    Label {
+                        objectName: "taskWhenTight"
+                        visible: whenPill.tight !== ""
+                        Layout.columnSpan: 2
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 0
+                        text: whenPill.tight
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: panel.theme.warm
+                    }
                     Label {
                         text: panel.sioul.text("task-field-due")
                         color: panel.theme.muted

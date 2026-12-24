@@ -4293,6 +4293,30 @@ Item {
             compare([JSON.stringify(none.edit.categories), none.edit.categories_undo].join(" "), "[] true")
         }
 
+        // The plan's pace (« À ce rythme, le plan finit après… ») is no row of the card's own (no
+        // notice rows on cards, the real profile's review of 24 December 2026): the date's pill in
+        // warm, which says it to a screen reader, the sentence in its editor, where the date is changed.
+        function test_a_date_the_plan_cannot_keep_is_said_in_its_editor() {
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t5" })
+            tryVerify(() => host.taskPanel !== null && host.taskPanel.card !== null)
+            const panel = host.taskPanel
+            const said = "At this pace the plan ends after 12 November. Doing it earlier, shorter or by someone else would keep the date."
+            panel.detail = Object.assign({}, panel.detail, { card: Object.assign({}, panel.detail.card, { tight: said }) })
+            wait(20)
+            compare(root.all(panel, k => k.visible === true && k.text === said).length, 0, "no sentence on the card")
+            const pill = root.find(panel, "taskWhen")
+            verify(pill.tinted, "the date's pill in warm")
+            compare(pill.Accessible.description, said)
+            const editor = panel.menu("when")
+            editor.ask(pill)
+            tryVerify(() => editor.opened)
+            const line = root.find(editor.contentItem, "taskWhenTight")
+            verify(line !== null && line.visible, "said in the date's editor")
+            compare(line.text, said)
+            editor.close()
+        }
+
         // The task's and the event's cards on the cards' one geometry (card-unity, cardunity.js), at a
         // phone's 412 points and a computer's 1280: the bar from the top, the title and the body
         // `cardPadding` from each side, the links' bar edge to edge at the very bottom.

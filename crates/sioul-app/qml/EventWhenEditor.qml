@@ -35,6 +35,8 @@ Popup {
     // Its time is yours to change; else why not, in one line.
     property bool writable: true
     property string why: ""
+    // You in two places, or too close to another: one sentence each, first (EventCard's time pill).
+    property var conflicts: []
     // Its repeat too (never a task's block).
     property bool repeatable: true
     property bool formOffered: true
@@ -156,6 +158,22 @@ Popup {
         columnSpacing: 10
         rowSpacing: 6
 
+        Repeater {
+            model: editor.conflicts
+
+            delegate: Label {
+                required property string modelData
+
+                objectName: "eventConflict"
+                Layout.columnSpan: 2
+                Layout.fillWidth: true
+                Layout.preferredWidth: 0
+                text: modelData
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: editor.theme.text
+            }
+        }
         Label {
             visible: !editor.writable
             Layout.columnSpan: 2

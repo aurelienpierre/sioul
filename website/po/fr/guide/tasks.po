@@ -1225,8 +1225,8 @@ msgstr "**Adaptatif ou stable**, dans le ⚙ de Tâches, **Comment le plan suit 
 
 #. item
 #: docs/guide/tasks.md:363
-msgid "**When a date will not hold**, the task says so once: \"At this pace, the plan ends after 30 October. Doing it sooner, making it smaller or handing it over would keep the date.\" Near a date asked, Now says how much fits: \"Until Wednesday 7 October: about 30 min of steps, 3 h of room.\""
-msgstr "**Quand une date ne tiendra pas**, la tâche le dit une fois : « À ce rythme, le plan finit après le 30 octobre. La faire plus tôt, la réduire ou la confier garderait la date. » Près d’une date demandée, Maintenant dit ce qui tient : « Jusqu’au mercredi 7 octobre : environ 30 min d’étapes, 3 h de place. »"
+msgid "**When a date will not hold**, the date's pill on the task's card turns warm and its editor says so: \"At this pace, the plan ends after 30 October. Doing it sooner, making it smaller or handing it over would keep the date.\" Near a date asked, Now says how much fits: \"Until Wednesday 7 October: about 30 min of steps, 3 h of room.\""
+msgstr "**Quand une date ne tiendra pas**, la pastille de la date sur la carte de la tâche prend une couleur chaude et son éditeur le dit : « À ce rythme, le plan finit après le 30 octobre. La faire plus tôt, la réduire ou la confier garderait la date. » Près d’une date demandée, Maintenant dit ce qui tient : « Jusqu’au mercredi 7 octobre : environ 30 min d’étapes, 3 h de place. »"
 
 #. paragraph
 #: docs/guide/tasks.md:365

@@ -405,6 +405,26 @@ Item {
         // Self-care or chore on an event (card-unity step 7), as on a task, with the same pill: faint
         // « Corvée ou soin de soi » while unsaid; said, one order with its time (`rid`, "" for one
         // that does not repeat), shown at once; on a phone, no pill while unsaid, its two lines in « + ».
+        // You in two places, or too close to another (several agendas): no sentence of the card's
+        // own (no notice rows on cards, the real profile's review of 24 December 2026), no colour (the
+        // Day's and the Week's bracket is where you look); the time's pill says them to a screen
+        // reader, and its editor one sentence each.
+        function test_a_conflict_is_said_in_the_time_s_editor() {
+            const said = "Serré avec « Vidange » : 3 min entre les deux, moins que les 5 min gardées."
+            mock.events.garage = Object.assign({}, mock.events.garage, { conflicts: [said] })
+            const card = open("garage").eventCard
+            verify(!shown(card, "eventConflict"), "no sentence on the card")
+            const when = pill(card, "eventWhen")
+            verify(!when.tinted, "no colour")
+            verify(when.Accessible.description.indexOf(said) >= 0, when.Accessible.description)
+            when.clicked()
+            wait(20)
+            const line = popup("eventConflict")
+            verify(line !== null && line.visible, "said in the time's editor")
+            compare(line.text, said)
+            keyClick(Qt.Key_Escape)
+        }
+
         function test_an_event_says_self_care_or_chore() {
             const card = open("garage").eventCard
             const meaning = pill(card, "eventMeaning")

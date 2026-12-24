@@ -1080,8 +1080,12 @@ CardFrame {
                 iconName: "view-calendar-day"
                 endIcon: (card.reminder.remind || "") !== "" ? "notification-active" : ""
                 word: card.there ? card.event.when_pill || card.event.when : ""
+                // You in two places, or too close to another (several agendas): one sentence each in
+                // its time's editor, where it is moved, and to a screen reader here; no notice row on a
+                // card, and no colour (docs: the Day's and the Week's bracket is where you look).
+                readonly property var conflicts: card.there ? card.event.conflicts || [] : []
                 Accessible.name: card.there ? card.event.when : ""
-                Accessible.description: whenPill.readOnly ? card.reason : ""
+                Accessible.description: [whenPill.readOnly ? card.reason : ""].concat(whenPill.conflicts).filter(t => t !== "").join(" ")
                 chosen: whenEditor.item !== null && whenEditor.item.visible
                 onClicked: card.organized ? card.edit() : whenEditor.now().ask(whenPill)
             }
@@ -1177,26 +1181,6 @@ CardFrame {
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         color: card.theme.muted
-    }
-    // You in two places (several agendas): one sentence each, said here and nowhere else.
-    Repeater {
-        model: card.there ? card.event.conflicts || [] : []
-
-        delegate: CopyText {
-            id: conflictLine
-
-            required property string modelData
-
-            objectName: "eventConflict"
-            sioul: card.sioul
-            theme: card.theme
-            activeFocusOnTab: false
-            copyButton: false
-            Layout.fillWidth: true
-            text: conflictLine.modelData
-            wrapMode: TextEdit.Wrap
-            color: card.theme.text
-        }
     }
     // An invitation whose hours fall in a time for you (docs/areas.md), said once, nothing
     // answered by itself.
@@ -2686,6 +2670,7 @@ CardFrame {
                 repeatable: card.mine
                 formOffered: card.mine
                 why: card.reason
+                conflicts: whenPill.conflicts
                 findPeople: card.findPeople
                 findForWork: card.findForWork
                 onTimesChanged: times => card.setTimes(times)
