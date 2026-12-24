@@ -939,18 +939,17 @@ Panel {
                         // The subject first, the line the eye finds first: the largest of the card,
                         // semi-bold, in the text's colour. Plain text: a "<" opens no tag. Selected
                         // and copied as the people below (CopyText.qml).
-                        CopyText {
+                        // The cards' one title (CardTitle.qml: 19 points, semi-bold; card-unity), still in
+                        // the scrolling body until the message stands on CardFrame.
+                        CardTitle {
                             objectName: "readerSubject"
                             visible: text !== ""
                             Layout.fillWidth: true
+                            Layout.preferredHeight: implicitHeight
                             Layout.bottomMargin: 4
                             sioul: reader.sioul
                             theme: reader.theme
-                            text: reader.reading ? reader.reading.subject : ""
-                            font.pixelSize: 20
-                            font.weight: Font.DemiBold
-                            wrapMode: TextEdit.Wrap
-                            Accessible.role: Accessible.Heading
+                            words: reader.reading ? reader.reading.subject : ""
                         }
                         // Who wrote, on the first line: their picture, the shield, their name (their
                         // address when they give none), and on a computer with room, when at the right.

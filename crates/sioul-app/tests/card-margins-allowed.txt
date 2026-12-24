@@ -22,7 +22,7 @@ TaskPanel.qml | leftPadding: 6 | a small button in a popup
 TaskPanel.qml | rightPadding: 6 | a small button in a popup
 
 # Not on the frame yet (the message: step 9; the task: step 8).
-Reader.qml | font.pixelSize: 20 | the message's subject, until it is the frame's title
+Reader.qml | CardTitle { | the message's subject, the shared title, in its scrolling body until it is the frame's title
 Reader.qml | Panel { | the reader's root, until it is CardFrame
 Reader.qml | ThingActions { | the reader's links' bar, until it is the frame's
 TaskPanel.qml | font.pixelSize: 19 | the task's title written in place, until it is the frame's field

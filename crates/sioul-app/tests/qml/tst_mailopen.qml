@@ -393,6 +393,9 @@ Item {
                 const card = reader(page)
                 waitForRendering(page)
                 const found = CardUnity.problems(card, { bar: find(card, "readerTop"), title: find(card, "readerSubject"), body: find(card, "readerHeader").parent, toolbar: find(card, "thingActions") }, testTheme)
+                // Its subject in the cards' one title (card-unity: 20 points before).
+                if (!(find(card, "readerSubject") instanceof CardTitle) || find(card, "readerSubject").font.pixelSize !== 19)
+                    found.push("subject not the cards' title")
                 // Its place in the page: no margin around it.
                 const at = card.mapToItem(holder, 0, 0)
                 if (Math.abs(at.y) > 0.5)
