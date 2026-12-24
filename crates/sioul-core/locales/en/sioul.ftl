@@ -4910,6 +4910,7 @@ agenda-whose-short-person = { $role } · { $name }
 agenda-area-short-work = Work
 agenda-area-short-admin = Admin
 agenda-area-short-leisure = Leisure
+agenda-area-short-household = Household
 agenda-reaches-short-all-day = All day
 agenda-reaches-short-outside-work = Outside work
 agenda-reaches-short-work = Work hours
@@ -15109,6 +15110,7 @@ task-detail-start = Can start on a day
 task-detail-kind = Kind of task
 task-detail-step-of = A step of another task
 task-detail-supplies = Supplies it uses
+task-detail-needs = What it needs
 task-links-more = { $n ->
         [one] and one other
        *[other] and { $count } others

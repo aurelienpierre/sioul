@@ -13,7 +13,13 @@
   `:` `;` `?` `!` and inside « », the apostrophe ’.
 
 Keys built at run time ("area-" + kind) cannot be checked here: they are
-listed as prefixes, for a reader to look at. Exit status 1 when something is
+listed as prefixes, for a reader to look at. One kind is checked: a QML key
+built from a prefix and a member of a list of words the same file declares
+(`property var detailLines: ["steps", …]`, named on the building line or as
+the model of the lines just above it), when most of the list's members name a
+message already: every member must, unless the building line names it apart
+(`modelData === "busy" ? … :`). The « + » menu of a task card showed
+"task-detail-needs" raw for a month that way. Exit status 1 when something is
 missing or misspelt, so that it can run in CI.
 
     tools/check-messages.py [--unused | --self-test]
@@ -32,6 +38,11 @@ CALLS = [
     re.compile(r'\b(?:text|textWith|textArgs|textCounted|say|attribute|text_with)\(\s*' + KEY),
 ]
 PREFIX = re.compile(r'\b(?:text|textWith|textArgs|say)\(\s*"([a-z][a-z0-9-]*-)"\s*\+')
+# A QML key built from a prefix, a word, and maybe a suffix: text("health-every-" + e + "-choice").
+BUILT = re.compile(r'\b(?:text|textWith|textArgs|textCounted)\(\s*"([a-z][a-z0-9-]*-)"\s*\+\s*[A-Za-z_][A-Za-z0-9_.]*\s*(?:\+\s*"(-[a-z0-9-]+)")?')
+# A list of words a QML file declares: `property var detailLines: ["steps", "notes"]`.
+WORDS = re.compile(r'\bproperty\s+var\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*\[\s*("[A-Za-z][A-Za-z0-9-]*"(?:\s*,\s*"[A-Za-z][A-Za-z0-9-]*")+)\s*\]')
+INLINE = re.compile(r'\[\s*("[A-Za-z][A-Za-z0-9-]*"(?:\s*,\s*"[A-Za-z][A-Za-z0-9-]*")+)\s*\]')
 FORMAT_PREFIX = re.compile(r'format!\("([a-z][a-z0-9-]*-)\{')
 
 
@@ -69,6 +80,35 @@ def used():
             for prefix in PREFIX.findall(line) + FORMAT_PREFIX.findall(line):
                 prefixes.setdefault(prefix, []).append(f"{path.relative_to(ROOT)}:{number}")
     return keys, prefixes
+
+
+def families(ids):
+    """Keys a QML file builds from a list of words it declares (see the module's
+    note), missing from `ids`: (key, where) pairs."""
+    missing = []
+    for path in SOURCES:
+        if path.suffix != ".qml":
+            continue
+        lines = path.read_text(encoding="utf-8").splitlines()
+        declared = {}
+        for line in lines:
+            for name, words in WORDS.findall(line):
+                declared[name] = re.findall(r'"([^"]+)"', words)
+        for number, line in enumerate(lines, 1):
+            if line.lstrip().startswith("//"):
+                continue
+            for prefix, suffix in BUILT.findall(line):
+                lists = [re.findall(r'"([^"]+)"', words) for words in INLINE.findall(line)]
+                above = "\n".join(l for l in lines[max(0, number - 30):number - 1] if l.strip().startswith("model:"))
+                lists += [words for name, words in declared.items() if re.search(r"\b" + name + r"\b", line) or re.search(r"\b" + name + r"\b", above)]
+                for words in lists:
+                    known = [w for w in words if prefix + w + suffix in ids]
+                    if len(known) < 2 or 2 * len(known) < len(words):
+                        continue
+                    for word in words:
+                        if prefix + word + suffix not in ids and f'"{word}"' not in line:
+                            missing.append((prefix + word + suffix, f"{path.relative_to(ROOT)}:{number}"))
+    return sorted(set(missing))
 
 
 def french_typography(values):
@@ -111,6 +151,22 @@ def self_test():
             assert len(twice) == 1 and "one is defined twice" in twice[0], twice
         finally:
             LOCALES = kept
+        # A key built from a declared list of words: the member with no message is found, the
+        # one the building line names apart is not, nor a list the line does not use.
+        global SOURCES, ROOT
+        kept_sources, kept_root = SOURCES, ROOT
+        try:
+            ROOT = Path(folder)
+            card = ROOT / "Card.qml"
+            card.write_text('Item {\n    readonly property var lines: ["steps", "notes", "busy", "needs"]\n    readonly property var fields: ["due", "start"]\n'
+                            '    Repeater {\n        model: card.lines\n        delegate: MenuItem {\n'
+                            '            text: modelData === "busy" ? sioul.text("busy-task") : sioul.text("task-detail-" + modelData)\n'
+                            '        }\n    }\n}\n', encoding="utf-8")
+            SOURCES = [card]
+            found = families({"task-detail-steps", "task-detail-notes", "task-detail-start"})
+            assert [key for key, _ in found] == ["task-detail-needs"], found
+        finally:
+            SOURCES, ROOT = kept_sources, kept_root
     print("check-messages: self-test passed")
     return 0
 
@@ -132,6 +188,9 @@ def main():
         for key in missing:
             failed = True
             print(f"missing in {language}: {key}  ({', '.join(keys[key][:3])})")
+        for key, where in families(ids):
+            failed = True
+            print(f"missing in {language}: {key}  (built from a list of words, {where})")
     if "fr" in known:
         for problem in french_typography(known["fr"][1]):
             failed = True
