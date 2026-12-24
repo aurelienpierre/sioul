@@ -646,12 +646,16 @@ Item {
             shown.key = "/stand-in/mail/alice/cur/2"
             tryCompare(shown, "opening", false)
             const pad = testTheme.cardPadding
-            compare([shown.leftPadding, shown.rightPadding, shown.bottomPadding, shown.topPadding], [pad, pad, pad, 0])
+            // No padding of its own (card-unity step 2): its links' bar edge to edge, its parts `pad` in.
+            compare([shown.leftPadding, shown.rightPadding, shown.bottomPadding, shown.topPadding], [0, 0, 0, 0])
             const top = find(shown, "readerTop")
-            compare(top.mapToItem(shown, 0, 0).x, pad - 4, "the bar's buttons where the task card's are")
-            verify(top.height >= 48)
-            const body = find(shown, "readerBody")
-            compare(body.mapToItem(shown, 0, 0).x, pad, "the text where the task card's text is")
+            compare(top.mapToItem(shown, 0, 0).x, pad - testTheme.cardBarInset, "the bar's buttons where the task card's are")
+            verify(top.height >= testTheme.cardBar)
+            const column = find(shown, "readerHeader").parent
+            compare(column.mapToItem(shown, 0, 0).x, pad, "the text where the task card's text is")
+            compare(column.width, shown.width - 2 * pad)
+            const links = find(shown, "thingActions")
+            compare([links.mapToItem(shown, 0, 0).x, links.width], [0, shown.width], "its links' bar edge to edge")
         }
 
         // Reader.qml:1716 (a log of 24 December 2026): a message's HTML fitted its pictures to its

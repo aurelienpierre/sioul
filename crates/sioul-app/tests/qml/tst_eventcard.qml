@@ -411,6 +411,8 @@ Item {
             verify(meaning instanceof MeaningPill && meaning.visible && meaning.faint, "faint while unsaid")
             compare(meaning.word, mock.text("task-pill-meaning-empty"))
             mock.changes = []
+            // The order written later, as Sioul does: what the card shows at once is its own.
+            mock.slow = true
             meaning.clicked()
             wait(20)
             const care = popup("eventMeaning:care")
@@ -435,6 +437,7 @@ Item {
                 keyClick(Qt.Key_Escape)
             } finally {
                 root.compact = false
+                mock.slow = false
             }
         }
 

@@ -27,6 +27,8 @@ Canvas {
     Accessible.ignored: true
 
     onPartsChanged: mark.requestPaint()
+    onAvailableChanged: mark.requestPaint()
+    Component.onCompleted: mark.requestPaint()
     onWidthChanged: mark.requestPaint()
     onHeightChanged: mark.requestPaint()
     onPaint: {

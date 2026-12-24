@@ -104,15 +104,12 @@ Item {
             tryVerify(() => mark().item !== null, 2000, "its disc")
             verify(!find(pill.contentItem, "pillIcon").visible, "the disc in the icon's place")
             compare(mark().item.parts, [String(testTheme.areaColour("work"))], "one part, work's colour")
-            waitForRendering(pill)
-            const one = grabImage(mark())
-            verify(Qt.colorEqual(one.pixel(8, 3), testTheme.areaColour("work")) && Qt.colorEqual(one.pixel(8, 13), testTheme.areaColour("work")), "a full disc of work's colour: " + one.pixel(8, 3) + " " + one.pixel(8, 13))
+            // Drawn at the next frame: looked at until it is.
+            const at = (x, y) => grabImage(mark()).pixel(x, y)
+            tryVerify(() => Qt.colorEqual(at(8, 3), testTheme.areaColour("work")) && Qt.colorEqual(at(8, 13), testTheme.areaColour("work")), 3000, "a full disc of work's colour")
             pill.domains = ["leisure", "work"]
             compare(mark().item.parts, [String(testTheme.areaColour("work")), String(testTheme.areaColour("leisure"))], "work first, as Sioul writes them")
-            waitForRendering(pill)
-            const two = grabImage(mark())
-            verify(Qt.colorEqual(two.pixel(12, 8), testTheme.areaColour("work")), "work's half on the right: " + two.pixel(12, 8))
-            verify(Qt.colorEqual(two.pixel(3, 8), testTheme.areaColour("leisure")), "leisure's half on the left: " + two.pixel(3, 8))
+            tryVerify(() => Qt.colorEqual(at(12, 8), testTheme.areaColour("work")) && Qt.colorEqual(at(3, 8), testTheme.areaColour("leisure")), 3000, "work's half on the right, leisure's on the left")
             verify(!Qt.colorEqual(testTheme.areaColour("household"), testTheme.areaColour("work")) && !Qt.colorEqual(testTheme.areaColour("admin"), testTheme.areaColour("leisure")), "four colours apart")
             pill.domains = []
             verify(!mark().active, "nothing said: no disc")
