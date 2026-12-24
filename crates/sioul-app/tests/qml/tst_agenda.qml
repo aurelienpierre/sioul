@@ -255,6 +255,17 @@ Item {
             compare(rows(), "Doctor")
         }
 
+        // The Week narrows beside an open card down to the width it lays its seven days in (600
+        // points, WeekPlanning's `narrow`), where a card lay over its right part on a computer of
+        // 1400 points (the real profile's review of 24 December 2026).
+        function test_the_week_keeps_room_beside_a_card_as_narrow_as_it_lays_its_days() {
+            const page = makePage(1200)
+            page.mode = "week"
+            compare(page.cardRoom, 600)
+            page.mode = "day"
+            compare(page.cardRoom, 480)
+        }
+
         // What now is for and what comes next (`timeline::head_line`): said on the Day and in the
         // Agenda; the Week says no such line (decided in the owner's place, 24 December 2026: no
         // notice rows; the guide says how the week reads).

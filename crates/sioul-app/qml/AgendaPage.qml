@@ -471,8 +471,11 @@ Item {
     readonly property var searchItem: searchLoader.item
     // « Liste », made the first time it is shown.
     property bool searchMade: false
-    // What the page keeps beside an open card: the Week's grid, else a list's room (main.qml).
-    readonly property real cardRoom: page.mode === "week" ? 830 : 480
+    // What the page keeps beside an open card (main.qml): the Week's grid as narrow as it lays its
+    // seven days (WeekPlanning's `narrow`, 600), else a list's room. With 830 a card opened on a
+    // computer of 1400 points lay over the Week's right part, its « › » and its fourth day hidden
+    // (the real profile's review of 24 December 2026): the Week narrows beside it instead.
+    readonly property real cardRoom: page.mode === "week" ? 600 : 480
     // The step whose menu is open (a row of the timeline).
     property var stepTarget: null
     // What every view shows on this device ("Show", agenda-view.toml):
