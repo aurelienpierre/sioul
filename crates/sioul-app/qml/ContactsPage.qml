@@ -999,7 +999,10 @@ Item {
                                         theme: page.theme
                                         source: page.person ? page.person.photo : ""
                                         name: page.person ? page.person.name : ""
-                                        size: 72
+                                        // Smaller on a phone: the name keeps its words whole beside it (the real
+                                        // profile's review of 24 December 2026: a name broken mid-word, one letter
+                                        // alone on a line).
+                                        size: page.theme.compact ? 48 : 72
                                     }
                                     ColumnLayout {
                                         Layout.fillWidth: true
@@ -1065,6 +1068,12 @@ Item {
                                         visible: page.person !== null && !page.person.read_only
                                         Layout.alignment: Qt.AlignTop
                                         flat: true
+                                        // Its icon alone on a phone, its word for a screen reader and a long
+                                        // press: the name beside it keeps its words whole.
+                                        display: page.theme.compact ? AbstractButton.IconOnly : AbstractButton.TextBesideIcon
+                                        Accessible.name: page.sioul.text("ui-edit")
+                                        ToolTip.visible: page.theme.compact && pressed
+                                        ToolTip.text: page.sioul.text("ui-edit")
                                         text: page.sioul.text("ui-edit")
                                         icon.name: "document-edit"
                                         icon.color: page.theme.text

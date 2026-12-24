@@ -55,7 +55,7 @@ Item {
         addresses: [], birthday: "", notes: "", urls: [], categories: [], book: "Shared with you", place: "cloud/shared", read_only: true, photo: "", photo_web: "",
         hours: { open: null, phone: null, note: "" }
     })
-    readonly property var cards: [root.office, root.jeanne, root.shared]
+    property var cards: [root.office, root.jeanne, root.shared]
     // The address books, as the view lists them (`ContactsView::books`).
     readonly property var contactsBook: ({ place: "cloud/contacts", name: "Contacts", read_only: false, groups: true })
     readonly property var teamBook: ({ place: "cloud/team", name: "Team", read_only: false, groups: false })
@@ -676,6 +676,25 @@ Item {
             copyEmail.triggered()
             copyPhone.triggered()
             compare(mock.copied.slice(3), ["jeanne@example.org", "+33 6 12 34 56 78"])
+        }
+
+        // A long name on a phone breaks between its words, never inside one (the real profile's review
+        // of 24 December 2026: one letter alone on a line, the avatar, Edit and ✕ beside it).
+        function test_a_long_name_keeps_its_words_whole_on_a_phone() {
+            const long = Object.assign({}, root.jeanne, { key: "/books/long.vcf", uid: "long-1", name: "Marie Montgolfierdubois" })
+            root.cards = root.cards.concat([long])
+            try {
+                const page = opened(long)
+                const name = shown(page, "contactCardName")
+                verify(name, "the name")
+                tryVerify(() => name.width > 0)
+                const widest = Qt.createQmlObject("import QtQuick; Text { font.pixelSize: 22; text: 'Montgolfierdubois' }", root)
+                widest.font.family = name.font.family
+                verify(name.width >= widest.implicitWidth - 0.5, "the longest word fits on one line: " + name.width + " for " + widest.implicitWidth)
+                widest.destroy()
+            } finally {
+                root.cards = root.cards.filter(c => c.key !== "/books/long.vcf")
+            }
         }
 
         function test_an_office_s_hours_in_sight_on_a_phone() {
