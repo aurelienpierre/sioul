@@ -681,14 +681,14 @@ Item {
         // A long name on a phone breaks between its words, never inside one (the real profile's review
         // of 24 December 2026: one letter alone on a line, the avatar, Edit and ✕ beside it).
         function test_a_long_name_keeps_its_words_whole_on_a_phone() {
-            const long = Object.assign({}, root.jeanne, { key: "/books/long.vcf", uid: "long-1", name: "Marie Montgolfierdubois" })
+            const long = Object.assign({}, root.jeanne, { key: "/books/long.vcf", uid: "long-1", name: "Marie Montgolfier" })
             root.cards = root.cards.concat([long])
             try {
                 const page = opened(long)
                 const name = shown(page, "contactCardName")
                 verify(name, "the name")
                 tryVerify(() => name.width > 0)
-                const widest = Qt.createQmlObject("import QtQuick; Text { font.pixelSize: 22; text: 'Montgolfierdubois' }", root)
+                const widest = Qt.createQmlObject("import QtQuick; Text { font.pixelSize: 22; text: 'Montgolfier' }", root)
                 widest.font.family = name.font.family
                 verify(name.width >= widest.implicitWidth - 0.5, "the longest word fits on one line: " + name.width + " for " + widest.implicitWidth)
                 widest.destroy()

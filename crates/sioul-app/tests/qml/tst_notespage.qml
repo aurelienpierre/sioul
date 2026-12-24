@@ -461,6 +461,9 @@ Item {
         // TODO 16af, the owner's word: a tap on an item's words, away from its tiny box, ticks
         // it, on a phone as anywhere; a tap on a link inside the item follows it, ticks nothing.
         function test_a_tap_on_an_item_s_words_ticks_its_box() {
+            // A phone's 412 points, the note alone in the page (`compact`): a computer's window at
+            // that width kept the note at its card's width only while the bar's buttons widened it.
+            fakeWindow.compact = true
             openAt(412)
             verify(!page.editing)
             tapWords("hours")
