@@ -389,7 +389,7 @@ Item {
                 tryVerify(() => host.thingCard !== null && host.thingCard.there && host.thingCard.toolbarItem !== null, 5000)
                 const card = host.thingCard
                 waitForRendering(host)
-                const found = CardUnity.problems(card, { bar: card.barItem, title: card.titleItem, body: card.bodyItem, toolbar: card.toolbarItem }, testTheme)
+                const found = CardUnity.problems(card, { bar: card.barItem, line: card.lineItem, title: card.titleItem, body: card.bodyItem, toolbar: card.toolbarItem }, testTheme)
                 compare(CardUnity.verdict("project, " + data.width, found, false), "")
             } finally {
                 testTheme.compact = false
