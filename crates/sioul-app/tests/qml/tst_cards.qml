@@ -1291,12 +1291,11 @@ Item {
             later.clicked()
             compare(mock.calls.length, 1, JSON.stringify(mock.calls))
             compare([mock.calls[0].what, mock.calls[0].edit.date, mock.calls[0].edit.key, mock.calls[0].edit.action].join(" "), "changeNeed 2096-10-01 meal:1 later")
-            // A day gone by: as it was, said so; no Edit, no action.
+            // A day gone by: as it was; no Edit, no action, and no sentence to say so (no notice rows).
             mock.past = true
             card.read()
             verify(!root.find(card, "cardEdit").visible)
-            verify(root.find(card, "cardWhy").visible)
-            compare(root.find(card, "cardWhy").text, "need-past")
+            verify(root.find(card, "cardWhy") === null || !root.find(card, "cardWhy").visible, "no « Ce jour est passé… » on the card")
             verify(!root.find(card, "needCardLater").visible)
         }
 

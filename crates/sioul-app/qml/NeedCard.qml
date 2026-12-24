@@ -84,7 +84,9 @@ CardFrame {
     when: card.need ? card.need.title + " · " + card.item.from + " – " + card.item.to + (card.item.detail ? ", " + card.item.detail : "") : ""
     from: card.item ? card.item.note : ""
     editable: card.changeable && !card.item.off
-    why: card.item === null ? "" : card.changeable ? "" : card.sioul.text(card.need.past ? "need-past" : "need-over")
+    // A day gone by, or a need over: as it was, no Edit and no action; no sentence on the card
+    // to say so (the owner's rule of no notice rows, the real profile's review of 24 December 2026).
+    why: ""
     onEditAsked: card.edit("times")
 
     Label {
