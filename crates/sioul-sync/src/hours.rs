@@ -449,14 +449,15 @@ mod tests {
         served.join().unwrap();
         assert_eq!(find_places_at("http://127.0.0.1:9/never", &search, "fr", &[], &cached).unwrap().len(), 1, "kept: nothing asked");
         let today = sioul_core::zone::now().date();
+        // Review 21, R21-10: a place an agent writes is today's answer's, found by its reference
+        // (asked before the turn of a new day below, which takes today's answers out of the file).
+        assert_eq!(kept_place_in(&cached, today, "W125551910").map(|p| p.found.reference), Some("W125551910".to_string()));
+        assert!(kept_place_in(&cached, today, "N1").is_none(), "no search of today answered it");
         for _ in 0..AGENTS_A_DAY {
             assert!(PlacesKept::agent_turn(&cached, today));
         }
         assert!(!PlacesKept::agent_turn(&cached, today), "past the day's ceiling");
         assert!(PlacesKept::agent_turn(&cached, today.tomorrow().unwrap()), "a new day");
-        // Review 21, R21-10: a place an agent writes is today's answer's, found by its reference.
-        assert_eq!(kept_place_in(&cached, today, "W125551910").map(|p| p.found.reference), Some("W125551910".to_string()));
-        assert!(kept_place_in(&cached, today, "N1").is_none(), "no search of today answered it");
         // Review 21, R21-9: the day after, yesterday's searches are out of the file.
         let held = std::fs::read_to_string(cached.join("map-places.json")).unwrap();
         assert!(!held.contains("boulangerie"), "no answer of another day kept: {held}");
