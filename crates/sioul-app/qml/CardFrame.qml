@@ -108,6 +108,9 @@ Panel {
     // The links' bar shown while it is made: a kind may put it away a moment (a phone's keyboard
     // writing the task's notes takes its place).
     property bool toolbarShown: true
+    // The links' bar kept made though it has no thing yet (a task just made, not read again yet):
+    // the same bar goes on, never made anew.
+    property bool toolbarKept: false
     // Its body scrolls as one (true), or holds parts that scroll each on their own, the body as
     // high as the card leaves it (a note's text and its ties, side by side: card-unity step 10).
     property bool scrolls: true
@@ -128,7 +131,7 @@ Panel {
     // title, the scrolling column, the links' bar (null while there is none).
     readonly property Item barItem: bar
     readonly property Item lineItem: barLine
-    readonly property Item titleItem: titleRow
+    readonly property Item titleItem: frame.ownTitle ? headSlot : titleRow
     readonly property Item bodyItem: bodyColumn
     readonly property Item toolbarItem: toolbar.item
     // The scrolling body itself, for a kind that reads where it is scrolled (a message's HTML).
@@ -202,6 +205,9 @@ Panel {
             Layout.fillWidth: true
             // `cardBar` high; a light card's actions that wrap make it higher (a message's).
             Layout.preferredHeight: Math.max(frame.theme.cardBar, bar.implicitHeight)
+            // The card's width, never what its parts would like: a bar's buttons give way inside it
+            // (a task's Start says its time alone), never widen the card (a phone's 412 points).
+            Layout.minimumWidth: 0
             Layout.leftMargin: frame.pad - frame.theme.cardBarInset
             Layout.rightMargin: frame.pad - frame.theme.cardBarInset
             spacing: 8
@@ -229,10 +235,25 @@ Panel {
             Layout.preferredHeight: 1
             color: frame.theme.line
         }
+        // The kind's own title (`head`), in the title's place: its margins the title's, one layout
+        // deep as the title's row (a second level of layout lagged a frame behind its height).
+        Item {
+            id: headSlot
+
+            visible: frame.ownTitle
+            Layout.fillWidth: true
+            Layout.leftMargin: frame.pad
+            Layout.rightMargin: frame.pad
+            Layout.topMargin: frame.theme.cardTitleGap
+            Layout.bottomMargin: frame.theme.cardTitleGap
+            // Its first part's height, followed as it changes (its `childrenRect` lagged behind a
+            // title that took two lines once scrolled).
+            Layout.preferredHeight: frame.ownTitle ? headSlot.children[0].height : 0
+        }
         RowLayout {
             id: titleRow
 
-            visible: frame.titleShown
+            visible: frame.titleShown && !frame.ownTitle
             Layout.fillWidth: true
             Layout.leftMargin: frame.pad
             Layout.rightMargin: frame.pad
@@ -303,14 +324,6 @@ Panel {
                         frame.titleEditing = false
                 }
             }
-            // The kind's own title (`head`), in the title's place.
-            Item {
-                id: headSlot
-
-                visible: frame.ownTitle
-                Layout.fillWidth: true
-                Layout.preferredHeight: headSlot.childrenRect.height
-            }
             Button {
                 objectName: "cardEdit"
                 visible: frame.editable && !frame.pilled
@@ -339,6 +352,11 @@ Panel {
             objectName: "cardBody"
             Layout.fillWidth: true
             Layout.fillHeight: true
+            // As wide as the card, never as wide as what it holds: a control's own width would
+            // keep a card that narrowed (a phone's) at its earlier width, or follow a wide picture.
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: 0
+            implicitWidth: 0
             contentWidth: availableWidth
             // A body of parts that scroll on their own: as high as the card leaves it, still.
             contentHeight: frame.scrolls ? bodyColumn.implicitHeight + frame.pad : scroll.availableHeight
@@ -427,7 +445,7 @@ Panel {
             id: toolbar
 
             objectName: "cardToolbar"
-            active: frame.toolSource !== null || frame.making
+            active: frame.toolSource !== null || frame.making || frame.toolbarKept
             visible: active && frame.toolbarShown
             Layout.fillWidth: true
 

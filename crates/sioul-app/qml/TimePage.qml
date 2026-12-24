@@ -336,6 +336,9 @@ Item {
                         return Math.max(1, Math.ceil((labelSize.advanceWidth + 6) / Math.max(1, each + bars.spacing)))
                     }
 
+                    // Today's bar: its label always shown, its neighbours within `labelEvery` given way to it.
+                    readonly property int todayAt: page.shown ? page.shown.bars.findIndex(b => b.today) : -1
+
                     anchors.fill: parent
                     spacing: 4
 
@@ -391,7 +394,7 @@ Item {
                                 anchors.bottom: parent.bottom
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 // Its place kept (the bars stand on it); shown one in `labelEvery`, and today.
-                                opacity: bar.modelData.today || bar.index % bars.labelEvery === 0 ? 1 : 0
+                                opacity: bar.modelData.today || (bar.index % bars.labelEvery === 0 && (bars.todayAt < 0 || Math.abs(bar.index - bars.todayAt) >= bars.labelEvery)) ? 1 : 0
                                 text: bar.modelData.label
                                 textFormat: Text.PlainText
                                 font.pixelSize: 11

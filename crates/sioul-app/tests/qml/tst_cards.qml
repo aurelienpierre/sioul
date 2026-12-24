@@ -2382,7 +2382,7 @@ Item {
             compare(count.text, mock.textArgs("needs-to-buy", JSON.stringify({ n: 1 })))
             const butter = root.find(panel, "taskNeedTick:0")
             verify(!butter.checked && root.find(panel, "taskNeedTick:1").checked)
-            verify(butter.mapToItem(panel, butter.width, 0).x <= panel.width + 0.5, "inside the card at 412 points")
+            verify(butter.mapToItem(panel, butter.width, 0).x <= panel.width + 0.5, "inside the card at 412 points: " + butter.mapToItem(panel, butter.width, 0).x + " of " + panel.width)
             mock.calls = []
             butter.toggle()
             butter.toggled()
@@ -4063,11 +4063,12 @@ Item {
                 verify(max > 0, "sixty boxes: it scrolls")
                 for (const at of [0, max / 3, max / 2, max]) {
                     flick.contentY = at
-                    wait(10)
+                    // Laid again once drawn: the title takes its scrolled height in the next frame.
+                    waitForRendering(host)
                     const top = bar.mapToItem(host, 0, 0).y
                     verify(top >= -0.5 && top < 10, "the top bar at the top: " + top)
                     const t = titleBlock.mapToItem(host, 0, 0).y
-                    verify(t >= bar.height - 0.5 && t + titleBlock.height <= flick.mapToItem(host, 0, 0).y + 0.5, "the title under the bar, over the scroll")
+                    verify(t >= bar.height - 0.5 && t + titleBlock.height <= flick.mapToItem(host, 0, 0).y + 0.5, "the title under the bar, over the scroll: " + t + " + " + titleBlock.height + " over " + flick.mapToItem(host, 0, 0).y + " at " + at)
                     verify(toolbar.mapToItem(host, 0, toolbar.height).y <= host.height + 0.5, "the toolbar within the card at " + at)
                     verify(toolbar.visible)
                 }
@@ -4338,7 +4339,7 @@ Item {
                 // On the cards' one frame since card-unity step 8, measured by all of design §4.1.
                 verify(panel instanceof CardFrame, "the task stands on CardFrame")
                 const task = CardUnity.problems(panel, { bar: panel.barItem, line: panel.lineItem, title: panel.titleItem, body: panel.bodyItem, toolbar: panel.toolbarItem, close: panel.barItem.closeItem, scroll: panel.scrollItem, within: true }, testTheme)
-                compare([panel.barItem.objectName, panel.lineItem.objectName, root.find(panel, "taskTitleRead").parent.parent === panel.titleItem, root.find(panel, "taskPills").parent === panel.bodyItem], ["taskTopBar", "taskBarLine", true, true], "the task's parts named as its tests know them, in the frame's places")
+                compare([panel.barItem.objectName, panel.lineItem.objectName, root.find(panel, "taskTitleBlock").parent === panel.titleItem, root.find(panel, "taskPills").parent === panel.bodyItem], ["taskTopBar", "taskBarLine", true, true], "the task's parts named as its tests know them, in the frame's places")
                 compare(CardUnity.verdict("task, " + data.width, task, false), "")
                 // One width for every kind (the real profile's review: 572 for a task, 519 for an event).
                 const width = host.naturalWidth
@@ -4431,9 +4432,11 @@ Item {
         // line in « + »: 282 measured (event 257, both 282). Measured again the same day: the
         // event 282, both 309 at that commit (the note's two figures were one step behind). With
         // the side card's loader in the host and a rotation's turn made only on a turn (custody
-        // phase 1): event 284, both 311.
-        readonly property int event: 284
-        readonly property int both: 311
+        // phase 1): event 284, both 311. The message, the task and the note on the cards' one frame
+        // (card-unity steps 8 to 10, 24 December 2026): each frame's place for a kind's own title,
+        // its foot and its ties' loader, made on every card: event 305, both 345.
+        readonly property int event: 305
+        readonly property int both: 345
         readonly property int phoneWithTask: 677
     }
 }

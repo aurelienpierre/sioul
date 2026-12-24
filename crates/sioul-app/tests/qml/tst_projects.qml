@@ -121,10 +121,12 @@ Item {
         // The Time page: what its filter folds is Rust's; the filter's button, as the Projects page's.
         property var asked: []
         property string timeView: ""
+        // A test's own days of bars (a month's 31), else none.
+        property var bars: []
         function showTimePage(period, anchor, project) {
             mock.asked = mock.asked.concat([project])
             const shown = JSON.parse(mock.projectsPage())
-            mock.timeView = JSON.stringify({ title: "", sentence: "", total: "1 h", total_line: "1 h in all", most: 0, bars: [], entries: [], projects: [], filter: shown.filter, by_area: [{ area: "work", spent: "1 h 30", estimated: "1 h", spent_minutes: 90, estimated_minutes: 60 }, { area: "leisure", spent: "40 min", estimated: "45 min", spent_minutes: 40, estimated_minutes: 45 }], routines: [{ area: "household", minutes: 70, estimated: 40, said: "1 h 10 · of which 40 min estimated", routines: [{ uid: "dishes", title: "Dishes", minutes: 70, estimated: 40, said: "1 h 10 · of which 40 min estimated" }] }] })
+            mock.timeView = JSON.stringify({ title: "", sentence: "", total: "1 h", total_line: "1 h in all", most: mock.bars.length > 0 ? 60 : 0, bars: mock.bars, entries: [], projects: [], filter: shown.filter, by_area: [{ area: "work", spent: "1 h 30", estimated: "1 h", spent_minutes: 90, estimated_minutes: 60 }, { area: "leisure", spent: "40 min", estimated: "45 min", spent_minutes: 40, estimated_minutes: 45 }], routines: [{ area: "household", minutes: 70, estimated: 40, said: "1 h 10 · of which 40 min estimated", routines: [{ uid: "dishes", title: "Dishes", minutes: 70, estimated: 40, said: "1 h 10 · of which 40 min estimated" }] }] })
         }
         // Where things stand, by project, as Rust makes it (`projectview::Standing`).
         property var standings: ({})
@@ -369,21 +371,26 @@ Item {
         // labels never overlap (one in so many shown, today's always); the heading by area wraps
         // in its column, never under the column heads beside it.
         function test_a_month_s_days_and_headings_stand_apart_on_a_phone() {
-            const page = createTemporaryObject(timeComponent, root)
-            waitForRendering(page)
             const bars = []
             for (let d = 1; d <= 31; d++)
                 bars.push({ label: String(d), minutes: 30, parts: [30], today: d === 24 })
-            page.shown = Object.assign({}, page.shown, { most: 60, bars: bars, by_area: [{ area: "work", spent: "1 h 30", estimated: "1 h", spent_minutes: 90, estimated_minutes: 60 }] })
-            wait(50)
-            const labels = all(page, i => i.objectName === "timeDayLabel" && i.opacity > 0)
-            verify(labels.length > 1 && labels.length < 31, labels.length + " labels shown")
-            const at = labels.map(l => [l.mapToItem(page, 0, 0).x, l.mapToItem(page, l.width, 0).x]).sort((a, b) => a[0] - b[0])
-            for (let i = 1; i < at.length; i++)
-                verify(at[i][0] >= at[i - 1][1] - 0.5, "labels apart: " + JSON.stringify(at))
-            verify(labels.some(l => l.text === "24"), "today's shown")
-            const title = named(page, "timeByAreaTitle")
-            verify(title.contentWidth <= title.width + 0.5, "the heading within its column: " + title.contentWidth + " in " + title.width)
+            mock.bars = bars
+            try {
+                const page = createTemporaryObject(timeComponent, root)
+                waitForRendering(page)
+                tryVerify(() => page.shown !== null && page.shown.bars.length === 31, 2000, "a month's days")
+                waitForRendering(page)
+                const labels = all(page, i => i.objectName === "timeDayLabel" && i.opacity > 0)
+                verify(labels.length > 1 && labels.length < 31, labels.length + " labels shown")
+                const at = labels.map(l => [l.mapToItem(page, 0, 0).x, l.mapToItem(page, l.width, 0).x]).sort((a, b) => a[0] - b[0])
+                for (let i = 1; i < at.length; i++)
+                    verify(at[i][0] >= at[i - 1][1] - 0.5, "labels apart: " + JSON.stringify(at))
+                verify(labels.some(l => l.text === "24"), "today's shown")
+                const title = named(page, "timeByAreaTitle")
+                verify(title.contentWidth <= title.width + 0.5, "the heading within its column: " + title.contentWidth + " in " + title.width)
+            } finally {
+                mock.bars = []
+            }
         }
 
         function test_the_time_page_has_the_same_filter_and_no_cover() {

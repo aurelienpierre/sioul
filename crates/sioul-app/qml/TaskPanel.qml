@@ -1432,6 +1432,8 @@ CardFrame {
     toolSource: !panel.making && panel.uid !== "" && panel.card ? { uri: "sioul:task/" + encodeURIComponent(panel.uid), kind: "task", key: panel.uid, title: panel.card.title } : null
     toolbarShown: (panel.making || (panel.uid !== "" && panel.card !== null)) && !(panel.theme.compact && (panel.editing || panel.titleEditing))
     heldCount: panel.heldTies.length
+    // One bar from a new line to the task made and read: never made anew between them.
+    toolbarKept: true
     // Nothing to delete before it is made, and read.
     deletable: panel.canEdit && !panel.fresh
     onLinkAsked: tiePicker.now().show({ uri: "" }, "")
@@ -1460,7 +1462,7 @@ CardFrame {
                 // Room for the words of its state beside the time (« En pause · 12 min »);
                 // else, a phone's short width, the time alone (« 12 min », « ‖ 12 min »).
                 readonly property real around: startButton.icon.width + startButton.spacing + startButton.leftPadding + startButton.rightPadding + 2
-                readonly property real room: panel.barItem.width - 36 - 3 * acts.spacing - (doneButton.visible ? doneButton.implicitWidth : 0) - (putOffButton.visible ? putOffButton.implicitWidth : 0)
+                readonly property real room: panel.width - 2 * (panel.pad - panel.theme.cardBarInset) - 36 - 3 * acts.spacing - (doneButton.visible ? doneButton.implicitWidth : 0) - (putOffButton.visible ? putOffButton.implicitWidth : 0)
                 readonly property bool roomy: Math.max(startWidth.advanceWidth, timerWidth.advanceWidth) + startButton.around <= startButton.room
                 readonly property string timerKey: panel.timerHere ? (panel.timer.paused_at ? "task-timer-paused" : "task-timer-running") : ""
 

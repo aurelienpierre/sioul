@@ -677,7 +677,8 @@ Item {
             const shown = readerShown(500, { html: { main: '<p>Hello</p><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" width="3000" height="1500">' } })
             const html = find(shown, "readerHtml")
             tryVerify(() => html.visible && html.contentWidth > 0)
-            const body = find(shown, "readerBody")
+            // The frame's scrolling area (card-unity step 9), « readerBody » naming its Flickable.
+            const body = shown.scrollItem
             verify(html.contentWidth > 0 && html.contentWidth <= html.width + 1 && html.width <= body.availableWidth + 1, "within the reading: " + [html.contentWidth, html.width, body.availableWidth].join(" "))
         }
 
