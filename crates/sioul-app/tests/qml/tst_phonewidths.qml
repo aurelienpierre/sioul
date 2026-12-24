@@ -1,0 +1,185 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// A phone's width, 412 points, with the words Sioul really shows (the two catalogues, read as
+// tst_formwidths.qml reads them): the shared parts that the real profile's review of
+// 24 December 2026 found cut at the screen's edge, each laid in a page's column (392 points
+// inside a phone's margins) and read for anything that ends past it. Fiction only. Run by
+// tools/qml-test.sh.
+
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+import QtTest
+import "../../qml"
+
+Item {
+    id: root
+
+    width: 412
+    height: 900
+
+    Theme {
+        id: phoneTheme
+
+        compact: true
+        touch: true
+    }
+
+    // A catalog's simple messages: `key = value`, a value on the next indented lines joined.
+    function catalog(lang) {
+        const file = new XMLHttpRequest()
+        file.open("GET", Qt.resolvedUrl("../../../sioul-core/locales/" + lang + "/sioul.ftl"), false)
+        file.send()
+        const words = {}
+        let key = ""
+        for (const line of file.responseText.split("\n")) {
+            const said = /^([a-z0-9][a-z0-9-]*) = ?(.*)$/.exec(line)
+            if (said) {
+                key = said[1]
+                words[key] = said[2]
+            } else if (key !== "" && /^\s+[^.\s*[]/.test(line) && words[key] === "") {
+                words[key] = line.trim()
+            } else if (!/^\s/.test(line)) {
+                key = ""
+            }
+        }
+        return words
+    }
+
+    readonly property var french: catalog("fr")
+    readonly property var english: catalog("en")
+
+    QtObject {
+        id: mock
+
+        property var words: root.french
+        property string status: ""
+
+        function text(key) {
+            const said = mock.words[key]
+            return said === undefined ? key : said
+        }
+        function textWith(key, name, value) {
+            return mock.text(key).replace(new RegExp("\\{ *\\$" + name + " *\\}", "g"), value)
+        }
+        function textCounted(key, n) { return mock.text(key) }
+        function textArgs(key, args) { return mock.text(key) }
+        function viewFlag(name) { return false }
+        function setViewFlag(name, on) {}
+        function copyText(text) { return true }
+    }
+
+    // A page's column on a phone: the screen less its margins.
+    Item {
+        id: page
+
+        x: 10
+        width: 392
+        height: root.height
+    }
+
+    // Settings ▸ AI agents' grid of types, each with its three choices (SettingRow.qml, kind
+    // "radios"), with the longest types' names Sioul gives.
+    Component {
+        id: radiosRow
+
+        ColumnLayout {
+            width: page.width
+
+            SettingRow {
+                Layout.fillWidth: true
+                sioul: mock
+                theme: phoneTheme
+                setting: ({
+                    key: "mcp.reach",
+                    kind: "radios",
+                    label: mock.text("set-ai-reach"),
+                    help: mock.text("set-ai-reach-help"),
+                    value: ["mail:write", "texts:off", "phone:read"],
+                    rows: ["phone", "settings", "spam", "tasks", "mail"].map(t => ({ value: t, label: mock.text("set-ai-type-" + t) })),
+                    choices: ["off", "read", "write"].map(c => ({ value: c, label: mock.text("set-ai-reach-" + c) }))
+                })
+            }
+        }
+    }
+
+    // A Porch row on a phone (NoticeRow.qml, compact): who, when, what, and its action in words.
+    Component {
+        id: porchRow
+
+        ColumnLayout {
+            width: page.width
+
+            NoticeRow {
+                Layout.fillWidth: true
+                sioul: mock
+                theme: phoneTheme
+                compact: true
+                notice: ({ id: "n1", who: "Service des impôts des particuliers de la ville", what: "Votre avis de taxe foncière est disponible dans votre espace", when: "mer. 23 déc. 12:38" })
+                iconName: "mail-unread"
+                amount: "1 234,56 €"
+                mainText: mock.text("porch-open-budgets")
+                mainIcon: "go-next"
+            }
+        }
+    }
+
+    TestCase {
+        name: "PhoneWidths"
+        when: windowShown
+
+        function walk(item, found) {
+            if (!item || item.visible === false)
+                return found
+            found.push(item)
+            for (const kid of item.children || [])
+                walk(kid, found)
+            if (item.contentItem && item.contentItem !== item && (item.children || []).indexOf(item.contentItem) < 0)
+                walk(item.contentItem, found)
+            return found
+        }
+
+        // What ends past the column's right edge, in words.
+        function past(box) {
+            const out = []
+            for (const item of walk(box, [])) {
+                if (item === box || item.width <= 0 || item.height <= 0)
+                    continue
+                const at = item.mapToItem(box, 0, 0)
+                if (at.x + item.width > box.width + 1)
+                    out.push(String(item).split("(")[0] + (item.objectName ? " " + item.objectName : "") + (item.text ? " « " + String(item.text).slice(0, 40) + " »" : "") + " ends at " + Math.round(at.x + item.width))
+            }
+            return out
+        }
+
+        function laid(component, lang) {
+            mock.words = lang === "fr" ? root.french : root.english
+            const made = createTemporaryObject(component, page)
+            verify(made !== null)
+            waitForRendering(made)
+            wait(50)
+            return made
+        }
+
+        function test_settings_radios_fit_a_phone_data() {
+            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }]
+        }
+        // Settings ▸ AI agents (the review: each row of three choices 436 points wide, « Lecture
+        // et écriture » cut on every row): the choices wrap under their type's name.
+        function test_settings_radios_fit_a_phone(data) {
+            const made = laid(radiosRow, data.lang)
+            compare(past(made).join("; "), "", "nothing past the phone's column")
+        }
+
+        function test_a_porch_row_fits_a_phone_data() {
+            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }]
+        }
+        // The Porch (the review: each row's action button beside a line that does not wrap, cut
+        // at the edge with the row's time).
+        function test_a_porch_row_fits_a_phone(data) {
+            const made = laid(porchRow, data.lang)
+            compare(past(made).join("; "), "", "nothing past the phone's column")
+        }
+    }
+}
