@@ -365,6 +365,27 @@ Item {
             verify(!named(page, "projectsNoneTicked").visible)
         }
 
+        // A month at a phone's width (the real profile's review of 24 December 2026): the days'
+        // labels never overlap (one in so many shown, today's always); the heading by area wraps
+        // in its column, never under the column heads beside it.
+        function test_a_month_s_days_and_headings_stand_apart_on_a_phone() {
+            const page = createTemporaryObject(timeComponent, root)
+            waitForRendering(page)
+            const bars = []
+            for (let d = 1; d <= 31; d++)
+                bars.push({ label: String(d), minutes: 30, parts: [30], today: d === 24 })
+            page.shown = Object.assign({}, page.shown, { most: 60, bars: bars, by_area: [{ area: "work", spent: "1 h 30", estimated: "1 h", spent_minutes: 90, estimated_minutes: 60 }] })
+            wait(50)
+            const labels = all(page, i => i.objectName === "timeDayLabel" && i.opacity > 0)
+            verify(labels.length > 1 && labels.length < 31, labels.length + " labels shown")
+            const at = labels.map(l => [l.mapToItem(page, 0, 0).x, l.mapToItem(page, l.width, 0).x]).sort((a, b) => a[0] - b[0])
+            for (let i = 1; i < at.length; i++)
+                verify(at[i][0] >= at[i - 1][1] - 0.5, "labels apart: " + JSON.stringify(at))
+            verify(labels.some(l => l.text === "24"), "today's shown")
+            const title = named(page, "timeByAreaTitle")
+            verify(title.contentWidth <= title.width + 0.5, "the heading within its column: " + title.contentWidth + " in " + title.width)
+        }
+
         function test_the_time_page_has_the_same_filter_and_no_cover() {
             shell.moment = { quiet: true, sleep: true, line: "Sleep: nothing disturbs until 07:00." }
             const page = createTemporaryObject(timeComponent, root)

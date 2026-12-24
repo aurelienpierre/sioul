@@ -326,8 +326,26 @@ Item {
                 Row {
                     id: bars
 
+                    // A day's label every so many bars, so that the labels never overlap (31 days on
+                    // a phone's 392 points: the real profile's review of 24 December 2026); today's always.
+                    readonly property int labelEvery: {
+                        const count = page.shown ? page.shown.bars.length : 0
+                        if (count === 0)
+                            return 1
+                        const each = (bars.width - bars.spacing * (count - 1)) / count
+                        return Math.max(1, Math.ceil((labelSize.advanceWidth + 6) / Math.max(1, each + bars.spacing)))
+                    }
+
                     anchors.fill: parent
                     spacing: 4
+
+                    // The widest a day's label reads, for `labelEvery`.
+                    TextMetrics {
+                        id: labelSize
+
+                        font.pixelSize: 11
+                        text: page.shown ? page.shown.bars.reduce((wide, b) => String(b.label).length > wide.length ? String(b.label) : wide, "") : ""
+                    }
 
                     Repeater {
                         model: page.shown ? page.shown.bars : []
@@ -336,6 +354,7 @@ Item {
                             id: bar
 
                             required property var modelData
+                            required property int index
 
                             width: Math.max(4, (bars.width - bars.spacing * ((page.shown ? page.shown.bars.length : 1) - 1)) / Math.max(1, page.shown ? page.shown.bars.length : 1))
                             height: bars.height
@@ -368,8 +387,11 @@ Item {
                             Label {
                                 id: dayLabel
 
+                                objectName: "timeDayLabel"
                                 anchors.bottom: parent.bottom
                                 anchors.horizontalCenter: parent.horizontalCenter
+                                // Its place kept (the bars stand on it); shown one in `labelEvery`, and today.
+                                opacity: bar.modelData.today || bar.index % bars.labelEvery === 0 ? 1 : 0
                                 text: bar.modelData.label
                                 textFormat: Text.PlainText
                                 font.pixelSize: 11
@@ -396,9 +418,13 @@ Item {
                 rowSpacing: 2
 
                 Label {
+                    objectName: "timeByAreaTitle"
                     Layout.fillWidth: true
+                    // It wraps in its own column, never under the column heads beside it (a phone).
+                    Layout.preferredWidth: 0
                     text: page.sioul.text("time-by-area")
                     textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
                     font.weight: Font.DemiBold
                     color: page.theme.text
                 }
