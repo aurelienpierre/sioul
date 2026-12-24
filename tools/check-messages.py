@@ -15,9 +15,10 @@
 Keys built at run time ("area-" + kind) cannot be checked here: they are
 listed as prefixes, for a reader to look at. One kind is checked: a QML key
 built from a prefix and a member of a list of words in the same file (one it
-declares, `property var detailLines: ["steps", …]`, named on the building
-line or as the model of the lines just above it; or one written as that
-model, `model: ["work", "admin"]`), when most of the list's members name a
+declares, `property var detailLines: ["steps", …]`, on one line or over
+several, named on the building line or as the model of the lines just above
+it; or one written as that model, `model: ["work", "admin"]`, or on the
+building line itself, `["any", "yes"].map(w => text("due-" + w))`), when most of the list's members name a
 message already: every member must, unless the building line names it apart
 (`modelData === "busy" ? … :`). The « + » menu of a task card showed
 "task-detail-needs" raw for a month that way. Exit status 1 when something is
@@ -42,7 +43,8 @@ PREFIX = re.compile(r'\b(?:text|textWith|textArgs|say)\(\s*"([a-z][a-z0-9-]*-)"\
 # A QML key built from a prefix, a word, and maybe a suffix: text("health-every-" + e + "-choice").
 BUILT = re.compile(r'\b(?:text|textWith|textArgs|textCounted)\(\s*"([a-z][a-z0-9-]*-)"\s*\+\s*[A-Za-z_][A-Za-z0-9_.]*\s*(?:\+\s*"(-[a-z0-9-]+)")?')
 # A list of words a QML file declares: `property var detailLines: ["steps", "notes"]`.
-WORDS = re.compile(r'\bproperty\s+var\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*\[\s*("[A-Za-z][A-Za-z0-9-]*"(?:\s*,\s*"[A-Za-z][A-Za-z0-9-]*")+)\s*\]')
+# Read over the whole file: a list may be written over several lines, a comma after its last member.
+WORDS = re.compile(r'\bproperty\s+var\s+([A-Za-z_][A-Za-z0-9_]*)\s*:\s*\[\s*("[A-Za-z][A-Za-z0-9-]*"(?:\s*,\s*"[A-Za-z][A-Za-z0-9-]*")+)\s*,?\s*\]')
 INLINE = re.compile(r'\[\s*("[A-Za-z][A-Za-z0-9-]*"(?:\s*,\s*"[A-Za-z][A-Za-z0-9-]*")+)\s*\]')
 FORMAT_PREFIX = re.compile(r'format!\("([a-z][a-z0-9-]*-)\{')
 
@@ -90,14 +92,17 @@ def families(ids):
     for path in SOURCES:
         if path.suffix != ".qml":
             continue
-        lines = path.read_text(encoding="utf-8").splitlines()
+        text = path.read_text(encoding="utf-8")
+        lines = text.splitlines()
         declared = {}
-        for line in lines:
-            for name, words in WORDS.findall(line):
-                declared[name] = re.findall(r'"([^"]+)"', words)
+        for name, words in WORDS.findall(text):
+            declared[name] = re.findall(r'"([^"]+)"', words)
         for number, line in enumerate(lines, 1):
             if line.lstrip().startswith("//"):
                 continue
+            # A member the line names apart (`modelData === "busy" ? … :`), outside the lists it writes:
+            # a list on the building line quotes every member, which names none apart (review 37 R37-3).
+            apart = INLINE.sub("", line)
             for prefix, suffix in BUILT.findall(line):
                 lists = [re.findall(r'"([^"]+)"', words) for words in INLINE.findall(line)]
                 above = "\n".join(l for l in lines[max(0, number - 30):number - 1] if l.strip().startswith("model:"))
@@ -108,7 +113,7 @@ def families(ids):
                     if len(known) < 2 or 2 * len(known) < len(words):
                         continue
                     for word in words:
-                        if prefix + word + suffix not in ids and f'"{word}"' not in line:
+                        if prefix + word + suffix not in ids and f'"{word}"' not in apart:
                             missing.append((prefix + word + suffix, f"{path.relative_to(ROOT)}:{number}"))
     return sorted(set(missing))
 
@@ -140,7 +145,8 @@ def french_typography(values):
 
 
 def self_test():
-    """The checks' own test (review 23 R23-13): a message defined twice is found, once is not."""
+    """The checks' own test (review 23 R23-13): a message defined twice is found, once is not;
+    keys built from lists of words (review 37 R37-3)."""
     import tempfile
     with tempfile.TemporaryDirectory() as folder:
         global LOCALES
@@ -167,6 +173,15 @@ def self_test():
             SOURCES = [card]
             found = families({"task-detail-steps", "task-detail-notes", "task-detail-start"})
             assert [key for key, _ in found] == ["task-detail-needs"], found
+            # Review 37 R37-3: a list written on the building line itself names none of its members
+            # apart; a list declared over several lines is read whole, its last comma too.
+            page = ROOT / "Page.qml"
+            page.write_text('Item {\n    id: page\n    readonly property var kinds: [\n        "work",\n        "admin",\n        "leisure",\n        "household",\n    ]\n'
+                            '    ComboBox {\n        model: ["any", "yes", "no", "maybe"].map(w => page.sioul.text("things-due-" + w))\n    }\n'
+                            '    Repeater {\n        model: page.kinds\n        delegate: Label { text: page.sioul.text("agenda-area-short-" + modelData) }\n    }\n}\n', encoding="utf-8")
+            SOURCES = [page]
+            found = families({"things-due-any", "things-due-yes", "things-due-no", "agenda-area-short-work", "agenda-area-short-admin", "agenda-area-short-leisure"})
+            assert [key for key, _ in found] == ["agenda-area-short-household", "things-due-maybe"], found
         finally:
             SOURCES, ROOT = kept_sources, kept_root
     print("check-messages: self-test passed")
