@@ -15,6 +15,7 @@
     <file>sioul/16/call-start.svg</file>
     <file>sioul/16/camera-video.svg</file>
     <file>sioul/16/checkbox.svg</file>
+    <file>sioul/16/chronometer-pause.svg</file>
     <file>sioul/16/chronometer-reset.svg</file>
     <file>sioul/16/chronometer-start.svg</file>
     <file>sioul/16/chronometer.svg</file>
@@ -27,7 +28,6 @@
     <file>sioul/16/document-edit.svg</file>
     <file>sioul/16/document-encrypt.svg</file>
     <file>sioul/16/document-encrypted.svg</file>
-    <file>sioul/16/document-export.svg</file>
     <file>sioul/16/document-import.svg</file>
     <file>sioul/16/document-new.svg</file>
     <file>sioul/16/document-open-recent.svg</file>
@@ -43,7 +43,6 @@
     <file>sioul/16/edit-delete.svg</file>
     <file>sioul/16/edit-find.svg</file>
     <file>sioul/16/edit-paste.svg</file>
-    <file>sioul/16/edit-select-all.svg</file>
     <file>sioul/16/edit-undo.svg</file>
     <file>sioul/16/emblem-favorite.svg</file>
     <file>sioul/16/flashlight-on.svg</file>
@@ -107,6 +106,11 @@
     <file>sioul/16/sioul-tag.svg</file>
     <file>sioul/16/sioul-texts.svg</file>
     <file>sioul/16/sioul-too-much.svg</file>
+    <file>sioul/16/sioul-trust-0.svg</file>
+    <file>sioul/16/sioul-trust-1.svg</file>
+    <file>sioul/16/sioul-trust-2.svg</file>
+    <file>sioul/16/sioul-trust-3.svg</file>
+    <file>sioul/16/sioul-trust-failed.svg</file>
     <file>sioul/16/sioul-web.svg</file>
     <file>sioul/16/smiley-add.svg</file>
     <file>sioul/16/system-search.svg</file>
@@ -137,6 +141,7 @@
     <file>sioul/16/view-list-tree.svg</file>
     <file>sioul/16/view-pim-news.svg</file>
     <file>sioul/16/view-pim-notes.svg</file>
+    <file>sioul/16/view-private.svg</file>
     <file>sioul/16/view-readermode.svg</file>
     <file>sioul/16/view-refresh.svg</file>
     <file>sioul/16/view-sort.svg</file>
@@ -164,6 +169,7 @@
     <file>sioul/22/call-start.svg</file>
     <file>sioul/22/camera-video.svg</file>
     <file>sioul/22/checkbox.svg</file>
+    <file>sioul/22/chronometer-pause.svg</file>
     <file>sioul/22/chronometer-reset.svg</file>
     <file>sioul/22/chronometer-start.svg</file>
     <file>sioul/22/chronometer.svg</file>
@@ -176,7 +182,6 @@
     <file>sioul/22/document-edit.svg</file>
     <file>sioul/22/document-encrypt.svg</file>
     <file>sioul/22/document-encrypted.svg</file>
-    <file>sioul/22/document-export.svg</file>
     <file>sioul/22/document-import.svg</file>
     <file>sioul/22/document-new.svg</file>
     <file>sioul/22/document-open-recent.svg</file>
@@ -192,7 +197,6 @@
     <file>sioul/22/edit-delete.svg</file>
     <file>sioul/22/edit-find.svg</file>
     <file>sioul/22/edit-paste.svg</file>
-    <file>sioul/22/edit-select-all.svg</file>
     <file>sioul/22/edit-undo.svg</file>
     <file>sioul/22/emblem-favorite.svg</file>
     <file>sioul/22/flashlight-on.svg</file>
@@ -261,6 +265,11 @@
     <file>sioul/22/sioul-tag.svg</file>
     <file>sioul/22/sioul-texts.svg</file>
     <file>sioul/22/sioul-too-much.svg</file>
+    <file>sioul/22/sioul-trust-0.svg</file>
+    <file>sioul/22/sioul-trust-1.svg</file>
+    <file>sioul/22/sioul-trust-2.svg</file>
+    <file>sioul/22/sioul-trust-3.svg</file>
+    <file>sioul/22/sioul-trust-failed.svg</file>
     <file>sioul/22/sioul-web.svg</file>
     <file>sioul/22/smiley-add.svg</file>
     <file>sioul/22/system-search.svg</file>
@@ -316,7 +325,6 @@
     <file>sioul/32/dialog-ok-apply.svg</file>
     <file>sioul/32/document-edit.svg</file>
     <file>sioul/32/document-encrypted.svg</file>
-    <file>sioul/32/document-export.svg</file>
     <file>sioul/32/document-import.svg</file>
     <file>sioul/32/document-new.svg</file>
     <file>sioul/32/document-open-recent.svg</file>
@@ -366,6 +374,11 @@
     <file>sioul/32/sioul-tag.svg</file>
     <file>sioul/32/sioul-texts.svg</file>
     <file>sioul/32/sioul-too-much.svg</file>
+    <file>sioul/32/sioul-trust-0.svg</file>
+    <file>sioul/32/sioul-trust-1.svg</file>
+    <file>sioul/32/sioul-trust-2.svg</file>
+    <file>sioul/32/sioul-trust-3.svg</file>
+    <file>sioul/32/sioul-trust-failed.svg</file>
     <file>sioul/32/sioul-web.svg</file>
     <file>sioul/32/system-search.svg</file>
     <file>sioul/32/system-suspend.svg</file>
@@ -425,6 +438,7 @@
     <file>sioul-dark/16/call-start.svg</file>
     <file>sioul-dark/16/camera-video.svg</file>
     <file>sioul-dark/16/checkbox.svg</file>
+    <file>sioul-dark/16/chronometer-pause.svg</file>
     <file>sioul-dark/16/chronometer-reset.svg</file>
     <file>sioul-dark/16/chronometer-start.svg</file>
     <file>sioul-dark/16/chronometer.svg</file>
@@ -437,7 +451,6 @@
     <file>sioul-dark/16/document-edit.svg</file>
     <file>sioul-dark/16/document-encrypt.svg</file>
     <file>sioul-dark/16/document-encrypted.svg</file>
-    <file>sioul-dark/16/document-export.svg</file>
     <file>sioul-dark/16/document-import.svg</file>
     <file>sioul-dark/16/document-new.svg</file>
     <file>sioul-dark/16/document-open-recent.svg</file>
@@ -453,7 +466,6 @@
     <file>sioul-dark/16/edit-delete.svg</file>
     <file>sioul-dark/16/edit-find.svg</file>
     <file>sioul-dark/16/edit-paste.svg</file>
-    <file>sioul-dark/16/edit-select-all.svg</file>
     <file>sioul-dark/16/edit-undo.svg</file>
     <file>sioul-dark/16/emblem-favorite.svg</file>
     <file>sioul-dark/16/flashlight-on.svg</file>
@@ -517,6 +529,11 @@
     <file>sioul-dark/16/sioul-tag.svg</file>
     <file>sioul-dark/16/sioul-texts.svg</file>
     <file>sioul-dark/16/sioul-too-much.svg</file>
+    <file>sioul-dark/16/sioul-trust-0.svg</file>
+    <file>sioul-dark/16/sioul-trust-1.svg</file>
+    <file>sioul-dark/16/sioul-trust-2.svg</file>
+    <file>sioul-dark/16/sioul-trust-3.svg</file>
+    <file>sioul-dark/16/sioul-trust-failed.svg</file>
     <file>sioul-dark/16/sioul-web.svg</file>
     <file>sioul-dark/16/smiley-add.svg</file>
     <file>sioul-dark/16/system-search.svg</file>
@@ -547,6 +564,7 @@
     <file>sioul-dark/16/view-list-tree.svg</file>
     <file>sioul-dark/16/view-pim-news.svg</file>
     <file>sioul-dark/16/view-pim-notes.svg</file>
+    <file>sioul-dark/16/view-private.svg</file>
     <file>sioul-dark/16/view-readermode.svg</file>
     <file>sioul-dark/16/view-refresh.svg</file>
     <file>sioul-dark/16/view-sort.svg</file>
@@ -574,6 +592,7 @@
     <file>sioul-dark/22/call-start.svg</file>
     <file>sioul-dark/22/camera-video.svg</file>
     <file>sioul-dark/22/checkbox.svg</file>
+    <file>sioul-dark/22/chronometer-pause.svg</file>
     <file>sioul-dark/22/chronometer-reset.svg</file>
     <file>sioul-dark/22/chronometer-start.svg</file>
     <file>sioul-dark/22/chronometer.svg</file>
@@ -586,7 +605,6 @@
     <file>sioul-dark/22/document-edit.svg</file>
     <file>sioul-dark/22/document-encrypt.svg</file>
     <file>sioul-dark/22/document-encrypted.svg</file>
-    <file>sioul-dark/22/document-export.svg</file>
     <file>sioul-dark/22/document-import.svg</file>
     <file>sioul-dark/22/document-new.svg</file>
     <file>sioul-dark/22/document-open-recent.svg</file>
@@ -602,7 +620,6 @@
     <file>sioul-dark/22/edit-delete.svg</file>
     <file>sioul-dark/22/edit-find.svg</file>
     <file>sioul-dark/22/edit-paste.svg</file>
-    <file>sioul-dark/22/edit-select-all.svg</file>
     <file>sioul-dark/22/edit-undo.svg</file>
     <file>sioul-dark/22/emblem-favorite.svg</file>
     <file>sioul-dark/22/flashlight-on.svg</file>
@@ -671,6 +688,11 @@
     <file>sioul-dark/22/sioul-tag.svg</file>
     <file>sioul-dark/22/sioul-texts.svg</file>
     <file>sioul-dark/22/sioul-too-much.svg</file>
+    <file>sioul-dark/22/sioul-trust-0.svg</file>
+    <file>sioul-dark/22/sioul-trust-1.svg</file>
+    <file>sioul-dark/22/sioul-trust-2.svg</file>
+    <file>sioul-dark/22/sioul-trust-3.svg</file>
+    <file>sioul-dark/22/sioul-trust-failed.svg</file>
     <file>sioul-dark/22/sioul-web.svg</file>
     <file>sioul-dark/22/smiley-add.svg</file>
     <file>sioul-dark/22/system-search.svg</file>
@@ -726,7 +748,6 @@
     <file>sioul-dark/32/dialog-ok-apply.svg</file>
     <file>sioul-dark/32/document-edit.svg</file>
     <file>sioul-dark/32/document-encrypted.svg</file>
-    <file>sioul-dark/32/document-export.svg</file>
     <file>sioul-dark/32/document-import.svg</file>
     <file>sioul-dark/32/document-new.svg</file>
     <file>sioul-dark/32/document-open-recent.svg</file>
@@ -776,6 +797,11 @@
     <file>sioul-dark/32/sioul-tag.svg</file>
     <file>sioul-dark/32/sioul-texts.svg</file>
     <file>sioul-dark/32/sioul-too-much.svg</file>
+    <file>sioul-dark/32/sioul-trust-0.svg</file>
+    <file>sioul-dark/32/sioul-trust-1.svg</file>
+    <file>sioul-dark/32/sioul-trust-2.svg</file>
+    <file>sioul-dark/32/sioul-trust-3.svg</file>
+    <file>sioul-dark/32/sioul-trust-failed.svg</file>
     <file>sioul-dark/32/sioul-web.svg</file>
     <file>sioul-dark/32/system-search.svg</file>
     <file>sioul-dark/32/system-suspend.svg</file>
@@ -820,37 +846,5 @@
     <file>sioul-dark/48/weather-storm-day-symbolic.svg</file>
     <file>sioul-dark/48/weather-storm-night-symbolic.svg</file>
     <file>sioul-dark/index.theme</file>
-    <file>sioul/16/sioul-trust-0.svg</file>
-    <file>sioul/16/sioul-trust-1.svg</file>
-    <file>sioul/16/sioul-trust-2.svg</file>
-    <file>sioul/16/sioul-trust-3.svg</file>
-    <file>sioul/16/sioul-trust-failed.svg</file>
-    <file>sioul/16/view-private.svg</file>
-    <file>sioul/22/sioul-trust-0.svg</file>
-    <file>sioul/22/sioul-trust-1.svg</file>
-    <file>sioul/22/sioul-trust-2.svg</file>
-    <file>sioul/22/sioul-trust-3.svg</file>
-    <file>sioul/22/sioul-trust-failed.svg</file>
-    <file>sioul/32/sioul-trust-0.svg</file>
-    <file>sioul/32/sioul-trust-1.svg</file>
-    <file>sioul/32/sioul-trust-2.svg</file>
-    <file>sioul/32/sioul-trust-3.svg</file>
-    <file>sioul/32/sioul-trust-failed.svg</file>
-    <file>sioul-dark/16/sioul-trust-0.svg</file>
-    <file>sioul-dark/16/sioul-trust-1.svg</file>
-    <file>sioul-dark/16/sioul-trust-2.svg</file>
-    <file>sioul-dark/16/sioul-trust-3.svg</file>
-    <file>sioul-dark/16/sioul-trust-failed.svg</file>
-    <file>sioul-dark/16/view-private.svg</file>
-    <file>sioul-dark/22/sioul-trust-0.svg</file>
-    <file>sioul-dark/22/sioul-trust-1.svg</file>
-    <file>sioul-dark/22/sioul-trust-2.svg</file>
-    <file>sioul-dark/22/sioul-trust-3.svg</file>
-    <file>sioul-dark/22/sioul-trust-failed.svg</file>
-    <file>sioul-dark/32/sioul-trust-0.svg</file>
-    <file>sioul-dark/32/sioul-trust-1.svg</file>
-    <file>sioul-dark/32/sioul-trust-2.svg</file>
-    <file>sioul-dark/32/sioul-trust-3.svg</file>
-    <file>sioul-dark/32/sioul-trust-failed.svg</file>
 </qresource>
 </RCC>
