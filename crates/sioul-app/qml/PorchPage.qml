@@ -652,8 +652,17 @@ Item {
                         Accessible.description: page.sioul.text("ui-show-all-mail-help")
                         onClicked: page.sioul.openAnyway()
                     }
-                    Item {
+                    // Until when it is open, in the room the head row leaves (review 40 R40-7): seen
+                    // without a tap or a pointer, which a finger cannot hover; no row of its own.
+                    Label {
+                        objectName: "porchUntil"
                         Layout.fillWidth: true
+                        text: page.view.status || ""
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        horizontalAlignment: Text.AlignRight
+                        font.pixelSize: 13
+                        color: page.theme.muted
                     }
                     SettingsButton {
                         id: settingsButton

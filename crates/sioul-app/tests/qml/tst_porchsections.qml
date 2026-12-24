@@ -341,9 +341,12 @@ Item {
             view.status = "Open until 17:00."
             porch.porchText = JSON.stringify(view)
             wait(50)
-            verify(all(porch, i => i.visible && i.text === "Open until 17:00.").length === 0, "no line says it")
             const head = all(porch, i => i.objectName === "porchHead")[0]
             verify(head !== undefined && head.visible)
+            // Review 40 R40-7: said in the head row's room, seen without a pointer; no line of its own.
+            const said = all(porch, i => i.visible && i.text === "Open until 17:00.")
+            compare(said.map(i => i.objectName), ["porchUntil"], "said once, in the head row")
+            verify(said[0].parent === head, "in the row of ⚙, not a row of its own")
             const gear = all(head, i => i instanceof SettingsButton)[0]
             verify(gear !== undefined && gear.Accessible.description === "Open until 17:00." && gear.ToolTip.text.indexOf("Open until 17:00.") === 0, "its ⚙ says it")
             const showAll = all(head, i => i.objectName === "show-all-mail")[0]
