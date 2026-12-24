@@ -1962,6 +1962,46 @@ Item {
 
         // Busy while I work on it, a line of « + Detail » (the light cards): absent from a task
         // that is not busy, shown once chosen, saved at once with the task's fields.
+        // Review 40 R40-6: the task's bar has the event's ⋮, at the same place, last before ✕;
+        // Start, Done and Put off keep their words beside it; its menu holds the time noted by
+        // hand and Give up. The message's stands there too (tst_cardunity.qml).
+        function test_the_task_s_more_stands_where_the_event_s_does() {
+            const host = makeHost()
+            const lastBeforeClose = (card, more) => {
+                const bar = card.barItem
+                const end = bar.closeItem.visible ? bar.closeItem.mapToItem(card, 0, 0).x - bar.spacing : bar.mapToItem(card, bar.width, 0).x
+                return [Math.round(card.width - more.mapToItem(card, more.width, 0).x), Math.round(card.width - end)]
+            }
+            host.show({ kind: "event", srcKey: "/c/dentist.ics", srcStart: 4000000000 })
+            wait(20)
+            const eventMore = root.find(host.eventCard, "eventCardMore")
+            verify(eventMore !== null && eventMore.visible)
+            const eventAt = lastBeforeClose(host.eventCard, eventMore)
+            compare(eventAt[0], eventAt[1], "the event's ⋮ last before ✕")
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            const panel = host.taskPanel
+            const more = root.find(panel, "taskMore")
+            verify(more !== null && more.visible, "the task's ⋮")
+            const taskAt = lastBeforeClose(panel, more)
+            compare(taskAt[0], taskAt[1], "the task's ⋮ last before ✕")
+            compare(taskAt, eventAt, "at the event's place")
+            compare([more.icon.name, more.width], [eventMore.icon.name, eventMore.width], "the same ⋮")
+            for (const name of ["taskStart", "taskDone", "taskPutOff"]) {
+                const act = root.find(panel, name)
+                verify(act !== null && act.visible && act.text !== "", name + " keeps its words in the bar")
+            }
+            more.clicked()
+            wait(20)
+            const menu = root.all(panel, c => c.objectName === "taskMoreMenu")[0]
+            verify(menu !== undefined && menu.opened, "its menu")
+            mock.calls = []
+            root.all(menu.contentItem, c => c.objectName === "taskMoreGiveUp")[0].triggered()
+            const set = mock.calls.filter(c => c.what === "status" || c.what === "setTaskStatus")
+            verify(set.length === 1 && JSON.stringify(set[0]).indexOf("cancelled") >= 0, JSON.stringify(mock.calls))
+            menu.close()
+        }
+
         function test_busy_on_a_task() {
             const host = makeHost()
             host.show({ kind: "step", owner: "t1" })

@@ -297,6 +297,26 @@ Item {
             compare([root.findIn(message, "readerSubject").parent === message.titleItem, message.barItem.objectName, message.scrollItem.contentItem.objectName], [true, "readerTop", "readerBody"])
         }
 
+        // Review 40 R40-6: the message's ⋮ stands last before ✕, where the event's and the task's
+        // do (tst_cards.qml, `test_the_task_s_more_stands_where_the_event_s_does`, by the same
+        // measure), at a phone's 412 points and a computer's 1280.
+        function test_the_message_s_more_stands_last_before_close_data() {
+            return [{ tag: "412", width: 412 }, { tag: "1280", width: 1280 }]
+        }
+        function test_the_message_s_more_stands_last_before_close(data) {
+            worded.words = root.english
+            const phone = data.width < 600
+            shell.compact = phone
+            testTheme.compact = phone
+            const message = createTemporaryObject(messageCard, root, { width: data.width, height: 800 })
+            waitForRendering(message)
+            const more = root.findIn(message, "readerMore")
+            verify(more !== null && more.visible, "its ⋮")
+            const bar = message.barItem
+            const end = bar.closeItem.visible ? bar.closeItem.mapToItem(message, 0, 0).x - bar.spacing : bar.mapToItem(message, bar.width, 0).x
+            compare(Math.round(message.width - more.mapToItem(message, more.width, 0).x), Math.round(message.width - end), "last before ✕")
+        }
+
         // Its links' bar named as the kind's tests know it, its own actions above it, `pad` from
         // each side, and nothing of the body under the links' bar.
         function test_a_plain_card_s_foot_stands_above_its_links_bar() {

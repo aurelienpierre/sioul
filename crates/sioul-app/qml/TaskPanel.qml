@@ -1462,7 +1462,7 @@ CardFrame {
                 // Room for the words of its state beside the time (« En pause · 12 min »);
                 // else, a phone's short width, the time alone (« 12 min », « ‖ 12 min »).
                 readonly property real around: startButton.icon.width + startButton.spacing + startButton.leftPadding + startButton.rightPadding + 2
-                readonly property real room: panel.width - 2 * (panel.pad - panel.theme.cardBarInset) - 36 - 3 * acts.spacing - (doneButton.visible ? doneButton.implicitWidth : 0) - (putOffButton.visible ? putOffButton.implicitWidth : 0)
+                readonly property real room: panel.width - 2 * (panel.pad - panel.theme.cardBarInset) - 36 - 3 * acts.spacing - (doneButton.visible ? doneButton.implicitWidth : 0) - (putOffButton.visible ? putOffButton.implicitWidth : 0) - (taskMoreButton.visible ? 36 + acts.spacing : 0)
                 readonly property bool roomy: Math.max(startWidth.advanceWidth, timerWidth.advanceWidth) + startButton.around <= startButton.room
                 readonly property string timerKey: panel.timerHere ? (panel.timer.paused_at ? "task-timer-paused" : "task-timer-running") : ""
 
@@ -1553,6 +1553,21 @@ CardFrame {
                 text: panel.sioul.text(panel.comesBack ? "routine-take-up" : "task-open-again")
                 enabled: panel.canEdit && !panel.busy
                 onClicked: panel.sioul.setTaskStatus(panel.uid, "needs-action")
+            }
+            // ⋮ last, just before ✕, at the place of the event's and the message's (review 40 R40-6):
+            // what the task does beyond the words of its bar, a line each.
+            ToolButton {
+                id: taskMoreButton
+
+                objectName: "taskMore"
+                visible: panel.canEdit
+                implicitWidth: 36
+                Layout.preferredWidth: 36
+                flat: true
+                icon.name: "overflow-menu"
+                icon.color: panel.theme.text
+                Accessible.name: panel.sioul.text("ui-more-details")
+                onClicked: taskMoreMenu.now().popup(taskMoreButton, 0, taskMoreButton.height)
             }
         }
     ]
@@ -3785,6 +3800,32 @@ CardFrame {
                     text: panel.theme.plain(panel.sioul.text("task-note-time"))
                     // Its side card over this one (Back comes here), its task this one, the half hour just gone.
                     onTriggered: panel.window.openCard({ kind: "time", making: true, fill: { task: panel.uid, minutes: 30 } }, true)
+                }
+            }
+        }
+    }
+
+    // ⋮: the time spent noted by hand, and Give up (Stop, for a routine), as the event's ⋮ holds
+    // its states; Start, Done and Put off keep their words in the bar.
+    Later {
+        id: taskMoreMenu
+
+        sourceComponent: Component {
+            SioulMenu {
+                objectName: "taskMoreMenu"
+
+                MenuItem {
+                    objectName: "taskMoreNoteTime"
+                    text: panel.theme.plain(panel.sioul.text("task-note-time"))
+                    onTriggered: panel.window.openCard({ kind: "time", making: true, fill: { task: panel.uid, minutes: 30 } }, true)
+                }
+                MenuItem {
+                    objectName: "taskMoreGiveUp"
+                    visible: !panel.done
+                    height: visible ? implicitHeight : 0
+                    enabled: panel.canEdit && !panel.busy
+                    text: panel.sioul.text(panel.comesBack ? "task-stop-routine" : "task-give-up")
+                    onTriggered: panel.giveUp()
                 }
             }
         }
