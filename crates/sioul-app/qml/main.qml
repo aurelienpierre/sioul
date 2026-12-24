@@ -7680,7 +7680,8 @@ SioulWindow {
 
             // A fold's line ("▸  Details", "▸ Plus"), folded, that can be pressed.
             function tourIsFold(item) {
-                return item.text !== undefined && typeof item.clicked === "function" && item.enabled !== false && /^▸\s+\S/.test(String(item.text))
+                // A button that folds (« ▸ Plus »), never a box whose words read so (PlainComboBox).
+                return item.text !== undefined && typeof item.clicked === "function" && item.enabled !== false && item.currentIndex === undefined && /^▸\s+\S/.test(String(item.text))
             }
 
             // The view that scrolls under `root`: the largest whose content is taller than it
@@ -7740,9 +7741,18 @@ SioulWindow {
                 const round = wait => () => {
                     const base = typeof root === "function" ? root() : root
                     const folds = base ? grabber.tourFind(base, grabber.tourIsFold) : []
-                    for (const fold of folds)
-                        fold.clicked()
-                    grabber.tourOpened = grabber.tourOpened.concat(folds)
+                    const opened = []
+                    for (const fold of folds) {
+                        // One that cannot be pressed (a list's line made anew meanwhile, a box that
+                        // reads « ▸ … »: the real profile's tour of 24 December 2026) is passed over.
+                        try {
+                            fold.clicked()
+                            opened.push(fold)
+                        } catch (cannot) {
+                            console.warn("tour: a fold passed over: " + cannot)
+                        }
+                    }
+                    grabber.tourOpened = grabber.tourOpened.concat(opened)
                     return wait
                 }
                 return [round(0), round(0), round(1)]
