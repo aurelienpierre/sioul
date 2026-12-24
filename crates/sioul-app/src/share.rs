@@ -1759,7 +1759,7 @@ pub(crate) fn travels(path: &Path) -> bool {
 }
 
 /// `travels` against a list of stores.
-fn carried_by(stores: &[share::Store], path: &Path) -> bool {
+pub(crate) fn carried_by(stores: &[share::Store], path: &Path) -> bool {
     stores.iter().any(|store| if store.folder { path.starts_with(&store.path) } else { store.path == path })
 }
 
