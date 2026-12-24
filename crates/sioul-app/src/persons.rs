@@ -131,8 +131,13 @@ fn note_made(before: &Persons, after: &Persons, config: &Config, papers: &[Paper
 /// made and what named each, `[{"id", "name", "from"}]`; `[]` when there is
 /// none, outside admin hours, or once said.
 pub(crate) fn made_card() -> String {
+    made_card_in(admin_now(&load_config()))
+}
+
+/// `made_card`, `admin` saying whether now is an admin window (`admin_now`).
+fn made_card_in(admin: bool) -> String {
     let kept: Made = crate::files::read_to_string(made_path()).ok().and_then(|t| toml::from_str(&t).ok()).unwrap_or_default();
-    if kept.persons.is_empty() || !admin_now(&load_config()) {
+    if kept.persons.is_empty() || !admin {
         return "[]".into();
     }
     let store = Persons::load(&Persons::default_path());
@@ -1313,7 +1318,11 @@ mod tests {
     }
 
     /// Persons made from older texts are said once: each with the agenda and
-    /// the paper that named them; once said, nothing more; made by nobody, nothing.
+    /// the paper that named them; once said, nothing more; made by nobody, nothing;
+    /// outside an admin window, nothing. The admin window is given: what now is
+    /// for reads shared files the tests beside it write (a pause in quiet.toml,
+    /// the needs, the times for you): the card was said empty in whole runs (CI
+    /// of 25 December 2026, then twice here at 23:30 and 23:50 UTC), never alone.
     #[test]
     fn persons_made_from_older_texts_are_said_once() {
         let own = OwnSetup::new("made");
@@ -1327,17 +1336,18 @@ mod tests {
         let ondine = own.made(&after.put(Person { id: persons::name_id(Relation::Child, "Ondine"), name: "Ondine".into(), relation: "child".into(), ..Person::default() }));
         let papers = vec![Paper { id: "made-id".into(), title: "Identity card".into(), holder: "Ondine".into(), ..Paper::default() }];
         note_made(&before, &before, &config, &papers);
-        let none: Vec<serde_json::Value> = serde_json::from_str(&made_card()).unwrap();
+        let none: Vec<serde_json::Value> = serde_json::from_str(&made_card_in(true)).unwrap();
         assert!(none.iter().all(|p| p["id"] != ondine.as_str()), "made by nobody: nothing");
         note_made(&before, &after, &config, &papers);
         persons::change(&Persons::default_path(), |s| s.put(after.get(&ondine).cloned().unwrap())).unwrap();
-        let card: Vec<serde_json::Value> = serde_json::from_str(&made_card()).unwrap();
+        let card: Vec<serde_json::Value> = serde_json::from_str(&made_card_in(true)).unwrap();
         let row = card.iter().find(|p| p["id"] == ondine.as_str()).unwrap_or_else(|| panic!("{card:?}"));
         let from = row["from"].as_str().unwrap();
         assert!(from.contains(&say("persons-made-agenda", &[("name", "cloud/ondine".into())])) || from.contains("ondine"), "{from}");
         assert!(from.contains(&say("persons-made-paper", &[("name", "Identity card".into())])), "{from}");
+        assert_eq!(made_card_in(false), "[]", "outside an admin window: nothing");
         made_said();
-        let after_said: Vec<serde_json::Value> = serde_json::from_str(&made_card()).unwrap();
+        let after_said: Vec<serde_json::Value> = serde_json::from_str(&made_card_in(true)).unwrap();
         assert!(after_said.iter().all(|p| p["id"] != ondine.as_str()), "said once");
     }
 
