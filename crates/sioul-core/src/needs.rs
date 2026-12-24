@@ -609,10 +609,7 @@ impl Days {
             // byte (`.broken-<time>`), then the change written over an empty one, as before the
             // audit of 24 December 2026: nothing lost, and no press of a meal or a nap refused for
             // good (review 40 R40-3). Refused only when it cannot even be set aside.
-            let mut days: Days = match crate::filelock::load_to_write(path) {
-                Ok(days) => days,
-                Err(_) => crate::filelock::set_aside_if_unreadable::<Days>(path, crate::filelock::Form::Toml).map(|_| Days::default())?,
-            };
+            let mut days = Days::to_change(path, crate::filelock::load_to_write(path))?;
             let before = days.clone();
             let out = change(&mut days);
             // Nothing changed (a change refused, a block let go where it was):
@@ -625,6 +622,26 @@ impl Days {
             }
             Ok(out)
         })
+    }
+
+    /// The days a change is set over (`change_file`, under the file's lock), from the file's
+    /// first strict read (`first`). A file that does not read is moved aside whole and the
+    /// change set over an empty one. One that was not moved (it read on the second try, the
+    /// first failing for a passing reason, or it holds white space alone) is read again and
+    /// the change set over what it holds, never over an empty one with no copy kept (review 41
+    /// R41-2: every other day's changes would have gone, then gone on every device).
+    fn to_change(path: &Path, first: Result<Days, String>) -> Result<Days, String> {
+        let why = match first {
+            Ok(days) => return Ok(days),
+            Err(why) => why,
+        };
+        match crate::filelock::set_aside_if_unreadable::<Days>(path, crate::filelock::Form::Toml)? {
+            Some(_) => Ok(Days::default()),
+            None => crate::filelock::load_to_write(path).or_else(|again| {
+                let blank = crate::files::read_to_string(path).is_ok_and(|text| text.trim_start_matches('\u{feff}').trim().is_empty());
+                if blank { Ok(Days::default()) } else { Err(format!("{again} (first: {why})")) }
+            }),
+        }
     }
 
     /// Written next to its place, then moved: never half a file. Yours alone.
@@ -2766,6 +2783,36 @@ mod tests {
         // Its Undo, the next press: as on any file.
         assert!(Days::change_file(&path, day("2026-10-06"), |d| d.change(day("2026-10-07"), "meal:1", |b| b.at = "12:30".into())).is_ok());
         assert_eq!(aside().len(), 1, "nothing more set aside");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Review 41 R41-2: a days' file whose first read failed for a passing reason, and that
+    /// reads on the second, keeps every entry: the press is set over what it holds, nothing is
+    /// moved aside, and nothing is written over it empty.
+    #[test]
+    fn a_days_file_that_reads_on_the_second_try_keeps_every_entry() {
+        let dir = std::env::temp_dir().join(format!("sioul-days-second-read-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("health-days.toml");
+        let mut days = Days::default();
+        days.change(day("2026-10-05"), "meal:0", |b| b.at = "08:00".into());
+        days.change(day("2026-10-07"), "nap:0", |b| b.quiet = true);
+        days.save(&path, day("2026-10-06")).unwrap();
+        let held = Days::load(&path);
+        let mut read = Days::to_change(&path, Err("a read that failed once".into())).unwrap();
+        assert_eq!(read, held, "read again: every entry");
+        read.change(day("2026-10-07"), "meal:1", |b| b.at = "12:00".into());
+        read.save(&path, day("2026-10-06")).unwrap();
+        let after = Days::load(&path);
+        assert_eq!(after.get(day("2026-10-05"), "meal:0").map(|b| b.at.as_str()), Some("08:00"), "another day's change kept");
+        assert!(after.get(day("2026-10-07"), "nap:0").is_some_and(|b| b.quiet), "the same day's other block kept");
+        assert_eq!(after.get(day("2026-10-07"), "meal:1").map(|b| b.at.as_str()), Some("12:00"), "the press written");
+        let moved = std::fs::read_dir(&dir).unwrap().filter_map(Result::ok).filter(|e| e.file_name().to_string_lossy().contains(".broken-")).count();
+        assert_eq!(moved, 0, "nothing moved aside");
+        // White space alone: the press set over an empty file, as before.
+        std::fs::write(&path, "\n  \n").unwrap();
+        assert_eq!(Days::to_change(&path, Err("a read that failed once".into())).unwrap(), Days::default());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
