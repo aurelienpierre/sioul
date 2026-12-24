@@ -109,6 +109,8 @@ impl Filter {
 
     /// Kept, the search left out, only when it changed: written beside, then moved in.
     pub fn save(&self, path: &Path) -> Result<(), String> {
+        // Never over a file that does not read: what it holds would be lost (the audit of 24 December 2026).
+        crate::filelock::writable_over::<Filter>(path, crate::filelock::Form::Toml)?;
         if Filter::load(path) == (Filter { name: String::new(), ..self.clone() }) {
             return Ok(());
         }

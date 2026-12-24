@@ -165,6 +165,8 @@ impl Choices {
 
     /// Written whole beside, then put in place, yours alone.
     pub fn save(&self, path: &Path) -> Result<(), String> {
+        // Never over a file that does not read: what it holds would be lost (the audit of 24 December 2026).
+        crate::filelock::writable_over::<Choices>(path, crate::filelock::Form::Toml)?;
         let text = toml::to_string(self).map_err(|e| e.to_string())?;
         let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
         let fresh = path.with_file_name(format!(".{name}.{}.new", std::process::id()));

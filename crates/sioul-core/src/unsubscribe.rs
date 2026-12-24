@@ -384,10 +384,11 @@ impl Record {
         self.lists.iter().filter(|l| l.key == key).max_by_key(|l| l.at)
     }
 
-    /// Adds an entry, the list's older ones replaced; written beside, then moved.
+    /// Adds an entry, the list's older ones replaced; written beside, then
+    /// moved; never over a file that does not read (an error: `filelock::load_to_write`).
     pub fn add(path: &Path, left: Left) -> Result<(), String> {
         crate::filelock::with_lock(path, || {
-            let mut record = Record::load(path);
+            let mut record: Record = crate::filelock::load_to_write(path)?;
             // A page opened later does not undo a list left.
             if !left.done() && record.find(&left.key).is_some_and(Left::done) {
                 return Ok(());
@@ -855,6 +856,8 @@ mod tests {
         assert!(shown.done && !shown.offered && shown.tip.contains("Type & Pixels"), "{shown:?}");
         let shown = view(&found, &Record::default(), Some("you@example.org"), &tr, today);
         assert!(shown.offered && shown.way == "page" && shown.tip.contains("letters.example"), "{shown:?}");
+        // A record that does not read is never written over (the audit of 24 December 2026).
+        crate::filelock::assert_left_whole(&path, || Record::add(&path, left("page", 400)));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

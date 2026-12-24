@@ -605,7 +605,8 @@ impl Days {
     /// then, never over a copy read earlier. Returns what `change` returns.
     pub fn change_file<R>(path: &Path, today: Date, change: impl FnOnce(&mut Days) -> R) -> Result<R, String> {
         crate::filelock::with_lock(path, || {
-            let mut days = Days::load(path);
+            // A file there that does not read: an error, nothing written (the audit of 24 December 2026).
+            let mut days: Days = crate::filelock::load_to_write(path)?;
             let before = days.clone();
             let out = change(&mut days);
             // Nothing changed (a change refused, a block let go where it was):
@@ -2746,6 +2747,8 @@ mod tests {
         std::fs::write(&path, "[2026-10-07\n").unwrap();
         assert_eq!(Days::load(&path), Days::default());
         assert!(dir.join("health-days.toml.unreadable").exists());
+        // Nor written over by a change (the audit of 24 December 2026): an error, the file left whole.
+        crate::filelock::assert_left_whole(&path, || Days::change_file(&path, day("2026-10-06"), |d| d.change(day("2026-10-07"), "meal:1", |b| b.at = "12:00".into())));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

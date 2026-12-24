@@ -216,6 +216,8 @@ impl SetAside {
     }
 
     pub fn save(&self, path: &Path) -> Result<(), String> {
+        // Never over a file that does not read: what it holds would be lost (the audit of 24 December 2026).
+        crate::filelock::writable_over::<SetAside>(path, crate::filelock::Form::Toml)?;
         let fail = |e: std::io::Error| format!("{}: {e}", path.display());
         if let Some(parent) = path.parent() {
             crate::files::create_dir_all(parent).map_err(fail)?;

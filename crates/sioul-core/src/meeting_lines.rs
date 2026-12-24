@@ -204,7 +204,19 @@ pub fn load(path: &Path) -> MeetingLines {
 
 /// A text of the file (None: no file) as `load` reads it.
 fn read_text(text: Option<&str>) -> MeetingLines {
-    let mut all: MeetingLines = text.and_then(|text| toml::from_str(text).ok()).unwrap_or_default();
+    tidied(text.and_then(|text| toml::from_str(text).ok()).unwrap_or_default())
+}
+
+/// The file as a writer reads it, under its lock: empty when there is none;
+/// an error when it is there and does not read, and nothing is written, so
+/// that a change of one meeting never replaces every other meeting's lines
+/// (`filelock::load_to_write`, the audit of 24 December 2026).
+fn load_to_write(path: &Path) -> Result<MeetingLines, String> {
+    crate::filelock::load_to_write(path).map(tidied)
+}
+
+/// The entries tidied, those that hold nothing taken out.
+fn tidied(mut all: MeetingLines) -> MeetingLines {
     all.events = std::mem::take(&mut all.events).into_iter().map(|(uid, kept)| (uid, kept.tidied())).filter(|(_, kept)| kept.stamp.is_some() || !kept.is_empty()).collect();
     all
 }
@@ -214,7 +226,7 @@ fn read_text(text: Option<&str>) -> MeetingLines {
 /// (`share::meeting_lines_shared`).
 pub fn in_present_form(path: &Path) -> Result<(), String> {
     crate::filelock::with_lock(path, || {
-        let all = load(path);
+        let all = load_to_write(path)?;
         if all.events.is_empty() { Ok(()) } else { write(path, &all) }
     })
 }
@@ -224,7 +236,7 @@ pub fn in_present_form(path: &Path) -> Result<(), String> {
 /// its bytes on the disk before its name. Whether it changed.
 fn change(path: &Path, uid: &str, change: impl FnOnce(&mut Option<Kept>)) -> Result<bool, String> {
     crate::filelock::with_lock(path, || {
-        let mut all = load(path);
+        let mut all = load_to_write(path)?;
         let before = all.clone();
         let mut kept = all.events.remove(uid);
         change(&mut kept);
@@ -319,7 +331,7 @@ pub fn as_left(path: &Path, before: Option<&str>, after: Option<&str>) -> bool {
 pub fn put_back(path: &Path, before: Option<&str>, after: Option<&str>) -> Result<bool, String> {
     let entries = changed_entries(before, after);
     crate::filelock::with_lock(path, || {
-        let mut all = load(path);
+        let mut all = load_to_write(path)?;
         if !entries.iter().all(|(uid, _, left)| all.events.get(uid) == left.as_ref()) {
             return Ok(false);
         }
@@ -658,6 +670,25 @@ pub fn holds_own(text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The audit of 24 December 2026: a file of meetings' lines that does
+    /// not read is never written over by any writer (it read as empty, and
+    /// one meeting's change replaced every other's lines); a missing file
+    /// is empty, and written.
+    #[test]
+    fn a_file_that_does_not_read_is_never_written_over() {
+        crate::config::stand_ins_only();
+        let path = crate::config::data_dir().join(format!("meeting-lines-unread-{}.toml", std::process::id()));
+        let line = vec![(String::new(), "X-SIOUL-CONCEPT:tag:aurelienpierre.com,2026:sioul/child-kind/activity".to_string())];
+        crate::filelock::assert_left_whole(&path, || add(&path, "m-1", &line));
+        crate::filelock::assert_left_whole(&path, || ensure(&path, "m-1"));
+        crate::filelock::assert_left_whole(&path, || forget(&path, "m-1"));
+        crate::filelock::assert_left_whole(&path, || stamped(&path, "m-1", "20261224T100000Z"));
+        crate::filelock::assert_left_whole(&path, || in_present_form(&path));
+        crate::filelock::assert_left_whole(&path, || put_back(&path, None, Some("[events.m-1]\n")));
+        assert!(add(&path, "m-1", &line).unwrap() && load(&path).events.contains_key("m-1"), "a missing file is empty, and written");
+        let _ = std::fs::remove_file(&path);
+    }
 
     /// A child's meeting's holder lines and kind, kept by time, put back
     /// into its text as an older Sioul wrote them: each in its own time's

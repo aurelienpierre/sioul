@@ -593,6 +593,8 @@ impl Switch {
 
     /// Written whole, beside it then put in place: never half a file.
     pub fn save(&self, path: &Path) -> Result<(), String> {
+        // Never over a file that does not read: what it holds would be lost (the audit of 24 December 2026).
+        crate::filelock::writable_over::<Switch>(path, crate::filelock::Form::Toml)?;
         write_whole(path, &toml::to_string(self).map_err(|e| e.to_string())?)
     }
 }
@@ -1347,6 +1349,8 @@ impl People {
     }
 
     pub fn save(&self, path: &Path) -> Result<(), String> {
+        // Never over a file that does not read: what it holds would be lost (the audit of 24 December 2026).
+        crate::filelock::writable_over::<People>(path, crate::filelock::Form::Toml)?;
         write_whole(path, &toml::to_string(self).map_err(|e| e.to_string())?)
     }
 

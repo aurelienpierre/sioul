@@ -187,7 +187,8 @@ impl Mappings {
         if name.is_empty() {
             return Err("a mapping needs a name".into());
         }
-        let mut all = Mappings::load(path);
+        // Never over a file that does not read (the audit of 24 December 2026).
+        let mut all: Mappings = crate::filelock::load_to_write(path)?;
         let keys: Vec<String> = headings.iter().map(|h| heading_key(h)).collect();
         all.kept.retain(|k| !k.name.eq_ignore_ascii_case(name) && k.headings.iter().map(|h| heading_key(h)).collect::<Vec<_>>() != keys);
         all.kept.push(Kept { name: name.to_string(), headings: headings.to_vec(), fields: fields.to_vec() });

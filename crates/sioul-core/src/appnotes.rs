@@ -871,6 +871,8 @@ impl Choices {
     }
 
     pub fn save(&self, path: &Path) -> Result<(), String> {
+        // Never over a file that does not read: what it holds would be lost (the audit of 24 December 2026).
+        crate::filelock::writable_over::<Choices>(path, crate::filelock::Form::Toml)?;
         self.household_held(path)?;
         write_whole(path, &toml::to_string(self).map_err(|e| e.to_string())?)
     }

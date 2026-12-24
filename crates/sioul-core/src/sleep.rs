@@ -179,10 +179,11 @@ impl Record {
     }
 
     /// `days` noted in the record at `path`, under its lock (`keep`): written
-    /// only when a line changed, never into a newer format's file. Whether it was written.
+    /// only when a line changed, never into a newer format's file, nor over
+    /// one that does not read (an error: `filelock::load_to_write`). Whether it was written.
     pub fn note(path: &Path, days: &Days) -> Result<bool, String> {
         crate::filelock::with_lock(path, || {
-            let mut record = Record::load(path);
+            let mut record: Record = crate::filelock::load_to_write(path)?;
             if record.format > FORMAT || !record.keep(days) {
                 return Ok(false);
             }
@@ -194,7 +195,7 @@ impl Record {
     /// The line `id` deleted in the record at `path`, under its lock. Whether it was there.
     pub fn delete_at(path: &Path, id: &str) -> Result<bool, String> {
         crate::filelock::with_lock(path, || {
-            let mut record = Record::load(path);
+            let mut record: Record = crate::filelock::load_to_write(path)?;
             if record.format > FORMAT || !record.delete(id) {
                 return Ok(false);
             }
@@ -265,7 +266,9 @@ mod tests {
     }
 
     /// A newer format's record is never written into; one that no longer
-    /// reads is copied aside before anything is written over it.
+    /// reads is never written over, by a note or a deletion: an error, the
+    /// file left byte for byte (the audit of 24 December 2026; it was copied
+    /// aside and written over).
     #[test]
     fn a_newer_or_unreadable_record_is_kept() {
         sioul_test_folder("newer", |path| {
@@ -275,8 +278,11 @@ mod tests {
             assert_eq!(Record::note(path, &days), Ok(false));
             assert_eq!(crate::files::read_to_string(path).unwrap(), "format = 2\n");
             crate::files::write(path, "entry = 3\n").unwrap();
-            assert_eq!(Record::note(path, &days), Ok(true));
-            assert_eq!(crate::files::read_to_string(path.with_extension("toml.unreadable")).ok().as_deref(), Some("entry = 3\n"), "copied aside as it was");
+            assert!(Record::note(path, &days).is_err_and(|e| e.contains("nothing was written")));
+            assert_eq!(crate::files::read_to_string(path).unwrap(), "entry = 3\n", "left as it was");
+            crate::filelock::assert_left_whole(path, || Record::note(path, &days));
+            crate::filelock::assert_left_whole(path, || Record::delete_at(path, "x"));
+            assert_eq!(Record::note(path, &days), Ok(true), "a missing file is empty, and written");
         });
     }
 

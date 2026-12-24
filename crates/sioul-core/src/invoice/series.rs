@@ -293,6 +293,9 @@ impl Journal {
         if crate::files::read_to_string(&path).is_ok_and(|t| super::lives::format_of(&t) > FORMAT) {
             return Err(format!("{}: written by a newer Sioul; update Sioul on this device to issue invoices here.", path.display()));
         }
+        // This device's journal there but unreadable: `load` passed it over, and
+        // written over, its numbers would be lost (the audit of 24 December 2026).
+        crate::filelock::writable_over::<Journal>(&path, crate::filelock::Form::Toml)?;
         let text = toml::to_string(&Journal { format: FORMAT, ..self.clone() }).map_err(|e| e.to_string())?;
         super::write_whole(&path, &text)?;
         crate::changes::said(crate::changes::Kind::Issued);

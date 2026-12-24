@@ -430,14 +430,9 @@ impl LocalLinks {
     pub fn save(&self, path: &Path) -> Result<(), String> {
         let fail = |e: std::io::Error| format!("{}: {e}", path.display());
         // A file there that does not read as ties (half written, edited by hand) is
-        // left alone: `load` gave it as empty, and written over, every tie kept here would go.
-        match crate::files::read_to_string(path) {
-            Ok(text) => {
-                toml::from_str::<LocalLinks>(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => return Err(fail(e)),
-        }
+        // left alone: `load` gave it as empty, and written over, every tie kept here
+        // would go (`filelock::writable_over`, every such writer's guard).
+        crate::filelock::writable_over::<LocalLinks>(path, crate::filelock::Form::Toml)?;
         if let Some(parent) = path.parent() {
             crate::files::create_dir_all(parent).map_err(fail)?;
         }

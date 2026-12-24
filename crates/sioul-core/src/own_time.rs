@@ -283,14 +283,9 @@ pub fn load(path: &Path) -> OwnTime {
 
 /// The file as it is, for a write over it: empty when there is none; an error when it is
 /// there and does not read (or cannot be read), so that the write that follows never
-/// replaces every other event's entry with one (review 38 R38-2).
+/// replaces every other event's entry with one (review 38 R38-2; `filelock::load_to_write`).
 fn load_to_write(path: &Path) -> Result<OwnTime, String> {
-    let text = match crate::files::read_to_string(path) {
-        Ok(text) => text,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(OwnTime::default()),
-        Err(e) => return Err(format!("{}: {e}. Nothing was written.", path.display())),
-    };
-    toml::from_str(&text).map_err(|e| format!("{} does not read ({}): nothing was written, so that no event's own time is lost.", path.display(), e.message()))
+    crate::filelock::load_to_write(path)
 }
 
 /// This process's writes of the file (`set`): a write here is never read stale.

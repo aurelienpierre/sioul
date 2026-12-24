@@ -109,6 +109,57 @@ pub(crate) fn windows_whole(path: &Path) -> Option<(u64, i128, u64, i128)> {
     Some((length, since_1970(basic.LastWriteTime), index, since_1970(basic.ChangeTime)))
 }
 
+/// How a file a writer reads before it writes is written: TOML or JSON.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Form {
+    Toml,
+    Json,
+}
+
+/// A file as a writer reads it before it writes it again (the audit of
+/// 24 December 2026: review 38's R38-2 made one rule for every such file).
+/// `None` for a file missing: there is nothing to keep. A file there that
+/// cannot be read (its rights, a disk that failed one read) or does not read
+/// as `T` (a hand edit cut short, a half-written copy, a shape this version
+/// does not know) is an error, and the caller writes nothing: its lenient
+/// reader (`load`) would have taken it for empty, and the write that follows
+/// would have replaced all it holds with the one change. What only shows a
+/// file may stay lenient.
+pub fn read_to_write<T: serde::de::DeserializeOwned>(path: &Path, form: Form) -> Result<Option<T>, String> {
+    let text = match files::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(not_written(path, &e.to_string())),
+    };
+    let read = match form {
+        Form::Toml => toml::from_str(&text).map_err(|e| e.message().to_string()),
+        Form::Json => serde_json::from_str(&text).map_err(|e| e.to_string()),
+    };
+    read.map(Some).map_err(|why| not_written(path, &why))
+}
+
+/// `read_to_write` of a TOML file, a file missing read as empty (`T::default()`).
+pub fn load_to_write<T: serde::de::DeserializeOwned + Default>(path: &Path) -> Result<T, String> {
+    read_to_write(path, Form::Toml).map(Option::unwrap_or_default)
+}
+
+/// `read_to_write` of a JSON file, a file missing read as empty.
+pub fn load_json_to_write<T: serde::de::DeserializeOwned + Default>(path: &Path) -> Result<T, String> {
+    read_to_write(path, Form::Json).map(Option::unwrap_or_default)
+}
+
+/// Whether a writer may write `path` whole: missing, or reading as `T`. The
+/// guard a type's `save` takes first, so that every writer of it, whatever it
+/// read, never writes over a file that does not read.
+pub fn writable_over<T: serde::de::DeserializeOwned>(path: &Path, form: Form) -> Result<(), String> {
+    read_to_write::<T>(path, form).map(drop)
+}
+
+/// The error a writer gives for a file that does not read: nothing written.
+fn not_written(path: &Path, why: &str) -> String {
+    format!("{} does not read ({}): nothing was written, so that nothing it holds is lost. Mend or move the file, and try again.", path.display(), why.trim())
+}
+
 /// Bytes written beside `path` under a hidden name of their own, then renamed
 /// over it: a reader never finds the file empty or half written (the sharing
 /// reads without the lock), and a full disk leaves the file as it was rather
@@ -1022,6 +1073,25 @@ fn lock_waiting(try_lock: impl Fn() -> Result<(), files::TryLockError>, lock_now
     Ok(())
 }
 
+/// For a writer's test (the audit of 24 December 2026): `path` made a file
+/// that does not read, in each way one can (text cut short, bytes that are
+/// no text), and `write` run over it: each must be refused with the
+/// writers' error, and the file left byte for byte.
+#[cfg(test)]
+pub(crate) fn assert_left_whole<R: std::fmt::Debug>(path: &Path, write: impl Fn() -> Result<R, String>) {
+    let kinds: [&[u8]; 3] = [b"[[[ a hand edit cut short = \"", b"{\"cut short\": [1, 2", b"\xff\xfe\x00 not text \xc3"];
+    for bytes in kinds {
+        if let Some(parent) = path.parent() {
+            files::create_dir_all(parent).unwrap();
+        }
+        files::write(path, bytes).unwrap();
+        let refused = write();
+        assert!(refused.as_ref().is_err_and(|e| e.contains("nothing was written")), "{}: {refused:?}", path.display());
+        assert_eq!(files::read(path).unwrap(), bytes, "{}: left byte for byte", path.display());
+    }
+    let _ = files::remove_file(path);
+}
+
 #[cfg(test)]
 thread_local! {
     /// A test's lock files that cannot be opened, as one another user made.
@@ -1405,6 +1475,52 @@ fn merge(current: &mut toml::Table, base: &toml::Table, new: &toml::Table, known
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The audit of 24 December 2026 (review 38's R38-2 made one rule): each
+    /// writer whose reader takes a file that does not read for empty refuses
+    /// to write over it, with the writers' error, and leaves it byte for byte;
+    /// a file missing is empty, and written. One case per file guarded at its
+    /// `save` (those guarded where they read — meeting lines, the days of
+    /// health, the sleep record, the lists left, the import mappings, your
+    /// own time — have their own test beside them).
+    #[test]
+    fn every_writer_refuses_a_file_that_does_not_read() {
+        crate::config::stand_ins_only();
+        let dir = crate::config::data_dir().join(format!("load-to-write-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let at = |name: &str| dir.join(name);
+        let places = at("places.toml");
+        assert_left_whole(&places, || crate::places::Places::default().save(&places));
+        let asked = at("holder-questions.toml");
+        assert_left_whole(&asked, || crate::holders::Asked::default().save(&asked));
+        let switch = at("everywhere.toml");
+        assert_left_whole(&switch, || crate::everywhere::Switch::default().save(&switch));
+        let people = at("dnd-people.toml");
+        assert_left_whole(&people, || crate::everywhere::People::default().save(&people));
+        let filter = at("contact-filter.toml");
+        assert_left_whole(&filter, || crate::contactfilter::Filter::default().save(&filter));
+        let phone = at("phone-messages.toml");
+        assert_left_whole(&phone, || crate::phonemsgs::Choices::default().save(&phone));
+        let not_same = at("not-the-same.toml");
+        assert_left_whole(&not_same, || crate::duplicates::NotTheSame::default().save(&not_same));
+        let apps = at("app-notes.toml");
+        assert_left_whole(&apps, || crate::appnotes::Choices::default().save(&apps));
+        let stars = at("stars.json");
+        assert_left_whole(&stars, || crate::stars::Memory::default().save(&stars));
+        let aside = at("overlaps-set-aside.toml");
+        assert_left_whole(&aside, || crate::overlaps::SetAside::default().save(&aside));
+        let links = at("links.toml");
+        assert_left_whole(&links, || crate::links::LocalLinks::default().save(&links));
+        let mappings = at("contact-mappings.toml");
+        assert_left_whole(&mappings, || crate::contactimport::Mappings::keep(&mappings, "bank", &["Name".to_string()], &[]));
+        let journal = crate::invoice::series::Journal::own_path(&dir, "this-device");
+        assert_left_whole(&journal, || crate::invoice::series::Journal::default().save(&dir, "this-device"));
+        // Missing: empty, and written.
+        assert!(crate::places::Places::default().save(&places).is_ok() && places.exists());
+        assert!(crate::stars::Memory::default().save(&stars).is_ok() && stars.exists());
+        assert!(crate::invoice::series::Journal::default().save(&dir, "this-device").is_ok() && journal.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// TODO §4 (10 November 2026): a decrypted attachment leaving the cache
     /// is overwritten first. A reader that held it open reads zeros; a link
