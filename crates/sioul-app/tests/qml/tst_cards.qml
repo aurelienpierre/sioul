@@ -4334,7 +4334,10 @@ Item {
                 tryVerify(() => host.taskPanel !== null && host.taskPanel.card !== null && root.find(host.taskPanel, "thingActions") !== null)
                 const panel = host.taskPanel
                 waitForRendering(host)
-                const task = CardUnity.problems(panel, { bar: root.find(panel, "cardBar"), line: root.find(panel, "taskBarLine"), title: root.find(panel, "taskTitleRead"), body: root.find(panel, "taskPills").parent, toolbar: root.find(panel, "thingActions") }, testTheme)
+                // On the cards' one frame since card-unity step 8, measured by all of design §4.1.
+                verify(panel instanceof CardFrame, "the task stands on CardFrame")
+                const task = CardUnity.problems(panel, { bar: panel.barItem, line: panel.lineItem, title: panel.titleItem, body: panel.bodyItem, toolbar: panel.toolbarItem, close: panel.barItem.closeItem, scroll: panel.scrollItem, within: true }, testTheme)
+                compare([panel.barItem.objectName, panel.lineItem.objectName, root.find(panel, "taskTitleRead").parent.parent === panel.titleItem, root.find(panel, "taskPills").parent === panel.bodyItem], ["taskTopBar", "taskBarLine", true, true], "the task's parts named as its tests know them, in the frame's places")
                 compare(CardUnity.verdict("task, " + data.width, task, false), "")
                 // One width for every kind (the real profile's review: 572 for a task, 519 for an event).
                 const width = host.naturalWidth

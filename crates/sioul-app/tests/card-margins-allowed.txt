@@ -26,7 +26,6 @@ Reader.qml | Layout.topMargin: 8 | 3 | the forged mail's band, the folder for us
 TaskPanel.qml | Layout.bottomMargin: 2 | 2 | a new task's chips and templates close under its line
 TaskPanel.qml | Layout.topMargin: 10 | 1 | the needs' count apart from the needs' lines
 TaskPanel.qml | Layout.topMargin: 6 | 1 | the busy switch apart from the appointment's lines
-TaskPanel.qml | anchors.bottomMargin: 1 | 1 | the task's bar over its line, as the frame's, until the task stands on CardFrame
 
 # Inside a popup or a button, not the card: their own padding.
 EventCard.qml | padding: 4 | 1 | a popup's own padding
@@ -39,11 +38,8 @@ TaskPanel.qml | leftPadding: 6 | 1 | a small button in a popup
 TaskPanel.qml | rightPadding: 6 | 1 | a small button in a popup
 
 # Not on the frame yet (the message: step 9; the task: step 8).
-TaskPanel.qml | font.pixelSize: 19 | 1 | the task's title written in place, until it is the frame's field
-TaskPanel.qml | Panel { | 1 | the task's root, until it is CardFrame
-TaskPanel.qml | CardBar { | 1 | the task's bar, until it is the frame's
-TaskPanel.qml | CardTitle { | 1 | the task's title, until it is the frame's
-TaskPanel.qml | ThingActions { | 1 | the task's links' bar, until it is the frame's
+TaskPanel.qml | font.pixelSize: 19 | 1 | the task's own title field in the frame's title's place (`head`): a new task's line read as it is typed, its templates called by Enter
+TaskPanel.qml | CardTitle { | 1 | the task's own title in the frame's title's place (`head`), its time spent after its last word
 
 # Pages that show an object beside their list, not in the window's card place (step 13; the note stands on CardFrame since step 10).
 ContactsPage.qml | Panel { contactCard | 1 | the contact, until it is a side card

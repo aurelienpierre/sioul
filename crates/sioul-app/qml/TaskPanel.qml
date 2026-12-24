@@ -43,10 +43,10 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import com.aurelienpierre.sioul
 
-Panel {
+CardFrame {
     id: panel
 
-    required property var sioul
+    // Sioul's backend is the frame's `sioul`.
     required property var window
     property string uid: ""
     property var detail: null
@@ -62,12 +62,10 @@ Panel {
     property var categories: []
     // Back's word: the card this one was opened from ("" for the Tasks page).
     property string backTitle: ""
-    // A new task's line, not made yet.
-    property bool making: false
+    // A new task's line, not made yet: the frame's `making`.
     // Its notes being written in place (CardNotes.qml).
     property bool editing: false
-    // Its title being written in place (a tap on it).
-    property bool titleEditing: false
+    // Its title being written in place (a tap on it): the frame's `titleEditing`.
     // Its timer just stopped here: one optional line on what was done in that round
     // (« Ce qui a été fait », 16z), offered at the top until it is said or the card changes.
     property bool roundOffered: false
@@ -157,10 +155,11 @@ Panel {
     readonly property real naturalWidth: Math.ceil(70 * body.averageCharacterWidth) + 2 * panel.pad + 12
     // The costs' tiles, once their detail shows (for the window's tests and pictures).
     readonly property var costTiles: costsLoader.item ? costsLoader.item.tiles : null
-    // Inside the card's parts: the bars reach its edges, the rest keeps this from them.
-    readonly property int pad: panel.theme.cardPadding
-    // The area under the title is scrolled: the title on two lines at most, the time spent hidden.
-    readonly property bool scrolled: flick.contentY > 2
+    // Inside the card's parts the frame's `pad`: the bars reach its edges, the rest keeps it from
+    // them. The area under the title scrolled (`scrolled`, the frame's): the title on two lines at
+    // most, the time spent hidden. The scrolling area itself, the frame's, whose place the keys'
+    // focus and the window's pictures move.
+    readonly property Flickable flick: panel.scrollItem ? panel.scrollItem.contentItem as Flickable : null
     // The task's fields as the card shows them: a new task's with what its line says.
     readonly property var edit: panel.detail === null ? null : panel.making ? panel.merged(panel.detail.edit, panel.lineEdit) : panel.detail.edit
     // What a new task's line says (`capture`, docs/tasks.md, "One line makes a task").
@@ -526,7 +525,7 @@ Panel {
         panel.detail = blank
         title.text = blank.edit.title || ""
         error.text = ""
-        flick.contentY = 0
+        panel.flick.contentY = 0
         title.forceActiveFocus()
         title.selectAll()
         return ""
@@ -694,8 +693,8 @@ Panel {
         panel.added = Object.assign({}, panel.added, { costs: true })
         Qt.callLater(() => {
             if (costsLoader.item) {
-                const top = costsLoader.mapToItem(column, 0, 0).y
-                flick.contentY = Math.max(0, Math.min(top - 12, flick.contentHeight - flick.height))
+                const top = costsLoader.mapToItem(panel.bodyItem, 0, 0).y
+                panel.flick.contentY = Math.max(0, Math.min(top - 12, panel.flick.contentHeight - panel.flick.height))
             }
         })
     }
@@ -1075,14 +1074,14 @@ Panel {
             error.text = after.error || ""
             return
         }
-        const at = flick.contentY
+        const at = panel.flick.contentY
         panel.detail = Object.assign({}, panel.detail, { edit: Object.assign({}, panel.detail.edit, { notes: after.notes }) })
         // A save after it writes only what the card changed: never these notes back.
         if (panel.readEdit)
             panel.readEdit = Object.assign({}, panel.readEdit, { notes: after.notes })
         error.text = panel.sioul.tickItem("task", panel.uid, line, after.mark, after.words)
-        flick.contentY = at
-        Qt.callLater(() => flick.contentY = Math.max(0, Math.min(at, flick.contentHeight - flick.height)))
+        panel.flick.contentY = at
+        Qt.callLater(() => panel.flick.contentY = Math.max(0, Math.min(at, panel.flick.contentHeight - panel.flick.height)))
     }
 
     // Saves the card with one field changed; a task not made or not read yet keeps it in its card.
@@ -1368,7 +1367,7 @@ Panel {
         panel.sectionsOn = false
         panel.reload()
         panel.sectionsOn = true
-        flick.contentY = 0
+        panel.flick.contentY = 0
     }
 
     Connections {
@@ -1397,185 +1396,183 @@ Panel {
         font: panel.font
     }
 
-    padding: 0
+    // The cards' one frame (CardFrame.qml, card-unity step 8): its bar with the type's mark, what is
+    // done with the task and ✕ last, the line under it; the task's own title in the title's place
+    // (`head`); the pills, the description, the details and the first ties in the frame's scrolling
+    // body; the links' bar at the very bottom. CardHost is its place: « ‹ » and ✕ ask it to go back.
+    host: QtObject {
+        readonly property var window: panel.window
+        // « ‹ Doctor » only when opened from another card; a new task's line keeps its way back
+        // (« ‹ Tâches »); on a phone the window's « ‹ » goes back as this one does (review 38 R38-7).
+        readonly property var previous: panel.making || panel.backTitle !== "" ? { title: panel.making ? panel.sioul.text("task-new-back") : panel.backTitle } : null
 
-    ColumnLayout {
-        anchors.fill: parent
-        spacing: 0
+        function back() {
+            panel.backAsked()
+        }
+        function close() {
+            panel.backAsked()
+        }
+    }
+    typeKind: "task"
+    pilled: true
+    // A routine's mark: two arrows in a circle, « Routine » (chores-routines §5.3, R6).
+    typeWord: panel.comesBack && !panel.making ? panel.sioul.text("routine-mark") : ""
+    barIcon: panel.comesBack && !panel.making ? "view-refresh" : panel.theme.kindIcons["task"] || ""
+    barCompact: panel.theme.compact
+    barName: "taskTopBar"
+    lineName: "taskBarLine"
+    bodyName: "taskScroll"
+    title: panel.card ? panel.card.title : ""
+    // On a phone the window's bar holds « ‹ », which closes the card: no ✕ beside it; none while made.
+    closeShown: !panel.making && panel.window.compact !== true
+    // The links toolbar, fixed at the bottom of the card being read: Add, Link to…, Links, Delete
+    // (ThingActions.qml); while it is made too (creation design §2): « Lier à… » holds its ties,
+    // « Liens » counts them, « Ajouter » waits for a title, « Supprimer » is greyed. While its
+    // notes are written on a phone, the keyboard takes its place.
+    toolSource: !panel.making && panel.uid !== "" && panel.card ? { uri: "sioul:task/" + encodeURIComponent(panel.uid), kind: "task", key: panel.uid, title: panel.card.title } : null
+    toolbarShown: (panel.making || (panel.uid !== "" && panel.card !== null)) && !(panel.theme.compact && (panel.editing || panel.titleEditing))
+    heldCount: panel.heldTies.length
+    // Nothing to delete before it is made, and read.
+    deletable: panel.canEdit && !panel.fresh
+    onLinkAsked: tiePicker.now().show({ uri: "" }, "")
+    onDeleteAsked: {
+        panel.sioul.deleteTask(panel.uid)
+        panel.closed()
+    }
 
-        // The top bar: back, then what is done with the task, each with its words.
-        Item {
-            id: topBar
+    // What is done with the task, each with its words, between the type's mark and ✕.
+    barParts: [
+        RowLayout {
+            id: acts
 
-            objectName: "taskTopBar"
-            Layout.fillWidth: true
-            // The bar, then its line under it, as the frame's (CardFrame.qml: the line was the
-            // bar's last pixel, so that the title stood a point higher than every other card's).
-            Layout.preferredHeight: panel.theme.cardBar + 1
+            visible: !panel.making && panel.card !== null
+            spacing: 6
 
-            // The bar every card has (CardBar.qml): « ‹ Doctor » only when opened from another card
-            // (« ‹ Tâches » went with the event card's step 1, ✕ closes); a new task's line keeps its
-            // way back. Then the type's mark, what is done with the task, and ✕ last.
-            CardBar {
-                anchors.fill: parent
-                anchors.leftMargin: panel.pad - panel.theme.cardBarInset
-                anchors.rightMargin: panel.pad - panel.theme.cardBarInset
-                anchors.bottomMargin: 1
-                sioul: panel.sioul
-                theme: panel.theme
-                typeKind: "task"
-                // A routine's mark: two arrows in a circle, « Routine » (chores-routines §5.3, R6).
-                typeWord: panel.comesBack && !panel.making ? panel.sioul.text("routine-mark") : ""
-                iconName: panel.comesBack && !panel.making ? "view-refresh" : ""
-                compact: panel.theme.compact
-                // On a phone the window's « ‹ » goes back as this one does (CardHost's `back`): one
-                // way back, for a new task too (review 38 R38-7).
-                backShown: panel.window.compact !== true && (panel.making || panel.backTitle !== "")
-                backText: panel.making ? panel.sioul.text("task-new-back") : panel.backTitle !== "" ? panel.backTitle : panel.sioul.text("task-back")
-                // On a phone the window's bar holds « ‹ », which closes the card: no ✕ beside it.
-                closeShown: !panel.making && panel.window.compact !== true
-                onBackAsked: panel.backAsked()
-                onCloseAsked: panel.backAsked()
+            // Start: its focus menu (two minutes, 15, 25, 45, open-ended). While this task's
+            // timer runs (here, from its notification, on another device), it says so,
+            // « En cours · 12 min » or « En pause · 12 min », and a press stops it, as the
+            // notification's Stop does (`focusStop`, said with Undo). Another task's timer
+            // leaves it Start. Its width is the wider of its two states: nothing jumps.
+            Button {
+                id: startButton
 
-                RowLayout {
-                    id: acts
+                readonly property string startWords: panel.sioul.text("task-start")
+                // Room for the words of its state beside the time (« En pause · 12 min »);
+                // else, a phone's short width, the time alone (« 12 min », « ‖ 12 min »).
+                readonly property real around: startButton.icon.width + startButton.spacing + startButton.leftPadding + startButton.rightPadding + 2
+                readonly property real room: panel.barItem.width - 36 - 3 * acts.spacing - (doneButton.visible ? doneButton.implicitWidth : 0) - (putOffButton.visible ? putOffButton.implicitWidth : 0)
+                readonly property bool roomy: Math.max(startWidth.advanceWidth, timerWidth.advanceWidth) + startButton.around <= startButton.room
+                readonly property string timerKey: panel.timerHere ? (panel.timer.paused_at ? "task-timer-paused" : "task-timer-running") : ""
 
-                    visible: !panel.making && panel.card !== null
-                    spacing: 6
+                objectName: "taskStart"
+                visible: !panel.done && !panel.doneToday && panel.card !== null && !panel.card.has_steps
+                text: panel.timerHere ? panel.theme.plain(panel.sioul.textWith(startButton.roomy ? startButton.timerKey : startButton.timerKey + "-short", "time", panel.timerTime)) : panel.sioul.text("task-start")
+                icon.name: panel.timerHere ? "media-playback-stop" : "chronometer-start"
+                icon.color: panel.theme.accentText
+                highlighted: true
+                enabled: panel.canEdit
+                // The wider of its states as they are said here: nothing jumps.
+                Layout.preferredWidth: Math.ceil(Math.max(startWidth.advanceWidth, startButton.roomy ? timerWidth.advanceWidth : shortWidth.advanceWidth)) + startButton.around
+                Accessible.name: panel.timerHere ? panel.sioul.textWith(startButton.timerKey + "-stop", "time", panel.timerTime) : startButton.startWords
+                onClicked: {
+                    if (panel.timerHere) {
+                        const begun = panel.timer.start
+                        panel.sioul.focusStop(false, "", "")
+                        // Stopped at once (with Undo); what was done, if you want, after,
+                        // on that round. A phone raises no keyboard for it: a tap does.
+                        panel.roundStart = begun
+                        panel.roundOffered = true
+                        if (!panel.theme.compact)
+                            Qt.callLater(() => roundDid.forceActiveFocus())
+                    } else
+                        startMenu.now().popup(startButton, 0, startButton.height)
+                }
 
-                    // Start: its focus menu (two minutes, 15, 25, 45, open-ended). While this task's
-                    // timer runs (here, from its notification, on another device), it says so,
-                    // « En cours · 12 min » or « En pause · 12 min », and a press stops it, as the
-                    // notification's Stop does (`focusStop`, said with Undo). Another task's timer
-                    // leaves it Start. Its width is the wider of its two states: nothing jumps.
-                    Button {
-                        id: startButton
+                TextMetrics {
+                    id: startWidth
 
-                        readonly property string startWords: panel.sioul.text("task-start")
-                        // Room for the words of its state beside the time (« En pause · 12 min »);
-                        // else, a phone's short width, the time alone (« 12 min », « ‖ 12 min »).
-                        readonly property real around: startButton.icon.width + startButton.spacing + startButton.leftPadding + startButton.rightPadding + 2
-                        readonly property real room: topBar.width - 2 * (panel.pad - panel.theme.cardBarInset) - 36 - 3 * acts.spacing - (doneButton.visible ? doneButton.implicitWidth : 0) - (putOffButton.visible ? putOffButton.implicitWidth : 0)
-                        readonly property bool roomy: Math.max(startWidth.advanceWidth, timerWidth.advanceWidth) + startButton.around <= startButton.room
-                        readonly property string timerKey: panel.timerHere ? (panel.timer.paused_at ? "task-timer-paused" : "task-timer-running") : ""
+                    font: startButton.font
+                    text: startButton.startWords
+                }
+                // The widest its running states read: their words with "88 min".
+                TextMetrics {
+                    id: timerWidth
 
-                        objectName: "taskStart"
-                        visible: !panel.done && !panel.doneToday && panel.card !== null && !panel.card.has_steps
-                        text: panel.timerHere ? panel.theme.plain(panel.sioul.textWith(startButton.roomy ? startButton.timerKey : startButton.timerKey + "-short", "time", panel.timerTime)) : panel.sioul.text("task-start")
-                        icon.name: panel.timerHere ? "media-playback-stop" : "chronometer-start"
-                        icon.color: panel.theme.accentText
-                        highlighted: true
-                        enabled: panel.canEdit
-                        // The wider of its states as they are said here: nothing jumps.
-                        Layout.preferredWidth: Math.ceil(Math.max(startWidth.advanceWidth, startButton.roomy ? timerWidth.advanceWidth : shortWidth.advanceWidth)) + startButton.around
-                        Accessible.name: panel.timerHere ? panel.sioul.textWith(startButton.timerKey + "-stop", "time", panel.timerTime) : startButton.startWords
-                        onClicked: {
-                            if (panel.timerHere) {
-                                const begun = panel.timer.start
-                                panel.sioul.focusStop(false, "", "")
-                                // Stopped at once (with Undo); what was done, if you want, after,
-                                // on that round. A phone raises no keyboard for it: a tap does.
-                                panel.roundStart = begun
-                                panel.roundOffered = true
-                                if (!panel.theme.compact)
-                                    Qt.callLater(() => roundDid.forceActiveFocus())
-                            } else
-                                startMenu.now().popup(startButton, 0, startButton.height)
-                        }
+                    readonly property string running: panel.sioul.textWith("task-timer-running", "time", "88 min")
+                    readonly property string paused: panel.sioul.textWith("task-timer-paused", "time", "88 min")
 
-                        TextMetrics {
-                            id: startWidth
+                    font: startButton.font
+                    text: timerWidth.paused.length > timerWidth.running.length ? timerWidth.paused : timerWidth.running
+                }
+                TextMetrics {
+                    id: shortWidth
 
-                            font: startButton.font
-                            text: startButton.startWords
-                        }
-                        // The widest its running states read: their words with "88 min".
-                        TextMetrics {
-                            id: timerWidth
-
-                            readonly property string running: panel.sioul.textWith("task-timer-running", "time", "88 min")
-                            readonly property string paused: panel.sioul.textWith("task-timer-paused", "time", "88 min")
-
-                            font: startButton.font
-                            text: timerWidth.paused.length > timerWidth.running.length ? timerWidth.paused : timerWidth.running
-                        }
-                        TextMetrics {
-                            id: shortWidth
-
-                            font: startButton.font
-                            text: panel.sioul.textWith("task-timer-paused-short", "time", "88 min")
-                        }
-                    }
-                    Button {
-                        id: doneButton
-
-                        objectName: "taskDone"
-                        visible: !panel.done && !panel.doneToday && panel.card !== null && !panel.card.has_steps
-                        text: panel.sioul.text("task-done")
-                        icon.name: "task-complete"
-                        icon.color: panel.theme.text
-                        // While a change is written, a second order waits for it (a click sends nothing).
-                        enabled: panel.canEdit && !panel.busy
-                        onClicked: panel.sioul.setTaskStatus(panel.uid, "completed")
-                    }
-                    Button {
-                        id: putOffButton
-
-                        objectName: "taskPutOff"
-                        visible: !panel.done && !panel.doneToday
-                        text: panel.sioul.text("task-put-off")
-                        enabled: panel.canEdit && !panel.fresh
-                        checked: putOffMenu.item !== null && putOffMenu.item.visible
-                        onClicked: putOffMenu.now().popup(topBar, topBar.width - putOffMenu.now().implicitWidth - panel.pad / 2, topBar.height)
-                    }
-                    // A routine done today: one more turn today, its rhythm kept (« Refaire », §4.4).
-                    Button {
-                        objectName: "routineAgain"
-                        visible: panel.doneToday
-                        text: panel.sioul.text("routine-again")
-                        icon.name: "view-refresh"
-                        icon.color: panel.theme.text
-                        enabled: panel.canEdit && !panel.busy
-                        onClicked: panel.sioul.setTaskTurn(panel.uid, "again", "")
-                    }
-                    // Done or given up: open again.
-                    Button {
-                        objectName: "taskOpenAgain"
-                        visible: panel.done
-                        // A routine stopped: « Reprendre » (chores-routines §4.4, R6).
-                        text: panel.sioul.text(panel.comesBack ? "routine-take-up" : "task-open-again")
-                        enabled: panel.canEdit && !panel.busy
-                        onClicked: panel.sioul.setTaskStatus(panel.uid, "needs-action")
-                    }
+                    font: startButton.font
+                    text: panel.sioul.textWith("task-timer-paused-short", "time", "88 min")
                 }
             }
-            Rectangle {
-                objectName: "taskBarLine"
-                anchors.bottom: parent.bottom
-                width: parent.width
-                height: 1
-                color: panel.theme.line
+            Button {
+                id: doneButton
+
+                objectName: "taskDone"
+                visible: !panel.done && !panel.doneToday && panel.card !== null && !panel.card.has_steps
+                text: panel.sioul.text("task-done")
+                icon.name: "task-complete"
+                icon.color: panel.theme.text
+                // While a change is written, a second order waits for it (a click sends nothing).
+                enabled: panel.canEdit && !panel.busy
+                onClicked: panel.sioul.setTaskStatus(panel.uid, "completed")
+            }
+            Button {
+                id: putOffButton
+
+                objectName: "taskPutOff"
+                visible: !panel.done && !panel.doneToday
+                text: panel.sioul.text("task-put-off")
+                enabled: panel.canEdit && !panel.fresh
+                checked: putOffMenu.item !== null && putOffMenu.item.visible
+                onClicked: putOffMenu.now().popup(panel, panel.width - putOffMenu.now().implicitWidth - panel.pad / 2, panel.barItem.height)
+            }
+            // A routine done today: one more turn today, its rhythm kept (« Refaire », §4.4).
+            Button {
+                objectName: "routineAgain"
+                visible: panel.doneToday
+                text: panel.sioul.text("routine-again")
+                icon.name: "view-refresh"
+                icon.color: panel.theme.text
+                enabled: panel.canEdit && !panel.busy
+                onClicked: panel.sioul.setTaskTurn(panel.uid, "again", "")
+            }
+            // Done or given up: open again.
+            Button {
+                objectName: "taskOpenAgain"
+                visible: panel.done
+                // A routine stopped: « Reprendre » (chores-routines §4.4, R6).
+                text: panel.sioul.text(panel.comesBack ? "routine-take-up" : "task-open-again")
+                enabled: panel.canEdit && !panel.busy
+                onClicked: panel.sioul.setTaskStatus(panel.uid, "needs-action")
             }
         }
+    ]
 
-        // The title, never out of sight: whole at the top, two lines at most once scrolled;
-        // the time spent after its last word, in grey, while not scrolled. A tap writes it
-        // in place. A new task: its one line, read as it is typed.
+    // The title, never out of sight: whole at the top, two lines at most once scrolled;
+    // the time spent after its last word, in grey, while not scrolled. A tap writes it
+    // in place. A new task: its one line, read as it is typed. In the frame's title's place.
+    head: [
         Item {
             id: titleBlock
 
             objectName: "taskTitleBlock"
-            Layout.fillWidth: true
-            Layout.preferredHeight: title.visible ? title.implicitHeight + 2 * panel.theme.cardTitleGap + 4 : titleRead.shownHeight + 2 * panel.theme.cardTitleGap
+            // The frame's title's place: `pad` from each side, `cardTitleGap` above and below.
+            width: parent ? parent.width : 0
+            height: title.visible ? title.implicitHeight + 4 : titleRead.shownHeight
 
             CardTitle {
                 id: titleRead
 
                 objectName: "taskTitleRead"
                 visible: !title.visible
-                x: panel.pad
-                y: panel.theme.cardTitleGap
-                width: parent.width - 2 * panel.pad
+                width: parent.width
                 sioul: panel.sioul
                 theme: panel.theme
                 words: panel.card ? panel.card.title : ""
@@ -1591,9 +1588,8 @@ Panel {
 
                 objectName: "taskTitle"
                 visible: panel.making || panel.titleEditing || panel.fresh
-                x: panel.pad
-                y: panel.theme.cardTitleGap + 2
-                width: parent.width - 2 * panel.pad
+                y: 2
+                width: parent.width
                 readOnly: !panel.canEdit
                 placeholderText: panel.theme.plain(panel.making ? panel.sioul.text("task-new-line") : panel.card ? panel.card.title : "")
                 font.pixelSize: 19
@@ -1636,2179 +1632,2129 @@ Panel {
                 }
             }
         }
+    ]
 
-        // Everything else, in one scrolling area: the pills, the description, the
-        // details it has, its first ties. No box that scrolls inside it.
-        Flickable {
-            id: flick
+    // Everything else, in the frame's one scrolling area: the pills, the description, the
+    // details it has, its first ties. No box that scrolls inside it.
 
-            objectName: "taskScroll"
+    // Its timer just stopped here: what was done in that round, one optional line
+    // (16z), written beside the round (« Ce qui a été fait » below); Enter keeps it,
+    // Escape or nothing typed leaves the round as it is. Apart from where you
+    // stopped (« Où j'en étais »), the line to start from next time.
+    TextField {
+        id: roundDid
+
+        objectName: "taskRoundDid"
+        // Gone while its timer runs again (the Stop undone, or started anew).
+        visible: panel.roundOffered && !panel.making && !panel.timerHere
+        Layout.fillWidth: true
+        placeholderText: panel.sioul.text("task-round-did")
+        Accessible.name: panel.sioul.text("task-round-did")
+        onAccepted: {
+            if (roundDid.text.trim() !== "")
+                panel.sioul.sayRound(panel.uid, panel.roundStart, roundDid.text)
+            roundDid.text = ""
+            panel.roundOffered = false
+        }
+        Keys.onEscapePressed: {
+            roundDid.text = ""
+            panel.roundOffered = false
+        }
+        // Left with nothing typed: nothing to say (a phone has no Escape).
+        onActiveFocusChanged: {
+            if (!roundDid.activeFocus && roundDid.text.trim() === "")
+                panel.roundOffered = false
+        }
+    }
+    // Its timer running again: the line offered for the round before is withdrawn.
+    Connections {
+        target: panel
+        function onTimerHereChanged() {
+            if (panel.timerHere) {
+                roundDid.text = ""
+                panel.roundOffered = false
+            }
+        }
+    }
+
+    // Not on its server yet (docs/client.md, "What did not reach its server"): one calm
+    // line, and Why, its card with the cause and the ways out (RefusedCard.qml).
+    RowLayout {
+        objectName: "taskRefused"
+        visible: !panel.making && panel.refused !== null
+        Layout.fillWidth: true
+        spacing: 6
+
+        Label {
+            text: panel.sioul.text("refused-item-line") + "  ·"
+            textFormat: Text.PlainText
+            color: panel.theme.muted
+        }
+        Link {
+            objectName: "taskRefusedWhy"
+            theme: panel.theme
+            text: panel.sioul.text("refused-item-why")
+            onActivated: refusedCard.now().showEntry(panel.refused)
+        }
+        Item {
             Layout.fillWidth: true
-            Layout.fillHeight: true
-            clip: true
-            contentWidth: width
-            contentHeight: column.implicitHeight + 2 * panel.pad
-            boundsBehavior: Flickable.StopAtBounds
-            // Scrolled by the keys' focus too: what gets it comes into view.
-            ScrollBar.vertical: ScrollBar {
-                policy: flick.contentHeight > flick.height + 1 ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+        }
+    }
+
+    // The pills, in one order: what files it, then its time; each edits itself.
+    ColumnLayout {
+        id: pills
+
+        objectName: "taskPills"
+        visible: panel.detail !== null
+        Layout.fillWidth: true
+        spacing: 0
+
+        // A new task: what its line understood, a pill each with its ✕, which puts the
+        // words back into the title for good, for this task.
+        Flow {
+            objectName: "taskLineChips"
+            visible: panel.making && panel.lineChips.length > 0
+            Layout.fillWidth: true
+            Layout.bottomMargin: 2
+            spacing: panel.theme.pillGap
+
+            Repeater {
+                model: panel.making ? panel.lineChips : []
+
+                delegate: Pill {
+                    id: chip
+
+                    required property var modelData
+
+                    theme: panel.theme
+                    wordsWidth: panel.width - 3 * panel.pad - 40
+                    objectName: "taskLineChip:" + chip.modelData.kind
+                    plain: true
+                    word: panel.chipWords(chip.modelData) + "  ✕"
+                    Accessible.name: panel.sioul.textWith("task-line-keep", "words", chip.modelData.text !== "" ? chip.modelData.text : panel.chipWords(chip.modelData))
+                    onClicked: panel.keepAsWords(chip.modelData)
+                }
+            }
+        }
+        // The templates the line offers (TODO 15z): « Modèle : Piano », called by a press,
+            // or by Enter for the first; while nothing is typed, the five used most.
+        Flow {
+            objectName: "taskLineTemplates"
+            visible: panel.making && panel.lineTemplates.length > 0
+            Layout.fillWidth: true
+            Layout.bottomMargin: 2
+            spacing: panel.theme.pillGap
+
+            Repeater {
+                model: panel.lineTemplates
+
+                delegate: Pill {
+                    id: templateChip
+
+                    required property var modelData
+
+                    theme: panel.theme
+                    wordsWidth: panel.width - 3 * panel.pad - 40
+                    objectName: "taskLineTemplate:" + templateChip.modelData.uid
+                    plain: true
+                    word: panel.sioul.textWith("task-line-template", "title", templateChip.modelData.title)
+                    Accessible.name: templateChip.word
+                    onClicked: panel.callTemplate(templateChip.modelData.uid)
+                }
+            }
+        }
+        Flow {
+            id: filedPills
+
+            objectName: "taskPillsFiled"
+            Layout.fillWidth: true
+            spacing: panel.theme.pillGap
+
+            // The list it is saved in (who can see it): hidden when there is one only.
+            Pill {
+                id: listPill
+                theme: panel.theme
+                wordsWidth: panel.width - 3 * panel.pad - 40
+
+                objectName: "taskList"
+                iconName: "view-calendar-tasks"
+                readonly property var shown: panel.detail && panel.detail.lists ? panel.detail.lists.find(l => l.id === panel.detail.list) : null
+
+                visible: panel.listCount > 1
+                // A task just made moves once it is read (a moment).
+                enabled: panel.canEdit && (panel.making || !panel.fresh)
+                word: listPill.shown ? listPill.shown.name : ""
+                Accessible.name: panel.sioul.textWith("task-pill-list", "name", listPill.word)
+                chosen: listMenu.item !== null && listMenu.item.visible
+                onClicked: listMenu.now().popup(listPill, 0, listPill.height)
+            }
+            // What it is for (docs/areas.md): one domain or several; a new task's preset from the
+            // hours and its list; a task's with none of its own shows what its tags say, faintly.
+            AreaPill {
+                id: areaPill
+                theme: panel.theme
+                sioul: panel.sioul
+                wordsWidth: panel.width - 3 * panel.pad - 40
+
+                name: "taskArea"
+                domains: panel.areaOn()
+                enabled: panel.canEdit
+                word: panel.areaOn().length > 0 ? panel.areaOn().map(a => panel.sioul.text("area-" + a)).join(", ") : panel.sioul.text("task-pill-area-empty")
+                faint: panel.areaOn().length === 0 || (panel.edit !== null && (panel.edit.area || "") === "" && !panel.form)
+                Accessible.name: panel.sioul.textWith("task-pill-area", "names", areaPill.word)
+                // A new task's preset, said where it came from (its tags, its list, the hours).
+                head: panel.form && panel.detail !== null && (panel.detail.area_preset === true || panel.detail.area_from === "tags") && !panel.areaByHand ? panel.sioul.text(panel.detail.area_from === "tags" ? "task-new-area-said-tags" : panel.detail.area_how === "list" ? "task-new-area-said-list" : "task-new-area-said") : ""
+                onAreaToggled: (id, on) => panel.setArea(id, on)
+            }
+            // Its place (places §3): its short name, the editor under it; only when it has one.
+            Pill {
+                id: placePill
+                theme: panel.theme
+                wordsWidth: Math.min(panel.width < 500 ? 190 : 230, panel.width - 3 * panel.pad - 40)
+
+                objectName: "taskPlace"
+                iconName: "mark-location"
+                visible: panel.detail !== null && !!panel.detail.place_shown
+                enabled: panel.canEdit
+                word: placePill.visible ? panel.detail.place_shown.name : ""
+                Accessible.name: panel.sioul.textWith("task-pill-place", "name", placePill.word)
+                onClicked: placeEditor.now().ask(placePill)
+            }
+            // Self-care or chore (TODO 15g, tasks-model/model.md §9.1): « Corvée », « Soin de
+            // soi », « Ne pas le dire »; faint « Corvée ou soin de soi » while unsaid. A task
+            // done once says it for itself; one that comes back, for today's turn. On a phone,
+            // while unsaid, no pill: it wrapped the row (a row added, 16 December 2026); the
+            // length's menu offers « Corvée » and « Soin de soi » there instead.
+            MeaningPill {
+                id: meaningPill
+                theme: panel.theme
+                sioul: panel.sioul
+                wordsWidth: panel.width - 3 * panel.pad - 40
+
+                name: "taskMeaning"
+                meaning: panel.meaningNow()
+                visible: !panel.theme.compact || panel.meaningNow() !== ""
+                enabled: panel.canEdit && panel.keeps("meaning")
+                onSaid: word => panel.setMeaning(word)
+            }
+            // Its categories (TODO 15e), each a pill, typed or chosen as for contacts and mail;
+            // a pill tapped changes that one; faint « Category » while it has none: the
+            // pills and the one picker every card shares (CategoryPills.qml, card-unity step 6).
+            CategoryPills {
+                id: categoryPills
+
+                sioul: panel.sioul
+                theme: panel.theme
+                name: "taskCategory"
+                prefix: "task"
+                said: panel.edit ? (panel.edit.categories || []) : []
+                inUse: panel.categories
+                canEdit: panel.canEdit && panel.keeps("categories")
+                wordsWidth: panel.width - 3 * panel.pad - 40
+                pickerWidth: Math.min(320, panel.width - 2 * panel.pad)
+                onCategoryChosen: (name, at) => panel.setCategory(name, at)
+            }
+        }
+        Flow {
+            id: timePills
+
+            objectName: "taskPillsTime"
+            Layout.fillWidth: true
+            spacing: panel.theme.pillGap
+
+            // Its length, planned: lengths and nothing else (the time spent is the title's grey label).
+            Pill {
+                id: lengthPill
+
+                // On a phone, in the first row's flow: one flow of pills, no row of its own (card-unity step 6).
+                parent: panel.theme.compact ? filedPills : timePills
+                theme: panel.theme
+                wordsWidth: panel.width - 3 * panel.pad - 40
+
+                objectName: "taskLength"
+                iconName: "chronometer"
+                enabled: panel.canEdit && panel.keeps("estimate")
+                word: panel.lengthWords()
+                faint: !(panel.edit && panel.edit.estimate > 0)
+                Accessible.name: panel.sioul.textWith("task-pill-length", "length", lengthPill.word)
+                chosen: lengthMenu.item !== null && lengthMenu.item.visible
+                onClicked: lengthMenu.now().popup(lengthPill, 0, lengthPill.height)
+            }
+            // How it comes back, else its date asked, else the day it can start;
+            // its editor holds the three, and « Not negotiable » (a date gives it its sense).
+            Pill {
+                id: whenPill
+
+                // On a phone, in the first row's flow: one flow of pills, no row of its own (card-unity step 6).
+                parent: panel.theme.compact ? filedPills : timePills
+                theme: panel.theme
+                wordsWidth: panel.width - 3 * panel.pad - 40
+
+                objectName: "taskWhen"
+                iconName: (whenPill.e && (whenPill.e.repeat || "") !== "") ? "view-refresh" : "view-calendar-day"
+                readonly property var e: panel.edit
+                enabled: panel.canEdit
+                word: !whenPill.e ? "" : panel.template && (whenPill.e.start || "") === "" ? panel.sioul.text("repeat-when-wanted") : (whenPill.e.repeat || "") !== "" ? panel.repeatWords(whenPill.e) : (whenPill.e.due || "") !== "" ? panel.sioul.textWith("task-pill-due", "date", panel.dayWords(whenPill.e.due)) : (whenPill.e.start || "") !== "" ? panel.dayWords(whenPill.e.start) : panel.sioul.text("task-pill-when-empty")
+                faint: !whenPill.e || (!panel.template && (whenPill.e.repeat || "") === "" && (whenPill.e.due || "") === "" && (whenPill.e.start || "") === "")
+                // A date the plan cannot keep at its pace: the pill in warm, the sentence in
+                // its editor, where the date is changed (no notice row on a card, 16 December 2026).
+                readonly property string tight: panel.card && panel.card.tight ? panel.card.tight : ""
+                tint: whenPill.tight !== "" ? panel.theme.warm : "transparent"
+                Accessible.name: panel.sioul.textWith("task-pill-when", "when", whenPill.word)
+                Accessible.description: whenPill.tight
+                chosen: whenEditor.item !== null && whenEditor.item.visible
+                onClicked: whenEditor.now().ask(whenPill)
+            }
+            // « + »: a detail added (« + Detail » on a new task).
+            Pill {
+                id: addPill
+
+                // On a phone, in the first row's flow: one flow of pills, no row of its own (card-unity step 6).
+                parent: panel.theme.compact ? filedPills : timePills
+                theme: panel.theme
+                wordsWidth: panel.width - 3 * panel.pad - 40
+
+                objectName: "taskAddDetail"
+                plain: true
+                enabled: panel.canEdit
+                word: panel.form ? "+ " + panel.sioul.text("task-detail-more") : "+"
+                Accessible.name: panel.sioul.text("task-pill-add")
+                chosen: moreMenu.item !== null && moreMenu.item.visible
+                onClicked: moreMenu.now().popup(addPill, 0, addPill.height)
+            }
+        }
+    }
+
+    // The appointment it prepares, with when to leave (composed tasks §7.2): opened by
+    // a tap (docs/tasks.md, "An appointment and its steps").
+    RowLayout {
+        visible: panel.detail !== null && !!panel.detail.appointment
+        Layout.fillWidth: true
+        spacing: 6
+
+        Icon {
+            iconName: "view-calendar-day"
+            size: 16
+        }
+        Label {
+            objectName: "taskAppointment"
+            Layout.fillWidth: true
+            // The room left: its words wrap, never widening the card (a phone's 412 points).
+            Layout.preferredWidth: 0
+            text: !panel.detail || !panel.detail.appointment ? "" : panel.detail.appointment.turn ? panel.detail.appointment.turn.line : panel.detail.appointment.here ? panel.sioul.textArgs("pair-appointment", JSON.stringify({ event: panel.detail.appointment.title, when: panel.detail.appointment.when })) : panel.sioul.text("pair-appointment-gone")
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: panel.theme.text
+
+            TapHandler {
+                onTapped: {
+                    if (panel.detail.appointment.here || panel.detail.appointment.turn)
+                        panel.window.openThing({ kind: "event", uri: "", key: panel.detail.appointment.key }, true)
+                }
+            }
+        }
+        ToolButton {
+            objectName: "taskDetach"
+            visible: panel.canEdit && !panel.form
+            text: "×"
+            Accessible.name: panel.sioul.text("pair-detach")
+            ToolTip.visible: hovered
+            ToolTip.text: panel.sioul.text("pair-detach")
+            onClicked: error.text = panel.sioul.detachFromEvent(panel.uid)
+        }
+    }
+    // That time passed or gone (docs/tasks.md, "One time of a repeating event"): the
+    // next one, by this button alone; it never moves by itself.
+    Button {
+        objectName: "taskNextOne"
+        visible: panel.canEdit && !panel.done && panel.detail !== null && !!panel.detail.appointment && !!panel.detail.appointment.turn && !!panel.detail.appointment.turn.next
+        Layout.leftMargin: 22
+        flat: true
+        text: visible ? panel.theme.plain(panel.detail.appointment.turn.next.label) : ""
+        onClicked: panel.tieBefore(panel.detail.appointment.key, panel.detail.appointment.turn.next.rid)
+    }
+    // When to leave, and how, under it: "Leave at 13:10 · Bus 24" (composed tasks §7.2).
+    CopyText {
+        objectName: "taskAppointmentLeave"
+        sioul: panel.sioul
+        theme: panel.theme
+        activeFocusOnTab: false
+        copyButton: false
+        visible: panel.detail !== null && !!panel.detail.appointment && panel.detail.appointment.here && !!panel.detail.appointment.leave
+        Layout.fillWidth: true
+        Layout.leftMargin: 22
+        text: panel.detail && panel.detail.appointment ? panel.detail.appointment.leave || "" : ""
+        wrapMode: TextEdit.Wrap
+        color: panel.theme.muted
+    }
+
+    // Pinned to a time: a pin, and its block's day and time in words. A click opens the
+    // block in the agenda; its menu (right click, a long press, or ⋯) moves it or leaves it
+    // to the plan (docs/tasks.md, "Pinned to a time"). Quiet: the accent only.
+    RowLayout {
+        id: pinned
+
+        readonly property var pin: panel.detail && panel.detail.pin && !panel.done && !panel.making ? panel.detail.pin : null
+
+        visible: pinned.pin !== null
+        Layout.fillWidth: true
+        spacing: 8
+
+        Icon {
+            Layout.alignment: Qt.AlignVCenter
+            iconName: "pin"
+            size: 16
+            color: panel.theme.accent
+        }
+        Link {
+            objectName: "taskPinnedLink"
+            Layout.fillWidth: true
+            // Its own width, not its text's: it wraps on a phone.
+            Layout.preferredWidth: 120
+            Layout.alignment: Qt.AlignVCenter
+            theme: panel.theme
+            text: pinned.pin ? panel.sioul.textWith("task-pinned", "when", pinned.pin.when) : ""
+            onActivated: panel.window.openThing({ kind: "event", uri: "", key: pinned.pin.key }, true)
+            // A long press, on a touch screen: its menu, there.
+            onHeld: at => {
+                panel.window.menuAt = at
+                pinMenu.now().popup()
             }
 
-            ColumnLayout {
-                id: column
+            TapHandler {
+                acceptedButtons: Qt.RightButton
+                // A touch has no buttons: on a touch screen, the long press above.
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                onTapped: pinMenu.now().popup()
+            }
+        }
+        ToolButton {
+            Layout.alignment: Qt.AlignVCenter
+            icon.name: "overflow-menu"
+            icon.color: panel.theme.text
+            Accessible.name: panel.sioul.text("task-pinned-menu")
+            ToolTip.visible: hovered
+            ToolTip.text: panel.sioul.text("task-pinned-menu")
+            ToolTip.delay: 600
+            onClicked: pinMenu.now().popup()
+        }
+    }
+    Label {
+        visible: pinned.pin !== null && pinned.pin.read_only
+        Layout.fillWidth: true
+        text: panel.sioul.text("task-pinned-read-only")
+        wrapMode: Text.Wrap
+        font.pixelSize: 13
+        color: panel.theme.muted
+    }
 
-                x: panel.pad
-                y: panel.pad / 2
-                width: flick.width - 2 * panel.pad
-                spacing: 8
+    // Its change being written, said calmly; one that failed, with Try again and Leave it.
+    Flow {
+        objectName: "taskSaving"
+        // A tick of its notes being written says nothing: its box shows it (`quiet`).
+        visible: panel.save !== null && ((panel.saving && panel.save.quiet !== true) || panel.save.problem !== "")
+        Layout.fillWidth: true
+        spacing: 8
 
-                // Its timer just stopped here: what was done in that round, one optional line
-                // (16z), written beside the round (« Ce qui a été fait » below); Enter keeps it,
-                // Escape or nothing typed leaves the round as it is. Apart from where you
-                // stopped (« Où j'en étais »), the line to start from next time.
-                TextField {
-                    id: roundDid
+        CopyText {
+            sioul: panel.sioul
+            theme: panel.theme
+            activeFocusOnTab: false
+            copyButton: false
+            width: Math.min(implicitWidth, parent.width)
+            height: panelRetry.visible ? panelRetry.height : implicitHeight
+            verticalAlignment: Text.AlignVCenter
+            text: panel.save === null ? "" : panel.saving ? panel.sioul.text("task-saving") : panel.sioul.textWith(panel.save.failed === "done" ? "task-save-failed-done" : panel.save.failed === "check" ? "task-save-failed-check" : "task-save-failed", "problem", panel.save.problem)
+            wrapMode: TextEdit.Wrap
+            color: panel.save !== null && !panel.saving ? panel.theme.warm : panel.theme.muted
+        }
+        Button {
+            id: panelRetry
 
-                    objectName: "taskRoundDid"
-                    // Gone while its timer runs again (the Stop undone, or started anew).
-                    visible: panel.roundOffered && !panel.making && !panel.timerHere
-                    Layout.fillWidth: true
-                    placeholderText: panel.sioul.text("task-round-did")
-                    Accessible.name: panel.sioul.text("task-round-did")
-                    onAccepted: {
-                        if (roundDid.text.trim() !== "")
-                            panel.sioul.sayRound(panel.uid, panel.roundStart, roundDid.text)
-                        roundDid.text = ""
-                        panel.roundOffered = false
-                    }
-                    Keys.onEscapePressed: {
-                        roundDid.text = ""
-                        panel.roundOffered = false
-                    }
-                    // Left with nothing typed: nothing to say (a phone has no Escape).
-                    onActiveFocusChanged: {
-                        if (!roundDid.activeFocus && roundDid.text.trim() === "")
-                            panel.roundOffered = false
-                    }
+            visible: panel.save !== null && !panel.saving && panel.save.problem !== ""
+            flat: true
+            text: panel.sioul.text("task-save-try-again")
+            onClicked: {
+                error.text = ""
+                panel.sioul.retryTaskSave(panel.uid)
+            }
+        }
+        // A new task not made (its list gone, a disk full): back to its line, its fields
+        // kept, to choose another list (review F4).
+        Button {
+            objectName: "taskMakeAgain"
+            visible: panelRetry.visible && panel.save.failed === "make"
+            flat: true
+            text: panel.sioul.text("task-make-again")
+            onClicked: panel.makeAgain()
+        }
+        // Left: the change set aside, the task as its file says; a new task never
+        // made, its card closed (review m2).
+        Button {
+            objectName: "taskSaveLeave"
+            visible: panelRetry.visible
+            flat: true
+            text: panel.sioul.text("task-save-leave")
+            onClicked: {
+                error.text = ""
+                const making = panel.save.failed === "make"
+                panel.sioul.setAsideTaskSave(panel.uid)
+                if (making)
+                    panel.closed()
+                else
+                    panel.reload()
+            }
+        }
+    }
+    CopyText {
+        id: error
+
+        objectName: "taskError"
+        sioul: panel.sioul
+        theme: panel.theme
+        activeFocusOnTab: false
+        copyButton: false
+        visible: text !== ""
+        Layout.fillWidth: true
+        wrapMode: TextEdit.Wrap
+        color: panel.theme.warm
+    }
+    // What a change would lose, asked first.
+    RowLayout {
+        visible: panel.composedAsk !== null
+        Layout.fillWidth: true
+        spacing: 8
+
+        CopyText {
+            sioul: panel.sioul
+            theme: panel.theme
+            activeFocusOnTab: false
+            copyButton: false
+            Layout.fillWidth: true
+            text: panel.composedAsk ? panel.composedAsk.said : ""
+            wrapMode: TextEdit.Wrap
+            color: panel.theme.text
+        }
+        Button {
+            objectName: "composedAnyway"
+            text: panel.sioul.text("composed-anyway")
+            onClicked: {
+                const again = panel.composedAsk ? panel.composedAsk.again : null
+                panel.composedAsk = null
+                if (again)
+                    again()
+            }
+        }
+    }
+
+    // Its description first, its checklist ticked here (docs/tasks.md, "Checklists"),
+    // written in place (CardNotes.qml, from the branch card-edit-toggle).
+    CardNotes {
+        id: notesBlock
+
+        objectName: "taskNotes"
+        visible: panel.detail !== null && notesBlock.shown
+        Layout.fillWidth: true
+        // As wide as the card: the notes inside keep their own readable measure.
+        Layout.maximumWidth: panel.bodyItem.width
+        sioul: panel.sioul
+        theme: panel.theme
+        window: panel.window
+        markdown: panel.detail ? panel.detail.edit.notes : ""
+        editing: panel.editing
+        writable: panel.canEdit
+        // Its checklist ticked here, when the task can be changed.
+        tickable: panel.canEdit && !panel.fresh
+        // An item made a step of this task, or a task of its own.
+        converts: panel.canEdit && !panel.fresh
+        // Never a step of a step where its list keeps one level (Google Tasks: "steps" among what it loses).
+        steps: panel.canEdit && !panel.fresh && panel.keeps("steps")
+        onCheck: (line, state) => panel.tick(line, state)
+        onConvert: (line, to) => error.text = panel.sioul.convertItem("task", panel.uid, line, to)
+        onSaveAsked: text => panel.saveNotes(text)
+        onEditAsked: panel.editing = true
+        onDoneAsked: panel.editing = false
+    }
+    // A checklist and no open step: ▶ goes through its open items one at a time, as a
+    // sequence's steps (chores-routines R7, `routines::played`); with steps, their own ▶ plays all.
+    BareButton {
+        objectName: "taskChecklistPlay"
+        visible: !panel.form && panel.detail !== null && panel.detail.play !== null && panel.detail.play !== undefined && panel.openSteps().length === 0
+        icon.name: "media-playback-start"
+        icon.color: panel.theme.text
+        text: panel.sioul.text("task-step-by-step")
+        onClicked: panel.window.playRoutine(panel.detail.play)
+    }
+
+    // What it says of itself in words: a date it has from its appointment (its own date
+    // asked is its pill's), what it waits for and frees, where you stopped, when it was
+    // done, its steps' total, its time budget, and a date it cannot keep.
+    Repeater {
+        readonly property string tiedDate: panel.card && panel.edit && (panel.edit.due || "") === "" && !(panel.detail.appointment && panel.detail.appointment.turn && panel.detail.appointment.turn.line === panel.card.due) ? panel.card.due || "" : ""
+
+        model: panel.card ? [tiedDate, panel.detail.budget || "", panel.card.waits, panel.card.unblocks, panel.card.stopped, panel.card.done_on, panel.detail.steps_total].filter(t => t !== "" && t !== undefined && t !== null) : []
+
+        // Each selected and copied (CopyText.qml).
+        delegate: CopyText {
+            required property string modelData
+
+            objectName: "taskSaid"
+            Layout.fillWidth: true
+            sioul: panel.sioul
+            theme: panel.theme
+            text: modelData
+            wrapMode: TextEdit.Wrap
+            color: panel.theme.muted
+        }
+    }
+    // How long things like it take you, against the first guess: on request only.
+    BareButton {
+        id: ratioAsk
+
+        property bool shown: false
+
+        objectName: "taskRatioAsk"
+        visible: !panel.form && panel.detail !== null && (panel.detail.ratio_line || "") !== ""
+        flat: true
+        text: (ratioAsk.shown ? "▾  " : "▸  ") + panel.sioul.text("task-ratio-ask")
+        onClicked: ratioAsk.shown = !ratioAsk.shown
+    }
+    CopyText {
+        sioul: panel.sioul
+        theme: panel.theme
+        activeFocusOnTab: false
+        copyButton: false
+        visible: ratioAsk.visible && ratioAsk.shown
+        Layout.fillWidth: true
+        text: panel.detail ? (panel.detail.ratio_line || "") : ""
+        wrapMode: TextEdit.Wrap
+        color: panel.theme.muted
+    }
+
+    // The task it is a step of: opened by a tap; a task of its own again (×).
+    RowLayout {
+        visible: panel.detail !== null && (panel.detail.parent_title || "") !== ""
+        Layout.fillWidth: true
+        spacing: 6
+
+        Link {
+            objectName: "taskStepOfLink"
+            Layout.fillWidth: true
+            theme: panel.theme
+            text: panel.detail && panel.detail.parent_title ? panel.sioul.textWith("task-step-of", "title", panel.detail.parent_title) : ""
+            wrapMode: Text.NoWrap
+            elide: Text.ElideRight
+            onActivated: panel.uid = panel.detail.edit.parent
+        }
+        ToolButton {
+            objectName: "taskMakeOwn"
+            visible: panel.canEdit && (panel.making || !panel.form)
+            text: "×"
+            Accessible.name: panel.sioul.text("task-make-own")
+            ToolTip.visible: hovered
+            ToolTip.text: panel.sioul.text("task-make-own")
+            onClicked: {
+                if (panel.making)
+                    panel.holdStepOf("", "")
+                else
+                    panel.makeStepOf("")
+            }
+        }
+    }
+    // A step of another task, found by its title (« + Detail » ▸ A step of another task).
+    Loader {
+        id: stepOfLoader
+
+        active: panel.sectionsOn && panel.added.stepOf === true && !panel.has("stepOf") && (panel.making || !panel.form)
+        visible: active
+        Layout.fillWidth: true
+
+        sourceComponent: Component {
+            TextField {
+                id: stepOf
+
+                // The tasks found by their title, offered below.
+                property var matches: []
+
+                function search() {
+                    stepOf.matches = stepOf.text.trim() === "" ? [] : JSON.parse(panel.sioul.searchTasks(stepOf.text, panel.uid) || "[]")
                 }
-                // Its timer running again: the line offered for the round before is withdrawn.
+
+                objectName: "taskStepOf"
+                placeholderText: panel.sioul.text("task-step-of-field")
+                onTextEdited: {
+                    stepOf.search()
+                    if (stepOf.matches.length > 0)
+                        stepOfFound.open()
+                }
+
+                // A new reading in place (`ties_read`, said with each plan, the first one too):
+                // what was looked for before it found nothing on the window's thread
+                // (`work::loaded` reads nothing there), so it is looked for again; no list
+                // opened that was not. Each field listens in its own component: the panel
+                // never reaches an id inside a Loader.
                 Connections {
-                    target: panel
-                    function onTimerHereChanged() {
-                        if (panel.timerHere) {
-                            roundDid.text = ""
-                            panel.roundOffered = false
-                        }
+                    target: panel.sioul
+                    ignoreUnknownSignals: true
+
+                    function onTiesRead() {
+                        stepOf.search()
                     }
                 }
-
-                // Not on its server yet (docs/client.md, "What did not reach its server"): one calm
-                // line, and Why, its card with the cause and the ways out (RefusedCard.qml).
-                RowLayout {
-                    objectName: "taskRefused"
-                    visible: !panel.making && panel.refused !== null
-                    Layout.fillWidth: true
-                    spacing: 6
-
-                    Label {
-                        text: panel.sioul.text("refused-item-line") + "  ·"
-                        textFormat: Text.PlainText
-                        color: panel.theme.muted
-                    }
-                    Link {
-                        objectName: "taskRefusedWhy"
-                        theme: panel.theme
-                        text: panel.sioul.text("refused-item-why")
-                        onActivated: refusedCard.now().showEntry(panel.refused)
-                    }
-                    Item {
-                        Layout.fillWidth: true
-                    }
+                Keys.onEscapePressed: {
+                    stepOf.clear()
+                    stepOfFound.close()
                 }
 
-                // The pills, in one order: what files it, then its time; each edits itself.
-                ColumnLayout {
-                    id: pills
+                Popup {
+                    id: stepOfFound
 
-                    objectName: "taskPills"
-                    visible: panel.detail !== null
-                    Layout.fillWidth: true
-                    spacing: 0
+                    y: stepOf.height
+                    width: stepOf.width
+                    padding: 4
 
-                    // A new task: what its line understood, a pill each with its ✕, which puts the
-                    // words back into the title for good, for this task.
-                    Flow {
-                        objectName: "taskLineChips"
-                        visible: panel.making && panel.lineChips.length > 0
-                        Layout.fillWidth: true
-                        Layout.bottomMargin: 2
-                        spacing: panel.theme.pillGap
+                    ListView {
+                        id: stepOfList
 
-                        Repeater {
-                            model: panel.making ? panel.lineChips : []
+                        implicitHeight: Math.min(contentHeight, 240)
+                        width: parent.width
+                        clip: true
+                        model: stepOf.matches
 
-                            delegate: Pill {
-                                id: chip
+                        delegate: ItemDelegate {
+                            id: bigger
 
-                                required property var modelData
+                            required property var modelData
 
-                                theme: panel.theme
-                                wordsWidth: panel.width - 3 * panel.pad - 40
-                                objectName: "taskLineChip:" + chip.modelData.kind
-                                plain: true
-                                word: panel.chipWords(chip.modelData) + "  ✕"
-                                Accessible.name: panel.sioul.textWith("task-line-keep", "words", chip.modelData.text !== "" ? chip.modelData.text : panel.chipWords(chip.modelData))
-                                onClicked: panel.keepAsWords(chip.modelData)
+                            width: stepOfList.width
+                            // "&" doubled: a button reads one as a key to underline.
+                            text: panel.theme.plain(bigger.modelData.title).replace(/&/g, "&&")
+                            onClicked: {
+                                if (panel.making)
+                                    panel.holdStepOf(bigger.modelData.uid, bigger.modelData.title)
+                                else
+                                    panel.makeStepOf(bigger.modelData.uid)
+                                stepOf.clear()
+                                stepOfFound.close()
                             }
                         }
                     }
-                    // The templates the line offers (TODO 15z): « Modèle : Piano », called by a press,
-                        // or by Enter for the first; while nothing is typed, the five used most.
-                    Flow {
-                        objectName: "taskLineTemplates"
-                        visible: panel.making && panel.lineTemplates.length > 0
-                        Layout.fillWidth: true
-                        Layout.bottomMargin: 2
-                        spacing: panel.theme.pillGap
+                }
+            }
+        }
+    }
 
-                        Repeater {
-                            model: panel.lineTemplates
+    // Its steps, in their order, and one more in a line; played one at a time
+    // (docs/tasks.md, "Step by step"): nothing written, no timer.
+    Loader {
+        id: stepsLoader
 
-                            delegate: Pill {
-                                id: templateChip
+        objectName: "taskStepsDetail"
+        // On a new task too, chosen in « + Detail »: its line waits for the task to be made.
+        active: panel.sectionsOn && panel.shows("steps")
+        visible: active
+        Layout.fillWidth: true
 
-                                required property var modelData
-
-                                theme: panel.theme
-                                wordsWidth: panel.width - 3 * panel.pad - 40
-                                objectName: "taskLineTemplate:" + templateChip.modelData.uid
-                                plain: true
-                                word: panel.sioul.textWith("task-line-template", "title", templateChip.modelData.title)
-                                Accessible.name: templateChip.word
-                                onClicked: panel.callTemplate(templateChip.modelData.uid)
-                            }
-                        }
-                    }
-                    Flow {
-                        id: filedPills
-
-                        objectName: "taskPillsFiled"
-                        Layout.fillWidth: true
-                        spacing: panel.theme.pillGap
-
-                        // The list it is saved in (who can see it): hidden when there is one only.
-                        Pill {
-                            id: listPill
-                            theme: panel.theme
-                            wordsWidth: panel.width - 3 * panel.pad - 40
-
-                            objectName: "taskList"
-                            iconName: "view-calendar-tasks"
-                            readonly property var shown: panel.detail && panel.detail.lists ? panel.detail.lists.find(l => l.id === panel.detail.list) : null
-
-                            visible: panel.listCount > 1
-                            // A task just made moves once it is read (a moment).
-                            enabled: panel.canEdit && (panel.making || !panel.fresh)
-                            word: listPill.shown ? listPill.shown.name : ""
-                            Accessible.name: panel.sioul.textWith("task-pill-list", "name", listPill.word)
-                            chosen: listMenu.item !== null && listMenu.item.visible
-                            onClicked: listMenu.now().popup(listPill, 0, listPill.height)
-                        }
-                        // What it is for (docs/areas.md): one domain or several; a new task's preset from the
-                        // hours and its list; a task's with none of its own shows what its tags say, faintly.
-                        AreaPill {
-                            id: areaPill
-                            theme: panel.theme
-                            sioul: panel.sioul
-                            wordsWidth: panel.width - 3 * panel.pad - 40
-
-                            name: "taskArea"
-                            domains: panel.areaOn()
-                            enabled: panel.canEdit
-                            word: panel.areaOn().length > 0 ? panel.areaOn().map(a => panel.sioul.text("area-" + a)).join(", ") : panel.sioul.text("task-pill-area-empty")
-                            faint: panel.areaOn().length === 0 || (panel.edit !== null && (panel.edit.area || "") === "" && !panel.form)
-                            Accessible.name: panel.sioul.textWith("task-pill-area", "names", areaPill.word)
-                            // A new task's preset, said where it came from (its tags, its list, the hours).
-                            head: panel.form && panel.detail !== null && (panel.detail.area_preset === true || panel.detail.area_from === "tags") && !panel.areaByHand ? panel.sioul.text(panel.detail.area_from === "tags" ? "task-new-area-said-tags" : panel.detail.area_how === "list" ? "task-new-area-said-list" : "task-new-area-said") : ""
-                            onAreaToggled: (id, on) => panel.setArea(id, on)
-                        }
-                        // Its place (places §3): its short name, the editor under it; only when it has one.
-                        Pill {
-                            id: placePill
-                            theme: panel.theme
-                            wordsWidth: Math.min(panel.width < 500 ? 190 : 230, panel.width - 3 * panel.pad - 40)
-
-                            objectName: "taskPlace"
-                            iconName: "mark-location"
-                            visible: panel.detail !== null && !!panel.detail.place_shown
-                            enabled: panel.canEdit
-                            word: placePill.visible ? panel.detail.place_shown.name : ""
-                            Accessible.name: panel.sioul.textWith("task-pill-place", "name", placePill.word)
-                            onClicked: placeEditor.now().ask(placePill)
-                        }
-                        // Self-care or chore (TODO 15g, tasks-model/model.md §9.1): « Corvée », « Soin de
-                        // soi », « Ne pas le dire »; faint « Corvée ou soin de soi » while unsaid. A task
-                        // done once says it for itself; one that comes back, for today's turn. On a phone,
-                        // while unsaid, no pill: it wrapped the row (a row added, 16 December 2026); the
-                        // length's menu offers « Corvée » and « Soin de soi » there instead.
-                        MeaningPill {
-                            id: meaningPill
-                            theme: panel.theme
-                            sioul: panel.sioul
-                            wordsWidth: panel.width - 3 * panel.pad - 40
-
-                            name: "taskMeaning"
-                            meaning: panel.meaningNow()
-                            visible: !panel.theme.compact || panel.meaningNow() !== ""
-                            enabled: panel.canEdit && panel.keeps("meaning")
-                            onSaid: word => panel.setMeaning(word)
-                        }
-                        // Its categories (TODO 15e), each a pill, typed or chosen as for contacts and mail;
-                        // a pill tapped changes that one; faint « Category » while it has none: the
-                        // pills and the one picker every card shares (CategoryPills.qml, card-unity step 6).
-                        CategoryPills {
-                            id: categoryPills
-
-                            sioul: panel.sioul
-                            theme: panel.theme
-                            name: "taskCategory"
-                            prefix: "task"
-                            said: panel.edit ? (panel.edit.categories || []) : []
-                            inUse: panel.categories
-                            canEdit: panel.canEdit && panel.keeps("categories")
-                            wordsWidth: panel.width - 3 * panel.pad - 40
-                            pickerWidth: Math.min(320, panel.width - 2 * panel.pad)
-                            onCategoryChosen: (name, at) => panel.setCategory(name, at)
-                        }
-                    }
-                    Flow {
-                        id: timePills
-
-                        objectName: "taskPillsTime"
-                        Layout.fillWidth: true
-                        spacing: panel.theme.pillGap
-
-                        // Its length, planned: lengths and nothing else (the time spent is the title's grey label).
-                        Pill {
-                            id: lengthPill
-
-                            // On a phone, in the first row's flow: one flow of pills, no row of its own (card-unity step 6).
-                            parent: panel.theme.compact ? filedPills : timePills
-                            theme: panel.theme
-                            wordsWidth: panel.width - 3 * panel.pad - 40
-
-                            objectName: "taskLength"
-                            iconName: "chronometer"
-                            enabled: panel.canEdit && panel.keeps("estimate")
-                            word: panel.lengthWords()
-                            faint: !(panel.edit && panel.edit.estimate > 0)
-                            Accessible.name: panel.sioul.textWith("task-pill-length", "length", lengthPill.word)
-                            chosen: lengthMenu.item !== null && lengthMenu.item.visible
-                            onClicked: lengthMenu.now().popup(lengthPill, 0, lengthPill.height)
-                        }
-                        // How it comes back, else its date asked, else the day it can start;
-                        // its editor holds the three, and « Not negotiable » (a date gives it its sense).
-                        Pill {
-                            id: whenPill
-
-                            // On a phone, in the first row's flow: one flow of pills, no row of its own (card-unity step 6).
-                            parent: panel.theme.compact ? filedPills : timePills
-                            theme: panel.theme
-                            wordsWidth: panel.width - 3 * panel.pad - 40
-
-                            objectName: "taskWhen"
-                            iconName: (whenPill.e && (whenPill.e.repeat || "") !== "") ? "view-refresh" : "view-calendar-day"
-                            readonly property var e: panel.edit
-                            enabled: panel.canEdit
-                            word: !whenPill.e ? "" : panel.template && (whenPill.e.start || "") === "" ? panel.sioul.text("repeat-when-wanted") : (whenPill.e.repeat || "") !== "" ? panel.repeatWords(whenPill.e) : (whenPill.e.due || "") !== "" ? panel.sioul.textWith("task-pill-due", "date", panel.dayWords(whenPill.e.due)) : (whenPill.e.start || "") !== "" ? panel.dayWords(whenPill.e.start) : panel.sioul.text("task-pill-when-empty")
-                            faint: !whenPill.e || (!panel.template && (whenPill.e.repeat || "") === "" && (whenPill.e.due || "") === "" && (whenPill.e.start || "") === "")
-                            // A date the plan cannot keep at its pace: the pill in warm, the sentence in
-                            // its editor, where the date is changed (no notice row on a card, 16 December 2026).
-                            readonly property string tight: panel.card && panel.card.tight ? panel.card.tight : ""
-                            tint: whenPill.tight !== "" ? panel.theme.warm : "transparent"
-                            Accessible.name: panel.sioul.textWith("task-pill-when", "when", whenPill.word)
-                            Accessible.description: whenPill.tight
-                            chosen: whenEditor.item !== null && whenEditor.item.visible
-                            onClicked: whenEditor.now().ask(whenPill)
-                        }
-                        // « + »: a detail added (« + Detail » on a new task).
-                        Pill {
-                            id: addPill
-
-                            // On a phone, in the first row's flow: one flow of pills, no row of its own (card-unity step 6).
-                            parent: panel.theme.compact ? filedPills : timePills
-                            theme: panel.theme
-                            wordsWidth: panel.width - 3 * panel.pad - 40
-
-                            objectName: "taskAddDetail"
-                            plain: true
-                            enabled: panel.canEdit
-                            word: panel.form ? "+ " + panel.sioul.text("task-detail-more") : "+"
-                            Accessible.name: panel.sioul.text("task-pill-add")
-                            chosen: moreMenu.item !== null && moreMenu.item.visible
-                            onClicked: moreMenu.now().popup(addPill, 0, addPill.height)
-                        }
-                    }
+        sourceComponent: Component {
+            ColumnLayout {
+                function focusLine() {
+                    steps.focusLine()
                 }
 
-                // The appointment it prepares, with when to leave (composed tasks §7.2): opened by
-                // a tap (docs/tasks.md, "An appointment and its steps").
-                RowLayout {
-                    visible: panel.detail !== null && !!panel.detail.appointment
-                    Layout.fillWidth: true
-                    spacing: 6
-
-                    Icon {
-                        iconName: "view-calendar-day"
-                        size: 16
+                // The step a drop at this height of the window comes before: the first
+                // whose middle is below it; "" after them all.
+                function stepAt(sceneY) {
+                    const list = panel.detail ? panel.detail.steps : []
+                    for (let k = 0; k < stepRows.count && k < list.length; ++k) {
+                        const item = stepRows.itemAt(k)
+                        if (item !== null && sceneY < item.mapToItem(null, 0, item.height / 2).y)
+                            return list[k].uid
                     }
-                    Label {
-                        objectName: "taskAppointment"
-                        Layout.fillWidth: true
-                        // The room left: its words wrap, never widening the card (a phone's 412 points).
-                        Layout.preferredWidth: 0
-                        text: !panel.detail || !panel.detail.appointment ? "" : panel.detail.appointment.turn ? panel.detail.appointment.turn.line : panel.detail.appointment.here ? panel.sioul.textArgs("pair-appointment", JSON.stringify({ event: panel.detail.appointment.title, when: panel.detail.appointment.when })) : panel.sioul.text("pair-appointment-gone")
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
-                        color: panel.theme.text
-
-                        TapHandler {
-                            onTapped: {
-                                if (panel.detail.appointment.here || panel.detail.appointment.turn)
-                                    panel.window.openThing({ kind: "event", uri: "", key: panel.detail.appointment.key }, true)
-                            }
-                        }
-                    }
-                    ToolButton {
-                        objectName: "taskDetach"
-                        visible: panel.canEdit && !panel.form
-                        text: "×"
-                        Accessible.name: panel.sioul.text("pair-detach")
-                        ToolTip.visible: hovered
-                        ToolTip.text: panel.sioul.text("pair-detach")
-                        onClicked: error.text = panel.sioul.detachFromEvent(panel.uid)
-                    }
+                    return ""
                 }
-                // That time passed or gone (docs/tasks.md, "One time of a repeating event"): the
-                // next one, by this button alone; it never moves by itself.
+
+                spacing: 6
+
+                DetailHead {
+                    theme: panel.theme
+                    text: panel.sioul.text("task-steps")
+                }
                 Button {
-                    objectName: "taskNextOne"
-                    visible: panel.canEdit && !panel.done && panel.detail !== null && !!panel.detail.appointment && !!panel.detail.appointment.turn && !!panel.detail.appointment.turn.next
-                    Layout.leftMargin: 22
+                    objectName: "taskStepByStep"
+                    visible: panel.openSteps().length > 0
                     flat: true
-                    text: visible ? panel.theme.plain(panel.detail.appointment.turn.next.label) : ""
-                    onClicked: panel.tieBefore(panel.detail.appointment.key, panel.detail.appointment.turn.next.rid)
+                    icon.name: "media-playback-start"
+                    icon.color: panel.theme.text
+                    text: panel.sioul.text("task-step-by-step")
+                    // Its open steps, then its checklist's open items (`DetailView::play`).
+                    onClicked: panel.window.playRoutine(panel.detail && panel.detail.play ? panel.detail.play : panel.stepByStep())
                 }
-                // When to leave, and how, under it: "Leave at 13:10 · Bus 24" (composed tasks §7.2).
-                CopyText {
-                    objectName: "taskAppointmentLeave"
+                Repeater {
+                    id: stepRows
+
+                    model: panel.detail ? panel.detail.steps : []
+
+                    delegate: Item {
+                        id: stepHolder
+
+                        required property var modelData
+                        required property int index
+
+                        objectName: "taskStep"
+                        Layout.fillWidth: true
+                        implicitHeight: stepRow.implicitHeight
+
+                        TaskRow {
+                            id: stepRow
+
+                            width: parent.width
+                            task: stepHolder.modelData
+                            theme: panel.theme
+                            sioul: panel.sioul
+                            compact: true
+                            opacity: panel.dragStep === stepHolder.modelData.uid ? 0.4 : 1
+                            onOpen: uid => panel.uid = uid
+                            onTick: uid => panel.sioul.setTaskStatus(uid, stepHolder.modelData.status === "completed" ? "needs-action" : "completed")
+                            onMenu: panel.showStepMenu(stepHolder.index)
+                            Keys.onPressed: event => {
+                                if ((event.modifiers & Qt.AltModifier) && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
+                                    panel.shiftStep(stepHolder.index, event.key === Qt.Key_Up ? -1 : 1)
+                                    event.accepted = true
+                                }
+                            }
+                            Component.onCompleted: {
+                                if (panel.focusStep === stepHolder.modelData.uid) {
+                                    panel.focusStep = ""
+                                    stepRow.forceActiveFocus()
+                                }
+                            }
+                        }
+                        // Where the step dragged would go: a line above the step it would come before, or under the last.
+                        Rectangle {
+                            readonly property bool last: stepHolder.index === stepRows.count - 1
+
+                            visible: panel.dragStep !== "" && panel.dragStep !== stepHolder.modelData.uid && (panel.dropBefore === stepHolder.modelData.uid || (last && panel.dropBefore === ""))
+                            y: panel.dropBefore === stepHolder.modelData.uid ? -1 : stepHolder.height - 1
+                            width: parent.width
+                            height: 2
+                            color: panel.theme.accent
+                        }
+                        // With a mouse; on a touch screen a drag scrolls, and the step's
+                        // menu (a long press) moves it.
+                        DragHandler {
+                            id: stepDrag
+
+                            target: null
+                            enabled: panel.canMoveSteps && !stepHolder.modelData.read_only
+                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                            xAxis.enabled: false
+                            onActiveChanged: {
+                                if (stepDrag.active) {
+                                    panel.dragStep = stepHolder.modelData.uid
+                                    panel.dropBefore = stepsLoader.item.stepAt(stepDrag.centroid.scenePosition.y)
+                                } else {
+                                    panel.dropStep()
+                                }
+                            }
+                            onCentroidChanged: {
+                                if (stepDrag.active)
+                                    panel.dropBefore = stepsLoader.item.stepAt(stepDrag.centroid.scenePosition.y)
+                            }
+                        }
+                    }
+                }
+                // A step needs its task: made once its line is given.
+                CaptureField {
+                    id: steps
+
+                    Layout.fillWidth: true
+                    visible: panel.canEdit
+                    enabled: panel.keeps("steps") && panel.uid !== ""
+                    opacity: panel.keeps("steps") ? 1 : 0.45
                     sioul: panel.sioul
                     theme: panel.theme
-                    activeFocusOnTab: false
-                    copyButton: false
-                    visible: panel.detail !== null && !!panel.detail.appointment && panel.detail.appointment.here && !!panel.detail.appointment.leave
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 22
-                    text: panel.detail && panel.detail.appointment ? panel.detail.appointment.leave || "" : ""
-                    wrapMode: TextEdit.Wrap
-                    color: panel.theme.muted
+                    parentUid: panel.uid
+                    placeholder: panel.keeps("steps") ? panel.sioul.text("task-add-step") : panel.sioul.text("google-tasks-greyed")
                 }
+            }
+        }
+    }
 
-                // Pinned to a time: a pin, and its block's day and time in words. A click opens the
-                // block in the agenda; its menu (right click, a long press, or ⋯) moves it or leaves it
-                // to the plan (docs/tasks.md, "Pinned to a time"). Quiet: the accent only.
-                RowLayout {
-                    id: pinned
+    // « Attend » and « Libère » (creation design §3): what it waits for and what waits
+    // for it, each removable; one field that finds a task or makes one, the way chosen
+    // before it; "Then wait" for the next wait's gap.
+    Loader {
+        id: waitsLoader
 
-                    readonly property var pin: panel.detail && panel.detail.pin && !panel.done && !panel.making ? panel.detail.pin : null
+        objectName: "taskWaitsDetail"
+        active: panel.sectionsOn && (panel.shows("waits") || panel.shows("frees"))
+        visible: active
+        Layout.fillWidth: true
 
-                    visible: pinned.pin !== null
-                    Layout.fillWidth: true
-                    spacing: 8
+        sourceComponent: Component {
+            ColumnLayout {
+                spacing: 6
 
-                    Icon {
-                        Layout.alignment: Qt.AlignVCenter
-                        iconName: "pin"
-                        size: 16
-                        color: panel.theme.accent
-                    }
-                    Link {
-                        objectName: "taskPinnedLink"
+                DetailHead {
+                    theme: panel.theme
+                    objectName: "taskWaitsHead"
+                    visible: !!panel.detail && panel.detail.waits_for.length > 0
+                    text: panel.sioul.text("task-waits-title")
+                }
+                Repeater {
+                    model: panel.detail ? panel.detail.waits_for : []
+
+                    delegate: ColumnLayout {
+                        id: wait
+
+                        required property var modelData
+                        // Given up for good (TODO 15m): it holds this task, which says so and
+                        // offers its two ways out instead of ×.
+                        readonly property bool givenUp: (panel.detail.given_up || []).indexOf(wait.modelData[0]) >= 0
+
                         Layout.fillWidth: true
-                        // Its own width, not its text's: it wraps on a phone.
-                        Layout.preferredWidth: 120
-                        Layout.alignment: Qt.AlignVCenter
-                        theme: panel.theme
-                        text: pinned.pin ? panel.sioul.textWith("task-pinned", "when", pinned.pin.when) : ""
-                        onActivated: panel.window.openThing({ kind: "event", uri: "", key: pinned.pin.key }, true)
-                        // A long press, on a touch screen: its menu, there.
-                        onHeld: at => {
-                            panel.window.menuAt = at
-                            pinMenu.now().popup()
-                        }
+                        spacing: 2
 
-                        TapHandler {
-                            acceptedButtons: Qt.RightButton
-                            // A touch has no buttons: on a touch screen, the long press above.
-                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                            onTapped: pinMenu.now().popup()
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            Link {
+                                Layout.fillWidth: true
+                                theme: panel.theme
+                                // Its gap beside it: "Send the letter · two weeks after it"; given up: "Wash · given up".
+                                text: [wait.modelData[1], wait.modelData[2], wait.givenUp ? panel.sioul.text("task-waits-given-up") : ""].filter(t => t !== "").join(" · ")
+                                wrapMode: Text.NoWrap
+                                elide: Text.ElideRight
+                                onActivated: panel.uid = wait.modelData[0]
+                            }
+                            ToolButton {
+                                objectName: "taskWaitsRemove"
+                                // Its line only in lists read only: nothing to take away (review 7 S6).
+                                visible: panel.canEdit && !wait.givenUp && (panel.detail.fixed || []).indexOf(wait.modelData[0]) < 0
+                                text: "×"
+                                Accessible.name: panel.sioul.text("task-waits-remove")
+                                ToolTip.visible: hovered
+                                ToolTip.text: panel.sioul.text("task-waits-remove")
+                                onClicked: {
+                                    if (panel.fresh || panel.making)
+                                        panel.waitFor(wait.modelData[0], wait.modelData[1], false, 0, 0, 0, "tell")
+                                    else
+                                        panel.sioul.setWaits(panel.uid, wait.modelData[0], false, 0, 0, 0, "tell")
+                                }
+                            }
+                        }
+                        // « Abandonner aussi » gives this one up too, with Undo; « N'en a plus
+                        // besoin » takes the wait away, as × does.
+                        Flow {
+                            objectName: "taskWaitGivenUp"
+                            visible: wait.givenUp && panel.canEdit && !panel.fresh && !panel.making
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            Button {
+                                objectName: "taskWaitGiveUpToo"
+                                flat: true
+                                text: panel.sioul.text("task-waits-give-up-too")
+                                onClicked: panel.giveUp()
+                            }
+                            Button {
+                                objectName: "taskWaitNoLongerNeeded"
+                                flat: true
+                                text: panel.sioul.text("task-waits-no-longer-needed")
+                                onClicked: panel.sioul.setWaits(panel.uid, wait.modelData[0], false, 0, 0, 0, "tell")
+                            }
                         }
                     }
-                    ToolButton {
-                        Layout.alignment: Qt.AlignVCenter
-                        icon.name: "overflow-menu"
-                        icon.color: panel.theme.text
-                        Accessible.name: panel.sioul.text("task-pinned-menu")
-                        ToolTip.visible: hovered
-                        ToolTip.text: panel.sioul.text("task-pinned-menu")
-                        ToolTip.delay: 600
-                        onClicked: pinMenu.now().popup()
+                }
+                // What waits for it (« Libère »): a link each, opened here, and ×.
+                DetailHead {
+                    theme: panel.theme
+                    objectName: "taskFreesHead"
+                    visible: !!panel.detail && (panel.detail.frees || []).length > 0
+                    text: panel.sioul.text("task-frees-title")
+                }
+                Repeater {
+                    model: panel.detail ? panel.detail.frees || [] : []
+
+                    delegate: RowLayout {
+                        id: freed
+
+                        required property var modelData
+
+                        objectName: "taskFreesRow"
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        Link {
+                            objectName: "taskFreesLink"
+                            Layout.fillWidth: true
+                            theme: panel.theme
+                            text: freed.modelData[1]
+                            wrapMode: Text.NoWrap
+                            elide: Text.ElideRight
+                            onActivated: panel.uid = freed.modelData[0]
+                        }
+                        ToolButton {
+                            objectName: "taskFreesRemove"
+                            visible: panel.canEdit && (panel.detail.fixed || []).indexOf(freed.modelData[0]) < 0
+                            text: "×"
+                            Accessible.name: panel.sioul.text("task-frees-remove")
+                            ToolTip.visible: hovered
+                            ToolTip.text: panel.sioul.text("task-frees-remove")
+                            onClicked: {
+                                if (panel.fresh || panel.making)
+                                    panel.freeOf(freed.modelData[0], freed.modelData[1], false)
+                                else
+                                    error.text = panel.sioul.setFrees(panel.uid, freed.modelData[0], false, 0, 0, 0, "tell")
+                            }
+                        }
                     }
+                }
+                RowLayout {
+                    visible: panel.canEdit
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    // The way: « Attend » or « Libère ».
+                    PlainComboBox {
+                        objectName: "taskWaitWay"
+                        // As wide as its longer word, never the usual 140 pt: the field beside it
+                        // keeps the room on a phone (review 7 N2).
+                        implicitContentWidthPolicy: ComboBox.WidestText
+                        Layout.preferredWidth: implicitContentWidth + leftPadding + rightPadding
+                        enabled: panel.keeps("waits")
+                        model: [panel.sioul.text("task-waits-title"), panel.sioul.text("task-frees-title")]
+                        currentIndex: panel.freeing ? 1 : 0
+                        Accessible.name: panel.sioul.text("task-waits-way")
+                        onActivated: index => {
+                            panel.freeing = index === 1
+                            // A task not made yet holds no gap for what it frees: the one chosen
+                            // goes with its button, never kept unseen for a later wait (review 7 N6).
+                            if (panel.freeing && (panel.fresh || panel.making))
+                                panel.forgetNextWait()
+                        }
+                    }
+                TextField {
+                    id: waitsFor
+
+                    // What was found, offered below: tasks by their title (never one already
+                    // under « Attend » or « Libère », nor this one), under « Libère » the
+                    // appointments too, then « Créer la tâche « … » ».
+                    property var matches: []
+                    property var tasksFound: []
+                    property var eventsFound: []
+                    // The last search came from the person's keys, not from a new reading.
+                    property bool typed: false
+
+                    // The tasks already listed under either heading: never offered again,
+                    // so that one card never makes a loop of two (review 7, S8).
+                    function listed() {
+                        if (!panel.detail)
+                            return []
+                        return (panel.detail.waits_for || []).map(w => w[0]).concat((panel.detail.frees || []).map(f => f[0]))
+                    }
+                    // `show`: the list opens with what was found (the person's keys); else
+                    // only an open list follows.
+                    function gather(show) {
+                        const words = waitsFor.text.trim()
+                        waitsFor.matches = words === "" ? [] : waitsFor.tasksFound.concat(panel.freeing ? waitsFor.eventsFound : []).concat([{ uid: "", title: words, create: true }])
+                        if (waitsFor.matches.length === 0)
+                            foundPopup.close()
+                        else if (show)
+                            foundPopup.open()
+                    }
+                    // The tasks found by their title, and the appointments asked for again under
+                    // « Libère »; `typed`: the person's keys, which open the list.
+                    function search(typed) {
+                        const words = waitsFor.text.trim()
+                        const listed = waitsFor.listed()
+                        // Itself and those listed left out before the search counts its twelve (review 8 N6).
+                        waitsFor.tasksFound = words === "" ? [] : JSON.parse(panel.sioul.searchTasks(waitsFor.text, [panel.uid].concat(listed).join("\n")) || "[]").filter(t => listed.indexOf(t.uid) < 0)
+                        if (typed)
+                            waitsFor.eventsFound = []
+                        // The appointments, looked for off the window's thread (`appointmentsFound`), once
+                        // the typing pauses: one search, never one per key (review 8 R8-7).
+                        if (panel.freeing && words !== "")
+                            appointmentsAsked.restart()
+                        else
+                            appointmentsAsked.stop()
+                        waitsFor.typed = typed
+                        waitsFor.gather(typed)
+                    }
+
+                    objectName: "taskWaitsField"
+                    enabled: panel.keeps("waits")
+                    opacity: panel.keeps("waits") ? 1 : 0.45
+                    Layout.fillWidth: true
+                    placeholderText: !panel.keeps("waits") ? panel.sioul.text("google-tasks-greyed") : panel.freeing ? panel.sioul.text("task-frees-add") : panel.sioul.text("task-waits-add")
+                    onTextEdited: waitsFor.search(true)
+
+                    Timer {
+                        id: appointmentsAsked
+
+                        interval: 200
+                        onTriggered: {
+                            const words = waitsFor.text.trim()
+                            if (panel.freeing && words !== "")
+                                panel.sioul.askAppointments(words, panel.uid === "" ? "" : "sioul:task/" + encodeURIComponent(panel.uid))
+                        }
+                    }
+
+                    Connections {
+                        target: panel.sioul
+                        ignoreUnknownSignals: true
+
+                        function onAppointmentsFound(query, json) {
+                            if (!panel.freeing || query !== waitsFor.text.trim())
+                                return
+                            waitsFor.eventsFound = JSON.parse(json || "[]").map(e => Object.assign({}, e, { event: true }))
+                            waitsFor.gather(waitsFor.typed)
+                        }
+                        // A new reading in place (`ties_read`): the tasks and the appointments
+                        // looked for again, as `stepOf`; no list opened that was not.
+                        function onTiesRead() {
+                            if (waitsFor.text.trim() !== "")
+                                waitsFor.search(false)
+                        }
+                    }
+                    Keys.onReturnPressed: {
+                        const first = waitsFor.matches[0]
+                        if (first)
+                            waitsFor.take(first)
+                    }
+                    Keys.onEnterPressed: {
+                        const first = waitsFor.matches[0]
+                        if (first)
+                            waitsFor.take(first)
+                    }
+
+                    // A line of what was found taken: tied, or made then tied.
+                    function take(line) {
+                        if (line.create)
+                            panel.makeAndTie(line.title)
+                        else if (line.event)
+                            panel.tieAppointment(line)
+                        else
+                            panel.tieFound(line.uid, line.title)
+                        waitsFor.clear()
+                        waitsFor.matches = []
+                        foundPopup.close()
+                    }
+                    Keys.onEscapePressed: {
+                        waitsFor.clear()
+                        foundPopup.close()
+                    }
+
+                    Popup {
+                        id: foundPopup
+
+                        y: waitsFor.height
+                        width: waitsFor.width
+                        padding: 4
+
+                        ListView {
+                            id: found
+
+                            implicitHeight: Math.min(contentHeight, 240)
+                            width: parent.width
+                            clip: true
+                            model: waitsFor.matches
+
+                            delegate: ItemDelegate {
+                                id: option
+
+                                required property var modelData
+
+                                objectName: option.modelData.create ? "taskWaitsCreate" : option.modelData.event ? "taskWaitsAppointment" : "taskWaitsFound"
+                                width: found.width
+                                // An appointment by its time and its agenda; "&" doubled: a button reads
+                                // one as a key to underline.
+                                text: (option.modelData.create ? panel.sioul.textWith("task-waits-create", "title", panel.theme.plain(option.modelData.title)) : option.modelData.event ? panel.theme.plain([option.modelData.title || "", option.modelData.when || "", option.modelData.detail || ""].filter(t => t !== "").join("  ·  ")) : panel.theme.plain(option.modelData.title)).replace(/&/g, "&&")
+                                icon.name: option.modelData.event ? "view-calendar-day" : ""
+                                Accessible.description: option.modelData.turn || ""
+                                onClicked: waitsFor.take(option.modelData)
+                            }
+                        }
+                    }
+                }
+                }
+                // The next wait added (« Puis attendre », TODO 15at.1, tasks-model/model.md
+                // §2.3): one button on its line, saying what it will be, and its popup:
+                // « Au moins » (minutes to calendar months: "the answer comes within two
+                // weeks", "two months' silence is a refusal"), « Au plus » (0: unsaid, the
+                // wait can stretch), « À la fin » (tell, ring, say nothing). No row added.
+                Button {
+                    id: thenWait
+
+                    objectName: "taskThenWait"
+                    // A gap is said from either end of a task made; not held for what a new one frees.
+                    visible: panel.canEdit && !(panel.freeing && (panel.fresh || panel.making))
+                    enabled: panel.keeps("waits")
+                    opacity: panel.keeps("waits") ? 1 : 0.45
+                    flat: true
+                    readonly property string said: panel.gapWords(panel.nextGap, panel.nextGapMonths, panel.nextMost, panel.nextEnd)
+                    text: panel.sioul.text("task-waits-gap") + (thenWait.said === "" ? "" : " · " + thenWait.said)
+                    Accessible.name: text
+                    onClicked: thenWaitPopup.open()
+
+                    Popup {
+                        id: thenWaitPopup
+
+                        objectName: "taskThenWaitPopup"
+                        y: thenWait.height
+                        padding: 10
+
+                        GridLayout {
+                            columns: 3
+                            columnSpacing: 6
+                            rowSpacing: 6
+
+                            Label {
+                                text: panel.sioul.text("task-waits-least")
+                                color: panel.theme.text
+                            }
+                            SpinBox {
+                                objectName: "taskWaitLeast"
+                                from: 0
+                                to: 999
+                                editable: true
+                                value: panel.gapCount
+                                Accessible.name: panel.sioul.text("task-waits-least")
+                                onValueModified: panel.gapCount = value
+                            }
+                            PlainComboBox {
+                                objectName: "taskWaitLeastUnit"
+                                model: [panel.sioul.textCounted("task-waits-gap-minutes", panel.gapCount), panel.sioul.textCounted("task-waits-gap-hours", panel.gapCount), panel.sioul.textCounted("task-waits-gap-days", panel.gapCount), panel.sioul.textCounted("task-waits-gap-weeks", panel.gapCount), panel.sioul.textCounted("task-waits-gap-months", panel.gapCount)]
+                                currentIndex: panel.gapUnit
+                                Accessible.name: panel.sioul.text("task-waits-least")
+                                onActivated: index => panel.gapUnit = index
+                            }
+                            Label {
+                                text: panel.sioul.text("task-waits-most")
+                                color: panel.theme.text
+                            }
+                            SpinBox {
+                                objectName: "taskWaitMost"
+                                from: 0
+                                to: 999
+                                editable: true
+                                value: panel.mostCount
+                                Accessible.name: panel.sioul.text("task-waits-most")
+                                onValueModified: panel.mostCount = value
+                            }
+                            PlainComboBox {
+                                objectName: "taskWaitMostUnit"
+                                model: [panel.sioul.textCounted("task-waits-gap-minutes", panel.mostCount), panel.sioul.textCounted("task-waits-gap-hours", panel.mostCount), panel.sioul.textCounted("task-waits-gap-days", panel.mostCount), panel.sioul.textCounted("task-waits-gap-weeks", panel.mostCount)]
+                                currentIndex: panel.mostUnit
+                                Accessible.name: panel.sioul.text("task-waits-most")
+                                onActivated: index => panel.mostUnit = index
+                            }
+                            Label {
+                                text: panel.sioul.text("task-waits-end")
+                                color: panel.theme.text
+                            }
+                            PlainComboBox {
+                                objectName: "taskWaitEnd"
+                                Layout.columnSpan: 2
+                                Layout.fillWidth: true
+                                model: [panel.sioul.text("task-waits-end-tell"), panel.sioul.text("task-waits-end-ring-choice"), panel.sioul.text("task-waits-end-quiet-choice")]
+                                currentIndex: panel.endChoice
+                                Accessible.name: panel.sioul.text("task-waits-end")
+                                onActivated: index => panel.endChoice = index
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // Its project.
+    Loader {
+        objectName: "taskProjectDetail"
+        active: panel.sectionsOn && panel.shows("project")
+        visible: active
+        Layout.fillWidth: true
+
+        sourceComponent: Component {
+            ColumnLayout {
+                spacing: 4
+
+                DetailHead {
+                    theme: panel.theme
+                    text: panel.sioul.text("task-field-project")
+                }
+                PlainComboBox {
+                    readonly property var choices: [{ id: "", title: "—" }].concat(panel.projects)
+
+                    Layout.fillWidth: true
+                    enabled: panel.canEdit && panel.keeps("project")
+                    opacity: panel.keeps("project") ? 1 : 0.45
+                    model: choices.map(c => panel.theme.plain(c.title))
+                    currentIndex: panel.edit ? Math.max(0, choices.findIndex(c => c.id === ((panel.edit.projects || [])[0] || ""))) : 0
+                    onActivated: index => panel.change("projects", choices[index].id === "" ? [] : [choices[index].id])
+                }
+            }
+        }
+    }
+    // Whom it is assigned to (AssigneesRow.qml): each person copied as a message's people are.
+    Loader {
+        objectName: "taskAssignedDetail"
+        active: panel.sectionsOn && panel.shows("assigned")
+        visible: active
+        Layout.fillWidth: true
+
+        sourceComponent: Component {
+            ColumnLayout {
+                spacing: 4
+
+                DetailHead {
+                    theme: panel.theme
+                    text: panel.sioul.text("task-detail-assigned")
+                }
+                AssigneesRow {
+                    objectName: "taskAssigned"
+                    Layout.fillWidth: true
+                    sioul: panel.sioul
+                    theme: panel.theme
+                    people: panel.edit ? (panel.edit.assigned_to || []) : []
+                    guests: panel.detail && panel.detail.appointment ? (panel.detail.appointment.guests || []) : []
+                    editable: panel.canEdit && panel.keeps("assigned_to")
+                    opacity: panel.keeps("assigned_to") ? 1 : 0.45
+                    onChanged: people => panel.change("assigned_to", people)
+                }
+            }
+        }
+    }
+    // Getting there and back, getting ready: kept free around it, never a pause.
+    Loader {
+        objectName: "taskMarginsDetail"
+        active: panel.sectionsOn && panel.shows("margins")
+        visible: active
+        Layout.fillWidth: true
+
+        sourceComponent: Component {
+            GridLayout {
+                columns: 2
+                columnSpacing: 10
+                rowSpacing: 6
+
+                DetailHead {
+                    theme: panel.theme
+                    Layout.columnSpan: 2
+                    text: panel.sioul.text("task-detail-margins")
                 }
                 Label {
-                    visible: pinned.pin !== null && pinned.pin.read_only
+                    text: panel.sioul.text("task-field-before")
+                    color: panel.theme.muted
+                    Layout.maximumWidth: 140
+                    wrapMode: Text.Wrap
+                    opacity: panel.keeps("margins") ? 1 : 0.45
+                }
+                PlainComboBox {
                     Layout.fillWidth: true
-                    text: panel.sioul.text("task-pinned-read-only")
+                    enabled: panel.canEdit && panel.keeps("margins")
+                    opacity: panel.keeps("margins") ? 1 : 0.45
+                    model: panel.marginMinutes.map(m => m === 0 ? panel.sioul.text("task-rating-unsaid") : panel.theme.plain(panel.minutesText(m)))
+                    currentIndex: panel.edit && panel.edit.margins ? Math.max(0, panel.marginMinutes.indexOf(panel.edit.margins.before)) : 0
+                    onActivated: index => panel.changeMargin("before", panel.marginMinutes[index])
+                }
+                Label {
+                    text: panel.sioul.text("task-field-after")
+                    color: panel.theme.muted
+                    Layout.maximumWidth: 140
+                    wrapMode: Text.Wrap
+                    opacity: panel.keeps("margins") ? 1 : 0.45
+                }
+                PlainComboBox {
+                    Layout.fillWidth: true
+                    enabled: panel.canEdit && panel.keeps("margins")
+                    opacity: panel.keeps("margins") ? 1 : 0.45
+                    model: panel.marginMinutes.map(m => m === 0 ? panel.sioul.text("task-rating-unsaid") : panel.theme.plain(panel.minutesText(m)))
+                    currentIndex: panel.edit && panel.edit.margins ? Math.max(0, panel.marginMinutes.indexOf(panel.edit.margins.after)) : 0
+                    onActivated: index => panel.changeMargin("after", panel.marginMinutes[index])
+                }
+            }
+        }
+    }
+    // What it costs and gives back, one detail: what it takes (light, usual, heavy, or
+    // what gives back), and the five scales inside it (CostTiles.qml), each saved as given.
+    Loader {
+        id: costsLoader
+
+        objectName: "taskCostsDetail"
+        active: panel.sectionsOn && panel.shows("costs")
+        visible: active
+        Layout.fillWidth: true
+
+        sourceComponent: Component {
+            ColumnLayout {
+                readonly property alias tiles: ratingsTop
+
+                spacing: 6
+
+                DetailHead {
+                    theme: panel.theme
+                    text: panel.sioul.text("task-detail-costs")
+                }
+                // Once a cost is said, what it takes follows the ratings, shown, not chosen.
+                Label {
+                    visible: panel.level() !== ""
+                    Layout.fillWidth: true
+                    text: panel.level() !== "" ? panel.sioul.textWith("task-energy-computed", "level", panel.sioul.text("task-energy-" + panel.level())) : ""
+                    wrapMode: Text.Wrap
+                    color: panel.theme.text
+                    opacity: panel.keeps("energy") ? 1 : 0.45
+                }
+                PlainComboBox {
+                    readonly property var choices: ["", "light", "heavy", "rest"]
+
+                    visible: panel.level() === ""
+                    Layout.fillWidth: true
+                    enabled: panel.canEdit && panel.keeps("energy")
+                    opacity: panel.keeps("energy") ? 1 : 0.45
+                    model: choices.map(c => panel.sioul.text("task-energy-" + (c === "" ? "usual" : c)))
+                    currentIndex: panel.edit ? Math.max(0, choices.indexOf(panel.edit.energy || "")) : 0
+                    Accessible.name: panel.sioul.text("task-field-energy")
+                    onActivated: index => panel.change("energy", choices[index])
+                }
+                CostTiles {
+                    id: ratingsTop
+
+                    Layout.fillWidth: true
+                    sioul: panel.sioul
+                    theme: panel.theme
+                    enabled: panel.canEdit && panel.keeps("costs")
+                    opacity: panel.keeps("costs") ? 1 : 0.45
+                    values: panel.edit && panel.edit.demands ? panel.edit.demands : ({})
+                    proposed: panel.detail && panel.detail.proposed ? panel.detail.proposed.values : ({})
+                    proposedFrom: panel.detail && panel.detail.proposed ? panel.detail.proposed.from : ""
+                    onEdited: (name, value) => panel.changeRating(name, value)
+                    onTaken: values => panel.changeRatings(values)
+                }
+            }
+        }
+    }
+    // « Où et quand » (places §3, conditions §3): its place, through the editor an
+    // event's place has too; only while it is open; in daylight; in dry weather.
+    Loader {
+        objectName: "taskOfficeDetail"
+        active: panel.sectionsOn && panel.shows("where")
+        visible: active
+        Layout.fillWidth: true
+
+        sourceComponent: Component {
+            ColumnLayout {
+                spacing: 6
+
+                DetailHead {
+                    theme: panel.theme
+                    text: panel.sioul.text("task-detail-where")
+                }
+                Button {
+                    id: placeButton
+
+                    objectName: "taskPlaceField"
+                    Layout.fillWidth: true
+                    enabled: panel.canEdit
+                    icon.name: "mark-location"
+                    icon.color: panel.theme.text
+                    text: panel.detail !== null && panel.detail.place_shown ? panel.detail.place_shown.name : (panel.edit !== null && (panel.edit.location || "") !== "" ? panel.edit.location : panel.sioul.text("task-place-none"))
+                    Accessible.name: panel.sioul.text("task-detail-where")
+                    onClicked: placeEditor.now().ask(placeButton)
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 12
+
+                    CheckBox {
+                        objectName: "taskOpenOnly"
+                        opacity: panel.keeps("office") ? 1 : 0.45
+                        enabled: panel.canEdit && panel.keeps("office")
+                        text: panel.sioul.text("task-office-hours")
+                        checked: panel.edit !== null && panel.edit.office_hours === true
+                        onToggled: panel.change("office_hours", checked)
+                    }
+                    CheckBox {
+                        objectName: "taskDaylight"
+                        enabled: panel.canEdit
+                        text: panel.sioul.text("task-daylight")
+                        checked: panel.edit !== null && panel.edit.daylight === true
+                        onToggled: panel.change("daylight", checked)
+                    }
+                    CheckBox {
+                        objectName: "taskDry"
+                        enabled: panel.canEdit
+                        text: panel.sioul.text("task-dry")
+                        checked: panel.edit !== null && panel.edit.dry === true
+                        onToggled: panel.change("dry", checked)
+                    }
+                }
+                // « sec encore N h après »: windows, laundry that must dry (conditions §1.1).
+                RowLayout {
+                    visible: panel.edit !== null && panel.edit.dry === true
+                    spacing: 8
+
+                    Label {
+                        text: panel.sioul.text("task-dry-after")
+                        color: panel.theme.muted
+                    }
+                    SpinBox {
+                        objectName: "taskDryAfter"
+                        enabled: panel.canEdit
+                        from: 0
+                        to: 24
+                        value: panel.edit !== null ? Math.round((panel.edit.dry_after || 0) / 60) : 0
+                        // « 2 h », its space the language's own (review 20, R20-9.6).
+                        textFromValue: (value, locale) => panel.sioul.textWith("task-dry-after-hours", "hours", String(value))
+                        valueFromText: (text, locale) => parseInt(text) || 0
+                        Accessible.name: panel.sioul.text("task-dry-after")
+                        onValueModified: panel.change("dry_after", value * 60)
+                    }
+                }
+                // What the plan says once of its place and its conditions (places §5, conditions §2).
+                Label {
+                    objectName: "taskPlaceSaid"
+                    visible: text !== ""
+                    Layout.fillWidth: true
+                    text: panel.detail !== null ? (panel.detail.place_said || "") : ""
+                    textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     font.pixelSize: 13
                     color: panel.theme.muted
                 }
+                // Its office's own hours, when they are not offices' usual ones: one range
+                // of days, one or two of hours (a lunch break). Kept short on the task:
+                // "mo-fr 09:00-12:00, 14:00-17:00".
+                ColumnLayout {
+                    id: officeTimes
 
-                // Its change being written, said calmly; one that failed, with Try again and Leave it.
-                Flow {
-                    objectName: "taskSaving"
-                    // A tick of its notes being written says nothing: its box shows it (`quiet`).
-                    visible: panel.save !== null && ((panel.saving && panel.save.quiet !== true) || panel.save.problem !== "")
-                    Layout.fillWidth: true
-                    spacing: 8
+                    readonly property string stored: panel.edit !== null ? (panel.edit.office_times || "") : ""
+                    readonly property var parts: /^([a-z]{2})(?:-([a-z]{2}))? (\d\d:\d\d)-(\d\d:\d\d)(?:, (\d\d:\d\d)-(\d\d:\d\d))?$/.exec(officeTimes.stored)
+                    readonly property var days: ["mo", "tu", "we", "th", "fr", "sa", "su"]
 
+                    function save() {
+                        const from = officeTimes.days[fromDay.currentIndex]
+                        const to = officeTimes.days[toDay.currentIndex]
+                        let hours = opens.text + "-" + closes.text
+                        if (lunch.checked && opensAgain.text !== "" && closesAgain.text !== "")
+                            hours += ", " + opensAgain.text + "-" + closesAgain.text
+                        panel.change("office_times", (from === to ? from : from + "-" + to) + " " + hours)
+                    }
+
+                    // Hours typed on the task, an older task's (places §3: no longer offered, still followed and shown).
+                    visible: officeTimes.stored !== "" && panel.edit !== null && panel.edit.office_hours === true && !(panel.detail.office && panel.detail.office.from === "card")
+                    enabled: panel.canEdit && panel.keeps("office")
+                    Layout.leftMargin: 28
+                    spacing: 4
+
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        Label {
+                            height: fromDay.height
+                            verticalAlignment: Text.AlignVCenter
+                            text: panel.sioul.text("task-office-open")
+                            color: panel.theme.muted
+                        }
+                        PlainComboBox {
+                            id: fromDay
+
+                            implicitWidth: 120
+                            model: [1, 2, 3, 4, 5, 6, 7].map(d => panel.sioul.text("weekday-" + d))
+                            currentIndex: officeTimes.parts ? Math.max(0, officeTimes.days.indexOf(officeTimes.parts[1])) : 0
+                            onActivated: officeTimes.save()
+                        }
+                        Label {
+                            height: fromDay.height
+                            verticalAlignment: Text.AlignVCenter
+                            text: panel.sioul.text("task-office-to")
+                            color: panel.theme.muted
+                        }
+                        PlainComboBox {
+                            id: toDay
+
+                            implicitWidth: 120
+                            model: [1, 2, 3, 4, 5, 6, 7].map(d => panel.sioul.text("weekday-" + d))
+                            currentIndex: officeTimes.parts ? Math.max(0, officeTimes.days.indexOf(officeTimes.parts[2] || officeTimes.parts[1])) : 4
+                            onActivated: officeTimes.save()
+                        }
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        TextField {
+                            id: opens
+
+                            implicitWidth: 64
+                            text: officeTimes.parts ? officeTimes.parts[3] : "09:00"
+                            validator: RegularExpressionValidator { regularExpression: /^\d{0,2}([:h]\d{0,2})?$/ }
+                            onEditingFinished: officeTimes.save()
+                        }
+                        Label {
+                            height: opens.height
+                            verticalAlignment: Text.AlignVCenter
+                            text: "–"
+                            color: panel.theme.muted
+                        }
+                        TextField {
+                            id: closes
+
+                            implicitWidth: 64
+                            text: officeTimes.parts ? officeTimes.parts[4] : "17:00"
+                            validator: opens.validator
+                            onEditingFinished: officeTimes.save()
+                        }
+                        CheckBox {
+                            id: lunch
+
+                            text: panel.sioul.text("task-office-and")
+                            checked: officeTimes.parts !== null && officeTimes.parts[5] !== undefined
+                            onToggled: officeTimes.save()
+                        }
+                        TextField {
+                            id: opensAgain
+
+                            visible: lunch.checked
+                            implicitWidth: 64
+                            text: officeTimes.parts && officeTimes.parts[5] ? officeTimes.parts[5] : "14:00"
+                            validator: opens.validator
+                            onEditingFinished: officeTimes.save()
+                        }
+                        Label {
+                            visible: lunch.checked
+                            height: opens.height
+                            verticalAlignment: Text.AlignVCenter
+                            text: "–"
+                            color: panel.theme.muted
+                        }
+                        TextField {
+                            id: closesAgain
+
+                            visible: lunch.checked
+                            implicitWidth: 64
+                            text: officeTimes.parts && officeTimes.parts[6] ? officeTimes.parts[6] : "17:00"
+                            validator: opens.validator
+                            onEditingFinished: officeTimes.save()
+                        }
+                    }
+                    // Hours set otherwise (several ranges of days): shown as they are, kept until changed here.
                     CopyText {
                         sioul: panel.sioul
                         theme: panel.theme
                         activeFocusOnTab: false
                         copyButton: false
-                        width: Math.min(implicitWidth, parent.width)
-                        height: panelRetry.visible ? panelRetry.height : implicitHeight
-                        verticalAlignment: Text.AlignVCenter
-                        text: panel.save === null ? "" : panel.saving ? panel.sioul.text("task-saving") : panel.sioul.textWith(panel.save.failed === "done" ? "task-save-failed-done" : panel.save.failed === "check" ? "task-save-failed-check" : "task-save-failed", "problem", panel.save.problem)
+                        Layout.fillWidth: true
+                        text: officeTimes.stored === "" ? (panel.detail !== null && panel.detail.office && panel.detail.office.from === "card" ? "" : panel.sioul.text("task-office-usual")) : officeTimes.parts ? "" : officeTimes.stored
+                        visible: text !== ""
                         wrapMode: TextEdit.Wrap
-                        color: panel.save !== null && !panel.saving ? panel.theme.warm : panel.theme.muted
+                        font.pixelSize: 13
+                        color: panel.theme.muted
                     }
-                    Button {
-                        id: panelRetry
+                }
+                // The office hours it follows, and whose (opening.rs): "Tax office: open until
+                // 12:00", its hours day by day, read again each minute; its card opened from
+                // here, and Call. Unticked, it says it does not follow them, and "Follow them".
+                ColumnLayout {
+                    id: officeFollows
 
-                        visible: panel.save !== null && !panel.saving && panel.save.problem !== ""
-                        flat: true
-                        text: panel.sioul.text("task-save-try-again")
-                        onClicked: {
-                            error.text = ""
-                            panel.sioul.retryTaskSave(panel.uid)
+                    readonly property var office: panel.detail !== null && panel.detail.office ? panel.detail.office : null
+
+                    objectName: "taskOfficeFollows"
+                    visible: officeFollows.office !== null && !panel.form
+                    Layout.fillWidth: true
+                    spacing: 4
+
+                    // What is true now moves on: the card read again each minute while it shows them.
+                    Timer {
+                        interval: 60000
+                        repeat: true
+                        running: officeFollows.visible && panel.visible && panel.uid !== ""
+                        onTriggered: panel.reload()
+                    }
+
+                    // The hours it answers the phone, for a call, when its card has them.
+                    Label {
+                        visible: officeFollows.office !== null && officeFollows.office.phone === true
+                        Layout.fillWidth: true
+                        text: panel.sioul.text("hours-phone-title")
+                        textFormat: Text.PlainText
+                        font.pixelSize: 13
+                        color: panel.theme.muted
+                    }
+                    CopyText {
+                        objectName: "taskOfficeNow"
+                        sioul: panel.sioul
+                        theme: panel.theme
+                        activeFocusOnTab: false
+                        copyButton: false
+                        Layout.fillWidth: true
+                        text: officeFollows.office ? officeFollows.office.now : ""
+                        wrapMode: TextEdit.Wrap
+                        font.weight: Font.DemiBold
+                        color: panel.theme.text
+                    }
+                    Repeater {
+                        model: officeFollows.office ? officeFollows.office.lines : []
+
+                        delegate: CopyText {
+                            required property string modelData
+
+                            sioul: panel.sioul
+                            theme: panel.theme
+                            activeFocusOnTab: false
+                            copyButton: false
+                            Layout.fillWidth: true
+                            text: modelData
+                            wrapMode: TextEdit.Wrap
+                            font.pixelSize: 13
+                            color: panel.theme.muted
                         }
                     }
-                    // A new task not made (its list gone, a disk full): back to its line, its fields
-                    // kept, to choose another list (review F4).
-                    Button {
-                        objectName: "taskMakeAgain"
-                        visible: panelRetry.visible && panel.save.failed === "make"
-                        flat: true
-                        text: panel.sioul.text("task-make-again")
-                        onClicked: panel.makeAgain()
+                    // Unticked, its office's card has hours: it does not follow them, said, with the button that makes it.
+                    CopyText {
+                        objectName: "taskOfficeNotFollowed"
+                        sioul: panel.sioul
+                        theme: panel.theme
+                        activeFocusOnTab: false
+                        copyButton: false
+                        visible: officeFollows.office !== null && officeFollows.office.from === "card" && officeFollows.office.follows === false
+                        Layout.fillWidth: true
+                        text: panel.sioul.text("hours-task-not-followed")
+                        wrapMode: TextEdit.Wrap
+                        font.pixelSize: 13
+                        color: panel.theme.muted
                     }
-                    // Left: the change set aside, the task as its file says; a new task never
-                    // made, its card closed (review m2).
-                    Button {
-                        objectName: "taskSaveLeave"
-                        visible: panelRetry.visible
-                        flat: true
-                        text: panel.sioul.text("task-save-leave")
-                        onClicked: {
-                            error.text = ""
-                            const making = panel.save.failed === "make"
-                            panel.sioul.setAsideTaskSave(panel.uid)
-                            if (making)
-                                panel.closed()
-                            else
+                    Flow {
+                        visible: officeFollows.office !== null && officeFollows.office.from === "card"
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        Button {
+                            objectName: "taskOfficeFollow"
+                            visible: officeFollows.office !== null && officeFollows.office.follows === false && panel.canEdit
+                            flat: true
+                            text: panel.sioul.text("hours-task-follow")
+                            icon.name: "go-next"
+                            icon.color: panel.theme.text
+                            onClicked: {
+                                panel.change("office_hours", true)
                                 panel.reload()
+                            }
+                        }
+                        Button {
+                            objectName: "taskOfficeCard"
+                            flat: true
+                            text: panel.sioul.text("hours-task-open-card")
+                            icon.name: "go-next"
+                            icon.color: panel.theme.text
+                            Accessible.name: officeFollows.office ? panel.sioul.textWith("hours-task-open-card-name", "name", officeFollows.office.name) : ""
+                            onClicked: panel.window.openThing({ kind: "contact", uri: "", key: officeFollows.office.key, title: officeFollows.office.name }, true)
+                        }
+                        Button {
+                            objectName: "taskOfficeCall"
+                            visible: officeFollows.office !== null && officeFollows.office.number !== ""
+                            text: panel.sioul.text("ui-call")
+                            icon.name: "call-start"
+                            icon.color: panel.theme.text
+                            Accessible.name: officeFollows.office ? panel.sioul.textWith("hours-task-call", "name", officeFollows.office.name) : ""
+                            onClicked: Qt.openUrlExternally("tel:" + officeFollows.office.number.replace(/[^+0-9]/g, ""))
                         }
                     }
                 }
-                CopyText {
-                    id: error
+            }
+        }
+    }
+    // « Facturation » (places §3): its time billed or not, apart from its place.
+    Loader {
+        objectName: "taskBillingDetail"
+        active: panel.sectionsOn && panel.shows("billing")
+        visible: active
+        Layout.fillWidth: true
 
-                    objectName: "taskError"
+        sourceComponent: Component {
+            ColumnLayout {
+                spacing: 6
+
+                DetailHead {
+                    theme: panel.theme
+                    text: panel.sioul.text("task-detail-billing")
+                }
+                // Its time billed or not; unsaid, as its project says (work for a client is billed).
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+
+                    Label {
+                        text: panel.sioul.text("task-field-billable")
+                        color: panel.theme.muted
+                        opacity: panel.keeps("billable") ? 1 : 0.45
+                    }
+                    PlainComboBox {
+                        readonly property var choices: [null, true, false]
+
+                        Layout.fillWidth: true
+                        enabled: panel.canEdit && panel.keeps("billable")
+                        opacity: panel.keeps("billable") ? 1 : 0.45
+                        model: [panel.sioul.text("task-billable-project"), panel.sioul.text("task-billable-yes"), panel.sioul.text("task-billable-no")]
+                        currentIndex: panel.edit ? Math.max(0, choices.indexOf(panel.edit.billable === undefined ? null : panel.edit.billable)) : 0
+                        Accessible.name: panel.sioul.text("task-field-billable")
+                        onActivated: index => panel.change("billable", choices[index])
+                    }
+                }
+            }
+        }
+    }
+    // Its kind of task, as you named them (Tasks ⚙).
+    Loader {
+        objectName: "taskKindDetail"
+        active: panel.sectionsOn && panel.shows("kind")
+        visible: active
+        Layout.fillWidth: true
+
+        sourceComponent: Component {
+            ColumnLayout {
+                spacing: 4
+
+                DetailHead {
+                    theme: panel.theme
+                    text: panel.sioul.text("task-detail-kind")
+                }
+                PlainComboBox {
+                    readonly property string current: panel.edit ? (panel.edit.kind || "") : ""
+                    // A kind taken away from the choices stays shown on the tasks that have it.
+                    readonly property var choices: [{ id: "", label: panel.sioul.text("task-kind-none") }].concat(panel.kinds).concat(current !== "" && !panel.kinds.some(k => k.id === current) ? [{ id: current, label: current }] : [])
+
+                    Layout.fillWidth: true
+                    enabled: panel.canEdit && panel.keeps("kind")
+                    opacity: panel.keeps("kind") ? 1 : 0.45
+                    model: choices.map(k => panel.theme.plain(k.label))
+                    currentIndex: Math.max(0, choices.findIndex(k => k.id === current))
+                    Accessible.name: panel.sioul.text("task-kind")
+                    onActivated: index => panel.change("kind", choices[index].id)
+                }
+            }
+        }
+    }
+    // Busy while you work on it (« Indisponible pendant que j'y travaille »): its timer
+    // makes you busy; its time counts in the availability you share. A list that keeps
+    // no such mark (Google Tasks) greys it, as its other fields.
+    Loader {
+        objectName: "taskBusyDetail"
+        active: panel.sectionsOn && panel.shows("busy") && !panel.done
+        visible: active
+        Layout.fillWidth: true
+
+        sourceComponent: Component {
+            ColumnLayout {
+                spacing: 2
+
+                Switch {
+                    id: busySwitch
+
+                    objectName: "taskBusy"
+                    Layout.topMargin: 6
+                    enabled: panel.canEdit && panel.keeps("busy")
+                    opacity: panel.keeps("busy") ? 1 : 0.45
+                    text: panel.sioul.text("busy-task")
+                    checked: panel.edit !== null && panel.edit.busy === true
+                    onToggled: {
+                        panel.change("busy", busySwitch.checked)
+                        busySwitch.checked = Qt.binding(() => panel.edit !== null && panel.edit.busy === true)
+                    }
+                }
+                // What the availability you share holds for it, or that its time is not known yet.
+                CopyText {
+                    objectName: "taskBusyLine"
                     sioul: panel.sioul
                     theme: panel.theme
                     activeFocusOnTab: false
                     copyButton: false
                     visible: text !== ""
                     Layout.fillWidth: true
+                    text: panel.detail !== null && panel.detail.busy_line ? panel.detail.busy_line : ""
                     wrapMode: TextEdit.Wrap
-                    color: panel.theme.warm
+                    font.pixelSize: 12
+                    color: panel.theme.muted
                 }
-                // What a change would lose, asked first.
-                RowLayout {
-                    visible: panel.composedAsk !== null
-                    Layout.fillWidth: true
-                    spacing: 8
+            }
+        }
+    }
+    // Its supplies (docs/supplies.md): what it plans to use, a line each; applied when
+    // it is done, with no question.
+    Loader {
+        id: suppliesPlanned
 
-                    CopyText {
+        readonly property var supplies: panel.detail && panel.detail.supplies ? panel.detail.supplies : null
+
+        objectName: "taskSupplies"
+        active: panel.sectionsOn && !panel.done && panel.canEdit && suppliesPlanned.supplies !== null && panel.shows("supplies")
+        visible: suppliesPlanned.active
+        Layout.fillWidth: true
+
+        sourceComponent: ColumnLayout {
+            spacing: 4
+
+            DetailHead {
+                theme: panel.theme
+                text: panel.sioul.text("supplies-section")
+            }
+            SupplyLines {
+                Layout.fillWidth: true
+                sioul: panel.sioul
+                theme: panel.theme
+                choices: suppliesPlanned.supplies ? suppliesPlanned.supplies.choices : []
+                value: panel.edit && panel.edit.supplies ? panel.edit.supplies : []
+                onEdited: value => panel.change("supplies", value)
+            }
+        }
+    }
+    // What it needs (« Ce qu'il faut », shared supplies B4): its own lines, typed in
+    // one go; a task that gathers shows its working list first, a box a line.
+    Loader {
+        id: needsSection
+
+        readonly property var gathered: panel.detail && panel.detail.gathered ? panel.detail.gathered : null
+
+        objectName: "taskNeeds"
+        active: panel.sectionsOn && panel.edit !== null && panel.shows("needs")
+        visible: needsSection.active
+        Layout.fillWidth: true
+
+        sourceComponent: ColumnLayout {
+            spacing: 4
+
+            RowLayout {
+                Layout.fillWidth: true
+
+                DetailHead {
+                    theme: panel.theme
+                    text: panel.sioul.text("needs-section")
+                }
+                Label {
+                    objectName: "taskNeedsCount"
+                    visible: needsSection.gathered !== null
+                    text: needsSection.gathered === null ? "" : needsSection.gathered.to_buy > 0 ? panel.sioul.textArgs("needs-to-buy", JSON.stringify({ n: needsSection.gathered.to_buy })) : panel.sioul.text("needs-all-there")
+                    color: panel.theme.muted
+                    Layout.topMargin: 10
+                }
+            }
+            Repeater {
+                model: needsSection.gathered !== null ? needsSection.gathered.rows : []
+
+                delegate: ColumnLayout {
+                    id: row
+
+                    required property var modelData
+                    required property int index
+
+                    Layout.fillWidth: true
+                    spacing: 0
+
+                    RowLayout {
+                        Layout.fillWidth: true
+
+                        CheckBox {
+                            objectName: "taskNeedTick:" + row.index
+                            checked: row.modelData.done === true
+                            enabled: panel.canEdit
+                            text: panel.theme.plain((row.modelData.needed !== "" ? row.modelData.needed + " " : "") + row.modelData.name)
+                            Layout.fillWidth: true
+                            Accessible.name: text + (row.modelData.missing !== "" ? ", " + row.modelData.missing : "")
+                            onToggled: panel.sioul.tickNeed(panel.uid, row.modelData.key || row.modelData.name, checked)
+                        }
+                        Label {
+                            visible: row.modelData.missing !== ""
+                            text: row.modelData.missing
+                            color: panel.theme.muted
+                        }
+                    }
+                    Label {
+                        visible: row.modelData.held !== ""
+                        text: panel.theme.plain(row.modelData.held)
+                        font.pixelSize: 12
+                        color: panel.theme.muted
+                        wrapMode: Text.Wrap
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 30
+                    }
+                }
+            }
+            NeedLines {
+                Layout.fillWidth: true
+                sioul: panel.sioul
+                theme: panel.theme
+                editable: panel.canEdit
+                value: (panel.edit.supplies_needed || []).map(n => (n.quantity !== null && n.quantity !== undefined ? String(n.quantity).replace(".", Qt.locale(panel.sioul.text("qt-locale")).decimalPoint) + " " + (n.unit ? n.unit + " " : "") : "") + n.name)
+                onEdited: value => panel.change("supplies_needed", value)
+            }
+        }
+    }
+    // Done: how it was, if you want to say. Filled in with what was foreseen; nothing
+    // is kept until one changes, or "As expected". Folded, made the first time it unfolds.
+    Fold {
+        id: feltFold
+
+        objectName: "feltFold"
+        visible: panel.done && panel.canEdit
+        Layout.fillWidth: true
+        theme: panel.theme
+        title: panel.sioul.text("felt-ask")
+        controlled: true
+        open: panel.feltShown
+        onToggled: open => panel.feltShown = open
+
+        FeltRatings {
+            sioul: panel.sioul
+            theme: panel.theme
+            forecast: panel.detail && panel.detail.edit.demands ? panel.detail.edit.demands : ({})
+            kept: panel.feltToday()
+            onGiven: values => panel.keepFelt(values)
+        }
+    }
+    // Done: what it really used of your supplies (docs/supplies.md), each line
+    // changeable, "Add a supply"; kept on its card, to put right days later.
+    Loader {
+        id: suppliesUsed
+
+        readonly property var supplies: panel.detail && panel.detail.supplies ? panel.detail.supplies : null
+
+        objectName: "taskSuppliesUsed"
+        active: panel.card !== null && panel.card.status === "completed" && suppliesUsed.supplies !== null && (suppliesUsed.supplies.keeps || suppliesUsed.supplies.used.length > 0)
+        visible: suppliesUsed.active
+        Layout.fillWidth: true
+
+        sourceComponent: Section {
+            theme: panel.theme
+            title: panel.sioul.text("supplies-used-section")
+
+            SupplyLines {
+                Layout.fillWidth: true
+                sioul: panel.sioul
+                theme: panel.theme
+                editable: panel.canEdit
+                choices: suppliesUsed.supplies ? suppliesUsed.supplies.choices : []
+                value: suppliesUsed.supplies ? (suppliesUsed.supplies.used.length > 0 ? suppliesUsed.supplies.used : suppliesUsed.supplies.planned) : []
+                onEdited: value => {
+                    const problem = panel.sioul.setSuppliesUsed(panel.uid, JSON.stringify(value))
+                    error.text = problem
+                    panel.reload()
+                }
+            }
+        }
+    }
+
+    // What was done in its rounds (« Ce qui a été fait », 16z), each beside its round,
+    // newest first; made only when a round says something.
+    Loader {
+        id: rounds
+
+        readonly property var list: panel.detail && panel.detail.rounds ? panel.detail.rounds : []
+
+        objectName: "taskRounds"
+        active: !panel.making && !panel.form && rounds.list.length > 0
+        visible: rounds.active
+        Layout.fillWidth: true
+
+        sourceComponent: Section {
+            theme: panel.theme
+            title: panel.sioul.text("task-rounds")
+
+            Repeater {
+                model: rounds.list
+
+                delegate: Label {
+                    required property var modelData
+
+                    objectName: "taskRound"
+                    Layout.fillWidth: true
+                    text: modelData.said + " · " + modelData.did
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: panel.theme.text
+                }
+            }
+        }
+    }
+
+    // A new task from a card (Add ▾): what it will be tied to, until it is read.
+    CopyText {
+        sioul: panel.sioul
+        theme: panel.theme
+        activeFocusOnTab: false
+        copyButton: false
+        visible: panel.fresh && (panel.detail.source || "") !== ""
+        Layout.fillWidth: true
+        text: visible ? panel.sioul.textWith("task-new-tied", "title", panel.detail.source) : ""
+        wrapMode: TextEdit.Wrap
+        color: panel.theme.muted
+    }
+    // Where it comes from, when an extension brought it (GitHub's issue): "From GitHub",
+    // its labels, who it is assigned to and why it is yours, the service's words as plain
+    // text. Its link is among its ties below. Made only when it shows.
+    Loader {
+        id: brought
+
+        readonly property var view: panel.detail && panel.detail.brought ? panel.detail.brought : null
+
+        objectName: "taskBrought"
+        active: !panel.form && brought.view !== null
+        visible: brought.active
+        Layout.fillWidth: true
+
+        sourceComponent: Section {
+            theme: panel.theme
+            title: brought.view ? brought.view.title : ""
+
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 2
+                columnSpacing: 12
+                rowSpacing: 4
+
+                Repeater {
+                    model: brought.view ? brought.view.rows.length * 2 : 0
+
+                    delegate: CopyText {
+                        required property int index
+
+                        readonly property var row: brought.view.rows[Math.floor(index / 2)]
+                        readonly property bool isLabel: index % 2 === 0
+
                         sioul: panel.sioul
                         theme: panel.theme
                         activeFocusOnTab: false
                         copyButton: false
-                        Layout.fillWidth: true
-                        text: panel.composedAsk ? panel.composedAsk.said : ""
+                        Layout.fillWidth: !isLabel
+                        Layout.alignment: Qt.AlignTop
+                        text: isLabel ? row[0] : row[1]
                         wrapMode: TextEdit.Wrap
-                        color: panel.theme.text
+                        color: isLabel ? panel.theme.muted : panel.theme.text
                     }
-                    Button {
-                        objectName: "composedAnyway"
-                        text: panel.sioul.text("composed-anyway")
-                        onClicked: {
-                            const again = panel.composedAsk ? panel.composedAsk.again : null
-                            panel.composedAsk = null
-                            if (again)
-                                again()
-                        }
-                    }
-                }
-
-                // Its description first, its checklist ticked here (docs/tasks.md, "Checklists"),
-                // written in place (CardNotes.qml, from the branch card-edit-toggle).
-                CardNotes {
-                    id: notesBlock
-
-                    objectName: "taskNotes"
-                    visible: panel.detail !== null && notesBlock.shown
-                    Layout.fillWidth: true
-                    // As wide as the card: the notes inside keep their own readable measure.
-                    Layout.maximumWidth: column.width
-                    sioul: panel.sioul
-                    theme: panel.theme
-                    window: panel.window
-                    markdown: panel.detail ? panel.detail.edit.notes : ""
-                    editing: panel.editing
-                    writable: panel.canEdit
-                    // Its checklist ticked here, when the task can be changed.
-                    tickable: panel.canEdit && !panel.fresh
-                    // An item made a step of this task, or a task of its own.
-                    converts: panel.canEdit && !panel.fresh
-                    // Never a step of a step where its list keeps one level (Google Tasks: "steps" among what it loses).
-                    steps: panel.canEdit && !panel.fresh && panel.keeps("steps")
-                    onCheck: (line, state) => panel.tick(line, state)
-                    onConvert: (line, to) => error.text = panel.sioul.convertItem("task", panel.uid, line, to)
-                    onSaveAsked: text => panel.saveNotes(text)
-                    onEditAsked: panel.editing = true
-                    onDoneAsked: panel.editing = false
-                }
-                // A checklist and no open step: ▶ goes through its open items one at a time, as a
-                // sequence's steps (chores-routines R7, `routines::played`); with steps, their own ▶ plays all.
-                BareButton {
-                    objectName: "taskChecklistPlay"
-                    visible: !panel.form && panel.detail !== null && panel.detail.play !== null && panel.detail.play !== undefined && panel.openSteps().length === 0
-                    icon.name: "media-playback-start"
-                    icon.color: panel.theme.text
-                    text: panel.sioul.text("task-step-by-step")
-                    onClicked: panel.window.playRoutine(panel.detail.play)
-                }
-
-                // What it says of itself in words: a date it has from its appointment (its own date
-                // asked is its pill's), what it waits for and frees, where you stopped, when it was
-                // done, its steps' total, its time budget, and a date it cannot keep.
-                Repeater {
-                    readonly property string tiedDate: panel.card && panel.edit && (panel.edit.due || "") === "" && !(panel.detail.appointment && panel.detail.appointment.turn && panel.detail.appointment.turn.line === panel.card.due) ? panel.card.due || "" : ""
-
-                    model: panel.card ? [tiedDate, panel.detail.budget || "", panel.card.waits, panel.card.unblocks, panel.card.stopped, panel.card.done_on, panel.detail.steps_total].filter(t => t !== "" && t !== undefined && t !== null) : []
-
-                    // Each selected and copied (CopyText.qml).
-                    delegate: CopyText {
-                        required property string modelData
-
-                        objectName: "taskSaid"
-                        Layout.fillWidth: true
-                        sioul: panel.sioul
-                        theme: panel.theme
-                        text: modelData
-                        wrapMode: TextEdit.Wrap
-                        color: panel.theme.muted
-                    }
-                }
-                // How long things like it take you, against the first guess: on request only.
-                BareButton {
-                    id: ratioAsk
-
-                    property bool shown: false
-
-                    objectName: "taskRatioAsk"
-                    visible: !panel.form && panel.detail !== null && (panel.detail.ratio_line || "") !== ""
-                    flat: true
-                    text: (ratioAsk.shown ? "▾  " : "▸  ") + panel.sioul.text("task-ratio-ask")
-                    onClicked: ratioAsk.shown = !ratioAsk.shown
-                }
-                CopyText {
-                    sioul: panel.sioul
-                    theme: panel.theme
-                    activeFocusOnTab: false
-                    copyButton: false
-                    visible: ratioAsk.visible && ratioAsk.shown
-                    Layout.fillWidth: true
-                    text: panel.detail ? (panel.detail.ratio_line || "") : ""
-                    wrapMode: TextEdit.Wrap
-                    color: panel.theme.muted
-                }
-
-                // The task it is a step of: opened by a tap; a task of its own again (×).
-                RowLayout {
-                    visible: panel.detail !== null && (panel.detail.parent_title || "") !== ""
-                    Layout.fillWidth: true
-                    spacing: 6
-
-                    Link {
-                        objectName: "taskStepOfLink"
-                        Layout.fillWidth: true
-                        theme: panel.theme
-                        text: panel.detail && panel.detail.parent_title ? panel.sioul.textWith("task-step-of", "title", panel.detail.parent_title) : ""
-                        wrapMode: Text.NoWrap
-                        elide: Text.ElideRight
-                        onActivated: panel.uid = panel.detail.edit.parent
-                    }
-                    ToolButton {
-                        objectName: "taskMakeOwn"
-                        visible: panel.canEdit && (panel.making || !panel.form)
-                        text: "×"
-                        Accessible.name: panel.sioul.text("task-make-own")
-                        ToolTip.visible: hovered
-                        ToolTip.text: panel.sioul.text("task-make-own")
-                        onClicked: {
-                            if (panel.making)
-                                panel.holdStepOf("", "")
-                            else
-                                panel.makeStepOf("")
-                        }
-                    }
-                }
-                // A step of another task, found by its title (« + Detail » ▸ A step of another task).
-                Loader {
-                    id: stepOfLoader
-
-                    active: panel.sectionsOn && panel.added.stepOf === true && !panel.has("stepOf") && (panel.making || !panel.form)
-                    visible: active
-                    Layout.fillWidth: true
-
-                    sourceComponent: Component {
-                        TextField {
-                            id: stepOf
-
-                            // The tasks found by their title, offered below.
-                            property var matches: []
-
-                            function search() {
-                                stepOf.matches = stepOf.text.trim() === "" ? [] : JSON.parse(panel.sioul.searchTasks(stepOf.text, panel.uid) || "[]")
-                            }
-
-                            objectName: "taskStepOf"
-                            placeholderText: panel.sioul.text("task-step-of-field")
-                            onTextEdited: {
-                                stepOf.search()
-                                if (stepOf.matches.length > 0)
-                                    stepOfFound.open()
-                            }
-
-                            // A new reading in place (`ties_read`, said with each plan, the first one too):
-                            // what was looked for before it found nothing on the window's thread
-                            // (`work::loaded` reads nothing there), so it is looked for again; no list
-                            // opened that was not. Each field listens in its own component: the panel
-                            // never reaches an id inside a Loader.
-                            Connections {
-                                target: panel.sioul
-                                ignoreUnknownSignals: true
-
-                                function onTiesRead() {
-                                    stepOf.search()
-                                }
-                            }
-                            Keys.onEscapePressed: {
-                                stepOf.clear()
-                                stepOfFound.close()
-                            }
-
-                            Popup {
-                                id: stepOfFound
-
-                                y: stepOf.height
-                                width: stepOf.width
-                                padding: 4
-
-                                ListView {
-                                    id: stepOfList
-
-                                    implicitHeight: Math.min(contentHeight, 240)
-                                    width: parent.width
-                                    clip: true
-                                    model: stepOf.matches
-
-                                    delegate: ItemDelegate {
-                                        id: bigger
-
-                                        required property var modelData
-
-                                        width: stepOfList.width
-                                        // "&" doubled: a button reads one as a key to underline.
-                                        text: panel.theme.plain(bigger.modelData.title).replace(/&/g, "&&")
-                                        onClicked: {
-                                            if (panel.making)
-                                                panel.holdStepOf(bigger.modelData.uid, bigger.modelData.title)
-                                            else
-                                                panel.makeStepOf(bigger.modelData.uid)
-                                            stepOf.clear()
-                                            stepOfFound.close()
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Its steps, in their order, and one more in a line; played one at a time
-                // (docs/tasks.md, "Step by step"): nothing written, no timer.
-                Loader {
-                    id: stepsLoader
-
-                    objectName: "taskStepsDetail"
-                    // On a new task too, chosen in « + Detail »: its line waits for the task to be made.
-                    active: panel.sectionsOn && panel.shows("steps")
-                    visible: active
-                    Layout.fillWidth: true
-
-                    sourceComponent: Component {
-                        ColumnLayout {
-                            function focusLine() {
-                                steps.focusLine()
-                            }
-
-                            // The step a drop at this height of the window comes before: the first
-                            // whose middle is below it; "" after them all.
-                            function stepAt(sceneY) {
-                                const list = panel.detail ? panel.detail.steps : []
-                                for (let k = 0; k < stepRows.count && k < list.length; ++k) {
-                                    const item = stepRows.itemAt(k)
-                                    if (item !== null && sceneY < item.mapToItem(null, 0, item.height / 2).y)
-                                        return list[k].uid
-                                }
-                                return ""
-                            }
-
-                            spacing: 6
-
-                            DetailHead {
-                                theme: panel.theme
-                                text: panel.sioul.text("task-steps")
-                            }
-                            Button {
-                                objectName: "taskStepByStep"
-                                visible: panel.openSteps().length > 0
-                                flat: true
-                                icon.name: "media-playback-start"
-                                icon.color: panel.theme.text
-                                text: panel.sioul.text("task-step-by-step")
-                                // Its open steps, then its checklist's open items (`DetailView::play`).
-                                onClicked: panel.window.playRoutine(panel.detail && panel.detail.play ? panel.detail.play : panel.stepByStep())
-                            }
-                            Repeater {
-                                id: stepRows
-
-                                model: panel.detail ? panel.detail.steps : []
-
-                                delegate: Item {
-                                    id: stepHolder
-
-                                    required property var modelData
-                                    required property int index
-
-                                    objectName: "taskStep"
-                                    Layout.fillWidth: true
-                                    implicitHeight: stepRow.implicitHeight
-
-                                    TaskRow {
-                                        id: stepRow
-
-                                        width: parent.width
-                                        task: stepHolder.modelData
-                                        theme: panel.theme
-                                        sioul: panel.sioul
-                                        compact: true
-                                        opacity: panel.dragStep === stepHolder.modelData.uid ? 0.4 : 1
-                                        onOpen: uid => panel.uid = uid
-                                        onTick: uid => panel.sioul.setTaskStatus(uid, stepHolder.modelData.status === "completed" ? "needs-action" : "completed")
-                                        onMenu: panel.showStepMenu(stepHolder.index)
-                                        Keys.onPressed: event => {
-                                            if ((event.modifiers & Qt.AltModifier) && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
-                                                panel.shiftStep(stepHolder.index, event.key === Qt.Key_Up ? -1 : 1)
-                                                event.accepted = true
-                                            }
-                                        }
-                                        Component.onCompleted: {
-                                            if (panel.focusStep === stepHolder.modelData.uid) {
-                                                panel.focusStep = ""
-                                                stepRow.forceActiveFocus()
-                                            }
-                                        }
-                                    }
-                                    // Where the step dragged would go: a line above the step it would come before, or under the last.
-                                    Rectangle {
-                                        readonly property bool last: stepHolder.index === stepRows.count - 1
-
-                                        visible: panel.dragStep !== "" && panel.dragStep !== stepHolder.modelData.uid && (panel.dropBefore === stepHolder.modelData.uid || (last && panel.dropBefore === ""))
-                                        y: panel.dropBefore === stepHolder.modelData.uid ? -1 : stepHolder.height - 1
-                                        width: parent.width
-                                        height: 2
-                                        color: panel.theme.accent
-                                    }
-                                    // With a mouse; on a touch screen a drag scrolls, and the step's
-                                    // menu (a long press) moves it.
-                                    DragHandler {
-                                        id: stepDrag
-
-                                        target: null
-                                        enabled: panel.canMoveSteps && !stepHolder.modelData.read_only
-                                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                                        xAxis.enabled: false
-                                        onActiveChanged: {
-                                            if (stepDrag.active) {
-                                                panel.dragStep = stepHolder.modelData.uid
-                                                panel.dropBefore = stepsLoader.item.stepAt(stepDrag.centroid.scenePosition.y)
-                                            } else {
-                                                panel.dropStep()
-                                            }
-                                        }
-                                        onCentroidChanged: {
-                                            if (stepDrag.active)
-                                                panel.dropBefore = stepsLoader.item.stepAt(stepDrag.centroid.scenePosition.y)
-                                        }
-                                    }
-                                }
-                            }
-                            // A step needs its task: made once its line is given.
-                            CaptureField {
-                                id: steps
-
-                                Layout.fillWidth: true
-                                visible: panel.canEdit
-                                enabled: panel.keeps("steps") && panel.uid !== ""
-                                opacity: panel.keeps("steps") ? 1 : 0.45
-                                sioul: panel.sioul
-                                theme: panel.theme
-                                parentUid: panel.uid
-                                placeholder: panel.keeps("steps") ? panel.sioul.text("task-add-step") : panel.sioul.text("google-tasks-greyed")
-                            }
-                        }
-                    }
-                }
-
-                // « Attend » and « Libère » (creation design §3): what it waits for and what waits
-                // for it, each removable; one field that finds a task or makes one, the way chosen
-                // before it; "Then wait" for the next wait's gap.
-                Loader {
-                    id: waitsLoader
-
-                    objectName: "taskWaitsDetail"
-                    active: panel.sectionsOn && (panel.shows("waits") || panel.shows("frees"))
-                    visible: active
-                    Layout.fillWidth: true
-
-                    sourceComponent: Component {
-                        ColumnLayout {
-                            spacing: 6
-
-                            DetailHead {
-                                theme: panel.theme
-                                objectName: "taskWaitsHead"
-                                visible: !!panel.detail && panel.detail.waits_for.length > 0
-                                text: panel.sioul.text("task-waits-title")
-                            }
-                            Repeater {
-                                model: panel.detail ? panel.detail.waits_for : []
-
-                                delegate: ColumnLayout {
-                                    id: wait
-
-                                    required property var modelData
-                                    // Given up for good (TODO 15m): it holds this task, which says so and
-                                    // offers its two ways out instead of ×.
-                                    readonly property bool givenUp: (panel.detail.given_up || []).indexOf(wait.modelData[0]) >= 0
-
-                                    Layout.fillWidth: true
-                                    spacing: 2
-
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 6
-
-                                        Link {
-                                            Layout.fillWidth: true
-                                            theme: panel.theme
-                                            // Its gap beside it: "Send the letter · two weeks after it"; given up: "Wash · given up".
-                                            text: [wait.modelData[1], wait.modelData[2], wait.givenUp ? panel.sioul.text("task-waits-given-up") : ""].filter(t => t !== "").join(" · ")
-                                            wrapMode: Text.NoWrap
-                                            elide: Text.ElideRight
-                                            onActivated: panel.uid = wait.modelData[0]
-                                        }
-                                        ToolButton {
-                                            objectName: "taskWaitsRemove"
-                                            // Its line only in lists read only: nothing to take away (review 7 S6).
-                                            visible: panel.canEdit && !wait.givenUp && (panel.detail.fixed || []).indexOf(wait.modelData[0]) < 0
-                                            text: "×"
-                                            Accessible.name: panel.sioul.text("task-waits-remove")
-                                            ToolTip.visible: hovered
-                                            ToolTip.text: panel.sioul.text("task-waits-remove")
-                                            onClicked: {
-                                                if (panel.fresh || panel.making)
-                                                    panel.waitFor(wait.modelData[0], wait.modelData[1], false, 0, 0, 0, "tell")
-                                                else
-                                                    panel.sioul.setWaits(panel.uid, wait.modelData[0], false, 0, 0, 0, "tell")
-                                            }
-                                        }
-                                    }
-                                    // « Abandonner aussi » gives this one up too, with Undo; « N'en a plus
-                                    // besoin » takes the wait away, as × does.
-                                    Flow {
-                                        objectName: "taskWaitGivenUp"
-                                        visible: wait.givenUp && panel.canEdit && !panel.fresh && !panel.making
-                                        Layout.fillWidth: true
-                                        spacing: 6
-
-                                        Button {
-                                            objectName: "taskWaitGiveUpToo"
-                                            flat: true
-                                            text: panel.sioul.text("task-waits-give-up-too")
-                                            onClicked: panel.giveUp()
-                                        }
-                                        Button {
-                                            objectName: "taskWaitNoLongerNeeded"
-                                            flat: true
-                                            text: panel.sioul.text("task-waits-no-longer-needed")
-                                            onClicked: panel.sioul.setWaits(panel.uid, wait.modelData[0], false, 0, 0, 0, "tell")
-                                        }
-                                    }
-                                }
-                            }
-                            // What waits for it (« Libère »): a link each, opened here, and ×.
-                            DetailHead {
-                                theme: panel.theme
-                                objectName: "taskFreesHead"
-                                visible: !!panel.detail && (panel.detail.frees || []).length > 0
-                                text: panel.sioul.text("task-frees-title")
-                            }
-                            Repeater {
-                                model: panel.detail ? panel.detail.frees || [] : []
-
-                                delegate: RowLayout {
-                                    id: freed
-
-                                    required property var modelData
-
-                                    objectName: "taskFreesRow"
-                                    Layout.fillWidth: true
-                                    spacing: 6
-
-                                    Link {
-                                        objectName: "taskFreesLink"
-                                        Layout.fillWidth: true
-                                        theme: panel.theme
-                                        text: freed.modelData[1]
-                                        wrapMode: Text.NoWrap
-                                        elide: Text.ElideRight
-                                        onActivated: panel.uid = freed.modelData[0]
-                                    }
-                                    ToolButton {
-                                        objectName: "taskFreesRemove"
-                                        visible: panel.canEdit && (panel.detail.fixed || []).indexOf(freed.modelData[0]) < 0
-                                        text: "×"
-                                        Accessible.name: panel.sioul.text("task-frees-remove")
-                                        ToolTip.visible: hovered
-                                        ToolTip.text: panel.sioul.text("task-frees-remove")
-                                        onClicked: {
-                                            if (panel.fresh || panel.making)
-                                                panel.freeOf(freed.modelData[0], freed.modelData[1], false)
-                                            else
-                                                error.text = panel.sioul.setFrees(panel.uid, freed.modelData[0], false, 0, 0, 0, "tell")
-                                        }
-                                    }
-                                }
-                            }
-                            RowLayout {
-                                visible: panel.canEdit
-                                Layout.fillWidth: true
-                                spacing: 6
-
-                                // The way: « Attend » or « Libère ».
-                                PlainComboBox {
-                                    objectName: "taskWaitWay"
-                                    // As wide as its longer word, never the usual 140 pt: the field beside it
-                                    // keeps the room on a phone (review 7 N2).
-                                    implicitContentWidthPolicy: ComboBox.WidestText
-                                    Layout.preferredWidth: implicitContentWidth + leftPadding + rightPadding
-                                    enabled: panel.keeps("waits")
-                                    model: [panel.sioul.text("task-waits-title"), panel.sioul.text("task-frees-title")]
-                                    currentIndex: panel.freeing ? 1 : 0
-                                    Accessible.name: panel.sioul.text("task-waits-way")
-                                    onActivated: index => {
-                                        panel.freeing = index === 1
-                                        // A task not made yet holds no gap for what it frees: the one chosen
-                                        // goes with its button, never kept unseen for a later wait (review 7 N6).
-                                        if (panel.freeing && (panel.fresh || panel.making))
-                                            panel.forgetNextWait()
-                                    }
-                                }
-                            TextField {
-                                id: waitsFor
-
-                                // What was found, offered below: tasks by their title (never one already
-                                // under « Attend » or « Libère », nor this one), under « Libère » the
-                                // appointments too, then « Créer la tâche « … » ».
-                                property var matches: []
-                                property var tasksFound: []
-                                property var eventsFound: []
-                                // The last search came from the person's keys, not from a new reading.
-                                property bool typed: false
-
-                                // The tasks already listed under either heading: never offered again,
-                                // so that one card never makes a loop of two (review 7, S8).
-                                function listed() {
-                                    if (!panel.detail)
-                                        return []
-                                    return (panel.detail.waits_for || []).map(w => w[0]).concat((panel.detail.frees || []).map(f => f[0]))
-                                }
-                                // `show`: the list opens with what was found (the person's keys); else
-                                // only an open list follows.
-                                function gather(show) {
-                                    const words = waitsFor.text.trim()
-                                    waitsFor.matches = words === "" ? [] : waitsFor.tasksFound.concat(panel.freeing ? waitsFor.eventsFound : []).concat([{ uid: "", title: words, create: true }])
-                                    if (waitsFor.matches.length === 0)
-                                        foundPopup.close()
-                                    else if (show)
-                                        foundPopup.open()
-                                }
-                                // The tasks found by their title, and the appointments asked for again under
-                                // « Libère »; `typed`: the person's keys, which open the list.
-                                function search(typed) {
-                                    const words = waitsFor.text.trim()
-                                    const listed = waitsFor.listed()
-                                    // Itself and those listed left out before the search counts its twelve (review 8 N6).
-                                    waitsFor.tasksFound = words === "" ? [] : JSON.parse(panel.sioul.searchTasks(waitsFor.text, [panel.uid].concat(listed).join("\n")) || "[]").filter(t => listed.indexOf(t.uid) < 0)
-                                    if (typed)
-                                        waitsFor.eventsFound = []
-                                    // The appointments, looked for off the window's thread (`appointmentsFound`), once
-                                    // the typing pauses: one search, never one per key (review 8 R8-7).
-                                    if (panel.freeing && words !== "")
-                                        appointmentsAsked.restart()
-                                    else
-                                        appointmentsAsked.stop()
-                                    waitsFor.typed = typed
-                                    waitsFor.gather(typed)
-                                }
-
-                                objectName: "taskWaitsField"
-                                enabled: panel.keeps("waits")
-                                opacity: panel.keeps("waits") ? 1 : 0.45
-                                Layout.fillWidth: true
-                                placeholderText: !panel.keeps("waits") ? panel.sioul.text("google-tasks-greyed") : panel.freeing ? panel.sioul.text("task-frees-add") : panel.sioul.text("task-waits-add")
-                                onTextEdited: waitsFor.search(true)
-
-                                Timer {
-                                    id: appointmentsAsked
-
-                                    interval: 200
-                                    onTriggered: {
-                                        const words = waitsFor.text.trim()
-                                        if (panel.freeing && words !== "")
-                                            panel.sioul.askAppointments(words, panel.uid === "" ? "" : "sioul:task/" + encodeURIComponent(panel.uid))
-                                    }
-                                }
-
-                                Connections {
-                                    target: panel.sioul
-                                    ignoreUnknownSignals: true
-
-                                    function onAppointmentsFound(query, json) {
-                                        if (!panel.freeing || query !== waitsFor.text.trim())
-                                            return
-                                        waitsFor.eventsFound = JSON.parse(json || "[]").map(e => Object.assign({}, e, { event: true }))
-                                        waitsFor.gather(waitsFor.typed)
-                                    }
-                                    // A new reading in place (`ties_read`): the tasks and the appointments
-                                    // looked for again, as `stepOf`; no list opened that was not.
-                                    function onTiesRead() {
-                                        if (waitsFor.text.trim() !== "")
-                                            waitsFor.search(false)
-                                    }
-                                }
-                                Keys.onReturnPressed: {
-                                    const first = waitsFor.matches[0]
-                                    if (first)
-                                        waitsFor.take(first)
-                                }
-                                Keys.onEnterPressed: {
-                                    const first = waitsFor.matches[0]
-                                    if (first)
-                                        waitsFor.take(first)
-                                }
-
-                                // A line of what was found taken: tied, or made then tied.
-                                function take(line) {
-                                    if (line.create)
-                                        panel.makeAndTie(line.title)
-                                    else if (line.event)
-                                        panel.tieAppointment(line)
-                                    else
-                                        panel.tieFound(line.uid, line.title)
-                                    waitsFor.clear()
-                                    waitsFor.matches = []
-                                    foundPopup.close()
-                                }
-                                Keys.onEscapePressed: {
-                                    waitsFor.clear()
-                                    foundPopup.close()
-                                }
-
-                                Popup {
-                                    id: foundPopup
-
-                                    y: waitsFor.height
-                                    width: waitsFor.width
-                                    padding: 4
-
-                                    ListView {
-                                        id: found
-
-                                        implicitHeight: Math.min(contentHeight, 240)
-                                        width: parent.width
-                                        clip: true
-                                        model: waitsFor.matches
-
-                                        delegate: ItemDelegate {
-                                            id: option
-
-                                            required property var modelData
-
-                                            objectName: option.modelData.create ? "taskWaitsCreate" : option.modelData.event ? "taskWaitsAppointment" : "taskWaitsFound"
-                                            width: found.width
-                                            // An appointment by its time and its agenda; "&" doubled: a button reads
-                                            // one as a key to underline.
-                                            text: (option.modelData.create ? panel.sioul.textWith("task-waits-create", "title", panel.theme.plain(option.modelData.title)) : option.modelData.event ? panel.theme.plain([option.modelData.title || "", option.modelData.when || "", option.modelData.detail || ""].filter(t => t !== "").join("  ·  ")) : panel.theme.plain(option.modelData.title)).replace(/&/g, "&&")
-                                            icon.name: option.modelData.event ? "view-calendar-day" : ""
-                                            Accessible.description: option.modelData.turn || ""
-                                            onClicked: waitsFor.take(option.modelData)
-                                        }
-                                    }
-                                }
-                            }
-                            }
-                            // The next wait added (« Puis attendre », TODO 15at.1, tasks-model/model.md
-                            // §2.3): one button on its line, saying what it will be, and its popup:
-                            // « Au moins » (minutes to calendar months: "the answer comes within two
-                            // weeks", "two months' silence is a refusal"), « Au plus » (0: unsaid, the
-                            // wait can stretch), « À la fin » (tell, ring, say nothing). No row added.
-                            Button {
-                                id: thenWait
-
-                                objectName: "taskThenWait"
-                                // A gap is said from either end of a task made; not held for what a new one frees.
-                                visible: panel.canEdit && !(panel.freeing && (panel.fresh || panel.making))
-                                enabled: panel.keeps("waits")
-                                opacity: panel.keeps("waits") ? 1 : 0.45
-                                flat: true
-                                readonly property string said: panel.gapWords(panel.nextGap, panel.nextGapMonths, panel.nextMost, panel.nextEnd)
-                                text: panel.sioul.text("task-waits-gap") + (thenWait.said === "" ? "" : " · " + thenWait.said)
-                                Accessible.name: text
-                                onClicked: thenWaitPopup.open()
-
-                                Popup {
-                                    id: thenWaitPopup
-
-                                    objectName: "taskThenWaitPopup"
-                                    y: thenWait.height
-                                    padding: 10
-
-                                    GridLayout {
-                                        columns: 3
-                                        columnSpacing: 6
-                                        rowSpacing: 6
-
-                                        Label {
-                                            text: panel.sioul.text("task-waits-least")
-                                            color: panel.theme.text
-                                        }
-                                        SpinBox {
-                                            objectName: "taskWaitLeast"
-                                            from: 0
-                                            to: 999
-                                            editable: true
-                                            value: panel.gapCount
-                                            Accessible.name: panel.sioul.text("task-waits-least")
-                                            onValueModified: panel.gapCount = value
-                                        }
-                                        PlainComboBox {
-                                            objectName: "taskWaitLeastUnit"
-                                            model: [panel.sioul.textCounted("task-waits-gap-minutes", panel.gapCount), panel.sioul.textCounted("task-waits-gap-hours", panel.gapCount), panel.sioul.textCounted("task-waits-gap-days", panel.gapCount), panel.sioul.textCounted("task-waits-gap-weeks", panel.gapCount), panel.sioul.textCounted("task-waits-gap-months", panel.gapCount)]
-                                            currentIndex: panel.gapUnit
-                                            Accessible.name: panel.sioul.text("task-waits-least")
-                                            onActivated: index => panel.gapUnit = index
-                                        }
-                                        Label {
-                                            text: panel.sioul.text("task-waits-most")
-                                            color: panel.theme.text
-                                        }
-                                        SpinBox {
-                                            objectName: "taskWaitMost"
-                                            from: 0
-                                            to: 999
-                                            editable: true
-                                            value: panel.mostCount
-                                            Accessible.name: panel.sioul.text("task-waits-most")
-                                            onValueModified: panel.mostCount = value
-                                        }
-                                        PlainComboBox {
-                                            objectName: "taskWaitMostUnit"
-                                            model: [panel.sioul.textCounted("task-waits-gap-minutes", panel.mostCount), panel.sioul.textCounted("task-waits-gap-hours", panel.mostCount), panel.sioul.textCounted("task-waits-gap-days", panel.mostCount), panel.sioul.textCounted("task-waits-gap-weeks", panel.mostCount)]
-                                            currentIndex: panel.mostUnit
-                                            Accessible.name: panel.sioul.text("task-waits-most")
-                                            onActivated: index => panel.mostUnit = index
-                                        }
-                                        Label {
-                                            text: panel.sioul.text("task-waits-end")
-                                            color: panel.theme.text
-                                        }
-                                        PlainComboBox {
-                                            objectName: "taskWaitEnd"
-                                            Layout.columnSpan: 2
-                                            Layout.fillWidth: true
-                                            model: [panel.sioul.text("task-waits-end-tell"), panel.sioul.text("task-waits-end-ring-choice"), panel.sioul.text("task-waits-end-quiet-choice")]
-                                            currentIndex: panel.endChoice
-                                            Accessible.name: panel.sioul.text("task-waits-end")
-                                            onActivated: index => panel.endChoice = index
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                // Its project.
-                Loader {
-                    objectName: "taskProjectDetail"
-                    active: panel.sectionsOn && panel.shows("project")
-                    visible: active
-                    Layout.fillWidth: true
-
-                    sourceComponent: Component {
-                        ColumnLayout {
-                            spacing: 4
-
-                            DetailHead {
-                                theme: panel.theme
-                                text: panel.sioul.text("task-field-project")
-                            }
-                            PlainComboBox {
-                                readonly property var choices: [{ id: "", title: "—" }].concat(panel.projects)
-
-                                Layout.fillWidth: true
-                                enabled: panel.canEdit && panel.keeps("project")
-                                opacity: panel.keeps("project") ? 1 : 0.45
-                                model: choices.map(c => panel.theme.plain(c.title))
-                                currentIndex: panel.edit ? Math.max(0, choices.findIndex(c => c.id === ((panel.edit.projects || [])[0] || ""))) : 0
-                                onActivated: index => panel.change("projects", choices[index].id === "" ? [] : [choices[index].id])
-                            }
-                        }
-                    }
-                }
-                // Whom it is assigned to (AssigneesRow.qml): each person copied as a message's people are.
-                Loader {
-                    objectName: "taskAssignedDetail"
-                    active: panel.sectionsOn && panel.shows("assigned")
-                    visible: active
-                    Layout.fillWidth: true
-
-                    sourceComponent: Component {
-                        ColumnLayout {
-                            spacing: 4
-
-                            DetailHead {
-                                theme: panel.theme
-                                text: panel.sioul.text("task-detail-assigned")
-                            }
-                            AssigneesRow {
-                                objectName: "taskAssigned"
-                                Layout.fillWidth: true
-                                sioul: panel.sioul
-                                theme: panel.theme
-                                people: panel.edit ? (panel.edit.assigned_to || []) : []
-                                guests: panel.detail && panel.detail.appointment ? (panel.detail.appointment.guests || []) : []
-                                editable: panel.canEdit && panel.keeps("assigned_to")
-                                opacity: panel.keeps("assigned_to") ? 1 : 0.45
-                                onChanged: people => panel.change("assigned_to", people)
-                            }
-                        }
-                    }
-                }
-                // Getting there and back, getting ready: kept free around it, never a pause.
-                Loader {
-                    objectName: "taskMarginsDetail"
-                    active: panel.sectionsOn && panel.shows("margins")
-                    visible: active
-                    Layout.fillWidth: true
-
-                    sourceComponent: Component {
-                        GridLayout {
-                            columns: 2
-                            columnSpacing: 10
-                            rowSpacing: 6
-
-                            DetailHead {
-                                theme: panel.theme
-                                Layout.columnSpan: 2
-                                text: panel.sioul.text("task-detail-margins")
-                            }
-                            Label {
-                                text: panel.sioul.text("task-field-before")
-                                color: panel.theme.muted
-                                Layout.maximumWidth: 140
-                                wrapMode: Text.Wrap
-                                opacity: panel.keeps("margins") ? 1 : 0.45
-                            }
-                            PlainComboBox {
-                                Layout.fillWidth: true
-                                enabled: panel.canEdit && panel.keeps("margins")
-                                opacity: panel.keeps("margins") ? 1 : 0.45
-                                model: panel.marginMinutes.map(m => m === 0 ? panel.sioul.text("task-rating-unsaid") : panel.theme.plain(panel.minutesText(m)))
-                                currentIndex: panel.edit && panel.edit.margins ? Math.max(0, panel.marginMinutes.indexOf(panel.edit.margins.before)) : 0
-                                onActivated: index => panel.changeMargin("before", panel.marginMinutes[index])
-                            }
-                            Label {
-                                text: panel.sioul.text("task-field-after")
-                                color: panel.theme.muted
-                                Layout.maximumWidth: 140
-                                wrapMode: Text.Wrap
-                                opacity: panel.keeps("margins") ? 1 : 0.45
-                            }
-                            PlainComboBox {
-                                Layout.fillWidth: true
-                                enabled: panel.canEdit && panel.keeps("margins")
-                                opacity: panel.keeps("margins") ? 1 : 0.45
-                                model: panel.marginMinutes.map(m => m === 0 ? panel.sioul.text("task-rating-unsaid") : panel.theme.plain(panel.minutesText(m)))
-                                currentIndex: panel.edit && panel.edit.margins ? Math.max(0, panel.marginMinutes.indexOf(panel.edit.margins.after)) : 0
-                                onActivated: index => panel.changeMargin("after", panel.marginMinutes[index])
-                            }
-                        }
-                    }
-                }
-                // What it costs and gives back, one detail: what it takes (light, usual, heavy, or
-                // what gives back), and the five scales inside it (CostTiles.qml), each saved as given.
-                Loader {
-                    id: costsLoader
-
-                    objectName: "taskCostsDetail"
-                    active: panel.sectionsOn && panel.shows("costs")
-                    visible: active
-                    Layout.fillWidth: true
-
-                    sourceComponent: Component {
-                        ColumnLayout {
-                            readonly property alias tiles: ratingsTop
-
-                            spacing: 6
-
-                            DetailHead {
-                                theme: panel.theme
-                                text: panel.sioul.text("task-detail-costs")
-                            }
-                            // Once a cost is said, what it takes follows the ratings, shown, not chosen.
-                            Label {
-                                visible: panel.level() !== ""
-                                Layout.fillWidth: true
-                                text: panel.level() !== "" ? panel.sioul.textWith("task-energy-computed", "level", panel.sioul.text("task-energy-" + panel.level())) : ""
-                                wrapMode: Text.Wrap
-                                color: panel.theme.text
-                                opacity: panel.keeps("energy") ? 1 : 0.45
-                            }
-                            PlainComboBox {
-                                readonly property var choices: ["", "light", "heavy", "rest"]
-
-                                visible: panel.level() === ""
-                                Layout.fillWidth: true
-                                enabled: panel.canEdit && panel.keeps("energy")
-                                opacity: panel.keeps("energy") ? 1 : 0.45
-                                model: choices.map(c => panel.sioul.text("task-energy-" + (c === "" ? "usual" : c)))
-                                currentIndex: panel.edit ? Math.max(0, choices.indexOf(panel.edit.energy || "")) : 0
-                                Accessible.name: panel.sioul.text("task-field-energy")
-                                onActivated: index => panel.change("energy", choices[index])
-                            }
-                            CostTiles {
-                                id: ratingsTop
-
-                                Layout.fillWidth: true
-                                sioul: panel.sioul
-                                theme: panel.theme
-                                enabled: panel.canEdit && panel.keeps("costs")
-                                opacity: panel.keeps("costs") ? 1 : 0.45
-                                values: panel.edit && panel.edit.demands ? panel.edit.demands : ({})
-                                proposed: panel.detail && panel.detail.proposed ? panel.detail.proposed.values : ({})
-                                proposedFrom: panel.detail && panel.detail.proposed ? panel.detail.proposed.from : ""
-                                onEdited: (name, value) => panel.changeRating(name, value)
-                                onTaken: values => panel.changeRatings(values)
-                            }
-                        }
-                    }
-                }
-                // « Où et quand » (places §3, conditions §3): its place, through the editor an
-                // event's place has too; only while it is open; in daylight; in dry weather.
-                Loader {
-                    objectName: "taskOfficeDetail"
-                    active: panel.sectionsOn && panel.shows("where")
-                    visible: active
-                    Layout.fillWidth: true
-
-                    sourceComponent: Component {
-                        ColumnLayout {
-                            spacing: 6
-
-                            DetailHead {
-                                theme: panel.theme
-                                text: panel.sioul.text("task-detail-where")
-                            }
-                            Button {
-                                id: placeButton
-
-                                objectName: "taskPlaceField"
-                                Layout.fillWidth: true
-                                enabled: panel.canEdit
-                                icon.name: "mark-location"
-                                icon.color: panel.theme.text
-                                text: panel.detail !== null && panel.detail.place_shown ? panel.detail.place_shown.name : (panel.edit !== null && (panel.edit.location || "") !== "" ? panel.edit.location : panel.sioul.text("task-place-none"))
-                                Accessible.name: panel.sioul.text("task-detail-where")
-                                onClicked: placeEditor.now().ask(placeButton)
-                            }
-                            Flow {
-                                Layout.fillWidth: true
-                                spacing: 12
-
-                                CheckBox {
-                                    objectName: "taskOpenOnly"
-                                    opacity: panel.keeps("office") ? 1 : 0.45
-                                    enabled: panel.canEdit && panel.keeps("office")
-                                    text: panel.sioul.text("task-office-hours")
-                                    checked: panel.edit !== null && panel.edit.office_hours === true
-                                    onToggled: panel.change("office_hours", checked)
-                                }
-                                CheckBox {
-                                    objectName: "taskDaylight"
-                                    enabled: panel.canEdit
-                                    text: panel.sioul.text("task-daylight")
-                                    checked: panel.edit !== null && panel.edit.daylight === true
-                                    onToggled: panel.change("daylight", checked)
-                                }
-                                CheckBox {
-                                    objectName: "taskDry"
-                                    enabled: panel.canEdit
-                                    text: panel.sioul.text("task-dry")
-                                    checked: panel.edit !== null && panel.edit.dry === true
-                                    onToggled: panel.change("dry", checked)
-                                }
-                            }
-                            // « sec encore N h après »: windows, laundry that must dry (conditions §1.1).
-                            RowLayout {
-                                visible: panel.edit !== null && panel.edit.dry === true
-                                spacing: 8
-
-                                Label {
-                                    text: panel.sioul.text("task-dry-after")
-                                    color: panel.theme.muted
-                                }
-                                SpinBox {
-                                    objectName: "taskDryAfter"
-                                    enabled: panel.canEdit
-                                    from: 0
-                                    to: 24
-                                    value: panel.edit !== null ? Math.round((panel.edit.dry_after || 0) / 60) : 0
-                                    // « 2 h », its space the language's own (review 20, R20-9.6).
-                                    textFromValue: (value, locale) => panel.sioul.textWith("task-dry-after-hours", "hours", String(value))
-                                    valueFromText: (text, locale) => parseInt(text) || 0
-                                    Accessible.name: panel.sioul.text("task-dry-after")
-                                    onValueModified: panel.change("dry_after", value * 60)
-                                }
-                            }
-                            // What the plan says once of its place and its conditions (places §5, conditions §2).
-                            Label {
-                                objectName: "taskPlaceSaid"
-                                visible: text !== ""
-                                Layout.fillWidth: true
-                                text: panel.detail !== null ? (panel.detail.place_said || "") : ""
-                                textFormat: Text.PlainText
-                                wrapMode: Text.Wrap
-                                font.pixelSize: 13
-                                color: panel.theme.muted
-                            }
-                            // Its office's own hours, when they are not offices' usual ones: one range
-                            // of days, one or two of hours (a lunch break). Kept short on the task:
-                            // "mo-fr 09:00-12:00, 14:00-17:00".
-                            ColumnLayout {
-                                id: officeTimes
-
-                                readonly property string stored: panel.edit !== null ? (panel.edit.office_times || "") : ""
-                                readonly property var parts: /^([a-z]{2})(?:-([a-z]{2}))? (\d\d:\d\d)-(\d\d:\d\d)(?:, (\d\d:\d\d)-(\d\d:\d\d))?$/.exec(officeTimes.stored)
-                                readonly property var days: ["mo", "tu", "we", "th", "fr", "sa", "su"]
-
-                                function save() {
-                                    const from = officeTimes.days[fromDay.currentIndex]
-                                    const to = officeTimes.days[toDay.currentIndex]
-                                    let hours = opens.text + "-" + closes.text
-                                    if (lunch.checked && opensAgain.text !== "" && closesAgain.text !== "")
-                                        hours += ", " + opensAgain.text + "-" + closesAgain.text
-                                    panel.change("office_times", (from === to ? from : from + "-" + to) + " " + hours)
-                                }
-
-                                // Hours typed on the task, an older task's (places §3: no longer offered, still followed and shown).
-                                visible: officeTimes.stored !== "" && panel.edit !== null && panel.edit.office_hours === true && !(panel.detail.office && panel.detail.office.from === "card")
-                                enabled: panel.canEdit && panel.keeps("office")
-                                Layout.leftMargin: 28
-                                spacing: 4
-
-                                Flow {
-                                    Layout.fillWidth: true
-                                    spacing: 6
-
-                                    Label {
-                                        height: fromDay.height
-                                        verticalAlignment: Text.AlignVCenter
-                                        text: panel.sioul.text("task-office-open")
-                                        color: panel.theme.muted
-                                    }
-                                    PlainComboBox {
-                                        id: fromDay
-
-                                        implicitWidth: 120
-                                        model: [1, 2, 3, 4, 5, 6, 7].map(d => panel.sioul.text("weekday-" + d))
-                                        currentIndex: officeTimes.parts ? Math.max(0, officeTimes.days.indexOf(officeTimes.parts[1])) : 0
-                                        onActivated: officeTimes.save()
-                                    }
-                                    Label {
-                                        height: fromDay.height
-                                        verticalAlignment: Text.AlignVCenter
-                                        text: panel.sioul.text("task-office-to")
-                                        color: panel.theme.muted
-                                    }
-                                    PlainComboBox {
-                                        id: toDay
-
-                                        implicitWidth: 120
-                                        model: [1, 2, 3, 4, 5, 6, 7].map(d => panel.sioul.text("weekday-" + d))
-                                        currentIndex: officeTimes.parts ? Math.max(0, officeTimes.days.indexOf(officeTimes.parts[2] || officeTimes.parts[1])) : 4
-                                        onActivated: officeTimes.save()
-                                    }
-                                }
-                                Flow {
-                                    Layout.fillWidth: true
-                                    spacing: 6
-
-                                    TextField {
-                                        id: opens
-
-                                        implicitWidth: 64
-                                        text: officeTimes.parts ? officeTimes.parts[3] : "09:00"
-                                        validator: RegularExpressionValidator { regularExpression: /^\d{0,2}([:h]\d{0,2})?$/ }
-                                        onEditingFinished: officeTimes.save()
-                                    }
-                                    Label {
-                                        height: opens.height
-                                        verticalAlignment: Text.AlignVCenter
-                                        text: "–"
-                                        color: panel.theme.muted
-                                    }
-                                    TextField {
-                                        id: closes
-
-                                        implicitWidth: 64
-                                        text: officeTimes.parts ? officeTimes.parts[4] : "17:00"
-                                        validator: opens.validator
-                                        onEditingFinished: officeTimes.save()
-                                    }
-                                    CheckBox {
-                                        id: lunch
-
-                                        text: panel.sioul.text("task-office-and")
-                                        checked: officeTimes.parts !== null && officeTimes.parts[5] !== undefined
-                                        onToggled: officeTimes.save()
-                                    }
-                                    TextField {
-                                        id: opensAgain
-
-                                        visible: lunch.checked
-                                        implicitWidth: 64
-                                        text: officeTimes.parts && officeTimes.parts[5] ? officeTimes.parts[5] : "14:00"
-                                        validator: opens.validator
-                                        onEditingFinished: officeTimes.save()
-                                    }
-                                    Label {
-                                        visible: lunch.checked
-                                        height: opens.height
-                                        verticalAlignment: Text.AlignVCenter
-                                        text: "–"
-                                        color: panel.theme.muted
-                                    }
-                                    TextField {
-                                        id: closesAgain
-
-                                        visible: lunch.checked
-                                        implicitWidth: 64
-                                        text: officeTimes.parts && officeTimes.parts[6] ? officeTimes.parts[6] : "17:00"
-                                        validator: opens.validator
-                                        onEditingFinished: officeTimes.save()
-                                    }
-                                }
-                                // Hours set otherwise (several ranges of days): shown as they are, kept until changed here.
-                                CopyText {
-                                    sioul: panel.sioul
-                                    theme: panel.theme
-                                    activeFocusOnTab: false
-                                    copyButton: false
-                                    Layout.fillWidth: true
-                                    text: officeTimes.stored === "" ? (panel.detail !== null && panel.detail.office && panel.detail.office.from === "card" ? "" : panel.sioul.text("task-office-usual")) : officeTimes.parts ? "" : officeTimes.stored
-                                    visible: text !== ""
-                                    wrapMode: TextEdit.Wrap
-                                    font.pixelSize: 13
-                                    color: panel.theme.muted
-                                }
-                            }
-                            // The office hours it follows, and whose (opening.rs): "Tax office: open until
-                            // 12:00", its hours day by day, read again each minute; its card opened from
-                            // here, and Call. Unticked, it says it does not follow them, and "Follow them".
-                            ColumnLayout {
-                                id: officeFollows
-
-                                readonly property var office: panel.detail !== null && panel.detail.office ? panel.detail.office : null
-
-                                objectName: "taskOfficeFollows"
-                                visible: officeFollows.office !== null && !panel.form
-                                Layout.fillWidth: true
-                                spacing: 4
-
-                                // What is true now moves on: the card read again each minute while it shows them.
-                                Timer {
-                                    interval: 60000
-                                    repeat: true
-                                    running: officeFollows.visible && panel.visible && panel.uid !== ""
-                                    onTriggered: panel.reload()
-                                }
-
-                                // The hours it answers the phone, for a call, when its card has them.
-                                Label {
-                                    visible: officeFollows.office !== null && officeFollows.office.phone === true
-                                    Layout.fillWidth: true
-                                    text: panel.sioul.text("hours-phone-title")
-                                    textFormat: Text.PlainText
-                                    font.pixelSize: 13
-                                    color: panel.theme.muted
-                                }
-                                CopyText {
-                                    objectName: "taskOfficeNow"
-                                    sioul: panel.sioul
-                                    theme: panel.theme
-                                    activeFocusOnTab: false
-                                    copyButton: false
-                                    Layout.fillWidth: true
-                                    text: officeFollows.office ? officeFollows.office.now : ""
-                                    wrapMode: TextEdit.Wrap
-                                    font.weight: Font.DemiBold
-                                    color: panel.theme.text
-                                }
-                                Repeater {
-                                    model: officeFollows.office ? officeFollows.office.lines : []
-
-                                    delegate: CopyText {
-                                        required property string modelData
-
-                                        sioul: panel.sioul
-                                        theme: panel.theme
-                                        activeFocusOnTab: false
-                                        copyButton: false
-                                        Layout.fillWidth: true
-                                        text: modelData
-                                        wrapMode: TextEdit.Wrap
-                                        font.pixelSize: 13
-                                        color: panel.theme.muted
-                                    }
-                                }
-                                // Unticked, its office's card has hours: it does not follow them, said, with the button that makes it.
-                                CopyText {
-                                    objectName: "taskOfficeNotFollowed"
-                                    sioul: panel.sioul
-                                    theme: panel.theme
-                                    activeFocusOnTab: false
-                                    copyButton: false
-                                    visible: officeFollows.office !== null && officeFollows.office.from === "card" && officeFollows.office.follows === false
-                                    Layout.fillWidth: true
-                                    text: panel.sioul.text("hours-task-not-followed")
-                                    wrapMode: TextEdit.Wrap
-                                    font.pixelSize: 13
-                                    color: panel.theme.muted
-                                }
-                                Flow {
-                                    visible: officeFollows.office !== null && officeFollows.office.from === "card"
-                                    Layout.fillWidth: true
-                                    spacing: 6
-
-                                    Button {
-                                        objectName: "taskOfficeFollow"
-                                        visible: officeFollows.office !== null && officeFollows.office.follows === false && panel.canEdit
-                                        flat: true
-                                        text: panel.sioul.text("hours-task-follow")
-                                        icon.name: "go-next"
-                                        icon.color: panel.theme.text
-                                        onClicked: {
-                                            panel.change("office_hours", true)
-                                            panel.reload()
-                                        }
-                                    }
-                                    Button {
-                                        objectName: "taskOfficeCard"
-                                        flat: true
-                                        text: panel.sioul.text("hours-task-open-card")
-                                        icon.name: "go-next"
-                                        icon.color: panel.theme.text
-                                        Accessible.name: officeFollows.office ? panel.sioul.textWith("hours-task-open-card-name", "name", officeFollows.office.name) : ""
-                                        onClicked: panel.window.openThing({ kind: "contact", uri: "", key: officeFollows.office.key, title: officeFollows.office.name }, true)
-                                    }
-                                    Button {
-                                        objectName: "taskOfficeCall"
-                                        visible: officeFollows.office !== null && officeFollows.office.number !== ""
-                                        text: panel.sioul.text("ui-call")
-                                        icon.name: "call-start"
-                                        icon.color: panel.theme.text
-                                        Accessible.name: officeFollows.office ? panel.sioul.textWith("hours-task-call", "name", officeFollows.office.name) : ""
-                                        onClicked: Qt.openUrlExternally("tel:" + officeFollows.office.number.replace(/[^+0-9]/g, ""))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                // « Facturation » (places §3): its time billed or not, apart from its place.
-                Loader {
-                    objectName: "taskBillingDetail"
-                    active: panel.sectionsOn && panel.shows("billing")
-                    visible: active
-                    Layout.fillWidth: true
-
-                    sourceComponent: Component {
-                        ColumnLayout {
-                            spacing: 6
-
-                            DetailHead {
-                                theme: panel.theme
-                                text: panel.sioul.text("task-detail-billing")
-                            }
-                            // Its time billed or not; unsaid, as its project says (work for a client is billed).
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 10
-
-                                Label {
-                                    text: panel.sioul.text("task-field-billable")
-                                    color: panel.theme.muted
-                                    opacity: panel.keeps("billable") ? 1 : 0.45
-                                }
-                                PlainComboBox {
-                                    readonly property var choices: [null, true, false]
-
-                                    Layout.fillWidth: true
-                                    enabled: panel.canEdit && panel.keeps("billable")
-                                    opacity: panel.keeps("billable") ? 1 : 0.45
-                                    model: [panel.sioul.text("task-billable-project"), panel.sioul.text("task-billable-yes"), panel.sioul.text("task-billable-no")]
-                                    currentIndex: panel.edit ? Math.max(0, choices.indexOf(panel.edit.billable === undefined ? null : panel.edit.billable)) : 0
-                                    Accessible.name: panel.sioul.text("task-field-billable")
-                                    onActivated: index => panel.change("billable", choices[index])
-                                }
-                            }
-                        }
-                    }
-                }
-                // Its kind of task, as you named them (Tasks ⚙).
-                Loader {
-                    objectName: "taskKindDetail"
-                    active: panel.sectionsOn && panel.shows("kind")
-                    visible: active
-                    Layout.fillWidth: true
-
-                    sourceComponent: Component {
-                        ColumnLayout {
-                            spacing: 4
-
-                            DetailHead {
-                                theme: panel.theme
-                                text: panel.sioul.text("task-detail-kind")
-                            }
-                            PlainComboBox {
-                                readonly property string current: panel.edit ? (panel.edit.kind || "") : ""
-                                // A kind taken away from the choices stays shown on the tasks that have it.
-                                readonly property var choices: [{ id: "", label: panel.sioul.text("task-kind-none") }].concat(panel.kinds).concat(current !== "" && !panel.kinds.some(k => k.id === current) ? [{ id: current, label: current }] : [])
-
-                                Layout.fillWidth: true
-                                enabled: panel.canEdit && panel.keeps("kind")
-                                opacity: panel.keeps("kind") ? 1 : 0.45
-                                model: choices.map(k => panel.theme.plain(k.label))
-                                currentIndex: Math.max(0, choices.findIndex(k => k.id === current))
-                                Accessible.name: panel.sioul.text("task-kind")
-                                onActivated: index => panel.change("kind", choices[index].id)
-                            }
-                        }
-                    }
-                }
-                // Busy while you work on it (« Indisponible pendant que j'y travaille »): its timer
-                // makes you busy; its time counts in the availability you share. A list that keeps
-                // no such mark (Google Tasks) greys it, as its other fields.
-                Loader {
-                    objectName: "taskBusyDetail"
-                    active: panel.sectionsOn && panel.shows("busy") && !panel.done
-                    visible: active
-                    Layout.fillWidth: true
-
-                    sourceComponent: Component {
-                        ColumnLayout {
-                            spacing: 2
-
-                            Switch {
-                                id: busySwitch
-
-                                objectName: "taskBusy"
-                                Layout.topMargin: 6
-                                enabled: panel.canEdit && panel.keeps("busy")
-                                opacity: panel.keeps("busy") ? 1 : 0.45
-                                text: panel.sioul.text("busy-task")
-                                checked: panel.edit !== null && panel.edit.busy === true
-                                onToggled: {
-                                    panel.change("busy", busySwitch.checked)
-                                    busySwitch.checked = Qt.binding(() => panel.edit !== null && panel.edit.busy === true)
-                                }
-                            }
-                            // What the availability you share holds for it, or that its time is not known yet.
-                            CopyText {
-                                objectName: "taskBusyLine"
-                                sioul: panel.sioul
-                                theme: panel.theme
-                                activeFocusOnTab: false
-                                copyButton: false
-                                visible: text !== ""
-                                Layout.fillWidth: true
-                                text: panel.detail !== null && panel.detail.busy_line ? panel.detail.busy_line : ""
-                                wrapMode: TextEdit.Wrap
-                                font.pixelSize: 12
-                                color: panel.theme.muted
-                            }
-                        }
-                    }
-                }
-                // Its supplies (docs/supplies.md): what it plans to use, a line each; applied when
-                // it is done, with no question.
-                Loader {
-                    id: suppliesPlanned
-
-                    readonly property var supplies: panel.detail && panel.detail.supplies ? panel.detail.supplies : null
-
-                    objectName: "taskSupplies"
-                    active: panel.sectionsOn && !panel.done && panel.canEdit && suppliesPlanned.supplies !== null && panel.shows("supplies")
-                    visible: suppliesPlanned.active
-                    Layout.fillWidth: true
-
-                    sourceComponent: ColumnLayout {
-                        spacing: 4
-
-                        DetailHead {
-                            theme: panel.theme
-                            text: panel.sioul.text("supplies-section")
-                        }
-                        SupplyLines {
-                            Layout.fillWidth: true
-                            sioul: panel.sioul
-                            theme: panel.theme
-                            choices: suppliesPlanned.supplies ? suppliesPlanned.supplies.choices : []
-                            value: panel.edit && panel.edit.supplies ? panel.edit.supplies : []
-                            onEdited: value => panel.change("supplies", value)
-                        }
-                    }
-                }
-                // What it needs (« Ce qu'il faut », shared supplies B4): its own lines, typed in
-                // one go; a task that gathers shows its working list first, a box a line.
-                Loader {
-                    id: needsSection
-
-                    readonly property var gathered: panel.detail && panel.detail.gathered ? panel.detail.gathered : null
-
-                    objectName: "taskNeeds"
-                    active: panel.sectionsOn && panel.edit !== null && panel.shows("needs")
-                    visible: needsSection.active
-                    Layout.fillWidth: true
-
-                    sourceComponent: ColumnLayout {
-                        spacing: 4
-
-                        RowLayout {
-                            Layout.fillWidth: true
-
-                            DetailHead {
-                                theme: panel.theme
-                                text: panel.sioul.text("needs-section")
-                            }
-                            Label {
-                                objectName: "taskNeedsCount"
-                                visible: needsSection.gathered !== null
-                                text: needsSection.gathered === null ? "" : needsSection.gathered.to_buy > 0 ? panel.sioul.textArgs("needs-to-buy", JSON.stringify({ n: needsSection.gathered.to_buy })) : panel.sioul.text("needs-all-there")
-                                color: panel.theme.muted
-                                Layout.topMargin: 10
-                            }
-                        }
-                        Repeater {
-                            model: needsSection.gathered !== null ? needsSection.gathered.rows : []
-
-                            delegate: ColumnLayout {
-                                id: row
-
-                                required property var modelData
-                                required property int index
-
-                                Layout.fillWidth: true
-                                spacing: 0
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-
-                                    CheckBox {
-                                        objectName: "taskNeedTick:" + row.index
-                                        checked: row.modelData.done === true
-                                        enabled: panel.canEdit
-                                        text: panel.theme.plain((row.modelData.needed !== "" ? row.modelData.needed + " " : "") + row.modelData.name)
-                                        Layout.fillWidth: true
-                                        Accessible.name: text + (row.modelData.missing !== "" ? ", " + row.modelData.missing : "")
-                                        onToggled: panel.sioul.tickNeed(panel.uid, row.modelData.key || row.modelData.name, checked)
-                                    }
-                                    Label {
-                                        visible: row.modelData.missing !== ""
-                                        text: row.modelData.missing
-                                        color: panel.theme.muted
-                                    }
-                                }
-                                Label {
-                                    visible: row.modelData.held !== ""
-                                    text: panel.theme.plain(row.modelData.held)
-                                    font.pixelSize: 12
-                                    color: panel.theme.muted
-                                    wrapMode: Text.Wrap
-                                    Layout.fillWidth: true
-                                    Layout.leftMargin: 30
-                                }
-                            }
-                        }
-                        NeedLines {
-                            Layout.fillWidth: true
-                            sioul: panel.sioul
-                            theme: panel.theme
-                            editable: panel.canEdit
-                            value: (panel.edit.supplies_needed || []).map(n => (n.quantity !== null && n.quantity !== undefined ? String(n.quantity).replace(".", Qt.locale(panel.sioul.text("qt-locale")).decimalPoint) + " " + (n.unit ? n.unit + " " : "") : "") + n.name)
-                            onEdited: value => panel.change("supplies_needed", value)
-                        }
-                    }
-                }
-                // Done: how it was, if you want to say. Filled in with what was foreseen; nothing
-                // is kept until one changes, or "As expected". Folded, made the first time it unfolds.
-                Fold {
-                    id: feltFold
-
-                    objectName: "feltFold"
-                    visible: panel.done && panel.canEdit
-                    Layout.fillWidth: true
-                    theme: panel.theme
-                    title: panel.sioul.text("felt-ask")
-                    controlled: true
-                    open: panel.feltShown
-                    onToggled: open => panel.feltShown = open
-
-                    FeltRatings {
-                        sioul: panel.sioul
-                        theme: panel.theme
-                        forecast: panel.detail && panel.detail.edit.demands ? panel.detail.edit.demands : ({})
-                        kept: panel.feltToday()
-                        onGiven: values => panel.keepFelt(values)
-                    }
-                }
-                // Done: what it really used of your supplies (docs/supplies.md), each line
-                // changeable, "Add a supply"; kept on its card, to put right days later.
-                Loader {
-                    id: suppliesUsed
-
-                    readonly property var supplies: panel.detail && panel.detail.supplies ? panel.detail.supplies : null
-
-                    objectName: "taskSuppliesUsed"
-                    active: panel.card !== null && panel.card.status === "completed" && suppliesUsed.supplies !== null && (suppliesUsed.supplies.keeps || suppliesUsed.supplies.used.length > 0)
-                    visible: suppliesUsed.active
-                    Layout.fillWidth: true
-
-                    sourceComponent: Section {
-                        theme: panel.theme
-                        title: panel.sioul.text("supplies-used-section")
-
-                        SupplyLines {
-                            Layout.fillWidth: true
-                            sioul: panel.sioul
-                            theme: panel.theme
-                            editable: panel.canEdit
-                            choices: suppliesUsed.supplies ? suppliesUsed.supplies.choices : []
-                            value: suppliesUsed.supplies ? (suppliesUsed.supplies.used.length > 0 ? suppliesUsed.supplies.used : suppliesUsed.supplies.planned) : []
-                            onEdited: value => {
-                                const problem = panel.sioul.setSuppliesUsed(panel.uid, JSON.stringify(value))
-                                error.text = problem
-                                panel.reload()
-                            }
-                        }
-                    }
-                }
-
-                // What was done in its rounds (« Ce qui a été fait », 16z), each beside its round,
-                // newest first; made only when a round says something.
-                Loader {
-                    id: rounds
-
-                    readonly property var list: panel.detail && panel.detail.rounds ? panel.detail.rounds : []
-
-                    objectName: "taskRounds"
-                    active: !panel.making && !panel.form && rounds.list.length > 0
-                    visible: rounds.active
-                    Layout.fillWidth: true
-
-                    sourceComponent: Section {
-                        theme: panel.theme
-                        title: panel.sioul.text("task-rounds")
-
-                        Repeater {
-                            model: rounds.list
-
-                            delegate: Label {
-                                required property var modelData
-
-                                objectName: "taskRound"
-                                Layout.fillWidth: true
-                                text: modelData.said + " · " + modelData.did
-                                textFormat: Text.PlainText
-                                wrapMode: Text.Wrap
-                                color: panel.theme.text
-                            }
-                        }
-                    }
-                }
-
-                // A new task from a card (Add ▾): what it will be tied to, until it is read.
-                CopyText {
-                    sioul: panel.sioul
-                    theme: panel.theme
-                    activeFocusOnTab: false
-                    copyButton: false
-                    visible: panel.fresh && (panel.detail.source || "") !== ""
-                    Layout.fillWidth: true
-                    text: visible ? panel.sioul.textWith("task-new-tied", "title", panel.detail.source) : ""
-                    wrapMode: TextEdit.Wrap
-                    color: panel.theme.muted
-                }
-                // Where it comes from, when an extension brought it (GitHub's issue): "From GitHub",
-                // its labels, who it is assigned to and why it is yours, the service's words as plain
-                // text. Its link is among its ties below. Made only when it shows.
-                Loader {
-                    id: brought
-
-                    readonly property var view: panel.detail && panel.detail.brought ? panel.detail.brought : null
-
-                    objectName: "taskBrought"
-                    active: !panel.form && brought.view !== null
-                    visible: brought.active
-                    Layout.fillWidth: true
-
-                    sourceComponent: Section {
-                        theme: panel.theme
-                        title: brought.view ? brought.view.title : ""
-
-                        GridLayout {
-                            Layout.fillWidth: true
-                            columns: 2
-                            columnSpacing: 12
-                            rowSpacing: 4
-
-                            Repeater {
-                                model: brought.view ? brought.view.rows.length * 2 : 0
-
-                                delegate: CopyText {
-                                    required property int index
-
-                                    readonly property var row: brought.view.rows[Math.floor(index / 2)]
-                                    readonly property bool isLabel: index % 2 === 0
-
-                                    sioul: panel.sioul
-                                    theme: panel.theme
-                                    activeFocusOnTab: false
-                                    copyButton: false
-                                    Layout.fillWidth: !isLabel
-                                    Layout.alignment: Qt.AlignTop
-                                    text: isLabel ? row[0] : row[1]
-                                    wrapMode: TextEdit.Wrap
-                                    color: isLabel ? panel.theme.muted : panel.theme.text
-                                }
-                            }
-                        }
-                    }
-                }
-                // Its first three ties, each opening its thing, then "and 5 others", which opens
-                // the chain of ties; none, nothing (its steps and waits show above).
-                RelatedList {
-                    id: ties
-
-                    objectName: "taskTies"
-                    Layout.fillWidth: true
-                    Layout.topMargin: panel.theme.rowGap
-                    sioul: panel.sioul
-                    theme: panel.theme
-                    uri: panel.uid !== "" ? "sioul:task/" + encodeURIComponent(panel.uid) : ""
-                    atMost: 3
-                    moreOnlyWhenCut: true
-                    typed: true
-                    moreWord: panel.sioul.textCounted("task-links-more", Math.max(0, ties.items.length - 3))
-                    leaveOut: [panel.sioul.text("how-step"), panel.sioul.text("how-part-of"), panel.sioul.text("how-waits-for"), panel.sioul.text("how-unblocks")]
-                    onOpenThing: item => panel.window.openThing(item, true)
                 }
             }
         }
+    }
+    // Its first three ties, each opening its thing, then "and 5 others", which opens
+    // the chain of ties; none, nothing (its steps and waits show above).
+    RelatedList {
+        id: ties
 
-        // The links toolbar, fixed at the bottom of the card being read: Add, Link to…, Links,
-        // Delete (ThingActions.qml). Not while a task is being made: nothing to tie yet. While
-        // its notes are written on a phone, the keyboard takes its place.
-        ThingActions {
-            id: toolbar
-
-            // While it is made too (creation design §2): « Lier à… » holds its ties, « Liens »
-            // counts them, « Ajouter » waits for a title, « Supprimer » is greyed.
-            visible: (panel.making || (panel.uid !== "" && panel.card !== null)) && !(panel.theme.compact && (panel.editing || panel.titleEditing))
-            holding: panel.making
-            heldCount: panel.heldTies.length
-            deleteWhy: panel.making ? panel.sioul.text("ui-actions-not-made") : ""
-            onLinkAsked: tiePicker.now().show({ uri: "" }, "")
-            Layout.fillWidth: true
-            sioul: panel.sioul
-            theme: panel.theme
-            window: panel.window
-            source: !panel.making && panel.uid !== "" && panel.card ? { uri: "sioul:task/" + encodeURIComponent(panel.uid), kind: "task", key: panel.uid, title: panel.card.title } : null
-            // Nothing to delete before it is made, and read.
-            deletable: panel.canEdit && !panel.fresh
-            onDeleteAsked: {
-                panel.sioul.deleteTask(panel.uid)
-                panel.closed()
-            }
-        }
+        objectName: "taskTies"
+        Layout.fillWidth: true
+        Layout.topMargin: panel.theme.rowGap
+        sioul: panel.sioul
+        theme: panel.theme
+        uri: panel.uid !== "" ? "sioul:task/" + encodeURIComponent(panel.uid) : ""
+        atMost: 3
+        moreOnlyWhenCut: true
+        typed: true
+        moreWord: panel.sioul.textCounted("task-links-more", Math.max(0, ties.items.length - 3))
+        leaveOut: [panel.sioul.text("how-step"), panel.sioul.text("how-part-of"), panel.sioul.text("how-waits-for"), panel.sioul.text("how-unblocks")]
+        onOpenThing: item => panel.window.openThing(item, true)
     }
 
     ConfirmDialog {

@@ -119,7 +119,7 @@ Item {
             sioul: worded
             theme: testTheme
             window: shell
-            key: "k1"
+            // No key: a key asks the backend to read the message again, which a stand-in never answers.
             reading: ({ subject: "A calm title", uri: "mid:a@example.org", parts: [], html: null, to: [], cc: [], from: "Ana", from_address: "" })
         }
     }
@@ -294,7 +294,7 @@ Item {
             compare(message.toolbarItem.height, event.toolbarItem.height, "the links' bar's height")
             compare(CardUnity.problems(message, root.frameParts(message, {}), testTheme), [], "the cards' one measure")
             // Its title the cards' one title, its bar the cards' one bar, named as its tests know them.
-            compare([root.findIn(message, "readerSubject").parent === message.titleItem, message.barItem.objectName, message.scrollItem.objectName], [true, "readerTop", "readerBody"])
+            compare([root.findIn(message, "readerSubject").parent === message.titleItem, message.barItem.objectName, message.scrollItem.contentItem.objectName], [true, "readerTop", "readerBody"])
         }
 
         // Its links' bar named as the kind's tests know it, its own actions above it, `pad` from

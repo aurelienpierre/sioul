@@ -92,6 +92,22 @@ Panel {
     property alias foot: footColumn.data
     // The links' bar's Delete in other words (« Supprimer définitivement » in the Trash).
     property string deleteWord: ""
+    // Its ✕ shown: not on a phone, where the window's « ‹ » closes the card (one way back); a kind
+    // may hide it more (a task being made keeps its way back alone).
+    property bool closeShown: frame.host.window.compact !== true
+    // The type's icon on the bar: the type's own, or the kind's (a routine's two arrows).
+    property string barIcon: frame.theme.kindIcons[frame.typeKind] || frame.iconName
+    // The kind's own parts on the bar, between the type's mark and ✕, at their width (a task's
+    // Start, Done, Put off): a card that is not light keeps its foot for `actions`.
+    property alias barParts: bar.actions
+    // The kind's own title, in the title's place (`pad` from each side, `cardTitleGap` under the
+    // line and above the body), the frame's title and its field then hidden: a task's, with its
+    // time spent after it and its new line read as it is typed (card-unity step 8).
+    property alias head: headSlot.data
+    readonly property bool ownTitle: headSlot.children.length > 0
+    // The links' bar shown while it is made: a kind may put it away a moment (a phone's keyboard
+    // writing the task's notes takes its place).
+    property bool toolbarShown: true
     // Its body scrolls as one (true), or holds parts that scroll each on their own, the body as
     // high as the card leaves it (a note's text and its ties, side by side: card-unity step 10).
     property bool scrolls: true
@@ -193,14 +209,14 @@ Panel {
             theme: frame.theme
             typeKind: frame.typeKind
             typeWord: frame.typeWord
-            iconName: frame.theme.kindIcons[frame.typeKind] || frame.iconName
+            iconName: frame.barIcon
             compact: frame.barCompact
             backShown: frame.backShown
             backText: frame.host.previous ? frame.host.previous.title || "" : ""
             actionsFill: frame.light
             // On a phone the window's bar holds « ‹ », which closes the card: no ✕ beside it (one
             // way back; the real profile's review of 24 December 2026 found both).
-            closeShown: frame.host.window.compact !== true
+            closeShown: frame.closeShown
             closeName: frame.closeName
             onBackAsked: frame.host.back()
             onCloseAsked: frame.host.close()
@@ -244,7 +260,7 @@ Panel {
                 id: cardTitle
 
                 objectName: frame.titleName
-                visible: !frame.titleEditing
+                visible: !frame.titleEditing && !frame.ownTitle
                 writable: frame.titleWritable
                 onWriteAsked: frame.writeTitle()
                 Layout.fillWidth: true
@@ -261,7 +277,7 @@ Panel {
                 id: titleField
 
                 objectName: "cardTitleField"
-                visible: frame.titleEditing
+                visible: frame.titleEditing && !frame.ownTitle
                 Layout.fillWidth: true
                 font.pixelSize: 19
                 wrapMode: TextInput.Wrap
@@ -287,6 +303,14 @@ Panel {
                         frame.titleEditing = false
                 }
             }
+            // The kind's own title (`head`), in the title's place.
+            Item {
+                id: headSlot
+
+                visible: frame.ownTitle
+                Layout.fillWidth: true
+                Layout.preferredHeight: headSlot.childrenRect.height
+            }
             Button {
                 objectName: "cardEdit"
                 visible: frame.editable && !frame.pilled
@@ -301,7 +325,7 @@ Panel {
         // place): in the head; on a light card, under its title in the body (`lightLines`).
         // Made in one place only: a card keeps its objects few.
         Loader {
-            active: !frame.light
+            active: !frame.light && !frame.pilled
             visible: active
             Layout.fillWidth: true
             Layout.leftMargin: frame.pad
@@ -312,7 +336,7 @@ Panel {
         ScrollView {
             id: scroll
 
-            objectName: frame.bodyName
+            objectName: "cardBody"
             Layout.fillWidth: true
             Layout.fillHeight: true
             contentWidth: availableWidth
@@ -325,6 +349,14 @@ Panel {
                 target: scroll.contentItem
                 property: "interactive"
                 value: frame.scrolls
+            }
+            // The scrolling area named as a kind's tests know it, where they read how far it is
+            // scrolled (`contentY`): the Flickable itself (a task's « taskScroll »).
+            Binding {
+                target: scroll.contentItem
+                property: "objectName"
+                value: frame.bodyName
+                when: frame.bodyName !== "cardBody"
             }
 
             ColumnLayout {
@@ -396,7 +428,7 @@ Panel {
 
             objectName: "cardToolbar"
             active: frame.toolSource !== null || frame.making
-            visible: active
+            visible: active && frame.toolbarShown
             Layout.fillWidth: true
 
             sourceComponent: Component {
