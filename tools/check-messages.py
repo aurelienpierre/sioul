@@ -14,9 +14,10 @@
 
 Keys built at run time ("area-" + kind) cannot be checked here: they are
 listed as prefixes, for a reader to look at. One kind is checked: a QML key
-built from a prefix and a member of a list of words the same file declares
-(`property var detailLines: ["steps", …]`, named on the building line or as
-the model of the lines just above it), when most of the list's members name a
+built from a prefix and a member of a list of words in the same file (one it
+declares, `property var detailLines: ["steps", …]`, named on the building
+line or as the model of the lines just above it; or one written as that
+model, `model: ["work", "admin"]`), when most of the list's members name a
 message already: every member must, unless the building line names it apart
 (`modelData === "busy" ? … :`). The « + » menu of a task card showed
 "task-detail-needs" raw for a month that way. Exit status 1 when something is
@@ -100,6 +101,7 @@ def families(ids):
             for prefix, suffix in BUILT.findall(line):
                 lists = [re.findall(r'"([^"]+)"', words) for words in INLINE.findall(line)]
                 above = "\n".join(l for l in lines[max(0, number - 30):number - 1] if l.strip().startswith("model:"))
+                lists += [re.findall(r'"([^"]+)"', words) for words in INLINE.findall(above)]
                 lists += [words for name, words in declared.items() if re.search(r"\b" + name + r"\b", line) or re.search(r"\b" + name + r"\b", above)]
                 for words in lists:
                     known = [w for w in words if prefix + w + suffix in ids]
