@@ -158,6 +158,18 @@ Item {
             compare(mock.calls.map(c => [c.date, c.key, c.action].join(" ")).join(" | "), "2096-10-01 sleep later | 2096-10-02 sleep later")
         }
 
+        // A row's time column holds its whole « 23:00 – 07:30 »: the name after it, never over its end
+        // (the real profile's review of 24 December 2026: the end time under each name).
+        function test_a_row_s_time_stands_clear_of_its_name() {
+            const page = makePage()
+            const times = root.found(page, c => c.visible && c.text === "23:00 – 07:30")
+            verify(times.length > 0, "the night's time")
+            const time = times[0]
+            verify(time.contentWidth <= time.width + 0.5, "its words within its column: " + time.contentWidth + " in " + time.width)
+            const name = root.found(time.parent, c => c.visible && c.text === "Night")[0]
+            verify(name !== undefined && name.mapToItem(time.parent, 0, 0).x >= time.mapToItem(time.parent, time.contentWidth, 0).x, "the name after it")
+        }
+
         // Its menu: the alarm's switch of the night going on, sent under the evening before.
         function test_a_row_s_menu_is_kept_under_its_own_day() {
             const page = makePage()

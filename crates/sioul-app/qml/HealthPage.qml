@@ -572,7 +572,9 @@ Item {
                     id: timeWidth
 
                     visible: false
-                    text: "00:00–00:00"
+                    // As the rows write it, spaces around the dash: measured narrower, the end time
+                    // ran under each name (the real profile's review of 24 December 2026).
+                    text: "00:00 – 00:00"
                     font.features: { "tnum": 1 }
                 }
 
