@@ -205,6 +205,7 @@ const EVENT_FACTS: &[Fact] = &[
     ("way", ReadWrite, "String", "How a journey goes: \"walk\", \"bike\", \"car\", \"bus\", \"train\", \"other\", or \"\" unsaid (X-SIOUL-WAY).", "", "Its own line on a journey (a leg: leg_of), \"\" taking it off; refused on any other event (anchors::with_way)."),
     ("driver", ReadWrite, "Option<Holder>", "Who drives a journey (« Qui conduit »): name, address, answer (needs-action, accepted, declined), since; null when the person drives (X-SIOUL-TAKEN-BY, never a guest).", "", "A journey's holder line (anchors::with_driver): {name, address} asks them (needs-action), null takes it off; refused on any other event. Nobody is invited."),
     ("recurring", ReadOnly, "bool", "It comes back (RRULE, RDATE).", "Computed from repeat and the dates another program added.", ""),
+    ("repeats", ReadOnly, "bool", "It repeats as the agenda reads it: a rule or dates of its own, or one changed time of a series alone (RECURRENCE-ID, a guest's invitation to one time). meaning (its own word) applies while false, meaning_on (one word a time) while true.", "Computed from its file (agenda::repeats_in).", ""),
     ("created", ReadOnly, "i64", "When it was made (CREATED), Unix seconds; 0 when unsaid.", "Stamped by Sioul when the event is made.", ""),
     ("modified", ReadOnly, "i64", "When it was last changed (LAST-MODIFIED, else DTSTAMP), Unix seconds; 0 when unsaid: what the rules name a move by.", "Stamped by Sioul, and by most programs, at each change.", ""),
 ];

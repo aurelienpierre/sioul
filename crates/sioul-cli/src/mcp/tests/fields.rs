@@ -620,6 +620,8 @@ fn every_field_of_an_event_is_read_and_written_through_mcp() {
     let once_uri = sioul_core::links::event_uri(&once_uid);
     let read = record(&call(&mut server, "get_event", json!({ "event": once_uri })), "event");
     assert_eq!((read["recurring"].clone(), read["meaning"].clone(), read["meaning_on"].clone()), (json!(false), json!(""), Value::Null));
+    // Which of meaning and meaning_on applies, read as the agenda reads it (review 39 R39-8).
+    assert_eq!((read["repeats"].clone(), fifth["repeats"].clone()), (json!(false), json!(true)), "repeats: the one-off event no, the weekly one yes");
     let refused = call(&mut server, "update_event", fields_of(&once_uri, "meaning_on", &json!({ "rid": format!("{}", day.strftime("%Y%m%d")), "meaning": "care" })));
     assert!(refused["isError"] == true, "{refused}");
     let quiet = call(&mut server, "update_event", fields_of(&once_uri, "meaning_on", &Value::Null));

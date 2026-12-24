@@ -1078,6 +1078,9 @@ pub(super) fn event_record(s: &Session, consent: &Consent, world: &World, found:
             // Every task to do before it (« À faire avant »), those kept from agents left out.
             "before" => json!(sioul_core::pairs::preparations_of(world.tasks, &reference).into_iter().map(|t| links::task_uri(&t.uid)).filter(|uri| consent.allows(uri)).collect::<Vec<_>>()),
             "recurring" => json!(reference.recurring),
+            // Whether meaning or meaning_on applies (review 39 R39-8: a lone changed time of a series
+            // reads recurring false, yet takes meaning_on).
+            "repeats" => json!(agenda::repeats_in(&found.text)),
             "created" => json!(reference.created),
             "modified" => json!(reference.modified),
             _ => default_of(&field.shape),

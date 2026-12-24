@@ -235,6 +235,7 @@ The standing rule of 12 December 2026: an agent reads and writes every field of 
 | `task_block` | read only | Written with its task. |
 | `leg_of` | read only | Made by add_event with `anchor`. |
 | `recurring` | read only | Computed. |
+| `repeats` | read only | Whether it repeats as the agenda reads it: a rule or dates of its own, or one changed time of a series alone (a guest's invitation to one time): `meaning` applies while false, `meaning_on` while true (`agenda::repeats_in`). |
 | `created` | read only | Stamped by Sioul. |
 | `modified` | read only | Stamped by Sioul, and most programs, at each change (LAST-MODIFIED, else DTSTAMP): what the rules name a move by. |
 | `place` | read and written | Its place by a site's card (`[[site]]` id) or the person's own words, as the form sets it. |
