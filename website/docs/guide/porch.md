@@ -25,7 +25,7 @@ Without any setting:
 
 ## When it opens {#when-it-opens}
 
-- **In your hours** (your working hours and your hours for your admin; leisure never opens it), the Porch's first line says until when: "Open until 17:00." in your working hours, "Admin time until 12:00: offices, bills, letters." in your hours for your admin. Then it shows what came, sorted into lanes.
+- **In your hours** (your working hours and your hours for your admin; leisure never opens it), the Porch's ⚙ at its top says until when, on hover and to a screen reader: "Open until 17:00." in your working hours, "Admin time until 12:00: offices, bills, letters." in your hours for your admin. Then it shows what came, sorted into lanes.
 - **Outside your hours**, the status line's door says what the time is for, and until when ("Leisure until 19:30"; the Porch no longer says it a second time), and the Porch shows only what may reach you then: the codes you asked for, what you send yourself, and the mail of the circles you let come at that time (your Always through people and your safe senders, unless you changed it). Of the rest of your mail, nothing: no counts, no names. Your doses of the day still show (below). **Show all mail here, now** stays possible, quietly ([below](#real-time)). Meanwhile, what comes is checked and sorted.
 - **After a pause**, the Porch rests until your next hours for your admin (else your next working hours, else the next morning): it says when it opens, and shows only the codes you asked for until then, unless you press **Show all mail now** ([Pauses](pauses.md#coming-back)).
 - **Without any hours set**, the Porch is always open.
@@ -238,7 +238,7 @@ More in [what the research says](../dev/research.md), findings 1, 2, 4, 34, 39, 
 
 **Mail every minute**, once the Porch's Real time box, is in the card **Now**, behind the status line's door ([What reaches you](notifications.md#the-button-and-its-card)): every folder of every address each minute, and the Porch open, for a code or a password you are waiting for. It switches itself off when the hours you ticked it in end, never later than the night's start (midnight if no night is set), and after an hour when ticked at night; turn it off sooner to go back to the usual pace.
 
-**Show all mail here, now**, a link under the Porch's first line, shows every lane and every address at any hour, on this device alone, until **Done for now**; it tells nothing. To be reached by everyone for a while, on every device, see [Reachable](notifications.md#reachable).
+**Show all mail here, now**, a small button at the Porch's top, beside its ⚙, shows every lane and every address at any hour, on this device alone, until **Done for now**; it tells nothing. To be reached by everyone for a while, on every device, see [Reachable](notifications.md#reachable).
 
 ### A public address, protected {#a-public-address-protected}
 

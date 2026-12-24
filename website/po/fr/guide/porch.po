@@ -79,8 +79,8 @@ msgstr "Quand il ouvre"
 
 #. item
 #: docs/guide/porch.md:28
-msgid "**In your hours** (your working hours and your hours for your admin; leisure never opens it), the Porch's first line says until when: \"Open until 17:00.\" in your working hours, \"Admin time until 12:00: offices, bills, letters.\" in your hours for your admin. Then it shows what came, sorted into lanes."
-msgstr "**À vos heures** (vos heures de travail et vos heures pour vos démarches ; les loisirs ne l’ouvrent jamais), la première ligne du Porche dit jusqu’à quand : « Ouvert jusqu’à 17:00. » à vos heures de travail, « Temps des démarches jusqu’à 12:00 : organismes, factures, courriers. » à vos heures pour vos démarches. Puis il montre ce qui est arrivé, réparti en files."
+msgid "**In your hours** (your working hours and your hours for your admin; leisure never opens it), the Porch's ⚙ at its top says until when, on hover and to a screen reader: \"Open until 17:00.\" in your working hours, \"Admin time until 12:00: offices, bills, letters.\" in your hours for your admin. Then it shows what came, sorted into lanes."
+msgstr "**À vos heures** (vos heures de travail et vos heures pour vos démarches ; les loisirs ne l’ouvrent jamais), le ⚙ en haut du Porche dit jusqu’à quand, au survol et à un lecteur d’écran : « Ouvert jusqu’à 17:00. » à vos heures de travail, « Temps des démarches jusqu’à 12:00 : organismes, factures, courriers. » à vos heures pour vos démarches. Puis il montre ce qui est arrivé, réparti en files."
 
 #. item
 #: docs/guide/porch.md:29
@@ -829,8 +829,8 @@ msgstr "**Le courrier chaque minute**, autrefois la case Temps réel du Porche, 
 
 #. paragraph
 #: docs/guide/porch.md:241
-msgid "**Show all mail here, now**, a link under the Porch's first line, shows every lane and every address at any hour, on this device alone, until **Done for now**; it tells nothing. To be reached by everyone for a while, on every device, see [Reachable](notifications.md#reachable)."
-msgstr "**Montrer tous les courriels ici, maintenant**, un lien sous la première ligne du Porche, montre toutes les files et toutes les adresses à toute heure, sur cet appareil seulement, jusqu’à **Terminé pour l’instant** ; il n’annonce rien. Pour être joint par tout le monde un moment, sur tous vos appareils, voir [Joignable](notifications.md#reachable)."
+msgid "**Show all mail here, now**, a small button at the Porch's top, beside its ⚙, shows every lane and every address at any hour, on this device alone, until **Done for now**; it tells nothing. To be reached by everyone for a while, on every device, see [Reachable](notifications.md#reachable)."
+msgstr "**Montrer tous les courriels ici, maintenant**, un petit bouton en haut du Porche, à côté de son ⚙, montre toutes les files et toutes les adresses à toute heure, sur cet appareil seulement, jusqu’à **Terminé pour l’instant** ; il n’annonce rien. Pour être joint par tout le monde un moment, sur tous vos appareils, voir [Joignable](notifications.md#reachable)."
 
 #. heading
 #: docs/guide/porch.md:243
