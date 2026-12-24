@@ -224,6 +224,11 @@ ColumnLayout {
 
                 Layout.fillWidth: cell.index % 2 === 0
                 Layout.alignment: cell.index % 2 === 0 ? Qt.AlignLeft : Qt.AlignRight
+                // A figure keeps its width; its label wraps beside it, never runs under it (the real
+                // profile's review of 24 December 2026, a phone: the totals over their labels).
+                Layout.minimumWidth: cell.index % 2 === 0 ? 0 : cell.implicitWidth
+                Layout.preferredWidth: cell.index % 2 === 0 ? 0 : cell.implicitWidth
+                wrapMode: cell.index % 2 === 0 ? Text.Wrap : Text.NoWrap
                 text: cell.modelData
                 textFormat: Text.PlainText
                 color: cell.index % 2 === 0 ? detail.theme.muted : detail.theme.text

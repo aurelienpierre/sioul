@@ -69,6 +69,15 @@ Item {
         function setViewFlag(name, on) {}
         function copyText(text) { return true }
         function setInvoiceSetting(key, value) { return "" }
+        // A budget's detail as the core gives it (`budgets::detail`), its longest French labels.
+        function budgetDetail(id, anchor, step) {
+            return JSON.stringify({
+                area: "", period_title: "Décembre 2026", money_in: "1 250,00 €", money_out: "3 480,25 €", movements: [], points: [], low_cents: 0, high_cents: 0, target_cents: 0,
+                card: { title: "Courses et maison", verdict: "", words: [], figures: [
+                    { label: "Ce qui reste à venir ce mois-ci, prélèvements annoncés compris", value: "−1 234 567,89 €" },
+                    { label: "Pas encore passé sur le compte", value: "−12 345,67 €" }] }
+            })
+        }
         // Settings ▸ Invoices as the core gives it (`invoices::settings_view`), its longest French values.
         function invoiceSettings() {
             return JSON.stringify({
@@ -162,6 +171,24 @@ Item {
         }
     }
 
+    // A budget's page (BudgetDetail.qml): its totals beside their labels.
+    Component {
+        id: budgetBlock
+
+        ColumnLayout {
+            width: page.width
+
+            BudgetDetail {
+                Layout.fillWidth: true
+                sioul: mock
+                theme: phoneTheme
+                window: ({})
+                budget: "food"
+                Component.onCompleted: reload()
+            }
+        }
+    }
+
     TestCase {
         name: "PhoneWidths"
         when: windowShown
@@ -215,6 +242,21 @@ Item {
         // Settings ▸ Invoices (the review: the whole block laid 629 points wide on a phone).
         function test_invoice_settings_fit_a_phone(data) {
             const made = laid(invoicesBlock, data.lang)
+            compare(past(made).join("; "), "", "nothing past the phone's column")
+        }
+
+        function test_a_budget_s_totals_stand_beside_their_labels_data() {
+            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }]
+        }
+        // A budget's page (the review: on a phone the totals' figures over their labels): each
+        // label ends before its figure begins, and nothing passes the column's edge.
+        function test_a_budget_s_totals_stand_beside_their_labels(data) {
+            const made = laid(budgetBlock, data.lang)
+            const cells = walk(made, []).filter(i => i.text === "Ce qui reste à venir ce mois-ci, prélèvements annoncés compris" || i.text === "−1 234 567,89 €")
+            compare(cells.length, 2, "the label and its figure")
+            const [label, figure] = cells[0].text.startsWith("−") ? [cells[1], cells[0]] : [cells[0], cells[1]]
+            verify(label.mapToItem(made, label.width, 0).x <= figure.mapToItem(made, 0, 0).x + 0.5, "the label ends before its figure")
+            verify(label.contentWidth <= label.width + 0.5, "its words within it: " + label.contentWidth + " in " + label.width)
             compare(past(made).join("; "), "", "nothing past the phone's column")
         }
 
