@@ -1038,7 +1038,7 @@ fn sync_with(client: &Client, account: &Account) -> Result<Report, SyncError> {
         keep_ids(&account.id, kind, &mut listed);
         // Gone from the server (removed there, or in another app): gone here, and the pages read again.
         report.registered += forget_gone(&account.id, kind, &listed);
-        match register(&account.id, &listed) {
+        match make_listed(&account.id, &listed) {
             Ok(made) => report.registered += made,
             Err(e) => report.problems.push(e),
         }
@@ -1384,7 +1384,7 @@ pub(crate) fn check_named_with(client: &Client, account: &str, ids: &[String]) -
 /// components), empty until pulled. The first one that cannot be written is
 /// returned, the others made all the same; else how many are new here, or
 /// renamed or recoloured (the pages read them again).
-fn register(account: &str, listed: &[Listed]) -> Result<usize, SyncError> {
+fn make_listed(account: &str, listed: &[Listed]) -> Result<usize, SyncError> {
     let mut failed = None;
     let mut changed = 0;
     for collection in listed {
@@ -4902,7 +4902,7 @@ mod tests {
 
     /// Regression (review 25 R25-1: `shared_with` was saved for address books
     /// alone, so every calendar and list counted one person): a calendar and
-    /// a task list listed with their sharees, through `register`, count them
+    /// a task list listed with their sharees, through `make_listed`, count them
     /// in their audience; a listing that does not answer `oc:invite` keeps
     /// what was known.
     #[test]
@@ -4927,14 +4927,14 @@ mod tests {
             shared_with: sharees.iter().map(|s| (*s).to_string()).collect(),
         };
         sioul_core::config::stand_ins_only();
-        register(account, &[listed("family", "VEVENT", true, &["sam@example.org"]), listed("errands", "VTODO", true, &["sam@example.org", "kim@example.org"]), listed("mine", "VTODO", true, &[])]).unwrap();
+        make_listed(account, &[listed("family", "VEVENT", true, &["sam@example.org"]), listed("errands", "VTODO", true, &["sam@example.org", "kim@example.org"]), listed("mine", "VTODO", true, &[])]).unwrap();
         let audience = |id: &str| vdir::collections(Kind::Calendars).into_iter().find(|c| c.account == account && c.id == id).unwrap().audience();
         assert_eq!((audience("family"), audience("errands"), audience("mine")), (2, 3, 1));
         // The next listing says nothing of its sharees: what was known stays.
-        register(account, &[listed("family", "VEVENT", false, &[])]).unwrap();
+        make_listed(account, &[listed("family", "VEVENT", false, &[])]).unwrap();
         assert_eq!(audience("family"), 2);
         // It says the sharing ended: one again.
-        register(account, &[listed("family", "VEVENT", true, &[])]).unwrap();
+        make_listed(account, &[listed("family", "VEVENT", true, &[])]).unwrap();
         assert_eq!(audience("family"), 1);
     }
 
@@ -4964,21 +4964,21 @@ mod tests {
             shared_with: sharees.iter().map(|s| (*s).to_string()).collect(),
         };
         sioul_core::config::stand_ins_only();
-        register(account, &[listed(&[])]).unwrap();
+        make_listed(account, &[listed(&[])]).unwrap();
         let path = vdir::state_path(account, Kind::Calendars, "quiet");
         let mut state = State::load(&path);
         state.items = vec![vdir::ItemState { href: "/cal/quiet/a.ics".into(), file: "a.ics".into(), ..Default::default() }];
         state.save(&path).unwrap();
         assert!(!State::load(&path).items[0].made, "synced before the mark");
         // Shared with someone at this listing: what it held alone is still the person's.
-        register(account, &[listed(&["sam@example.org"])]).unwrap();
+        make_listed(account, &[listed(&["sam@example.org"])]).unwrap();
         let state = State::load(&path);
         assert!(state.items[0].made, "marked though nothing was pulled");
         assert!(!state.alone("quiet"), "shared from now on");
         let mut state = state;
         state.items.push(vdir::ItemState { href: "/cal/quiet/b.ics".into(), file: "b.ics".into(), ..Default::default() });
         state.save(&path).unwrap();
-        register(account, &[listed(&["sam@example.org"])]).unwrap();
+        make_listed(account, &[listed(&["sam@example.org"])]).unwrap();
         assert!(!State::load(&path).items[1].made, "shared: a later item is not marked");
     }
 
