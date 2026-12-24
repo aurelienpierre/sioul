@@ -39,10 +39,6 @@ TaskPanel.qml | leftPadding: 6 | 1 | a small button in a popup
 TaskPanel.qml | rightPadding: 6 | 1 | a small button in a popup
 
 # Not on the frame yet (the message: step 9; the task: step 8).
-Reader.qml | CardBar { | 1 | the message's bar, the shared one (step 9, first part), until the message stands on CardFrame
-Reader.qml | CardTitle { | 1 | the message's subject, the shared title out of its scrolling text, until it is the frame's title
-Reader.qml | Panel { | 1 | the reader's root, until it is CardFrame
-Reader.qml | ThingActions { | 1 | the reader's links' bar, until it is the frame's
 TaskPanel.qml | font.pixelSize: 19 | 1 | the task's title written in place, until it is the frame's field
 TaskPanel.qml | Panel { | 1 | the task's root, until it is CardFrame
 TaskPanel.qml | CardBar { | 1 | the task's bar, until it is the frame's

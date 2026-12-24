@@ -23,23 +23,19 @@ import QtQuick.Effects
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
-Panel {
+CardFrame {
     id: reader
 
-    // The cards' one geometry, as the task's and the event's (card-unity, 24 December 2026;
-    // Theme.qml): no padding of the card's own, so that its links' bar runs edge to edge at its
-    // very bottom; its bar from the top, `cardBar` high, its buttons `cardBarInset` nearer the
-    // edges than `pad`; its text, its foot and the link's line `pad` from each side. The Mail
-    // page keeps no margin around it (MailPage.qml): its ground, and its line where it meets
-    // the list, are the card's.
-    readonly property int pad: reader.theme.cardPadding
+    // The cards' one geometry, the task's and the event's (card-unity, 24 December 2026; Theme.qml),
+    // since step 9 the frame's own: no padding of the card's own, its links' bar edge to edge at its
+    // very bottom; its bar from the top, `cardBar` high, its buttons `cardBarInset` nearer the edges
+    // than `pad`; its title, its text and its foot `pad` from each side. The Mail page keeps no margin
+    // around it (MailPage.qml): its ground, and its line where it meets the list, are the card's.
     // « Noir et blanc » chosen in the Sites page's ⚙ (15cb): a message's HTML shown in grey too.
     readonly property bool blackAndWhite: {
         const said = typeof reader.sioul.reading === "string" && reader.sioul.reading !== "" ? JSON.parse(reader.sioul.reading) : {}
         return said.calmer_colours === "grey"
     }
-    padding: 0
-
     background: Item {
         Rectangle {
             anchors.fill: parent
@@ -54,8 +50,7 @@ Panel {
         }
     }
 
-    // Sioul's backend (backend.rs): its words in your language and what it does.
-    required property var sioul
+    // Sioul's backend (backend.rs), the frame's `sioul`: its words in your language and what it does.
     // The main window (main.qml), which opens what is asked of it. Drafts, tasks and
     // notes made from the message open there.
     required property var window
@@ -210,7 +205,7 @@ Panel {
         folding: true
         actions: [replyButton, replyAllButton, forwardButton, addButton, linkButton, archiveButton, trashButton, unsubscribeButton]
         // Less ⋮, the two gaps around the space between the two groups, and the card's ✕ beside the row.
-        room: reader.availableWidth - 2 * reader.pad - moreButton.implicitWidth - 2 * actionRow.spacing - (readerTop.closeItem.visible ? readerTop.closeItem.implicitWidth : 0) - readerTop.spacing - readerTop.typeItem.implicitWidth - readerTop.spacing
+        room: reader.availableWidth - 2 * reader.pad - moreButton.implicitWidth - 2 * actionRow.spacing - (reader.barItem.closeItem.visible ? reader.barItem.closeItem.implicitWidth : 0) - reader.barItem.spacing - reader.barItem.typeItem.implicitWidth - reader.barItem.spacing
         spacing: actionRow.spacing
     }
 
@@ -288,7 +283,7 @@ Panel {
     // The attachments unfolded, and the reading scrolled to its end, where they are (the window's images).
     function showAttachments() {
         reader.attachmentsShown = true
-        const flick = readingScroll.contentItem as Flickable
+        const flick = reader.scrollItem.contentItem as Flickable
         if (flick !== null)
             flick.contentY = Math.max(0, flick.contentHeight - flick.height)
     }
@@ -430,1554 +425,215 @@ Panel {
         onActivated: reader.act("trash")
     }
 
-    // The frame's own gaps (CardFrame.qml, review 38 R38-3): the bar, its line right under it, the
-    // subject `cardTitleGap` under the line.
-    ColumnLayout {
-        anchors.fill: parent
-        spacing: 0
+    // The cards' one frame (CardFrame.qml, card-unity step 9): its bar, with the type's mark, the
+    // actions, which wrap, and ✕ last; the line under it; the subject the frame's title; the text the
+    // frame's scrolling body, its ties at the end (`tiesUri`); the link under the pointer and
+    // « Laisser entrer » in its foot; its links' bar at the very bottom. The Mail page is its place:
+    // ✕ and « ‹ » ask the page to close it.
+    host: QtObject {
+        readonly property var window: reader.window
+        readonly property var previous: null
 
-        // What you can do with it: replying at the left, filing at the right, on one line
-        // while they fit, else wrapped onto a second (a computer; a phone folds into ⋮).
-        // Its width never widens the column: the text below keeps the panel's width. The
-        // flow sits in a place of no width of its own: its space between the two groups
-        // follows the width it is given, and that width must never follow the flow back
-        // (a panel sized by what it holds would narrow a pixel at a time, without end).
-        // The card's ✕ closes it, at the top right (CardClose.qml), beside them.
-        CardBar {
-            id: readerTop
-
-            objectName: "readerTop"
-            Layout.fillWidth: true
-            Layout.minimumHeight: reader.theme.cardBar
-            Layout.leftMargin: reader.pad - reader.theme.cardBarInset
-            Layout.rightMargin: reader.pad - reader.theme.cardBarInset
-            spacing: 4
-            // The cards' one bar (CardBar.qml, card-unity step 9): the type's mark first, what tells a
-            // message from a task when both are open, its word gone on a phone and in a narrow card;
-            // the actions in its room; ✕ last, none on a phone, where the window's « ‹ » closes it
-            // (one way back, as every card).
-            sioul: reader.sioul
-            theme: reader.theme
-            typeKind: "mail"
-            compact: reader.theme.compact || reader.width < 560
-            actionsFill: true
-            closeShown: reader.window.compact !== true
-            onCloseAsked: reader.closeRequested()
-
-            Item {
-                // A message not here has nothing to do with it (review of 1017fa4, L6).
-                visible: !reader.missing && !reader.waiting
-                width: parent ? parent.width : 0
-                height: actionRow.implicitHeight
-
-                Flow {
-                    id: actionRow
-
-                    // The actions shown, side by side, ⋮ included: the space between the two
-                    // groups takes the rest of a line they fit on, nothing once they wrap.
-                    readonly property real used: {
-                        const shown = [replyButton, replyAllButton, forwardButton, addButton, linkButton, archiveButton, trashButton, unsubscribeButton, moreButton].filter(b => b.visible)
-                        return shown.reduce((sum, b) => sum + b.implicitWidth, 0) + shown.length * actionRow.spacing
-                    }
-
-                    objectName: "readerActions"
-                    width: parent.width
-                    spacing: 4
-
-                    ActionButton {
-                        id: replyButton
-
-                        objectName: "act:reply"
-                        theme: reader.theme
-                        folds: reader.folds
-                        rank: 0
-                        iconName: "mail-reply-sender"
-                        label: reader.sioul.text("ui-reply")
-                        onClicked: reader.window.compose("reply", reader.key)
-                    }
-                    ActionButton {
-                        id: replyAllButton
-
-                        objectName: "act:reply-all"
-                        theme: reader.theme
-                        folds: reader.folds
-                        rank: 4
-                        offered: reader.reading !== null && reader.reading.others
-                        iconName: "mail-reply-all"
-                        label: reader.sioul.text("ui-reply-all")
-                        onClicked: reader.window.compose("reply-all", reader.key)
-                    }
-                    ActionButton {
-                        id: forwardButton
-
-                        objectName: "act:forward"
-                        theme: reader.theme
-                        folds: reader.folds
-                        rank: 3
-                        iconName: "mail-forward"
-                        label: reader.sioul.text("ui-forward")
-                        onClicked: reader.window.compose("forward", reader.key)
-                    }
-                    // Something new tied to it, of any kind a person makes (AddMenu.qml):
-                    // a task for what it asks, its sender as a contact, its attachment as a
-                    // paper, a contract, a payment… Only there: ⋮ makes nothing. Since the
-                    // light cards (15 December 2026) it is the links toolbar's, at the card's
-                    // bottom: kept here unseen, for its menu and the keys that open it.
-                    ActionButton {
-                        id: addButton
-
-                        objectName: "act:add"
-                        theme: reader.theme
-                        folds: reader.folds
-                        rank: 5
-                        offered: false
-                        iconName: "list-add"
-                        label: reader.sioul.text("ui-add-new")
-                        // From ⋮ when it waits there: its menu opens under ⋮.
-                        onClicked: {
-                            const at = addButton.visible ? addButton : moreButton
-                            addMenu.now().popup(at, 0, at.height)
-                        }
-                    }
-                    // Tied to what is there already, of any kind: the picker, as on every card
-                    // (the links toolbar's, at the card's bottom, since the light cards).
-                    ActionButton {
-                        id: linkButton
-
-                        objectName: "act:link"
-                        theme: reader.theme
-                        folds: reader.folds
-                        rank: 6
-                        offered: false
-                        enabled: reader.source.uri !== ""
-                        iconName: "insert-link"
-                        label: reader.sioul.text("ui-link-existing")
-                        onClicked: reader.window.linkFrom(reader.source)
-                    }
-                    Item {
-                        objectName: "readerActionsGap"
-                        width: Math.max(0, actionRow.width - actionRow.used - 1)
-                        height: 1
-                    }
-                    ActionButton {
-                        id: archiveButton
-
-                        objectName: "act:archive"
-                        theme: reader.theme
-                        folds: reader.folds
-                        rank: 1
-                        offered: reader.role !== "archive" && reader.role !== "all"
-                        iconName: "archive-insert"
-                        label: reader.sioul.text("ui-archive")
-                        onClicked: reader.act("archive")
-                    }
-                    // To the trash (for good, from the trash): the links toolbar's Delete, at the
-                    // card's bottom, since the light cards.
-                    ActionButton {
-                        id: trashButton
-
-                        objectName: "act:trash"
-                        theme: reader.theme
-                        folds: reader.folds
-                        rank: 2
-                        offered: false
-                        iconName: "user-trash"
-                        label: reader.role === "trash" ? reader.sioul.text("ui-delete-for-good") : reader.sioul.text("ui-trash")
-                        onClicked: reader.act("trash")
-                    }
-                    // Leaving the list this message comes from, in one click (docs/client.md,
-                    // "Unsubscribing"): only for mail that names a way out. When nothing
-                    // may be contacted (forged, spam, nothing proven) it rests dimmed,
-                    // and its tip (a tap, on a phone) says why. How text reads is in
-                    // the page's ⚙.
-                    ActionButton {
-                        id: unsubscribeButton
-
-                        readonly property var offer: reader.reading && reader.reading.unsubscribe ? reader.reading.unsubscribe : null
-
-                        objectName: "act:unsubscribe"
-                        theme: reader.theme
-                        folds: reader.folds
-                        rank: 7
-                        offered: unsubscribeButton.offer !== null
-                        opacity: unsubscribeButton.offer !== null && unsubscribeButton.offer.offered ? 1 : 0.5
-                        iconName: "dialog-cancel"
-                        label: unsubscribeButton.offer !== null ? unsubscribeButton.offer.label : ""
-                        ToolTip.visible: unsubscribeButton.hovered
-                        ToolTip.text: reader.theme.plain(unsubscribeButton.offer !== null ? unsubscribeButton.offer.tip : "")
-                        Accessible.description: unsubscribeButton.offer !== null ? unsubscribeButton.offer.tip : ""
-                        onClicked: {
-                            const page = reader.sioul.unsubscribe(reader.key)
-                            if (page !== "")
-                                Qt.openUrlExternally(page)
-                        }
-                    }
-                    ActionButton {
-                        id: moreButton
-
-                        objectName: "readerMore"
-                        theme: reader.theme
-                        compact: true
-                        iconName: "overflow-menu"
-                        label: reader.sioul.text("ui-more")
-                        display: AbstractButton.IconOnly
-                        ToolTip.visible: moreButton.hovered
-                        onClicked: more.popup(moreButton, 0, moreButton.height)
-                    }
-                }
-            }
+        function back() {
+            reader.closeRequested()
         }
-        // The line under the bar, edge to edge, as every card's.
-        Rectangle {
-            objectName: "readerBarLine"
-            Layout.fillWidth: true
-            Layout.preferredHeight: 1
-            color: reader.theme.line
+        function close() {
+            reader.closeRequested()
         }
-        // Its subject, the card's title (CardTitle.qml: 19 points, semi-bold, selectable; card-unity
-        // step 9): out of the scrolling text, as every card's, whole at the top, two lines at most
-        // once the text scrolls. Plain text: a "<" opens no tag.
-        CardTitle {
-            id: readerSubject
+    }
+    typeKind: "mail"
+    light: true
+    pilled: true
+    barName: "readerTop"
+    lineName: "readerBarLine"
+    titleName: "readerSubject"
+    bodyName: "readerBody"
+    // The type's word gone on a phone and in a narrow card: the actions keep the room.
+    barCompact: reader.theme.compact || reader.width < 560
+    // Its subject, plain text: a "<" opens no tag. None shown for a hostile message, one not here, or none yet.
+    title: !reader.gated && !reader.missing && !reader.waiting && reader.reading ? reader.reading.subject || "" : ""
+    titleShown: reader.title !== ""
+    // A message not here has nothing to tie: no links' bar. Delete puts it in the trash (for good,
+    // from the trash, and says so: the review of the light cards, 10), with Undo.
+    toolSource: !reader.missing && !reader.waiting && reader.reading !== null ? reader.source : null
+    deletable: reader.key !== "" || !!reader.rowKeys
+    deleteWord: reader.role === "trash" ? reader.sioul.text("ui-delete-for-good") : ""
+    onDeleteAsked: reader.act("trash")
+    // What this message is tied to: the task it became, a note, an event.
+    tiesUri: !reader.gated && reader.reading && reader.reading.uri ? reader.reading.uri : ""
 
-            objectName: "readerSubject"
-            visible: !reader.gated && !reader.missing && !reader.waiting && readerSubject.words !== ""
-            Layout.fillWidth: true
-            Layout.leftMargin: reader.pad
-            Layout.rightMargin: reader.pad
-            Layout.topMargin: reader.theme.cardTitleGap
-            Layout.bottomMargin: reader.theme.cardTitleGap
-            Layout.preferredHeight: readerSubject.shownHeight
-            sioul: reader.sioul
-            theme: reader.theme
-            words: reader.reading ? reader.reading.subject : ""
-            scrolled: readingScroll.contentItem.contentY > 1
-        }
+    // What you can do with it: replying at the left, filing at the right, on one line
+    // while they fit, else wrapped onto a second (a computer; a phone folds into ⋮).
+    // Its width never widens the column: the text below keeps the panel's width. The
+    // flow sits in a place of no width of its own: its space between the two groups
+    // follows the width it is given, and that width must never follow the flow back
+    // (a panel sized by what it holds would narrow a pixel at a time, without end).
+    actions: [
+        Item {
+            // A message not here has nothing to do with it (review of 1017fa4, L6).
+            visible: !reader.missing && !reader.waiting
+            width: parent ? parent.width : 0
+            height: actionRow.implicitHeight
 
-        Later {
-            id: addMenu
-
-            sourceComponent: Component {
-                AddMenu {
-                    id: addMenuForm
-
-                    sioul: reader.sioul
-                    window: reader.window
-                    kindIcons: reader.theme.kindIcons
-                    source: reader.source
-                    // The sender made a contact here: ⋮ opens it from now on, and Add… offers a blank one.
-                    onMade: kind => {
-                        if (kind === "contact" && reader.senderContact === "" && reader.reading && reader.reading.from_address)
-                            reader.senderContact = reader.sioul.contactFor(reader.reading.from_address)
-                    }
-                }
-            }
-        }
-
-        // What acts on the message itself, and on mail like it to come: never
-        // something new made of it, which is Add…'s alone (docs/client.md, "A
-        // message's menus"; 13 December 2026: "Keep as a contract…", "A
-        // payment…", "Add to contacts" and "Make a rule from this…" stood here
-        // and in Add… both).
-        SioulMenu {
-            id: more
-
-            // Whether a rule can start from the message: the engine's own judgement, once per opening.
-            onAboutToShow: reader.ruleOffered = reader.reading !== null && reader.sioul.ruleOffered(reader.key)
-
-            // What the message is comes first (the cards' design, 16 December 2026): Légitime,
-            // Usurpé, Indésirable, the current one ticked, as a row's menu has them; the full
-            // head's « État » holds the same control. Its button on the card is gone.
-            Instantiator {
-                id: stateItems
-
-                model: reader.reading !== null && reader.reading.standing && reader.reading.standing.now ? ["legitimate", "usurped", "spam"] : []
-
-                delegate: MenuItem {
-                    required property string modelData
-
-                    objectName: "act:state-" + modelData
-                    text: reader.sioul.text("standing-" + modelData)
-                    icon.name: modelData === "usurped" ? "view-private" : modelData === "spam" ? "mail-mark-junk" : "mail-mark-notjunk"
-                    checkable: true
-                    checked: reader.standingNow === modelData
-                    onTriggered: {
-                        checked = Qt.binding(() => reader.standingNow === modelData)
-                        reader.choose(modelData)
-                    }
-                }
-                onObjectAdded: (index, item) => more.insertItem(index, item)
-                onObjectRemoved: (index, item) => more.removeItem(item)
-            }
-            // First, with their words, the actions the row has no room for (each named by its act).
-            Instantiator {
-                model: reader.folds.folded
-
-                delegate: MenuItem {
-                    required property var modelData
-
-                    objectName: modelData.objectName
-                    text: reader.theme.plain(modelData.label)
-                    icon.name: modelData.iconName
-                    icon.color: reader.theme.text
-                    enabled: modelData.enabled
-                    // Unsubscribe while nothing may be contacted: dimmed, as in the row, and
-                    // still pressable: the press says why in the status line.
-                    opacity: modelData.opacity
-                    Accessible.description: modelData === unsubscribeButton && unsubscribeButton.offer !== null ? unsubscribeButton.offer.tip : ""
-                    onTriggered: modelData.clicked()
-                }
-                onObjectAdded: (index, item) => more.insertItem(stateItems.count + index, item)
-                onObjectRemoved: (index, item) => more.removeItem(item)
-            }
-            MenuItem {
-                objectName: "act:read"
-                text: reader.unread ? reader.sioul.text("ui-mark-read") : reader.sioul.text("ui-mark-unread")
-                onTriggered: reader.act(reader.unread ? "read" : "unread")
-            }
-            MenuItem {
-                objectName: "act:flag"
-                text: reader.flagged ? reader.sioul.text("ui-unflag") : reader.sioul.text("ui-flag")
-                onTriggered: reader.act(reader.flagged ? "unflag" : "flag")
-            }
-            MenuItem {
-                objectName: "act:move"
-                text: reader.sioul.text("ui-move-to")
-                onTriggered: moveDialog.now().open()
-            }
-            // Mail like this one, from now on: one rule, its editor filled from this message
-            // (its sender's proven domain, what Sioul recognises in it, its project;
-            // docs/rules.md), where it is told what to do: tie it to a project, give it a topic,
-            // keep its attachments in Papers, make a task of each (what "Make a task of mail like
-            // this…" did, RouteTask.qml, until 13 December 2026), tell you. Never from mail the
-            // Porch holds (`wiring::engine::held`), which no rule sees: asked as the menu opens.
-            MenuSeparator {
-                visible: reader.reading !== null && reader.ruleOffered
-                height: visible ? implicitHeight : 0
-            }
-            MenuItem {
-                objectName: "act:rule"
-                visible: reader.reading !== null && reader.ruleOffered
-                height: visible ? implicitHeight : 0
-                text: reader.sioul.text("mail-rule-like-this")
-                onTriggered: reader.window.ruleFromMail(reader.key)
-            }
-            MenuSeparator {}
-            // The sender's own contact, when they are one (one not yet is Add… ▸ The sender, to your contacts).
-            MenuItem {
-                objectName: "act:contact"
-                visible: reader.reading !== null && reader.senderContact !== ""
-                height: visible ? implicitHeight : 0
-                text: reader.sioul.text("ui-open-contact")
-                onTriggered: reader.window.openContact(reader.senderContact)
-            }
-            // How the sender reaches you (PersonSheet.qml): their list and why, the
-            // list chosen for them, Always through, Blocked, each channel at each time. A
-            // sender nothing proves is theirs is weighed as a stranger: said, not offered.
-            MenuItem {
-                objectName: "act:sheet"
-                enabled: reader.reading !== null && !!reader.reading.block_address && reader.reading.sender_judgeable
-                text: reader.reading && !reader.reading.sender_judgeable ? reader.sioul.text("attention-sheet-sender") + " · " + reader.sioul.text("sender-unverified-short") : reader.sioul.text("attention-sheet-sender")
-                onTriggered: reader.window.openPersonSheet(reader.senderContact || "", JSON.stringify([reader.reading.from_address]))
-            }
-            MenuItem {
-                objectName: "act:source"
-                text: reader.sioul.text("ui-show-source")
-                onTriggered: sourceDialog.now().open()
-            }
-        }
-
-        // Hostile: what it is, and what you can do, without a word of it.
-        ColumnLayout {
-            visible: reader.gated
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.leftMargin: reader.pad
-            Layout.rightMargin: reader.pad
-            Layout.topMargin: reader.theme.cardTitleGap
-            spacing: 12
-
-            Label {
-                Layout.fillWidth: true
-                text: reader.sioul.text("hostile-gate")
-                wrapMode: Text.Wrap
-                font.pixelSize: 17
-                color: reader.theme.text
-            }
-            Label {
-                Layout.fillWidth: true
-                text: reader.sioul.text("hostile-gate-help")
-                wrapMode: Text.Wrap
-                lineHeight: 1.3
-                color: reader.theme.muted
-            }
             Flow {
-                Layout.fillWidth: true
-                spacing: 8
+                id: actionRow
 
-                Button {
-                    text: reader.sioul.text("hostile-forward")
-                    icon.name: "mail-forward"
-                    icon.color: reader.theme.text
+                // The actions shown, side by side, ⋮ included: the space between the two
+                // groups takes the rest of a line they fit on, nothing once they wrap.
+                readonly property real used: {
+                    const shown = [replyButton, replyAllButton, forwardButton, addButton, linkButton, archiveButton, trashButton, unsubscribeButton, moreButton].filter(b => b.visible)
+                    return shown.reduce((sum, b) => sum + b.implicitWidth, 0) + shown.length * actionRow.spacing
+                }
+
+                objectName: "readerActions"
+                width: parent.width
+                spacing: 4
+
+                ActionButton {
+                    id: replyButton
+
+                    objectName: "act:reply"
+                    theme: reader.theme
+                    folds: reader.folds
+                    rank: 0
+                    iconName: "mail-reply-sender"
+                    label: reader.sioul.text("ui-reply")
+                    onClicked: reader.window.compose("reply", reader.key)
+                }
+                ActionButton {
+                    id: replyAllButton
+
+                    objectName: "act:reply-all"
+                    theme: reader.theme
+                    folds: reader.folds
+                    rank: 4
+                    offered: reader.reading !== null && reader.reading.others
+                    iconName: "mail-reply-all"
+                    label: reader.sioul.text("ui-reply-all")
+                    onClicked: reader.window.compose("reply-all", reader.key)
+                }
+                ActionButton {
+                    id: forwardButton
+
+                    objectName: "act:forward"
+                    theme: reader.theme
+                    folds: reader.folds
+                    rank: 3
+                    iconName: "mail-forward"
+                    label: reader.sioul.text("ui-forward")
                     onClicked: reader.window.compose("forward", reader.key)
                 }
-                Button {
-                    text: reader.sioul.text("ui-block")
-                    onClicked: blockDialog.now().open()
+                // Something new tied to it, of any kind a person makes (AddMenu.qml):
+                // a task for what it asks, its sender as a contact, its attachment as a
+                // paper, a contract, a payment… Only there: ⋮ makes nothing. Since the
+                // light cards (15 December 2026) it is the links toolbar's, at the card's
+                // bottom: kept here unseen, for its menu and the keys that open it.
+                ActionButton {
+                    id: addButton
+
+                    objectName: "act:add"
+                    theme: reader.theme
+                    folds: reader.folds
+                    rank: 5
+                    offered: false
+                    iconName: "list-add"
+                    label: reader.sioul.text("ui-add-new")
+                    // From ⋮ when it waits there: its menu opens under ⋮.
+                    onClicked: {
+                        const at = addButton.visible ? addButton : moreButton
+                        addMenu.now().popup(at, 0, at.height)
+                    }
                 }
-                Button {
-                    text: reader.sioul.text("ui-trash")
+                // Tied to what is there already, of any kind: the picker, as on every card
+                // (the links toolbar's, at the card's bottom, since the light cards).
+                ActionButton {
+                    id: linkButton
+
+                    objectName: "act:link"
+                    theme: reader.theme
+                    folds: reader.folds
+                    rank: 6
+                    offered: false
+                    enabled: reader.source.uri !== ""
+                    iconName: "insert-link"
+                    label: reader.sioul.text("ui-link-existing")
+                    onClicked: reader.window.linkFrom(reader.source)
+                }
+                Item {
+                    objectName: "readerActionsGap"
+                    width: Math.max(0, actionRow.width - actionRow.used - 1)
+                    height: 1
+                }
+                ActionButton {
+                    id: archiveButton
+
+                    objectName: "act:archive"
+                    theme: reader.theme
+                    folds: reader.folds
+                    rank: 1
+                    offered: reader.role !== "archive" && reader.role !== "all"
+                    iconName: "archive-insert"
+                    label: reader.sioul.text("ui-archive")
+                    onClicked: reader.act("archive")
+                }
+                // To the trash (for good, from the trash): the links toolbar's Delete, at the
+                // card's bottom, since the light cards.
+                ActionButton {
+                    id: trashButton
+
+                    objectName: "act:trash"
+                    theme: reader.theme
+                    folds: reader.folds
+                    rank: 2
+                    offered: false
+                    iconName: "user-trash"
+                    label: reader.role === "trash" ? reader.sioul.text("ui-delete-for-good") : reader.sioul.text("ui-trash")
                     onClicked: reader.act("trash")
                 }
-                Button {
-                    flat: true
-                    text: reader.sioul.text("hostile-read")
-                    onClicked: reader.revealed = true
-                }
-            }
-            Item {
-                Layout.fillHeight: true
-            }
-        }
+                // Leaving the list this message comes from, in one click (docs/client.md,
+                // "Unsubscribing"): only for mail that names a way out. When nothing
+                // may be contacted (forged, spam, nothing proven) it rests dimmed,
+                // and its tip (a tap, on a phone) says why. How text reads is in
+                // the page's ⚙.
+                ActionButton {
+                    id: unsubscribeButton
 
-        ScrollView {
-            id: readingScroll
+                    readonly property var offer: reader.reading && reader.reading.unsubscribe ? reader.reading.unsubscribe : null
 
-            objectName: "readerBody"
-            visible: !reader.gated
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            contentWidth: availableWidth
-            // Its last block a padding above the links' bar, as every card's.
-            contentHeight: readingColumn.y + readingColumn.implicitHeight + reader.pad
-
-            ColumnLayout {
-                id: readingColumn
-
-                x: reader.pad
-                // Under the title, as the frame's body: half its margin.
-                y: reader.pad / 2
-                width: readingScroll.availableWidth - 2 * reader.pad
-                spacing: 12
-
-                // While the message is being read: it never takes long, unless it is very large.
-                Label {
-                    visible: reader.opening
-                    Layout.fillWidth: true
-                    text: reader.sioul.text("reader-opening")
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    color: reader.theme.muted
-                }
-
-                // The opener's sentence, while no copy is found, or why none opens.
-                Label {
-                    objectName: "readerAnswer"
-                    visible: reader.waiting
-                    Layout.fillWidth: true
-                    text: reader.answerWords
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    color: reader.theme.muted
-                }
-                // Where the opener found it, when not in an inbox ("In Archive ·
-                // work@example.org"), and another message carrying the same id.
-                Label {
-                    objectName: "readerPlace"
-                    visible: !reader.waiting && reader.answer !== null && (reader.answer.place || "") !== ""
-                    Layout.fillWidth: true
-                    text: reader.answer ? reader.answer.place || "" : ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    color: reader.theme.muted
-                }
-                Label {
-                    objectName: "readerReused"
-                    visible: !reader.waiting && reader.answer !== null && reader.answer.reused === true
-                    Layout.fillWidth: true
-                    text: reader.sioul.text("mail-find-reused")
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    color: reader.theme.text
-                }
-                // Read here only: this device is not for its address.
-                Label {
-                    objectName: "readerReadHereOnly"
-                    visible: reader.readHereOnly && !reader.missing
-                    Layout.fillWidth: true
-                    text: reader.sioul.text("reader-read-here-only")
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    color: reader.theme.muted
-                }
-                // A message that does not read here: said calmly in its place.
-                Label {
-                    objectName: "readerNotHere"
-                    visible: reader.missing
-                    Layout.fillWidth: true
-                    text: reader.sioul.text("reader-not-here")
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    color: reader.theme.muted
-                }
-
-
-                // Who wrote to whom, apart from the text; nothing to say of a message not here.
-                // The box around the head is gone (the cards' design, 16 December 2026): the card's
-                // own ground, the subject as its title, the sender's line, the quiet line.
-                Item {
-                    objectName: "readerHeader"
-                    visible: !reader.missing && !reader.waiting
-                    Layout.fillWidth: true
-                    implicitHeight: headerColumn.implicitHeight
-
-                    ColumnLayout {
-                        id: headerColumn
-
-                        anchors.fill: parent
-                        spacing: 4
-
-                        // Who wrote, on the first line: their picture, the shield, their name (their
-                        // address when they give none), and on a computer with room, when at the right.
-                        RowLayout {
-                            objectName: "readerSenderLine"
-                            Layout.fillWidth: true
-                            spacing: 8
-
-                            // One press anywhere on the line opens the full head, a second folds it.
-                            TapHandler {
-                                onTapped: reader.fullHead = !reader.fullHead
-                            }
-
-                            // Who wrote, by their picture (`faces`), else their initials, as the rows'
-                            // settings draw them (in colour, in black and white, hidden); usurped or
-                            // unwanted, its sign in the picture's place (the mail rows' design, 16 December 2026).
-                            Face {
-                                objectName: "readerFace"
-                                visible: reader.theme.rows.pictures !== "hidden" && reader.signKind === ""
-                                theme: reader.theme
-                                size: 32
-                                grey: reader.theme.rows.pictures === "grey"
-                                opacity: reader.theme.rows.opacity
-                                source: reader.reading && reader.reading.face ? reader.reading.face : ""
-                                name: reader.reading ? reader.reading.from_name || reader.reading.from_address.split("@")[0] : ""
-                            }
-                            RowSign {
-                                objectName: "readerSign"
-                                visible: reader.signKind !== ""
-                                theme: reader.theme
-                                size: 24
-                                kind: reader.signKind
-                            }
-                            // What the message says of itself is plain text: a "<" opens no tag.
-                            // Selectable, and copied by its menu (PersonText.qml). A name that only
-                            // repeats the address is no name: the address shows once.
-                            PersonText {
-                                id: senderName
-
-                                objectName: "readerSender"
-                                Layout.fillWidth: true
-                                sioul: reader.sioul
-                                theme: reader.theme
-                                name: reader.sender.name
-                                address: reader.sender.address
-                                text: reader.sender.name || reader.sender.address
-                                font.pixelSize: 16
-                                font.weight: Font.DemiBold
-                            }
-                            // How far its origin is proven, after the name: the confidence ladder's shield,
-                            // one muted ink, never green; struck with « Non confirmé » after a failed check;
-                            // none when usurped; a lock when encrypted (TrustShield.qml).
-                            TrustShield {
-                                objectName: "readerShield"
-                                visible: reader.item !== null && reader.item.trust_level !== "own" && !shieldUsurped && (origin !== "" || unconfirmed !== "")
-                                readonly property bool shieldUsurped: reader.signKind === "usurped"
-                                sioul: reader.sioul
-                                theme: reader.theme
-                                origin: reader.reading && reader.reading.protection && reader.reading.protection.author ? "author" : reader.item && reader.item.origin ? reader.item.origin : ""
-                                unconfirmed: reader.item && reader.item.unconfirmed ? reader.item.unconfirmed : ""
-                                encrypted: reader.reading !== null && reader.reading.protection !== null && reader.reading.protection !== undefined && reader.reading.protection.encrypted === true
-                                usurped: shieldUsurped
-                            }
-                            // Its state after the shield: what is ordinary is a mark alone, what is not carries its word.
-                            Icon {
-                                objectName: "readerStateMark"
-                                visible: reader.standingNow === "legitimate"
-                                iconName: "mail-mark-notjunk"
-                                size: 14
-                                opacity: 0.6
-                                tip: reader.sioul.text("standing-legitimate")
-                            }
-                            Label {
-                                objectName: "readerStateWord"
-                                visible: reader.standingNow === "usurped" || reader.standingNow === "spam"
-                                text: reader.standingNow !== "" ? reader.sioul.text("standing-" + reader.standingNow) : ""
-                                textFormat: Text.PlainText
-                                font.pixelSize: 13
-                                color: reader.standingNow === "usurped" ? reader.theme.warm : reader.theme.muted
-                            }
-                            Icon {
-                                visible: reader.flagged
-                                iconName: "mail-flag"
-                                size: 16
-                                tip: reader.sioul.text("ui-flagged")
-                            }
-                            CopyText {
-                                objectName: "readerDateBeside"
-                                visible: reader.wideHeader
-                                sioul: reader.sioul
-                                theme: reader.theme
-                                kind: "date"
-                                copyButton: false
-                                text: reader.reading ? reader.reading.date : ""
-                                color: reader.theme.muted
-                                font.pixelSize: 13
-                            }
-                            // The full head, by the keyboard too (Tab, then Enter or Space); never a letter key.
-                            ToolButton {
-                                objectName: "readerHeadToggle"
-                                text: reader.fullHead ? "▴" : "▾"
-                                flat: true
-                                padding: 2
-                                Accessible.name: reader.sioul.text(reader.fullHead ? "reader-head-fold" : "reader-head-full")
-                                ToolTip.visible: hovered
-                                ToolTip.text: Accessible.name
-                                ToolTip.delay: 400
-                                onClicked: reader.fullHead = !reader.fullHead
-                            }
-                        }
-                        // The quiet line (the cards' design, 16 December 2026): the site as a flat link, then
-                        // the pictures' count and their two links, in the place of a filled button, a sentence
-                        // and two buttons. No line for a message with neither.
-                        Flow {
-                            objectName: "readerQuietLine"
-                            visible: reader.siteOffered
-                            Layout.fillWidth: true
-                            spacing: 8
-
-                            Button {
-                                objectName: "readerSiteLink"
-                                flat: true
-                                padding: 2
-                                font.pixelSize: 13
-                                palette.buttonText: reader.theme.accent
-                                icon.name: "internet-web-browser"
-                                icon.width: 14
-                                icon.height: 14
-                                text: reader.theme.plain(reader.announces ? reader.sioul.textWith("site-open", "site", reader.announces.name) : "")
-                                onClicked: reader.window.openSite(reader.announces.id)
-                            }
-                        }
-                        // The full head: how far its origin is proven in words, under the sender.
-                        TrustShield {
-                            objectName: "readerShieldWords"
-                            visible: reader.fullHead && reader.item !== null && reader.item.trust_level !== "own" && reader.signKind !== "usurped" && (origin !== "" || unconfirmed !== "")
-                            Layout.leftMargin: senderName.x
-                            sioul: reader.sioul
-                            theme: reader.theme
-                            words: true
-                            origin: reader.reading && reader.reading.protection && reader.reading.protection.author ? "author" : reader.item && reader.item.origin ? reader.item.origin : ""
-                            unconfirmed: reader.item && reader.item.unconfirmed ? reader.item.unconfirmed : ""
-                            encrypted: reader.reading !== null && reader.reading.protection !== null && reader.reading.protection !== undefined && reader.reading.protection.encrypted === true
-                        }
-                        // The full head: the address of yours that received it, whoever it was written to.
-                        RowLayout {
-                            objectName: "readerReceivedAt"
-                            visible: reader.fullHead && reader.reading !== null && !!reader.reading.received_at
-                            Layout.fillWidth: true
-                            Layout.leftMargin: senderName.x
-                            spacing: 8
-
-                            Label {
-                                text: reader.sioul.text("reader-received-at")
-                                textFormat: Text.PlainText
-                                font.pixelSize: 13
-                                color: reader.theme.muted
-                            }
-                            Label {
-                                Layout.fillWidth: true
-                                text: reader.reading ? reader.reading.received_at || "" : ""
-                                textFormat: Text.PlainText
-                                elide: Text.ElideRight
-                                font.pixelSize: 13
-                                color: reader.theme.text
-                            }
-                        }
-                        // Under the name: the address, in the colour of its check (the shield says
-                        // the check itself, in its tip and to a screen reader); on a computer with
-                        // room, to whom at the right, the first ones and "+N" (PeopleLine.qml).
-                        RowLayout {
-                            id: secondLine
-
-                            objectName: "readerSecondLine"
-                            // The full head alone: « À <your name> » is no information (the owner's message of 16 December 2026).
-                            visible: reader.fullHead && (reader.sender.name !== "" || (reader.wideHeader && reader.toPeople.length + reader.ccPeople.length > 0))
-                            Layout.fillWidth: true
-                            Layout.leftMargin: senderName.x
-                            spacing: 12
-
-                            PersonText {
-                                objectName: "readerAddress"
-                                visible: reader.sender.name !== ""
-                                Layout.fillWidth: true
-                                sioul: reader.sioul
-                                theme: reader.theme
-                                name: reader.sender.name
-                                address: reader.sender.address
-                                text: reader.sender.address
-                                // Never in the colour of its check (16 December 2026): the shield says how far it is proven.
-                                color: reader.theme.muted
-                                // The size it had before CopyText gave labels' 15.
-                                font.pixelSize: 13
-                            }
-                            Item {
-                                visible: reader.sender.name === ""
-                                Layout.fillWidth: true
-                            }
-                            PeopleLine {
-                                id: toBeside
-
-                                objectName: "readerToBeside"
-                                visible: reader.wideHeader && reader.toPeople.length > 0
-                                Layout.maximumWidth: toBeside.maxWidth
-                                sioul: reader.sioul
-                                theme: reader.theme
-                                title: reader.sioul.text("ui-to")
-                                people: reader.toPeople
-                                shown: 1
-                                pixelSize: 13
-                                maxWidth: Math.round(secondLine.width * (reader.ccPeople.length > 0 ? 0.35 : 0.5))
-                            }
-                            PeopleLine {
-                                id: ccBeside
-
-                                objectName: "readerCcBeside"
-                                visible: reader.wideHeader && reader.ccPeople.length > 0
-                                Layout.maximumWidth: ccBeside.maxWidth
-                                sioul: reader.sioul
-                                theme: reader.theme
-                                title: reader.sioul.text("ui-cc")
-                                people: reader.ccPeople
-                                shown: 1
-                                pixelSize: 13
-                                maxWidth: Math.round(secondLine.width * 0.3)
-                            }
-                        }
-                        // Sent and not delivered (9 December 2026): the delivery report tied to it
-                        // (the preset "A delivery report is said on the message sent"), one tap away.
-                        RowLayout {
-                            objectName: "readerUndelivered"
-                            visible: reader.reading !== null && !!reader.reading.undelivered
-                            Layout.fillWidth: true
-                            spacing: 6
-
-                            Label {
-                                text: reader.sioul.text("mail-undelivered")
-                                textFormat: Text.PlainText
-                                font.weight: Font.DemiBold
-                                color: reader.theme.forged
-                                ToolTip.visible: undeliveredHover.hovered
-                                ToolTip.text: reader.sioul.text("mail-undelivered-tip")
-                                ToolTip.delay: 400
-
-                                HoverHandler {
-                                    id: undeliveredHover
-                                }
-                            }
-                            Button {
-                                objectName: "readerUndeliveredOpen"
-                                flat: true
-                                font.pixelSize: 13
-                                text: reader.sioul.text("mail-undelivered-open")
-                                Accessible.description: reader.sioul.text("mail-undelivered-tip")
-                                onClicked: reader.window.openThing({ kind: "mail", uri: reader.reading.undelivered })
-                            }
-                            Item {
-                                Layout.fillWidth: true
-                            }
-                        }
-                        // Its topic, quietly, and why; a small control to give one, change it or take it off.
-                        RowLayout {
-                            objectName: "readerTopic"
-                            // The category, its reason and the state's control: the full head's.
-                            visible: reader.fullHead && reader.key !== "" && !reader.missing
-                            Layout.fillWidth: true
-                            spacing: 6
-
-                            // Its icon and colour, as every list shows the topic (docs/looks.md).
-                            TagChip {
-                                id: readerTopicChip
-
-                                objectName: "readerTopicChip"
-                                visible: reader.topicWords !== "" && readerTopicChip.look !== null && readerTopicChip.look.icon !== ""
-                                theme: reader.theme
-                                kind: "topic"
-                                key: reader.item ? reader.item.topic_id || "" : ""
-                                framed: false
-                                quiet: true
-                            }
-                            // As wide as its words, cut when the line is narrower: its control follows it.
-                            Label {
-                                id: topicLabel
-
-                                visible: text !== ""
-                                Layout.fillWidth: true
-                                Layout.preferredWidth: 0
-                                Layout.maximumWidth: topicLabel.implicitWidth
-                                text: reader.topicWords
-                                textFormat: Text.PlainText
-                                elide: Text.ElideRight
-                                font.pixelSize: 13
-                                color: reader.theme.muted
-                            }
-                            // The chooser, as Topic… opened it: from a small control on the line itself,
-                            // a flat icon the line's height with a tip and a name, or, with no topic yet,
-                            // a small "Choose a topic" link.
-                            Button {
-                                id: topicButton
-
-                                objectName: "readerTopicButton"
-                                visible: reader.topicWords !== ""
-                                flat: true
-                                display: AbstractButton.IconOnly
-                                padding: 2
-                                implicitWidth: reader.theme.touch ? 36 : 22
-                                implicitHeight: reader.theme.touch ? 36 : 22
-                                icon.source: "qrc:/tags/tag-edit.svg"
-                                icon.width: 16
-                                icon.height: 16
-                                icon.color: reader.theme.muted
-                                text: reader.sioul.text("topic-change")
-                                Accessible.name: reader.sioul.text("topic-change")
-                                ToolTip.visible: topicButton.hovered
-                                ToolTip.text: reader.sioul.text("topic-change")
-                                ToolTip.delay: 400
-                                onClicked: reader.chooseTopic(topicButton)
-                            }
-                            Button {
-                                id: topicChoose
-
-                                objectName: "readerTopicChoose"
-                                visible: reader.topicWords === ""
-                                flat: true
-                                padding: 2
-                                leftPadding: 0
-                                rightPadding: 4
-                                font.pixelSize: 13
-                                palette.buttonText: reader.theme.accent
-                                text: reader.sioul.text("topic-choose")
-                                onClicked: reader.chooseTopic(topicChoose)
-                            }
-                            Item {
-                                Layout.fillWidth: true
-                            }
-                            // Legitimate, usurped or spam: one quiet control at the line's end
-                            // (the words of 15 December 2026: three exclusive states, an unobtrusive spot).
-                            StandingControl {
-                                sioul: reader.sioul
-                                theme: reader.theme
-                                standing: reader.reading ? reader.reading.standing || null : null
-                                onChosen: state => reader.choose(state)
-                            }
-                            TopicMenu {
-                                id: readerTopics
-
-                                sioul: reader.sioul
-                                theme: reader.theme
-                            }
-                        }
-                        // Encrypted or signed with OpenPGP, and what came of it: the full head's, but for
-                        // a message waiting for your security key, whose button must stay one press away.
-                        RowLayout {
-                            objectName: "readerProtection"
-                            visible: reader.reading !== null && !!reader.reading.protection && (reader.fullHead || reader.reading.protection.security_key)
-                            Layout.fillWidth: true
-                            spacing: 6
-
-                            Icon {
-                                iconName: reader.reading && reader.reading.protection && reader.reading.protection.encrypted ? "document-encrypted" : "document-sign"
-                                size: 16
-                            }
-                            Label {
-                                Layout.fillWidth: true
-                                text: reader.reading && reader.reading.protection ? reader.reading.protection.line : ""
-                                textFormat: Text.PlainText
-                                wrapMode: Text.Wrap
-                                color: reader.reading && reader.reading.protection && reader.reading.protection.fine ? reader.theme.accent : reader.theme.warm
-                            }
-                            // Encrypted to your security key: opened only when you ask, never because it is shown.
-                            Button {
-                                visible: reader.reading !== null && !!reader.reading.protection && reader.reading.protection.security_key && !keyBand.active
-                                text: reader.sioul.text("seckey-open-with")
-                                onClicked: keyBand.start()
-                            }
-                        }
-                        SecurityKeyBand {
-                            id: keyBand
-
-                            Layout.fillWidth: true
-                            sioul: reader.sioul
-                            theme: reader.theme
-                            context: reader.key
-                            purpose: "open"
-                            onGo: pin => reader.sioul.openWithSecurityKey(reader.key, pin)
-                            // Opened: its session key stays in memory, the message reads as any other.
-                            onDone: {
-                                reader.sioul.readMessage(reader.key)
-                                keyBand.reset()
-                            }
-                        }
-                        // A phone, or a computer's narrow window: to whom and when, a row each.
-                        GridLayout {
-                            objectName: "readerRows"
-                            visible: reader.fullHead && !reader.wideHeader
-                            Layout.fillWidth: true
-                            Layout.topMargin: 4
-                            columns: 2
-                            columnSpacing: 12
-                            rowSpacing: 2
-
-                            Label {
-                                text: reader.sioul.text("ui-to")
-                                color: reader.theme.muted
-                            }
-                            PeopleLine {
-                                objectName: "readerTo"
-                                Layout.fillWidth: true
-                                sioul: reader.sioul
-                                theme: reader.theme
-                                people: reader.toPeople
-                                shown: 2
-                                maxWidth: headerColumn.width - 60
-                            }
-                            Label {
-                                visible: reader.reading !== null && reader.reading.cc.length > 0
-                                text: reader.sioul.text("ui-cc")
-                                color: reader.theme.muted
-                            }
-                            PeopleLine {
-                                objectName: "readerCc"
-                                visible: reader.reading !== null && reader.reading.cc.length > 0
-                                Layout.fillWidth: true
-                                sioul: reader.sioul
-                                theme: reader.theme
-                                people: reader.ccPeople
-                                shown: 2
-                                maxWidth: headerColumn.width - 60
-                            }
-                            Label {
-                                text: reader.sioul.text("compose-date")
-                                color: reader.theme.muted
-                            }
-                            Label {
-                                Layout.fillWidth: true
-                                text: reader.reading ? reader.reading.date : ""
-                                textFormat: Text.PlainText
-                                color: reader.theme.text
-                            }
-                        }
-                        // Not from who it claims to be: said before its text (docs/porch.md, "Forged mail").
-                        ForgedBanner {
-                            Layout.fillWidth: true
-                            Layout.topMargin: 8
-                            sioul: reader.sioul
-                            theme: reader.theme
-                            forged: reader.reading ? (reader.reading.forged || null) : null
-                            onBlocked: {
-                                reader.sioul.blockFrom(reader.reading.forged.block, reader.key)
-                                reader.closeRequested()
-                            }
-                        }
-                        // Usurped chosen, its account with no folder for it yet: where it goes.
-                        UsurpedFolder {
-                            Layout.fillWidth: true
-                            Layout.topMargin: 8
-                            visible: reader.askingFolder
-                            sioul: reader.sioul
-                            theme: reader.theme
-                            standing: reader.reading ? reader.reading.standing || null : null
-                            messageKey: reader.key
-                            onCancelled: reader.askingFolder = false
-                        }
-                    }
-                }
-
-                // Why it is where it is, on the Porch: folded, on request, made when unfolded (Fold.qml).
-                Fold {
-                    id: reasonsFold
-
-                    objectName: "reasonsFold"
-                    // « Pourquoi il est ici, et les vérifications »: the full head's.
-                    visible: reader.fullHead && reader.item !== null && !!reader.item.reasons
-                    Layout.fillWidth: true
+                    objectName: "act:unsubscribe"
                     theme: reader.theme
-                    title: reader.sioul.text("ui-reasons")
-
-                    ColumnLayout {
-                        spacing: 2
-
-                        Repeater {
-                            model: reader.item && reader.item.reasons ? reader.item.reasons : []
-
-                            delegate: Label {
-                                id: reason
-
-                                required property string modelData
-
-                                Layout.fillWidth: true
-                                text: "· " + reason.modelData
-                                textFormat: Text.PlainText
-                                wrapMode: Text.Wrap
-                                color: reader.theme.muted
-                                font.pixelSize: 13
-                            }
-                        }
+                    folds: reader.folds
+                    rank: 7
+                    offered: unsubscribeButton.offer !== null
+                    opacity: unsubscribeButton.offer !== null && unsubscribeButton.offer.offered ? 1 : 0.5
+                    iconName: "dialog-cancel"
+                    label: unsubscribeButton.offer !== null ? unsubscribeButton.offer.label : ""
+                    ToolTip.visible: unsubscribeButton.hovered
+                    ToolTip.text: reader.theme.plain(unsubscribeButton.offer !== null ? unsubscribeButton.offer.tip : "")
+                    Accessible.description: unsubscribeButton.offer !== null ? unsubscribeButton.offer.tip : ""
+                    onClicked: {
+                        const page = reader.sioul.unsubscribe(reader.key)
+                        if (page !== "")
+                            Qt.openUrlExternally(page)
                     }
                 }
+                ActionButton {
+                    id: moreButton
 
-                // The attachments, apart.
-                Rectangle {
-                    visible: reader.reading !== null && reader.reading.attachments.length > 0
-                    Layout.fillWidth: true
-                    implicitHeight: attachmentColumn.implicitHeight + 2 * reader.pad
-                    color: "transparent"
-                    radius: reader.theme.radius
-                    border.color: reader.theme.line
-
-                    ColumnLayout {
-                        id: attachmentColumn
-
-                        anchors.fill: parent
-                        anchors.margins: reader.pad
-                        spacing: 6
-
-                        BareButton {
-                            id: attachmentsTitle
-
-                            Layout.fillWidth: true
-                            flat: true
-                            text: (reader.attachmentsShown ? "▾  " : "▸  ") + reader.sioul.text("ui-attachments-title") + (reader.reading ? "  (" + reader.reading.attachments.length + ")" : "")
-                            onClicked: reader.attachmentsShown = !reader.attachmentsShown
-
-                            contentItem: RowLayout {
-                                spacing: 8
-
-                                // The arrow drawn from Sioul's arrows, never a font (Caret.qml); `text` keeps it.
-                                Caret {
-                                    text: reader.attachmentsShown ? "▾" : "▸"
-                                    font: attachmentsTitle.font
-                                    color: reader.theme.text
-                                }
-                                Icon {
-                                    iconName: "mail-attachment"
-                                }
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: attachmentsTitle.caret !== null ? attachmentsTitle.caret.rest : attachmentsTitle.text
-                                    textFormat: Text.PlainText
-                                    font.weight: Font.DemiBold
-                                    elide: Text.ElideRight
-                                    color: reader.theme.text
-                                }
-                            }
-                        }
-                        Label {
-                            visible: reader.attachmentsShown && reader.reading !== null && reader.reading.can_open
-                            Layout.fillWidth: true
-                            // The system's antivirus by its name, or that none is there; a
-                            // phone has none Sioul can call: said, never a scan claimed.
-                            text: reader.sioul.attachmentsScanWords()
-                            // The antivirus's name is Windows' words: drawn as they are.
-                            textFormat: Text.PlainText
-                            wrapMode: Text.Wrap
-                            color: reader.theme.muted
-                            font.pixelSize: 13
-                        }
-                        Repeater {
-                            model: reader.attachmentsShown && reader.reading ? reader.reading.attachments : []
-
-                            delegate: RowLayout {
-                                id: attached
-
-                                required property var modelData
-
-                                Layout.fillWidth: true
-                                spacing: 8
-
-                                Icon {
-                                    iconName: reader.attachmentIcon(attached.modelData.kind)
-                                    size: 22
-                                }
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: attached.modelData.name
-                                    textFormat: Text.PlainText
-                                    elide: Text.ElideMiddle
-                                    color: reader.theme.text
-                                }
-                                Label {
-                                    text: attached.modelData.size
-                                    textFormat: Text.PlainText
-                                    color: reader.theme.muted
-                                    font.pixelSize: 13
-                                }
-                                Button {
-                                    visible: reader.reading !== null && reader.reading.can_open
-                                    text: reader.sioul.text("ui-open")
-                                    onClicked: reader.sioul.openAttachment(reader.key, attached.modelData.index)
-                                }
-                                Button {
-                                    visible: reader.reading !== null && reader.reading.can_open
-                                    // On a phone, Android asks where.
-                                    text: reader.sioul.attachmentsUnscanned() ? reader.sioul.text("ui-save-as") : reader.sioul.text("ui-save")
-                                    onClicked: reader.sioul.saveAttachment(reader.key, attached.modelData.index)
-                                }
-                                Button {
-                                    visible: reader.reading !== null && reader.reading.can_open
-                                    text: reader.sioul.text("papers-keep")
-                                    Accessible.description: reader.sioul.attachmentsUnscanned() ? reader.sioul.text("papers-keep-help-phone") : reader.sioul.text("papers-keep-help")
-                                    onClicked: reader.sioul.keepAttachmentAsPaper(reader.key, attached.modelData.index)
-                                }
-                            }
-                        }
-                        Label {
-                            visible: reader.attachmentsShown && reader.reading !== null && !reader.reading.can_open
-                            Layout.fillWidth: true
-                            text: reader.sioul.text("ui-attachments-closed")
-                            wrapMode: Text.Wrap
-                            color: reader.theme.forged
-                        }
-                    }
-                }
-
-                // An invitation: what, when, where, and the answers in view.
-                Rectangle {
-                    visible: reader.invite !== null
-                    Layout.fillWidth: true
-                    implicitHeight: inviteColumn.implicitHeight + 2 * reader.pad
-                    color: reader.theme.background
-                    radius: reader.theme.radius
-                    border.color: reader.theme.accent
-
-                    ColumnLayout {
-                        id: inviteColumn
-
-                        anchors.fill: parent
-                        anchors.margins: reader.pad
-                        spacing: 6
-
-                        RowLayout {
-                            spacing: 8
-
-                            Icon {
-                                iconName: "view-calendar-day"
-                            }
-                            Label {
-                                Layout.fillWidth: true
-                                text: reader.invite ? (reader.invite.method === "CANCEL" ? reader.sioul.textWith("invite-cancelled", "summary", reader.invite.summary) : reader.invite.summary) : ""
-                                textFormat: Text.PlainText
-                                font.weight: Font.DemiBold
-                                wrapMode: Text.Wrap
-                                color: reader.theme.text
-                            }
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            text: reader.invite ? [reader.invite.when, reader.invite.location].filter(t => t).join("  ·  ") : ""
-                            textFormat: Text.PlainText
-                            wrapMode: Text.Wrap
-                            color: reader.theme.text
-                        }
-                        Label {
-                            visible: reader.invite !== null && reader.invite.organizer !== ""
-                            Layout.fillWidth: true
-                            text: reader.invite ? reader.sioul.textWith("agenda-organizer", "name", reader.invite.organizer) : ""
-                            textFormat: Text.PlainText
-                            color: reader.theme.muted
-                        }
-                        Label {
-                            visible: reader.invite !== null && reader.invite.known && reader.invite.method !== "CANCEL"
-                            text: reader.sioul.text("invite-known")
-                            color: reader.theme.muted
-                        }
-                        // Cancelled or changed by a later message, or an answer whose meeting is gone:
-                        // said, and nothing left to answer or add (`pim::invitation`'s note).
-                        Label {
-                            visible: reader.invite !== null && (reader.invite.note || "") !== ""
-                            Layout.fillWidth: true
-                            text: reader.invite ? (reader.invite.note || "") : ""
-                            textFormat: Text.PlainText
-                            wrapMode: Text.Wrap
-                            color: reader.theme.text
-                        }
-                        Flow {
-                            Layout.fillWidth: true
-                            spacing: 6
-
-                            Button {
-                                visible: reader.invite !== null && reader.invite.method === "REQUEST" && !reader.invite.note
-                                text: reader.sioul.text("invite-accept")
-                                onClicked: reader.sioul.answerInvitation(reader.key, "accepted")
-                            }
-                            Button {
-                                visible: reader.invite !== null && reader.invite.method === "REQUEST" && !reader.invite.note
-                                text: reader.sioul.text("invite-maybe")
-                                onClicked: reader.sioul.answerInvitation(reader.key, "tentative")
-                            }
-                            Button {
-                                visible: reader.invite !== null && reader.invite.method === "REQUEST" && !reader.invite.note
-                                text: reader.sioul.text("invite-decline")
-                                onClicked: reader.sioul.answerInvitation(reader.key, "declined")
-                            }
-                            Button {
-                                visible: reader.invite !== null && reader.invite.method === "PUBLISH" && !reader.invite.known && !reader.invite.note
-                                text: reader.sioul.text("invite-add")
-                                onClicked: reader.sioul.answerInvitation(reader.key, "add")
-                            }
-                            Button {
-                                visible: reader.invite !== null && reader.invite.method === "CANCEL" && reader.invite.known
-                                text: reader.sioul.text("invite-remove")
-                                onClicked: reader.sioul.answerInvitation(reader.key, "remove")
-                            }
-                        }
-                    }
-                }
-
-                // Its pictures of the network, not loaded until asked (docs/client.md, "Pictures"): how
-                // many, then Load them (this message) and Always for this sender (one that can be
-                // judged); with Settings ▸ Mail's "never", how many alone. A tracking picture is never counted.
-                ColumnLayout {
-                    objectName: "readerImages"
-                    visible: reader.remoteImages.length > 0
-                    Layout.fillWidth: true
-                    spacing: 2
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 8
-
-                        Icon {
-                            iconName: "image-x-generic"
-                            size: 14
-                        }
-                        Label {
-                            objectName: "readerImagesSaid"
-                            Layout.fillWidth: true
-                            text: reader.imagesLoading ? reader.sioul.text("images-loading") : reader.sioul.textCounted("images-remote", reader.remoteImages.length) + (reader.imagesNever ? " " + reader.sioul.text("images-never") : "")
-                            textFormat: Text.PlainText
-                            wrapMode: Text.Wrap
-                            color: reader.theme.muted
-                            font.pixelSize: 13
-                        }
-                    }
-                    Flow {
-                        visible: !reader.imagesNever && !reader.imagesLoading
-                        Layout.fillWidth: true
-                        Layout.leftMargin: 24
-                        spacing: 4
-
-                        Button {
-                            objectName: "readerImagesLoad"
-                            flat: true
-                            font.pixelSize: 13
-                            text: reader.sioul.textCounted("images-load", reader.remoteImages.length)
-                            onClicked: reader.loadImages(false)
-                        }
-                        Button {
-                            objectName: "readerImagesAlways"
-                            // Offered for a proven sender alone (`images_sender`): an address anyone may write asks each time.
-                            visible: reader.reading !== null && reader.reading.images_sender === true
-                            flat: true
-                            font.pixelSize: 13
-                            text: reader.sioul.text("images-always-sender")
-                            onClicked: reader.loadImages(true)
-                        }
-                    }
-                }
-
-                // HTML mail, made safe: formatted, its history folded.
-                TextEdit {
-                    id: htmlBody
-
-                    objectName: "readerHtml"
-                    visible: reader.reading !== null && reader.reading.html !== null
-                    Layout.fillWidth: true
-                    Layout.topMargin: 4
-                    // rich on purpose: the message's HTML made safe in Rust (reading::safe_html_with): no style or script, links to the web or to an address only, pictures only as data: addresses Rust wrote (nothing is asked of the network here).
-                    // Its pictures fitted to the reading's width, never to its own: its own width is what
-                    // its pictures make it (« Binding loop detected » in a log of 24 December 2026).
-                    text: reader.reading && reader.reading.html ? reader.theme.spaced(reader.withLinks(reader.fitted(reader.reading.html.main, readingColumn.width))) : ""
-                    textFormat: TextEdit.RichText
-                    readOnly: true
-                    // « Noir et blanc » (15cb, the Sites page's ⚙): the message's pictures and colours in grey,
-                    // through the part of it on screen alone (review 28 R28-12): one layer as tall as a long
-                    // newsletter is past a phone's largest texture, blurred or not drawn at all. The text itself
-                    // stays where it is, hidden from drawing alone: links, selection and the screen reader keep it.
-                    readonly property real seenTop: {
-                        readingScroll.contentItem.contentY
-                        htmlBody.y
-                        htmlBody.height
-                        const flick = readingScroll.contentItem
-                        const top = flick.contentItem ? htmlBody.mapToItem(flick.contentItem, 0, 0).y : 0
-                        return Math.max(0, Math.min(htmlBody.height, flick.contentY - top))
-                    }
-                    readonly property real seenHeight: Math.max(0, Math.min(readingScroll.height, htmlBody.height - htmlBody.seenTop))
-
-                    ShaderEffectSource {
-                        id: greySource
-
-                        objectName: "readerHtmlSeen"
-                        sourceItem: reader.blackAndWhite ? htmlBody : null
-                        hideSource: reader.blackAndWhite
-                        live: true
-                        visible: false
-                        sourceRect: Qt.rect(0, htmlBody.seenTop, htmlBody.width, htmlBody.seenHeight)
-                        width: htmlBody.width
-                        height: htmlBody.seenHeight
-                    }
-                    MultiEffect {
-                        objectName: "readerHtmlGrey"
-                        // Drawn beside the text, not inside it: a hidden source hides its children too.
-                        parent: htmlBody.parent
-                        visible: reader.blackAndWhite
-                        source: greySource
-                        saturation: -1.0
-                        x: htmlBody.x
-                        y: htmlBody.y + htmlBody.seenTop
-                        z: 1
-                        width: htmlBody.width
-                        height: htmlBody.seenHeight
-                    }
-                    // Reached by Tab and named for a screen reader, which read nothing of it before (accessibility pass 1).
-                    activeFocusOnTab: true
-                    Accessible.name: reader.sioul.text("mail-body-name")
-                    Accessible.readOnly: true
-                    selectByMouse: true
-                    wrapMode: TextEdit.Wrap
-                    color: reader.theme.text
-                    font.family: reader.theme.readingFamily || reader.window.font.family
-                    font.pixelSize: reader.theme.readingSize
-                    onLinkActivated: link => reader.follow(link)
-                    onLinkHovered: link => reader.hoveredLink = link
-                }
-                BareButton {
-                    visible: reader.reading !== null && reader.reading.html !== null && !!reader.reading.html.quoted
-                    flat: true
-                    text: (reader.historyShown ? "▾  " : "▸  ") + (reader.historyShown ? reader.sioul.text("ui-quote-hide") : reader.sioul.text("ui-quote-history"))
-                    onClicked: reader.historyShown = !reader.historyShown
-                }
-                RowLayout {
-                    visible: reader.historyShown && reader.reading !== null && reader.reading.html !== null && !!reader.reading.html.quoted
-                    Layout.fillWidth: true
-                    spacing: 10
-
-                    Rectangle {
-                        Layout.fillHeight: true
-                        Layout.preferredWidth: 3
-                        radius: 1
-                        color: reader.theme.accent
-                    }
-                    TextEdit {
-                        id: historyBody
-
-                        Layout.fillWidth: true
-                        // rich on purpose: the message's HTML made safe in Rust (reading::safe_html_with): no style or script, links to the web or to an address only, pictures only as data: addresses Rust wrote.
-                        text: reader.historyShown && reader.reading && reader.reading.html && reader.reading.html.quoted ? reader.theme.spaced(reader.withLinks(reader.fitted(reader.reading.html.quoted, historyBody.width))) : ""
-                        textFormat: TextEdit.RichText
-                        readOnly: true
-                        // Reached by Tab and named for a screen reader, which read nothing of it before (accessibility pass 1).
-                        activeFocusOnTab: true
-                        Accessible.name: reader.sioul.text("mail-quote-name")
-                        Accessible.readOnly: true
-                        selectByMouse: true
-                        wrapMode: TextEdit.Wrap
-                        color: reader.theme.muted
-                        font.family: reader.theme.readingFamily || reader.window.font.family
-                        font.pixelSize: reader.theme.readingSize
-                        onLinkActivated: link => reader.follow(link)
-                        onLinkHovered: link => reader.hoveredLink = link
-                    }
-                }
-
-                // Plain text: what this message says, then what it quotes or forwards.
-                Repeater {
-                    model: reader.reading && reader.reading.html === null ? reader.reading.parts : []
-
-                    delegate: ColumnLayout {
-                        id: part
-
-                        required property var modelData
-                        readonly property int lines: part.modelData.text ? part.modelData.text.split("\n").length : 0
-                        property bool unfolded: part.lines <= 8
-
-                        Layout.fillWidth: true
-                        spacing: 4
-
-                        TextEdit {
-                            visible: part.modelData.kind === "text"
-                            Layout.fillWidth: true
-                            // rich on purpose: plain text escaped in Rust, its web links made (reading::linkify).
-                            text: part.modelData.kind === "text" ? reader.theme.spaced(reader.withLinks(part.modelData.rich)) : ""
-                            readOnly: true
-                            // Reached by Tab and named for a screen reader, which read nothing of it before (accessibility pass 1).
-                            activeFocusOnTab: true
-                            Accessible.name: reader.sioul.text("mail-body-name")
-                            Accessible.readOnly: true
-                            selectByMouse: true
-                            wrapMode: TextEdit.Wrap
-                            textFormat: TextEdit.RichText
-                            color: reader.theme.text
-                            font.family: reader.theme.readingFamily || reader.window.font.family
-                            font.pixelSize: reader.theme.readingSize
-                            onLinkActivated: link => reader.follow(link)
-                            onLinkHovered: link => reader.hoveredLink = link
-                        }
-
-                        RowLayout {
-                            visible: part.modelData.kind === "attribution"
-                            Layout.fillWidth: true
-                            Layout.topMargin: 6
-                            spacing: 8
-
-                            Icon {
-                                iconName: "mail-reply-sender"
-                                size: 16
-                            }
-                            Label {
-                                Layout.fillWidth: true
-                                text: part.modelData.kind === "attribution" ? part.modelData.text : ""
-                                textFormat: Text.PlainText
-                                wrapMode: Text.Wrap
-                                color: reader.theme.muted
-                                font.pixelSize: 13
-                            }
-                        }
-
-                        // A quoted message: set off by a bar, folded when long.
-                        RowLayout {
-                            visible: part.modelData.kind === "quote"
-                            Layout.fillWidth: true
-                            Layout.leftMargin: Math.max(0, (part.modelData.depth || 1) - 1) * 12
-                            spacing: 10
-
-                            Rectangle {
-                                Layout.fillHeight: true
-                                Layout.preferredWidth: 3
-                                radius: 1
-                                color: (part.modelData.depth || 1) % 2 === 1 ? reader.theme.accent : reader.theme.warm
-                            }
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 2
-
-                                TextEdit {
-                                    Layout.fillWidth: true
-                                    // rich on purpose: plain text escaped in Rust, its web links made (reading::linkify).
-                                    text: part.modelData.kind !== "quote" ? "" : reader.theme.spaced(reader.withLinks(part.unfolded ? part.modelData.rich : part.modelData.rich.split("<br>").slice(0, 4).join("<br>") + " …"))
-                                    readOnly: true
-                                    // Reached by Tab and named for a screen reader, which read nothing of it before (accessibility pass 1).
-                                    activeFocusOnTab: true
-                                    Accessible.name: reader.sioul.text("mail-quote-name")
-                                    Accessible.readOnly: true
-                                    selectByMouse: true
-                                    wrapMode: TextEdit.Wrap
-                                    textFormat: TextEdit.RichText
-                                    color: reader.theme.muted
-                                    font.family: reader.theme.readingFamily || reader.window.font.family
-                                    font.pixelSize: reader.theme.readingSize
-                                    onLinkActivated: link => reader.follow(link)
-                                    onLinkHovered: link => reader.hoveredLink = link
-                                }
-                                BareButton {
-                                    visible: part.lines > 8
-                                    flat: true
-                                    text: reader.theme.plain(part.unfolded ? reader.sioul.text("ui-quote-hide") : reader.sioul.textWith("ui-quote-show", "n", String(part.lines)))
-                                    onClicked: part.unfolded = !part.unfolded
-                                }
-                            }
-                        }
-
-                        // The headers of a forwarded or answered message.
-                        Rectangle {
-                            visible: part.modelData.kind === "headers"
-                            Layout.fillWidth: true
-                            Layout.topMargin: 8
-                            implicitHeight: fieldsGrid.implicitHeight + 2 * reader.pad
-                            color: reader.theme.background
-                            radius: reader.theme.radius
-                            border.color: reader.theme.line
-
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.margins: reader.pad
-                                spacing: 10
-
-                                Icon {
-                                    Layout.alignment: Qt.AlignTop
-                                    iconName: "mail-forward"
-                                    size: 16
-                                }
-                                GridLayout {
-                                    id: fieldsGrid
-
-                                    Layout.fillWidth: true
-                                    columns: 2
-                                    columnSpacing: 10
-                                    rowSpacing: 1
-
-                                    // Name, value, name, value: one row per header.
-                                    Repeater {
-                                        model: part.modelData.kind === "headers" ? part.modelData.fields : []
-
-                                        delegate: Label {
-                                            id: field
-
-                                            required property var modelData
-                                            required property int index
-
-                                            Layout.fillWidth: field.index % 2 === 1
-                                            text: field.modelData
-                                            textFormat: Text.PlainText
-                                            wrapMode: Text.Wrap
-                                            color: field.index % 2 === 0 ? reader.theme.muted : reader.theme.text
-                                            font.pixelSize: 13
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        Label {
-                            visible: part.modelData.kind === "signature"
-                            Layout.fillWidth: true
-                            text: part.modelData.kind === "signature" ? part.modelData.text : ""
-                            textFormat: Text.PlainText
-                            wrapMode: Text.Wrap
-                            color: reader.theme.muted
-                            font.pixelSize: 13
-                        }
-                    }
-                }
-
-                Label {
-                    visible: reader.reading !== null && reader.reading.html === null && reader.reading.parts.length === 0
-                    text: reader.sioul.text("ui-no-text")
-                    color: reader.theme.muted
-                }
-
-                // What this message is tied to: the task it became, a note, an event.
-                RelatedList {
-                    Layout.fillWidth: true
-                    Layout.topMargin: reader.theme.rowGap
-                    sioul: reader.sioul
+                    objectName: "readerMore"
                     theme: reader.theme
-                    title: reader.sioul.text("related-title")
-                    uri: reader.reading && reader.reading.uri ? reader.reading.uri : ""
-                    onOpenThing: item => reader.window.openThing(item)
+                    compact: true
+                    iconName: "overflow-menu"
+                    label: reader.sioul.text("ui-more")
+                    display: AbstractButton.IconOnly
+                    ToolTip.visible: moreButton.hovered
+                    onClicked: more.popup(moreButton, 0, moreButton.height)
                 }
             }
         }
+    ]
 
+    foot: [
         // The link under the pointer, in full, before anyone clicks it; nothing
         // otherwise (a phone has no pointer: the message keeps the room).
         // Its host first, cut from the left if it must be: the end of a host
@@ -1988,8 +644,6 @@ Panel {
             objectName: "readerLinkLine"
             visible: reader.hoveredLink !== ""
             Layout.fillWidth: true
-            Layout.leftMargin: reader.pad
-            Layout.rightMargin: reader.pad
             spacing: 6
 
             Label {
@@ -2023,8 +677,7 @@ Panel {
                 color: reader.theme.text
                 font.pixelSize: 12
             }
-        }
-
+        },
         // Letting in someone new; nothing else waits there, the row is gone and the
         // message reaches the card's bottom. Spam and Not spam are the card's one control
         // (StandingControl.qml).
@@ -2035,8 +688,6 @@ Panel {
             visible: reader.item !== null && !!reader.item.screener && reader.item.address !== ""
             Layout.fillWidth: true
             Layout.preferredWidth: 0
-            Layout.leftMargin: reader.pad
-            Layout.rightMargin: reader.pad
             spacing: reader.theme.gap
 
             Button {
@@ -2046,20 +697,1302 @@ Panel {
                 onClicked: reader.sioul.letIn(reader.item.address)
             }
         }
-        // The links toolbar, fixed at the card's bottom (the light cards, 15 December 2026):
-        // Add, Link to…, Links, and Delete, which puts the message in the trash (for good,
-        // from the trash), as Trash did, with Undo. A message not here has nothing to tie.
-        ThingActions {
-            visible: !reader.missing && !reader.waiting && reader.reading !== null
+    ]
+
+    Later {
+        id: addMenu
+
+        sourceComponent: Component {
+            AddMenu {
+                id: addMenuForm
+
+                sioul: reader.sioul
+                window: reader.window
+                kindIcons: reader.theme.kindIcons
+                source: reader.source
+                // The sender made a contact here: ⋮ opens it from now on, and Add… offers a blank one.
+                onMade: kind => {
+                    if (kind === "contact" && reader.senderContact === "" && reader.reading && reader.reading.from_address)
+                        reader.senderContact = reader.sioul.contactFor(reader.reading.from_address)
+                }
+            }
+        }
+    }
+
+    // What acts on the message itself, and on mail like it to come: never
+    // something new made of it, which is Add…'s alone (docs/client.md, "A
+    // message's menus"; 13 December 2026: "Keep as a contract…", "A
+    // payment…", "Add to contacts" and "Make a rule from this…" stood here
+    // and in Add… both).
+    SioulMenu {
+        id: more
+
+        // Whether a rule can start from the message: the engine's own judgement, once per opening.
+        onAboutToShow: reader.ruleOffered = reader.reading !== null && reader.sioul.ruleOffered(reader.key)
+
+        // What the message is comes first (the cards' design, 16 December 2026): Légitime,
+        // Usurpé, Indésirable, the current one ticked, as a row's menu has them; the full
+        // head's « État » holds the same control. Its button on the card is gone.
+        Instantiator {
+            id: stateItems
+
+            model: reader.reading !== null && reader.reading.standing && reader.reading.standing.now ? ["legitimate", "usurped", "spam"] : []
+
+            delegate: MenuItem {
+                required property string modelData
+
+                objectName: "act:state-" + modelData
+                text: reader.sioul.text("standing-" + modelData)
+                icon.name: modelData === "usurped" ? "view-private" : modelData === "spam" ? "mail-mark-junk" : "mail-mark-notjunk"
+                checkable: true
+                checked: reader.standingNow === modelData
+                onTriggered: {
+                    checked = Qt.binding(() => reader.standingNow === modelData)
+                    reader.choose(modelData)
+                }
+            }
+            onObjectAdded: (index, item) => more.insertItem(index, item)
+            onObjectRemoved: (index, item) => more.removeItem(item)
+        }
+        // First, with their words, the actions the row has no room for (each named by its act).
+        Instantiator {
+            model: reader.folds.folded
+
+            delegate: MenuItem {
+                required property var modelData
+
+                objectName: modelData.objectName
+                text: reader.theme.plain(modelData.label)
+                icon.name: modelData.iconName
+                icon.color: reader.theme.text
+                enabled: modelData.enabled
+                // Unsubscribe while nothing may be contacted: dimmed, as in the row, and
+                // still pressable: the press says why in the status line.
+                opacity: modelData.opacity
+                Accessible.description: modelData === unsubscribeButton && unsubscribeButton.offer !== null ? unsubscribeButton.offer.tip : ""
+                onTriggered: modelData.clicked()
+            }
+            onObjectAdded: (index, item) => more.insertItem(stateItems.count + index, item)
+            onObjectRemoved: (index, item) => more.removeItem(item)
+        }
+        MenuItem {
+            objectName: "act:read"
+            text: reader.unread ? reader.sioul.text("ui-mark-read") : reader.sioul.text("ui-mark-unread")
+            onTriggered: reader.act(reader.unread ? "read" : "unread")
+        }
+        MenuItem {
+            objectName: "act:flag"
+            text: reader.flagged ? reader.sioul.text("ui-unflag") : reader.sioul.text("ui-flag")
+            onTriggered: reader.act(reader.flagged ? "unflag" : "flag")
+        }
+        MenuItem {
+            objectName: "act:move"
+            text: reader.sioul.text("ui-move-to")
+            onTriggered: moveDialog.now().open()
+        }
+        // Mail like this one, from now on: one rule, its editor filled from this message
+        // (its sender's proven domain, what Sioul recognises in it, its project;
+        // docs/rules.md), where it is told what to do: tie it to a project, give it a topic,
+        // keep its attachments in Papers, make a task of each (what "Make a task of mail like
+        // this…" did, RouteTask.qml, until 13 December 2026), tell you. Never from mail the
+        // Porch holds (`wiring::engine::held`), which no rule sees: asked as the menu opens.
+        MenuSeparator {
+            visible: reader.reading !== null && reader.ruleOffered
+            height: visible ? implicitHeight : 0
+        }
+        MenuItem {
+            objectName: "act:rule"
+            visible: reader.reading !== null && reader.ruleOffered
+            height: visible ? implicitHeight : 0
+            text: reader.sioul.text("mail-rule-like-this")
+            onTriggered: reader.window.ruleFromMail(reader.key)
+        }
+        MenuSeparator {}
+        // The sender's own contact, when they are one (one not yet is Add… ▸ The sender, to your contacts).
+        MenuItem {
+            objectName: "act:contact"
+            visible: reader.reading !== null && reader.senderContact !== ""
+            height: visible ? implicitHeight : 0
+            text: reader.sioul.text("ui-open-contact")
+            onTriggered: reader.window.openContact(reader.senderContact)
+        }
+        // How the sender reaches you (PersonSheet.qml): their list and why, the
+        // list chosen for them, Always through, Blocked, each channel at each time. A
+        // sender nothing proves is theirs is weighed as a stranger: said, not offered.
+        MenuItem {
+            objectName: "act:sheet"
+            enabled: reader.reading !== null && !!reader.reading.block_address && reader.reading.sender_judgeable
+            text: reader.reading && !reader.reading.sender_judgeable ? reader.sioul.text("attention-sheet-sender") + " · " + reader.sioul.text("sender-unverified-short") : reader.sioul.text("attention-sheet-sender")
+            onTriggered: reader.window.openPersonSheet(reader.senderContact || "", JSON.stringify([reader.reading.from_address]))
+        }
+        MenuItem {
+            objectName: "act:source"
+            text: reader.sioul.text("ui-show-source")
+            onTriggered: sourceDialog.now().open()
+        }
+    }
+
+    // Hostile: what it is, and what you can do, without a word of it.
+    ColumnLayout {
+        visible: reader.gated
+        Layout.fillWidth: true
+        Layout.topMargin: reader.theme.cardTitleGap
+        spacing: 12
+
+        Label {
             Layout.fillWidth: true
-            sioul: reader.sioul
+            text: reader.sioul.text("hostile-gate")
+            wrapMode: Text.Wrap
+            font.pixelSize: 17
+            color: reader.theme.text
+        }
+        Label {
+            Layout.fillWidth: true
+            text: reader.sioul.text("hostile-gate-help")
+            wrapMode: Text.Wrap
+            lineHeight: 1.3
+            color: reader.theme.muted
+        }
+        Flow {
+            Layout.fillWidth: true
+            spacing: 8
+
+            Button {
+                text: reader.sioul.text("hostile-forward")
+                icon.name: "mail-forward"
+                icon.color: reader.theme.text
+                onClicked: reader.window.compose("forward", reader.key)
+            }
+            Button {
+                text: reader.sioul.text("ui-block")
+                onClicked: blockDialog.now().open()
+            }
+            Button {
+                text: reader.sioul.text("ui-trash")
+                onClicked: reader.act("trash")
+            }
+            Button {
+                flat: true
+                text: reader.sioul.text("hostile-read")
+                onClicked: reader.revealed = true
+            }
+        }
+        Item {
+            Layout.fillHeight: true
+        }
+    }
+
+    // The message, read: under its title, `rowGap` between its parts, as every card's body.
+    ColumnLayout {
+        id: readingColumn
+
+        visible: !reader.gated
+        Layout.fillWidth: true
+        spacing: reader.theme.rowGap
+
+        // While the message is being read: it never takes long, unless it is very large.
+        Label {
+            visible: reader.opening
+            Layout.fillWidth: true
+            text: reader.sioul.text("reader-opening")
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: reader.theme.muted
+        }
+
+        // The opener's sentence, while no copy is found, or why none opens.
+        Label {
+            objectName: "readerAnswer"
+            visible: reader.waiting
+            Layout.fillWidth: true
+            text: reader.answerWords
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: reader.theme.muted
+        }
+        // Where the opener found it, when not in an inbox ("In Archive ·
+        // work@example.org"), and another message carrying the same id.
+        Label {
+            objectName: "readerPlace"
+            visible: !reader.waiting && reader.answer !== null && (reader.answer.place || "") !== ""
+            Layout.fillWidth: true
+            text: reader.answer ? reader.answer.place || "" : ""
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: reader.theme.muted
+        }
+        Label {
+            objectName: "readerReused"
+            visible: !reader.waiting && reader.answer !== null && reader.answer.reused === true
+            Layout.fillWidth: true
+            text: reader.sioul.text("mail-find-reused")
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: reader.theme.text
+        }
+        // Read here only: this device is not for its address.
+        Label {
+            objectName: "readerReadHereOnly"
+            visible: reader.readHereOnly && !reader.missing
+            Layout.fillWidth: true
+            text: reader.sioul.text("reader-read-here-only")
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: reader.theme.muted
+        }
+        // A message that does not read here: said calmly in its place.
+        Label {
+            objectName: "readerNotHere"
+            visible: reader.missing
+            Layout.fillWidth: true
+            text: reader.sioul.text("reader-not-here")
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: reader.theme.muted
+        }
+
+
+        // Who wrote to whom, apart from the text; nothing to say of a message not here.
+        // The box around the head is gone (the cards' design, 16 December 2026): the card's
+        // own ground, the subject as its title, the sender's line, the quiet line.
+        Item {
+            objectName: "readerHeader"
+            visible: !reader.missing && !reader.waiting
+            Layout.fillWidth: true
+            implicitHeight: headerColumn.implicitHeight
+
+            ColumnLayout {
+                id: headerColumn
+
+                anchors.fill: parent
+                spacing: 4
+
+                // Who wrote, on the first line: their picture, the shield, their name (their
+                // address when they give none), and on a computer with room, when at the right.
+                RowLayout {
+                    objectName: "readerSenderLine"
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    // One press anywhere on the line opens the full head, a second folds it.
+                    TapHandler {
+                        onTapped: reader.fullHead = !reader.fullHead
+                    }
+
+                    // Who wrote, by their picture (`faces`), else their initials, as the rows'
+                    // settings draw them (in colour, in black and white, hidden); usurped or
+                    // unwanted, its sign in the picture's place (the mail rows' design, 16 December 2026).
+                    Face {
+                        objectName: "readerFace"
+                        visible: reader.theme.rows.pictures !== "hidden" && reader.signKind === ""
+                        theme: reader.theme
+                        size: 32
+                        grey: reader.theme.rows.pictures === "grey"
+                        opacity: reader.theme.rows.opacity
+                        source: reader.reading && reader.reading.face ? reader.reading.face : ""
+                        name: reader.reading ? reader.reading.from_name || reader.reading.from_address.split("@")[0] : ""
+                    }
+                    RowSign {
+                        objectName: "readerSign"
+                        visible: reader.signKind !== ""
+                        theme: reader.theme
+                        size: 24
+                        kind: reader.signKind
+                    }
+                    // What the message says of itself is plain text: a "<" opens no tag.
+                    // Selectable, and copied by its menu (PersonText.qml). A name that only
+                    // repeats the address is no name: the address shows once.
+                    PersonText {
+                        id: senderName
+
+                        objectName: "readerSender"
+                        Layout.fillWidth: true
+                        sioul: reader.sioul
+                        theme: reader.theme
+                        name: reader.sender.name
+                        address: reader.sender.address
+                        text: reader.sender.name || reader.sender.address
+                        font.pixelSize: 16
+                        font.weight: Font.DemiBold
+                    }
+                    // How far its origin is proven, after the name: the confidence ladder's shield,
+                    // one muted ink, never green; struck with « Non confirmé » after a failed check;
+                    // none when usurped; a lock when encrypted (TrustShield.qml).
+                    TrustShield {
+                        objectName: "readerShield"
+                        visible: reader.item !== null && reader.item.trust_level !== "own" && !shieldUsurped && (origin !== "" || unconfirmed !== "")
+                        readonly property bool shieldUsurped: reader.signKind === "usurped"
+                        sioul: reader.sioul
+                        theme: reader.theme
+                        origin: reader.reading && reader.reading.protection && reader.reading.protection.author ? "author" : reader.item && reader.item.origin ? reader.item.origin : ""
+                        unconfirmed: reader.item && reader.item.unconfirmed ? reader.item.unconfirmed : ""
+                        encrypted: reader.reading !== null && reader.reading.protection !== null && reader.reading.protection !== undefined && reader.reading.protection.encrypted === true
+                        usurped: shieldUsurped
+                    }
+                    // Its state after the shield: what is ordinary is a mark alone, what is not carries its word.
+                    Icon {
+                        objectName: "readerStateMark"
+                        visible: reader.standingNow === "legitimate"
+                        iconName: "mail-mark-notjunk"
+                        size: 14
+                        opacity: 0.6
+                        tip: reader.sioul.text("standing-legitimate")
+                    }
+                    Label {
+                        objectName: "readerStateWord"
+                        visible: reader.standingNow === "usurped" || reader.standingNow === "spam"
+                        text: reader.standingNow !== "" ? reader.sioul.text("standing-" + reader.standingNow) : ""
+                        textFormat: Text.PlainText
+                        font.pixelSize: 13
+                        color: reader.standingNow === "usurped" ? reader.theme.warm : reader.theme.muted
+                    }
+                    Icon {
+                        visible: reader.flagged
+                        iconName: "mail-flag"
+                        size: 16
+                        tip: reader.sioul.text("ui-flagged")
+                    }
+                    CopyText {
+                        objectName: "readerDateBeside"
+                        visible: reader.wideHeader
+                        sioul: reader.sioul
+                        theme: reader.theme
+                        kind: "date"
+                        copyButton: false
+                        text: reader.reading ? reader.reading.date : ""
+                        color: reader.theme.muted
+                        font.pixelSize: 13
+                    }
+                    // The full head, by the keyboard too (Tab, then Enter or Space); never a letter key.
+                    ToolButton {
+                        objectName: "readerHeadToggle"
+                        text: reader.fullHead ? "▴" : "▾"
+                        flat: true
+                        padding: 2
+                        Accessible.name: reader.sioul.text(reader.fullHead ? "reader-head-fold" : "reader-head-full")
+                        ToolTip.visible: hovered
+                        ToolTip.text: Accessible.name
+                        ToolTip.delay: 400
+                        onClicked: reader.fullHead = !reader.fullHead
+                    }
+                }
+                // The quiet line (the cards' design, 16 December 2026): the site as a flat link, then
+                // the pictures' count and their two links, in the place of a filled button, a sentence
+                // and two buttons. No line for a message with neither.
+                Flow {
+                    objectName: "readerQuietLine"
+                    visible: reader.siteOffered
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Button {
+                        objectName: "readerSiteLink"
+                        flat: true
+                        padding: 2
+                        font.pixelSize: 13
+                        palette.buttonText: reader.theme.accent
+                        icon.name: "internet-web-browser"
+                        icon.width: 14
+                        icon.height: 14
+                        text: reader.theme.plain(reader.announces ? reader.sioul.textWith("site-open", "site", reader.announces.name) : "")
+                        onClicked: reader.window.openSite(reader.announces.id)
+                    }
+                }
+                // The full head: how far its origin is proven in words, under the sender.
+                TrustShield {
+                    objectName: "readerShieldWords"
+                    visible: reader.fullHead && reader.item !== null && reader.item.trust_level !== "own" && reader.signKind !== "usurped" && (origin !== "" || unconfirmed !== "")
+                    Layout.leftMargin: senderName.x
+                    sioul: reader.sioul
+                    theme: reader.theme
+                    words: true
+                    origin: reader.reading && reader.reading.protection && reader.reading.protection.author ? "author" : reader.item && reader.item.origin ? reader.item.origin : ""
+                    unconfirmed: reader.item && reader.item.unconfirmed ? reader.item.unconfirmed : ""
+                    encrypted: reader.reading !== null && reader.reading.protection !== null && reader.reading.protection !== undefined && reader.reading.protection.encrypted === true
+                }
+                // The full head: the address of yours that received it, whoever it was written to.
+                RowLayout {
+                    objectName: "readerReceivedAt"
+                    visible: reader.fullHead && reader.reading !== null && !!reader.reading.received_at
+                    Layout.fillWidth: true
+                    Layout.leftMargin: senderName.x
+                    spacing: 8
+
+                    Label {
+                        text: reader.sioul.text("reader-received-at")
+                        textFormat: Text.PlainText
+                        font.pixelSize: 13
+                        color: reader.theme.muted
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: reader.reading ? reader.reading.received_at || "" : ""
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        font.pixelSize: 13
+                        color: reader.theme.text
+                    }
+                }
+                // Under the name: the address, in the colour of its check (the shield says
+                // the check itself, in its tip and to a screen reader); on a computer with
+                // room, to whom at the right, the first ones and "+N" (PeopleLine.qml).
+                RowLayout {
+                    id: secondLine
+
+                    objectName: "readerSecondLine"
+                    // The full head alone: « À <your name> » is no information (the owner's message of 16 December 2026).
+                    visible: reader.fullHead && (reader.sender.name !== "" || (reader.wideHeader && reader.toPeople.length + reader.ccPeople.length > 0))
+                    Layout.fillWidth: true
+                    Layout.leftMargin: senderName.x
+                    spacing: 12
+
+                    PersonText {
+                        objectName: "readerAddress"
+                        visible: reader.sender.name !== ""
+                        Layout.fillWidth: true
+                        sioul: reader.sioul
+                        theme: reader.theme
+                        name: reader.sender.name
+                        address: reader.sender.address
+                        text: reader.sender.address
+                        // Never in the colour of its check (16 December 2026): the shield says how far it is proven.
+                        color: reader.theme.muted
+                        // The size it had before CopyText gave labels' 15.
+                        font.pixelSize: 13
+                    }
+                    Item {
+                        visible: reader.sender.name === ""
+                        Layout.fillWidth: true
+                    }
+                    PeopleLine {
+                        id: toBeside
+
+                        objectName: "readerToBeside"
+                        visible: reader.wideHeader && reader.toPeople.length > 0
+                        Layout.maximumWidth: toBeside.maxWidth
+                        sioul: reader.sioul
+                        theme: reader.theme
+                        title: reader.sioul.text("ui-to")
+                        people: reader.toPeople
+                        shown: 1
+                        pixelSize: 13
+                        maxWidth: Math.round(secondLine.width * (reader.ccPeople.length > 0 ? 0.35 : 0.5))
+                    }
+                    PeopleLine {
+                        id: ccBeside
+
+                        objectName: "readerCcBeside"
+                        visible: reader.wideHeader && reader.ccPeople.length > 0
+                        Layout.maximumWidth: ccBeside.maxWidth
+                        sioul: reader.sioul
+                        theme: reader.theme
+                        title: reader.sioul.text("ui-cc")
+                        people: reader.ccPeople
+                        shown: 1
+                        pixelSize: 13
+                        maxWidth: Math.round(secondLine.width * 0.3)
+                    }
+                }
+                // Sent and not delivered (9 December 2026): the delivery report tied to it
+                // (the preset "A delivery report is said on the message sent"), one tap away.
+                RowLayout {
+                    objectName: "readerUndelivered"
+                    visible: reader.reading !== null && !!reader.reading.undelivered
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Label {
+                        text: reader.sioul.text("mail-undelivered")
+                        textFormat: Text.PlainText
+                        font.weight: Font.DemiBold
+                        color: reader.theme.forged
+                        ToolTip.visible: undeliveredHover.hovered
+                        ToolTip.text: reader.sioul.text("mail-undelivered-tip")
+                        ToolTip.delay: 400
+
+                        HoverHandler {
+                            id: undeliveredHover
+                        }
+                    }
+                    Button {
+                        objectName: "readerUndeliveredOpen"
+                        flat: true
+                        font.pixelSize: 13
+                        text: reader.sioul.text("mail-undelivered-open")
+                        Accessible.description: reader.sioul.text("mail-undelivered-tip")
+                        onClicked: reader.window.openThing({ kind: "mail", uri: reader.reading.undelivered })
+                    }
+                    Item {
+                        Layout.fillWidth: true
+                    }
+                }
+                // Its topic, quietly, and why; a small control to give one, change it or take it off.
+                RowLayout {
+                    objectName: "readerTopic"
+                    // The category, its reason and the state's control: the full head's.
+                    visible: reader.fullHead && reader.key !== "" && !reader.missing
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    // Its icon and colour, as every list shows the topic (docs/looks.md).
+                    TagChip {
+                        id: readerTopicChip
+
+                        objectName: "readerTopicChip"
+                        visible: reader.topicWords !== "" && readerTopicChip.look !== null && readerTopicChip.look.icon !== ""
+                        theme: reader.theme
+                        kind: "topic"
+                        key: reader.item ? reader.item.topic_id || "" : ""
+                        framed: false
+                        quiet: true
+                    }
+                    // As wide as its words, cut when the line is narrower: its control follows it.
+                    Label {
+                        id: topicLabel
+
+                        visible: text !== ""
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 0
+                        Layout.maximumWidth: topicLabel.implicitWidth
+                        text: reader.topicWords
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        font.pixelSize: 13
+                        color: reader.theme.muted
+                    }
+                    // The chooser, as Topic… opened it: from a small control on the line itself,
+                    // a flat icon the line's height with a tip and a name, or, with no topic yet,
+                    // a small "Choose a topic" link.
+                    Button {
+                        id: topicButton
+
+                        objectName: "readerTopicButton"
+                        visible: reader.topicWords !== ""
+                        flat: true
+                        display: AbstractButton.IconOnly
+                        padding: 2
+                        implicitWidth: reader.theme.touch ? 36 : 22
+                        implicitHeight: reader.theme.touch ? 36 : 22
+                        icon.source: "qrc:/tags/tag-edit.svg"
+                        icon.width: 16
+                        icon.height: 16
+                        icon.color: reader.theme.muted
+                        text: reader.sioul.text("topic-change")
+                        Accessible.name: reader.sioul.text("topic-change")
+                        ToolTip.visible: topicButton.hovered
+                        ToolTip.text: reader.sioul.text("topic-change")
+                        ToolTip.delay: 400
+                        onClicked: reader.chooseTopic(topicButton)
+                    }
+                    Button {
+                        id: topicChoose
+
+                        objectName: "readerTopicChoose"
+                        visible: reader.topicWords === ""
+                        flat: true
+                        padding: 2
+                        leftPadding: 0
+                        rightPadding: 4
+                        font.pixelSize: 13
+                        palette.buttonText: reader.theme.accent
+                        text: reader.sioul.text("topic-choose")
+                        onClicked: reader.chooseTopic(topicChoose)
+                    }
+                    Item {
+                        Layout.fillWidth: true
+                    }
+                    // Legitimate, usurped or spam: one quiet control at the line's end
+                    // (the words of 15 December 2026: three exclusive states, an unobtrusive spot).
+                    StandingControl {
+                        sioul: reader.sioul
+                        theme: reader.theme
+                        standing: reader.reading ? reader.reading.standing || null : null
+                        onChosen: state => reader.choose(state)
+                    }
+                    TopicMenu {
+                        id: readerTopics
+
+                        sioul: reader.sioul
+                        theme: reader.theme
+                    }
+                }
+                // Encrypted or signed with OpenPGP, and what came of it: the full head's, but for
+                // a message waiting for your security key, whose button must stay one press away.
+                RowLayout {
+                    objectName: "readerProtection"
+                    visible: reader.reading !== null && !!reader.reading.protection && (reader.fullHead || reader.reading.protection.security_key)
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Icon {
+                        iconName: reader.reading && reader.reading.protection && reader.reading.protection.encrypted ? "document-encrypted" : "document-sign"
+                        size: 16
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: reader.reading && reader.reading.protection ? reader.reading.protection.line : ""
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: reader.reading && reader.reading.protection && reader.reading.protection.fine ? reader.theme.accent : reader.theme.warm
+                    }
+                    // Encrypted to your security key: opened only when you ask, never because it is shown.
+                    Button {
+                        visible: reader.reading !== null && !!reader.reading.protection && reader.reading.protection.security_key && !keyBand.active
+                        text: reader.sioul.text("seckey-open-with")
+                        onClicked: keyBand.start()
+                    }
+                }
+                SecurityKeyBand {
+                    id: keyBand
+
+                    Layout.fillWidth: true
+                    sioul: reader.sioul
+                    theme: reader.theme
+                    context: reader.key
+                    purpose: "open"
+                    onGo: pin => reader.sioul.openWithSecurityKey(reader.key, pin)
+                    // Opened: its session key stays in memory, the message reads as any other.
+                    onDone: {
+                        reader.sioul.readMessage(reader.key)
+                        keyBand.reset()
+                    }
+                }
+                // A phone, or a computer's narrow window: to whom and when, a row each.
+                GridLayout {
+                    objectName: "readerRows"
+                    visible: reader.fullHead && !reader.wideHeader
+                    Layout.fillWidth: true
+                    Layout.topMargin: 4
+                    columns: 2
+                    columnSpacing: 12
+                    rowSpacing: 2
+
+                    Label {
+                        text: reader.sioul.text("ui-to")
+                        color: reader.theme.muted
+                    }
+                    PeopleLine {
+                        objectName: "readerTo"
+                        Layout.fillWidth: true
+                        sioul: reader.sioul
+                        theme: reader.theme
+                        people: reader.toPeople
+                        shown: 2
+                        maxWidth: headerColumn.width - 60
+                    }
+                    Label {
+                        visible: reader.reading !== null && reader.reading.cc.length > 0
+                        text: reader.sioul.text("ui-cc")
+                        color: reader.theme.muted
+                    }
+                    PeopleLine {
+                        objectName: "readerCc"
+                        visible: reader.reading !== null && reader.reading.cc.length > 0
+                        Layout.fillWidth: true
+                        sioul: reader.sioul
+                        theme: reader.theme
+                        people: reader.ccPeople
+                        shown: 2
+                        maxWidth: headerColumn.width - 60
+                    }
+                    Label {
+                        text: reader.sioul.text("compose-date")
+                        color: reader.theme.muted
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: reader.reading ? reader.reading.date : ""
+                        textFormat: Text.PlainText
+                        color: reader.theme.text
+                    }
+                }
+                // Not from who it claims to be: said before its text (docs/porch.md, "Forged mail").
+                ForgedBanner {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 8
+                    sioul: reader.sioul
+                    theme: reader.theme
+                    forged: reader.reading ? (reader.reading.forged || null) : null
+                    onBlocked: {
+                        reader.sioul.blockFrom(reader.reading.forged.block, reader.key)
+                        reader.closeRequested()
+                    }
+                }
+                // Usurped chosen, its account with no folder for it yet: where it goes.
+                UsurpedFolder {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 8
+                    visible: reader.askingFolder
+                    sioul: reader.sioul
+                    theme: reader.theme
+                    standing: reader.reading ? reader.reading.standing || null : null
+                    messageKey: reader.key
+                    onCancelled: reader.askingFolder = false
+                }
+            }
+        }
+
+        // Why it is where it is, on the Porch: folded, on request, made when unfolded (Fold.qml).
+        Fold {
+            id: reasonsFold
+
+            objectName: "reasonsFold"
+            // « Pourquoi il est ici, et les vérifications »: the full head's.
+            visible: reader.fullHead && reader.item !== null && !!reader.item.reasons
+            Layout.fillWidth: true
             theme: reader.theme
-            window: reader.window
-            source: reader.source
-            deletable: reader.key !== "" || !!reader.rowKeys
-            // In the Trash it deletes for good, and says so (the review of the light cards, 10).
-            deleteWord: reader.role === "trash" ? reader.sioul.text("ui-delete-for-good") : reader.sioul.text("ui-delete")
-            onDeleteAsked: reader.act("trash")
+            title: reader.sioul.text("ui-reasons")
+
+            ColumnLayout {
+                spacing: 2
+
+                Repeater {
+                    model: reader.item && reader.item.reasons ? reader.item.reasons : []
+
+                    delegate: Label {
+                        id: reason
+
+                        required property string modelData
+
+                        Layout.fillWidth: true
+                        text: "· " + reason.modelData
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: reader.theme.muted
+                        font.pixelSize: 13
+                    }
+                }
+            }
+        }
+
+        // The attachments, apart.
+        Rectangle {
+            visible: reader.reading !== null && reader.reading.attachments.length > 0
+            Layout.fillWidth: true
+            implicitHeight: attachmentColumn.implicitHeight + 2 * reader.pad
+            color: "transparent"
+            radius: reader.theme.radius
+            border.color: reader.theme.line
+
+            ColumnLayout {
+                id: attachmentColumn
+
+                anchors.fill: parent
+                anchors.margins: reader.pad
+                spacing: 6
+
+                BareButton {
+                    id: attachmentsTitle
+
+                    Layout.fillWidth: true
+                    flat: true
+                    text: (reader.attachmentsShown ? "▾  " : "▸  ") + reader.sioul.text("ui-attachments-title") + (reader.reading ? "  (" + reader.reading.attachments.length + ")" : "")
+                    onClicked: reader.attachmentsShown = !reader.attachmentsShown
+
+                    contentItem: RowLayout {
+                        spacing: 8
+
+                        // The arrow drawn from Sioul's arrows, never a font (Caret.qml); `text` keeps it.
+                        Caret {
+                            text: reader.attachmentsShown ? "▾" : "▸"
+                            font: attachmentsTitle.font
+                            color: reader.theme.text
+                        }
+                        Icon {
+                            iconName: "mail-attachment"
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            text: attachmentsTitle.caret !== null ? attachmentsTitle.caret.rest : attachmentsTitle.text
+                            textFormat: Text.PlainText
+                            font.weight: Font.DemiBold
+                            elide: Text.ElideRight
+                            color: reader.theme.text
+                        }
+                    }
+                }
+                Label {
+                    visible: reader.attachmentsShown && reader.reading !== null && reader.reading.can_open
+                    Layout.fillWidth: true
+                    // The system's antivirus by its name, or that none is there; a
+                    // phone has none Sioul can call: said, never a scan claimed.
+                    text: reader.sioul.attachmentsScanWords()
+                    // The antivirus's name is Windows' words: drawn as they are.
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: reader.theme.muted
+                    font.pixelSize: 13
+                }
+                Repeater {
+                    model: reader.attachmentsShown && reader.reading ? reader.reading.attachments : []
+
+                    delegate: RowLayout {
+                        id: attached
+
+                        required property var modelData
+
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        Icon {
+                            iconName: reader.attachmentIcon(attached.modelData.kind)
+                            size: 22
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            text: attached.modelData.name
+                            textFormat: Text.PlainText
+                            elide: Text.ElideMiddle
+                            color: reader.theme.text
+                        }
+                        Label {
+                            text: attached.modelData.size
+                            textFormat: Text.PlainText
+                            color: reader.theme.muted
+                            font.pixelSize: 13
+                        }
+                        Button {
+                            visible: reader.reading !== null && reader.reading.can_open
+                            text: reader.sioul.text("ui-open")
+                            onClicked: reader.sioul.openAttachment(reader.key, attached.modelData.index)
+                        }
+                        Button {
+                            visible: reader.reading !== null && reader.reading.can_open
+                            // On a phone, Android asks where.
+                            text: reader.sioul.attachmentsUnscanned() ? reader.sioul.text("ui-save-as") : reader.sioul.text("ui-save")
+                            onClicked: reader.sioul.saveAttachment(reader.key, attached.modelData.index)
+                        }
+                        Button {
+                            visible: reader.reading !== null && reader.reading.can_open
+                            text: reader.sioul.text("papers-keep")
+                            Accessible.description: reader.sioul.attachmentsUnscanned() ? reader.sioul.text("papers-keep-help-phone") : reader.sioul.text("papers-keep-help")
+                            onClicked: reader.sioul.keepAttachmentAsPaper(reader.key, attached.modelData.index)
+                        }
+                    }
+                }
+                Label {
+                    visible: reader.attachmentsShown && reader.reading !== null && !reader.reading.can_open
+                    Layout.fillWidth: true
+                    text: reader.sioul.text("ui-attachments-closed")
+                    wrapMode: Text.Wrap
+                    color: reader.theme.forged
+                }
+            }
+        }
+
+        // An invitation: what, when, where, and the answers in view.
+        Rectangle {
+            visible: reader.invite !== null
+            Layout.fillWidth: true
+            implicitHeight: inviteColumn.implicitHeight + 2 * reader.pad
+            color: reader.theme.background
+            radius: reader.theme.radius
+            border.color: reader.theme.accent
+
+            ColumnLayout {
+                id: inviteColumn
+
+                anchors.fill: parent
+                anchors.margins: reader.pad
+                spacing: 6
+
+                RowLayout {
+                    spacing: 8
+
+                    Icon {
+                        iconName: "view-calendar-day"
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: reader.invite ? (reader.invite.method === "CANCEL" ? reader.sioul.textWith("invite-cancelled", "summary", reader.invite.summary) : reader.invite.summary) : ""
+                        textFormat: Text.PlainText
+                        font.weight: Font.DemiBold
+                        wrapMode: Text.Wrap
+                        color: reader.theme.text
+                    }
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: reader.invite ? [reader.invite.when, reader.invite.location].filter(t => t).join("  ·  ") : ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: reader.theme.text
+                }
+                Label {
+                    visible: reader.invite !== null && reader.invite.organizer !== ""
+                    Layout.fillWidth: true
+                    text: reader.invite ? reader.sioul.textWith("agenda-organizer", "name", reader.invite.organizer) : ""
+                    textFormat: Text.PlainText
+                    color: reader.theme.muted
+                }
+                Label {
+                    visible: reader.invite !== null && reader.invite.known && reader.invite.method !== "CANCEL"
+                    text: reader.sioul.text("invite-known")
+                    color: reader.theme.muted
+                }
+                // Cancelled or changed by a later message, or an answer whose meeting is gone:
+                // said, and nothing left to answer or add (`pim::invitation`'s note).
+                Label {
+                    visible: reader.invite !== null && (reader.invite.note || "") !== ""
+                    Layout.fillWidth: true
+                    text: reader.invite ? (reader.invite.note || "") : ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: reader.theme.text
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Button {
+                        visible: reader.invite !== null && reader.invite.method === "REQUEST" && !reader.invite.note
+                        text: reader.sioul.text("invite-accept")
+                        onClicked: reader.sioul.answerInvitation(reader.key, "accepted")
+                    }
+                    Button {
+                        visible: reader.invite !== null && reader.invite.method === "REQUEST" && !reader.invite.note
+                        text: reader.sioul.text("invite-maybe")
+                        onClicked: reader.sioul.answerInvitation(reader.key, "tentative")
+                    }
+                    Button {
+                        visible: reader.invite !== null && reader.invite.method === "REQUEST" && !reader.invite.note
+                        text: reader.sioul.text("invite-decline")
+                        onClicked: reader.sioul.answerInvitation(reader.key, "declined")
+                    }
+                    Button {
+                        visible: reader.invite !== null && reader.invite.method === "PUBLISH" && !reader.invite.known && !reader.invite.note
+                        text: reader.sioul.text("invite-add")
+                        onClicked: reader.sioul.answerInvitation(reader.key, "add")
+                    }
+                    Button {
+                        visible: reader.invite !== null && reader.invite.method === "CANCEL" && reader.invite.known
+                        text: reader.sioul.text("invite-remove")
+                        onClicked: reader.sioul.answerInvitation(reader.key, "remove")
+                    }
+                }
+            }
+        }
+
+        // Its pictures of the network, not loaded until asked (docs/client.md, "Pictures"): how
+        // many, then Load them (this message) and Always for this sender (one that can be
+        // judged); with Settings ▸ Mail's "never", how many alone. A tracking picture is never counted.
+        ColumnLayout {
+            objectName: "readerImages"
+            visible: reader.remoteImages.length > 0
+            Layout.fillWidth: true
+            spacing: 2
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Icon {
+                    iconName: "image-x-generic"
+                    size: 14
+                }
+                Label {
+                    objectName: "readerImagesSaid"
+                    Layout.fillWidth: true
+                    text: reader.imagesLoading ? reader.sioul.text("images-loading") : reader.sioul.textCounted("images-remote", reader.remoteImages.length) + (reader.imagesNever ? " " + reader.sioul.text("images-never") : "")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: reader.theme.muted
+                    font.pixelSize: 13
+                }
+            }
+            Flow {
+                visible: !reader.imagesNever && !reader.imagesLoading
+                Layout.fillWidth: true
+                Layout.leftMargin: 24
+                spacing: 4
+
+                Button {
+                    objectName: "readerImagesLoad"
+                    flat: true
+                    font.pixelSize: 13
+                    text: reader.sioul.textCounted("images-load", reader.remoteImages.length)
+                    onClicked: reader.loadImages(false)
+                }
+                Button {
+                    objectName: "readerImagesAlways"
+                    // Offered for a proven sender alone (`images_sender`): an address anyone may write asks each time.
+                    visible: reader.reading !== null && reader.reading.images_sender === true
+                    flat: true
+                    font.pixelSize: 13
+                    text: reader.sioul.text("images-always-sender")
+                    onClicked: reader.loadImages(true)
+                }
+            }
+        }
+
+        // HTML mail, made safe: formatted, its history folded.
+        TextEdit {
+            id: htmlBody
+
+            objectName: "readerHtml"
+            visible: reader.reading !== null && reader.reading.html !== null
+            Layout.fillWidth: true
+            Layout.topMargin: 4
+            // rich on purpose: the message's HTML made safe in Rust (reading::safe_html_with): no style or script, links to the web or to an address only, pictures only as data: addresses Rust wrote (nothing is asked of the network here).
+            // Its pictures fitted to the reading's width, never to its own: its own width is what
+            // its pictures make it (« Binding loop detected » in a log of 24 December 2026).
+            text: reader.reading && reader.reading.html ? reader.theme.spaced(reader.withLinks(reader.fitted(reader.reading.html.main, readingColumn.width))) : ""
+            textFormat: TextEdit.RichText
+            readOnly: true
+            // « Noir et blanc » (15cb, the Sites page's ⚙): the message's pictures and colours in grey,
+            // through the part of it on screen alone (review 28 R28-12): one layer as tall as a long
+            // newsletter is past a phone's largest texture, blurred or not drawn at all. The text itself
+            // stays where it is, hidden from drawing alone: links, selection and the screen reader keep it.
+            readonly property real seenTop: {
+                reader.scrollItem.contentItem.contentY
+                htmlBody.y
+                htmlBody.height
+                const flick = reader.scrollItem.contentItem
+                const top = flick.contentItem ? htmlBody.mapToItem(flick.contentItem, 0, 0).y : 0
+                return Math.max(0, Math.min(htmlBody.height, flick.contentY - top))
+            }
+            readonly property real seenHeight: Math.max(0, Math.min(reader.scrollItem.height, htmlBody.height - htmlBody.seenTop))
+
+            ShaderEffectSource {
+                id: greySource
+
+                objectName: "readerHtmlSeen"
+                sourceItem: reader.blackAndWhite ? htmlBody : null
+                hideSource: reader.blackAndWhite
+                live: true
+                visible: false
+                sourceRect: Qt.rect(0, htmlBody.seenTop, htmlBody.width, htmlBody.seenHeight)
+                width: htmlBody.width
+                height: htmlBody.seenHeight
+            }
+            MultiEffect {
+                objectName: "readerHtmlGrey"
+                // Drawn beside the text, not inside it: a hidden source hides its children too.
+                parent: htmlBody.parent
+                visible: reader.blackAndWhite
+                source: greySource
+                saturation: -1.0
+                x: htmlBody.x
+                y: htmlBody.y + htmlBody.seenTop
+                z: 1
+                width: htmlBody.width
+                height: htmlBody.seenHeight
+            }
+            // Reached by Tab and named for a screen reader, which read nothing of it before (accessibility pass 1).
+            activeFocusOnTab: true
+            Accessible.name: reader.sioul.text("mail-body-name")
+            Accessible.readOnly: true
+            selectByMouse: true
+            wrapMode: TextEdit.Wrap
+            color: reader.theme.text
+            font.family: reader.theme.readingFamily || reader.window.font.family
+            font.pixelSize: reader.theme.readingSize
+            onLinkActivated: link => reader.follow(link)
+            onLinkHovered: link => reader.hoveredLink = link
+        }
+        BareButton {
+            visible: reader.reading !== null && reader.reading.html !== null && !!reader.reading.html.quoted
+            flat: true
+            text: (reader.historyShown ? "▾  " : "▸  ") + (reader.historyShown ? reader.sioul.text("ui-quote-hide") : reader.sioul.text("ui-quote-history"))
+            onClicked: reader.historyShown = !reader.historyShown
+        }
+        RowLayout {
+            visible: reader.historyShown && reader.reading !== null && reader.reading.html !== null && !!reader.reading.html.quoted
+            Layout.fillWidth: true
+            spacing: 10
+
+            Rectangle {
+                Layout.fillHeight: true
+                Layout.preferredWidth: 3
+                radius: 1
+                color: reader.theme.accent
+            }
+            TextEdit {
+                id: historyBody
+
+                Layout.fillWidth: true
+                // rich on purpose: the message's HTML made safe in Rust (reading::safe_html_with): no style or script, links to the web or to an address only, pictures only as data: addresses Rust wrote.
+                text: reader.historyShown && reader.reading && reader.reading.html && reader.reading.html.quoted ? reader.theme.spaced(reader.withLinks(reader.fitted(reader.reading.html.quoted, historyBody.width))) : ""
+                textFormat: TextEdit.RichText
+                readOnly: true
+                // Reached by Tab and named for a screen reader, which read nothing of it before (accessibility pass 1).
+                activeFocusOnTab: true
+                Accessible.name: reader.sioul.text("mail-quote-name")
+                Accessible.readOnly: true
+                selectByMouse: true
+                wrapMode: TextEdit.Wrap
+                color: reader.theme.muted
+                font.family: reader.theme.readingFamily || reader.window.font.family
+                font.pixelSize: reader.theme.readingSize
+                onLinkActivated: link => reader.follow(link)
+                onLinkHovered: link => reader.hoveredLink = link
+            }
+        }
+
+        // Plain text: what this message says, then what it quotes or forwards.
+        Repeater {
+            model: reader.reading && reader.reading.html === null ? reader.reading.parts : []
+
+            delegate: ColumnLayout {
+                id: part
+
+                required property var modelData
+                readonly property int lines: part.modelData.text ? part.modelData.text.split("\n").length : 0
+                property bool unfolded: part.lines <= 8
+
+                Layout.fillWidth: true
+                spacing: 4
+
+                TextEdit {
+                    visible: part.modelData.kind === "text"
+                    Layout.fillWidth: true
+                    // rich on purpose: plain text escaped in Rust, its web links made (reading::linkify).
+                    text: part.modelData.kind === "text" ? reader.theme.spaced(reader.withLinks(part.modelData.rich)) : ""
+                    readOnly: true
+                    // Reached by Tab and named for a screen reader, which read nothing of it before (accessibility pass 1).
+                    activeFocusOnTab: true
+                    Accessible.name: reader.sioul.text("mail-body-name")
+                    Accessible.readOnly: true
+                    selectByMouse: true
+                    wrapMode: TextEdit.Wrap
+                    textFormat: TextEdit.RichText
+                    color: reader.theme.text
+                    font.family: reader.theme.readingFamily || reader.window.font.family
+                    font.pixelSize: reader.theme.readingSize
+                    onLinkActivated: link => reader.follow(link)
+                    onLinkHovered: link => reader.hoveredLink = link
+                }
+
+                RowLayout {
+                    visible: part.modelData.kind === "attribution"
+                    Layout.fillWidth: true
+                    Layout.topMargin: 6
+                    spacing: 8
+
+                    Icon {
+                        iconName: "mail-reply-sender"
+                        size: 16
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: part.modelData.kind === "attribution" ? part.modelData.text : ""
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: reader.theme.muted
+                        font.pixelSize: 13
+                    }
+                }
+
+                // A quoted message: set off by a bar, folded when long.
+                RowLayout {
+                    visible: part.modelData.kind === "quote"
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Math.max(0, (part.modelData.depth || 1) - 1) * 12
+                    spacing: 10
+
+                    Rectangle {
+                        Layout.fillHeight: true
+                        Layout.preferredWidth: 3
+                        radius: 1
+                        color: (part.modelData.depth || 1) % 2 === 1 ? reader.theme.accent : reader.theme.warm
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+
+                        TextEdit {
+                            Layout.fillWidth: true
+                            // rich on purpose: plain text escaped in Rust, its web links made (reading::linkify).
+                            text: part.modelData.kind !== "quote" ? "" : reader.theme.spaced(reader.withLinks(part.unfolded ? part.modelData.rich : part.modelData.rich.split("<br>").slice(0, 4).join("<br>") + " …"))
+                            readOnly: true
+                            // Reached by Tab and named for a screen reader, which read nothing of it before (accessibility pass 1).
+                            activeFocusOnTab: true
+                            Accessible.name: reader.sioul.text("mail-quote-name")
+                            Accessible.readOnly: true
+                            selectByMouse: true
+                            wrapMode: TextEdit.Wrap
+                            textFormat: TextEdit.RichText
+                            color: reader.theme.muted
+                            font.family: reader.theme.readingFamily || reader.window.font.family
+                            font.pixelSize: reader.theme.readingSize
+                            onLinkActivated: link => reader.follow(link)
+                            onLinkHovered: link => reader.hoveredLink = link
+                        }
+                        BareButton {
+                            visible: part.lines > 8
+                            flat: true
+                            text: reader.theme.plain(part.unfolded ? reader.sioul.text("ui-quote-hide") : reader.sioul.textWith("ui-quote-show", "n", String(part.lines)))
+                            onClicked: part.unfolded = !part.unfolded
+                        }
+                    }
+                }
+
+                // The headers of a forwarded or answered message.
+                Rectangle {
+                    visible: part.modelData.kind === "headers"
+                    Layout.fillWidth: true
+                    Layout.topMargin: 8
+                    implicitHeight: fieldsGrid.implicitHeight + 2 * reader.pad
+                    color: reader.theme.background
+                    radius: reader.theme.radius
+                    border.color: reader.theme.line
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: reader.pad
+                        spacing: 10
+
+                        Icon {
+                            Layout.alignment: Qt.AlignTop
+                            iconName: "mail-forward"
+                            size: 16
+                        }
+                        GridLayout {
+                            id: fieldsGrid
+
+                            Layout.fillWidth: true
+                            columns: 2
+                            columnSpacing: 10
+                            rowSpacing: 1
+
+                            // Name, value, name, value: one row per header.
+                            Repeater {
+                                model: part.modelData.kind === "headers" ? part.modelData.fields : []
+
+                                delegate: Label {
+                                    id: field
+
+                                    required property var modelData
+                                    required property int index
+
+                                    Layout.fillWidth: field.index % 2 === 1
+                                    text: field.modelData
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.Wrap
+                                    color: field.index % 2 === 0 ? reader.theme.muted : reader.theme.text
+                                    font.pixelSize: 13
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Label {
+                    visible: part.modelData.kind === "signature"
+                    Layout.fillWidth: true
+                    text: part.modelData.kind === "signature" ? part.modelData.text : ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: reader.theme.muted
+                    font.pixelSize: 13
+                }
+            }
+        }
+
+        Label {
+            visible: reader.reading !== null && reader.reading.html === null && reader.reading.parts.length === 0
+            text: reader.sioul.text("ui-no-text")
+            color: reader.theme.muted
         }
     }
 

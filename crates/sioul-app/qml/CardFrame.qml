@@ -77,6 +77,21 @@ Panel {
     property string closeName: "cardClose"
     property string titleName: "cardTitle"
     property string lineName: ""
+    // The bar's and the scrolling body's names, where a kind's tests know them (the message's
+    // « readerTop », « readerBody »: card-unity step 9).
+    property string barName: "cardBar"
+    property string bodyName: "cardBody"
+    // The bar's type's icon alone, its word gone: a phone, or a card too narrow for both (a message's).
+    property bool barCompact: frame.host.window.compact === true
+    // The title's row shown: a kind with no title to show yet (a message being read) gives no room.
+    property bool titleShown: true
+    // The first three ties of the thing (RelatedList), drawn by the frame at the body's end; "" for none.
+    property string tiesUri: ""
+    // The kind's own row above the links' bar (a message's « Laisser entrer », the link under the
+    // pointer): `pad` from each side, gone while nothing in it shows.
+    property alias foot: footColumn.data
+    // The links' bar's Delete in other words (« Supprimer définitivement » in the Trash).
+    property string deleteWord: ""
     // Its body scrolls as one (true), or holds parts that scroll each on their own, the body as
     // high as the card leaves it (a note's text and its ties, side by side: card-unity step 10).
     property bool scrolls: true
@@ -100,6 +115,8 @@ Panel {
     readonly property Item titleItem: titleRow
     readonly property Item bodyItem: bodyColumn
     readonly property Item toolbarItem: toolbar.item
+    // The scrolling body itself, for a kind that reads where it is scrolled (a message's HTML).
+    readonly property Item scrollItem: scroll
 
     signal editAsked
     // The title written in place, when it changed.
@@ -142,6 +159,12 @@ Panel {
         titleField.forceActiveFocus()
     }
 
+    // The ties after every part of the kind's body: they were made first, with the frame.
+    Component.onCompleted: {
+        ties.parent = null
+        ties.parent = bodyColumn
+    }
+
     padding: 0
     // Named by its title: the card takes the focus as it opens, and a screen reader said an
     // empty panel (accessibility pass 1).
@@ -159,8 +182,10 @@ Panel {
         CardBar {
             id: bar
 
+            objectName: frame.barName
             Layout.fillWidth: true
-            Layout.preferredHeight: frame.theme.cardBar
+            // `cardBar` high; a light card's actions that wrap make it higher (a message's).
+            Layout.preferredHeight: Math.max(frame.theme.cardBar, bar.implicitHeight)
             Layout.leftMargin: frame.pad - frame.theme.cardBarInset
             Layout.rightMargin: frame.pad - frame.theme.cardBarInset
             spacing: 8
@@ -169,7 +194,7 @@ Panel {
             typeKind: frame.typeKind
             typeWord: frame.typeWord
             iconName: frame.theme.kindIcons[frame.typeKind] || frame.iconName
-            compact: frame.host.window.compact
+            compact: frame.barCompact
             backShown: frame.backShown
             backText: frame.host.previous ? frame.host.previous.title || "" : ""
             actionsFill: frame.light
@@ -191,6 +216,7 @@ Panel {
         RowLayout {
             id: titleRow
 
+            visible: frame.titleShown
             Layout.fillWidth: true
             Layout.leftMargin: frame.pad
             Layout.rightMargin: frame.pad
@@ -286,7 +312,7 @@ Panel {
         ScrollView {
             id: scroll
 
-            objectName: "cardBody"
+            objectName: frame.bodyName
             Layout.fillWidth: true
             Layout.fillHeight: true
             contentWidth: availableWidth
@@ -318,7 +344,36 @@ Panel {
                     Layout.fillWidth: true
                     sourceComponent: lines
                 }
+                // The first three ties, after the kind's body (moved to its end once the kind's parts
+                // are in: `Component.onCompleted`), `rowGap` under what precedes, as every card's.
+                Loader {
+                    id: ties
+
+                    active: frame.tiesUri !== ""
+                    visible: active
+                    Layout.fillWidth: true
+
+                    sourceComponent: Component {
+                        RelatedList {
+                            objectName: "cardTies"
+                            sioul: frame.sioul
+                            theme: frame.theme
+                            title: frame.sioul.text("related-title")
+                            uri: frame.tiesUri
+                            onOpenThing: item => frame.host.window.openThing(item)
+                        }
+                    }
+                }
             }
+        }
+        // The kind's own row above the links' bar; no height while nothing in it shows.
+        ColumnLayout {
+            id: footColumn
+
+            Layout.fillWidth: true
+            Layout.leftMargin: frame.pad
+            Layout.rightMargin: frame.pad
+            spacing: frame.theme.rowGap
         }
         // The kind's actions' place in the foot: no height when none applies, or on a light card.
         Item {
@@ -352,6 +407,7 @@ Panel {
                     holding: frame.making
                     heldCount: frame.heldCount
                     deletable: frame.deletable
+                    deleteWord: frame.deleteWord !== "" ? frame.deleteWord : frame.sioul.text("ui-delete")
                     deleteWhy: frame.making ? frame.sioul.text("ui-actions-not-made") : frame.deleteWhy
                     onDeleteAsked: frame.deleteAsked()
                     onLinkAsked: frame.linkAsked()

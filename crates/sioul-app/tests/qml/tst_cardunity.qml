@@ -56,6 +56,72 @@ Item {
         function openThing(item) {}
         function linkFrom(source) {}
         function openChain(source) {}
+        function compose(how, key) {}
+    }
+
+    // A catalog's simple messages (as tst_formwidths.qml reads them): the card measured in the
+    // words it really shows, English and French, where a longer word could move a part.
+    function catalog(lang) {
+        const file = new XMLHttpRequest()
+        file.open("GET", Qt.resolvedUrl("../../../sioul-core/locales/" + lang + "/sioul.ftl"), false)
+        file.send()
+        const words = {}
+        let key = ""
+        for (const line of file.responseText.split("\n")) {
+            const said = /^([a-z0-9][a-z0-9-]*) = ?(.*)$/.exec(line)
+            if (said) {
+                key = said[1]
+                words[key] = said[2]
+            } else if (key !== "" && /^\s+[^.\s*[]/.test(line) && words[key] === "") {
+                words[key] = line.trim()
+            } else if (!/^\s/.test(line)) {
+                key = ""
+            }
+        }
+        return words
+    }
+
+    readonly property var french: catalog("fr")
+    readonly property var english: catalog("en")
+
+    // Sioul in the words of a language, for the message's card and the event's beside it.
+    QtObject {
+        id: worded
+
+        property var words: root.english
+        property string status: ""
+        property string reading: ""
+
+        signal linksChanged
+        signal tiesRead
+
+        function text(key) {
+            const said = worded.words[key]
+            return said === undefined ? key : said
+        }
+        function textWith(key, name, value) {
+            return worded.text(key).replace(new RegExp("\\{ *\\$" + name + " *\\}", "g"), value)
+        }
+        function textCounted(key, n) { return worded.text(key) }
+        function related(uri) { return "[]" }
+        function copyText(text) { return true }
+        function siteForSender(address) { return "null" }
+        function contactFor(address) { return "" }
+        function ruleOffered(key) { return false }
+    }
+
+    // A message read (Reader.qml), on the frame since card-unity step 9: its subject, its text
+    // none, its ties none: what its parts' places need.
+    Component {
+        id: messageCard
+
+        Reader {
+            sioul: worded
+            theme: testTheme
+            window: shell
+            key: "k1"
+            reading: ({ subject: "A calm title", uri: "mid:a@example.org", parts: [], html: null, to: [], cc: [], from: "Ana", from_address: "" })
+        }
     }
 
     // The card's place (CardHost.qml): what it came from, back and close. Its own name: a card's
@@ -186,6 +252,42 @@ Item {
         }
         function test_a_plain_card_holds_the_one_geometry(data) {
             compare(measure(plainCard, "plain card", data.width), "")
+        }
+
+        // The message's card stands where the event's does (her word of 24 December 2026: « Email
+        // cards still have wrong margins … the same shared code »): the same frame (CardFrame), no
+        // margin of its own around it (its padding 0, as the event's), and its bar, the line under
+        // it, its title, its body and its links' bar at the event's places and widths, at a phone's
+        // 412 points and a computer's 1280, in English and in French. The task and the event are
+        // measured by the same numbers in tst_cards.qml (cardunity.js), so the three agree.
+        function test_the_message_stands_where_the_event_does_data() {
+            return [{ tag: "412 en", width: 412, lang: "en" }, { tag: "412 fr", width: 412, lang: "fr" }, { tag: "1280 en", width: 1280, lang: "en" }, { tag: "1280 fr", width: 1280, lang: "fr" }]
+        }
+        function test_the_message_stands_where_the_event_does(data) {
+            worded.words = data.lang === "fr" ? root.french : root.english
+            const phone = data.width < 600
+            shell.compact = phone
+            testTheme.compact = phone
+            const event = createTemporaryObject(pilledCard, root, { width: data.width, height: 800, sioul: worded })
+            const message = createTemporaryObject(messageCard, root, { width: data.width, height: 800 })
+            waitForRendering(message)
+            tryVerify(() => message.toolbarItem !== null && event.toolbarItem !== null, 2000, "their links' bars")
+            verify(message instanceof CardFrame, "the message stands on the cards' one frame")
+            const where = (card, part) => {
+                const item = card[part]
+                const at = item.mapToItem(card, 0, 0)
+                return [part, Math.round(at.x * 10) / 10, Math.round(at.y * 10) / 10, Math.round(item.width * 10) / 10]
+            }
+            // Outer margins: none around either card.
+            compare([message.leftPadding, message.rightPadding, message.topPadding, message.bottomPadding], [event.leftPadding, event.rightPadding, event.topPadding, event.bottomPadding], "no margin of its own around the card")
+            // Inner margins and the bar's and the title's places: the event's, part by part.
+            for (const part of ["barItem", "lineItem", "titleItem", "bodyItem", "toolbarItem"])
+                compare(where(message, part), where(event, part), data.tag + ": " + part)
+            compare(message.barItem.height, event.barItem.height, "the bar's height")
+            compare(message.toolbarItem.height, event.toolbarItem.height, "the links' bar's height")
+            compare(CardUnity.problems(message, { bar: message.barItem, line: message.lineItem, title: message.titleItem, body: message.bodyItem, toolbar: message.toolbarItem }, testTheme), [], "the cards' one measure")
+            // Its title the cards' one title, its bar the cards' one bar, named as its tests know them.
+            compare([root.findIn(message, "readerSubject").parent === message.titleItem, message.barItem.objectName, message.scrollItem.objectName], [true, "readerTop", "readerBody"])
         }
 
         // Its links' bar named as the kind's tests know it, its own actions above it, `pad` from
