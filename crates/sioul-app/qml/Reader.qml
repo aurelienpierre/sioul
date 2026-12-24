@@ -210,7 +210,7 @@ Panel {
         folding: true
         actions: [replyButton, replyAllButton, forwardButton, addButton, linkButton, archiveButton, trashButton, unsubscribeButton]
         // Less ⋮, the two gaps around the space between the two groups, and the card's ✕ beside the row.
-        room: reader.availableWidth - 2 * reader.pad - moreButton.implicitWidth - 2 * actionRow.spacing - readerClose.implicitWidth - readerTop.spacing - typeMark.implicitWidth - readerTop.spacing
+        room: reader.availableWidth - 2 * reader.pad - moreButton.implicitWidth - 2 * actionRow.spacing - (readerClose.visible ? readerClose.implicitWidth : 0) - readerTop.spacing - typeMark.implicitWidth - readerTop.spacing
         spacing: actionRow.spacing
     }
 
@@ -646,9 +646,12 @@ Panel {
                 visible: reader.missing || reader.waiting
                 Layout.fillWidth: true
             }
+            // On a phone the window's bar holds « ‹ », which closes the message: no ✕ beside it
+            // (one way back, as every card; card-unity).
             CardClose {
                 id: readerClose
 
+                visible: reader.window.compact !== true
                 Layout.alignment: Qt.AlignTop
                 sioul: reader.sioul
                 theme: reader.theme
