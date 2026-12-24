@@ -614,6 +614,14 @@ pub fn refresh(draft: &mut Invoice, s: &InvoiceSettings, day: Date) {
     draft.totals = totals::compute(&mut draft.lines, deposits, &reasons);
 }
 
+/// A preset's legal line with its values (`{ $rate }`, `{ $capital }`, `{ $form }`): as an
+/// invoice prints it, and as Settings ▸ Invoices shows it, where a value not given yet reads
+/// « … » (it showed the line's placeables as they are written: the real profile's review of
+/// 24 December 2026).
+pub fn filled_line(template: &str, rate: &str, capital: &str, form: &str) -> String {
+    template.replace("{ $rate }", rate).replace("{ $capital }", capital).replace("{ $form }", form)
+}
+
 /// The preset's legal lines this invoice prints, changed or taken out by
 /// the settings (`[[invoice.line]]`), the person's own lines after them; an
 /// older table's late-payment sentence kept on an "elsewhere" invoice.
@@ -652,7 +660,7 @@ fn legal_notes(draft: &Invoice, s: &InvoiceSettings, preset: &Preset) -> Vec<Not
         if template.contains("{ $capital }") && capital.is_empty() {
             continue;
         }
-        let text = template.replace("{ $rate }", &rate).replace("{ $capital }", &capital).replace("{ $form }", form.map_or("", |f| f.name.get(&language)));
+        let text = filled_line(template, &rate, &capital, form.map_or("", |f| f.name.get(&language)));
         out.push(Note { text, subject: own.map(|l| l.subject.trim()).filter(|t| !t.is_empty()).unwrap_or(&line.subject).to_string(), legal: line.id.clone() });
     }
     // Your own lines, in Settings, after the preset's.

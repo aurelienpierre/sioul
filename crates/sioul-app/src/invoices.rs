@@ -1627,7 +1627,10 @@ pub(crate) fn settings_view() -> String {
         .iter()
         .map(|l| {
             let own = s.lines.iter().find(|o| o.id == l.id);
-            json!({ "id": l.id, "text": l.text.get(&language), "own": own.map(|o| o.text.clone()).unwrap_or_default(), "subject": own.map(|o| o.subject.clone()).filter(|t| !t.is_empty()).unwrap_or_else(|| l.subject.clone()), "off": own.is_some_and(|o| o.off), "preset": true })
+            // Its values filled as the invoice prints them, « … » for one not given yet.
+            let given = |value: &str| if value.trim().is_empty() { "…".to_string() } else { value.trim().to_string() };
+            let text = life::filled_line(l.text.get(&language), &given(penalty.as_deref().unwrap_or_default()), &given(&s.capital), &given(preset.form(&form).map_or("", |f| f.name.get(&language))));
+            json!({ "id": l.id, "text": text, "own": own.map(|o| o.text.clone()).unwrap_or_default(), "subject": own.map(|o| o.subject.clone()).filter(|t| !t.is_empty()).unwrap_or_else(|| l.subject.clone()), "off": own.is_some_and(|o| o.off), "preset": true })
         })
         .chain(s.lines.iter().filter(|o| o.id.trim().is_empty() || o.id.starts_with("older-")).map(|o| json!({ "id": o.id, "text": "", "own": o.text, "subject": o.subject, "off": o.off, "preset": false })))
         .collect();

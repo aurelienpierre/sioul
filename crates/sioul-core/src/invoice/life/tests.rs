@@ -1181,3 +1181,21 @@ fn the_seller_s_blanks_come_from_your_page() {
     assert_eq!((kept.name.as_str(), kept.city.as_str(), kept.address.as_str(), kept.email.as_str()), ("Studio Exemple", "Nantes", "", "studio@example.net"), "the settings win, an address part said keeps the rest unsaid");
     assert_eq!(with_household(&blank, &Person::default()), blank, "nothing said anywhere: nothing filled");
 }
+
+/// A preset's legal line with its values, as an invoice prints it and as Settings ▸ Invoices
+/// shows it: « { $form } au capital de { $capital } » reads « SARL au capital de 1 000 € », and
+/// « … » where Settings has no value yet; no placeable is ever shown as written.
+#[test]
+fn a_legal_line_is_shown_with_its_values() {
+    assert_eq!(filled_line("{ $form } au capital de { $capital }", "", "1 000 €", "SARL"), "SARL au capital de 1 000 €");
+    assert_eq!(filled_line("Pénalités : { $rate }.", "…", "", ""), "Pénalités : ….");
+    // Every line of every preset, filled as Settings fills it, keeps none of its placeables.
+    for preset in crate::invoice::presets::all() {
+        for line in &preset.line {
+            for language in ["en", "fr"] {
+                let shown = filled_line(line.text.get(language), "…", "…", "…");
+                assert!(!shown.contains("{ $"), "{} {}: {shown}", preset.id, line.id);
+            }
+        }
+    }
+}
