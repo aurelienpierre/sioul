@@ -764,7 +764,9 @@ impl QuietTasks {
     /// device is). With nothing said of the device, always.
     fn office_here(&self) -> bool {
         let here = &self.here;
-        !here.narrows() || here.cell(self.time, self.week).admin || (here.line.changed(self.time).is_none() && (here.line.is_for().admin || here.unheld.admin))
+        // What the device is for read as everywhere else: « Ménage » alone while it has no hours of
+        // its own is every area (`Line::is_for_in`, review 41 R41-6).
+        !here.narrows() || here.cell(self.time, self.week).admin || (here.line.changed(self.time).is_none() && (here.line.is_for_in(self.week).admin || here.unheld.admin))
     }
 }
 
@@ -1271,6 +1273,21 @@ mod tests {
         let here = Situation::now(&config, &Overrides::default(), &none(), &self::at("2026-10-02T19:00[Europe/Paris]"), &tr, &[], &crate::opening::Cards::default());
         assert!(here.quiet_tasks.keeps(&task(&["joy"])));
         assert!(!here.on(&lines).quiet_tasks.keeps(&task(&["joy"])));
+    }
+
+    /// Review 41 R41-6: a device set to « Ménage » alone, while « Ménage » has no hours of its
+    /// own, reads as every area for a call to an office too: kept in view in working hours
+    /// outside its cell, as on a device for every area. Once « Ménage » has hours, the device
+    /// is for « Ménage » alone, and the call waits for the device that is for admin.
+    #[test]
+    fn an_office_call_on_a_device_for_household_alone_reads_as_every_area() {
+        let office = crate::tasks::Task { categories: vec!["admin".into()], office_hours: true, ..crate::tasks::Task::default() };
+        let areas = TaskAreas { work_categories: vec!["travail".into()], ..TaskAreas::usual() };
+        let week = Week { work_hours: true, admin_hours: true, ..Week::default() };
+        let (chores, phone) = (Line::for_area(Area::HOUSEHOLD), Line::for_area(Area::PERSONAL));
+        let at = |week: Week| QuietTasks { time: Time::Work, week, areas: areas.clone(), no_movement: false, here: Lines::of(chores, &[phone]).here(week) };
+        assert!(at(week).keeps(&office), "« Ménage » without hours: every area, the office call in view");
+        assert!(!at(Week { household_hours: true, ..week }).keeps(&office), "« Ménage » with hours: for it alone");
     }
 
     #[test]

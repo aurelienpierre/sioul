@@ -1381,10 +1381,10 @@ mod tests {
     fn every_caller_of_the_rule_is_sorted() {
         // (file, calls of the hours' rule, calls of the device's, times made, of which given the lines, why)
         let sorted: [(&str, usize, usize, usize, usize, &str); 43] = [
-            ("sioul-core/src/areas.rs", 2, 6, 0, 0, "the rule itself: `Here::brings` falls back on the hours with nothing said of the device, or for a thing with no area; `keeps_back` asks both to say which is the reason; `cell`, `anywhere`, `is_for` read the cells; a device's own cells read what it is for in the week (`Line::is_for_in`)"),
+            ("sioul-core/src/areas.rs", 2, 10, 0, 0, "the rule itself: `Here::brings` falls back on the hours with nothing said of the device, or for a thing with no area; `keeps_back` asks both to say which is the reason; `cell`, `anywhere`, `is_for` read the cells; a device's own cells read what it is for in the week (`Line::is_for_in`: `usual`, `cell(Any)`, `holds`, `Cells::of`)"),
             ("sioul-core/src/plan.rs", 3, 0, 0, 0, "the plan gives a task room in the hours of its area: the person's week, the same on every device"),
             ("sioul-core/src/attention.rs", 4, 12, 0, 0, "hours: this row and this address never meet in your week (`meets_at`); what you set or asked for, and what Reachable lets through, held by the hour alone (`own`, `site`); the hour's answer beside the device's, to say which holds a message (`letter`). Device: `Now::brings`, `keeps_back`, step 8 for dates, mail, other apps' messages and sites; `meets_somewhere` and a task reminder's devices (`is_for`)"),
-            ("sioul-core/src/quiet.rs", 0, 9, 0, 0, "`Mode::brings`, `keeps_back`, `elsewhere` and `for_another`; what the task pages keep now (`QuietTasks`, the office's cell, a call to an office that says nothing)"),
+            ("sioul-core/src/quiet.rs", 0, 9, 0, 0, "`Mode::brings`, `keeps_back`, `elsewhere` and `for_another`; what the task pages keep now (`QuietTasks`, the office's cell, a call to an office that says nothing, what the device is for in the week: `office_here`)"),
             ("sioul-core/src/areafilter.rs", 0, 2, 0, 0, "the filter's ticks, for Mail, Budgets, and Projects and Time (one filter for both); the status line's sentence (`elsewhere`)"),
             ("sioul-core/src/mailbox.rs", 0, 2, 0, 0, "an address rests, and says whether the hour or this device is the reason"),
             ("sioul-core/src/view.rs", 0, 1, 0, 0, "the Mail page's accounts: an address rests"),
@@ -1427,7 +1427,8 @@ mod tests {
         ];
         // A call by its name: not the end of a longer name (`pin_view(`).
         let calls = |code: &str, name: &str| code.match_indices(name).filter(|(at, _)| !code[..*at].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '_')).count();
-        let device_calls = [".brings(", ".keeps_back(", ".anywhere(", ".is_for(", ".elsewhere(", ".for_another(", "here.cell(", "line.cell(", "mine.cell(", "cells.cell(", "said.cell("];
+        // `.is_for_in(` too: what a device is for in the week, « Ménage » read as every area while it has no hours (review 41 R41-6).
+        let device_calls = [".brings(", ".keeps_back(", ".anywhere(", ".is_for(", ".is_for_in(", ".elsewhere(", ".for_another(", "here.cell(", "line.cell(", "mine.cell(", "cells.cell(", "said.cell("];
         // A time made, and whether its statement gives it lines: up to its `;` or the closing brace of its block.
         let statement = |code: &str, at: usize| -> String {
             let rest = &code[at..];
