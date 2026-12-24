@@ -69,6 +69,23 @@ Item {
         function setViewFlag(name, on) {}
         function copyText(text) { return true }
         function setInvoiceSetting(key, value) { return "" }
+        // Settings ▸ Sharing as the core gives it (`share::status_json`), sharing on, its longest lines.
+        property bool sharing: true
+        function shareStatus(folder) {
+            return JSON.stringify({
+                on: mock.sharing, folder: "/home/personne/Nextcloud/Dossier de partage de Sioul pour la maison", sealed: true,
+                lines: ["Dernier envoi de cet ordinateur : aujourd’hui à 16:42, quatre fichiers, rien en attente.", "Dernière réception : aujourd’hui à 16:40, du téléphone de la maison."],
+                problems: [], parts: [{ id: "settings", name: "Paramètres et mots", on: true, why: "" }, { id: "notes", name: "Notes, papiers et courriers sur votre serveur", on: true, why: "" }],
+                vanished: [], withheld: [], gone_devices: [], backup: { given: "", said: "" }, never: ["Archives/Ancien travail de reliure"],
+                servers: [], replace: null, add_device: null, build: "", can_again: false, again: "", medicines: null, carried_ask: null, leaving: null
+            })
+        }
+        function shareCandidates() { return "[]" }
+        function filesAccess() { return true }
+        property string notesFolder: JSON.stringify({ state: "ready", path: "/home/personne/Notes et papiers de toute la maison" })
+        property string storageMove: JSON.stringify({ moved: false })
+        function shareHistory() { return "[]" }
+        function shareEstimate(folder) { return "" }
         // A budget's detail as the core gives it (`budgets::detail`), its longest French labels.
         function budgetDetail(id, anchor, step) {
             return JSON.stringify({
@@ -209,6 +226,25 @@ Item {
         }
     }
 
+    // Settings ▸ Sharing (SharePanel.qml), in a Loader as the settings page has it.
+    Component {
+        id: shareBlock
+
+        ColumnLayout {
+            width: page.width
+
+            Loader {
+                Layout.fillWidth: true
+                sourceComponent: Component {
+                    SharePanel {
+                        sioul: mock
+                        theme: phoneTheme
+                    }
+                }
+            }
+        }
+    }
+
     // A budget's page (BudgetDetail.qml): its totals beside their labels.
     Component {
         id: budgetBlock
@@ -307,6 +343,22 @@ Item {
         function test_settings_hours_fit_a_phone(data) {
             const made = laid(hoursRow, data.lang)
             compare(past(made).join("; "), "", "nothing past the phone's column")
+        }
+
+        function test_settings_sharing_fits_a_phone_data() {
+            return [{ tag: "fr on", lang: "fr", on: true }, { tag: "fr off", lang: "fr", on: false }, { tag: "en on", lang: "en", on: true }]
+        }
+        // Settings ▸ Sharing (the review: from « Between your devices » down, the whole column laid
+        // 648 points wide on a phone).
+        function test_settings_sharing_fits_a_phone(data) {
+            mock.sharing = data.on
+            try {
+                const made = laid(shareBlock, data.lang)
+                wait(100)
+                compare(past(made).join("; "), "", "nothing past the phone's column")
+            } finally {
+                mock.sharing = true
+            }
         }
 
         function test_a_porch_row_fits_a_phone_data() {
