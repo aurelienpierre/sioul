@@ -210,6 +210,17 @@ Item {
         window: fakeWindow
     }
 
+    // A Porch of its own, made in a test: what its first layout says is heard there.
+    Component {
+        id: porchComponent
+
+        PorchPage {
+            sioul: mock
+            theme: testTheme
+            window: fakeWindow
+        }
+    }
+
     TestCase {
         name: "PorchSections"
         when: windowShown
@@ -543,6 +554,35 @@ Item {
             wait(50)
             verify(!card.visible, "the move made: nothing to say")
             mock.settingsSet = []
+        }
+
+        // PorchPage.qml's sections, from 22 December 2026 (61 times in a log): « Qt Quick
+        // Layouts: Detected recursive rearrange » at every section. Made at a phone's width
+        // and a computer's, widened and narrowed, its rows changed and a folded section
+        // opened: never a section rearranged by what it holds.
+        function test_a_section_is_laid_out_without_a_loop() {
+            failOnWarning(/recursive rearrange|polish loop/)
+            mock.porch = root.porchWith([root.message(1, "A subject long enough to wrap on a phone's narrow row, and longer still"), root.message(2, "Lunch")], [root.message(3, "A newsletter")])
+            for (const width of [412, 1100]) {
+                const page = createTemporaryObject(porchComponent, root, { width: width, height: 800 })
+                page.porchText = mock.porch
+                waitForRendering(page)
+                const people = all(page, i => i.key === "people" && typeof i.toggle === "function")[0]
+                verify(people !== undefined && people.visible, "its section")
+                for (const w of [700, 412, 1100, width]) {
+                    page.width = w
+                    wait(30)
+                }
+                page.porchText = root.porchWith([root.message(1, "The plan"), root.message(2, "Lunch"), root.message(4, "Tea at four, and the rest of the afternoon")], [root.message(3, "A newsletter")])
+                wait(30)
+                const filed = all(page, i => i.key === "filed" && typeof i.toggle === "function")[0]
+                filed.unfold()
+                wait(30)
+                filed.toggle()
+                wait(30)
+                filed.turned = false
+                verify(people.height > 0)
+            }
         }
 
         // The "?": its help once, in a tooltip; pressed, in its popup.
