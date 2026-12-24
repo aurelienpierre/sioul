@@ -98,17 +98,32 @@ impl Drop for Place {
 }
 
 /// The tie index kept equal to one built from scratch from the same
-/// reading. The stores it reads are shared with the tests running
-/// meanwhile: tried three times, each time with both made again.
+/// reading. The stores it reads (persons, ties, settings…) are shared with
+/// the tests running meanwhile, which write them: a try counts only when no
+/// file of theirs moved between the kept index and the build (CI of 25
+/// December 2026: another test's person, written in between, set the two
+/// apart three tries running). Each try makes both again.
 fn ties_same(kept: &mut Kept, config: &Config, loaded: &Arc<Loaded>, said: &str) -> Arc<Built> {
+    let mut shared: Vec<PathBuf> = SourcePart::ALL.iter().flat_map(|part| source_paths(*part, config)).collect();
+    shared.extend([crate::persons::Persons::default_path(), crate::links::LocalLinks::default_path(), crate::config::default_path()]);
     let mut last = String::new();
-    for _ in 0..3 {
+    let mut counted = 0;
+    for _ in 0..40 {
+        let before = stamps(&shared);
         let (built, _) = kept.ties(config, loaded, Vec::new(), &Told::default());
         let sources = Sources::read(config, loaded);
         let fresh = crate::ties::TieIndex::build(&loaded.world(), &sources);
+        let still = stamps(&shared) == before;
         match built.index.differs(&fresh) {
             None => return built,
-            Some(apart) => last = apart,
+            Some(apart) if still => {
+                last = apart;
+                counted += 1;
+                if counted == 3 {
+                    break;
+                }
+            }
+            Some(apart) => last = format!("{apart} (a shared store moved meanwhile)"),
         }
         // Made again whole from the same reading: the next try compares two fresh ones too.
         kept.ties = None;
@@ -281,20 +296,21 @@ fn a_store_of_the_index_changed_is_read_again() {
     let (first, _) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
     ties_same(&mut kept, &place.config, &first, "first");
     let path = crate::persons::Persons::default_path();
-    let mut persons = crate::persons::Persons::load(&path);
     let id = format!("{}-leo", place.mark);
-    persons.persons.retain(|p| p.id != id);
-    persons.persons.push(crate::persons::Person { id: id.clone(), name: "Léo".into(), relation: "child".into(), ..Default::default() });
-    persons.save(&path).unwrap();
+    // Through the store's lock, as Sioul's writers: two tests reading then writing it bare
+    // lost each other's person (`kept::` run alone, 25 December 2026: « Léo » never read).
+    crate::persons::change(&path, |persons| {
+        persons.persons.retain(|p| p.id != id);
+        persons.persons.push(crate::persons::Person { id: id.clone(), name: "Léo".into(), relation: "child".into(), ..Default::default() });
+    })
+    .unwrap();
     // Nothing said: the next reading is the same, and its index reads the persons again by their stamp.
     let (after, _) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
     let (built, made) = kept.ties(&place.config, &after, Vec::new(), &Told::default());
     assert!(!made.whole, "updated, not made again: {made:?}");
     assert_eq!(built.index.named(&crate::links::person_uri(&id)).map(|n| n.title.clone()), Some("Léo".to_string()));
     ties_same(&mut kept, &place.config, &after, "a person added");
-    let mut persons = crate::persons::Persons::load(&path);
-    persons.persons.retain(|p| p.id != id);
-    persons.save(&path).unwrap();
+    crate::persons::change(&path, |persons| persons.persons.retain(|p| p.id != id)).unwrap();
 }
 
 /// A store the index alone reads, said changed while the reading stays
@@ -311,17 +327,13 @@ fn a_store_said_changed_updates_the_same_reading_s_index() {
     assert!(Arc::ptr_eq(&first, &again) && !made.made, "nothing said: the index kept is handed back");
     let path = crate::persons::Persons::default_path();
     let id = format!("{}-noa", place.mark);
-    let mut persons = crate::persons::Persons::load(&path);
-    persons.persons.push(crate::persons::Person { id: id.clone(), name: "Noa".into(), relation: "partner".into(), ..Default::default() });
-    persons.save(&path).unwrap();
+    crate::persons::change(&path, |persons| persons.persons.push(crate::persons::Person { id: id.clone(), name: "Noa".into(), relation: "partner".into(), ..Default::default() })).unwrap();
     let mut told = Told::default();
     told.said(Kind::Persons);
     let (updated, made) = kept.ties(&place.config, &reading, Vec::new(), &told);
     assert!(made.made && !made.whole, "{made:?}");
     assert_eq!(updated.index.named(&crate::links::person_uri(&id)).map(|n| n.title.clone()), Some("Noa".to_string()));
-    let mut persons = crate::persons::Persons::load(&path);
-    persons.persons.retain(|p| p.id != id);
-    persons.save(&path).unwrap();
+    crate::persons::change(&path, |persons| persons.persons.retain(|p| p.id != id)).unwrap();
 }
 
 /// Another process writing (the phone's background step, `sioul mcp`)
