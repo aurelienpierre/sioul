@@ -60,6 +60,10 @@ pub struct Through {
     pub lines: Vec<Line>,
     /// Those passing through it beyond the three lanes.
     pub more: u32,
+    /// Their items' ids (`Spans::events`), in the order the lanes are given:
+    /// what « N more » opens, never a count with no way in (review 32 R32-17).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub beyond: Vec<String>,
     /// What the day writes for its events over several days, in time order:
     /// an event's row on its first day shown, its end mark on its last.
     pub rows: Vec<SpanRow>,
@@ -345,6 +349,7 @@ pub fn spans(items: &[Item], from: Date, count: i64, zone: &TimeZone, tr: &Trans
                 through.lines.push(Line { id: id.clone(), uid: uid_of(f.item), colour: colour.clone(), lane, first: day == f.first, last: ends && day == f.last });
             } else {
                 through.more += 1;
+                through.beyond.push(id.clone());
             }
         }
         let first = &mut out.days[f.first].rows;
@@ -533,6 +538,11 @@ mod tests {
         // Five at once on Friday and Saturday: three lanes, then "+2" (the course and the guests).
         assert_eq!(days[4].1.iter().map(|l| (l.0.as_str(), l.1)).collect::<Vec<_>>(), [("residency", 0), ("exhibition", 1), ("trip", 2)]);
         assert_eq!((days[4].2, days[5].2, days[3].2, days[8].2), (2, 2, 1, 0));
+        // What « 2 more » opens (R32-17): the events beyond the lanes, each by its id, in their lanes' order.
+        let beyond = |i: usize| spans.days[i].beyond.iter().map(|id| uid_of(&spans, id)).collect::<Vec<_>>();
+        assert_eq!((beyond(4), beyond(3), beyond(8)), (vec!["course", "guests"], vec!["course"], vec![]));
+        assert!(spans.days.iter().all(|d| d.beyond.len() == d.more as usize), "one id for each one counted");
+        assert!(!serde_json::to_string(&spans.days[8]).unwrap().contains("beyond"), "none: not written");
         assert!(days[7].1.iter().all(|l| l.0 != "course"), "the course beyond three has no line: {:?}", days[7].1);
         // The event once, its row's words its whole span, what a line's tap opens.
         let residency = spans.events.iter().find(|e| e.item.title == "Residency").unwrap();

@@ -540,11 +540,14 @@ Item {
         // whole span under its title; its line runs down the list's left edge, in its
         // lane, from that row through the days shown to its end mark on its last day,
         // whose row says "until 19:00" with no mark of its own; a tap on the line opens
-        // the event; beyond three lines, "+2" after the day's title.
+        // the event; beyond three lines, « 2 more » after the day's title, which lists
+        // the two and opens each (review 32 R32-17: a count with no way in before).
         function test_what_comes_draws_an_event_over_several_days_once() {
             const page = makePage()
             page.mode = "agenda"
             const shown = trip(1, 2)
+            shown.spans.push(placed("Course", "event", root.monday, 840, 1440, { when: "Mon 5 Jan 14:00 → Fri 9 Jan 12:00" }), placed("Guests", "event", root.monday, 0, 1440, { when: "Mon 5 Jan → Sun 11 Jan", all_day: true }))
+            shown.days[0].through.beyond = ["Course", "Guests"]
             mock.agenda = JSON.stringify({ version: 3, from: "2099-01-05", sentence: "", days: shown.days, spans: shown.spans })
             wait(50)
             const rows = root.all(page, c => c.timeWidth !== undefined && c.known !== undefined && c.visible)
@@ -563,11 +566,23 @@ Item {
             const ends = root.all(page, c => c.objectName === "spanEnd" && c.visible)
             compare(ends.length, 1, "one end mark")
             verify(rows.every(r => r.mapToItem(page, 0, 0).x >= page.lineRoom), "the rows beside the lines")
-            const titles = root.all(page, c => c.text !== undefined && String(c.text).indexOf("agenda-lines-more") >= 0 && c.visible)
-            compare(titles.map(t => t.text).join(" | "), "Today   agenda-lines-more", "+2 after Monday's title alone")
             mouseClick(lines[1], 6, 4)
             compare(shell.opened.length, 1)
             compare([shell.opened[0].kind, shell.opened[0].itemId].join(" "), "event Trip", "the line opens the event")
+            // Beyond three lines: « 2 more » after Monday's title alone, square, listing the two; a row opens its card.
+            const more = root.all(page, c => c.objectName === "agendaLinesMore" && c.visible)
+            compare(more.length, 1, "after Monday's title alone")
+            verify(more[0].chooses === true, "square: it chooses what is shown")
+            compare(more[0].text, "agenda-chips-more")
+            compare(more[0].chips.map(c => c.item.title).join(" | "), "Course | Guests")
+            more[0].clicked()
+            tryVerify(() => more[0].list.opened, 2000, "its list")
+            const second = root.find(more[0].list.column, "moreChip:1")
+            verify(second !== null)
+            second.clicked()
+            compare(shell.opened.length, 2)
+            compare([shell.opened[1].kind, shell.opened[1].itemId].join(" "), "event Guests", "the row opens its event")
+            verify(!more[0].list.opened, "the list closed")
         }
 
         // A list starting after an event began: "Ongoing since …" at its first day's head,

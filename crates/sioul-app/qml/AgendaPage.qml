@@ -155,6 +155,13 @@ Item {
             out[placed.item.id] = placed
         return out
     }
+    // Beyond three lines of events over several days through a day of a list: each one as
+    // « N de plus » lists it (MoreChips.qml), its card from there (review 32 R32-17); one
+    // Show leaves out is not offered.
+    function beyondChips(through) {
+        return ((through || {}).beyond || []).map(id => page.spanEvents[id]).filter(p => !!p && page.shownHere(p.item)).map(p => ({ item: p.item, when: p.when }))
+    }
+
     // The room the lines of events over several days take at the lists' left edge (What
     // comes, a phone's Month list): kept whether lines show or not, so that the days'
     // titles and rows stand at one place in both lists, whatever they hold (rule 17).
@@ -1477,14 +1484,27 @@ Item {
                     Component.onCompleted: day.lay()
                     Component.onDestruction: page.layLines(day.spans, null, [], null, null, null)
 
-                    // Its title; beyond three lines of events over several days at once, how many more ("+2").
-                    Label {
+                    // Its title; beyond three lines of events over several days at once, how many
+                    // more, which opens them (R32-17).
+                    RowLayout {
                         Layout.leftMargin: page.lineRoom
-                        text: day.modelData.title + (day.through.more > 0 ? "   " + page.sioul.textArgs("agenda-lines-more", JSON.stringify({ count: day.through.more })) : "")
-                        textFormat: Text.PlainText
-                        font.weight: Font.DemiBold
-                        font.pixelSize: 16
-                        color: day.modelData.date < page.window.today ? page.theme.muted : page.theme.text
+                        spacing: 12
+
+                        Label {
+                            text: day.modelData.title
+                            textFormat: Text.PlainText
+                            font.weight: Font.DemiBold
+                            font.pixelSize: 16
+                            color: day.modelData.date < page.window.today ? page.theme.muted : page.theme.text
+                        }
+                        MoreChips {
+                            objectName: "agendaLinesMore"
+                            sioul: page.sioul
+                            theme: page.theme
+                            timeline: null
+                            chips: page.beyondChips(day.through)
+                            onChosen: chip => page.openSpan(chip.item.id, day.modelData)
+                        }
                     }
                     Label {
                         visible: day.rows.length === 0 && day.plan === "" && day.through.lines.length === 0
@@ -1876,17 +1896,30 @@ Item {
                         Component.onCompleted: listedDay.lay()
                         Component.onDestruction: page.layLines(listedDay.spans, null, [], null, null, null)
 
-                        // Its title, where and as large as What comes' day titles.
-                        Label {
+                        // Its title, where and as large as What comes' day titles; beyond three
+                        // lines, how many more, which opens them (R32-17).
+                        RowLayout {
                             Layout.leftMargin: page.monthLineRoom
-                            text: listedDay.modelData.title + (listedDay.through.more > 0 ? "   " + page.sioul.textArgs("agenda-lines-more", JSON.stringify({ count: listedDay.through.more })) : "")
-                            textFormat: Text.PlainText
-                            font.weight: Font.DemiBold
-                            font.pixelSize: 16
-                            color: page.theme.text
+                            spacing: 12
 
-                            TapHandler {
-                                onTapped: page.showDay(listedDay.modelData.date)
+                            Label {
+                                text: listedDay.modelData.title
+                                textFormat: Text.PlainText
+                                font.weight: Font.DemiBold
+                                font.pixelSize: 16
+                                color: page.theme.text
+
+                                TapHandler {
+                                    onTapped: page.showDay(listedDay.modelData.date)
+                                }
+                            }
+                            MoreChips {
+                                objectName: "agendaLinesMore"
+                                sioul: page.sioul
+                                theme: page.theme
+                                timeline: null
+                                chips: page.beyondChips(listedDay.through)
+                                onChosen: chip => page.openSpan(chip.item.id, listedDay.modelData)
                             }
                         }
                         Repeater {
