@@ -265,6 +265,22 @@ Item {
             compare(cut.map(c => c.text).join(" | "), "", "no value cut")
         }
 
+        // Review 40 R40-4: a phone lays one block per agenda even when its page was given a
+        // computer's width (a part too wide for it widened the page): never the table there.
+        function test_a_phone_never_lays_the_table() {
+            const was = testTheme.compact
+            testTheme.compact = true
+            try {
+                root.width = 900
+                const setup = make()
+                verify(!setup.wide, "one block per agenda on a phone")
+                testTheme.compact = false
+                verify(setup.wide, "the table on a computer as wide")
+            } finally {
+                testTheme.compact = was
+            }
+        }
+
         // "Counts as busy time": its one switch, turned on its row and sent; another person's
         // never, not to be turned, saying why; a calendar of busy blocks has none.
         function test_counts_as_busy_time_is_turned_on_its_row() {

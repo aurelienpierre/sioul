@@ -57,7 +57,9 @@ ColumnLayout {
     readonly property var colours: ["#4c6b5c", "#3f6f8f", "#7a5c99", "#b07d3f", "#a3504f", "#5f7f3a", "#5b6470", "#c06c8d"]
     // The table at a glance where there is room for it; else one block per agenda (a phone, a narrow window).
     // The table where a computer gives room for it; on a phone, one block per agenda.
-    readonly property bool wide: setup.width >= 760
+    // A phone never lays the table, whatever width its page was given: a page widened by a part
+    // too wide for it would read as room for the table, which keeps it widened (review 40 R40-4).
+    readonly property bool wide: !setup.theme.compact && setup.width >= 760
     readonly property int gap: 10
     // A block's labels, on a phone.
     readonly property int labelWidth: 120

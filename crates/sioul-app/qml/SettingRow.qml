@@ -386,11 +386,16 @@ ColumnLayout {
                         columnSpacing: 8
                         rowSpacing: 0
 
+                        // Stacked, the name takes the row's width and wraps: a name longer than a
+                        // phone's line (a person's own project) never widens the column, which a
+                        // layout's fixed-width part does to every row beside it (review 40 R40-4).
                         Label {
                             Layout.preferredWidth: radios.narrow ? -1 : radios.nameWidth
+                            Layout.fillWidth: radios.narrow
                             Layout.topMargin: radios.narrow ? 6 : 0
                             text: radioRow.modelData.label
                             textFormat: Text.PlainText
+                            wrapMode: radios.narrow ? Text.Wrap : Text.NoWrap
                             color: field.theme.text
                         }
                         Flow {

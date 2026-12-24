@@ -78,6 +78,11 @@ Item {
                 { section: "ai", group: mock.text("settings-tab-ai"), key: "mcp.reach", kind: "radios", label: mock.text("set-ai-reach"), help: mock.text("set-ai-reach-help"),
                   value: ["mail:write", "texts:off", "phone:read"], rows: ["phone", "settings", "spam", "tasks", "mail"].map(t => ({ value: t, label: mock.text("set-ai-type-" + t) })),
                   choices: ["off", "read", "write"].map(c => ({ value: c, label: mock.text("set-ai-reach-" + c) })) },
+                // A project's name longer than a phone's line, as a person's own projects may be (the real profile's review).
+                { section: "ai", group: mock.text("set-ai-where-group"), key: "project", kind: "radios", label: mock.text("set-ai-projects"), help: "",
+                  value: ["p1:read"], rows: [{ value: "p1", label: "Restauration complète de la reliure ancienne de la bibliothèque municipale" }, { value: "p2", label: "Impôts" }],
+                  choices: ["off", "read", "write"].map(c => ({ value: c, label: mock.text("set-ai-reach-" + c) })) },
+                { section: "ai", group: mock.text("set-ai-where-group"), key: "mcp.outside_projects", kind: "bool", label: mock.text("set-mcp-outside-projects"), help: mock.text("set-mcp-outside-projects-help"), value: true },
                 { section: "invoices", group: mock.text("settings-tab-invoices"), key: "invoice", kind: "invoicing", label: mock.text("set-invoicing"), help: mock.text("set-invoicing-help"), value: "" },
                 { section: "hours", group: mock.text("settings-tab-hours"), key: "hours.work", kind: "windows", label: mock.text("set-hours-work"), help: "",
                   value: [{ day: "monday", start: "09:00", end: "12:30", minutes: 0 }, { day: "monday", start: "14:00", end: "17:30", minutes: 0 }] }
@@ -92,8 +97,11 @@ Item {
                 on: mock.sharing, folder: "/home/personne/Nextcloud/Dossier de partage de Sioul pour la maison", sealed: true,
                 lines: ["Dernier envoi de cet ordinateur : aujourd’hui à 16:42, quatre fichiers, rien en attente.", "Dernière réception : aujourd’hui à 16:40, du téléphone de la maison."],
                 problems: [], parts: [{ id: "settings", name: "Paramètres et mots", on: true, why: "" }, { id: "notes", name: "Notes, papiers et courriers sur votre serveur", on: true, why: "" }],
-                vanished: [], withheld: [], gone_devices: [], backup: { given: "", said: "" }, never: ["Archives/Ancien travail de reliure"],
-                servers: [], replace: null, add_device: null, build: "", can_again: false, again: "", medicines: null, carried_ask: null, leaving: null
+                vanished: [], withheld: [], gone_devices: [{ id: "g1", name: "Ancien téléphone de la maison, remplacé en novembre", state: "Plus vu depuis le 12 novembre 2026" }],
+                backup: { shown: true, on: true, found: true, given: "", said: "", line: "Pas cherché sur cloud.atelier-de-reliure-et-dorure.example : éteint sur cet appareil.", send_line: "Envoi à cloud.atelier-de-reliure-et-dorure.example impossible jeudi 15 octobre : le serveur n’a pas pu être joint." },
+                never: ["Archives/Ancien travail de reliure", "Documents/Comptabilité-de-l-atelier-de-reliure-et-de-dorure-2019-2026"],
+                servers: [{ id: "acc1", label: "Nextcloud de l’atelier (personne@cloud.atelier-de-reliure-et-dorure.example)" }], replace: null, add_device: null,
+                build: "Cet appareil : Sioul 0.6.0 (adc7d53c4e1, construite le 24 décembre 2026 sur cet ordinateur)", can_again: true, again: "Tout a été renvoyé jeudi 15 octobre à 16:42 : 1 234 fichiers.", medicines: null, carried_ask: null, leaving: null
             })
         }
         function shareCandidates() { return "[]" }
