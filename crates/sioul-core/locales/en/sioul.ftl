@@ -10134,7 +10134,6 @@ appointment-bring = Bring
 appointment-more = and { $n } more
 appointment-getting-there = Getting there
 appointment-coming-back = Coming back
-appointment-also-tied = Also tied: { $title }
 appointment-set-aside = Set aside after it
 appointment-bring-back = Bring back
 task-brought-back = “{ $title }” is back.

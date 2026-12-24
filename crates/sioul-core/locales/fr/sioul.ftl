@@ -10198,7 +10198,6 @@ appointment-bring = À emporter
 appointment-more = et { $n } de plus
 appointment-getting-there = Y aller
 appointment-coming-back = Au retour
-appointment-also-tied = Aussi lié : { $title }
 appointment-set-aside = Mis de côté après lui
 appointment-bring-back = Reprendre
 task-brought-back = « { $title } » est de retour.

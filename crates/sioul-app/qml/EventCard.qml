@@ -1805,7 +1805,7 @@ CardFrame {
 
     // The details it has, each under its heading: getting there, what to bring, coming back.
     ColumnLayout {
-        visible: part.shown !== null && ((part.shown.set_aside || []).length > 0 || (part.shown.bring || []).length > 0 || (part.shown.getting_there || []).length > 0 || (part.shown.coming_back || []).length > 0 || (part.shown.steps_after || []).length > 0 || (part.shown.also || []).length > 0)
+        visible: part.shown !== null && ((part.shown.set_aside || []).length > 0 || (part.shown.bring || []).length > 0 || (part.shown.getting_there || []).length > 0 || (part.shown.coming_back || []).length > 0 || (part.shown.steps_after || []).length > 0)
         Layout.fillWidth: true
         spacing: 4
 
@@ -1895,7 +1895,7 @@ CardFrame {
         // Coming back: the legs after it, then the steps that come after it; another task tied
         // to it. Made only when there is one of them.
         Loader {
-            active: !!part.shown && ((part.shown.coming_back || []).length > 0 || (part.shown.steps_after || []).length > 0 || (part.shown.also || []).length > 0)
+            active: !!part.shown && ((part.shown.coming_back || []).length > 0 || (part.shown.steps_after || []).length > 0)
             visible: active
             Layout.fillWidth: true
 
@@ -1947,27 +1947,6 @@ CardFrame {
                             TapHandler {
                                 cursorShape: Qt.PointingHandCursor
                                 onTapped: card.host.follow({ kind: "task", owner: later.modelData.uid, title: later.modelData.title })
-                            }
-                        }
-                    }
-                    // Another open task tied to it besides its preparation (part E0.10): named, opened by a tap.
-                    Repeater {
-                        model: part.shown ? part.shown.also || [] : []
-
-                        delegate: Label {
-                            id: also
-
-                            required property var modelData
-
-                            Layout.fillWidth: true
-                            text: card.sioul.textWith("appointment-also-tied", "title", also.modelData.title)
-                            textFormat: Text.PlainText
-                            wrapMode: Text.Wrap
-                            color: card.theme.muted
-
-                            TapHandler {
-                                cursorShape: Qt.PointingHandCursor
-                                onTapped: card.host.follow({ kind: "task", owner: also.modelData.uid, title: also.modelData.title })
                             }
                         }
                     }

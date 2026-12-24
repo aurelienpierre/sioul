@@ -3525,7 +3525,8 @@ Item {
             compare(legs.map(l => l.text).join(" | "), "08:30 – 08:55  legs-unconfirmed:Bus 24 | 10:10 – 10:30  Walk home")
             const once = list => list.filter((l, i, all) => all.indexOf(l) === i)
             compare(once(root.all(card, c => c.text === "·  Book the next one" && c.visible)).length, 1, "the step after, under Coming back")
-            compare(once(root.all(card, c => c.text === "appointment-also-tied:The papers" && c.visible)).length, 1)
+            // No « Also tied » line: every task tied to it is a task before it (`also` was always empty).
+            compare(once(root.all(card, c => /^appointment-also-tied/.test(String(c.text)) && c.visible)).length, 0)
             const adding = shown => {
                 const menu = root.all(shown, c => typeof c.now === "function" && c.item && c.item.objectName === "eventMoreMenu")[0]
                 if (!menu)

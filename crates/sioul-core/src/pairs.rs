@@ -1537,8 +1537,6 @@ pub struct AppointmentView {
     /// Its legs after it, by time, then its open steps that come after it (Coming back).
     pub coming_back: Vec<LegView>,
     pub steps_after: Vec<Named>,
-    /// Other open tasks tied to it besides its preparation ("Also tied").
-    pub also: Vec<Named>,
     /// Which time of its series this is (`agenda::Turn::rid`); "" for an event of one time.
     pub rid: String,
     /// The open tasks tied to this time of its series, this time alone ("To do before").
@@ -1582,7 +1580,8 @@ pub fn appointment_view(event: &agenda::Occurrence, links: &[tasks::Link], tasks
     let steps_after: Vec<Named> = open.iter().filter(|s| s.after).map(|s| Named { uid: s.uid.clone(), title: s.title.clone() }).collect();
     let before: Vec<Named> = steps.iter().take(2).map(|s| Named { uid: s.uid.clone(), title: s.title.clone() }).collect();
     let more = steps.len().saturating_sub(before.len());
-    let also: Vec<Named> = tasks.iter().filter(|t| t.status.is_open() && t.occurrence.is_empty() && appointment_of(t).as_deref() == Some(event.uid.as_str()) && preparations.iter().all(|p| p.uid != t.uid)).map(|t| Named { uid: t.uid.clone(), title: t.title.clone() }).collect();
+    // No « also tied » list: since every open task before it is a preparation (review 7 S1), every
+    // task tied to it is among them, and such a list was always empty (implementer 40, 24 December 2026).
     let to_do_before: Vec<Named> = before_turn(tasks, &event.uid, &event.rid).into_iter().map(|t| Named { uid: t.uid.clone(), title: t.title.clone() }).collect();
     let before_tasks = before_tasks_of(tasks, &reference, &event.rid);
     // Set aside, never done: a task the closing completed, or a step done since, is not listed (review of 4d7bab4, later 1).
@@ -1651,7 +1650,6 @@ pub fn appointment_view(event: &agenda::Occurrence, links: &[tasks::Link], tasks
         getting_there,
         coming_back,
         steps_after,
-        also,
         rid: event.rid.clone(),
         to_do_before,
         before_tasks,
@@ -1954,7 +1952,7 @@ mod tests {
         assert_eq!(view.to_do_before.iter().map(|n| n.uid.as_str()).collect::<Vec<_>>(), ["plain"]);
         assert_eq!(view.rid, MOVED);
         // That time's own task comes first, its steps and things to bring on its card (review 9 R9-8).
-        assert_eq!((view.preparation.as_ref().map(|p| p.uid.as_str()), view.also.len()), (Some("plain"), 0));
+        assert_eq!(view.preparation.as_ref().map(|p| p.uid.as_str()), Some("plain"));
         let view = appointment_view(&occurrence(AFTER, "2026-10-28T11:00"), &[], &desk.tasks(), &[], None, &tr, &zone());
         assert_eq!(view.to_do_before.len(), 2);
         let view = appointment_view(&occurrence("20261030T100000Z", "2026-10-30T11:00"), &[], &desk.tasks(), &[], None, &tr, &zone());
@@ -2785,7 +2783,7 @@ mod tests {
         assert_eq!(view.before_tasks.iter().map(|b| (b.uid.as_str(), b.steps.iter().map(|s| s.uid.as_str()).collect::<Vec<_>>())).collect::<Vec<_>>(), [("papers", vec!["papers-step"]), ("cake", vec!["cake-step"])]);
         // Its line and its steps read every task before it, not the first alone (review 7 S1).
         assert_eq!(view.before.iter().map(|b| b.uid.as_str()).collect::<Vec<_>>(), ["papers-step", "cake-step"]);
-        assert!(view.also.is_empty(), "a task before it is never « also » tied: {:?}", view.also.iter().map(|a| &a.uid).collect::<Vec<_>>());
+        assert_eq!(view.preparation.as_ref().map(|p| p.uid.as_str()), Some("papers"), "the first task before it, its preparation");
         // One time of a repeating event (review 9 R9-8): a task tied to that time alone gives that
         // time's card its steps, as a task tied to the whole event does.
         let rid = "20261112T100000Z";
@@ -3389,7 +3387,6 @@ mod tests {
         // now ending at 15:30 (same: nothing said); the bus has no guest: nothing said.
         assert_eq!((view.getting_there[0].stuck.as_str(), view.coming_back[0].stuck.as_str()), ("", ""));
         assert_eq!((view.before.iter().map(|s| s.uid.as_str()).collect::<Vec<_>>(), view.steps_after.iter().map(|s| s.uid.as_str()).collect::<Vec<_>>()), (vec!["card"], vec!["next"]));
-        assert!(view.also.is_empty());
         assert_eq!(view.before_tasks.iter().map(|b| b.uid.as_str()).collect::<Vec<_>>(), ["prep", "papers"]);
         assert_eq!(view.line, "Leave at 14:10 · Bus 24 (timetable not checked) · Next: Find the card");
     }
