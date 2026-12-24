@@ -1820,7 +1820,7 @@ Panel {
                             Accessible.name: panel.sioul.textWith("task-pill-area", "names", areaPill.word)
                             // A new task's preset, said where it came from (its tags, its list, the hours).
                             head: panel.form && panel.detail !== null && (panel.detail.area_preset === true || panel.detail.area_from === "tags") && !panel.areaByHand ? panel.sioul.text(panel.detail.area_from === "tags" ? "task-new-area-said-tags" : panel.detail.area_how === "list" ? "task-new-area-said-list" : "task-new-area-said") : ""
-                            onToggled: (id, on) => panel.setArea(id, on)
+                            onAreaToggled: (id, on) => panel.setArea(id, on)
                         }
                         // Its place (places §3): its short name, the editor under it; only when it has one.
                         Pill {

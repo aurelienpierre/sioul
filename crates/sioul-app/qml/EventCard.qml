@@ -1017,7 +1017,7 @@ CardFrame {
                     if (areaPill.readOnly)
                         whyPopup.ask(areaPill, areaPill.word, card.sioul.textWith("event-area-from", "agenda", card.event.calendar))
                 }
-                onToggled: (id, on) => card.setArea(id, on)
+                onAreaToggled: (id, on) => card.setArea(id, on)
                 onBackAsked: card.change({ field: "area", value: "" }, { area: card.event.area_agenda || "", area_own: false })
             }
             // Self-care or chore (card-unity step 7), as on a task: your own word for it, kept in your

@@ -4139,7 +4139,8 @@ Item {
                 verify(!root.find(panel, "taskList").visible, "one list only: no list pill")
                 verify(root.find(panel, "taskCategory").faint, "no category: faint")
                 compare(root.find(panel, "taskCategory").word, "Category")
-                compare(CardCheck.problems(panel), [], "its « ‹ » at the top left")
+                // On a phone the window's « ‹ » closes it: no ✕ of its own (card-unity, one way back).
+                compare(CardCheck.problems(panel, { windowBack: true }), [], "one way back")
             } finally {
                 leavePhone()
             }

@@ -6,7 +6,7 @@
 // in their colours (`domains`, AreaMark.qml), the grey icon while none is said; its menu the four
 // domains, each ticked or not, never excluding each other, with what the kind adds: a line above
 // them saying where a preset came from (`head`, a new task's), a last line giving it back to its
-// agenda's (`backWord`, an event's). It writes nothing: the card keeps its own write (`toggled`,
+// agenda's (`backWord`, an event's). It writes nothing: the card keeps its own write (`areaToggled`,
 // `backAsked`). Its menu's lines are named after the card's name for it ("taskArea:work").
 
 pragma ComponentBehavior: Bound
@@ -29,8 +29,8 @@ Pill {
     // Its menu, made at its first press (`now()`).
     readonly property Later menu: areaMenu
 
-    // A domain ticked or not in its menu.
-    signal toggled(string id, bool on)
+    // A domain ticked or not in its menu (a button's own `toggled` is another signal).
+    signal areaToggled(string id, bool on)
     // Its last line pressed.
     signal backAsked
 
@@ -65,7 +65,7 @@ Pill {
                         text: pill.sioul.text("area-" + modelData)
                         checkable: true
                         checked: (pill.domains || []).indexOf(modelData) >= 0
-                        onTriggered: pill.toggled(modelData, checked)
+                        onTriggered: pill.areaToggled(modelData, checked)
                     }
                 }
                 MenuSeparator {
