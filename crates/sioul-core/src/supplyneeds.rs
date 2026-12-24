@@ -325,25 +325,24 @@ pub fn set_event_needs(path: &std::path::Path, home: crate::event_categories::Ho
         return Err("This event's file does not read.".into());
     }
     let wanted: Vec<Need> = needs.iter().filter_map(Need::cleaned).collect();
-    let mine = crate::own_time::load(own_path).events.get(&uid).cloned();
     let kept = |own: Own| if own == Own::default() { None } else { Some(own) };
+    // Your own file changed on its entry as it holds it under its lock (`own_time::update`,
+    // review 39 R39-2); checked before the event's file is written (R39-3).
     match home {
         crate::event_categories::Home::Event => {
+            let clears = crate::own_time::load(own_path).events.get(&uid).is_some_and(|m| !m.needs.is_empty());
+            if clears {
+                crate::own_time::writable(own_path)?;
+            }
             let new = with_needs(&text, &wanted, now).ok_or("This event's file does not read.")?;
             let written = new != text;
             if written {
                 crate::vdir::write_item(path, &new)?;
             }
-            let cleared = match mine.filter(|m| !m.needs.is_empty()) {
-                Some(m) => crate::own_time::set(own_path, &uid, kept(Own { needs: Vec::new(), ..m }))?,
-                None => false,
-            };
+            let cleared = clears && crate::own_time::update(own_path, &uid, |m| m.and_then(|m| kept(Own { needs: Vec::new(), ..m.clone() })))?.1;
             Ok(written || cleared)
         }
-        crate::event_categories::Home::OwnFile => {
-            let entry = Own { needs: wanted.iter().map(Need::text).collect(), ..mine.unwrap_or_default() };
-            crate::own_time::set(own_path, &uid, kept(entry))
-        }
+        crate::event_categories::Home::OwnFile => crate::own_time::update(own_path, &uid, |mine| kept(Own { needs: wanted.iter().map(Need::text).collect(), ..mine.cloned().unwrap_or_default() })).map(|(_, written)| written),
     }
 }
 

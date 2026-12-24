@@ -157,7 +157,15 @@ pub fn writable_over<T: serde::de::DeserializeOwned>(path: &Path, form: Form) ->
 
 /// The error a writer gives for a file that does not read: nothing written.
 fn not_written(path: &Path, why: &str) -> String {
-    format!("{} does not read ({}): nothing was written, so that nothing it holds is lost. Mend or move the file, and try again.", path.display(), why.trim())
+    format!("{} does not read ({}){NOT_WRITTEN}", path.display(), why.trim())
+}
+
+/// What ends `not_written`'s error, by which the window tells it and says it in its own words.
+const NOT_WRITTEN: &str = ": nothing was written, so that nothing it holds is lost. Mend or move the file, and try again.";
+
+/// Whether `error` is a writer's refusal of a file that does not read (`read_to_write`).
+pub fn is_not_written(error: &str) -> bool {
+    error.ends_with(NOT_WRITTEN)
 }
 
 /// Bytes written beside `path` under a hidden name of their own, then renamed

@@ -18,6 +18,10 @@
 //! travels with the sharing's time part as a store of its own (sync
 //! share.rs), each event's entry whole; a Sioul that does not know the
 //! store keeps its changes waiting, writes nothing and takes nothing out.
+//! Whole means that two devices changing two fields of one entry, or saying
+//! words for two times of one series, before they exchange keep the later
+//! entry alone (review 39 R39-10): on one device every write changes its
+//! field on the entry as the file holds it under its lock (`update`).
 
 use crate::demands::{Demands, Margins};
 use serde::{Deserialize, Serialize};
@@ -229,24 +233,36 @@ impl Own {
     }
 
     /// The entry with self-care or chore said for one time (`rid`) of a repeating
-    /// event, or for the event itself (`recurring` false); "" takes it away. The
-    /// other times' words stay as they are (review 38 R38-5).
-    pub fn with_meaning(&self, recurring: bool, rid: &str, word: &str) -> Own {
+    /// event, or for the event itself (`recurring` false); "" takes it away, a later
+    /// Sioul's word for that time too. The other times' words stay as they are (review
+    /// 38 R38-5). A repeating event whose times a later Sioul wrote in a shape this one
+    /// does not know (not a table) is refused, `LATER_MEANING`: saying one time here
+    /// would replace them all (review 39 R39-1).
+    pub fn with_meaning(&self, recurring: bool, rid: &str, word: &str) -> Result<Own, String> {
         let word = meaning_word(word).to_string();
         let mut next = self.clone();
         if recurring {
             if rid.is_empty() {
-                return next;
+                return Ok(next);
+            }
+            if next.meaning_on.other.as_ref().is_some_and(|kept| !kept.is_table()) {
+                return Err(LATER_MEANING.into());
             }
             if word.is_empty() {
                 next.meaning_on.times.remove(rid);
+                if let Some(toml::Value::Table(kept)) = next.meaning_on.other.as_mut() {
+                    kept.remove(rid);
+                    if kept.is_empty() {
+                        next.meaning_on.other = None;
+                    }
+                }
             } else {
                 next.meaning_on.times.insert(rid.to_string(), word);
             }
         } else {
             next.meaning = word;
         }
-        next
+        Ok(next)
     }
 
     /// Whether it holds your categories or your area alone (or what a later
@@ -259,6 +275,10 @@ impl Own {
         Margins { before: self.before, after: self.after }
     }
 }
+
+/// What `Own::with_meaning` answers for a repeating event whose times a later Sioul wrote in
+/// another shape: nothing written (review 39 R39-1).
+pub const LATER_MEANING: &str = "A later version of Sioul wrote this event's self-care or chore in a form this one does not read: nothing was written. Say it on the device that runs the later version.";
 
 /// The whole file: each meeting's own time by its UID.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -286,6 +306,13 @@ pub fn load(path: &Path) -> OwnTime {
 /// replaces every other event's entry with one (review 38 R38-2; `filelock::load_to_write`).
 fn load_to_write(path: &Path) -> Result<OwnTime, String> {
     crate::filelock::load_to_write(path)
+}
+
+/// Whether the file may be written now: missing, or reading (`load_to_write`), for a caller
+/// that writes something else first and must refuse before it (MCP's `update_event`, which
+/// writes the event's file, then this one: review 39 R39-3).
+pub fn writable(path: &Path) -> Result<(), String> {
+    load_to_write(path).map(drop)
 }
 
 /// This process's writes of the file (`set`): a write here is never read stale.
@@ -356,6 +383,12 @@ pub fn set(path: &Path, uid: &str, own: Option<Own>) -> Result<bool, String> {
 /// never puts back another field as an earlier read had it (review 38 R38-9): written as
 /// `set` writes. Returns the entry as it was, and whether it changed.
 pub fn update(path: &Path, uid: &str, change: impl FnOnce(Option<&Own>) -> Option<Own>) -> Result<(Option<Own>, bool), String> {
+    try_update(path, uid, |was| Ok(change(was)))
+}
+
+/// `update` whose change may refuse (`Err`): nothing written then, its error given back
+/// (a later Sioul's word, `Own::with_meaning`).
+pub fn try_update(path: &Path, uid: &str, change: impl FnOnce(Option<&Own>) -> Result<Option<Own>, String>) -> Result<(Option<Own>, bool), String> {
     let (was, written) = set_locked(path, uid, change)?;
     // The agenda's expander and the plan read this file, and the meeting's card
     // shows it: said as a calendar's item, the meeting named (an agent's
@@ -368,12 +401,12 @@ pub fn update(path: &Path, uid: &str, change: impl FnOnce(Option<&Own>) -> Optio
 }
 
 /// `update`'s write, under the file's lock: the entry as it was, and whether it changed.
-fn set_locked(path: &Path, uid: &str, change: impl FnOnce(Option<&Own>) -> Option<Own>) -> Result<(Option<Own>, bool), String> {
+fn set_locked(path: &Path, uid: &str, change: impl FnOnce(Option<&Own>) -> Result<Option<Own>, String>) -> Result<(Option<Own>, bool), String> {
     crate::filelock::with_lock(path, || {
         let mut all = load_to_write(path)?;
         let before = all.clone();
         let was = all.events.get(uid).cloned();
-        match change(was.as_ref()) {
+        match change(was.as_ref())? {
             Some(own) => {
                 all.events.insert(uid.to_string(), own);
             }
@@ -513,15 +546,15 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("sioul-own-time-meaning-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let path = dir.join(FILE);
-        let once = Own::default().with_meaning(false, "", "self-care");
+        let once = Own::default().with_meaning(false, "", "self-care").unwrap();
         assert_eq!(once.meaning, "care", "said as Sioul writes it");
         assert!(set(&path, "swim", Some(once.clone())).unwrap());
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.contains("meaning = \"care\"") && !text.contains("meaning_on"), "{text}");
         assert_eq!(load(&path).events["swim"], once, "read back");
-        assert!(Own::default().with_meaning(false, "", "chore").with_meaning(false, "", "") == Own::default(), "unsaid: nothing kept");
+        assert!(Own::default().with_meaning(false, "", "chore").unwrap().with_meaning(false, "", "").unwrap() == Own::default(), "unsaid: nothing kept");
         // A repeating event: one time says it, the next does not hear of it.
-        let weekly = Own::default().with_meaning(true, "20261110T100000Z", "care");
+        let weekly = Own::default().with_meaning(true, "20261110T100000Z", "care").unwrap();
         assert_eq!((weekly.meaning_for(true, "20261110T100000Z"), weekly.meaning_for(true, "20261117T100000Z"), weekly.meaning.as_str()), ("care", "", ""));
         assert!(set(&path, "yoga", Some(weekly.clone())).unwrap());
         let mut seen = vec![
@@ -530,7 +563,7 @@ mod tests {
             Occurrence { uid: "swim".into(), ..Occurrence::default() },
             Occurrence { uid: "board".into(), with_others: true, margins: Margins { before: 10, after: 0 }, ..Occurrence::default() },
         ];
-        assert!(set(&path, "board", Some(Own::default().with_meaning(false, "", "chore"))).unwrap());
+        assert!(set(&path, "board", Some(Own::default().with_meaning(false, "", "chore").unwrap())).unwrap());
         apply(&mut seen, &load(&path));
         let said: Vec<&str> = seen.iter().map(|o| o.meaning.as_str()).collect();
         assert_eq!(said, ["care", "", "care", "chore"]);
@@ -538,13 +571,13 @@ mod tests {
         assert!(!seen[2].for_you, "« Soin de soi » binds nothing: not time for you");
         // Another time said, then taken away: the first time's word stays (review 38 R38-5:
         // a second time said no longer takes the first's).
-        let other = weekly.with_meaning(true, "20261117T100000Z", "");
+        let other = weekly.with_meaning(true, "20261117T100000Z", "").unwrap();
         assert_eq!(other.meaning_on, weekly.meaning_on);
-        let both = weekly.with_meaning(true, "20261117T100000Z", "chore");
+        let both = weekly.with_meaning(true, "20261117T100000Z", "chore").unwrap();
         assert_eq!((both.meaning_for(true, "20261110T100000Z"), both.meaning_for(true, "20261117T100000Z")), ("care", "chore"));
-        assert_eq!(both.with_meaning(true, "20261117T100000Z", "").meaning_on, weekly.meaning_on);
-        assert!(weekly.with_meaning(true, "20261110T100000Z", "").meaning_on.is_empty());
-        assert_eq!(weekly.with_meaning(true, "", "chore"), weekly, "no time: nothing said");
+        assert_eq!(both.with_meaning(true, "20261117T100000Z", "").unwrap().meaning_on, weekly.meaning_on);
+        assert!(weekly.with_meaning(true, "20261110T100000Z", "").unwrap().meaning_on.is_empty());
+        assert_eq!(weekly.with_meaning(true, "", "chore").unwrap(), weekly, "no time: nothing said");
         assert!(set(&path, "yoga", Some(both.clone())).unwrap());
         assert!(std::fs::read_to_string(&path).unwrap().contains("20261117T100000Z = \"chore\""), "a map by rid");
         assert_eq!(load(&path).events["yoga"], both);
@@ -588,7 +621,7 @@ mod tests {
         let read = load(&path);
         assert!(!read.events["yoga"].meaning_on.is_empty() && read.events["yoga"].meaning_for(true, "20261110") == "", "a list: kept, not read as a time");
         assert_eq!(read.events["choir"].meaning_for(true, "20261110"), "care");
-        assert!(set(&path, "choir", Some(read.events["choir"].with_meaning(true, "20261124", "chore"))).unwrap());
+        assert!(set(&path, "choir", Some(read.events["choir"].with_meaning(true, "20261124", "chore").unwrap())).unwrap());
         assert!(set(&path, "swim", Some(Own { before: 5, ..Own::default() })).unwrap());
         let again = load(&path);
         assert_eq!(again.events["yoga"], read.events["yoga"], "the list written back as it was");
@@ -596,9 +629,21 @@ mod tests {
         assert!(text.contains("by = \"phone\"") && text.contains("20261124 = \"chore\"") && text.contains("20261110 = \"care\""), "{text}");
         // `update`: the entry as the file holds it, one field changed, the other kept.
         assert!(set(&path, "swim", Some(Own { before: 5, area: "leisure".into(), ..Own::default() })).unwrap());
-        let (was, written) = update(&path, "swim", |own| Some(own.cloned().unwrap_or_default().with_meaning(false, "", "care"))).unwrap();
+        let (was, written) = update(&path, "swim", |own| Some(own.cloned().unwrap_or_default().with_meaning(false, "", "care").unwrap())).unwrap();
         assert!(written && was.is_some_and(|w| w.area == "leisure"));
         assert_eq!((load(&path).events["swim"].area.as_str(), load(&path).events["swim"].meaning.as_str()), ("leisure", "care"));
+        // Review 39 R39-1: a later Sioul's list is never replaced by one time said here: refused,
+        // the list still in the file; a later word for a time taken away with this one's.
+        let refused = try_update(&path, "yoga", |own| own.cloned().unwrap_or_default().with_meaning(true, "20261117", "chore").map(Some));
+        assert_eq!(refused.err().as_deref(), Some(LATER_MEANING));
+        assert_eq!(load(&path).events["yoga"], read.events["yoga"], "the later list kept");
+        let choir = load(&path).events["choir"].clone();
+        let taken = choir.with_meaning(true, "20261117", "").unwrap();
+        assert!(taken.meaning_on.is_empty() || !toml::to_string(&taken).unwrap().contains("20261117"), "the later word for that time gone too: {taken:?}");
+        assert_eq!(taken.meaning_for(true, "20261110"), "care", "another time's kept");
+        assert!(writable(&path).is_ok());
+        std::fs::write(&path, broken).unwrap();
+        assert!(writable(&path).is_err_and(|e| e.contains("nothing was written")));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

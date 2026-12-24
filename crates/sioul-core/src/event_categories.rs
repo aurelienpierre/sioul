@@ -82,25 +82,26 @@ pub fn set(path: &Path, home: Home, own_path: &Path, categories: &[String]) -> R
         return Err("This event's file does not read.".into());
     }
     let wanted = once(categories);
-    let mine = crate::own_time::load(own_path).events.get(&uid).cloned();
+    // Each change of your own file is made on its entry as the file holds it under its lock
+    // (`own_time::update`), never a whole entry read before: a word an agent said meanwhile
+    // stays (review 39 R39-2).
     match home {
         Home::Event => {
+            // Yours would hide the event's: taken out. Your file checked first, so that the
+            // event is never written when yours would then refuse (review 39 R39-3).
+            let clears = crate::own_time::load(own_path).events.get(&uid).is_some_and(|m| !m.categories.is_empty());
+            if clears {
+                crate::own_time::writable(own_path)?;
+            }
             let new = crate::agenda::with_lists(&text, Some(wanted.as_slice()), None).ok_or("This event's file does not read.")?;
             let written = new != text;
             if written {
                 crate::vdir::write_item(path, &new)?;
             }
-            // Yours would hide the event's: taken out.
-            let cleared = match mine.filter(|m| !m.categories.is_empty()) {
-                Some(m) => crate::own_time::set(own_path, &uid, kept(Own { categories: Vec::new(), ..m }))?,
-                None => false,
-            };
+            let cleared = clears && crate::own_time::update(own_path, &uid, |m| m.and_then(|m| kept(Own { categories: Vec::new(), ..m.clone() })))?.1;
             Ok(written || cleared)
         }
-        Home::OwnFile => {
-            let entry = Own { categories: wanted, ..mine.unwrap_or_default() };
-            crate::own_time::set(own_path, &uid, kept(entry))
-        }
+        Home::OwnFile => crate::own_time::update(own_path, &uid, |mine| kept(Own { categories: wanted.clone(), ..mine.cloned().unwrap_or_default() })).map(|(_, written)| written),
     }
 }
 

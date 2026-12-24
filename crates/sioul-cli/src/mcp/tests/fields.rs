@@ -554,6 +554,9 @@ fn every_field_of_an_event_is_read_and_written_through_mcp() {
     assert_eq!(record(&call(&mut server, "get_event", json!({ "event": uri })), "event")["meaning"], json!(""), "read as the card reads it");
     let unsaid = call(&mut server, "update_event", fields_of(&uri, "meaning", &json!("")));
     assert_eq!(unsaid["isError"], false, "unsaid passes on a repeating event: {unsaid}");
+    // And takes that stale word away, as docs/mcp.md says (review 39 R39-9): it came back the day
+    // the series stopped repeating.
+    assert_eq!(sioul_core::own_time::load(&own_path).events.get(&uid).map(|o| o.meaning.clone()).unwrap_or_default(), "", "\"\" took the stale word away");
     sioul_core::own_time::set(&own_path, &uid, if entry == sioul_core::own_time::Own::default() { None } else { Some(entry) }).unwrap();
     // The person's area said first: a word written after keeps it.
     let mine_area = if agenda_area == "admin" { "work" } else { "admin" };
@@ -570,6 +573,20 @@ fn every_field_of_an_event_is_read_and_written_through_mcp() {
         assert!(refused["isError"] == true && super::text(&refused).contains(says), "{name} {value}: {refused}");
     }
     assert_eq!(std::fs::read(&own_path).ok(), own_before, "refused: the person's own file as it was");
+    // Review 39 R39-3: the person's own file that does not read refuses the whole call before the
+    // event is written: its title and its area asked at once, neither written.
+    let event_kept = std::fs::read(&file).unwrap();
+    std::fs::write(&own_path, "[event.zz\nbroken").unwrap();
+    let broken = call(&mut server, "update_event", json!({ "event": uri, "fields": { "title": "Zz fields, never written", "area": agenda_area } }));
+    let broken_said = super::text(&broken);
+    match &own_before {
+        Some(kept) => std::fs::write(&own_path, kept).unwrap(),
+        None => {
+            let _ = std::fs::remove_file(&own_path);
+        }
+    }
+    assert!(broken["isError"] == true && broken_said.contains("does not read") && broken_said.contains("neither there nor in the event"), "{broken}");
+    assert_eq!(std::fs::read(&file).unwrap(), event_kept, "the event's file untouched, byte for byte");
     let care = call(&mut server, "update_event", fields_of(&uri, "meaning_on", &json!({ &rid: "care" })));
     assert_eq!(care["isError"], false, "{care}");
     let sixth = record(&call(&mut server, "get_event", json!({ "event": uri })), "event");

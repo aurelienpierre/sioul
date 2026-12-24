@@ -984,8 +984,9 @@ pub(crate) fn set_own_time(path: &Path, edit: &EventEdit) -> Result<(), String> 
         return Err(tr().text("agenda-gone", None));
     }
     let uid = uid_of(&text).ok_or_else(|| tr().text("agenda-gone", None))?;
-    let own = sioul_core::own_time::Own::of_edit(edit, sioul_core::own_time::current().events.get(&uid));
-    sioul_core::own_time::set(&sioul_core::own_time::default_path(), &uid, Some(own)).map(drop)
+    // What the form does not say, kept from the entry as the file holds it under its lock,
+    // never from a read made before (review 39 R39-2).
+    sioul_core::own_time::update(&sioul_core::own_time::default_path(), &uid, |kept| Some(sioul_core::own_time::Own::of_edit(edit, kept))).map(drop).map_err(own_problem)
 }
 
 /// The meetings you organize that an older Sioul wrote its own lines into,
@@ -1176,21 +1177,19 @@ pub(crate) fn set_event_area(qt: &QtThread, shared: &Arc<Shared>, key: &str, are
     let agenda_area = collection_of(&path).map(|c| sioul_core::agendas::agenda_of(&c, &load_config()).area.id()).unwrap_or_default();
     let area = sioul_core::areas::Area::parse(area).filter(|a| !a.is_empty()).map(|a| a.id()).filter(|a| *a != agenda_area).unwrap_or_default();
     let own = sioul_core::own_time::default_path();
-    let before = sioul_core::own_time::load(&own).events.get(&uid).cloned();
-    let entry = |area: String, kept: Option<sioul_core::own_time::Own>| {
-        let next = sioul_core::own_time::Own { area, ..kept.unwrap_or_default() };
-        if next == sioul_core::own_time::Own::default() { None } else { Some(next) }
-    };
-    if !sioul_core::own_time::set(&own, &uid, entry(area, before.clone()))? {
+    // The area alone changed on the entry as the file holds it under its lock, the rest kept as
+    // it is then (an agent's word said meanwhile: review 39 R39-2); its Undo the same way.
+    let entry = |area: String, kept: Option<&sioul_core::own_time::Own>| own_entry(sioul_core::own_time::Own { area, ..kept.cloned().unwrap_or_default() });
+    let (before, written) = sioul_core::own_time::update(&own, &uid, |kept| entry(area.clone(), kept)).map_err(own_problem)?;
+    if !written {
         return Ok(());
     }
     let was = before.map(|b| b.area).unwrap_or_default();
     mail::offer_back(qt, shared, tr().text("event-saved", None), move |qt, shared| {
         let path = sioul_core::own_time::default_path();
-        let now = sioul_core::own_time::load(&path).events.get(&uid).cloned();
-        match sioul_core::own_time::set(&path, &uid, entry(was.clone(), now)) {
+        match sioul_core::own_time::update(&path, &uid, |now| entry(was.clone(), now)) {
             Ok(_) => undone(qt, shared, &[]),
-            Err(problem) => problem,
+            Err(problem) => own_problem(problem),
         }
     });
     let _ = undone(qt, shared, &[]);
@@ -1225,12 +1224,24 @@ fn meaning_written(own: &Path, key: &str, word: &str, rid: &str) -> Result<Optio
     if recurring && rid.is_empty() {
         return Err(tr().text("event-meaning-no-time", None));
     }
-    let (before, written) = sioul_core::own_time::update(own, &uid, |was| own_entry(was.cloned().unwrap_or_default().with_meaning(recurring, rid, word)))?;
+    let (before, written) = sioul_core::own_time::try_update(own, &uid, |was| was.cloned().unwrap_or_default().with_meaning(recurring, rid, word).map(own_entry)).map_err(own_problem)?;
     if !written {
         return Ok(None);
     }
     let was = before.map(|b| b.meaning_for(recurring, rid).to_string()).unwrap_or_default();
     Ok(Some(MeaningBack { uid, recurring, rid: rid.to_string(), was }))
+}
+
+/// A refusal of your own file for events in the window's words (review 39 R39-11): a later
+/// Sioul's word for a time, or a file that does not read; any other error as it is.
+fn own_problem(error: String) -> String {
+    if error == sioul_core::own_time::LATER_MEANING {
+        tr().text("event-meaning-later", None)
+    } else if sioul_core::filelock::is_not_written(&error) {
+        tr().text("own-time-unreadable", None)
+    } else {
+        error
+    }
 }
 
 /// An entry of your own file for events, none when it says nothing.
@@ -1251,7 +1262,7 @@ impl MeaningBack {
     /// Undo: that word as it was, the rest of the entry as your own file holds it now (its
     /// domain said since, another time's word are kept).
     fn put_back(&self, own: &Path) -> Result<bool, String> {
-        sioul_core::own_time::update(own, &self.uid, |now| own_entry(now.cloned().unwrap_or_default().with_meaning(self.recurring, &self.rid, &self.was))).map(|(_, written)| written)
+        sioul_core::own_time::try_update(own, &self.uid, |now| now.cloned().unwrap_or_default().with_meaning(self.recurring, &self.rid, &self.was).map(own_entry)).map(|(_, written)| written).map_err(own_problem)
     }
 }
 

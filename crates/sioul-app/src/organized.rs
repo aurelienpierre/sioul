@@ -567,13 +567,16 @@ fn keep_aside(text: &str, aside: &organizer::Aside, given: bool, known: bool) ->
     }
     if let Some(own) = &aside.own {
         let path = sioul_core::own_time::default_path();
-        let kept = sioul_core::own_time::load(&path).events.get(&uid).cloned();
-        if given || kept.is_none() {
-            // Your categories for it, your area and what a later version keeps stay: the
-            // meeting's lines never say them (review 6, R6-9).
-            let (categories, area, other) = kept.map(|k| (k.categories, k.area, k.other)).unwrap_or_default();
-            sioul_core::own_time::set(&path, &uid, Some(sioul_core::own_time::Own { categories, area, other, ..own.clone() }))?;
-        }
+        // On the entry as the file holds it under its lock (review 39 R39-2): your categories
+        // for it, your area, its self-care or chore and what a later version keeps stay: the
+        // meeting's lines never say them (review 6, R6-9).
+        sioul_core::own_time::update(&path, &uid, |kept| match kept {
+            Some(k) if !given => Some(k.clone()),
+            kept => {
+                let k = kept.cloned().unwrap_or_default();
+                Some(sioul_core::own_time::Own { categories: k.categories, area: k.area, meaning: k.meaning, meaning_on: k.meaning_on, other: k.other, ..own.clone() })
+            }
+        })?;
     }
     sioul_core::links::LocalLinks::add_all(&sioul_core::links::LocalLinks::default_path(), &aside.ties)?;
     sioul_core::meeting_lines::add(&sioul_core::meeting_lines::default_path(), &uid, &aside.lines)?;

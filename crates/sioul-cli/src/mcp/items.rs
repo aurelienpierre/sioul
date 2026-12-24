@@ -299,8 +299,11 @@ pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
     // only a word said on the wrong kind is refused. Checked first, written last, as the area.
     let recurring = agenda::repeats_in(&found.text);
     let theirs = sioul_core::agendas::agenda_of(&found.calendar, &s.config).whose.another_person() && !agenda::with_others(&found.text);
+    // What the person's own file holds of it: a repeating event's record reads "" for a word an
+    // older write left, which "" takes away all the same (docs/mcp.md; review 39 R39-9).
+    let stored = sioul_core::own_time::load(&sioul_core::own_time::default_path()).events.get(&found.uid).cloned().unwrap_or_default();
     let meaning = match given.as_mut().and_then(|g| g.remove("meaning")) {
-        Some(value) if record.get("meaning") != Some(&value) => {
+        Some(value) if record.get("meaning") != Some(&value) || (value.as_str() == Some("") && !stored.meaning.is_empty()) => {
             if theirs {
                 return Err("This event is another person's own: self-care or chore is theirs to say, as on its card.".into());
             }
@@ -331,13 +334,23 @@ pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
     let more = args.given().iter().any(|name| !matches!(*name, "event" | "fields")) || given.as_ref().is_some_and(|g| g.iter().any(|(k, v)| record.get(k) != Some(v)));
     let uid = found.uid.clone();
     let title = agenda::edit_of_text(&found.text, &sioul_core::zone::current()).map(|e| e.title).unwrap_or_default();
-    let rest = if more { Some(update_event_rest(s, args, &loaded, &consent, found, &record, given)?) } else { None };
     let path = sioul_core::own_time::default_path();
+    // The person's own file checked before the event's is written: one that does not read
+    // refuses the whole call, nothing written (review 39 R39-3); so is a time's word that a
+    // later Sioul's shape would refuse (R39-1).
+    sioul_core::own_time::writable(&path).map_err(|_| OWN_UNREADABLE.to_string())?;
+    if let Some(Some(times)) = &meaning_on {
+        let mut probe = stored.clone();
+        for (rid, word) in times {
+            probe = probe.with_meaning(true, rid, word)?;
+        }
+    }
+    let rest = if more { Some(update_event_rest(s, args, &loaded, &consent, found, &record, given)?) } else { None };
     let was = crate::files::read_to_string(&path).ok();
     // The entry as the file holds it under its lock: the rest may have written the meeting's own
     // time there, the window another field (review 38 R38-9). Each time through `with_meaning`,
     // the others kept (R38-5); null takes every time's away.
-    let (_, changed) = sioul_core::own_time::update(&path, &uid, |mine| {
+    let (_, changed) = sioul_core::own_time::try_update(&path, &uid, |mine| {
         let mine = mine.cloned().unwrap_or_default();
         let mut new = sioul_core::own_time::Own { area: area.clone().unwrap_or_else(|| mine.area.clone()), ..mine };
         if let Some(meaning) = &meaning {
@@ -346,13 +359,13 @@ pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
         match &meaning_on {
             Some(Some(times)) => {
                 for (rid, word) in times {
-                    new = new.with_meaning(true, rid, word);
+                    new = new.with_meaning(true, rid, word)?;
                 }
             }
             Some(None) => new.meaning_on = sioul_core::own_time::MeaningOn::default(),
             None => {}
         }
-        (new != sioul_core::own_time::Own::default()).then_some(new)
+        Ok((new != sioul_core::own_time::Own::default()).then_some(new))
     })?;
     if changed {
         say_in_window(s.say("agent-event-changed", &[("title", one_line(&title))]), vec![FileChange::of(&path, was)]);
@@ -703,6 +716,10 @@ fn categories_given(value: &Value) -> Result<Vec<String>, String> {
     Ok(list.iter().map(|c| one_line(c)).collect())
 }
 
+/// What `update_event` answers when the person's own file for events does not read: nothing
+/// written, neither there nor in the event (review 39 R39-3).
+const OWN_UNREADABLE: &str = "The person's own file for events does not read: nothing was written, neither there nor in the event. It needs mending by hand, or moving aside, before this can change.";
+
 fn own_time_of_meeting(s: &Session, args: &Args, found: &Found, record: &serde_json::Map<String, Value>, given: Option<&serde_json::Map<String, Value>>) -> Result<Answer, String> {
     let refused = || s.tr.text("agent-meeting-never-written", None);
     if args.given().iter().any(|name| !matches!(*name, "event" | "before" | "after" | "remind" | "for_you" | "fields")) {
@@ -788,6 +805,9 @@ fn own_time_of_meeting(s: &Session, args: &Args, found: &Found, record: &serde_j
         (false, _) => "agent-own-time-changed",
     };
     let mut place_files: Vec<FileChange> = Vec::new();
+    // The person's own file checked before the place is written, so that a file that does not
+    // read refuses the whole call and nothing is written (review 39 R39-3).
+    sioul_core::own_time::writable(&sioul_core::own_time::default_path()).map_err(|_| OWN_UNREADABLE.to_string())?;
     if let Some(place) = &new_place {
         let store = sioul_core::meeting_lines::default_path();
         let was = crate::files::read_to_string(&store).ok();
@@ -798,8 +818,31 @@ fn own_time_of_meeting(s: &Session, args: &Args, found: &Found, record: &serde_j
     }
     let path = sioul_core::own_time::default_path();
     let was = crate::files::read_to_string(&path).ok();
-    let own = if own == sioul_core::own_time::Own::default() { None } else { Some(own) };
-    let own_changed = match sioul_core::own_time::set(&path, &found.uid, own) {
+    // Only the fields this call changed, set over the entry as the file holds it under its lock:
+    // a word the window said meanwhile (its area, its self-care or chore) stays (review 39 R39-2).
+    let changed_over = |now: Option<&sioul_core::own_time::Own>| {
+        let mut next = now.cloned().unwrap_or_else(|| first.clone());
+        if own.before != first.before || own.after != first.after {
+            (next.before, next.after) = (own.before, own.after);
+        }
+        if own.demands != first.demands {
+            next.demands = own.demands;
+        }
+        if own.remind != first.remind {
+            next.remind = own.remind.clone();
+        }
+        if own.for_you != first.for_you {
+            next.for_you = own.for_you;
+        }
+        if own.categories != first.categories {
+            next.categories = own.categories.clone();
+        }
+        if own.needs != first.needs {
+            next.needs = own.needs.clone();
+        }
+        (next != sioul_core::own_time::Own::default()).then_some(next)
+    };
+    let own_changed = match sioul_core::own_time::update(&path, &found.uid, changed_over).map(|(_, changed)| changed) {
         Ok(changed) => changed,
         Err(e) => {
             // The place written, the time around it not: the place is said with Undo all the same.
