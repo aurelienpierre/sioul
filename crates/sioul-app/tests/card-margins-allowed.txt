@@ -20,7 +20,6 @@ TextCard.qml | Layout.topMargin: 6 | 1 | the text's words apart from its fields
 DoseCard.qml | Layout.topMargin: 4 | 1 | the medicine in full under its name
 EventCard.qml | Layout.topMargin: 4 | 2 | a task to do's line, and a popup's first line
 ThingCard.qml | Layout.topMargin: 6 | 1 | a block of the side card apart from the field above it
-Reader.qml | Layout.bottomMargin: 4 | 1 | the sender's line close under the subject
 Reader.qml | Layout.topMargin: 4 | 2 | the head's rows, and the message's HTML text, under the sender
 Reader.qml | Layout.topMargin: 6 | 1 | a quoted message's attribution apart from the text above it
 Reader.qml | Layout.topMargin: 8 | 3 | the forged mail's band, the folder for usurped mail, a forwarded message's headers apart from what precedes them
@@ -41,7 +40,7 @@ TaskPanel.qml | rightPadding: 6 | 1 | a small button in a popup
 
 # Not on the frame yet (the message: step 9; the task: step 8).
 Reader.qml | CardBar { | 1 | the message's bar, the shared one (step 9, first part), until the message stands on CardFrame
-Reader.qml | CardTitle { | 1 | the message's subject, the shared title, in its scrolling body until it is the frame's title
+Reader.qml | CardTitle { | 1 | the message's subject, the shared title out of its scrolling text, until it is the frame's title
 Reader.qml | Panel { | 1 | the reader's root, until it is CardFrame
 Reader.qml | ThingActions { | 1 | the reader's links' bar, until it is the frame's
 TaskPanel.qml | font.pixelSize: 19 | 1 | the task's title written in place, until it is the frame's field

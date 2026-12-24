@@ -634,6 +634,25 @@ Panel {
             Layout.preferredHeight: 1
             color: reader.theme.line
         }
+        // Its subject, the card's title (CardTitle.qml: 19 points, semi-bold, selectable; card-unity
+        // step 9): out of the scrolling text, as every card's, whole at the top, two lines at most
+        // once the text scrolls. Plain text: a "<" opens no tag.
+        CardTitle {
+            id: readerSubject
+
+            objectName: "readerSubject"
+            visible: !reader.gated && !reader.missing && !reader.waiting && readerSubject.words !== ""
+            Layout.fillWidth: true
+            Layout.leftMargin: reader.pad
+            Layout.rightMargin: reader.pad
+            Layout.topMargin: reader.theme.cardTitleGap
+            Layout.bottomMargin: reader.theme.cardTitleGap
+            Layout.preferredHeight: readerSubject.shownHeight
+            sioul: reader.sioul
+            theme: reader.theme
+            words: reader.reading ? reader.reading.subject : ""
+            scrolled: readingScroll.contentItem.contentY > 1
+        }
 
         Later {
             id: addMenu
@@ -836,8 +855,8 @@ Panel {
                 id: readingColumn
 
                 x: reader.pad
-                // Its subject (the card's title) `cardTitleGap` under the bar's line, as every card's.
-                y: reader.theme.cardTitleGap
+                // Under the title, as the frame's body: half its margin.
+                y: reader.pad / 2
                 width: readingScroll.availableWidth - 2 * reader.pad
                 spacing: 12
 
@@ -918,21 +937,6 @@ Panel {
                         anchors.fill: parent
                         spacing: 4
 
-                        // The subject first, the line the eye finds first: the largest of the card,
-                        // semi-bold, in the text's colour. Plain text: a "<" opens no tag. Selected
-                        // and copied as the people below (CopyText.qml).
-                        // The cards' one title (CardTitle.qml: 19 points, semi-bold; card-unity), still in
-                        // the scrolling body until the message stands on CardFrame.
-                        CardTitle {
-                            objectName: "readerSubject"
-                            visible: text !== ""
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: implicitHeight
-                            Layout.bottomMargin: 4
-                            sioul: reader.sioul
-                            theme: reader.theme
-                            words: reader.reading ? reader.reading.subject : ""
-                        }
                         // Who wrote, on the first line: their picture, the shield, their name (their
                         // address when they give none), and on a computer with room, when at the right.
                         RowLayout {
