@@ -145,6 +145,8 @@ fn main() {
         "qml/CardBar.qml",
         "qml/CardTitle.qml",
         "qml/CategoryPicker.qml",
+        // A thing's categories as pills, with the one picker (card-unity step 6).
+        "qml/CategoryPills.qml",
         "qml/TaskTimeline.qml",
         "qml/AgendaList.qml",
         "qml/BatchBar.qml",
