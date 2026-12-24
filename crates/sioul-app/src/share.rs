@@ -1748,6 +1748,21 @@ pub(crate) fn put_back(part: &str, file: &str, stamp: &str) -> String {
     after_exchange(|| share::put_back(&memory_path(), vault, &stores, part, file, stamp, jiff::Timestamp::now().as_millisecond()).err().map(|e| problem_text(&e)).unwrap_or_default())
 }
 
+/// Whether the sharing carries `path` (review 41 R41-1): one of its stores' files, or a file
+/// under one of its folders, every part counted, shared here or not (`share::stores_of`, the
+/// sharing's one list). « Set it aside » is never offered for such a file: moved aside, then
+/// written new with one entry, the next exchange would read every other entry as taken out here
+/// and take it out on every device. Left as it is, it stays unknown to the sharing, and the
+/// other devices keep their copies.
+pub(crate) fn travels(path: &Path) -> bool {
+    carried_by(&share::stores_of(&load_config(), &share::Roots::here(), &|_| true), path)
+}
+
+/// `travels` against a list of stores.
+fn carried_by(stores: &[share::Store], path: &Path) -> bool {
+    stores.iter().any(|store| if store.folder { path.starts_with(&store.path) } else { store.path == path })
+}
+
 /// The store a file of the records is in, by name ("files/notes/", "config/config.toml"): for the pages to read again.
 pub(crate) fn store_of(file: &str) -> String {
     share::stores_of(&load_config(), &share::Roots::here(), &|_| true).into_iter().filter(|s| if s.folder { file.starts_with(s.name.as_str()) } else { s.name == file }).map(|s| s.name).max_by_key(String::len).unwrap_or_default()

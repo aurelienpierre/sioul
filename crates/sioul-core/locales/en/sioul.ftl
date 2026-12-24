@@ -428,6 +428,7 @@ event-area-as-agenda = As its agenda says ({ $agenda })
 event-meaning-no-time = This time of the event is not known here: nothing was changed.
 event-meaning-later = A later version of Sioul wrote this event's self-care or chore in a form this one does not read: nothing was changed. Say it on the device that runs the later version.
 file-unreadable = Sioul cannot read its file { $file }: nothing was written, so nothing in it is lost. Set it aside to start that file new, then try again.
+file-unreadable-kept = Sioul cannot read its file { $file }: it is kept as it is, and nothing was written.
 file-set-aside-button = Set it aside
 file-set-aside-tip = Keeps the file whole under another name, and starts it new.
 file-set-aside = { $file } was set aside whole, as { $copy }. Try again: Sioul starts that file new.

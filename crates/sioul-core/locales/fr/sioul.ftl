@@ -446,6 +446,7 @@ event-area-as-agenda = Comme son agenda (« { $agenda } »)
 event-meaning-no-time = Ce moment de l’événement n’est pas connu ici : rien n’a changé.
 event-meaning-later = Une version plus récente de Sioul a écrit la corvée ou le soin de soi de cet événement sous une forme que celle-ci ne lit pas : rien n’a changé. Dites-le sur l’appareil qui a la version plus récente.
 file-unreadable = Sioul ne peut pas lire son fichier { $file } : rien n’a été écrit, pour ne rien perdre de ce qu’il contient. Mettez-le de côté pour repartir d’un fichier neuf, puis réessayez.
+file-unreadable-kept = Sioul ne peut pas lire son fichier { $file } : il est gardé tel quel, et rien n’a été écrit.
 file-set-aside-button = Mettre de côté
 file-set-aside-tip = Garde le fichier entier sous un autre nom, et repart d’un fichier neuf.
 file-set-aside = { $file } a été mis de côté, entier, sous le nom { $copy }. Réessayez : Sioul repart d’un fichier neuf.

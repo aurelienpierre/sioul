@@ -1242,22 +1242,38 @@ fn own_problem(error: String) -> String {
 
 /// A writer's refusal of a file that does not read (`filelock::is_not_written`), in the
 /// window's words, with what the person can do in a sealed store, where no file is mended by
-/// hand (review 40 R40-3): « Set it aside », then try again. "" for any other line.
+/// hand (review 40 R40-3): « Set it aside », then try again. A file the sharing carries is
+/// kept as it is, and the sentence says so with no button (`set_aside_offered`, review 41
+/// R41-1). "" for any other line.
 pub(crate) fn unreadable_said(status: &str) -> String {
     let Some(path) = sioul_core::filelock::not_written_path(status) else { return String::new() };
     let mut args = sioul_core::i18n::args();
     args.set("file", path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default());
-    tr().text("file-unreadable", Some(&args))
+    tr().text(if crate::share::travels(&path) { "file-unreadable-kept" } else { "file-unreadable" }, Some(&args))
+}
+
+/// Whether « Set it aside » is offered for a writer's refusal: only for Sioul's own memories
+/// that do not travel (review 41 R41-1). A file the sharing carries (ties, own time, meeting
+/// lines, do-not-disturb's people and switch, « not the same », the lists left, the conflicts
+/// set aside, the invoice journal…), moved aside and written new, would have its other entries
+/// taken out on every device at the next exchange (`crate::share::travels`).
+pub(crate) fn set_aside_offered(status: &str) -> bool {
+    sioul_core::filelock::not_written_path(status).is_some_and(|path| !crate::share::travels(&path))
 }
 
 /// « Set it aside » (`unreadable_said`): the file the refusal names moved aside whole, byte
-/// for byte, inside Sioul's own folders alone (`filelock::set_aside_refused`); what the
-/// status line says then. Off the window's thread: it reads and moves a file.
+/// for byte, inside Sioul's own folders alone (`filelock::set_aside_refused`), never a file
+/// the sharing carries (`set_aside_offered`); what the status line says then. Off the window's
+/// thread: it reads and moves a file.
 pub(crate) fn set_aside_unreadable(status: &str) -> String {
     let roots = [sioul_core::config::config_dir(), sioul_core::config::data_dir(), sioul_core::config::state_dir(), sioul_core::config::cache_dir()];
-    let file = sioul_core::filelock::not_written_path(status).and_then(|p| p.file_name().map(|n| n.to_string_lossy().to_string())).unwrap_or_default();
+    let path = sioul_core::filelock::not_written_path(status);
+    let file = path.as_ref().and_then(|p| p.file_name().map(|n| n.to_string_lossy().to_string())).unwrap_or_default();
     let mut args = sioul_core::i18n::args();
     args.set("file", file);
+    if path.is_some_and(|path| crate::share::travels(&path)) {
+        return tr().text("file-unreadable-kept", Some(&args));
+    }
     match sioul_core::filelock::set_aside_refused(status, &roots) {
         Ok(copy) => {
             args.set("copy", copy.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default());
@@ -2995,6 +3011,7 @@ mod tests {
         let refused = sioul_core::links::LocalLinks::default().save(&links).unwrap_err();
         let mut args = sioul_core::i18n::args();
         args.set("file", "links.toml".to_string());
+        assert!(set_aside_offered(&refused), "a file the sharing does not carry");
         assert_eq!(unreadable_said(&refused), tr().text("file-unreadable", Some(&args)));
         assert!(!unreadable_said(&refused).contains("Mend"), "never the English error");
         assert_eq!(unreadable_said("Saved."), "");
@@ -3003,6 +3020,53 @@ mod tests {
         assert!(said.contains("links.toml.broken-"), "{said}");
         assert!(sioul_core::links::LocalLinks::default().save(&links).is_ok(), "then written new");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Review 41 R41-1: « Set it aside » is never offered for a file the sharing carries; its
+    /// refusal says the file is kept as it is, and pressed anyway it moves nothing. Sioul's own
+    /// memories that do not travel keep the button.
+    #[test]
+    fn a_file_the_sharing_carries_is_never_set_aside() {
+        sioul_core::config::stand_ins_only();
+        let (config, data, state, cache) = (sioul_core::config::config_dir(), sioul_core::config::data_dir(), sioul_core::config::state_dir(), sioul_core::config::cache_dir());
+        let refusal = |path: &std::path::Path| sioul_core::filelock::writable_over::<toml::Table>(path, sioul_core::filelock::Form::Toml).unwrap_err();
+        let carried = [
+            data.join("links.toml"),
+            data.join(sioul_core::own_time::FILE),
+            data.join(sioul_core::meeting_lines::FILE),
+            config.join(sioul_core::everywhere::PEOPLE_FILE),
+            state.join(sioul_core::everywhere::SWITCH_FILE),
+            state.join(sioul_core::duplicates::NOT_THE_SAME_FILE),
+            state.join(sioul_core::unsubscribe::RECORD_FILE),
+            state.join(sioul_core::overlaps::SET_ASIDE_FILE),
+            data.join("invoices").join("series").join("this-device.toml"),
+            data.join("health-days.toml"),
+        ];
+        for path in &carried {
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, "[[[ cut short").unwrap();
+            let refused = refusal(path);
+            let mut args = sioul_core::i18n::args();
+            args.set("file", path.file_name().unwrap().to_string_lossy().to_string());
+            assert!(!set_aside_offered(&refused), "{}: no button", path.display());
+            assert_eq!(unreadable_said(&refused), tr().text("file-unreadable-kept", Some(&args)), "{}", path.display());
+            assert_eq!(set_aside_unreadable(&refused), tr().text("file-unreadable-kept", Some(&args)), "{}", path.display());
+            assert_eq!(std::fs::read_to_string(path).unwrap(), "[[[ cut short", "{}: kept as it is", path.display());
+            let _ = std::fs::remove_file(path);
+        }
+        for path in [state.join("holder-questions.toml"), cache.join("places.toml")] {
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, "[[[ cut short").unwrap();
+            let refused = refusal(&path);
+            assert!(set_aside_offered(&refused), "{}: Sioul's own memory, the button", path.display());
+            let said = set_aside_unreadable(&refused);
+            assert!(!path.exists(), "{said}");
+            for moved in std::fs::read_dir(path.parent().unwrap()).unwrap().flatten() {
+                if moved.file_name().to_string_lossy().starts_with(&format!("{}.broken-", path.file_name().unwrap().to_string_lossy())) {
+                    let _ = std::fs::remove_file(moved.path());
+                }
+            }
+        }
     }
 
     /// « Inviter… » hands a new event's held ties to the form as links: a project's becomes its

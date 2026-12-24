@@ -1426,6 +1426,11 @@ pub mod qobject {
         #[qinvokable]
         fn unreadable_said(self: &Sioul, status: &QString) -> QString;
 
+        /// Whether « Set it aside » is offered for that refusal: never for a
+        /// file the sharing carries (`pim::set_aside_offered`, review 41 R41-1).
+        #[qinvokable]
+        fn set_aside_offered(self: &Sioul, status: &QString) -> bool;
+
         /// « Set it aside »: the file the status line's refusal names moved
         /// aside whole, off the window's thread; the line then says where it
         /// went (`pim::set_aside_unreadable`).
@@ -9558,6 +9563,10 @@ impl qobject::Sioul {
 
     fn unreadable_said(&self, status: &QString) -> QString {
         QString::from(&pim::unreadable_said(&status.to_string()))
+    }
+
+    fn set_aside_offered(&self, status: &QString) -> bool {
+        pim::set_aside_offered(&status.to_string())
     }
 
     fn set_aside_unreadable(self: Pin<&mut Self>, status: &QString) {

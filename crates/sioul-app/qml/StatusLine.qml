@@ -54,6 +54,9 @@ Item {
     // A writer's refusal of a file that does not read, in the window's words with what can be
     // done (« Set it aside »); "" for any other line (review 40 R40-3).
     readonly property string unreadable: line.sioul.status !== "" && typeof line.sioul.unreadableSaid === "function" ? line.sioul.unreadableSaid(line.sioul.status) : ""
+    // « Set it aside » only for Sioul's own memories that do not travel: a file the sharing
+    // carries is kept as it is, its sentence with no button (review 41 R41-1).
+    readonly property bool setAsideOffered: line.unreadable !== "" && typeof line.sioul.setAsideOffered === "function" && line.sioul.setAsideOffered(line.sioul.status)
     // What happened last: Undo's line while it waits, else what a process said.
     readonly property string sentence: line.sioul.undoLine !== "" ? line.sioul.undoLine + line.undoMore : (line.unreadable !== "" ? line.unreadable : line.sioul.status)
     // After a move on the agenda's timeline, what the plan moved around it ("2 tasks
@@ -175,7 +178,7 @@ Item {
             // word, so that the next try starts it new (a sealed store's file cannot be mended by hand).
             LineButton {
                 objectName: "lineSetAside"
-                visible: line.sioul.undoLine === "" && line.unreadable !== ""
+                visible: line.sioul.undoLine === "" && line.setAsideOffered
                 theme: line.theme
                 compact: line.compact
                 icon.name: "archive-insert"

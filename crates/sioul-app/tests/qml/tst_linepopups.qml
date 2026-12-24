@@ -47,7 +47,9 @@ Item {
         function pauseNow() {}
         // A writer's refusal said in the window's words (review 40 R40-3).
         property var setAside: []
-        function unreadableSaid(line) { return line.indexOf("does not read") >= 0 ? "file-unreadable" : "" }
+        function unreadableSaid(line) { return line.indexOf("does not read") >= 0 ? (line.indexOf("/links.toml") >= 0 ? "file-unreadable-kept" : "file-unreadable") : "" }
+        // A file the sharing carries (ties) never offers « Set it aside » (review 41 R41-1).
+        function setAsideOffered(line) { return line.indexOf("does not read") >= 0 && line.indexOf("/links.toml") < 0 }
         function setAsideUnreadable(line) { setAside = setAside.concat([line]) }
     }
 
@@ -195,7 +197,12 @@ Item {
                 }
                 const button = () => all(line).filter(i => i.objectName === "lineSetAside")[0]
                 mock.setAside = []
+                // A file the sharing carries: its sentence, no button.
                 mock.status = "/data/sioul/links.toml does not read (cut short): nothing was written"
+                compare(line.sentence, "file-unreadable-kept")
+                wait(20)
+                verify(!button() || !button().visible, "no « Set it aside » for a file that travels")
+                mock.status = "/state/sioul/holder-questions.toml does not read (cut short): nothing was written"
                 compare(line.sentence, "file-unreadable")
                 tryVerify(() => button() && button().visible, 2000, "« Set it aside » beside it")
                 compare(button().text, "file-set-aside-button")
