@@ -149,7 +149,7 @@ Item {
                     kind: "windows",
                     label: mock.text("set-hours-work"),
                     help: "",
-                    value: [{ day: "mon", start: "09:00", end: "12:30", minutes: 0 }, { day: "mon", start: "14:00", end: "17:30", minutes: 0 }, { day: "wed", start: "09:00", end: "17:00", minutes: 0 }]
+                    value: [{ day: "monday", start: "09:00", end: "12:30", minutes: 0 }, { day: "monday", start: "14:00", end: "17:30", minutes: 0 }, { day: "wednesday", start: "09:00", end: "17:00", minutes: 0 }]
                 })
             }
         }
