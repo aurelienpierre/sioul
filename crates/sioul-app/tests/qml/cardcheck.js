@@ -69,6 +69,9 @@ function problems(card, options) {
         // closes it; a ✕ beside it would be a second way back (the real profile's review).
         if (crosses.length > 0)
             out.push(crosses.length + " ✕ shown beside the window's « ‹ »")
+        // Nor its own « ‹ » (« ‹ Doctor », « ‹ Tâches »): any second way back (review 38 R38-7).
+        if (backs.length > 0)
+            out.push(backs.length + " « ‹ » of the card's own shown beside the window's « ‹ »")
     } else if (crosses.length === 0 && backs.length === 1) {
         const at = backs[0].mapToItem(card, 0, 0)
         if (at.x > slack)

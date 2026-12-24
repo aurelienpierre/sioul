@@ -1407,7 +1407,9 @@ Panel {
 
             objectName: "taskTopBar"
             Layout.fillWidth: true
-            Layout.preferredHeight: panel.theme.cardBar
+            // The bar, then its line under it, as the frame's (CardFrame.qml: the line was the
+            // bar's last pixel, so that the title stood a point higher than every other card's).
+            Layout.preferredHeight: panel.theme.cardBar + 1
 
             // The bar every card has (CardBar.qml): « ‹ Doctor » only when opened from another card
             // (« ‹ Tâches » went with the event card's step 1, ✕ closes); a new task's line keeps its
@@ -1416,6 +1418,7 @@ Panel {
                 anchors.fill: parent
                 anchors.leftMargin: panel.pad - panel.theme.cardBarInset
                 anchors.rightMargin: panel.pad - panel.theme.cardBarInset
+                anchors.bottomMargin: 1
                 sioul: panel.sioul
                 theme: panel.theme
                 typeKind: "task"
@@ -1423,7 +1426,9 @@ Panel {
                 typeWord: panel.comesBack && !panel.making ? panel.sioul.text("routine-mark") : ""
                 iconName: panel.comesBack && !panel.making ? "view-refresh" : ""
                 compact: panel.theme.compact
-                backShown: panel.making || panel.backTitle !== ""
+                // On a phone the window's « ‹ » goes back as this one does (CardHost's `back`): one
+                // way back, for a new task too (review 38 R38-7).
+                backShown: panel.window.compact !== true && (panel.making || panel.backTitle !== "")
                 backText: panel.making ? panel.sioul.text("task-new-back") : panel.backTitle !== "" ? panel.backTitle : panel.sioul.text("task-back")
                 // On a phone the window's bar holds « ‹ », which closes the card: no ✕ beside it.
                 closeShown: !panel.making && panel.window.compact !== true
@@ -1543,6 +1548,7 @@ Panel {
                 }
             }
             Rectangle {
+                objectName: "taskBarLine"
                 anchors.bottom: parent.bottom
                 width: parent.width
                 height: 1

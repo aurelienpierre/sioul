@@ -392,7 +392,7 @@ Item {
                 tryVerify(() => reader(page) !== null && reader(page).reading !== null && reader(page).visible)
                 const card = reader(page)
                 waitForRendering(page)
-                const found = CardUnity.problems(card, { bar: find(card, "readerTop"), title: find(card, "readerSubject"), body: find(card, "readerHeader").parent, toolbar: find(card, "thingActions") }, testTheme)
+                const found = CardUnity.problems(card, { bar: find(card, "readerTop"), line: find(card, "readerBarLine"), title: find(card, "readerSubject"), body: find(card, "readerHeader").parent, toolbar: find(card, "thingActions") }, testTheme)
                 // One way back: its ✕ at the top right on a computer, none beside the window's « ‹ » on a phone.
                 found.push(...CardCheck.problems(card, { windowBack: phone }))
                 // Its subject in the cards' one title (card-unity: 20 points before).

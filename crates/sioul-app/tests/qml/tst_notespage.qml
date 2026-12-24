@@ -537,7 +537,7 @@ Item {
                 openAt(data.width)
                 const card = named(page, "notePanel")
                 verify(card !== null && card.visible)
-                const found = CardUnity.problems(card, { bar: named(card, "cardBar"), body: named(card, "noteBody"), toolbar: named(card, "thingActions") }, testTheme)
+                const found = CardUnity.problems(card, { bar: named(card, "cardBar"), line: named(card, "noteBarLine"), title: named(card, "noteTitle"), body: named(card, "noteBody"), toolbar: named(card, "thingActions") }, testTheme)
                 // Its type's mark on the bar, its title the cards' one size (card-unity step 10).
                 if (!named(card, "cardType").visible)
                     found.push("no type's mark")

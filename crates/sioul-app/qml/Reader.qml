@@ -430,9 +430,11 @@ Panel {
         onActivated: reader.act("trash")
     }
 
+    // The frame's own gaps (CardFrame.qml, review 38 R38-3): the bar, its line right under it, the
+    // subject `cardTitleGap` under the line.
     ColumnLayout {
         anchors.fill: parent
-        spacing: 8
+        spacing: 0
 
         // What you can do with it: replying at the left, filing at the right, on one line
         // while they fit, else wrapped onto a second (a computer; a phone folds into ⋮).
@@ -658,6 +660,13 @@ Panel {
                 onClicked: reader.closeRequested()
             }
         }
+        // The line under the bar, edge to edge, as every card's.
+        Rectangle {
+            objectName: "readerBarLine"
+            Layout.fillWidth: true
+            Layout.preferredHeight: 1
+            color: reader.theme.line
+        }
 
         Later {
             id: addMenu
@@ -799,6 +808,7 @@ Panel {
             Layout.fillHeight: true
             Layout.leftMargin: reader.pad
             Layout.rightMargin: reader.pad
+            Layout.topMargin: reader.theme.cardTitleGap
             spacing: 12
 
             Label {
@@ -853,12 +863,14 @@ Panel {
             Layout.fillHeight: true
             contentWidth: availableWidth
             // Its last block a padding above the links' bar, as every card's.
-            contentHeight: readingColumn.implicitHeight + reader.pad
+            contentHeight: readingColumn.y + readingColumn.implicitHeight + reader.pad
 
             ColumnLayout {
                 id: readingColumn
 
                 x: reader.pad
+                // Its subject (the card's title) `cardTitleGap` under the bar's line, as every card's.
+                y: reader.theme.cardTitleGap
                 width: readingScroll.availableWidth - 2 * reader.pad
                 spacing: 12
 

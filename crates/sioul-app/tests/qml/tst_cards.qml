@@ -3915,6 +3915,17 @@ Item {
                     wait(20)
                     compare(CardCheck.problems(host.taskPanel, { windowBack: compact }), [], "a task's notes written, compact " + compact)
                     host.taskPanel.editing = false
+                    // Opened from another card (review 38 R38-7): « ‹ Dentist » on a computer, none beside
+                    // the window's « ‹ » on a phone, where the window's goes back to the card it came from.
+                    host.show({ kind: "event", srcKey: "/c/dentist.ics", srcStart: 4000000000 })
+                    tryVerify(() => host.eventCard !== null && host.eventCard.there && host.ref.title === "Dentist")
+                    host.follow({ kind: "step", owner: "t1" })
+                    wait(50)
+                    compare(host.taskPanel.backTitle !== "", true, "opened from the appointment")
+                    compare(root.find(host.taskPanel, "barBack").visible, !compact, "its own « ‹ » on a computer alone")
+                    compare(CardCheck.problems(host.taskPanel, { windowBack: compact }), [], "a task opened from a card, compact " + compact)
+                    host.show({ kind: "step", owner: "t1" })
+                    wait(50)
                     // The cards' one frame (event card, step 1): no « ‹ Tâches », its type's mark and ✕ last.
                     verify(!root.find(host.taskPanel, "barBack").visible, "no « ‹ » when opened from the page")
                     verify(root.find(host.taskPanel, "cardType").visible, "the type's mark")
@@ -4299,7 +4310,7 @@ Item {
                 tryVerify(() => host.taskPanel !== null && host.taskPanel.card !== null && root.find(host.taskPanel, "thingActions") !== null)
                 const panel = host.taskPanel
                 waitForRendering(host)
-                const task = CardUnity.problems(panel, { bar: root.find(panel, "cardBar"), title: root.find(panel, "taskTitleRead"), body: root.find(panel, "taskPills").parent, toolbar: root.find(panel, "thingActions") }, testTheme)
+                const task = CardUnity.problems(panel, { bar: root.find(panel, "cardBar"), line: root.find(panel, "taskBarLine"), title: root.find(panel, "taskTitleRead"), body: root.find(panel, "taskPills").parent, toolbar: root.find(panel, "thingActions") }, testTheme)
                 compare(CardUnity.verdict("task, " + data.width, task, false), "")
                 // One width for every kind (the real profile's review: 572 for a task, 519 for an event).
                 const width = host.naturalWidth
@@ -4309,7 +4320,7 @@ Item {
                 const card = host.eventCard
                 tryVerify(() => card !== null && card.toolbarItem !== null)
                 waitForRendering(host)
-                const event = CardUnity.problems(card, { bar: card.barItem, title: card.titleItem, body: card.bodyItem, toolbar: card.toolbarItem }, testTheme)
+                const event = CardUnity.problems(card, { bar: card.barItem, line: card.lineItem, title: card.titleItem, body: card.bodyItem, toolbar: card.toolbarItem }, testTheme)
                 compare(CardUnity.verdict("event, " + data.width, event, false), "")
                 // The shared pills (card-unity step 6): the same domain's pill on both, rows of pills
                 // touching on both, a pill's words cut at the same room.
@@ -4322,7 +4333,7 @@ Item {
                 tryVerify(() => host.needCard !== null && host.needCard.visible)
                 const need = host.needCard
                 waitForRendering(host)
-                const meal = CardUnity.problems(need, { bar: need.barItem, title: need.titleItem, body: need.bodyItem }, testTheme)
+                const meal = CardUnity.problems(need, { bar: need.barItem, line: need.lineItem, title: need.titleItem, body: need.bodyItem }, testTheme)
                 compare(CardUnity.verdict("meal, " + data.width, meal, false), "")
                 verify(root.find(need, "cardType").visible, "its type's mark")
                 compare(root.find(need, "cardTypeWord").text, mock.text("card-kind-meal"))

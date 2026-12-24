@@ -1253,10 +1253,12 @@ Item {
 
             // The note's head across the card, its ✕ at the top right (CardClose.qml);
             // its text, and what is tied to it beside it or under it.
+            // The frame's own gaps (CardFrame.qml): the line right under the bar, the title
+            // `cardTitleGap` under the line and over what follows (review 38 R38-3: 8 between each).
             ColumnLayout {
                 visible: page.note !== null
                 anchors.fill: parent
-                spacing: 8
+                spacing: 0
 
                 // The cards' bar (CardBar.qml, card-unity step 10): the type's mark, what is done
                 // with the note, and ✕ last, which closes it, saved, as Back does; on a phone the
@@ -1322,6 +1324,7 @@ Item {
                     }
                 }
                 Rectangle {
+                    objectName: "noteBarLine"
                     Layout.fillWidth: true
                     Layout.preferredHeight: 1
                     color: page.theme.line
@@ -1334,6 +1337,7 @@ Item {
                     Layout.leftMargin: notePanel.pad
                     Layout.rightMargin: notePanel.pad
                     Layout.topMargin: page.theme.cardTitleGap
+                    Layout.bottomMargin: page.theme.cardTitleGap
                     spacing: 0
 
                     CardTitle {
@@ -1396,6 +1400,8 @@ Item {
                     Layout.fillHeight: true
                     Layout.leftMargin: notePanel.pad
                     Layout.rightMargin: notePanel.pad
+                    // As the frame's body starts, half its margin under the title.
+                    Layout.topMargin: notePanel.pad / 2
                     columns: page.narrow ? 1 : 2
                     columnSpacing: page.theme.gap
                     rowSpacing: page.theme.gap

@@ -14,7 +14,9 @@
 // left. Each part, when given, is measured from it:
 // - `bar`: the row of the bar's buttons, from the card's top, `cardBar` high at least, its sides
 //   `cardPadding − cardBarInset` from the card's edges (the buttons' own padding);
-// - `title`: `cardPadding` from each side;
+// - `line`: the line under the bar, edge to edge, its top at the bar's bottom (review 38 R38-3);
+// - `title`: `cardPadding` from each side; with `line` given, its top `cardTitleGap` under the
+//   line's bottom;
 // - `body`: the scrolling column, `cardPadding` from each side;
 // - `toolbar`: the links' bar, edge to edge, `cardFoot` high, at the card's very bottom.
 // A problem reads « toolbar x = 10, not 0 ».
@@ -50,6 +52,16 @@ function problems(card, parts, theme) {
             say("bar", "y", at.y, 0)
         if (parts.bar.height < theme.cardBar - 0.5)
             say("bar", "height", parts.bar.height, theme.cardBar)
+    }
+    // The heights: the line right under the bar, the title `cardTitleGap` under the line.
+    if (parts.line) {
+        const at = sides("line", parts.line, 0)
+        if (parts.bar && !near(at.y, place(parts.bar).y + parts.bar.height))
+            say("line", "y", at.y, place(parts.bar).y + parts.bar.height)
+        if (!near(parts.line.height, 1))
+            say("line", "height", parts.line.height, 1)
+        if (parts.title && !near(place(parts.title).y, at.y + parts.line.height + theme.cardTitleGap))
+            say("title", "y", place(parts.title).y, at.y + parts.line.height + theme.cardTitleGap)
     }
     if (parts.title)
         sides("title", parts.title, pad)

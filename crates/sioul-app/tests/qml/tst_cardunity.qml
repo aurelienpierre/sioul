@@ -162,7 +162,7 @@ Item {
             const card = createTemporaryObject(component, root, { width: width, height: 800 })
             waitForRendering(card)
             tryVerify(() => card.toolbarItem !== null, 2000, name + ": its links' bar")
-            const found = CardUnity.problems(card, { bar: card.barItem, title: card.titleItem, body: card.bodyItem, toolbar: card.toolbarItem }, testTheme)
+            const found = CardUnity.problems(card, { bar: card.barItem, line: card.lineItem, title: card.titleItem, body: card.bodyItem, toolbar: card.toolbarItem }, testTheme)
             return CardUnity.verdict(name + ", " + width, found, known.indexOf(name) >= 0)
         }
 
@@ -242,6 +242,15 @@ Item {
             foot.width = 412
             foot.y = 800 - 52
             compare(CardUnity.problems(box, { bar: bar, toolbar: foot }, testTheme), [])
+            // The heights (review 38 R38-3): a line 8 under the bar, a title 8 under the line, as the
+            // note's and the message's were; at the bar's bottom and `cardTitleGap` under it, nothing.
+            const tall = Qt.createQmlObject("import QtQuick; Item { width: 412; height: 800; Item { width: 412 - 12; x: 6; height: 48 } Item { y: 56; width: 412; height: 1 } Item { x: 10; y: 65; width: 412 - 20; height: 24 } }", root)
+            const [top, line, title] = [tall.children[0], tall.children[1], tall.children[2]]
+            compare(CardUnity.problems(tall, { bar: top, line: line, title: title }, testTheme), ["line y = 56, not 48", "title y = 65, not 62"])
+            line.y = 48
+            title.y = 48 + 1 + testTheme.cardTitleGap
+            compare(CardUnity.problems(tall, { bar: top, line: line, title: title }, testTheme), [])
+            tall.destroy()
             compare(CardUnity.verdict("message", [], true), "message: measured right, but listed as still wrong: take it off the list")
             compare(CardUnity.verdict("message", ["x"], true), "")
             box.destroy()

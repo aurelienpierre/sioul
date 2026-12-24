@@ -89,6 +89,7 @@ Panel {
     // Its parts, as the cards' one geometry is measured (tests/qml/cardunity.js): the bar, the
     // title, the scrolling column, the links' bar (null while there is none).
     readonly property Item barItem: bar
+    readonly property Item lineItem: barLine
     readonly property Item titleItem: titleRow
     readonly property Item bodyItem: bodyColumn
     readonly property Item toolbarItem: toolbar.item
@@ -172,6 +173,8 @@ Panel {
             onCloseAsked: frame.host.close()
         }
         Rectangle {
+            id: barLine
+
             Layout.fillWidth: true
             Layout.preferredHeight: 1
             color: frame.theme.line
