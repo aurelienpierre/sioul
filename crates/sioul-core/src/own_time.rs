@@ -97,24 +97,88 @@ pub struct Own {
     /// (`other`); an older one drops it when it writes the file.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub meaning: String,
-    /// A repeating event's word for one of its times (`Occurrence::rid`), as a
-    /// task that comes back says it for one turn: the next time has none. The
-    /// last time said alone is kept. Kept and dropped as `meaning`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub meaning_on: Option<MeaningOn>,
+    /// A repeating event's word for each of its times said (`Occurrence::rid`),
+    /// as a task that comes back says it for one turn: a time not said has
+    /// none. `meaning_on = { "20261110T100000Z" = "care" }`. Kept and dropped
+    /// as `meaning`; a shape this version does not read is kept as it is.
+    #[serde(default, skip_serializing_if = "MeaningOn::is_empty")]
+    pub meaning_on: MeaningOn,
     /// What a later version of Sioul writes in an entry, kept as it is and
     /// written back unchanged (`later::Later`, review 6 R6-1).
     #[serde(flatten)]
     pub other: crate::later::Later,
 }
 
-/// A repeating event's self-care or chore for one of its times (`Own::meaning_on`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// A repeating event's self-care or chore by its times (`Own::meaning_on`, review 38 R38-2
+/// and R38-5): each time's word by its rid, as `Occurrence::rid` says it ("20261110T100000Z",
+/// "20261110"), so that saying one time's word never takes another's. Read leniently, never
+/// failing the file: a time whose word is not text, or a shape a later Sioul writes, is kept
+/// as it is and written back; the first builds' `{ rid, meaning }` reads as that one time.
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct MeaningOn {
-    /// Which time of its series, as `Occurrence::rid` says it ("20261110T100000Z", "20261110").
-    pub rid: String,
-    /// "care" or "chore".
-    pub meaning: String,
+    /// "care" or "chore", by the time's rid.
+    pub times: BTreeMap<String, String>,
+    /// What does not read as a time's word, kept as it was.
+    other: Option<toml::Value>,
+}
+
+// `Own` compares whole (`Eq`): as `later::Later`, only another program would write a float
+// that is not a number there.
+impl Eq for MeaningOn {}
+
+impl MeaningOn {
+    pub fn is_empty(&self) -> bool {
+        self.times.is_empty() && self.other.is_none()
+    }
+
+    /// The times said, each with its word.
+    pub fn of(times: BTreeMap<String, String>) -> MeaningOn {
+        MeaningOn { times, other: None }
+    }
+
+    fn read(value: toml::Value) -> MeaningOn {
+        let toml::Value::Table(table) = value else { return MeaningOn { times: BTreeMap::new(), other: Some(value) } };
+        // The first builds of 0.6.0 kept one time: `{ rid = "…", meaning = "…" }`.
+        if let (2, Some(toml::Value::String(rid)), Some(toml::Value::String(word))) = (table.len(), table.get("rid"), table.get("meaning")) {
+            return MeaningOn::of(BTreeMap::from([(rid.clone(), word.clone())]));
+        }
+        let (mut times, mut other) = (BTreeMap::new(), toml::Table::new());
+        for (rid, word) in table {
+            match word {
+                toml::Value::String(word) => {
+                    times.insert(rid, word);
+                }
+                kept => {
+                    other.insert(rid, kept);
+                }
+            }
+        }
+        MeaningOn { times, other: (!other.is_empty()).then_some(toml::Value::Table(other)) }
+    }
+
+    fn value(&self) -> toml::Value {
+        match &self.other {
+            Some(toml::Value::Table(kept)) => {
+                let mut table = kept.clone();
+                table.extend(self.times.iter().map(|(rid, word)| (rid.clone(), toml::Value::String(word.clone()))));
+                toml::Value::Table(table)
+            }
+            Some(kept) if self.times.is_empty() => kept.clone(),
+            _ => toml::Value::Table(self.times.iter().map(|(rid, word)| (rid.clone(), toml::Value::String(word.clone()))).collect()),
+        }
+    }
+}
+
+impl Serialize for MeaningOn {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.value().serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for MeaningOn {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<MeaningOn, D::Error> {
+        toml::Value::deserialize(deserializer).map(MeaningOn::read)
+    }
 }
 
 /// A meaning as written: "care", "chore", or "" for anything else (unsaid).
@@ -147,7 +211,7 @@ impl Own {
             area: kept.map(|k| k.area.clone()).unwrap_or_default(),
             needs: kept.map(|k| k.needs.clone()).unwrap_or_default(),
             meaning: kept.map(|k| k.meaning.clone()).unwrap_or_default(),
-            meaning_on: kept.and_then(|k| k.meaning_on.clone()),
+            meaning_on: kept.map(|k| k.meaning_on.clone()).unwrap_or_default(),
             other: kept.map(|k| k.other.clone()).unwrap_or_default(),
         }
     }
@@ -158,19 +222,26 @@ impl Own {
         if !recurring {
             return meaning_word(&self.meaning);
         }
-        self.meaning_on.as_ref().filter(|on| !rid.is_empty() && on.rid == rid).map_or("", |on| meaning_word(&on.meaning))
+        if rid.is_empty() {
+            return "";
+        }
+        self.meaning_on.times.get(rid).map_or("", |word| meaning_word(word))
     }
 
     /// The entry with self-care or chore said for one time (`rid`) of a repeating
-    /// event, or for the event itself (`recurring` false); "" takes it away.
+    /// event, or for the event itself (`recurring` false); "" takes it away. The
+    /// other times' words stay as they are (review 38 R38-5).
     pub fn with_meaning(&self, recurring: bool, rid: &str, word: &str) -> Own {
         let word = meaning_word(word).to_string();
         let mut next = self.clone();
         if recurring {
-            next.meaning_on = (!word.is_empty() && !rid.is_empty()).then(|| MeaningOn { rid: rid.to_string(), meaning: word });
-            // Another time's word stays when this one's is taken away.
-            if self.meaning_on.as_ref().is_some_and(|on| on.rid != rid) && next.meaning_on.is_none() {
-                next.meaning_on = self.meaning_on.clone();
+            if rid.is_empty() {
+                return next;
+            }
+            if word.is_empty() {
+                next.meaning_on.times.remove(rid);
+            } else {
+                next.meaning_on.times.insert(rid.to_string(), word);
             }
         } else {
             next.meaning = word;
@@ -181,7 +252,7 @@ impl Own {
     /// Whether it holds your categories or your area alone (or what a later
     /// version keeps): no time of yours said around it.
     pub fn categories_only(&self) -> bool {
-        Own { categories: Vec::new(), area: String::new(), needs: Vec::new(), meaning: String::new(), meaning_on: None, other: crate::later::Later::default(), ..self.clone() } == Own::default()
+        Own { categories: Vec::new(), area: String::new(), needs: Vec::new(), meaning: String::new(), meaning_on: MeaningOn::default(), other: crate::later::Later::default(), ..self.clone() } == Own::default()
     }
 
     pub fn margins(&self) -> Margins {
@@ -204,9 +275,22 @@ pub fn default_path() -> PathBuf {
     crate::config::data_dir().join(FILE)
 }
 
-/// The file as it is; empty when there is none, or it does not read.
+/// The file as it is; empty when there is none, or it does not read. A reader's: a
+/// writer reads it with `load_to_write`, which never takes a file it cannot read for none.
 pub fn load(path: &Path) -> OwnTime {
     crate::files::read_to_string(path).ok().and_then(|text| toml::from_str(&text).ok()).unwrap_or_default()
+}
+
+/// The file as it is, for a write over it: empty when there is none; an error when it is
+/// there and does not read (or cannot be read), so that the write that follows never
+/// replaces every other event's entry with one (review 38 R38-2).
+fn load_to_write(path: &Path) -> Result<OwnTime, String> {
+    let text = match crate::files::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(OwnTime::default()),
+        Err(e) => return Err(format!("{}: {e}. Nothing was written.", path.display())),
+    };
+    toml::from_str(&text).map_err(|e| format!("{} does not read ({}): nothing was written, so that no event's own time is lost.", path.display(), e.message()))
 }
 
 /// This process's writes of the file (`set`): a write here is never read stale.
@@ -266,9 +350,18 @@ fn current_at(path: &Path) -> Arc<OwnTime> {
 
 /// `uid`'s own time set to `own` (None takes it out), under the file's lock,
 /// over the file as it is then; written only when it changes, its bytes on
-/// the disk before its name. Returns whether it changed.
+/// the disk before its name; never over a file that does not read (an error,
+/// nothing written). Returns whether it changed.
 pub fn set(path: &Path, uid: &str, own: Option<Own>) -> Result<bool, String> {
-    let written = set_locked(path, uid, own)?;
+    update(path, uid, |_| own).map(|(_, written)| written)
+}
+
+/// `uid`'s own time changed by `change` from the entry as the file holds it under its lock
+/// (None: it has none; `change` returning None takes it out), so that a change of one field
+/// never puts back another field as an earlier read had it (review 38 R38-9): written as
+/// `set` writes. Returns the entry as it was, and whether it changed.
+pub fn update(path: &Path, uid: &str, change: impl FnOnce(Option<&Own>) -> Option<Own>) -> Result<(Option<Own>, bool), String> {
+    let (was, written) = set_locked(path, uid, change)?;
     // The agenda's expander and the plan read this file, and the meeting's card
     // shows it: said as a calendar's item, the meeting named (an agent's
     // `update_event` of a meeting's own time wrote nothing else, and nothing
@@ -276,15 +369,16 @@ pub fn set(path: &Path, uid: &str, own: Option<Own>) -> Result<bool, String> {
     if written {
         crate::changes::said_of(crate::changes::Kind::Calendars, &[uid.to_string()]);
     }
-    Ok(written)
+    Ok((was, written))
 }
 
-/// `set`'s write, under the file's lock: whether it changed.
-fn set_locked(path: &Path, uid: &str, own: Option<Own>) -> Result<bool, String> {
+/// `update`'s write, under the file's lock: the entry as it was, and whether it changed.
+fn set_locked(path: &Path, uid: &str, change: impl FnOnce(Option<&Own>) -> Option<Own>) -> Result<(Option<Own>, bool), String> {
     crate::filelock::with_lock(path, || {
-        let mut all = load(path);
+        let mut all = load_to_write(path)?;
         let before = all.clone();
-        match own {
+        let was = all.events.get(uid).cloned();
+        match change(was.as_ref()) {
             Some(own) => {
                 all.events.insert(uid.to_string(), own);
             }
@@ -293,7 +387,7 @@ fn set_locked(path: &Path, uid: &str, own: Option<Own>) -> Result<bool, String> 
             }
         }
         if all == before {
-            return Ok(false);
+            return Ok((was, false));
         }
         let text = toml::to_string(&all).map_err(|e| e.to_string())?;
         if let Some(folder) = path.parent() {
@@ -302,7 +396,7 @@ fn set_locked(path: &Path, uid: &str, own: Option<Own>) -> Result<bool, String> 
         let bytes = format!("# Your own time around meetings with others, by their UID (docs/client.md): kept here, never in the meeting.\n{text}");
         crate::filelock::replace(path, bytes.as_bytes()).map_err(|e| e.to_string())?;
         WRITES.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        Ok(true)
+        Ok((was, true))
     })
 }
 
@@ -447,17 +541,69 @@ mod tests {
         assert_eq!(said, ["care", "", "care", "chore"]);
         assert_eq!(seen[3].margins.before, 10, "a meaning alone says nothing of a meeting's time around it");
         assert!(!seen[2].for_you, "« Soin de soi » binds nothing: not time for you");
-        // Another time said, then taken away: the first time's word stays.
+        // Another time said, then taken away: the first time's word stays (review 38 R38-5:
+        // a second time said no longer takes the first's).
         let other = weekly.with_meaning(true, "20261117T100000Z", "");
         assert_eq!(other.meaning_on, weekly.meaning_on);
-        assert_eq!(weekly.with_meaning(true, "20261110T100000Z", "").meaning_on, None);
+        let both = weekly.with_meaning(true, "20261117T100000Z", "chore");
+        assert_eq!((both.meaning_for(true, "20261110T100000Z"), both.meaning_for(true, "20261117T100000Z")), ("care", "chore"));
+        assert_eq!(both.with_meaning(true, "20261117T100000Z", "").meaning_on, weekly.meaning_on);
+        assert!(weekly.with_meaning(true, "20261110T100000Z", "").meaning_on.is_empty());
+        assert_eq!(weekly.with_meaning(true, "", "chore"), weekly, "no time: nothing said");
+        assert!(set(&path, "yoga", Some(both.clone())).unwrap());
+        assert!(std::fs::read_to_string(&path).unwrap().contains("20261117T100000Z = \"chore\""), "a map by rid");
+        assert_eq!(load(&path).events["yoga"], both);
+        assert!(set(&path, "yoga", Some(weekly.clone())).unwrap());
         // The form keeps it, as it keeps the area.
         assert_eq!(Own::of_edit(&crate::agenda::EventEdit::default(), Some(&weekly)).meaning_on, weekly.meaning_on);
         // An older file reads; a file with it reads in a version that keeps what it does not know.
         assert_eq!(toml::from_str::<OwnTime>("[event.old]\nbefore = 10\n").unwrap().events["old"].meaning, "");
-        let later = toml::from_str::<OwnTime>("[event.yoga]\nmeaning_on = { rid = \"20261110\", meaning = \"chore\" }\nmood = \"calm\"\n").unwrap();
+        let later = toml::from_str::<OwnTime>("[event.yoga]\nmeaning_on = { 20261110 = \"chore\" }\nmood = \"calm\"\n").unwrap();
         assert_eq!(later.events["yoga"].meaning_for(true, "20261110"), "chore");
         assert!(later.events["yoga"].other.0.contains_key("mood"));
+        // The first builds' one time, `{ rid, meaning }`, reads as that time.
+        let first = toml::from_str::<OwnTime>("[event.yoga]\nmeaning_on = { rid = \"20261110\", meaning = \"chore\" }\n").unwrap();
+        assert_eq!(first.events["yoga"].meaning_for(true, "20261110"), "chore");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Review 38 R38-2: a file that does not read is never written over (every other
+    /// event's entry was lost: `load` read it as none, and the write put back one entry);
+    /// the write says so and writes nothing. A `meaning_on` of a shape this version does not
+    /// know (a later Sioul's list, a time's word that is not text) reads, and is written back
+    /// as it was beside a time said here. `update` changes the entry the file holds under its
+    /// lock, never one read before (R38-9).
+    #[test]
+    fn a_file_that_does_not_read_is_never_written_over() {
+        let dir = std::env::temp_dir().join(format!("sioul-own-time-unread-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(FILE);
+        let broken = "[event.board]\nbefore = 10\n\n[event.dentist]\nbefore = \"ten\"\n";
+        std::fs::write(&path, broken).unwrap();
+        let refused = set(&path, "swim", Some(Own { before: 5, ..Own::default() }));
+        assert!(refused.as_ref().is_err_and(|e| e.contains("nothing was written")), "{refused:?}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), broken, "byte for byte");
+        assert!(set(&path, "board", None).is_err(), "nor taken out of it");
+        // No file: the first entry is written.
+        let fresh = dir.join("fresh.toml");
+        assert!(set(&fresh, "swim", Some(Own { before: 5, ..Own::default() })).unwrap());
+        // Shapes this version does not know, kept and written back.
+        std::fs::write(&path, "[event.yoga]\nmeaning_on = [\"20261110\", \"care\"]\n\n[event.choir]\nmeaning_on = { 20261110 = \"care\", 20261117 = { word = \"chore\", by = \"phone\" } }\n").unwrap();
+        let read = load(&path);
+        assert!(!read.events["yoga"].meaning_on.is_empty() && read.events["yoga"].meaning_for(true, "20261110") == "", "a list: kept, not read as a time");
+        assert_eq!(read.events["choir"].meaning_for(true, "20261110"), "care");
+        assert!(set(&path, "choir", Some(read.events["choir"].with_meaning(true, "20261124", "chore"))).unwrap());
+        assert!(set(&path, "swim", Some(Own { before: 5, ..Own::default() })).unwrap());
+        let again = load(&path);
+        assert_eq!(again.events["yoga"], read.events["yoga"], "the list written back as it was");
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("by = \"phone\"") && text.contains("20261124 = \"chore\"") && text.contains("20261110 = \"care\""), "{text}");
+        // `update`: the entry as the file holds it, one field changed, the other kept.
+        assert!(set(&path, "swim", Some(Own { before: 5, area: "leisure".into(), ..Own::default() })).unwrap());
+        let (was, written) = update(&path, "swim", |own| Some(own.cloned().unwrap_or_default().with_meaning(false, "", "care"))).unwrap();
+        assert!(written && was.is_some_and(|w| w.area == "leisure"));
+        assert_eq!((load(&path).events["swim"].area.as_str(), load(&path).events["swim"].meaning.as_str()), ("leisure", "care"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

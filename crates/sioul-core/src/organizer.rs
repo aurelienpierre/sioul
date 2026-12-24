@@ -888,7 +888,7 @@ pub fn aside_of(text: &str) -> Aside {
         }
     }
     if (own_lines || !also.is_empty()) && let Some(edit) = crate::agenda::edit_of_text(text, &crate::zone::current()) {
-        aside.own = Some(crate::own_time::Own { before: edit.margins.before, after: edit.margins.after, demands: edit.demands, remind: edit.remind, for_you: edit.for_you, remind_rings: edit.remind_rings.unwrap_or_default(), also, categories: Vec::new(), area: String::new(), needs: Vec::new(), meaning: String::new(), meaning_on: None, other: crate::later::Later::default() });
+        aside.own = Some(crate::own_time::Own { before: edit.margins.before, after: edit.margins.after, demands: edit.demands, remind: edit.remind, for_you: edit.for_you, remind_rings: edit.remind_rings.unwrap_or_default(), also, categories: Vec::new(), area: String::new(), needs: Vec::new(), meaning: String::new(), meaning_on: crate::own_time::MeaningOn::default(), other: crate::later::Later::default() });
     }
     aside
 }

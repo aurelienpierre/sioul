@@ -2357,6 +2357,15 @@ pub fn with_status(text: &str, status: &str) -> Option<String> {
     add_lines(&stripped, &[format!("STATUS:{}", status.to_ascii_uppercase()), format!("DTSTAMP:{now}"), format!("LAST-MODIFIED:{now}")])
 }
 
+/// Whether its event repeats as the agenda reads its times (`Occurrence::recurring`:
+/// `is_recurrent_or_override`): a rule or dates of repeat on an event, or one time of a
+/// series alone (`RECURRENCE-ID`). What the window and agents ask before saying a word for
+/// one time or for the event (review 38 R38-4: the form's `repeat` reads four rules alone).
+pub fn repeats_in(text: &str) -> bool {
+    let Some(ical) = parse(&for_expansion(text)) else { return false };
+    ical.components.iter().filter(|c| c.component_type == ICalendarComponentType::VEvent).any(|c| c.is_recurrent_or_override())
+}
+
 /// Its main event's categories (`CATEGORIES`), as the agenda reads them
 /// (`categories_of`): each once, without case; none when it holds no event.
 pub fn categories_in(text: &str) -> Vec<String> {
