@@ -396,9 +396,12 @@ Item {
             section.reload()
             waitForRendering(section)
             verify(!root.named(section, "openingHoursLookUp").visible, "a person's name is never sent")
-            verify(root.named(section, "openingHoursChange").visible && root.named(section, "openingHoursMarkWhy").visible)
+            verify(root.named(section, "openingHoursChange").visible)
             const mark = root.named(section, "openingHoursMark")
             verify(mark.visible)
+            // Why no lookup: in the link's tooltip, no help sentence on the card (no help text on cards).
+            compare(mark.Accessible.description, mock.text("hours-mark-why"))
+            compare(root.all(section, c => c.visible && c.text === mark.Accessible.description).length, 0, "no sentence of its own")
             let answer = null
             section.marked.connect(a => answer = a)
             mouseClick(mark)
@@ -407,10 +410,10 @@ Item {
             mock.section = JSON.stringify(Object.assign({}, root.hall, { read_only: true }))
             section.reload()
             verify(!root.named(section, "openingHoursLookUp").visible && !root.named(section, "openingHoursChange").visible && !root.named(section, "openingHoursMark").visible)
-            // A card with no hours yet says so, and offers to add them.
+            // A card with no hours yet offers to add them, with no sentence saying it has none.
             mock.section = JSON.stringify(Object.assign({}, root.hall, { open: null, note: "" }))
             section.reload()
-            verify(root.named(section, "openingHoursNone").visible)
+            compare(root.all(section, c => c.visible && c.text === mock.text("hours-none")).length, 0, "no empty field said")
             compare(root.named(section, "openingHoursChange").text, "hours-add")
             // No calendar of public holidays: said, and where to add one.
             mock.section = JSON.stringify(Object.assign({}, root.hall, { holidays_known: false }))

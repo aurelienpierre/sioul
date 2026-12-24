@@ -98,15 +98,8 @@ Section {
         onTriggered: hours.reload()
     }
 
-    Label {
-        objectName: "openingHoursNone"
-        visible: hours.shown !== null && !hours.has
-        Layout.fillWidth: true
-        text: hours.sioul.text("hours-none")
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        color: hours.theme.muted
-    }
+    // No hours yet: no sentence saying so (a card shows what a thing has, never the empty fields it
+    // could have, 15 December 2026): « Ajouter des horaires » below says it.
 
     // When it is open, then when it answers the phone, each the same way.
     Repeater {
@@ -302,17 +295,8 @@ Section {
         wrapMode: Text.Wrap
         color: hours.theme.text
     }
-    // A card that says neither that it is an organisation's nor holds hours: why no lookup, and the one link that says so.
-    Label {
-        objectName: "openingHoursMarkWhy"
-        visible: hours.shown !== null && hours.shown.mark === true
-        Layout.fillWidth: true
-        text: hours.sioul.text("hours-mark-why")
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        font.pixelSize: 12
-        color: hours.theme.muted
-    }
+    // A card that says neither that it is an organisation's nor holds hours: the one link that says
+    // it is one, why no lookup in its tooltip rather than a help sentence of its own on the card.
     Flow {
         visible: hours.shown !== null
         Layout.fillWidth: true
@@ -359,6 +343,10 @@ Section {
         flat: true
         text: hours.sioul.text("hours-mark-office")
         Accessible.name: text
+        Accessible.description: hours.sioul.text("hours-mark-why")
+        ToolTip.visible: hovered
+        ToolTip.text: hours.theme.plain(hours.sioul.text("hours-mark-why"))
+        ToolTip.delay: 400
         onClicked: hours.marked(JSON.parse(hours.sioul.markOffice(hours.key) || "{}"))
 
         contentItem: RowLayout {
