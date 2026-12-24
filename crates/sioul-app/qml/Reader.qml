@@ -210,7 +210,7 @@ Panel {
         folding: true
         actions: [replyButton, replyAllButton, forwardButton, addButton, linkButton, archiveButton, trashButton, unsubscribeButton]
         // Less ⋮, the two gaps around the space between the two groups, and the card's ✕ beside the row.
-        room: reader.availableWidth - 2 * reader.pad - moreButton.implicitWidth - 2 * actionRow.spacing - (readerClose.visible ? readerClose.implicitWidth : 0) - readerTop.spacing - typeMark.implicitWidth - readerTop.spacing
+        room: reader.availableWidth - 2 * reader.pad - moreButton.implicitWidth - 2 * actionRow.spacing - (readerTop.closeItem.visible ? readerTop.closeItem.implicitWidth : 0) - readerTop.spacing - readerTop.typeItem.implicitWidth - readerTop.spacing
         spacing: actionRow.spacing
     }
 
@@ -443,7 +443,7 @@ Panel {
         // follows the width it is given, and that width must never follow the flow back
         // (a panel sized by what it holds would narrow a pixel at a time, without end).
         // The card's ✕ closes it, at the top right (CardClose.qml), beside them.
-        RowLayout {
+        CardBar {
             id: readerTop
 
             objectName: "readerTop"
@@ -452,40 +452,23 @@ Panel {
             Layout.leftMargin: reader.pad - reader.theme.cardBarInset
             Layout.rightMargin: reader.pad - reader.theme.cardBarInset
             spacing: 4
-
-            // The type's mark, first on the bar (the cards' design, 16 December 2026): what tells a
-            // message from a task when both are open. Its word goes first when the card is narrow.
-            RowLayout {
-                id: typeMark
-
-                objectName: "cardType"
-                Layout.alignment: Qt.AlignVCenter
-                spacing: 6
-                Accessible.role: Accessible.StaticText
-                Accessible.name: reader.sioul.text("chain-kind-mail")
-
-                Icon {
-                    iconName: reader.theme.kindIcons.mail
-                    size: 16
-                    opacity: 0.7
-                }
-                Label {
-                    objectName: "cardTypeWord"
-                    visible: !reader.theme.compact && reader.width >= 560
-                    text: reader.sioul.text("chain-kind-mail")
-                    textFormat: Text.PlainText
-                    font.pixelSize: 13
-                    color: reader.theme.muted
-                }
-            }
+            // The cards' one bar (CardBar.qml, card-unity step 9): the type's mark first, what tells a
+            // message from a task when both are open, its word gone on a phone and in a narrow card;
+            // the actions in its room; ✕ last, none on a phone, where the window's « ‹ » closes it
+            // (one way back, as every card).
+            sioul: reader.sioul
+            theme: reader.theme
+            typeKind: "mail"
+            compact: reader.theme.compact || reader.width < 560
+            actionsFill: true
+            closeShown: reader.window.compact !== true
+            onCloseAsked: reader.closeRequested()
 
             Item {
                 // A message not here has nothing to do with it (review of 1017fa4, L6).
                 visible: !reader.missing && !reader.waiting
-                Layout.fillWidth: true
-                Layout.alignment: Qt.AlignTop
-                implicitWidth: 0
-                implicitHeight: actionRow.implicitHeight
+                width: parent ? parent.width : 0
+                height: actionRow.implicitHeight
 
                 Flow {
                     id: actionRow
@@ -642,22 +625,6 @@ Panel {
                         onClicked: more.popup(moreButton, 0, moreButton.height)
                     }
                 }
-            }
-            // Nothing to do with a message not here: the ✕ alone, at the right still.
-            Item {
-                visible: reader.missing || reader.waiting
-                Layout.fillWidth: true
-            }
-            // On a phone the window's bar holds « ‹ », which closes the message: no ✕ beside it
-            // (one way back, as every card; card-unity).
-            CardClose {
-                id: readerClose
-
-                visible: reader.window.compact !== true
-                Layout.alignment: Qt.AlignTop
-                sioul: reader.sioul
-                theme: reader.theme
-                onClicked: reader.closeRequested()
             }
         }
         // The line under the bar, edge to edge, as every card's.

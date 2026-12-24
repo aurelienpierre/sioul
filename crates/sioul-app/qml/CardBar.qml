@@ -48,6 +48,9 @@ RowLayout {
     default property alias actions: slot.data
     // Their place, for a kind that moves its actions in (CardFrame's light cards).
     readonly property Item actionsSlot: slot
+    // The type's mark and ✕, for a kind that counts the room its actions have (the message's).
+    readonly property Item typeItem: typeMark
+    readonly property Item closeItem: closeButton
 
     signal backAsked
     signal closeAsked
@@ -95,6 +98,8 @@ RowLayout {
     }
     // The type's mark, where no « ‹ » stands.
     RowLayout {
+        id: typeMark
+
         objectName: "cardType"
         visible: bar.typeKind !== "" && !bar.backShown
         spacing: 6
@@ -131,6 +136,8 @@ RowLayout {
     }
     // ✕ last, at the same place on every card: it closes this one.
     CardClose {
+        id: closeButton
+
         objectName: bar.closeName
         visible: bar.closeShown
         Layout.alignment: Qt.AlignVCenter

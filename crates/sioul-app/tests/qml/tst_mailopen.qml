@@ -398,6 +398,9 @@ Item {
                 // Its subject in the cards' one title (card-unity: 20 points before).
                 if (!(find(card, "readerSubject") instanceof CardTitle) || find(card, "readerSubject").font.pixelSize !== 19)
                     found.push("subject not the cards' title")
+                // Its bar the cards' one (card-unity step 9, first part): the type's mark, ✕ last.
+                if (!(find(card, "readerTop") instanceof CardBar))
+                    found.push("bar not the cards' bar")
                 // Its place in the page: no margin around it.
                 const at = card.mapToItem(holder, 0, 0)
                 if (Math.abs(at.y) > 0.5)
