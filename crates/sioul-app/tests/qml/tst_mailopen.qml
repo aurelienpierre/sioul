@@ -58,6 +58,8 @@ Item {
         function text(key) {
             return key
         }
+        // A count's words, as the backend's (the message's first ties say « and 2 others »).
+        function textCounted(key, n) { return key + ":" + n }
         function textWith(key, name, value) {
             return key + ":" + value
         }
