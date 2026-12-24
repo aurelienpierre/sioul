@@ -28,8 +28,6 @@ Item {
     // Where the pictures of the Notes page without its folder go; none when empty
     // (a change of your own, not to commit).
     readonly property string pictures: ""
-    // The message's card still drawn inside the page's margin (card-unity, step 2 takes it out).
-    readonly property bool messageKnownWrong: true
 
     Theme {
         id: testTheme
@@ -405,7 +403,7 @@ Item {
                     found.push("card bottom = " + (at.y + card.height) + ", not " + data.height)
                 if (phone && Math.abs(at.x) > 0.5)
                     found.push("card x = " + at.x + ", not 0")
-                compare(CardUnity.verdict("message, " + data.width, found, root.messageKnownWrong), "")
+                compare(CardUnity.verdict("message, " + data.width, found, false), "")
             } finally {
                 fakeWindow.compact = false
                 testTheme.compact = false

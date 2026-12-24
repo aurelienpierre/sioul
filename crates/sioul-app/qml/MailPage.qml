@@ -1955,6 +1955,13 @@ Item {
             Layout.fillHeight: true
             Layout.minimumWidth: 0
             Layout.preferredWidth: 0
+            // No margin around the card (card-unity, 24 December 2026): it leaves the page's on its top,
+            // right and bottom, and a phone's on its left too, where it stands alone; beside the list,
+            // the row's gap stays between them, the card's line marking its edge (Reader.qml).
+            Layout.topMargin: -page.theme.gap
+            Layout.bottomMargin: -page.theme.gap
+            Layout.rightMargin: -page.theme.gap
+            Layout.leftMargin: page.window.compact ? -page.theme.gap : 0
 
             sourceComponent: Component {
                 Reader {
@@ -1967,8 +1974,6 @@ Item {
                     key: page.openKey
                     item: page.opened
                     answer: page.answer
-                    // Its ground reaches the page's edges: no margin around the card.
-                    bleed: page.window.compact ? 0 : page.theme.gap
                     onCloseRequested: page.leaveMessage()
                 }
             }

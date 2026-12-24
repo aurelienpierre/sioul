@@ -22,8 +22,6 @@ TaskPanel.qml | leftPadding: 6 | a small button in a popup
 TaskPanel.qml | rightPadding: 6 | a small button in a popup
 
 # Not on the frame yet (the message: step 9; the task: step 8).
-Reader.qml | Layout.leftMargin: -4 | the reader's own bar, until the message stands on CardFrame
-Reader.qml | Layout.rightMargin: -4 | the reader's own bar, until the message stands on CardFrame
 Reader.qml | font.pixelSize: 20 | the message's subject, until it is the frame's title
 Reader.qml | Panel { | the reader's root, until it is CardFrame
 Reader.qml | ThingActions { | the reader's links' bar, until it is the frame's

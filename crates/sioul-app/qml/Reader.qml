@@ -26,39 +26,30 @@ import QtQuick.Layouts
 Panel {
     id: reader
 
-    // How far its ground reaches past its edges, to meet the page's (the cards' design, 16 December
-    // 2026: no margin, no border, no rounded corner; a one-point line where it meets the list).
-    property real bleed: 0
-
-    // Inside, as the task's and the event's cards (16w, 22 December 2026): the theme's one
-    // card padding on the sides and at the foot, the top bar 48 points high from the top,
-    // its buttons 4 points nearer the edge (their own padding), each framed part inside
-    // with the same padding.
+    // The cards' one geometry, as the task's and the event's (card-unity, 24 December 2026;
+    // Theme.qml): no padding of the card's own, so that its links' bar runs edge to edge at its
+    // very bottom; its bar from the top, `cardBar` high, its buttons `cardBarInset` nearer the
+    // edges than `pad`; its text, its foot and the link's line `pad` from each side. The Mail
+    // page keeps no margin around it (MailPage.qml): its ground, and its line where it meets
+    // the list, are the card's.
     readonly property int pad: reader.theme.cardPadding
     // « Noir et blanc » chosen in the Sites page's ⚙ (15cb): a message's HTML shown in grey too.
     readonly property bool blackAndWhite: {
         const said = typeof reader.sioul.reading === "string" && reader.sioul.reading !== "" ? JSON.parse(reader.sioul.reading) : {}
         return said.calmer_colours === "grey"
     }
-    leftPadding: reader.pad
-    rightPadding: reader.pad
-    bottomPadding: reader.pad
-    topPadding: 0
+    padding: 0
 
     background: Item {
         Rectangle {
             anchors.fill: parent
-            anchors.topMargin: -reader.bleed
-            anchors.bottomMargin: -reader.bleed
-            anchors.rightMargin: -reader.bleed
             color: reader.theme.background
         }
         Rectangle {
             objectName: "cardLine"
             visible: !reader.theme.compact
-            y: -reader.bleed
             width: 1
-            height: parent.height + 2 * reader.bleed
+            height: parent.height
             color: reader.theme.line
         }
     }
@@ -219,7 +210,7 @@ Panel {
         folding: true
         actions: [replyButton, replyAllButton, forwardButton, addButton, linkButton, archiveButton, trashButton, unsubscribeButton]
         // Less ⋮, the two gaps around the space between the two groups, and the card's ✕ beside the row.
-        room: reader.availableWidth - moreButton.implicitWidth - 2 * actionRow.spacing - readerClose.implicitWidth - readerTop.spacing - typeMark.implicitWidth - readerTop.spacing
+        room: reader.availableWidth - 2 * reader.pad - moreButton.implicitWidth - 2 * actionRow.spacing - readerClose.implicitWidth - readerTop.spacing - typeMark.implicitWidth - readerTop.spacing
         spacing: actionRow.spacing
     }
 
@@ -455,9 +446,9 @@ Panel {
 
             objectName: "readerTop"
             Layout.fillWidth: true
-            Layout.minimumHeight: 48 - reader.topPadding
-            Layout.leftMargin: -4
-            Layout.rightMargin: -4
+            Layout.minimumHeight: reader.theme.cardBar
+            Layout.leftMargin: reader.pad - reader.theme.cardBarInset
+            Layout.rightMargin: reader.pad - reader.theme.cardBarInset
             spacing: 4
 
             // The type's mark, first on the bar (the cards' design, 16 December 2026): what tells a
@@ -803,6 +794,8 @@ Panel {
             visible: reader.gated
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.leftMargin: reader.pad
+            Layout.rightMargin: reader.pad
             spacing: 12
 
             Label {
@@ -856,9 +849,14 @@ Panel {
             Layout.fillWidth: true
             Layout.fillHeight: true
             contentWidth: availableWidth
+            // Its last block a padding above the links' bar, as every card's.
+            contentHeight: readingColumn.implicitHeight + reader.pad
 
             ColumnLayout {
-                width: readingScroll.availableWidth
+                id: readingColumn
+
+                x: reader.pad
+                width: readingScroll.availableWidth - 2 * reader.pad
                 spacing: 12
 
                 // While the message is being read: it never takes long, unless it is very large.
@@ -1723,7 +1721,7 @@ Panel {
                     // rich on purpose: the message's HTML made safe in Rust (reading::safe_html_with): no style or script, links to the web or to an address only, pictures only as data: addresses Rust wrote (nothing is asked of the network here).
                     // Its pictures fitted to the reading's width, never to its own: its own width is what
                     // its pictures make it (« Binding loop detected » in a log of 24 December 2026).
-                    text: reader.reading && reader.reading.html ? reader.theme.spaced(reader.withLinks(reader.fitted(reader.reading.html.main, readingScroll.availableWidth))) : ""
+                    text: reader.reading && reader.reading.html ? reader.theme.spaced(reader.withLinks(reader.fitted(reader.reading.html.main, readingColumn.width))) : ""
                     textFormat: TextEdit.RichText
                     readOnly: true
                     // « Noir et blanc » (15cb, the Sites page's ⚙): the message's pictures and colours in grey,
@@ -2005,6 +2003,8 @@ Panel {
             objectName: "readerLinkLine"
             visible: reader.hoveredLink !== ""
             Layout.fillWidth: true
+            Layout.leftMargin: reader.pad
+            Layout.rightMargin: reader.pad
             spacing: 6
 
             Label {
@@ -2050,6 +2050,8 @@ Panel {
             visible: reader.item !== null && !!reader.item.screener && reader.item.address !== ""
             Layout.fillWidth: true
             Layout.preferredWidth: 0
+            Layout.leftMargin: reader.pad
+            Layout.rightMargin: reader.pad
             spacing: reader.theme.gap
 
             Button {
