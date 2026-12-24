@@ -1182,6 +1182,24 @@ fn the_seller_s_blanks_come_from_your_page() {
     assert_eq!(with_household(&blank, &Person::default()), blank, "nothing said anywhere: nothing filled");
 }
 
+/// The late-payment rate in words, one for the invoice and for Settings ▸ Invoices (review 39
+/// R39-5): your own rate alone when you set one; the preset's with its default note otherwise.
+#[test]
+fn the_late_payment_rate_reads_as_the_invoice_prints_it() {
+    let tr = Translator::new("fr");
+    let day: Date = "2026-12-24".parse().unwrap();
+    let preset = |s: &InvoiceSettings| preset_of(s);
+    let usual = InvoiceSettings { preset: "fr".into(), ..InvoiceSettings::default() };
+    let bp = penalty_on(&usual, day);
+    assert!(bp > 0, "the French preset has a rate");
+    let note = preset(&usual).penalty.as_ref().map(|p| p.default_note.get("fr")).unwrap_or("");
+    let said = rate_words(&usual, preset(&usual), bp, &tr);
+    assert!(said.starts_with(&tr.percent_bp(bp)) && (note.is_empty() || said.contains(note)), "{said}");
+    let own = InvoiceSettings { preset: "fr".into(), penalty_rate: Some(12.0), ..InvoiceSettings::default() };
+    assert_eq!(penalty_on(&own, day), 1200);
+    assert_eq!(rate_words(&own, preset(&own), penalty_on(&own, day), &tr), tr.percent_bp(1200), "yours alone, no note");
+}
+
 /// A preset's legal line with its values, as an invoice prints it and as Settings ▸ Invoices
 /// shows it: « { $form } au capital de { $capital } » reads « SARL au capital de 1 000 € », and
 /// « … » where Settings has no value yet; no placeable is ever shown as written.

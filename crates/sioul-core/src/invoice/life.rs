@@ -614,6 +614,17 @@ pub fn refresh(draft: &mut Invoice, s: &InvoiceSettings, day: Date) {
     draft.totals = totals::compute(&mut draft.lines, deposits, &reasons);
 }
 
+/// The late-payment rate `bp` (basis points) as an invoice prints it, in `tr`'s words: the
+/// percent, with the preset's default note while the settings name no rate of their own. One
+/// for the invoice and for Settings ▸ Invoices, which shows the lines as the invoice prints
+/// them (review 39 R39-5: Settings showed the preset's rate where the invoice printed yours).
+pub fn rate_words(s: &InvoiceSettings, preset: &Preset, bp: i64, tr: &Translator) -> String {
+    let percent = tr.percent_bp(bp);
+    let default = s.penalty_rate.is_none_or(|p| p <= 0.0);
+    let note = preset.penalty.as_ref().map(|p| p.default_note.get(tr.language())).unwrap_or("");
+    if default && !note.is_empty() { format!("{percent} ({note})") } else { percent }
+}
+
 /// A preset's legal line with its values (`{ $rate }`, `{ $capital }`, `{ $form }`): as an
 /// invoice prints it, and as Settings ▸ Invoices shows it, where a value not given yet reads
 /// « … » (it showed the line's placeables as they are written: the real profile's review of
@@ -645,14 +656,7 @@ fn legal_notes(draft: &Invoice, s: &InvoiceSettings, preset: &Preset) -> Vec<Not
             continue;
         }
         let template = own.map(|l| l.text.trim()).filter(|t| !t.is_empty()).unwrap_or_else(|| line.text.get(&language));
-        let rate = if draft.penalty_rate > 0 {
-            let percent = tr.percent_bp(draft.penalty_rate);
-            let default = s.penalty_rate.is_none_or(|p| p <= 0.0);
-            let note = preset.penalty.as_ref().map(|p| p.default_note.get(&language)).unwrap_or("");
-            if default && !note.is_empty() { format!("{percent} ({note})") } else { percent }
-        } else {
-            String::new()
-        };
+        let rate = if draft.penalty_rate > 0 { rate_words(s, preset, draft.penalty_rate, &tr) } else { String::new() };
         if template.contains("{ $rate }") && rate.is_empty() {
             continue;
         }

@@ -1618,10 +1618,8 @@ pub(crate) fn settings_view() -> String {
     let next = pattern.as_ref().ok().map(|p| invoice::series::next(p, today, &invoice::series::Journal::load(&folder), &invoice::numbers_taken(&folder), &crate::share::claimed_series(projects::INVOICES)).0).unwrap_or_default();
     // Said once: a service's numbers of the same shape as Sioul's (two series under one shape).
     let overlap = pattern.as_ref().ok().and_then(|p| invoice::external::overlaps(p, &invoice::external::all_in(&folder))).map(|number| say("invoices-external-overlap", &[("number", number)])).unwrap_or_default();
-    let penalty = preset.penalty_on(today).map(|bp| {
-        let note = preset.penalty.as_ref().map(|p| p.default_note.get(&language).to_string()).unwrap_or_default();
-        if note.is_empty() { tr.percent_bp(bp) } else { format!("{} ({note})", tr.percent_bp(bp)) }
-    });
+    // The rate as the invoice prints it: yours, else the preset's with its note (review 39 R39-5).
+    let penalty = Some(life::penalty_on(s, today)).filter(|bp| *bp > 0).map(|bp| life::rate_words(s, &preset, bp, tr));
     let lines: Vec<Value> = preset
         .line
         .iter()
