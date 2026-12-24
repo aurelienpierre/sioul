@@ -1171,7 +1171,8 @@ mod tests {
         assert!(!on_friends.brings(Area::LEISURE, Time::Meals, own) && on_friends.brings(Area::LEISURE, Time::Sleep, own));
         assert_eq!(friends.with_cell(Time::Work, None), phone.with_cell(Time::Meals, Some(Area::default())), "as its areas say again");
         // Both hours open: the changed cell of work and admin's own, together; no hours: the cells are not read.
-        assert_eq!(friends.cell(Time::Several(Area::MIXED), own), Area::ALL);
+        // Work, admin and leisure: « Ménage », a fourth kind since M1, comes in its own hours alone.
+        assert_eq!(friends.cell(Time::Several(Area::MIXED), own), Area::ALL.but(Area::HOUSEHOLD));
         assert_eq!(friends.cell(Time::Any, Week::default()), Area::PERSONAL);
         // As written in the settings, and read back.
         assert_eq!((Line::cell_id(Area::default()), Line::cell_id(Area::PERSONAL)), ("none".to_string(), "admin+leisure".to_string()));
