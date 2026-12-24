@@ -175,6 +175,32 @@ Item {
             shell.asked = []
         }
 
+        // A phone's line at 412 points with a long « now » and the day's offer: the weather gives
+        // way, nothing of the line ends past the screen's edge (the real profile's review of
+        // 24 December 2026: the weather's icon ended at 426, its degrees at 454).
+        function test_a_phone_s_line_keeps_within_the_screen() {
+            const was = shell.moment
+            shell.moment = Object.assign({}, was, { now: Object.assign({}, was.now, { short: "Travail jusqu'à 12:30, puis déjeuner avec l'équipe" }) })
+            try {
+                const line = made(true)
+                wait(50)
+                const out = []
+                const walk = item => {
+                    if (!item || item.visible === false)
+                        return
+                    if (item !== line && item.width > 0 && item.height > 0 && item.mapToItem(line, item.width, 0).x > line.width + 1)
+                        out.push(String(item).split("(")[0] + " " + (item.objectName || item.text || "") + " ends at " + Math.round(item.mapToItem(line, item.width, 0).x))
+                    for (const kid of item.children || [])
+                        walk(kid)
+                }
+                walk(line)
+                compare(out.join("; "), "", "nothing past 412 points")
+                line.destroy()
+            } finally {
+                shell.moment = was
+            }
+        }
+
         function test_the_weather_s_pop_up_lies_inside_the_window() {
             for (const phone of [true, false]) {
                 const line = made(phone)

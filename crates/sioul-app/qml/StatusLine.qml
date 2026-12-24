@@ -65,6 +65,8 @@ Item {
     // For the documentation's pictures and the tests (main.qml's grabber): the door holds
     // the card, and the card the reach part that the bell's card was.
     readonly property alias weatherApplet: weatherApplet
+    // A phone's line: the room left for the weather beside the door, what is offered and the sounds.
+    readonly property real weatherRoom: row.width - door.implicitWidth - (offerButton.visible ? offerButton.implicitWidth + row.spacing : 0) - (soundsApplet.visible ? soundsApplet.implicitWidth + row.spacing : 0) - row.spacing
     readonly property alias nowDoor: door
     readonly property alias reachButton: door
     readonly property alias tooMuch: tooMuchButton
@@ -300,6 +302,8 @@ Item {
         // The work day, or the day, can be closed (DayReview.qml): offered,
         // never pressed for you; nothing at work or while you sleep. It waits while Undo does.
         LineButton {
+            id: offerButton
+
             objectName: "lineOffer"
             visible: line.offer.kind !== "" && (line.sioul.undoLine === "" || !line.atTop)
             theme: line.theme
@@ -333,10 +337,13 @@ Item {
             below: line.atTop
             bar: line
         }
-        // The weather, in one colour, at the place you chose: now alone, its hours on a click.
+        // The weather, in one colour, at the place you chose: now alone, its hours on a click. On
+        // a phone's line, only where it fits beside the door and what is offered, never past the
+        // screen's edge (the real profile's review of 24 December 2026: it ended at 426 of 412).
         WeatherApplet {
             id: weatherApplet
 
+            visible: !line.compact || line.atTop || line.weatherRoom >= weatherApplet.implicitWidth
             sioul: line.sioul
             theme: line.theme
             compact: line.compact
