@@ -392,7 +392,10 @@ Item {
                 tryVerify(() => reader(page) !== null && reader(page).reading !== null && reader(page).visible)
                 const card = reader(page)
                 waitForRendering(page)
-                const found = CardUnity.problems(card, { bar: find(card, "readerTop"), line: find(card, "readerBarLine"), title: find(card, "readerSubject"), body: find(card, "readerHeader").parent, toolbar: find(card, "thingActions") }, testTheme)
+                // All of design §4.1 (review 39 R39-6): on the frame since card-unity step 9, its parts the frame's.
+                const found = CardUnity.problems(card, { bar: find(card, "readerTop"), line: find(card, "readerBarLine"), title: card.titleItem, body: card.bodyItem, toolbar: find(card, "thingActions"), close: card.barItem.closeItem, scroll: card.scrollItem, within: true }, testTheme)
+                if (!(card instanceof CardFrame))
+                    found.push("not on CardFrame")
                 // One way back: its ✕ at the top right on a computer, none beside the window's « ‹ » on a phone.
                 found.push(...CardCheck.problems(card, { windowBack: phone }))
                 // Its subject in the cards' one title (card-unity: 20 points before).

@@ -4344,7 +4344,7 @@ Item {
                 const card = host.eventCard
                 tryVerify(() => card !== null && card.toolbarItem !== null)
                 waitForRendering(host)
-                const event = CardUnity.problems(card, { bar: card.barItem, line: card.lineItem, title: card.titleItem, body: card.bodyItem, toolbar: card.toolbarItem }, testTheme)
+                const event = CardUnity.problems(card, { bar: card.barItem, line: card.lineItem, title: card.titleItem, body: card.bodyItem, toolbar: card.toolbarItem, close: card.barItem.closeItem, scroll: card.scrollItem, within: true }, testTheme)
                 compare(CardUnity.verdict("event, " + data.width, event, false), "")
                 // The shared pills (card-unity step 6): the same domain's pill on both, rows of pills
                 // touching on both, a pill's words cut at the same room.
@@ -4360,7 +4360,7 @@ Item {
                 tryVerify(() => host.needCard !== null && host.needCard.visible)
                 const need = host.needCard
                 waitForRendering(host)
-                const meal = CardUnity.problems(need, { bar: need.barItem, line: need.lineItem, title: need.titleItem, body: need.bodyItem }, testTheme)
+                const meal = CardUnity.problems(need, { bar: need.barItem, line: need.lineItem, title: need.titleItem, body: need.bodyItem, close: need.barItem.closeItem, scroll: need.scrollItem, within: true, linesUnder: !need.light }, testTheme)
                 compare(CardUnity.verdict("meal, " + data.width, meal, false), "")
                 verify(root.find(need, "cardType").visible, "its type's mark")
                 compare(root.find(need, "cardTypeWord").text, mock.text("card-kind-meal"))

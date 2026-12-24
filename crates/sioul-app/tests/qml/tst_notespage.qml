@@ -537,7 +537,10 @@ Item {
                 openAt(data.width)
                 const card = named(page, "notePanel")
                 verify(card !== null && card.visible)
-                const found = CardUnity.problems(card, { bar: named(card, "cardBar"), line: named(card, "noteBarLine"), title: named(card, "noteTitle"), body: named(card, "noteBody"), toolbar: named(card, "thingActions") }, testTheme)
+                const frame = named(card, "noteFrame")
+                // All of design §4.1 (review 39 R39-6): the ✕, the body's top and its end above the links' bar.
+                const found = CardUnity.problems(card, { bar: named(card, "cardBar"), line: named(card, "noteBarLine"), title: named(card, "noteTitle"), body: named(card, "noteBody"), toolbar: named(card, "thingActions"), close: frame.barItem.closeItem, within: true, linesUnder: true }, testTheme)
+                found.push(...CardUnity.problems(card, { title: frame.titleItem, body: frame.bodyItem, scroll: frame.scrollItem }, testTheme))
                 // On the cards' one frame (card-unity step 10): the same part as every card's.
                 if (!(named(card, "noteFrame") instanceof CardFrame))
                     found.push("not on CardFrame")

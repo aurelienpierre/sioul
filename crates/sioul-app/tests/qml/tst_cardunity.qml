@@ -197,6 +197,13 @@ Item {
         }
     }
 
+    // A frame's parts as cardunity.js measures them, all of design §4.1: the bar's exact height,
+    // its ✕, the body's top under the title and its end above the links' bar, nothing past the
+    // right edge (review 39 R39-6).
+    function frameParts(card, more) {
+        return Object.assign({ bar: card.barItem, line: card.lineItem, title: card.titleItem, body: card.bodyItem, toolbar: card.toolbarItem, close: card.barItem.closeItem, scroll: card.scrollItem, within: true }, more)
+    }
+
     function findIn(item, name) {
         if (!item)
             return null
@@ -229,7 +236,7 @@ Item {
             const card = createTemporaryObject(component, root, { width: width, height: 800 })
             waitForRendering(card)
             tryVerify(() => card.toolbarItem !== null, 2000, name + ": its links' bar")
-            const found = CardUnity.problems(card, { bar: card.barItem, line: card.lineItem, title: card.titleItem, body: card.bodyItem, toolbar: card.toolbarItem }, testTheme)
+            const found = CardUnity.problems(card, root.frameParts(card, { linesUnder: component === plainCard }), testTheme)
             return CardUnity.verdict(name + ", " + width, found, known.indexOf(name) >= 0)
         }
 
@@ -285,7 +292,7 @@ Item {
                 compare(where(message, part), where(event, part), data.tag + ": " + part)
             compare(message.barItem.height, event.barItem.height, "the bar's height")
             compare(message.toolbarItem.height, event.toolbarItem.height, "the links' bar's height")
-            compare(CardUnity.problems(message, { bar: message.barItem, line: message.lineItem, title: message.titleItem, body: message.bodyItem, toolbar: message.toolbarItem }, testTheme), [], "the cards' one measure")
+            compare(CardUnity.problems(message, root.frameParts(message, {}), testTheme), [], "the cards' one measure")
             // Its title the cards' one title, its bar the cards' one bar, named as its tests know them.
             compare([root.findIn(message, "readerSubject").parent === message.titleItem, message.barItem.objectName, message.scrollItem.objectName], [true, "readerTop", "readerBody"])
         }
@@ -354,6 +361,16 @@ Item {
             title.y = 48 + 1 + testTheme.cardTitleGap
             compare(CardUnity.problems(tall, { bar: top, line: line, title: title }, testTheme), [])
             tall.destroy()
+            // Review 39 R39-6: a bar 56 high, a body 13 points under its title, a ✕ off its place, a
+            // part past the right edge: each said.
+            const loose = Qt.createQmlObject("import QtQuick; Item { width: 412; height: 800; Item { x: 6; width: 400; height: 56; Item { x: 340; width: 40; height: 40 } } Item { x: 10; y: 62; width: 392; height: 24 } Item { x: 10; y: 99; width: 420; height: 100 } }", root)
+            const [wide, cut, low] = [loose.children[0], loose.children[1], loose.children[2]]
+            testTheme.compact = true
+            const loosely = CardUnity.problems(loose, { bar: wide, close: wide.children[0], title: cut, body: low, within: true }, testTheme)
+            for (const said of ["bar height = 56, not 48", "close right = 386, not 406", "body y = 99, not " + (62 + 24 + testTheme.cardTitleGap + testTheme.cardPadding / 2), "past the right edge"])
+                verify(loosely.some(line => line.indexOf(said) === 0 || line.indexOf(said) >= 0), said + " in " + JSON.stringify(loosely))
+            compare(CardUnity.problems(loose, { bar: wide, barWraps: true }, testTheme), [], "a bar that wraps on purpose may be higher")
+            loose.destroy()
             compare(CardUnity.verdict("message", [], true), "message: measured right, but listed as still wrong: take it off the list")
             compare(CardUnity.verdict("message", ["x"], true), "")
             box.destroy()

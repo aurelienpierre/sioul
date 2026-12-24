@@ -333,7 +333,9 @@ Panel {
                 x: frame.pad
                 y: frame.pad / 2
                 width: scroll.availableWidth - 2 * frame.pad
-                height: frame.scrolls ? bodyColumn.implicitHeight : scroll.availableHeight - frame.pad / 2
+                // Not scrolling as one: as high as the card leaves it, `pad / 2` above the links' bar
+                // as a scrolling body ends (review 39 R39-6: the note's ended flush on it).
+                height: frame.scrolls ? bodyColumn.implicitHeight : scroll.availableHeight - frame.pad
                 spacing: 8
 
                 // A light card's when, where it comes from, its state and why nothing changes
