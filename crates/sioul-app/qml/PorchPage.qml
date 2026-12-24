@@ -628,18 +628,32 @@ Item {
                 width: list.availableWidth
                 spacing: page.theme.gap
 
-                // Where the Porch stands, in a line; its settings. Real time went to the card
+                // « Show all mail now » (decision 12): a look at every lane and address, at any
+                // hour, on this device alone, which tells nothing: a small flat button, an action,
+                // rounded, never a link (the owner's rule of 22 December 2026); its words say
+                // « ici ». Let everything through, which acts on every device, went to the card
+                // « Maintenant » (choice 19); the tray and the phone's notification keep theirs.
+                // Then its settings, ⚙, which says where the Porch stands (« Ouvert jusqu'à
+                // 17:00. »): no row of its own for that notice (the owner's rule of 16 December
+                // 2026; the real profile's review of 24 December 2026). Real time went to the card
                 // What reaches you now, as Mail every minute (part 5).
                 RowLayout {
+                    objectName: "porchHead"
                     Layout.fillWidth: true
                     spacing: 6
 
-                    Label {
+                    Button {
+                        objectName: "show-all-mail"
+                        visible: page.view.open === true && page.view.all !== true
                         Layout.fillWidth: true
-                        text: page.view.status
-                        textFormat: Text.PlainText
-                        elide: Text.ElideRight
-                        color: page.theme.muted
+                        Layout.maximumWidth: implicitWidth
+                        flat: true
+                        text: page.sioul.text("ui-show-all-mail")
+                        Accessible.description: page.sioul.text("ui-show-all-mail-help")
+                        onClicked: page.sioul.openAnyway()
+                    }
+                    Item {
+                        Layout.fillWidth: true
                     }
                     SettingsButton {
                         id: settingsButton
@@ -647,23 +661,10 @@ Item {
                         sioul: page.sioul
                         theme: page.theme
                         view: "porch"
+                        ToolTip.text: (page.view.status || "") !== "" ? page.view.status + "\n" + page.sioul.text("ui-settings") : page.sioul.text("ui-settings")
+                        Accessible.name: page.sioul.text("ui-settings")
+                        Accessible.description: page.view.status || ""
                     }
-                }
-                // "Show all mail now" (decision 12): a look at every lane and address, at
-                // any hour, on this device alone, which tells nothing. A link under the
-                // Porch's first row, not a large button (the redesign of « now », choice
-                // 20): it only widens this device's Porch, and its words say « ici ». Let
-                // everything through, which acts on every device, went to the card
-                // « Maintenant » (choice 19); the tray and the phone's notification keep theirs.
-                Link {
-                    objectName: "show-all-mail"
-                    visible: page.view.open === true && page.view.all !== true
-                    Layout.maximumWidth: parent.width
-                    theme: page.theme
-                    text: page.sioul.text("ui-show-all-mail")
-                    wrapMode: Text.Wrap
-                    Accessible.description: page.sioul.text("ui-show-all-mail-help")
-                    onActivated: page.sioul.openAnyway()
                 }
 
                 // On a phone: other apps' notifications held until their time, and those back (docs/android.md).

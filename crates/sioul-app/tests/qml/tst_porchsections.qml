@@ -333,6 +333,25 @@ Item {
             tryVerify(() => !held.menu.visible)
         }
 
+        // Where the Porch stands (« Open until 17:00. ») is no row of its own: its ⚙ says it, beside
+        // « Show all mail here, now », a rounded button, never a link (the owner's rules of 16 and 22
+        // December 2026; the real profile's review of 24 December 2026).
+        function test_where_the_porch_stands_is_said_by_its_settings_button() {
+            const view = JSON.parse(root.porchWith([root.message(1, "The plan")], []))
+            view.status = "Open until 17:00."
+            porch.porchText = JSON.stringify(view)
+            wait(50)
+            verify(all(porch, i => i.visible && i.text === "Open until 17:00.").length === 0, "no line says it")
+            const head = all(porch, i => i.objectName === "porchHead")[0]
+            verify(head !== undefined && head.visible)
+            const gear = all(head, i => i instanceof SettingsButton)[0]
+            verify(gear !== undefined && gear.Accessible.description === "Open until 17:00." && gear.ToolTip.text.indexOf("Open until 17:00.") === 0, "its ⚙ says it")
+            const showAll = all(head, i => i.objectName === "show-all-mail")[0]
+            verify(showAll instanceof Button && showAll.visible, "an action: a button")
+            porch.porchText = mock.porch
+            wait(50)
+        }
+
         // A section folds and unfolds by its title, and this device keeps it.
         function test_a_section_folds_and_keeps_it() {
             const people = section("people")

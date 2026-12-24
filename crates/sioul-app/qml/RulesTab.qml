@@ -847,25 +847,20 @@ ColumnLayout {
             height: searchField.height
             spacing: tab.theme.labelGap
 
-            Link {
+            // Actions, rounded buttons, never links (the owner's rule of 22 December 2026).
+            Button {
                 objectName: "rulesOpenAll"
                 anchors.verticalCenter: parent.verticalCenter
-                theme: tab.theme
+                flat: true
                 text: tab.sioul.text("rules-open-all")
-                onActivated: tab.openAll(true)
+                onClicked: tab.openAll(true)
             }
-            Label {
-                anchors.verticalCenter: parent.verticalCenter
-                text: "·"
-                color: tab.theme.muted
-                Accessible.ignored: true
-            }
-            Link {
+            Button {
                 objectName: "rulesCloseAll"
                 anchors.verticalCenter: parent.verticalCenter
-                theme: tab.theme
+                flat: true
                 text: tab.sioul.text("rules-close-all")
-                onActivated: tab.openAll(false)
+                onClicked: tab.openAll(false)
             }
         }
     }

@@ -423,12 +423,16 @@ ColumnLayout {
         color: card.theme.warm
     }
 
-    Link {
+    // An action: a rounded button, never a link (the owner's rule of 22 December 2026).
+    Button {
         objectName: "projectMailAdd"
         visible: !card.adding && !card.shown.readOnly
-        theme: card.theme
-        text: "+  " + card.sioul.text("project-mail-add")
-        onActivated: card.adding = true
+        Layout.maximumWidth: parent ? parent.width : implicitWidth
+        flat: true
+        text: card.sioul.text("project-mail-add")
+        icon.name: "list-add"
+        icon.color: card.theme.text
+        onClicked: card.adding = true
     }
 
     // The rules of this project the card cannot say: their sentences, each edited on the Rules page.
@@ -499,15 +503,16 @@ ColumnLayout {
 
         // That the answers follow the mail filed here: the link's tooltip, never a help sentence of
         // its own (no help text on cards; the real profile's review of 24 December 2026).
-        Link {
+        // An action: a rounded button, never a link (the owner's rule of 22 December 2026).
+        Button {
             objectName: "projectMailAsRules"
-            theme: card.theme
+            flat: true
             text: card.sioul.text("project-mail-as-rules")
             Accessible.description: card.forBudget ? "" : card.sioul.text("project-mail-replies")
             ToolTip.visible: !card.forBudget && hovered
             ToolTip.text: card.forBudget ? "" : card.theme.plain(card.sioul.text("project-mail-replies"))
             ToolTip.delay: 400
-            onActivated: card.sioul.reminderOpened(card.forBudget ? "settings:rules.section:message" : "settings:rules.project:" + card.project, "", "")
+            onClicked: card.sioul.reminderOpened(card.forBudget ? "settings:rules.section:message" : "settings:rules.project:" + card.project, "", "")
         }
     }
 }

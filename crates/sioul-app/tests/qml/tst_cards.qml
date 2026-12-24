@@ -4366,6 +4366,9 @@ Item {
                 const meal = CardUnity.problems(need, { bar: need.barItem, line: need.lineItem, title: need.titleItem, body: need.bodyItem, close: need.barItem.closeItem, scroll: need.scrollItem, within: true, linesUnder: !need.light }, testTheme)
                 compare(CardUnity.verdict("meal, " + data.width, meal, false), "")
                 verify(root.find(need, "cardType").visible, "its type's mark")
+                // « Your usual meals and naps… » opens their settings: an action, a rounded button,
+                // never words to tap (the owner's rule of 22 December 2026).
+                verify(root.find(need, "needCardUsual") instanceof Button, "an action: a button")
                 compare(root.find(need, "cardTypeWord").text, mock.text("card-kind-meal"))
             } finally {
                 testTheme.compact = false

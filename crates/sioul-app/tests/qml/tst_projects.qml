@@ -819,7 +819,7 @@ Item {
             compare(written[0].budget, "home")
             compare(written[0].id, "b1")
             compare(written[0].way, "", "a value typed keeps the way")
-            named(card, "projectMailAsRules").activated()
+            named(card, "projectMailAsRules").clicked()
             compare(mailMock.calls.filter(c => c.what === "reminderOpened").map(c => c.kind), ["settings:rules.section:message"])
         }
 
@@ -851,7 +851,9 @@ Item {
                 compare(JSON.stringify(written[0].lists), JSON.stringify({ "sender-domain": ["phone.example"] }), "its lists as they are")
                 // A new block: money in chosen first, then its first value.
                 mailMock.answer = { id: "b2", error: "" }
-                named(card, "projectMailAdd").activated()
+                // Actions, rounded buttons, never underlined links (the owner's rule of 22 December 2026).
+                verify(named(card, "projectMailAdd") instanceof Button && named(card, "projectMailAsRules") instanceof Button, "its actions are buttons")
+                named(card, "projectMailAdd").clicked()
                 waitForRendering(card)
                 const fresh = named(card, "projectMailBlock:1")
                 verify(fresh !== null)
@@ -931,7 +933,7 @@ Item {
             // That the answers follow: the link's tooltip, no sentence of its own.
             verify(named(card, "projectMailReplies") === null)
             compare(named(card, "projectMailAsRules").Accessible.description, "project-mail-replies")
-            named(card, "projectMailAsRules").activated()
+            named(card, "projectMailAsRules").clicked()
             compare(mailMock.calls.filter(c => c.what === "reminderOpened")[1].kind, "settings:rules.project:taxes")
         }
 
@@ -953,7 +955,7 @@ Item {
         // chip; an empty one writes nothing.
         function test_a_block_makes_its_rule_at_its_first_chip() {
             const card = made()
-            named(card, "projectMailAdd").activated()
+            named(card, "projectMailAdd").clicked()
             const block = named(card, "projectMailBlock:2")
             verify(block !== null)
             verify(!named(block, "projectMailSwitch").visible, "no rule yet: no switch")

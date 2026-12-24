@@ -89,17 +89,13 @@ CardFrame {
     why: ""
     onEditAsked: card.edit("times")
 
-    Label {
+    // An action: a rounded button, never words to tap (the owner's rule of 22 December 2026).
+    Button {
         objectName: "needCardUsual"
-        Layout.fillWidth: true
+        Layout.maximumWidth: parent ? parent.width : implicitWidth
+        flat: true
         text: card.sioul.text("card-needs-usual")
-        textFormat: Text.PlainText
-        color: card.theme.accent
-
-        TapHandler {
-            cursorShape: Qt.PointingHandCursor
-            onTapped: card.window.openThing({ kind: "needs", uri: "", key: "" })
-        }
+        onClicked: card.window.openThing({ kind: "needs", uri: "", key: "" })
     }
 
     actions: [

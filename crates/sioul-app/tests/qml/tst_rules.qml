@@ -576,11 +576,13 @@ Item {
             compare(openIds(), "message", "its menu")
         }
 
-        // Open all, Close all: two flat links, and the head's menu.
+        // Open all, Close all: two flat buttons, rounded as every action, never links (the owner's
+        // rule of 22 December 2026), and the head's menu.
         function test_open_all_close_all() {
-            find(tab, "rulesCloseAll").activated()
+            verify(find(tab, "rulesOpenAll") instanceof Button && find(tab, "rulesCloseAll") instanceof Button, "actions are buttons")
+            find(tab, "rulesCloseAll").clicked()
             verify(tab.shown.length === 0 && tab.lines.length === 4 && tab.lines.every(l => l.head), "every head, no row")
-            find(tab, "rulesOpenAll").activated()
+            find(tab, "rulesOpenAll").clicked()
             compare(tab.shown.length, 8)
             waitForRendering(tab)
             mouseClick(tab.head("call"), 10, 10, Qt.RightButton)
