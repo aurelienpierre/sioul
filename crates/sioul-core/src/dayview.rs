@@ -1776,6 +1776,40 @@ mod tests {
         assert_eq!(["papers", "card"].map(|u| block(&view, u)), [Some((t("2026-10-05T08:55"), t("2026-10-05T09:15"))), Some((t("2026-10-05T09:15"), t("2026-10-05T09:30")))], "{:?}", laid(&view));
     }
 
+    /// Review 32 R32-3 (L5): a step dated through its bigger task (« Préparer
+    /// le départ · avant 18:15 » and its steps, not negotiable) and what a task
+    /// asked by an hour waits for are laid before that hour, ahead of a day of
+    /// other steps that fills it; the plan says the hour (`Planned::dated_by`).
+    #[test]
+    fn a_step_dated_up_its_chain_is_laid_before_the_hour() {
+        let now = at("2026-10-05T08:00");
+        let hours = [window("monday", "09:00", "20:00", "work")];
+        let t = |text: &str| at(text).timestamp().as_second();
+        let block = |view: &DayView, uid: &str| view.blocks.iter().find(|b| b.kind == "task" && b.key == uid).map(|b| (b.start, b.end));
+        let parent = |of: &str| vec![crate::tasks::Relation { kind: "PARENT".into(), uid: of.into(), gap: 0, months: 0, ..Default::default() }];
+        let step = |uid: &str, of: &str, place: i64, minutes: u32| Task { relations: parent(of), sort_order: Some(place), ..task(uid, minutes, "") };
+        let full = || (0..10).map(|k| Task { priority: 1, ..task(&format!("work {k}"), 60, "") });
+        let leave = Task { due: "2026-10-05T18:15".into(), ..task("leave", 0, "") };
+        let tasks: Vec<Task> = [leave, step("dress", "leave", 1, 20), step("bags", "leave", 2, 30)].into_iter().chain(full()).collect();
+        let settings = Settings::of_hours(&hours, TaskAreas::usual()).with_events(&now, &[]);
+        let made = plan(&tasks, now.date(), &settings, &BTreeMap::new(), &BTreeSet::new());
+        assert_eq!(["dress", "bags"].map(|u| made.items[u].dated_by), [Some(t("2026-10-05T18:15")); 2], "the hour up its chain");
+        let view = day(&now, &[], &made, &tasks, &settings);
+        for uid in ["dress", "bags"] {
+            let (_, end) = block(&view, uid).unwrap_or_else(|| panic!("{uid} laid: {:?}", laid(&view)));
+            assert!(end <= t("2026-10-05T18:15"), "{uid} before 18:15: {:?}", laid(&view));
+        }
+        // Asked by 11:00 and waiting for another (send waits for form): the form first, both before 11:00.
+        let form = task("form", 30, "");
+        let send = Task { due: "2026-10-05T11:00".into(), relations: vec![crate::tasks::Relation { kind: "DEPENDS-ON".into(), uid: "form".into(), gap: 0, months: 0, ..Default::default() }], ..task("send", 20, "") };
+        let tasks: Vec<Task> = [form, send].into_iter().chain(full()).collect();
+        let made = plan(&tasks, now.date(), &settings, &BTreeMap::new(), &BTreeSet::new());
+        assert_eq!(made.items["form"].dated_by, Some(t("2026-10-05T11:00")), "what it waits for: its hour");
+        let view = day(&now, &[], &made, &tasks, &settings);
+        let (form_at, send_at) = (block(&view, "form").expect("form laid"), block(&view, "send").expect("send laid"));
+        assert!(form_at.1 <= send_at.0 && send_at.1 <= t("2026-10-05T11:00"), "{:?}", laid(&view));
+    }
+
     /// A queue that is not negotiable holding the day's costliest step: the slot
     /// of time for you comes right after it, its pause between, as after any step.
     #[test]
