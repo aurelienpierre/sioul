@@ -4016,8 +4016,8 @@ mod tests {
         // where the least bad start is the one there is, never the drier one after the hour.
         assert_eq!(least_bad(&task, &[(start, start + 3600)], 45 * 60, &sky, &zone), Some(start));
         // Past the last stamp the rain is unknown, never dry (R19-8.3): the free time's last
-        // starts, which no stamp reaches, never beat a known 20 % (they did, as 0 %); a free time
-        // no stamp reaches at all takes its first start.
+        // starts, which no stamp reaches, never beat a known chance, 90 % here (they won as 0 %,
+        // and took the 20 % above's place too); a free time no stamp reaches takes its first start.
         assert_eq!(least_bad(&task, &[(start + 4 * 3600, start + 8 * 3600)], 45 * 60, &sky, &zone), Some(start + 4 * 3600), "90 % known before the unknown");
         assert_eq!(least_bad(&task, &[(start + 6 * 3600, start + 8 * 3600)], 45 * 60, &sky, &zone), Some(start + 6 * 3600));
         assert_eq!(least_bad(&task, &free, 45 * 60, &crate::conditions::Sky::default(), &zone), Some(start), "no forecast: the first start");
