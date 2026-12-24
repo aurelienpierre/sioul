@@ -58,9 +58,10 @@ Item {
         function openChain(source) {}
     }
 
-    // The card's place (CardHost.qml): what it came from, back and close.
+    // The card's place (CardHost.qml): what it came from, back and close. Its own name: a card's
+    // « host: host » named the card's own property, never this (a TypeError for each card made).
     QtObject {
-        id: host
+        id: placeHost
 
         property var previous: null
         readonly property var window: shell
@@ -76,7 +77,7 @@ Item {
         CardFrame {
             sioul: mock
             theme: testTheme
-            host: host
+            host: placeHost
             typeKind: "event"
             title: "A calm title"
             pilled: true
@@ -98,7 +99,7 @@ Item {
         CardFrame {
             sioul: mock
             theme: testTheme
-            host: host
+            host: placeHost
             typeKind: "call"
             title: "A call"
             when: "Monday"
@@ -115,7 +116,7 @@ Item {
         CardFrame {
             sioul: mock
             theme: testTheme
-            host: host
+            host: placeHost
             typeKind: "text"
             title: "A text"
             when: "Monday"
