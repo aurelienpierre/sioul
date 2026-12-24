@@ -1721,7 +1721,9 @@ Panel {
                     Layout.fillWidth: true
                     Layout.topMargin: 4
                     // rich on purpose: the message's HTML made safe in Rust (reading::safe_html_with): no style or script, links to the web or to an address only, pictures only as data: addresses Rust wrote (nothing is asked of the network here).
-                    text: reader.reading && reader.reading.html ? reader.theme.spaced(reader.withLinks(reader.fitted(reader.reading.html.main, htmlBody.width))) : ""
+                    // Its pictures fitted to the reading's width, never to its own: its own width is what
+                    // its pictures make it (« Binding loop detected » in a log of 24 December 2026).
+                    text: reader.reading && reader.reading.html ? reader.theme.spaced(reader.withLinks(reader.fitted(reader.reading.html.main, readingScroll.availableWidth))) : ""
                     textFormat: TextEdit.RichText
                     readOnly: true
                     // « Noir et blanc » (15cb, the Sites page's ⚙): the message's pictures and colours in grey,

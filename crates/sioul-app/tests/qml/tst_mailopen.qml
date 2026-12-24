@@ -616,6 +616,17 @@ Item {
             compare(body.mapToItem(shown, 0, 0).x, pad, "the text where the task card's text is")
         }
 
+        // Reader.qml:1716 (a log of 24 December 2026): a message's HTML fitted its pictures to its
+        // own width, which its pictures make: « Binding loop detected ». Fitted to the reading's
+        // width, a picture wider than the card is as wide as the text, with no loop.
+        function test_a_wide_picture_is_fitted_without_a_loop() {
+            failOnWarning(/Binding loop/)
+            const shown = readerShown(500, { html: { main: '<p>Hello</p><img src="data:image/png;base64,iVBORw0KGgo=" width="3000" height="1500">' } })
+            const html = find(shown, "readerHtml")
+            tryVerify(() => html.visible && html.implicitWidth > 0)
+            verify(html.implicitWidth <= find(shown, "readerBody").width + 1, "within the reading: " + html.implicitWidth)
+        }
+
         // 15cb: « Noir et blanc » in the Sites page's ⚙ shows a message's HTML in grey too; any
         // other choice leaves it as it is.
         function test_black_and_white_greys_a_message_s_html() {
