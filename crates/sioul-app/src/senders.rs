@@ -165,6 +165,8 @@ pub(crate) fn person_json(key: &str) -> String {
         "from": by_id(judged.by),
         "choice": choice,
         "said": sentence,
+        // Their list in a word, on the card's « How they reach you » (no sentence row of its own).
+        "list": tr().text(&format!("sender-one-{}", judged.who.id()), None),
         "own": own,
         "choices": choices,
     })

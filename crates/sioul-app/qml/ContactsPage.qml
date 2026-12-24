@@ -1255,29 +1255,12 @@ Item {
                                     }
                                 }
 
-                                // How they reach you: their list and why, in a sentence; their
-                                // sheet (PersonSheet.qml) chooses their list, Always through, and
-                                // says what each channel does with them at each time. Any card,
-                                // with an address or only a number.
-                                RowLayout {
-                                    visible: page.person !== null
-                                    Layout.fillWidth: true
-                                    spacing: 8
-
-                                    // Names that are bundled (tools/bundle-icons.py): Windows and macOS have no theme.
-                                    Icon {
-                                        iconName: page.mail.who === "safe" ? "security-high" : page.mail.who === "blocked" ? "dialog-cancel" : "view-calendar-day"
-                                        size: 16
-                                    }
-                                    CopyText {
-                                        Layout.fillWidth: true
-                                        sioul: page.sioul
-                                        theme: page.theme
-                                        copyButton: false
-                                        text: page.mail.said
-                                        wrapMode: TextEdit.Wrap
-                                    }
-                                }
+                                // How they reach you: no sentence of its own on the card (no notice
+                                // rows, decided in the owner's place on 24 December 2026): their list
+                                // is a word on « How they reach you », which opens their sheet
+                                // (PersonSheet.qml: their list, Always through, what each channel
+                                // does with them at each time); why, in its tooltip and to a screen
+                                // reader. Any card, with an address or only a number.
                                 // The person of your household this card is, or one to make of it.
                                 Button {
                                     objectName: "cardPersonButton"
@@ -1305,9 +1288,13 @@ Item {
                                     Layout.maximumWidth: cardScroll.availableWidth
                                     flat: true
                                     objectName: "personSheetButton"
-                                    text: page.theme.plain(page.sioul.textWith("attention-sheet-title", "name", page.person ? (page.person.name || page.sioul.text("attention-sheet-them")) : ""))
+                                    text: page.theme.plain(page.sioul.textWith("attention-sheet-title", "name", page.person ? (page.person.name || page.sioul.text("attention-sheet-them")) : "")) + ((page.mail.list || "") !== "" ? " · " + page.mail.list : "")
                                     icon.name: "go-next"
                                     icon.color: page.theme.text
+                                    Accessible.description: page.mail.said || ""
+                                    ToolTip.visible: hovered && (page.mail.said || "") !== ""
+                                    ToolTip.text: page.theme.plain(page.mail.said || "")
+                                    ToolTip.delay: 400
                                     onClicked: page.window.openPersonSheet(page.openKey, "")
                                 }
                                 // Its address book, in sight when there are several (with one, under More):

@@ -123,7 +123,9 @@ Item {
         function searchContacts(words) {}
         function contactHours(key) { return key === root.office.key ? JSON.stringify(root.hours) : "" }
         function clientProfile(ref) { return JSON.stringify({ exists: false, summary: "" }) }
-        function personOf(key) { return "null" }
+        // A card's list as the backend says it (`senders::person_json`), when a test gives one.
+        property var reach: null
+        function personOf(key) { return mock.reach ? JSON.stringify(mock.reach) : "null" }
         function personOfCard(uid) { return "null" }
         function household() { return JSON.stringify({ persons: [], others: [], relations: [] }) }
         // As the backend: only the books a contact can go into, those that can be written.
@@ -430,6 +432,22 @@ Item {
             compare(shell.subscribed, [{ url: "https://agenda.example.net/x", owner: "Jeanne Exemple" }])
             mouseClick(shown(known, "contactCalendarOpen"))
             compare(shell.agendasOpened, ["cloud/jeanne"])
+        }
+
+        // Their list is a word on « How they reach you », never a sentence row of the card's own
+        // (decided in the owner's place, 24 December 2026): why in its tooltip and for a screen reader.
+        function test_their_list_is_a_word_on_how_they_reach_you() {
+            mock.reach = { who: "safe", circle: false, from: "card", choice: "safe", said: "On the list Safe: their mail comes in at once.", list: "Safe", own: [], choices: [] }
+            try {
+                const page = opened(root.jeanne)
+                const sheet = shown(page, "personSheetButton")
+                verify(sheet, "« How they reach you »")
+                verify(sheet.text.endsWith(" · Safe"), sheet.text)
+                compare(sheet.Accessible.description, "On the list Safe: their mail comes in at once.")
+                verify(!says(page, "On the list Safe: their mail comes in at once."), "no sentence row")
+            } finally {
+                mock.reach = null
+            }
         }
 
         function test_delete_on_the_card() {
