@@ -252,6 +252,25 @@ pub fn fee_words(tr: &Translator, fee: &Fee) -> String {
     tr.text("movement-fee-line", Some(&args))
 }
 
+/// What told of a movement, in one line (« D’après : un relevé, un courriel »), as
+/// `detail_words` says it; none when nothing did. The window leaves it out when a button
+/// opens each of them, which says them once (the real profile's review of 24 December 2026).
+pub fn sources_words(tr: &Translator, ledger: &Ledger, m: &Movement, today: Date) -> Option<String> {
+    let row = crate::moneyview::coming_row(ledger, m, &Default::default(), tr, today);
+    let mut kinds: Vec<String> = Vec::new();
+    for s in &row.sources {
+        if !kinds.contains(&s.words) {
+            kinds.push(s.words.clone());
+        }
+    }
+    if kinds.is_empty() {
+        return None;
+    }
+    let mut args = crate::i18n::args();
+    args.set("list", crate::ahead::list(tr, &kinds));
+    Some(tr.text("movement-sources", Some(&args)))
+}
+
 /// A movement in full, as its detail shows it: its row, each fee and where
 /// it was read, the day it was paid, what told of it, what it is tied to,
 /// each payment a payout carried, when Sioul was told and when it changed.
@@ -265,17 +284,7 @@ pub fn detail_words(tr: &Translator, ledger: &Ledger, m: &Movement, today: Date)
         args.set("day", tr.day_in(paid, today));
         lines.push(tr.text("movement-paid-on", Some(&args)));
     }
-    let row = crate::moneyview::coming_row(ledger, m, &Default::default(), tr, today);
-    let mut kinds: Vec<String> = Vec::new();
-    for s in &row.sources {
-        if !kinds.contains(&s.words) {
-            kinds.push(s.words.clone());
-        }
-    }
-    if !kinds.is_empty() {
-        args.set("list", crate::ahead::list(tr, &kinds));
-        lines.push(tr.text("movement-sources", Some(&args)));
-    }
+    lines.extend(sources_words(tr, ledger, m, today));
     if !m.links.is_empty() {
         args.set("list", m.links.join(", "));
         lines.push(tr.text("movement-ties", Some(&args)));
@@ -444,6 +453,11 @@ mod tests {
         assert!(plain[0].contains("−€52"));
         let detail = detail_words(&tr, &books.ledger, a, day("2026-11-05"));
         assert!(detail.iter().any(|l| l == "The processor's fee: €15.43, said by you"), "{detail:?}");
+        // What told of it: one line, the one `sources_words` gives (the window leaves it out when a
+        // button opens each), or none.
+        let told = sources_words(&tr, &books.ledger, a, day("2026-11-05"));
+        assert_eq!(told.is_some(), !crate::moneyview::coming_row(&books.ledger, a, &Default::default(), &tr, day("2026-11-05")).sources.is_empty());
+        assert_eq!(detail.iter().filter(|l| Some(*l) == told.as_ref()).count(), usize::from(told.is_some()), "{detail:?}");
         let fr = Translator::new("fr");
         assert_eq!(row_words(&fr, &books.ledger, a, day("2026-11-05"))[1], "payé 520\u{a0}€ · frais 15,43\u{a0}€");
     }

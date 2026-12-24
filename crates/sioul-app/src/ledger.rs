@@ -240,6 +240,13 @@ pub(crate) fn movement(address: &str) -> String {
         .collect();
     let mut lines = moneylist::detail_words(tr(), &books.ledger, m, today);
     lines.retain(|l| !carried.iter().any(|(_, words)| l.trim_start() == words));
+    // What told of it: said by the buttons that open each, not twice (the real profile's review
+    // of 24 December 2026); the line stays while one of them has nothing to open.
+    if !r.sources.is_empty() && r.sources.iter().all(|s| !s.address.is_empty())
+        && let Some(said) = moneylist::sources_words(tr(), &books.ledger, m, today)
+    {
+        lines.retain(|l| *l != said);
+    }
     j!({
         "address": m.address(),
         "key": m.steady_key(),
