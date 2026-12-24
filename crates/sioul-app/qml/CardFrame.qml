@@ -85,8 +85,15 @@ Panel {
     property bool barCompact: frame.host.window.compact === true
     // The title's row shown: a kind with no title to show yet (a message being read) gives no room.
     property bool titleShown: true
-    // The first three ties of the thing (RelatedList), drawn by the frame at the body's end; "" for none.
+    // The first three ties of the thing (RelatedList), drawn by the frame at the body's end, then
+    // « and 2 others », which opens the chain of ties; "" for none. Its name as the kind's tests
+    // know it, a heading when the kind has one (a message's), the kinds of ties its own rows say
+    // already (a task's steps), and whether a tie opens as from a card (« ‹ » back to this one).
     property string tiesUri: ""
+    property string tiesName: "cardTies"
+    property string tiesTitle: ""
+    property var tiesLeaveOut: []
+    property bool tiesBack: true
     // The kind's own row above the links' bar (a message's « Laisser entrer », the link under the
     // pointer): `pad` from each side, gone while nothing in it shows.
     property alias foot: footColumn.data
@@ -134,6 +141,8 @@ Panel {
     readonly property Item titleItem: frame.ownTitle ? headSlot : titleRow
     readonly property Item bodyItem: bodyColumn
     readonly property Item toolbarItem: toolbar.item
+    // The first ties' list, once made.
+    readonly property Item tiesItem: ties.item
     // The scrolling body itself, for a kind that reads where it is scrolled (a message's HTML).
     readonly property Item scrollItem: scroll
 
@@ -404,15 +413,23 @@ Panel {
                     active: frame.tiesUri !== ""
                     visible: active
                     Layout.fillWidth: true
+                    Layout.topMargin: frame.theme.rowGap
 
                     sourceComponent: Component {
                         RelatedList {
-                            objectName: "cardTies"
+                            id: tiesList
+
+                            objectName: frame.tiesName
                             sioul: frame.sioul
                             theme: frame.theme
-                            title: frame.sioul.text("related-title")
+                            title: frame.tiesTitle
                             uri: frame.tiesUri
-                            onOpenThing: item => frame.host.window.openThing(item)
+                            atMost: 3
+                            moreOnlyWhenCut: true
+                            typed: true
+                            moreWord: frame.sioul.textCounted("task-links-more", Math.max(0, tiesList.items.length - 3))
+                            leaveOut: frame.tiesLeaveOut
+                            onOpenThing: item => frame.host.window.openThing(item, frame.tiesBack)
                         }
                     }
                 }

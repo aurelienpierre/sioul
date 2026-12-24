@@ -2728,7 +2728,9 @@ Item {
             title.text = "Answer the offer"
             title.accepted()
             compare(host.ref.owner, "t9")
-            const rows = () => root.all(panel, c => c.objectName === "relatedRow" && c.visible && c.modelData.uri === mock.offer)
+            // Each once: the card's ties are the frame's, made by a Loader, which lists what it made
+            // among its children too.
+            const rows = () => root.all(panel, c => c.objectName === "relatedRow" && c.visible && c.modelData.uri === mock.offer).filter((r, i, all) => all.indexOf(r) === i)
             wait(20)
             compare(rows().length, 0, "asked before the task is read: nothing yet")
             // Read, and said by the ties alone.

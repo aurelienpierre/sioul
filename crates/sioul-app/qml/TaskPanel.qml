@@ -3729,24 +3729,11 @@ CardFrame {
             }
         }
     }
-    // Its first three ties, each opening its thing, then "and 5 others", which opens
-    // the chain of ties; none, nothing (its steps and waits show above).
-    RelatedList {
-        id: ties
-
-        objectName: "taskTies"
-        Layout.fillWidth: true
-        Layout.topMargin: panel.theme.rowGap
-        sioul: panel.sioul
-        theme: panel.theme
-        uri: panel.uid !== "" ? "sioul:task/" + encodeURIComponent(panel.uid) : ""
-        atMost: 3
-        moreOnlyWhenCut: true
-        typed: true
-        moreWord: panel.sioul.textCounted("task-links-more", Math.max(0, ties.items.length - 3))
-        leaveOut: [panel.sioul.text("how-step"), panel.sioul.text("how-part-of"), panel.sioul.text("how-waits-for"), panel.sioul.text("how-unblocks")]
-        onOpenThing: item => panel.window.openThing(item, true)
-    }
+    // Its first three ties, each opening its thing, then "and 5 others", which opens the chain of
+    // ties, the frame's (`tiesUri`); none, nothing; its steps and waits show above, left out here.
+    tiesUri: panel.uid !== "" ? "sioul:task/" + encodeURIComponent(panel.uid) : ""
+    tiesName: "taskTies"
+    tiesLeaveOut: [panel.sioul.text("how-step"), panel.sioul.text("how-part-of"), panel.sioul.text("how-waits-for"), panel.sioul.text("how-unblocks")]
 
     ConfirmDialog {
         id: moveAsk

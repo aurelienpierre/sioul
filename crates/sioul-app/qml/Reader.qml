@@ -459,8 +459,11 @@ CardFrame {
     deletable: reader.key !== "" || !!reader.rowKeys
     deleteWord: reader.role === "trash" ? reader.sioul.text("ui-delete-for-good") : ""
     onDeleteAsked: reader.act("trash")
-    // What this message is tied to: the task it became, a note, an event.
+    // What this message is tied to: the task it became, a note, an event; its first three, as every
+    // card's, then « and 2 others », which opens the chain of ties. In its page, a tie opens beside it.
     tiesUri: !reader.gated && reader.reading && reader.reading.uri ? reader.reading.uri : ""
+    tiesName: "readerTies"
+    tiesBack: false
 
     // What you can do with it: replying at the left, filing at the right, on one line
     // while they fit, else wrapped onto a second (a computer; a phone folds into ⋮).

@@ -2199,23 +2199,10 @@ CardFrame {
             }
         }
     }
-    // What it is tied to: its first three, then "and 2 others", which opens the chain of
-    // ties; Add, Link to… and Links are the toolbar at the card's bottom.
-    RelatedList {
-        id: eventTies
-
-        visible: card.source !== null
-        Layout.fillWidth: true
-        Layout.topMargin: card.theme.rowGap
-        sioul: card.sioul
-        theme: card.theme
-        uri: card.source ? card.source.uri : ""
-        atMost: 3
-        moreOnlyWhenCut: true
-        typed: true
-        moreWord: card.sioul.textCounted("task-links-more", Math.max(0, eventTies.items.length - 3))
-        onOpenThing: item => card.window.openThing(item, true)
-    }
+    // What it is tied to: its first three, then "and 2 others", which opens the chain of ties,
+    // the frame's (`tiesUri`); Add, Link to… and Links are the toolbar at the card's bottom.
+    tiesUri: card.source ? card.source.uri : ""
+    tiesName: "eventTies"
 
     // From the right: ⋮, then what is done with the event, with its words.
     actions: [
