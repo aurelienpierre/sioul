@@ -301,6 +301,12 @@ pub struct Settings {
     /// with (TODO 15ad), given by whoever makes the plan rather than read
     /// from a process-wide clock (`settings_from`'s `now`, a life played).
     pub now: Option<i64>,
+    /// The zone the plan reads its days and hours in: the moment's of
+    /// `with_events`, so that the plan and the day's layout (`dayview::day`,
+    /// which reads its moment's zone) say the same hour; None: the zone Sioul
+    /// shows (`zone::current`). A test's zone is its own, never the machine's
+    /// (CI runs in UTC: a step dated 18:15 in Paris was said 20:15).
+    pub zone: Option<TimeZone>,
     /// The sky a task with conditions is laid under (`conditions::Sky`): the
     /// forecast kept, the home's point (the weather's place) for the light and
     /// the forecast, the limits of « Par temps sec » (Tasks ⚙). Its default
@@ -363,6 +369,7 @@ impl Settings {
             kept: Vec::new(),
             later: BTreeSet::new(),
             now: None,
+            zone: None,
             sky: crate::conditions::Sky::default(),
             later_from: BTreeMap::new(),
             later_after: BTreeMap::new(),
@@ -499,6 +506,7 @@ impl Settings {
     /// out of their hours, a pause before and after each (appointments, meetings).
     pub fn with_events(mut self, now: &Zoned, events: &[Occurrence]) -> Settings {
         let zone = now.time_zone().clone();
+        self.zone = Some(zone.clone());
         let today = now.date();
         let mut busy = event_spans(events, self.pause);
         // The blocks tasks are pinned to: their time held as an event's, a pause around it.
@@ -1263,7 +1271,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     let open: Vec<bool> = tasks.iter().map(|&t| kept(t) && !t.not_yours && !t.resting()).collect();
     let theirs: Vec<bool> = tasks.iter().map(|&t| kept(t) && t.not_yours).collect();
     let open_steps: Vec<usize> = (0..n).map(|i| graph.children[i].iter().filter(|&&c| open[c] || theirs[c]).count()).collect();
-    let plan_zone = crate::zone::current();
+    let plan_zone = settings.zone.clone().unwrap_or_else(crate::zone::current);
     let moment = settings.now.unwrap_or_else(|| moment_of(today, &plan_zone));
     // Not negotiable (`Task::non_negotiable`): a task marked so, or a step of one, open, keeps to
     // the nearest date asked up its chain (its own, a bigger step's, the marked task's): that day,
@@ -1442,7 +1450,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
                 {
                     day = Some(free);
                 }
-                let done_on = tasks[p].completed.and_then(|t| jiff::Timestamp::from_second(t).ok()).map(|t| t.to_zoned(crate::zone::current()).date());
+                let done_on = tasks[p].completed.and_then(|t| jiff::Timestamp::from_second(t).ok()).map(|t| t.to_zoned(plan_zone.clone()).date());
                 if tasks[p].status == Status::Completed
                     && let Some(done) = done_on
                 {
@@ -1671,7 +1679,7 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
     // Pinned to a time (a block, `blocks`): on the block's day, its time held there already (`with_pins`).
     let pins: Vec<Option<&crate::blocks::Pin>> = tasks.iter().map(|t| settings.pins.get(&t.uid).filter(|_| t.status.is_open())).collect();
     // A step given a time today by a drag before blocks (`Task::at`, read still): today, whatever the room.
-    let pinned: Vec<bool> = tasks.iter().enumerate().map(|(i, t)| pins[i].is_none() && t.at_on(today, &crate::zone::current()).is_some()).collect();
+    let pinned: Vec<bool> = tasks.iter().enumerate().map(|(i, t)| pins[i].is_none() && t.at_on(today, &plan_zone).is_some()).collect();
     // Runs: short steps of one bigger task one after the other in the order
     // (shorter than `SHORTEST`, without margins, not pinned to a time), laid
     // back to back at their own length; `joins`: the next one of its run follows it.
