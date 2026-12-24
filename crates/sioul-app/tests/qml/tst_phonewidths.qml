@@ -65,7 +65,8 @@ Item {
         }
         function textCounted(key, n) { return mock.text(key) }
         function textArgs(key, args) { return mock.text(key) }
-        function viewFlag(name) { return false }
+        // A device's details open (Settings ▸ Devices), every other fold as it is.
+        function viewFlag(name) { return name.startsWith("devices-details.") }
         function setViewFlag(name, on) {}
         function copyText(text) { return true }
         function setInvoiceSetting(key, value) { return "" }
@@ -86,6 +87,14 @@ Item {
         property string storageMove: JSON.stringify({ moved: false })
         function shareHistory() { return "[]" }
         function shareEstimate(folder) { return "" }
+        // Settings ▸ Devices as the core gives it (`devices::view`): this computer, its details' longest lines.
+        function devices() {
+            const row = { id: "d1", name: "Ordinateur portable du bureau de la maison", system: "Fedora Linux 44 (KDE Plasma Desktop Edition)", given: "", here: true, state: "on", off: false, older: false,
+                          opened: "aujourd’hui à 16:42, depuis la fenêtre et la ligne de commande", shared: "aujourd’hui à 16:40, quatre fichiers envoyés, rien en attente",
+                          parts_words: "Paramètres et mots, temps et agendas, notes, papiers et courriers, argent et factures, santé et doses", sealed_words: "Les fichiers de Sioul sont scellés sur cet appareil, ouverts par le trousseau de la session",
+                          version: "0.6.0 (a871ce29c, construite le 24 décembre 2026)", build: "", code: "", form: "computer", form_words: "Ordinateur", number: "", number_android: "", number_android_words: "", number_given: "", number_words: "", notes: "", area: "", forget: false, forget_now: false }
+            return JSON.stringify({ on: true, why: "", stays: "", rows: [row] })
+        }
         // Settings ▸ Sealing as the core gives it (`store_page`): sealed, a code and two security keys.
         function storePage() {
             return JSON.stringify({ sealed: true, busy: "", closing: false, cards_known: 1, versions: 3, opens: "keyring",
@@ -250,6 +259,21 @@ Item {
         }
     }
 
+    // Settings ▸ Devices (DevicesTab.qml): a device's card, its details open.
+    Component {
+        id: devicesBlock
+
+        ColumnLayout {
+            width: page.width
+
+            DevicesTab {
+                Layout.fillWidth: true
+                sioul: mock
+                theme: phoneTheme
+            }
+        }
+    }
+
     // Settings ▸ Sealing (StorePage.qml): its ways back and their buttons.
     Component {
         id: storeBlock
@@ -379,6 +403,16 @@ Item {
             } finally {
                 mock.sharing = true
             }
+        }
+
+        function test_settings_devices_fit_a_phone_data() {
+            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }]
+        }
+        // Settings ▸ Devices and ▸ Calls (the review: a device's « Détails » grid 1839 points wide).
+        function test_settings_devices_fit_a_phone(data) {
+            const made = laid(devicesBlock, data.lang)
+            wait(100)
+            compare(past(made).join("; "), "", "nothing past the phone's column")
         }
 
         function test_settings_sealing_fits_a_phone_data() {

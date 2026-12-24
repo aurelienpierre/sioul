@@ -82,8 +82,11 @@ ColumnLayout {
     // the areas no device is for, what is never kept back (`device_grid::Grid`).
     readonly property var grid: tab.view.grid || ({ times: [], now: "", unheld: "", never: "" })
     property string problem: ""
-    // Wide enough for a table: the four line up under their names, and the Details' fields side by side.
-    readonly property bool wide: tab.width >= 900
+    // Wide enough for a table: the four line up under their names, and the Details' fields side by
+    // side. Read on the room its place gives (its parent's width), never on its own width, which the
+    // wide table itself widens: a tab laid first at its words' width (a phone's) stayed wide, its
+    // Details 1839 points across a 412-point screen (the real profile's review of 24 December 2026).
+    readonly property bool wide: (tab.parent ? tab.parent.width : tab.width) >= 900
     // Each column's share of the width: the device, what it is, now, what it
     // is for. The others are read in Details, each under its name.
     readonly property var shares: [0.25, 0.16, 0.29, 0.30]
@@ -812,6 +815,8 @@ ColumnLayout {
                                 Button {
                                     objectName: "deviceStoreLink"
                                     visible: device.row.here === true
+                                    // Its words never widen the card: cut short at its edge.
+                                    Layout.maximumWidth: parent ? parent.width : implicitWidth
                                     flat: true
                                     text: tab.sioul.text("devices-store-link")
                                     icon.name: "go-next"
