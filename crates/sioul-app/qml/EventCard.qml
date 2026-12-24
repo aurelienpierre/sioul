@@ -1618,7 +1618,8 @@ CardFrame {
 
             objectName: "eventBeforeDetail"
             // Made where the pairing lists its tasks (an older answer lists steps alone), or asked.
-            active: card.tiesBefore && ((part.rows.length > 0 && part.shown.before_tasks !== undefined) || card.added.before === true)
+            // No appointment's view read yet (its pairing's task alone): none (a TypeError in a log of 24 December).
+            active: card.tiesBefore && ((part.rows.length > 0 && !!part.shown && part.shown.before_tasks !== undefined) || card.added.before === true)
             visible: active
             Layout.fillWidth: true
 
