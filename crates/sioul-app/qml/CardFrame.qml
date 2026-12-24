@@ -71,8 +71,15 @@ Panel {
     property bool titleEditing: false
     // The thing the links toolbar acts on ({uri, kind, key, title}); null: no toolbar.
     property var toolSource: null
-    // The links toolbar's name, where a kind's tests know it by its own ("" keeps "thingActions").
+    // The links toolbar's name, where a kind's tests know it by its own ("" keeps "thingActions");
+    // the same for its ✕, its title and its line (the note's « noteClose », « noteTitle »).
     property string toolbarName: ""
+    property string closeName: "cardClose"
+    property string titleName: "cardTitle"
+    property string lineName: ""
+    // Its body scrolls as one (true), or holds parts that scroll each on their own, the body as
+    // high as the card leaves it (a note's text and its ties, side by side: card-unity step 10).
+    property bool scrolls: true
     // A thing being made (creation design §2): its title a field from the first second, kept
     // open while nothing is typed; the toolbar there already, « Lier à… » holding its ties
     // (`linkAsked`), « Liens » counting them (`heldCount`), « Supprimer » greyed.
@@ -169,12 +176,14 @@ Panel {
             // On a phone the window's bar holds « ‹ », which closes the card: no ✕ beside it (one
             // way back; the real profile's review of 24 December 2026 found both).
             closeShown: frame.host.window.compact !== true
+            closeName: frame.closeName
             onBackAsked: frame.host.back()
             onCloseAsked: frame.host.close()
         }
         Rectangle {
             id: barLine
 
+            objectName: frame.lineName
             Layout.fillWidth: true
             Layout.preferredHeight: 1
             color: frame.theme.line
@@ -208,6 +217,7 @@ Panel {
             CardTitle {
                 id: cardTitle
 
+                objectName: frame.titleName
                 visible: !frame.titleEditing
                 writable: frame.titleWritable
                 onWriteAsked: frame.writeTitle()
@@ -280,8 +290,16 @@ Panel {
             Layout.fillWidth: true
             Layout.fillHeight: true
             contentWidth: availableWidth
-            contentHeight: bodyColumn.implicitHeight + frame.pad
+            // A body of parts that scroll on their own: as high as the card leaves it, still.
+            contentHeight: frame.scrolls ? bodyColumn.implicitHeight + frame.pad : scroll.availableHeight
+            ScrollBar.vertical.policy: frame.scrolls ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
             clip: true
+
+            Binding {
+                target: scroll.contentItem
+                property: "interactive"
+                value: frame.scrolls
+            }
 
             ColumnLayout {
                 id: bodyColumn
@@ -289,6 +307,7 @@ Panel {
                 x: frame.pad
                 y: frame.pad / 2
                 width: scroll.availableWidth - 2 * frame.pad
+                height: frame.scrolls ? bodyColumn.implicitHeight : scroll.availableHeight - frame.pad / 2
                 spacing: 8
 
                 // A light card's when, where it comes from, its state and why nothing changes

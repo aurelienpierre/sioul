@@ -49,11 +49,7 @@ TaskPanel.qml | CardBar { | 1 | the task's bar, until it is the frame's
 TaskPanel.qml | CardTitle { | 1 | the task's title, until it is the frame's
 TaskPanel.qml | ThingActions { | 1 | the task's links' bar, until it is the frame's
 
-# Pages that show an object beside their list, not in the window's card place (steps 10 and 13).
-NotesPage.qml | Panel { notePanel | 1 | the note, until it stands on CardFrame
-NotesPage.qml | ThingActions { | 1 | the note's links' bar, until it is the frame's
-NotesPage.qml | CardBar { | 1 | the note's bar, the shared one, until the note stands on CardFrame
-NotesPage.qml | CardTitle { | 1 | the note's title, the shared one, until the note stands on CardFrame
+# Pages that show an object beside their list, not in the window's card place (step 13; the note stands on CardFrame since step 10).
 ContactsPage.qml | Panel { contactCard | 1 | the contact, until it is a side card
 ContactsPage.qml | ThingActions { | 1 | the contact's links' bar, until it is a side card
 PersonPage.qml | ThingActions { | 1 | a person of the household's page, until it is a side card
