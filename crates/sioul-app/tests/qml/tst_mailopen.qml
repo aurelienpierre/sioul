@@ -17,6 +17,7 @@ import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
 import "cardcheck.js" as CardCheck
+import "cardunity.js" as CardUnity
 
 Item {
     id: root
@@ -27,6 +28,8 @@ Item {
     // Where the pictures of the Notes page without its folder go; none when empty
     // (a change of your own, not to commit).
     readonly property string pictures: ""
+    // The message's card still drawn inside the page's margin (card-unity, step 2 takes it out).
+    readonly property bool messageKnownWrong: true
 
     Theme {
         id: testTheme
@@ -370,6 +373,43 @@ Item {
             compare(page.openKey, root.messageKey, "the message asked stays open")
             tryVerify(() => reader(page) !== null && reader(page).reading !== null)
             verify(reader(page).visible, "its reader shows")
+        }
+
+        // The message's card on the cards' one geometry (card-unity, cardunity.js), in its page, at a
+        // phone's 412 points and a computer's 1280: the card reaches the page's top, right and bottom
+        // (a phone's, its left too), no page margin around it; its bar from its top, its text
+        // `cardPadding` from each side, its links' bar edge to edge at its very bottom.
+        function test_the_message_holds_the_one_geometry_data() {
+            return [{ tag: "phone", width: 412, height: 891 }, { tag: "computer", width: 1280, height: 900 }]
+        }
+        function test_the_message_holds_the_one_geometry(data) {
+            const phone = data.width < 600
+            fakeWindow.compact = phone
+            testTheme.compact = phone
+            try {
+                const holder = createTemporaryObject(folderHolder, root, { width: data.width, height: data.height })
+                const page = createTemporaryObject(mailComponent, holder)
+                page.openMessage(root.messageKey)
+                mock.mailAccounts = root.accountsJson
+                tryVerify(() => reader(page) !== null && reader(page).reading !== null && reader(page).visible)
+                const card = reader(page)
+                waitForRendering(page)
+                const found = CardUnity.problems(card, { bar: find(card, "readerTop"), title: find(card, "readerSubject"), body: find(card, "readerHeader").parent, toolbar: find(card, "thingActions") }, testTheme)
+                // Its place in the page: no margin around it.
+                const at = card.mapToItem(holder, 0, 0)
+                if (Math.abs(at.y) > 0.5)
+                    found.push("card y = " + at.y + ", not 0")
+                if (Math.abs(at.x + card.width - data.width) > 0.5)
+                    found.push("card right = " + (at.x + card.width) + ", not " + data.width)
+                if (Math.abs(at.y + card.height - data.height) > 0.5)
+                    found.push("card bottom = " + (at.y + card.height) + ", not " + data.height)
+                if (phone && Math.abs(at.x) > 0.5)
+                    found.push("card x = " + at.x + ", not 0")
+                compare(CardUnity.verdict("message, " + data.width, found, root.messageKnownWrong), "")
+            } finally {
+                fakeWindow.compact = false
+                testTheme.compact = false
+            }
         }
 
         function test_mail_made_by_a_link_keeps_the_message_on_a_computer() {

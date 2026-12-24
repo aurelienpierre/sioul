@@ -903,7 +903,7 @@ CardFrame {
     // A detail's heading, as on the task's card.
     component DetailHead: Label {
         Layout.fillWidth: true
-        Layout.topMargin: 10
+        Layout.topMargin: card.theme.cardHeadGap
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         font.weight: Font.DemiBold
@@ -974,7 +974,7 @@ CardFrame {
         Flow {
             objectName: "eventPillsFiled"
             Layout.fillWidth: true
-            spacing: 6
+            spacing: card.theme.pillGap
 
             // Its agenda: hidden when there is one it could be in; a task's block, its list.
             Pill {
@@ -1061,7 +1061,7 @@ CardFrame {
         Flow {
             objectName: "eventPillsTime"
             Layout.fillWidth: true
-            spacing: 6
+            spacing: card.theme.pillGap
 
             // Its time; a small bell when its reminder is not the usual one.
             Pill {

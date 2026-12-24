@@ -16,6 +16,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
+import "cardunity.js" as CardUnity
 
 Item {
     id: root
@@ -370,6 +371,29 @@ Item {
             host.close()
             const again = newProject()
             verify(!again.thingCard.allDetails, "the next card opens short")
+        }
+
+        // The side card on the cards' one geometry (card-unity, cardunity.js), in French, at a
+        // phone's 412 points and a computer's 1280: a project's, being read.
+        function test_the_side_card_holds_the_one_geometry_data() {
+            return [{ tag: "phone", width: 412 }, { tag: "computer", width: 1280 }]
+        }
+        function test_the_side_card_holds_the_one_geometry(data) {
+            const phone = data.width < 600
+            root.compact = phone
+            testTheme.compact = phone
+            win.width = data.width
+            try {
+                const host = createTemporaryObject(hostComponent, win.contentItem)
+                host.show({ kind: "project", itemId: "p1" })
+                tryVerify(() => host.thingCard !== null && host.thingCard.there && host.thingCard.toolbarItem !== null, 5000)
+                const card = host.thingCard
+                waitForRendering(host)
+                const found = CardUnity.problems(card, { bar: card.barItem, title: card.titleItem, body: card.bodyItem, toolbar: card.toolbarItem }, testTheme)
+                compare(CardUnity.verdict("project, " + data.width, found, false), "")
+            } finally {
+                testTheme.compact = false
+            }
         }
 
         // A project's card: each change is one order of that field, shown at once; « Pour un

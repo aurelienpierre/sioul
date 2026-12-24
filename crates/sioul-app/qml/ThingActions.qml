@@ -95,7 +95,7 @@ Rectangle {
 
     objectName: "thingActions"
     Layout.fillWidth: true
-    implicitHeight: 52
+    implicitHeight: actions.theme.cardFoot
     implicitWidth: 4 * 56
     color: actions.theme.surface
     Accessible.role: Accessible.ToolBar

@@ -1,0 +1,5 @@
+# The cards' files that do not stand on CardFrame yet, read by tests/card_frame.rs as cards
+# while they move onto it (docs: card-unity, steps 8 and 9). A file whose root is CardFrame
+# is a card's file by itself. A name here leaves the list once its file stands on the frame.
+TaskPanel.qml
+Reader.qml

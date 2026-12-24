@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// One geometry for every object's card (card-unity, 24 December 2026): the frame's own
+// (CardFrame.qml), at a phone's 412 points and a computer's 1280, measured by the one
+// measure every card's test uses (cardunity.js): the bar from the card's top, `cardBar`
+// high, its buttons `cardPadding − cardBarInset` from the edges; the title and the body
+// `cardPadding` from each side; the links' bar edge to edge, `cardFoot` high, at the very
+// bottom. The task and the event are measured in tst_cards.qml, the side card in
+// tst_thingcard.qml, the message in its page in tst_mailopen.qml, the note in its page in
+// tst_notespage.qml, each by the same measure. A card still known wrong is listed below
+// (`known`): it must measure wrong, so that the list empties as cards move onto the frame.
+// Fiction only. Run by tools/qml-test.sh.
+
+import QtQuick
+import QtQuick.Controls.Basic
+import QtTest
+import "../../qml"
+import "cardunity.js" as CardUnity
+
+Item {
+    id: root
+
+    width: 1400
+    height: 900
+
+    Theme {
+        id: testTheme
+    }
+
+    QtObject {
+        id: mock
+
+        property string status: ""
+
+        signal linksChanged
+        signal tiesRead
+
+        function text(key) { return key }
+        function textWith(key, name, value) { return key + ":" + value }
+        function textCounted(key, n) { return key }
+        function related(uri) { return "[]" }
+        function copyText(text) { return true }
+    }
+
+    // The window's part a card's host gives it.
+    QtObject {
+        id: shell
+
+        property bool compact: false
+        property var thingShown: null
+
+        function openThing(item) {}
+        function linkFrom(source) {}
+        function openChain(source) {}
+    }
+
+    // The card's place (CardHost.qml): what it came from, back and close.
+    QtObject {
+        id: host
+
+        property var previous: null
+        readonly property var window: shell
+
+        function back() {}
+        function close() {}
+    }
+
+    // A card on the frame's one anatomy (the event's, the side card's): pilled and light.
+    Component {
+        id: pilledCard
+
+        CardFrame {
+            sioul: mock
+            theme: testTheme
+            host: host
+            typeKind: "event"
+            title: "A calm title"
+            pilled: true
+            light: true
+            toolSource: ({ uri: "sioul:event/a", kind: "event", key: "a", title: "A calm title" })
+
+            Label {
+                Layout.fillWidth: true
+                text: "Its body"
+            }
+        }
+    }
+
+    // A light card that is not pilled (a call's, a date asked's): the frame's other geometry,
+    // which step 5 of card-unity takes away.
+    Component {
+        id: lightCard
+
+        CardFrame {
+            sioul: mock
+            theme: testTheme
+            host: host
+            typeKind: "call"
+            title: "A call"
+            when: "Monday"
+            light: true
+            toolSource: ({ uri: "sioul:call/a", kind: "call", key: "a", title: "A call" })
+        }
+    }
+
+    TestCase {
+        name: "CardUnity"
+        when: windowShown
+
+        // The cards still known wrong, by name; each step of card-unity takes its own off.
+        readonly property var known: ["light card"]
+
+        function cleanup() {
+            shell.compact = false
+            testTheme.compact = false
+        }
+
+        function measure(component, name, width) {
+            const phone = width < 600
+            shell.compact = phone
+            testTheme.compact = phone
+            const card = createTemporaryObject(component, root, { width: width, height: 800 })
+            waitForRendering(card)
+            tryVerify(() => card.toolbarItem !== null, 2000, name + ": its links' bar")
+            const found = CardUnity.problems(card, { bar: card.barItem, title: card.titleItem, body: card.bodyItem, toolbar: card.toolbarItem }, testTheme)
+            return CardUnity.verdict(name + ", " + width, found, known.indexOf(name) >= 0)
+        }
+
+        function test_the_frame_s_card_holds_the_one_geometry_data() {
+            return [{ tag: "phone", width: 412 }, { tag: "computer", width: 1280 }]
+        }
+        function test_the_frame_s_card_holds_the_one_geometry(data) {
+            compare(measure(pilledCard, "pilled card", data.width), "")
+        }
+
+        function test_a_light_card_holds_the_one_geometry_data() {
+            return [{ tag: "phone", width: 412 }, { tag: "computer", width: 1280 }]
+        }
+        function test_a_light_card_holds_the_one_geometry(data) {
+            compare(measure(lightCard, "light card", data.width), "")
+        }
+
+        // The measure itself: a links' bar inset as the message's was (14 points on its sides,
+        // 14 above the card's bottom) is said, part by part; one in place, nothing.
+        function test_the_measure_says_what_is_off() {
+            const box = Qt.createQmlObject("import QtQuick; Item { width: 412; height: 800; Item { objectName: 'bar'; width: 412 - 12; x: 6; height: 48 } Item { objectName: 'foot'; x: 14; y: 800 - 14 - 52; width: 412 - 28; height: 52 } }", root)
+            const bar = box.children[0]
+            const foot = box.children[1]
+            testTheme.compact = true
+            const said = CardUnity.problems(box, { bar: bar, toolbar: foot }, testTheme)
+            compare(said, ["toolbar x = 14, not 0", "toolbar right = 398, not 412", "toolbar bottom = 786, not 800"])
+            foot.x = 0
+            foot.width = 412
+            foot.y = 800 - 52
+            compare(CardUnity.problems(box, { bar: bar, toolbar: foot }, testTheme), [])
+            compare(CardUnity.verdict("message", [], true), "message: measured right, but listed as still wrong: take it off the list")
+            compare(CardUnity.verdict("message", ["x"], true), "")
+            box.destroy()
+        }
+    }
+}

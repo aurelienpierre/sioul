@@ -1341,6 +1341,7 @@ Item {
                 }
 
                 GridLayout {
+                    objectName: "noteBody"
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     columns: page.narrow ? 1 : 2

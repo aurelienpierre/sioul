@@ -76,6 +76,12 @@ Panel {
     readonly property bool backShown: frame.host.previous !== null && !frame.host.window.compact
     // The body scrolled: the title on two lines at most.
     readonly property bool scrolled: (scroll.contentItem as Flickable) !== null && (scroll.contentItem as Flickable).contentY > 2
+    // Its parts, as the cards' one geometry is measured (tests/qml/cardunity.js): the bar, the
+    // title, the scrolling column, the links' bar (null while there is none).
+    readonly property Item barItem: bar
+    readonly property Item titleItem: cardTitle
+    readonly property Item bodyItem: bodyColumn
+    readonly property Item toolbarItem: toolbar.item
 
     signal editAsked
     // The title written in place, when it changed.
@@ -136,9 +142,9 @@ Panel {
             id: bar
 
             Layout.fillWidth: true
-            Layout.preferredHeight: frame.pilled ? 48 : -1
-            Layout.leftMargin: frame.pilled ? frame.pad - 4 : 0
-            Layout.rightMargin: frame.pilled ? frame.pad - 4 : 0
+            Layout.preferredHeight: frame.pilled ? frame.theme.cardBar : -1
+            Layout.leftMargin: frame.pilled ? frame.pad - frame.theme.cardBarInset : 0
+            Layout.rightMargin: frame.pilled ? frame.pad - frame.theme.cardBarInset : 0
             spacing: 8
             sioul: frame.sioul
             theme: frame.theme
@@ -162,8 +168,8 @@ Panel {
             Layout.fillWidth: true
             Layout.leftMargin: frame.pad
             Layout.rightMargin: frame.pad
-            Layout.topMargin: frame.pilled ? 5 : 0
-            Layout.bottomMargin: frame.pilled ? 5 : 0
+            Layout.topMargin: frame.pilled ? frame.theme.cardTitleGap : 0
+            Layout.bottomMargin: frame.pilled ? frame.theme.cardTitleGap : 0
             spacing: 8
 
             Icon {

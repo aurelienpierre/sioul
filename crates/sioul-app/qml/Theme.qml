@@ -128,6 +128,18 @@ QtObject {
     readonly property int labelGap: 6
     // Inside a card or a section's frame, on every side (Panel.qml, Section.qml).
     readonly property int cardPadding: compact ? 10 : 14
+    // An object's card, one geometry for every type (card-unity, 24 December 2026; CardFrame.qml,
+    // tests/qml/tst_cardunity.qml): its bar's height from the card's top, the line under it; the
+    // bar's buttons this much nearer the card's edges than `cardPadding` (their own padding); the
+    // room above and under its title; above a detail's heading; between two pills of a row (the
+    // rows themselves touch: a pill keeps its own air); the links' bar's height at its bottom,
+    // edge to edge. A card's file sets none of these by a number of its own (tests/card_frame.rs).
+    readonly property int cardBar: 48
+    readonly property int cardBarInset: 4
+    readonly property int cardTitleGap: 5
+    readonly property int cardHeadGap: 10
+    readonly property int pillGap: 6
+    readonly property int cardFoot: 52
     // One step of indentation: what a fold holds sits under its words, past its
     // arrow (Fold.qml); a level nested under another, one step more.
     readonly property int indent: 24
@@ -275,6 +287,15 @@ QtObject {
 
     // The projects in the Time page's bars: calm, and apart from each other.
     readonly property var chartColors: dark ? ["#93b5a2", "#d4a56c", "#8fa9c9", "#c99393", "#b3a1cf", "#a8b86c", "#7fb8b8"] : ["#4c6b5c", "#b07d3f", "#4f6d8f", "#9a5a5a", "#6f5f93", "#6e7d32", "#3f7f7f"]
+    // The domains in the order Sioul writes them (areas.rs, `Area::name`): what a domain's mark
+    // draws, one part each (AreaMark.qml).
+    readonly property var areaIds: ["work", "admin", "household", "leisure"]
+    // A domain's colour, the one place that says it: work, admin and leisure the chart's first three
+    // colours; « Ménage » its fifth, the farthest in hue from the three (journeys-chores B2, M4: the
+    // Week's band, WeekPlanning.qml); a word it does not know, work's, as the Week drew it.
+    function areaColour(id: string): color {
+        return id === "household" ? theme.chartColors[4] : theme.chartColors[Math.max(0, ["work", "admin", "leisure"].indexOf(id))]
+    }
 
     // Each kind of task by its icon.
     readonly property var taskKindIcons: ({

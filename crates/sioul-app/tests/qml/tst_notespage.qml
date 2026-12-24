@@ -21,12 +21,16 @@ import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
 import "cardcheck.js" as CardCheck
+import "cardunity.js" as CardUnity
 
 Item {
     id: root
 
     width: 1600
     height: 860
+
+    // The note's card still a box inside the page's margin (card-unity, step 3 takes it out).
+    readonly property bool noteKnownWrong: true
 
     Theme {
         id: testTheme
@@ -519,6 +523,43 @@ Item {
         // On a phone, the outline is one fold at the top of the note, closed until opened.
         // The note closes by its ✕ at the top right of its card (CardClose.qml), its head
         // across the card above the note and the column beside it; on a phone too.
+        // The note's card on the cards' one geometry (card-unity, cardunity.js), in its page, at a
+        // phone's 412 points and a computer's 1280: no box and no page margin around it (its top,
+        // right and bottom the page's; a phone's, its left too), its text `cardPadding` from each
+        // side, its links' bar edge to edge at its very bottom.
+        function test_the_note_holds_the_one_geometry_data() {
+            return [{ tag: "phone", width: 412, height: 891 }, { tag: "computer", width: 1280, height: 860 }]
+        }
+        function test_the_note_holds_the_one_geometry(data) {
+            const phone = data.width < 600
+            fakeWindow.compact = phone
+            testTheme.compact = phone
+            room.height = data.height
+            try {
+                openAt(data.width)
+                const card = named(page, "notePanel")
+                verify(card !== null && card.visible)
+                const found = CardUnity.problems(card, { body: named(card, "noteBody"), toolbar: named(card, "thingActions") }, testTheme)
+                // A box: its ground and border drawn around the note.
+                if (card.background && card.background.border !== undefined && card.background.border.width > 0)
+                    found.push("card border = " + card.background.border.width + ", not 0")
+                const at = card.mapToItem(room, 0, 0)
+                if (Math.abs(at.y) > 0.5)
+                    found.push("card y = " + at.y + ", not 0")
+                if (Math.abs(at.x + card.width - data.width) > 0.5)
+                    found.push("card right = " + (at.x + card.width) + ", not " + data.width)
+                if (Math.abs(at.y + card.height - data.height) > 0.5)
+                    found.push("card bottom = " + (at.y + card.height) + ", not " + data.height)
+                if (phone && Math.abs(at.x) > 0.5)
+                    found.push("card x = " + at.x + ", not 0")
+                compare(CardUnity.verdict("note, " + data.width, found, root.noteKnownWrong), "")
+            } finally {
+                testTheme.compact = false
+                room.height = root.height
+                room.width = root.width
+            }
+        }
+
         function test_the_note_closes_by_its_cross() {
             for (const compact of [false, true]) {
                 fakeWindow.compact = compact

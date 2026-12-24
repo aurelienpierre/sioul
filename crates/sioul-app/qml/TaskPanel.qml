@@ -1400,7 +1400,7 @@ Panel {
     // A detail's heading, as each detail shown under the description.
     component DetailHead: Label {
         Layout.fillWidth: true
-        Layout.topMargin: 10
+        Layout.topMargin: panel.theme.cardHeadGap
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         font.weight: Font.DemiBold
@@ -1417,15 +1417,15 @@ Panel {
 
             objectName: "taskTopBar"
             Layout.fillWidth: true
-            Layout.preferredHeight: 48
+            Layout.preferredHeight: panel.theme.cardBar
 
             // The bar every card has (CardBar.qml): « ‹ Doctor » only when opened from another card
             // (« ‹ Tâches » went with the event card's step 1, ✕ closes); a new task's line keeps its
             // way back. Then the type's mark, what is done with the task, and ✕ last.
             CardBar {
                 anchors.fill: parent
-                anchors.leftMargin: panel.pad - 4
-                anchors.rightMargin: panel.pad - 4
+                anchors.leftMargin: panel.pad - panel.theme.cardBarInset
+                anchors.rightMargin: panel.pad - panel.theme.cardBarInset
                 sioul: panel.sioul
                 theme: panel.theme
                 typeKind: "task"
@@ -1457,7 +1457,7 @@ Panel {
                         // Room for the words of its state beside the time (« En pause · 12 min »);
                         // else, a phone's short width, the time alone (« 12 min », « ‖ 12 min »).
                         readonly property real around: startButton.icon.width + startButton.spacing + startButton.leftPadding + startButton.rightPadding + 2
-                        readonly property real room: topBar.width - 2 * (panel.pad - 4) - 36 - 3 * acts.spacing - (doneButton.visible ? doneButton.implicitWidth : 0) - (putOffButton.visible ? putOffButton.implicitWidth : 0)
+                        readonly property real room: topBar.width - 2 * (panel.pad - panel.theme.cardBarInset) - 36 - 3 * acts.spacing - (doneButton.visible ? doneButton.implicitWidth : 0) - (putOffButton.visible ? putOffButton.implicitWidth : 0)
                         readonly property bool roomy: Math.max(startWidth.advanceWidth, timerWidth.advanceWidth) + startButton.around <= startButton.room
                         readonly property string timerKey: panel.timerHere ? (panel.timer.paused_at ? "task-timer-paused" : "task-timer-running") : ""
 
@@ -1567,7 +1567,7 @@ Panel {
 
             objectName: "taskTitleBlock"
             Layout.fillWidth: true
-            Layout.preferredHeight: title.visible ? title.implicitHeight + 14 : titleRead.shownHeight + 10
+            Layout.preferredHeight: title.visible ? title.implicitHeight + 2 * panel.theme.cardTitleGap + 4 : titleRead.shownHeight + 2 * panel.theme.cardTitleGap
 
             CardTitle {
                 id: titleRead
@@ -1575,7 +1575,7 @@ Panel {
                 objectName: "taskTitleRead"
                 visible: !title.visible
                 x: panel.pad
-                y: 5
+                y: panel.theme.cardTitleGap
                 width: parent.width - 2 * panel.pad
                 sioul: panel.sioul
                 theme: panel.theme
@@ -1593,7 +1593,7 @@ Panel {
                 objectName: "taskTitle"
                 visible: panel.making || panel.titleEditing || panel.fresh
                 x: panel.pad
-                y: 7
+                y: panel.theme.cardTitleGap + 2
                 width: parent.width - 2 * panel.pad
                 readOnly: !panel.canEdit
                 placeholderText: panel.theme.plain(panel.making ? panel.sioul.text("task-new-line") : panel.card ? panel.card.title : "")
@@ -1743,7 +1743,7 @@ Panel {
                         visible: panel.making && panel.lineChips.length > 0
                         Layout.fillWidth: true
                         Layout.bottomMargin: 2
-                        spacing: 6
+                        spacing: panel.theme.pillGap
 
                         Repeater {
                             model: panel.making ? panel.lineChips : []
@@ -1770,7 +1770,7 @@ Panel {
                         visible: panel.making && panel.lineTemplates.length > 0
                         Layout.fillWidth: true
                         Layout.bottomMargin: 2
-                        spacing: 6
+                        spacing: panel.theme.pillGap
 
                         Repeater {
                             model: panel.lineTemplates
@@ -1793,7 +1793,7 @@ Panel {
                     Flow {
                         objectName: "taskPillsFiled"
                         Layout.fillWidth: true
-                        spacing: 6
+                        spacing: panel.theme.pillGap
 
                         // The list it is saved in (who can see it): hidden when there is one only.
                         Pill {
@@ -1895,7 +1895,7 @@ Panel {
                     Flow {
                         objectName: "taskPillsTime"
                         Layout.fillWidth: true
-                        spacing: 6
+                        spacing: panel.theme.pillGap
 
                         // Its length, planned: lengths and nothing else (the time spent is the title's grey label).
                         Pill {

@@ -22,6 +22,7 @@ import QtQuick.Controls.Basic
 import QtTest
 import "../../qml"
 import "cardcheck.js" as CardCheck
+import "cardunity.js" as CardUnity
 
 Item {
     id: root
@@ -4279,6 +4280,37 @@ Item {
             panel.setCategory("", 0)
             const none = mock.calls.filter(c => c.what === "saveTask").pop()
             compare([JSON.stringify(none.edit.categories), none.edit.categories_undo].join(" "), "[] true")
+        }
+
+        // The task's and the event's cards on the cards' one geometry (card-unity, cardunity.js), at a
+        // phone's 412 points and a computer's 1280: the bar from the top, the title and the body
+        // `cardPadding` from each side, the links' bar edge to edge at the very bottom.
+        function test_the_task_and_the_event_hold_the_one_geometry_data() {
+            return [{ tag: "phone", width: 412 }, { tag: "computer", width: 1280 }]
+        }
+        function test_the_task_and_the_event_hold_the_one_geometry(data) {
+            const phone = data.width < 600
+            shell.compact = phone
+            testTheme.compact = phone
+            try {
+                const host = createTemporaryObject(hostComponent, root, { width: data.width, height: 760 })
+                waitForRendering(host)
+                host.show({ kind: "step", owner: "t1" })
+                tryVerify(() => host.taskPanel !== null && host.taskPanel.card !== null && root.find(host.taskPanel, "thingActions") !== null)
+                const panel = host.taskPanel
+                waitForRendering(host)
+                const task = CardUnity.problems(panel, { bar: root.find(panel, "cardBar"), title: root.find(panel, "taskTitleRead"), body: root.find(panel, "taskPills").parent, toolbar: root.find(panel, "thingActions") }, testTheme)
+                compare(CardUnity.verdict("task, " + data.width, task, false), "")
+                verify(host.show({ kind: "event", srcKey: "/c/dentist.ics", srcStart: 4000000000 }))
+                const card = host.eventCard
+                tryVerify(() => card !== null && card.toolbarItem !== null)
+                waitForRendering(host)
+                const event = CardUnity.problems(card, { bar: card.barItem, title: card.titleItem, body: card.bodyItem, toolbar: card.toolbarItem }, testTheme)
+                compare(CardUnity.verdict("event, " + data.width, event, false), "")
+            } finally {
+                testTheme.compact = false
+                shell.compact = false
+            }
         }
 
         function test_the_cards_stay_within_their_budget() {

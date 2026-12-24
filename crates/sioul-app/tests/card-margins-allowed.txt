@@ -1,0 +1,53 @@
+# What tests/card_frame.rs lets a card's file keep, each with its reason: one entry a line,
+# three fields apart by " | ": the file, the line as written (spaces around it trimmed), why.
+# An entry that matches nothing fails the test too: this list only shrinks. Each step of the
+# cards' one frame (CardFrame.qml) removes the entries it makes useless.
+
+# Inside a card, not its side margins: an indent of a line under the one it belongs to.
+EventCard.qml | Layout.leftMargin: toDo.modelData.step ? 24 : 0 | a task's open step indented under its task
+Reader.qml | Layout.leftMargin: 24 | the pictures' buttons indented under their sentence
+Reader.qml | Layout.leftMargin: Math.max(0, (part.modelData.depth || 1) - 1) * 12 | a quoted message indented by its depth
+TaskPanel.qml | Layout.leftMargin: 22 | a passed time's next one and when to leave, under the appointment's line, past its icon
+TaskPanel.qml | Layout.leftMargin: 28 | an office's own hours under the place's line, past its icon
+TaskPanel.qml | Layout.leftMargin: 30 | a need's line under its heading, past its tick
+
+# Inside a popup or a button, not the card: their own padding.
+EventCard.qml | padding: 4 | a popup's own padding
+EventCard.qml | padding: 10 | a popup's own padding
+Reader.qml | padding: 2 | a small flat button on the head's line
+Reader.qml | rightPadding: 4 | a small flat button on the head's line
+TaskPanel.qml | padding: 4 | a popup's own padding
+TaskPanel.qml | padding: 10 | a popup's own padding
+TaskPanel.qml | leftPadding: 6 | a small button in a popup
+TaskPanel.qml | rightPadding: 6 | a small button in a popup
+
+# Not on the frame yet (the message: step 9; the task: step 8).
+Reader.qml | Layout.leftMargin: -4 | the reader's own bar, until the message stands on CardFrame
+Reader.qml | Layout.rightMargin: -4 | the reader's own bar, until the message stands on CardFrame
+Reader.qml | font.pixelSize: 20 | the message's subject, until it is the frame's title
+Reader.qml | Panel { | the reader's root, until it is CardFrame
+Reader.qml | ThingActions { | the reader's links' bar, until it is the frame's
+TaskPanel.qml | font.pixelSize: 19 | the task's title written in place, until it is the frame's field
+TaskPanel.qml | Panel { | the task's root, until it is CardFrame
+TaskPanel.qml | CardBar { | the task's bar, until it is the frame's
+TaskPanel.qml | CardTitle { | the task's title, until it is the frame's
+TaskPanel.qml | ThingActions { | the task's links' bar, until it is the frame's
+TextCard.qml | ThingActions { | a phone's text's links' bar, inside its body, until the frame makes it (step 5)
+
+# The shared pills and headings (step 6).
+TaskPanel.qml | component DetailHead: Label { | until DetailHead.qml is shared
+EventCard.qml | component DetailHead: Label { | until DetailHead.qml is shared
+TaskPanel.qml | iconName: "sioul-areas" | the task's domain pill, until AreaPill.qml
+EventCard.qml | iconName: "sioul-areas" | the event's domain pill, until AreaPill.qml
+
+# Pages that show an object beside their list, not in the window's card place (steps 10 and 13).
+NotesPage.qml | Panel { notePanel | the note, until it stands on CardFrame
+NotesPage.qml | ThingActions { | the note's links' bar, until it is the frame's
+ContactsPage.qml | Panel { contactCard | the contact, until it is a side card
+ContactsPage.qml | ThingActions { | the contact's links' bar, until it is a side card
+PersonPage.qml | ThingActions { | a person of the household's page, until it is a side card
+
+# Pages that gather, not cards: their links' bar stays at the page's bottom.
+ProjectsPage.qml | ThingActions { | a project's page
+BudgetsPage.qml | ThingActions { | a budget's page
+MovementsTab.qml | ThingActions { | a payee's movements

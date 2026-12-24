@@ -480,7 +480,7 @@ CardFrame {
         objectName: "thingPills"
         visible: card.there
         Layout.fillWidth: true
-        spacing: 6
+        spacing: card.theme.pillGap
 
         Repeater {
             id: pillRepeater
