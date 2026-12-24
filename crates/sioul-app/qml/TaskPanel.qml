@@ -717,7 +717,7 @@ Panel {
     // For the window's tests: the menus and editors of the card, made, by name
     // ("putOff", "when", "length", "category", "area", "list", "more", "start").
     function menu(name) {
-        const later = { putOff: putOffMenu, when: whenEditor, length: lengthMenu, category: categoryEditor, area: areaPill.menu, list: listMenu, more: moreMenu, start: startMenu, meaning: meaningPill.menu }[name]
+        const later = { putOff: putOffMenu, when: whenEditor, length: lengthMenu, category: categoryPills.editor, area: areaPill.menu, list: listMenu, more: moreMenu, start: startMenu, meaning: meaningPill.menu }[name]
         return later ? later.now() : null
     }
 
@@ -1860,32 +1860,21 @@ Panel {
                             onSaid: word => panel.setMeaning(word)
                         }
                         // Its categories (TODO 15e), each a pill, typed or chosen as for contacts and mail;
-                        // a pill tapped changes that one; faint « Category » while it has none.
-                        Repeater {
-                            model: panel.edit && (panel.edit.categories || []).length > 0 ? panel.edit.categories : [""]
+                        // a pill tapped changes that one; faint « Category » while it has none: the
+                        // pills and the one picker every card shares (CategoryPills.qml, card-unity step 6).
+                        CategoryPills {
+                            id: categoryPills
 
-                            delegate: Pill {
-                                id: categoryPill
-
-                                required property var modelData
-                                required property int index
-
-                                theme: panel.theme
-                                wordsWidth: panel.width - 3 * panel.pad - 40
-                                objectName: categoryPill.index === 0 ? "taskCategory" : "taskCategory:" + categoryPill.index
-                                enabled: panel.canEdit && panel.keeps("categories")
-                                word: categoryPill.modelData === "" ? panel.sioul.text("task-pill-category-empty") : categoryPill.modelData
-                                faint: categoryPill.modelData === ""
-                                // Its look (docs/looks.md): its own icon and colour, else the filter's icon.
-                                readonly property var look: categoryPill.modelData === "" ? null : panel.theme.tagLook("category", categoryPill.modelData)
-                                iconName: "tag"
-                                tagIcon: categoryPill.look !== null ? categoryPill.look.icon : ""
-                                iconOwnColours: categoryPill.look !== null && !!categoryPill.look.coloured
-                                tint: categoryPill.look !== null && categoryPill.look.colour !== "" ? panel.theme.tagColour(categoryPill.look.colour) : "transparent"
-                                Accessible.name: panel.sioul.textWith("task-pill-category", "name", categoryPill.word)
-                                chosen: categoryEditor.item !== null && categoryEditor.item.visible && categoryEditor.item.at === categoryPill.index
-                                onClicked: categoryEditor.now().ask(categoryPill, categoryPill.index)
-                            }
+                            sioul: panel.sioul
+                            theme: panel.theme
+                            name: "taskCategory"
+                            prefix: "task"
+                            said: panel.edit ? (panel.edit.categories || []) : []
+                            inUse: panel.categories
+                            canEdit: panel.canEdit && panel.keeps("categories")
+                            wordsWidth: panel.width - 3 * panel.pad - 40
+                            pickerWidth: Math.min(320, panel.width - 2 * panel.pad)
+                            onCategoryChosen: (name, at) => panel.setCategory(name, at)
                         }
                     }
                     Flow {
@@ -4086,23 +4075,6 @@ Panel {
                         }
                     }
                 }
-            }
-        }
-    }
-
-    // Its one category, typed or chosen among those in use, as for contacts and mail (TODO 15e):
-    // what is typed filters them, « Create "…" » makes a new one, « No category » takes it away.
-    Later {
-        id: categoryEditor
-
-        sourceComponent: Component {
-            CategoryPicker {
-                sioul: panel.sioul
-                theme: panel.theme
-                width: Math.min(320, panel.width - 2 * panel.pad)
-                categories: panel.categories
-                offerNone: panel.edit !== null && (panel.edit.categories || []).length > 0
-                onChosen: (name, at) => panel.setCategory(name, at)
             }
         }
     }

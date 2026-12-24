@@ -1034,30 +1034,19 @@ CardFrame {
                 visible: card.there && !card.isTask && areaPill.sayable && (!card.theme.compact || meaningPill.meaning !== "")
                 onSaid: word => card.setMeaning(word)
             }
-            // Its category, on any event, another's meeting too (`event_categories`); faint while unsaid.
-            Repeater {
-                model: !card.there || card.isTask ? [] : (card.event.categories || []).length > 0 ? card.event.categories : [""]
-
-                delegate: Pill {
-                    id: categoryPill
-
-                    required property string modelData
-                    required property int index
-                    readonly property var look: categoryPill.modelData === "" ? null : card.theme.tagLook("category", categoryPill.modelData)
-
-                    objectName: categoryPill.index === 0 ? "eventCategory" : "eventCategory:" + categoryPill.index
-                    theme: card.theme
-                    wordsWidth: card.wordsRoom
-                    word: categoryPill.modelData === "" ? card.sioul.text("task-pill-category-empty") : categoryPill.modelData
-                    faint: categoryPill.modelData === ""
-                    iconName: "tag"
-                    tagIcon: categoryPill.look !== null ? categoryPill.look.icon : ""
-                    iconOwnColours: categoryPill.look !== null && !!categoryPill.look.coloured
-                    tint: categoryPill.look !== null && categoryPill.look.colour !== "" ? card.theme.tagColour(categoryPill.look.colour) : "transparent"
-                    Accessible.name: card.sioul.textWith("task-pill-category", "name", categoryPill.word)
-                    chosen: categoryEditor.item !== null && categoryEditor.item.visible && categoryEditor.item.at === categoryPill.index
-                    onClicked: categoryEditor.now().ask(categoryPill, categoryPill.index)
-                }
+            // Its category, on any event, another's meeting too (`event_categories`); faint while unsaid:
+            // the pills and the one picker every card shares (CategoryPills.qml, card-unity step 6).
+            CategoryPills {
+                sioul: card.sioul
+                theme: card.theme
+                name: "eventCategory"
+                prefix: "event"
+                shown: card.there && !card.isTask
+                said: card.there ? (card.event.categories || []) : []
+                inUse: card.categories
+                wordsWidth: card.wordsRoom
+                pickerWidth: Math.min(320, card.width - 2 * card.pad)
+                onCategoryChosen: (name, at) => card.setCategory(name, at)
             }
             // Its state, only when it is not « Confirmé »; always in ⋮.
             Pill {
@@ -2553,22 +2542,6 @@ CardFrame {
                     onObjectAdded: (index, object) => agendas.insertItem(index, object)
                     onObjectRemoved: (index, object) => agendas.removeItem(object)
                 }
-            }
-        }
-    }
-
-    Later {
-        id: categoryEditor
-
-        sourceComponent: Component {
-            CategoryPicker {
-                prefix: "event"
-                sioul: card.sioul
-                theme: card.theme
-                width: Math.min(320, card.width - 2 * card.pad)
-                categories: card.categories
-                offerNone: card.there && (card.event.categories || []).length > 0
-                onChosen: (name, at) => card.setCategory(name, at)
             }
         }
     }
