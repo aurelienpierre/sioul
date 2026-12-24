@@ -4368,11 +4368,13 @@ pub(crate) fn write_document(path: &Path, doc: &DocumentMut) -> Result<(), Strin
     let fail = |e: std::io::Error| format!("{}: {e}", path.display());
     let target = crate::files::canonicalize(path).ok().filter(|_| path.is_symlink());
     let path = target.as_deref().unwrap_or(path);
-    let text = doc.to_string();
+    let old = crate::files::read_to_string(path).ok();
+    let before: Option<DocumentMut> = old.as_deref().and_then(|old| old.parse().ok());
+    let text = keep_comments_on_top(before.as_ref(), doc);
     // What Sioul could read before, it reads after: a value of the wrong kind
     // (a number with decimals where a whole one goes) is refused, never written.
     if let Err(e) = toml::from_str::<Config>(&text)
-        && crate::files::read_to_string(path).is_ok_and(|old| toml::from_str::<Config>(&old).is_ok())
+        && old.as_deref().is_some_and(|old| toml::from_str::<Config>(old).is_ok())
     {
         return Err(format!("{}: {e}", path.display()));
     }
@@ -4381,7 +4383,6 @@ pub(crate) fn write_document(path: &Path, doc: &DocumentMut) -> Result<(), Strin
     }
     // What changed, said to the window once written (`changes::config_kinds`):
     // the kinds of the top-level keys whose value differs, each once.
-    let before: Option<DocumentMut> = crate::files::read_to_string(path).ok().and_then(|old| old.parse().ok());
     let changed = changed_kinds(before.as_ref(), doc);
     let temporary = path.with_extension("toml.new");
     crate::files::write(&temporary, text).map_err(fail)?;
@@ -4390,6 +4391,22 @@ pub(crate) fn write_document(path: &Path, doc: &DocumentMut) -> Result<(), Strin
         crate::changes::said(kind);
     }
     Ok(())
+}
+
+/// `doc`'s text, the person's comments of a file that held nothing else
+/// (`before`) kept at its top: toml_edit keeps such comments as the
+/// document's trailing text, which it writes after the first table added.
+fn keep_comments_on_top(before: Option<&DocumentMut>, doc: &DocumentMut) -> String {
+    let head = before.filter(|b| b.as_table().is_empty()).and_then(|b| b.trailing().as_str()).filter(|head| !head.trim().is_empty());
+    match head {
+        Some(head) if !doc.as_table().is_empty() && doc.trailing().as_str() == Some(head) => {
+            let mut moved = doc.clone();
+            moved.set_trailing("");
+            let head = if head.ends_with('\n') { head.to_string() } else { format!("{head}\n") };
+            format!("{head}{moved}")
+        }
+        _ => doc.to_string(),
+    }
 }
 
 /// The kinds whose settings differ between `before` (None: no file yet) and
@@ -4918,6 +4935,23 @@ pub(crate) mod stand_in_guard {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A configuration that held only the person's comments keeps them on
+    /// top once Sioul writes its first table (they went below it); a comment
+    /// after a file's last table stays where it was.
+    #[test]
+    fn the_person_s_comments_stay_on_top_of_a_file_that_held_nothing_else() {
+        let before: DocumentMut = "# mine\n# second\n".parse().unwrap();
+        let mut doc = before.clone();
+        doc["features"] = toml_edit::table();
+        doc["features"]["invoices"] = value(true);
+        let text = keep_comments_on_top(Some(&before), &doc);
+        assert!(text.starts_with("# mine\n# second\n[features]\ninvoices = true"), "{text}");
+        assert_eq!(text.matches("# mine").count(), 1, "{text}");
+        let ended: DocumentMut = "[a]\nx = 1\n# end\n".parse().unwrap();
+        assert_eq!(keep_comments_on_top(Some(&ended), &ended), ended.to_string());
+        assert_eq!(keep_comments_on_top(None, &doc), doc.to_string(), "no file before");
+    }
 
     #[test]
     fn things_outside_projects_follow_what_is_unsaid() {
