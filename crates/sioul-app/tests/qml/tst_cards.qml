@@ -4317,6 +4317,15 @@ Item {
                 verify(root.find(panel, "taskMeaning") === null || root.find(panel, "taskMeaning") instanceof MeaningPill, "one pill for self-care or chore")
                 compare([root.find(panel, "taskPills").spacing, root.find(card, "eventPills").spacing], [0, 0], "rows of pills touching")
                 compare(root.find(card, "eventArea").wordsWidth, root.find(panel, "taskArea").wordsWidth, "a pill's words cut alike")
+                // A meal's card on the frame too, its type's mark on its bar (the real profile's review).
+                host.show({ kind: "meal", srcDate: "2096-10-01", srcKey: "meal:1" })
+                tryVerify(() => host.needCard !== null && host.needCard.visible)
+                const need = host.needCard
+                waitForRendering(host)
+                const meal = CardUnity.problems(need, { bar: need.barItem, title: need.titleItem, body: need.bodyItem }, testTheme)
+                compare(CardUnity.verdict("meal, " + data.width, meal, false), "")
+                verify(root.find(need, "cardType").visible, "its type's mark")
+                compare(root.find(need, "cardTypeWord").text, mock.text("card-kind-meal"))
             } finally {
                 testTheme.compact = false
                 shell.compact = false

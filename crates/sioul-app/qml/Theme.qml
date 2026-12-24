@@ -271,6 +271,8 @@ QtObject {
             "file": "document-new",
             "meal": "food",
             "nap": "chronometer",
+            // Time spent (« Temps passé »): its own mark, never an event's (the real profile's review).
+            "time": "chronometer-start",
             "night": "weather-clear-night",
             "date": "milestone",
             "day-off": "view-calendar",

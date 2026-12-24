@@ -75,6 +75,10 @@ CardFrame {
     readonly property string kind: card.item === null ? "" : card.item.kind === "sleep" ? "night" : card.item.kind
 
     iconName: card.theme.kindIcons[card.kind] || ""
+    // Its type's mark on the bar, as every card's (card-unity; the real profile's review of 24
+    // December 2026: a meal's and a night's card had none).
+    typeKind: card.kind
+    typeWord: card.kind === "meal" ? card.sioul.text("card-kind-meal") : card.kind === "nap" ? card.sioul.text("card-kind-nap") : card.kind === "night" ? card.sioul.text("card-kind-night") : ""
     dot: card.theme.chartColors[card.item && card.item.kind === "nap" ? 2 : 1]
     title: card.item ? card.item.name : card.sioul.text("card-gone")
     when: card.need ? card.need.title + " · " + card.item.from + " – " + card.item.to + (card.item.detail ? ", " + card.item.detail : "") : ""
