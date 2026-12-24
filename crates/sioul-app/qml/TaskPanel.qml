@@ -222,7 +222,9 @@ Panel {
     property real timerNow: Date.now() / 1000
     onTimerChanged: panel.timerNow = Date.now() / 1000
     // Its minutes so far, pauses left out.
-    readonly property int timerMinutes: panel.timerHere ? Math.floor(Math.max(0, (panel.timer.paused_at ? panel.timer.paused_at : panel.timerNow) - panel.timer.start - (panel.timer.paused || 0)) / 60) : 0
+    // Its timer read with it: a binding may read `timerHere` before the timer it follows went
+    // (a TypeError in the tests' log).
+    readonly property int timerMinutes: panel.timerHere && panel.timer !== null ? Math.floor(Math.max(0, (panel.timer.paused_at ? panel.timer.paused_at : panel.timerNow) - panel.timer.start - (panel.timer.paused || 0)) / 60) : 0
     // Its time, as the Start button says it: « En cours · 12 min », « En pause · 12 min ».
     readonly property string timerTime: panel.timerMinutes === 0 ? "0 min" : panel.minutesText(panel.timerMinutes)
 
