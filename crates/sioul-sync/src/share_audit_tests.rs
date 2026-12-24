@@ -169,6 +169,13 @@ const SETTINGS: &[Setting] = &[
     own("rows", "[rows]\npictures = \"grey\"\n", "[rows]\npictures = \"hidden\"\n"),
     row("for_you", How::Whole, "[[for_you]]\nid = \"f1\"\nfrom = \"18:00\"\nto = \"19:00\"\n"),
     row("format", How::Entry, "format = 4\n"),
+    // « La journée »'s folder and what Enter does on its page: plain keys, one entry each (the
+    // coordinator's note on CI 51643266336: they had no row).
+    row("days_folder", How::Entry, "days_folder = \"Journées\"\n"),
+    row("days_enter", How::Entry, "days_enter = \"task\"\n"),
+    // The custody planner's rotations: no rule keys them by id, so the list travels whole: two
+    // devices changing a rotation in the same exchange keep the later list.
+    row("rotation", How::Whole, "[[rotation]]\nid = \"r1\"\nabout = \"school\"\n"),
 ];
 
 /// The format 2 rules of `config.toml`, as every device writes it now.
