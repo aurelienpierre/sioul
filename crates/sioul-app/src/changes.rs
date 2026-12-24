@@ -1388,7 +1388,8 @@ mod tests {
             (Kind::Agendas, "vdir.rs", "fn collection_said("),
             (Kind::Calendars, "vdir.rs", "fn counted_as("),
             // State files the agenda and the plan read beside the calendars (the review of live-refresh-2).
-            (Kind::Calendars, "own_time.rs", "pub fn set("),
+            // Your own time's every write: `set` → `update` → `try_update` → `set_locked` (below).
+            (Kind::Calendars, "own_time.rs", "pub fn try_update("),
             (Kind::Calendars, "meeting_lines.rs", "fn write("),
             (Kind::Contacts, "vdir.rs", "fn counted_as("),
             (Kind::Papers, "papers.rs", "pub fn save("),
@@ -1416,6 +1417,13 @@ mod tests {
             assert!(!body.is_empty(), "{file}: no {head}");
             assert!(body.contains("changes::said") && body.contains(&format!("Kind::{kind:?}")), "{file} {head} writes {kind:?} and says it not");
         }
+        // Your own time has one write, which says it: `set` and `update` go through `try_update`,
+        // and the write itself (`set_locked`) is called there alone (review 38 R38-9 made the chain).
+        let own = source("own_time.rs");
+        let own = &own[..own.find("#[cfg(test)]\nmod tests").unwrap_or(own.len())];
+        assert!(body_of(own, "pub fn set(").contains("update(") && body_of(own, "pub fn update(").contains("try_update("), "own_time.rs: set and update write through try_update");
+        assert_eq!(own.matches("set_locked(").count(), 2, "own_time.rs: set_locked, its definition and its one call in try_update");
+        assert!(body_of(own, "pub fn try_update(").contains("set_locked("), "own_time.rs: try_update writes through set_locked");
         // The configuration's one writer says the kinds of what changed; every settings' kind is one a key says.
         let config = body_of(&source("config.rs"), "pub(crate) fn write_document(");
         assert!(config.contains("changed_kinds(") && config.contains("crate::changes::said(kind)"), "the configuration's writer says what changed");
