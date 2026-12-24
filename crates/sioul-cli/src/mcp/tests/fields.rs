@@ -577,7 +577,9 @@ fn every_field_of_an_event_is_read_and_written_through_mcp() {
     // event is written: its title and its area asked at once, neither written.
     let event_kept = std::fs::read(&file).unwrap();
     std::fs::write(&own_path, "[event.zz\nbroken").unwrap();
-    let broken = call(&mut server, "update_event", json!({ "event": uri, "fields": { "title": "Zz fields, never written", "area": agenda_area } }));
+    // An area the record does not read already (with the file unreadable, it reads the agenda's).
+    let asked_area = if agenda_area == "leisure" { "work" } else { "leisure" };
+    let broken = call(&mut server, "update_event", json!({ "event": uri, "fields": { "title": "Zz fields, never written", "area": asked_area } }));
     let broken_said = super::text(&broken);
     match &own_before {
         Some(kept) => std::fs::write(&own_path, kept).unwrap(),
