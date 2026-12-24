@@ -171,6 +171,22 @@ Item {
         }
     }
 
+    // The same block as Settings shows it: in its setting's row (SettingRow.qml), through its Loader.
+    Component {
+        id: invoicesRow
+
+        ColumnLayout {
+            width: page.width
+
+            SettingRow {
+                Layout.fillWidth: true
+                sioul: mock
+                theme: phoneTheme
+                setting: ({ key: "invoice", kind: "invoicing", label: mock.text("set-invoicing"), help: mock.text("set-invoicing-help"), value: "" })
+            }
+        }
+    }
+
     // A budget's page (BudgetDetail.qml): its totals beside their labels.
     Component {
         id: budgetBlock
@@ -243,6 +259,8 @@ Item {
         function test_invoice_settings_fit_a_phone(data) {
             const made = laid(invoicesBlock, data.lang)
             compare(past(made).join("; "), "", "nothing past the phone's column")
+            const row = laid(invoicesRow, data.lang)
+            compare(past(row).join("; "), "", "in its setting's row too")
         }
 
         function test_a_budget_s_totals_stand_beside_their_labels_data() {
