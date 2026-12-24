@@ -607,7 +607,12 @@ Item {
         function taskDatesRefusal(start, due) { return mock.refuseDates ? "task-due-before-start" : "" }
         // The writes under way or failed, by UID (`taskSaves`): "" when none.
         property string taskSaves: ""
-        function searchTasks(text) { return "[]" }
+        // How many times a field looked for tasks by their title.
+        property int tasksSearched: 0
+        function searchTasks(text) {
+            mock.tasksSearched += 1
+            return "[]"
+        }
         function tickNeed(uid, name, on) {
             mock.calls.push({ what: "tickNeed", uid: uid, name: name, on: on })
             return ""
@@ -3105,6 +3110,56 @@ Item {
             compare(tied.length, 1, JSON.stringify(mock.calls))
             compare([tied[0].key, tied[0].rid, tied[0].task, tied[0].tie].join(" "), "/c/series.ics 20261112T100000Z " + panel.uid + " true", "that time")
             panel.freeing = false
+        }
+
+        // TaskPanel.qml:1385, from 22 December: a new reading (`tiesRead`) looked again through
+        // ids the panel cannot reach (`appointmentOf`, gone; `stepOf` and `waitsFor`, inside
+        // Loaders): a ReferenceError at each reading and nothing looked for again. Each field
+        // looks again itself, the appointments too; no list opens that was not open.
+        function test_a_new_reading_looks_again_in_each_field() {
+            failOnWarning(/ReferenceError|TypeError/)
+            const host = makeHost()
+            host.show({ kind: "step", owner: "t4" })
+            wait(50)
+            const panel = host.taskPanel
+            panel.addDetail("frees")
+            wait(50)
+            const field = root.find(panel, "taskWaitsField")
+            verify(field !== null && field.visible)
+            mock.appointmentsAsked = 0
+            field.text = "morning"
+            field.textEdited()
+            tryCompare(mock, "appointmentsAsked", 1)
+            const popup = root.all(field, c => c.opened !== undefined && c.contentItem !== undefined)[0]
+            tryVerify(() => popup.opened, 1000, "the person's keys open the list")
+            popup.close()
+            tryVerify(() => !popup.visible)
+            const searched = mock.tasksSearched
+            mock.tiesRead()
+            tryCompare(mock, "appointmentsAsked", 2)
+            verify(mock.tasksSearched > searched, "the tasks looked for again")
+            wait(100)
+            compare(field.matches.filter(m => m.event).length, 3, "the appointments found again")
+            verify(!popup.visible, "no list opened that was not")
+            // Its list open: it follows the new reading, still open.
+            field.textEdited()
+            tryVerify(() => popup.opened)
+            tryCompare(mock, "appointmentsAsked", 3)
+            mock.tiesRead()
+            tryCompare(mock, "appointmentsAsked", 4)
+            verify(popup.opened)
+            field.clear()
+            popup.close()
+            panel.freeing = false
+            // A step of another task: its own field looks again too, nothing opened.
+            panel.askStepOf()
+            wait(50)
+            const stepOf = root.find(panel, "taskStepOf")
+            verify(stepOf !== null, "the field shown")
+            stepOf.text = "bank"
+            const before = mock.tasksSearched
+            mock.tiesRead()
+            compare(mock.tasksSearched, before + 1, "looked for again")
         }
 
         // A task's date asked takes an hour, in the editor of its date pill: none by default,

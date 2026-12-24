@@ -1375,21 +1375,6 @@ Panel {
             panel.reload()
         }
     }
-    // A new reading in place (`ties_read`, said with each plan, the first one too): what was
-    // looked for before it found nothing on the window's thread (`work::loaded` reads nothing
-    // there), so it is looked for again; no list opened that was not.
-    Connections {
-        target: panel.sioul
-        ignoreUnknownSignals: true
-        function onTiesRead() {
-            if (appointmentOf.text.trim() !== "")
-                appointmentOf.matches = JSON.parse(panel.sioul.searchThings(appointmentOf.text, "occurrence", "") || "[]")
-            if (stepOf.text.trim() !== "")
-                stepOf.matches = JSON.parse(panel.sioul.searchTasks(stepOf.text, panel.uid) || "[]")
-            if (waitsFor.text.trim() !== "")
-                waitsFor.matches = JSON.parse(panel.sioul.searchTasks(waitsFor.text, panel.uid) || "[]")
-        }
-    }
     // This task written, here or by another program (an agent, a sync, a box of its
     // notes ticked): read again, whatever the lists show (`items_changed`; `[]` for every item).
     Connections {
@@ -2323,12 +2308,30 @@ Panel {
                             // The tasks found by their title, offered below.
                             property var matches: []
 
+                            function search() {
+                                stepOf.matches = stepOf.text.trim() === "" ? [] : JSON.parse(panel.sioul.searchTasks(stepOf.text, panel.uid) || "[]")
+                            }
+
                             objectName: "taskStepOf"
                             placeholderText: panel.sioul.text("task-step-of-field")
                             onTextEdited: {
-                                stepOf.matches = stepOf.text.trim() === "" ? [] : JSON.parse(panel.sioul.searchTasks(stepOf.text, panel.uid))
+                                stepOf.search()
                                 if (stepOf.matches.length > 0)
                                     stepOfFound.open()
+                            }
+
+                            // A new reading in place (`ties_read`, said with each plan, the first one too):
+                            // what was looked for before it found nothing on the window's thread
+                            // (`work::loaded` reads nothing there), so it is looked for again; no list
+                            // opened that was not. Each field listens in its own component: the panel
+                            // never reaches an id inside a Loader.
+                            Connections {
+                                target: panel.sioul
+                                ignoreUnknownSignals: true
+
+                                function onTiesRead() {
+                                    stepOf.search()
+                                }
                             }
                             Keys.onEscapePressed: {
                                 stepOf.clear()
@@ -2670,6 +2673,8 @@ Panel {
                                 property var matches: []
                                 property var tasksFound: []
                                 property var eventsFound: []
+                                // The last search came from the person's keys, not from a new reading.
+                                property bool typed: false
 
                                 // The tasks already listed under either heading: never offered again,
                                 // so that one card never makes a loop of two (review 7, S8).
@@ -2678,13 +2683,33 @@ Panel {
                                         return []
                                     return (panel.detail.waits_for || []).map(w => w[0]).concat((panel.detail.frees || []).map(f => f[0]))
                                 }
-                                function gather() {
+                                // `show`: the list opens with what was found (the person's keys); else
+                                // only an open list follows.
+                                function gather(show) {
                                     const words = waitsFor.text.trim()
                                     waitsFor.matches = words === "" ? [] : waitsFor.tasksFound.concat(panel.freeing ? waitsFor.eventsFound : []).concat([{ uid: "", title: words, create: true }])
-                                    if (waitsFor.matches.length > 0)
-                                        foundPopup.open()
-                                    else
+                                    if (waitsFor.matches.length === 0)
                                         foundPopup.close()
+                                    else if (show)
+                                        foundPopup.open()
+                                }
+                                // The tasks found by their title, and the appointments asked for again under
+                                // « Libère »; `typed`: the person's keys, which open the list.
+                                function search(typed) {
+                                    const words = waitsFor.text.trim()
+                                    const listed = waitsFor.listed()
+                                    // Itself and those listed left out before the search counts its twelve (review 8 N6).
+                                    waitsFor.tasksFound = words === "" ? [] : JSON.parse(panel.sioul.searchTasks(waitsFor.text, [panel.uid].concat(listed).join("\n")) || "[]").filter(t => listed.indexOf(t.uid) < 0)
+                                    if (typed)
+                                        waitsFor.eventsFound = []
+                                    // The appointments, looked for off the window's thread (`appointmentsFound`), once
+                                    // the typing pauses: one search, never one per key (review 8 R8-7).
+                                    if (panel.freeing && words !== "")
+                                        appointmentsAsked.restart()
+                                    else
+                                        appointmentsAsked.stop()
+                                    waitsFor.typed = typed
+                                    waitsFor.gather(typed)
                                 }
 
                                 objectName: "taskWaitsField"
@@ -2692,20 +2717,7 @@ Panel {
                                 opacity: panel.keeps("waits") ? 1 : 0.45
                                 Layout.fillWidth: true
                                 placeholderText: !panel.keeps("waits") ? panel.sioul.text("google-tasks-greyed") : panel.freeing ? panel.sioul.text("task-frees-add") : panel.sioul.text("task-waits-add")
-                                onTextEdited: {
-                                    const words = waitsFor.text.trim()
-                                    const listed = waitsFor.listed()
-                                    // Itself and those listed left out before the search counts its twelve (review 8 N6).
-                                    waitsFor.tasksFound = words === "" ? [] : JSON.parse(panel.sioul.searchTasks(waitsFor.text, [panel.uid].concat(listed).join("\n")) || "[]").filter(t => listed.indexOf(t.uid) < 0)
-                                    waitsFor.eventsFound = []
-                                    // The appointments, looked for off the window's thread (`appointmentsFound`), once
-                                    // the typing pauses: one search, never one per key (review 8 R8-7).
-                                    if (panel.freeing && words !== "")
-                                        appointmentsAsked.restart()
-                                    else
-                                        appointmentsAsked.stop()
-                                    waitsFor.gather()
-                                }
+                                onTextEdited: waitsFor.search(true)
 
                                 Timer {
                                     id: appointmentsAsked
@@ -2726,7 +2738,13 @@ Panel {
                                         if (!panel.freeing || query !== waitsFor.text.trim())
                                             return
                                         waitsFor.eventsFound = JSON.parse(json || "[]").map(e => Object.assign({}, e, { event: true }))
-                                        waitsFor.gather()
+                                        waitsFor.gather(waitsFor.typed)
+                                    }
+                                    // A new reading in place (`ties_read`): the tasks and the appointments
+                                    // looked for again, as `stepOf`; no list opened that was not.
+                                    function onTiesRead() {
+                                        if (waitsFor.text.trim() !== "")
+                                            waitsFor.search(false)
                                     }
                                 }
                                 Keys.onReturnPressed: {
