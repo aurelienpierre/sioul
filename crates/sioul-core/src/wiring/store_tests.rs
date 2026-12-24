@@ -384,16 +384,25 @@ fn a_rule_that_only_tells_of_a_letter_needs_no_condition() {
 /// stays written, and runs again once Budgets is on. The presets the same.
 #[test]
 fn a_rule_of_a_feature_off_does_nothing_and_stays() {
-    let rule = |id: &str, when: &str, then: &str| Rule {
+    // Four rules that run once every feature is on: each "when" and "then" as the catalogue has them.
+    let rule = |id: &str, when: (&str, &str), conditions: Vec<Condition>, then: (&str, &str), with: BTreeMap<String, Param>| Rule {
         id: id.into(),
         on: true,
         since: 1,
-        when: When { kind: when.into(), event: "arrives".into(), ..When::default() },
-        then: Then { kind: then.into(), action: "tell".into(), with: Default::default() },
+        when: When { kind: when.0.into(), event: when.1.into(), join: Join::All, conditions },
+        then: Then { kind: then.0.into(), action: then.1.into(), with },
         ..Rule::default()
     };
+    let from = || vec![Condition { field: "sender-domain".into(), test: "is".into(), value: vec!["shop.example".into()], until: String::new() }];
+    let plan = BTreeMap::from([("budget".to_string(), Param::Text("food".into())), ("direction".to_string(), Param::Text("debit".into())), ("amount".to_string(), Param::From { from: "amount".into() })]);
     let mut list = Rules::default();
-    list.rules = vec![rule("a", "message", "none"), rule("b", "movement", "none"), rule("c", "message", "movement"), rule("d", "paper", "task")];
+    list.rules = vec![
+        rule("a", ("message", "arrives"), from(), ("none", "tell"), BTreeMap::new()),
+        rule("b", ("movement", "appears"), Vec::new(), ("none", "tell"), BTreeMap::new()),
+        rule("c", ("message", "arrives"), from(), ("movement", "plan"), plan),
+        rule("d", ("paper", "is-made"), Vec::new(), ("none", "tell"), BTreeMap::new()),
+    ];
+    assert!(list.rules.iter().all(|r| r.problem().is_none()), "{:?}", list.rules.iter().map(|r| (&r.id, r.problem())).collect::<Vec<_>>());
     let off: crate::config::Config = toml::from_str("[features]\nbudgets = false\n").unwrap();
     list.types_off = types_off(&off);
     assert!(list.types_off.contains("movement") && list.types_off.contains("contract") && !list.types_off.contains("paper"), "{:?}", list.types_off);
