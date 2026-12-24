@@ -14273,7 +14273,11 @@ mod tests {
         save_project(&file_in(&desk_notes), "garden", &ProjectEdit { area: "personal+work".into(), ..ProjectEdit::of(&garden) }).unwrap();
         desk.exchange_notes(&folder, &key, NOW + 4 * MINUTE, &desk_notes);
         phone.exchange_notes(&folder, &key, NOW + 5 * MINUTE, &phone_notes);
-        assert_eq!(area_on(&phone_notes), (Some("work+personal".into()), Some(Area::ALL), 1));
+        // « personal » is admin and leisure, as it always read: work and personal are the three kinds
+        // they were when this test was written, never « Ménage », a fourth kind since M1 (the test
+        // compared with `Area::ALL`, which gained « Ménage » then). How « Ménage » counts while it
+        // has no hours is the reading's (`Week::effective`), not the parse's.
+        assert_eq!(area_on(&phone_notes), (Some("work+personal".into()), Some(Area::ALL.but(Area::HOUSEHOLD)), 1));
         // Admin and leisure, as an older form says them, said on the phone: leisure is personal
         // since 12 December 2026, the word every Sioul reads as admin and leisure, on the desk too.
         let garden = ProjectStore::load(&phone_notes).unwrap().get("garden").cloned().unwrap();
