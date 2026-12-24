@@ -2441,13 +2441,15 @@ mod tests {
         desk.task("aaa", TaskEdit::default());
         desk.task("zzz", TaskEdit::default());
         let path = desk.event("visit", "");
-        for uid in ["aaa", "zzz"] {
+        // « zzz » tied first, though made second and named last: the event's first line alone
+        // decides, never the task made first nor the lowest uid (review 37 R37-4).
+        for uid in ["zzz", "aaa"] {
             // Each device tied its own, offline: written one after the other, the test of the other skipped.
             let alone: Vec<Task> = desk.tasks().into_iter().filter(|t| t.uid == uid).collect();
             attach(&alone, uid, &file(&path, &read(&path), true), &desk.refs(), &any, &now()).unwrap().write().unwrap();
         }
-        assert_eq!(preparation_of(&desk.tasks(), &desk.refs()[0]).map(|t| t.uid.as_str()), Some("aaa"));
-        assert_eq!(preparations_of(&desk.tasks(), &desk.refs()[0]).iter().map(|t| t.uid.as_str()).collect::<Vec<_>>(), ["aaa", "zzz"]);
+        assert_eq!(preparation_of(&desk.tasks(), &desk.refs()[0]).map(|t| t.uid.as_str()), Some("zzz"));
+        assert_eq!(preparations_of(&desk.tasks(), &desk.refs()[0]).iter().map(|t| t.uid.as_str()).collect::<Vec<_>>(), ["zzz", "aaa"]);
         let lines = crate::lines::unfold(&read(&path)).into_iter().filter(|l| pair_line(l, PREPARATION)).count();
         assert_eq!(lines, 2, "one line each");
     }
