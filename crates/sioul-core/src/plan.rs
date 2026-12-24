@@ -737,9 +737,20 @@ pub fn least_bad(task: &Task, free: &[(i64, i64)], length: i64, sky: &crate::con
     let light: Vec<i64> = starts.iter().copied().filter(|&at| !dark(at)).collect();
     let starts = if light.is_empty() { starts } else { light };
     let after = i64::from(task.dry_after) * 60;
-    let rain = |at: i64| -> u8 {
+    // (unknown, chance): a time the forecast's stamps do not reach, or an hour that says nothing
+    // of its chance of rain, is unknown, never dry (review 19, R19-8.3): it comes after every
+    // start whose chance is known, whatever that chance.
+    let rain = |at: i64| -> (bool, u8) {
         let until = at + length + if task.dry { after } else { 0 };
-        sky.forecast.as_ref().map_or(0, |f| f.hours.iter().filter(|h| h.at > at && h.at - 3600 < until).filter_map(|h| h.rain).max().unwrap_or(0))
+        let Some(forecast) = sky.forecast.as_ref() else { return (true, 0) };
+        if forecast.hours.last().is_none_or(|last| last.at < until) {
+            return (true, 0);
+        }
+        let covering: Vec<Option<u8>> = forecast.hours.iter().filter(|h| h.at > at && h.at - 3600 < until).map(|h| h.rain).collect();
+        if covering.is_empty() || covering.iter().any(Option::is_none) {
+            return (true, 0);
+        }
+        (false, covering.into_iter().flatten().max().unwrap_or(0))
     };
     starts.into_iter().min_by_key(|&at| (rain(at), at))
 }
@@ -1975,6 +1986,12 @@ pub fn plan(tasks: &[Task], today: Date, settings: &Settings, spent: &BTreeMap<S
             let skips = tight_group(i) == 2;
             // A long version tries its own day whole, then its short one there, before moving.
             let shortens = (long_today[i] || adds_usual[i].is_some()) && rest.is_none();
+            // Longer than any day's room (thirty minutes of dishes waiting, twenty free a day): its
+            // short version at once, never cut across days (chores-routines §4.5; review 22 R22-15).
+            if shortens && minutes > biggest && laid_short[i] < minutes {
+                out.shortened[i] = true;
+                minutes = if in_run[i] { laid_short[i] } else { laid_short[i].max(SHORTEST) };
+            }
             // Done in one go when it is short, or has margins (going there twice is
             // not the same step), and some day can hold it.
             let whole = (minutes <= WHOLE || margins || skips || shortens) && minutes <= biggest;
@@ -3780,7 +3797,8 @@ mod tests {
         let mut settings = Settings::of_hours(&windows, TaskAreas::usual());
         settings.cards = crate::opening::Cards::of(&[shop("bakery", "Tu-Sa 07:00-13:00")]);
         let thursday = day("2026-10-01");
-        let bread = errand("bread", 30, "bakery");
+        // An errand of the person's own admin: hours of other kinds are another's to lend it.
+        let bread = Task { area: "admin".into(), ..errand("bread", 30, "bakery") };
         assert_eq!(settings.week_best(&settings.office_for(&bread), Area::ALL), 15);
         let made = plan(std::slice::from_ref(&bread), thursday, &settings, &BTreeMap::new(), &BTreeSet::new());
         let start = made.items["bread"].start.expect("laid");
@@ -3789,6 +3807,9 @@ mod tests {
         windows.push(window("friday", "08:00", "12:00", "leisure"));
         let lending = Settings { cards: settings.cards.clone(), ..Settings::of_hours(&windows, TaskAreas::usual()) };
         assert!(lending.lent_hours(&bread, lending.own_kinds(&bread)), "a quarter of an hour a day lends nothing no more");
+        // An errand that says nothing is for every area (B67): the leisure hours are its own, nothing lent.
+        let unsaid = errand("bread", 30, "bakery");
+        assert!(!lending.lent_hours(&unsaid, lending.own_kinds(&unsaid)) && lending.usable(&unsaid) == Area::ALL);
         assert_eq!(longest_run(&[(0, 600, Area::ALL), (600, 1200, Area::ALL), (1800, 2000, Area::ALL)]), 1200, "runs back to back are one");
         // Review 21, R21-1: lunch (12:10–13:00 with its getting ready) cuts the hours 11:30–13:30
         // every day: the best run is 40 minutes, not 90, and a 45-minute errand is laid within
@@ -3992,6 +4013,18 @@ mod tests {
         // Due by 01:00 (review 20, R20-9.4): the day's layout asks the gaps before that hour first,
         // where the least bad start is the one there is, never the drier one after the hour.
         assert_eq!(least_bad(&task, &[(start, start + 3600)], 45 * 60, &sky, &zone), Some(start));
+        // Past the last stamp the rain is unknown, never dry (R19-8.3): the free time's last
+        // starts, which no stamp reaches, never beat a known 20 % (they did, as 0 %); a free time
+        // no stamp reaches at all takes its first start.
+        assert_eq!(least_bad(&task, &[(start + 4 * 3600, start + 8 * 3600)], 45 * 60, &sky, &zone), Some(start + 4 * 3600), "90 % known before the unknown");
+        assert_eq!(least_bad(&task, &[(start + 6 * 3600, start + 8 * 3600)], 45 * 60, &sky, &zone), Some(start + 6 * 3600));
+        assert_eq!(least_bad(&task, &free, 45 * 60, &crate::conditions::Sky::default(), &zone), Some(start), "no forecast: the first start");
+        // An hour that says nothing of its chance is unknown too: the next known hour is taken.
+        let mut unsaid = sky.clone();
+        if let Some(f) = unsaid.forecast.as_mut() {
+            f.hours[2].rain = None;
+        }
+        assert_eq!(least_bad(&task, &free, 45 * 60, &unsaid, &zone), Some(start + 2 * 3600));
     }
 
     /// The home's point is the weather's place, checked.
