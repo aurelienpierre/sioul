@@ -1953,7 +1953,8 @@ mod tests {
         let view = appointment_view(&occurrence(MOVED, "2026-10-26T11:05"), &[], &desk.tasks(), &[], None, &tr, &zone());
         assert_eq!(view.to_do_before.iter().map(|n| n.uid.as_str()).collect::<Vec<_>>(), ["plain"]);
         assert_eq!(view.rid, MOVED);
-        assert!(view.preparation.is_none() && view.also.is_empty());
+        // That time's own task comes first, its steps and things to bring on its card (review 9 R9-8).
+        assert_eq!((view.preparation.as_ref().map(|p| p.uid.as_str()), view.also.len()), (Some("plain"), 0));
         let view = appointment_view(&occurrence(AFTER, "2026-10-28T11:00"), &[], &desk.tasks(), &[], None, &tr, &zone());
         assert_eq!(view.to_do_before.len(), 2);
         let view = appointment_view(&occurrence("20261030T100000Z", "2026-10-30T11:00"), &[], &desk.tasks(), &[], None, &tr, &zone());
@@ -2431,7 +2432,9 @@ mod tests {
         assert_eq!(attach(&desk.tasks(), "prep", &file(&path, &read(&path), true), &desk.refs(), &google, &now()), Err(Refused("pair-google")));
     }
 
-    /// F11: two tasks tied to one event on two devices: the one the event's line names.
+    /// F11: two tasks tied to one event on two devices: both stay before it, one line each
+    /// (creation design §5); the first line names the one an older Sioul shows, the same on
+    /// every device.
     #[test]
     fn two_tasks_for_one_event_the_event_s_line_decides() {
         let desk = Desk::new("f11");
@@ -2443,7 +2446,10 @@ mod tests {
             let alone: Vec<Task> = desk.tasks().into_iter().filter(|t| t.uid == uid).collect();
             attach(&alone, uid, &file(&path, &read(&path), true), &desk.refs(), &any, &now()).unwrap().write().unwrap();
         }
-        assert_eq!(preparation_of(&desk.tasks(), &desk.refs()[0]).map(|t| t.uid.as_str()), Some("zzz"));
+        assert_eq!(preparation_of(&desk.tasks(), &desk.refs()[0]).map(|t| t.uid.as_str()), Some("aaa"));
+        assert_eq!(preparations_of(&desk.tasks(), &desk.refs()[0]).iter().map(|t| t.uid.as_str()).collect::<Vec<_>>(), ["aaa", "zzz"]);
+        let lines = crate::lines::unfold(&read(&path)).into_iter().filter(|l| pair_line(l, PREPARATION)).count();
+        assert_eq!(lines, 2, "one line each");
     }
 
     /// F14: the event made first: cut short (its calendar cannot be written), the task is untouched.
@@ -3350,7 +3356,8 @@ mod tests {
 
     /// The appointment's view (parts 4 and 6): Leave at from its first leg, its
     /// legs before and after where they will be once followed, a doubt said on
-    /// its line; its steps before and after; another task tied to it.
+    /// its line; its steps before and after; another task tied to it is a second
+    /// task before it (creation design §5), listed with the first, no longer apart.
     #[test]
     fn an_appointment_s_view_says_its_legs_and_its_steps_after() {
         let zone = TimeZone::get("Europe/Paris").unwrap();
@@ -3380,7 +3387,8 @@ mod tests {
         // now ending at 15:30 (same: nothing said); the bus has no guest: nothing said.
         assert_eq!((view.getting_there[0].stuck.as_str(), view.coming_back[0].stuck.as_str()), ("", ""));
         assert_eq!((view.before.iter().map(|s| s.uid.as_str()).collect::<Vec<_>>(), view.steps_after.iter().map(|s| s.uid.as_str()).collect::<Vec<_>>()), (vec!["card"], vec!["next"]));
-        assert_eq!(view.also.iter().map(|s| s.uid.as_str()).collect::<Vec<_>>(), ["papers"]);
+        assert!(view.also.is_empty());
+        assert_eq!(view.before_tasks.iter().map(|b| b.uid.as_str()).collect::<Vec<_>>(), ["prep", "papers"]);
         assert_eq!(view.line, "Leave at 14:10 · Bus 24 (timetable not checked) · Next: Find the card");
     }
 

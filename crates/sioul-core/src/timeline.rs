@@ -2049,8 +2049,10 @@ mod tests {
             item.certainty = Certainty::Planned;
             item
         };
+        // The plan's step that found no time, as `from_day` makes it: the plan's, at no time.
         let mut unlaid = step("form", "2026-10-05T00:00", "2026-10-05T00:00");
         unlaid.time = Time::Day { date: monday, until: monday };
+        unlaid.source = Source::Plan { uid: "form".into(), date: monday, part: 0 };
         let items = vec![step("report", "2026-10-05T19:00", "2026-10-05T20:00"), step("report", "2026-10-06T09:00", "2026-10-06T10:00"), step("slides", "2026-10-06T10:15", "2026-10-06T11:00"), step("tidy", "2026-10-06T18:00", "2026-10-06T18:30"), unlaid];
         let work = |date: Date| vec![crate::dayview::Stretch { start: midnight(date, &zone) + 9 * 3600, end: midnight(date, &zone) + 12 * 3600, kind: "work".into() }];
         let mut shown = days(&items, monday, 2, monday, &zone, &tr);
