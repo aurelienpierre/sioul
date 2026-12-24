@@ -190,7 +190,9 @@ fn every_field_of_a_call_is_read_and_written_through_mcp() {
     let read = |server: &mut Server| -> Map<String, Value> {
         let calls = call(server, "calls", json!({}));
         assert_eq!(calls["isError"], false, "{calls}");
-        let one = calls["structuredContent"]["calls"].as_array().unwrap().iter().find(|c| c["with"] == "+33199001234").cloned().unwrap_or_else(|| panic!("{calls}"));
+        // Found by the number as Sioul keys it: whom it was with is the number as the region writes
+        // it ("01 99 00 12 34" on a computer in France, "+33199001234" with no region: final pass L9).
+        let one = calls["structuredContent"]["calls"].as_array().unwrap().iter().find(|c| c["fields"]["key"] == "+33199001234").cloned().unwrap_or_else(|| panic!("{calls}"));
         whole(&one["fields"], "call")
     };
     let first = read(&mut server);
