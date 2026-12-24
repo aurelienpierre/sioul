@@ -287,12 +287,13 @@ impl Week {
 /// at all: everything. Working and admin hours at once: what each of them
 /// brings.
 pub fn brought(time: Time, week: Week) -> Area {
-    // Until « Ménage » has hours of its own, what is for it comes whatever the time (M1).
-    let household = !week.household_hours;
+    // « Ménage » comes in its own hours alone. Until it has hours of its own, no time brings it:
+    // what is for it reads as every area (`TaskAreas::of`), so it comes whatever the time without
+    // being brought (the owner's decision of 24 December 2026, option 1 of triage-core-47).
     match time {
-        Time::Work => Area { work: true, admin: !week.admin_hours, leisure: false, household },
-        Time::Admin => Area { work: !week.work_hours, admin: true, leisure: false, household },
-        Time::Leisure | Time::Meals | Time::Sleep => Area { household, ..Area::LEISURE },
+        Time::Work => Area { work: true, admin: !week.admin_hours, leisure: false, household: false },
+        Time::Admin => Area { work: !week.work_hours, admin: true, leisure: false, household: false },
+        Time::Leisure | Time::Meals | Time::Sleep => Area::LEISURE,
         // Its hours: the home's chores and leisure; work and admin wait (journeys-chores B3).
         Time::Household => Area::HOUSEHOLD.with(Area::LEISURE),
         Time::Any => Area::ALL,
@@ -620,7 +621,12 @@ impl Here {
             Cells::Line(line) => line,
             Cells::Said { .. } => Line::default(),
         };
-        Here { line, mine, somewhere, unheld: Area::ALL.but(held) }
+        // « Ménage » without hours of its own is no area a device's cell is bypassed for: what is
+        // for it reads as every area (`TaskAreas::of`), so no device's cells pass it as unheld
+        // (the owner's decision of 24 December 2026; with `brought` above, as triage-core-47 says).
+        let unheld = Area::ALL.but(held);
+        let unheld = if week.household_hours { unheld } else { Area { household: false, ..unheld } };
+        Here { line, mine, somewhere, unheld }
     }
 
     /// This device alone: no other counts.
@@ -1583,6 +1589,22 @@ mod tests {
     }
 
     #[test]
+    fn household_counts_again_once_it_has_hours() {
+        // The owner's decision of 24 December 2026 (option 1): without hours of its own, « Ménage »
+        // is brought by no time and passes no device's cells as unheld; given hours, it counts again.
+        let without = Week { work_hours: true, admin_hours: true, meals: true, sleep: true, household_hours: false };
+        let with = Week { household_hours: true, ..without };
+        let work = Line::for_area(Area::WORK);
+        for t in [Time::Work, Time::Admin, Time::Leisure, Time::Meals, Time::Sleep] {
+            assert!(!brought(t, without).household && !brought(t, with).household, "{t:?}: never brought outside its hours");
+        }
+        assert!(brought(Time::Household, with).household, "its own hours bring it");
+        assert!(!Here::alone(work, without).unheld.household, "no hours: no cell passes it");
+        assert!(Here::alone(work, with).unheld.household, "its hours set, and no device for it: unheld again, as every area no device holds");
+        assert!(!Here::alone(Line::for_area(Area::HOUSEHOLD), with).unheld.household, "a device for it holds it");
+    }
+
+    #[test]
     fn household_is_a_fourth_kind() {
         let both = Area::parse("admin+household").unwrap();
         assert_eq!((both.admin, both.household, both.work, both.leisure), (true, true, false, false));
@@ -1600,7 +1622,10 @@ mod tests {
         assert!(areas.by_tags(&wash).household, "the category says « Ménage »");
         assert_eq!(areas.of(&wash), Area::ALL, "any hours, every view until it has its own");
         let none = Week { work_hours: true, admin_hours: true, ..Week::default() };
-        assert!(Time::STATES.iter().all(|t| in_view(Area::HOUSEHOLD, *t, none)), "and what the hours bring holds it then");
+        // No hours of its own: no time brings « Ménage » itself; what is for it reads as every area,
+        // and so comes at every time (the owner's decision of 24 December 2026).
+        assert!(Time::STATES.iter().all(|t| !brought(*t, none).household || matches!(t, Time::Any)), "no time brings it");
+        assert!(Time::STATES.iter().all(|t| in_view(areas.of(&wash), *t, none)), "what is for it comes at every time all the same");
         assert_eq!(TaskAreas { household_hours: true, ..areas.clone() }.of(&wash), Area::HOUSEHOLD, "its own once it has hours");
         let said = crate::tasks::Task { area: "work".into(), ..wash.clone() };
         assert_eq!(areas.of(&said), Area::WORK, "what was said is never replaced");
