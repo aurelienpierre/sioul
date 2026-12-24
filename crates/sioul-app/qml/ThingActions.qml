@@ -214,11 +214,17 @@ Rectangle {
             enabled: actions.uri !== ""
             onClicked: actions.window.openChain(actions.uri)
 
-            // Its ties' number, over its icon's corner; made only when it has some.
+            // Its ties' number, after its word, or beside its icon where it has no word (a phone);
+            // never over either (the real profile's review, 24 December 2026); made only when it
+            // has some.
             Loader {
+                id: tiesBadge
+
+                readonly property real besides: (tiesButton.width + tiesButton.contentItem.implicitWidth) / 2 + 3
+
                 active: tiesButton.shown > 0
-                x: tiesButton.width / 2 + 2
-                y: 4
+                x: Math.max(0, Math.min(tiesButton.width - (tiesBadge.item ? tiesBadge.item.width : 18) - 2, tiesBadge.besides))
+                y: actions.iconsOnly ? Math.max(2, tiesButton.height / 2 - 20) : (tiesButton.height - 18) / 2
 
                 sourceComponent: Rectangle {
                     objectName: "thingTiesCount"

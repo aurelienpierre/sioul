@@ -40,7 +40,9 @@ Item {
         function text(key) { return key }
         function textWith(key, name, value) { return key + ":" + value }
         function textCounted(key, n) { return key }
-        function related(uri) { return "[]" }
+        // Its ties, as Rust lists them: none, unless a test gives some.
+        property var ties: []
+        function related(uri) { return JSON.stringify(mock.ties) }
         function copyText(text) { return true }
     }
 
@@ -199,6 +201,32 @@ Item {
             verify(at.y + act.height <= card.toolbarItem.mapToItem(card, 0, 0).y + 0.5, "above the links' bar")
             const body = card.bodyItem.parent.parent
             verify(body.mapToItem(card, 0, body.height).y <= card.toolbarItem.mapToItem(card, 0, 0).y + 0.5, "the body ends above the links' bar")
+        }
+
+        // « Liens » with its ties' number: the number after its word on a computer, beside its icon on
+        // a phone, never over either (the real profile's review, 24 December 2026), within its button.
+        function test_the_ties_number_stands_clear_of_its_word_and_icon_data() {
+            return [{ tag: "phone", width: 412 }, { tag: "computer", width: 1280 }]
+        }
+        function test_the_ties_number_stands_clear_of_its_word_and_icon(data) {
+            mock.ties = [{ uri: "mid:a@example.org", kind: "mail", title: "A", how: "tie", found: true }, { uri: "mid:b@example.org", kind: "mail", title: "B", how: "tie", found: true }]
+            try {
+                const phone = data.width < 600
+                shell.compact = phone
+                testTheme.compact = phone
+                const card = createTemporaryObject(pilledCard, root, { width: data.width, height: 800 })
+                waitForRendering(card)
+                const ties = root.findIn(card, "thingTies")
+                const badge = root.findIn(card, "thingTiesCount")
+                verify(badge !== null && badge.visible, "its number")
+                compare(badge.children[0].text, "2")
+                const at = badge.mapToItem(ties, 0, 0)
+                const content = ties.contentItem.implicitWidth
+                verify(at.x >= (ties.width + content) / 2 - 0.5, "clear of its " + (phone ? "icon" : "word") + ": " + at.x + " < " + (ties.width + content) / 2)
+                verify(at.x >= 0 && at.x + badge.width <= ties.width + 0.5 && at.y >= 0 && at.y + badge.height <= ties.height + 0.5, "within its button")
+            } finally {
+                mock.ties = []
+            }
         }
 
         // The measure itself: a links' bar inset as the message's was (14 points on its sides,

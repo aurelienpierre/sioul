@@ -37,8 +37,17 @@ Item {
     property var previous: null
     readonly property bool open: host.ref !== null
     readonly property string kind: host.open ? host.ref.card : ""
-    // As wide as the card reads: the task's form's own, else about seventy characters.
-    readonly property real naturalWidth: host.kind === "task" && host.taskPanel ? host.taskPanel.naturalWidth : 520
+    // As wide as the card reads, one width for every kind (card-unity, the real profile's review of
+    // 24 December 2026: 572 points for a task, 519 for an event or a paper): about seventy
+    // characters of the body's font, as the task's card says (TaskPanel.qml, `naturalWidth`).
+    readonly property real naturalWidth: Math.ceil(70 * cardBody.averageCharacterWidth) + 2 * host.theme.cardPadding + 12
+
+    // The window's font, as a card's controls inherit it (SioulWindow.qml).
+    FontMetrics {
+        id: cardBody
+
+        font: host.window && host.window.font !== undefined ? host.window.font : Qt.application.font
+    }
     // The kinds' cards made so far (on a phone, an appointment's and a meal's unloaded once closed).
     property var made: ({})
     readonly property var taskPanel: taskLoader.item

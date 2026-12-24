@@ -4301,7 +4301,11 @@ Item {
                 waitForRendering(host)
                 const task = CardUnity.problems(panel, { bar: root.find(panel, "cardBar"), title: root.find(panel, "taskTitleRead"), body: root.find(panel, "taskPills").parent, toolbar: root.find(panel, "thingActions") }, testTheme)
                 compare(CardUnity.verdict("task, " + data.width, task, false), "")
+                // One width for every kind (the real profile's review: 572 for a task, 519 for an event).
+                const width = host.naturalWidth
+                compare(width, panel.naturalWidth, "the task's own")
                 verify(host.show({ kind: "event", srcKey: "/c/dentist.ics", srcStart: 4000000000 }))
+                compare(host.naturalWidth, width, "an event's card as wide as a task's")
                 const card = host.eventCard
                 tryVerify(() => card !== null && card.toolbarItem !== null)
                 waitForRendering(host)
