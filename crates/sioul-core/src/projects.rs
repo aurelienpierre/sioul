@@ -1976,7 +1976,8 @@ mod tests {
         assert_eq!(area_in("garden"), Some("work+personal".into()), "the kinds ticked, in their order");
         save("taxes", "admin");
         save("lumen", "work+creative");
-        assert_eq!((area_in("taxes"), area_in("lumen"), of("lumen").area_of()), (Some("admin".into()), Some("work+personal".into()), Some(Area::ALL)));
+        // « work+personal » is the three kinds, never « Ménage » (a fourth since M1).
+        assert_eq!((area_in("taxes"), area_in("lumen"), of("lumen").area_of()), (Some("admin".into()), Some("work+personal".into()), Some(Area::ALL.but(Area::HOUSEHOLD))));
         // A client added or taken out rewrites nothing.
         save_project(&file, "taxes", &ProjectEdit { kind: "project".into(), client: "Office".into(), ..form("taxes") }).unwrap();
         assert_eq!(area_in("taxes"), Some("admin".into()));

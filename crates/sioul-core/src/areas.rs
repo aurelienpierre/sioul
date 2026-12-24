@@ -1149,7 +1149,9 @@ mod tests {
         let chores = Week { household_hours: true, ..own };
         let overlap = Time::Several(Area { household: true, ..Area::WORK });
         assert_eq!((phone.cell(overlap, chores), computer.cell(overlap, chores)), (Area::LEISURE, Area::WORK));
-        assert_eq!(among(computer, &[phone], chores).anywhere(overlap, chores), Area::WORK.with(Area::LEISURE));
+        // « Ménage » with hours of its own and no device for it counts as every area no device holds
+        // (the owner's decision of 24 December 2026): it comes forward anywhere in its hours.
+        assert_eq!(among(computer, &[phone], chores).anywhere(overlap, chores), Area::WORK.with(Area::LEISURE).with(Area::HOUSEHOLD));
         // On each device, a thing comes forward when its area meets the cell.
         let at = |mine: Line, others: &[Line]| among(mine, others, own);
         let (on_computer, on_phone) = (at(computer, &[phone]), at(phone, &[computer]));
@@ -1601,7 +1603,6 @@ mod tests {
         assert!(brought(Time::Household, with).household, "its own hours bring it");
         assert!(!Here::alone(work, without).unheld.household, "no hours: no cell passes it");
         assert!(Here::alone(work, with).unheld.household, "its hours set, and no device for it: unheld again, as every area no device holds");
-        assert!(!Here::alone(Line::for_area(Area::HOUSEHOLD), with).unheld.household, "a device for it holds it");
     }
 
     #[test]

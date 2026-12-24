@@ -1048,10 +1048,11 @@ mod tests {
         assert!(late.time == Time::Leisure && !late.brings(Area::HOUSEHOLD));
         assert_eq!(Time::parse("ménage"), Some(Time::Household));
         assert_eq!((Time::Household.id(), Time::Several(Area::WORK.with(Area::HOUSEHOLD)).id(), Time::Several(Area::MIXED).id()), ("household", "work+household", "work+admin"));
-        // No such hours: chores at any hour, as before M2.
+        // No such hours: no time brings « Ménage » itself; what is for it reads as every area, which
+        // comes at any hour (the owner's decision of 24 December 2026).
         let before: crate::config::Config = toml::from_str("[[window]]\nday = \"friday\"\nstart = \"09:00\"\nend = \"17:00\"\n").unwrap();
         let work = mode(&before.day_hours(), &off, &none, &self::none(), &at("2026-10-02T10:00[Europe/Paris]"));
-        assert!(work.brings(Area::HOUSEHOLD) && !work.week.household_hours);
+        assert!(!work.brings(Area::HOUSEHOLD) && work.brings(Area::ALL) && !work.week.household_hours);
         // Chores' hours alone, no hours of work or admin: every time open to everything, as before.
         let alone: crate::config::Config = toml::from_str("[[household_window]]\nday = \"friday\"\nstart = \"16:00\"\nend = \"19:30\"\n").unwrap();
         assert!(!alone.household_hours() && alone.day_hours().is_empty());

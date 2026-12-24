@@ -225,8 +225,9 @@ mod tests {
         let both = Week { work_hours: true, admin_hours: true, ..Week::default() };
         let work_only = Week { work_hours: true, ..Week::default() };
         let admin_only = Week { admin_hours: true, ..Week::default() };
-        // « Ménage » without hours of its own comes at any hour (M2): ticked with every time.
-        let h = |area: Area| area.with(Area::HOUSEHOLD);
+        // « Ménage » without hours of its own is ticked by no time: what is for it reads as every
+        // area (the owner's decision of 24 December 2026); in its own hours, with leisure.
+        let h = |area: Area| area;
         assert_eq!(hours_say(&mode(Time::Work, both)), h(Area::WORK));
         assert_eq!(hours_say(&mode(Time::Work, work_only)), h(Area::MIXED), "admin without hours of its own comes at work");
         assert_eq!(hours_say(&mode(Time::Admin, both)), h(Area::ADMIN));
@@ -238,7 +239,7 @@ mod tests {
         assert_eq!(hours_say(&mode(Time::Several(Area::MIXED), both)), h(Area::MIXED));
         // With hours of its own: in them alone, with leisure.
         let kept = Week { household_hours: true, ..both };
-        assert_eq!((hours_say(&mode(Time::Work, kept)), hours_say(&mode(Time::Household, kept))), (Area::WORK, h(Area::LEISURE)));
+        assert_eq!((hours_say(&mode(Time::Work, kept)), hours_say(&mode(Time::Household, kept))), (Area::WORK, Area::HOUSEHOLD.with(Area::LEISURE)));
     }
 
     /// On a device the person said something of, the ticks are what comes
