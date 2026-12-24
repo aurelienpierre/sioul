@@ -965,6 +965,8 @@ CardFrame {
         spacing: 0
 
         Flow {
+            id: filedPills
+
             objectName: "eventPillsFiled"
             Layout.fillWidth: true
             spacing: card.theme.pillGap
@@ -1065,6 +1067,8 @@ CardFrame {
             }
         }
         Flow {
+            id: timePills
+
             objectName: "eventPillsTime"
             Layout.fillWidth: true
             spacing: card.theme.pillGap
@@ -1073,6 +1077,8 @@ CardFrame {
             Pill {
                 id: whenPill
 
+                // On a phone, in the first row's flow: one flow of pills, no row of its own (card-unity step 6).
+                parent: card.theme.compact ? filedPills : timePills
                 objectName: "eventWhen"
                 theme: card.theme
                 wordsWidth: card.width - 3 * card.pad - 60
@@ -1093,6 +1099,8 @@ CardFrame {
             Pill {
                 id: repeatPill
 
+                // On a phone, in the first row's flow: one flow of pills, no row of its own (card-unity step 6).
+                parent: card.theme.compact ? filedPills : timePills
                 objectName: "eventRepeatPill"
                 theme: card.theme
                 wordsWidth: card.wordsRoom
@@ -1108,6 +1116,8 @@ CardFrame {
             Pill {
                 id: placePill
 
+                // On a phone, in the first row's flow: one flow of pills, no row of its own (card-unity step 6).
+                parent: card.theme.compact ? filedPills : timePills
                 objectName: "eventPlacePill"
                 theme: card.theme
                 wordsWidth: card.wordsRoom
@@ -1125,6 +1135,8 @@ CardFrame {
             Pill {
                 id: guestsPill
 
+                // On a phone, in the first row's flow: one flow of pills, no row of its own (card-unity step 6).
+                parent: card.theme.compact ? filedPills : timePills
                 objectName: "eventGuestsPill"
                 theme: card.theme
                 wordsWidth: card.wordsRoom
@@ -1140,6 +1152,8 @@ CardFrame {
             Pill {
                 id: addPill
 
+                // On a phone, in the first row's flow: one flow of pills, no row of its own (card-unity step 6).
+                parent: card.theme.compact ? filedPills : timePills
                 objectName: "eventAddDetail"
                 theme: card.theme
                 visible: card.mine || card.organized || card.around

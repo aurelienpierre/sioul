@@ -1788,6 +1788,8 @@ Panel {
                         }
                     }
                     Flow {
+                        id: filedPills
+
                         objectName: "taskPillsFiled"
                         Layout.fillWidth: true
                         spacing: panel.theme.pillGap
@@ -1878,6 +1880,8 @@ Panel {
                         }
                     }
                     Flow {
+                        id: timePills
+
                         objectName: "taskPillsTime"
                         Layout.fillWidth: true
                         spacing: panel.theme.pillGap
@@ -1885,6 +1889,9 @@ Panel {
                         // Its length, planned: lengths and nothing else (the time spent is the title's grey label).
                         Pill {
                             id: lengthPill
+
+                            // On a phone, in the first row's flow: one flow of pills, no row of its own (card-unity step 6).
+                            parent: panel.theme.compact ? filedPills : timePills
                             theme: panel.theme
                             wordsWidth: panel.width - 3 * panel.pad - 40
 
@@ -1901,6 +1908,9 @@ Panel {
                         // its editor holds the three, and « Not negotiable » (a date gives it its sense).
                         Pill {
                             id: whenPill
+
+                            // On a phone, in the first row's flow: one flow of pills, no row of its own (card-unity step 6).
+                            parent: panel.theme.compact ? filedPills : timePills
                             theme: panel.theme
                             wordsWidth: panel.width - 3 * panel.pad - 40
 
@@ -1922,6 +1932,9 @@ Panel {
                         // « + »: a detail added (« + Detail » on a new task).
                         Pill {
                             id: addPill
+
+                            // On a phone, in the first row's flow: one flow of pills, no row of its own (card-unity step 6).
+                            parent: panel.theme.compact ? filedPills : timePills
                             theme: panel.theme
                             wordsWidth: panel.width - 3 * panel.pad - 40
 
