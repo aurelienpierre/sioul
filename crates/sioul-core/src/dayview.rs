@@ -678,8 +678,24 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         }
         depth
     };
+    // Its hour within the chain: the earliest among its own and every step laid by the hour that
+    // waits on it, directly or through another (send, asked by 11:00, waits for form, asked by 14:00:
+    // form's hour is 11:00, so it comes first and before 11:00; review 37 R37-1).
+    let mut chain_hour: BTreeMap<&str, i64> = others.iter().filter(|s| by_hours.contains(s.task.uid.as_str())).filter_map(|s| due_at(s.task, s.planned).map(|at| (s.task.uid.as_str(), at))).collect();
+    for (uid, at) in chain_hour.clone() {
+        let (mut front, mut seen) = (vec![uid], BTreeSet::new());
+        while let Some(one) = front.pop() {
+            for w in waits_of.get(one).into_iter().flat_map(|ws| ws.iter()).map(String::as_str).filter(|w| by_hours.contains(w)) {
+                if seen.insert(w) {
+                    chain_hour.entry(w).and_modify(|hour| *hour = (*hour).min(at)).or_insert(at);
+                    front.push(w);
+                }
+            }
+        }
+    }
+    let hour_of = |task: &Task, planned: &Planned| chain_hour.get(task.uid.as_str()).copied().or_else(|| due_at(task, planned));
     let (mut by_hour, others): (Vec<Step>, Vec<Step>) = others.into_iter().partition(|s| by_hours.contains(s.task.uid.as_str()));
-    by_hour.sort_by_key(|s| (due_at(s.task, s.planned), depth(s.task.uid.as_str())));
+    by_hour.sort_by_key(|s| (hour_of(s.task, s.planned), depth(s.task.uid.as_str())));
     for step in by_hour.into_iter().chain(spread_out(others)) {
         let (task, planned) = (step.task, step.planned);
         // What it waits for comes first: when that is not laid that day, neither is it (another
@@ -694,7 +710,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
         // Dated today (tasks-availability rule 2): when the hours of its own kinds left before its
         // hour cannot hold it, any of your hours before it (never outside them).
         let kinds = if planned.dated_today && is_today {
-            let until = due_at(task, planned).unwrap_or(next_midnight);
+            let until = hour_of(task, planned).unwrap_or(next_midnight);
             // What its kinds' hours still hold before it: less the appointments, meals and steps laid.
             let own: Vec<(i64, i64, Area)> = hours.iter().filter(|h| h.2.meets(kinds)).map(|h| (h.0.max(start_at), h.1.min(until), h.2)).filter(|h| h.1 > h.0).collect();
             let left: i64 = crate::plan::less(&own, &busy).iter().map(|h| h.1 - h.0).sum();
@@ -781,7 +797,7 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
             }
         };
         // Before its hour while the gaps there hold it; else where it fits, as any step (the plan says it is tight).
-        let before_hour: Vec<(i64, i64)> = due_at(task, planned).map(|at| free.iter().filter(|(from, _)| *from < at).map(|&(from, to)| (from, to.min(at))).collect()).unwrap_or_default();
+        let before_hour: Vec<(i64, i64)> = hour_of(task, planned).map(|at| free.iter().filter(|(from, _)| *from < at).map(|&(from, to)| (from, to.min(at))).collect()).unwrap_or_default();
         let early = fitted(&before_hour);
         let mut pieces = if early.is_empty() { fitted(&free) } else { early };
         // Its conditions set aside on its date asked: whole, at its least bad hour (conditions §2).
@@ -1831,6 +1847,16 @@ mod tests {
         let made = plan(&tasks, now.date(), &settings, &BTreeMap::new(), &BTreeSet::new());
         assert_eq!(made.items["form"].dated_by, Some(t("2026-10-05T11:00")), "what it waits for: its hour");
         let view = day(&now, &[], &made, &tasks, &settings);
+        let (form_at, send_at) = (block(&view, "form").expect("form laid"), block(&view, "send").expect("send laid"));
+        assert!(form_at.1 <= send_at.0 && send_at.1 <= t("2026-10-05T11:00"), "{:?}", laid(&view));
+        // What it waits for is asked by a later hour of its own (form by 14:00): the earlier hour of
+        // the chain counts, so the form still comes first and both are laid before 11:00 (R37-1).
+        let form = Task { due: "2026-10-05T14:00".into(), ..task("form", 30, "") };
+        let send = Task { due: "2026-10-05T11:00".into(), relations: vec![crate::tasks::Relation { kind: "DEPENDS-ON".into(), uid: "form".into(), gap: 0, months: 0, ..Default::default() }], ..task("send", 20, "") };
+        let tasks: Vec<Task> = [form, send].into_iter().chain(full()).collect();
+        let made = plan(&tasks, now.date(), &settings, &BTreeMap::new(), &BTreeSet::new());
+        let view = day(&now, &[], &made, &tasks, &settings);
+        assert!(!view.unlaid.iter().any(|u| u == "send" || u == "form"), "both laid that day: {:?}", view.unlaid);
         let (form_at, send_at) = (block(&view, "form").expect("form laid"), block(&view, "send").expect("send laid"));
         assert!(form_at.1 <= send_at.0 && send_at.1 <= t("2026-10-05T11:00"), "{:?}", laid(&view));
     }
