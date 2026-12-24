@@ -2013,6 +2013,58 @@ Item {
             testTheme.compact = false
         }
 
+        // The coordinator's tour of 24 December 2026 (a computer's side card of 520 points): the
+        // task's Start, Done and Put off pushed ✕ and ⋮ past the card's edge. The frame's bar keeps
+        // ⋮ and ✕ at its right edge on every card, the actions taking what is left: at 520 the
+        // task's Done and Put off say their icons alone (the stand-in's words are long), at 1280
+        // and on a phone's 412 points they keep their words.
+        function test_the_bar_keeps_more_and_close_at_its_edge_data() {
+            return [{ tag: "side card", compact: false, width: 520, short: true }, { tag: "narrow side card", compact: false, width: 400, short: true, icons: true }, { tag: "computer", compact: false, width: 1280, short: false }, { tag: "phone", compact: true, width: 412, short: false }]
+        }
+        function test_the_bar_keeps_more_and_close_at_its_edge(data) {
+            shell.compact = data.compact
+            testTheme.compact = data.compact
+            try {
+                const host = makeHost()
+                host.width = data.width
+                const atEdge = (card, more, what) => {
+                    const bar = card.barItem
+                    const close = bar.closeItem
+                    const end = close.visible ? close.mapToItem(card, close.width, 0).x : bar.mapToItem(card, bar.width, 0).x
+                    verify(end <= card.width + 0.5, what + ": ✕ inside the card, " + end + " of " + card.width)
+                    verify(close.visible === !data.compact, what + ": ✕ on a computer, the window's ‹ on a phone")
+                    const moreEnd = more.mapToItem(card, more.width, 0).x
+                    verify(moreEnd <= (close.visible ? close.mapToItem(card, 0, 0).x : end) + 0.5, what + ": ⋮ before ✕, " + moreEnd)
+                    verify(more.mapToItem(card, 0, 0).x >= 0, what + ": ⋮ inside the card")
+                }
+                host.show({ kind: "event", srcKey: "/c/dentist.ics", srcStart: 4000000000 })
+                wait(20)
+                atEdge(host.eventCard, root.find(host.eventCard, "eventCardMore"), "the event")
+                host.show({ kind: "step", owner: "t1" })
+                wait(50)
+                const panel = host.taskPanel
+                waitForRendering(panel)
+                atEdge(panel, root.find(panel, "taskMore"), "the task")
+                const done = root.find(panel, "taskDone")
+                const putOff = root.find(panel, "taskPutOff")
+                verify(done.visible && putOff.visible && root.find(panel, "taskStart").visible)
+                // Where the bar is short, the type's word gives way first, then Done's and Put off's words.
+                const word = root.find(panel.barItem, "cardTypeWord")
+                if (data.icons)
+                    compare([word.visible, done.display === AbstractButton.IconOnly, putOff.display === AbstractButton.IconOnly], [false, true, true], "no word, then icons alone")
+                else if (data.short)
+                    verify(!word.visible || done.display === AbstractButton.IconOnly, "the side card's bar gives way")
+                else
+                    compare([done.display === AbstractButton.IconOnly, putOff.display === AbstractButton.IconOnly], [false, false], "their words where they fit")
+                for (const act of [root.find(panel, "taskStart"), done, putOff])
+                    verify(act.mapToItem(panel, act.width, 0).x <= root.find(panel, "taskMore").mapToItem(panel, 0, 0).x + 0.5, act.objectName + " before ⋮, never under it")
+                compare([done.text, putOff.text], ["task-done", "task-put-off"], "their words kept for a tooltip and a screen reader")
+            } finally {
+                shell.compact = false
+                testTheme.compact = false
+            }
+        }
+
         function test_busy_on_a_task() {
             const host = makeHost()
             host.show({ kind: "step", owner: "t1" })

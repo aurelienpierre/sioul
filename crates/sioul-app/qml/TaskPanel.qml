@@ -1443,12 +1443,42 @@ CardFrame {
     }
 
     // What is done with the task, each with its words, between the type's mark and ✕.
+    // The bar's parts at their full width, words included (`acts.wordsWidth`): the bar says the
+    // type's word only beside them, and they give way when the room is short (review 40 R40-6).
+    barNeed: acts.visible ? acts.wordsWidth : 0
     barParts: [
         RowLayout {
             id: acts
 
+            // Their full width with their words, whatever they show: Start's, Done's and Put off's
+            // words measured, the ⋮, the spaces between.
+            readonly property real wordsWidth: {
+                // Put off's icon comes only when short: never counted, so that the measure does not
+                // change as the buttons give way.
+                const button = (b, words, icon) => b.visible ? Math.max(b.implicitBackgroundWidth + b.leftInset + b.rightInset, Math.ceil(words) + b.leftPadding + b.rightPadding + (icon ? b.icon.width + b.spacing : 0)) + acts.spacing : 0
+                return button(startButton, startWidth.advanceWidth, true) + button(doneButton, doneWords.advanceWidth, true) + button(putOffButton, putOffWords.advanceWidth, false) + (taskMoreButton.visible ? 36 : 0) + 2
+            }
+            // A side card too short for their words (a computer's card of 520 points in a long
+            // language): Done and Put off say their icons alone, their words in their tooltip and for
+            // a screen reader, so that ⋮ and ✕ stay at the bar's edge. A phone keeps their words
+            // where they fit, as they do at 412 points.
+            readonly property bool short: panel.barRoom > 0 && panel.barRoom < acts.wordsWidth
+
             visible: !panel.making && panel.card !== null
             spacing: 6
+
+            TextMetrics {
+                id: doneWords
+
+                font: doneButton.font
+                text: doneButton.text
+            }
+            TextMetrics {
+                id: putOffWords
+
+                font: putOffButton.font
+                text: putOffButton.text
+            }
 
             // Start: its focus menu (two minutes, 15, 25, 45, open-ended). While this task's
             // timer runs (here, from its notification, on another device), it says so,
@@ -1519,6 +1549,11 @@ CardFrame {
                 objectName: "taskDone"
                 visible: !panel.done && !panel.doneToday && panel.card !== null && !panel.card.has_steps
                 text: panel.sioul.text("task-done")
+                display: acts.short ? AbstractButton.IconOnly : AbstractButton.TextBesideIcon
+                // Its icon's width alone, the style's least width for a button with words aside.
+                Layout.preferredWidth: acts.short ? Math.max(36, implicitContentWidth + leftPadding + rightPadding) : -1
+                ToolTip.visible: acts.short && hovered
+                ToolTip.text: text
                 icon.name: "task-complete"
                 icon.color: panel.theme.text
                 // While a change is written, a second order waits for it (a click sends nothing).
@@ -1531,6 +1566,12 @@ CardFrame {
                 objectName: "taskPutOff"
                 visible: !panel.done && !panel.doneToday
                 text: panel.sioul.text("task-put-off")
+                display: acts.short ? AbstractButton.IconOnly : AbstractButton.TextBesideIcon
+                Layout.preferredWidth: acts.short ? Math.max(36, implicitContentWidth + leftPadding + rightPadding) : -1
+                icon.name: acts.short ? "chronometer-pause" : ""
+                icon.color: panel.theme.text
+                ToolTip.visible: acts.short && hovered
+                ToolTip.text: text
                 enabled: panel.canEdit && !panel.fresh
                 checked: putOffMenu.item !== null && putOffMenu.item.visible
                 onClicked: putOffMenu.now().popup(panel, panel.width - putOffMenu.now().implicitWidth - panel.pad / 2, panel.barItem.height)

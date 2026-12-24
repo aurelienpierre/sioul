@@ -107,6 +107,11 @@ Panel {
     // The kind's own parts on the bar, between the type's mark and ✕, at their width (a task's
     // Start, Done, Put off): a card that is not light keeps its foot for `actions`.
     property alias barParts: bar.actions
+    // What the bar's parts need at their full width, when they give way below it (the task's
+    // words); -1: their laid width (CardBar's `actionsNeed`).
+    property real barNeed: -1
+    // The room the bar leaves its parts, the type's mark and ✕ kept (CardBar's `actionsRoom`).
+    readonly property real barRoom: bar.actionsRoom
     // The kind's own title, in the title's place (`pad` from each side, `cardTitleGap` under the
     // line and above the body), the frame's title and its field then hidden: a task's, with its
     // time spent after it and its new line read as it is typed (card-unity step 8).
@@ -229,6 +234,7 @@ Panel {
             backShown: frame.backShown
             backText: frame.host.previous ? frame.host.previous.title || "" : ""
             actionsFill: frame.light
+            actionsNeed: frame.barNeed >= 0 ? frame.barNeed : bar.actionsSlot.childrenRect.width
             // On a phone the window's bar holds « ‹ », which closes the card: no ✕ beside it (one
             // way back; the real profile's review of 24 December 2026 found both).
             closeShown: frame.closeShown

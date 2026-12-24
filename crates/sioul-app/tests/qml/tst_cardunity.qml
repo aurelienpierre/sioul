@@ -301,10 +301,10 @@ Item {
         // do (tst_cards.qml, `test_the_task_s_more_stands_where_the_event_s_does`, by the same
         // measure), at a phone's 412 points and a computer's 1280.
         function test_the_message_s_more_stands_last_before_close_data() {
-            return [{ tag: "412", width: 412 }, { tag: "1280", width: 1280 }]
+            return [{ tag: "412 en", width: 412, lang: "en" }, { tag: "412 fr", width: 412, lang: "fr" }, { tag: "1280 en", width: 1280, lang: "en" }, { tag: "1280 fr", width: 1280, lang: "fr" }]
         }
         function test_the_message_s_more_stands_last_before_close(data) {
-            worded.words = root.english
+            worded.words = data.lang === "fr" ? root.french : root.english
             const phone = data.width < 600
             shell.compact = phone
             testTheme.compact = phone
@@ -315,6 +315,9 @@ Item {
             const bar = message.barItem
             const end = bar.closeItem.visible ? bar.closeItem.mapToItem(message, 0, 0).x - bar.spacing : bar.mapToItem(message, bar.width, 0).x
             fuzzyCompare(more.mapToItem(message, more.width, 0).x, end, 1, "last before ✕")
+            // ✕ itself inside the card (the coordinator's word of 24 December 2026).
+            const close = bar.closeItem
+            verify(!close.visible || close.mapToItem(message, close.width, 0).x <= message.width + 0.5, "✕ inside the card")
         }
 
         // Its links' bar named as the kind's tests know it, its own actions above it, `pad` from

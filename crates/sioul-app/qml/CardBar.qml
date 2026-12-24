@@ -51,6 +51,16 @@ RowLayout {
     // The type's mark and ✕, for a kind that counts the room its actions have (the message's).
     readonly property Item typeItem: typeMark
     readonly property Item closeItem: closeButton
+    // What the bar's own actions need at their full width: their laid width, unless the card says
+    // a width that does not change as they give way (the task's words, TaskPanel.qml's `acts`).
+    property real actionsNeed: slot.childrenRect.width
+    // What the bar keeps whatever its actions: « ‹ » or the type's icon, ✕, and their spaces.
+    readonly property real keptWidth: (closeButton.visible ? closeButton.implicitWidth + bar.spacing : 0) + (back.visible ? 36 + bar.spacing : 0) + (typeMark.visible ? 16 + 2 * bar.spacing : 0)
+    // The type's word only where the actions keep their full width beside it.
+    readonly property bool wordRoom: bar.width <= 0 || bar.width - bar.keptWidth - typeWordWidth.advanceWidth - 6 >= bar.actionsNeed
+    // The room the actions have, the type's mark and ✕ kept at their places (review 40 R40-6:
+    // the task's Start, Done and Put off pushed ✕ past a side card's edge).
+    readonly property real actionsRoom: bar.width - bar.keptWidth - (typeWordLabel.visible ? typeWordLabel.implicitWidth + 6 : 0)
 
     signal backAsked
     signal closeAsked
@@ -113,26 +123,39 @@ RowLayout {
             opacity: 0.7
         }
         Label {
+            id: typeWordLabel
+
             objectName: "cardTypeWord"
-            visible: !bar.compact
+            visible: !bar.compact && bar.wordRoom
             text: bar.typeWord !== "" ? bar.typeWord : bar.typeKind !== "" ? bar.sioul.text("chain-kind-" + bar.typeKind) : ""
             textFormat: Text.PlainText
             font.pixelSize: 13
             color: bar.theme.muted
+        }
+        TextMetrics {
+            id: typeWordWidth
+
+            font.pixelSize: 13
+            text: bar.typeWord !== "" ? bar.typeWord : bar.typeKind !== "" ? bar.sioul.text("chain-kind-" + bar.typeKind) : ""
         }
     }
     Item {
         visible: !bar.backShown && !bar.actionsFill
         Layout.fillWidth: true
     }
+    // The actions take what is left: never more than they hold, and less when the bar is short,
+    // so that ✕ (and a card's ⋮, its last action) stays at the bar's right edge on every card.
     Item {
         id: slot
 
         objectName: "cardBarActions"
-        Layout.fillWidth: bar.actionsFill
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        Layout.maximumWidth: bar.actionsFill ? Number.POSITIVE_INFINITY : slot.childrenRect.width
         Layout.preferredWidth: bar.actionsFill ? -1 : slot.childrenRect.width
         Layout.preferredHeight: slot.childrenRect.height
         Layout.alignment: Qt.AlignVCenter
+        clip: !bar.actionsFill && slot.childrenRect.width > slot.width + 1
     }
     // ✕ last, at the same place on every card: it closes this one.
     CardClose {
