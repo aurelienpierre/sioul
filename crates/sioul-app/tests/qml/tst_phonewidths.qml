@@ -86,6 +86,11 @@ Item {
         property string storageMove: JSON.stringify({ moved: false })
         function shareHistory() { return "[]" }
         function shareEstimate(folder) { return "" }
+        // Settings ▸ Sealing as the core gives it (`store_page`): sealed, a code and two security keys.
+        function storePage() {
+            return JSON.stringify({ sealed: true, busy: "", closing: false, cards_known: 1, versions: 3, opens: "keyring",
+                ways: [{ kind: "passphrase", made: "12 décembre 2026" }, { kind: "code", made: "12 décembre 2026" }, { kind: "card", card: "1234 5678", stale: false }, { kind: "card", card: "8765 4321", stale: true }] })
+        }
         // A budget's detail as the core gives it (`budgets::detail`), its longest French labels.
         function budgetDetail(id, anchor, step) {
             return JSON.stringify({
@@ -245,6 +250,21 @@ Item {
         }
     }
 
+    // Settings ▸ Sealing (StorePage.qml): its ways back and their buttons.
+    Component {
+        id: storeBlock
+
+        ColumnLayout {
+            width: page.width
+
+            StorePage {
+                Layout.fillWidth: true
+                sioul: mock
+                theme: phoneTheme
+            }
+        }
+    }
+
     // A budget's page (BudgetDetail.qml): its totals beside their labels.
     Component {
         id: budgetBlock
@@ -359,6 +379,17 @@ Item {
             } finally {
                 mock.sharing = true
             }
+        }
+
+        function test_settings_sealing_fits_a_phone_data() {
+            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }]
+        }
+        // Settings ▸ Sealing (the review: « Retirer… » and « Ajouter ma clé de sécurité comme moyen de
+        // retour » past the screen's edge).
+        function test_settings_sealing_fits_a_phone(data) {
+            const made = laid(storeBlock, data.lang)
+            wait(50)
+            compare(past(made).join("; "), "", "nothing past the phone's column")
         }
 
         function test_a_porch_row_fits_a_phone_data() {
