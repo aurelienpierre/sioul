@@ -4356,6 +4356,8 @@ Item {
                 verify(root.find(panel, "taskArea") instanceof AreaPill && root.find(card, "eventArea") instanceof AreaPill, "one domain's pill")
                 verify(root.find(panel, "taskMeaning") === null || root.find(panel, "taskMeaning") instanceof MeaningPill, "one pill for self-care or chore")
                 compare([root.find(panel, "taskPills").spacing, root.find(card, "eventPills").spacing], [0, 0], "rows of pills touching")
+                // One part for both cards' pills (CardPills.qml): their rows, their order, the phone's one flow.
+                verify(root.find(panel, "taskPills") instanceof CardPills && root.find(card, "eventPills") instanceof CardPills, "one part for the pills")
                 compare(root.find(card, "eventArea").wordsWidth, root.find(panel, "taskArea").wordsWidth, "a pill's words cut alike")
                 // On a phone the pills' groups flow as one, no group on a row of its own (the real
                 // profile's review: about 40 points lost per card); on a computer, each its row.

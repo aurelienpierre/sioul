@@ -957,128 +957,116 @@ CardFrame {
     }
 
     // The pills, in one order: what files it, then its time and what is its own.
-    ColumnLayout {
-        objectName: "eventPills"
+    CardPills {
+        id: pills
+
+        theme: card.theme
+        kind: "event"
         visible: card.there
-        Layout.fillWidth: true
-        // Rows touching, as a task's: a pill keeps its own air (card-unity).
-        spacing: 0
 
-        Flow {
-            id: filedPills
+        // Its agenda: hidden when there is one it could be in; a task's block, its list.
+        Pill {
+            id: agendaPill
 
-            objectName: "eventPillsFiled"
-            Layout.fillWidth: true
-            spacing: card.theme.pillGap
-
-            // Its agenda: hidden when there is one it could be in; a task's block, its list.
-            Pill {
-                id: agendaPill
-
-                objectName: "eventAgenda"
-                theme: card.theme
-                wordsWidth: card.wordsRoom
-                visible: card.there && (!card.mine || card.calendars.length > 1 || (card.event.whose || "") !== "")
-                readOnly: !card.mine
-                dot: card.there && card.event.color ? card.event.color : card.theme.accent
-                word: !card.there ? "" : card.isTask ? card.event.list : card.event.calendar
-                Accessible.name: card.sioul.text("event-calendar") + ": " + agendaPill.word
-                Accessible.description: agendaPill.readOnly ? card.reason : ""
-                chosen: agendaPill.readOnly ? whyPopup.at(agendaPill) : agendaMenu.item !== null && agendaMenu.item.visible
-                onClicked: agendaPill.readOnly ? whyPopup.ask(agendaPill, [agendaPill.word, card.event.whose || "", card.event.brought_by || ""].filter(t => t !== "").join("  ·  "), card.reason) : agendaMenu.now().popup(agendaPill, 0, agendaPill.height)
-            }
-            // What it is for (16u): its agenda's at first, faint; your own word for this event
-            // chosen here, as on a task (work, admin, leisure, several), kept in your own file,
-            // never in the event's; « Comme son agenda » gives it back.
-            AreaPill {
-                id: areaPill
-
-                name: "eventArea"
-                readonly property var areas: card.there ? (card.event.area || "").split("+").filter(a => a !== "") : []
-                readonly property bool own: card.there && card.event.area_own === true
-                // Your own word, kept in your own file: any event of an agenda of yours, a meeting
-                // with others and a calendar you only read too; never another person's own.
-                readonly property bool sayable: card.there && !card.isTask && card.event.another_persons !== true
-
-                theme: card.theme
-                sioul: card.sioul
-                wordsWidth: card.wordsRoom
-                visible: card.there && !card.isTask && (areaPill.areas.length > 0 || areaPill.sayable)
-                readOnly: !areaPill.sayable
-                faint: !areaPill.own
-                domains: areaPill.areas
-                word: areaPill.areas.length > 0 ? areaPill.areas.map(a => card.sioul.text("area-" + a)).join(", ") : card.sioul.text("task-pill-area-empty")
-                Accessible.name: card.sioul.textWith("task-pill-area", "names", areaPill.word)
-                Accessible.description: card.there && !areaPill.own ? card.sioul.textWith("event-area-from", "agenda", card.event.calendar) : ""
-                // « Comme son agenda »: its agenda's again.
-                backWord: card.sioul.textWith("event-area-as-agenda", "agenda", card.there ? card.event.calendar : "")
-                backOn: card.there && card.event.area_own === true
-                chosen: areaPill.readOnly ? whyPopup.at(areaPill) : areaPill.menu.item !== null && areaPill.menu.item.visible
-                // Another person's own event: what it is for, and why it is not changed here.
-                onClicked: {
-                    if (areaPill.readOnly)
-                        whyPopup.ask(areaPill, areaPill.word, card.sioul.textWith("event-area-from", "agenda", card.event.calendar))
-                }
-                onAreaToggled: (id, on) => card.setArea(id, on)
-                onBackAsked: card.change({ field: "area", value: "" }, { area: card.event.area_agenda || "", area_own: false })
-            }
-            // Self-care or chore (card-unity step 7), as on a task: your own word for it, kept in your
-            // own file, never in the event's; a repeating event's for this time alone. On a phone,
-            // while unsaid, no pill: its two lines are in « + ».
-            MeaningPill {
-                id: meaningPill
-
-                theme: card.theme
-                sioul: card.sioul
-                wordsWidth: card.wordsRoom
-                name: "eventMeaning"
-                meaning: card.there ? card.event.meaning || "" : ""
-                visible: card.there && !card.isTask && areaPill.sayable && (!card.theme.compact || meaningPill.meaning !== "")
-                onSaid: word => card.setMeaning(word)
-            }
-            // Its category, on any event, another's meeting too (`event_categories`); faint while unsaid:
-            // the pills and the one picker every card shares (CategoryPills.qml, card-unity step 6).
-            CategoryPills {
-                sioul: card.sioul
-                theme: card.theme
-                name: "eventCategory"
-                prefix: "event"
-                shown: card.there && !card.isTask
-                said: card.there ? (card.event.categories || []) : []
-                inUse: card.categories
-                wordsWidth: card.wordsRoom
-                pickerWidth: Math.min(320, card.width - 2 * card.pad)
-                onCategoryChosen: (name, at) => card.setCategory(name, at)
-            }
-            // Its state, only when it is not « Confirmé »; always in ⋮.
-            Pill {
-                id: statePill
-
-                objectName: "eventState"
-                theme: card.theme
-                visible: card.status === "tentative" || card.status === "cancelled"
-                readOnly: !card.statusChosen
-                iconName: "task-complete"
-                word: card.status !== "" ? card.sioul.text("event-status-" + card.status) : ""
-                Accessible.name: card.sioul.text("event-status") + ": " + statePill.word
-                Accessible.description: statePill.readOnly ? card.reason : ""
-                chosen: statePill.readOnly ? whyPopup.at(statePill) : stateMenu.item !== null && stateMenu.item.visible
-                onClicked: statePill.readOnly ? whyPopup.ask(statePill, statePill.word, card.reason) : stateMenu.now().popup(statePill, 0, statePill.height)
-            }
+            objectName: "eventAgenda"
+            theme: card.theme
+            wordsWidth: card.wordsRoom
+            visible: card.there && (!card.mine || card.calendars.length > 1 || (card.event.whose || "") !== "")
+            readOnly: !card.mine
+            dot: card.there && card.event.color ? card.event.color : card.theme.accent
+            word: !card.there ? "" : card.isTask ? card.event.list : card.event.calendar
+            Accessible.name: card.sioul.text("event-calendar") + ": " + agendaPill.word
+            Accessible.description: agendaPill.readOnly ? card.reason : ""
+            chosen: agendaPill.readOnly ? whyPopup.at(agendaPill) : agendaMenu.item !== null && agendaMenu.item.visible
+            onClicked: agendaPill.readOnly ? whyPopup.ask(agendaPill, [agendaPill.word, card.event.whose || "", card.event.brought_by || ""].filter(t => t !== "").join("  ·  "), card.reason) : agendaMenu.now().popup(agendaPill, 0, agendaPill.height)
         }
-        Flow {
-            id: timePills
+        // What it is for (16u): its agenda's at first, faint; your own word for this event
+        // chosen here, as on a task (work, admin, leisure, several), kept in your own file,
+        // never in the event's; « Comme son agenda » gives it back.
+        AreaPill {
+            id: areaPill
 
-            objectName: "eventPillsTime"
-            Layout.fillWidth: true
-            spacing: card.theme.pillGap
+            name: "eventArea"
+            readonly property var areas: card.there ? (card.event.area || "").split("+").filter(a => a !== "") : []
+            readonly property bool own: card.there && card.event.area_own === true
+            // Your own word, kept in your own file: any event of an agenda of yours, a meeting
+            // with others and a calendar you only read too; never another person's own.
+            readonly property bool sayable: card.there && !card.isTask && card.event.another_persons !== true
 
+            theme: card.theme
+            sioul: card.sioul
+            wordsWidth: card.wordsRoom
+            visible: card.there && !card.isTask && (areaPill.areas.length > 0 || areaPill.sayable)
+            readOnly: !areaPill.sayable
+            faint: !areaPill.own
+            domains: areaPill.areas
+            word: areaPill.areas.length > 0 ? areaPill.areas.map(a => card.sioul.text("area-" + a)).join(", ") : card.sioul.text("task-pill-area-empty")
+            Accessible.name: card.sioul.textWith("task-pill-area", "names", areaPill.word)
+            Accessible.description: card.there && !areaPill.own ? card.sioul.textWith("event-area-from", "agenda", card.event.calendar) : ""
+            // « Comme son agenda »: its agenda's again.
+            backWord: card.sioul.textWith("event-area-as-agenda", "agenda", card.there ? card.event.calendar : "")
+            backOn: card.there && card.event.area_own === true
+            chosen: areaPill.readOnly ? whyPopup.at(areaPill) : areaPill.menu.item !== null && areaPill.menu.item.visible
+            // Another person's own event: what it is for, and why it is not changed here.
+            onClicked: {
+                if (areaPill.readOnly)
+                    whyPopup.ask(areaPill, areaPill.word, card.sioul.textWith("event-area-from", "agenda", card.event.calendar))
+            }
+            onAreaToggled: (id, on) => card.setArea(id, on)
+            onBackAsked: card.change({ field: "area", value: "" }, { area: card.event.area_agenda || "", area_own: false })
+        }
+        // Self-care or chore (card-unity step 7), as on a task: your own word for it, kept in your
+        // own file, never in the event's; a repeating event's for this time alone. On a phone,
+        // while unsaid, no pill: its two lines are in « + ».
+        MeaningPill {
+            id: meaningPill
+
+            theme: card.theme
+            sioul: card.sioul
+            wordsWidth: card.wordsRoom
+            name: "eventMeaning"
+            meaning: card.there ? card.event.meaning || "" : ""
+            visible: card.there && !card.isTask && areaPill.sayable && (!card.theme.compact || meaningPill.meaning !== "")
+            onSaid: word => card.setMeaning(word)
+        }
+        // Its category, on any event, another's meeting too (`event_categories`); faint while unsaid:
+        // the pills and the one picker every card shares (CategoryPills.qml, card-unity step 6).
+        CategoryPills {
+            sioul: card.sioul
+            theme: card.theme
+            name: "eventCategory"
+            prefix: "event"
+            shown: card.there && !card.isTask
+            said: card.there ? (card.event.categories || []) : []
+            inUse: card.categories
+            wordsWidth: card.wordsRoom
+            pickerWidth: Math.min(320, card.width - 2 * card.pad)
+            onCategoryChosen: (name, at) => card.setCategory(name, at)
+        }
+        // Its state, only when it is not « Confirmé »; always in ⋮.
+        Pill {
+            id: statePill
+
+            objectName: "eventState"
+            theme: card.theme
+            visible: card.status === "tentative" || card.status === "cancelled"
+            readOnly: !card.statusChosen
+            iconName: "task-complete"
+            word: card.status !== "" ? card.sioul.text("event-status-" + card.status) : ""
+            Accessible.name: card.sioul.text("event-status") + ": " + statePill.word
+            Accessible.description: statePill.readOnly ? card.reason : ""
+            chosen: statePill.readOnly ? whyPopup.at(statePill) : stateMenu.item !== null && stateMenu.item.visible
+            onClicked: statePill.readOnly ? whyPopup.ask(statePill, statePill.word, card.reason) : stateMenu.now().popup(statePill, 0, statePill.height)
+        }
+
+        // Its time's pills: their own row on a computer, the first row's flow on a phone.
+        timeParts: [
             // Its time; a small bell when its reminder is not the usual one.
             Pill {
                 id: whenPill
 
                 // On a phone, in the first row's flow: one flow of pills, no row of its own (card-unity step 6).
-                parent: card.theme.compact ? filedPills : timePills
+                parent: pills.timePlace
                 objectName: "eventWhen"
                 theme: card.theme
                 wordsWidth: card.width - 3 * card.pad - 60
@@ -1096,13 +1084,13 @@ CardFrame {
                 // A meeting you organize opens its form, where its guests are told; while it has a
                 // conflict, its time's editor first, which says it and leads to the form (review 39 R39-4).
                 onClicked: card.organized && whenPill.conflicts.length === 0 ? card.edit() : whenEditor.now().ask(whenPill)
-            }
+            },
             // How it repeats, only when it does: in its time's editor.
             Pill {
                 id: repeatPill
 
                 // On a phone, in the first row's flow: one flow of pills, no row of its own (card-unity step 6).
-                parent: card.theme.compact ? filedPills : timePills
+                parent: pills.timePlace
                 objectName: "eventRepeatPill"
                 theme: card.theme
                 wordsWidth: card.wordsRoom
@@ -1113,13 +1101,13 @@ CardFrame {
                 Accessible.description: repeatPill.readOnly ? card.reason : ""
                 chosen: whyPopup.at(repeatPill)
                 onClicked: card.organized ? card.edit() : repeatPill.readOnly ? whyPopup.ask(repeatPill, repeatPill.word, card.reason) : whenEditor.now().ask(whenPill)
-            }
+            },
             // Its place.
             Pill {
                 id: placePill
 
                 // On a phone, in the first row's flow: one flow of pills, no row of its own (card-unity step 6).
-                parent: card.theme.compact ? filedPills : timePills
+                parent: pills.timePlace
                 objectName: "eventPlacePill"
                 theme: card.theme
                 wordsWidth: card.wordsRoom
@@ -1132,13 +1120,13 @@ CardFrame {
                 Accessible.description: placePill.readOnly ? card.reason : ""
                 chosen: placeEditor.item !== null && placeEditor.item.visible
                 onClicked: placeEditor.now().ask(placePill)
-            }
+            },
             // Its people, you never counted.
             Pill {
                 id: guestsPill
 
                 // On a phone, in the first row's flow: one flow of pills, no row of its own (card-unity step 6).
-                parent: card.theme.compact ? filedPills : timePills
+                parent: pills.timePlace
                 objectName: "eventGuestsPill"
                 theme: card.theme
                 wordsWidth: card.wordsRoom
@@ -1149,13 +1137,13 @@ CardFrame {
                 Accessible.description: guestsPill.readOnly ? card.reason : ""
                 chosen: guestsEditor.item !== null && guestsEditor.item.visible
                 onClicked: guestsEditor.now().ask(guestsPill)
-            }
+            },
             // « + »: what the event has not yet.
             Pill {
                 id: addPill
 
                 // On a phone, in the first row's flow: one flow of pills, no row of its own (card-unity step 6).
-                parent: card.theme.compact ? filedPills : timePills
+                parent: pills.timePlace
                 objectName: "eventAddDetail"
                 theme: card.theme
                 visible: card.mine || card.organized || card.around
@@ -1165,7 +1153,7 @@ CardFrame {
                 chosen: moreMenu.item !== null && moreMenu.item.visible
                 onClicked: moreMenu.now().popup(addPill, 0, addPill.height)
             }
-        }
+        ]
     }
     // What prepares it (`pairing`): its task's steps are « À faire avant »; steps to add, or a
     // task to take as its steps, are offered in « + ».

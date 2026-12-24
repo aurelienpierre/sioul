@@ -1704,173 +1704,162 @@ CardFrame {
     }
 
     // The pills, in one order: what files it, then its time; each edits itself.
-    ColumnLayout {
+    CardPills {
         id: pills
 
-        objectName: "taskPills"
+        theme: panel.theme
+        kind: "task"
         visible: panel.detail !== null
-        Layout.fillWidth: true
-        spacing: 0
 
-        // A new task: what its line understood, a pill each with its ✕, which puts the
-        // words back into the title for good, for this task.
-        Flow {
-            objectName: "taskLineChips"
-            visible: panel.making && panel.lineChips.length > 0
-            Layout.fillWidth: true
-            Layout.bottomMargin: 2
-            spacing: panel.theme.pillGap
+        // What its line understood, and its templates, before the rows.
+        lead: [
+            // A new task: what its line understood, a pill each with its ✕, which puts the
+            // words back into the title for good, for this task.
+            Flow {
+                objectName: "taskLineChips"
+                visible: panel.making && panel.lineChips.length > 0
+                Layout.fillWidth: true
+                Layout.bottomMargin: 2
+                spacing: panel.theme.pillGap
 
-            Repeater {
-                model: panel.making ? panel.lineChips : []
+                Repeater {
+                    model: panel.making ? panel.lineChips : []
 
-                delegate: Pill {
-                    id: chip
+                    delegate: Pill {
+                        id: chip
 
-                    required property var modelData
+                        required property var modelData
 
-                    theme: panel.theme
-                    wordsWidth: panel.width - 3 * panel.pad - 40
-                    objectName: "taskLineChip:" + chip.modelData.kind
-                    plain: true
-                    word: panel.chipWords(chip.modelData) + "  ✕"
-                    Accessible.name: panel.sioul.textWith("task-line-keep", "words", chip.modelData.text !== "" ? chip.modelData.text : panel.chipWords(chip.modelData))
-                    onClicked: panel.keepAsWords(chip.modelData)
+                        theme: panel.theme
+                        wordsWidth: panel.width - 3 * panel.pad - 40
+                        objectName: "taskLineChip:" + chip.modelData.kind
+                        plain: true
+                        word: panel.chipWords(chip.modelData) + "  ✕"
+                        Accessible.name: panel.sioul.textWith("task-line-keep", "words", chip.modelData.text !== "" ? chip.modelData.text : panel.chipWords(chip.modelData))
+                        onClicked: panel.keepAsWords(chip.modelData)
+                    }
+                }
+            },
+            Flow {
+                objectName: "taskLineTemplates"
+                visible: panel.making && panel.lineTemplates.length > 0
+                Layout.fillWidth: true
+                Layout.bottomMargin: 2
+                spacing: panel.theme.pillGap
+
+                Repeater {
+                    model: panel.lineTemplates
+
+                    delegate: Pill {
+                        id: templateChip
+
+                        required property var modelData
+
+                        theme: panel.theme
+                        wordsWidth: panel.width - 3 * panel.pad - 40
+                        objectName: "taskLineTemplate:" + templateChip.modelData.uid
+                        plain: true
+                        word: panel.sioul.textWith("task-line-template", "title", templateChip.modelData.title)
+                        Accessible.name: templateChip.word
+                        onClicked: panel.callTemplate(templateChip.modelData.uid)
+                    }
                 }
             }
+        ]
+
+        // The list it is saved in (who can see it): hidden when there is one only.
+        Pill {
+            id: listPill
+            theme: panel.theme
+            wordsWidth: panel.width - 3 * panel.pad - 40
+
+            objectName: "taskList"
+            iconName: "view-calendar-tasks"
+            readonly property var shown: panel.detail && panel.detail.lists ? panel.detail.lists.find(l => l.id === panel.detail.list) : null
+
+            visible: panel.listCount > 1
+            // A task just made moves once it is read (a moment).
+            enabled: panel.canEdit && (panel.making || !panel.fresh)
+            word: listPill.shown ? listPill.shown.name : ""
+            Accessible.name: panel.sioul.textWith("task-pill-list", "name", listPill.word)
+            chosen: listMenu.item !== null && listMenu.item.visible
+            onClicked: listMenu.now().popup(listPill, 0, listPill.height)
         }
-        // The templates the line offers (TODO 15z): « Modèle : Piano », called by a press,
-            // or by Enter for the first; while nothing is typed, the five used most.
-        Flow {
-            objectName: "taskLineTemplates"
-            visible: panel.making && panel.lineTemplates.length > 0
-            Layout.fillWidth: true
-            Layout.bottomMargin: 2
-            spacing: panel.theme.pillGap
+        // What it is for (docs/areas.md): one domain or several; a new task's preset from the
+        // hours and its list; a task's with none of its own shows what its tags say, faintly.
+        AreaPill {
+            id: areaPill
+            theme: panel.theme
+            sioul: panel.sioul
+            wordsWidth: panel.width - 3 * panel.pad - 40
 
-            Repeater {
-                model: panel.lineTemplates
-
-                delegate: Pill {
-                    id: templateChip
-
-                    required property var modelData
-
-                    theme: panel.theme
-                    wordsWidth: panel.width - 3 * panel.pad - 40
-                    objectName: "taskLineTemplate:" + templateChip.modelData.uid
-                    plain: true
-                    word: panel.sioul.textWith("task-line-template", "title", templateChip.modelData.title)
-                    Accessible.name: templateChip.word
-                    onClicked: panel.callTemplate(templateChip.modelData.uid)
-                }
-            }
+            name: "taskArea"
+            domains: panel.areaOn()
+            enabled: panel.canEdit
+            word: panel.areaOn().length > 0 ? panel.areaOn().map(a => panel.sioul.text("area-" + a)).join(", ") : panel.sioul.text("task-pill-area-empty")
+            faint: panel.areaOn().length === 0 || (panel.edit !== null && (panel.edit.area || "") === "" && !panel.form)
+            Accessible.name: panel.sioul.textWith("task-pill-area", "names", areaPill.word)
+            // A new task's preset, said where it came from (its tags, its list, the hours).
+            head: panel.form && panel.detail !== null && (panel.detail.area_preset === true || panel.detail.area_from === "tags") && !panel.areaByHand ? panel.sioul.text(panel.detail.area_from === "tags" ? "task-new-area-said-tags" : panel.detail.area_how === "list" ? "task-new-area-said-list" : "task-new-area-said") : ""
+            onAreaToggled: (id, on) => panel.setArea(id, on)
         }
-        Flow {
-            id: filedPills
+        // Its place (places §3): its short name, the editor under it; only when it has one.
+        Pill {
+            id: placePill
+            theme: panel.theme
+            wordsWidth: Math.min(panel.width < 500 ? 190 : 230, panel.width - 3 * panel.pad - 40)
 
-            objectName: "taskPillsFiled"
-            Layout.fillWidth: true
-            spacing: panel.theme.pillGap
-
-            // The list it is saved in (who can see it): hidden when there is one only.
-            Pill {
-                id: listPill
-                theme: panel.theme
-                wordsWidth: panel.width - 3 * panel.pad - 40
-
-                objectName: "taskList"
-                iconName: "view-calendar-tasks"
-                readonly property var shown: panel.detail && panel.detail.lists ? panel.detail.lists.find(l => l.id === panel.detail.list) : null
-
-                visible: panel.listCount > 1
-                // A task just made moves once it is read (a moment).
-                enabled: panel.canEdit && (panel.making || !panel.fresh)
-                word: listPill.shown ? listPill.shown.name : ""
-                Accessible.name: panel.sioul.textWith("task-pill-list", "name", listPill.word)
-                chosen: listMenu.item !== null && listMenu.item.visible
-                onClicked: listMenu.now().popup(listPill, 0, listPill.height)
-            }
-            // What it is for (docs/areas.md): one domain or several; a new task's preset from the
-            // hours and its list; a task's with none of its own shows what its tags say, faintly.
-            AreaPill {
-                id: areaPill
-                theme: panel.theme
-                sioul: panel.sioul
-                wordsWidth: panel.width - 3 * panel.pad - 40
-
-                name: "taskArea"
-                domains: panel.areaOn()
-                enabled: panel.canEdit
-                word: panel.areaOn().length > 0 ? panel.areaOn().map(a => panel.sioul.text("area-" + a)).join(", ") : panel.sioul.text("task-pill-area-empty")
-                faint: panel.areaOn().length === 0 || (panel.edit !== null && (panel.edit.area || "") === "" && !panel.form)
-                Accessible.name: panel.sioul.textWith("task-pill-area", "names", areaPill.word)
-                // A new task's preset, said where it came from (its tags, its list, the hours).
-                head: panel.form && panel.detail !== null && (panel.detail.area_preset === true || panel.detail.area_from === "tags") && !panel.areaByHand ? panel.sioul.text(panel.detail.area_from === "tags" ? "task-new-area-said-tags" : panel.detail.area_how === "list" ? "task-new-area-said-list" : "task-new-area-said") : ""
-                onAreaToggled: (id, on) => panel.setArea(id, on)
-            }
-            // Its place (places §3): its short name, the editor under it; only when it has one.
-            Pill {
-                id: placePill
-                theme: panel.theme
-                wordsWidth: Math.min(panel.width < 500 ? 190 : 230, panel.width - 3 * panel.pad - 40)
-
-                objectName: "taskPlace"
-                iconName: "mark-location"
-                visible: panel.detail !== null && !!panel.detail.place_shown
-                enabled: panel.canEdit
-                word: placePill.visible ? panel.detail.place_shown.name : ""
-                Accessible.name: panel.sioul.textWith("task-pill-place", "name", placePill.word)
-                onClicked: placeEditor.now().ask(placePill)
-            }
-            // Self-care or chore (TODO 15g, tasks-model/model.md §9.1): « Corvée », « Soin de
-            // soi », « Ne pas le dire »; faint « Corvée ou soin de soi » while unsaid. A task
-            // done once says it for itself; one that comes back, for today's turn. On a phone,
-            // while unsaid, no pill: it wrapped the row (a row added, 16 December 2026); the
-            // length's menu offers « Corvée » and « Soin de soi » there instead.
-            MeaningPill {
-                id: meaningPill
-                theme: panel.theme
-                sioul: panel.sioul
-                wordsWidth: panel.width - 3 * panel.pad - 40
-
-                name: "taskMeaning"
-                meaning: panel.meaningNow()
-                visible: !panel.theme.compact || panel.meaningNow() !== ""
-                enabled: panel.canEdit && panel.keeps("meaning")
-                onSaid: word => panel.setMeaning(word)
-            }
-            // Its categories (TODO 15e), each a pill, typed or chosen as for contacts and mail;
-            // a pill tapped changes that one; faint « Category » while it has none: the
-            // pills and the one picker every card shares (CategoryPills.qml, card-unity step 6).
-            CategoryPills {
-                id: categoryPills
-
-                sioul: panel.sioul
-                theme: panel.theme
-                name: "taskCategory"
-                prefix: "task"
-                said: panel.edit ? (panel.edit.categories || []) : []
-                inUse: panel.categories
-                canEdit: panel.canEdit && panel.keeps("categories")
-                wordsWidth: panel.width - 3 * panel.pad - 40
-                pickerWidth: Math.min(320, panel.width - 2 * panel.pad)
-                onCategoryChosen: (name, at) => panel.setCategory(name, at)
-            }
+            objectName: "taskPlace"
+            iconName: "mark-location"
+            visible: panel.detail !== null && !!panel.detail.place_shown
+            enabled: panel.canEdit
+            word: placePill.visible ? panel.detail.place_shown.name : ""
+            Accessible.name: panel.sioul.textWith("task-pill-place", "name", placePill.word)
+            onClicked: placeEditor.now().ask(placePill)
         }
-        Flow {
-            id: timePills
+        // Self-care or chore (TODO 15g, tasks-model/model.md §9.1): « Corvée », « Soin de
+        // soi », « Ne pas le dire »; faint « Corvée ou soin de soi » while unsaid. A task
+        // done once says it for itself; one that comes back, for today's turn. On a phone,
+        // while unsaid, no pill: it wrapped the row (a row added, 16 December 2026); the
+        // length's menu offers « Corvée » and « Soin de soi » there instead.
+        MeaningPill {
+            id: meaningPill
+            theme: panel.theme
+            sioul: panel.sioul
+            wordsWidth: panel.width - 3 * panel.pad - 40
 
-            objectName: "taskPillsTime"
-            Layout.fillWidth: true
-            spacing: panel.theme.pillGap
+            name: "taskMeaning"
+            meaning: panel.meaningNow()
+            visible: !panel.theme.compact || panel.meaningNow() !== ""
+            enabled: panel.canEdit && panel.keeps("meaning")
+            onSaid: word => panel.setMeaning(word)
+        }
+        // Its categories (TODO 15e), each a pill, typed or chosen as for contacts and mail;
+        // a pill tapped changes that one; faint « Category » while it has none: the
+        // pills and the one picker every card shares (CategoryPills.qml, card-unity step 6).
+        CategoryPills {
+            id: categoryPills
 
+            sioul: panel.sioul
+            theme: panel.theme
+            name: "taskCategory"
+            prefix: "task"
+            said: panel.edit ? (panel.edit.categories || []) : []
+            inUse: panel.categories
+            canEdit: panel.canEdit && panel.keeps("categories")
+            wordsWidth: panel.width - 3 * panel.pad - 40
+            pickerWidth: Math.min(320, panel.width - 2 * panel.pad)
+            onCategoryChosen: (name, at) => panel.setCategory(name, at)
+        }
+
+        // Its time's pills: their own row on a computer, the first row's flow on a phone.
+        timeParts: [
             // Its length, planned: lengths and nothing else (the time spent is the title's grey label).
             Pill {
                 id: lengthPill
 
                 // On a phone, in the first row's flow: one flow of pills, no row of its own (card-unity step 6).
-                parent: panel.theme.compact ? filedPills : timePills
+                parent: pills.timePlace
                 theme: panel.theme
                 wordsWidth: panel.width - 3 * panel.pad - 40
 
@@ -1882,14 +1871,14 @@ CardFrame {
                 Accessible.name: panel.sioul.textWith("task-pill-length", "length", lengthPill.word)
                 chosen: lengthMenu.item !== null && lengthMenu.item.visible
                 onClicked: lengthMenu.now().popup(lengthPill, 0, lengthPill.height)
-            }
+            },
             // How it comes back, else its date asked, else the day it can start;
             // its editor holds the three, and « Not negotiable » (a date gives it its sense).
             Pill {
                 id: whenPill
 
                 // On a phone, in the first row's flow: one flow of pills, no row of its own (card-unity step 6).
-                parent: panel.theme.compact ? filedPills : timePills
+                parent: pills.timePlace
                 theme: panel.theme
                 wordsWidth: panel.width - 3 * panel.pad - 40
 
@@ -1907,13 +1896,13 @@ CardFrame {
                 Accessible.description: whenPill.tight
                 chosen: whenEditor.item !== null && whenEditor.item.visible
                 onClicked: whenEditor.now().ask(whenPill)
-            }
+            },
             // « + »: a detail added (« + Detail » on a new task).
             Pill {
                 id: addPill
 
                 // On a phone, in the first row's flow: one flow of pills, no row of its own (card-unity step 6).
-                parent: panel.theme.compact ? filedPills : timePills
+                parent: pills.timePlace
                 theme: panel.theme
                 wordsWidth: panel.width - 3 * panel.pad - 40
 
@@ -1925,7 +1914,7 @@ CardFrame {
                 chosen: moreMenu.item !== null && moreMenu.item.visible
                 onClicked: moreMenu.now().popup(addPill, 0, addPill.height)
             }
-        }
+        ]
     }
 
     // The appointment it prepares, with when to leave (composed tasks §7.2): opened by
