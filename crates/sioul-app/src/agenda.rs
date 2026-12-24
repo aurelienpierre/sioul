@@ -2818,6 +2818,9 @@ pub(crate) mod tests {
         // Five at once on Friday: three lanes, "+2".
         assert_eq!(lines(4).iter().map(|l| l.1).collect::<Vec<_>>(), [0, 1, 2]);
         assert_eq!(through(4)["more"], 2);
+        // What « 2 more » opens (review 32 R32-17): the course and the guests, each by the id its event has among `spans`.
+        let beyond: Vec<String> = through(4)["beyond"].as_array().cloned().unwrap_or_default().iter().map(|id| span_uid(&shown, id)).collect();
+        assert_eq!(beyond, ["course", "guests"]);
         // Each event once among the events the lines open.
         let mut spans: Vec<String> = shown["spans"].as_array().unwrap().iter().map(ongoing_uid).filter(|u| !u.is_empty()).collect();
         spans.sort();
