@@ -1277,9 +1277,15 @@ mod tests {
         // stay `texts` as read (review 34 R34-3), the tags as typed.
         let edit = paper_edit(&json!({ "title": "Passport", "holder": ["me"], "texts": ["Mamie"], "tags": ["travel", "id"] }));
         assert_eq!((edit["for"].clone(), edit["texts"].clone(), edit["tags"].clone(), edit.get("holder").is_none()), (json!(["me"]), json!(["Mamie"]), json!("travel, id"), true), "whom it is for written as persons: {edit}");
+        // Every spot of its sheet is a field of the record read (`paper_record`, which `read` gives
+        // since review 34 R34-3; the source's `read` alone no longer names them).
         let read = source.split("fn read(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(read.contains("paper_record(paper, &holders, &file)"), "a paper read through its record");
+        let paper = sioul_core::papers::Paper { title: "Passport".into(), ..Default::default() };
+        let holders = sioul_core::persons::Holders { persons: vec!["me".into()], texts: Vec::new() };
+        let record = paper_record(&paper, &holders, "/tmp/scan.pdf");
         for spot in sheet.spots {
-            assert!(read.contains(&format!("\"{}\"", spot.field)), "“{}” is read", spot.field);
+            assert!(record.get(spot.field).is_some(), "“{}” is read: {record}", spot.field);
         }
     }
 
