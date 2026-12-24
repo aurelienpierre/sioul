@@ -408,7 +408,7 @@ Item {
                 shell.compact = size.compact
                 const host = makeHost(size.width, 800)
                 const card = open(host, ["thyro@1", "iron@1"])
-                compare(CardCheck.problems(card, { body: root.find(card, "cardBody") }), [], "at " + size.width + " px")
+                compare(CardCheck.problems(card, { body: root.find(card, "cardBody"), windowBack: size.compact }), [], "at " + size.width + " px")
                 const past = root.all(card, k => k.visible === true && k.width > 0 && typeof k.mapToItem === "function" && (k.text !== undefined || typeof k.clicked === "function") && k.mapToItem(host, k.width, 0).x > host.width + 0.5)
                 compare(past.map(k => k.objectName + ": " + k.text).join(" | "), "", "nothing past the card's edge at " + size.width + " px")
                 host.visible = false

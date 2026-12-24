@@ -51,7 +51,8 @@ function cross(kid, closeWord) {
 }
 
 // What is wrong with a card, in words; [] when nothing is. Options: `closeWord`
-// (the mock's word for Close, "ui-close" by default), `body` (the item that
+// (the mock's word for Close, "ui-close" by default), `windowBack` (a phone's card
+// in the window's card place, which the window's « ‹ » closes: no ✕ then), `body` (the item that
 // must reach the card's bottom: none given, not checked), `slack` (the pixels
 // a padding, a margin or a scroll bar may leave, 40 by default).
 function problems(card, options) {
@@ -63,7 +64,12 @@ function problems(card, options) {
     // A card with a top bar (a task's, the light cards of 15 December 2026) goes back by
     // its « ‹ » at the top left, in the ✕'s stead: one, at the card's top.
     const backs = all(card, k => k.visible === true && k.objectName === "barBack" && button(k))
-    if (crosses.length === 0 && backs.length === 1) {
+    if (opts.windowBack) {
+        // A phone's card in the window's card place: the window's bar holds « ‹ », which
+        // closes it; a ✕ beside it would be a second way back (the real profile's review).
+        if (crosses.length > 0)
+            out.push(crosses.length + " ✕ shown beside the window's « ‹ »")
+    } else if (crosses.length === 0 && backs.length === 1) {
         const at = backs[0].mapToItem(card, 0, 0)
         if (at.x > slack)
             out.push("the ‹ is " + Math.round(at.x) + " px from the card's left edge")

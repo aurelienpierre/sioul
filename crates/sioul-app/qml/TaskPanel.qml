@@ -1425,7 +1425,8 @@ Panel {
                 compact: panel.theme.compact
                 backShown: panel.making || panel.backTitle !== ""
                 backText: panel.making ? panel.sioul.text("task-new-back") : panel.backTitle !== "" ? panel.backTitle : panel.sioul.text("task-back")
-                closeShown: !panel.making
+                // On a phone the window's bar holds « ‹ », which closes the card: no ✕ beside it.
+                closeShown: !panel.making && panel.window.compact !== true
                 onBackAsked: panel.backAsked()
                 onCloseAsked: panel.backAsked()
 

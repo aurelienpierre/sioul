@@ -165,6 +165,9 @@ Panel {
             backShown: frame.backShown
             backText: frame.host.previous ? frame.host.previous.title || "" : ""
             actionsFill: frame.light
+            // On a phone the window's bar holds « ‹ », which closes the card: no ✕ beside it (one
+            // way back; the real profile's review of 24 December 2026 found both).
+            closeShown: frame.host.window.compact !== true
             onBackAsked: frame.host.back()
             onCloseAsked: frame.host.close()
         }

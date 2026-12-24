@@ -3892,13 +3892,13 @@ Item {
                     const host = makeHost()
                     host.show({ kind: "event", srcKey: "/c/dentist.ics", srcStart: 4000000000 })
                     wait(20)
-                    compare(CardCheck.problems(host.eventCard), [], "an appointment's card, compact " + compact)
+                    compare(CardCheck.problems(host.eventCard, { windowBack: compact }), [], "an appointment's card, compact " + compact)
                     host.show({ kind: "meal", srcDate: "2096-10-01", srcKey: "meal:1" })
                     wait(20)
-                    compare(CardCheck.problems(host.needCard), [], "a meal's card, compact " + compact)
+                    compare(CardCheck.problems(host.needCard, { windowBack: compact }), [], "a meal's card, compact " + compact)
                     host.show({ kind: "dated", datedKind: "letter", srcKey: "caf-1" })
                     wait(20)
-                    compare(CardCheck.problems(host.datedCard), [], "a date asked's card, compact " + compact)
+                    compare(CardCheck.problems(host.datedCard, { windowBack: compact }), [], "a date asked's card, compact " + compact)
                     host.show({ kind: "call", srcKey: "sioul:call/phone-1:1793000000000-in" })
                     const call = root.all(host, c => c.objectName === "callCard")[0]
                     tryVerify(() => call !== undefined && call.there)
@@ -3907,14 +3907,14 @@ Item {
                     // Its body reaches the links toolbar, fixed at its bottom (the light cards).
                     const toolbar = root.find(call, "cardToolbar")
                     verify(toolbar.visible, "the links toolbar")
-                    compare(CardCheck.problems(call, { body: root.find(call, "cardBody"), slack: 40 + toolbar.height }), [], "a call's card, compact " + compact)
+                    compare(CardCheck.problems(call, { body: root.find(call, "cardBody"), slack: 40 + toolbar.height, windowBack: compact }), [], "a call's card, compact " + compact)
                     host.show({ kind: "step", owner: "t1" })
                     wait(50)
-                    compare(CardCheck.problems(host.taskPanel), [], "a task's card, compact " + compact)
+                    compare(CardCheck.problems(host.taskPanel, { windowBack: compact }), [], "a task's card, compact " + compact)
                     // Its notes written in place: its « ‹ » at the top still.
                     host.taskPanel.editing = true
                     wait(20)
-                    compare(CardCheck.problems(host.taskPanel), [], "a task's notes written, compact " + compact)
+                    compare(CardCheck.problems(host.taskPanel, { windowBack: compact }), [], "a task's notes written, compact " + compact)
                     host.taskPanel.editing = false
                     // The cards' one frame (event card, step 1): no « ‹ Tâches », its type's mark and ✕ last.
                     verify(!root.find(host.taskPanel, "barBack").visible, "no « ‹ » when opened from the page")
