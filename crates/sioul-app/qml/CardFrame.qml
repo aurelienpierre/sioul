@@ -18,9 +18,17 @@
 // Link to…, Links, Delete) stays fixed at its bottom (`toolSource`).
 //
 // A card on the task card's anatomy (`pilled`, the event card's design, part
-// 2): the bar 48 points high with its line, the title alone under it, written
-// in place by a tap where the kind says (`titleWritable`, `titleWritten`), no
-// dot, no Edit and no line under the title: the kind's pills say them.
+// 2): the title alone under the bar, written in place by a tap where the kind
+// says (`titleWritable`, `titleWritten`), no dot, no Edit and no line under the
+// title: the kind's pills say them.
+//
+// One geometry for every card (card-unity, 24 December 2026; Theme.qml): no
+// padding of the card's own; the bar from its top, `cardBar` high, its buttons
+// `cardBarInset` nearer the edges than `pad`, the line under it; the title,
+// the lines under it, the body and the foot `pad` from each side; the links'
+// bar edge to edge at the very bottom, on every card that has a thing to tie.
+// `pilled` says only what the head shows, `light` only where the kind's
+// actions go. tests/qml/cardunity.js measures it.
 
 pragma ComponentBehavior: Bound
 
@@ -57,12 +65,14 @@ Panel {
     property bool light: false
     // The task card's anatomy: pills in the place of the dot, Edit and the lines under the title.
     property bool pilled: false
-    readonly property int pad: frame.pilled ? frame.theme.cardPadding : 0
+    readonly property int pad: frame.theme.cardPadding
     // The title written in place by a tap (`pilled`), or in the kind's form (`editable`).
     property bool titleWritable: false
     property bool titleEditing: false
     // The thing the links toolbar acts on ({uri, kind, key, title}); null: no toolbar.
     property var toolSource: null
+    // The links toolbar's name, where a kind's tests know it by its own ("" keeps "thingActions").
+    property string toolbarName: ""
     // A thing being made (creation design §2): its title a field from the first second, kept
     // open while nothing is typed; the toolbar there already, « Lier à… » holding its ties
     // (`linkAsked`), « Liens » counting them (`heldCount`), « Supprimer » greyed.
@@ -79,7 +89,7 @@ Panel {
     // Its parts, as the cards' one geometry is measured (tests/qml/cardunity.js): the bar, the
     // title, the scrolling column, the links' bar (null while there is none).
     readonly property Item barItem: bar
-    readonly property Item titleItem: cardTitle
+    readonly property Item titleItem: titleRow
     readonly property Item bodyItem: bodyColumn
     readonly property Item toolbarItem: toolbar.item
 
@@ -124,7 +134,7 @@ Panel {
         titleField.forceActiveFocus()
     }
 
-    padding: frame.pilled ? 0 : frame.theme.cardPadding
+    padding: 0
     // Named by its title: the card takes the focus as it opens, and a screen reader said an
     // empty panel (accessibility pass 1).
     Accessible.name: frame.title
@@ -134,7 +144,7 @@ Panel {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: frame.pilled ? 0 : 8
+        spacing: 0
 
         // The bar (the cards' one frame, 16 December 2026): « ‹ » back to the card it came from,
         // the type's mark, a light card's actions, and ✕ last, at the same place on every card.
@@ -142,9 +152,9 @@ Panel {
             id: bar
 
             Layout.fillWidth: true
-            Layout.preferredHeight: frame.pilled ? frame.theme.cardBar : -1
-            Layout.leftMargin: frame.pilled ? frame.pad - frame.theme.cardBarInset : 0
-            Layout.rightMargin: frame.pilled ? frame.pad - frame.theme.cardBarInset : 0
+            Layout.preferredHeight: frame.theme.cardBar
+            Layout.leftMargin: frame.pad - frame.theme.cardBarInset
+            Layout.rightMargin: frame.pad - frame.theme.cardBarInset
             spacing: 8
             sioul: frame.sioul
             theme: frame.theme
@@ -159,17 +169,18 @@ Panel {
             onCloseAsked: frame.host.close()
         }
         Rectangle {
-            visible: frame.pilled
             Layout.fillWidth: true
             Layout.preferredHeight: 1
             color: frame.theme.line
         }
         RowLayout {
+            id: titleRow
+
             Layout.fillWidth: true
             Layout.leftMargin: frame.pad
             Layout.rightMargin: frame.pad
-            Layout.topMargin: frame.pilled ? frame.theme.cardTitleGap : 0
-            Layout.bottomMargin: frame.pilled ? frame.theme.cardTitleGap : 0
+            Layout.topMargin: frame.theme.cardTitleGap
+            Layout.bottomMargin: frame.theme.cardTitleGap
             spacing: 8
 
             Icon {
@@ -251,6 +262,9 @@ Panel {
             active: !frame.light
             visible: active
             Layout.fillWidth: true
+            Layout.leftMargin: frame.pad
+            Layout.rightMargin: frame.pad
+            Layout.bottomMargin: frame.theme.rowGap
             sourceComponent: lines
         }
         ScrollView {
@@ -285,21 +299,27 @@ Panel {
         Item {
             id: footSlot
 
+            readonly property bool holds: !frame.light && actionsRow.implicitHeight > 0
+
             Layout.fillWidth: true
+            Layout.leftMargin: frame.pad
+            Layout.rightMargin: frame.pad
+            Layout.bottomMargin: footSlot.holds ? frame.pad : 0
             Layout.preferredHeight: frame.light ? 0 : actionsRow.implicitHeight
         }
         // The links toolbar, fixed at the bottom: Add, Link to…, Links, Delete. Made only on a
-        // light card that has a thing to tie: the other cards keep their objects few.
+        // card that has a thing to tie: the other cards keep their objects few.
         Loader {
             id: toolbar
 
             objectName: "cardToolbar"
-            active: frame.light && (frame.toolSource !== null || frame.making)
+            active: frame.toolSource !== null || frame.making
             visible: active
             Layout.fillWidth: true
 
             sourceComponent: Component {
                 ThingActions {
+                    objectName: frame.toolbarName !== "" ? frame.toolbarName : "thingActions"
                     sioul: frame.sioul
                     theme: frame.theme
                     window: frame.host.window

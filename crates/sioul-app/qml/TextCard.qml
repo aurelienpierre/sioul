@@ -65,6 +65,10 @@ CardFrame {
         }
     }
     iconName: "sioul-texts"
+    // Something new made from it, a tie to what exists, its chain of ties: the frame's links'
+    // bar, fixed at the card's bottom, never scrolled with its body (card-unity, step 5).
+    toolSource: card.source
+    toolbarName: "textActions"
     title: card.there ? card.shown.title : card.sioul.text("text-card-gone-title")
     when: card.there ? card.shown.when : ""
     editable: false
@@ -202,14 +206,5 @@ CardFrame {
             wrapMode: TextEdit.Wrap
             color: card.theme.muted
         }
-    }
-    // Something new made from it, a tie to what exists, its chain of ties.
-    ThingActions {
-        objectName: "textActions"
-        visible: card.source !== null
-        sioul: card.sioul
-        theme: card.theme
-        window: card.window
-        source: card.source
     }
 }

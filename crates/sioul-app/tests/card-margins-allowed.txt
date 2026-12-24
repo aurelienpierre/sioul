@@ -30,7 +30,6 @@ TaskPanel.qml | Panel { | the task's root, until it is CardFrame
 TaskPanel.qml | CardBar { | the task's bar, until it is the frame's
 TaskPanel.qml | CardTitle { | the task's title, until it is the frame's
 TaskPanel.qml | ThingActions { | the task's links' bar, until it is the frame's
-TextCard.qml | ThingActions { | a phone's text's links' bar, inside its body, until the frame makes it (step 5)
 
 # The shared pills and headings (step 6).
 TaskPanel.qml | component DetailHead: Label { | until DetailHead.qml is shared

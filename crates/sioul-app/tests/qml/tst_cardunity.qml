@@ -88,8 +88,8 @@ Item {
         }
     }
 
-    // A light card that is not pilled (a call's, a date asked's): the frame's other geometry,
-    // which step 5 of card-unity takes away.
+    // A light card that is not pilled (a call's, a date asked's): the same geometry since
+    // card-unity's step 5 (its links' bar was inset by the frame's padding, 14 points).
     Component {
         id: lightCard
 
@@ -105,12 +105,48 @@ Item {
         }
     }
 
+    // A card neither light nor pilled (a phone's text's, a dose's, a meal's), with its own actions in
+    // its foot and a thing to tie: its links' bar is the frame's, under its foot, never in its body.
+    Component {
+        id: plainCard
+
+        CardFrame {
+            sioul: mock
+            theme: testTheme
+            host: host
+            typeKind: "text"
+            title: "A text"
+            when: "Monday"
+            toolSource: ({ uri: "sioul:text/a", kind: "text", key: "a", title: "A text" })
+            toolbarName: "textActions"
+            actions: [
+                Button {
+                    objectName: "plainAct"
+                    text: "Act"
+                }
+            ]
+        }
+    }
+
+    function findIn(item, name) {
+        if (!item)
+            return null
+        if (item.objectName === name)
+            return item
+        for (const kid of item.children || []) {
+            const found = root.findIn(kid, name)
+            if (found)
+                return found
+        }
+        return item.contentItem && item.contentItem !== item ? root.findIn(item.contentItem, name) : null
+    }
+
     TestCase {
         name: "CardUnity"
         when: windowShown
 
         // The cards still known wrong, by name; each step of card-unity takes its own off.
-        readonly property var known: ["light card"]
+        readonly property var known: []
 
         function cleanup() {
             shell.compact = false
@@ -140,6 +176,29 @@ Item {
         }
         function test_a_light_card_holds_the_one_geometry(data) {
             compare(measure(lightCard, "light card", data.width), "")
+        }
+
+        function test_a_plain_card_holds_the_one_geometry_data() {
+            return [{ tag: "phone", width: 412 }, { tag: "computer", width: 1280 }]
+        }
+        function test_a_plain_card_holds_the_one_geometry(data) {
+            compare(measure(plainCard, "plain card", data.width), "")
+        }
+
+        // Its links' bar named as the kind's tests know it, its own actions above it, `pad` from
+        // each side, and nothing of the body under the links' bar.
+        function test_a_plain_card_s_foot_stands_above_its_links_bar() {
+            testTheme.compact = false
+            const card = createTemporaryObject(plainCard, root, { width: 600, height: 700 })
+            waitForRendering(card)
+            compare(card.toolbarItem.objectName, "textActions")
+            const act = root.findIn(card, "plainAct")
+            verify(act !== null && act.visible)
+            const at = act.mapToItem(card, 0, 0)
+            compare(at.x, testTheme.cardPadding, "its actions `pad` from the left")
+            verify(at.y + act.height <= card.toolbarItem.mapToItem(card, 0, 0).y + 0.5, "above the links' bar")
+            const body = card.bodyItem.parent.parent
+            verify(body.mapToItem(card, 0, body.height).y <= card.toolbarItem.mapToItem(card, 0, 0).y + 0.5, "the body ends above the links' bar")
         }
 
         // The measure itself: a links' bar inset as the message's was (14 points on its sides,
