@@ -1211,7 +1211,9 @@ ColumnLayout {
                         spacing: 8
 
                         CheckBox {
-                            Layout.preferredWidth: 130
+                            // Narrower on a phone: a day's two times and its « + » keep within the screen
+                            // (the real profile's review of 24 December 2026: the end time cut at the edge).
+                            Layout.preferredWidth: field.theme.compact ? 104 : 130
                             Layout.alignment: Qt.AlignTop
                             text: field.sioul.text("weekday-" + (weekday.index + 1))
                             checked: weekday.ranges.length > 0

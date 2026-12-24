@@ -133,6 +133,28 @@ Item {
         }
     }
 
+    // Settings ▸ Hours' week (SettingRow.qml, kind "windows"): each day's times and its « + ».
+    Component {
+        id: hoursRow
+
+        ColumnLayout {
+            width: page.width
+
+            SettingRow {
+                Layout.fillWidth: true
+                sioul: mock
+                theme: phoneTheme
+                setting: ({
+                    key: "hours.work",
+                    kind: "windows",
+                    label: mock.text("set-hours-work"),
+                    help: "",
+                    value: [{ day: "mon", start: "09:00", end: "12:30", minutes: 0 }, { day: "mon", start: "14:00", end: "17:30", minutes: 0 }, { day: "wed", start: "09:00", end: "17:00", minutes: 0 }]
+                })
+            }
+        }
+    }
+
     // A Porch row on a phone (NoticeRow.qml, compact): who, when, what, and its action in words.
     Component {
         id: porchRow
@@ -275,6 +297,15 @@ Item {
             const [label, figure] = cells[0].text.startsWith("−") ? [cells[1], cells[0]] : [cells[0], cells[1]]
             verify(label.mapToItem(made, label.width, 0).x <= figure.mapToItem(made, 0, 0).x + 0.5, "the label ends before its figure")
             verify(label.contentWidth <= label.width + 0.5, "its words within it: " + label.contentWidth + " in " + label.width)
+            compare(past(made).join("; "), "", "nothing past the phone's column")
+        }
+
+        function test_settings_hours_fit_a_phone_data() {
+            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }]
+        }
+        // Settings ▸ Hours (the review: each day's row 410 points in 392, its end time cut).
+        function test_settings_hours_fit_a_phone(data) {
+            const made = laid(hoursRow, data.lang)
             compare(past(made).join("; "), "", "nothing past the phone's column")
         }
 
