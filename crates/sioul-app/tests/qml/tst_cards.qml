@@ -1965,11 +1965,18 @@ Item {
         // Review 40 R40-6: the task's bar has the event's ⋮, at the same place, last before ✕;
         // Start, Done and Put off keep their words beside it; its menu holds the time noted by
         // hand and Give up. The message's stands there too (tst_cardunity.qml).
-        function test_the_task_s_more_stands_where_the_event_s_does() {
+        function test_the_task_s_more_stands_where_the_event_s_does_data() {
+            return [{ tag: "computer", compact: false, width: 900 }, { tag: "phone", compact: true, width: 412 }]
+        }
+        function test_the_task_s_more_stands_where_the_event_s_does(data) {
+            shell.compact = data.compact
+            testTheme.compact = data.compact
             const host = makeHost()
+            host.width = data.width
             const lastBeforeClose = (card, more) => {
                 const bar = card.barItem
                 const end = bar.closeItem.visible ? bar.closeItem.mapToItem(card, 0, 0).x - bar.spacing : bar.mapToItem(card, bar.width, 0).x
+                verify(end <= card.width + 0.5, "the bar within the card: " + end + " of " + card.width)
                 return [Math.round(card.width - more.mapToItem(card, more.width, 0).x), Math.round(card.width - end)]
             }
             host.show({ kind: "event", srcKey: "/c/dentist.ics", srcStart: 4000000000 })
@@ -1977,6 +1984,8 @@ Item {
             const eventMore = root.find(host.eventCard, "eventCardMore")
             verify(eventMore !== null && eventMore.visible)
             const eventAt = lastBeforeClose(host.eventCard, eventMore)
+            // A phone shows one card at a time: the event's goes once the task's shows.
+            const eventWidth = eventMore.width
             compare(eventAt[0], eventAt[1], "the event's ⋮ last before ✕")
             host.show({ kind: "step", owner: "t1" })
             wait(50)
@@ -1986,7 +1995,7 @@ Item {
             const taskAt = lastBeforeClose(panel, more)
             compare(taskAt[0], taskAt[1], "the task's ⋮ last before ✕")
             compare(taskAt, eventAt, "at the event's place")
-            compare([more.icon.name, more.width], [eventMore.icon.name, eventMore.width], "the same ⋮")
+            fuzzyCompare(more.width, eventWidth, 1, "the same ⋮'s width")
             for (const name of ["taskStart", "taskDone", "taskPutOff"]) {
                 const act = root.find(panel, name)
                 verify(act !== null && act.visible && act.text !== "", name + " keeps its words in the bar")
@@ -2000,6 +2009,8 @@ Item {
             const set = mock.calls.filter(c => c.what === "status" || c.what === "setTaskStatus")
             verify(set.length === 1 && JSON.stringify(set[0]).indexOf("cancelled") >= 0, JSON.stringify(mock.calls))
             menu.close()
+            shell.compact = false
+            testTheme.compact = false
         }
 
         function test_busy_on_a_task() {

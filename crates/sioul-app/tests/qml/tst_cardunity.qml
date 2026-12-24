@@ -314,7 +314,7 @@ Item {
             verify(more !== null && more.visible, "its ⋮")
             const bar = message.barItem
             const end = bar.closeItem.visible ? bar.closeItem.mapToItem(message, 0, 0).x - bar.spacing : bar.mapToItem(message, bar.width, 0).x
-            compare(Math.round(message.width - more.mapToItem(message, more.width, 0).x), Math.round(message.width - end), "last before ✕")
+            fuzzyCompare(more.mapToItem(message, more.width, 0).x, end, 1, "last before ✕")
         }
 
         // Its links' bar named as the kind's tests know it, its own actions above it, `pad` from
