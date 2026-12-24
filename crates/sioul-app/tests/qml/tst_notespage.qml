@@ -29,9 +29,6 @@ Item {
     width: 1600
     height: 860
 
-    // The note's card still a box inside the page's margin (card-unity, step 3 takes it out).
-    readonly property bool noteKnownWrong: true
-
     Theme {
         id: testTheme
     }
@@ -552,7 +549,7 @@ Item {
                     found.push("card bottom = " + (at.y + card.height) + ", not " + data.height)
                 if (phone && Math.abs(at.x) > 0.5)
                     found.push("card x = " + at.x + ", not 0")
-                compare(CardUnity.verdict("note, " + data.width, found, root.noteKnownWrong), "")
+                compare(CardUnity.verdict("note, " + data.width, found, false), "")
             } finally {
                 testTheme.compact = false
                 room.height = root.height

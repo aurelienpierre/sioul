@@ -1207,15 +1207,42 @@ Item {
             }
         }
 
-        // The note; on a phone, only once one is open.
+        // The note; on a phone, only once one is open. The cards' one geometry (card-unity, 24 December
+        // 2026): no box and no margin around it, as every card: it leaves the page's margin on its top,
+        // right and bottom, and a phone's on its left too, where it stands alone; beside the list, the
+        // row's gap stays between them, its line marking its edge. Its head and its text `pad` from each
+        // side, its ✕ where every card's is, its links' bar edge to edge at its very bottom.
         Panel {
+            id: notePanel
+
+            readonly property int pad: page.theme.cardPadding
+
             objectName: "notePanel"
             visible: !page.window.compact || page.note !== null
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumWidth: 0
             Layout.preferredWidth: 0
+            Layout.topMargin: -page.theme.gap
+            Layout.bottomMargin: -page.theme.gap
+            Layout.rightMargin: -page.theme.gap
+            Layout.leftMargin: page.window.compact ? -page.theme.gap : 0
             theme: page.theme
+            padding: 0
+
+            background: Item {
+                Rectangle {
+                    anchors.fill: parent
+                    color: page.theme.background
+                }
+                Rectangle {
+                    objectName: "cardLine"
+                    visible: !page.window.compact
+                    width: 1
+                    height: parent.height
+                    color: page.theme.line
+                }
+            }
 
             Label {
                 visible: page.note === null
@@ -1233,6 +1260,9 @@ Item {
 
                 RowLayout {
                     Layout.fillWidth: true
+                    Layout.topMargin: notePanel.pad
+                    Layout.leftMargin: notePanel.pad
+                    Layout.rightMargin: notePanel.pad - page.theme.cardBarInset
                     spacing: 6
 
                     // Its title and path, cut in the room left: never asking their one-line width.
@@ -1344,6 +1374,8 @@ Item {
                     objectName: "noteBody"
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    Layout.leftMargin: notePanel.pad
+                    Layout.rightMargin: notePanel.pad
                     columns: page.narrow ? 1 : 2
                     columnSpacing: page.theme.gap
                     rowSpacing: page.theme.gap
