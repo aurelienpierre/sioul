@@ -557,8 +557,11 @@ ColumnLayout {
         onTriggered: head.measure()
     }
 
-    // The tools at their ease on one line: what decides the fold.
+    // The tools at their ease on one line: what decides the fold. No theme (a head being made
+    // or taken down, its bindings undone): nothing to measure (a TypeError in a log of 24 December).
     function measure() {
+        if (!head.theme)
+            return
         let width = 0
         let parts = 0
         const add = w => {

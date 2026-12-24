@@ -27,7 +27,7 @@ Item {
     // The Flickable that scrolls.
     readonly property Item flick: kept.view === null ? null : kept.view.flicking !== undefined ? kept.view : kept.view.contentItem
     // The place to give back, as kept (its distance from the top, plus one; 0: none), read once.
-    readonly property real wanted: typeof kept.sioul.viewNumber === "function" ? kept.sioul.viewNumber(kept.name) : 0
+    readonly property real wanted: kept.sioul && typeof kept.sioul.viewNumber === "function" ? kept.sioul.viewNumber(kept.name) : 0
     // Given back, or no longer to give: the person moved first, or the content showed a while.
     property bool done: false
     readonly property string name: "scroll." + kept.key
@@ -58,8 +58,10 @@ Item {
             again.restart()
     }
 
+    // No Sioul to keep it in (a page being taken down, its bindings undone): nothing kept (a
+    // TypeError in a log of 24 December).
     function save() {
-        if (kept.flick === null || typeof kept.sioul.setViewNumber !== "function")
+        if (kept.flick === null || !kept.sioul || typeof kept.sioul.setViewNumber !== "function")
             return
         kept.sioul.setViewNumber(kept.name, Math.max(0, Math.round(kept.flick.contentY - kept.flick.originY)) + 1)
     }

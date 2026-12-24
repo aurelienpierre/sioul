@@ -110,6 +110,18 @@ Item {
             verify(Math.round(page.list.contentY - page.list.originY) < 800, "the list did not jump")
         }
 
+        // A page taken down, its Sioul already undone (a log of 24 December 2026, KeptScroll.qml:62):
+        // left, it keeps nothing and says no error.
+        function test_a_page_taken_down_keeps_nothing_and_says_no_error() {
+            failOnWarning(/TypeError/)
+            const page = createTemporaryObject(pageComponent, root)
+            page.count = 200
+            waitForRendering(page)
+            page.kept.sioul = null
+            page.visible = false
+            compare(mock.writes, 0, "nothing kept")
+        }
+
         function test_never_given_back_once_the_content_showed_a_while() {
             mock.numbers = { "scroll.test": 801 }
             const page = createTemporaryObject(pageComponent, root)
