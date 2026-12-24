@@ -38,6 +38,8 @@ RowLayout {
     property bool backShown: false
     property string backText: ""
     property bool closeShown: true
+    // Its ✕'s name, where a card's tests know it by its own (the note's « noteClose »).
+    property string closeName: "cardClose"
     // A phone's width: the type's icon alone.
     property bool compact: false
     // The kind's actions take the room left (a light card's, which wrap).
@@ -129,6 +131,7 @@ RowLayout {
     }
     // ✕ last, at the same place on every card: it closes this one.
     CardClose {
+        objectName: bar.closeName
         visible: bar.closeShown
         Layout.alignment: Qt.AlignVCenter
         sioul: bar.sioul

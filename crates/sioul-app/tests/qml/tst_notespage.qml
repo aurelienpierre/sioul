@@ -337,11 +337,12 @@ Item {
             compare(tasks.length, 3)
             for (const task of tasks)
                 verify(rightOf(task) <= edge + 0.5, "a line's task button ends at " + rightOf(task) + ", past " + edge + " (page " + width + ")")
-            // The title's row: its buttons in the panel, the long title cut before them.
+            // The cards' bar and title (card-unity step 10): Edit in the bar, in the panel; the long
+            // title under the bar, whole, wrapping within the panel.
             const title = named(page, "noteTitle")
-            verify(title.truncated, "the long title is cut")
             verify(rightOf(named(page, "noteEdit")) <= rightOf(named(page, "notePanel")) + 0.5, "Edit stays in the panel")
-            verify(rightOf(title) <= named(page, "noteEdit").mapToItem(page, 0, 0).x, "the title stops before Edit")
+            verify(rightOf(title) <= rightOf(named(page, "notePanel")) - testTheme.cardPadding + 0.5, "the title within the panel")
+            verify(named(page, "noteEdit").mapToItem(page, 0, 0).y < title.mapToItem(page, 0, 0).y, "Edit in the bar, above the title")
         }
 
         // Where the folders and the list leave the note less than 680 points, its text takes the whole
@@ -536,7 +537,12 @@ Item {
                 openAt(data.width)
                 const card = named(page, "notePanel")
                 verify(card !== null && card.visible)
-                const found = CardUnity.problems(card, { body: named(card, "noteBody"), toolbar: named(card, "thingActions") }, testTheme)
+                const found = CardUnity.problems(card, { bar: named(card, "cardBar"), body: named(card, "noteBody"), toolbar: named(card, "thingActions") }, testTheme)
+                // Its type's mark on the bar, its title the cards' one size (card-unity step 10).
+                if (!named(card, "cardType").visible)
+                    found.push("no type's mark")
+                if (named(card, "noteTitle").font.pixelSize !== 19)
+                    found.push("title " + named(card, "noteTitle").font.pixelSize + " points, not 19")
                 // A box: its ground and border drawn around the note.
                 if (card.background && card.background.border !== undefined && card.background.border.width > 0)
                     found.push("card border = " + card.background.border.width + ", not 0")
@@ -561,11 +567,17 @@ Item {
             for (const compact of [false, true]) {
                 fakeWindow.compact = compact
                 openAt(compact ? 412 : 1600)
-                compare(CardCheck.problems(named(page, "notePanel")), [], "compact " + compact)
+                // On a phone the window's « ‹ » closes it (`canGoBack`, `back()`): no ✕ beside it.
+                compare(CardCheck.problems(named(page, "notePanel"), { windowBack: compact }), [], "compact " + compact)
                 const side = named(page, "noteSide")
-                verify(named(page, "noteClose").mapToItem(page, 0, 0).y < side.mapToItem(page, 0, 0).y, "the ✕ above the column, compact " + compact)
-                mouseClick(named(page, "noteClose"))
-                tryCompare(page, "note", null, 2000, "the ✕ closes the note, compact " + compact)
+                if (compact) {
+                    verify(!named(page, "noteClose").visible && page.canGoBack, "one way back: the window's « ‹ »")
+                    page.back()
+                } else {
+                    verify(named(page, "noteClose").mapToItem(page, 0, 0).y < side.mapToItem(page, 0, 0).y, "the ✕ above the column")
+                    mouseClick(named(page, "noteClose"))
+                }
+                tryCompare(page, "note", null, 2000, "closed, compact " + compact)
             }
         }
 

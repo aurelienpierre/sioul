@@ -1258,115 +1258,135 @@ Item {
                 anchors.fill: parent
                 spacing: 8
 
-                RowLayout {
+                // The cards' bar (CardBar.qml, card-unity step 10): the type's mark, what is done
+                // with the note, and ✕ last, which closes it, saved, as Back does; on a phone the
+                // window's « ‹ » closes it instead (one way back).
+                CardBar {
                     Layout.fillWidth: true
-                    Layout.topMargin: notePanel.pad
-                    Layout.leftMargin: notePanel.pad
+                    Layout.preferredHeight: page.theme.cardBar
+                    Layout.leftMargin: notePanel.pad - page.theme.cardBarInset
                     Layout.rightMargin: notePanel.pad - page.theme.cardBarInset
-                    spacing: 6
+                    spacing: 8
+                    sioul: page.sioul
+                    theme: page.theme
+                    typeKind: "note"
+                    compact: page.window.compact === true
+                    actionsFill: true
+                    closeShown: page.window.compact !== true
+                    closeName: "noteClose"
+                    onCloseAsked: page.back()
 
-                    // Its title and path, cut in the room left: never asking their one-line width.
-                    ColumnLayout {
+                    // Its actions at the bar's right, the last first: Save, Edit or Read, Open elsewhere.
+                    Flow {
+                        width: parent ? parent.width : 0
+                        spacing: 6
+                        layoutDirection: Qt.RightToLeft
+
+                        Button {
+                            visible: page.editing
+                            enabled: page.dirty
+                            text: page.sioul.text("note-save")
+                            highlighted: true
+                            onClicked: page.save()
+                        }
+                        Button {
+                            objectName: "noteEdit"
+                            visible: page.kind === "text"
+                            text: page.editing ? page.sioul.text("note-read") : page.sioul.text("ui-edit")
+                            icon.name: page.editing ? "view-hidden" : "document-edit"
+                            icon.color: page.theme.text
+                            // Back to reading once saved, where the reading view was; a text that
+                            // could not be saved stays in the editor, the line under the page says why.
+                            onClicked: {
+                                if (!page.editing) {
+                                    page.editing = true
+                                    return
+                                }
+                                page.save()
+                                if (page.dirty)
+                                    return
+                                page.editing = false
+                                page.reload()
+                            }
+                        }
+                        // A picture, a PDF, a sound, an office document: also with the desktop's own application.
+                        Button {
+                            objectName: "noteOpenElsewhere"
+                            visible: page.kind !== "text"
+                            flat: true
+                            text: page.sioul.text("note-open-elsewhere")
+                            icon.name: "document-open"
+                            icon.color: page.theme.text
+                            onClicked: Qt.openUrlExternally(page.note.url)
+                        }
+                    }
+                }
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    color: page.theme.line
+                }
+                // Its title as every card's (CardTitle.qml: 19 points, semi-bold, whole, selectable),
+                // its path and its tags under it.
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 0
+                    Layout.leftMargin: notePanel.pad
+                    Layout.rightMargin: notePanel.pad
+                    Layout.topMargin: page.theme.cardTitleGap
+                    spacing: 0
+
+                    CardTitle {
+                        id: noteTitle
+
+                        objectName: "noteTitle"
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: noteTitle.shownHeight
+                        sioul: page.sioul
+                        theme: page.theme
+                        words: page.note ? page.note.title : ""
+                    }
+                    // Its path: a long path loses its middle, never its file's name,
+                    // and never widens the panel.
+                    Label {
+                        objectName: "notePath"
                         Layout.fillWidth: true
                         Layout.preferredWidth: 0
-                        spacing: 0
+                        text: page.note ? page.note.path : ""
+                        textFormat: Text.PlainText
+                        elide: Text.ElideMiddle
+                        font.pixelSize: 12
+                        color: page.theme.muted
+                    }
+                    // Its tags, each with its icon and colour if given (TagChip.qml,
+                    // docs/looks.md), wrapping rather than widening the panel.
+                    Loader {
+                        active: page.note !== null && (page.note.tags || []).length > 0
+                        visible: active
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 0
 
-                        Label {
-                            objectName: "noteTitle"
-                            Layout.fillWidth: true
-                            text: page.note ? page.note.title : ""
-                            textFormat: Text.PlainText
-                            font.pixelSize: 20
-                            elide: Text.ElideRight
-                            color: page.theme.text
-                        }
-                        // Its path: a long path loses its middle, never its file's name,
-                        // and never widens the panel.
-                        Label {
-                            objectName: "notePath"
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 0
-                            text: page.note ? page.note.path : ""
-                            textFormat: Text.PlainText
-                            elide: Text.ElideMiddle
-                            font.pixelSize: 12
-                            color: page.theme.muted
-                        }
-                        // Its tags, each with its icon and colour if given (TagChip.qml,
-                        // docs/looks.md), wrapping rather than widening the panel.
-                        Loader {
-                            active: page.note !== null && (page.note.tags || []).length > 0
-                            visible: active
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 0
+                        sourceComponent: Component {
+                            Flow {
+                                objectName: "noteTags"
+                                spacing: 6
 
-                            sourceComponent: Component {
-                                Flow {
-                                    objectName: "noteTags"
-                                    spacing: 6
+                                Repeater {
+                                    model: page.note ? page.note.tags || [] : []
 
-                                    Repeater {
-                                        model: page.note ? page.note.tags || [] : []
+                                    delegate: TagChip {
+                                        required property string modelData
 
-                                        delegate: TagChip {
-                                            required property string modelData
-
-                                            theme: page.theme
-                                            kind: "note"
-                                            name: modelData
-                                            prefix: "#"
-                                            quiet: true
-                                            pixelSize: 12
-                                        }
+                                        theme: page.theme
+                                        kind: "note"
+                                        name: modelData
+                                        prefix: "#"
+                                        quiet: true
+                                        pixelSize: 12
                                     }
                                 }
                             }
                         }
-                    }
-                    // A picture, a PDF, a sound, an office document: also with the desktop's own application.
-                    Button {
-                        objectName: "noteOpenElsewhere"
-                        visible: page.kind !== "text"
-                        flat: true
-                        text: page.sioul.text("note-open-elsewhere")
-                        icon.name: "document-open"
-                        icon.color: page.theme.text
-                        onClicked: Qt.openUrlExternally(page.note.url)
-                    }
-                    Button {
-                        objectName: "noteEdit"
-                        visible: page.kind === "text"
-                        text: page.editing ? page.sioul.text("note-read") : page.sioul.text("ui-edit")
-                        icon.name: page.editing ? "view-hidden" : "document-edit"
-                        icon.color: page.theme.text
-                        // Back to reading once saved, where the reading view was; a text that
-                        // could not be saved stays in the editor, the line under the page says why.
-                        onClicked: {
-                            if (!page.editing) {
-                                page.editing = true
-                                return
-                            }
-                            page.save()
-                            if (page.dirty)
-                                return
-                            page.editing = false
-                            page.reload()
-                        }
-                    }
-                    Button {
-                        visible: page.editing
-                        enabled: page.dirty
-                        text: page.sioul.text("note-save")
-                        highlighted: true
-                        onClicked: page.save()
-                    }
-                    // The card's ✕ at the top right (CardClose.qml): the note closes, saved, as Back closes it.
-                    CardClose {
-                        objectName: "noteClose"
-                        Layout.alignment: Qt.AlignTop
-                        sioul: page.sioul
-                        theme: page.theme
-                        onClicked: page.back()
                     }
                 }
 
