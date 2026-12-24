@@ -1436,8 +1436,9 @@ fn write_event_with(key: &str, edit: &str, calendar: &str, events: &[sioul_core:
             // the unified agenda's part 4): nothing written into it, whose server tells every guest.
             if meeting {
                 let uid = uid_of(&current).ok_or_else(|| tr().text("agenda-gone", None))?;
-                let own = sioul_core::own_time::Own::of_edit(&edit, sioul_core::own_time::current().events.get(&uid));
-                sioul_core::own_time::set(&sioul_core::own_time::default_path(), &uid, Some(own))?;
+                // Built from the entry as the file holds it under its lock (review 40 R40-5): an
+                // agent's word or need said since the window read it is never put back.
+                sioul_core::own_time::update(&sioul_core::own_time::default_path(), &uid, |kept| Some(sioul_core::own_time::Own::of_edit(&edit, kept))).map_err(own_problem)?;
                 let title = agenda::edit_of_text(&current, &zone).map(|e| e.title).unwrap_or_default();
                 return Ok(SavedEvent { path, accounts: Vec::new(), renamed: None, title, legs: Vec::new(), told: String::new(), files: Vec::new() });
             }
@@ -3461,7 +3462,10 @@ mod tests {
         let mut edit = edit_with_own(&file).unwrap();
         assert!(!edit.for_you);
         edit.for_you = true;
+        // An agent's need said after the form was read (review 40 R40-5): kept, never put back.
+        sioul_core::own_time::update(&own, "own-time-board", |was| Some(sioul_core::own_time::Own { needs: vec!["2 Pain".into()], ..was.cloned().unwrap_or_default() })).unwrap();
         write_event(&key, &serde_json::to_string(&edit).unwrap(), "").unwrap();
+        assert_eq!(sioul_core::own_time::load(&own).events.get("own-time-board").map(|o| o.needs.clone()), Some(vec!["2 Pain".to_string()]), "the need said meanwhile stays");
         assert_eq!(std::fs::read_to_string(&file).unwrap(), meeting, "the meeting byte for byte, again");
         assert!(sioul_core::own_time::load(&own).events.get("own-time-board").is_some_and(|o| o.for_you && o.before == 25));
         assert!(read().for_you && edit_with_own(&file).is_some_and(|e| e.for_you), "read from your file everywhere");

@@ -568,13 +568,14 @@ fn keep_aside(text: &str, aside: &organizer::Aside, given: bool, known: bool) ->
     if let Some(own) = &aside.own {
         let path = sioul_core::own_time::default_path();
         // On the entry as the file holds it under its lock (review 39 R39-2): your categories
-        // for it, your area, its self-care or chore and what a later version keeps stay: the
-        // meeting's lines never say them (review 6, R6-9).
+        // for it, your area, its self-care or chore, what it needs (review 40 R40-5: an agent's
+        // need said since the form was read) and what a later version keeps stay: the
+        // meeting's lines never say them (review 6, R6-9), nor does the form.
         sioul_core::own_time::update(&path, &uid, |kept| match kept {
             Some(k) if !given => Some(k.clone()),
             kept => {
                 let k = kept.cloned().unwrap_or_default();
-                Some(sioul_core::own_time::Own { categories: k.categories, area: k.area, meaning: k.meaning, meaning_on: k.meaning_on, other: k.other, ..own.clone() })
+                Some(sioul_core::own_time::Own { categories: k.categories, area: k.area, needs: k.needs, meaning: k.meaning, meaning_on: k.meaning_on, other: k.other, ..own.clone() })
             }
         })?;
     }
@@ -2339,9 +2340,12 @@ mod tests {
         later.0.insert("feeling".into(), toml::Value::String("calm".into()));
         let mine = sioul_core::own_time::Own { area: "work".into(), categories: vec!["Chorale".into()], other: later.clone(), ..Default::default() };
         sioul_core::own_time::set(&path, "aside-area-1", Some(mine)).unwrap();
+        // The form read before an agent said a need (review 40 R40-5): the need said since stays.
         let aside = organizer::Aside { own: Some(sioul_core::own_time::Own { before: 20, ..Default::default() }), ..Default::default() };
+        sioul_core::own_time::update(&path, "aside-area-1", |was| Some(sioul_core::own_time::Own { needs: vec!["2 Pain".into()], ..was.cloned().unwrap_or_default() })).unwrap();
         keep_aside("BEGIN:VEVENT\r\nUID:aside-area-1\r\nEND:VEVENT\r\n", &aside, true, false).unwrap();
         let kept = sioul_core::own_time::load(&path).events.get("aside-area-1").cloned().unwrap_or_default();
+        assert_eq!(kept.needs, ["2 Pain"], "a need said since the form was read is never put back");
         assert_eq!((kept.before, kept.area.as_str(), kept.categories.clone(), kept.other), (20, "work", vec!["Chorale".to_string()], later));
         let _ = sioul_core::own_time::set(&path, "aside-area-1", None);
     }
