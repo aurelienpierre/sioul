@@ -257,7 +257,7 @@ mod tests {
         // wherever something comes forward.
         assert_eq!(Time::STATES.map(|t| hours_say(&on(computer, phone, t)).id()), ["work+household", "", "", "", ""]);
         assert_eq!(Time::STATES.map(|t| hours_say(&on(phone, computer, t)).id()), ["", "admin+household", "household+leisure", "household+leisure", "household+leisure"]);
-        assert_eq!(on(computer, phone, Time::Leisure).elsewhere(), Area::LEISURE.with(Area::HOUSEHOLD), "what the filter's ? says waits elsewhere");
+        assert_eq!(on(computer, phone, Time::Leisure).elsewhere(), Area::LEISURE, "what the filter's ? says waits elsewhere, « Ménage » without hours never as an area of its own");
         let friends = phone.with_cell(Time::Work, Some(Area::WORK.with(Area::LEISURE)));
         assert_eq!(hours_say(&on(friends, computer, Time::Work)), Area::WORK.with(Area::LEISURE).with(Area::HOUSEHOLD));
         // The phone gone: leisure and admin are for no device, and tick on the computer as the hours say.

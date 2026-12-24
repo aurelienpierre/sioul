@@ -132,7 +132,10 @@ impl Mode {
     /// is not for them: they wait on the other devices. None with nothing
     /// said of this device.
     pub fn elsewhere(&self) -> Area {
-        Area::ALL.each().filter(|one| self.keeps_back(*one)).fold(Area::default(), Area::with)
+        // « Ménage » without hours of its own is no area of its own: what is for it reads as every
+        // area (`Week::effective`), so it is never said to wait as one (review 40 R40-1).
+        let kinds = if self.week.household_hours { Area::ALL } else { Area::ALL.but(Area::HOUSEHOLD) };
+        kinds.each().filter(|one| self.keeps_back(*one)).fold(Area::default(), Area::with)
     }
 
     /// Asleep: the night from winding down to waking, or a nap. Nothing
