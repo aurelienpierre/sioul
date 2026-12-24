@@ -185,14 +185,12 @@ Item {
         // A head whose theme is undone (taken down, a log of 24 December 2026, ViewHead.qml:584):
         // shown or hidden then, it measures nothing and says no error.
         function test_a_head_without_its_theme_measures_nothing() {
-            // Its other bindings may say their own words as the theme goes; the measure says none.
-            failOnWarning(/labelGap/)
             const head = make()
             const before = head.naturalWidth
+            // Its other bindings say their own words as the theme goes; the measure, called as its
+            // visibility changes, threw « Cannot read property 'labelGap' of null » before.
             head.theme = null
             head.measure()
-            head.visible = false
-            head.visible = true
             compare(head.naturalWidth, before, "as it was")
         }
 

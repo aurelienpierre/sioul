@@ -621,10 +621,11 @@ Item {
         // width, a picture wider than the card is as wide as the text, with no loop.
         function test_a_wide_picture_is_fitted_without_a_loop() {
             failOnWarning(/Binding loop/)
-            const shown = readerShown(500, { html: { main: '<p>Hello</p><img src="data:image/png;base64,iVBORw0KGgo=" width="3000" height="1500">' } })
+            const shown = readerShown(500, { html: { main: '<p>Hello</p><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" width="3000" height="1500">' } })
             const html = find(shown, "readerHtml")
-            tryVerify(() => html.visible && html.implicitWidth > 0)
-            verify(html.implicitWidth <= find(shown, "readerBody").width + 1, "within the reading: " + html.implicitWidth)
+            tryVerify(() => html.visible && html.contentWidth > 0)
+            const body = find(shown, "readerBody")
+            verify(html.contentWidth > 0 && html.contentWidth <= html.width + 1 && html.width <= body.availableWidth + 1, "within the reading: " + [html.contentWidth, html.width, body.availableWidth].join(" "))
         }
 
         // 15cb: « Noir et blanc » in the Sites page's ⚙ shows a message's HTML in grey too; any
