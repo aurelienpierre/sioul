@@ -204,28 +204,63 @@ pub fn not_written_path(error: &str) -> Option<PathBuf> {
     error.find(" does not read (").map(|at| PathBuf::from(&error[..at])).filter(|p| !p.as_os_str().is_empty())
 }
 
+/// Why « Set it aside » left a file where it is (`set_aside_refused`), for the window to say
+/// in its own words (review 41 R41-4).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NotSetAside {
+    /// The line names no file a writer refused.
+    NoFile,
+    /// Not in Sioul's own folders, or a path that climbs out of them.
+    NotOwn,
+    /// Not there any more.
+    Gone,
+    /// It reads as text in its form (TOML or JSON) again: a writer that still refuses it reads
+    /// a shape this version does not know, most likely written by a later Sioul.
+    ReadsAgain,
+    /// It cannot be opened now (its rights, a disk): never moved for that, since what it holds
+    /// may be whole.
+    CannotOpen,
+    /// The move itself failed, or its lock could not be taken: the error.
+    NotMoved(String),
+}
+
+impl From<LockRefused> for NotSetAside {
+    fn from(refused: LockRefused) -> Self {
+        NotSetAside::NotMoved(refused.to_string())
+    }
+}
+
 /// At the person's word (« Set it aside » on the status line, review 40
 /// R40-3): the file a writer refused (`error`, `not_written`) moved aside
 /// whole, byte for byte, as `<name>.broken-<time>`, so that the next write
 /// starts it new; nothing of it is lost, and in a sealed store, where no
 /// file can be mended by hand, this is what the person can do. Only a file
 /// in one of Sioul's own folders (`roots`), still there and still not
-/// reading as text in its form (TOML or JSON) is moved. Where it went.
-pub fn set_aside_refused(error: &str, roots: &[PathBuf]) -> Result<PathBuf, String> {
-    let path = not_written_path(error).ok_or_else(|| "not a file refused".to_string())?;
+/// reading as text in its form (TOML or JSON) is moved: bytes that are not
+/// text, or text that does not parse. A file that cannot be opened (its
+/// rights, a disk) is never moved, and the check is made under the file's
+/// lock, right before the move, so that no writer mends it in between
+/// (review 41 R41-4). Where it went. The window offers it only for a file
+/// the sharing does not carry (sioul-app's `pim::set_aside_offered`).
+pub fn set_aside_refused(error: &str, roots: &[PathBuf]) -> Result<PathBuf, NotSetAside> {
+    let path = not_written_path(error).ok_or(NotSetAside::NoFile)?;
     if path.components().any(|c| matches!(c, std::path::Component::ParentDir)) || !roots.iter().any(|root| !root.as_os_str().is_empty() && path.starts_with(root)) {
-        return Err(format!("{}: not one of Sioul's own files", path.display()));
+        return Err(NotSetAside::NotOwn);
     }
-    let reads = match files::read_to_string(&path) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(format!("{}: not there any more", path.display())),
-        Err(_) => false,
-        Ok(text) if path.extension().is_some_and(|e| e == "json") => serde_json::from_str::<serde_json::Value>(&text).is_ok(),
-        Ok(text) => text.parse::<toml::Table>().is_ok(),
-    };
-    if reads {
-        return Err(format!("{}: it reads again", path.display()));
-    }
-    with_lock(&path, || move_broken(&path).map_err(|e| format!("{}: {e}", path.display())))
+    with_lock(&path, || {
+        let reads = match files::read_to_string(&path) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(NotSetAside::Gone),
+            // Bytes that are not text: it does not read.
+            Err(e) if e.kind() == std::io::ErrorKind::InvalidData => false,
+            Err(_) => return Err(NotSetAside::CannotOpen),
+            Ok(text) if path.extension().is_some_and(|e| e == "json") => serde_json::from_str::<serde_json::Value>(&text).is_ok(),
+            Ok(text) => text.parse::<toml::Table>().is_ok(),
+        };
+        if reads {
+            return Err(NotSetAside::ReadsAgain);
+        }
+        move_broken(&path).map_err(|e| NotSetAside::NotMoved(e.to_string()))
+    })
 }
 
 /// Bytes written beside `path` under a hidden name of their own, then renamed
@@ -1601,11 +1636,43 @@ mod tests {
         assert!(is_not_written(&refused), "{refused}");
         assert_eq!(not_written_path(&refused), Some(links.clone()));
         assert_eq!(not_written_path("Something else went wrong."), None);
-        assert!(set_aside_refused(&refused, &[dir.join("elsewhere")]).is_err(), "outside Sioul's folders: refused");
+        assert_eq!(set_aside_refused(&refused, &[dir.join("elsewhere")]), Err(NotSetAside::NotOwn), "outside Sioul's folders: refused");
+        assert_eq!(set_aside_refused("Something else went wrong.", std::slice::from_ref(&root)), Err(NotSetAside::NoFile));
         let copy = set_aside_refused(&refused, std::slice::from_ref(&root)).unwrap();
         assert!(!links.exists() && files::read(&copy).unwrap() == bytes, "kept whole, byte for byte");
+        assert_eq!(set_aside_refused(&refused, std::slice::from_ref(&root)), Err(NotSetAside::Gone), "moved already: not there");
         assert!(crate::links::LocalLinks::default().save(&links).is_ok(), "the next write starts it new");
-        assert!(set_aside_refused(&refused, std::slice::from_ref(&root)).is_err(), "it reads again: nothing moved");
+        assert_eq!(set_aside_refused(&refused, std::slice::from_ref(&root)), Err(NotSetAside::ReadsAgain), "it reads again: nothing moved");
+        // Bytes that are not text do not read: moved.
+        files::write(&links, b"\xff\xfe not text").unwrap();
+        assert!(set_aside_refused(&refused, std::slice::from_ref(&root)).is_ok(), "not text: moved aside");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Review 41 R41-4: a refused file that cannot be opened (its rights: a file restored as
+    /// another user) is never moved aside, whatever it holds: only a file that does not parse
+    /// is.
+    #[cfg(unix)]
+    #[test]
+    fn a_file_that_cannot_be_opened_is_never_set_aside() {
+        use std::os::unix::fs::PermissionsExt as _;
+        crate::config::stand_ins_only();
+        let root = crate::config::data_dir();
+        let dir = root.join(format!("set-aside-rights-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        files::create_dir_all(&dir).unwrap();
+        let links = dir.join("links.toml");
+        std::fs::write(&links, "[[[ cut short").unwrap();
+        let refused = crate::links::LocalLinks::default().save(&links).unwrap_err();
+        std::fs::set_permissions(&links, std::fs::Permissions::from_mode(0o000)).unwrap();
+        // Run as the system's administrator, the rights stop nothing: nothing to test there.
+        if std::fs::read(&links).is_err() {
+            assert_eq!(set_aside_refused(&refused, std::slice::from_ref(&root)), Err(NotSetAside::CannotOpen));
+            assert!(links.exists(), "left where it is");
+            let moved = std::fs::read_dir(&dir).unwrap().filter_map(Result::ok).filter(|e| e.file_name().to_string_lossy().contains(".broken-")).count();
+            assert_eq!(moved, 0, "nothing moved aside");
+        }
+        std::fs::set_permissions(&links, std::fs::Permissions::from_mode(0o600)).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
     }
 

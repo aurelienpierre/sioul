@@ -1279,7 +1279,12 @@ pub(crate) fn set_aside_unreadable(status: &str) -> String {
             args.set("copy", copy.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default());
             tr().text("file-set-aside", Some(&args))
         }
-        Err(why) => {
+        // Each reason in the window's words (review 41 R41-4); a failed move with the system's.
+        Err(sioul_core::filelock::NotSetAside::NoFile | sioul_core::filelock::NotSetAside::NotOwn) => tr().text("file-set-aside-not-own", Some(&args)),
+        Err(sioul_core::filelock::NotSetAside::Gone) => tr().text("file-set-aside-gone", Some(&args)),
+        Err(sioul_core::filelock::NotSetAside::ReadsAgain) => tr().text("file-set-aside-reads", Some(&args)),
+        Err(sioul_core::filelock::NotSetAside::CannotOpen) => tr().text("file-set-aside-cannot-open", Some(&args)),
+        Err(sioul_core::filelock::NotSetAside::NotMoved(why)) => {
             args.set("why", why);
             tr().text("file-set-aside-failed", Some(&args))
         }
@@ -3019,6 +3024,9 @@ mod tests {
         assert!(!links.exists(), "{said}");
         assert!(said.contains("links.toml.broken-"), "{said}");
         assert!(sioul_core::links::LocalLinks::default().save(&links).is_ok(), "then written new");
+        // Pressed again once it reads: said in the window's words (review 41 R41-4).
+        assert_eq!(set_aside_unreadable(&refused), tr().text("file-set-aside-reads", Some(&args)));
+        assert!(!set_aside_unreadable(&refused).contains("it reads again"), "never the English reason");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
