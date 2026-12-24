@@ -2975,6 +2975,11 @@ fn health_never_reaches_an_agent() {
         // Free together and the rotations: times and turns, never what holds a time.
         // For the person alone: refused before anything is read (times are found with others).
         ("find_time", json!({ "who": ["me"], "from": today.to_string(), "to": tomorrow.to_string() }), Refused),
+        // With someone else: the person's own errands and appointments of health hold their time,
+        // widened to whole hours, and nothing of them is said (review 33 R33-5: the line above
+        // proved nothing, refused for another reason); a meeting's length asked too.
+        ("find_time", json!({ "who": ["me", "sioul:person/p-odile"], "from": today.to_string(), "to": tomorrow.to_string() }), Answers),
+        ("find_time", json!({ "who": ["me", "sioul:person/p-odile"], "from": today.to_string(), "to": tomorrow.to_string(), "minutes": 30 }), Answers),
         ("rotations", json!({}), Answers),
         ("update_rotation", json!({ "rotation": "none-such", "fields": { "about": "x" } }), Refused),
         // « La journée »: the day's page leaves health out; a line that is not there, refused.
