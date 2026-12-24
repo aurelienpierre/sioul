@@ -27,7 +27,7 @@ use crate::tasks::Task;
 use jiff::Zoned;
 use jiff::civil::Date;
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// One block of the day.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -653,8 +653,33 @@ pub fn lay_on(date: Date, now: &Zoned, events: &[Occurrence], plan: &Plan, tasks
     // Its own hour, else the one the plan laid it before (a step of a bigger task asked by an hour,
     // what a task asked by an hour waits for: `Planned::dated_by`, review 32 R32-3).
     let due_at = |task: &Task, planned: &Planned| task.due_at(&zone).or(planned.dated_by).filter(|at| *at > start_at && *at < next_midnight);
-    let (mut by_hour, others): (Vec<Step>, Vec<Step>) = others.into_iter().partition(|s| due_at(s.task, s.planned).is_some() && s.planned.waits_for.iter().all(|w| laid.contains_key(w.as_str()) || (!is_today && !of_the_day.contains(w.as_str()))));
-    by_hour.sort_by_key(|s| due_at(s.task, s.planned));
+    // Laid by its hour when what it waits for is laid, of another day, or laid by an hour too, before it
+    // (send, asked by 11:00, waits for form: both by the hour, form first; review 32 R32-3, final pass L5).
+    let waits_of: BTreeMap<&str, &[String]> = others.iter().map(|s| (s.task.uid.as_str(), s.planned.waits_for.as_slice())).collect();
+    let mut by_hours: BTreeSet<&str> = others.iter().filter(|s| due_at(s.task, s.planned).is_some()).map(|s| s.task.uid.as_str()).collect();
+    loop {
+        let held: Vec<&str> = by_hours.iter().copied().filter(|uid| !waits_of[uid].iter().all(|w| laid.contains_key(w.as_str()) || (!is_today && !of_the_day.contains(w.as_str())) || by_hours.contains(w.as_str()))).collect();
+        if held.is_empty() {
+            break;
+        }
+        for uid in held {
+            by_hours.remove(uid);
+        }
+    }
+    // Within one hour, what a step waits for first: how many laid by the hour come before it.
+    let depth = |uid: &str| -> usize {
+        let (mut depth, mut front) = (0, vec![uid]);
+        while depth < by_hours.len() {
+            front = front.iter().filter_map(|u| waits_of.get(u)).flat_map(|ws| ws.iter()).map(String::as_str).filter(|w| by_hours.contains(w)).collect();
+            if front.is_empty() {
+                break;
+            }
+            depth += 1;
+        }
+        depth
+    };
+    let (mut by_hour, others): (Vec<Step>, Vec<Step>) = others.into_iter().partition(|s| by_hours.contains(s.task.uid.as_str()));
+    by_hour.sort_by_key(|s| (due_at(s.task, s.planned), depth(s.task.uid.as_str())));
     for step in by_hour.into_iter().chain(spread_out(others)) {
         let (task, planned) = (step.task, step.planned);
         // What it waits for comes first: when that is not laid that day, neither is it (another
