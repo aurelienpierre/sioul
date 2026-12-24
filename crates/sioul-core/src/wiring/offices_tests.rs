@@ -231,7 +231,19 @@ fn an_appointment_s_place_is_written_in_the_person_s_own_agenda_alone() {
     let theirs_file = theirs.dir.join(format!("{uid_theirs}.ics"));
     std::fs::write(&theirs_file, event(&uid_theirs)).unwrap();
     let ours = |a: &str| a.ends_with(&uid_mine) || a.ends_with(&uid_theirs);
-    let items: Vec<Item> = crate::wiring::objects::events_here().into_iter().filter(|i| ours(&i.address)).collect();
+    // The office each names, read with every pack's words as the tasks' are (`tasks_in`): the
+    // device's own pack follows its country, which `events_here` reads from LANG, French here and
+    // none on CI's runners, where « mairie » named nothing and the rule never saw an office
+    // (CI 51572591975, 51612479251: « [] [] »).
+    let words = crate::words::Words::builtin().offices.clone();
+    let items: Vec<Item> = crate::wiring::objects::events_here()
+        .into_iter()
+        .filter(|i| ours(&i.address))
+        .map(|mut item| {
+            crate::wiring::objects::events_office(&mut item, &words);
+            item
+        })
+        .collect();
     assert_eq!(items.len(), 2);
     answered(&Question::serving("mairie", "38185").unwrap(), vec![town_hall("ex-hall-h2")]);
     let kinds: std::collections::BTreeSet<&'static str> = ["event"].into();
