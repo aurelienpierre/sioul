@@ -105,7 +105,12 @@ Item {
             verify(!find(pill.contentItem, "pillIcon").visible, "the disc in the icon's place")
             compare(mark().item.parts, [String(testTheme.areaColour("work"))], "one part, work's colour")
             // Drawn at the next frame: looked at until it is.
-            const at = (x, y) => grabImage(mark()).pixel(x, y)
+            // (The pill grabbed whole, the disc's pixels at its place: an item grabbed alone inside
+            // another's padding reads the window at the wrong place.)
+            const at = (x, y) => {
+                const p = mark().mapToItem(pill, 0, 0)
+                return grabImage(pill).pixel(Math.round(p.x) + x, Math.round(p.y) + y)
+            }
             tryVerify(() => Qt.colorEqual(at(8, 3), testTheme.areaColour("work")) && Qt.colorEqual(at(8, 13), testTheme.areaColour("work")), 3000, "a full disc of work's colour")
             pill.domains = ["leisure", "work"]
             compare(mark().item.parts, [String(testTheme.areaColour("work")), String(testTheme.areaColour("leisure"))], "work first, as Sioul writes them")

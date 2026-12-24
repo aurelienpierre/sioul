@@ -73,7 +73,8 @@ Pill {
                     height: visible ? implicitHeight : 0
                 }
                 MenuItem {
-                    objectName: pill.name + ":agenda"
+                    // Named only where it is offered: a task's menu lists the four domains alone.
+                    objectName: pill.backWord !== "" ? pill.name + ":agenda" : ""
                     visible: pill.backWord !== ""
                     height: visible ? implicitHeight : 0
                     enabled: pill.backOn
