@@ -40,6 +40,9 @@ Popup {
     // Its repeat too (never a task's block).
     property bool repeatable: true
     property bool formOffered: true
+    // Its times changed in its form alone (a meeting you organize: its guests are told there):
+    // the form offered though its times cannot be changed here (review 39 R39-4).
+    property bool formOnly: false
     // « Trouver un moment… » (shared availability §5): the other people with an agenda here;
     // none, no line. An action: a rounded button under the hours.
     property var findPeople: []
@@ -415,7 +418,7 @@ Popup {
             color: editor.theme.muted
         }
         Link {
-            visible: editor.writable && editor.formOffered
+            visible: editor.formOffered && (editor.writable || editor.formOnly)
             objectName: "eventWhenForm"
             Layout.columnSpan: 2
             Layout.alignment: Qt.AlignRight

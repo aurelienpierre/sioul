@@ -1093,7 +1093,9 @@ CardFrame {
                 Accessible.name: card.there ? card.event.when : ""
                 Accessible.description: [whenPill.readOnly ? card.reason : ""].concat(whenPill.conflicts).filter(t => t !== "").join(" ")
                 chosen: whenEditor.item !== null && whenEditor.item.visible
-                onClicked: card.organized ? card.edit() : whenEditor.now().ask(whenPill)
+                // A meeting you organize opens its form, where its guests are told; while it has a
+                // conflict, its time's editor first, which says it and leads to the form (review 39 R39-4).
+                onClicked: card.organized && whenPill.conflicts.length === 0 ? card.edit() : whenEditor.now().ask(whenPill)
             }
             // How it repeats, only when it does: in its time's editor.
             Pill {
@@ -2683,7 +2685,8 @@ CardFrame {
                 remindFree: card.reminder.free === true
                 writable: card.timed
                 repeatable: card.mine
-                formOffered: card.mine
+                formOffered: card.mine || card.organized
+                formOnly: card.organized
                 why: card.reason
                 conflicts: whenPill.conflicts
                 findPeople: card.findPeople

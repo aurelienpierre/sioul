@@ -425,6 +425,24 @@ Item {
             keyClick(Qt.Key_Escape)
         }
 
+        // A meeting you organize: its time's pill opens its form, where its guests are told; while
+        // it has a conflict, its time's editor first, which says it, its form one press away (review
+        // 39 R39-4: the conflict was said nowhere on such a card).
+        function test_an_organized_meeting_s_conflict_is_said_in_its_time_s_editor() {
+            const said = "At the same time as « Swimming »."
+            mock.events.garage = Object.assign({}, mock.events.garage, { with_others: true, organized: true, attendees: ["sam@example.org"], conflicts: [said] })
+            const card = open("garage").eventCard
+            const when = pill(card, "eventWhen")
+            when.clicked()
+            wait(20)
+            const line = popup("eventConflict")
+            verify(line !== null && line.visible, "said in the time's editor")
+            compare(line.text, said)
+            const form = popup("eventWhenForm")
+            verify(form !== null && form.visible, "its form one press away")
+            keyClick(Qt.Key_Escape)
+        }
+
         function test_an_event_says_self_care_or_chore() {
             const card = open("garage").eventCard
             const meaning = pill(card, "eventMeaning")
