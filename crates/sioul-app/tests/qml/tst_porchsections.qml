@@ -581,7 +581,9 @@ Item {
                 filed.toggle()
                 wait(30)
                 filed.turned = false
-                verify(people.height > 0)
+                // The lanes made again with the new rows: the section is there, laid out.
+                const again = all(page, i => i.key === "people" && typeof i.toggle === "function")[0]
+                verify(again !== undefined && again.visible && again.height > 0)
             }
         }
 

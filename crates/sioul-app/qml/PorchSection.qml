@@ -75,8 +75,12 @@ ColumnLayout {
             id: header
 
             objectName: "sectionHeader"
-            // As wide as its words, the "?" right after them; never wider than the line.
-            Layout.maximumWidth: section.width - (help.visible ? help.width + 2 : 0)
+            // As wide as its words, the "?" right after them; never wider than the line: it
+            // fills up to its words' width and leaves the rest to the line's end. Never a size
+            // read from the section: that looped the section's layout (« Detected recursive
+            // rearrange » at every section of the Porch, 22 December 2026).
+            Layout.fillWidth: true
+            Layout.maximumWidth: header.implicitWidth
             leftPadding: 4
             rightPadding: 8
             topPadding: 4
