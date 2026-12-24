@@ -1332,6 +1332,8 @@ impl Attention {
         // No working or admin hours at all: the day is `Time::Any`, read in work's and admin's
         // columns as `Now::of` reads it (review of phase 2, L2), so that a device not for an
         // address folds its mail on the Porch as its Mail filter does.
+        // « Ménage » without hours of its own reads as every area (`Week::effective`).
+        let area = now.week.effective(area);
         let day = !now.week.has_hours() && (row(Column::Work) || row(Column::Admin)) && area.meets(now.here.anywhere(Time::Any, now.week));
         day || Time::STATES.into_iter().filter(|t| now.week.has(*t)).any(|t| row(column(t)) && area.meets(now.here.anywhere(t, now.week)))
     }

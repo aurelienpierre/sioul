@@ -47,6 +47,13 @@ impl Area {
     /// Every kind: hours open to anything (no hours set).
     pub const ALL: Area = Area { work: true, admin: true, leisure: true, household: true };
 
+    /// What this area reads as, « Ménage » having hours of its own or not
+    /// (`household_hours`): while it has none, an area that holds it reads as
+    /// every area (`Week::effective`, the one mapping every reader uses).
+    pub fn effective(self, household_hours: bool) -> Area {
+        if self.household && !household_hours { Area::ALL } else { self }
+    }
+
     /// "work", "admin", "leisure", joined by "+" or ","; "personal" is admin
     /// and leisure, "mixed" work and admin; French words too. None when it says none.
     pub fn parse(text: &str) -> Option<Area> {
@@ -271,6 +278,18 @@ impl Week {
         }
     }
 
+    /// What a thing (or a device) said to be for `area` reads as in this
+    /// week: « Ménage » without hours of its own reads as every area, so that
+    /// what is for it comes at any hour, on every device, in every view; once
+    /// « Ménage » has hours, it is itself (the owner's decision of
+    /// 24 December 2026, option 1 of triage-core-47; `Area::effective`). Every
+    /// reader of a thing's area against the hours goes through it: `in_view`,
+    /// `Here::brings`, `Here::is_for`, `Here::keeps_back`, a device's own
+    /// cells (`Line::usual`), and tasks (`TaskAreas::of`).
+    pub fn effective(self, area: Area) -> Area {
+        area.effective(self.household_hours)
+    }
+
     /// Whether working or admin hours are set at all: without either, the
     /// day is `Time::Any`, and no work or admin cell is ever in force.
     pub fn has_hours(self) -> bool {
@@ -314,7 +333,7 @@ pub fn brought(time: Time, week: Week) -> Area {
 /// shows or tells now reads `Here::brings` instead, which narrows it to what
 /// that device is for (docs/areas.md, "What each device is for").
 pub fn in_view(area: Area, time: Time, week: Week) -> bool {
-    matches!(time, Time::Any) || area.meets(brought(time, week))
+    matches!(time, Time::Any) || week.effective(area).meets(brought(time, week))
 }
 
 /// What the person said of one device (docs/areas.md, "What each device is
@@ -372,7 +391,13 @@ impl Line {
     /// A cell as the device's areas say, the person's change aside: what the
     /// time brings, narrowed to what the device is for.
     pub fn usual(self, time: Time, week: Week) -> Area {
-        brought(time, week).both(self.is_for())
+        brought(time, week).both(self.is_for_in(week))
+    }
+
+    /// What it is for in `week`: a device for « Ménage » while « Ménage » has
+    /// no hours of its own is for every area (`Week::effective`).
+    pub fn is_for_in(self, week: Week) -> Area {
+        week.effective(self.is_for())
     }
 
     /// The areas that come forward on the device in `time`: the cell the
@@ -381,7 +406,7 @@ impl Line {
     /// device is for, since no time is known to read a cell for.
     pub fn cell(self, time: Time, week: Week) -> Area {
         match time {
-            Time::Any => self.is_for(),
+            Time::Any => self.is_for_in(week),
             Time::Several(open) => {
                 let at = |on: bool, time: Time| if on { self.cell(time, week) } else { Area::default() };
                 at(open.work, Time::Work).with(at(open.admin, Time::Admin)).with(at(open.household, Time::Household))
@@ -398,7 +423,7 @@ impl Line {
     /// week sets no hours at all, what it is for (the day is `Time::Any`).
     pub fn holds(self, week: Week) -> Area {
         let cells = Time::STATES.into_iter().filter(|time| week.has(*time)).fold(Area::default(), |all, time| all.with(self.cell(time, week)));
-        if week.has_hours() { cells } else { cells.with(self.is_for()) }
+        if week.has_hours() { cells } else { cells.with(self.is_for_in(week)) }
     }
 
     /// A cell as the settings write it: "work", "admin+leisure", `NOTHING`.
@@ -456,7 +481,7 @@ impl Cells {
     /// What a device says of itself, its line read in its own week: the
     /// times its week has, and what it is for.
     pub fn of(line: Line, week: Week) -> Cells {
-        Cells::Said { at: Time::STATES.map(|time| week.has(time).then(|| line.cell(time, week))), any: line.is_for() }
+        Cells::Said { at: Time::STATES.map(|time| week.has(time).then(|| line.cell(time, week))), any: line.is_for_in(week) }
     }
 
     /// Whether it narrows anything: a line something is said in, or a
@@ -670,14 +695,14 @@ impl Here {
         if area.is_empty() || !self.narrows() {
             return in_view(area, time, week);
         }
-        area.meets(self.cell(time, week))
+        week.effective(area).meets(self.cell(time, week))
     }
 
     /// Whether this device is for something for `area` at some time of the
     /// week: its cells hold it, or no device that counts does. A device
     /// nobody said anything of, and a thing whose area is unsaid: yes.
     pub fn is_for(&self, area: Area, week: Week) -> bool {
-        !self.narrows() || area.is_empty() || area.meets(self.mine.holds(week).with(self.unheld))
+        !self.narrows() || area.is_empty() || week.effective(area).meets(self.mine.holds(week).with(self.unheld))
     }
 
     /// Whether this device, and not the hour, keeps something for `area`
@@ -762,7 +787,7 @@ impl TaskAreas {
         // A step that says none: its bigger task's (`tasks::mark_parent_areas`, review 24 R24-9).
         let area = Area::parse(&task.area).or_else(|| Area::parse(&task.parent_area)).unwrap_or_else(|| self.by_tags(task));
         // Until « Ménage » has hours of its own (M2): any hours, every view, as a thing that says none (M1).
-        if area.household && !self.household_hours { Area::ALL } else { area }
+        area.effective(self.household_hours)
     }
 
     /// What a task's categories, projects and list say, when they say anything
@@ -1604,6 +1629,41 @@ mod tests {
         assert!(brought(Time::Household, with).household, "its own hours bring it");
         assert!(!Here::alone(work, without).unheld.household, "no hours: no cell passes it");
         assert!(Here::alone(work, with).unheld.household, "its hours set, and no device for it: unheld again, as every area no device holds");
+    }
+
+    /// Review 40 R40-1: anything set to « Ménage » alone (an address, an
+    /// agenda, an event, a site, an app, a device) reads as every area while
+    /// « Ménage » has no hours of its own, through the one mapping
+    /// (`Week::effective`) every reader takes; once it has hours, it is itself.
+    #[test]
+    fn a_thing_for_household_alone_reads_as_every_area_until_it_has_hours() {
+        let without = Week { work_hours: true, admin_hours: true, meals: true, sleep: true, household_hours: false };
+        let with = Week { household_hours: true, ..without };
+        let (computer, phone) = (Line::for_area(Area::WORK), Line::for_area(Area::PERSONAL));
+        let on_computer = |week: Week| Lines::of(computer, &[phone]).here(week);
+        assert_eq!((without.effective(Area::HOUSEHOLD), with.effective(Area::HOUSEHOLD)), (Area::ALL, Area::HOUSEHOLD));
+        assert_eq!(without.effective(Area::WORK), Area::WORK, "nothing else changes");
+        for t in Time::STATES {
+            assert!(in_view(Area::HOUSEHOLD, t, without), "{t:?}: the hours bring it, as every area");
+            assert!(Here::default().brings(Area::HOUSEHOLD, t, without), "{t:?}");
+        }
+        // On a computer for work: at work, as every area; in the evening, the phone's.
+        assert!(on_computer(without).brings(Area::HOUSEHOLD, Time::Work, without) && !on_computer(without).keeps_back(Area::HOUSEHOLD, Time::Work, without));
+        assert!(on_computer(without).keeps_back(Area::HOUSEHOLD, Time::Leisure, without), "the evening's device brings it");
+        assert!(on_computer(without).is_for(Area::HOUSEHOLD, without), "every device is for it");
+        // A device for « Ménage » alone: for everything until « Ménage » has hours.
+        let chores = Line::for_area(Area::HOUSEHOLD);
+        assert_eq!(Time::STATES.map(|t| chores.cell(t, without)), Time::STATES.map(|t| brought(t, without)));
+        assert_eq!(chores.holds(without), Area::ALL.but(Area::HOUSEHOLD), "every kind a time brings");
+        assert!(Here::alone(chores, without).brings(Area::WORK, Time::Work, without));
+        // Given hours: itself, in them alone.
+        assert!(!in_view(Area::HOUSEHOLD, Time::Work, with) && in_view(Area::HOUSEHOLD, Time::Household, with));
+        assert!(!on_computer(with).brings(Area::HOUSEHOLD, Time::Work, with));
+        assert_eq!(chores.cell(Time::Work, with), Area::default(), "a device for « Ménage » brings nothing of work's then");
+        // A task reads the same mapping.
+        let areas = TaskAreas::usual_in(&crate::words::Words::builtin().tasks);
+        let wash = crate::tasks::Task { area: "household".into(), ..crate::tasks::Task::default() };
+        assert_eq!((areas.of(&wash), TaskAreas { household_hours: true, ..areas }.of(&wash)), (without.effective(Area::HOUSEHOLD), with.effective(Area::HOUSEHOLD)));
     }
 
     #[test]

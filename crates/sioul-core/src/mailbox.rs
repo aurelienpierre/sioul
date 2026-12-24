@@ -2324,6 +2324,38 @@ mod tests {
         assert!(night.iter().all(|a| a.resting.is_some()), "every address while you sleep");
     }
 
+    /// Review 40 R40-1: an address for « Ménage » alone reads as every area
+    /// while « Ménage » has no hours of its own (`Week::effective`): its mail
+    /// comes at every hour, on a device for work too; once « Ménage » has
+    /// hours, in them alone.
+    #[test]
+    fn an_address_for_household_alone_comes_at_every_hour_until_it_has_hours() {
+        use crate::areas::{Here, Line, Lines, Time, Week};
+        use crate::quiet::{Mode, Reason};
+        let account = Account { area: Some("household".into()), ..Account::imap("home", "noa@home.example.org", "imap.example.org", 993, crate::config::Security::Tls, None) };
+        let config = crate::config::Config { accounts: vec![account], ..crate::config::Config::default() };
+        let zone = jiff::tz::TimeZone::get("Europe/Paris").unwrap();
+        let now = jiff::Timestamp::from_second(NOW).unwrap().to_zoned(zone);
+        let tr = Translator::new("en");
+        let folders = |_: &str| vec![folder("INBOX", Some("/"), Some(Role::Inbox))];
+        let without = Week { work_hours: true, admin_hours: true, meals: true, sleep: true, household_hours: false };
+        let with = Week { household_hours: true, ..without };
+        let at = |time: Time, week: Week, here: Here| Mode { quiet: time != Time::Work, time, week, reason: Reason::Working, until: None, back: None, label: String::new(), here };
+        let computer = |week: Week| Lines::of(Line::for_area(Area::WORK), &[Line::for_area(Area::PERSONAL)]).here(week);
+        for time in [Time::Work, Time::Admin, Time::Leisure, Time::Meals] {
+            let mode = at(time, without, Here::default());
+            assert!(mode.brings(Area::HOUSEHOLD) && addresses(&config, &mode, &now, &tr, folders)[0].resting.is_none(), "{time:?}: its mail does not rest");
+        }
+        // A computer for work, beside a phone for the rest: it comes there at work, as every area does.
+        let on_computer = at(Time::Work, without, computer(without));
+        assert!(on_computer.brings(Area::HOUSEHOLD) && addresses(&config, &on_computer, &now, &tr, folders)[0].resting.is_none(), "on a device for work, at work");
+        assert!(!at(Time::Work, without, computer(without)).keeps_back(Area::HOUSEHOLD));
+        assert!(computer(without).is_for(Area::HOUSEHOLD, without), "every device is for it");
+        // « Ménage » given hours: its mail rests outside them, and comes in them.
+        assert!(addresses(&config, &at(Time::Work, with, Here::default()), &now, &tr, folders)[0].resting.is_some(), "rests at work once it has hours");
+        assert!(addresses(&config, &at(Time::Household, with, Here::default()), &now, &tr, folders)[0].resting.is_none(), "comes in its own hours");
+    }
+
     /// What whoever asks keeps out (an agent's consent, part 6): never a row,
     /// counted over the days and the address asked, the same count whatever
     /// the chip (unread, spam, sent); blocked senders counted apart.
@@ -2437,10 +2469,13 @@ mod tests {
         use crate::quiet::{Mode, Reason};
         let week = Week { work_hours: true, admin_hours: true, ..Week::default() };
         let mode = |time, reason| Mode { quiet: time != Time::Work, time, week, reason, until: None, back: None, label: String::new(), here: crate::areas::Here::default() };
-        assert_eq!(hours_say(&mode(Time::Work, Reason::Working)), Area::WORK);
-        assert_eq!(hours_say(&mode(Time::Admin, Reason::AdminTime)), Area::ADMIN);
-        assert_eq!(hours_say(&mode(Time::Leisure, Reason::Evening)), Area::LEISURE);
-        assert_eq!(hours_say(&mode(Time::Meals, Reason::Meal)), Area::LEISURE);
+        // « Ménage » without hours of its own reads as every area (`Week::effective`): ticked with each.
+        let h = |area: Area| area.with(Area::HOUSEHOLD);
+        assert_eq!(hours_say(&mode(Time::Work, Reason::Working)), h(Area::WORK));
+        assert_eq!(hours_say(&mode(Time::Admin, Reason::AdminTime)), h(Area::ADMIN));
+        assert_eq!(hours_say(&mode(Time::Leisure, Reason::Evening)), h(Area::LEISURE));
+        assert_eq!(hours_say(&mode(Time::Meals, Reason::Meal)), h(Area::LEISURE));
+        assert_eq!(hours_say(&Mode { week: Week { household_hours: true, ..week }, ..mode(Time::Work, Reason::Working) }), Area::WORK, "once it has hours, in them alone");
         assert_eq!(hours_say(&mode(Time::Sleep, Reason::Sleep)), Area::default());
         assert_eq!(hours_say(&mode(Time::Sleep, Reason::Paused)), Area::default());
         assert_eq!(hours_say(&Mode { week: Week::default(), ..mode(Time::Any, Reason::NoHours) }), Area::ALL);

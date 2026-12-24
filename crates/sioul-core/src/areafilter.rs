@@ -225,9 +225,9 @@ mod tests {
         let both = Week { work_hours: true, admin_hours: true, ..Week::default() };
         let work_only = Week { work_hours: true, ..Week::default() };
         let admin_only = Week { admin_hours: true, ..Week::default() };
-        // « Ménage » without hours of its own is ticked by no time: what is for it reads as every
-        // area (the owner's decision of 24 December 2026); in its own hours, with leisure.
-        let h = |area: Area| area;
+        // « Ménage » without hours of its own reads as every area (the owner's decision of
+        // 24 December 2026, `Week::effective`): ticked with every time; in its own hours, with leisure.
+        let h = |area: Area| area.with(Area::HOUSEHOLD);
         assert_eq!(hours_say(&mode(Time::Work, both)), h(Area::WORK));
         assert_eq!(hours_say(&mode(Time::Work, work_only)), h(Area::MIXED), "admin without hours of its own comes at work");
         assert_eq!(hours_say(&mode(Time::Admin, both)), h(Area::ADMIN));
@@ -253,15 +253,21 @@ mod tests {
         let both = Week { work_hours: true, admin_hours: true, ..Week::default() };
         let (computer, phone) = (Line::for_area(Area::WORK), Line::for_area(Area::PERSONAL));
         let on = |mine: Line, other: Line, time: Time| mode(time, both).on(&Lines::of(mine, &[other]));
-        assert_eq!(Time::STATES.map(|t| hours_say(&on(computer, phone, t)).id()), ["work", "", "", "", ""]);
-        assert_eq!(Time::STATES.map(|t| hours_say(&on(phone, computer, t)).id()), ["", "admin", "leisure", "leisure", "leisure"]);
-        assert_eq!(on(computer, phone, Time::Leisure).elsewhere(), Area::LEISURE, "what the filter's ? says waits elsewhere");
+        // « Ménage » without hours of its own reads as every area (`Week::effective`): ticked
+        // wherever something comes forward.
+        assert_eq!(Time::STATES.map(|t| hours_say(&on(computer, phone, t)).id()), ["work+household", "", "", "", ""]);
+        assert_eq!(Time::STATES.map(|t| hours_say(&on(phone, computer, t)).id()), ["", "admin+household", "household+leisure", "household+leisure", "household+leisure"]);
+        assert_eq!(on(computer, phone, Time::Leisure).elsewhere(), Area::LEISURE.with(Area::HOUSEHOLD), "what the filter's ? says waits elsewhere");
         let friends = phone.with_cell(Time::Work, Some(Area::WORK.with(Area::LEISURE)));
-        assert_eq!(hours_say(&on(friends, computer, Time::Work)), Area::WORK.with(Area::LEISURE));
+        assert_eq!(hours_say(&on(friends, computer, Time::Work)), Area::WORK.with(Area::LEISURE).with(Area::HOUSEHOLD));
         // The phone gone: leisure and admin are for no device, and tick on the computer as the hours say.
         let alone = |time: Time| mode(time, both).on(&Lines::of(computer, &[]));
         assert_eq!(Time::STATES.map(|t| hours_say(&alone(t))), Time::STATES.map(|t| hours_say(&mode(t, both))));
-        assert_eq!(hours_say(&mode(Time::Any, Week::default()).on(&Lines::of(computer, &[phone]))), Area::WORK, "no hours set: what the device is for");
+        assert_eq!(hours_say(&mode(Time::Any, Week::default()).on(&Lines::of(computer, &[phone]))), Area::WORK.with(Area::HOUSEHOLD), "no hours set: what the device is for");
+        // Once « Ménage » has hours: itself, ticked in them alone.
+        let kept = Week { household_hours: true, ..both };
+        let on_kept = |mine: Line, other: Line, time: Time| mode(time, kept).on(&Lines::of(mine, &[other]));
+        assert_eq!(Time::STATES.map(|t| hours_say(&on_kept(computer, phone, t)).id()), ["work", "", "", "", ""]);
     }
 
     /// The person's ticks hold at once, until the time they were ticked in
