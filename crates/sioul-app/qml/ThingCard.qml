@@ -475,12 +475,12 @@ CardFrame {
 
     // ---------------------------------------------------------------- the card
 
-    // The pills, in the table's order, « + Détail » last.
-    Flow {
-        objectName: "thingPills"
+    // The pills, in the table's order, « + Détail » last: the cards' one part for pills
+    // (CardPills.qml, its first row; a side card has no time's row of its own).
+    CardPills {
+        theme: card.theme
+        kind: "thing"
         visible: card.there
-        Layout.fillWidth: true
-        spacing: card.theme.pillGap
 
         Repeater {
             id: pillRepeater

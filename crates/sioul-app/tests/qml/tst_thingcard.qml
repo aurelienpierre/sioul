@@ -391,6 +391,8 @@ Item {
                 waitForRendering(host)
                 const found = CardUnity.problems(card, { bar: card.barItem, line: card.lineItem, title: card.titleItem, body: card.bodyItem, toolbar: card.toolbarItem, close: card.barItem.closeItem, scroll: card.scrollItem, within: true }, testTheme)
                 compare(CardUnity.verdict("project, " + data.width, found, false), "")
+                // Its pills in the cards' one part for pills, as the task's and the event's.
+                verify(root.find(card, "thingPills") instanceof CardPills, "one part for the pills")
             } finally {
                 testTheme.compact = false
             }
