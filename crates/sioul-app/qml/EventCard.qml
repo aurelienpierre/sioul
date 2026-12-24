@@ -1011,6 +1011,7 @@ CardFrame {
                 readOnly: !areaPill.sayable
                 faint: !areaPill.own
                 iconName: "sioul-areas"
+                domains: areaPill.areas
                 word: areaPill.areas.length > 0 ? areaPill.areas.map(a => card.sioul.text("area-" + a)).join(", ") : card.sioul.text("task-pill-area-empty")
                 Accessible.name: card.sioul.textWith("task-pill-area", "names", areaPill.word)
                 Accessible.description: card.there && !areaPill.own ? card.sioul.textWith("event-area-from", "agenda", card.event.calendar) : ""

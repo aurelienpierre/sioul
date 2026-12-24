@@ -94,6 +94,43 @@ Item {
             verify(!find(pill.contentItem, "pillDot").visible)
         }
 
+        // A domain's pill (card-unity, 24 December 2026): its icon becomes the domains' disc, a part
+        // each in its domain's colour, the Week's (Theme.areaColour): one domain, a full disc of its
+        // colour; two, two halves, in the order Sioul writes them (work before leisure), clockwise
+        // from the top; none, or a word the theme does not know, the grey icon as before.
+        function test_a_domain_s_pill_draws_its_domains_in_their_colours() {
+            const pill = createTemporaryObject(pillComponent, root, { word: "Work", iconName: "sioul-areas", domains: ["work"] })
+            const mark = () => find(pill.contentItem, "pillMark")
+            tryVerify(() => mark().item !== null, 2000, "its disc")
+            verify(!find(pill.contentItem, "pillIcon").visible, "the disc in the icon's place")
+            compare(mark().item.parts, [String(testTheme.areaColour("work"))], "one part, work's colour")
+            waitForRendering(pill)
+            const one = grabImage(mark())
+            verify(Qt.colorEqual(one.pixel(8, 3), testTheme.areaColour("work")) && Qt.colorEqual(one.pixel(8, 13), testTheme.areaColour("work")), "a full disc of work's colour: " + one.pixel(8, 3) + " " + one.pixel(8, 13))
+            pill.domains = ["leisure", "work"]
+            compare(mark().item.parts, [String(testTheme.areaColour("work")), String(testTheme.areaColour("leisure"))], "work first, as Sioul writes them")
+            waitForRendering(pill)
+            const two = grabImage(mark())
+            verify(Qt.colorEqual(two.pixel(12, 8), testTheme.areaColour("work")), "work's half on the right: " + two.pixel(12, 8))
+            verify(Qt.colorEqual(two.pixel(3, 8), testTheme.areaColour("leisure")), "leisure's half on the left: " + two.pixel(3, 8))
+            verify(!Qt.colorEqual(testTheme.areaColour("household"), testTheme.areaColour("work")) && !Qt.colorEqual(testTheme.areaColour("admin"), testTheme.areaColour("leisure")), "four colours apart")
+            pill.domains = []
+            verify(!mark().active, "nothing said: no disc")
+            verify(find(pill.contentItem, "pillIcon").visible, "the grey icon")
+            pill.domains = ["unknown"]
+            verify(!mark().active, "a word not known: no disc")
+            verify(find(pill.contentItem, "pillIcon").visible)
+        }
+
+        // The Week's band and a card's pill draw a domain in the same colour, the theme's.
+        function test_a_domain_has_one_colour() {
+            compare(testTheme.areaColour("work"), testTheme.chartColors[0])
+            compare(testTheme.areaColour("admin"), testTheme.chartColors[1])
+            compare(testTheme.areaColour("leisure"), testTheme.chartColors[2])
+            compare(testTheme.areaColour("household"), testTheme.chartColors[4])
+            compare(testTheme.areaIds, ["work", "admin", "household", "leisure"])
+        }
+
         // A read-only pill opens nothing of its own and never takes the focus.
         function test_a_read_only_pill_takes_no_focus() {
             const pill = createTemporaryObject(pillComponent, root, { word: "Kim", readOnly: true })

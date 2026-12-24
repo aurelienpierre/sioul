@@ -1989,10 +1989,9 @@ ColumnLayout {
         }
     }
 
-    // Work, admin and leisure the chart's first three colours; « Ménage » its fifth, the farthest in
-    // hue from the three (journeys-chores B2, M4: the Week's band).
+    // A domain's colour, the theme's (Theme.qml, `areaColour`): the same on a card's domain pill.
     function areaColor(kind) {
-        return kind === "household" ? planning.theme.chartColors[4] : planning.theme.chartColors[Math.max(0, ["work", "admin", "leisure"].indexOf(kind))]
+        return planning.theme.areaColour(kind)
     }
 
     function tint(color, alpha) {

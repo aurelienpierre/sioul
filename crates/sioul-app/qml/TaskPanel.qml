@@ -1822,6 +1822,7 @@ Panel {
 
                             objectName: "taskArea"
                             iconName: "sioul-areas"
+                            domains: panel.areaOn()
                             enabled: panel.canEdit
                             word: panel.areaOn().length > 0 ? panel.areaOn().map(a => panel.sioul.text("area-" + a)).join(", ") : panel.sioul.text("task-pill-area-empty")
                             faint: panel.areaOn().length === 0 || (panel.edit !== null && (panel.edit.area || "") === "" && !panel.form)

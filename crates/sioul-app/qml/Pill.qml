@@ -41,6 +41,10 @@ Button {
     property string endIcon: ""
     // A colour dot in its icon's place (a list's, an agenda's); transparent for none.
     property color dot: "transparent"
+    // A domain's pill: the domains it says, by their ids; its icon becomes their disc, a part each
+    // in its domain's colour (AreaMark.qml), drawn only when one is known. [] for none.
+    property var domains: []
+    readonly property bool marked: (pill.domains || []).some(a => pill.theme.areaIds.indexOf(a) >= 0)
     // A colour of its own (a category's look): its frame, icon and word take it.
     property color tint: "transparent"
     readonly property bool tinted: pill.tint.a > 0 && !pill.faint && pill.enabled
@@ -83,7 +87,7 @@ Button {
         }
         IconImage {
             objectName: "pillIcon"
-            visible: pill.iconName !== "" || pill.tagIcon !== ""
+            visible: (pill.iconName !== "" || pill.tagIcon !== "") && !pill.marked
             name: pill.tagIcon === "" ? pill.iconName : ""
             source: pill.tagIcon !== "" ? "qrc:/tags/" + pill.tagIcon + ".svg" : ""
             color: pill.iconOwnColours ? "transparent" : pill.ink
@@ -91,6 +95,22 @@ Button {
             Layout.preferredWidth: 16
             Layout.preferredHeight: 16
             Accessible.ignored: true
+        }
+        // The domains' disc in their colours, in the icon's place; made only on a pill that says one.
+        Loader {
+            objectName: "pillMark"
+            active: pill.marked
+            visible: active
+            Layout.preferredWidth: 16
+            Layout.preferredHeight: 16
+            opacity: pill.faint || !pill.enabled ? 0.55 : 1
+
+            sourceComponent: Component {
+                AreaMark {
+                    theme: pill.theme
+                    domains: pill.domains
+                }
+            }
         }
         Label {
             Layout.maximumWidth: Math.max(60, pill.wordsWidth)

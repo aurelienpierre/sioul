@@ -136,6 +136,8 @@ fn main() {
         "qml/TaskRow.qml",
         "qml/TaskPanel.qml",
         "qml/Pill.qml",
+        // A domain's mark in its colours, in a domain's pill (card-unity).
+        "qml/AreaMark.qml",
         "qml/CardBar.qml",
         "qml/CardTitle.qml",
         "qml/CategoryPicker.qml",
