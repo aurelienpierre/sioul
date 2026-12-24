@@ -54,8 +54,10 @@ RowLayout {
     // What the bar's own actions need at their full width: their laid width, unless the card says
     // a width that does not change as they give way (the task's words, TaskPanel.qml's `acts`).
     property real actionsNeed: slot.childrenRect.width
-    // What the bar keeps whatever its actions: « ‹ » or the type's icon, ✕, and their spaces.
-    readonly property real keptWidth: (closeButton.visible ? closeButton.implicitWidth + bar.spacing : 0) + (back.visible ? 36 + bar.spacing : 0) + (typeMark.visible ? 16 + 2 * bar.spacing : 0)
+    // What the bar keeps whatever its actions: « ‹ » at the width it gives way to (its arrow alone),
+    // or the type's icon, ✕, and their spaces. « ‹ » with a long title gives way before the
+    // actions do (review 41 R41-3): they keep this room as their minimum.
+    readonly property real keptWidth: (closeButton.visible ? closeButton.implicitWidth + bar.spacing : 0) + (back.visible ? back.Layout.minimumWidth + bar.spacing : 0) + (typeMark.visible ? 16 + 2 * bar.spacing : 0)
     // The type's word only where the actions keep their full width beside it.
     readonly property bool wordRoom: bar.width <= 0 || bar.width - bar.keptWidth - typeWordWidth.advanceWidth - 6 >= bar.actionsNeed
     // The room the actions have, the type's mark and ✕ kept at their places (review 40 R40-6:
@@ -145,12 +147,15 @@ RowLayout {
     }
     // The actions take what is left: never more than they hold, and less when the bar is short,
     // so that ✕ (and a card's ⋮, its last action) stays at the bar's right edge on every card.
+    // Their minimum is the room `actionsRoom` promises them: Qt shrinks every part that fills in
+    // proportion, so with a minimum of 0 a long « ‹ previous title » took their room and cut ⋮,
+    // Put off and Done (review 41 R41-3); now « ‹ » gives way first, its title elided.
     Item {
         id: slot
 
         objectName: "cardBarActions"
         Layout.fillWidth: true
-        Layout.minimumWidth: 0
+        Layout.minimumWidth: bar.actionsFill ? 0 : Math.min(slot.childrenRect.width, Math.max(0, bar.actionsRoom))
         Layout.maximumWidth: bar.actionsFill ? Number.POSITIVE_INFINITY : slot.childrenRect.width
         Layout.preferredWidth: bar.actionsFill ? -1 : slot.childrenRect.width
         Layout.preferredHeight: slot.childrenRect.height

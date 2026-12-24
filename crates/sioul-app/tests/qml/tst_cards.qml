@@ -91,7 +91,9 @@ Item {
         // is measured (`test_a_card_read_keeps_its_bars_and_title_in_sight`), and three keys
         // longer than their words wrapped it where the words fit (« Corvée ou soin de soi », 15g).
         readonly property var pillWords: ({ "task-pill-area-empty": "Domain", "task-pill-meaning-empty": "Chore or self-care", "task-pill-category-empty": "Category" })
-        function text(key) { return mock.pillWords[key] || key }
+        // A language's words for a test that measures them (review 41 R41-3: « Fait », « Temporiser… »).
+        property var words: ({})
+        function text(key) { return mock.words[key] || mock.pillWords[key] || key }
         // The event card's place, status and suggestions (5 November 2026): what was asked, recorded.
         property var kept: ({})
         property var saidOnce: []
@@ -858,6 +860,7 @@ Item {
             mock.ahead = false
             mock.rings = false
             mock.french = false
+            mock.words = {}
             mock.saidOnce = []
             mock.kept = {}
             shell.opened = []
@@ -2063,6 +2066,75 @@ Item {
                 shell.compact = false
                 testTheme.compact = false
             }
+        }
+
+        // Review 41 R41-3: a card opened from another card shows « ‹ previous title », which fills
+        // as the actions do. With a long title Qt shrank both in proportion and cut ⋮, Put off and
+        // Done off a computer's card. The actions keep their room; « ‹ » gives way first, its title
+        // elided, and the task's words give way only to the room « ‹ » keeps at its arrow alone.
+        function test_a_long_back_gives_way_to_the_actions_data() {
+            const rows = []
+            for (const lang of ["en", "fr"]) {
+                for (const width of [520, 400, 1280])
+                    rows.push({ tag: lang + " " + width, lang: lang, width: width })
+            }
+            return rows
+        }
+        function test_a_long_back_gives_way_to_the_actions(data) {
+            mock.words = data.lang === "fr" ? { "task-start": "Commencer", "task-done": "Fait", "task-put-off": "Temporiser…", "chain-kind-task": "Tâche", "chain-kind-event": "Événement", "ui-back": "Retour" }
+                                            : { "task-start": "Start", "task-done": "Done", "task-put-off": "Put off…", "chain-kind-task": "Task", "chain-kind-event": "Event", "ui-back": "Back" }
+            const long = data.lang === "fr" ? "Rédiger un devis pour la Coopérative des Ateliers du Rhône et l’envoyer avant vendredi"
+                                            : "Write a quote for the Cooperative of the Rhône Workshops and send it before Friday 18"
+            verify(long.length >= 80, "a previous title of 80 characters")
+            const host = makeHost()
+            host.width = data.width
+            const inside = (card, what) => {
+                const bar = card.barItem
+                const back = root.find(bar, "barBack")
+                verify(back !== null && back.visible, what + ": « ‹ » shown")
+                compare(back.text, long, what + ": « ‹ » says the previous card")
+                const close = bar.closeItem
+                verify(close.visible, what + ": ✕ on a computer")
+                const closeAt = close.mapToItem(card, 0, 0).x
+                verify(close.mapToItem(card, close.width, 0).x <= card.width + 0.5, what + ": ✕ inside the card")
+                const slot = root.find(bar, "cardBarActions")
+                verify(slot.width + 0.5 >= slot.childrenRect.width, what + ": the actions keep their room, " + slot.width + " of " + slot.childrenRect.width)
+                verify(back.mapToItem(card, back.width, 0).x <= slot.mapToItem(card, 0, 0).x + 0.5, what + ": « ‹ » ends before the actions")
+                if (back.width < back.implicitWidth - 0.5) {
+                    const word = root.find(back, "barBackWord")
+                    verify(!word.visible || word.truncated, what + ": the title elided where « ‹ » gives way")
+                }
+                return closeAt
+            }
+            const whole = (card, act, closeAt, what) => {
+                verify(act !== null && act.visible, what + " shown")
+                verify(act.mapToItem(card, 0, 0).x >= -0.5, what + " inside the card")
+                verify(act.mapToItem(card, act.width, 0).x <= closeAt + 0.5, what + " whole, before ✕: " + act.mapToItem(card, act.width, 0).x + " of " + closeAt)
+            }
+            // The task, opened from an event whose title is long.
+            // (The card read renames the card kept behind with its own title: the long one is given after.)
+            host.show({ kind: "event", srcKey: "/c/dentist.ics", srcStart: 4000000000 })
+            wait(20)
+            host.follow({ kind: "step", owner: "t1" })
+            wait(50)
+            verify(host.previous !== null)
+            host.previous = Object.assign({}, host.previous, { title: long })
+            const panel = host.taskPanel
+            waitForRendering(panel)
+            const taskClose = inside(panel, "the task")
+            for (const name of ["taskStart", "taskDone", "taskPutOff", "taskMore"])
+                whole(panel, root.find(panel, name), taskClose, "the task's " + name)
+            // The event, opened from a task whose title is long.
+            host.close()
+            host.show({ kind: "step", owner: "t1" })
+            wait(50)
+            host.follow({ kind: "event", srcKey: "/c/dentist.ics", srcStart: 4000000000 })
+            wait(20)
+            verify(host.previous !== null)
+            host.previous = Object.assign({}, host.previous, { title: long })
+            waitForRendering(host.eventCard)
+            const eventClose = inside(host.eventCard, "the event")
+            whole(host.eventCard, root.find(host.eventCard, "eventCardMore"), eventClose, "the event's ⋮")
         }
 
         function test_busy_on_a_task() {
