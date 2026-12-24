@@ -461,7 +461,7 @@ Item {
                     }
                 }
                 // No help sentence under the table: the guide says what its columns are (decided in
-                // her place on 24 December 2026; the real profile's review).
+                // the owner's place on 24 December 2026; the real profile's review).
             }
 
             // The routines' time by domain, « Ménage » first, a line a routine under it, what was

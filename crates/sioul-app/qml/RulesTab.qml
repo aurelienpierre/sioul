@@ -695,7 +695,7 @@ ColumnLayout {
     }
 
     // No paragraph of help at its head: the guide says what rules are (no help text on a page's
-    // head, decided in her place on 24 December 2026; the real profile's review).
+    // head, decided in the owner's place on 24 December 2026; the real profile's review).
     // Written by a newer Sioul, or not read: said once, nothing changed here.
     Label {
         objectName: "rulesNote"

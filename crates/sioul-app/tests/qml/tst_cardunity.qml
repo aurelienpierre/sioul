@@ -261,7 +261,7 @@ Item {
             compare(measure(plainCard, "plain card", data.width), "")
         }
 
-        // The message's card stands where the event's does (her word of 24 December 2026: « Email
+        // The message's card stands where the event's does (the owner's word of 24 December 2026: « Email
         // cards still have wrong margins … the same shared code »): the same frame (CardFrame), no
         // margin of its own around it (its padding 0, as the event's), and its bar, the line under
         // it, its title, its body and its links' bar at the event's places and widths, at a phone's

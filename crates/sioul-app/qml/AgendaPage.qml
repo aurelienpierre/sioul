@@ -1305,7 +1305,7 @@ Item {
 
             // Today's head line, under the header: what now is for, what comes next, on the Day and
             // in the Agenda; the Week says none (its days show it, the guide says how: the owner's
-            // rule of no notice rows, decided in her place on 24 December 2026). On a phone's Day,
+            // rule of no notice rows, decided in the owner's place on 24 December 2026). On a phone's Day,
             // the day's whole days first (it keeps three lines above its hours).
             RowLayout {
                 id: headLine
