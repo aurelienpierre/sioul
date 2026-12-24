@@ -694,10 +694,12 @@ Item {
                                 color: page.theme.text
                             }
                         }
-                        // The one next step: the first of its tasks the plan offers now.
+                        // The one next step: the first of its tasks the plan offers now; none said while it
+                        // has no step at all (a page shows what a thing has, never an empty field: Add…
+                        // makes one).
                         ColumnLayout {
                             objectName: "projectNext"
-                            visible: page.standing !== null && page.viewOf(page.shown) === "current"
+                            visible: page.standing !== null && page.viewOf(page.shown) === "current" && (page.standing.next !== null || (page.shown !== null && page.shown.open_tasks > 0))
                             Layout.fillWidth: true
                             spacing: 0
 
@@ -724,7 +726,7 @@ Item {
                                 objectName: "projectNextNone"
                                 visible: page.standing !== null && page.standing.next === null
                                 Layout.fillWidth: true
-                                text: page.sioul.text(page.shown !== null && page.shown.open_tasks > 0 ? "project-next-none" : "project-next-no-task")
+                                text: page.sioul.text("project-next-none")
                                 textFormat: Text.PlainText
                                 wrapMode: Text.Wrap
                                 color: page.theme.muted
@@ -782,8 +784,11 @@ Item {
                                 }
                             }
                         }
-                        // Its main note or file, first: opened where Sioul shows it, or by the system.
+                        // Its main note or file, first: opened where Sioul shows it, or by the system; nothing
+                        // while it has none (its form names one).
                         ColumnLayout {
+                            objectName: "projectRecordBlock"
+                            visible: page.standing !== null && page.standing.record !== null
                             Layout.fillWidth: true
                             spacing: 2
 
@@ -805,9 +810,9 @@ Item {
                             }
                             Label {
                                 objectName: "projectRecordSaid"
-                                visible: page.standing !== null && (page.standing.record === null || page.standing.record.detail !== "")
+                                visible: page.standing !== null && page.standing.record !== null && page.standing.record.detail !== ""
                                 Layout.fillWidth: true
-                                text: page.standing === null ? "" : page.standing.record === null ? page.sioul.text("project-record-none") : page.standing.record.detail
+                                text: page.standing === null || page.standing.record === null ? "" : page.standing.record.detail
                                 textFormat: Text.PlainText
                                 wrapMode: Text.Wrap
                                 font.pixelSize: 12

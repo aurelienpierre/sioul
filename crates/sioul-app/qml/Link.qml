@@ -34,6 +34,8 @@ Label {
     property string name: link.text
     // Held down: by a pointer, a finger, or a key.
     readonly property bool pressed: tap.pressed || link.keyDown
+    // Under the pointer (a tooltip of its own).
+    readonly property bool hovered: hover.hovered
 
     property bool keyDown: false
 
@@ -67,6 +69,8 @@ Label {
     onActiveFocusChanged: link.keyDown = false
 
     HoverHandler {
+        id: hover
+
         enabled: link.enabled
         cursorShape: Qt.PointingHandCursor
     }

@@ -497,20 +497,16 @@ ColumnLayout {
         Layout.topMargin: card.theme.labelGap
         spacing: card.theme.labelGap
 
-        Label {
-            objectName: "projectMailReplies"
-            visible: !card.forBudget
-            Layout.fillWidth: true
-            text: card.sioul.text("project-mail-replies")
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            font.pixelSize: 13
-            color: card.theme.muted
-        }
+        // That the answers follow the mail filed here: the link's tooltip, never a help sentence of
+        // its own (no help text on cards; the real profile's review of 24 December 2026).
         Link {
             objectName: "projectMailAsRules"
             theme: card.theme
             text: card.sioul.text("project-mail-as-rules")
+            Accessible.description: card.forBudget ? "" : card.sioul.text("project-mail-replies")
+            ToolTip.visible: !card.forBudget && hovered
+            ToolTip.text: card.forBudget ? "" : card.theme.plain(card.sioul.text("project-mail-replies"))
+            ToolTip.delay: 400
             onActivated: card.sioul.reminderOpened(card.forBudget ? "settings:rules.section:message" : "settings:rules.project:" + card.project, "", "")
         }
     }

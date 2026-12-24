@@ -598,10 +598,17 @@ Item {
             verify(all(rowOf(page, "Community garden"), i => typeof i.text === "string" && i.text.indexOf("project-status-waiting") >= 0).length === 1, "its row: waiting")
             page.open("taxes")
             verify(!named(page, "projectOutcome").visible, "no outcome said: nothing shown")
-            compare(named(page, "projectNextNone").text, "project-next-none")
+            compare(named(page, "projectNextNone").text, "project-next-none", "open steps, none can start")
             compare(named(page, "projectBlockerText").text, "The tax office's answer  ·  project-look-now")
-            verify(!named(page, "projectRecord").visible)
-            compare(named(page, "projectRecordSaid").text, "project-record-none")
+            // No main note: no heading and no sentence saying so (a page shows what a thing has).
+            verify(!named(page, "projectRecord").visible && !named(page, "projectRecordBlock").visible)
+            verify(!named(page, "projectRecordSaid").visible)
+            // No step at all: no « next step » saying there is none.
+            mock.shownExtra = Object.assign({}, mock.shownExtra, { open_tasks: 0 })
+            page.open("move")
+            page.open("taxes")
+            verify(!named(page, "projectNext").visible, "no step: nothing said")
+            mock.shownExtra = Object.assign({}, mock.shownExtra, { open_tasks: 2 })
             verify(!named(page, "projectOthersFold").visible)
             page.open("move")
             verify(named(page, "projectOutcome").visible, "closed: its outcome stays")
@@ -802,7 +809,7 @@ Item {
             compare(mailMock.calls[0].what, "budgetMail")
             compare(mailMock.calls[0].budget, "home")
             compare(named(card, "projectMailWay").currentText, "budget-mail-in")
-            verify(!named(card, "projectMailReplies").visible)
+            verify(named(card, "projectMailReplies") === null && named(card, "projectMailAsRules").Accessible.description === "")
             verify(named(card, "projectMailOther:read:budget/mail-rule/2") !== null, "a mail rule not folded yet, read-only")
             const field = all(named(card, "projectMailBlock:0"), i => i.objectName === "projectMailField")[0]
             field.text = "bills.example"
@@ -921,7 +928,9 @@ Item {
             verify(other !== null)
             named(other, "projectMailEditInRules").activated()
             compare(mailMock.calls.filter(c => c.what === "reminderOpened").map(c => c.kind).join(","), "settings:rules.rule:weekday")
-            compare(named(card, "projectMailReplies").text, "project-mail-replies")
+            // That the answers follow: the link's tooltip, no sentence of its own.
+            verify(named(card, "projectMailReplies") === null)
+            compare(named(card, "projectMailAsRules").Accessible.description, "project-mail-replies")
             named(card, "projectMailAsRules").activated()
             compare(mailMock.calls.filter(c => c.what === "reminderOpened")[1].kind, "settings:rules.project:taxes")
         }
