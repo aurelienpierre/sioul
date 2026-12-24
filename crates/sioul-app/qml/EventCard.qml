@@ -2249,7 +2249,7 @@ CardFrame {
 
         visible: card.source !== null
         Layout.fillWidth: true
-        Layout.topMargin: 8
+        Layout.topMargin: card.theme.rowGap
         sioul: card.sioul
         theme: card.theme
         uri: card.source ? card.source.uri : ""

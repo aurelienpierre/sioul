@@ -6,14 +6,16 @@
 //! (`cardPadding`, `cardBar`, `cardBarInset`, `cardTitleGap`, `cardHeadGap`,
 //! `pillGap`, `cardFoot`). A card's file, any file whose root is `CardFrame`
 //! and those named in tests/cards.txt while they move onto it, sets no side
-//! margin or padding by a number of its own, no title's size by hand, and has
+//! margin or padding, nor a top or bottom one (review 38 R38-6), by a number
+//! of its own, no title's size by hand, and has
 //! no `Panel` for its root. No file but the frame makes a bar, a title or a
 //! links' bar of its own (`CardBar {`, `CardTitle {`, `ThingActions {`), a
 //! detail's heading of its own (`component DetailHead`) or a domain's pill of
 //! its own (`iconName: "sioul-areas"`), and the note and the contact are no
 //! boxed `Panel`. What is kept for now is listed with its reason in
-//! tests/card-margins-allowed.txt, where an entry that matches nothing fails
-//! too: the list only shrinks. QML's own measure of the cards is
+//! tests/card-margins-allowed.txt with how many times the file holds it: a
+//! count that differs fails, and so does an entry that matches nothing: the
+//! list only shrinks. QML's own measure of the cards is
 //! tests/qml/tst_cardunity.qml.
 
 use std::collections::BTreeSet;
@@ -51,14 +53,15 @@ fn has_number(value: &str) -> bool {
     false
 }
 
-/// A side margin or padding set by a number: `Layout.leftMargin: 22`, `anchors.margins: 4`, `padding: 10`.
+/// A margin or padding set by a number: `Layout.leftMargin: 22`, `anchors.margins: 4`, `padding: 10`,
+/// `Layout.topMargin: 8` (the heights of the frame too, review 38 R38-3 and R38-6).
 fn literal_margin(line: &str) -> bool {
     let Some((name, value)) = line.split_once(':') else {
         return false;
     };
     let name = name.trim();
     let bare = name.strip_prefix("Layout.").or_else(|| name.strip_prefix("anchors.")).unwrap_or(name);
-    matches!(bare, "leftMargin" | "rightMargin" | "leftPadding" | "rightPadding" | "horizontalPadding" | "padding" | "margins") && has_number(value)
+    matches!(bare, "leftMargin" | "rightMargin" | "leftPadding" | "rightPadding" | "horizontalPadding" | "padding" | "margins" | "topMargin" | "bottomMargin" | "topPadding" | "bottomPadding" | "verticalPadding") && has_number(value)
 }
 
 /// What one file holds that the rules refuse, each as (file, the line as written, or a name for it).
@@ -111,14 +114,15 @@ fn every_card_takes_its_geometry_from_the_frame_and_the_theme() {
     for name in &moving {
         assert!(qml.join(name).is_file(), "tests/cards.txt names {name}, which is not in qml/");
     }
-    let allowed: Vec<(String, String, String)> = std::fs::read_to_string(crate_dir.join("tests/card-margins-allowed.txt"))
+    let allowed: Vec<(String, String, usize)> = std::fs::read_to_string(crate_dir.join("tests/card-margins-allowed.txt"))
         .unwrap()
         .lines()
         .filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#'))
         .map(|l| {
-            let fields: Vec<&str> = l.splitn(3, " | ").map(str::trim).collect();
-            assert!(fields.len() == 3 && !fields[2].is_empty(), "tests/card-margins-allowed.txt: an entry without its three fields or its reason: {l}");
-            (fields[0].to_string(), fields[1].to_string(), fields[2].to_string())
+            let fields: Vec<&str> = l.splitn(4, " | ").map(str::trim).collect();
+            assert!(fields.len() == 4 && !fields[3].is_empty(), "tests/card-margins-allowed.txt: an entry without its four fields or its reason: {l}");
+            let count = fields[2].parse::<usize>().unwrap_or_else(|_| panic!("tests/card-margins-allowed.txt: “{}” is no count: {l}", fields[2]));
+            (fields[0].to_string(), fields[1].to_string(), count)
         })
         .collect();
 
@@ -137,6 +141,15 @@ fn every_card_takes_its_geometry_from_the_frame_and_the_theme() {
 
     let wrong: Vec<String> = found.iter().filter(|(f, t)| !allowed.iter().any(|(af, at, _)| af == f && at == t)).map(|(f, t)| format!("{f}: {t}")).collect();
     let unused: BTreeSet<String> = allowed.iter().filter(|(af, at, _)| !found.iter().any(|(f, t)| af == f && at == t)).map(|(f, t, _)| format!("{f} | {t}")).collect();
+    // Each entry as many times as it says, never one more (review 38 R38-6).
+    let counted: Vec<String> = allowed
+        .iter()
+        .filter_map(|(af, at, count)| {
+            let held = found.iter().filter(|(f, t)| af == f && at == t).count();
+            (held > 0 && held != *count).then(|| format!("{af} | {at}: {held} times, listed {count}"))
+        })
+        .collect();
+    assert!(counted.is_empty(), "tests/card-margins-allowed.txt counts otherwise (a new line like an excused one needs its own reason, or the count said): {counted:#?}");
     assert!(
         wrong.is_empty(),
         "a card's geometry written by hand (take the theme's names and the frame's parts, docs/qt-quick.md rules 16 and 17; or list it with its reason in tests/card-margins-allowed.txt): {wrong:#?}"
@@ -154,7 +167,9 @@ fn a_number_is_told_from_a_name() {
     assert!(!literal_margin("Layout.leftMargin: frame.pad"));
     assert!(!literal_margin("anchors.margins: reader.pad"));
     assert!(!literal_margin("Layout.leftMargin: h1.width"));
-    assert!(!literal_margin("Layout.topMargin: 10"), "a top margin is not a side margin");
+    assert!(literal_margin("Layout.topMargin: 10"), "a top margin is the frame's height (R38-6)");
+    assert!(literal_margin("bottomPadding: 4") && literal_margin("verticalPadding: 2") && literal_margin("anchors.bottomMargin: 1"));
+    assert!(!literal_margin("Layout.topMargin: frame.theme.cardTitleGap"));
     assert!(!literal_margin("spacing: 6"));
     let boxed = "Item {\n    Panel {\n        objectName: \"notePanel\"\n    }\n}\n";
     assert_eq!(findings("NotesPage.qml", boxed, false), vec![("NotesPage.qml".to_string(), "Panel { notePanel".to_string())]);

@@ -1997,7 +1997,7 @@ Panel {
                 // What this message is tied to: the task it became, a note, an event.
                 RelatedList {
                     Layout.fillWidth: true
-                    Layout.topMargin: 8
+                    Layout.topMargin: reader.theme.rowGap
                     sioul: reader.sioul
                     theme: reader.theme
                     title: reader.sioul.text("related-title")

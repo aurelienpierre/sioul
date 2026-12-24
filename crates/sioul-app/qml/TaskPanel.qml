@@ -3772,7 +3772,7 @@ Panel {
 
                     objectName: "taskTies"
                     Layout.fillWidth: true
-                    Layout.topMargin: 6
+                    Layout.topMargin: panel.theme.rowGap
                     sioul: panel.sioul
                     theme: panel.theme
                     uri: panel.uid !== "" ? "sioul:task/" + encodeURIComponent(panel.uid) : ""
