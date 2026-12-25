@@ -58,6 +58,10 @@ impl Place {
 
     fn note(&self, path: &str, text: &str) -> PathBuf {
         let file = self.notes.join(path);
+        // A note in a folder: its folders made first (`archive/day.md`).
+        if let Some(dir) = file.parent() {
+            std::fs::create_dir_all(dir).unwrap();
+        }
         std::fs::write(&file, text).unwrap();
         file
     }

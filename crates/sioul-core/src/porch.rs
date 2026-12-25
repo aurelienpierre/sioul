@@ -3295,6 +3295,7 @@ mod tests {
             ("sioul-core/src/quiet.rs", "tasks' categories"),
             ("sioul-core/src/settings.rs", "a sender list's own lines"),
             ("sioul-core/src/sites.rs", "the sites' categories"),
+            ("sioul-app/src/things.rs", "the sites' categories offered as choices on a site's card; never who reaches"),
             ("sioul-core/src/tasks.rs", "tasks' categories"),
             ("sioul-core/src/taskview.rs", "tasks' categories"),
             ("sioul-app/src/taskhead.rs", "tasks' categories, ticked in the head of Tasks"),

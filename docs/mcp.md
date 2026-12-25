@@ -1328,6 +1328,7 @@ Step 8 of the plan of 12 December 2026 brings nine tables (`sioul_core::fields`,
 | `changed` | read only | As its form writes it. |
 | `number` | read and written | As its form writes it. |
 | `calls` | read only | As its form writes it. |
+| `person` | read and written | Whom it is opened for (« Ouvert pour »): a person of the household by id, or "" for the person; a tie kept on this computer, never in config.toml. |
 
 #### A device's fields
 
