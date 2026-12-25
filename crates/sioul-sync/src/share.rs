@@ -9456,6 +9456,14 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
         match came {
             Ok(Received::Written { stat, copy, kept: into_history }) => {
                 kept |= into_history;
+                // Named as every file the exchange writes: the window's kept reading reads the
+                // version put back and the copy kept beside by their names (review 50, R50-11:
+                // they waited for a walk of the notes, an hour on a phone).
+                outcome.written.insert(store.name.clone());
+                outcome.paths.insert(path.clone());
+                if let Some(name) = copy.as_deref().and_then(|copy| copy.rsplit(['/', '\\']).next()).filter(|name| !name.is_empty()) {
+                    outcome.paths.insert(path.with_file_name(name));
+                }
                 outcome.problems.push(format!("share-older-copy:{}", copy.unwrap_or_else(|| shown(&file).to_string())));
                 if let Some(stat) = stat {
                     files.insert(file, stat);
@@ -14676,8 +14684,12 @@ mod tests {
             for minute in 2..10 {
                 let (who, at) = if minute % 2 == 0 { (first, minute) } else { (second, minute) };
                 let outcome = who.exchange_with(&folder, &key, NOW + at * MINUTE, &notes(who), &["notes"]);
+                // The names of the exchange that kept the copy alone, beside its note: the other
+                // device names the copy too once it travels (review 50, R50-10).
+                if outcome.problems.iter().any(|p| p.starts_with("share-conflict:lease (")) {
+                    paths.extend(outcome.paths.iter().filter(|p| p.parent() == Some(notes(who).as_path())).cloned());
+                }
                 said.extend(outcome.problems);
-                paths.extend(outcome.paths);
             }
             let (later, earlier): (&[u8], &[u8]) = if desk_later { (b"Rent: 640\n", b"Rent: 620\nKeys: two\n") } else { (b"Rent: 620\nKeys: two\n", b"Rent: 640\n") };
             for notes in [&desk_notes, &laptop_notes] {
@@ -15553,6 +15565,9 @@ mod tests {
         dated(&dn.join("lease.md"), old);
         let outcome = desk.exchange_with(&folder, &key, NOW + 86_400_000 + 2 * MINUTE, &dn, &["notes"]);
         assert!(outcome.problems.iter().any(|p| p.starts_with("share-older-copy:lease (conflict ")), "{outcome:?}");
+        // Both named, the version put back and its copy, for the window's reading (review 50, R50-11).
+        assert!(outcome.paths.contains(&dn.join("lease.md")), "{:?}", outcome.paths);
+        assert!(outcome.paths.iter().any(|p| p.parent() == Some(dn.as_path()) && p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("lease (conflict ")) && p.exists()), "{:?}", outcome.paths);
         assert_eq!(std::fs::read(dn.join("lease.md")).unwrap(), b"Rent: 640\n", "the version last seen came back");
         desk.exchange_with(&folder, &key, NOW + 86_400_000 + 3 * MINUTE, &dn, &["notes"]);
         laptop.exchange_with(&folder, &key, NOW + 86_400_000 + 4 * MINUTE, &ln, &["notes"]);
