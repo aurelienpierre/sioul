@@ -2157,10 +2157,26 @@ fn one_per_row(rows: &[Vec<String>], to: &str, account_of: impl Fn(&str) -> Opti
 /// its sign-in or its certificate (`is_lasting`), its server out of reach, a
 /// wait its server asked, the keyring. Those are on the account's card (and,
 /// lasting, its warm dot), said again at its next sync. A folder read-only or
-/// gone (`Server`), a message not fetched here or in no folder Sioul knows
-/// (`Said`) concern that message alone: no card keeps them (review 48, R48-4).
+/// gone (`Server`), a message not fetched here, in no folder Sioul knows,
+/// renumbered, gone from the server or seen there only (`Said`) concern that
+/// message alone: no card keeps them (review 48, R48-4). Every other `Said`
+/// of an act is the account's (Microsoft declining it, its mailbox closed to
+/// IMAP), and so is an answer naming another server (`Elsewhere`; review 49,
+/// R49-5).
 fn account_wide(e: &SyncError) -> bool {
-    e.is_lasting() || matches!(e, SyncError::Network(_) | SyncError::Wait { .. } | SyncError::Keyring(_))
+    use sioul_sync::said;
+    const OWN: [&str; 5] = [said::NOT_FETCHED, said::UNKNOWN_FOLDER, said::RENUMBERED, said::GONE, said::OPEN_FIRST];
+    e.is_lasting() || matches!(e, SyncError::Network(_) | SyncError::Wait { .. } | SyncError::Keyring(_) | SyncError::Elsewhere(_)) || matches!(e, SyncError::Said(id, _) if !OWN.contains(id))
+}
+
+/// Whether the read mark's refusal is said as a sync's line (`act_now`): the
+/// account's own (`account_wide`), or a server's refusal (`Server`) while the
+/// account's card already says a problem (`card_problem`): one that comes
+/// before any folder (a greeting other than OK, STARTTLS refused, a token's
+/// server failing) is the sync's own, which sioul-sync does not mark apart
+/// (review 49, R49-5). A message's or a folder's own refusal is told.
+fn folded(e: &SyncError, card_problem: bool) -> bool {
+    account_wide(e) || (card_problem && matches!(e, SyncError::Server(_)))
 }
 
 /// Reading and flagging: shown at once, then told to the server; put back if it refuses.
@@ -2184,7 +2200,8 @@ fn act_now(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathBuf,
                 let _ = maildir::set_flags(&now, &before);
             }
             let line = e.sentence(tr(), &account.id);
-            if asked || !account_wide(&e) {
+            let card_problem = shared.statuses.lock().is_ok_and(|statuses| statuses.get(&account.id).is_some_and(|(_, problem, _)| *problem));
+            if asked || !folded(&e, card_problem) {
                 // The person's button, or a refusal of this message or its folder alone (read-only,
                 // gone, not fetched): no card keeps it, so it is said with the bar, on a phone too
                 // (review 48, R48-4).
@@ -3371,10 +3388,26 @@ mod tests {
             SyncError::Server("NO Mailbox doesn't exist: Shared".into()),
             SyncError::Said(said::NOT_FETCHED, String::new()),
             SyncError::Said(said::UNKNOWN_FOLDER, String::new()),
+            SyncError::Said(said::RENUMBERED, String::new()),
+            SyncError::Said(said::GONE, String::new()),
+            SyncError::Said(said::OPEN_FIRST, String::new()),
             SyncError::Disk("No space left on device".into()),
         ] {
             assert!(!account_wide(&told), "said with the bar: {told:?}");
+            assert!(!folded(&told, false), "said with the bar: {told:?}");
         }
+        // R49-5: the account's own refusals that came as `Said` or `Elsewhere`; a server's
+        // refusal while the card already says a problem (before any folder: the sync's own).
+        for folded_too in [
+            SyncError::Said(sioul_sync::microsoft::DECLINED, String::new()),
+            SyncError::Said(sioul_sync::microsoft::NOT_CONNECTED_PERSONAL, "User is authenticated but not connected.".into()),
+            SyncError::Elsewhere("https://other.example.org/".into()),
+        ] {
+            assert!(account_wide(&folded_too) && folded(&folded_too, false), "the account's own: {folded_too:?}");
+        }
+        let greeting = SyncError::Server("BYE server unavailable".into());
+        assert!(folded(&greeting, true) && !folded(&greeting, false), "a server's refusal: folded only while the card says a problem");
+        assert!(!folded(&SyncError::Said(said::NOT_FETCHED, String::new()), true), "a message's own refusal: told whatever the card says");
         for folded in [
             SyncError::AppPassword(AppPasswords::Google, "Application-specific password required".into()),
             SyncError::Login("Invalid credentials".into()),
@@ -3388,8 +3421,9 @@ mod tests {
         }
         let source = include_str!("mail.rs");
         let act = source.split("\nfn act_now(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathBuf, action: Action, asked: bool) {").nth(1).unwrap().split("\n}\n").next().unwrap();
-        let (told, folded) = (act.find("if asked || !account_wide(&e) {").expect("the message's own refusal told"), act.find("crate::backend::set_status_background(&qt, &shared, line);").unwrap());
-        assert!(told < folded && act[told..folded].contains("tell(&qt, &shared, line);"), "told, else folded");
+        let (told, background) = (act.find("if asked || !folded(&e, card_problem) {").expect("the message's own refusal told"), act.find("crate::backend::set_status_background(&qt, &shared, line);").unwrap());
+        assert!(told < background && act[told..background].contains("tell(&qt, &shared, line);"), "told, else folded");
+        assert!(act.contains("statuses.get(&account.id).is_some_and(|(_, problem, _)| *problem)"), "the card's problem read");
     }
 
     /// The window reads only a save's draft name before the drafts' writer takes it; a text

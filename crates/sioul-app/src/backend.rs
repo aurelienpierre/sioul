@@ -13839,7 +13839,7 @@ mod tests {
         assert!(mail.contains("} else {\n                sioul.as_mut().set_status_background(QString::default());\n            }\n            sioul.as_mut().set_status(QString::from(&line));"), "a mail report's news clears the kind");
         let reader = include_str!("mail.rs");
         let act = reader.split("\nfn act_now(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathBuf, action: Action, asked: bool) {").nth(1).unwrap().split("\n}\n").next().unwrap();
-        assert!(act.contains("if asked || !account_wide(&e) {"), "a button's refusal: the person's answer (and a message's own refusal, R48-4)");
+        assert!(act.contains("if asked || !folded(&e, card_problem) {"), "a button's refusal: the person's answer (and a message's own refusal, R48-4, R49-5)");
         assert!(act.contains("crate::backend::set_status_background(&qt, &shared, line);"), "the opening's read mark: a sync's line");
         assert!(reader.contains("Action::Read(_) | Action::Flag(_) => return act_now(qt, shared, account, file, action, true),"), "the reader's buttons ask");
         assert!(reader.contains("act_now(qt, shared, account, file, Action::Read(true), false);\n    false\n}"), "opening does not");
