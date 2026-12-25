@@ -250,4 +250,34 @@ mod tests {
         let line = job_line("work", Duration::ZERO, "backend", Duration::ZERO, &asks.0, asks.1).unwrap();
         assert!(line.ends_with(&format!("{a} ×{ASKERS}, 5 more")), "{line}");
     }
+
+    /// On a phone these lines reach logcat under the tag `sioul`: Android
+    /// throws a program's error output away, and android/main.cpp sends it
+    /// there (a pipe over the standard output and error, one thread writing
+    /// each line to the log), first of everything at each process's start,
+    /// before any Rust runs. The 15 December logcat of the installed build
+    /// held the `sioul-perf:` lines; this keeps that path from going.
+    #[test]
+    fn the_phone_s_error_output_goes_to_logcat() {
+        // A function's text in main.cpp, from its head to its closing brace.
+        fn body(head: &str) -> &'static str {
+            let main = include_str!("../../../android/main.cpp");
+            let at = main.find(head).unwrap_or_else(|| panic!("{head} in main.cpp"));
+            let rest = &main[at..];
+            &rest[..rest.find("\n}\n").expect("its end")]
+        }
+        let redirect = body("void sendOutputToLogcat()");
+        let pipe = redirect.find("pipe(logPipe)").expect("a pipe");
+        for fd in ["STDOUT_FILENO", "STDERR_FILENO"] {
+            assert!(redirect.find(&format!("dup2(logPipe[1], {fd});")).is_some_and(|at| at > pipe), "{fd} over the pipe: {redirect}");
+        }
+        assert!(redirect.contains("pthread_create(&thread, nullptr, forwardLines, nullptr)"), "{redirect}");
+        let lines = body("void *forwardLines(void *)");
+        assert!(lines.contains("fdopen(logPipe[0], \"r\")") && lines.contains("while (fgets(line, sizeof line, lines))") && lines.contains("__android_log_write(ANDROID_LOG_INFO, \"sioul\", line);"), "{lines}");
+        // First of the start, before the folders and before Rust is first called.
+        let start = body("void initialize(JNIEnv *env, jobject context)");
+        let sent = start.find("sendOutputToLogcat();").expect("the start sends the output to logcat");
+        assert!(start.find("sioul_android_init(").is_some_and(|at| at > sent) && start.find("setFolders(").is_some_and(|at| at > sent), "{start}");
+        assert!(body("int main(int, char *[])").contains("initialize("), "the window's start goes through it");
+    }
 }
