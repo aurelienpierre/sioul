@@ -2094,7 +2094,7 @@ mod tests {
     fn the_window_s_exchange_names_its_notes() {
         let root = std::path::PathBuf::from("/vault");
         let paths: BTreeSet<std::path::PathBuf> = [root.join("flat").join("lease.md"), root.join("plan.md"), std::path::PathBuf::from("/data/calendars/local/x.ics"), root.clone()].into_iter().collect();
-        let mut named = notes_named(Some(&root), &paths);
+        let mut named = notes_named(Some(root.as_path()), &paths);
         named.sort();
         assert_eq!(named, ["flat/lease.md", "plan.md"], "the notes alone, `/` between folders, the root itself left out");
         assert!(notes_named(None, &paths).is_empty(), "no notes folder: none");
