@@ -118,7 +118,7 @@ enum Stop {
 /// A server's answer read as a refusal, anything else as a broken connection.
 fn stop_of(e: async_imap::error::Error) -> Stop {
     match e {
-        async_imap::error::Error::No(words) | async_imap::error::Error::Bad(words) => Stop::Refused(words),
+        async_imap::error::Error::No(words) | async_imap::error::Error::Bad(words) => Stop::Refused(crate::server_words(&words)),
         other => Stop::Broken(imap::server(other)),
     }
 }
@@ -285,7 +285,7 @@ where
         };
         match response.parsed() {
             Response::Continue { .. } => break,
-            Response::Done { tag, outcome, .. } if tag == &id => return Err(Stop::Refused(format!("{:?} {}", outcome.code, outcome.information.as_deref().unwrap_or("")))),
+            Response::Done { tag, outcome, .. } if tag == &id => return Err(Stop::Refused(outcome.information.as_deref().unwrap_or_default().trim().to_string())),
             _ => {}
         }
     }

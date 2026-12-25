@@ -489,7 +489,9 @@ pub(crate) fn certificate_refused(error: &rustls::Error, host: &str) -> SyncErro
 /// in its own words ("application-specific password required"), without a
 /// page Sioul could name. Any other refusal is said with the server's words.
 pub(crate) fn password_refused(host: &str, said: &str) -> SyncError {
-    let detail = said.trim().to_string();
+    // The server's own words: a refusal kept by an older Sioul (hostclock) may
+    // still hold async-imap's debugging text around them.
+    let detail = server_words(said);
     let lower = detail.to_ascii_lowercase();
     // Too many attempts: no sign the password is wrong, so no advice to make
     // another app password (which Yahoo may then offer no more, issue #7).
@@ -501,6 +503,58 @@ pub(crate) fn password_refused(host: &str, said: &str) -> SyncError {
         None if lower.contains("application-specific password") || lower.contains("app password") => SyncError::AppPassword(AppPasswords::Elsewhere, detail),
         None => SyncError::Login(detail),
     }
+}
+
+/// The words of an IMAP server's NO or BAD, out of the debugging text that
+/// async-imap wraps them in (`code: None, info: Some("…")`, or
+/// `outcome: Outcome { code: …, information: Some("…") }`): the text inside,
+/// its escapes undone, and nothing when the server said no text (`None`).
+/// Any other text is the server's already, trimmed. The response code in
+/// brackets that the server wrote at the start of its text stays: it is its
+/// own ("[AUTHENTICATIONFAILED] Invalid credentials (Failure)").
+pub(crate) fn server_words(said: &str) -> String {
+    let said = said.trim();
+    let (debug, field) = if said.starts_with("code: ") {
+        (true, ", info: ")
+    } else if said.starts_with("outcome: Outcome {") {
+        (true, ", information: ")
+    } else {
+        (false, "")
+    };
+    if !debug {
+        return said.to_string();
+    }
+    let Some((_, value)) = said.split_once(field) else { return said.to_string() };
+    if value.starts_with("None") {
+        return String::new();
+    }
+    let Some(quoted) = value.strip_prefix("Some(\"") else { return said.to_string() };
+    // Rust's debugging text of a string: up to the first quote not escaped.
+    let mut words = String::with_capacity(quoted.len());
+    let mut chars = quoted.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' => return words.trim().to_string(),
+            '\\' => match chars.next() {
+                Some('n') => words.push('\n'),
+                Some('r') => words.push('\r'),
+                Some('t') => words.push('\t'),
+                Some('0') => words.push('\0'),
+                Some('u') => {
+                    // \u{1f600}
+                    let hex: String = chars.by_ref().skip_while(|c| *c == '{').take_while(|c| *c != '}').collect();
+                    if let Some(c) = u32::from_str_radix(&hex, 16).ok().and_then(char::from_u32) {
+                        words.push(c);
+                    }
+                }
+                Some(other) => words.push(other),
+                None => break,
+            },
+            c => words.push(c),
+        }
+    }
+    // No closing quote: not async-imap's text after all.
+    said.to_string()
 }
 
 /// Whether a refused sign-in says there were too many attempts ("Too many
@@ -596,6 +650,9 @@ impl SyncError {
         let mut args = i18n::args();
         args.set("account", account.to_string());
         args.set("detail", self.detail().to_string());
+        // Whether the server said any words: a sentence that quotes them in
+        // brackets says nothing in their place when it said none.
+        args.set("said", if self.detail().trim().is_empty() { "none" } else { "some" });
         if let SyncError::TlsName { asked, presented } = self {
             args.set("host", asked.clone());
             args.set("names", presented.clone());
@@ -676,6 +733,60 @@ mod tests {
     /// them, and neither for another server, in English and in French. The
     /// form says the same before a password is typed, and the dialog that
     /// asks for a password again.
+    /// A phone said, 25 December 2026: « Google a refusé ce mot de passe
+    /// (code: None, info: Some("…")) »: async-imap's debugging text of the
+    /// server's answer. A refusal says the server's own words, the text
+    /// inside, its escapes undone; nothing in brackets when the server said
+    /// no text; any other text as it is. A refusal kept by an older Sioul,
+    /// said again (`hostclock::replayed` goes through `password_refused`),
+    /// is said the same way. In English and in French.
+    #[test]
+    fn a_refusal_says_the_server_s_own_words_or_nothing() {
+        let imap = |code: Option<&str>, info: Option<&str>| format!("code: {code:?}, info: {info:?}");
+        let outcome = |info: Option<&str>| format!("outcome: Outcome {{ code: None, information: {info:?} }}");
+        let google = "[AUTHENTICATIONFAILED] Invalid credentials (Failure)";
+        assert_eq!(server_words(&imap(None, Some(google))), google);
+        assert_eq!(server_words(&outcome(Some("Mailbox doesn't exist: Junk"))), "Mailbox doesn't exist: Junk");
+        // Quotes, backslashes, lines and letters outside ASCII come back as the server wrote them.
+        let odd = "Log in via \"https://example.org/a\\b\"\nthen try again: é ✓";
+        assert_eq!(server_words(&imap(Some("Alert"), Some(odd))), odd);
+        assert_eq!(server_words(&format!("code: Some(Alert), info: {:?}", Some("tab\there\u{7f}"))), "tab\there\u{7f}");
+        // No text: nothing.
+        assert_eq!(server_words(&imap(None, None)), "");
+        assert_eq!(server_words(&outcome(None)), "");
+        // Anything else is the server's already, trimmed.
+        for said in [" [AUTHENTICATIONFAILED] Authentication failed. ", "535 5.7.8 Authentication failed", "code words", ""] {
+            assert_eq!(server_words(said), said.trim(), "{said:?}");
+        }
+        // A text cut short is left whole rather than guessed.
+        assert_eq!(server_words("code: None, info: Some(\"cut"), "code: None, info: Some(\"cut");
+
+        let (en, fr) = (Translator::new("en"), Translator::new("fr"));
+        let raw = |sentence: &str| ["code:", "info:", "Some(", "None", "()", "\\\""].iter().any(|bit| sentence.contains(bit));
+        for host in ["imap.gmail.com", "imap.mail.yahoo.com", "mail.example.org"] {
+            let words = password_refused(host, &imap(None, Some(google)));
+            assert_eq!(words.detail(), google, "{host}");
+            let none = password_refused(host, &imap(None, None));
+            assert_eq!(none.detail(), "", "{host}");
+            for (tr, account) in [(&en, "jane"), (&fr, "jeanne")] {
+                let said = words.sentence(tr, account);
+                assert!(said.contains(&format!("({google})")) && !raw(&said), "{said}");
+                let said = none.sentence(tr, account);
+                assert!(said.starts_with(account) && !raw(&said) && !said.contains(" ."), "{said}");
+            }
+        }
+        // Google's and Yahoo's sentences with no words: the sentence goes on right after « password ».
+        let none = |host: &str, tr: &Translator| password_refused(host, &imap(None, None)).sentence(tr, "a");
+        assert!(none("imap.gmail.com", &en).starts_with("a: Google refused this password. It wants"), "{}", none("imap.gmail.com", &en));
+        assert!(none("imap.gmail.com", &fr).starts_with("a\u{202f}: Google a refusé ce mot de passe. Il demande"), "{}", none("imap.gmail.com", &fr));
+        assert!(none("imap.mail.yahoo.com", &en).starts_with("a: Yahoo refused this password. Yahoo takes"), "{}", none("imap.mail.yahoo.com", &en));
+        // A command refused, and the other sentences that quote the server's words.
+        let server = SyncError::Server(server_words(&imap(None, None)));
+        assert_eq!(server.sentence(&en, "a"), "a: the server refused a command.");
+        assert_eq!(SyncError::Server("NO [TRYCREATE]".into()).sentence(&en, "a"), "a: the server refused a command (NO [TRYCREATE]).");
+        assert_eq!(SyncError::Login(String::new()).sentence(&en, "a"), "a: the server refused the password. Sioul does not send it again by itself until you give it again.");
+    }
+
     #[test]
     fn an_app_password_s_sentence_names_where_its_provider_makes_it() {
         let (en, fr) = (Translator::new("en"), Translator::new("fr"));

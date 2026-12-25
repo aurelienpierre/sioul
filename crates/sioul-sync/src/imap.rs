@@ -127,7 +127,7 @@ where
         match within(COMMAND, client.authenticate("XOAUTH2", &mut sasl)).await? {
             Ok(session) => return Ok(session),
             Err((async_imap::error::Error::No(m) | async_imap::error::Error::Bad(m), _)) => {
-                refusal = sasl.refusal.clone().unwrap_or_else(|| server_words(&m));
+                refusal = sasl.refusal.clone().unwrap_or_else(|| crate::server_words(&m));
                 if let Some(said) = oauth.not_connected(&refusal) {
                     return Err(said);
                 }
@@ -136,14 +136,6 @@ where
         }
     }
     Err(oauth.refused(&refusal))
-}
-
-/// The words of a server's NO or BAD, as async-imap gives them
-/// (`code: None, info: Some("…")`): the text inside, else all of it.
-fn server_words(said: &str) -> String {
-    said.split_once("info: Some(\"")
-        .and_then(|(_, rest)| rest.rsplit_once("\")"))
-        .map_or_else(|| said.trim().to_string(), |(words, _)| words.replace("\\\"", "\"").trim().to_string())
 }
 
 /// Connects and encrypts, up to the server's greeting.
@@ -299,7 +291,7 @@ fn login_error(e: async_imap::error::Error, host: &str) -> SyncError {
 /// Any other IMAP error.
 pub fn server(e: async_imap::error::Error) -> SyncError {
     match e {
-        async_imap::error::Error::No(m) | async_imap::error::Error::Bad(m) => SyncError::Server(m.trim().to_string()),
+        async_imap::error::Error::No(m) | async_imap::error::Error::Bad(m) => SyncError::Server(crate::server_words(&m)),
         other => SyncError::Network(other.to_string()),
     }
 }
@@ -342,8 +334,14 @@ mod tests {
         // A connection lost during the sign-in is no refusal, at Yahoo's either.
         let lost = async_imap::error::Error::ConnectionLost;
         assert!(matches!(login_error(lost, "imap.mail.yahoo.com"), SyncError::Network(_)));
-        assert_eq!(server_words("code: None, info: Some(\"User is authenticated but not connected.\")"), "User is authenticated but not connected.");
-        assert_eq!(server_words(" AUTHENTICATE failed. "), "AUTHENTICATE failed.");
+        assert_eq!(crate::server_words("code: None, info: Some(\"User is authenticated but not connected.\")"), "User is authenticated but not connected.");
+        assert_eq!(crate::server_words(" AUTHENTICATE failed. "), "AUTHENTICATE failed.");
+        // As async-imap gives a refusal (its debugging text around the server's words): the
+        // server's words alone reach the sentence, at Google's and for any other command.
+        let raw = format!("code: {:?}, info: {:?}", None::<&str>, Some("[AUTHENTICATIONFAILED] Invalid credentials (Failure)"));
+        assert_eq!(login_error(async_imap::error::Error::No(raw.clone()), "imap.gmail.com"), SyncError::AppPassword(AppPasswords::Google, "[AUTHENTICATIONFAILED] Invalid credentials (Failure)".into()));
+        assert_eq!(server(async_imap::error::Error::Bad(raw)), SyncError::Server("[AUTHENTICATIONFAILED] Invalid credentials (Failure)".into()));
+        assert_eq!(server(async_imap::error::Error::No("code: Some(TryCreate), info: None".into())), SyncError::Server(String::new()));
         // Microsoft refusing a password: its own sign-in is the only way.
         let microsoft = async_imap::error::Error::No("LOGIN failed.".into());
         assert_eq!(login_error(microsoft, "outlook.office365.com"), SyncError::Login(crate::microsoft::PASSWORD.into()));

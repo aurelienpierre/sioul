@@ -295,12 +295,27 @@ sync-error-network = { $account }: the server cannot be reached ({ $detail }).
 sync-error-tls = { $account }: the server's certificate could not be checked, so nothing was sent ({ $detail }).
 sync-error-tls-names = { $account }: nothing was sent. The server reached as { $host } shows a certificate for another name ({ $names }). Take the right name from your mail provider's help, not from this message: another server may have answered here. If you are adding this address, { $host } is probably an alias of your provider's server: give the name its help gives instead. If this address worked before, the provider's certificate may be wrong, or someone may stand between you and it: try again later, or on another network.
 sync-error-tls-name = { $account }: nothing was sent. The server reached as { $host } shows a certificate for another name. Take the right name from your mail provider's help, not from what any server says: another server may have answered here. If you are adding this address, { $host } is probably an alias of your provider's server: give the name its help gives instead. If this address worked before, the provider's certificate may be wrong, or someone may stand between you and it: try again later, or on another network.
-sync-error-login = { $account }: the server refused the password ({ $detail }). Sioul does not send it again by itself until you give it again.
-sync-error-too-many = { $account }: the server refuses to sign in for now, after too many attempts ({ $detail }). The password itself may still be good, so keep it. Sioul sends it no more by itself until you give it again with Password… in Accounts.
+sync-error-login = { $account }: the server refused the password{ $said ->
+        [none] {""}
+       *[some] {" "}({ $detail })
+    }. Sioul does not send it again by itself until you give it again.
+sync-error-too-many = { $account }: the server refuses to sign in for now, after too many attempts{ $said ->
+        [none] {""}
+       *[some] {" "}({ $detail })
+    }. The password itself may still be good, so keep it. Sioul sends it no more by itself until you give it again with Password… in Accounts.
 sync-error-app-password = { $account }: this server wants an app password, made in your account's settings at the provider, not your usual password.
-sync-error-app-password-google = { $account }: Google refused this password ({ $detail }). It wants an app password here, not your usual one: make one for Sioul at myaccount.google.com/apppasswords (it needs 2-Step Verification).
-sync-error-app-password-yahoo = { $account }: Yahoo refused this password ({ $detail }). Yahoo takes only an app password here, never your account's own, and an app password stays valid until you sign out or remove its access. To make a new one for Sioul, open your Yahoo account's security page (login.yahoo.com/account/security), then under “External connections” choose “Create app password”, then “Generate password”. Yahoo decides for each account whether it offers one, and its support cannot change that. If none is offered, sign in to Yahoo in your usual browser, in a normal window rather than a private one, on several days in a row, then look again. Without an app password, Sioul cannot sign in to this account yet: Yahoo's webmail and Yahoo's app are the ways in meanwhile.
-sync-error-server = { $account }: the server refused a command ({ $detail }).
+sync-error-app-password-google = { $account }: Google refused this password{ $said ->
+        [none] {""}
+       *[some] {" "}({ $detail })
+    }. It wants an app password here, not your usual one: make one for Sioul at myaccount.google.com/apppasswords (it needs 2-Step Verification).
+sync-error-app-password-yahoo = { $account }: Yahoo refused this password{ $said ->
+        [none] {""}
+       *[some] {" "}({ $detail })
+    }. Yahoo takes only an app password here, never your account's own, and an app password stays valid until you sign out or remove its access. To make a new one for Sioul, open your Yahoo account's security page (login.yahoo.com/account/security), then under “External connections” choose “Create app password”, then “Generate password”. Yahoo decides for each account whether it offers one, and its support cannot change that. If none is offered, sign in to Yahoo in your usual browser, in a normal window rather than a private one, on several days in a row, then look again. Without an app password, Sioul cannot sign in to this account yet: Yahoo's webmail and Yahoo's app are the ways in meanwhile.
+sync-error-server = { $account }: the server refused a command{ $said ->
+        [none] {""}
+       *[some] {" "}({ $detail })
+    }.
 sync-error-disk = { $account }: the mail could not be written to disk ({ $detail }).
 sync-error-elsewhere = { $account }: the server named an address on another server ({ $detail }); Sioul did not go there, and sent no password.
 sync-error-wait = { $account }: the server asked Sioul to wait; it tries again at { $time }.

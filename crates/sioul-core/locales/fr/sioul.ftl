@@ -313,12 +313,27 @@ sync-error-network = { $account } : le serveur est injoignable ({ $detail }).
 sync-error-tls = { $account } : le certificat du serveur n’a pas pu être vérifié, rien n’a donc été envoyé ({ $detail }).
 sync-error-tls-names = { $account } : rien n’a été envoyé. Le serveur joint sous le nom { $host } présente un certificat pour un autre nom ({ $names }). Prenez le bon nom dans l’aide de votre fournisseur de courriel, et non dans ce message : un autre serveur a pu répondre ici. Si vous ajoutez cette adresse, { $host } est sans doute un alias du serveur de votre fournisseur : donnez à la place le nom indiqué dans son aide. Si cette adresse marchait avant, le certificat du fournisseur est peut-être faux, ou quelqu’un se tient entre lui et vous : réessayez plus tard, ou sur un autre réseau.
 sync-error-tls-name = { $account } : rien n’a été envoyé. Le serveur joint sous le nom { $host } présente un certificat pour un autre nom. Prenez le bon nom dans l’aide de votre fournisseur de courriel, et non dans ce que dit un serveur : un autre serveur a pu répondre ici. Si vous ajoutez cette adresse, { $host } est sans doute un alias du serveur de votre fournisseur : donnez à la place le nom indiqué dans son aide. Si cette adresse marchait avant, le certificat du fournisseur est peut-être faux, ou quelqu’un se tient entre lui et vous : réessayez plus tard, ou sur un autre réseau.
-sync-error-login = { $account } : le serveur a refusé le mot de passe ({ $detail }). Sioul ne le renvoie plus de lui-même, jusqu’à ce que vous le donniez à nouveau.
-sync-error-too-many = { $account } : le serveur refuse la connexion pour l’instant, après trop de tentatives ({ $detail }). Le mot de passe lui-même peut encore être bon : gardez-le. Sioul ne l’envoie plus de lui-même tant que vous ne l’avez pas redonné avec Mot de passe… dans Comptes.
+sync-error-login = { $account } : le serveur a refusé le mot de passe{ $said ->
+        [none] {""}
+       *[some] {" "}({ $detail })
+    }. Sioul ne le renvoie plus de lui-même, jusqu’à ce que vous le donniez à nouveau.
+sync-error-too-many = { $account } : le serveur refuse la connexion pour l’instant, après trop de tentatives{ $said ->
+        [none] {""}
+       *[some] {" "}({ $detail })
+    }. Le mot de passe lui-même peut encore être bon : gardez-le. Sioul ne l’envoie plus de lui-même tant que vous ne l’avez pas redonné avec Mot de passe… dans Comptes.
 sync-error-app-password = { $account } : ce serveur demande un mot de passe d’application, créé dans les réglages de votre compte chez le fournisseur, et non votre mot de passe habituel.
-sync-error-app-password-google = { $account } : Google a refusé ce mot de passe ({ $detail }). Il demande ici un mot de passe d’application, et non votre mot de passe habituel : créez-en un pour Sioul sur myaccount.google.com/apppasswords (il demande la validation en deux étapes).
-sync-error-app-password-yahoo = { $account } : Yahoo a refusé ce mot de passe ({ $detail }). Yahoo ne prend ici qu’un mot de passe d’application, jamais celui de votre compte, et un mot de passe d’application reste valable jusqu’à ce que vous vous déconnectiez ou retiriez son accès. Pour en créer un nouveau pour Sioul, ouvrez la page de sécurité de votre compte Yahoo (login.yahoo.com/account/security), puis sous « Connexions externes » choisissez « Créer un mot de passe d’application », puis « Générer le mot de passe ». Yahoo décide pour chaque compte s’il en propose un, et son assistance ne peut rien y changer. S’il n’en propose aucun, connectez-vous à Yahoo dans votre navigateur habituel, en fenêtre normale et non privée, plusieurs jours de suite, puis regardez de nouveau. Sans mot de passe d’application, Sioul ne peut pas encore se connecter à ce compte : d’ici là, le webmail de Yahoo et l’application Yahoo sont les moyens d’y accéder.
-sync-error-server = { $account } : le serveur a refusé une commande ({ $detail }).
+sync-error-app-password-google = { $account } : Google a refusé ce mot de passe{ $said ->
+        [none] {""}
+       *[some] {" "}({ $detail })
+    }. Il demande ici un mot de passe d’application, et non votre mot de passe habituel : créez-en un pour Sioul sur myaccount.google.com/apppasswords (il demande la validation en deux étapes).
+sync-error-app-password-yahoo = { $account } : Yahoo a refusé ce mot de passe{ $said ->
+        [none] {""}
+       *[some] {" "}({ $detail })
+    }. Yahoo ne prend ici qu’un mot de passe d’application, jamais celui de votre compte, et un mot de passe d’application reste valable jusqu’à ce que vous vous déconnectiez ou retiriez son accès. Pour en créer un nouveau pour Sioul, ouvrez la page de sécurité de votre compte Yahoo (login.yahoo.com/account/security), puis sous « Connexions externes » choisissez « Créer un mot de passe d’application », puis « Générer le mot de passe ». Yahoo décide pour chaque compte s’il en propose un, et son assistance ne peut rien y changer. S’il n’en propose aucun, connectez-vous à Yahoo dans votre navigateur habituel, en fenêtre normale et non privée, plusieurs jours de suite, puis regardez de nouveau. Sans mot de passe d’application, Sioul ne peut pas encore se connecter à ce compte : d’ici là, le webmail de Yahoo et l’application Yahoo sont les moyens d’y accéder.
+sync-error-server = { $account } : le serveur a refusé une commande{ $said ->
+        [none] {""}
+       *[some] {" "}({ $detail })
+    }.
 sync-error-disk = { $account } : les courriels n’ont pas pu être écrits sur le disque ({ $detail }).
 sync-error-elsewhere = { $account } : le serveur a donné une adresse sur un autre serveur ({ $detail }) ; Sioul n’y est pas allé et n’y a envoyé aucun mot de passe.
 sync-error-wait = { $account } : le serveur a demandé à Sioul de patienter ; il réessaie à { $time }.
