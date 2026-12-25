@@ -195,6 +195,11 @@ CardFrame {
             return
         }
         card.thing = read
+        // A type asked by a field of a new one's own (a bookmark's address): the title it was
+        // given is its title (`fill.title`, in its record), never typed into that field: « Impôts »
+        // would become https://Impôts (review 51–53 R5153-5).
+        if (card.askedSpot.only_new === true && card.askedSpot.field !== "title" && card.typedTitle !== "" && card.typedTitle === (card.fill.title || ""))
+            card.typedTitle = ""
         card.writeTitle()
         Qt.callLater(() => {
             if (card.making && card.titleEditing)

@@ -246,7 +246,7 @@ Item {
             const asked = JSON.parse(json || "{}")
             mock.asked = mock.asked.concat([{ kind: kind, args: asked }])
             if (kind === "new-thing" && asked.kind === "bookmark")
-                return JSON.stringify({ kind: "bookmark", id: "", uri: "", title: "", sheet: root.bookmarkSheet(true), shown: { capture: mock.text("bookmarks-capture-now"), folder: (asked.fill || {}).folder || "" }, record: Object.assign({ capture: true }, asked.fill || {}), now: {}, options: { folders: [{ value: "", word: mock.text("bookmarks-all") }, { value: "Ville", word: "Ville" }] }, making: true })
+                return JSON.stringify({ kind: "bookmark", id: "", uri: "", title: "", sheet: root.bookmarkSheet(true), shown: { capture: mock.text("bookmarks-capture-now"), folder: (asked.fill || {}).folder || "", title: (asked.fill || {}).title || "" }, record: Object.assign({ capture: true }, asked.fill || {}), now: {}, options: { folders: [{ value: "", word: mock.text("bookmarks-all") }, { value: "Ville", word: "Ville" }] }, making: true })
             if (kind === "thing-card" && asked.kind === "bookmark") {
                 const mark = mock.bookmarks[asked.id]
                 if (!mark)
@@ -1113,6 +1113,26 @@ Item {
             verify(host.show({ kind: "bookmark", itemId: "b2" }))
             wait(50)
             compare(mock.bookmarkCalls.filter(c => c.action === "capture-text").length, 2, "opened without « Lire »: nothing read")
+        }
+
+        // Add ▸ Signet from a thing titled « Impôts » (main.qml's `addLinked`, BookmarksPage's
+        // `startAdd`): its address field stays empty, « Impôts » is its title; the address typed
+        // makes it with that title (review 51–53 R5153-5: the title went into the address).
+        function test_a_bookmark_given_a_title_asks_its_address() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.startNew("bookmark", { title: "Impôts", tie: "sioul:task/t1" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.making && host.thingCard.there && host.thingCard.kind === "bookmark", 5000)
+            const card = host.thingCard
+            compare(card.typedTitle, "", "no title in the address")
+            const field = root.find(card, "cardTitleField")
+            compare(field.text, "")
+            compare(card.valueOf("title"), "Impôts", "its title")
+            field.accepted()
+            compare(mock.makes.length, 0, "nothing made without an address")
+            field.text = "impots.gouv.fr"
+            field.accepted()
+            compare(mock.makes.length, 1)
+            compare([mock.makes[0].edit.address, mock.makes[0].fill.title, mock.makes[0].ties], ["impots.gouv.fr", "Impôts", ["sioul:task/t1"]])
         }
 
         // Its words: every word the card says is in the French catalogue.
