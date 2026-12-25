@@ -320,6 +320,8 @@ fn main() {
         // Whose an agenda is: its line in Agenda ⚙ and the forms that make a calendar; the form that makes one.
         "qml/WhoseFields.qml",
         "qml/NewAgendaForm.qml",
+        // A new person's side card over the dialog or form that asked (« New person… », review 62 R62-6).
+        "qml/NewPersonCard.qml",
         "qml/RoutinesDialog.qml",
         // The tab « Routines » of Tasks (chores-routines R5).
         "qml/RoutinesView.qml",

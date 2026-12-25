@@ -35,6 +35,8 @@ Item {
         signal agendaShared(string id, string answer)
         signal agendasChanged
         signal personsChanged
+        // A new thing made on a side card (things.rs `make`): its token and {kind, id, problem}.
+        signal thingMade(string token, string answer)
 
         property var calls: []
         // What the next subscription answers.
@@ -356,6 +358,38 @@ Item {
             const theirs = mock.calls[mock.calls.length - 1][1]
             compare(JSON.stringify([theirs.whose, theirs.person, theirs.engagements]), JSON.stringify(["someone", "Kim", false]))
             compare(root.fits(setup).length, 0, "nothing wider than the panel")
+        }
+
+        // « New person… » in « Subscribe to a calendar… » (inline in Agenda ⚙'s panel): the new
+        // person's card opens over the panel, never in the window's card host under it; the
+        // person made with its token is the form's, and the subscription's once made; another
+        // token's sets nothing (review 62 R62-6).
+        function test_a_new_person_s_card_opens_over_the_panel() {
+            const setup = made()
+            mouseClick(root.one(setup, "agendaSubscribe"))
+            const form = root.one(setup, "subscribeForm")
+            verify(form.visible)
+            root.one(form, "subscribeAddress").text = "https://school.example.org/noe.ics"
+            root.one(form, "agendaWhose").activated(1)
+            const chooser = root.one(form, "agendaPerson")
+            compare(form.personCard(), null, "made at its first use")
+            chooser.activated(chooser.entries.length - 1)
+            const popup = form.personCard()
+            verify(popup !== null)
+            tryCompare(popup, "opened", true)
+            verify(popup.modal)
+            compare(popup.card.kind, "person")
+            verify(popup.card.making)
+            compare(popup.fill.relation, "child")
+            const asker = popup.fill.asker
+            mock.thingMade("agenda-person-0-new-person-1-2", JSON.stringify({ kind: "person", id: "p-other", problem: "" }))
+            compare(form.personId, "", "another's person: nothing")
+            verify(popup.visible)
+            mock.thingMade(asker + "-new-person-1-2", JSON.stringify({ kind: "person", id: "p-noe", problem: "" }))
+            compare(form.personId, "p-noe")
+            tryCompare(popup, "visible", false)
+            mouseClick(root.one(form, "subscribeMake"))
+            compare(JSON.stringify(mock.calls.find(c => c[0] === "person")), JSON.stringify(["person", "subscribed/timetable", "person", "p-noe"]))
         }
 
         // An address typed: no official id; the server's refusal said, the form kept.

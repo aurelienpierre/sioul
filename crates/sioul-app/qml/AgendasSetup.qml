@@ -351,9 +351,10 @@ ColumnLayout {
         setup.read()
     }
 
-    // "New person…" from an agenda's chooser: their side card where you are (card-unity step
-    // 13d), their relation the agenda's; chosen for that agenda once made (`thingMade`, by the
-    // token its card begins with this ask).
+    // "New person…" from an agenda's chooser: their side card over the agenda's card
+    // (NewPersonCard.qml: the window's card host lies under the dialog and the panel, review 62
+    // R62-6), their relation the agenda's; chosen for that agenda once made (`thingMade`, by
+    // the token its card begins with this ask).
     property var personFor: null
     function newPerson(agenda, field) {
         const relation = field === "parent_person" ? "other-parent" : ({ child: "child", partner: "partner", parent: "other-parent" })[agenda.whose] || ""
@@ -362,9 +363,25 @@ ColumnLayout {
         if (field === "parent_person" && agenda.person_id)
             fill.of = [agenda.person_id]
         setup.personFor = { asker: asker, place: agenda.id, field: field }
-        const window = setup.sioulWindow()
-        if (window && window.cardHost)
-            window.cardHost.startNew("person", fill)
+        newPersonCard.now().start(fill)
+    }
+
+    // The new person's card, made the first time « New person… » is pressed.
+    Later {
+        id: newPersonCard
+
+        sourceComponent: Component {
+            NewPersonCard {
+                sioul: setup.sioul
+                theme: setup.theme
+                window: setup.sioulWindow()
+            }
+        }
+    }
+
+    // The new person's card, open or not; null before its first « New person… » (the tests).
+    function personCard() {
+        return newPersonCard.item
     }
 
     Connections {

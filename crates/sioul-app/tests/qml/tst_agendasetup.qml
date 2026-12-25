@@ -35,6 +35,8 @@ Item {
         signal agendaShared(string id, string answer)
         signal agendasChanged
         signal personsChanged
+        // A new thing made on a side card (things.rs `make`): its token and {kind, id, problem}.
+        signal thingMade(string token, string answer)
 
         property var asked: []
         property var calls: []
@@ -81,6 +83,7 @@ Item {
         function completions(text) { return "[]" }
         function newAgenda(text) { mock.calls = mock.calls.concat([["new", JSON.parse(text)]]); return JSON.stringify({ place: "google/abc", problem: "" }) }
         function removedCopies() { return JSON.stringify({ copies: [], into: [] }) }
+        function setAgendaPerson(place, field, person) { mock.calls = mock.calls.concat([["person", place, field, person]]); return "" }
     }
 
     readonly property var row: ({ colour: "#4c6b5c", events: true, tasks: false, whose: "yours", person: "", area: "admin+leisure", reaches: "all-day", access: "write", server_read_only: false, for_work: false, said: false, kept_hidden: false, parent: "", parent_address: "", parent_answers: "mail", standing: [], titles: false, busy_time: { counts: true, from: "server", server: true, pending: false, changeable: true, line: "" }, synced: "Synced at 09:12", synced_warn: false, shared_with: null })
@@ -510,6 +513,91 @@ Item {
             compare(made[0], "new")
             compare(JSON.stringify([made[1].account, made[1].name, made[1].events, made[1].tasks, made[1].whose, made[1].area, made[1].reaches]), JSON.stringify(["google", "Swimming", true, false, "yours", "admin+leisure", "outside-work"]))
             verify(!setup.making, "the form closed once made")
+        }
+
+        // Where an item lies among the overlay's children: what is drawn later is drawn above.
+        function drawnAt(item) {
+            const children = root.Overlay.overlay.children
+            for (let i = 0; i < children.length; i++) {
+                if (children[i] === item)
+                    return i
+            }
+            return -1
+        }
+
+        // A person made on the new person's card: the token its card begins with the ask
+        // (`fill.asker`), as ThingCard.qml's `makeNow` makes it.
+        function madeAs(popup, id, problem) {
+            mock.thingMade(popup.fill.asker + "-new-person-1-2", JSON.stringify({ kind: "person", id: id, problem: problem || "" }))
+        }
+
+        // « New person… » on an agenda's card, a modal dialog over Agenda ⚙'s panel: the new
+        // person's card opens over that dialog, never in the window's card host under it (review
+        // 62 R62-6); a person refused is said on it; the person made with its token is chosen
+        // for that agenda and the card closes, the agenda's card staying; another token's person
+        // chooses nothing.
+        function test_a_new_person_s_card_opens_over_the_agenda_s_card() {
+            const setup = make()
+            const sams = card(setup, "cloud/sam")
+            const chooser = root.named(sams, "agendaPerson")[0]
+            verify(chooser.visible, "a partner's agenda names a person")
+            compare(setup.personCard(), null, "made at its first use")
+            chooser.activated(chooser.entries.length - 1)
+            const popup = setup.personCard()
+            verify(popup !== null)
+            tryCompare(popup, "opened", true)
+            verify(popup.modal)
+            compare(popup.card.kind, "person")
+            verify(popup.card.making, "a new person's card")
+            compare(popup.fill.relation, "partner")
+            verify(popup.fill.asker.startsWith("agenda-person-"))
+            const dialog = setup.card()
+            verify(dialog.opened, "the agenda's card stays open under it")
+            verify(drawnAt(popup.contentItem.parent) > drawnAt(dialog.contentItem.parent), "drawn over the agenda's card")
+            // Another asker's person: nothing chosen, the card stays.
+            mock.thingMade("agenda-person-0-new-person-1-2", JSON.stringify({ kind: "person", id: "p-other", problem: "" }))
+            compare(mock.calls.filter(c => c[0] === "person").length, 0)
+            verify(popup.visible)
+            // Refused (a name taken): said on the card, which stays.
+            madeAs(popup, "", "person-name-taken")
+            const problem = root.named(popup.contentItem, "newPersonProblem")[0]
+            verify(problem.visible)
+            compare(problem.text, "person-name-taken")
+            verify(popup.visible)
+            madeAs(popup, "p-new")
+            compare(JSON.stringify(mock.calls.filter(c => c[0] === "person")), JSON.stringify([["person", "cloud/sam", "person", "p-new"]]))
+            tryCompare(popup, "visible", false)
+            verify(dialog.visible, "back to the agenda's card")
+            madeAs(popup, "p-again")
+            compare(mock.calls.filter(c => c[0] === "person").length, 1, "taken once")
+            closeCard(setup)
+        }
+
+        // « New person… » in « New agenda… » (inline in Agenda ⚙'s panel): the new person's card
+        // opens over the panel; the person made with its token is the form's, made with it;
+        // another token's sets nothing (review 62 R62-6).
+        function test_a_new_agenda_s_new_person_opens_over_the_panel() {
+            const setup = make()
+            mouseClick(root.named(setup, "agendaNew")[0])
+            const form = root.all(setup, c => c instanceof NewAgendaForm)[0]
+            verify(form.visible)
+            root.named(form, "agendaWhose")[0].activated(1)
+            compare(form.whose, "child")
+            const chooser = root.named(form, "agendaPerson")[0]
+            chooser.activated(chooser.entries.length - 1)
+            const popup = form.personCard()
+            verify(popup !== null, "its own card, over whatever shows the form")
+            tryCompare(popup, "opened", true)
+            compare(popup.card.kind, "person")
+            compare(popup.fill.relation, "child")
+            mock.thingMade("someone-else-new-person-1-2", JSON.stringify({ kind: "person", id: "p-other", problem: "" }))
+            compare(form.personId, "", "another's person: nothing")
+            madeAs(popup, "p-noe")
+            compare(form.personId, "p-noe")
+            tryCompare(popup, "visible", false)
+            root.named(form, "agendaNewName")[0].text = "School"
+            mouseClick(root.named(setup, "agendaNewMake")[0])
+            compare(JSON.stringify(mock.calls.filter(c => c[0] === "person")), JSON.stringify([["person", "google/abc", "person", "p-noe"]]))
         }
 
         // A read-only link turned on: the link itself, selectable, and Copy,

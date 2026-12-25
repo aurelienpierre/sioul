@@ -170,12 +170,11 @@ ColumnLayout {
         }
         onPersonChosen: id => form.personId = id
         onNameGiven: name => form.name = name
-        // Their side card where you are (card-unity step 13d), chosen once made (`thingMade`).
+        // Their side card over the form, wherever it shows (NewPersonCard.qml, review 62
+        // R62-6), chosen once made (`thingMade`).
         onNewPersonAsked: relation => {
             form.personAsker = "agenda-person-" + Date.now()
-            const window = form.sioulWindow()
-            if (window && window.cardHost)
-                window.cardHost.startNew("person", { relation: relation, asker: form.personAsker })
+            newPersonCard.now().start({ relation: relation, asker: form.personAsker })
         }
     }
     Flow {
@@ -240,6 +239,24 @@ ColumnLayout {
             text: form.sioul.text(form.tasksOnly ? "task-make-list" : "agenda-new-make")
             onClicked: form.make()
         }
+    }
+
+    // The new person's card, made the first time « New person… » is pressed.
+    Later {
+        id: newPersonCard
+
+        sourceComponent: Component {
+            NewPersonCard {
+                sioul: form.sioul
+                theme: form.theme
+                window: form.sioulWindow()
+            }
+        }
+    }
+
+    // The new person's card, open or not; null before its first « New person… » (the tests).
+    function personCard() {
+        return newPersonCard.item
     }
 
     // A person made from « New person… » on their side card: chosen for the new agenda (the

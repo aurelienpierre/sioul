@@ -621,10 +621,17 @@ mod tests {
         let start = contacts.split("function startPerson(").nth(1).unwrap().split("\n    }\n").next().unwrap();
         assert!(start.contains("page.window.cardHost.startNew(\"person\", fill)"), "{start}");
         assert!(contacts.contains("onAddPerson: page.startPerson(\"\", \"\", \"\")") && contacts.contains("onTriggered: page.startPerson(cardLink.target.name, cardLink.target.uid, \"\")"));
+        // Agenda ⚙'s card (a modal dialog), New agenda and Subscribe (inline in the settings'
+        // panel) open it over themselves (NewPersonCard.qml), never in the window's card host,
+        // which lies under every dialog and panel (review 62 R62-6).
         for (name, form) in [("AgendasSetup.qml", include_str!("../qml/AgendasSetup.qml")), ("NewAgendaForm.qml", include_str!("../qml/NewAgendaForm.qml")), ("SubscribeForm.qml", include_str!("../qml/SubscribeForm.qml"))] {
-            assert!(form.contains("cardHost.startNew(\"person\""), "{name} opens a new person's card");
+            assert!(form.contains("NewPersonCard {") && form.contains("newPersonCard.now().start("), "{name} opens a new person's card over itself");
+            assert!(!form.contains("cardHost.startNew("), "{name} opens no card under itself");
             assert!(form.contains("asker") && form.contains("function onThingMade(token, answer)") && form.contains("token.startsWith("), "{name} knows the person made");
         }
+        let over = include_str!("../qml/NewPersonCard.qml");
+        assert!(over.contains("SafePopup {") && over.contains("parent: Overlay.overlay") && over.contains("modal: true") && over.contains("ThingCard {") && over.contains("thing.startNew(\"person\""), "a new person's card in a popup over the window");
+        assert!(include_str!("../build.rs").contains("\"qml/NewPersonCard.qml\""));
         // The page in Contacts is the one card, what it gathers asked off the window's thread.
         let page = include_str!("../qml/PersonPage.qml");
         assert!(page.contains("ThingCard {") && !page.contains("ThingActions {"));
