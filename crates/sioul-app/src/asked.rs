@@ -38,8 +38,80 @@ type Ask = (Work, String, Publish, bool);
 struct Asked {
     /// By kind ("notices-view", "agenda"…): where its asks go.
     workers: HashMap<String, mpsc::Sender<Ask>>,
-    /// By full key (the kind and what is asked of it): the last answer made.
-    kept: HashMap<String, String>,
+    /// By full key (the kind and what is asked of it): the last answer made,
+    /// and when it was last asked or made (`tick`), within `KEPT_PER_KIND`
+    /// and `KEPT_BYTES` (`Asked::keep`).
+    kept: HashMap<String, (String, u64)>,
+    /// The asks and answers counted, for the least recently used.
+    tick: u64,
+    /// The bytes of the answers kept.
+    held: usize,
+}
+
+/// The answers kept at most for one kind: a key that moves (a day's page
+/// asked of each day visited, a search of each word typed, an event's card
+/// of each occurrence opened, a note folder's question made unique) kept
+/// one answer per key for the process's life, unbounded. The least recently
+/// asked go first; a page asked again is given "" then its answer, as at its
+/// first ask (Asked.qml keeps what it shows meanwhile).
+const KEPT_PER_KIND: usize = 8;
+
+/// The bytes of the answers kept at most, all kinds together: 16 MB on a
+/// computer, 4 MB on a phone (a conversation of texts is answered whole).
+/// The answer just made is always kept, whatever its size.
+const KEPT_BYTES: usize = if cfg!(target_os = "android") { 4 << 20 } else { 16 << 20 };
+
+/// The kind of a full key (`key`): what comes before its first space.
+fn kind_of(full: &str) -> &str {
+    full.split(' ').next().unwrap_or_default()
+}
+
+impl Asked {
+    /// The answer kept for `full`, now the most recently asked.
+    fn take_kept(&mut self, full: &str) -> Option<String> {
+        self.tick += 1;
+        let tick = self.tick;
+        self.kept.get_mut(full).map(|(answer, last)| {
+            *last = tick;
+            answer.clone()
+        })
+    }
+
+    /// `answer` kept for `full`, the most recently made; then the least
+    /// recently asked of its kind past `per_kind`, and of all past `bytes`,
+    /// let go (never `full` itself).
+    fn keep(&mut self, full: &str, answer: String, per_kind: usize, bytes: usize) {
+        self.tick += 1;
+        let added = answer.len();
+        if let Some((before, _)) = self.kept.insert(full.to_string(), (answer, self.tick)) {
+            self.held -= before.len();
+        }
+        self.held += added;
+        let kind = kind_of(full);
+        loop {
+            let same: Vec<(&String, u64)> = self.kept.iter().filter(|(k, _)| kind_of(k) == kind && k.as_str() != full).map(|(k, (_, t))| (k, *t)).collect();
+            if same.len() < per_kind {
+                break;
+            }
+            let Some(oldest) = same.into_iter().min_by_key(|(_, t)| *t).map(|(k, _)| k.clone()) else { break };
+            self.forget(&oldest);
+        }
+        while self.held > bytes {
+            let Some(oldest) = self.kept.iter().filter(|(k, _)| k.as_str() != full).min_by_key(|(_, (_, t))| *t).map(|(k, _)| k.clone()) else { break };
+            self.forget(&oldest);
+        }
+    }
+
+    fn forget(&mut self, full: &str) {
+        if let Some((gone, _)) = self.kept.remove(full) {
+            self.held -= gone.len();
+        }
+    }
+}
+
+/// The answers kept now, and their bytes (the window's memory line).
+pub(crate) fn weight() -> (usize, usize) {
+    asked().as_ref().map_or((0, 0), |a| (a.kept.len(), a.held))
 }
 
 static ASKED: Mutex<Option<Asked>> = Mutex::new(None);
@@ -84,7 +156,7 @@ fn ask_with(kind: &str, args: &str, work: Work, publish: Publish, said: bool) ->
     let full = key(kind, args);
     let mut guard = asked();
     let all = guard.get_or_insert_with(Asked::default);
-    let kept = all.kept.get(&full).cloned().unwrap_or_default();
+    let kept = all.take_kept(&full).unwrap_or_default();
     let ask = (work, full, publish, said);
     let ask = match all.workers.get(kind) {
         Some(asks) => match asks.send(ask) {
@@ -131,10 +203,10 @@ fn worker(asks: &mpsc::Receiver<Ask>) {
         let changed = {
             let mut guard = asked();
             let all = guard.get_or_insert_with(Asked::default);
-            if all.kept.get(&full) == Some(&answer) {
+            if all.kept.get(&full).is_some_and(|(kept, _)| *kept == answer) {
                 false
             } else {
-                all.kept.insert(full.clone(), answer.clone());
+                all.keep(&full, answer.clone(), KEPT_PER_KIND, KEPT_BYTES);
                 true
             }
         };
@@ -147,7 +219,7 @@ fn worker(asks: &mpsc::Receiver<Ask>) {
 /// The answer last made for `kind` asked with `args`, if any, without asking again.
 #[cfg(test)]
 pub(crate) fn kept(kind: &str, args: &str) -> Option<String> {
-    asked().as_ref().and_then(|a| a.kept.get(&key(kind, args)).cloned())
+    asked().as_ref().and_then(|a| a.kept.get(&key(kind, args)).map(|(answer, _)| answer.clone()))
 }
 
 #[cfg(test)]
@@ -195,6 +267,37 @@ mod tests {
         // Asked of something else: its own answer, under its own key.
         assert_eq!(ask_with(kind, "{\"week\":2}", job("other", false), Arc::clone(&publish), false), "");
         assert_eq!(heard.recv_timeout(Duration::from_secs(30)).unwrap(), ("test-supersede {\"week\":2}".to_string(), "other".to_string()));
+    }
+
+    /// The answers kept are bounded (`Asked::keep`): a kind whose key moves
+    /// (a day's page per day, a search per word typed) keeps its last
+    /// `per_kind` answers, the least recently asked going first; past the
+    /// bytes, the least recently asked of any kind go; the answer just made
+    /// always stays, however large; the bytes counted follow what is kept.
+    #[test]
+    fn the_answers_kept_are_bounded_by_kind_and_by_weight() {
+        let mut all = Asked::default();
+        for day in 1..=20 {
+            all.keep(&key("day-page", &format!("{{\"date\":\"2026-12-{day:02}\"}}")), "x".repeat(100), 8, 1 << 20);
+        }
+        let days: Vec<&String> = all.kept.keys().filter(|k| kind_of(k) == "day-page").collect();
+        assert_eq!(days.len(), 8, "{days:?}");
+        assert!(all.kept.contains_key(&key("day-page", "{\"date\":\"2026-12-20\"}")) && !all.kept.contains_key(&key("day-page", "{\"date\":\"2026-12-12\"}")), "the newest stay");
+        // Asked again, an older one becomes the most recent and outlives a newer one.
+        assert!(all.take_kept(&key("day-page", "{\"date\":\"2026-12-13\"}")).is_some());
+        all.keep(&key("day-page", "{\"date\":\"2026-12-21\"}"), "x".repeat(100), 8, 1 << 20);
+        assert!(all.kept.contains_key(&key("day-page", "{\"date\":\"2026-12-13\"}")) && !all.kept.contains_key(&key("day-page", "{\"date\":\"2026-12-14\"}")));
+        // Another kind is not touched by this one's bound.
+        all.keep(&key("notices-view", ""), "n".repeat(10), 8, 1 << 20);
+        assert_eq!(all.kept.len(), 9);
+        assert_eq!(all.held, all.kept.values().map(|(a, _)| a.len()).sum::<usize>());
+        // Past the bytes: the least recently asked go, of any kind; the one made stays.
+        all.keep(&key("texts-conversation", "{}"), "t".repeat(2_000), 8, 1_000);
+        assert!(all.held <= 2_000 && all.kept.contains_key(&key("texts-conversation", "{}")), "{}", all.held);
+        assert_eq!(all.kept.len(), 1, "everything else went");
+        // An answer replaced under the same key counts once.
+        all.keep(&key("texts-conversation", "{}"), "t".repeat(500), 8, 1_000);
+        assert_eq!((all.kept.len(), all.held), (1, 500));
     }
 
     /// Asked to be said (review 12 R12-5): an answer that did not change is said all the same,

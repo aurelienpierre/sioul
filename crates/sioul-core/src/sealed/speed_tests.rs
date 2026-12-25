@@ -87,6 +87,9 @@ fn a_write_by_another_process_is_seen_at_the_next_read() {
     assert_eq!(names(&store, "data/lists"), ["a.toml", "gone.toml", "old.toml"]);
     assert!(!store.folders(&p("data")).unwrap().contains(&p("data/elsewhere")));
     assert!(store.contents_held().0 >= 2);
+    // The memory line's count of the lists kept: the folder read, with its three files.
+    let (folders, files) = store.lists_held();
+    assert!(folders >= 1 && files >= 3, "{folders} {files}");
 
     second_process(&base, "changes");
     // At the very next call, each one: never what was kept.

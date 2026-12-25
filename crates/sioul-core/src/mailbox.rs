@@ -644,9 +644,21 @@ fn hostile(account: &str, path: &Path, world: &World) -> bool {
     }
     let found = maildir::read_one(path).is_some_and(|card| crate::shield::reading(&card, Some(&world.assessments)).tone == crate::shield::Tone::Hostile);
     if let Ok(mut kept) = HOSTILE.lock() {
-        kept.get_or_insert_with(HashMap::new).insert(key, found);
+        remember_hostile(kept.get_or_insert_with(HashMap::new), key, found, HOSTILE_KEPT);
     }
     found
+}
+
+/// Readings kept at most (`HOSTILE`): one per message met over the process's
+/// life, keyed by its file, grew without end on a window left open for weeks.
+const HOSTILE_KEPT: usize = 20_000;
+
+/// `found` kept for `key`; past `most` readings, the memory starts again (each read once more when met).
+fn remember_hostile(kept: &mut HashMap<String, bool>, key: String, found: bool, most: usize) {
+    if kept.len() >= most && !kept.contains_key(&key) {
+        kept.clear();
+    }
+    kept.insert(key, found);
 }
 
 /// A hostile message's row in Sioul's words: "Someone at example.org", and a
@@ -1413,6 +1425,22 @@ fn page_of_windows(addresses: &[Address], world: &World, ask: &Ask, hidden: &BTr
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The shield's readings kept (`HOSTILE`) stay within their count: a
+    /// reading kept again under its key replaces itself; a new one past the
+    /// count starts the memory again with it alone.
+    #[test]
+    fn the_shield_s_readings_kept_stay_within_their_count() {
+        let mut kept = HashMap::new();
+        for n in 0..3 {
+            remember_hostile(&mut kept, format!("home/{n}"), n == 1, 3);
+        }
+        remember_hostile(&mut kept, "home/1".into(), false, 3);
+        assert_eq!((kept.len(), kept.get("home/1")), (3, Some(&false)), "the same key, no new room");
+        remember_hostile(&mut kept, "home/3".into(), true, 3);
+        assert_eq!(kept.len(), 1, "past the count: started again");
+        assert_eq!(kept.get("home/3"), Some(&true));
+    }
 
     /// « Plus de critères… »: a copy passes when it has every mark asked, none asked passes all.
     #[test]

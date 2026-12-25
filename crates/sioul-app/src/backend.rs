@@ -6430,6 +6430,8 @@ pub(crate) fn start_jobs(qt: &QtThread, shared: &Arc<Shared>) {
     if shared.jobs_started.swap(true, Ordering::SeqCst) {
         return;
     }
+    // What Sioul keeps in memory, by part, 30 s after the start and every ten minutes (perf.rs).
+    crate::perf::watch_memory(Arc::downgrade(shared));
     show(qt, shared);
     pim::show_pim(qt, shared);
     work::show_work(qt, shared);

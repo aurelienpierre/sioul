@@ -249,6 +249,13 @@ pub(crate) struct Cached {
     places: Arc<(PathBuf, PathBuf)>,
 }
 
+impl Cached {
+    /// How many files its list names (the window's memory line).
+    pub(crate) fn entries(&self) -> usize {
+        self.folder.entries.len()
+    }
+}
+
 /// A root's list of folders as last read here, with what its two copies were on the disk then.
 #[derive(Clone)]
 pub(crate) struct CachedRoot {

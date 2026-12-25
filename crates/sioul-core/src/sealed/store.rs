@@ -657,6 +657,13 @@ impl Store {
         self.contents.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
     }
 
+    /// The folders' lists kept in memory now (`cache`): how many folders,
+    /// and how many files they name together.
+    pub fn lists_held(&self) -> (usize, usize) {
+        let cache = self.cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        (cache.len(), cache.values().map(super::manifest::Cached::entries).sum())
+    }
+
     /// The contents kept in memory now: how many, and their bytes.
     pub fn contents_held(&self) -> (usize, usize) {
         let contents = self.contents.lock().unwrap_or_else(std::sync::PoisonError::into_inner);

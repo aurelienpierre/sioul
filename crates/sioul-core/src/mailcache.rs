@@ -648,6 +648,36 @@ pub struct Recent {
     pub read: usize,
 }
 
+/// What a line weighs in memory, roughly: its words, each with what a string
+/// costs beside them, its file's path and the line's own fields.
+pub fn line_weight(path: &Path, line: &Line) -> usize {
+    const STRING: usize = 24;
+    let text = |s: &str| s.len() + STRING;
+    let optional = |s: &Option<String>| s.as_deref().map_or(0, text);
+    let lists: usize = [&line.to, &line.attachments, &line.auth, &line.in_reply_to, &line.references].into_iter().flatten().map(|s| text(s)).sum();
+    std::mem::size_of::<(PathBuf, Line)>()
+        + path.as_os_str().len()
+        + line.unique.len()
+        + line.subject.len()
+        + optional(&line.message_id)
+        + optional(&line.from_name)
+        + optional(&line.from_address)
+        + optional(&line.invitation)
+        + optional(&line.digest)
+        + lists
+}
+
+/// What this process keeps of the folders looked at (`KEPT`), for the
+/// window's memory line: the folders, their lines, and the lines' weight
+/// (`line_weight`).
+pub fn kept_weight() -> (usize, usize, usize) {
+    let Ok(kept) = KEPT.lock() else { return (0, 0, 0) };
+    let Some(kept) = kept.as_ref() else { return (0, 0, 0) };
+    let lines = kept.values().map(|k| k.lines.len()).sum();
+    let bytes = kept.values().flat_map(|k| k.lines.iter()).map(|(path, line)| line_weight(path, line)).sum();
+    (kept.len(), lines, bytes)
+}
+
 /// Whether this process keeps a look at this folder already (`recent`):
 /// a folder not looked at yet gets its first fill whole.
 pub fn is_kept(account: &str, root: &Path, local: &str) -> bool {
@@ -1025,6 +1055,24 @@ pub(crate) mod tests {
         assert_eq!(after.len(), 2);
         assert!(after.iter().any(|(p, _)| *p == renamed));
         assert_eq!(after.iter().map(|(p, _)| p.clone()).collect::<std::collections::BTreeSet<_>>(), stand.read().into_iter().map(|(p, _)| p).collect());
+    }
+
+    /// The memory line's count of the looks kept (`kept_weight`): a folder
+    /// looked at is counted with its lines, each line weighing its words.
+    #[test]
+    fn the_looks_kept_are_counted_with_their_weight() {
+        let stand = Stand::new("weight");
+        stand.put(1, "a@example.org", "One");
+        stand.put(2, "b@example.org", "A much longer subject than the first one has");
+        let look = recent(&stand.account, &stand.root, "", 0, usize::MAX);
+        assert_eq!(look.lines.len(), 2);
+        let (short, long) = (&look.lines[0], &look.lines[1]);
+        let (short, long) = if short.1.subject.len() < long.1.subject.len() { (short, long) } else { (long, short) };
+        assert!(line_weight(&long.0, &long.1) > line_weight(&short.0, &short.1), "a longer subject weighs more");
+        assert!(line_weight(&short.0, &short.1) >= std::mem::size_of::<(PathBuf, Line)>() + short.0.as_os_str().len());
+        // Other tests keep their own looks in the same process: at least this one's.
+        let (folders, lines, bytes) = kept_weight();
+        assert!(folders >= 1 && lines >= 2 && bytes >= line_weight(&short.0, &short.1) + line_weight(&long.0, &long.1), "{folders} {lines} {bytes}");
     }
 
     /// The kept look (the unified mailbox's part 5): taken again without

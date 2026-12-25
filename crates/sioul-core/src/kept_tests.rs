@@ -186,6 +186,28 @@ fn a_mirror_s_busy_blocks_are_never_among_the_events() {
     assert_eq!(in_calendar(&plain), 1, "no longer a mirror: its event is one again");
 }
 
+/// The memory line's count (`Kept::weight`): nothing before the first
+/// reading; after it, this test's calendar files, card and note among those
+/// counted, the texts kept beside what was made of them, one reading held.
+#[test]
+fn what_the_reading_kept_holds_is_counted() {
+    let place = Place::new("weight");
+    place.task("rent", "Pay the rent", None);
+    place.event("dentist", "Dentist");
+    place.card("mina", "Mina Okafor", "mina@landlord.example");
+    place.note("flat/lease.md", "# Lease\n");
+    let mut kept = Kept::new();
+    assert_eq!(kept.weight(), Weight::default(), "nothing read yet");
+    let (first, _) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    let weight = kept.weight();
+    assert!(weight.calendar_files >= 2 && weight.calendar_text > 100, "{weight:?}");
+    assert!(weight.card_files >= 1 && weight.card_text > 20 && weight.notes >= 1, "{weight:?}");
+    // The reading handed out, and the one kept: two handles at least to one reading.
+    assert!(weight.readings >= 2, "{weight:?}");
+    drop(first);
+    assert_eq!(kept.weight().readings, weight.readings - 1, "the handle handed out let go");
+}
+
 /// A change said by its writer (`changes::said_of`, a task's file named):
 /// that file alone is read again, and the reading and the index equal a
 /// full read's; nothing else is read.

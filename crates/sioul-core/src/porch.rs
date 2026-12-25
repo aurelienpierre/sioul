@@ -2200,6 +2200,49 @@ fn card_weight(card: &Card) -> usize {
     headers + lists + text(&card.excerpt) + text(&card.subject) + optional(&card.from_name) + optional(&card.from_address) + optional(&card.message_id) + optional(&card.account) + card.path.as_ref().map_or(0, |p| p.as_os_str().len() + STRING) + 256
 }
 
+/// What the Porch keeps in memory between its makings (`CARDS`, `TRIAGED`,
+/// `VERDICTS`), for the window's memory line: counts, and bytes as
+/// `card_weight` and `verdict_weight` estimate them.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct KeptWeight {
+    pub cards: usize,
+    pub card_bytes: usize,
+    pub triages: usize,
+    pub triage_bytes: usize,
+    /// The gate's verdicts on files (`Gate::admission_of_file`).
+    pub verdicts: usize,
+}
+
+/// What a kept triage weighs in memory, roughly: its file's key, the
+/// verdict, its reasons and checks' words, and what a map's entry costs.
+fn verdict_weight(key: &FileKey, verdict: &Verdict) -> usize {
+    const STRING: usize = 24;
+    let checks = verdict.checks.as_ref().map_or(0, |c| c.authserv_id.len() + c.dkim_domain.as_deref().map_or(0, str::len) + c.dkim_passed.iter().map(|d| d.len() + STRING).sum::<usize>() + std::mem::size_of::<trust::AuthResults>());
+    let assessment = verdict.assessment.as_ref().map_or(0, |a| a.summary.len() + a.words.iter().map(|w| w.len() + STRING).sum::<usize>());
+    std::mem::size_of::<(FileKey, Verdict)>() + key.0.as_os_str().len() + verdict.reasons.capacity() * std::mem::size_of::<Reason>() + checks + assessment + 16
+}
+
+/// What the Porch keeps now (`KeptWeight`).
+pub fn kept_weight() -> KeptWeight {
+    let mut weight = KeptWeight::default();
+    if let Ok(kept) = CARDS.lock()
+        && let Some(k) = kept.as_ref()
+    {
+        weight.cards = k.cards.len();
+        weight.card_bytes = k.bytes;
+    }
+    if let Ok(kept) = TRIAGED.lock()
+        && let Some((_, all)) = kept.as_ref()
+    {
+        weight.triages = all.len();
+        weight.triage_bytes = all.iter().map(|(key, verdict)| verdict_weight(key, verdict)).sum();
+    }
+    if let Ok(kept) = VERDICTS.lock() {
+        weight.verdicts = kept.as_ref().map_or(0, |(_, all)| all.len());
+    }
+    weight
+}
+
 /// How many makings a card is kept after the last that read its file (`CARDS`).
 const CARDS_MAKINGS: u64 = 4;
 
@@ -4297,6 +4340,10 @@ mod tests {
         assert_eq!((whole.len(), parsed, kept()), (6, 6, 6), "every card kept under the usual weight");
         let one = weight() / 6;
         assert!(one > 3_000, "a card weighs its text: {one}");
+        // The memory line's count (`kept_weight`) says the same cards, and the triages made with them.
+        let counted = kept_weight();
+        assert_eq!((counted.cards, counted.card_bytes), (6, weight()), "{counted:?}");
+        assert!(counted.triages >= 6 && counted.triage_bytes >= counted.triages * std::mem::size_of::<(FileKey, Verdict)>(), "{counted:?}");
         assert_eq!(made().1, 0, "kept");
         // Room for four and a half cards: past the fourth, this making's own are over the limit, all go.
         let limit = one * 9 / 2;

@@ -693,6 +693,12 @@ struct Kept {
 /// of the time left at rest.
 static KEPT: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<PathBuf, Kept>>> = std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
 
+/// What this process keeps of the calendars' files (`KEPT`), for the window's
+/// memory line: the files and their occurrences.
+pub fn kept_weight() -> (usize, usize) {
+    KEPT.lock().map_or((0, 0), |kept| (kept.len(), kept.values().map(|k| k.found.len()).sum()))
+}
+
 /// Files kept at most (`KEPT`): past it, the whole is let go and read again.
 const KEPT_FILES: usize = 100_000;
 
@@ -7396,6 +7402,9 @@ mod tests {
             assert!(kept.iter().any(|(_, s)| s == "Tomorrow") && kept.iter().any(|(_, s)| s == "Choir"), "{kept:?}");
         }
         assert!(KEPT.lock().unwrap().get(&path).is_some_and(|k| k.found.len() >= 9), "the whole stretch kept");
+        // The memory line's count (`kept_weight`) holds this file and its occurrences (other tests' beside).
+        let (files, found) = kept_weight();
+        assert!(files >= 1 && found >= 9, "{files} {found}");
         // Changed: read again.
         std::fs::write(&path, text("Orchestra", now)).unwrap();
         old(&path, 1_800);

@@ -13,7 +13,7 @@
 
 use std::collections::BTreeSet;
 use std::panic::Location;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// How long after the start the jobs' runs are said, each one; after it,
@@ -193,6 +193,191 @@ pub(crate) fn job_ran(name: &str, took: Duration, asks: &(Vec<&'static Location<
     }
 }
 
+/// When the memory line is first said, after the start (`watch_memory`).
+const MEMORY_FIRST: Duration = Duration::from_secs(30);
+
+/// How often it is said after that.
+const MEMORY_EVERY: Duration = Duration::from_secs(600);
+
+/// The process's memory as the system counts it (`/proc/self/status`), in kB:
+/// resident (anonymous and files mapped), swapped out, and its threads.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ProcMemory {
+    rss: u64,
+    anon: u64,
+    file: u64,
+    swap: u64,
+    threads: u64,
+}
+
+/// `ProcMemory` from the text of `/proc/self/status` (Linux and Android alike).
+pub(crate) fn proc_memory(status: &str) -> ProcMemory {
+    let mut memory = ProcMemory::default();
+    for line in status.lines() {
+        let Some((name, value)) = line.split_once(':') else { continue };
+        let Some(n) = value.split_whitespace().next().and_then(|n| n.parse::<u64>().ok()) else { continue };
+        match name {
+            "VmRSS" => memory.rss = n,
+            "RssAnon" => memory.anon = n,
+            "RssFile" => memory.file = n,
+            "VmSwap" => memory.swap = n,
+            "Threads" => memory.threads = n,
+            _ => {}
+        }
+    }
+    memory
+}
+
+/// The C library's heap, in bytes: in use, and freed but kept by the
+/// allocator (`mallinfo`): Android's `dumpsys meminfo` "Native Heap",
+/// allocated and free. glibc counts the large blocks it maps apart
+/// (`hblkhd`), Android's allocator counts them in use already.
+#[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "android"))]
+fn heap() -> Option<(usize, usize)> {
+    /// `struct mallinfo2` (glibc 2.33) and Android's `struct mallinfo`: ten `size_t`, in this order.
+    #[repr(C)]
+    struct Info {
+        arena: usize,
+        ordblks: usize,
+        smblks: usize,
+        hblks: usize,
+        hblkhd: usize,
+        usmblks: usize,
+        fsmblks: usize,
+        uordblks: usize,
+        fordblks: usize,
+        keepcost: usize,
+    }
+    unsafe extern "C" {
+        #[cfg(target_os = "android")]
+        fn mallinfo() -> Info;
+        #[cfg(not(target_os = "android"))]
+        fn mallinfo2() -> Info;
+    }
+    // SAFETY: the C library's own count, which takes no argument and returns its struct by value.
+    #[cfg(target_os = "android")]
+    let info = unsafe { mallinfo() };
+    // SAFETY: as above, glibc's.
+    #[cfg(not(target_os = "android"))]
+    let info = unsafe { mallinfo2() };
+    let _ = (info.arena, info.ordblks, info.smblks, info.hblks, info.usmblks, info.fsmblks, info.keepcost);
+    let used = if cfg!(target_os = "android") { info.uordblks } else { info.uordblks + info.hblkhd };
+    Some((used, info.fordblks))
+}
+
+#[cfg(not(any(all(target_os = "linux", target_env = "gnu"), target_os = "android")))]
+fn heap() -> Option<(usize, usize)> {
+    None
+}
+
+/// What Sioul keeps in memory, by part, for the memory line (`memory_line`).
+#[derive(Debug, Default, Clone)]
+pub(crate) struct Memory {
+    proc: Option<ProcMemory>,
+    heap: Option<(usize, usize)>,
+    /// The Porch's cards, triages and the gate's verdicts kept (`porch::kept_weight`).
+    porch: sioul_core::porch::KeptWeight,
+    /// The mailbox's looks kept: folders, lines, bytes (`mailcache::kept_weight`).
+    mailbox: (usize, usize, usize),
+    /// The calendars' files kept with their occurrences (`agenda::kept_weight`).
+    agenda: (usize, usize),
+    /// The store's contents kept (count, bytes) and its folders' lists (folders, files).
+    store: Option<((usize, usize), (usize, usize))>,
+    /// The pages' answers kept (`asked::weight`).
+    asked: (usize, usize),
+    /// The window's reading kept (`kept::Kept::weight`).
+    kept: sioul_core::kept::Weight,
+    /// The window's last reading: tasks, events, contacts, notes, messages;
+    /// and whether the reading kept for the window's thread is another one.
+    reading: (usize, usize, usize, usize, usize),
+    two_readings: bool,
+}
+
+impl Memory {
+    /// Counted now: each part's own lock taken in turn for its count alone; the
+    /// process's own file read before, outside every lock.
+    pub(crate) fn now(shared: &crate::backend::Shared) -> Memory {
+        let proc = crate::files::read_to_string("/proc/self/status").ok().map(|status| proc_memory(&status));
+        let store = sioul_core::sealed::opened().ok().map(|store| (store.contents_held(), store.lists_held()));
+        let kept = shared.kept.lock().map(|kept| kept.weight()).unwrap_or_default();
+        let loaded = shared.loaded.lock().ok().and_then(|l| l.clone());
+        let last = shared.loaded_last.lock().ok().and_then(|l| l.clone());
+        let reading = loaded.as_deref().or(last.as_deref()).map_or((0, 0, 0, 0, 0), |l| (l.tasks.len(), l.events.len(), l.contacts.len(), l.vault.as_deref().map_or(0, |v| v.notes.len()), l.mail.len()));
+        let two_readings = matches!((&loaded, &last), (Some(a), Some(b)) if !Arc::ptr_eq(a, b));
+        Memory {
+            proc,
+            heap: heap(),
+            porch: sioul_core::porch::kept_weight(),
+            mailbox: sioul_core::mailcache::kept_weight(),
+            agenda: sioul_core::agenda::kept_weight(),
+            store,
+            asked: crate::asked::weight(),
+            kept,
+            reading,
+            two_readings,
+        }
+    }
+}
+
+/// Bytes as megabytes, one decimal.
+fn mb(bytes: usize) -> String {
+    format!("{:.1}", bytes as f64 / 1_048_576.0)
+}
+
+/// The memory line: counts and sizes by part, never a name, a title or an address.
+pub(crate) fn memory_line(m: &Memory) -> String {
+    let kb = |n: u64| mb(usize::try_from(n).unwrap_or(usize::MAX).saturating_mul(1024));
+    let mut parts = Vec::new();
+    match m.proc {
+        Some(p) => parts.push(format!("resident {} MB (anonymous {}, files {}), swapped {} MB, {} threads", kb(p.rss), kb(p.anon), kb(p.file), kb(p.swap), p.threads)),
+        None => parts.push("resident not known".to_string()),
+    }
+    if let Some((used, free)) = m.heap {
+        parts.push(format!("heap {} MB in use, {} MB free", mb(used), mb(free)));
+    }
+    let p = &m.porch;
+    parts.push(format!("Porch {} cards {} MB, {} triages {} MB, {} verdicts", p.cards, mb(p.card_bytes), p.triages, mb(p.triage_bytes), p.verdicts));
+    parts.push(format!("mailbox {} folders, {} lines {} MB", m.mailbox.0, m.mailbox.1, mb(m.mailbox.2)));
+    parts.push(format!("agenda {} files, {} occurrences", m.agenda.0, m.agenda.1));
+    match m.store {
+        Some(((contents, bytes), (folders, files))) => parts.push(format!("store {contents} contents {} MB, {folders} lists of {files} files", mb(bytes))),
+        None => parts.push("store not open".to_string()),
+    }
+    parts.push(format!("answers {} kept {} MB", m.asked.0, mb(m.asked.1)));
+    let k = &m.kept;
+    parts.push(format!(
+        "reading kept: {} calendar files (texts {} MB), {} cards (texts {} MB), {} notes, {} mail folders of {} messages, {} handles{}",
+        k.calendar_files,
+        mb(k.calendar_text),
+        k.card_files,
+        mb(k.card_text),
+        k.notes,
+        k.mail_folders,
+        k.mail_entries,
+        k.readings,
+        if k.ties_older { ", the ties on an older reading" } else { "" }
+    ));
+    let (tasks, events, contacts, notes, mail) = m.reading;
+    parts.push(format!("window: {tasks} tasks, {events} events, {contacts} contacts, {notes} notes, {mail} messages{}", if m.two_readings { ", two readings held" } else { "" }));
+    format!("sioul-perf: memory: {}", parts.join("; "))
+}
+
+/// The memory line said `MEMORY_FIRST` after the window's jobs start, then
+/// every `MEMORY_EVERY`, on a thread of its own (never the window's), as long
+/// as the window's state lives.
+pub(crate) fn watch_memory(shared: std::sync::Weak<crate::backend::Shared>) {
+    crate::spawn_named("memory-line", move || {
+        std::thread::sleep(MEMORY_FIRST);
+        loop {
+            let Some(shared) = shared.upgrade() else { return };
+            let memory = Memory::now(&shared);
+            drop(shared);
+            eprintln!("{}", memory_line(&memory));
+            std::thread::sleep(MEMORY_EVERY);
+        }
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -249,6 +434,65 @@ mod tests {
         let asks = many.take();
         let line = job_line("work", Duration::ZERO, "backend", Duration::ZERO, &asks.0, asks.1).unwrap();
         assert!(line.ends_with(&format!("{a} ×{ASKERS}, 5 more")), "{line}");
+    }
+
+    /// The process's memory read from `/proc/self/status`: the resident, its
+    /// anonymous and files' parts, the swapped and the threads; other lines
+    /// and a missing one leave their count at 0.
+    #[test]
+    fn the_process_s_memory_is_read_from_its_status() {
+        let status = "Name:\tsioul-app\nVmPeak:\t 3000000 kB\nVmRSS:\t  691200 kB\nRssAnon:\t  532480 kB\nRssFile:\t  158720 kB\nRssShmem:\t       0 kB\nVmSwap:\t  346112 kB\nThreads:\t48\n";
+        assert_eq!(proc_memory(status), ProcMemory { rss: 691_200, anon: 532_480, file: 158_720, swap: 346_112, threads: 48 });
+        assert_eq!(proc_memory("Name:\tx\n"), ProcMemory::default());
+        #[cfg(target_os = "linux")]
+        {
+            let here = proc_memory(&std::fs::read_to_string("/proc/self/status").unwrap());
+            assert!(here.rss > 0 && here.threads >= 1, "{here:?}");
+        }
+    }
+
+    /// The memory line: each part with its counts and megabytes, in one line,
+    /// nothing but counts and sizes.
+    #[test]
+    fn the_memory_line_says_each_part() {
+        let memory = Memory {
+            proc: Some(ProcMemory { rss: 691_200, anon: 532_480, file: 158_720, swap: 0, threads: 48 }),
+            heap: Some((400 << 20, 120 << 20)),
+            porch: sioul_core::porch::KeptWeight { cards: 480, card_bytes: 4 << 20, triages: 480, triage_bytes: 1 << 20, verdicts: 0 },
+            mailbox: (12, 3_700, 3 << 20),
+            agenda: (73, 150),
+            store: Some(((210, 16 << 20), (95, 5_200))),
+            asked: (23, 1 << 20),
+            kept: sioul_core::kept::Weight { calendar_files: 490, calendar_text: 2 << 20, card_files: 152, card_text: 1 << 19, notes: 1_267, mail_folders: 30, mail_entries: 3_707, readings: 3, ties_older: true },
+            reading: (417, 73, 152, 1_267, 3_707),
+            two_readings: false,
+        };
+        let line = memory_line(&memory);
+        assert_eq!(
+            line,
+            "sioul-perf: memory: resident 675.0 MB (anonymous 520.0, files 155.0), swapped 0.0 MB, 48 threads; heap 400.0 MB in use, 120.0 MB free; \
+             Porch 480 cards 4.0 MB, 480 triages 1.0 MB, 0 verdicts; mailbox 12 folders, 3700 lines 3.0 MB; agenda 73 files, 150 occurrences; \
+             store 210 contents 16.0 MB, 95 lists of 5200 files; answers 23 kept 1.0 MB; \
+             reading kept: 490 calendar files (texts 2.0 MB), 152 cards (texts 0.5 MB), 1267 notes, 30 mail folders of 3707 messages, 3 handles, the ties on an older reading; \
+             window: 417 tasks, 73 events, 152 contacts, 1267 notes, 3707 messages"
+        );
+        let bare = memory_line(&Memory { two_readings: true, ..Memory::default() });
+        assert!(bare.contains("resident not known") && bare.contains("store not open") && bare.ends_with("two readings held") && !bare.contains("heap"), "{bare}");
+    }
+
+    /// Counted on a window's state that read nothing yet: every part says 0
+    /// or what other tests left, and the process's own counts are there.
+    #[test]
+    fn the_memory_is_counted_off_a_window_s_state() {
+        let shared = crate::backend::Shared::default();
+        let memory = Memory::now(&shared);
+        assert_eq!(memory.reading, (0, 0, 0, 0, 0));
+        assert_eq!(memory.kept, sioul_core::kept::Weight::default());
+        #[cfg(target_os = "linux")]
+        assert!(memory.proc.is_some_and(|p| p.rss > 0));
+        #[cfg(all(target_os = "linux", target_env = "gnu"))]
+        assert!(memory.heap.is_some_and(|(used, _)| used > 0));
+        assert!(memory_line(&memory).starts_with("sioul-perf: memory: "));
     }
 
     /// On a phone these lines reach logcat under the tag `sioul`: Android

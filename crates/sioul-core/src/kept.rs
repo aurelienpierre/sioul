@@ -538,6 +538,27 @@ fn named_path(name: &str) -> Option<PathBuf> {
     path.is_absolute().then(|| path.to_path_buf())
 }
 
+/// What the reading kept holds in memory (`Kept::weight`), for the window's
+/// memory line: the calendars' and address books' files with the bytes of
+/// their texts (kept for the next start's copy, beside what was made of
+/// them), the notes, the mail's folders and their messages, and how many
+/// readings are held at once (`readings`: this one, and the window's and the
+/// tie index's own handles to it or to an older one).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Weight {
+    pub calendar_files: usize,
+    pub calendar_text: usize,
+    pub card_files: usize,
+    pub card_text: usize,
+    pub notes: usize,
+    pub mail_folders: usize,
+    pub mail_entries: usize,
+    /// Handles to the last reading (`Arc::strong_count`), 0 when none is made.
+    pub readings: usize,
+    /// Whether the tie index holds an older reading than the last one (`KeptTies::of`).
+    pub ties_older: bool,
+}
+
 impl Kept {
     /// Nothing kept yet: the first update reads everything, unless a copy is restored first.
     /// The notes' walk of `root` made here within `fresh`, if any
@@ -545,6 +566,23 @@ impl Kept {
     /// walking it again (the window's watch, at start).
     pub fn notes_walked(&self, root: &Path, fresh: Duration) -> Option<Arc<crate::notes::Walk>> {
         self.walked.as_ref().filter(|(at, of, _)| of.as_path() == root && at.elapsed() < fresh).map(|(_, _, walk)| Arc::clone(walk))
+    }
+
+    /// What it holds now (`Weight`): counts and the texts' bytes, read under
+    /// the caller's lock, nothing read from the disk.
+    pub fn weight(&self) -> Weight {
+        let text = |t: &Option<String>| t.as_ref().map_or(0, String::len);
+        Weight {
+            calendar_files: self.cal.len(),
+            calendar_text: self.cal.values().map(|f| text(&f.text)).sum(),
+            card_files: self.cards.len(),
+            card_text: self.cards.values().map(|f| text(&f.text)).sum(),
+            notes: self.notes.len(),
+            mail_folders: self.mail_folders.len(),
+            mail_entries: self.mail_folders.values().map(|f| f.entries.len()).sum(),
+            readings: self.loaded.as_ref().map_or(0, Arc::strong_count),
+            ties_older: self.ties.as_ref().is_some_and(|t| self.loaded.as_ref().is_some_and(|l| !Arc::ptr_eq(&t.of, l))),
+        }
     }
 
     /// The notes folder's listing at `root` made here within `fresh`
