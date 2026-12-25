@@ -1118,7 +1118,7 @@ pub(crate) fn disk_arrived(qt: &QtThread, shared: &Arc<Shared>, due: BTreeMap<Ki
         // everything need not walk the notes (item 16, 25 December 2026). Until then they
         // reached the cards alone, and the reading waited for its next walk.
         if let Ok(mut told) = shared.told.lock() {
-            told.named(kind, &names);
+            told_of_disk(&mut told, kind, &names);
         }
         eprintln!("sioul: changes: another program wrote {} of {} here, named to the reading", names.len(), kind.id());
         items_heard(qt, shared, kind, Some(names.as_slice()));
@@ -1143,6 +1143,19 @@ pub(crate) fn disk_arrived(qt: &QtThread, shared: &Arc<Shared>, due: BTreeMap<Ki
     if remake.pim {
         crate::pim::show_pim(qt, shared);
     }
+}
+
+/// What the watch found of `kind` said to the kept reading (`disk_arrived`):
+/// the kind said and its `names` named, a pair as the window's own
+/// listeners say them (`listen`, `listen_items`), so that a word said
+/// without names before the next update still counts as one
+/// (`Told::unnamed`: the said outnumber the named). Review 50, R50-5: the
+/// watch named without saying, and its names masked a word without names
+/// (a PDF saved into the notes, a folder made by Sioul), whose walk waited
+/// for the hourly net.
+pub(crate) fn told_of_disk(told: &mut sioul_core::kept::Told, kind: Kind, names: &[String]) {
+    told.said(kind);
+    told.named(kind, names);
 }
 
 /// The names of the files among `files` (one group of names each) that
@@ -1859,6 +1872,27 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// Review 50, R50-5: the watch's names come with their word, as the
+    /// window's listeners pair them, so that a word said without names in
+    /// the same update (a PDF saved into the notes) still asks its walk; the
+    /// watch's names alone ask none.
+    #[test]
+    fn the_watch_s_names_never_mask_a_word_said_without_names() {
+        let mut told = sioul_core::kept::Told::default();
+        told_of_disk(&mut told, Kind::Notes, &["report.md".to_string()]);
+        assert!(!told.unnamed(Kind::Notes) && told.names(Kind::Notes).any(|n| n == "report.md"), "the watch's names alone: read by name");
+        // A download into the notes said without names, then the watch's names again.
+        told.said(Kind::Notes);
+        told_of_disk(&mut told, Kind::Notes, &["report-2.md".to_string()]);
+        assert!(told.unnamed(Kind::Notes), "the word without names still counts");
+        // The window's own listeners' pair, beside the watch's: named, no walk.
+        let mut paired = sioul_core::kept::Told::default();
+        paired.said(Kind::Calendars);
+        paired.named(Kind::Calendars, &["/c/x.ics".to_string()]);
+        told_of_disk(&mut paired, Kind::Calendars, &["/c/y.ics".to_string()]);
+        assert!(!paired.unnamed(Kind::Calendars));
+    }
+
     /// Review 50, R50-3: the watch names every file the notes hold, as the
     /// kept reading reads them (`notes::kind_of_file`): `.txt` notes,
     /// pictures, PDFs, sounds and office documents, not Markdown alone; never
@@ -2146,7 +2180,7 @@ mod tests {
         assert!(!share.contains("crate::changes::arrived_stores(&qt, &shared, &outcome.written);"), "never said without names");
         let changes = source("changes.rs");
         let disk = changes.split("pub(crate) fn disk_arrived(").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
-        let (told, cards) = (disk.find("told.named(kind, &names);").expect("the watch's names reach the kept reading"), disk.find("items_heard(qt, shared, kind, Some(names.as_slice()));").unwrap());
+        let (told, cards) = (disk.find("told_of_disk(&mut told, kind, &names").expect("the watch's names reach the kept reading"), disk.find("items_heard(qt, shared, kind, Some(names.as_slice()));").unwrap());
         assert!(told < cards, "{disk}");
         let work = source("work.rs");
         assert!(work.contains("kept.notes_watched = shared.notes_watched.load(Ordering::SeqCst);"));

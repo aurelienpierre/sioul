@@ -383,7 +383,13 @@ fn place_held(place: Place, file: &Path, name: &str, mime: &str, folder: &str, d
             let pending = sioul_core::filelock::Pending::prepare(file, &root.join(&sub), true).map_err(failed)?;
             let path = sioul_core::notes::with_lock(|| pending.name(&names).map_err(failed))?;
             let relative = path.strip_prefix(&root).map(|p| p.components().map(|c| c.as_os_str().to_string_lossy().to_string()).collect::<Vec<_>>().join("/")).unwrap_or_default();
-            sioul_core::changes::said(sioul_core::changes::Kind::Notes);
+            // Named: the kept reading reads this one file, where a word without names walked
+            // every folder of the notes (review 50, R50-5: seconds on a phone).
+            if relative.is_empty() {
+                sioul_core::changes::said(sioul_core::changes::Kind::Notes);
+            } else {
+                sioul_core::changes::said_of(sioul_core::changes::Kind::Notes, std::slice::from_ref(&relative));
+            }
             Ok(Placed { path, address: sioul_core::notes::uri_of(&relative), id: String::new() })
         }
         Place::Papers => {
@@ -709,8 +715,10 @@ mod tests {
         assert!(place_held(Place::Folder, &file, "archive.zip", "", "relative/folder", &downloads, &config).is_err(), "a folder that is not absolute: refused");
         // Notes: in the folder new notes go into, an address of the notes, link-breaking characters made "-".
         let file = own.held("tableau [v2] #1.ods", b"ods");
-        let placed = place_held(Place::Notes, &file, "tableau [v2] #1.ods", "", "", &downloads, &config).unwrap();
+        let (placed, named) = sioul_core::changes::heard_ids(|| place_held(Place::Notes, &file, "tableau [v2] #1.ods", "", "", &downloads, &config));
+        let placed = placed.unwrap();
         assert_eq!(placed.path, own.base.join("notes/notes/tableau -v2- -1.ods"));
+        assert_eq!(named, [(sioul_core::changes::Kind::Notes, vec!["notes/tableau -v2- -1.ods".to_string()])], "named, read alone, not walked (review 50, R50-5)");
         assert_eq!(placed.address, "sioul:note/notes/tableau%20-v2-%20-1.ods");
         let file = own.held("tableau [v2] #1.ods", b"ods");
         assert_eq!(place_held(Place::Notes, &file, "tableau [v2] #1.ods", "", "", &downloads, &config).unwrap().path, own.base.join("notes/notes/tableau -v2- -1 2.ods"), "a note's own numbering");
