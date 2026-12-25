@@ -548,7 +548,10 @@ fn a_change_missed_while_stopped_is_found_after_a_restart() {
 }
 
 /// A copy of another format is never read; one of another build is read,
-/// its notes read again at the look that follows (once after an install).
+/// its notes read again at the look that follows (once after an install):
+/// the look away from the lock counts them as moved, so that it asks an
+/// update (review 50, R50-4: they settled without a move), and once read
+/// by this build nothing more moves.
 #[test]
 fn a_copy_of_another_build_is_read_its_notes_read_again() {
     assert!(Kept::restore(b"{}").is_none());
@@ -568,8 +571,16 @@ fn a_copy_of_another_build_is_read_its_notes_read_again() {
     assert!(done.restored);
     place.same(&first, "another build's copy");
     assert!(notes_looked(&mut again), "its notes to be read again");
-    let (_, done) = again.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    let (read, done) = again.refresh(&place.config, &Told::default(), &BTreeSet::new());
     assert_eq!(done.files, 1, "the one note, read again by this build");
+    place.same(&read, "read again by this build");
+    assert!(!notes_looked(&mut again), "read by this build: nothing moves any more");
+    // Read at the look that follows the restored update, with no look away from the lock asked first.
+    let mut other = Kept::restore(other.as_bytes()).unwrap();
+    other.notes_away = true;
+    other.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    let (_, done) = other.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    assert!(done.files >= 1 && other.rebuild.is_empty(), "{done:?}");
 }
 
 /// A look at the notes when nothing changed reads no note and hands
@@ -843,7 +854,7 @@ fn a_note_read_too_soon_settles_without_a_move() {
     assert_eq!((found.made, found.folders, found.moved()), (1, 1, true), "{found:?}");
     let gone = notes_compared(&known, &crate::notes::Walk { files: Vec::new(), folders: walk.folders.clone() }, SystemTime::now());
     assert_eq!((gone.gone, gone.moved()), (1, true), "{gone:?}");
-    let unstamped_known = NotesKnown { root: known.root.clone(), files: BTreeMap::from([("flat/lease.md".to_string(), (None, false))]), folders: known.folders.clone() };
+    let unstamped_known = NotesKnown { root: known.root.clone(), files: BTreeMap::from([("flat/lease.md".to_string(), (None, false))]), folders: known.folders.clone(), rebuild: 0 };
     let mut unstamped_walk = walk.clone();
     unstamped_walk.files[0].metadata = None;
     let unstamped = notes_compared(&unstamped_known, &unstamped_walk, SystemTime::now());

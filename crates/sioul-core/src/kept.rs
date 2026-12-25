@@ -547,6 +547,13 @@ pub struct Kept {
     /// within `SURE` of their write, or without a stamp): handed in by name,
     /// not as a walk, and read at the next update.
     settle: BTreeSet<String>,
+    /// Notes parsed by another build of Sioul (the copy it kept: `restore`):
+    /// read again by name by this one at the first update that looks (not the
+    /// one that gives the copy at once), and a move for a look away from the
+    /// lock, which then asks that update (a parse that changed may tie a note
+    /// otherwise). Review 50, R50-4: marked « not trusted yet » until then,
+    /// they settled without a move and waited for an unrelated update.
+    rebuild: BTreeSet<String>,
     /// The notes' last walk made here, its folder and when: handed to the
     /// window's watch when it plans its folders (`notes_walked`), rather than
     /// a second walk of the same folder at start.
@@ -796,6 +803,7 @@ impl Kept {
             // A walk made away from the lock of the folder before is never taken, nor its names.
             self.named_since = None;
             self.settle.clear();
+            self.rebuild.clear();
             self.dirty_notes = true;
         }
         let files_before = refreshed.files;
@@ -803,6 +811,11 @@ impl Kept {
             let mut named: BTreeSet<String> = told.names(Kind::Notes).cloned().collect();
             named.extend(told.files.iter().filter_map(|f| f.strip_prefix(root).ok()).map(|rel| rel.components().map(|c| c.as_os_str().to_string_lossy().to_string()).collect::<Vec<_>>().join("/")));
             refreshed.notes_named = named.len();
+            // Another build's notes, read again by this one with those named; not at the update
+            // that gives the copy kept at once, which looks at nothing (`restore`).
+            if !restored {
+                named.extend(std::mem::take(&mut self.rebuild));
+            }
             let handed = self.handed.take().filter(|(of, _)| of.as_path() == root).map(|(_, walk)| walk);
             let empty = self.notes.is_empty() && self.folders.is_empty() && handed.is_none();
             let walk = if whole { Some(NotesWalk::First) } else { self.notes_walk_due(told, began) }.or(empty.then_some(NotesWalk::Empty));
@@ -1124,7 +1137,7 @@ impl Kept {
     /// trusted, the folders. None without a notes folder.
     pub fn notes_known(&self) -> Option<NotesKnown> {
         let root = self.notes_root.clone()?;
-        Some(NotesKnown { root, files: self.notes.iter().map(|(relative, f)| (relative.clone(), (f.stamp, f.sure))).collect(), folders: self.folders.clone() })
+        Some(NotesKnown { root, files: self.notes.iter().map(|(relative, f)| (relative.clone(), (f.stamp, f.sure))).collect(), folders: self.folders.clone(), rebuild: self.rebuild.len() })
     }
 
     /// What is known of the notes, taken by a look away from the lock
@@ -1444,8 +1457,11 @@ impl Kept {
         for note in snapshot.notes {
             if other_build {
                 kept.reparsed.insert(note.relative.clone());
+                // Read again by name by this build at the update that follows (`rebuild`), its stamp
+                // as trusted as it was: not « read too soon », which settles without a move.
+                kept.rebuild.insert(note.relative.clone());
             }
-            kept.notes.insert(note.relative, NoteFile { path: note.path, name: note.name, kind: note.kind, modified: note.modified, born: note.born, stamp: note.stamp.map(Stamp::from), sure: note.sure && !other_build, parsed: note.parsed });
+            kept.notes.insert(note.relative, NoteFile { path: note.path, name: note.name, kind: note.kind, modified: note.modified, born: note.born, stamp: note.stamp.map(Stamp::from), sure: note.sure, parsed: note.parsed });
         }
         kept.folders = snapshot.folders;
         // The notes as the last run made them, its links resolved: nothing resolved again at the start.
@@ -1651,12 +1667,14 @@ fn source_paths(part: SourcePart, config: &Config) -> Vec<PathBuf> {
 }
 
 /// What is known of the notes (`Kept::notes_known`): their root, each
-/// file's stamp and whether it can be trusted, the folders.
+/// file's stamp and whether it can be trusted, the folders, and how many
+/// notes another build parsed (`Kept::rebuild`).
 #[derive(Debug, Clone)]
 pub struct NotesKnown {
     pub root: PathBuf,
     files: BTreeMap<String, (Option<Stamp>, bool)>,
     folders: Vec<String>,
+    rebuild: usize,
 }
 
 /// What a walk of the notes (`Vault::walk`) finds other than what is known
@@ -1682,12 +1700,15 @@ pub struct NotesMoved {
     /// name to be read again, never a move by themselves (a look can tell
     /// nothing new of them).
     pub unstamped: usize,
+    /// Notes another build parsed (`Kept::rebuild`), not read by this one
+    /// yet: a move, so that an update reads them (after an install).
+    pub rebuilt: usize,
 }
 
 impl NotesMoved {
     /// Whether something moved: the plan is made again.
     pub fn moved(&self) -> bool {
-        self.changed + self.made + self.gone + self.folders + self.doubtful > 0
+        self.changed + self.made + self.gone + self.folders + self.doubtful + self.rebuilt > 0
     }
 
     /// Whether anything is handed in: the walk when something moved, else
@@ -1699,8 +1720,8 @@ impl NotesMoved {
     /// Its words in the check's line: counts only.
     pub fn words(&self) -> String {
         let counts = format!(
-            "{} changed, {} made, {} gone, {} folders made or gone, {} settling, {} still doubtful, {} without a stamp",
-            self.changed, self.made, self.gone, self.folders, self.settling, self.doubtful, self.unstamped
+            "{} changed, {} made, {} gone, {} folders made or gone, {} settling, {} still doubtful, {} without a stamp, {} parsed by another build",
+            self.changed, self.made, self.gone, self.folders, self.settling, self.doubtful, self.unstamped, self.rebuilt
         );
         if self.moved() { format!("something moved ({counts})") } else { format!("nothing moved ({counts})") }
     }
@@ -1716,7 +1737,7 @@ pub fn notes_compared(known: &NotesKnown, walk: &crate::notes::Walk, now: System
 /// (settling, without a stamp): when nothing moved they are handed in by
 /// name, not as the walk (`notes_looked_away`).
 fn notes_compared_named(known: &NotesKnown, walk: &crate::notes::Walk, now: SystemTime) -> (NotesMoved, BTreeSet<String>) {
-    let mut moved = NotesMoved::default();
+    let mut moved = NotesMoved { rebuilt: known.rebuild, ..NotesMoved::default() };
     let mut settle = BTreeSet::new();
     let mut matched = 0;
     for listed in &walk.files {
