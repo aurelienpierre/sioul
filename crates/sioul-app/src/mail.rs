@@ -1197,7 +1197,7 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, key: &str, action: &str, 
     let in_junk = folder.as_ref().is_some_and(|f| f.role == Role::Junk);
     let Some(action) = action_of(action, target, in_junk) else { return };
     let line = match &action {
-        Action::Read(_) | Action::Flag(_) => return act_now(qt, shared, account, file, action),
+        Action::Read(_) | Action::Flag(_) => return act_now(qt, shared, account, file, action, true),
         Action::Archive => tr().text("undo-archived", None),
         Action::Trash if folder.as_ref().is_some_and(|f| f.role == Role::Trash) => tr().text("undo-deleted", None),
         Action::Trash => tr().text("undo-trashed", None),
@@ -2154,7 +2154,9 @@ fn one_per_row(rows: &[Vec<String>], to: &str, account_of: impl Fn(&str) -> Opti
 }
 
 /// Reading and flagging: shown at once, then told to the server; put back if it refuses.
-fn act_now(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathBuf, action: Action) {
+/// `asked`: the person's own act (a button), whose refusal is their answer;
+/// false for the read mark that opening a message sends by the way (`opened`).
+fn act_now(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathBuf, action: Action, asked: bool) {
     let before = maildir::flags_of(&file);
     let after = match &action {
         Action::Read(true) => format!("{before}S"),
@@ -2171,7 +2173,16 @@ fn act_now(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathBuf,
             if let Some(now) = maildir::locate(&file) {
                 let _ = maildir::set_flags(&now, &before);
             }
-            tell(&qt, &shared, e.sentence(tr(), &account.id));
+            let line = e.sentence(tr(), &account.id);
+            if asked {
+                tell(&qt, &shared, line);
+            } else {
+                // The read mark of a message opened, not an act of the person's: its refusal is
+                // nearly always the account's own problem (refused, offline), on its card and its
+                // warm dot. Said as a sync's line: a computer says it, a phone folds it, so that
+                // every message opened does not raise a bar (review 47, R47-1).
+                crate::backend::set_status_background(&qt, &shared, line);
+            }
             show_mail(&qt, &shared);
         }
     });
@@ -2239,7 +2250,7 @@ pub(crate) fn opened(qt: &QtThread, shared: &Arc<Shared>, key: &str) -> bool {
         show_mail(qt, shared);
         return true;
     }
-    act_now(qt, shared, account, file, Action::Read(true));
+    act_now(qt, shared, account, file, Action::Read(true), false);
     false
 }
 

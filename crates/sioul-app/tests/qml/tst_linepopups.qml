@@ -462,6 +462,41 @@ Item {
             // The background line said again: it is no bar of its own.
             mock.status = unreachable
             tryCompare(line, "aboveRoom", 0, 2000, "the background line again: no bar")
+            // The person's own act answered in that line's very words (an act on the account meets
+            // its watcher's problem: a flag refused, gone back): `set_status` clears the kind before
+            // the line, which does not change. It is the person's answer: the bar shows, and a
+            // computer says it whole again (review 47, R47-1; folded before, nothing said).
+            line.statusFresh = false
+            mock.statusBackground = ""
+            mock.status = unreachable
+            tryCompare(line, "aboveRoom", 40, 2000, "the person's answer in the background's words shows")
+            verify(line.statusFresh, "a computer says it whole again")
+            verify(!line.backgroundSaid, "no longer a background line")
+            // The review's case: after a line of the person's, an answer in the background's words,
+            // its kind cleared first as `set_status` does: shown, no jump.
+            mock.status = "Saved."
+            const before = jumps.count
+            mock.statusBackground = ""
+            mock.status = unreachable
+            wait(50)
+            compare(line.aboveRoom, 40, "after « Saved. », the answer in the background's words shows")
+            compare(jumps.count, before, "the page never moved")
+            // The background line said with its kind again: folded once more, at its next saying.
+            mock.status = ""
+            mock.statusBackground = unreachable
+            mock.status = unreachable
+            tryCompare(line, "aboveRoom", 0, 2000, "the background line, with its kind: no bar")
+            // A step that clears the kind and then says another line decides once: no bar for the
+            // line that goes, none left for an empty line.
+            const steps = jumps.count
+            mock.statusBackground = ""
+            mock.status = ""
+            wait(50)
+            compare(line.aboveRoom, 0, "the line cleared: no bar")
+            compare(jumps.count, steps, "the page never moved")
+            mock.statusBackground = unreachable
+            mock.status = unreachable
+            wait(20)
             // Undo shows whatever the status says.
             mock.undoLine = "Moved. Undo"
             verify(line.aboveRoom > 0, "Undo shows")

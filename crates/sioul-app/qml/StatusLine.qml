@@ -97,7 +97,9 @@ Item {
     // known from its first moment, whatever came first. A phone gives it no bar of its own: it
     // stays on the account's card, and a warm dot on the places' button and on Accounts says when
     // it needs you (main.qml's `accountTrouble`). Anything else said, by the backend or a page,
-    // differs from it and shows; so does Undo.
+    // differs from it and shows; so does Undo. The person's own answer in that very line's words
+    // (an act on the account meets its watcher's problem) comes with the kind cleared (backend.rs
+    // `set_status`) and shows too, even when the line itself does not change (`ownAnswer`).
     readonly property bool backgroundSaid: line.saidInBackground()
     // A computer's sentence, said lately (its ten seconds, or while Undo waits), gets at least
     // `sentenceLeast` points, or its whole width when shorter: the sounds and the weather give it
@@ -144,6 +146,19 @@ Item {
         soundsApplet.chosen()
     }
 
+    // The kind cleared while the line stays: the person's own answer said the background line's
+    // very words, and the line is theirs now: shown, as any line said lately (review 47, R47-1).
+    // Called once the backend's step is over (`Qt.callLater`): a step that says another line
+    // after clearing the kind has decided through `onStatusChanged` by then, and nothing moves twice.
+    function ownAnswer() {
+        const said = line.sioul.status !== ""
+        if (!said || line.statusAbove || (typeof line.sioul.statusBackground === "string" && line.sioul.statusBackground === line.sioul.status))
+            return
+        line.statusAbove = true
+        line.statusFresh = true
+        statusFor.restart()
+    }
+
     // The backend's answer for the line asked (`unreadableAnswer`), off the window's thread.
     function askUnreadable() {
         if (typeof line.sioul.askUnreadable === "function")
@@ -162,6 +177,16 @@ Item {
             line.statusFresh = said
             if (said)
                 statusFor.restart()
+        }
+    }
+    // Its own connection: a backend without the kind (an older stand-in) has no such signal.
+    Connections {
+        target: line.sioul
+        ignoreUnknownSignals: true
+
+        function onStatusBackgroundChanged() {
+            if (line.sioul.statusBackground === "")
+                Qt.callLater(line.ownAnswer)
         }
     }
     Timer {

@@ -6535,20 +6535,40 @@ pub(crate) fn show(qt: &QtThread, shared: &Arc<Shared>) {
     });
 }
 
+/// Says a line of the person's own (`tell` too): the background's kind
+/// cleared first, in the same closure, so that an answer in the very words of
+/// the last background line (an act on an account meets its watcher's
+/// problem: the same refusal, the same sentence) is the person's, and a
+/// phone shows it, even when the line itself does not change (StatusLine.qml
+/// `ownAnswer`; review 47, R47-1).
 pub(crate) fn set_status(qt: &QtThread, line: String) {
-    let _ = qt.queue(move |mut sioul| sioul.as_mut().set_status(QString::from(&line)));
+    let _ = qt.queue(move |mut sioul| {
+        sioul.as_mut().set_status_background(QString::new());
+        sioul.as_mut().set_status(QString::from(&line));
+    });
 }
 
 /// Says a background sync's line (an account's or a calendar's, said again
 /// at each sync and kept on the account's card): `status_background`, then
 /// `status`, one line, in one closure and in that order, so that the status
 /// line knows its kind from the moment it says it, whether the accounts'
-/// view came before or not (review 45, R45-1).
-pub(crate) fn set_status_background(qt: &QtThread, line: String) {
+/// view came before or not (review 45, R45-1). Not while a line of the
+/// person's is fresh (`said_lately`): that one is never cut short, and the
+/// background line stays on the card (review 47, R47-1).
+pub(crate) fn set_status_background(qt: &QtThread, shared: &Shared, line: String) {
+    if said_lately(shared) {
+        return;
+    }
     let _ = qt.queue(move |mut sioul| {
         sioul.as_mut().set_status_background(QString::from(&line));
         sioul.as_mut().set_status(QString::from(&line));
     });
+}
+
+/// Whether a line of the person's own (`tell`) was said within `SAID_FOR`:
+/// routine news and background lines wait meanwhile.
+pub(crate) fn said_lately(shared: &Shared) -> bool {
+    shared.said_at.lock().ok().and_then(|s| *s).is_some_and(|at| at.elapsed() < SAID_FOR)
 }
 
 /// What the status line says once a mail folder was deleted with what it
@@ -6986,11 +7006,11 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
         }
         read_shielded(qt, &account.id);
     }
-    // Routine news waits while the line says what became of something you did.
-    let recent = shared.said_at.lock().ok().and_then(|s| *s).is_some_and(|at| at.elapsed() < SAID_FOR);
-    // Drafts a server refused are said once: never held back (review 47, R47-2).
+    // Routine news and background lines (a problem, a wait: on the account's card, said again
+    // at its next sync) wait while the line says what became of something you did, never cut
+    // short (review 47, R47-1). Drafts a server refused are said once: never held back (R47-2).
     let refused_drafts = matches!(&result, Ok(report) if !report.drafts_refused.is_empty());
-    let quiet = recent && !problem && !refused_drafts;
+    let quiet = said_lately(shared) && !refused_drafts;
     // A routine fetch is a past event: the refresh button's tip says it, never the status line,
     // which keeps what now is for in sight (the redesign of « now », choice 9).
     let routine = matches!(&result, Ok(report) if !report.first && report.drafts_refused.is_empty());
@@ -7000,9 +7020,12 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
         if routine {
             sioul.as_mut().set_synced(QString::from(&line));
         } else if !quiet {
-            // Its kind first, with the line itself, as `set_status_background` does (R45-1).
+            // Its kind first, with the line itself, as `set_status_background` does (R45-1);
+            // news (a first fetch's count, drafts refused) clears it, as `set_status` does (R47-1).
             if background {
                 sioul.as_mut().set_status_background(QString::from(&line));
+            } else {
+                sioul.as_mut().set_status_background(QString::new());
             }
             sioul.as_mut().set_status(QString::from(&line));
         }
@@ -13654,7 +13677,7 @@ mod tests {
         assert!(!said_in_background(&Ok(Report::default())), "a routine fetch: the refresh button's tip");
         assert!(!said_in_background(&Ok(Report { first: true, new: vec![PathBuf::from("a")], ..Report::default() })), "a first fetch's count is news");
         let source = include_str!("backend.rs");
-        let helper = source.split("pub(crate) fn set_status_background(qt: &QtThread, line: String) {").nth(1).expect("the helper").split("\n}\n").next().unwrap();
+        let helper = source.split("pub(crate) fn set_status_background(qt: &QtThread, shared: &Shared, line: String) {").nth(1).expect("the helper").split("\n}\n").next().unwrap();
         assert_eq!(helper.matches("qt.queue(").count(), 1, "one closure");
         let (kind, said) = (helper.find("set_status_background(QString::from(&line))").unwrap(), helper.find("set_status(QString::from(&line))").unwrap());
         assert!(kind < said, "the kind, then the line");
@@ -13666,8 +13689,42 @@ mod tests {
         assert!(mail.contains(" && !refused_drafts;\n"), "drafts refused never held back while a person's line is fresh (R47-2)");
         let pim = include_str!("pim.rs");
         let dav = pim.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<dav::Report, SyncError>) {").nth(1).unwrap().split("\n}\n").next().unwrap();
-        assert!(dav.contains("Err(_) => {\n            set_status_background(qt, line);"), "a calendar account's problem too");
+        assert!(dav.contains("Err(_) => {\n            set_status_background(qt, shared, line);"), "a calendar account's problem too");
         assert!(!dav.contains("set_status(qt, line)"), "never said without its kind");
+    }
+
+    /// The person's own answer is never taken for a background line (review 47, R47-1): an act
+    /// on an account meets its watcher's problem (the same refusal, the same sentence), and a
+    /// phone folded it, the flag gone back with nothing said. `set_status`, and so `tell`,
+    /// clears the kind before the line in one closure; a background line waits while a line of
+    /// the person's is fresh, so that « Saved. » is never cut short; the read mark of a message
+    /// opened, not an act of the person's, is said as a sync's line.
+    #[test]
+    fn a_person_s_own_answer_is_never_a_background_line() {
+        let shared = Shared::default();
+        assert!(!said_lately(&shared), "nothing said yet");
+        *shared.said_at.lock().unwrap() = Some(std::time::Instant::now());
+        assert!(said_lately(&shared), "a line of the person's, fresh");
+        *shared.said_at.lock().unwrap() = std::time::Instant::now().checked_sub(SAID_FOR + std::time::Duration::from_secs(1));
+        assert!(!said_lately(&shared), "past its time");
+        let source = include_str!("backend.rs");
+        let own = source.split("\npub(crate) fn set_status(qt: &QtThread, line: String) {").nth(1).expect("the helper").split("\n}\n").next().unwrap();
+        assert_eq!(own.matches("qt.queue(").count(), 1, "one closure");
+        let (cleared, said) = (own.find("set_status_background(QString::new())").expect("the kind cleared"), own.find("set_status(QString::from(&line))").unwrap());
+        assert!(cleared < said, "the kind cleared, then the line");
+        let tell = source.split("\npub(crate) fn tell(qt: &QtThread, shared: &Shared, line: String) {").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(tell.contains("set_status(qt, line);") && !tell.contains("sioul.as_mut()"), "tell says through set_status");
+        let background = source.split("pub(crate) fn set_status_background(qt: &QtThread, shared: &Shared, line: String) {").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(background.find("if said_lately(shared) {\n        return;\n    }").unwrap() < background.find("qt.queue(").unwrap(), "a background line waits for the person's");
+        let mail = source.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<Report, SyncError>) {").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(mail.contains("let quiet = said_lately(shared) && !refused_drafts;"), "a mail account's problem waits too");
+        assert!(mail.contains("} else {\n                sioul.as_mut().set_status_background(QString::new());\n            }\n            sioul.as_mut().set_status(QString::from(&line));"), "a mail report's news clears the kind");
+        let reader = include_str!("mail.rs");
+        let act = reader.split("\nfn act_now(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathBuf, action: Action, asked: bool) {").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(act.contains("if asked {\n                tell(&qt, &shared, line);\n            } else {"), "a button's refusal: the person's answer");
+        assert!(act.contains("crate::backend::set_status_background(&qt, &shared, line);"), "the opening's read mark: a sync's line");
+        assert!(reader.contains("Action::Read(_) | Action::Flag(_) => return act_now(qt, shared, account, file, action, true),"), "the reader's buttons ask");
+        assert!(reader.contains("act_now(qt, shared, account, file, Action::Read(true), false);\n    false\n}"), "opening does not");
     }
 
     /// An account switched off forgets what its last sync said, its mail's and its calendars'
