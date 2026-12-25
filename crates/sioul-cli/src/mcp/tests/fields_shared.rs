@@ -481,6 +481,8 @@ fn every_field_of_a_device_is_read_and_written_through_mcp() {
 /// (review 55–56 R56-7). `update_site` writes its two through it.
 #[test]
 fn two_files_changed_at_once_are_one_line_with_one_undo() {
+    // It writes the shared journal: held as every test that does (review 58, R58-3).
+    let _home = home_lock();
     let home = home();
     let (first, second, third) = (home.root.join("data/sioul/two-files-a.toml"), home.root.join("data/sioul/two-files-b.toml"), home.root.join("data/sioul/two-files-c.toml"));
     std::fs::write(&first, "a = 1\n").unwrap();
