@@ -643,8 +643,13 @@ SioulWindow {
             // A contact's own card ties them as it is made (`card`): no second tie.
             contactsPage.startPerson(fill.name, fill.uses === "contact" ? decodeURIComponent(fill.tie.slice("sioul:contact/".length)) : "", fill.uses === "contact" ? "" : fill.tie)
         } else if (kind === "client") {
-            window.page = 5
-            contactsPage.editClient(fill.client)
+            // Its client's side card where you are when it is one, else a new client's, filled
+            // from the contact or the name (card-unity step 13c).
+            const profile = JSON.parse(sioul.clientProfile(fill.client) || "{}")
+            if (profile.card)
+                window.openCard({ kind: "client", itemId: profile.card, title: profile.name || "" }, false)
+            else
+                cardHost.startNew("client", profile.fill || { name: fill.name || "" })
         } else if (kind === "project") {
             // Its side card where you are, its title and its tie given (side cards, step 4).
             cardHost.startNew("project", fill)
@@ -1276,6 +1281,17 @@ SioulWindow {
     // ready, however it is opened (the owner's precision of 23 December 2026; review 34 R34-11).
     function inventoryShown() {
         return window.page === 17 && !!window.suppliesPage && window.suppliesPage.tab === "inventory"
+    }
+
+    // A client's side card (card-unity step 13c), from what `clientProfile` says of a contact
+    // or of a project's client: its client's card (`card`), else a new client's filled from it.
+    function openClient(profile) {
+        if (!profile)
+            return
+        if (profile.card)
+            window.openCard({ kind: "client", itemId: profile.card, title: profile.name || "" }, false)
+        else
+            cardHost.startNew("client", profile.fill || ({}))
     }
 
     function openCard(ref, fromCard) {

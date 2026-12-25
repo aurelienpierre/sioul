@@ -153,6 +153,8 @@ mod capacity;
 mod changes;
 mod children;
 mod chosen;
+// A client on the one side card: its record, its writes where it lives, its Delete (card-unity step 13c).
+mod clientcard;
 // Clients' files once the store is open: the move, clients erased elsewhere (docs/clients.md).
 mod clientfiles;
 // colour: the sites in the screen's own colours, and calmer colours (docs/colour.md); computers only.

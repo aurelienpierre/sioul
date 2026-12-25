@@ -4080,10 +4080,6 @@ pub mod qobject {
         #[qinvokable]
         fn client_profile(self: &Sioul, reference: &QString) -> QString;
 
-        /// A client profile saved from its form: {"id"} or {"error"}.
-        #[qinvokable]
-        fn save_client_profile(self: Pin<&mut Sioul>, form: &QString) -> QString;
-
         /// Settings ▸ Invoices, as JSON (`invoices::settings_view`).
         #[qinvokable]
         fn invoice_settings(self: &Sioul) -> QString;
@@ -12523,10 +12519,6 @@ impl qobject::Sioul {
 
     fn client_profile(&self, reference: &QString) -> QString {
         QString::from(&crate::invoices::client_profile(&self.shared(), &reference.to_string()))
-    }
-
-    fn save_client_profile(self: Pin<&mut Self>, form: &QString) -> QString {
-        QString::from(&crate::invoices::save_client_profile(&form.to_string()))
     }
 
     fn invoice_settings(&self) -> QString {

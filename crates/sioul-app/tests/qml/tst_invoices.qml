@@ -2,7 +2,7 @@
 // Copyright © 2026 Aurélien Pierre
 
 // Money ▸ Invoices (InvoicesTab.qml, InvoiceEditor.qml, the Paid…, Credit
-// note… and Deposit invoice… dialogs, ClientProfileDialog.qml; docs/
+// note… and Deposit invoice… dialogs; docs/
 // projects.md, "Invoices in the window"), on a stand-in for Sioul: every
 // draft and invoice with where it stands in words, the filters asking the
 // core; New opening the editor; the editor sending what is typed (a line's
@@ -81,7 +81,6 @@ Item {
         property var paid: []
         property var credited: []
         property var issuedIds: []
-        property var profiles: []
         property var required: []
 
         function text(key) {
@@ -204,13 +203,6 @@ Item {
         function takeInvoices() {
             return ""
         }
-        function clientProfile(reference) {
-            return JSON.stringify({ exists: true, id: "p1", contact: reference, kind: "public", kind_words: "A public body", name: "Fernhill Library", lines: "2 Rue de l’Exemple", postcode: "69006", city: "Lyon", country: "FR", country_name: "France", delivery_lines: "Entrepôt", delivery_postcode: "69007", delivery_city: "Lyon", delivery_country: "", ids: [{ kind: "siret", value: "732 829 320 00017", printed: false }, { kind: "ridet", value: "1234567", printed: true }], language: "fr", currency: "", terms_days: 45, end_of_month: false, email: "billing@example.org", order: "", summary: "A public body · France", id_kinds: [{ kind: "siren", label: "SIREN" }, { kind: "siret", label: "SIRET" }, { kind: "vat", label: "VAT number" }, { kind: "other", label: "Another identifier" }] })
-        }
-        function saveClientProfile(form) {
-            mock.profiles = mock.profiles.concat([JSON.parse(form)])
-            return JSON.stringify({ id: "p1" })
-        }
     }
 
     QtObject {
@@ -234,15 +226,6 @@ Item {
             sioul: mock
             theme: testTheme
             window: fakeWindow
-        }
-    }
-
-    Component {
-        id: profileComponent
-
-        ClientProfileDialog {
-            sioul: mock
-            theme: testTheme
         }
     }
 
@@ -288,7 +271,6 @@ Item {
             mock.paid = []
             mock.credited = []
             mock.issuedIds = []
-            mock.profiles = []
             mock.required = []
             mock.status = ""
             mock.revision = "r1"
@@ -691,27 +673,6 @@ Item {
             tab.openInvoice("2026-013")
             named(tab, "invoiceMail")[0].clicked()
             compare(fakeWindow.drafts, ["mail-1"])
-        }
-
-        // A client's profile read into its form; saved, only what the form
-        // changed is sent (F6): an identifier left unprinted, one of a kind
-        // the form does not offer and the delivery address kept as written.
-        function test_a_client_profile_is_read_and_saved() {
-            const form = createTemporaryObject(profileComponent, root)
-            form.edit("sioul:contact/fernhill")
-            tryVerify(() => form.opened, 2000)
-            compare(overlay(form, "clientProfileName")[0].text, "Fernhill Library")
-            compare(overlay(form, "clientProfileCountry")[0].text, "France")
-            compare(overlay(form, "clientProfileKind")[0].currentIndex, 2, "a public body")
-            compare(overlay(form, "clientProfileDelivery")[0].text, "Entrepôt")
-            verify(!overlay(form, "clientProfileIdPrinted")[0].checked, "unprinted, as written")
-            overlay(form, "clientProfileEmail")[0].text = "accounts@example.org"
-            form.save()
-            compare(mock.profiles.length, 1)
-            const saved = mock.profiles[0]
-            compare(JSON.stringify(Object.keys(saved).sort()), JSON.stringify(["email", "id"]))
-            compare(saved.id, "p1")
-            compare(saved.email, "accounts@example.org")
         }
 
         // At a phone's 360 points: the rows and the editor's fields within the screen.

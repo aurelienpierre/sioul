@@ -245,7 +245,6 @@ fn main() {
         "qml/InvoicePaidDialog.qml",
         "qml/InvoiceCreditDialog.qml",
         "qml/InvoiceDepositDialog.qml",
-        "qml/ClientProfileDialog.qml",
         "qml/InvoiceSettings.qml",
         "qml/ContactMap.qml",
         "qml/OpeningHours.qml",

@@ -12,7 +12,7 @@
 // place of a card. Right click on a name for what is not in view. At the
 // head, the household (« Proches », docs/persons.md): a person's page opens
 // in the place of a card too. A contact you bill shows its client profile
-// (what its invoices print, ClientProfileDialog.qml) and "Bill this client".
+// (what its invoices print; changed on the client's side card, ThingCard.qml) and "Bill this client".
 // Above the list, the views' one head (ViewHead.qml): the tabs Liste and
 // Carte, ⋮ (Chercher les doublons, Importer…, Sélectionner) and ⚙; then
 // Chercher, Carnets, Groupe, « Plus de critères… » (has or lacks a number,
@@ -291,12 +291,6 @@ Item {
     }
 
     // The person's form: new (a name and a card perhaps), or theirs.
-    // A client's billing form from Add… (a message's sender, a contact): the
-    // profile of `reference` (a mail address, a name), found again by it.
-    function editClient(reference) {
-        profileForm.now().edit(reference)
-    }
-
     // A person from Add…: their form, a contact's name and card when made from one, tied to `tie` once saved.
     function startPerson(name, card, tie) {
         page.personFormNow().begin(name || "", card || "", "", [], tie || "")
@@ -1559,7 +1553,8 @@ Item {
                                         objectName: "contactProfile"
                                         flat: true
                                         text: page.sioul.text(page.clientProfile && page.clientProfile.exists ? "clients-profile-change" : "clients-profile-make")
-                                        onClicked: profileForm.now().edit(page.clientRef)
+                                        // Its client's side card, or a new client's filled from the card (card-unity step 13c).
+                                        onClicked: page.window.openClient(page.clientProfile)
                                     }
                                 }
                                 // What they are part of: tasks, notes, events.
@@ -1786,17 +1781,23 @@ Item {
         }
     }
 
-    // A contact's client profile, made or changed.
-    Later {
-        id: profileForm
+    // A client written or made on its side card: the open card's profile line read again.
+    Connections {
+        target: page.sioul
+        ignoreUnknownSignals: true
 
-        sourceComponent: Component {
-            ClientProfileDialog {
-                sioul: page.sioul
-                theme: page.theme
-                onSaved: page.clientProfile = page.clientRef !== "" ? JSON.parse(page.sioul.clientProfile(page.clientRef) || "null") : null
-            }
+        function onThingWritten(token, answer) {
+            page.clientChanged(answer)
         }
+        function onThingMade(token, answer) {
+            page.clientChanged(answer)
+        }
+    }
+
+    function clientChanged(answer) {
+        const read = JSON.parse(answer || "{}")
+        if (read.kind === "client" && page.clientRef !== "")
+            page.clientProfile = JSON.parse(page.sioul.clientProfile(page.clientRef) || "null")
     }
 
     // Right click on a name.

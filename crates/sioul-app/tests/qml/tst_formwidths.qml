@@ -92,7 +92,6 @@ Item {
         function taskChoices(project) { return "[]" }
         function zoneOffset() { return 60 }
         function personCardDetails(id) { return "{}" }
-        function clientProfile(reference) { return "{}" }
         function routines() { return "[]" }
         function supplyFields() { return "[]" }
         function supplyCard(id) { return "{}" }
@@ -111,7 +110,6 @@ Item {
     Component { id: reserveMade; ReserveDialog { sioul: mock; theme: testTheme } }
     Component { id: medicineMade; MedicineDialog { sioul: mock; theme: testTheme } }
     Component { id: prescriptionMade; PrescriptionDialog { sioul: mock; theme: testTheme } }
-    Component { id: clientMade; ClientProfileDialog { sioul: mock; theme: testTheme } }
     Component { id: routinesMade; RoutinesDialog { sioul: mock; theme: testTheme; window: windowMock } }
     Component { id: personMade; PersonDialog { sioul: mock; theme: testTheme; window: windowMock } }
     Component { id: supplyMade; SupplyCard { sioul: mock; theme: testTheme; window: windowMock } }
@@ -192,7 +190,6 @@ Item {
             { name: "reserve", made: reserveMade, show: d => d.edit(null) },
             { name: "medicine", made: medicineMade, show: d => d.edit(null, []) },
             { name: "prescription", made: prescriptionMade, show: d => d.edit(null) },
-            { name: "client", made: clientMade, show: d => d.edit("") },
             { name: "routines", made: routinesMade, show: d => d.show() },
             { name: "person", made: personMade, show: d => d.begin("Une personne", "", "", [], "") },
             { name: "supply", made: supplyMade, show: d => d.begin({ title: "Farine de blé T65" }) }

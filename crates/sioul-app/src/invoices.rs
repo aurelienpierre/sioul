@@ -1417,8 +1417,18 @@ pub(crate) fn client_profile(shared: &Shared, reference: &str) -> String {
     });
     let language = tr().language().to_string();
     let country = made.address.country.clone();
+    // Its client's side card (card-unity step 13c): the client of the store, else its profile;
+    // none yet, a new client's card filled with its name and its contact card.
+    let card = match profile.map(|p| p.id.as_str()) {
+        Some(id) if id.starts_with(clients::address::PREFIX) => id[clients::address::PREFIX.len()..].to_string(),
+        Some(id) => crate::clientcard::card_id_of_profile(clients::door::opened().ok().as_deref(), id),
+        None => String::new(),
+    };
+    let fill = json!({ "name": made.name, "cards": clients::ties::card_of_address(&made.contact).unwrap_or_default() });
     json!({
         "exists": profile.is_some(),
+        "card": card,
+        "fill": fill,
         "id": made.id,
         "contact": made.contact,
         "kind": made.kind,
@@ -1477,21 +1487,11 @@ fn profile_summary(p: &Profile, language: &str) -> String {
     parts.join("  ·  ")
 }
 
-/// A client profile's form: its id ("" for a new one) and only what it
-/// changed (`clients::ProfileChange`).
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct ProfileForm {
-    id: String,
-    #[serde(flatten)]
-    change: clients::ProfileChange,
-}
-
 /// What a profile's form changed, made right to be written: a country
 /// written as a name kept as its two letters (one Sioul does not know
 /// refused), a kind it does not offer left as it was, an identifier
 /// without a kind "other".
-fn checked(mut change: clients::ProfileChange) -> Result<clients::ProfileChange, String> {
+pub(crate) fn checked(mut change: clients::ProfileChange) -> Result<clients::ProfileChange, String> {
     for country in [&mut change.country, &mut change.delivery_country].into_iter().flatten() {
         let written = country.trim().to_string();
         if written.is_empty() {
@@ -1511,34 +1511,6 @@ fn checked(mut change: clients::ProfileChange) -> Result<clients::ProfileChange,
         }
     }
     Ok(change)
-}
-
-/// A client profile saved from its form (`sioul-clients.toml`, the
-/// projects' part of the sharing): only what the form changed, key by key,
-/// the rest of the profile, its comments, the keys Sioul does not know, an
-/// identifier left unprinted and the delivery address kept as written
-/// (`clients::change`, the review of phase 3, F6); made when new. Returns
-/// {"id"} or {"error"}.
-pub(crate) fn save_client_profile(form: &str) -> String {
-    let form: ProfileForm = match serde_json::from_str(form) {
-        Ok(f) => f,
-        Err(e) => return refused(e.to_string()),
-    };
-    let Some(root) = load_config().records_root() else { return refused(tr().text("error-no-store", None)) };
-    let change = match checked(form.change) {
-        Ok(c) => c,
-        Err(e) => return refused(e),
-    };
-    let named = |o: &Option<String>| o.as_deref().is_some_and(|t| !t.trim().is_empty());
-    if form.id.trim().is_empty() && !named(&change.name) && !named(&change.contact) {
-        return refused(tr().text("invoices-client-no-name", None));
-    }
-    // Where that billing identity lives: a profile of the file, or a client of the store (`sioul:client/…`).
-    match clients::change_where_it_lives(&clients::file_in(&root), form.id.trim(), &change) {
-        Ok(id) => json!({ "id": id }).to_string(),
-        Err(e) if e == clients::GONE => refused(tr().text("invoices-client-changed-elsewhere", None)),
-        Err(e) => refused(e),
-    }
 }
 
 /// The kind and the country of a draft's client changed from the editor:

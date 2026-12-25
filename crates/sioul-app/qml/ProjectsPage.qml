@@ -7,7 +7,7 @@
 // until you tick others (AreaDrop.qml, docs/areas.md); on the right, the one open:
 // what is coming, then what happened, on one line of time; its tasks one
 // click away as a board, a list or a calendar; its time and its invoices;
-// its client's profile (ClientProfileDialog.qml). "Make the invoice" opens
+// its client's profile (changed on the client's side card). "Make the invoice" opens
 // the draft of its unbilled time in Money ▸ Invoices' editor. The list shows
 // the current projects (open and waiting); closed and archived ones one
 // choice away, and every project by the search, whatever its state. A
@@ -940,7 +940,8 @@ Item {
                         Button {
                             flat: true
                             text: page.sioul.text(page.profile && page.profile.exists ? "clients-profile-change" : "clients-profile-make")
-                            onClicked: profileForm.now().edit(page.shown.client)
+                            // Its client's side card, or a new client's filled from the project's (card-unity step 13c).
+                            onClicked: page.window.openClient(page.profile)
                         }
                     }
 
@@ -1157,15 +1158,18 @@ Item {
         }
     }
 
-    Later {
-        id: profileForm
+    // A client written or made on its side card: the project read again, its profile line with it.
+    Connections {
+        target: page.sioul
+        ignoreUnknownSignals: true
 
-        sourceComponent: Component {
-            ClientProfileDialog {
-                sioul: page.sioul
-                theme: page.theme
-                onSaved: page.reload()
-            }
+        function onThingWritten(token, answer) {
+            if (JSON.parse(answer || "{}").kind === "client")
+                page.reload()
+        }
+        function onThingMade(token, answer) {
+            if (JSON.parse(answer || "{}").kind === "client")
+                page.reload()
         }
     }
 
