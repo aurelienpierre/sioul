@@ -265,7 +265,7 @@ const EXTERNAL_FACTS: &[Fact] = &[
     ("updated", ReadOnly, "String", "Its last change at the service.", SERVICE, ""),
     ("file_name", ReadOnly, "String", "Its PDF's name as the service gave it.", SERVICE, ""),
     ("file_sha256", ReadOnly, "String", "The SHA-256 of the PDF kept beside it; \"\" while none is kept.", "Sioul's own hash of the file it fetched.", ""),
-    ("has_file", ReadOnly, "bool", "Its PDF is kept on this device.", "Computed from the file kept.", ""),
+    ("has_file", ReadOnly, "bool", "Its PDF is kept on this computer.", "Computed from the file kept.", ""),
     ("gone", ReadOnly, "bool", "No longer at the service: a numbered invoice stays, marked so.", "Written by Sioul when a whole read no longer finds it.", ""),
     ("lines", ReadOnly, "Vec<Line>", "Its lines: label, description, quantity, unit, unit price, the service's VAT code, amount, discount.", SERVICE, ""),
     ("client", ReadWrite, "Tie", "Its client: tied by the person (hand), found by the customer's card (found), offered by a name (offered), or none.", "", "In the client's tie files, as the window's This one writes it; never in the record."),
@@ -441,7 +441,7 @@ const CALENDAR_FACTS: &[Fact] = &[
     ("read_only", ReadOnly, "bool", "Its server lets it be read only.", "Its server's: a calendar that can only be read is never written.", ""),
     ("components", ReadOnly, "Vec<String>", "What it takes: VEVENT (events), VTODO (tasks); [] when its server does not say.", "Said when it is made (add_calendar's events and tasks), then its server's.", ""),
     ("kept", ReadOnly, "String", "Where it is kept: \"\" kept here only, else its server's domain (example.org).", "Its account's: chosen when it is made (add_calendar's account).", ""),
-    ("owner", ReadWrite, "Option<String>", "Whose it is as a card (shared availability): the contact (sioul:contact/<UID>) whose FBURL or CALURI line names its address; null when none, or when that card is kept from agents. A card's line wins over person.", "", "As a line in that card, through the card's writer with Undo: FBURL for an agenda read for its availability, else CALURI; another card's line naming it taken out; null takes it out. Refused for your own agendas and Sioul's mirrors, an agenda kept on this device only, a card kept from agents or in an address book that cannot be written."),
+    ("owner", ReadWrite, "Option<String>", "Whose it is as a card (shared availability): the contact (sioul:contact/<UID>) whose FBURL or CALURI line names its address; null when none, or when that card is kept from agents. A card's line wins over person.", "", "As a line in that card, through the card's writer with Undo: FBURL for an agenda read for its availability, else CALURI; another card's line naming it taken out; null takes it out. Refused for your own agendas and Sioul's mirrors, an agenda kept on this computer only, a card kept from agents or in an address book that cannot be written."),
 ];
 
 /// The calendar's read fields (`vdir::Collection`) under another name in the record.
@@ -640,8 +640,8 @@ const DRAFT_FORM: &[FormRule] = &[
     ("invoice", ReadOnly, "Set by an invoice's Write the mail: sending it marks that invoice sent.", ""),
     ("copy_as_received", Internal, "Sioul's own mark on its copy of the original.", ""),
     ("calendar", ReadOnly, "An invitation Sioul itself carries (an event's guests): written with the event.", ""),
-    ("outbox", ReadOnly, "In this device's outbox: Sioul sends it itself (an invitation, its update or its cancellation); agents never change it.", ""),
-    ("queued", ReadOnly, "When it was put in this device's outbox: Sioul's own.", ""),
+    ("outbox", ReadOnly, "In this computer's outbox: Sioul sends it itself (an invitation, its update or its cancellation); agents never change it.", ""),
+    ("queued", ReadOnly, "When it was put in this computer's outbox: Sioul's own.", ""),
     ("waiting", ReadOnly, "Why the outbox waits to send it: Sioul's own.", ""),
     ("after_sync", Internal, "Sioul's own: the calendar file its server must agree on first.", ""),
     ("taken_from", Internal, "Sioul's own: the write a take-over started from.", ""),

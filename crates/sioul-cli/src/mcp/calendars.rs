@@ -103,7 +103,7 @@ fn owner_change(s: &Session, agenda: &Agenda, wanted: &Value) -> Result<(sioul_c
     }
     let writes = sioul_core::together::owner_writes(agenda, address.as_deref(), &loaded.contacts, Some(uid.as_str()).filter(|u| !u.is_empty())).map_err(|refused| match refused {
         OwnerRefused::Yours => "“owner” is for another person's agenda: this one is yours (or a calendar of busy blocks Sioul keeps for your availability), and an agent never writes your own agenda's address into a card. Nothing was changed.".to_string(),
-        OwnerRefused::NoAddress => "“owner”: this agenda has no address to write in a card (it is kept on this device only). Nothing was changed.".to_string(),
+        OwnerRefused::NoAddress => "“owner”: this agenda has no address to write in a card (it is kept on this computer only). Nothing was changed.".to_string(),
         OwnerRefused::NoCard => format!("“owner”: no contact “{}” here; search_contacts gives contacts' addresses (sioul:contact/…).", one_line(&wanted)),
         OwnerRefused::ReadOnly(_) => s.tr.text("contact-read-only", None),
     })?;
