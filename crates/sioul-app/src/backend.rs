@@ -4983,8 +4983,9 @@ pub(crate) struct Shared {
     pub(crate) planned_day: std::sync::atomic::AtomicI64,
     /// What the full views' heads show, held for the window (viewdisplays.rs).
     pub(crate) view_displays: crate::viewdisplays::Displays,
-    /// One computation at a time for each set of pages (`coalesced`).
-    views_job: Job,
+    /// One computation at a time for each set of pages (`coalesced`); the
+    /// minute asks whether the views' runs (`nowkept::made`).
+    pub(crate) views_job: Job,
     pub(crate) mail_job: Job,
     pub(crate) pim_job: Job,
     pub(crate) work_job: Job,

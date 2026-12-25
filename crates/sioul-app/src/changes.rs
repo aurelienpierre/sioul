@@ -483,6 +483,12 @@ impl Asked {
         self.views.store(now_ms(), Ordering::Release);
     }
 
+    /// When the views were last asked (ms since 1970; 0 never): the minute's
+    /// net counts its five minutes from there (`nowkept::views_due`).
+    pub(crate) fn views_at(&self) -> i64 {
+        self.views.load(Ordering::Acquire)
+    }
+
     /// The agenda and the contacts asked now (`pim::show_pim`).
     pub(crate) fn pim_now(&self) {
         self.pim.store(now_ms(), Ordering::Release);

@@ -59,11 +59,10 @@ pub(crate) struct Keeper {
     /// The end of what now is for that a thread waits for (Unix seconds; 0
     /// none): one waits at a time for one end.
     waiting: AtomicI64,
-    /// What the views read of the moment at their last making (`ViewsMoment`),
-    /// and when: kept by the views' job (`views_made`), never by the minute,
-    /// which makes them again only when it changed or that making grew old
-    /// (`views_due`).
-    views: Mutex<Option<(ViewsMoment, std::time::Instant)>>,
+    /// What the views read of the moment at their last making (`ViewsMoment`):
+    /// kept by the views' job (`views_made`), never by the minute, which makes
+    /// them again only when it changed or their last ask grew old (`views_due`).
+    views: Mutex<Option<ViewsMoment>>,
 }
 
 impl Keeper {
@@ -90,14 +89,15 @@ impl Keeper {
     /// minute kept its own, so the first minute after every start, and the one
     /// after any other making, made them again for nothing).
     pub(crate) fn views_made(&self, moment: ViewsMoment) {
-        *self.views.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((moment, std::time::Instant::now()));
+        *self.views.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(moment);
     }
 
     /// Whether the minute, at the moment `now`, makes the views again
-    /// (`views_due`): nothing kept, nothing replaced.
-    pub(crate) fn views_due(&self, now: &ViewsMoment) -> bool {
+    /// (`views_due`), their last ask at `asked` (ms, `changes::Asked::views_at`):
+    /// nothing kept, nothing replaced.
+    pub(crate) fn views_due(&self, now: &ViewsMoment, asked: i64) -> bool {
         let kept = self.views.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        views_due(kept.as_ref(), now, std::time::Instant::now())
+        views_due(kept.as_ref(), now, asked, jiff::Timestamp::now().as_millisecond())
     }
 }
 
@@ -110,11 +110,16 @@ impl Keeper {
 /// reports already keep where an account is fetched (`backend::VIEWS_AGAIN`).
 pub(crate) const VIEWS_AT_MOST: std::time::Duration = std::time::Duration::from_secs(5 * 60);
 
-/// Whether the minute makes the views again (`at`: now): none made yet,
+/// Whether the minute makes the views again (`at`: now, ms): none made yet,
 /// what they read of the moment moved since their last making (`last`), or
-/// that making is `VIEWS_AT_MOST` old.
-pub(crate) fn views_due(last: Option<&(ViewsMoment, std::time::Instant)>, now: &ViewsMoment, at: std::time::Instant) -> bool {
-    last.is_none_or(|(moment, made)| moment != now || at.saturating_duration_since(*made) >= VIEWS_AT_MOST)
+/// their last ask (`asked`, ms: `backend::show`, a mail report's gathering)
+/// is `VIEWS_AT_MOST` old. Counted from the ask, not from a making's end: on a
+/// phone's return the making `back_here` asked runs for seconds before it
+/// keeps its moment, and the minute right after it made the views a second
+/// time (review 46, R46-4). A clock gone back is no age.
+pub(crate) fn views_due(last: Option<&ViewsMoment>, now: &ViewsMoment, asked: i64, at: i64) -> bool {
+    let most = i64::try_from(VIEWS_AT_MOST.as_millis()).unwrap_or(i64::MAX);
+    last.is_none_or(|moment| moment != now || at.saturating_sub(asked) >= most)
 }
 
 /// What the Porch, the budgets and the mailbox read of the moment: the
@@ -238,8 +243,10 @@ fn made(qt: &QtThread, shared: &Arc<Shared>) {
     // Mail's filter: the areas you ticked forgotten once the hours changed (a write, here, off the window's thread).
     let settled = at_minute && crate::mail::settle_mailbox_areas(&moment.mode, moment.made);
     // What the views read of the moment, at the minute alone: made again only when it moved
-    // since their last making (kept by it, `views_made`), or that making grew old.
-    let moved = at_minute && shared.now_kept.views_due(&views_moment(&shared.hours, &moment.mode, &now));
+    // since their last making (kept by it, `views_made`), or their last ask grew old; never
+    // while a making runs, which keeps its own moment (the next minute sees it if it moved
+    // since: review 46, R46-4, a phone's return made the views twice).
+    let moved = at_minute && !shared.views_job.busy() && shared.now_kept.views_due(&views_moment(&shared.hours, &moment.mode, &now), shared.asked.views_at());
     let moment = shared.now_kept.keep(moment);
     if let Some(until) = wake_at(&moment)
         && shared.now_kept.waiting.swap(until, Ordering::SeqCst) != until
@@ -382,20 +389,26 @@ mod tests {
         let held = ViewsMoment { held_apps: "Notifications held until 13:00: Journal.".into(), ..a.clone() };
         assert_ne!(a, held, "a notification held");
         assert_ne!(held, ViewsMoment { held_apps: "Notifications held until 13:00: Journal and Boutique.".into(), ..a.clone() }, "a second app held");
-        // The keeper: none made yet, due; made with a moment, the same is not due, another is.
+        // The keeper: none made yet, due; made with a moment, the same is not due, another is
+        // (asked just now: the net's age is not reached).
         let keeper = Keeper::default();
-        assert!(keeper.views_due(&a), "no making yet");
+        let asked = jiff::Timestamp::now().as_millisecond();
+        assert!(keeper.views_due(&a, asked), "no making yet");
         keeper.views_made(a.clone());
-        assert!(!keeper.views_due(&b), "the same moment");
-        assert!(keeper.views_due(&moment("2026-10-02T11:00[Europe/Paris]", &none, &budgets)), "another moment");
-        assert!(!keeper.views_due(&a), "asking replaced nothing: the last making's moment is kept");
+        assert!(!keeper.views_due(&b, asked), "the same moment");
+        assert!(keeper.views_due(&moment("2026-10-02T11:00[Europe/Paris]", &none, &budgets), asked), "another moment");
+        assert!(!keeper.views_due(&a, asked), "asking replaced nothing: the last making's moment is kept");
+        assert!(keeper.views_due(&a, 0), "never asked since: the net's age long passed");
     }
 
     /// The minute's decision (`views_due`, review 44, R44-3 and R44-4): due
     /// with nothing made yet, with another moment than the last making's, or
-    /// once that making is `VIEWS_AT_MOST` old; never for the same moment
+    /// once their last ask is `VIEWS_AT_MOST` old; never for the same moment
     /// within that time, so that the first minute after a start (the start's
-    /// views made with this moment) makes nothing again.
+    /// views made with this moment) makes nothing again, nor the minute right
+    /// after a phone's return, whose making was asked a moment before and has
+    /// not kept its moment yet (review 46, R46-4: counted from the last making,
+    /// it was due and made the views a second time).
     #[test]
     fn the_minute_makes_the_views_only_when_their_moment_moved_or_grew_old() {
         let config = sioul_core::config::Config::default();
@@ -408,14 +421,18 @@ mod tests {
         };
         let (made, minute_later, next_hour) = (moment("2026-10-05T10:20[Europe/Paris]"), moment("2026-10-05T10:21[Europe/Paris]"), moment("2026-10-05T11:00[Europe/Paris]"));
         assert_eq!(made, minute_later, "two minutes of one time: the same moment");
-        let then = std::time::Instant::now();
-        let last = (made.clone(), then);
-        assert!(views_due(None, &made, then), "no making yet: due");
-        assert!(!views_due(Some(&last), &minute_later, then + std::time::Duration::from_secs(60)), "a minute after the making, the same moment: nothing");
-        assert!(!views_due(Some(&last), &minute_later, then + VIEWS_AT_MOST - std::time::Duration::from_secs(1)), "within the bound: nothing");
-        assert!(views_due(Some(&last), &minute_later, then + VIEWS_AT_MOST), "the making grew old: due whatever");
-        assert!(views_due(Some(&last), &next_hour, then + std::time::Duration::from_secs(60)), "another moment: due");
-        assert!(!views_due(Some(&last), &made, then.checked_sub(std::time::Duration::from_secs(1)).unwrap_or(then)), "a clock that went back is no age");
+        let most = i64::try_from(VIEWS_AT_MOST.as_millis()).unwrap();
+        let asked = 1_790_000_000_000_i64;
+        assert!(views_due(None, &made, asked, asked), "no making yet: due");
+        assert!(!views_due(Some(&made), &minute_later, asked, asked + 60_000), "a minute after the ask, the same moment: nothing");
+        assert!(!views_due(Some(&made), &minute_later, asked, asked + most - 1_000), "within the bound: nothing");
+        assert!(views_due(Some(&made), &minute_later, asked, asked + most), "the last ask grew old: due whatever");
+        assert!(views_due(Some(&made), &next_hour, asked, asked + 60_000), "another moment: due");
+        assert!(!views_due(Some(&made), &made, asked, asked - 1_000), "a clock that went back is no age");
+        // A phone's return after ten minutes away: the last making is old, but `back_here` asked
+        // one a second ago, still running: the minute does not ask again (R46-4).
+        let back = asked + 10 * 60_000;
+        assert!(!views_due(Some(&made), &minute_later, back - 1_000, back), "asked a moment ago: nothing");
         assert!(VIEWS_AT_MOST <= std::time::Duration::from_secs(5 * 60), "the bound on what reaches the Porch without a word");
     }
 
@@ -497,7 +514,7 @@ mod tests {
         assert!(mode < kept && kept < compute.find("attention.mail(").expect("what reaches you"), "kept as the mode is read, before it filters");
         let nowkept = include_str!("nowkept.rs");
         let made = nowkept.split("\nfn made(qt: &QtThread, shared: &Arc<Shared>) {").nth(1).and_then(|rest| rest.split("\n}\n").next()).expect("made");
-        assert!(made.contains("let moved = at_minute && shared.now_kept.views_due(&views_moment(&shared.hours, &moment.mode, &now));"), "at the minute alone: {made}");
+        assert!(made.contains("let moved = at_minute && !shared.views_job.busy() && shared.now_kept.views_due(&views_moment(&shared.hours, &moment.mode, &now), shared.asked.views_at());"), "at the minute alone, never while a making runs, aged from the last ask (R46-4): {made}");
         assert!(!made.contains("views_made("), "the minute keeps no moment");
         let shown = nowkept.split("\nfn shown(").nth(1).and_then(|rest| rest.split("\n}\n").next()).expect("shown");
         let asks = shown.find("if then.views {").expect("the views asked when due");
