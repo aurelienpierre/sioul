@@ -1063,7 +1063,7 @@ fn the_notes_structural_acts_are_read_by_name() {
     let mut kept = away();
     kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
     let read = |kept: &mut Kept, told: Told, said: &str| -> Arc<Loaded> {
-        assert!(!told.unnamed(Kind::Notes) && told.names(Kind::Notes).count() > 0, "{said}: named");
+        assert!(!told.unnamed(Kind::Notes) && told.names(Kind::Notes).next().is_some(), "{said}: named");
         let (after, done) = kept.refresh(&place.config, &told, &BTreeSet::new());
         assert_eq!((done.whole, done.notes_walk, done.notes_look_due), (false, None, false), "{said}: no walk: {done:?}");
         place.same(&after, said);
