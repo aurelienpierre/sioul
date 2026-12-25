@@ -31,7 +31,7 @@ Never a field: a social security, identity or tax number, a health fact, a capac
 
 **Each entry a table named by its id**, made once (`ids::new`), never an element of a list: the sharing carries each field of each entry on its own, so that a phone added on the phone and another on the computer both stay, and a city corrected on one device and a label on another both stay. `order` keeps the form's order.
 
-**Which wins, a card or the household?** The household. A person's linked card (`cards`) is for reaching them and lives on a server every app reads; the household is what Sioul's defaults come from. The form offers **Fill from the card**, which copies a linked card's phones, e-mail addresses and postal addresses into the form, once, for you to keep or not; Sioul never writes the household back into a card by itself.
+**Which wins, a card or the household?** The household. A person's linked card (`cards`) is for reaching them and lives on a server every app reads; the household is what Sioul's defaults come from. Nothing copies one into the other: a person's details are typed on their card, each field where it shows (« Fill from the card » went with the person's form, card-unity step 13d), and Sioul never writes the household back into a card by itself.
 
 **Relations**, said from your side, in RFC 6350's words where they exist (`me`, `child`, `parent`, `kin`), Sioul's own where none fits: `partner` (RFC 6350's "spouse" leaves out PACS partners and cohabitants), `helped` (someone you help), `other-parent` (a child's other parent: apart from your people, never the holder of a paper), and unsaid ("One of your people", « Proche »). In French the relation is a « type ». A word a later version writes reads as unsaid, and is kept as written.
 

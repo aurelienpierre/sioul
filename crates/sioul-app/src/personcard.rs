@@ -255,6 +255,12 @@ pub(crate) fn write_field(path: &Path, id: &str, field: &str, value: &Value) -> 
             "relation" if !me => {
                 let said = Relation::parse(&text(value));
                 if Relation::parse(&person.relation) != said {
+                    // Their name stays unique on their new side (a child's other parent, or the
+                    // others), as their form checked it (review 62 R62-12).
+                    let side = said.holds_papers();
+                    if side != person.relation().holds_papers() && store.persons.iter().any(|p| p.id != id && p.relation().holds_papers() == side && p.named(&person.name)) {
+                        return Err(say("person-name-taken", &[("name", person.name.clone())]));
+                    }
                     person.relation = said.id().to_string();
                 }
             }
@@ -346,6 +352,9 @@ pub(crate) fn make(record: &Value) -> Result<String, String> {
     {
         return Err(say("thing-person-card-taken-by", &[("name", name)]));
     }
+    // What the store would refuse after the person is made is refused before (review 62
+    // R62-11): a day that is no date, a signature that does not read; nothing is made then.
+    ready(record)?;
     let answer: Value = serde_json::from_str(&crate::persons::save("", &edit_of(record).to_string())).unwrap_or_default();
     if let Some(error) = answer["error"].as_str().filter(|e| !e.is_empty()) {
         return Err(error.to_string());
@@ -357,6 +366,21 @@ pub(crate) fn make(record: &Value) -> Result<String, String> {
         }
     }
     Ok(id)
+}
+
+/// A new person's card checked before anything is made: their relation's days are dates, and
+/// a signature drawn or scanned reads as a picture, refused in words as a field's write
+/// refuses it (review 62 R62-11: a day refused after `persons::save` left the person made
+/// while the card said it failed; a signature that did not read was dropped without a word).
+fn ready(record: &Value) -> Result<(), String> {
+    for field in ["since", "until"] {
+        day_written(None, &record[field])?;
+    }
+    let picture = text(&record["signature"]);
+    if !picture.is_empty() {
+        sioul_core::signature::Signature::from_data_url(&picture).map_err(|e| say("signature-not-read", &[("detail", e)]))?;
+    }
+    Ok(())
 }
 
 /// Whether person `id` may be removed from their card: you never are (said why); someone no
@@ -542,6 +566,28 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&path).unwrap(), text, "the file byte for byte");
         write_field(&path, "p-lea", "signature", &json!("")).unwrap();
         assert_eq!(Persons::read(&path).unwrap().get("p-lea").unwrap().signature, "", "taken out");
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// A new person's card is checked before anything is made (review 62 R62-11): a day that is
+    /// no date and a signature that does not read are refused in words, so the person is never
+    /// made while the card says it failed; a relation changed keeps the name unique on its new
+    /// side (R62-12): an other parent « Sam » made a partner while a partner is « Sam » is
+    /// refused, the store unchanged.
+    #[test]
+    fn a_person_s_card_refuses_before_writing() {
+        assert!(ready(&json!({ "name": "Noé", "since": "2026-13-40" })).is_err(), "no date");
+        assert!(ready(&json!({ "name": "Noé", "signature": "data:image/png;base64,AAAA" })).is_err(), "no picture");
+        assert_eq!(ready(&json!({ "name": "Noé", "since": "2020-01-01", "until": "", "signature": "" })), Ok(()));
+        let code = include_str!("personcard.rs").split("#[cfg(test)]").next().unwrap();
+        let make = code.split("pub(crate) fn make(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(make.find("ready(record)?").unwrap() < make.find("crate::persons::save(").unwrap(), "checked before the save");
+        let text = "format = 4\nnames_read = 1\n\n[person.p-sam]\nname = \"Sam\"\nrelation = \"partner\"\n\n[person.p-sam-2]\nname = \"Sam\"\nrelation = \"other-parent\"\n\n[person.p-kai]\nname = \"Kai\"\n\n[me]\nname = \"Alix\"\n";
+        let path = own_store("relation-side", text);
+        assert!(write_field(&path, "p-sam-2", "relation", &json!("partner")).is_err(), "two « Sam » on one side");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), text, "nothing written");
+        assert!(write_field(&path, "p-sam", "relation", &json!("child")).is_ok(), "the same side: a name kept");
+        assert!(write_field(&path, "p-kai", "relation", &json!("other-parent")).is_ok(), "no other parent named Kai");
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 

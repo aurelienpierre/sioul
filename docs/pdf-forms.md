@@ -43,7 +43,7 @@ One picture per person (`persons::Person::signature`, format 4 of `persons.toml`
 
 - **Drawn** (`SignaturePad.qml`): dark ink on a light pad, with a finger, a pen or the mouse, each stroke smoothed; its PNG handed to the backend, which crops it.
 - **From a scan or a photo** (`pdfforms::signature_from_file`): Qt reads the picture (any format it reads, a phone's document copied first: `chosen.rs`), at most 2,000 pixels wide; the core makes its paper transparent (`ink_of_scan`: the paper's lightness is that of most pixels, their 80th percentile, the ink's the darkest, their 2nd; a pixel within a fifth of the way from paper to ink is transparent, past half of it opaque, partly so between; its colour kept, blue ink stays blue), then crops it.
-- **Kept** with the person's details when their form is saved (`persons.rs`, `save`): a picture that does not read leaves the kept one; "" takes it out.
+- **Kept** as the person's card writes any of their fields (`personcard::write_field`, with « Annuler »): a picture that does not read is refused, said in words, and the kept one stays; "" (**Take out**) takes it out. A new person's card refuses one that does not read in the same words before anything is made (`personcard::ready`), then makes it with them (`persons::save`).
 - **Its words never promise a legal value**: "A picture of the signature, for the forms and letters you print or send. It is not an electronic signature in the legal sense."
 
 ## In the window
