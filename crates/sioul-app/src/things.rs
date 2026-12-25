@@ -502,8 +502,10 @@ fn write_field(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field:
     }
 }
 
-/// A thing made by its card taken back (its Undo): what went wrong, else "".
-fn unmake(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> String {
+/// A thing made by its card taken back (its Undo): what went wrong, else "". `taken`: what a
+/// person's make took out of the names that are no person (`personcard::taken_from_not_persons`),
+/// put back; nothing for any other type.
+fn unmake(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, taken: &[String]) -> String {
     match kind {
         "project" => crate::projects::remove(qt, shared, id),
         "contract" => {
@@ -527,9 +529,13 @@ fn unmake(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> String {
         // wrote alone, without Delete's refusals of what was there before it (review 61 R61-5);
         // a profile alone, that profile alone (R61-6); never erased (`clientcard::unmake_now`).
         "client" => client_unmade(shared, id).unwrap_or_default(),
-        // Made a moment ago: their own record alone (`personcard::unmake`), never what is tied to them.
+        // Made a moment ago: their own record alone (`personcard::unmake`), never what is tied to
+        // them; the names their make took out of those that are no person put back; chosen by an
+        // agenda meanwhile (its « New person… »), their names among those as at a Delete, so that
+        // the agenda's name does not make them again at the next start (review 62 R62-4).
         "person" => {
-            let problem = crate::personcard::unmake(&sioul_core::persons::Persons::default_path(), id).err().unwrap_or_default();
+            let named_by_agenda = load_config().agenda.calendars.values().any(|said| [&said.person, &said.parent_person].into_iter().any(|key| key.as_deref() == Some(id)));
+            let problem = crate::personcard::unmake(&sioul_core::persons::Persons::default_path(), id, taken, named_by_agenda).err().unwrap_or_default();
             persons_said(qt);
             problem
         }
@@ -1220,7 +1226,11 @@ fn made(qt: &QtThread, shared: &Arc<Shared>, kind: &str, edit: &str, ties: &str)
     }
     // Each write below offers its own Undo: folded into one at the end.
     let mark = crate::mail::pending_mark(shared);
+    // A person made under a name said to be no person takes it out of those
+    // (`Persons::a_person_again`): their Undo puts back what the make took (review 62 R62-4).
+    let no_person_before = if kind == "person" { sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path()).not_persons } else { Vec::new() };
     let id = write(qt, shared, kind, "", &record)?;
+    let taken = if kind == "person" { crate::personcard::taken_from_not_persons(&no_person_before, &sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path())) } else { Vec::new() };
     let (back_kind, back_id) = (kind.to_string(), id.clone());
     // A writer with its own « Annuler » (`OWN_UNDO`) offered it already.
     let own_undo = OWN_UNDO.contains(&kind);
@@ -1228,12 +1238,12 @@ fn made(qt: &QtThread, shared: &Arc<Shared>, kind: &str, edit: &str, ties: &str)
         if own_undo {
             return String::new();
         }
-        let (kind, id) = (back_kind.clone(), back_id.clone());
+        let (kind, id, taken) = (back_kind.clone(), back_id.clone(), taken.clone());
         let (qt2, queue, shared2) = (qt.clone(), shared.form_writes.clone(), Arc::clone(shared));
         queue.put(
             "formwrites",
             Box::new(move || {
-                let problem = unmake(&qt2, &shared2, &kind, &id);
+                let problem = unmake(&qt2, &shared2, &kind, &id, &taken);
                 if !problem.is_empty() {
                     set_status(&qt2, problem);
                 }

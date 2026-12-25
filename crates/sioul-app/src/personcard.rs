@@ -380,21 +380,47 @@ pub(crate) fn remove_now(path: &Path, id: &str) -> Result<(), String> {
     persons::change(path, |store| {
         let Some(gone) = store.get(id).cloned() else { return };
         store.remove(id);
-        for name in [&gone.name, &gone.full_name].into_iter().map(|n| n.trim()).filter(|n| !n.is_empty()) {
-            if !store.not_a_person(name) {
-                store.not_persons.push(name.to_string());
-            }
-        }
+        names_gone(store, &gone);
     })
 }
 
-/// A person just made from their card taken back (its Undo): their own record alone.
-pub(crate) fn unmake(path: &Path, id: &str) -> Result<(), String> {
+/// A person's name and full name among those that are no person, once their record went: each
+/// one no one still here is named by (an other parent « Sam » gone, a partner « Sam » here: an
+/// agenda typed « Sam » still finds the partner, review 62 R62-13), nor said already.
+fn names_gone(store: &mut Persons, gone: &persons::Person) {
+    for name in [&gone.name, &gone.full_name].into_iter().map(|n| n.trim()).filter(|n| !n.is_empty()) {
+        if !store.not_a_person(name) && !store.persons.iter().any(|p| p.named(name)) {
+            store.not_persons.push(name.to_string());
+        }
+    }
+}
+
+/// What a person's make took out of the names that are no person (`Persons::a_person_again`):
+/// the entries of `before` that `after` no longer says. Their Undo puts them back (review 62 R62-4).
+pub(crate) fn taken_from_not_persons(before: &[String], after: &Persons) -> Vec<String> {
+    before.iter().filter(|name| !after.not_a_person(name)).cloned().collect()
+}
+
+/// A person just made from their card taken back (its Undo): their own record alone; the names
+/// their make took out of those that are no person (`taken`) put back as they were; and, when
+/// an agenda names them by their key meanwhile (`named_by_agenda`: its « New person… » chose
+/// them), their names among those as their Delete puts them, so that the agenda's name does not
+/// make them again at the next start (`tie_roles`, review 62 R62-4). Nothing else is written.
+pub(crate) fn unmake(path: &Path, id: &str, taken: &[String], named_by_agenda: bool) -> Result<(), String> {
     if id == ME {
         return Ok(());
     }
     persons::change(path, |store| {
+        let gone = store.get(id).cloned();
         store.remove(id);
+        for name in taken.iter().map(|n| n.trim()).filter(|n| !n.is_empty()) {
+            if !store.not_a_person(name) {
+                store.not_persons.push(name.to_string());
+            }
+        }
+        if named_by_agenda && let Some(gone) = gone {
+            names_gone(store, &gone);
+        }
     })
 }
 
@@ -590,10 +616,56 @@ mod tests {
         assert_eq!(after.persons.len(), before.persons.len() - 1);
         assert_eq!(after.me, before.me);
         assert_eq!(after.other, before.other);
-        unmake(&path, "p-kai").unwrap();
+        unmake(&path, "p-kai", &[], false).unwrap();
         let undone = Persons::read(&path).unwrap();
         assert!(undone.get("p-kai").is_none());
         assert_eq!(undone.not_persons, after.not_persons, "a new person's Undo says nothing of their name");
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// A new person's Undo takes back what their make changed in the store, and nothing more
+    /// (review 62 R62-4): « Noé », said to be no person, then made a person by hand, is said no
+    /// person again; « Zoé », chosen by an agenda meanwhile, has their names among those, so that
+    /// the agenda's name makes nobody at the next start (`for_role`, what `tie_roles` runs); «
+    /// Kim », neither, leaves the names as they were. A Delete leaves out a name someone still
+    /// here goes by (R62-13).
+    #[test]
+    fn a_new_person_s_undo_puts_back_what_their_make_took() {
+        let path = own_store("unmake", &STORE.replace("not_persons = [\"Banque\"]", "not_persons = [\"Banque\", \"Noé\"]"));
+        let made = |id: &str, name: &str| {
+            let mut store = Persons::read(&path).unwrap();
+            let before = store.not_persons.clone();
+            store.put(persons::Person { id: id.into(), name: name.into(), relation: "child".into(), ..persons::Person::default() });
+            // As `persons::save` makes one by hand: a person now.
+            store.a_person_again(&[name.to_string()]);
+            store.save(&path).unwrap();
+            taken_from_not_persons(&before, &Persons::read(&path).unwrap())
+        };
+        let taken = made("p-noe", "Noé");
+        assert_eq!(taken, ["Noé"], "the make took « Noé » out of the names that are no person");
+        unmake(&path, "p-noe", &taken, false).unwrap();
+        let store = Persons::read(&path).unwrap();
+        assert!(store.get("p-noe").is_none());
+        assert_eq!(store.not_persons, ["Banque", "Noé"], "put back as it was");
+        let taken = made("p-zoe", "Zoé");
+        assert!(taken.is_empty());
+        unmake(&path, "p-zoe", &taken, true).unwrap();
+        let mut store = Persons::read(&path).unwrap();
+        assert_eq!(store.not_persons, ["Banque", "Noé", "Zoé"]);
+        assert_eq!(store.for_role(Relation::Child, "Zoé"), None, "the agenda's name makes nobody again");
+        let taken = made("p-kim", "Kim");
+        unmake(&path, "p-kim", &taken, false).unwrap();
+        assert_eq!(Persons::read(&path).unwrap().not_persons, ["Banque", "Noé", "Zoé"], "a name typed by hand stays free");
+        // R62-13: an other parent « Kai » deleted while a partner is « Kai » too: the name stays free.
+        made("p-kai-2", "Kai");
+        remove_now(&path, "p-kai").unwrap();
+        assert!(!Persons::read(&path).unwrap().not_a_person("Kai"), "someone here still goes by « Kai »");
+        // The window's paths: the make keeps what it took for its Undo; the Undo knows an agenda's key.
+        let things = include_str!("things.rs");
+        let make = things.split("fn made(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(make.contains("taken_from_not_persons(") && make.contains("unmake(&qt2, &shared2, &kind, &id, &taken)"), "{make}");
+        let undo = things.split("fn unmake(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(undo.contains("said.person, &said.parent_person") && undo.contains("personcard::unmake(&sioul_core::persons::Persons::default_path(), id, taken, named_by_agenda)"), "{undo}");
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 
