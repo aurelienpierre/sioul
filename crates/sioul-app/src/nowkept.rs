@@ -151,35 +151,54 @@ fn made(qt: &QtThread, shared: &Arc<Shared>) {
     let _ = qt.queue(move |sioul| shown(sioul, &json, at_minute, settled));
 }
 
+/// What follows a making of what now is for (`shown`): the views made
+/// again (the Porch and the budgets, `backend::show`), the Tasks page's
+/// (`work::show_work`), the Mail page's mailbox (`mail::show_mail`).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct FollowUps {
+    views: bool,
+    work: bool,
+    mail: bool,
+}
+
+/// What follows the status line `line` made after `before`: nothing but
+/// at the minute; then the views when the line changed (the budgets' filter
+/// and the mailbox's follow the hours too: admin's to leisure leaves the
+/// quiet as it was), the Tasks page too when work came or went, and the
+/// mailbox, when open, after its areas were forgotten (`settled`) or the time
+/// changed. Never the mailbox together with the views: the views' job asks
+/// it itself once the Porch is made (`backend::show`), so a second one at
+/// once made the mailbox twice a minute with Mail open (perf plan of 24
+/// December 2026, change 2).
+fn follow_ups(before: &str, line: &str, minute: bool, settled: bool, mailbox_open: bool) -> FollowUps {
+    if !minute {
+        return FollowUps::default();
+    }
+    if before == line {
+        return FollowUps { mail: settled && mailbox_open, ..FollowUps::default() };
+    }
+    let quiet = |json: &str| json.contains("\"quiet\":true");
+    FollowUps { views: true, work: quiet(before) != quiet(line), mail: false }
+}
+
 /// On the window's thread: the JSON made shown, and at the minute what
-/// follows it (as `refresh_mode` did there): nothing read here.
+/// follows it (as `refresh_mode` did there, `follow_ups`): nothing read here.
 fn shown(mut sioul: Pin<&mut Sioul>, line: &str, minute: bool, settled: bool) {
     let before = sioul.as_ref().mode().to_string();
     let (qt, shared) = (sioul.qt_thread(), sioul.shared());
-    let mailbox_open = || shared.open_mailbox.lock().is_ok_and(|o| o.is_some());
-    if before == line {
-        if minute && settled && mailbox_open() {
-            crate::mail::show_mail(&qt, &shared);
-        }
-        return;
+    let mailbox_open = shared.open_mailbox.lock().is_ok_and(|o| o.is_some());
+    if before != line {
+        sioul.as_mut().set_mode(QString::from(line));
     }
-    sioul.as_mut().set_mode(QString::from(line));
-    if !minute {
-        return;
+    let then = follow_ups(&before, line, minute, settled, mailbox_open);
+    if then.views {
+        crate::backend::show(&qt, &shared);
     }
-    let quiet = |json: &str| json.contains("\"quiet\":true");
-    if quiet(&before) == quiet(line) {
-        // The budgets' filter follows the hours too: another time that leaves the quiet as it
-        // was (admin's to leisure) shows the budgets again (`payments::budget_filter`).
-        crate::backend::show(&qt, &shared);
-        // Another time (admin's to leisure): the mailbox's filter follows the hours.
-        if mailbox_open() {
-            crate::mail::show_mail(&qt, &shared);
-        }
-    } else {
-        // Work came or went: what the pages show follows.
-        crate::backend::show(&qt, &shared);
+    if then.work {
         crate::work::show_work(&qt, &shared);
+    }
+    if then.mail {
+        crate::mail::show_mail(&qt, &shared);
     }
 }
 
@@ -187,6 +206,40 @@ fn shown(mut sioul: Pin<&mut Sioul>, line: &str, minute: bool, settled: bool) {
 mod tests {
     use super::*;
     use sioul_core::quiet::Overrides;
+
+    /// What follows the minute's making (`follow_ups`): never the mailbox
+    /// with the views, which bring it; the mailbox alone when the line stayed
+    /// and its areas were forgotten; nothing but at the minute.
+    #[test]
+    fn the_minute_never_makes_the_mailbox_beside_the_views() {
+        let (admin, leisure, evening) = (r#"{"quiet":false,"label":"admin"}"#, r#"{"quiet":false,"label":"leisure"}"#, r#"{"quiet":true,"label":"evening"}"#);
+        for (before, line) in [(admin, admin), (admin, leisure), (leisure, evening), (evening, admin)] {
+            for (minute, settled, open) in (0..8).map(|n| (n & 1 == 1, n & 2 == 2, n & 4 == 4)) {
+                let then = follow_ups(before, line, minute, settled, open);
+                assert!(!(then.views && then.mail), "{before} {line} {minute} {settled} {open}: {then:?}");
+                if !minute {
+                    assert_eq!(then, FollowUps::default());
+                }
+            }
+        }
+        let none = FollowUps::default();
+        assert_eq!(follow_ups(admin, leisure, true, false, true), FollowUps { views: true, ..none }, "another time: the views, which bring the mailbox");
+        assert_eq!(follow_ups(leisure, evening, true, false, true), FollowUps { views: true, work: true, ..none }, "work went: the Tasks page too");
+        assert_eq!(follow_ups(admin, admin, true, true, true), FollowUps { mail: true, ..none }, "the areas forgotten, the line as it was: the mailbox alone");
+        assert_eq!(follow_ups(admin, admin, true, true, false), none, "Mail not open");
+        assert_eq!(follow_ups(admin, leisure, false, true, true), none, "not the minute");
+    }
+
+    /// The premise of `follow_ups`: the views' job, once its Porch and budgets
+    /// are made (`compute`), asks the mailbox itself.
+    #[test]
+    fn the_views_job_ends_with_the_mailbox() {
+        let backend = include_str!("backend.rs");
+        let start = backend.find("pub(crate) fn show(qt: &QtThread, shared: &Arc<Shared>) {").expect("backend::show");
+        let body = &backend[start..start + backend[start..].find("\n}\n").expect("its end")];
+        let computed = body.find("let views = compute(shared, &porch_made);").expect("the views made");
+        assert!(body[computed..].contains("mail::show_mail(&qt, shared);"), "the mailbox after the views: {body}");
+    }
 
     /// The window's readers of what now is for read what was kept: no file
     /// opened, asked or written on the window's thread, however often asked
