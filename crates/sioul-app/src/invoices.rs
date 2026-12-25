@@ -60,7 +60,8 @@ fn duration(minutes: u32) -> String {
 /// its client's (`clients::resolve`: the profile of the card or of the name `client` gives),
 /// else the invoices' settings', else euros. I/O: off the window's thread.
 pub(crate) fn rate_currency(client: &str) -> String {
-    let (_, profile) = clients::resolve(client, &clients_now(), &[]);
+    let clients = clients_now();
+    let (_, profile) = clients::resolve(client, &clients, &[]);
     life::currency_of(&settings_of(&load_config()), profile.map_or("", |p| p.currency.as_str()))
 }
 
