@@ -451,7 +451,7 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
         }
         // The account's problem or its server's wait, said again at each sync and kept on its
         // card: a background line, which a phone gives no bar of its own (review 45, R45-1).
-        // Not while a line of the person's is fresh (review 47, R47-1).
+        // On a phone, not while a line said through `tell` is fresh (review 47, R47-1; review 48, R48-3).
         Err(_) => {
             set_status_background(qt, shared, line);
             true

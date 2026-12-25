@@ -4869,8 +4869,9 @@ pub(crate) struct Shared {
     pub(crate) pending: Mutex<Vec<Arc<mail::Pending>>>,
     pub(crate) mail_generation: AtomicU64,
     pub(crate) mail_shown_generation: AtomicU64,
-    /// When the status line last said what became of something you did: a
-    /// routine "Mail fetched at…" does not cover it for a while.
+    /// When the status line last said a line through `tell` (what became of
+    /// something you did, mostly): a sync's line gives way to it for a while
+    /// where `held` says so.
     said_at: Mutex<Option<std::time::Instant>>,
     /// The contacts' search and the agenda's days.
     pub(crate) pim: Mutex<pim::PimState>,
@@ -6552,11 +6553,15 @@ pub(crate) fn set_status(qt: &QtThread, line: String) {
 /// at each sync and kept on the account's card): `status_background`, then
 /// `status`, one line, in one closure and in that order, so that the status
 /// line knows its kind from the moment it says it, whether the accounts'
-/// view came before or not (review 45, R45-1). Not while a line of the
-/// person's is fresh (`said_lately`): that one is never cut short, and the
-/// background line stays on the card (review 47, R47-1).
+/// view came before or not (review 45, R45-1). On a phone, not while a line
+/// said through `tell` is fresh (`said_lately`): there the background line
+/// has no bar of its own anyway (its words stay on the card), and the bar of
+/// the line said lately is not cut short (review 47, R47-1). It is dropped,
+/// not put off. A computer's title bar never moves the page: it says the
+/// line at once, as before review 47, since a lasting problem's watcher
+/// reports once and then waits for the person (review 48, R48-3).
 pub(crate) fn set_status_background(qt: &QtThread, shared: &Shared, line: String) {
-    if said_lately(shared) {
+    if cfg!(target_os = "android") && said_lately(shared) {
         return;
     }
     let _ = qt.queue(move |mut sioul| {
@@ -6565,10 +6570,27 @@ pub(crate) fn set_status_background(qt: &QtThread, shared: &Shared, line: String
     });
 }
 
-/// Whether a line of the person's own (`tell`) was said within `SAID_FOR`:
-/// routine news and background lines wait meanwhile.
+/// Whether a line was said through `tell` within `SAID_FOR`. Mostly the
+/// person's answers, but `tell` also says news nobody asked for: rules' lines
+/// as mail arrives, a calendar sync's news, what agents changed while the
+/// window was closed, a move's line once its Undo ends. A sync's line waits
+/// meanwhile only where `held` says so, and a line that waits is dropped.
 pub(crate) fn said_lately(shared: &Shared) -> bool {
     shared.said_at.lock().ok().and_then(|s| *s).is_some_and(|at| at.elapsed() < SAID_FOR)
+}
+
+/// Whether a mail account's report gives way to a line said lately
+/// (`lately`, `said_lately`), and is then dropped: there is no queue, and a
+/// lasting problem's watcher reports once, then waits for the person (a
+/// password given, « Sync now »). On a `phone` every such line gives way: a
+/// problem or a server's wait has no bar of its own there (its words stay on
+/// the account's card), and the bar of the line said lately is never cut
+/// short (review 47, R47-1). A computer's title bar never moves the page: a
+/// `problem` is said at once, as before review 47, and only a first fetch's
+/// count and a server's wait give way (review 48, R48-3). Drafts a server
+/// refused never give way (their caller's own test, R47-2).
+fn held(phone: bool, lately: bool, problem: bool) -> bool {
+    lately && (phone || !problem)
 }
 
 /// What the status line says once a mail folder was deleted with what it
@@ -7006,11 +7028,12 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
         }
         read_shielded(qt, &account.id);
     }
-    // Routine news and background lines (a problem, a wait: on the account's card, said again
-    // at its next sync) wait while the line says what became of something you did, never cut
-    // short (review 47, R47-1). Drafts a server refused are said once: never held back (R47-2).
+    // A line said lately through `tell` is not cut short by what `held` lets wait: on a phone
+    // every line of a sync, on a computer its news and a server's wait, never its problem
+    // (review 48, R48-3). What waits is dropped: its words are on the account's card. Drafts a
+    // server refused are said once: never held back (R47-2).
     let refused_drafts = matches!(&result, Ok(report) if !report.drafts_refused.is_empty());
-    let quiet = said_lately(shared) && !refused_drafts;
+    let quiet = held(cfg!(target_os = "android"), said_lately(shared), problem) && !refused_drafts;
     // A routine fetch is a past event: the refresh button's tip says it, never the status line,
     // which keeps what now is for in sight (the redesign of « now », choice 9).
     let routine = matches!(&result, Ok(report) if !report.first && report.drafts_refused.is_empty());
@@ -13714,9 +13737,9 @@ mod tests {
         let tell = source.split("\npub(crate) fn tell(qt: &QtThread, shared: &Shared, line: String) {").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(tell.contains("set_status(qt, line);") && !tell.contains("sioul.as_mut()"), "tell says through set_status");
         let background = source.split("pub(crate) fn set_status_background(qt: &QtThread, shared: &Shared, line: String) {").nth(1).unwrap().split("\n}\n").next().unwrap();
-        assert!(background.find("if said_lately(shared) {\n        return;\n    }").unwrap() < background.find("qt.queue(").unwrap(), "a background line waits for the person's");
+        assert!(background.find("if cfg!(target_os = \"android\") && said_lately(shared) {\n        return;\n    }").unwrap() < background.find("qt.queue(").unwrap(), "a background line waits for the person's, on a phone (R48-3)");
         let mail = source.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<Report, SyncError>) {").nth(1).unwrap().split("\n}\n").next().unwrap();
-        assert!(mail.contains("let quiet = said_lately(shared) && !refused_drafts;"), "a mail account's problem waits too");
+        assert!(mail.contains("let quiet = held(cfg!(target_os = \"android\"), said_lately(shared), problem) && !refused_drafts;"), "a mail account's problem waits on a phone (R48-3)");
         assert!(mail.contains("} else {\n                sioul.as_mut().set_status_background(QString::default());\n            }\n            sioul.as_mut().set_status(QString::from(&line));"), "a mail report's news clears the kind");
         let reader = include_str!("mail.rs");
         let act = reader.split("\nfn act_now(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathBuf, action: Action, asked: bool) {").nth(1).unwrap().split("\n}\n").next().unwrap();
@@ -13724,6 +13747,27 @@ mod tests {
         assert!(act.contains("crate::backend::set_status_background(&qt, &shared, line);"), "the opening's read mark: a sync's line");
         assert!(reader.contains("Action::Read(_) | Action::Flag(_) => return act_now(qt, shared, account, file, action, true),"), "the reader's buttons ask");
         assert!(reader.contains("act_now(qt, shared, account, file, Action::Read(true), false);\n    false\n}"), "opening does not");
+    }
+
+    /// A sync's problem gives way to a line said lately only on a phone, where it has no bar of
+    /// its own anyway (review 48, R48-3): a lasting problem's watcher reports once and then
+    /// waits for the person, so on a computer a problem held back was never said in the title
+    /// bar (gmail refused, met within 30 s of the start's line on agents' changes). A computer
+    /// still lets a first fetch's count and a server's wait give way, as before review 47.
+    #[test]
+    fn a_sync_s_problem_waits_only_on_a_phone() {
+        assert!(held(true, true, true), "a phone: a problem gives way to the line said lately");
+        assert!(held(true, true, false), "a phone: news and waits too");
+        assert!(!held(false, true, true), "a computer: a problem is said at once");
+        assert!(held(false, true, false), "a computer: a first fetch's count and a wait give way, as before");
+        assert!(!held(true, false, true) && !held(false, false, false), "nothing said lately: nothing waits");
+        let source = include_str!("backend.rs");
+        let background = source.split("pub(crate) fn set_status_background(qt: &QtThread, shared: &Shared, line: String) {").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(background.contains("if cfg!(target_os = \"android\") && said_lately(shared) {"), "a calendar's problem and the read mark's: held on a phone alone");
+        assert!(!background.contains("if said_lately(shared) {"), "never on a computer");
+        let mail = source.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<Report, SyncError>) {").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(mail.contains("held(cfg!(target_os = \"android\"), said_lately(shared), problem)"), "a mail account's report: by `held`, on the device it runs on");
+        assert!(!mail.contains("let quiet = said_lately(shared)"), "never held whatever the device");
     }
 
     /// An account switched off forgets what its last sync said, its mail's and its calendars'
