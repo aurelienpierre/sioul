@@ -505,7 +505,7 @@ impl Keys {
     /// Whether the certificate `fingerprint` (as [`Checked`] names it) speaks
     /// for `address`, the sender a message shows: for one of your addresses,
     /// a security key of yours serving it, or a key of yours naming it
-    /// ([`Keys::serves`]); for anyone else's, a key kept for that address
+    /// (`Keys::serves`); for anyone else's, a key kept for that address
     /// (bound to it and usable). Never a certificate's user IDs alone: a key
     /// may name any address.
     pub fn speaks_for(&self, fingerprint: &str, address: &str) -> bool {

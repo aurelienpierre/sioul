@@ -894,7 +894,7 @@ fn substitute(template: &str, address: &str, local: &str, domain: &str) -> Strin
 mod tests {
     use super::*;
 
-    /// The shape a cPanel host publishes at autoconfig.<domain>.
+    /// The shape a cPanel host publishes at `autoconfig.<domain>`.
     const CPANEL: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <clientConfig version="1.1">
   <emailProvider id="example.com">

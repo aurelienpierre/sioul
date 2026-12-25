@@ -206,7 +206,7 @@ pub fn templates(form: &Form, tr: &crate::i18n::Translator, out_uid: &str, back_
 }
 
 /// The two rules that call them for each collection day of `calendar`
-/// ("<account>/<id>"): out from `out_from` the day before, by the
+/// (`<account>/<id>`): out from `out_from` the day before, by the
 /// collection; back from its end, by `back_by` that day. Ids made from the
 /// calendar's, so that the form made again on another agenda adds its own.
 pub fn rules(form: &Form, calendar: &str, out_uid: &str, back_uid: &str) -> [Rule; 2] {
@@ -234,7 +234,7 @@ pub fn rules(form: &Form, calendar: &str, out_uid: &str, back_uid: &str) -> [Rul
 /// What the form made, so that one Undo takes it all back.
 #[derive(Debug, Clone, Default)]
 pub struct Made {
-    /// The local agenda made ("<account>/<id>"), "" for a feed.
+    /// The local agenda made (`<account>/<id>`), "" for a feed.
     pub agenda: String,
     /// The subscription made, by its id; "" for the days by hand.
     pub subscribed: String,

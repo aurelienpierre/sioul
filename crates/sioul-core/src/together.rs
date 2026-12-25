@@ -37,7 +37,7 @@ pub enum Who {
 
 impl Who {
     /// As kept in a view's choices and given to agents: "me",
-    /// "person:<id>", "card:<UID>".
+    /// `person:<id>`, `card:<UID>`.
     pub fn id(&self) -> String {
         match self {
             Who::Me => "me".to_string(),

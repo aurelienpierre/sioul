@@ -55,7 +55,7 @@ pub fn sequence_uid(id: &str) -> String {
 }
 
 /// A checklist item as a sequence's step reads (`parse_steps`'s form), what it
-/// opens at its end between angle brackets: « 10 min Ouvrir le Porche <porch> ».
+/// opens at its end between angle brackets: « `10 min Ouvrir le Porche <porch>` ».
 fn item_of(step: &Step) -> String {
     let words = steps_text(std::slice::from_ref(step));
     if step.open.is_empty() { words } else { format!("{words} <{}>", step.open) }

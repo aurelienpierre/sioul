@@ -901,7 +901,7 @@ pub mod qobject {
         #[qinvokable]
         fn address_book_removal(self: &Sioul, place: &QString) -> QString;
 
-        /// An address book removed as `how` says ("empty", "delete", "leave", "move:<place>"); "" done or started, else why not.
+        /// An address book removed as `how` says ("empty", "delete", "leave", `move:<place>`); "" done or started, else why not.
         #[qinvokable]
         fn remove_address_book(self: Pin<&mut Sioul>, place: &QString, how: &QString) -> QString;
 
@@ -1112,7 +1112,7 @@ pub mod qobject {
         fn step_areas_as_hours(self: Pin<&mut Sioul>) -> QString;
 
         /// « Temps libre commun » (the Day and the Week): the people ticked
-        /// (`ids`, a JSON list: "person:<id>", "card:<UID>") and colours chosen
+        /// (`ids`, a JSON list: `person:<id>`, `card:<UID>`) and colours chosen
         /// (`colours`, a JSON object id → "#rrggbb", those named alone), kept on
         /// this device, written on a thread of its own; the agenda read again.
         #[qinvokable]
@@ -1211,7 +1211,7 @@ pub mod qobject {
         fn agenda_removal(self: &Sioul, id: &QString) -> QString;
 
         /// An agenda or a task list removed as `how` says (`servers::remove`): "" or
-        /// "delete", with what it holds; "move:<place>", its items moved there first.
+        /// "delete", with what it holds; `move:<place>`, its items moved there first.
         /// Done in a thread, said on the status line; what went wrong before it started, else "".
         #[qinvokable]
         fn remove_agenda_as(self: Pin<&mut Sioul>, id: &QString, how: &QString) -> QString;
@@ -1226,7 +1226,7 @@ pub mod qobject {
         fn put_back_copy(self: Pin<&mut Sioul>, file: &QString, into: &QString) -> QString;
 
         /// What did not reach its server, item by item (`refused::log_json`): all (""), an
-        /// account's ("<account>"), or one calendar's or list's ("<account>/<id>"). JSON lines.
+        /// account's (`<account>`), or one calendar's or list's (`<account>/<id>`). JSON lines.
         #[qinvokable]
         fn refused_log(self: &Sioul, filter: &QString) -> QString;
 
@@ -1234,7 +1234,7 @@ pub mod qobject {
         #[qinvokable]
         fn refused_entry(self: &Sioul, key: &QString) -> QString;
 
-        /// An item's line, by its file or its address ("sioul:task/<UID>"); "" when it has none.
+        /// An item's line, by its file or its address (`sioul:task/<UID>`); "" when it has none.
         #[qinvokable]
         fn refused_of(self: &Sioul, item: &QString) -> QString;
 
@@ -2261,7 +2261,7 @@ pub mod qobject {
         /// What you say of a device, written into the shared settings
         /// (`share::say_of_device_said`): `field` "name" (the name you give it;
         /// "" its system's again), "area" (what it is for: work, admin,
-        /// leisure joined by +; "" everything), or "at.<time>" (a cell: what
+        /// leisure joined by +; "" everything), or `at.<time>` (a cell: what
         /// comes forward on it at work, admin, leisure, meals or sleep:
         /// areas joined by +, "none" for nothing, "" as its areas say).
         /// Returns what went wrong, else "".
@@ -2624,7 +2624,7 @@ pub mod qobject {
         fn letter_preview(self: &Sioul, id: &QString, source: &QString) -> QString;
 
         /// A file about to be attached to a letter, or one beside it already
-        /// ("attached:<name>"), looked at with its pages `pages` kept: its
+        /// (`attached:<name>`), looked at with its pages `pages` kept: its
         /// kind, pages and their sizes against the letter's paper (`writing::look`): JSON.
         #[qinvokable]
         fn letter_look(self: &Sioul, id: &QString, source: &QString, url: &QString, pages: &QString) -> QString;
@@ -2748,7 +2748,7 @@ pub mod qobject {
         #[qinvokable]
         fn remove_bank_account(self: Pin<&mut Sioul>, id: &QString) -> QString;
 
-        /// One movement placed by hand: "budget:<id>", "none", or "" (as the rules say):
+        /// One movement placed by hand: `budget:<id>`, "none", or "" (as the rules say):
         /// {said, ask: {payee, budget, title, way}|null} or {problem} (`payments::place`).
         #[qinvokable]
         fn place_movement(self: Pin<&mut Sioul>, account: &QString, movement: &QString, choice: &QString) -> QString;
@@ -3129,7 +3129,7 @@ pub mod qobject {
         #[qinvokable]
         fn new_topic(self: Pin<&mut Sioul>, keys: &QString, name: &QString) -> QString;
 
-        /// "Always <topic> for this sender" (`rule` "always"), "Never" ("never"),
+        /// `Always <topic> for this sender` (`rule` "always"), "Never" ("never"),
         /// or the rule taken off ("off"), for the sender of the message `key`; with Undo.
         #[qinvokable]
         fn sender_topic(self: Pin<&mut Sioul>, key: &QString, topic: &QString, rule: &QString);
@@ -3156,7 +3156,7 @@ pub mod qobject {
         fn name_topic_group(self: Pin<&mut Sioul>, index: i32, name: &QString) -> QString;
 
         /// "Always a topic…": the sender at `index` of `topicGroups`' senders
-        /// given "Always <topic>" for the topic named `name` (made when none
+        /// given `Always <topic>` for the topic named `name` (made when none
         /// has that name), with Undo. Returns what went wrong, else "".
         #[qinvokable]
         fn name_topic_sender(self: Pin<&mut Sioul>, index: i32, name: &QString) -> QString;
@@ -3925,15 +3925,15 @@ pub mod qobject {
         #[qinvokable]
         fn extension_accept(self: Pin<&mut Sioul>, id: &QString);
 
-        /// The calendar an extension's agenda goes into: `choice` "new:<account>/<name typed>" or "place:<account/id>".
+        /// The calendar an extension's agenda goes into: `choice` `new:<account>/<name typed>` or `place:<account/id>`.
         #[qinvokable]
         fn extension_calendar(self: Pin<&mut Sioul>, id: &QString, agenda: &QString, choice: &QString);
 
-        /// The address book an extension's set of contacts goes into: `choice` "new:<account>/<name typed>" or "place:<account/id>".
+        /// The address book an extension's set of contacts goes into: `choice` `new:<account>/<name typed>` or `place:<account/id>`.
         #[qinvokable]
         fn extension_book(self: Pin<&mut Sioul>, id: &QString, set: &QString, choice: &QString);
 
-        /// The task list an extension's set of tasks goes into: `choice` "" (not brought), "new:<account>/<name typed>" or "place:<account/id>".
+        /// The task list an extension's set of tasks goes into: `choice` "" (not brought), `new:<account>/<name typed>` or `place:<account/id>`.
         #[qinvokable]
         fn extension_list(self: Pin<&mut Sioul>, id: &QString, set: &QString, choice: &QString);
 
@@ -4159,7 +4159,7 @@ pub mod qobject {
         /// Where a setting lives, by its key: the page whose ⚙ holds it
         /// (`settings::page_of`: "sites"…), or "settings" for Settings, as last
         /// found; "" the first time, the answer then coming by `answered`
-        /// ("setting-page <key>"), found off the window's thread (SettingDoor.qml).
+        /// (`setting-page <key>`), found off the window's thread (SettingDoor.qml).
         #[qinvokable]
         fn setting_page(self: &Sioul, key: &QString) -> QString;
 

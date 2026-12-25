@@ -66,7 +66,7 @@ pub struct Display {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub reverse: bool,
     /// The columns of a table, by its fields' names, in their order (the supplies' «
-    /// Inventaire »: "name", "counted", a field of the person's own as "fields.<id>"…); empty:
+    /// Inventaire »: "name", "counted", a field of the person's own as `fields.<id>`…); empty:
     /// the table's usual columns. Older devices read past it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub columns: Vec<String>,

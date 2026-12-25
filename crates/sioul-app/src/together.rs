@@ -18,7 +18,7 @@ use std::collections::BTreeMap;
 /// One person as the drop-down lists them.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub(crate) struct PersonShown {
-    /// `Who::id`: "person:<id>", "card:<UID>".
+    /// `Who::id`: `person:<id>`, `card:<UID>`.
     pub id: String,
     pub name: String,
     /// "#rrggbb": theirs as chosen, else the palette's.
@@ -242,7 +242,7 @@ pub(crate) fn said_of(basis: &Basis, now: i64) -> String {
 }
 
 /// The card `words` name, as typed in the agenda's « Un contact… » (an
-/// address field's « Name <address> », an address, or a name): by its
+/// address field's « `Name <address>` », an address, or a name): by its
 /// address first, else the one card of that name, case aside. None when no
 /// card, or several, answer.
 pub(crate) fn card_named<'a>(contacts: &'a [sioul_core::contacts::Contact], words: &str) -> Option<&'a sioul_core::contacts::Contact> {

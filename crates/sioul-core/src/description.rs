@@ -86,7 +86,7 @@ pub fn description_html_tickable(markdown: &str) -> String {
 }
 
 /// A checklist item's line without what a routine's step opens at its end
-/// (« 10 min Ouvrir le Porche <porch> », `routines::item_of`): the file
+/// (« `10 min Ouvrir le Porche <porch>` », `routines::item_of`): the file
 /// keeps it for ▶, the card never shows it raw (review 24 R24-17). Every
 /// other line as written; the lines stay where they are.
 fn without_openings(markdown: &str) -> String {

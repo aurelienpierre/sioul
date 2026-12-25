@@ -67,7 +67,7 @@ pub struct Captured {
 /// What "@" may name among places: the person's own and the cards'.
 #[derive(Debug, Clone, Default)]
 pub struct PlaceBook {
-    /// The person's places: their token ("home", "work", "me/<id>"), their
+    /// The person's places: their token ("home", "work", `me/<id>`), their
     /// label as written ("home", "Atelier"), their address on one line.
     pub mine: Vec<(String, String, String)>,
     /// People and cards with an address: the card (`sioul:contact/<UID>`),

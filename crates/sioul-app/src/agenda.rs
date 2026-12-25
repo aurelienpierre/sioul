@@ -729,7 +729,7 @@ pub(crate) struct View {
     #[serde(skip_serializing_if = "Option::is_none")]
     step_areas: Option<String>,
     /// « Temps libre commun »: the people ticked on this device, by id
-    /// ("person:<id>", "card:<UID>"), and the colour chosen for each
+    /// (`person:<id>`, `card:<UID>`), and the colour chosen for each
     /// (`agendaview::together_in`, the agents' `view_display`). An older Sioul
     /// that rewrites the file may drop them: one view's choice lost.
     #[serde(skip_serializing_if = "Vec::is_empty")]

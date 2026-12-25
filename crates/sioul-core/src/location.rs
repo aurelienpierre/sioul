@@ -85,7 +85,7 @@ const BY_ID: &str = "me/";
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Place {
     /// The person's own places, each "home", "work" (the home or the work
-    /// of whoever does it) or "me/<id>" (one place of the person's, by its
+    /// of whoever does it) or `me/<id>` (one place of the person's, by its
     /// id in « Vos coordonnées »). Several on a task are alternatives; an
     /// event has one, written as its pointer.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -201,7 +201,7 @@ pub fn concept_lines(place: &Place) -> Vec<String> {
     place.tidy().mine.iter().map(|token| crate::tasks::concept_line(&format!("{PLACE_CONCEPT}{token}"))).collect()
 }
 
-/// The place of the person's a concept names ("home", "me/<id>"); None
+/// The place of the person's a concept names ("home", `me/<id>`); None
 /// for another concept.
 pub fn mine_of_concept(value: &str) -> Option<String> {
     value.trim().strip_prefix(PLACE_CONCEPT).filter(|t| is_mine(t)).map(str::to_string)

@@ -841,7 +841,7 @@ fn check_task(s: &Session, loaded: &Loaded, consent: &Consent, was: &TaskEdit, n
 
 /// A place given in `fields` (places design §8), checked before anything is
 /// written: the person's places each "home", "work" (a task's, whoever does
-/// it) or "me/<id>" (one of the person's, by its id: `profile` gives them;
+/// it) or `me/<id>` (one of the person's, by its id: `profile` gives them;
 /// an event's place is by id, one); or a card the agent may see, as
 /// `sioul:contact/<UID>` or `urn:uuid:<UID>`, with its address's label;
 /// never both. Tidied as it is written (`location::Place::tidy`).

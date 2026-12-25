@@ -326,7 +326,7 @@ pub fn of_rotation(text: &str) -> bool {
 }
 
 /// A turn read from its event's text: one marked as a turn, else one whose
-/// title reads "<about>: with <name>" (`titled`); none otherwise, and never
+/// title reads `<about>: with <name>` (`titled`); none otherwise, and never
 /// the pattern's own event (review 30 R30-3).
 pub fn read_turn(text: &str, zone: &TimeZone, titled: &dyn Fn(&str) -> bool) -> Option<ReadTurn> {
     let concept = concept_of(text);
@@ -517,7 +517,7 @@ pub fn rewrite(text: &str, holder: &Holder, hours: Option<(i64, i64)>, title: &s
 }
 
 /// Whether an event's title reads as one of `rotation`'s turns where its
-/// mark was dropped: « <about>: … » in any language Sioul speaks (`about`
+/// mark was dropped: « `<about>: …` » in any language Sioul speaks (`about`
 /// then the turn title's own colon).
 pub fn titled_for<'a>(rotation: &'a Rotation) -> impl Fn(&str) -> bool + 'a {
     move |title: &str| {

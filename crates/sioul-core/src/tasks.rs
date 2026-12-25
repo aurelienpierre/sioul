@@ -1722,7 +1722,7 @@ pub struct TaskEdit {
     #[serde(default)]
     pub location: String,
     /// Where it is done, by pointer (places design §2.2): `mine`, the
-    /// person's places ("home", "work": whoever does it; "me/<id>": one of
+    /// person's places ("home", "work": whoever does it; `me/<id>`: one of
     /// the person's own, by id), alternatives; or `contact`, a card
     /// (`sioul:contact/<UID>`), with `address`, its address's label. Never
     /// both. Left out (None), kept as the task has it; new words with the

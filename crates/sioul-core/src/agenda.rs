@@ -1968,7 +1968,7 @@ pub struct EventEdit {
     pub location: String,
     /// Where it is, by pointer (places design §2.2): `contact`, a card
     /// (`sioul:contact/<UID>`) with `address`, its address's label; or
-    /// `mine`, one of the person's places by id ("me/<id>", `LOCATION`'s
+    /// `mine`, one of the person's places by id (`me/<id>`, `LOCATION`'s
     /// `ALTREP`). A meeting with others keeps it in the person's own store
     /// (`meeting_lines`, `X-SIOUL-PLACE`), never in the meeting. Left out
     /// (None), kept as the event has it; new words with the same pointer

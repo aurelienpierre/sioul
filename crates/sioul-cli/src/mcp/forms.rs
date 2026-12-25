@@ -235,7 +235,7 @@ fn signing_of(s: &Session, value: &Value) -> Result<Signing, String> {
 }
 
 /// Where the copy goes: beside the original, under the name given (a
-/// file's name alone, never over a file there) or "<name> – filled.pdf" in
+/// file's name alone, never over a file there) or `<name> – filled.pdf` in
 /// the person's language, made free ("– filled 2") when taken.
 fn copy_of(s: &Session, named: &Named, save_as: Option<String>) -> Result<(PathBuf, Option<String>), String> {
     let folder = named.file.parent().map(Path::to_path_buf).ok_or("The original has no folder.")?;

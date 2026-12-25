@@ -828,7 +828,7 @@ fn together_people(s: &Session) -> std::collections::BTreeMap<String, String> {
 }
 
 /// `view_display` set for « Temps libre commun »: `together` the people
-/// ticked (a JSON list of ids, "person:<id>" or "card:<UID>", or `[]`),
+/// ticked (a JSON list of ids, `person:<id>` or `card:<UID>`, or `[]`),
 /// `together_colour.<id>` one person's colour (#rrggbb). Refused before
 /// anything is written: a name that is nobody here, a colour that is none.
 fn together_set(s: &Session, field: &str, value: &str) -> Result<Answer, String> {

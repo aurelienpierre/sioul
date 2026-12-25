@@ -60,7 +60,7 @@ pub fn set_in(path: &Path, key: &str, on: bool) -> Result<bool, String> {
 
 /// The people ticked in « Temps libre commun » on this device (shared
 /// availability, design §4.1 and its amendment), by id (`together::Who::id`:
-/// "person:<id>", "card:<UID>"), and the colour chosen for each ("#rrggbb"),
+/// `person:<id>`, `card:<UID>`), and the colour chosen for each ("#rrggbb"),
 /// as the file at `path` says them: `together = [...]` and the table
 /// `[together_colours]`. None ticked, none chosen, when it says nothing.
 pub fn together_in(path: &Path) -> (Vec<String>, BTreeMap<String, String>) {

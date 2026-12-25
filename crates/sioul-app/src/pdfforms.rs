@@ -405,7 +405,7 @@ fn signing(text: &str) -> Result<Option<Signing>, String> {
     Ok(Some(Signing { picture, at }))
 }
 
-/// A free name beside `file`: "<copy>.pdf", then "<copy> 2.pdf"…
+/// A free name beside `file`: `<copy>.pdf`, then `<copy> 2.pdf`…
 fn free_beside(file: &Path, copy: &str) -> Option<PathBuf> {
     let folder = file.parent()?;
     let stem = copy.strip_suffix(".pdf").unwrap_or(copy);

@@ -61,7 +61,7 @@ pub struct Asked {
     #[serde(default)]
     pub france: bool,
     /// A town hall, by the words of the country's pack (`town_hall_by`): the
-    /// map is asked for "Hôtel de Ville, <town>", as town halls are named
+    /// map is asked for `Hôtel de Ville, <town>`, as town halls are named
     /// there (decided 15 December 2026, point 14).
     #[serde(default)]
     pub town_hall: bool,
@@ -146,7 +146,7 @@ impl Asked {
 
     /// Nominatim's question: its name and its town, never its street (decided
     /// 15 December 2026, point 14: with the street, Nominatim found nothing),
-    /// "Hôtel de Ville, <town>" for a town hall; its tags asked for
+    /// `Hôtel de Ville, <town>` for a town hall; its tags asked for
     /// (`extratags`), and the address in its parts (`addressdetails`).
     pub fn map_query(&self) -> Vec<(&'static str, String)> {
         let town = code_and_town(&self.place).map(|(_, town)| town).filter(|t| !t.is_empty()).or_else(|| self.place.lines().map(str::trim).filter(|l| !l.is_empty() && !l.eq_ignore_ascii_case("france")).last().map(str::to_string)).unwrap_or_default();
