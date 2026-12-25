@@ -145,7 +145,7 @@ pub const TOOLS: [Tool; 8] = [
     Tool {
         name: "update_site",
         title: "Change a site",
-        description: "Changes one site's fields, by its address (sioul:site/…) or id, as the Sites page sets them: `fields` as `sites` gives them (name, url, kind, categories, realtime, muted, background, microphone, camera, screen, clipboard, discard, announced_by, area). It changes config.toml (the sealed store's), reaches the other devices with the settings, and is said in Sioul's window with Undo. Only when the person asked; say the change first.",
+        description: "Changes one site's fields, by its address (sioul:site/…) or id, as the Sites page sets them: `fields` as `sites` gives them (name, url, kind, categories, realtime, muted, background, microphone, camera, screen, clipboard, discard, announced_by, area, person: whom it is opened for, a person open to agents or \"\" for the person). It changes config.toml (the sealed store's), reaches the other devices with the settings, and is said in Sioul's window with Undo. Only when the person asked; say the change first.",
         writes: true,
         idempotent: true,
         open_world: false,
@@ -356,8 +356,26 @@ pub fn update_note(s: &Session, args: &Args) -> Result<Answer, String> {
 // ---------------------------------------------------------------- sites
 
 /// A site's whole record (`sites`' `fields`): what the Sites page shows and sets of it.
-fn site_record(site: &sioul_core::sites::Site, masked: super::mask::Mask) -> Map<String, Value> {
-    record("site", serde_json::to_value(site).unwrap_or(Value::Null), vec![("uri", json!(links::site_uri(&site.id)))], masked)
+fn site_record(site: &sioul_core::sites::Site, local: &LocalLinks, masked: super::mask::Mask) -> Map<String, Value> {
+    // Whom it is opened for (« Ouvert pour »): a tie kept on this device, "" for the person (review 51–53 R5153-13).
+    let person = sioul_core::persons::site_for(local, &site.id).unwrap_or_default();
+    record("site", serde_json::to_value(site).unwrap_or(Value::Null), vec![("uri", json!(links::site_uri(&site.id))), ("person", json!(person))], masked)
+}
+
+/// Whom a site is to be opened for, as `update_site` was given it: a person of the household
+/// open to agents, by id or address, or "" for the person themself. Its id, or why not.
+fn site_person_asked(value: &Value) -> Result<String, String> {
+    let text = value.as_str().ok_or("“person” is text: a person's id or address, or \"\" for the person themself.")?.trim();
+    let id = text.strip_prefix("sioul:person/").unwrap_or(text).to_string();
+    if id.is_empty() {
+        return Ok(id);
+    }
+    let persons = sioul_core::persons::Persons::load(&sioul_core::persons::Persons::default_path());
+    match persons.get(&id) {
+        Some(p) if p.agents => Ok(id),
+        Some(_) => Err(access::kept("This person")),
+        None => Err(format!("No person “{}”: persons gives those open to agents.", one_line(&id))),
+    }
 }
 
 /// The person's sites an agent may see, and how many are kept: a site tied to someone of the household kept from agents is theirs.
@@ -372,10 +390,11 @@ pub fn sites(s: &Session, _args: &Args) -> Result<Answer, String> {
     let (open, kept) = open_sites(s);
     let mut lines = Vec::new();
     let mut out = Vec::new();
+    let local = LocalLinks::load(&LocalLinks::default_path());
     for site in &open {
         let categories = if site.categories.is_empty() { String::new() } else { format!(" · {}", site.categories.join(", ")) };
         lines.push(format!("{} · {} · {} · for {}{categories}  <{}>", one_line(&site.name), sioul_core::sites::host_of(&site.url), site.kind, site.area.id(), links::site_uri(&site.id)));
-        out.push(json!({ "uri": links::site_uri(&site.id), "fields": site_record(site, super::mask::of(s)) }));
+        out.push(json!({ "uri": links::site_uri(&site.id), "fields": site_record(site, &local, super::mask::of(s)) }));
     }
     if lines.is_empty() {
         lines.push("No site here yet: the person adds them in the Sites page.".to_string());
@@ -453,15 +472,25 @@ pub fn update_site(s: &Session, args: &Args) -> Result<Answer, String> {
     let Some(site) = open.iter().find(|site| site.id == id) else {
         return Err(if kept > 0 { access::kept("This site, if it is one,") } else { format!("No site “{}”: `sites` gives them, each by its address.", one_line(&id)) });
     };
-    let record = site_record(site, super::mask::of(s));
-    let changes = super::fields::changed("site", &record, &given)?;
+    let ties = LocalLinks::default_path();
+    let record = site_record(site, &LocalLinks::load(&ties), super::mask::of(s));
+    let mut changes = super::fields::changed("site", &record, &given)?;
     if changes.is_empty() {
         return Ok(Answer { text: told(None), data: json!({ "site": links::site_uri(&id), "changed": false, "fields": record }) });
     }
-    let settings = site_settings(&changes)?;
-    let path = writable_config(s)?;
+    // Whom it is opened for: a tie of this device's, written apart from config.toml.
+    let person = changes.remove("person").map(|value| site_person_asked(&value)).transpose()?;
     let line = s.say("agent-site-changed", &[("site", one_line(&site.name))]);
-    let said = change_and_say(&path, || site_written(&path, &id, &settings), |_| line)?;
+    let mut said = None;
+    if !changes.is_empty() {
+        let settings = site_settings(&changes)?;
+        let path = writable_config(s)?;
+        said = change_and_say(&path, || site_written(&path, &id, &settings), |_| line.clone())?;
+    }
+    if let Some(person) = person {
+        let tied = change_and_say(&ties, || LocalLinks::change(&ties, |local| sioul_core::persons::tie_site(local, &id, &person)), |_| line.clone())?;
+        said = said.or(tied);
+    }
     Ok(Answer { text: told(said.clone()), data: json!({ "site": links::site_uri(&id), "changed": said.is_some() }) })
 }
 
@@ -473,7 +502,9 @@ pub fn add_site(s: &Session, args: &Args) -> Result<Answer, String> {
         return Err("“name” and “url” are given as arguments, not in `fields` too (given twice).".into());
     }
     // The fields over a new site's: read only ones refused, as for a site that is.
-    let changes = super::fields::changed("site", &Map::new(), &given)?;
+    let mut changes = super::fields::changed("site", &Map::new(), &given)?;
+    // Whom it is opened for: a tie of this device's, made once the site is.
+    let person = changes.remove("person").map(|value| site_person_asked(&value)).transpose()?.filter(|p| !p.is_empty());
     let mut settings = site_settings(&json!({ "url": url.clone() }).as_object().cloned().unwrap_or_default())?;
     settings.extend(site_settings(&changes)?);
     let base = sioul_core::config::slug(&name);
@@ -487,7 +518,11 @@ pub fn add_site(s: &Session, args: &Args) -> Result<Answer, String> {
             sioul_core::config::add_site_as(&path, &id, &name, &url, "", "", &[], &[])?;
             site_written(&path, &id, &settings)
         },
-        |_| line,
+        |_| line.clone(),
     )?;
+    if let Some(person) = person {
+        let ties = LocalLinks::default_path();
+        change_and_say(&ties, || LocalLinks::change(&ties, |local| sioul_core::persons::tie_site(local, &id, &person)), |_| line.clone())?;
+    }
     Ok(Answer { text: told(said.clone()), data: json!({ "site": links::site_uri(&id), "id": id, "changed": said.is_some() }) })
 }

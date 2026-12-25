@@ -338,16 +338,37 @@ fn every_field_of_a_note_is_read_and_written_through_mcp() {
 /// `add_site` refuse here and change nothing, a value that does not fit
 /// refused before; the site's writer (`site_settings`, `site_written`, the
 /// Sites page's own `set_value`) on a configuration of the test's own writes
-/// every field the table writes, read back as written.
+/// every field the table writes, read back as written. Whom it is opened for
+/// (`person`, the card's « Ouvert pour »), a tie of this device's, is read
+/// and written through `sites` and `update_site` here, config.toml untouched;
+/// a person kept from agents, or no one, refused (review 51–53 R5153-13).
 #[test]
 fn every_field_of_a_site_is_read_and_written_through_mcp() {
     let home = home();
+    let _home = home_lock();
     let mut server = server();
     let listed = call(&mut server, "sites", json!({}));
     assert_eq!(listed["isError"], false, "{listed}");
     let chatter = listed["structuredContent"]["sites"].as_array().unwrap().iter().find(|s| s["uri"] == "sioul:site/chatter").cloned().unwrap_or_else(|| panic!("{listed}"));
     let first = whole(&chatter["fields"], "site");
-    assert_eq!((first["name"].as_str(), first["url"].as_str(), first["kind"].as_str()), (Some("Chatter"), Some("https://chat.example"), Some("mailbox")), "{first:?}");
+    assert_eq!((first["name"].as_str(), first["url"].as_str(), first["kind"].as_str(), first["person"].as_str()), (Some("Chatter"), Some("https://chat.example"), Some("mailbox"), Some("")), "{first:?}");
+    let config_before = std::fs::read(&home.config).unwrap();
+    let person_of = |server: &mut Server| -> String {
+        let listed = call(server, "sites", json!({}));
+        listed["structuredContent"]["sites"].as_array().unwrap().iter().find(|s| s["uri"] == "sioul:site/chatter").map(|s| s["fields"]["person"].as_str().unwrap_or("?").to_string()).unwrap_or_default()
+    };
+    let tied = call(&mut server, "update_site", json!({ "site": "sioul:site/chatter", "fields": { "person": "sioul:person/p-tilda" } }));
+    assert_eq!(tied["isError"], false, "{tied}");
+    assert_eq!(person_of(&mut server), "p-tilda");
+    for (person, said) in [("p-quorvelle", "kept from agents"), ("p-nobody-here", "No person")] {
+        let refused = call(&mut server, "update_site", json!({ "site": "sioul:site/chatter", "fields": { "person": person } }));
+        assert!(refused["isError"] == true && text(&refused).contains(said), "{person}: {refused}");
+    }
+    assert_eq!(person_of(&mut server), "p-tilda", "a refusal changes nothing");
+    let untied = call(&mut server, "update_site", json!({ "site": "sioul:site/chatter", "fields": { "person": "" } }));
+    assert_eq!(untied["isError"], false, "{untied}");
+    assert_eq!(person_of(&mut server), "", "the person's own again");
+    assert_eq!(std::fs::read(&home.config).unwrap(), config_before, "a tie, never config.toml");
     let before = std::fs::read(&home.config).unwrap();
     for (arguments, tool, said) in [
         (json!({ "site": "sioul:site/chatter", "fields": { "muted": true } }), "update_site", "sealed store"),
@@ -381,11 +402,14 @@ fn every_field_of_a_site_is_read_and_written_through_mcp() {
         "discard": true,
         "announced_by": ["chat.example", "@notify.example"],
         "area": "leisure",
+        "person": "",
     });
-    let changed = changed.as_object().unwrap().clone();
+    let mut changed = changed.as_object().unwrap().clone();
     for name in fields::writable("site") {
         assert!(changed.contains_key(&name), "the guard's change leaves out {name}");
     }
+    // Whom it is opened for is a tie, written above through `update_site`; the rest is config.toml's.
+    changed.remove("person");
     let settings = super::super::shared::site_settings(&changed).unwrap();
     super::super::shared::site_written(&path, "chatter", &settings).unwrap();
     let config = sioul_core::config::Config::load(&path).unwrap();

@@ -561,9 +561,7 @@ mod tests {
             for spot in sheet.spots {
                 let field = spot.field.split('.').next().unwrap_or_default();
                 let made_with = spot.only_new && (field == "stock" || field == "address" || field == "every" || field == "capture");
-                // A site's person is a tie kept on this device (`LocalLinks`), never its file's.
-                let tie_here = sheet.kind == "site" && field == "person";
-                assert!(readable.iter().any(|f| f == field) || form.iter().any(|f| f == field) || made_with || tie_here, "{}: “{}” is no field of the type", sheet.kind, spot.field);
+                assert!(readable.iter().any(|f| f == field) || form.iter().any(|f| f == field) || made_with, "{}: “{}” is no field of the type", sheet.kind, spot.field);
             }
             for (field, _) in sheet.apart {
                 assert!(!sheet.places(field), "{}: “{field}” is both on the card and apart", sheet.kind);
