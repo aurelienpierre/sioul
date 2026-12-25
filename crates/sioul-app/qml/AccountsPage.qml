@@ -488,8 +488,10 @@ Item {
                             spacing: page.theme.gap
 
                         Label {
-                            height: history.height
+                            width: Math.min(implicitWidth, parent.width)
+                            height: Math.max(implicitHeight, history.height)
                             verticalAlignment: Text.AlignVCenter
+                            wrapMode: Text.Wrap
                             text: page.sioul.text("ui-history")
                             color: page.theme.text
                         }
@@ -837,6 +839,8 @@ Item {
                                     spacing: 10
 
                                     Label {
+                                        Layout.fillWidth: true
+                                        wrapMode: Text.Wrap
                                         text: page.sioul.text("ui-add-account")
                                         font.pixelSize: 18
                                         color: page.theme.text
@@ -1132,6 +1136,8 @@ Item {
                                     spacing: 10
 
                                     Label {
+                                        Layout.fillWidth: true
+                                        wrapMode: Text.Wrap
                                         text: page.sioul.text("ui-add-dav")
                                         font.pixelSize: 18
                                         color: page.theme.text
@@ -1189,6 +1195,8 @@ Item {
                                     }
                                     // Where the server is, when it cannot be found from the address.
                                     BareButton {
+                                        Layout.fillWidth: true
+                                        Layout.maximumWidth: implicitWidth
                                         flat: true
                                         text: (page.davServerShown ? "▾  " : "▸  ") + page.sioul.text("ui-dav-server")
                                         onClicked: page.davServerShown = !page.davServerShown
@@ -1257,6 +1265,8 @@ Item {
                                     spacing: 10
 
                                     Label {
+                                        Layout.fillWidth: true
+                                        wrapMode: Text.Wrap
                                         text: page.sioul.text("ui-add-google")
                                         font.pixelSize: 18
                                         color: page.theme.text
@@ -1456,6 +1466,8 @@ Item {
                                     spacing: 10
 
                                     Label {
+                                        Layout.fillWidth: true
+                                        wrapMode: Text.Wrap
                                         text: page.sioul.text("seckey-section")
                                         font.pixelSize: 18
                                         color: page.theme.text
@@ -1722,6 +1734,8 @@ Item {
                                     spacing: 10
 
                                     Label {
+                                        Layout.fillWidth: true
+                                        wrapMode: Text.Wrap
                                         text: page.sioul.text("ui-encryption")
                                         font.pixelSize: 18
                                         color: page.theme.text
@@ -1735,13 +1749,21 @@ Item {
                                     Repeater {
                                         model: page.keys.keys.filter(k => k.own)
 
-                                        delegate: RowLayout {
+                                        // Narrow (a phone), its buttons wrap under its names: beside them they
+                                        // laid the whole page wider than the screen.
+                                        delegate: GridLayout {
                                             id: ownKey
 
                                             required property var modelData
+                                            // Read on the page's width, never on its own: beside its names, its
+                                            // buttons widen it, and it would never be narrow again.
+                                            readonly property bool narrow: page.width < 600
 
+                                            objectName: "ownKey"
                                             Layout.fillWidth: true
-                                            spacing: 8
+                                            columns: ownKey.narrow ? 2 : 3
+                                            columnSpacing: 8
+                                            rowSpacing: 4
 
                                             Icon {
                                                 iconName: "document-encrypt"
@@ -1767,15 +1789,24 @@ Item {
                                                     color: page.theme.muted
                                                 }
                                             }
-                                            Button {
-                                                text: page.sioul.text("ui-export-key")
-                                                onClicked: page.sioul.pgpExport(ownKey.modelData.fingerprint)
-                                            }
-                                            // Made here: its revocation certificate, kept beside it, to copy somewhere safe.
-                                            Button {
-                                                visible: ownKey.modelData.revocation === true
-                                                text: page.sioul.text("ui-save-revocation")
-                                                onClicked: page.sioul.pgpSaveRevocation(ownKey.modelData.fingerprint)
+                                            Flow {
+                                                objectName: "ownKeyActs"
+                                                Layout.columnSpan: ownKey.narrow ? 2 : 1
+                                                Layout.fillWidth: ownKey.narrow
+                                                spacing: 8
+
+                                                Button {
+                                                    width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
+                                                    text: page.sioul.text("ui-export-key")
+                                                    onClicked: page.sioul.pgpExport(ownKey.modelData.fingerprint)
+                                                }
+                                                // Made here: its revocation certificate, kept beside it, to copy somewhere safe.
+                                                Button {
+                                                    visible: ownKey.modelData.revocation === true
+                                                    width: Math.min(implicitWidth, parent.width > 0 ? parent.width : implicitWidth)
+                                                    text: page.sioul.text("ui-save-revocation")
+                                                    onClicked: page.sioul.pgpSaveRevocation(ownKey.modelData.fingerprint)
+                                                }
                                             }
                                         }
                                     }
@@ -1798,6 +1829,9 @@ Item {
 
                                             required property string modelData
 
+                                            // A long address never widens the page: cut short at its edge.
+                                            Layout.fillWidth: true
+                                            Layout.maximumWidth: implicitWidth
                                             text: page.theme.plain(page.sioul.textWith("ui-make-key", "address", makeKey.modelData))
                                             onClicked: page.sioul.pgpGenerate(makeKey.modelData)
                                         }
@@ -2056,6 +2090,9 @@ Item {
             }
             Button {
                 objectName: "accountRefusedOpen"
+                // Narrow, cut short rather than laying the card wider than the screen.
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
                 flat: true
                 text: page.sioul.text("refused-open-log")
                 onClicked: refusedLog.now().show(service.modelData.id)

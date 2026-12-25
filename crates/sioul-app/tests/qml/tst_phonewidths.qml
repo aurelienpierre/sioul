@@ -96,7 +96,7 @@ Item {
             return JSON.stringify({
                 on: mock.sharing, folder: "/home/personne/Nextcloud/Dossier de partage de Sioul pour la maison", sealed: true,
                 lines: ["Dernier envoi de cet ordinateur : aujourd’hui à 16:42, quatre fichiers, rien en attente.", "Dernière réception : aujourd’hui à 16:40, du téléphone de la maison."],
-                problems: [], parts: [{ id: "settings", name: "Paramètres et mots", on: true, why: "" }, { id: "notes", name: "Notes, papiers et courriers sur votre serveur", on: true, why: "" }],
+                problems: ["/home/personne/Nextcloud/Documents/Sioul/devices/0f3c2a1e-7b2d-4c8e-9a6f-5d4e3c2b1a09.device : Système de fichiers accessible en lecture seulement (os error 30)"], parts: [{ id: "settings", name: "Paramètres et mots", on: true, why: "" }, { id: "notes", name: "Notes, papiers et courriers sur votre serveur", on: true, why: "" }],
                 vanished: [], withheld: [], gone_devices: [{ id: "g1", name: "Ancien téléphone de la maison, remplacé en novembre", state: "Plus vu depuis le 12 novembre 2026" }],
                 backup: { shown: true, on: true, found: true, given: "", said: "", line: "Pas cherché sur cloud.atelier-de-reliure-et-dorure.example : éteint sur cet appareil.", send_line: "Envoi à cloud.atelier-de-reliure-et-dorure.example impossible jeudi 15 octobre : le serveur n’a pas pu être joint." },
                 never: ["Archives/Ancien travail de reliure", "Documents/Comptabilité-de-l-atelier-de-reliure-et-de-dorure-2019-2026"],
@@ -153,13 +153,17 @@ Item {
         }
     }
 
-    // A page's column on a phone: the screen less its margins.
-    Item {
+    // A page's column on a phone: the screen less its margins. Its letters spaced out
+    // (`spaced`) stand for a wider font, or longer words.
+    Control {
         id: page
+
+        property real spaced: 0
 
         x: 10
         width: 392
         height: root.height
+        font.letterSpacing: page.spaced
     }
 
     // Settings ▸ AI agents' grid of types, each with its three choices (SettingRow.qml, kind
@@ -336,11 +340,14 @@ Item {
     Component {
         id: settingsWindow
 
-        Item {
+        Control {
             property alias page: pageLoader.item
+            // The letters spaced out (`laid`'s `spaced`).
+            property real spaced: 0
 
             width: 412
             height: 891
+            font.letterSpacing: spaced
 
             StackLayout {
                 anchors.fill: parent
@@ -389,7 +396,17 @@ Item {
             return out
         }
 
-        function laid(component, lang) {
+        // Letters back to the font's own spacing after each test.
+        function cleanup() {
+            page.spaced = 0
+        }
+
+        // `spaced`: the letters spaced out, a wider font standing in (the tour's offscreen pictures
+        // draw words about a third wider than a phone does; a larger system font, or a font made
+        // for dyslexia, as wide): a page must still keep within the screen, its words wrapping or
+        // cut short, never the whole column laid wider than the screen.
+        function laid(component, lang, spaced) {
+            page.spaced = spaced || 0
             mock.words = lang === "fr" ? root.french : root.english
             const made = createTemporaryObject(component, page)
             verify(made !== null)
@@ -399,23 +416,23 @@ Item {
         }
 
         function test_settings_radios_fit_a_phone_data() {
-            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }]
+            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }, { tag: "fr, wide letters", lang: "fr", spaced: 3 }]
         }
         // Settings ▸ AI agents (the review: each row of three choices 436 points wide, « Lecture
         // et écriture » cut on every row): the choices wrap under their type's name.
         function test_settings_radios_fit_a_phone(data) {
-            const made = laid(radiosRow, data.lang)
+            const made = laid(radiosRow, data.lang, data.spaced)
             compare(past(made).join("; "), "", "nothing past the phone's column")
         }
 
         function test_invoice_settings_fit_a_phone_data() {
-            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }]
+            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }, { tag: "fr, wide letters", lang: "fr", spaced: 3 }]
         }
         // Settings ▸ Invoices (the review: the whole block laid 629 points wide on a phone).
         function test_invoice_settings_fit_a_phone(data) {
-            const made = laid(invoicesBlock, data.lang)
+            const made = laid(invoicesBlock, data.lang, data.spaced)
             compare(past(made).join("; "), "", "nothing past the phone's column")
-            const row = laid(invoicesRow, data.lang)
+            const row = laid(invoicesRow, data.lang, data.spaced)
             compare(past(row).join("; "), "", "in its setting's row too")
         }
 
@@ -435,23 +452,23 @@ Item {
         }
 
         function test_settings_hours_fit_a_phone_data() {
-            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }]
+            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }, { tag: "fr, wide letters", lang: "fr", spaced: 3 }]
         }
         // Settings ▸ Hours (the review: each day's row 410 points in 392, its end time cut).
         function test_settings_hours_fit_a_phone(data) {
-            const made = laid(hoursRow, data.lang)
+            const made = laid(hoursRow, data.lang, data.spaced)
             compare(past(made).join("; "), "", "nothing past the phone's column")
         }
 
         function test_settings_sharing_fits_a_phone_data() {
-            return [{ tag: "fr on", lang: "fr", on: true }, { tag: "fr off", lang: "fr", on: false }, { tag: "en on", lang: "en", on: true }]
+            return [{ tag: "fr on", lang: "fr", on: true }, { tag: "fr off", lang: "fr", on: false }, { tag: "en on", lang: "en", on: true }, { tag: "fr on, wide letters", lang: "fr", on: true, spaced: 3 }, { tag: "fr off, wide letters", lang: "fr", on: false, spaced: 3 }]
         }
         // Settings ▸ Sharing (the review: from « Between your devices » down, the whole column laid
         // 648 points wide on a phone).
         function test_settings_sharing_fits_a_phone(data) {
             mock.sharing = data.on
             try {
-                const made = laid(shareBlock, data.lang)
+                const made = laid(shareBlock, data.lang, data.spaced)
                 wait(100)
                 compare(past(made).join("; "), "", "nothing past the phone's column")
             } finally {
@@ -460,22 +477,22 @@ Item {
         }
 
         function test_settings_devices_fit_a_phone_data() {
-            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }]
+            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }, { tag: "fr, wide letters", lang: "fr", spaced: 3 }]
         }
         // Settings ▸ Devices and ▸ Calls (the review: a device's « Détails » grid 1839 points wide).
         function test_settings_devices_fit_a_phone(data) {
-            const made = laid(devicesBlock, data.lang)
+            const made = laid(devicesBlock, data.lang, data.spaced)
             wait(100)
             compare(past(made).join("; "), "", "nothing past the phone's column")
         }
 
         function test_settings_sealing_fits_a_phone_data() {
-            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }]
+            return [{ tag: "fr", lang: "fr" }, { tag: "en", lang: "en" }, { tag: "fr, wide letters", lang: "fr", spaced: 3 }]
         }
         // Settings ▸ Sealing (the review: « Retirer… » and « Ajouter ma clé de sécurité comme moyen de
         // retour » past the screen's edge).
         function test_settings_sealing_fits_a_phone(data) {
-            const made = laid(storeBlock, data.lang)
+            const made = laid(storeBlock, data.lang, data.spaced)
             wait(50)
             compare(past(made).join("; "), "", "nothing past the phone's column")
         }
@@ -485,6 +502,8 @@ Item {
             for (const lang of ["fr", "en"])
                 for (const section of ["ai", "invoices", "hours", "files", "devices", "store"])
                     out.push({ tag: section + " " + lang, lang: lang, section: section })
+            for (const section of ["ai", "invoices", "hours", "files", "devices", "store", "calls"])
+                out.push({ tag: section + " fr, wide letters", lang: "fr", section: section, spaced: 3 })
             return out
         }
         // Review 40 R40-4: the real page, in the window's own place at 412 points, each section
@@ -492,7 +511,7 @@ Item {
         // and nothing widens the page's column past it.
         function test_the_real_settings_page_keeps_within_a_phone(data) {
             mock.words = data.lang === "fr" ? root.french : root.english
-            const shell = createTemporaryObject(settingsWindow, root)
+            const shell = createTemporaryObject(settingsWindow, root, { spaced: data.spaced || 0 })
             verify(shell !== null && shell.page !== null)
             const page = shell.page
             page.reload()

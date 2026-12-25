@@ -815,8 +815,11 @@ ColumnLayout {
                                 Button {
                                     objectName: "deviceStoreLink"
                                     visible: device.row.here === true
-                                    // Its words never widen the card: cut short at its edge.
-                                    Layout.maximumWidth: parent ? parent.width : implicitWidth
+                                    // Its words never widen the card: cut short at its edge (filling up
+                                    // to its words' width, it may be narrower than they are; a width of
+                                    // its own would lay the whole card at least as wide).
+                                    Layout.fillWidth: true
+                                    Layout.maximumWidth: implicitWidth
                                     flat: true
                                     text: tab.sioul.text("devices-store-link")
                                     icon.name: "go-next"
@@ -827,6 +830,8 @@ ColumnLayout {
                                 Button {
                                     objectName: "devicePartsChange"
                                     visible: device.row.here === true && tab.view.on === true
+                                    Layout.fillWidth: true
+                                    Layout.maximumWidth: implicitWidth
                                     flat: true
                                     text: tab.sioul.text("devices-parts-change")
                                     onClicked: tab.sharingAsked()

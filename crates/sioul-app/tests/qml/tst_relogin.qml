@@ -58,8 +58,10 @@ Item {
         signal phoneAccountChosen(string name, string kind)
         signal accountPasswordDone(string id, string problem)
 
+        // Words longer than a phone's line for the keys named (a test of narrow widths), else the key.
+        property var long: ({})
         function text(key) {
-            return key
+            return mock.long[key] !== undefined ? mock.long[key] : key
         }
         function textWith(key, name, value) {
             return key + " " + value
@@ -235,6 +237,52 @@ Item {
                 // Their own sign-in, refused: offered again, whatever their line says now.
                 const again = walk(page, i => typeof i.clicked === "function" && i.visible && (i.text === "ui-google-again" || i.text === "ui-microsoft-again" || i.text === "ui-microsoft-sign-in"), [])
                 compare(again.length, 3, "Google's, Microsoft's, and Microsoft's for a password it refuses: " + status)
+            }
+        }
+
+        // A phone's width, 412 points (the real profile's tour of 25 December 2026, Accounts cut at
+        // 420 to 461 points): a button or a heading whose words are longer than the line wraps or is
+        // cut short, never lays its card or panel wider than the screen. Each tab: your accounts (the
+        // history's words, an account's « What did not reach its server… »), adding one (its panels'
+        // headings, « Server address… »), encryption (a key's two buttons, « Make a key for… »).
+        function test_a_phone_s_width_keeps_every_card_within_it() {
+            const long = "Des mots bien plus longs que la ligne d'un téléphone, pour voir"
+            mock.long = { "ui-history": long, "refused-open-log": long, "ui-add-google": long, "ui-add-dav": long, "ui-dav-server": long, "ui-add-account": long,
+                          "ui-encryption": long, "ui-export-key": long, "ui-save-revocation": long, "ui-make-key": long }
+            root.width = 412
+            try {
+                const calendars = Object.assign(account("home", "dav.example.org", "", "Synced at 14:05", false, false), { kind: "dav", service: "calendars" })
+                show([account("yahoo", "imap.mail.yahoo.com", "", "Synced at 14:05", false, false), calendars])
+                page.refusedCounts = { home: 2 }
+                page.keys = { keys: [{ own: true, names: ["home@example.org"], fingerprint: "0123456789ABCDEF0123456789ABCDEF01234567", expires: "", revocation: true }], without_key: ["a.very.long.address.for.a.phone@example.org"] }
+                const out = []
+                // A row that scrolls sideways (the tabs') may hold more than the screen.
+                const sideways = item => item.contentWidth !== undefined && item.contentX !== undefined && item.clip && item.contentWidth > item.width + 1
+                const look = (item, tab) => {
+                    if (!item || item.visible === false || sideways(item))
+                        return
+                    if (item.width > 0 && item.height > 0 && item.mapToItem(root, item.width, 0).x > root.width + 1)
+                        out.push(tab + ": " + String(item).split("(")[0] + (item.objectName ? " " + item.objectName : "") + " « " + String(item.text || "").slice(0, 30) + " » ends at " + Math.round(item.mapToItem(root, item.width, 0).x))
+                    for (const kid of item.children || [])
+                        look(kid, tab)
+                    if (item.contentItem && item.contentItem !== item && (item.children || []).indexOf(item.contentItem) < 0)
+                        look(item.contentItem, tab)
+                }
+                verify(shown("accountRefusedOpen").length === 1, "an account's line of what did not reach its server")
+                for (const tab of [0, 1, 2]) {
+                    page.showTab(tab)
+                    page.davServerShown = true
+                    waitForRendering(page)
+                    wait(50)
+                    look(page, "tab " + tab)
+                }
+                verify(named(page, "ownKeyActs").length === 1, "a key's buttons")
+                compare(out.slice(0, 8).join("; "), "", out.length + " parts past the phone's 412 points")
+            } finally {
+                mock.long = {}
+                root.width = 900
+                page.refusedCounts = {}
+                page.keys = { keys: [], without_key: [] }
             }
         }
     }

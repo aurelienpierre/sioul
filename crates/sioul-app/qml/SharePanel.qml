@@ -208,6 +208,9 @@ ColumnLayout {
     // Settings ▸ Sealing (StorePage.qml, 9 December 2026); one flat link to it here.
     Button {
         objectName: "shareStoreLink"
+        // Its words' width, never more than the column's: a wider font or longer words never widen the page.
+        Layout.fillWidth: true
+        Layout.maximumWidth: implicitWidth
         flat: true
         text: panel.sioul.text("share-store-link")
         icon.name: "go-next"

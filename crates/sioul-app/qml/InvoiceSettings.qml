@@ -141,6 +141,8 @@ ColumnLayout {
                     delegate: Button {
                         required property var modelData
 
+                        // Never wider than the row: a long form's name is cut short.
+                        width: Math.min(implicitWidth, parent ? parent.width : implicitWidth)
                         text: block.theme.plain(modelData.name)
                         onClicked: block.save("legal_form", modelData.id)
                     }
@@ -151,6 +153,8 @@ ColumnLayout {
 
     // The country first.
     Label {
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
         text: block.sioul.text("invoices-settings-preset")
         color: block.theme.text
     }
@@ -177,6 +181,8 @@ ColumnLayout {
 
     // What it asks: your legal form, your name, the identifiers it requires.
     Label {
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
         visible: block.view !== null && block.view.forms.length > 0
         text: block.sioul.text("set-invoice-legal-form")
         color: block.theme.text
@@ -193,6 +199,8 @@ ColumnLayout {
         onActivated: index => block.save("legal_form", index === 0 ? "" : block.view.forms[index - 1].id)
     }
     Label {
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
         text: block.sioul.text("set-invoice-name")
         color: block.theme.text
     }
@@ -221,6 +229,8 @@ ColumnLayout {
         color: block.theme.muted
     }
     Label {
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
         text: block.sioul.text("invoices-settings-ids")
         color: block.theme.text
     }
@@ -310,6 +320,8 @@ ColumnLayout {
         spacing: 6
 
         Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
             visible: block.view !== null && block.view.regimes.length > 0
             text: block.sioul.text("invoices-settings-regime")
             color: block.theme.text
@@ -323,6 +335,8 @@ ColumnLayout {
         }
         // The VAT scheme, from a day on.
         Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
             text: block.sioul.text("invoices-settings-schemes")
             color: block.theme.text
         }
@@ -434,6 +448,8 @@ ColumnLayout {
         }
         // Bank accounts, and the payment QR code on euro invoices.
         Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
             text: block.sioul.text("invoices-settings-banks")
             color: block.theme.text
         }
@@ -484,12 +500,29 @@ ColumnLayout {
             text: "+  " + block.sioul.text("invoices-settings-bank-add")
             onClicked: block.banks = block.banks.concat([{ holder: "", iban: "", bic: "" }])
         }
+        // Its sentence wraps (as WrapCheckBox's): one that does not fill the width keeps its own,
+        // and the whole block was then laid wider than a phone's screen.
         Switch {
+            id: qrSwitch
+
+            Layout.fillWidth: true
             text: block.sioul.text("invoices-settings-qr")
+            contentItem: Text {
+                leftPadding: qrSwitch.indicator && !qrSwitch.mirrored ? qrSwitch.indicator.width + qrSwitch.spacing : 0
+                rightPadding: qrSwitch.indicator && qrSwitch.mirrored ? qrSwitch.indicator.width + qrSwitch.spacing : 0
+                text: qrSwitch.text
+                textFormat: Text.PlainText
+                font: qrSwitch.font
+                color: qrSwitch.palette.windowText
+                wrapMode: Text.Wrap
+                verticalAlignment: Text.AlignVCenter
+            }
             checked: block.view !== null && block.view.qr
             onToggled: block.save("qr", checked)
         }
         Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
             text: block.sioul.text("set-invoice-payment")
             color: block.theme.text
         }
@@ -529,6 +562,8 @@ ColumnLayout {
             }
         }
         Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
             text: block.sioul.text("invoices-settings-penalty")
             color: block.theme.text
         }
@@ -562,6 +597,8 @@ ColumnLayout {
         }
         // The numbering.
         Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
             text: block.sioul.text("invoices-settings-pattern")
             color: block.theme.text
         }
@@ -610,6 +647,8 @@ ColumnLayout {
         }
         // The legal lines: each of the preset's on or off, in its words or yours; your own after them.
         Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
             text: block.sioul.text("invoices-settings-lines")
             color: block.theme.text
         }
@@ -668,6 +707,8 @@ ColumnLayout {
             onClicked: block.lines = block.lines.concat([{ id: "", text: "", own: "", subject: "", off: false, preset: false }])
         }
         Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
             text: block.sioul.text("invoices-settings-insurance")
             color: block.theme.text
         }
@@ -677,6 +718,8 @@ ColumnLayout {
             onEditingFinished: block.saveText("insurance", text)
         }
         Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
             visible: block.view !== null && block.view.company
             text: block.sioul.text("invoices-settings-capital")
             color: block.theme.text
@@ -705,6 +748,8 @@ ColumnLayout {
         spacing: 6
 
         Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
             text: block.sioul.text("invoices-settings-activities")
             color: block.theme.text
         }
@@ -767,6 +812,8 @@ ColumnLayout {
             onToggled: block.save("vl", checked)
         }
         Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
             text: block.sioul.text("invoices-settings-started")
             color: block.theme.text
         }
@@ -801,6 +848,8 @@ ColumnLayout {
         }
         // Rates of your own (ACRE's, a rate URSSAF gave you), each from a day until a day.
         Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
             text: block.sioul.text("invoices-settings-rates")
             color: block.theme.text
         }
@@ -878,6 +927,8 @@ ColumnLayout {
 
     // The e-invoicing platform you use; until Sioul sends through it, the guide says how to upload.
     Label {
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
         Layout.topMargin: 6
         text: block.sioul.text("invoices-settings-platform")
         color: block.theme.text
