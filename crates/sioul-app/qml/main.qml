@@ -8014,23 +8014,36 @@ SioulWindow {
                         shown.show("rules", "")
                     return 1
                 }], grabber.tourUnfold(() => tab()), [grabber.tourView("reach-rules", "What reaches you ▸ Your rules, every list open", () => parametersPage, 16), grabber.tourRefold()],
-                editor("reach-editor-circle", "a circle's choice for one channel, opened", shown => {
-                    const circle = (shown.shown.people.rows || []).find(r => (r.cells || []).length > 0)
-                    const item = circle ? shown.findNamed(shown, "choice-" + circle.id + "-" + circle.cells[0].channel) || shown.findNamed(shown, "circle-" + circle.id) : null
-                    if (!item)
+                // One row of What comes when, its choices for one column opened: the grid's cell on a
+                // computer (`openCell`), the row's own lines on a phone (`rowOpen`). The tab's rows are
+                // `shown.grid.rows` (`gridRows`); the circles' table it read before is gone.
+                editor("reach-editor-circle", "a row's choice for one column, opened", shown => {
+                    const row = (shown.gridRows || []).find(r => (r.cells || []).length > 0)
+                    if (!row)
                         return opened(false)
-                    parametersPage.bringIntoView(item)
-                    item.clicked()
+                    if (shown.narrow)
+                        shown.rowOpen = row.id
+                    else
+                        shown.openCell(row.id, row.cells[0].column)
                     return opened(true)
-                }, shown => shown.closeChoices()),
+                }, shown => {
+                    shown.rowOpen = ""
+                    shown.closeChoices()
+                }),
+                // A drop-down (PlainComboBox) has no `clicked`: its list opens by its popup.
                 !window.phoneGrab ? [] : editor("reach-start-from", "Start from, its menu of presets (a phone's)", shown => {
-                    const button = shown.findNamed(shown, "reachesStartFrom")
-                    if (!button)
+                    const box = shown.findNamed(shown, "reachesStartFrom")
+                    if (!box || !box.popup)
                         return opened(false)
-                    parametersPage.bringIntoView(button)
-                    button.clicked()
+                    parametersPage.bringIntoView(box)
+                    box.popup.open()
                     return opened(true)
-                }, shown => grabber.tourCloseAll()()),
+                }, shown => {
+                    const box = shown.findNamed(shown, "reachesStartFrom")
+                    if (box && box.popup)
+                        box.popup.close()
+                    grabber.tourCloseAll()()
+                }),
                 [() => {
                     window.statusLine.reachButton.openCard()
                     return 1
@@ -8172,18 +8185,28 @@ SioulWindow {
                 const host = () => cardHost
                 const page = () => window.shownPage
                 let agendaMode = "agenda"
-                return [].concat(grabber.tourGo(1), grabber.tourCard("card-task", "a task's card (the task Now shows)", () => {
-                    if (!tasksPage.shown || !tasksPage.shown.now.now)
+                // The task Now shows, else the next one, else the first of Now's other lists (the
+                // phone's tour of 25 December 2026 found none « now » and pictured no task's card).
+                const firstTask = () => {
+                    const now = tasksPage.shown ? tasksPage.shown.now : null
+                    if (!now)
+                        return null
+                    return [now.now, now.then, now.rest].concat(now.put_back || [], now.others || [], now.started || [], now.joy || []).find(t => t && t.uid) || null
+                }
+                return [].concat(grabber.tourGo(1), grabber.tourCard("card-task", "a task's card (the task Now shows, else the next)", () => {
+                    const task = firstTask()
+                    if (!task)
                         return false
-                    tasksPage.openFirst()
+                    tasksPage.open(task.uid)
                     return true
                 }, host),
                 // Its « + » menu, opened then closed, nothing chosen in it (the tour changes nothing):
                 // its lines' words seen on the real profile (the review of 24 December 2026).
                 grabber.tourCard("card-task-more", "a task's card, its « + » menu open (closed again, nothing chosen)", () => {
-                    if (!tasksPage.shown || !tasksPage.shown.now.now)
+                    const task = firstTask()
+                    if (!task)
                         return false
-                    tasksPage.openFirst()
+                    tasksPage.open(task.uid)
                     Qt.callLater(() => {
                         const plus = grabber.named(cardHost, "taskAddDetail")
                         if (plus && plus.visible && plus.enabled)
