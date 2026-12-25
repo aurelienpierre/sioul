@@ -239,27 +239,30 @@ pub fn drafts_in(dir: &Path) -> Vec<Invoice> {
     out
 }
 
-/// How many invoices of `dir` this device cannot read, so cannot say whom
-/// they bill: issued records that do not read (`Invoice::unreadable`, their
-/// client unknown), draft files `drafts_in` passes over (written by a newer
-/// Sioul, cut by a sync app, edited by hand), and a folder there that does
-/// not open (one). A folder not there is none: no invoice. For a client's
-/// Delete, which never takes out a client such an invoice may bill.
-pub fn unread_in(dir: &Path) -> usize {
+/// The invoices of `dir` this device cannot read, so cannot say whom they
+/// bill, each by what names it for the person: issued records that do not
+/// read (`Invoice::unreadable`, their client unknown) by their number, draft
+/// files `drafts_in` passes over (written by a newer Sioul, cut by a sync
+/// app, edited by hand) by their path in `dir` (`drafts/<file>`), and a
+/// folder there that does not open by its own path. A folder not there is
+/// none: no invoice. For a client's Delete, which never takes out a client
+/// such an invoice may bill, and says which (review 61 R61-8).
+pub fn unread_in(dir: &Path) -> Vec<String> {
     let folder = |path: &Path| match crate::files::read_dir(path) {
         Ok(entries) => Ok(entries.filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "toml")).collect::<Vec<PathBuf>>()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
         Err(_) => Err(()),
     };
-    let issued = match folder(dir) {
-        Ok(_) => records_in(dir).iter().filter(|i| i.unreadable).count(),
-        Err(()) => 1,
+    let named = |path: &Path| path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let mut out: Vec<String> = match folder(dir) {
+        Ok(_) => records_in(dir).into_iter().filter(|i| i.unreadable).map(|i| i.number).collect(),
+        Err(()) => vec![named(dir)],
     };
-    let drafts = match folder(&dir.join(DRAFTS)) {
-        Ok(paths) => paths.iter().filter(|p| read_draft(p).is_none()).count(),
-        Err(()) => 1,
-    };
-    issued + drafts
+    match folder(&dir.join(DRAFTS)) {
+        Ok(paths) => out.extend(paths.iter().filter(|p| read_draft(p).is_none()).map(|p| format!("{DRAFTS}/{}", named(p)))),
+        Err(()) => out.push(DRAFTS.to_string()),
+    }
+    out
 }
 
 /// One draft of `dir`, by its id: its one file read (its own, else the

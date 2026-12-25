@@ -408,8 +408,9 @@ pub(crate) struct Invoices {
     pub all: Vec<Invoice>,
     /// The clients external invoices are tied to, by the person or by a rule.
     pub external: Vec<String>,
-    /// Issued records and drafts that do not read here (`invoice::unread_in`): whom they bill is unknown.
-    pub unread: usize,
+    /// Issued records and drafts that do not read here, each by what names it (`invoice::unread_in`):
+    /// whom they bill is unknown.
+    pub unread: Vec<String>,
     /// Whether this device holds the invoices the sharing holds (no sharing; or the part
     /// « drafts » on here and its folder received): false, those here are not all of them.
     pub held: bool,
@@ -487,8 +488,8 @@ pub(crate) fn stays(at: &Where, id: &str, here: &Invoices, contacts: &[Contact])
     if !here.held {
         return Ok(Some(tr().text("thing-client-invoices-not-here", None)));
     }
-    if here.unread > 0 {
-        return Ok(Some(tr().text("thing-client-invoices-unread", None)));
+    if let Some(name) = here.unread.first() {
+        return Ok(Some(say("thing-client-invoices-unread", &[("name", name.clone())])));
     }
     let named = named(at, &lives, &profiles)?;
     if billed(at, &lives, &named, here, contacts, &profiles)? {
@@ -534,7 +535,44 @@ pub(crate) fn remove_now(at: &Where, id: &str, here: &Invoices, contacts: &[Cont
         return Err(why);
     }
     let profiles = profiles_of(at.file)?;
-    match find(at, id, &profiles)? {
+    take_out(at, find(at, id, &profiles)?, today)
+}
+
+/// « Annuler » right after « Créer » (review 61 R61-5, R61-6): what that make wrote taken back,
+/// without Delete's refusals of what was there before it (the invoices this device cannot answer
+/// for; a draft naming its card, its person or its organisation, which bills that card again once
+/// the new client is gone). Only what names it by its own address or profile since it was made
+/// (an invoice, a draft, an external invoice's tie), or a file written for it, keeps it, said
+/// why. Then as Delete, its own record alone (`take_out`). A profile alone (`profile:<id>`) is
+/// that profile alone out of the file, never a client found through it (one that arrived holding
+/// the same card meanwhile and that the move gave it to).
+pub(crate) fn unmake_now(at: &Where, id: &str, here: &Invoices, today: jiff::civil::Date) -> Result<(), String> {
+    let profiles = profiles_of(at.file)?;
+    if let Some(profile) = id.strip_prefix(PROFILE) {
+        if here.all.iter().any(|i| i.client_ref.trim() == profile) {
+            return Err(tr().text("thing-client-keeps-invoices", None));
+        }
+        return clients::remove(at.file, profile).map(|_| ());
+    }
+    let lives = find(at, id, &profiles)?;
+    let named = named(at, &lives, &profiles)?;
+    let names_it = |reference: &str| named.ids.iter().any(|i| clients::client_uri(i) == reference.trim()) || named.profiles.iter().any(|p| p == reference.trim());
+    if here.external.iter().any(|e| named.ids.contains(e)) || here.all.iter().any(|i| names_it(&i.client_ref)) {
+        return Err(tr().text("thing-client-keeps-invoices", None));
+    }
+    if let (Lives::Store(c), Some(door)) = (&lives, at.door)
+        && record::holds_a_file(door, &c.id).map_err(|e| words(&e))?
+    {
+        return Err(tr().text("thing-client-keeps-file", None));
+    }
+    take_out(at, lives, today)
+}
+
+/// What a client's Delete or its make's « Annuler » takes, once nothing keeps it: its own
+/// record and those joined into it, or « Not a client » for an extension's client, and the
+/// profiles they came from out of the file (`remove_now`).
+fn take_out(at: &Where, lives: Lives, today: jiff::civil::Date) -> Result<(), String> {
+    match lives {
         Lives::Store(c) => {
             let door = at.door.ok_or_else(gone)?;
             let went = if c.from.is_empty() {
@@ -920,6 +958,51 @@ mod tests {
         assert!(no_store.starts_with(PROFILE), "no store: a profile");
     }
 
+    /// Review 61 R61-5 and R61-6: « Annuler » right after « Créer » takes what that make wrote
+    /// where Delete refuses (the invoices not all held here, a draft that does not read, a draft
+    /// naming the card, which bills the card again once the client is gone), before the gate and
+    /// past it; an invoice naming the new client by its own address since, or a note written for
+    /// it, keeps it, said why. A profile alone's « Annuler » takes that profile alone out of the
+    /// file, never a client that arrived holding the same card and that the move gave it to.
+    #[test]
+    fn a_new_client_s_undo_takes_what_it_made_alone() {
+        sioul_core::config::stand_ins_only();
+        let folder = Folder::new("unmake");
+        let door = Memory::new();
+        let file = folder.file();
+        let at = Where { file: &file, door: Some(&door) };
+        let robin = Contact { uid: "c-77".into(), name: "Robin Exemple".into(), ..Contact::default() };
+        let fresh = json!({ "name": "Robin Exemple", "cards": "c-77" });
+        let before = Invoices { all: vec![Invoice { client_ref: "sioul:contact/c-77".into(), ..Invoice::default() }], unread: vec!["drafts/d-cut.toml".into()], held: false, ..Invoices::default() };
+        for gate in [false, true] {
+            let made = make(&at, gate, &fresh, std::slice::from_ref(&robin)).unwrap();
+            assert!(stays(&at, &made, &before, std::slice::from_ref(&robin)).unwrap().is_some(), "gate {gate}: Delete would refuse");
+            unmake_now(&at, &made, &before, day()).unwrap();
+            assert!(record::read(&door, &made).unwrap().is_none(), "gate {gate}: its record taken back");
+            assert!(Clients::read_file(&folder.0).unwrap().list.is_empty(), "gate {gate}: its profile too");
+        }
+        // Named by its own address since, or given a note: it stays, said why.
+        let made = make(&at, true, &fresh, std::slice::from_ref(&robin)).unwrap();
+        let billed = Invoices { all: vec![Invoice { client_ref: clients::client_uri(&made), ..Invoice::default() }], held: true, ..Invoices::default() };
+        assert_eq!(unmake_now(&at, &made, &billed, day()), Err(tr().text("thing-client-keeps-invoices", None)));
+        clients::file::write_note(&door, &made, &clients::file::Note { title: "Call".into(), text: "Noted.".into(), ..Default::default() }, &sioul_core::clients::template::Settings::default()).unwrap();
+        assert_eq!(unmake_now(&at, &made, &none_here(), day()), Err(tr().text("thing-client-keeps-file", None)));
+        assert!(record::read(&door, &made).unwrap().is_some(), "kept");
+
+        // R61-6: a profile alone made, then a client holding its card arrives and is given it.
+        let other = Memory::new();
+        let alone = Where { file: &file, door: None };
+        let made = make(&alone, false, &json!({ "name": "Atelier Exemple", "cards": "c-66" }), &[]).unwrap();
+        let profile = made.strip_prefix(PROFILE).unwrap().to_string();
+        let arrived = Client { id: record::card_id("c-66"), cards: vec!["c-66".into()], profile: profile.clone(), ..Client::default() };
+        put(&other, &arrived);
+        let there = Where { file: &file, door: Some(&other) };
+        unmake_now(&there, &made, &none_here(), day()).unwrap();
+        assert!(Clients::read_file(&folder.0).unwrap().get(&profile).is_none(), "that profile out of the file");
+        assert!(record::read(&other, &arrived.id).unwrap().is_some(), "the client that arrived untouched");
+        assert!(other.purged.lock().unwrap().is_empty() && door.purged.lock().unwrap().is_empty(), "nothing purged");
+    }
+
     /// Review 59 R59-3: every invoice that bills a client keeps it, as `clients::resolve` bills
     /// it as well as by the tie index, and Delete refuses while this device cannot say. Each case
     /// failed before: (1) a card changed before the gate, an invoice naming the old one (and the
@@ -973,14 +1056,15 @@ mod tests {
         // (5) What does not read: a draft cut by a sync app, an issued record of a newer Sioul.
         let invoices = folder.0.join("invoices");
         std::fs::create_dir_all(invoices.join(sioul_core::invoice::DRAFTS)).unwrap();
-        assert_eq!(Invoices::read_in(&invoices, Vec::new(), true).unread, 0, "a folder with nothing unread");
+        assert!(Invoices::read_in(&invoices, Vec::new(), true).unread.is_empty(), "a folder with nothing unread");
         std::fs::write(invoices.join(sioul_core::invoice::DRAFTS).join("d-cut.toml"), "client_ref = \"sioul:contact/c-4").unwrap();
         let here = Invoices::read_in(&invoices, Vec::new(), true);
-        assert_eq!((here.unread, here.all.len()), (1, 0), "a draft that does not read is counted, never listed");
-        assert_eq!(stays(&at, &first.id, &here, &[]).unwrap(), Some(tr().text("thing-client-invoices-unread", None)));
+        assert_eq!((here.unread.clone(), here.all.len()), (vec!["drafts/d-cut.toml".to_string()], 0), "a draft that does not read is named, never listed");
+        // Said by its file, in one sentence (review 61 R61-8).
+        assert_eq!(stays(&at, &first.id, &here, &[]).unwrap(), Some(say("thing-client-invoices-unread", &[("name", "drafts/d-cut.toml".to_string())])));
         std::fs::remove_file(invoices.join(sioul_core::invoice::DRAFTS).join("d-cut.toml")).unwrap();
         std::fs::write(invoices.join("2026-009.toml"), "number = \"2026-009\"\ndate = oops\n").unwrap();
-        assert_eq!(Invoices::read_in(&invoices, Vec::new(), true).unread, 1, "an issued record that does not read");
+        assert_eq!(Invoices::read_in(&invoices, Vec::new(), true).unread, ["2026-009"], "an issued record that does not read, by its number");
         assert!(remove_now(&at, &first.id, &Invoices::read_in(&invoices, Vec::new(), true), &[], day()).is_err());
 
         // (6) Not held here: never « none ».
@@ -1026,7 +1110,9 @@ mod tests {
         }
         let things = include_str!("things.rs");
         let unmake = things.split("fn unmake(").nth(1).unwrap().split("\n}\n").next().unwrap();
-        assert!(unmake.contains("\"client\" => client_removed(shared, id)"), "« Annuler » after making goes through remove_now");
+        assert!(unmake.contains("\"client\" => client_unmade(shared, id)"), "« Annuler » after making goes through unmake_now");
+        let unmade = things.split("fn client_unmade(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(unmade.contains("crate::clientcard::unmake_now("), "{unmade}");
         assert!(!include_str!("clientfiles.rs").contains(&["pass", "_now"].concat()), "no whole pass for one new client");
     }
 }

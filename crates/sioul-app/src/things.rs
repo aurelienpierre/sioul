@@ -329,14 +329,24 @@ fn invoices_held() -> bool {
     here.folder_path().is_none() || (here.shares("drafts", &load_config()) && sioul_sync::share::store_received_in(&crate::share::memory_path(), &here.id, sioul_sync::share::INVOICES))
 }
 
-/// Client `id` removed now (its Delete past Undo's seconds, a new one's Undo): its own record
-/// and profile alone (`clientcard::remove_now`), what went wrong in words, else none. I/O: off
-/// the window's thread.
+/// Client `id` removed now (its Delete past Undo's seconds): its own record and profile alone
+/// (`clientcard::remove_now`), what went wrong in words, else none. I/O: off the window's thread.
 fn client_removed(shared: &Shared, id: &str) -> Option<String> {
     let done = client_places().and_then(|(file, door)| {
         let here = client_invoices(shared);
         let contacts = crate::work::loaded(shared).contacts.clone();
         crate::clientcard::remove_now(&crate::clientcard::Where { file: &file, door: door.as_deref() }, id, &here, &contacts, jiff::Zoned::now().date())
+    });
+    done.err()
+}
+
+/// Client `id` made a moment ago taken back (« Annuler » right after « Créer »): what that make
+/// wrote alone (`clientcard::unmake_now`), what went wrong in words, else none. I/O: off the
+/// window's thread.
+fn client_unmade(shared: &Shared, id: &str) -> Option<String> {
+    let done = client_places().and_then(|(file, door)| {
+        let here = client_invoices(shared);
+        crate::clientcard::unmake_now(&crate::clientcard::Where { file: &file, door: door.as_deref() }, id, &here, jiff::Zoned::now().date())
     });
     done.err()
 }
@@ -513,9 +523,10 @@ fn unmake(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> String {
         }
         // Made a moment ago: nothing but its address holds it.
         "bookmark" => crate::bookmarks::remove(id),
-        // Made a moment ago, never a client there before (`clientcard::make`): its own record
-        // and profile alone, as its Delete (`clientcard::remove_now`); never erased.
-        "client" => client_removed(shared, id).unwrap_or_default(),
+        // Made a moment ago, never a client there before (`clientcard::make`): what that make
+        // wrote alone, without Delete's refusals of what was there before it (review 61 R61-5);
+        // a profile alone, that profile alone (R61-6); never erased (`clientcard::unmake_now`).
+        "client" => client_unmade(shared, id).unwrap_or_default(),
         // Made a moment ago: their own record alone (`personcard::unmake`), never what is tied to them.
         "person" => {
             let problem = crate::personcard::unmake(&sioul_core::persons::Persons::default_path(), id).err().unwrap_or_default();
