@@ -81,24 +81,24 @@ Item {
     readonly property bool everyDayShown: line.sioul.undoLine !== "" && line.window.everyDay !== null && line.window.everyDay !== undefined && line.window.everyDay.line === line.sioul.undoLine
     // A phone: what happened last shows above the line for ten seconds (Undo's own ten), never in the door's place.
     readonly property bool above: !line.atTop
-    // The status said lately, for the phone's bar above the line.
+    // The status said lately (ten seconds), for the computer's sentence.
     property bool statusFresh: false
+    // The status said lately and no background line: the phone's bar shows it. Decided once, when
+    // the status changes, from the backend's two properties as they are then: the kind, set right
+    // before the line, never moves the bar by itself, and no binding found half made again shows
+    // the bar and hides it in one step (the page moved twice for a new account's problem).
+    property bool statusAbove: false
     // The room the bar above the line takes while it shows: whoever holds the line gives it that
     // room over it (main.qml's bottom room), so that the bar never lies over a page's field.
     readonly property real aboveRoom: aboveBar.visible ? aboveBar.height : 0
-    // What an account's last sync said when it went wrong (`accounts`' lines with `status_error`):
-    // a background problem, said again at each sync. A phone gives it no bar of its own: it stays on
-    // the account's card, and a warm dot on the places' button and on Accounts says it is there
-    // (main.qml's `accountTrouble`). Said right after you acted, by anything else, the bar shows.
-    readonly property var accountProblems: {
-        try {
-            const accounts = JSON.parse(line.sioul.accounts || "[]")
-            return Array.isArray(accounts) ? accounts.filter(a => a.status_error === true && (a.status || "") !== "").map(a => a.status) : []
-        } catch (e) {
-            return []
-        }
-    }
-    readonly property bool backgroundSaid: line.sioul.undoLine === "" && line.accountProblems.indexOf(line.sioul.status) >= 0
+    // A background sync's line (an account's or a calendar's problem, or its server's wait), said
+    // again at each sync: the backend sets `statusBackground` to that very line, in the same step
+    // as the status and right before it (backend.rs `set_status_background`), so the line's kind is
+    // known from its first moment, whatever came first. A phone gives it no bar of its own: it
+    // stays on the account's card, and a warm dot on the places' button and on Accounts says when
+    // it needs you (main.qml's `accountTrouble`). Anything else said, by the backend or a page,
+    // differs from it and shows; so does Undo.
+    readonly property bool backgroundSaid: line.saidInBackground()
     // A computer's sentence, said lately (its ten seconds, or while Undo waits), gets at least
     // `sentenceLeast` points, or its whole width when shorter: the sounds and the weather give it
     // their room meanwhile (the real profile's reviews of 24 and 25 December 2026: a notice cut
@@ -132,6 +132,13 @@ Item {
         sentenceSaid.restart()
     }
 
+    // Whether the status is a background sync's line (`backgroundSaid`), read from the backend's
+    // own properties each time.
+    function saidInBackground() {
+        return line.sioul.undoLine === "" && typeof line.sioul.statusBackground === "string"
+            && line.sioul.statusBackground !== "" && line.sioul.statusBackground === line.sioul.status
+    }
+
     // The sounds' pop-up (a phone's « Sons… » in the card).
     function openSounds() {
         soundsApplet.chosen()
@@ -150,8 +157,10 @@ Item {
 
         function onStatusChanged() {
             line.askUnreadable()
-            line.statusFresh = line.sioul.status !== ""
-            if (line.statusFresh)
+            const said = line.sioul.status !== ""
+            line.statusAbove = said && !(typeof line.sioul.statusBackground === "string" && line.sioul.statusBackground === line.sioul.status)
+            line.statusFresh = said
+            if (said)
                 statusFor.restart()
         }
     }
@@ -159,7 +168,10 @@ Item {
         id: statusFor
 
         interval: 10000
-        onTriggered: line.statusFresh = false
+        onTriggered: {
+            line.statusAbove = false
+            line.statusFresh = false
+        }
     }
 
     // The keyboard's Pause key, where the keyboard has one: « C'est trop », layout-free; no other key.
@@ -469,7 +481,7 @@ Item {
         id: aboveBar
 
         objectName: "lineAbove"
-        visible: line.above && (line.sioul.undoLine !== "" || (line.statusFresh && !line.backgroundSaid))
+        visible: line.above && (line.sioul.undoLine !== "" || line.statusAbove)
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.top

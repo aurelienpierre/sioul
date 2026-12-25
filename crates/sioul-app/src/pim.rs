@@ -11,7 +11,7 @@
 
 #[allow(unused_imports)]
 use crate::files::Probe as _;
-use crate::backend::{QtThread, Shared, config_path, json, load_config, say, set_status, show, tell, tr};
+use crate::backend::{QtThread, Shared, config_path, json, load_config, say, set_status_background, show, tell, tr};
 use crate::mail;
 use cxx_qt_lib::QString;
 use jiff::tz::TimeZone;
@@ -438,8 +438,10 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
             }
             changed || report.rewritten > 0 || !report.moved_out.is_empty()
         }
+        // The account's problem or its server's wait, said again at each sync and kept on its
+        // card: a background line, which a phone gives no bar of its own (review 45, R45-1).
         Err(_) => {
-            set_status(qt, line);
+            set_status_background(qt, line);
             true
         }
     };

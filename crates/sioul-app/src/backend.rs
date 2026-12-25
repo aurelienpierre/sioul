@@ -48,6 +48,13 @@ pub mod qobject {
         #[qproperty(QString, accounts)]
         #[qproperty(QString, blocked)]
         #[qproperty(QString, status)]
+        // The status line said by an account's or a calendar's sync in the background (`reported`
+        // here and in pim.rs, through `set_status_background`): that very line, set in the same
+        // closure as `status` and right before it. The status is a background line exactly while
+        // it equals this one: whatever else is said, by Rust or by QML (both write `status` in many
+        // places), differs from it, so the kind can never outlive its line. A phone gives such a
+        // line no bar of its own: the account's card keeps it (StatusLine.qml `backgroundSaid`).
+        #[qproperty(QString, status_background)]
         // The status line's answer for a writer's refusal of a file that does not read, composed
         // off the window's thread (`ask_unreadable`): JSON {of, key, line}; "" for any other line.
         #[qproperty(QString, unreadable_answer)]
@@ -6527,6 +6534,18 @@ pub(crate) fn set_status(qt: &QtThread, line: String) {
     let _ = qt.queue(move |mut sioul| sioul.as_mut().set_status(QString::from(&line)));
 }
 
+/// Says a background sync's line (an account's or a calendar's, said again
+/// at each sync and kept on the account's card): `status_background`, then
+/// `status`, one line, in one closure and in that order, so that the status
+/// line knows its kind from the moment it says it, whether the accounts'
+/// view came before or not (review 45, R45-1).
+pub(crate) fn set_status_background(qt: &QtThread, line: String) {
+    let _ = qt.queue(move |mut sioul| {
+        sioul.as_mut().set_status_background(QString::from(&line));
+        sioul.as_mut().set_status(QString::from(&line));
+    });
+}
+
 /// What the status line says once a mail folder was deleted with what it
 /// held (`mailbox::delete_folder_with_all`): done, how many messages went
 /// to the trash, or on Gmail that the labels alone went; stopped, why
@@ -6871,6 +6890,14 @@ pub(crate) fn passwords_wanted(shared: &Shared, config: &Config) -> BTreeSet<Str
     wanted
 }
 
+/// Whether a mail account's report, said in the status line, is a background
+/// line (`set_status_background`): its sync's problem, its server's wait, or
+/// drafts its server refused, each said again at each sync and kept on the
+/// account's card. A first fetch's count is news, said once: never one.
+fn said_in_background(result: &Result<Report, SyncError>) -> bool {
+    !matches!(result, Ok(report) if report.first)
+}
+
 /// What a watcher said: the account's status, the provider's id to learn,
 /// notifications for new codes, and the views again.
 fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<Report, SyncError>) {
@@ -6944,11 +6971,16 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
     // A routine fetch is a past event: the refresh button's tip says it, never the status line,
     // which keeps what now is for in sight (the redesign of « now », choice 9).
     let routine = matches!(&result, Ok(report) if !report.first && report.drafts_refused.is_empty());
+    let background = said_in_background(&result);
     let _ = qt.queue(move |mut sioul| {
         sioul.as_mut().set_busy(false);
         if routine {
             sioul.as_mut().set_synced(QString::from(&line));
         } else if !quiet {
+            // Its kind first, with the line itself, as `set_status_background` does (R45-1).
+            if background {
+                sioul.as_mut().set_status_background(QString::from(&line));
+            }
             sioul.as_mut().set_status(QString::from(&line));
         }
     });
@@ -13573,6 +13605,33 @@ mod tests {
         assert!(source.contains("/// Says what became of something you did; it stays a while (`SAID_FOR`).\npub(crate) fn tell("), "tell keeps its doc line");
         let delete = source.split("fn delete_folder(self: Pin<&mut Self>").nth(1).unwrap().split("\n    }\n").next().unwrap();
         assert!(delete.find("let display").unwrap() < delete.find("delete_folder_with_all(").unwrap(), "its name read before the list goes without it (M5)");
+    }
+
+    /// An account's or a calendar's sync problem is said with its kind (review 45, R45-1): the
+    /// line itself set as `status_background` in the same closure as the status and right
+    /// before it, so that a phone's status line gives it no bar of its own from its first
+    /// moment, whether the accounts' view came before it or not. A sync's problem, its server's
+    /// wait and drafts its server refused are such lines; a first fetch's count is news.
+    #[test]
+    fn a_sync_s_problem_is_said_with_its_kind() {
+        assert!(said_in_background(&Err(SyncError::Network("timed out".into()))), "offline: on the card, no bar");
+        assert!(said_in_background(&Err(SyncError::Login("Invalid credentials".into()))));
+        assert!(said_in_background(&Err(SyncError::Wait { host: "imap.example.org".into(), until: 0, status: 0 })), "a server's wait: on the card, no bar");
+        assert!(said_in_background(&Ok(Report { drafts_refused: vec!["No such folder".into()], ..Report::default() })));
+        assert!(!said_in_background(&Ok(Report { first: true, new: vec![PathBuf::from("a")], ..Report::default() })), "a first fetch's count is news");
+        let source = include_str!("backend.rs");
+        let helper = source.split("pub(crate) fn set_status_background(qt: &QtThread, line: String) {").nth(1).expect("the helper").split("\n}\n").next().unwrap();
+        assert_eq!(helper.matches("qt.queue(").count(), 1, "one closure");
+        let (kind, said) = (helper.find("set_status_background(QString::from(&line))").unwrap(), helper.find("set_status(QString::from(&line))").unwrap());
+        assert!(kind < said, "the kind, then the line");
+        let mail = source.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<Report, SyncError>) {").nth(1).unwrap().split("\n}\n").next().unwrap();
+        let closure = mail.split("let background = said_in_background(&result);").nth(1).expect("the mail's report knows its kind").split("});").next().unwrap();
+        let kind = closure.find("if background {\n                sioul.as_mut().set_status_background(QString::from(&line));").expect("the kind set in the closure");
+        assert!(kind < closure.find("sioul.as_mut().set_status(QString::from(&line));").unwrap(), "mail: the kind before the line, in the same closure");
+        let pim = include_str!("pim.rs");
+        let dav = pim.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<dav::Report, SyncError>) {").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(dav.contains("Err(_) => {\n            set_status_background(qt, line);"), "a calendar account's problem too");
+        assert!(!dav.contains("set_status(qt, line)"), "never said without its kind");
     }
 
     /// The ties « Lier à… » held on a form go to what its save names, never to a form refused

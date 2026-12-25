@@ -34,6 +34,9 @@ Item {
         property string undoLine: ""
         // The accounts as the backend gives them (`view::accounts`): each its last sync's line.
         property string accounts: "[]"
+        // A background sync's line (backend.rs `set_status_background`): that very line, set
+        // right before the status, in the same step.
+        property string statusBackground: ""
         property bool realtime: false
         property bool keyboard: false
         property string forecast: ""
@@ -116,6 +119,13 @@ Item {
             sioul: mock
             theme: testTheme
         }
+    }
+
+    // Counts a property's changes on a line made in a test (the bar's room: the page's jumps).
+    Component {
+        id: spyComponent
+
+        SignalSpy {}
     }
 
     TestCase {
@@ -413,29 +423,48 @@ Item {
         // The real profile's review (24 December) and the phone (25 December): « … : le serveur
         // est injoignable » and « Google a refusé ce mot de passe » took a full row above the line
         // on every screen, said again at each sync. An account's sync problem gets no bar on a
-        // phone (its card says it; a warm dot on the places' button and on Accounts); the same
-        // words said otherwise, a problem already gone, and Undo still show.
+        // phone (its card says it; a warm dot on the places' button and on Accounts); anything
+        // else said and Undo still show. The backend says the line's kind with it, before it
+        // (`set_status_background`), and the accounts' view comes a views making later (review
+        // 45, R45-1: in that order the bar showed for one to four seconds and the page jumped).
         function test_an_account_s_sync_problem_gets_no_bar_on_a_phone() {
             const line = made(true)
             const refused = "home: Google refused this password ([AUTHENTICATIONFAILED] Invalid credentials)."
-            mock.accounts = JSON.stringify([{ id: "home", status: refused, status_error: true }, { id: "work", status: "Synced at 14:05", status_error: false }])
+            const jumps = createTemporaryObject(spyComponent, root, { target: line, signalName: "aboveRoomChanged" })
+            // The backend's order: the kind, then the line; the accounts' view not come yet.
+            mock.accounts = "[]"
+            mock.statusBackground = refused
             mock.status = refused
-            wait(20)
-            verify(line.backgroundSaid, "a background problem")
+            wait(50)
+            verify(line.backgroundSaid, "a background problem, known before the accounts' view")
             compare(line.aboveRoom, 0, "no bar for it")
+            compare(jumps.count, 0, "the page never moved")
+            // The accounts' view, a views making later: nothing moves.
+            mock.accounts = JSON.stringify([{ id: "home", status: refused, status_error: true, enabled: true }])
+            wait(20)
+            compare(jumps.count, 0, "nor when the accounts come")
+            // Another account's problem, other words: no bar either, from its first moment.
+            const unreachable = "work: the server cannot be reached (timed out)."
+            mock.statusBackground = unreachable
+            mock.status = unreachable
+            wait(20)
+            compare(jumps.count, 0, "a new problem raises no bar")
+            // Anything else said (a page writes the status itself): the bar shows, its room taken.
             mock.status = "Saved."
             tryCompare(line, "aboveRoom", 40, 2000, "anything else said shows")
-            mock.status = ""
-            // The account's line no longer an error: the same words show.
-            mock.accounts = JSON.stringify([{ id: "home", status: refused, status_error: false }])
-            mock.status = refused
-            tryVerify(() => line.aboveRoom > 0, 2000, "not an account's problem now")
-            mock.status = ""
-            mock.accounts = JSON.stringify([{ id: "home", status: refused, status_error: true }])
+            verify(!line.backgroundSaid, "the kind went with its line")
+            // The background line said again: it is no bar of its own.
+            mock.status = unreachable
+            tryCompare(line, "aboveRoom", 0, 2000, "the background line again: no bar")
+            // Undo shows whatever the status says.
             mock.undoLine = "Moved. Undo"
-            mock.status = refused
-            verify(line.aboveRoom > 0, "Undo shows whatever the status says")
+            verify(line.aboveRoom > 0, "Undo shows")
             mock.undoLine = ""
+            // A backend without the kind (an older stand-in): the line shows, as any other.
+            mock.statusBackground = ""
+            mock.status = ""
+            mock.status = refused
+            tryVerify(() => line.aboveRoom > 0, 2000, "no kind said: shown")
             mock.status = ""
             mock.accounts = "[]"
             line.destroy()
