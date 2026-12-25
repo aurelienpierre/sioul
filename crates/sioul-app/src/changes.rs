@@ -47,6 +47,14 @@ pub(crate) struct Heard {
     pub loaded: bool,
     /// The tie index (`Shared::ties`) made again: it reads this kind's store beside `loaded`.
     pub ties: bool,
+    /// The Porch, the budgets and the mailbox (`backend::show`) made again
+    /// once the burst settles (`settle`), unless they were asked since: the
+    /// Porch reads the kind (ties fold mail into projects, the address book
+    /// and the persons decide who is known), and its writers here ask no
+    /// views (an agent's tie, a project's routes tied again, a sync's
+    /// contacts). Since the minute no longer makes them whatever (perf plan
+    /// of 24 December 2026, change 3; review 44, R44-1).
+    pub views: bool,
 }
 
 impl Heard {
@@ -87,7 +95,15 @@ pub(crate) fn heard(kind: Kind) -> Heard {
     };
     // The tie index reads the persons, papers, letters, money, agendas and sites beside `loaded`.
     let ties = loaded || matches!(kind, Kind::Persons | Kind::Papers | Kind::Letters | Kind::Money | Kind::Agendas | Kind::Sites | Kind::Issued | Kind::Clients);
-    Heard { signal, agenda, loaded, ties }
+    Heard { signal, agenda, loaded, ties, views: porch_reads(kind) }
+}
+
+/// The kinds the Porch reads that its writers do not make again as they
+/// write (`Heard::views`, and `remade` from elsewhere): the ties
+/// (`World::load`'s projects with their ties), the address book and the
+/// persons (`porch::Senders`: who is known, trusted, in which lane).
+pub(crate) fn porch_reads(kind: Kind) -> bool {
+    matches!(kind, Kind::Links | Kind::Contacts | Kind::Persons)
 }
 
 /// The window listens, from its start: each kind said becomes what its views need.
@@ -112,7 +128,8 @@ pub(crate) fn listen(qt: &QtThread, shared: &Arc<Shared>) {
             said.said(kind);
         }
         let heard = heard(kind);
-        if settled(kind)
+        // The Porch's own inputs settle too: its views made again once, unless asked since (`still_due`).
+        if (settled(kind) || heard.views)
             && let Ok(qt) = qt.lock()
         {
             settle(&qt, &shared, kind);
@@ -421,8 +438,10 @@ pub(crate) fn remade(kinds: &BTreeSet<Kind>) -> Remade {
         // The hours and any other setting: as the window's own Settings page makes them again (`change_setting`).
         pim: any(&[Kind::Calendars, Kind::Contacts, Kind::Agendas, Kind::Hours, Kind::Settings]),
         // The Porch says the declarations and the invoices not paid yet; it makes the mailbox and its drafts in the same look.
-        // What each device is for decides what reaches it now.
-        views: any(&[Kind::Money, Kind::Accounts, Kind::Projects, Kind::Papers, Kind::Letters, Kind::Sites, Kind::Invoices, Kind::Issued, Kind::Mail, Kind::Drafts, Kind::Hours, Kind::Devices, Kind::Settings]),
+        // What each device is for decides what reaches it now. The ties, the address book and the
+        // persons decide a message's project, who is known and its lane (`porch_reads`; review 44, R44-1:
+        // an agent's tie or contact waited up to an hour once the minute no longer made the views whatever).
+        views: any(&[Kind::Money, Kind::Accounts, Kind::Projects, Kind::Papers, Kind::Letters, Kind::Sites, Kind::Invoices, Kind::Issued, Kind::Mail, Kind::Drafts, Kind::Hours, Kind::Devices, Kind::Settings, Kind::Links, Kind::Contacts, Kind::Persons]),
         // Contacts too: an office's card says the hours its tasks follow (`opening`).
         // Supplies: another device's movements may make a supply low, its task to resupply due (`supplies::upkeep`).
         // The hours: the plan fills them by kind.
@@ -451,9 +470,17 @@ fn now_ms() -> i64 {
 pub(crate) struct Asked {
     pim: AtomicI64,
     work: AtomicI64,
+    views: AtomicI64,
 }
 
 impl Asked {
+    /// The Porch, the budgets and the mailbox asked now (`backend::show`), or
+    /// sure to be within a moment (a mail report's gathering): a making that
+    /// begins after this reads every write said before it.
+    pub(crate) fn views_now(&self) {
+        self.views.store(now_ms(), Ordering::Release);
+    }
+
     /// The agenda and the contacts asked now (`pim::show_pim`).
     pub(crate) fn pim_now(&self) {
         self.pim.store(now_ms(), Ordering::Release);
@@ -475,11 +502,17 @@ pub(crate) struct Settle {
 }
 
 /// What `kinds`, said last at `said_at` (ms), still need: the views they
-/// reach that were last asked before it (`pim`, `work`, ms). A view asked at
-/// the same time or after shows them all already (its job reads afresh).
-pub(crate) fn still_due(kinds: &BTreeSet<Kind>, said_at: i64, pim: i64, work: i64) -> Remade {
-    let need = remade(kinds);
-    Remade { pim: need.pim && pim < said_at, views: false, work: need.work && work < said_at }
+/// reach that were last asked before it (`pim`, `work`, `views`, ms). A view
+/// asked at the same time or after shows them all already (its job reads
+/// afresh). The agenda, the contacts and the tasks for the kinds that signal
+/// nothing (`settled`), as from elsewhere; the Porch's views for the kinds it
+/// reads (`porch_reads`), and only those: a tie said here makes the Porch
+/// again, never the plan (its own writers ask that, as before).
+pub(crate) fn still_due(kinds: &BTreeSet<Kind>, said_at: i64, pim: i64, work: i64, views: i64) -> Remade {
+    let own: BTreeSet<Kind> = kinds.iter().copied().filter(|kind| settled(*kind)).collect();
+    let need = remade(&own);
+    let porch = kinds.iter().any(|kind| porch_reads(*kind));
+    Remade { pim: need.pim && pim < said_at, views: porch && views < said_at, work: need.work && work < said_at }
 }
 
 /// A burst over: quiet since `SETTLE` (`now - last`), or waited `SETTLE_MOST` since its first (ms).
@@ -517,7 +550,10 @@ fn settle(qt: &QtThread, shared: &Arc<Shared>, kind: Kind) {
             let last = pending.last;
             pending.waiting = false;
             drop(pending);
-            let due = still_due(&kinds, last, shared.asked.pim.load(Ordering::Acquire), shared.asked.work.load(Ordering::Acquire));
+            let due = still_due(&kinds, last, shared.asked.pim.load(Ordering::Acquire), shared.asked.work.load(Ordering::Acquire), shared.asked.views.load(Ordering::Acquire));
+            if due.views {
+                crate::backend::show(&qt, &shared);
+            }
             if due.work {
                 if let Ok(mut cache) = shared.loaded.lock() {
                     *cache = None;
@@ -648,10 +684,29 @@ pub(crate) fn kinds_written(written: &BTreeSet<String>) -> BTreeSet<Kind> {
 /// window kept the tags' looks, the topics and the rest as they were at its
 /// start, the step having written the files and the shared memory first.
 pub(crate) fn brought(written: &BTreeSet<String>) {
-    let dir = sioul_core::changes::stamps_dir();
+    brought_into(&sioul_core::changes::stamps_dir(), written);
+}
+
+/// `brought`, its stamps in `dir`.
+fn brought_into(dir: &std::path::Path, written: &BTreeSet<String>) {
     for kind in kinds_written(written) {
-        sioul_core::changes::brought_in(&dir, kind);
+        sioul_core::changes::brought_in(dir, kind);
     }
+    // What the Porch reads that is no kind: its views' stamp, which the watcher of
+    // this process's window or of the other's hears alike (review 44, R44-1).
+    if written.iter().any(|store| porch_alone_reads(store)) {
+        let _ = sioul_core::changes::stamp_views_in(dir);
+    }
+}
+
+/// The stores no kind names (`known_kinds_of` gives them none) that the
+/// Porch reads as it is made (`backend::compute`): the people always let
+/// through (`everywhere::People`, the matrix's « Always through ») and the
+/// notices' words (`notices::apply_mail`). The window's own exchange makes the
+/// views again whenever it wrote anything; an exchange beside it stamps them
+/// (`brought`).
+pub(crate) fn porch_alone_reads(store: &str) -> bool {
+    store == "config/dnd-people.toml" || store == sioul_sync::share::NOTICES
 }
 
 /// A kind's stamp: its file's time and size (`changes::stamped_in`).
@@ -991,9 +1046,14 @@ pub(crate) fn disk_arrived(qt: &QtThread, shared: &Arc<Shared>, due: BTreeMap<Ki
         if !found.listed {
             continue;
         }
-        let need = still_due(&[kind].into_iter().collect(), found.first, shared.asked.pim.load(Ordering::Acquire), shared.asked.work.load(Ordering::Acquire));
+        let need = still_due(&[kind].into_iter().collect(), found.first, shared.asked.pim.load(Ordering::Acquire), shared.asked.work.load(Ordering::Acquire), shared.asked.views.load(Ordering::Acquire));
         remake.pim |= need.pim;
         remake.work |= need.work;
+        // A card of the address book written by another program: who is known on the Porch.
+        remake.views |= need.views;
+    }
+    if remake.views {
+        crate::backend::show(qt, shared);
     }
     if remake.work {
         if let Ok(mut cache) = shared.loaded.lock() {
@@ -1152,6 +1212,10 @@ pub(crate) fn watch(qt: &QtThread, shared: &Arc<Shared>) {
                 if changed.contains(sioul_core::changes::JOURNAL) {
                     journal.heard(&qt, &shared);
                 }
+                // What the Porch reads that is no kind, brought beside the window (`brought`).
+                if changed.contains(sioul_core::changes::VIEWS) {
+                    crate::backend::show(&qt, &shared);
+                }
             }
             let due = disk.take_due(now_ms());
             if !due.is_empty() {
@@ -1262,12 +1326,12 @@ mod tests {
         assert!(!heard(Kind::Invoices).tells_cards(Kind::Invoices) && !heard(Kind::Calendars).tells_cards(Kind::Calendars), "nothing the tie index reads");
         let calendars: BTreeSet<Kind> = [Kind::Calendars].into_iter().collect();
         assert_eq!(remade(&calendars), Remade { pim: true, views: false, work: true });
-        // An office's card arrived: its tasks follow its hours, the plan made again.
-        assert_eq!(remade(&[Kind::Contacts].into_iter().collect()), Remade { pim: true, views: false, work: true });
+        // An office's card arrived: its tasks follow its hours, the plan made again; who is known on the Porch (R44-1).
+        assert_eq!(remade(&[Kind::Contacts].into_iter().collect()), Remade { pim: true, views: true, work: true });
         // A draft saved as it is typed tells its views only: nothing read again, the day never planned again (the review of phase 3, F7).
-        assert_eq!(heard(Kind::Invoices), Heard { signal: true, agenda: false, loaded: false, ties: false });
+        assert_eq!(heard(Kind::Invoices), Heard { signal: true, agenda: false, loaded: false, ties: false, views: false });
         // An issued record, a life or a journal empties the tie index too, which reads them; still no store read again (R15).
-        assert_eq!(heard(Kind::Issued), Heard { signal: true, agenda: false, loaded: false, ties: true });
+        assert_eq!(heard(Kind::Issued), Heard { signal: true, agenda: false, loaded: false, ties: true, views: false });
         let invoices: BTreeSet<Kind> = [Kind::Invoices].into_iter().collect();
         assert!(!remade(&invoices).work);
     }
@@ -1291,15 +1355,15 @@ mod tests {
     fn a_write_no_view_made_again_is_shown_once_settled() {
         let calendars: BTreeSet<Kind> = [Kind::Calendars].into_iter().collect();
         // The task page's own writer: asked at the write's millisecond, nothing more.
-        assert_eq!(still_due(&calendars, 100, 100, 100), Remade::default());
-        // A rule wrote a task, nobody asked: the tasks and the agenda.
-        assert_eq!(still_due(&calendars, 100, 50, 50), Remade { pim: true, views: false, work: true });
-        // A contact written while the plan was made again after it: the agenda and the contacts alone.
+        assert_eq!(still_due(&calendars, 100, 100, 100, 100), Remade::default());
+        // A rule wrote a task, nobody asked: the tasks and the agenda; never the Porch, which reads no task.
+        assert_eq!(still_due(&calendars, 100, 50, 50, 0), Remade { pim: true, views: false, work: true });
+        // A contact written while the plan and the Porch were made again after it: the agenda and the contacts alone.
         let contacts: BTreeSet<Kind> = [Kind::Contacts].into_iter().collect();
-        assert_eq!(still_due(&contacts, 100, 50, 150), Remade { pim: true, views: false, work: false });
+        assert_eq!(still_due(&contacts, 100, 50, 150, 150), Remade { pim: true, views: false, work: false });
         // A note: the notes and the tasks' pages, never the agenda.
         let notes: BTreeSet<Kind> = [Kind::Notes].into_iter().collect();
-        assert_eq!(still_due(&notes, 100, 0, 0), Remade { pim: false, views: false, work: true });
+        assert_eq!(still_due(&notes, 100, 0, 0, 0), Remade { pim: false, views: false, work: true });
         // A burst settles once quiet for SETTLE, or after SETTLE_MOST whatever.
         let (quiet, most) = (SETTLE.as_millis() as i64, SETTLE_MOST.as_millis() as i64);
         assert!(!settled_now(0, 0, quiet - 1));
@@ -1743,6 +1807,97 @@ mod tests {
         let mut one = Some(BTreeSet::new());
         gather(&mut one, None);
         assert_eq!(one, None, "not known: every card");
+    }
+
+    /// Review 44, R44-1: the Porch's own inputs that change without a views
+    /// ask (an agent's tie, a project's routes tied again, a contact an agent
+    /// adds, a person written by another process or the phone's background
+    /// step) make the Porch, the budgets and the mailbox again, from every
+    /// source, within the settle, since the minute no longer makes them
+    /// whatever (change 3). One assertion per kind and source.
+    #[test]
+    fn the_porch_s_own_inputs_make_its_views_again_from_every_source() {
+        let one = |kind: Kind| -> BTreeSet<Kind> { [kind].into_iter().collect() };
+        for kind in [Kind::Links, Kind::Contacts, Kind::Persons] {
+            // From another program or device (`arrived_came`, the stamps' watch, the sharing).
+            assert!(remade(&one(kind)).views, "{kind:?} from elsewhere: the Porch made again");
+            // Said in this process (a thread of the window's, the background step's exchange here).
+            assert!(heard(kind).views && porch_reads(kind), "{kind:?} said here: the Porch made again once settled");
+            // Settled with the Porch not asked since: due; asked at or after: not.
+            assert!(still_due(&one(kind), 100, 200, 200, 50).views, "{kind:?}: nobody asked the views since");
+            assert!(!still_due(&one(kind), 100, 0, 0, 100).views, "{kind:?}: the views asked at the write: no second making");
+        }
+        // A tie said here makes the Porch again, never the plan nor the agenda (its writers ask those).
+        assert_eq!(still_due(&one(Kind::Links), 100, 0, 0, 0), Remade { pim: false, views: true, work: false });
+        // A person: the Porch; its agenda follows its own word (`heard`).
+        assert_eq!(still_due(&one(Kind::Persons), 100, 0, 0, 0), Remade { pim: false, views: true, work: false });
+        // A contact written here by a writer that asked nothing: everything that shows it.
+        assert_eq!(still_due(&one(Kind::Contacts), 100, 0, 0, 0), Remade { pim: true, views: true, work: true });
+        // Nothing the Porch does not read makes it again here.
+        for kind in Kind::ALL.into_iter().filter(|kind| !porch_reads(*kind)) {
+            assert!(!heard(kind).views, "{kind:?}");
+            assert!(!still_due(&one(kind), 100, 0, 0, 0).views, "{kind:?}");
+        }
+        // Whatever a kind said here makes again, from elsewhere it makes again too.
+        for kind in Kind::ALL {
+            assert!(!heard(kind).views || remade(&one(kind)).views, "{kind:?}");
+        }
+        // The listener settles the Porch's kinds; the settle and the disk's watch ask the views when due.
+        let source = include_str!("changes.rs");
+        let listen = source.split("pub(crate) fn listen(qt: &QtThread, shared: &Arc<Shared>) {").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        assert!(listen.contains("if (settled(kind) || heard.views)") && listen.contains("settle(&qt, &shared, kind);"), "{listen}");
+        let settle = source.split("\nfn settle(qt: &QtThread, shared: &Arc<Shared>, kind: Kind) {").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        assert!(settle.contains("shared.asked.views.load(Ordering::Acquire)") && settle.contains("if due.views {\n                crate::backend::show(&qt, &shared);"), "{settle}");
+        let disk = source.split("pub(crate) fn disk_arrived(").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        assert!(disk.contains("remake.views |= need.views;") && disk.contains("if remake.views {\n        crate::backend::show(qt, shared);"), "{disk}");
+        // `show` says when it was asked, before it may wait for a hidden window; a mail report says it before its gathering.
+        let backend = std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/backend.rs")).unwrap();
+        let show = backend.split("pub(crate) fn show(qt: &QtThread, shared: &Arc<Shared>) {").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        assert!(show.trim_start().starts_with("// Asked now") && show.contains("shared.asked.views_now();") && show.find("shared.asked.views_now();") < show.find("HIDDEN.load"), "{show}");
+        let reported = backend.split("\nfn reported(").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        let (tied, asked, gathered) = (reported.find("tie_github(&arrived);").unwrap(), reported.find("shared.asked.views_now();").expect("the report's views said asked"), reported.find("settled(&shared.reports_settling, REPORTS_GATHER, move || show(&later, &views));").unwrap());
+        assert!(tied < asked && asked < gathered, "GitHub's ties, then the views said asked, then asked");
+        // A project's routes changed: the mail tied to it, then the Porch made again.
+        let retie = backend.split("\nfn retie_project(").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        assert!(retie.contains("if sioul_core::links::LocalLinks::add_all(&path, &ties.links[before..]).unwrap_or(false) {\n            show(&qt, &shared);"), "{retie}");
+        assert!(backend.contains("retie_project(qt, shared, project.to_string());"));
+    }
+
+    /// Review 44, R44-1: the people let through whatever (« Always through »,
+    /// `config/dnd-people.toml`) and the notices' words (`state/notices/`), which
+    /// the Porch reads and no kind names, brought by an exchange beside the
+    /// window's own (the phone's background step, an alarm's), leave the views'
+    /// stamp, and the window's watcher makes its views again when it moved.
+    #[test]
+    fn what_the_porch_alone_reads_brought_beside_the_window_makes_its_views_again() {
+        for store in ["config/dnd-people.toml", sioul_sync::share::NOTICES] {
+            assert!(porch_alone_reads(store), "{store}");
+            assert_eq!(known_kinds_of(store), Some(Vec::new()), "{store}: no kind (no settings' page told, nothing else made again)");
+        }
+        for store in ["state/today.toml", "data/health.toml", "data/links.toml", "config/config.toml", sioul_sync::share::CALLS_LOG] {
+            assert!(!porch_alone_reads(store), "{store}");
+        }
+        let dir = std::env::temp_dir().join(format!("sioul-views-stamp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let written = |stores: &[&str]| -> BTreeSet<String> { stores.iter().map(|s| s.to_string()).collect() };
+        brought_into(&dir, &written(&["state/today.toml"]));
+        assert!(!sioul_core::changes::listed_in(&dir).contains_key(sioul_core::changes::VIEWS), "nothing the Porch alone reads: no stamp");
+        let before = sioul_core::changes::listed_in(&dir);
+        brought_into(&dir, &written(&["config/dnd-people.toml"]));
+        assert!(names_changed(&before, &sioul_core::changes::listed_in(&dir)).contains(sioul_core::changes::VIEWS), "the people let through: the views' stamp");
+        // Past the coarsest clock of a file's time (Windows': about 16 ms).
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        let before = sioul_core::changes::listed_in(&dir);
+        brought_into(&dir, &written(&[sioul_sync::share::NOTICES, "state/today.toml"]));
+        assert!(names_changed(&before, &sioul_core::changes::listed_in(&dir)).contains(sioul_core::changes::VIEWS), "the notices' words: the views' stamp written again");
+        assert!(came_from_stamps(&dir, &[sioul_core::changes::VIEWS.to_string()].into_iter().collect(), &mut BTreeMap::new()).is_empty(), "the views' stamp is no kind");
+        let _ = std::fs::remove_dir_all(&dir);
+        // The watcher hears it and makes the views again.
+        let source = include_str!("changes.rs");
+        let watch = source.split("pub(crate) fn watch(qt: &QtThread, shared: &Arc<Shared>) {").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        assert!(watch.contains("if changed.contains(sioul_core::changes::VIEWS) {\n                    crate::backend::show(&qt, &shared);"), "{watch}");
+        let brought = source.split("pub(crate) fn brought(written: &BTreeSet<String>) {").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        assert!(brought.contains("brought_into(&sioul_core::changes::stamps_dir(), written);"), "{brought}");
     }
 
     /// Regression (live refresh, 13 December 2026): the agents' journal was

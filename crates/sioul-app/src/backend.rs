@@ -5716,7 +5716,7 @@ fn write_setting(qt: &QtThread, shared: &Arc<Shared>, order: crate::settingswrit
     }
     // What the setting changes is shown again.
     if let Some(project) = key.strip_prefix("project.").and_then(|k| k.strip_suffix(".routes")) {
-        retie_project(project.to_string());
+        retie_project(qt, shared, project.to_string());
     }
     // A list, a calendar, an address book renamed or deleted: told to the server now.
     if key == "collections"
@@ -6276,8 +6276,11 @@ fn compute(shared: &Shared, porch_made: &dyn Fn(&str, &BTreeMap<String, ImapOrig
     // as its address is for (an address you did not say: work's) but for your
     // safe senders. No hours set: work and admin together.
     let mode = crate::hours::mode_at(&shared.hours, &now);
+    // What these views read of the moment, kept for the minute, which makes them again only
+    // when it moved since (`nowkept::Keeper::views_made`; review 44, R44-3).
+    shared.now_kept.views_made(crate::nowkept::views_moment(&shared.hours, &mode, &now));
     {
-        let area_of = |t: &sioul_core::porch::Triaged| t.card.account.as_deref().and_then(|id| world.config.account(id)).and_then(sioul_core::mailbox::said_area);
+        let area_of =|t: &sioul_core::porch::Triaged| t.card.account.as_deref().and_then(|id| world.config.account(id)).and_then(sioul_core::mailbox::said_area);
         let attention = sioul_core::attention::Attention::of(&world.config);
         let mut moment = crate::hours::attention_at(&shared.hours, &mode, &now);
         let always = sioul_core::everywhere::People::load(&sioul_core::everywhere::People::default_path());
@@ -6442,6 +6445,8 @@ pub(crate) fn start_jobs(qt: &QtThread, shared: &Arc<Shared>) {
 /// Computes the views on a thread and shows them, unless newer ones came first.
 #[track_caller]
 pub(crate) fn show(qt: &QtThread, shared: &Arc<Shared>) {
+    // Asked now: what was said before is in the next making (`changes::still_due`), hidden or not.
+    shared.asked.views_now();
     crate::mailsearch::changed(qt, shared);
     // The window hidden in the tray, no other window of Sioul's open: the
     // Porch, the budgets and the accounts are made once it shows (`set_hidden`).
@@ -6955,6 +6960,9 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
         return;
     }
     // Several accounts report together (the start, a return): their changes made into the views once.
+    // Sure to be asked within REPORTS_GATHER: the ties this report made (`tie_github`, `arrivals`)
+    // are in that making, and the changes' settle makes no second one for them (review 44, R44-1).
+    shared.asked.views_now();
     let (later, views) = (qt.clone(), Arc::clone(shared));
     settled(&shared.reports_settling, REPORTS_GATHER, move || show(&later, &views));
 }
@@ -7107,7 +7115,9 @@ fn sort_on_server(qt: &QtThread, shared: &Arc<Shared>, account: &Account, new: V
 
 /// GitHub's notification mail, tied to its issue's task (`github::tie_mail`):
 /// only what this adds, under the file's lock. Ties to projects are made with
-/// every device's arrival (`arrivals`).
+/// every device's arrival (`arrivals`). It asks no views itself: its one
+/// caller, an account's report that brought mail, makes them a moment after
+/// (`reported`, `REPORTS_GATHER`), with these ties (review 44, R44-1).
 fn tie_github(files: &[PathBuf]) {
     if files.is_empty() {
         return;
@@ -7124,8 +7134,11 @@ fn tie_github(files: &[PathBuf]) {
 /// attachment ties to it, tied now, on a thread (routes on the sender and the
 /// subject are matched again each time the project shows). Each message as
 /// the Porch takes it (`porch::Gate`): never one it sets aside (a blocked
-/// sender, forged, a borrowed name, spam a route does not protect).
-fn retie_project(id: String) {
+/// sender, forged, a borrowed name, spam a route does not protect). Once
+/// tied, the Porch made again: those messages now come under the project
+/// (review 44, R44-1: the minute no longer makes the views whatever).
+fn retie_project(qt: &QtThread, shared: &Arc<Shared>, id: String) {
+    let (qt, shared) = (qt.clone(), Arc::clone(shared));
     crate::spawn_named("backend", move || {
         let config = load_config();
         let Some(project) = config.places().and_then(|places| ProjectStore::open(&places).ok()).and_then(|s| s.get(&id).cloned()) else { return };
@@ -7143,7 +7156,9 @@ fn retie_project(id: String) {
                 ties.add(&sioul_core::links::mail_uri(&mid), &sioul_core::links::project_uri(&project.id), "project");
             }
         }
-        let _ = sioul_core::links::LocalLinks::add_all(&path, &ties.links[before..]);
+        if sioul_core::links::LocalLinks::add_all(&path, &ties.links[before..]).unwrap_or(false) {
+            show(&qt, &shared);
+        }
     });
 }
 

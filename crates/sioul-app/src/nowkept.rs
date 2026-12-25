@@ -59,9 +59,11 @@ pub(crate) struct Keeper {
     /// The end of what now is for that a thread waits for (Unix seconds; 0
     /// none): one waits at a time for one end.
     waiting: AtomicI64,
-    /// What the views read of the moment at the last minute (`ViewsMoment`):
-    /// the minute makes them again only when it changed.
-    views: Mutex<Option<ViewsMoment>>,
+    /// What the views read of the moment at their last making (`ViewsMoment`),
+    /// and when: kept by the views' job (`views_made`), never by the minute,
+    /// which makes them again only when it changed or that making grew old
+    /// (`views_due`).
+    views: Mutex<Option<(ViewsMoment, std::time::Instant)>>,
 }
 
 impl Keeper {
@@ -83,23 +85,52 @@ impl Keeper {
         moment
     }
 
-    /// The views' moment at this minute kept, in place of the last minute's:
-    /// whether it moved since (the first one always did: none was kept).
-    pub(crate) fn views_moved(&self, now: ViewsMoment) -> bool {
-        let mut kept = self.views.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let moved = kept.as_ref() != Some(&now);
-        *kept = Some(now);
-        moved
+    /// The views made with `moment` (`backend::compute`, as it reads what now
+    /// is for), now: what the minute compares with (review 44, R44-3: the
+    /// minute kept its own, so the first minute after every start, and the one
+    /// after any other making, made them again for nothing).
+    pub(crate) fn views_made(&self, moment: ViewsMoment) {
+        *self.views.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((moment, std::time::Instant::now()));
+    }
+
+    /// Whether the minute, at the moment `now`, makes the views again
+    /// (`views_due`): nothing kept, nothing replaced.
+    pub(crate) fn views_due(&self, now: &ViewsMoment) -> bool {
+        let kept = self.views.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        views_due(kept.as_ref(), now, std::time::Instant::now())
     }
 }
 
-/// What the Porch, the budgets and the mailbox read of the moment, beside
-/// what changes by itself and is told (mail come, a file changed, a setting:
-/// those ask the views at once): the minute makes the views again only when
-/// it changed (perf plan of 24 December 2026, change 3), where it made them
-/// whenever the status line's words changed, which they did every minute.
-/// The minute's own tick (`backend`, the plan's clock) still makes them for
-/// a one-time code past its time, a new day and a time zone that turned.
+/// How long the views go at most without a making while the window shows
+/// and the minute runs (`views_due`): the bound on what reaches the Porch,
+/// the budgets and the mailbox without a word of its own (a refusal another
+/// process's sync kept, the AI's readings of a shielded address, the
+/// folders' names, a write of the people let through by an agent). Five
+/// minutes: a fifth of the makings before change 3, and the bound the mail
+/// reports already keep where an account is fetched (`backend::VIEWS_AGAIN`).
+pub(crate) const VIEWS_AT_MOST: std::time::Duration = std::time::Duration::from_secs(5 * 60);
+
+/// Whether the minute makes the views again (`at`: now): none made yet,
+/// what they read of the moment moved since their last making (`last`), or
+/// that making is `VIEWS_AT_MOST` old.
+pub(crate) fn views_due(last: Option<&(ViewsMoment, std::time::Instant)>, now: &ViewsMoment, at: std::time::Instant) -> bool {
+    last.is_none_or(|(moment, made)| moment != now || at.saturating_duration_since(*made) >= VIEWS_AT_MOST)
+}
+
+/// What the Porch, the budgets and the mailbox read of the moment: the
+/// minute makes the views again only when it changed since their last
+/// making (perf plan of 24 December 2026, change 3), or that making is
+/// `VIEWS_AT_MOST` old, where it made them whenever the status line's words
+/// changed, which they did every minute. What they read beside the moment
+/// is told as it changes and asks them then: mail come (an account's
+/// report); a kind written here or elsewhere (`changes::remade`, and in this
+/// process `changes::Heard::views` for the ties, the address book and the
+/// persons, whose writers ask nothing); a project's routes tied again
+/// (`backend::retie_project`); the people let through and the notices'
+/// words brought beside the window (`changes::brought`, its views' stamp).
+/// Anything else waits for `VIEWS_AT_MOST` at most (review 44, R44-1). The
+/// minute's own tick (`backend`, the plan's clock) still makes them for a
+/// one-time code past its time, a new day and a time zone that turned.
 /// Each part, and what reads it:
 /// - `date`: the budgets' books, money lines, page and declared line
 ///   (`movements::books`, `join_mails`, `budgets_page`, `books::overview_line`),
@@ -108,7 +139,7 @@ impl Keeper {
 /// - `hour`: what slides with the clock between two of those parts: an
 ///   address's first fortnight on the Porch and in the money lines
 ///   (`porch::gather_timed`'s `since`), the mailbox's two-week windows: they
-///   follow within the hour, or at the next mail come.
+///   follow within `VIEWS_AT_MOST`, or at the next mail come.
 /// - `mode`: what now is for on this device (`hours::mode_at`), whole: the
 ///   matrix's column, a project's mail among people asleep (`sleeps`), the
 ///   Porch opened in a quiet time, the addresses read on another device
@@ -122,6 +153,9 @@ impl Keeper {
 ///   of the window open now, and the next opening while closed.
 /// - `budgets`: the budgets' filter as it would be now, the ticks that lapsed
 ///   let go (`payments::budget_filter_read`, never written).
+/// - `held_apps`: the held notifications' ledger as it stands (its time and
+///   length, `appnotes::ledger_stamp`), which the Porch's line on other apps
+///   reads on a phone; Java writes it and asks no views. None on a computer.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ViewsMoment {
     date: jiff::civil::Date,
@@ -130,20 +164,24 @@ pub(crate) struct ViewsMoment {
     attention: sioul_core::attention::Now,
     porch_window: (Option<i64>, Option<i64>),
     budgets: (sioul_core::areas::Area, sioul_core::areafilter::Shown),
+    held_apps: Option<(std::time::SystemTime, u64)>,
 }
 
 /// `ViewsMoment` from what was read.
 pub(crate) fn views_moment_of(mode: &Mode, attention: sioul_core::attention::Now, windows: &[sioul_core::window::AdminWindow], budgets: (sioul_core::areas::Area, sioul_core::areafilter::Shown), now: &jiff::Zoned) -> ViewsMoment {
     let open = sioul_core::window::current(windows, now).map(|(_, closing)| closing.timestamp().as_second());
     let next = if open.is_none() { sioul_core::window::next_opening(windows, now).map(|z| z.timestamp().as_second()) } else { None };
-    ViewsMoment { date: now.date(), hour: now.hour(), mode: mode.clone(), attention, porch_window: (open, next), budgets }
+    ViewsMoment { date: now.date(), hour: now.hour(), mode: mode.clone(), attention, porch_window: (open, next), budgets, held_apps: None }
 }
 
 /// `ViewsMoment` now, read off the window's thread (the settings, the
-/// overrides, the budgets' view; nothing written).
+/// overrides, the budgets' view, the held apps' ledger's stamp; nothing
+/// written). The minute and the views' job both make it here, so that the
+/// same moment compares equal.
 pub(crate) fn views_moment(hours: &crate::hours::Hours, mode: &Mode, now: &jiff::Zoned) -> ViewsMoment {
     let windows = crate::backend::load_config().porch_windows();
-    views_moment_of(mode, crate::hours::attention_at(hours, mode, now), &windows, crate::payments::budget_filter_read(mode, now.timestamp().as_second()), now)
+    let moment = views_moment_of(mode, crate::hours::attention_at(hours, mode, now), &windows, crate::payments::budget_filter_read(mode, now.timestamp().as_second()), now);
+    ViewsMoment { held_apps: crate::appnotes::ledger_stamp(), ..moment }
 }
 
 /// On the window's thread: `then` given what now is for on this device as
@@ -197,8 +235,9 @@ fn made(qt: &QtThread, shared: &Arc<Shared>) {
     let moment = make(&shared.hours, &now);
     // Mail's filter: the areas you ticked forgotten once the hours changed (a write, here, off the window's thread).
     let settled = at_minute && crate::mail::settle_mailbox_areas(&moment.mode, moment.made);
-    // What the views read of the moment, at the minute: made again only when it moved.
-    let moved = at_minute && shared.now_kept.views_moved(views_moment(&shared.hours, &moment.mode, &now));
+    // What the views read of the moment, at the minute alone: made again only when it moved
+    // since their last making (kept by it, `views_made`), or that making grew old.
+    let moved = at_minute && shared.now_kept.views_due(&views_moment(&shared.hours, &moment.mode, &now));
     let moment = shared.now_kept.keep(moment);
     if let Some(until) = wake_at(&moment)
         && shared.now_kept.waiting.swap(until, Ordering::SeqCst) != until
@@ -337,11 +376,108 @@ mod tests {
         let (open, closed) = (moment("2026-10-02T10:28[Europe/Paris]", &none, &budgets), moment("2026-10-02T18:00[Europe/Paris]", &none, &budgets));
         assert!(open.porch_window.0.is_some() && open.porch_window.1.is_none(), "{open:?}");
         assert!(closed.porch_window.0.is_none() && closed.porch_window.1.is_some(), "{closed:?}");
-        // The keeper: the first moment moved (none kept), the same again did not, another did.
+        // The held apps' ledger written (Java, on a phone): another moment.
+        let held = ViewsMoment { held_apps: Some((std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_790_000_000), 120)), ..a.clone() };
+        assert_ne!(a, held, "a notification held");
+        assert_ne!(held, ViewsMoment { held_apps: Some((std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_790_000_000), 180)), ..a.clone() }, "the ledger written again within its clock's second");
+        // The keeper: none made yet, due; made with a moment, the same is not due, another is.
         let keeper = Keeper::default();
-        assert!(keeper.views_moved(a.clone()), "the first minute");
-        assert!(!keeper.views_moved(b), "the same moment");
-        assert!(keeper.views_moved(moment("2026-10-02T11:00[Europe/Paris]", &none, &budgets)), "another moment");
+        assert!(keeper.views_due(&a), "no making yet");
+        keeper.views_made(a.clone());
+        assert!(!keeper.views_due(&b), "the same moment");
+        assert!(keeper.views_due(&moment("2026-10-02T11:00[Europe/Paris]", &none, &budgets)), "another moment");
+        assert!(!keeper.views_due(&a), "asking replaced nothing: the last making's moment is kept");
+    }
+
+    /// The minute's decision (`views_due`, review 44, R44-3 and R44-4): due
+    /// with nothing made yet, with another moment than the last making's, or
+    /// once that making is `VIEWS_AT_MOST` old; never for the same moment
+    /// within that time, so that the first minute after a start (the start's
+    /// views made with this moment) makes nothing again.
+    #[test]
+    fn the_minute_makes_the_views_only_when_their_moment_moved_or_grew_old() {
+        let config = sioul_core::config::Config::default();
+        let at = |text: &str| -> jiff::Zoned { text.parse().unwrap() };
+        let moment = |when: &str| {
+            let now = at(when);
+            let mode = sioul_core::quiet::mode(&config.day_hours(), &sioul_core::vacations::DaysOff::of(&config), &Overrides::default(), &sioul_core::quiet::Blocks::default(), &now);
+            let every = sioul_core::areafilter::Shown { work: true, admin: true, household: true, leisure: true, label: String::new(), own: false, device: String::new() };
+            views_moment_of(&mode, sioul_core::attention::Now::of(&mode), &[], (sioul_core::areas::Area::ALL, every), &now)
+        };
+        let (made, minute_later, next_hour) = (moment("2026-10-05T10:20[Europe/Paris]"), moment("2026-10-05T10:21[Europe/Paris]"), moment("2026-10-05T11:00[Europe/Paris]"));
+        assert_eq!(made, minute_later, "two minutes of one time: the same moment");
+        let then = std::time::Instant::now();
+        let last = (made.clone(), then);
+        assert!(views_due(None, &made, then), "no making yet: due");
+        assert!(!views_due(Some(&last), &minute_later, then + std::time::Duration::from_secs(60)), "a minute after the making, the same moment: nothing");
+        assert!(!views_due(Some(&last), &minute_later, then + VIEWS_AT_MOST - std::time::Duration::from_secs(1)), "within the bound: nothing");
+        assert!(views_due(Some(&last), &minute_later, then + VIEWS_AT_MOST), "the making grew old: due whatever");
+        assert!(views_due(Some(&last), &next_hour, then + std::time::Duration::from_secs(60)), "another moment: due");
+        assert!(!views_due(Some(&last), &made, then.checked_sub(std::time::Duration::from_secs(1)).unwrap_or(then)), "a clock that went back is no age");
+        assert!(VIEWS_AT_MOST <= std::time::Duration::from_secs(5 * 60), "the bound on what reaches the Porch without a word");
+    }
+
+    /// `views_moment` with its real readers (review 44, R44-4): the settings'
+    /// Porch windows, the matrix's moment as `hours::attention_at` makes it,
+    /// the budgets' filter as `payments::budget_filter_read` reads it, the held
+    /// apps' ledger's stamp; made twice at one time, the same moment, so that
+    /// the minute never makes the views again for nothing.
+    #[test]
+    fn the_views_moment_is_made_from_what_the_views_read() {
+        sioul_core::config::stand_ins_only();
+        let _files = crate::everywhere::FILES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        crate::everywhere::files_cleared();
+        let hours = crate::hours::Hours::default();
+        let now = sioul_core::zone::now();
+        let mode = crate::hours::mode_at(&hours, &now);
+        let made = views_moment(&hours, &mode, &now);
+        assert_eq!(made, views_moment(&hours, &mode, &now), "the same moment twice");
+        let by_hand = views_moment_of(&mode, crate::hours::attention_at(&hours, &mode, &now), &crate::backend::load_config().porch_windows(), crate::payments::budget_filter_read(&mode, now.timestamp().as_second()), &now);
+        assert_eq!(made, ViewsMoment { held_apps: crate::appnotes::ledger_stamp(), ..by_hand }, "each part from its own reader");
+        // A pause pressed is read by the matrix's moment: another moment.
+        let stamp = now.timestamp().as_second();
+        Overrides { paused_since: Some(stamp - 60), ..Overrides::default() }.save(&Overrides::default_path()).unwrap();
+        let fresh = crate::hours::Hours::default();
+        let paused = crate::hours::mode_at(&fresh, &now);
+        assert_ne!(made, views_moment(&fresh, &paused, &now), "a pause pressed moves the moment");
+        crate::everywhere::files_cleared();
+    }
+
+    /// The ledger's stamp (`appnotes::changed`), as the moment reads it: none
+    /// without a file; another once the file is written again.
+    #[test]
+    fn the_held_apps_ledger_moves_the_moment_when_written() {
+        sioul_core::config::stand_ins_only();
+        let dir = sioul_core::config::cache_dir().join(format!("nowkept-ledger-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("ledger.toml");
+        assert_eq!(crate::appnotes::changed(&path), None, "no ledger: nothing");
+        std::fs::write(&path, "held = 1\n").unwrap();
+        let first = crate::appnotes::changed(&path);
+        assert!(first.is_some());
+        std::fs::write(&path, "held = 1\nback = 2\n").unwrap();
+        assert_ne!(crate::appnotes::changed(&path), first, "written again, even within the clock's second: its length moved");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The wiring of change 3 (review 44, R44-4): the views' job keeps the
+    /// moment it was made with, from what now is for as it made the views
+    /// (`compute`); the minute makes it only at the minute and keeps nothing
+    /// (`made`), and `shown` asks the views when `follow_ups` says so.
+    #[test]
+    fn the_views_job_keeps_its_moment_and_the_minute_asks_only_then() {
+        let backend = include_str!("backend.rs");
+        let compute = backend.split("fn compute(shared: &Shared,").nth(1).and_then(|rest| rest.split("\n}\n").next()).expect("compute");
+        let (mode, kept) = (compute.find("let mode = crate::hours::mode_at(&shared.hours, &now);").expect("its mode"), compute.find("shared.now_kept.views_made(crate::nowkept::views_moment(&shared.hours, &mode, &now));").expect("its moment kept"));
+        assert!(mode < kept && kept < compute.find("attention.mail(").expect("what reaches you"), "kept as the mode is read, before it filters");
+        let nowkept = include_str!("nowkept.rs");
+        let made = nowkept.split("\nfn made(qt: &QtThread, shared: &Arc<Shared>) {").nth(1).and_then(|rest| rest.split("\n}\n").next()).expect("made");
+        assert!(made.contains("let moved = at_minute && shared.now_kept.views_due(&views_moment(&shared.hours, &moment.mode, &now));"), "at the minute alone: {made}");
+        assert!(!made.contains("views_made("), "the minute keeps no moment");
+        let shown = nowkept.split("\nfn shown(").nth(1).and_then(|rest| rest.split("\n}\n").next()).expect("shown");
+        let asks = shown.find("if then.views {").expect("the views asked when due");
+        assert!(shown[asks..].trim_start_matches("if then.views {").trim_start().starts_with("crate::backend::show(&qt, &shared);"), "{shown}");
+        assert_eq!(shown.matches("crate::backend::show(").count(), 1, "the views asked there alone");
     }
 
     /// The premise of `follow_ups`: the views' job, once its Porch and budgets

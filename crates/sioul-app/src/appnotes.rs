@@ -81,8 +81,16 @@ pub(crate) fn access_here() -> Option<bool> {
 /// When a file last changed, with its length; none when it is not there.
 /// The length too, since a file's time may not move between two writes
 /// close together (Windows' and the store's coarse clocks).
-fn changed(path: &Path) -> Option<(SystemTime, u64)> {
+pub(crate) fn changed(path: &Path) -> Option<(SystemTime, u64)> {
     crate::files::metadata(path).ok().and_then(|m| Some((m.modified().ok()?, m.len())))
+}
+
+/// The held notifications' ledger as it stands (`changed`), which the
+/// Porch's line on other apps reads (`with_line`): Java writes it and asks
+/// no views, so the minute compares it (`nowkept::ViewsMoment`; review 44,
+/// R44-1). None where there is none (a computer: no listener there).
+pub(crate) fn ledger_stamp() -> Option<(SystemTime, u64)> {
+    changed(&Ledger::default_path())
 }
 
 /// The clock as it stands, kept a minute in the listener's process: read

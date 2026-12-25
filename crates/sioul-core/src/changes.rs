@@ -436,16 +436,16 @@ pub fn stamped_in(dir: &Path) -> BTreeMap<Kind, (std::time::SystemTime, u64)> {
     listed_in(dir).into_iter().filter_map(|(name, stamp)| Some((Kind::ALL.iter().copied().find(|kind| name == kind.id())?, stamp))).collect()
 }
 
-/// Every stamp in `dir`, by its file's name: the kinds' and the agents'
-/// journal's (`JOURNAL`), from the one listing of the folder; the names'
-/// lines (`<kind>.ids`) and hidden names left out.
+/// Every stamp in `dir`, by its file's name: the kinds', the agents'
+/// journal's (`JOURNAL`) and the views' (`VIEWS`), from the one listing of
+/// the folder; the names' lines (`<kind>.ids`) and hidden names left out.
 pub fn listed_in(dir: &Path) -> BTreeMap<String, (std::time::SystemTime, u64)> {
     let Ok(entries) = crate::files::read_dir(dir) else { return BTreeMap::new() };
     entries
         .filter_map(Result::ok)
         .filter_map(|entry| {
             let name = entry.file_name().to_str()?.to_string();
-            if name.starts_with('.') || !(name == JOURNAL || Kind::ALL.iter().any(|kind| name == kind.id())) {
+            if name.starts_with('.') || !(name == JOURNAL || name == VIEWS || Kind::ALL.iter().any(|kind| name == kind.id())) {
                 return None;
             }
             let meta = entry.metadata().ok()?;
@@ -462,6 +462,20 @@ pub const JOURNAL: &str = "agents";
 pub fn stamp_journal_in(dir: &Path) -> std::io::Result<()> {
     crate::files::create_dir_all(dir)?;
     crate::files::write(dir.join(JOURNAL), jiff::Timestamp::now().as_millisecond().to_string())
+}
+
+/// The stamp of what the Porch and the mailbox read that is no kind of its
+/// own (the people always let through, `config/dnd-people.toml`; the
+/// notices' words, `state/notices/`), beside the kinds': an exchange beside
+/// the window's own leaves it when it brought one of them (sioul-app's
+/// `changes::brought`), and the window's watcher makes its views again when
+/// it moved, whichever process wrote it (review 44, R44-1).
+pub const VIEWS: &str = "views";
+
+/// The views' stamp written in `dir` (`VIEWS`): its file written anew.
+pub fn stamp_views_in(dir: &Path) -> std::io::Result<()> {
+    crate::files::create_dir_all(dir)?;
+    crate::files::write(dir.join(VIEWS), jiff::Timestamp::now().as_millisecond().to_string())
 }
 
 /// One write's items, as a program without a window names them beside its
@@ -917,6 +931,12 @@ mod tests {
         let listed: Vec<String> = listed_in(&dir).into_keys().collect();
         assert_eq!(listed, ["agents", "calendars"]);
         assert_eq!(stamped_in(&dir).keys().copied().collect::<Vec<_>>(), [Kind::Calendars], "the journal is no kind");
+        // The views' stamp (review 44, R44-1): listed beside them, no kind either, and no kind's name.
+        assert!(Kind::ALL.iter().all(|kind| kind.id() != VIEWS && kind.id() != JOURNAL));
+        stamp_views_in(&dir).unwrap();
+        let listed: Vec<String> = listed_in(&dir).into_keys().collect();
+        assert_eq!(listed, ["agents", "calendars", "views"]);
+        assert_eq!(stamped_in(&dir).keys().copied().collect::<Vec<_>>(), [Kind::Calendars], "the views' stamp is no kind");
         // The window starts: what came before is not news.
         ids_start(&dir);
         assert_eq!(ids_since(&dir, Kind::Calendars, 0), (Some(Vec::new()), 0));
