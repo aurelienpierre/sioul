@@ -292,7 +292,7 @@ CardFrame {
             return (Array.isArray(value) ? value : []).map(v => typeof v === "string" ? chosen(v) : "").filter(w => w !== "").join(", ")
         case "lines":
             // A labelled line by its words (an e-mail address), never its label's.
-            return (Array.isArray(value) ? value : []).map(v => typeof v === "string" ? v : v !== null && typeof v === "object" ? String(v.value || "").trim() : "").filter(w => w !== "").join(", ")
+            return (Array.isArray(value) ? value : []).map(v => card.lineWordsOf(v)).filter(w => w !== "").join(", ")
         case "address":
             return card.entryWords(spot, value)
         case "places":
@@ -333,6 +333,19 @@ CardFrame {
                 out.push(words)
         }
         return out.join(", ")
+    }
+
+    // A line's words (`things::line_words`): a line of words as it is; an entry by its value,
+    // never its label; an entry with no value (a place, an address in its parts) by its parts,
+    // so that it is never taken for an empty one and dropped (review 55–56 R56-6).
+    function lineWordsOf(line) {
+        if (typeof line === "string")
+            return line.trim()
+        if (line === null || typeof line !== "object")
+            return ""
+        if (line.value !== undefined)
+            return line.value === null ? "" : String(line.value).trim()
+        return card.entryWords({ parts: ["name", "lines", "postcode", "city", "state", "country"] }, line)
     }
 
     // Whether a structured entry says something: a part that is words (an identifier's kind, its
@@ -1261,7 +1274,7 @@ CardFrame {
                     }
                     onEditingFinished: {
                         // An entry taken out once its words are: a line left empty says nothing.
-                        const said = l => typeof l === "string" ? l.trim() !== "" : l !== null && typeof l === "object" && String(l.value || "").trim() !== ""
+                        const said = l => card.lineWordsOf(l) !== ""
                         if (row.fresh) {
                             if (row.sent || line.text.trim() === "")
                                 return

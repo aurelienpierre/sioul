@@ -564,15 +564,21 @@ fn entry_kept(spot: &Spot, sent: &Value) -> Value {
 /// « postcode city », its state, its country by its name in the language of `tr` (« FR »:
 /// « France »), or a contact's address on its lines; joined by commas.
 fn entry_words(tr: &Translator, spot: &Spot, entry: &Value) -> String {
-    let has = |part: &str| spot.parts.contains(&part);
+    parts_words(Some(tr), spot.parts, entry)
+}
+
+/// `entry_words` by the parts `parts` names, in that order; the country by its name when a
+/// translator is given, else as written (enough to tell whether the entry says anything).
+fn parts_words(tr: Option<&Translator>, parts: &[&str], entry: &Value) -> String {
+    let has = |part: &str| parts.contains(&part);
     let mut said = Vec::new();
-    for part in spot.parts {
+    for part in parts {
         let words = match *part {
             "postcode" if has("city") => continue,
             "city" => [part_words(entry, "postcode"), part_words(entry, "city")].into_iter().filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" "),
             "country" => {
                 let typed = part_words(entry, "country");
-                sioul_core::clients::country(&typed).map(|c| c.name(tr.language()).to_string()).unwrap_or(typed)
+                tr.and_then(|tr| sioul_core::clients::country(&typed).map(|c| c.name(tr.language()).to_string())).unwrap_or(typed)
             }
             "kind" | "printed" => continue,
             other => part_words(entry, other),
@@ -585,11 +591,21 @@ fn entry_words(tr: &Translator, spot: &Spot, entry: &Value) -> String {
 }
 
 /// A line's words: a line of words as it is, a labelled line's entry by its value (never its
-/// label), anything else as JSON writes it; "" for none.
+/// label), an entry with no value by its parts (a person's place, an address in its parts:
+/// name, street, « postcode city », state, country; review 55–56 R56-6, so that such an entry is
+/// never taken for an empty one and dropped), anything else as JSON writes it; "" for none.
 fn line_words(line: &Value) -> String {
+    line_words_in(None, line)
+}
+
+/// `line_words`, an entry's country by its name in the language of `tr` when one is given.
+fn line_words_in(tr: Option<&Translator>, line: &Value) -> String {
     match line {
         Value::String(words) => words.clone(),
-        Value::Object(entry) => entry.get("value").map(|v| v.as_str().map(str::to_string).unwrap_or_else(|| if v.is_null() { String::new() } else { v.to_string() })).unwrap_or_default(),
+        Value::Object(entry) => match entry.get("value") {
+            Some(v) => v.as_str().map(str::to_string).unwrap_or_else(|| if v.is_null() { String::new() } else { v.to_string() }),
+            None => parts_words(tr, sheets::PLACE_PARTS, line),
+        },
         Value::Null => String::new(),
         other => other.to_string(),
     }
@@ -739,7 +755,7 @@ fn words_in(tr: &Translator, spot: &Spot, value: &Value, options: &Value) -> Str
         Editor::Area => text.split('+').filter(|a| !a.trim().is_empty()).map(|a| tr.text(&format!("area-{}", a.trim()), None)).collect::<Vec<_>>().join(", "),
         Editor::Choices | Editor::Category => value.as_array().map(|list| list.iter().filter_map(|v| v.as_str().map(|s| chosen(s).unwrap_or_else(|| s.to_string()))).collect::<Vec<_>>().join(", ")).unwrap_or_default(),
         // Lines by their words; a labelled line's by its value, never a label taken for a choice.
-        Editor::Lines => value.as_array().map(|list| list.iter().map(|v| line_words(v).trim().to_string()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(", ")).unwrap_or_default(),
+        Editor::Lines => value.as_array().map(|list| list.iter().map(|v| line_words_in(Some(tr), v).trim().to_string()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(", ")).unwrap_or_default(),
         Editor::Own => String::new(),
         // A file by its name, not its whole path.
         Editor::File => text.rsplit(['/', '\\']).next().unwrap_or_default().to_string(),
@@ -1442,6 +1458,28 @@ mod tests {
         assert!(options.contains("Editor::Places | Editor::Ids"), "{options}");
         let place_labels: Vec<String> = person_labels("place").iter().map(|l| l["value"].as_str().unwrap().to_string()).collect();
         assert_eq!(place_labels, ["", "home", "work", "school", "other"], "unsaid first, then the form's");
+    }
+
+    /// Review 55–56 R56-6: a line's entry with no `value` (a place, an address in its parts) is
+    /// known by its parts: kept while they say something, said by them, never taken for an
+    /// empty one and dropped at the next write of its lines; one whose parts say nothing goes.
+    #[test]
+    fn an_entry_without_a_value_is_known_by_its_parts() {
+        sioul_core::config::stand_ins_only();
+        let fr = sioul_core::i18n::Translator::new("fr");
+        for lines in [spot("contact", "emails"), spot("routine", "step")] {
+            let sent = json!([
+                { "label": "work", "name": "Studio Exemple", "lines": ["1 rue de l'Exemple"], "postcode": "75011", "city": "Paris", "country": "FR", "order": 3 },
+                { "label": "home", "value": " " },
+                { "label": "home", "lines": [], "city": "" },
+                "8 h Café"
+            ]);
+            let kept = value_for(lines, &sent).unwrap();
+            assert_eq!(kept, json!([sent[0].clone(), "8 h Café"]), "{}", lines.field);
+            assert_eq!(words_in(&fr, lines, &kept, &json!({})), "Studio Exemple, 1 rue de l'Exemple, 75011 Paris, France, 8 h Café", "{}", lines.field);
+        }
+        assert_eq!(line_words(&json!({ "label": "work", "value": "ada@example.org", "city": "Paris" })), "ada@example.org", "a value says the entry, never its other keys");
+        assert_eq!(line_words(&json!({ "lines": ["1 rue"], "country": "FR" })), "1 rue, FR", "without a translator, the country as written");
     }
 
     /// A contact's birthday may leave out its year (the owner's decision of 25 December 2026):

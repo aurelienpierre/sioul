@@ -78,7 +78,8 @@ Item {
         return {
             title: "Lou",
             places: [{ id: "p1", label: "home", name: "", lines: ["1 rue de l'Exemple", "Bâtiment B"], postcode: "75011", city: "Paris", state: "", country: "FR", order: 0, later: { kept: true } }],
-            phones: [{ id: "t1", label: "mobile", value: "01 23 45 67 89", order: 0 }],
+            // A second entry with no value, in parts (review 55–56 R56-6): never taken for an empty one.
+            phones: [{ id: "t1", label: "mobile", value: "01 23 45 67 89", order: 0 }, { id: "t2", label: "work", lines: ["Standard"], city: "Lyon", order: 1 }],
             billing: {
                 kind: "business",
                 address: { lines: ["12 Example Street"], postcode: "10001", city: "New York", country: "US", newer: 1 },
@@ -1029,7 +1030,15 @@ Item {
             phone.editText = "Bureau"
             phone.accepted()
             compare(mock.changes[6].field, "phones")
-            compare(mock.changes[6].value, [{ id: "t1", label: "Bureau", value: "01 23 45 67 89", order: 0 }], "a label typed, its id and order kept")
+            compare(mock.changes[6].value, [{ id: "t1", label: "Bureau", value: "01 23 45 67 89", order: 0 }, { id: "t2", label: "work", lines: ["Standard"], city: "Lyon", order: 1 }], "a label typed, its id and order kept")
+            wait(50)
+            // A line's words changed: the entry with no value is kept, known by its parts (R56-6).
+            const number = root.find(card, "thingLine-phones-0")
+            number.text = "01 23 45 67 80"
+            number.editingFinished()
+            compare(mock.changes[7].value.length, 2, "the entry in parts is not dropped")
+            compare(mock.changes[7].value[1], { id: "t2", label: "work", lines: ["Standard"], city: "Lyon", order: 1 })
+            compare(card.wordsOf(card.spots.find(s => s.field === "phones"), mock.changes[7].value), "01 23 45 67 80, Standard, Lyon", "said by its parts")
         }
 
         // A birthday without its year (the owner's decision of 25 December 2026): « Sans l’année »
