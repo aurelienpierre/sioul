@@ -578,11 +578,15 @@ mod tests {
     #[test]
     fn every_opener_of_a_person_opens_their_card() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        assert!(!root.join("qml/PersonDialog.qml").exists(), "the person's form is gone");
+        // The form's name as a word of its own: « RemovePersonDialog » is another dialog (review 62 R62-1).
+        let names_the_form = |text: &str| text.match_indices("PersonDialog").any(|(at, _)| !text[..at].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '_'));
+        assert!(names_the_form("PersonDialog {") && names_the_form("  PersonDialog.qml") && !names_the_form("RemovePersonDialog {"), "the check reads words");
         for entry in std::fs::read_dir(root.join("qml")).unwrap().flatten() {
             let text = std::fs::read_to_string(entry.path()).unwrap_or_default();
-            assert!(!text.contains("PersonDialog"), "{} names the person's form", entry.path().display());
+            assert!(!names_the_form(&text), "{} names the person's form", entry.path().display());
         }
-        assert!(!include_str!("../build.rs").contains("PersonDialog.qml"));
+        assert!(!include_str!("../build.rs").contains("\"qml/PersonDialog.qml\""));
         let main = include_str!("../qml/main.qml");
         let added = main.split("} else if (kind === \"person\") {").nth(1).unwrap().split("} else if").next().unwrap();
         assert!(added.contains("cardHost.startNew(\"person\", personFill)") && !added.contains("window.page ="), "« Ajouter ▸ Personne »: {added}");
