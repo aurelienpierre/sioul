@@ -243,6 +243,8 @@ The form gives the delivery address field by field, as the billing address (stre
 
 Without a profile, an invoice takes the contact's name and first postal address, and bills the client as a business, whatever the contact holds. Only a profile that says *A person* bills a private person, whose address is then advised rather than required, since a private person may ask that it not be printed. Until it is issued, a draft follows its client's profile, or their contact card: a profile changed meanwhile counts.
 
+**Delete**, on a client's card, takes the client and its profile out once **Undo**'s seconds are past. A client that an invoice bills, or that has a file of its own, stays, and the status line says why. A client brought by an extension stays out, so that the extension's next refresh does not bring it back.
+
 ### Invoices made at another service {#external-invoices}
 
 If you issue some invoices at another service, such as an accounting service, an [extension](settings.md#extensions) can bring them into Budgets ▸ Invoices, beside your own. They stay that service's: Sioul shows them read only, never gives them a number, and never counts them in your books. The declaration view says so once: "Invoices from Pennylane are not counted here."
@@ -272,7 +274,6 @@ The Time page has the [Projects](projects.md#in-quiet-time) page's filter, and s
 - Quotes.
 - Merging a draft changed on two devices before they exchange: for now the later version replaces the other whole, Sioul says so on the device whose changes were replaced, and keeps that version among its earlier versions ([On several devices](#on-several-computers)).
 - Saying in the window what a payment in another currency came to in euros: for now, `sioul invoices received` says it ([Paid, and credit notes](#paid-and-credit-notes)).
-- Taking a client profile out from the window: for now, delete it from `sioul-clients.toml`, among Sioul's own lists (`~/.local/share/sioul/records/` on Linux, or your notes folder until Sioul's lists move).
 - The time running in the notifications of Windows and macOS: the focus window alone shows it there.
 
 ## Going further {#going-further}
