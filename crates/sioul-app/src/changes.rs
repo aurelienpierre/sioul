@@ -835,11 +835,13 @@ pub(crate) struct Found {
     /// writing reports under the notes made the Tasks job read everything
     /// again every second or two).
     pub listed: bool,
-    /// A folder of the notes made or gone that no note's name says: an
-    /// empty one, made, removed or carried along in a rename, or one made
-    /// past `MOST_FOLDERS`. The kept reading adds the folders above a note
-    /// named and takes out those a note gone emptied, but cannot know these:
-    /// the notes are said without names too, and walked (review 50, R50-8).
+    /// A folder of the notes made past `MOST_FOLDERS`, left unwatched
+    /// (`Disk::left_out`): what it holds no name will say, so the notes are
+    /// said without names too, and walked once (review 50, R50-7). Every
+    /// other folder made or gone is named (`notes::folder_named`, among
+    /// `files`) and looked at once by the kept reading (review 52, R52-1:
+    /// until then a folder no note named walked the notes, and so did most
+    /// folders made or removed with their notes).
     pub folders: bool,
     /// When the watch was told of the first change and of the last (ms).
     pub first: i64,
@@ -864,10 +866,13 @@ pub(crate) struct Disk {
     /// Folders never watched, nor anything below them: Sioul's papers and
     /// letters kept in the notes, which their own writers say.
     pub skip: BTreeSet<std::path::PathBuf>,
-    /// `MOST_FOLDERS` reached: a folder made since is not watched, so the
-    /// watch no longer answers for the notes (`notes_answered`) until it is
-    /// planned again (review 50, R50-7).
-    pub full: bool,
+    /// Folders of the notes made once `MOST_FOLDERS` were watched, left
+    /// unwatched: while any is, the watch no longer answers for the notes
+    /// (`full`, `notes_answered`; review 50, R50-7). Each is said once, when
+    /// first left out, and named gone when its parent no longer lists it;
+    /// never « made » again at each listing of its parent (review 52, R52-3:
+    /// every return to the front walked a phone's notes).
+    pub left_out: BTreeSet<std::path::PathBuf>,
 }
 
 /// A change found on the disk is said once quiet this long (two looks)…
@@ -892,9 +897,14 @@ fn is_note(name: &str) -> bool {
 /// folder (`notes`), its notes alone (`is_note`), and none of the folders
 /// the notes' walk leaves out (`notes::skipped_name`: `node_modules`, `target`).
 fn listed_folder(dir: &std::path::Path, notes: bool) -> (BTreeMap<String, (std::time::SystemTime, u64)>, Vec<std::path::PathBuf>) {
+    listing(dir, notes).unwrap_or_default()
+}
+
+/// `listed_folder`, none when the folder could not be listed.
+fn listing(dir: &std::path::Path, notes: bool) -> Option<(BTreeMap<String, (std::time::SystemTime, u64)>, Vec<std::path::PathBuf>)> {
     use crate::files::Probe as _;
     let (mut files, mut folders) = (BTreeMap::new(), Vec::new());
-    let Ok(entries) = crate::files::read_dir(dir) else { return (files, folders) };
+    let entries = crate::files::read_dir(dir).ok()?;
     for entry in entries.filter_map(Result::ok) {
         let Some(name) = entry.file_name().to_str().map(str::to_string) else { continue };
         if name.starts_with('.') || name.ends_with(".new") || name.ends_with(".tmp") {
@@ -916,7 +926,7 @@ fn listed_folder(dir: &std::path::Path, notes: bool) -> (BTreeMap<String, (std::
             files.insert(name, (time, meta.len()));
         }
     }
-    (files, folders)
+    Some((files, folders))
 }
 
 /// What another program's files are named by, for the cards (`changes::said_of`'s names):
@@ -948,6 +958,18 @@ fn note_changes(pending: &mut BTreeMap<Kind, Found>, seen: &Seen, dir: &std::pat
     for name in written.into_iter().chain(made_or_gone) {
         found.files.push(disk_ids(seen, dir, name));
     }
+}
+
+/// A folder of the notes made or gone, `dir`, named in what is pending
+/// (told at `woke`, ms) by its path in the notes and a `/`
+/// (`notes::folder_named`, as Sioul's own acts name theirs): the kept
+/// reading looks at it once, never walks the notes for it; the lists change.
+fn note_folder(pending: &mut BTreeMap<Kind, Found>, seen: &Seen, dir: &std::path::Path, woke: i64) {
+    let Some(relative) = seen.root.as_ref().and_then(|root| dir.strip_prefix(root).ok()).map(|rel| rel.components().map(|c| c.as_os_str().to_string_lossy().to_string()).collect::<Vec<_>>().join("/")).filter(|rel| !rel.is_empty()) else { return };
+    let found = pending.entry(Kind::Notes).or_insert_with(|| Found { first: woke, last: woke, ..Found::default() });
+    found.last = found.last.max(woke);
+    found.listed = true;
+    found.files.push(vec![sioul_core::notes::folder_named(&relative)]);
 }
 
 impl Disk {
@@ -1022,6 +1044,11 @@ impl Disk {
         self.folders.keys().cloned().collect()
     }
 
+    /// A folder of the notes left unwatched (`left_out`): the watch does not answer for the notes.
+    pub(crate) fn full(&self) -> bool {
+        !self.left_out.is_empty()
+    }
+
     /// This plan made again as `new` (a calendar made, the notes' folder
     /// moved): what was pending is kept, and each folder in both is compared
     /// between what was seen and what `new` listed, so that nothing written
@@ -1047,19 +1074,21 @@ impl Disk {
     /// The folders told of a change (`all`: every folder), each compared with
     /// what was seen of it (`note_changes`): a notes folder made below is
     /// watched from now on and listed again once watched (`fresh`), its
-    /// notes pending; one gone is let go, its notes gone. `woke`: when the
-    /// watch was told (ms).
+    /// notes pending; one gone is let go, its notes gone. Each folder of the
+    /// notes made or gone is named (`note_folder`), empty or not, so the kept
+    /// reading looks at it once rather than walk the notes (review 52,
+    /// R52-1). A notes folder that cannot be listed while it is still there
+    /// stays as seen, its notes not taken for gone. `woke`: when the watch
+    /// was told (ms).
     pub(crate) fn told(&mut self, folders: &BTreeSet<std::path::PathBuf>, all: bool, woke: i64) {
         let looked: Vec<std::path::PathBuf> = if all { self.folders.keys().cloned().collect() } else { folders.iter().filter(|dir| self.folders.contains_key(*dir)).cloned().collect() };
         let mut todo = looked;
-        // Folders made below, judged once listed: an empty one is named by no note.
-        let mut made_here: Vec<std::path::PathBuf> = Vec::new();
-        // A folder made or gone that no note names (`Found::folders`).
-        let mut unnamed = false;
         while let Some(dir) = todo.pop() {
             let Some(seen) = self.folders.get(&dir).cloned() else { continue };
             let notes = seen.kind == Kind::Notes;
-            let (now, below) = listed_folder(&dir, notes);
+            // A folder gone lists as empty (its files gone); one of the notes still there that will
+            // not list (a passing refusal) is left as it was seen.
+            let Some((now, below)) = listing(&dir, notes).or_else(|| (!notes || !crate::files::is_dir(&dir)).then(Default::default)) else { continue };
             note_changes(&mut self.pending, &seen, &dir, &now, woke);
             if let Some(kept) = self.folders.get_mut(&dir) {
                 kept.files = now;
@@ -1067,46 +1096,46 @@ impl Disk {
             if !notes {
                 continue;
             }
-            // Folders gone below (moved, removed): let go, and every folder under them; their notes are gone.
+            // Folders gone below (moved, removed): let go, and every folder under them, each named
+            // gone; their notes are gone.
             let gone: Vec<std::path::PathBuf> = self.folders.keys().filter(|folder| folder.parent() == Some(dir.as_path()) && !below.contains(*folder)).cloned().collect();
             for folder in gone {
                 let under: Vec<(std::path::PathBuf, Seen)> = self.folders.iter().filter(|(kept, _)| kept.starts_with(&folder)).map(|(kept, seen)| (kept.clone(), seen.clone())).collect();
                 for (kept, was) in &under {
                     note_changes(&mut self.pending, was, kept, &BTreeMap::new(), woke);
+                    note_folder(&mut self.pending, was, kept, woke);
                 }
-                // An empty folder among them (one that held no note and no folder): no note gone names it.
-                unnamed |= under.iter().any(|(kept, was)| was.files.is_empty() && !under.iter().any(|(other, _)| other != kept && other.starts_with(kept)));
-                let found = self.pending.entry(Kind::Notes).or_insert_with(|| Found { first: woke, last: woke, ..Found::default() });
-                found.listed = true;
                 self.folders.retain(|kept, _| !kept.starts_with(&folder));
                 self.fresh.retain(|kept| !kept.starts_with(&folder));
+                self.left_out.retain(|kept| !kept.starts_with(&folder));
             }
-            let made: Vec<std::path::PathBuf> = below.into_iter().filter(|folder| !self.folders.contains_key(folder) && !self.skip.contains(folder)).collect();
+            // A folder left unwatched gone below: named gone, and the watch may answer again.
+            let gone_out: Vec<std::path::PathBuf> = self.left_out.iter().filter(|folder| folder.parent() == Some(dir.as_path()) && !below.contains(*folder)).cloned().collect();
+            for folder in gone_out {
+                self.left_out.retain(|kept| !kept.starts_with(&folder));
+                note_folder(&mut self.pending, &seen, &folder, woke);
+            }
+            let made: Vec<std::path::PathBuf> = below.into_iter().filter(|folder| !self.folders.contains_key(folder) && !self.skip.contains(folder) && !self.left_out.contains(folder)).collect();
             for folder in made {
+                note_folder(&mut self.pending, &seen, &folder, woke);
                 if self.folders.len() >= MOST_FOLDERS {
-                    // Not watched: what another program writes there is not named, so the notes
-                    // are looked at as where no watch answers for them.
-                    if !self.full {
+                    // Not watched: what another program writes there is not named, so the notes are
+                    // looked at as where no watch answers for them, and walked once now. Kept apart,
+                    // so that the next listing of its parent does not find it made again (R52-3).
+                    if self.left_out.is_empty() {
                         eprintln!("sioul: more than {MOST_FOLDERS} folders watched: another program's changes to the notes show when they are next walked");
                     }
-                    self.full = true;
-                    unnamed = true;
-                    break;
+                    self.left_out.insert(folder);
+                    if let Some(found) = self.pending.get_mut(&Kind::Notes) {
+                        found.folders = true;
+                    }
+                    continue;
                 }
                 // A folder made below (or moved in): its notes are new, read at once, and again once watched.
                 self.folders.insert(folder.clone(), Seen { kind: Kind::Notes, root: seen.root.clone(), files: BTreeMap::new() });
                 self.fresh.insert(folder.clone());
-                made_here.push(folder.clone());
                 todo.push(folder);
             }
-        }
-        // An empty folder made, or brought in a rename (no note in it nor in a folder below).
-        unnamed |= made_here.iter().any(|folder| self.folders.get(folder).is_some_and(|seen| seen.files.is_empty()) && !self.folders.keys().any(|other| other != folder && other.starts_with(folder)));
-        if unnamed {
-            let found = self.pending.entry(Kind::Notes).or_insert_with(|| Found { first: woke, last: woke, ..Found::default() });
-            found.listed = true;
-            found.folders = true;
-            found.last = found.last.max(woke);
         }
     }
 }
@@ -1146,8 +1175,8 @@ pub(crate) fn disk_arrived(qt: &QtThread, shared: &Arc<Shared>, due: BTreeMap<Ki
     let mut remake = Remade::default();
     for (kind, found) in due {
         let names = others_only(found.files, &here, found.first);
-        // A folder of the notes that no name says (an empty one made, removed or renamed):
-        // the notes said without names, walked (review 50, R50-8).
+        // A folder of the notes left unwatched past the most: the notes said without names,
+        // walked once (review 50, R50-7); every other folder is named (review 52, R52-1).
         let folders = kind == Kind::Notes && found.folders;
         if names.is_empty() && !folders {
             continue;
@@ -1159,7 +1188,7 @@ pub(crate) fn disk_arrived(qt: &QtThread, shared: &Arc<Shared>, due: BTreeMap<Ki
         if let Ok(mut told) = shared.told.lock() {
             told_of_disk(&mut told, kind, &names, folders);
         }
-        eprintln!("sioul: changes: another program wrote {} of {} here, named to the reading{}", names.len(), kind.id(), if folders { ", and folders no name says" } else { "" });
+        eprintln!("sioul: changes: another program wrote {} of {} here, named to the reading{}", names.len(), kind.id(), if folders { ", and a folder left unwatched" } else { "" });
         if !names.is_empty() {
             items_heard(qt, shared, kind, Some(names.as_slice()));
         }
@@ -1193,7 +1222,7 @@ pub(crate) fn disk_arrived(qt: &QtThread, shared: &Arc<Shared>, due: BTreeMap<Ki
 /// (`Told::unnamed`: the said outnumber the named). Review 50, R50-5: the
 /// watch named without saying, and its names masked a word without names
 /// (a PDF saved into the notes, a folder made by Sioul), whose walk waited
-/// for the hourly net. `folders`: folders no name says (`Found::folders`),
+/// for the hourly net. `folders`: a folder left unwatched (`Found::folders`),
 /// said without names: the kind is walked.
 pub(crate) fn told_of_disk(told: &mut sioul_core::kept::Told, kind: Kind, names: &[String], folders: bool) {
     if !names.is_empty() {
@@ -1229,7 +1258,7 @@ pub(crate) fn others_only(files: Vec<Vec<String>>, here: &SaidHere, first: i64) 
 /// A look at everything then walks no note: the watch names what another
 /// program writes there (`disk_arrived`).
 pub(crate) fn notes_answered(disk: &Disk, watches: impl Fn(&std::path::Path) -> bool, present: impl Fn(&std::path::Path) -> bool) -> bool {
-    if disk.full {
+    if disk.full() {
         return false;
     }
     let notes: Vec<(&std::path::PathBuf, &Seen)> = disk.folders.iter().filter(|(_, seen)| seen.kind == Kind::Notes).collect();
@@ -1923,45 +1952,79 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// Review 50, R50-8: a folder of the notes that no note's name says (an
-    /// empty one made, removed, or carried along in a rename) is told as
-    /// folders, so that the notes are walked; a folder made with its note, or
-    /// removed with it, is said by the note's name alone.
+    /// Review 52, R52-1: every folder of the notes made or gone is named by
+    /// its path and a `/` (`notes::folder_named`), empty or not, so that the
+    /// kept reading looks at it once and never walks the notes for it
+    /// (`Found::folders` stays false): a folder made alone, its note written
+    /// through a hidden name and found when the folder is listed again once
+    /// watched (`fresh`); an empty folder made, then removed; a folder
+    /// renamed with an empty folder inside; a folder removed with its note,
+    /// told as inotify tells it (the folder itself and its parent, the folder
+    /// listed first, gone). A folder still there that will not list keeps
+    /// what was seen of it. Until then each of these walked a phone's notes.
     #[cfg(any(target_os = "linux", target_os = "android"))]
     #[test]
-    fn a_folder_no_note_names_is_said_as_folders() {
+    fn every_folder_made_or_gone_is_named() {
+        use std::os::unix::fs::PermissionsExt as _;
         let notes = std::env::temp_dir().join(format!("sioul-disk-folders-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&notes);
         std::fs::create_dir_all(notes.join("trip/days")).unwrap();
         std::fs::create_dir_all(notes.join("trip/photos")).unwrap();
         std::fs::write(notes.join("trip/days/one.md"), "one").unwrap();
         let mut disk = Disk::plan(Some(notes.clone()), Vec::new(), BTreeSet::new(), None);
-        let told_at = |disk: &mut Disk, woke: i64| {
-            disk.told(&[notes.clone()].into(), false, woke);
-            disk.take_due(woke + DISK_MOST).remove(&Kind::Notes)
-        };
+        let due = |disk: &mut Disk, woke: i64| disk.take_due(woke + DISK_MOST).remove(&Kind::Notes);
+        let names = |found: &Found| found.files.iter().flatten().cloned().collect::<BTreeSet<String>>();
+        let set = |list: &[&str]| list.iter().map(|name| name.to_string()).collect::<BTreeSet<String>>();
+        // A folder made alone: named at once, before its first note lands through a hidden name.
         std::fs::create_dir(notes.join("work")).unwrap();
-        std::fs::write(notes.join("work/plan.md"), "plan").unwrap();
-        let found = told_at(&mut disk, 1_000).expect("a folder made with its note");
-        assert!(found.listed && !found.folders && found.files == [vec!["work/plan.md".to_string()]], "{found:?}");
+        disk.told(&[notes.clone()].into(), false, 1_000);
+        std::fs::write(notes.join("work/.plan.md.tmp"), "plan").unwrap();
+        std::fs::rename(notes.join("work/.plan.md.tmp"), notes.join("work/plan.md")).unwrap();
+        let fresh = std::mem::take(&mut disk.fresh);
+        disk.told(&fresh, false, 1_100);
+        let found = due(&mut disk, 1_100).expect("a folder made, then its note");
+        assert!(found.listed && !found.folders && names(&found) == set(&["work/", "work/plan.md"]), "{found:?}");
+        // An empty folder made, then removed.
         std::fs::create_dir(notes.join("empty")).unwrap();
-        let found = told_at(&mut disk, 20_000).expect("an empty folder made");
-        assert!(found.folders && found.files.is_empty(), "{found:?}");
+        disk.told(&[notes.clone()].into(), false, 20_000);
+        disk.fresh.clear();
+        let found = due(&mut disk, 20_000).expect("an empty folder made");
+        assert!(found.listed && !found.folders && names(&found) == set(&["empty/"]), "{found:?}");
         std::fs::remove_dir(notes.join("empty")).unwrap();
-        assert!(told_at(&mut disk, 40_000).is_some_and(|found| found.folders), "an empty folder removed");
+        disk.told(&[notes.clone(), notes.join("empty")].into(), false, 40_000);
+        let found = due(&mut disk, 40_000).expect("an empty folder removed");
+        assert!(!found.folders && names(&found) == set(&["empty/"]), "{found:?}");
+        // A folder renamed with an empty folder inside: every name, from and to.
         std::fs::rename(notes.join("trip"), notes.join("voyage")).unwrap();
-        let found = told_at(&mut disk, 60_000).expect("a folder renamed");
-        assert!(found.folders, "its empty folder carried along: {found:?}");
-        assert!(found.files.contains(&vec!["trip/days/one.md".to_string()]) && found.files.contains(&vec!["voyage/days/one.md".to_string()]), "{found:?}");
+        disk.told(&[notes.clone(), notes.join("trip")].into(), false, 60_000);
+        disk.fresh.clear();
+        let found = due(&mut disk, 60_000).expect("a folder renamed");
+        assert!(!found.folders, "{found:?}");
+        assert_eq!(names(&found), set(&["trip/", "trip/days/", "trip/photos/", "trip/days/one.md", "voyage/", "voyage/days/", "voyage/photos/", "voyage/days/one.md"]));
+        // A folder removed with its note, as inotify tells it: the folder itself and its parent.
         std::fs::remove_dir_all(notes.join("work")).unwrap();
-        let found = told_at(&mut disk, 80_000).expect("a folder removed with its note");
-        assert!(!found.folders && found.files == [vec!["work/plan.md".to_string()]], "{found:?}");
+        disk.told(&[notes.clone(), notes.join("work")].into(), false, 80_000);
+        let found = due(&mut disk, 80_000).expect("a folder removed with its note");
+        assert!(!found.folders && names(&found) == set(&["work/", "work/plan.md"]), "{found:?}");
+        // A folder still there that will not list (a passing refusal): left as seen, nothing said.
+        let days = notes.join("voyage/days");
+        std::fs::set_permissions(&days, std::fs::Permissions::from_mode(0o000)).unwrap();
+        if std::fs::read_dir(&days).is_err() {
+            disk.told(&[days.clone()].into(), false, 100_000);
+            assert!(due(&mut disk, 100_000).is_none(), "a folder that will not list: nothing taken for gone");
+            assert!(disk.folders[&days].files.contains_key("one.md"));
+        }
+        std::fs::set_permissions(&days, std::fs::Permissions::from_mode(0o755)).unwrap();
         let _ = std::fs::remove_dir_all(&notes);
     }
 
     /// Review 50, R50-7: past `MOST_FOLDERS` a folder made is not watched,
     /// and the watch says so: it no longer answers for the notes, which are
-    /// then looked at as where no watch answers for them.
+    /// then looked at as where no watch answers for them, and walked once.
+    /// Review 52, R52-3: that folder is kept apart (`Disk::left_out`), so a
+    /// later listing of its parent (each return to the front lists every
+    /// folder) does not find it made again and walk the notes each time;
+    /// gone, it is named gone and the watch answers again.
     #[test]
     fn past_the_most_folders_the_watch_no_longer_answers_for_the_notes() {
         let notes = std::env::temp_dir().join(format!("sioul-disk-full-{}", std::process::id()));
@@ -1975,8 +2038,17 @@ mod tests {
         assert!(notes_answered(&disk, |_| true, |_| true), "every folder watched, room for none more");
         std::fs::create_dir(notes.join("research")).unwrap();
         disk.told(&[notes.clone()].into(), false, 1_000);
-        assert!(disk.full && !disk.folders.contains_key(&notes.join("research")), "made past the most: not watched");
+        assert!(disk.full() && !disk.folders.contains_key(&notes.join("research")) && disk.left_out.contains(&notes.join("research")), "made past the most: not watched");
         assert!(!notes_answered(&disk, |_| true, |_| true), "the watch no longer answers for the notes");
+        let found = disk.take_due(1_000 + DISK_MOST).remove(&Kind::Notes).expect("said once");
+        assert!(found.folders && found.files == [vec!["research/".to_string()]], "walked once, and named: {found:?}");
+        disk.told(&[notes.clone()].into(), false, 20_000);
+        assert!(disk.pending.is_empty(), "listed again, not made again: {:?}", disk.pending);
+        std::fs::remove_dir(notes.join("research")).unwrap();
+        disk.told(&[notes.clone()].into(), false, 40_000);
+        let found = disk.take_due(40_000 + DISK_MOST).remove(&Kind::Notes).expect("gone");
+        assert!(!found.folders && found.files == [vec!["research/".to_string()]], "{found:?}");
+        assert!(!disk.full() && notes_answered(&disk, |_| true, |_| true), "nothing left unwatched: answered again");
         let _ = std::fs::remove_dir_all(&notes);
     }
 
