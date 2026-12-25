@@ -472,11 +472,13 @@ Item {
     // « Liste », made the first time it is shown.
     property bool searchMade: false
     // What the page keeps beside an open card (main.qml): the Week's grid with three days in view
-    // (WeekPlanning's hours' column, 52, its margin, 12, and three days at their least, 110 each:
-    // the rest go on sideways, a swipe away), else a list's room. With 830, then 600, a card opened
-    // on a computer of 1400 points still lay over the Week's right part, its « › » and its fourth
-    // day hidden (the real profile's reviews of 24 and 25 December 2026): the Week narrows beside it.
-    readonly property real cardRoom: page.mode === "week" ? 52 + 12 + 3 * 110 : 480
+    // (the page's two margins; WeekPlanning narrow under 600, its hours' column 40, its margin 12;
+    // and three days at their least, 110 each: the rest go on sideways, a swipe away), else a
+    // list's room. With 830, then 600, a card opened on a computer of 1400 points still lay over
+    // the Week's right part, its « › » and its fourth day hidden (the real profile's reviews of 24
+    // and 25 December 2026): the Week narrows beside it. 394 left the margins out: two days in
+    // view, not three (review 45, R45-9, laid in tst_agenda.qml).
+    readonly property real cardRoom: page.mode === "week" ? 2 * page.theme.gap + 40 + 12 + 3 * 110 : 480
     // The step whose menu is open (a row of the timeline).
     property var stepTarget: null
     // What every view shows on this device ("Show", agenda-view.toml):

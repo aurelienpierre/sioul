@@ -511,7 +511,7 @@ pub(crate) fn password_refused(host: &str, said: &str) -> SyncError {
 /// its escapes undone, and nothing when the server said no text (`None`).
 /// Any other text is the server's already, trimmed. The response code in
 /// brackets that the server wrote at the start of its text stays: it is its
-/// own ("[AUTHENTICATIONFAILED] Invalid credentials (Failure)").
+/// own (`"[AUTHENTICATIONFAILED] Invalid credentials (Failure)"`).
 pub(crate) fn server_words(said: &str) -> String {
     let said = said.trim();
     let (debug, field) = if said.starts_with("code: ") {
@@ -727,12 +727,6 @@ mod tests {
         assert!(yahoo.sentence(&en, "jane").contains("LOGIN Invalid credentials") && yahoo.sentence(&fr, "jeanne").contains("LOGIN Invalid credentials"));
     }
 
-    /// A password refused where only an app password gets in: the sentence
-    /// names the page of the provider whose server refused, Google's for
-    /// Google, Yahoo's for Yahoo with its section and buttons as Yahoo names
-    /// them, and neither for another server, in English and in French. The
-    /// form says the same before a password is typed, and the dialog that
-    /// asks for a password again.
     /// A phone said, 25 December 2026: « Google a refusé ce mot de passe
     /// (code: None, info: Some("…")) »: async-imap's debugging text of the
     /// server's answer. A refusal says the server's own words, the text
@@ -787,6 +781,12 @@ mod tests {
         assert_eq!(SyncError::Login(String::new()).sentence(&en, "a"), "a: the server refused the password. Sioul does not send it again by itself until you give it again.");
     }
 
+    /// A password refused where only an app password gets in: the sentence
+    /// names the page of the provider whose server refused, Google's for
+    /// Google, Yahoo's for Yahoo with its section and buttons as Yahoo names
+    /// them, and neither for another server, in English and in French. The
+    /// form says the same before a password is typed, and the dialog that
+    /// asks for a password again.
     #[test]
     fn an_app_password_s_sentence_names_where_its_provider_makes_it() {
         let (en, fr) = (Translator::new("en"), Translator::new("fr"));

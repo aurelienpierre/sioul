@@ -262,11 +262,36 @@ Item {
         function test_the_week_keeps_room_beside_a_card_as_narrow_as_it_lays_its_days() {
             const page = makePage(1200)
             page.mode = "week"
-            compare(page.cardRoom, 394)
-            verify(1400 - 216 - 585 >= page.cardRoom, "beside a card of 585 on a window of 1400 with its places named")
-            verify(Math.floor((page.cardRoom - 52 - 12) / 110) >= 3, "three days in view at that width")
+            const room = page.cardRoom
+            compare(room, 2 * page.theme.gap + 40 + 12 + 3 * 110)
+            verify(1400 - 216 - 585 >= room, "beside a card of 585 on a window of 1400 with its places named")
             page.mode = "day"
             compare(page.cardRoom, 480)
+            // Laid at that room, a week of seven days (review 45, R45-9): narrow (its hours'
+            // column 40), three days in view at least, the rest sideways, all within the page.
+            mock.agenda = JSON.stringify({ version: 3, from: "2099-01-05", sentence: "", hidden: [], days: [0, 1, 2, 3, 4, 5, 6].map(n => day(n)) })
+            const beside = makePage(room)
+            beside.mode = "week"
+            wait(50)
+            const planning = (function look(item) {
+                if (!item)
+                    return null
+                if (item.daysInView !== undefined && item.dayWidth !== undefined)
+                    return item
+                for (const kid of item.children || []) {
+                    const found = look(kid)
+                    if (found)
+                        return found
+                }
+                return null
+            })(beside)
+            verify(planning !== null && planning.visible, "the week laid")
+            verify(planning.width <= room + 0.5, "within the room: " + planning.width)
+            verify(planning.narrow && planning.gutter === 40, "narrow, its hours' column 40")
+            verify(planning.daysInView >= 3, planning.daysInView + " days in view, " + planning.width + " wide, gutter " + planning.gutter + ", room " + planning.dayRoom)
+            verify(planning.sideways, "the rest sideways")
+            verify(planning.gutter + planning.daysInView * planning.dayWidth <= planning.width + 0.5, "the days in view within it")
+            mock.agenda = ""
         }
 
         // What now is for and what comes next (`timeline::head_line`): said on the Day and in the

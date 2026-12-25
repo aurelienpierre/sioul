@@ -8015,21 +8015,23 @@ SioulWindow {
                         shown.show("rules", "")
                     return 1
                 }], grabber.tourUnfold(() => tab()), [grabber.tourView("reach-rules", "What reaches you ▸ Your rules, every list open", () => parametersPage, 16), grabber.tourRefold()],
-                // One row of What comes when, its choices for one column opened: the grid's cell on a
-                // computer (`openCell`), the row's own lines on a phone (`rowOpen`). The tab's rows are
-                // `shown.grid.rows` (`gridRows`); the circles' table it read before is gone.
+                // One row of What comes when, its choices for one column opened: through the tab's own
+                // door (`show("table", id)`), which unfolds what the step before folded again and, on a
+                // phone, opens the row's own lines (`rowOpen`); on a computer then the grid's cell
+                // (`openCell`). Folded back after, as the steps before left it (review 45, R45-6: on a
+                // phone the row was opened inside the folded part, and the picture showed nothing).
+                // The tab's rows are `shown.grid.rows` (`gridRows`).
                 editor("reach-editor-circle", "a row's choice for one column, opened", shown => {
                     const row = (shown.gridRows || []).find(r => (r.cells || []).length > 0)
                     if (!row)
                         return opened(false)
-                    if (shown.narrow)
-                        shown.rowOpen = row.id
-                    else
+                    shown.show("table", row.id)
+                    if (!shown.narrow)
                         shown.openCell(row.id, row.cells[0].column)
                     return opened(true)
                 }, shown => {
-                    shown.rowOpen = ""
                     shown.closeChoices()
+                    shown.show("rules", "")
                 }),
                 // A drop-down (PlainComboBox) has no `clicked`: its list opens by its popup.
                 !window.phoneGrab ? [] : editor("reach-start-from", "Start from, its menu of presets (a phone's)", shown => {

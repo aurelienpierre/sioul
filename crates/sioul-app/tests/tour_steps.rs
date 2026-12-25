@@ -50,7 +50,11 @@ fn main_between(from: &str, to: &str) -> String {
 fn the_reach_steps_read_what_the_tab_has() {
     let steps = main_between("editor(\"reach-editor-circle\"", "\"reach-card\"");
     assert!(!steps.contains("shown.shown.people"), "the circles' table is gone: {steps}");
-    assert!(steps.contains("shown.gridRows") && steps.contains("openCell(") && steps.contains("rowOpen"), "a row of What comes when, on a computer and on a phone");
+    assert!(steps.contains("shown.gridRows") && steps.contains("openCell("), "a row of What comes when, on a computer and on a phone");
+    // Through the tab's own door, which unfolds the part the step before folded again; folded
+    // back after (review 45, R45-6: a phone's row was opened inside the folded part).
+    assert!(steps.contains("shown.show(\"table\", row.id)") && !steps.contains("shown.rowOpen = row.id"), "the row opened by the tab's door");
+    assert!(steps.contains("shown.show(\"rules\", \"\")"), "folded back after");
     assert!(steps.contains("box.popup.open()") && !steps.contains("button.clicked()"), "the drop-down opened by its popup");
     let tab = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("qml/ReachesTab.qml")).unwrap();
     for name in ["readonly property var gridRows", "function openCell(", "property string rowOpen", "readonly property bool narrow", "objectName: \"reachesStartFrom\""] {

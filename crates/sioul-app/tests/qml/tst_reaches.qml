@@ -401,6 +401,43 @@ Item {
             }
         }
 
+        // Review 45, R45-6: the tour's step « reach-editor-circle », as main.qml has it, run on
+        // the tab as the step before leaves it (What comes when folded again). On a phone the
+        // row's own lines show, not a row opened inside the folded part; on a computer the
+        // grid shows. Closed, the part is folded back for the next steps, on both.
+        function test_the_tour_s_row_step_opens_what_it_pictures() {
+            const file = new XMLHttpRequest()
+            file.open("GET", Qt.resolvedUrl("../../qml/main.qml"), false)
+            file.send()
+            const main = file.responseText
+            const start = main.indexOf('editor("reach-editor-circle"')
+            verify(start > 0, "the step")
+            const openAt = main.indexOf("shown => {", start) + "shown => {".length
+            const closeAt = main.indexOf("}, shown => {", openAt)
+            const end = main.indexOf("}),", closeAt)
+            const open = new Function("shown", "opened", main.slice(openAt, closeAt))
+            const close = new Function("shown", main.slice(closeAt + "}, shown => {".length, end))
+            // A phone.
+            narrow.show("rules", "")
+            verify(find(narrow, "row-mail.safe") === null, "folded, as the step before leaves it")
+            verify(open(narrow, done => done), "a row found")
+            verify(narrow.rowOpen !== "", "a row opened")
+            const lines = () => walk(narrow, []).filter(item => item.objectName.indexOf("line-" + narrow.rowOpen + "-") === 0)
+            tryVerify(() => lines().length > 0, 2000, "its lines shown, unfolded")
+            close(narrow)
+            compare(narrow.rowOpen, "", "closed")
+            tryVerify(() => find(narrow, "row-mail.safe") === null, 2000, "folded back")
+            compare(narrow.view, "rules")
+            // A computer.
+            wide.show("rules", "")
+            verify(find(wide, "attentionGrid") === null, "folded")
+            verify(open(wide, done => done))
+            tryVerify(() => find(wide, "attentionGrid") !== null, 2000, "the grid shown")
+            close(wide)
+            tryVerify(() => find(wide, "attentionGrid") === null, 2000, "folded back")
+            compare(wide.view, "rules", "the next steps find the page as it was")
+        }
+
         // Who is in which circle, folded: Always through, your people, the lists of addresses and
         // numbers; a person's list and a group's left it (their sheet; an exception).
         function test_who_is_in_which_circle() {
