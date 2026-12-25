@@ -325,9 +325,11 @@ fn the_known_site(typed: &str, rows: &[serde_json::Value]) -> Result<serde_json:
 /// host as its name; else a word that finds a known site, which gives its name and address, and
 /// its type, what it is for, who announces it and its categories where the card held none),
 /// then what the card held over them. Its fields for `add`, or why not, in words: an address
-/// that is not https, a word no known site has, a site already among yours (`kept`: their
-/// places, `sites::place_of`).
-pub(crate) fn made_from(record: &serde_json::Value, rows: &[serde_json::Value], kept: &[String]) -> Result<serde_json::Value, String> {
+/// that is not https, a word no known site has (or several have), a site already among yours
+/// for the same person (`kept`: each one's place, `sites::place_of`, and whom it is opened for,
+/// "" for you). The same portal for another person is made (review 51–53 R5153-9: a dependant's
+/// health insurance account beside yours, each site its own profile on a computer).
+pub(crate) fn made_from(record: &serde_json::Value, rows: &[serde_json::Value], kept: &[(String, String)]) -> Result<serde_json::Value, String> {
     let text = |field: &str| record[field].as_str().unwrap_or_default().trim().to_string();
     let (typed, url) = (text("name"), text("url"));
     let refused = || tr().text("site-https-only", None);
@@ -357,7 +359,8 @@ pub(crate) fn made_from(record: &serde_json::Value, rows: &[serde_json::Value], 
         return Err(refused());
     }
     let place = sites::place_of(made["url"].as_str().unwrap_or_default());
-    if kept.contains(&place) {
+    let person = text("person");
+    if kept.iter().any(|(kept_place, kept_person)| *kept_place == place && kept_person.trim() == person) {
         return Err(say("thing-site-kept", &[("name", made["name"].as_str().unwrap_or_default().to_string())]));
     }
     Ok(made)
@@ -369,7 +372,8 @@ pub(crate) fn made_from(record: &serde_json::Value, rows: &[serde_json::Value], 
 pub(crate) fn card_make(record: &serde_json::Value) -> Result<String, String> {
     let offered: serde_json::Value = serde_json::from_str(&presets("", "")).unwrap_or_default();
     let rows = offered["sites"].as_array().cloned().unwrap_or_default();
-    let kept: Vec<String> = sites::sites(&load_config()).iter().map(|s| sites::place_of(&s.url)).collect();
+    let local = sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path());
+    let kept: Vec<(String, String)> = sites::sites(&load_config()).iter().map(|s| (sites::place_of(&s.url), sioul_core::persons::site_for(&local, &s.id).unwrap_or_default())).collect();
     let made = made_from(record, &rows, &kept)?;
     let answer: serde_json::Value = serde_json::from_str(&add(&made.to_string())).unwrap_or_default();
     if let Some(problem) = answer["error"].as_str().filter(|p| !p.is_empty()) {
@@ -1260,9 +1264,15 @@ mod tests {
         assert_eq!((element["kind"].as_str(), element["area"].as_str(), element["url"].as_str()), (Some("video"), Some("work"), Some("https://app.element.io")), "held over the known site's");
         let typed = made_from(&serde_json::json!({ "name": "https://a.example.org/login" }), &rows, &[]).unwrap();
         assert_eq!((typed["name"].as_str(), typed["url"].as_str()), (Some("a.example.org"), Some("https://a.example.org/login")));
-        let kept = vec![sites::place_of("https://mail.proton.me/")];
+        let kept = vec![(sites::place_of("https://mail.proton.me/"), String::new())];
         assert_eq!(made_from(&serde_json::json!({ "name": "proton" }), &rows, &kept).unwrap_err(), say("thing-site-kept", &[("name", "Proton Mail".to_string())]));
         assert!(made_from(&serde_json::json!({ "name": "element" }), &rows, &kept).is_ok(), "another one is made");
+        // The same portal opened for another person (« Ouvert pour »): made; for that person again: refused.
+        let for_p2 = made_from(&serde_json::json!({ "name": "proton", "person": "p2" }), &rows, &kept).unwrap();
+        assert_eq!((for_p2["url"].as_str(), for_p2["person"].as_str()), (Some("https://mail.proton.me"), Some("p2")));
+        let both = vec![(sites::place_of("https://mail.proton.me/"), String::new()), (sites::place_of("https://mail.proton.me/"), "p2".to_string())];
+        assert!(made_from(&serde_json::json!({ "name": "proton", "person": "p2" }), &rows, &both).is_err(), "once per person");
+        assert!(made_from(&serde_json::json!({ "name": "https://mail.proton.me" }), &rows, &both).is_err(), "and for you");
     }
 
     /// The known sites a word names: the one of that name alone first, else every one whose
