@@ -2153,6 +2153,16 @@ fn one_per_row(rows: &[Vec<String>], to: &str, account_of: impl Fn(&str) -> Opti
     rows.iter().filter_map(|row| row.iter().find(|k| account_of(k).as_deref() == Some(to)).or(row.first()).cloned()).collect()
 }
 
+/// Whether a refusal is the account's own, not one message's or one folder's:
+/// its sign-in or its certificate (`is_lasting`), its server out of reach, a
+/// wait its server asked, the keyring. Those are on the account's card (and,
+/// lasting, its warm dot), said again at its next sync. A folder read-only or
+/// gone (`Server`), a message not fetched here or in no folder Sioul knows
+/// (`Said`) concern that message alone: no card keeps them (review 48, R48-4).
+fn account_wide(e: &SyncError) -> bool {
+    e.is_lasting() || matches!(e, SyncError::Network(_) | SyncError::Wait { .. } | SyncError::Keyring(_))
+}
+
 /// Reading and flagging: shown at once, then told to the server; put back if it refuses.
 /// `asked`: the person's own act (a button), whose refusal is their answer;
 /// false for the read mark that opening a message sends by the way (`opened`).
@@ -2174,13 +2184,16 @@ fn act_now(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathBuf,
                 let _ = maildir::set_flags(&now, &before);
             }
             let line = e.sentence(tr(), &account.id);
-            if asked {
+            if asked || !account_wide(&e) {
+                // The person's button, or a refusal of this message or its folder alone (read-only,
+                // gone, not fetched): no card keeps it, so it is said with the bar, on a phone too
+                // (review 48, R48-4).
                 tell(&qt, &shared, line);
             } else {
-                // The read mark of a message opened, not an act of the person's: its refusal is
-                // nearly always the account's own problem (refused, offline), on its card and its
-                // warm dot. Said as a sync's line: a computer says it, a phone folds it, so that
-                // every message opened does not raise a bar (review 47, R47-1).
+                // The read mark of a message opened, not an act of the person's, refused for the
+                // whole account (refused, offline, a wait, the keyring): on its card and its warm
+                // dot. Said as a sync's line: a computer says it, a phone folds it, so that every
+                // message opened does not raise a bar (review 47, R47-1).
                 crate::backend::set_status_background(&qt, &shared, line);
             }
             show_mail(&qt, &shared);
@@ -3344,6 +3357,40 @@ pub(crate) fn rename_folder(qt: &QtThread, shared: &Arc<Shared>, account: &str, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The read mark of a message opened is folded on a phone only when its refusal is the
+    /// account's own, on its card and its dot (review 47, R47-1). A refusal of that message or
+    /// its folder alone (a read-only or deleted folder, a message not fetched, a folder Sioul
+    /// does not know) is kept by no card: said with the bar, so that a message going back to
+    /// unread on a phone is never silent (review 48, R48-4).
+    #[test]
+    fn a_read_mark_refused_for_its_message_alone_is_said() {
+        use sioul_sync::{AppPasswords, said};
+        for told in [
+            SyncError::Server("NO [READ-ONLY] Mailbox is read-only".into()),
+            SyncError::Server("NO Mailbox doesn't exist: Shared".into()),
+            SyncError::Said(said::NOT_FETCHED, String::new()),
+            SyncError::Said(said::UNKNOWN_FOLDER, String::new()),
+            SyncError::Disk("No space left on device".into()),
+        ] {
+            assert!(!account_wide(&told), "said with the bar: {told:?}");
+        }
+        for folded in [
+            SyncError::AppPassword(AppPasswords::Google, "Application-specific password required".into()),
+            SyncError::Login("Invalid credentials".into()),
+            SyncError::NoPassword,
+            SyncError::Tls("unknown issuer".into()),
+            SyncError::Network("timed out".into()),
+            SyncError::Wait { host: "imap.example.org".into(), until: 0, status: 0 },
+            SyncError::Keyring("no answer".into()),
+        ] {
+            assert!(account_wide(&folded), "on the account's card, folded on a phone: {folded:?}");
+        }
+        let source = include_str!("mail.rs");
+        let act = source.split("\nfn act_now(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathBuf, action: Action, asked: bool) {").nth(1).unwrap().split("\n}\n").next().unwrap();
+        let (told, folded) = (act.find("if asked || !account_wide(&e) {").expect("the message's own refusal told"), act.find("crate::backend::set_status_background(&qt, &shared, line);").unwrap());
+        assert!(told < folded && act[told..folded].contains("tell(&qt, &shared, line);"), "told, else folded");
+    }
 
     /// The window reads only a save's draft name before the drafts' writer takes it; a text
     /// that is not a save names none (and is said refused at once).
