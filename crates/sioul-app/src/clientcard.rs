@@ -930,7 +930,7 @@ mod tests {
         let at = Where { file: &file, door: Some(&door) };
         let client = lumen_in(&door);
         let project = |title: &str, client: Option<&str>| sioul_core::projects::Project { id: title.to_lowercase(), title: title.into(), client: client.map(str::to_string), ..Default::default() };
-        let projects = [project("Site", Some("sioul:contact/c-41")), project("Logo", Some("Studio Lumen")), project("Garden", Some("Someone else")), project("Own", None), project("Address", Some(&clients::client_uri(&client.id)))];
+        let projects = [project("Site", Some("sioul:contact/c-41")), project("Logo", Some("Studio Lumen")), project("Garden", Some("Someone else")), project("Own", None), project("Address", Some(clients::client_uri(&client.id).as_str()))];
         assert_eq!(projects_naming(&at, &client.id, &projects, &[lumen()]).unwrap(), vec!["Site", "Logo", "Address"]);
         let line = say("thing-client-named-by", &[("titles", "Site, Logo, Address".to_string())]);
         assert!(line.contains("Site, Logo, Address"), "{line}");
