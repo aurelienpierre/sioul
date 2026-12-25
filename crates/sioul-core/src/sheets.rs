@@ -371,8 +371,12 @@ const BOOKMARK: Sheet = Sheet {
         pill("categories", Category, "bookmarks-field-categories", "bookmark-categories"),
         detail("title", Line, "bookmarks-field-title", ""),
         block("note", Text, "bookmarks-card-note"),
+        // A new one's page captured once made, unless unticked (its view, the capture bar): no
+        // field of the bookmark, the window's act after it is made (card-unity step 12).
+        spot("capture", Place::Detail, Flag, "bookmarks-capture-now", "", true),
     ],
-    presets: &[],
+    presets: &[("capture", "true")],
+    // Its page or its file, and its captures: the window's own part (`BookmarkBlock.qml`).
     blocks: &["bookmark-captures"],
     apart: &[("links", "Its ties are made by « Lier à… » and shown by « Liens », as every thing's.")],
     reads: &[],
@@ -549,7 +553,7 @@ mod tests {
             let form = crate::fields::form_fields(sheet.kind);
             for spot in sheet.spots {
                 let field = spot.field.split('.').next().unwrap_or_default();
-                let made_with = spot.only_new && (field == "stock" || field == "address" || field == "every");
+                let made_with = spot.only_new && (field == "stock" || field == "address" || field == "every" || field == "capture");
                 // A site's person is a tie kept on this device (`LocalLinks`), never its file's.
                 let tie_here = sheet.kind == "site" && field == "person";
                 assert!(readable.iter().any(|f| f == field) || form.iter().any(|f| f == field) || made_with || tie_here, "{}: “{}” is no field of the type", sheet.kind, spot.field);

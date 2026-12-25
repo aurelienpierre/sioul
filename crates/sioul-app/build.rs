@@ -290,7 +290,7 @@ fn main() {
         // Bookmarks (docs/bookmarks.md): the page and Sioul's view of a page, on computers only as the Sites page; the card and the capture bar.
         "qml/BookmarksPage.qml",
         "qml/BookmarkView.qml",
-        "qml/BookmarkCard.qml",
+        "qml/BookmarkBlock.qml",
         "qml/CaptureBar.qml",
         "qml/SupplyCard.qml",
         // "Read a code": a barcode or a QR code from the camera (a phone) or an image (CodeReader, cpp/codereader.h).

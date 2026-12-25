@@ -209,6 +209,98 @@ pub(crate) fn remove(id: &str) -> String {
     door().and_then(|door| bookmarks::remove(door.as_ref(), id)).err().map(|e| words(&e)).unwrap_or_default()
 }
 
+// ---------------------------------------------------------------- the side card
+
+// A bookmark on the one side card (card-unity step 12, the side cards' step 7): read whole, each
+// field written alone (`bookmarks::Edit`), a web bookmark made from its address, taken out whole
+// and put back by « Annuler », its captures with it (`bookmarks::take`). Called by the forms'
+// thread (`things`), never the window's; the store's door is shared with the bookmarks' thread.
+
+/// A bookmark as its side card reads it (`sheets::BOOKMARK`): its address or its file's name, its
+/// title, folder, categories and note; for its block (`bookmark-captures`), its captures, newest
+/// first, as the page shows them (`capture_view`), and its file's text.
+pub(crate) fn record_of(mark: &bookmarks::Bookmark, captures: Vec<Value>, file_text: &str) -> Value {
+    json!({
+        "address": mark.address.clone().unwrap_or_default(), "file": mark.file.clone().unwrap_or_default(), "title": mark.title, "folder": mark.folder,
+        "categories": mark.categories, "note": mark.note, "captures": captures, "file_text": file_text,
+    })
+}
+
+/// Bookmark `id` as its side card reads it (`record_of`). I/O: the sealed store, off the window's thread.
+pub(crate) fn card_record(id: &str) -> Result<Value, String> {
+    let door = door().map_err(|e| words(&e))?;
+    let mark = bookmarks::get(door.as_ref(), id).map_err(|e| words(&e))?;
+    let captures: Vec<Value> = capture::list(door.as_ref(), id).map_err(|e| words(&e))?.iter().map(|c| capture_view(&c.record)).collect();
+    let text = if mark.file.is_some() { door.read_text(&bookmarks::file_text_path(id)).ok().flatten().map(|(t, _)| t).unwrap_or_default() } else { String::new() };
+    Ok(record_of(&mark, captures, &text))
+}
+
+/// The folders a bookmark is filed in, every one in use, each once: the whole list first ("").
+/// I/O: the sealed store.
+pub(crate) fn folder_choices() -> Vec<Value> {
+    let folders = door().and_then(|door| bookmarks::list(door.as_ref())).map(|listed| listed.folders).unwrap_or_default();
+    std::iter::once(json!({ "value": "", "word": tr().text("bookmarks-all", None) })).chain(folders.into_iter().map(|f| json!({ "value": f, "word": f }))).collect()
+}
+
+/// The categories the bookmarks have, each once. I/O: the sealed store.
+pub(crate) fn category_choices() -> Vec<Value> {
+    let listed = door().and_then(|door| bookmarks::list(door.as_ref())).map(|listed| listed.bookmarks).unwrap_or_default();
+    listed.into_iter().flat_map(|b| b.categories).collect::<std::collections::BTreeSet<_>>().into_iter().map(|c| json!({ "value": c, "word": c })).collect()
+}
+
+/// One field of a bookmark's card as its writer takes it (`Edit`), alone: its title (never
+/// emptied), its folder, its categories, its note; its address never (another address is another
+/// bookmark).
+pub(crate) fn edit_of(field: &str, value: &Value) -> Result<Edit, String> {
+    let text = value.as_str().unwrap_or_default().to_string();
+    match field {
+        "title" if text.trim().is_empty() => Err(say("thing-not-made-empty", &[("field", tr().text("bookmarks-field-title", None))])),
+        "title" => Ok(Edit { title: Some(text), ..Edit::default() }),
+        "folder" => Ok(Edit { folder: Some(text), ..Edit::default() }),
+        "categories" => Ok(Edit { categories: Some(value.as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect()), ..Edit::default() }),
+        "note" => Ok(Edit { note: Some(text), ..Edit::default() }),
+        _ => Err(tr().text("thing-gone", None)),
+    }
+}
+
+/// One field of bookmark `id` written from its card. What went wrong in words. I/O: the sealed store.
+pub(crate) fn write_field(id: &str, field: &str, value: &Value) -> Result<(), String> {
+    let edit = edit_of(field, value)?;
+    door().and_then(|door| bookmarks::change(door.as_ref(), id, edit)).map(|_| ()).map_err(|e| words(&e))
+}
+
+/// What a new bookmark's card makes: its address as typed (« https:// » put before one typed
+/// without its scheme), refused in words when it is not the web's; its title (its address's
+/// when none), folder, categories and note as the card held them.
+pub(crate) fn new_of(record: &Value) -> Result<New, String> {
+    let text = |field: &str| record[field].as_str().unwrap_or_default().trim().to_string();
+    let address = text("address");
+    let address = if address.contains("://") { address } else { format!("https://{address}") };
+    if !bookmarks::web_address(&address) {
+        return Err(tr().text("bookmarks-not-an-address", None));
+    }
+    let categories = record["categories"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
+    Ok(New { title: text("title"), address: Some(address), folder: text("folder"), categories, note: text("note"), ..New::default() })
+}
+
+/// A new web bookmark made from its side card (`new_of`). Its id. I/O: the sealed store.
+pub(crate) fn card_make(record: &Value) -> Result<String, String> {
+    let new = new_of(record)?;
+    door().and_then(|door| bookmarks::add(door.as_ref(), new)).map(|mark| mark.id).map_err(|e| words(&e))
+}
+
+/// Bookmark `id` taken out from its card, everything it held kept for its « Annuler »
+/// (`bookmarks::take`, as JSON). I/O: the sealed store.
+pub(crate) fn card_take(id: &str) -> Result<Value, String> {
+    door().and_then(|door| bookmarks::take(door.as_ref(), id)).map(|taken| taken.to_json()).map_err(|e| words(&e))
+}
+
+/// A bookmark taken out put back whole under its id (`card_take`). Its id. I/O: the sealed store.
+pub(crate) fn put_back(kept: &Value) -> Result<String, String> {
+    let taken = bookmarks::Taken::of_json(kept).ok_or_else(|| tr().text("thing-gone", None))?;
+    door().and_then(|door| bookmarks::put_back(door.as_ref(), &taken)).map(|()| taken.id.clone()).map_err(|e| words(&e))
+}
+
 /// A folder made, renamed, removed (with its bookmarks when `with`). "" or what went wrong.
 pub(crate) fn folder(action: &str, path: &str, to: &str, with: bool) -> String {
     let outcome = door().and_then(|door| match action {
@@ -415,6 +507,33 @@ pub(crate) fn export(folder: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A bookmark's side card (card-unity step 12): a new one's address takes « https:// » when
+    /// typed without it, one not the web's is refused in words; its title, folder, categories
+    /// and note as the card held them; a field changed is that field alone, its title never
+    /// emptied, its address never; what the card reads holds every field its table places.
+    #[test]
+    fn a_bookmark_s_card_makes_and_changes_it_field_by_field() {
+        sioul_core::config::stand_ins_only();
+        let new = new_of(&json!({ "address": "library.example.org/hours", "title": "", "folder": "Town", "categories": ["Library", "Hours"], "note": "Closed on Mondays" })).unwrap();
+        assert_eq!((new.address.as_deref(), new.folder.as_str(), new.categories.clone(), new.note.as_str()), (Some("https://library.example.org/hours"), "Town", vec!["Library".to_string(), "Hours".to_string()], "Closed on Mondays"));
+        assert_eq!(new_of(&json!({ "address": "file:///etc/passwd" })).err(), Some(tr().text("bookmarks-not-an-address", None)));
+        assert!(new_of(&json!({ "address": "" })).is_err(), "no address");
+        let title = edit_of("title", &json!("Hours")).unwrap();
+        assert_eq!((title.title.as_deref(), title.folder.is_none(), title.note.is_none(), title.categories.is_none()), (Some("Hours"), true, true, true), "one field alone");
+        assert!(edit_of("title", &json!("  ")).is_err(), "never emptied");
+        assert_eq!(edit_of("categories", &json!(["A", "B"])).unwrap().categories, Some(vec!["A".to_string(), "B".to_string()]));
+        assert_eq!(edit_of("folder", &json!("")).unwrap().folder.as_deref(), Some(""), "back to the whole list");
+        assert!(edit_of("address", &json!("https://other.example.org")).is_err(), "another address is another bookmark");
+        let mark = bookmarks::Bookmark { format: 1, id: "aaaaaaaaaaaaaaaa".into(), title: "Hours".into(), address: Some("https://library.example.org/hours".into()), file: None, folder: "Town".into(), categories: Vec::new(), note: "Closed".into(), links: Vec::new(), made: String::new(), changed: String::new() };
+        let record = record_of(&mark, vec![json!({ "id": "c1" })], "");
+        let sheet = sioul_core::sheets::sheet("bookmark").unwrap();
+        for spot in sheet.spots.iter().filter(|s| !s.only_new) {
+            assert!(record.get(spot.field).is_some(), "“{}” is read: {record}", spot.field);
+            assert!(edit_of(spot.field, &record[spot.field]).is_ok(), "“{}” is written", spot.field);
+        }
+        assert_eq!((record["address"].as_str(), record["captures"][0]["id"].as_str()), (Some("https://library.example.org/hours"), Some("c1")));
+    }
 
     /// A whole website's view goes nowhere but its own host on the web
     /// (review S-C2): a redirect or a script to the local network, to

@@ -678,9 +678,8 @@ SioulWindow {
             // Its side card where you are, its name and its tie given (side cards, step 9).
             cardHost.startNew("supply", { name: fill.title || "", tie: fill.tie || "" }, window.inventoryShown())
         } else if (kind === "bookmark") {
-            window.page = 18
-            if (window.bookmarksPage)
-                bookmarksPage.startAdd(fill)
+            // Its side card where you are, its title and its tie given (card-unity step 12).
+            cardHost.startNew("bookmark", { title: fill.title || "", tie: fill.tie || "" })
         } else if (kind === "site") {
             // Its side card where you are, its tie given: a known site's name or an https
             // address (card-unity step 12).
@@ -722,10 +721,14 @@ SioulWindow {
             // A voice memo, from any page: Notes shows, and the recording starts at once.
             window.page = 6
             notesPage.startMemo()
-        } else if (kind === "bookmark" || kind === "bookmark-web" || kind === "bookmark-file") {
+        } else if (kind === "bookmark-file") {
+            // A file's bookmark: its chooser first, in the Bookmarks page's form.
             window.page = 18
             if (window.bookmarksPage)
-                bookmarksPage.startAdd(null, kind === "bookmark-file" ? "file" : "web")
+                bookmarksPage.startAdd(null, "file")
+        } else if (kind === "bookmark" || kind === "bookmark-web") {
+            // Its side card where you are, in the folder the Bookmarks page shows (card-unity step 12).
+            cardHost.startNew("bookmark", window.bookmarksPage ? { folder: bookmarksPage.folder } : {})
         } else if (kind === "budget") {
             cardHost.startNew("budget", {})
         } else if (kind === "invoice") {
@@ -1464,6 +1467,15 @@ SioulWindow {
     }
     function mailBack() {
         mailOpener.back()
+    }
+
+    // A web bookmark's page in Sioul's view, on the Bookmarks page (its side card's « Ouvrir »;
+    // `captureNow`: one just made, captured once loaded).
+    function openBookmark(id, captureNow) {
+        cardHost.leave()
+        window.page = 18
+        if (window.bookmarksPage)
+            bookmarksPage.showBookmark(id, captureNow)
     }
 
     // A site of the Sites page, opened (from its side card's « Ouvrir » too: the card leaves).

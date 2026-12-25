@@ -388,10 +388,15 @@ CardFrame {
             return
         }
         const stays = card.makingOpened === card.host.opened && card.host.ref !== null && card.host.ref.card === "thing" && card.host.ref.making === true
+        // A new web bookmark's page captured at once unless unticked (« La capturer maintenant »):
+        // its view on the Bookmarks page, the capture bar under way.
+        const capture = card.kind === "bookmark" && (card.held.capture !== undefined ? card.held.capture === true : card.valueOf("capture") === true)
         card.making = false
         if (stays) {
             card.host.ref = Object.assign({}, card.host.ref, { itemId: read.id, making: false, title: card.typedTitle })
             card.show(card.kind, read.id, card.allDetails)
+            if (capture && typeof card.window.openBookmark === "function")
+                card.window.openBookmark(read.id, true)
         }
     }
 
@@ -469,15 +474,16 @@ CardFrame {
     }
 
     // The details « + Détail » lists: those with nothing said and not shown yet, and that change.
-    readonly property var missing: card.spots.filter(s => (s.place === "detail" || s.place === "block") && !card.hasValue(s) && card.added[s.field] !== true && card.fixed.indexOf(s.field) < 0)
+    // Never the field its title writes (a bookmark's title, once its address made it).
+    readonly property var missing: card.spots.filter(s => (s.place === "detail" || s.place === "block") && s.field !== card.askedSpot.field && !card.hasValue(s) && card.added[s.field] !== true && card.fixed.indexOf(s.field) < 0)
     // The pills shown: those always there, then the details that say something or were asked.
-    readonly property var pillSpots: card.spots.filter(s => s.place === "pill" || (s.place === "detail" && s.editor !== "own" && (card.hasValue(s) || card.added[s.field] === true)))
+    readonly property var pillSpots: card.spots.filter(s => s.field !== card.askedSpot.field && (s.place === "pill" || (s.place === "detail" && s.editor !== "own" && (card.hasValue(s) || card.added[s.field] === true))))
     // The blocks shown: those that say something or were asked, every one with « Tous les détails ».
     // A supply's own fields asked by « + Détail » show as a block too (their pill would say nothing).
     readonly property var blockSpots: card.spots.filter(s => (s.place === "block" && (card.hasValue(s) || card.added[s.field] === true || card.allDetails)) || (s.editor === "own" && card.added[s.field] === true && !card.allDetails))
     // « Tous les détails »: every detail with nothing said yet, as a field under its name.
     // A supply's own fields among them (`own`): every field ready, the inventory's precision.
-    readonly property var allSpots: card.allDetails ? card.spots.filter(s => s.place === "detail" && card.fixed.indexOf(s.field) < 0 && (s.editor === "own" || (!card.hasValue(s) && card.added[s.field] !== true))) : []
+    readonly property var allSpots: card.allDetails ? card.spots.filter(s => s.place === "detail" && s.field !== card.askedSpot.field && card.fixed.indexOf(s.field) < 0 && (s.editor === "own" || (!card.hasValue(s) && card.added[s.field] !== true))) : []
 
     function pillOf(field) {
         for (let i = 0; i < pillRepeater.count; i++) {
@@ -638,6 +644,26 @@ CardFrame {
         }
     }
 
+    // A bookmark's own block: its page or its file, and its captures (BookmarkBlock.qml), made
+    // for a bookmark's card only.
+    Loader {
+        objectName: "thingBookmarkBlock"
+        active: card.there && !card.making && card.kind === "bookmark"
+        visible: active
+        Layout.fillWidth: true
+        sourceComponent: Component {
+            BookmarkBlock {
+                sioul: card.sioul
+                theme: card.theme
+                bookmarkId: card.there ? card.thing.id : ""
+                record: card.there && card.thing.record ? card.thing.record : ({})
+                // A capture asked to be read as the card opens (the capture bar's « Lire »).
+                asked: card.host && card.host.ref && card.host.ref.read ? card.host.ref.read : ""
+                onChanged: card.cardAsk.again()
+            }
+        }
+    }
+
     function optionsOf(spot) {
         if (!card.there || !card.thing.options)
             return []
@@ -788,6 +814,13 @@ CardFrame {
             visible: !card.making && file !== "" && !file.startsWith("content:")
             text: card.sioul.text("ui-open")
             onClicked: card.window.openFile(file.startsWith("file:") ? file : card.theme.fileUrl(file))
+        },
+        // A web bookmark: « Ouvrir », its page in Sioul's view (card-unity step 12).
+        Button {
+            objectName: "thingOpenBookmark"
+            visible: card.there && !card.making && card.kind === "bookmark" && String(card.valueOf("address") || "") !== ""
+            text: card.sioul.text("bookmarks-open")
+            onClicked: card.window.openBookmark(card.thing.id, false)
         },
         // A site: « Ouvrir », on the Sites page (card-unity step 12).
         Button {

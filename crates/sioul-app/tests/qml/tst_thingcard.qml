@@ -31,6 +31,7 @@ Item {
     function openSupply(id) { root.opened.push({ kind: "supply-page", id: id }) }
     function openPage(kind, id) { root.opened.push({ kind: kind + "-page", id: id }) }
     function openSite(id) { root.opened.push({ kind: "site-open", id: id }) }
+    function openBookmark(id, captureNow) { root.opened.push({ kind: "bookmark-view", id: id, capture: captureNow }) }
     function linkFrom(source) {}
     function openChain(source) {}
 
@@ -138,6 +139,23 @@ Item {
             { field: "muted", place: "detail", editor: "flag", word: w("site-mute"), from: "", on: true, off: false }
         ].map(s => Object.assign({ only_new: false, on: null, off: null }, s))
     }
+    // A bookmark's table (sheets.rs, BOOKMARK), its words French: its address asked of a new one
+    // only, which then goes by its title; « La capturer maintenant » ticked on a new one.
+    function bookmarkSpots(making) {
+        const w = mock.text
+        const all = [
+            { field: "address", place: "asked", editor: "line", word: w("thing-bookmark-address"), from: "", only_new: true },
+            { field: "folder", place: "pill", editor: "choice", word: w("bookmarks-field-folder"), from: "folders", only_new: false },
+            { field: "categories", place: "pill", editor: "category", word: w("bookmarks-field-categories"), from: "bookmark-categories", only_new: false },
+            { field: "title", place: "detail", editor: "line", word: w("bookmarks-field-title"), from: "", only_new: false },
+            { field: "note", place: "block", editor: "text", word: w("bookmarks-card-note"), from: "", only_new: false },
+            { field: "capture", place: "detail", editor: "flag", word: w("bookmarks-capture-now"), from: "", only_new: true, on: true, off: false }
+        ]
+        return all.filter(s => making || !s.only_new).map(s => Object.assign({ on: null, off: null }, s))
+    }
+    function bookmarkSheet(making) {
+        return { kind: "bookmark", "new": mock.text("thing-new-bookmark"), spots: root.bookmarkSpots(making), presets: { capture: true }, blocks: ["bookmark-captures"], reads: [], needs: "" }
+    }
     function siteSheet() {
         return { kind: "site", "new": mock.text("thing-new-site"), spots: root.siteSpots(), presets: {}, blocks: [], reads: [], needs: "" }
     }
@@ -165,6 +183,7 @@ Item {
         property var routines: ({ "morning": { title: "Matin", step: ["10 min Étirements"], auto: false } })
         // A bank's line (`ledger::card_record`): its amount, day, account and state are the bank's.
         property var movements: ({ "bank:main/X1": { who: "Boulangerie", amount: -12.4, day: "2026-12-24", account: "main", budgets: "home", state: "", gross: null, fees: [], paid_on: "", note: "", fixed: ["amount", "day", "account", "state"], says: "" } })
+        property var bookmarks: ({ "b1": { address: "https://library.example.org/hours", file: "", title: "Horaires de la bibliothèque", folder: "Ville", categories: ["Bibliothèque"], note: "", captures: [], file_text: "" } })
         property var sites: ({ "bank": { name: "Ma banque", url: "https://bank.example.org", kind: "mailbox", area: "admin", categories: [], person: "", announced_by: ["example.org"], realtime: false, muted: false } })
         property var supplies: ({ "s1": { name: "Timbres", category: ["Poste"], area: "work", low_at: 10, packaging: "", unit: "", ean: "", buy: null, buy_vat: null, sell: null, bought_by: null, reference: "", sku: "", link: "", project: "", note: "", fields: {} } })
 
@@ -223,6 +242,14 @@ Item {
         function ask(kind, json) {
             const asked = JSON.parse(json || "{}")
             mock.asked = mock.asked.concat([{ kind: kind, args: asked }])
+            if (kind === "new-thing" && asked.kind === "bookmark")
+                return JSON.stringify({ kind: "bookmark", id: "", uri: "", title: "", sheet: root.bookmarkSheet(true), shown: { capture: mock.text("bookmarks-capture-now"), folder: (asked.fill || {}).folder || "" }, record: Object.assign({ capture: true }, asked.fill || {}), now: {}, options: { folders: [{ value: "", word: mock.text("bookmarks-all") }, { value: "Ville", word: "Ville" }] }, making: true })
+            if (kind === "thing-card" && asked.kind === "bookmark") {
+                const mark = mock.bookmarks[asked.id]
+                if (!mark)
+                    return JSON.stringify({ kind: asked.kind, id: asked.id, problem: mock.text("thing-gone") })
+                return JSON.stringify({ kind: "bookmark", id: asked.id, uri: "sioul:bookmark/" + asked.id, title: mark.title, sheet: root.bookmarkSheet(false), shown: { folder: mark.folder, categories: mark.categories.join(", "), title: mark.title, note: mark.note }, record: mark, options: { folders: [{ value: "Ville", word: "Ville" }] }, making: false })
+            }
             if (kind === "new-thing" && asked.kind === "site")
                 return JSON.stringify({ kind: "site", id: "", uri: "", title: "", sheet: root.siteSheet(), shown: {}, record: Object.assign({}, asked.fill || {}), now: {}, options: { areas: root.options().areas, "site-kinds": [{ value: "mailbox", word: mock.text("site-kind-mailbox") }] }, making: true })
             if (kind === "thing-card" && asked.kind === "site") {
@@ -282,6 +309,12 @@ Item {
         function makeThing(token, kind, edit, ties) {
             const sent = JSON.parse(edit)
             mock.makes = mock.makes.concat([{ kind: kind, edit: sent.held, fill: sent.fill, now: sent.now, ties: JSON.parse(ties) }])
+            // A bookmark from its address: its id; the card goes on as its card.
+            if (kind === "bookmark") {
+                mock.bookmarks = Object.assign({}, mock.bookmarks, { "bm-new": { address: "https://" + sent.held.address, file: "", title: sent.held.address, folder: (sent.fill || {}).folder || "", categories: [], note: "", captures: [], file_text: "" } })
+                Qt.callLater(() => mock.thingMade(token, JSON.stringify({ kind: kind, id: "bm-new", uri: "sioul:bookmark/bm-new", problem: "" })))
+                return
+            }
             // A site: a known site's word or an https address (`sites::made_from`); anything else
             // refused, said in the status line by the forms' thread.
             if (kind === "site") {
@@ -840,6 +873,55 @@ Item {
             compare([mock.makes[1].kind, mock.makes[1].edit.name, mock.makes[1].ties], ["site", "proton", ["mid:offer@example.org"]])
             tryVerify(() => !making.making && making.thingId === "proton-mail", 5000, "the card goes on as the site's")
             tryCompare(making, "title", "Proton Mail")
+        }
+
+        // A bookmark on the side card (card-unity step 12, side cards' step 7): its title is the
+        // card's title, never a pill too; its block shows its page; « Ouvrir » opens its page in
+        // Sioul's view. A new one asks its address, in the folder shown, and is made at Enter, its
+        // page captured at once unless « La capturer maintenant » is unticked.
+        function test_a_bookmark_opens_with_its_block_and_a_new_one_is_captured() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.thingKinds.indexOf("bookmark") >= 0)
+            verify(host.show({ kind: "bookmark", itemId: "b1" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && host.thingCard.kind === "bookmark", 5000)
+            const card = host.thingCard
+            compare(card.title, "Horaires de la bibliothèque")
+            compare(card.askedSpot.field, "title", "its title written in place")
+            verify(card.pillSpots.every(s => s.field !== "title") && card.missing.every(s => s.field !== "title"), "its title is not a pill too")
+            compare(root.find(card, "thingPill-folder").word, "Ville")
+            const block = root.find(card, "thingBookmarkBlock")
+            tryVerify(() => block !== null && block.item !== null, 2000, "its block")
+            compare(root.find(block.item, "bookmarkAddress").text, "https://library.example.org/hours")
+            root.opened = []
+            root.find(card, "thingOpenBookmark").clicked()
+            compare(root.opened, [{ kind: "bookmark-view", id: "b1", capture: false }])
+
+            const fresh = createTemporaryObject(hostComponent, win.contentItem)
+            verify(fresh.startNew("bookmark", { folder: "Ville" }))
+            tryVerify(() => fresh.thingCard !== null && fresh.thingCard.making && fresh.thingCard.there && fresh.thingCard.kind === "bookmark", 5000)
+            const making = fresh.thingCard
+            compare(making.titlePlaceholder, mock.text("thing-bookmark-address"))
+            verify(!root.find(making, "thingBookmarkBlock").active, "no block before it is made")
+            root.opened = []
+            const field = root.find(making, "cardTitleField")
+            field.text = "library.example.org/events"
+            field.accepted()
+            compare(mock.makes.length, 1)
+            compare([mock.makes[0].kind, mock.makes[0].edit.address, mock.makes[0].fill.folder], ["bookmark", "library.example.org/events", "Ville"])
+            tryVerify(() => !making.making && making.thingId === "bm-new", 5000, "the card goes on as the bookmark's")
+            compare(root.opened, [{ kind: "bookmark-view", id: "bm-new", capture: true }], "its page captured at once")
+
+            const third = createTemporaryObject(hostComponent, win.contentItem)
+            verify(third.startNew("bookmark", {}))
+            tryVerify(() => third.thingCard !== null && third.thingCard.making && third.thingCard.there, 5000)
+            const unticked = third.thingCard
+            unticked.change(unticked.spots.find(s => s.field === "capture"), false)
+            root.opened = []
+            const title = root.find(unticked, "cardTitleField")
+            title.text = "news.example.org"
+            title.accepted()
+            tryVerify(() => !unticked.making, 5000)
+            compare(root.opened, [], "unticked: no capture")
         }
 
         // Its words: every word the card says is in the French catalogue.

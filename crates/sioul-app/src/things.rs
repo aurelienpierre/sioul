@@ -25,7 +25,7 @@ use sioul_core::sheets::{self, Editor, Sheet, Spot};
 use std::sync::Arc;
 
 /// The types whose card reads and writes here, in the plan's order.
-pub(crate) const MOVED: &[&str] = &["project", "contract", "supply", "paper", "budget", "time", "routine", "movement", "site"];
+pub(crate) const MOVED: &[&str] = &["project", "contract", "supply", "paper", "budget", "time", "routine", "movement", "site", "bookmark"];
 
 /// The types whose writer keeps its files as they were and offers its own « Annuler »
 /// (`ledger::with_undo`): a movement's change may record a line, and its removal leave out a
@@ -98,6 +98,8 @@ fn read(kind: &str, id: &str) -> Result<Value, String> {
         "movement" => crate::ledger::card_record(id),
         // Its fields, its switches, whom you open it for (card-unity step 12).
         "site" => crate::sites::card_record(id),
+        // Its fields, its captures and its file's text for its block (card-unity step 12).
+        "bookmark" => crate::bookmarks::card_record(id),
         "paper" => {
             let wallet = crate::papers::wallet()?;
             let paper = wallet.get(id).ok_or_else(|| tr().text("papers-gone", None))?;
@@ -346,6 +348,8 @@ fn write(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, record: &Val
             sites_said(qt);
             Ok(made)
         }
+        // A web bookmark from its address; one there is written a field at a time.
+        "bookmark" if id.is_empty() => crate::bookmarks::card_make(record),
         _ => Err(tr().text("thing-gone", None)),
     }
 }
@@ -375,6 +379,7 @@ fn write_field(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field:
             sites_said(qt);
             Some(written)
         }
+        "bookmark" => Some(crate::bookmarks::write_field(id, field, value).map(|()| id.to_string())),
         _ => None,
     }
 }
@@ -397,6 +402,8 @@ fn unmake(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> String {
             sites_said(qt);
             problem
         }
+        // Made a moment ago: nothing but its address holds it.
+        "bookmark" => crate::bookmarks::remove(id),
         // Its lines stay in the file.
         "budget" => crate::projects::remove_budget(qt, shared, id),
         "time" => time_session(id).map(|s| crate::projects::remove_time(qt, shared, &s.key())).unwrap_or_else(|e| e),
@@ -420,9 +427,15 @@ fn saved(id: &str, answer: &str) -> Result<String, String> {
     }
 }
 
-/// A thing's title as its card says it: its field asked.
+/// A thing's title as its card says it: its field asked; for a type whose field asked is a new
+/// one's only (a bookmark's address), its title once it has one.
 fn title_of(sheet: &Sheet, record: &Value) -> String {
-    field_value(record, sheet.asked().field).as_str().unwrap_or_default().trim().to_string()
+    let asked = sheet.asked();
+    let words = |field: &str| field_value(record, field).as_str().unwrap_or_default().trim().to_string();
+    if asked.only_new && sheet.places("title") && !words("title").is_empty() {
+        return words("title");
+    }
+    words(asked.field)
 }
 
 // ---------------------------------------------------------------- fields and their words
@@ -542,6 +555,9 @@ fn options(shared: &Shared, sheet: &Sheet, record: &Value) -> Value {
             "site-persons" => std::iter::once(json!({ "value": "", "word": tr().text("site-for-you", None) }))
                 .chain(crate::persons::paper_choices(&crate::persons::store()).into_iter().filter(|p| p["id"] != sioul_core::persons::ME).map(|p| json!({ "value": p["id"], "word": p["name"] })))
                 .collect(),
+            // A bookmark's folders, the whole list first, and the categories in use.
+            "folders" => crate::bookmarks::folder_choices(),
+            "bookmark-categories" => crate::bookmarks::category_choices(),
             // Once, each month, each year (a new movement's « Se répète »).
             "movement-every" => [("", "budget-add-once"), ("month", "thing-movement-every-month"), ("year", "thing-movement-every-year")].iter().map(|(v, w)| json!({ "value": v, "word": tr().text(w, None) })).collect(),
             "budget-declare" => ["month", "quarter"].iter().map(|d| json!({ "value": d, "word": tr().text(&format!("budget-declare-{d}"), None) })).collect(),
@@ -1075,6 +1091,8 @@ fn taken(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> Result<Va
             sites_said(qt);
             Ok(kept)
         }
+        // Every file it has, its captures with it, kept whole for « Annuler » (`bookmarks::take`).
+        "bookmark" => crate::bookmarks::card_take(id),
         // The paper as the wallet held it (its renewal, its file's name), and whom it was for.
         "paper" => {
             let wallet = crate::papers::wallet()?;
@@ -1112,6 +1130,7 @@ fn put_whole(qt: &QtThread, shared: &Arc<Shared>, kind: &str, kept: &Value) -> R
             sites_said(qt);
             Ok(id)
         }
+        "bookmark" => crate::bookmarks::put_back(kept),
         "routine" => {
             let routine: sioul_core::routines::Routine = serde_json::from_value(kept.clone()).map_err(|e| e.to_string())?;
             let id = routine.id.clone();
@@ -1610,6 +1629,25 @@ mod tests {
         }
         let removal = body("fn removed(");
         assert!(removal.find("kept[\"left\"]").unwrap() < removal.find("offer_back(").unwrap(), "what stays said with the removal: {removal}");
+    }
+
+    /// A bookmark on the side card (card-unity step 12): its address is asked of a new one only,
+    /// so one there goes by its title (`title_of`); a new one's status line names its address. It
+    /// is written a field at a time, made from its address, taken out with its captures and put
+    /// back whole by its own writer (`bookmarks::take`, `put_back`).
+    #[test]
+    fn a_bookmark_s_card_goes_by_its_title_once_made() {
+        let sheet = sheets::sheet("bookmark").unwrap();
+        assert_eq!(title_of(sheet, &json!({ "address": "https://library.example.org", "title": "Library" })), "Library");
+        assert_eq!(title_of(sheet, &json!({ "address": "https://library.example.org", "title": "" })), "https://library.example.org", "a new one, no title said");
+        assert_eq!(title_of(sheets::sheet("project").unwrap(), &json!({ "title": "Garden" })), "Garden");
+        assert!(MOVED.contains(&"bookmark") && !OWN_UNDO.contains(&"bookmark"));
+        let code = include_str!("things.rs").split("#[cfg(test)]").next().unwrap().to_string();
+        let body = |function: &str| code.split(function).nth(1).unwrap().split("\n}\n").next().unwrap().to_string();
+        for (function, call) in [("fn read(", "crate::bookmarks::card_record(id)"), ("fn write_field(", "crate::bookmarks::write_field("), ("fn write(", "crate::bookmarks::card_make("), ("fn taken(", "crate::bookmarks::card_take("), ("fn put_whole(", "crate::bookmarks::put_back("), ("fn unmake(", "crate::bookmarks::remove(id)"), ("fn options(", "crate::bookmarks::folder_choices()")] {
+            let at = body(function);
+            assert!(at.contains(call), "{function}: {at}");
+        }
     }
 
     /// A sequence's card holds its steps one a line, as its form wrote them, and its writer

@@ -9,9 +9,11 @@
 // change first, each row its title, its host or file name, its categories
 // and one line of its last capture. Nothing stale, no count in red. Add
 // (＋): a web address or a file, two lines saying what goes here and what
-// goes in Papers and Letters. A row opens its card (BookmarkCard.qml); a web
-// bookmark opens in Sioul's own view with the capture bar
-// (BookmarkView.qml). Everything lives in the sealed store.
+// goes in Papers and Letters. A row opens its side card (ThingCard.qml, its
+// captures a block of it: BookmarkBlock.qml), where a web bookmark is made
+// too; a file's keeps this page's form. A web bookmark opens in Sioul's own
+// view with the capture bar (BookmarkView.qml). Everything lives in the
+// sealed store.
 
 pragma ComponentBehavior: Bound
 
@@ -169,10 +171,16 @@ Item {
         })
     }
 
-    // A bookmark's card, by its id.
-    function openCard(id) {
-        bookmarkCard.folders = page.shown.folders
-        bookmarkCard.show(id)
+    // A bookmark's side card, by its id; `read`: a capture read in it as it opens.
+    function openCard(id, read) {
+        const mark = page.shown.bookmarks.find(b => b.id === id)
+        page.window.openCard({ kind: "bookmark", itemId: id, title: mark ? mark.title : "", read: read || "" })
+    }
+
+    // A bookmark just made (its side card's « La capturer maintenant », its « Ouvrir »): the
+    // page read again, then its page in Sioul's view.
+    function showBookmark(id, captureNow) {
+        page.reload(() => page.openView(id, captureNow === true))
     }
 
     // A web bookmark's page in Sioul's view; `captureNow`: one page captured once loaded.
@@ -205,19 +213,20 @@ Item {
         })
     }
 
-    // The add form, opened (the demo's pictures); from Add… (`fill`, `work::add_fill`),
-    // its title and its tie, the address typed by you.
-    // « Un signet vers le web » or « … vers un fichier… » (NewMenu.qml, `kind`: "web" or
-    // "file"): the form without a choice to make; for a file, its chooser first.
+    // A new bookmark (the demo's pictures, « Nouveau »): a web one on its side card where you
+    // are, in the folder shown, its title and its tie from Add… (`fill`, `work::add_fill`);
+    // a file's (`kind` "file") in this page's form, its chooser first.
     function startAdd(fill, kind) {
+        if (kind !== "file") {
+            page.window.openCard({ kind: "bookmark", making: true, fill: { folder: page.folder, title: fill ? fill.title || "" : "", tie: fill ? fill.tie || "" : "" } })
+            return
+        }
         addForm.begin(page.folder)
-        addForm.file = kind === "file"
         if (fill) {
             titleField.text = fill.title || ""
             addForm.tie = fill.tie || ""
         }
-        if (addForm.file)
-            fileChooser.open()
+        fileChooser.open()
     }
 
     function closeView() {
@@ -502,27 +511,14 @@ Item {
             window: page.window
             onCloseAsked: page.closeView()
             onCaptured: page.reload()
-            onReadAsked: capture => {
-                page.openCard(page.viewing.id)
-                bookmarkCard.read(capture)
-            }
+            onReadAsked: capture => page.openCard(page.viewing.id, capture)
         }
     }
 
-    BookmarkCard {
-        id: bookmarkCard
-
-        sioul: page.sioul
-        theme: page.theme
-        onSaved: page.reload()
-        onOpenAsked: id => page.openView(id, false)
-    }
-
-    // Add: a web address or a file.
+    // Add a file: its chooser, then its title, folder and categories.
     SafeDialog {
         id: addForm
 
-        property bool file: false
         property string chosen: ""
         property string problem: ""
         // The address of what Add… made it from, tied once made ("" for none).
@@ -534,28 +530,18 @@ Item {
             addForm.tie = ""
             tieHold.clear()
             addForm.busy = false
-            addForm.file = false
             addForm.chosen = ""
             addForm.problem = ""
-            addressField.text = ""
             titleField.text = ""
             folderField.text = folder
             categoriesField.text = ""
-            captureNow.checked = true
             addForm.open()
-            addressField.forceActiveFocus()
         }
 
         function make() {
             if (addForm.busy)
                 return
-            const asked = { title: titleField.text, folder: folderField.text, categories: categoriesField.text, note: "" }
-            if (addForm.file)
-                asked.file = addForm.chosen
-            else
-                asked.address = addressField.text
-            const file = addForm.file
-            const now = captureNow.checked
+            const asked = { title: titleField.text, folder: folderField.text, categories: categoriesField.text, note: "", file: addForm.chosen }
             // What Add… gave and what « Lier à… » holds, once each.
             const ties = (addForm.tie !== "" ? [addForm.tie] : []).concat(tieHold.ties.filter(t => t !== addForm.tie))
             addForm.busy = true
@@ -572,10 +558,7 @@ Item {
                 addForm.tie = ""
                 tieHold.clear()
                 addForm.close()
-                page.reload(() => {
-                    if (!file && now)
-                        page.openView(answer.id, true)
-                })
+                page.reload()
             })
         }
 
@@ -594,17 +577,7 @@ Item {
                 wrapMode: Text.Wrap
                 color: page.theme.muted
             }
-            TextField {
-                id: addressField
-
-                objectName: "bookmarkAddressField"
-                visible: !addForm.file
-                Layout.fillWidth: true
-                placeholderText: page.sioul.text("bookmarks-field-address-hint")
-                onAccepted: addForm.make()
-            }
             RowLayout {
-                visible: addForm.file
                 Layout.fillWidth: true
 
                 Button {
@@ -637,12 +610,6 @@ Item {
                 Layout.fillWidth: true
                 placeholderText: page.sioul.text("bookmarks-field-categories-hint")
             }
-            CheckBox {
-                id: captureNow
-
-                visible: !addForm.file
-                text: page.sioul.text("bookmarks-capture-now")
-            }
             Label {
                 visible: addForm.problem !== ""
                 Layout.fillWidth: true
@@ -673,7 +640,7 @@ Item {
                 Button {
                     objectName: "bookmarkAddSave"
                     text: page.sioul.text("ui-add")
-                    enabled: !addForm.busy && (addForm.file ? addForm.chosen !== "" : addressField.text.trim() !== "")
+                    enabled: !addForm.busy && addForm.chosen !== ""
                     onClicked: addForm.make()
                 }
             }
@@ -732,6 +699,7 @@ Item {
 
     Connections {
         target: page.sioul
+        ignoreUnknownSignals: true
 
         function onBookmarksAnswered(ticket, answer) {
             const then = page.waiting[ticket]
@@ -739,6 +707,15 @@ Item {
                 return
             delete page.waiting[ticket]
             then(answer)
+        }
+        // A bookmark made, changed, removed or put back on its side card: the list read again.
+        function onThingWritten(token, answer) {
+            if (page.visible && JSON.parse(answer || "{}").kind === "bookmark")
+                page.reload()
+        }
+        function onThingMade(token, answer) {
+            if (page.visible && JSON.parse(answer || "{}").kind === "bookmark")
+                page.reload()
         }
     }
 }

@@ -259,7 +259,9 @@ Item {
                 return ""
             const view = Object.assign({}, sheet, { "new": thingMock.text(sheet["new"]), spots: sheet.spots.map(s => Object.assign({}, s, { word: thingMock.text(s.word) })) })
             const record = {}
-            record[sheet.spots.find(s => s.place === "asked").field] = "A calm title"
+            // Its title: its field asked, or a type's title when that field is a new one's only (a
+            // bookmark's address, `things::title_of`).
+            record[(sheet.spots.find(s => s.place === "asked") || { field: "title" }).field] = "A calm title"
             return JSON.stringify({ kind: asked.kind, id: asked.id, uri: "sioul:" + asked.kind + "/" + asked.id, title: "A calm title", sheet: view, shown: {}, record: record, options: {}, making: false })
         }
     }
