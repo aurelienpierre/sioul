@@ -1462,7 +1462,7 @@ CardFrame {
             // language): Done and Put off say their icons alone, their words in their tooltip and for
             // a screen reader, so that ⋮ and ✕ stay at the bar's edge. A phone keeps their words
             // where they fit, as they do at 412 points.
-            readonly property bool short: panel.barRoom > 0 && panel.barRoom < acts.wordsWidth
+            readonly property bool iconsOnly: panel.barRoom > 0 && panel.barRoom < acts.wordsWidth
 
             visible: !panel.making && panel.card !== null
             spacing: 6
@@ -1549,10 +1549,10 @@ CardFrame {
                 objectName: "taskDone"
                 visible: !panel.done && !panel.doneToday && panel.card !== null && !panel.card.has_steps
                 text: panel.sioul.text("task-done")
-                display: acts.short ? AbstractButton.IconOnly : AbstractButton.TextBesideIcon
+                display: acts.iconsOnly ? AbstractButton.IconOnly : AbstractButton.TextBesideIcon
                 // Its icon's width alone, the style's least width for a button with words aside.
-                Layout.preferredWidth: acts.short ? Math.max(36, implicitContentWidth + leftPadding + rightPadding) : -1
-                ToolTip.visible: acts.short && hovered
+                Layout.preferredWidth: acts.iconsOnly ? Math.max(36, implicitContentWidth + leftPadding + rightPadding) : -1
+                ToolTip.visible: acts.iconsOnly && hovered
                 ToolTip.text: text
                 icon.name: "task-complete"
                 icon.color: panel.theme.text
@@ -1566,11 +1566,11 @@ CardFrame {
                 objectName: "taskPutOff"
                 visible: !panel.done && !panel.doneToday
                 text: panel.sioul.text("task-put-off")
-                display: acts.short ? AbstractButton.IconOnly : AbstractButton.TextBesideIcon
-                Layout.preferredWidth: acts.short ? Math.max(36, implicitContentWidth + leftPadding + rightPadding) : -1
-                icon.name: acts.short ? "chronometer-pause" : ""
+                display: acts.iconsOnly ? AbstractButton.IconOnly : AbstractButton.TextBesideIcon
+                Layout.preferredWidth: acts.iconsOnly ? Math.max(36, implicitContentWidth + leftPadding + rightPadding) : -1
+                icon.name: acts.iconsOnly ? "chronometer-pause" : ""
                 icon.color: panel.theme.text
-                ToolTip.visible: acts.short && hovered
+                ToolTip.visible: acts.iconsOnly && hovered
                 ToolTip.text: text
                 enabled: panel.canEdit && !panel.fresh
                 checked: putOffMenu.item !== null && putOffMenu.item.visible
