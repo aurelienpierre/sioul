@@ -1227,10 +1227,8 @@ impl Kept {
     /// it came from: they are newer than that one too.
     pub fn notes_look_begins(&mut self) -> Option<NotesKnown> {
         let known = self.notes_known()?;
-        if self.handed.is_none() {
+        if self.handed.is_none() || self.named_since.is_none() {
             self.named_since = Some(BTreeSet::new());
-        } else {
-            self.named_since.get_or_insert_default();
         }
         Some(known)
     }
