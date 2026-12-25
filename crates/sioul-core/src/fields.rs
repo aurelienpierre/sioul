@@ -1181,7 +1181,7 @@ const SITE_FORM: &[FormRule] = &[
 
 const SITE_FACTS: &[Fact] = &[
     ("uri", ReadOnly, "String", "Its address, sioul:site/<id>.", "Made from its id.", ""),
-    ("person", ReadWrite, "String", "Whom it is opened for, as its card's « Ouvert pour » says: a person of the household by id (`persons` gives them), \"\" for the person themself.", "", "A person open to agents, by id or address, or \"\"; a tie kept on this device (its ties' file), never in config.toml."),
+    ("person", ReadWrite, "String", "Whom it is opened for, as its card's « Ouvert pour » says: a person of the household by id (`persons` gives them), \"\" for the person themself.", "", "A person open to agents, by id or address, or \"\"; a tie kept on this computer (its ties' file), never in config.toml."),
 ];
 
 /// A device's facts: its own.
