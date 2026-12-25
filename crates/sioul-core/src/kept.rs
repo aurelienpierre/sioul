@@ -1225,10 +1225,31 @@ impl Kept {
     /// note below it. An empty folder made, removed or carried along in a
     /// rename is known so without a walk of the notes.
     fn reread_folder(&mut self, root: &Path, folder: &str) {
+        // As the walk sees it: a folder, not a link to one (`Vault::walk`).
+        self.reread_folder_with(root, folder, |path| crate::files::symlink_metadata(path).map(|m| m.file_type().present_dir()));
+    }
+
+    /// `reread_folder` with its one look given: `stat` says whether the path is a folder, or why
+    /// it could not be looked at. Gone only when it is not there (`NotFound`, a file above it) or
+    /// not a folder; looked at in vain for another reason (a passing error of a phone's shared
+    /// storage, a sealed store closed), its folder and its notes stay as they are and its name
+    /// is read again at the next update (`settle`), as the watch keeps a folder that will not
+    /// list while it is there (review 54, R54-1: a whole subtree out of the reading for an hour).
+    fn reread_folder_with(&mut self, root: &Path, folder: &str, stat: impl Fn(&Path) -> std::io::Result<bool>) {
         let parts: Vec<&str> = folder.split('/').collect();
         let listed = !parts.iter().any(|part| part.is_empty() || crate::notes::skipped_name(part));
-        // As the walk sees it: a folder, not a link to one (`Vault::walk`).
-        let there = listed && crate::files::symlink_metadata(parts.iter().fold(root.to_path_buf(), |path, part| path.join(part))).is_ok_and(|m| m.file_type().present_dir());
+        let there = if listed {
+            match stat(&parts.iter().fold(root.to_path_buf(), |path, part| path.join(part))) {
+                Ok(dir) => dir,
+                Err(e) if matches!(e.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory) => false,
+                Err(_) => {
+                    self.settle.insert(crate::notes::folder_named(folder));
+                    return;
+                }
+            }
+        } else {
+            false
+        };
         if there {
             let mut above = String::new();
             for part in &parts {

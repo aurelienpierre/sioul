@@ -1099,6 +1099,41 @@ fn the_notes_structural_acts_are_read_by_name() {
     assert!(after.vault.as_deref().is_some_and(|v| !v.notes.iter().any(|n| n.path.starts_with("archive/"))));
 }
 
+/// Review 54, R54-1: a folder named while it cannot be looked at for another reason than its
+/// absence (a passing error of a phone's shared storage, a sealed store closed) keeps its notes
+/// in the reading, and its name is read again at the next update, which finds it there; gone
+/// (not found) or no longer a folder, it leaves with its notes, as before.
+#[test]
+fn a_folder_that_cannot_be_looked_at_keeps_its_notes() {
+    let place = Place::new("folder-unread");
+    settled(&place.note("archive/day.md", "# Day\n"));
+    let mut kept = away();
+    kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    let root = place.notes.clone();
+    let holds = |kept: &Kept| kept.notes.contains_key("archive/day.md") && kept.folders.contains(&"archive".to_string());
+    assert!(holds(&kept));
+    kept.reread_folder_with(&root, "archive", |_| Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "refused")));
+    assert!(holds(&kept), "a look refused takes nothing out");
+    assert!(kept.settle.contains("archive/"), "its name read again at the next update");
+    kept.reread_folder_with(&root, "archive", |_| Err(std::io::Error::new(std::io::ErrorKind::Other, "store closed")));
+    assert!(holds(&kept));
+    // The next update reads the name again, the folder there: everything stays, nothing waits.
+    let (after, done) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert_eq!((done.whole, done.notes_walk), (false, None), "no walk: {done:?}");
+    assert!(holds(&kept) && !kept.settle.contains("archive/"), "read again and found");
+    assert!(after.vault.as_deref().is_some_and(|v| v.notes.iter().any(|n| n.path == "archive/day.md")));
+    // Not found, or not a folder: gone with its notes.
+    kept.reread_folder_with(&root, "archive", |_| Ok(false));
+    assert!(!holds(&kept) && !kept.notes.contains_key("archive/day.md"), "a file in its place: gone");
+    let mut told = Told::default();
+    told.said(Kind::Notes);
+    told.named(Kind::Notes, &["archive/day.md".to_string()]);
+    kept.refresh(&place.config, &told, &BTreeSet::new());
+    assert!(holds(&kept), "named again: back");
+    kept.reread_folder_with(&root, "archive", |_| Err(std::io::Error::new(std::io::ErrorKind::NotFound, "gone")));
+    assert!(!holds(&kept) && !kept.settle.contains("archive/"), "not found: gone, nothing waits");
+}
+
 /// Review 52, R52-5 and R52-6, on a phone's kept reading. The names read
 /// while a look ran stay noted after its walk is applied only while a later
 /// look runs (its walk is older than they are), and stop being noted once
