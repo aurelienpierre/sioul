@@ -307,6 +307,16 @@ SioulWindow {
     readonly property var notesPage: notesPageLoader.item
     // A voice memo records (NotesPage.qml), whatever page shows: the rail's Notes line says so.
     readonly property bool memoRecording: window.notesPage !== null && window.notesPage.recording === true
+    // An account whose last sync went wrong (`accounts`' `status_error`): a warm dot on Accounts in
+    // the places and, on a phone, on the button that opens them; its words on the account's card.
+    readonly property bool accountTrouble: {
+        try {
+            const accounts = JSON.parse(sioul.accounts || "[]")
+            return Array.isArray(accounts) && accounts.some(a => a.status_error === true)
+        } catch (e) {
+            return false
+        }
+    }
     readonly property var projectsPage: projectsPageLoader.item
     readonly property var timePage: timePageLoader.item
     readonly property var budgetsPage: budgetsPageLoader.item
@@ -8871,6 +8881,19 @@ SioulWindow {
                             display: AbstractButton.IconOnly
                             Accessible.name: sioul.text("ui-menu")
                             onClicked: window.placesOpen = true
+
+                            // An account's sync went wrong: Accounts, in the places, says which.
+                            Rectangle {
+                                objectName: "menuTroubleDot"
+                                visible: window.accountTrouble
+                                width: 8
+                                height: 8
+                                radius: 4
+                                color: theme.warm
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.margins: 10
+                            }
                         }
                         // Back to the page's list, from what it opened.
                         ToolButton {

@@ -86,6 +86,29 @@ Item {
     // The room the bar above the line takes while it shows: whoever holds the line gives it that
     // room over it (main.qml's bottom room), so that the bar never lies over a page's field.
     readonly property real aboveRoom: aboveBar.visible ? aboveBar.height : 0
+    // What an account's last sync said when it went wrong (`accounts`' lines with `status_error`):
+    // a background problem, said again at each sync. A phone gives it no bar of its own: it stays on
+    // the account's card, and a warm dot on the places' button and on Accounts says it is there
+    // (main.qml's `accountTrouble`). Said right after you acted, by anything else, the bar shows.
+    readonly property var accountProblems: {
+        try {
+            const accounts = JSON.parse(line.sioul.accounts || "[]")
+            return Array.isArray(accounts) ? accounts.filter(a => a.status_error === true && (a.status || "") !== "").map(a => a.status) : []
+        } catch (e) {
+            return []
+        }
+    }
+    readonly property bool backgroundSaid: line.sioul.undoLine === "" && line.accountProblems.indexOf(line.sioul.status) >= 0
+    // A computer's sentence, said lately (its ten seconds, or while Undo waits), gets at least
+    // `sentenceLeast` points, or its whole width when shorter: the sounds and the weather give it
+    // their room meanwhile (the real profile's reviews of 24 and 25 December 2026: a notice cut
+    // to two words in the title bar, « home : … », said nothing). Reckoned from what each part
+    // asks (implicit widths), never from what is shown: no loop.
+    readonly property int sentenceLeast: 360
+    readonly property real sentenceRoomBeside: row.width - door.implicitWidth - (offerButton.visible ? offerButton.implicitWidth + row.spacing : 0)
+        - (followUpsTop.item ? followUpsTop.item.implicitWidth + row.spacing : 0) - soundsApplet.implicitWidth - weatherApplet.implicitWidth - 3 * row.spacing
+    readonly property bool sentenceFirst: line.atTop && line.sentence !== "" && (line.sioul.undoLine !== "" || line.statusFresh)
+        && line.sentenceRoomBeside < Math.min(sentenceLabel.implicitWidth, line.sentenceLeast)
     // For the documentation's pictures and the tests (main.qml's grabber): the door holds
     // the card, and the card the reach part that the bell's card was.
     readonly property alias weatherApplet: weatherApplet
@@ -335,6 +358,8 @@ Item {
             }
         }
         Loader {
+            id: followUpsTop
+
             active: line.atTop
             visible: active
             sourceComponent: followUps
@@ -374,7 +399,7 @@ Item {
         SoundsApplet {
             id: soundsApplet
 
-            visible: !line.compact || line.atTop
+            visible: (!line.compact || line.atTop) && !line.sentenceFirst
             Layout.maximumWidth: visible ? -1 : 0
             sioul: line.sioul
             theme: line.theme
@@ -388,7 +413,7 @@ Item {
         WeatherApplet {
             id: weatherApplet
 
-            visible: !line.compact || line.atTop || line.weatherRoom >= weatherApplet.implicitWidth
+            visible: (!line.compact || line.atTop || line.weatherRoom >= weatherApplet.implicitWidth) && !line.sentenceFirst
             sioul: line.sioul
             theme: line.theme
             compact: line.compact
@@ -444,7 +469,7 @@ Item {
         id: aboveBar
 
         objectName: "lineAbove"
-        visible: line.above && (line.sioul.undoLine !== "" || line.statusFresh)
+        visible: line.above && (line.sioul.undoLine !== "" || (line.statusFresh && !line.backgroundSaid))
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.top

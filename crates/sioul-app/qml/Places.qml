@@ -255,6 +255,20 @@ Item {
                         column.window.page = sioulButton.modelData.page
                         column.window.placesOpen = false
                     }
+
+                    // An account's sync went wrong (main.qml's `accountTrouble`): a warm dot on
+                    // Accounts, whose card says what; never a band over the page.
+                    Rectangle {
+                        objectName: "accountsDot"
+                        visible: sioulButton.modelData.page === 11 && column.window.accountTrouble === true
+                        width: 8
+                        height: 8
+                        radius: 4
+                        color: column.theme.warm
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: 4
+                    }
                 }
             }
             // Mail, agenda, tasks, contacts and the rest, fetched again at once.

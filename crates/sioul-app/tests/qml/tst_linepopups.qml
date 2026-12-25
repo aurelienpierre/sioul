@@ -32,6 +32,8 @@ Item {
 
         property string status: ""
         property string undoLine: ""
+        // The accounts as the backend gives them (`view::accounts`): each its last sync's line.
+        property string accounts: "[]"
         property bool realtime: false
         property bool keyboard: false
         property string forecast: ""
@@ -362,6 +364,87 @@ Item {
             verify(/Layout\.preferredHeight:\s*44 \+ \(bottomLine\.item \? \(bottomLine\.item as StatusLine\)\.aboveRoom : 0\)/.test(main), "main.qml's bottom room grows by aboveRoom")
             const loader = main.slice(main.indexOf("id: bottomLine"), main.indexOf("sourceComponent: StatusLine"))
             verify(loader.indexOf("anchors.bottom: parent.bottom") >= 0 && loader.indexOf("height: 44") >= 0 && loader.indexOf("anchors.fill") < 0, "the line at the room's bottom, 44 high: " + loader)
+        }
+
+        // The real profile's reviews (24 and 25 December 2026): in a computer's title bar, a notice
+        // was cut to two words (« home : … »), the door, the day's offer, the sounds and the weather
+        // taking the room. Said lately, the sentence gets its whole width or 360 points: the sounds
+        // and the weather give way for its ten seconds, then come back; the door stays whole.
+        function test_a_computer_s_notice_is_said_whole_for_its_ten_seconds() {
+            const was = shell.moment
+            shell.moment = Object.assign({}, was, { now: Object.assign({}, was.now, { short: "Travail jusqu'à 14:00, puis la sieste puis le goûter" }) })
+            root.width = 820
+            root.height = 600
+            shell.compact = false
+            const line = createTemporaryObject(lineComponent, root, { width: 820, atTop: true })
+            line.height = line.implicitHeight
+            waitForRendering(line)
+            try {
+                verify(line.weatherApplet.visible && line.soundsApplet.visible, "nothing said: the sounds and the weather")
+                const sentence = "home: the server cannot be reached (connection refused by the host after three tries)."
+                mock.status = sentence
+                tryVerify(() => !line.weatherApplet.visible && !line.soundsApplet.visible, 2000, "they give way while it is said")
+                const label = (function find(item) {
+                    if (item.objectName === "lineSentence")
+                        return item
+                    for (const kid of item.children || []) {
+                        const found = find(kid)
+                        if (found)
+                            return found
+                    }
+                    return null
+                })(line)
+                waitForRendering(line)
+                verify(label.width >= Math.min(label.implicitWidth, line.sentenceLeast) - 1, "its room: " + label.width + " for " + label.implicitWidth)
+                verify(line.nowDoor.width >= line.nowDoor.implicitWidth - 1, "the door whole")
+                line.statusFresh = false
+                tryVerify(() => line.weatherApplet.visible && line.soundsApplet.visible, 2000, "back after its ten seconds")
+                // Room enough: nothing gives way.
+                line.width = 1800
+                mock.status = "Saved."
+                wait(20)
+                verify(line.weatherApplet.visible && line.soundsApplet.visible, "a short line in a wide bar: all stay")
+            } finally {
+                mock.status = ""
+                shell.moment = was
+            }
+        }
+
+        // The real profile's review (24 December) and the phone (25 December): « … : le serveur
+        // est injoignable » and « Google a refusé ce mot de passe » took a full row above the line
+        // on every screen, said again at each sync. An account's sync problem gets no bar on a
+        // phone (its card says it; a warm dot on the places' button and on Accounts); the same
+        // words said otherwise, a problem already gone, and Undo still show.
+        function test_an_account_s_sync_problem_gets_no_bar_on_a_phone() {
+            const line = made(true)
+            const refused = "home: Google refused this password ([AUTHENTICATIONFAILED] Invalid credentials)."
+            mock.accounts = JSON.stringify([{ id: "home", status: refused, status_error: true }, { id: "work", status: "Synced at 14:05", status_error: false }])
+            mock.status = refused
+            wait(20)
+            verify(line.backgroundSaid, "a background problem")
+            compare(line.aboveRoom, 0, "no bar for it")
+            mock.status = "Saved."
+            tryCompare(line, "aboveRoom", 40, 2000, "anything else said shows")
+            mock.status = ""
+            // The account's line no longer an error: the same words show.
+            mock.accounts = JSON.stringify([{ id: "home", status: refused, status_error: false }])
+            mock.status = refused
+            tryVerify(() => line.aboveRoom > 0, 2000, "not an account's problem now")
+            mock.status = ""
+            mock.accounts = JSON.stringify([{ id: "home", status: refused, status_error: true }])
+            mock.undoLine = "Moved. Undo"
+            mock.status = refused
+            verify(line.aboveRoom > 0, "Undo shows whatever the status says")
+            mock.undoLine = ""
+            mock.status = ""
+            mock.accounts = "[]"
+            line.destroy()
+            // The window's dots: on the places' button (a phone's) and on Accounts.
+            const main = code(Qt.resolvedUrl("../../qml/main.qml"))
+            verify(/readonly property bool accountTrouble:[\s\S]*?status_error === true/.test(main), "main.qml's accountTrouble reads the accounts' errors")
+            verify(/objectName: "menuTroubleDot"\s*visible: window\.accountTrouble/.test(main), "the places' button's dot")
+            const places = code(Qt.resolvedUrl("../../qml/Places.qml"))
+            verify(/objectName: "accountsDot"\s*visible: sioulButton\.modelData\.page === 11 && column\.window\.accountTrouble === true/.test(places), "Accounts' dot")
         }
     }
 }

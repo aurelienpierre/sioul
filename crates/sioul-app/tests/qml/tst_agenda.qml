@@ -255,13 +255,16 @@ Item {
             compare(rows(), "Doctor")
         }
 
-        // The Week narrows beside an open card down to the width it lays its seven days in (600
-        // points, WeekPlanning's `narrow`), where a card lay over its right part on a computer of
-        // 1400 points (the real profile's review of 24 December 2026).
+        // The Week narrows beside an open card down to three days in view, the others sideways
+        // (394 points), where a card lay over its right part on a computer of 1400 points with a
+        // card about 585 wide (the real profile's reviews of 24 and 25 December 2026: 830, then 600,
+        // were more than the 1184 points of pages less the card).
         function test_the_week_keeps_room_beside_a_card_as_narrow_as_it_lays_its_days() {
             const page = makePage(1200)
             page.mode = "week"
-            compare(page.cardRoom, 600)
+            compare(page.cardRoom, 394)
+            verify(1400 - 216 - 585 >= page.cardRoom, "beside a card of 585 on a window of 1400 with its places named")
+            verify(Math.floor((page.cardRoom - 52 - 12) / 110) >= 3, "three days in view at that width")
             page.mode = "day"
             compare(page.cardRoom, 480)
         }
