@@ -4942,6 +4942,12 @@ pub(crate) struct Shared {
     /// the re-plan on a thread of its own; and whether one runs now.
     pub(crate) notes_check_due: AtomicBool,
     pub(crate) notes_checking: AtomicBool,
+    /// The window's watch answers for the notes (`changes::watch`): every
+    /// folder of the notes watched by inotify, each listed again when the
+    /// window comes back; what another program writes there is named. Written
+    /// by the watch's thread, read by each update (`sioul_core::kept::Kept::notes_watched`):
+    /// a look at everything then walks no note (item 16).
+    pub(crate) notes_watched: AtomicBool,
     /// The last read of everything, kept when the cache is emptied: what the
     /// window's thread is given meanwhile (`work::loaded`), never read there again.
     pub(crate) loaded_last: Mutex<Option<Arc<sioul_core::links::Loaded>>>,

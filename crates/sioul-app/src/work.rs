@@ -220,6 +220,9 @@ fn read_loaded(shared: &Shared) -> Arc<Loaded> {
     }
     // A phone's notes, on its shared storage, take seconds to stamp: looked at away from this lock.
     kept.notes_away = cfg!(target_os = "android") && !cfg!(test);
+    // The window's watch names what another program writes in the notes: a look at everything
+    // walks them only once an hour then (`sioul_core::kept::NotesWalk`, item 16).
+    kept.notes_watched = shared.notes_watched.load(Ordering::SeqCst);
     let (loaded, refreshed) = kept.refresh(&config, &told, &removed);
     // Not in the tests: a copy written on a thread of its own would land in the stand-in
     // folders other tests share and clear.

@@ -679,6 +679,41 @@ pub(crate) fn arrived_stores(qt: &QtThread, shared: &Arc<Shared>, written: &BTre
     arrived_came(qt, shared, &kinds_written(written).into_iter().map(|kind| (kind, Came::unknown())).collect());
 }
 
+/// What the window's own exchange wrote, as `arrived_stores` says it, the
+/// notes named by their paths in the notes (`notes`, from the exchange's
+/// files: `notes_named`): their cards read them, and the kept reading reads
+/// them alone, with no walk of the notes after it (item 16, 25 December
+/// 2026: « notes » said without names after every exchange made a phone
+/// walk its 3 044 folders, 7 to 11 s each). Notes written but none named
+/// stay said without names: walked, as before.
+pub(crate) fn arrived_exchange(qt: &QtThread, shared: &Arc<Shared>, written: &BTreeSet<String>, notes: &[String]) {
+    arrived_came(qt, shared, &came_of_exchange(written, notes));
+}
+
+/// Each kind an exchange wrote, the notes with their names when known (`arrived_exchange`).
+pub(crate) fn came_of_exchange(written: &BTreeSet<String>, notes: &[String]) -> BTreeMap<Kind, Came> {
+    kinds_written(written)
+        .into_iter()
+        .map(|kind| {
+            let came = if kind == Kind::Notes && !notes.is_empty() { Came { ids: Some(notes.iter().cloned().collect()), cards_only: false } } else { Came::unknown() };
+            (kind, came)
+        })
+        .collect()
+}
+
+/// The notes among the files an exchange wrote (`share::Outcome::paths`),
+/// by their paths in the notes under `root` (`/` between folders, as
+/// `kept::Told` names them); files elsewhere left out.
+pub(crate) fn notes_named(root: Option<&std::path::Path>, paths: &BTreeSet<std::path::PathBuf>) -> Vec<String> {
+    let Some(root) = root else { return Vec::new() };
+    paths
+        .iter()
+        .filter_map(|path| path.strip_prefix(root).ok())
+        .filter(|relative| !relative.as_os_str().is_empty())
+        .map(|relative| relative.components().map(|c| c.as_os_str().to_string_lossy().to_string()).collect::<Vec<_>>().join("/"))
+        .collect()
+}
+
 /// The kinds the stores an exchange wrote hold, each once.
 pub(crate) fn kinds_written(written: &BTreeSet<String>) -> BTreeSet<Kind> {
     written.iter().flat_map(|store| kinds_of(store)).collect()
@@ -1072,6 +1107,14 @@ pub(crate) fn disk_arrived(qt: &QtThread, shared: &Arc<Shared>, due: BTreeMap<Ki
         if names.is_empty() {
             continue;
         }
+        // The kept reading reads them alone at its next update (`sioul_core::kept::Told`): the
+        // watch's names are the list of what other programs changed, so that a look at
+        // everything need not walk the notes (item 16, 25 December 2026). Until then they
+        // reached the cards alone, and the reading waited for its next walk.
+        if let Ok(mut told) = shared.told.lock() {
+            told.named(kind, &names);
+        }
+        eprintln!("sioul: changes: another program wrote {} of {} here, named to the reading", names.len(), kind.id());
         items_heard(qt, shared, kind, Some(names.as_slice()));
         if !found.listed {
             continue;
@@ -1108,6 +1151,16 @@ pub(crate) fn others_only(files: Vec<Vec<String>>, here: &SaidHere, first: i64) 
     names.sort();
     names.dedup();
     names
+}
+
+/// Whether the watch answers for the notes (`Shared::notes_watched`): its
+/// plan holds the notes' folders (none on a system with no watch, past
+/// `MOST_FOLDERS`, or a sealed notes folder), and `watches` says each is
+/// watched. A look at everything then walks no note: the watch names what
+/// another program writes there (`disk_arrived`).
+pub(crate) fn notes_answered(disk: &Disk, watches: impl Fn(&std::path::Path) -> bool) -> bool {
+    let mut notes = disk.folders.iter().filter(|(_, seen)| seen.kind == Kind::Notes).peekable();
+    notes.peek().is_some() && notes.all(|(dir, _)| watches(dir))
 }
 
 /// The folders the disk's watcher watches now: the notes' root (from the
@@ -1212,6 +1265,10 @@ pub(crate) fn watch(qt: &QtThread, shared: &Arc<Shared>) {
                 told.watch(&all);
                 // A folder of the disk's not watched (the system's limit) makes no look on a clock.
                 watched = !places.is_empty() && places.iter().all(|place| told.watches(place));
+                // Whether it answers for the notes now: every folder of theirs watched (none over
+                // `MOST_FOLDERS`, none the system refused). Kept while hidden: shown again, every
+                // folder is listed again (`away`), what changed meanwhile named (item 16).
+                shared.notes_watched.store(notes_answered(&disk, |dir| told.watches(dir)), Ordering::SeqCst);
                 let mut heard = told.take_told();
                 // Folders made below, watched now: listed again, what was written before their watch found.
                 heard.folders.extend(std::mem::take(&mut disk.fresh));
@@ -1228,7 +1285,13 @@ pub(crate) fn watch(qt: &QtThread, shared: &Arc<Shared>) {
                     }
                 }
                 // Shown again: what changed while away, every folder looked at.
-                disk.told(&heard.folders, heard.all || std::mem::take(&mut away), woke);
+                let back = std::mem::take(&mut away);
+                let relisting = std::time::Instant::now();
+                disk.told(&heard.folders, heard.all || back, woke);
+                // Its cost on a phone, where each folder's listing takes milliseconds (item 16).
+                if back || heard.all {
+                    eprintln!("sioul-perf: changes: every folder watched listed again ({}): {} folders in {} ms", if back { "shown again" } else { "the system's count of changes lost" }, disk.folders.len(), relisting.elapsed().as_millis());
+                }
             }
             let now = sioul_core::changes::listed_in(&dir);
             let changed = names_changed(&before, &now);
@@ -2016,5 +2079,56 @@ mod tests {
         assert!(r.work && r.pim, "the tasks and the agenda made again");
         assert!(!r.views, "the Porch and budgets are not made again for a task");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The window's exchange says its notes by their names (item 16, 25
+    /// December 2026): the kept reading reads them alone and no walk of the
+    /// notes follows; another device's notes written with none named stay
+    /// said without names. The notes are its files under the notes' root.
+    #[test]
+    fn the_window_s_exchange_names_its_notes() {
+        let root = std::path::PathBuf::from("/vault");
+        let paths: BTreeSet<std::path::PathBuf> = [root.join("flat").join("lease.md"), root.join("plan.md"), std::path::PathBuf::from("/data/calendars/local/x.ics"), root.clone()].into_iter().collect();
+        let mut named = notes_named(Some(&root), &paths);
+        named.sort();
+        assert_eq!(named, ["flat/lease.md", "plan.md"], "the notes alone, `/` between folders, the root itself left out");
+        assert!(notes_named(None, &paths).is_empty(), "no notes folder: none");
+        let written: BTreeSet<String> = ["files/notes/", "data/persons.toml"].into_iter().map(String::from).collect();
+        let came = came_of_exchange(&written, &named);
+        assert_eq!(came[&Kind::Notes], Came { ids: Some(named.iter().cloned().collect()), cards_only: false });
+        assert_eq!((came[&Kind::Letters].clone(), came[&Kind::Persons].clone()), (Came::unknown(), Came::unknown()), "the other kinds as before");
+        assert_eq!(came_of_exchange(&written, &[])[&Kind::Notes], Came::unknown(), "none named: said without names, walked");
+        // Wired: the exchange's files under the notes' root, and the watch's names, reach the kept reading.
+        let source = |file: &str| std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src").join(file)).unwrap();
+        let share = source("share.rs");
+        assert!(share.contains("crate::changes::arrived_exchange(&qt, &shared, &outcome.written, &crate::changes::notes_named(notes_root.as_deref(), &outcome.paths));"));
+        assert!(!share.contains("crate::changes::arrived_stores(&qt, &shared, &outcome.written);"), "never said without names");
+        let changes = source("changes.rs");
+        let disk = changes.split("pub(crate) fn disk_arrived(").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        let (told, cards) = (disk.find("told.named(kind, &names);").expect("the watch's names reach the kept reading"), disk.find("items_heard(qt, shared, kind, Some(names.as_slice()));").unwrap());
+        assert!(told < cards, "{disk}");
+        let work = source("work.rs");
+        assert!(work.contains("kept.notes_watched = shared.notes_watched.load(Ordering::SeqCst);"));
+        let watch = changes.split("pub(crate) fn watch(").nth(1).unwrap();
+        assert!(watch.contains("shared.notes_watched.store(notes_answered(&disk, |dir| told.watches(dir)), Ordering::SeqCst);"));
+    }
+
+    /// The watch answers for the notes only when it holds their folders and
+    /// watches each: none planned (a system without a watch, a folder too big,
+    /// a sealed one), or one the system refused, and a look at everything walks
+    /// them as before.
+    #[test]
+    fn the_watch_answers_for_the_notes_only_when_it_watches_every_folder() {
+        let root = std::path::PathBuf::from("/vault");
+        let seen = |kind: Kind| Seen { kind, root: (kind == Kind::Notes).then(|| root.clone()), files: BTreeMap::new() };
+        let mut disk = Disk::default();
+        assert!(!notes_answered(&disk, |_| true), "no folder of the notes planned");
+        disk.folders.insert(std::path::PathBuf::from("/cal"), seen(Kind::Calendars));
+        assert!(!notes_answered(&disk, |_| true), "a calendar's folder alone");
+        disk.folders.insert(root.clone(), seen(Kind::Notes));
+        disk.folders.insert(root.join("flat"), seen(Kind::Notes));
+        assert!(notes_answered(&disk, |_| true));
+        assert!(!notes_answered(&disk, |dir| dir != root.join("flat").as_path()), "one refused by the system");
+        assert!(notes_answered(&disk, |dir| dir != std::path::Path::new("/cal")), "a calendar's folder is not the notes'");
     }
 }

@@ -9177,6 +9177,11 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
                     memory.sealed.missing.remove(key);
                     memory.sealed.failing.remove(key);
                     if let Some(copy) = copy {
+                        // The copy kept beside it is written here too: the window's kept reading reads it
+                        // by its name, as every file the exchange wrote (item 16: found by no walk now).
+                        if let Some(name) = copy.rsplit(['/', '\\']).next().filter(|name| !name.is_empty()) {
+                            outcome.paths.insert(path.with_file_name(name));
+                        }
                         outcome.problems.push(format!("{}:{copy}", if value.is_some() { "share-conflict" } else { "share-conflict-gone" }));
                     }
                 }
@@ -14667,10 +14672,12 @@ mod tests {
             put(&laptop_notes, "lease.md", b"Rent: 620\nKeys: two\n");
             let (first, second): (&Computer, &Computer) = if desk_later { (&laptop, &desk) } else { (&desk, &laptop) };
             let notes = |c: &Computer| if std::ptr::eq(c, &desk) { desk_notes.clone() } else { laptop_notes.clone() };
-            let mut said = Vec::new();
+            let (mut said, mut paths) = (Vec::new(), std::collections::BTreeSet::new());
             for minute in 2..10 {
                 let (who, at) = if minute % 2 == 0 { (first, minute) } else { (second, minute) };
-                said.extend(who.exchange_with(&folder, &key, NOW + at * MINUTE, &notes(who), &["notes"]).problems);
+                let outcome = who.exchange_with(&folder, &key, NOW + at * MINUTE, &notes(who), &["notes"]);
+                said.extend(outcome.problems);
+                paths.extend(outcome.paths);
             }
             let (later, earlier): (&[u8], &[u8]) = if desk_later { (b"Rent: 640\n", b"Rent: 620\nKeys: two\n") } else { (b"Rent: 620\nKeys: two\n", b"Rent: 640\n") };
             for notes in [&desk_notes, &laptop_notes] {
@@ -14678,6 +14685,9 @@ mod tests {
                 assert_eq!(copies_of(notes, "lease"), [earlier.to_vec()], "desk later: {desk_later}: {:?}", files_in(notes).keys().collect::<Vec<_>>());
             }
             assert!(said.iter().any(|p| p.starts_with("share-conflict:lease (")), "{said:?}");
+            // The copy is among the files the exchange names: the window's kept reading reads it by
+            // its name, with no walk of the notes (item 16).
+            assert!(paths.iter().any(|p: &std::path::PathBuf| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("lease (")) && p.exists()), "{paths:?}");
             // Settled: nothing more goes either way.
             assert_eq!(desk.exchange_with(&folder, &key, NOW + 10 * MINUTE, &desk_notes, &["notes"]).sent, 0);
             assert_eq!(laptop.exchange_with(&folder, &key, NOW + 11 * MINUTE, &laptop_notes, &["notes"]).sent, 0);

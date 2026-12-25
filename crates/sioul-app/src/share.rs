@@ -3146,8 +3146,10 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
                         *cache = None;
                     }
                     crate::work::show_work(&qt, &shared);
-                    // Each kind it brought said to the views that show it (changes.rs).
-                    crate::changes::arrived_stores(&qt, &shared, &outcome.written);
+                    // Each kind it brought said to the views that show it (changes.rs), the notes by
+                    // their names: read alone, no walk of the notes (item 16).
+                    let notes_root = load_config().notes_root_path();
+                    crate::changes::arrived_exchange(&qt, &shared, &outcome.written, &crate::changes::notes_named(notes_root.as_deref(), &outcome.paths));
                     let names = outcome.written.iter().cloned().collect::<Vec<_>>().join("\n");
                     let _ = qt.queue(move |mut sioul| sioul.as_mut().shared_in(QString::from(&names)));
                 }
