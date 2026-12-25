@@ -1069,7 +1069,7 @@ fn the_notes_structural_acts_are_read_by_name() {
         place.same(&after, said);
         after
     };
-    let folders = |loaded: &Loaded| loaded.vault.as_deref().map(|v| v.folders.clone()).unwrap_or_default();
+    let folders = |loaded: &Arc<Loaded>| loaded.vault.as_deref().map(|v| v.folders.clone()).unwrap_or_default();
     let root = place.notes.clone();
     let after = read(&mut kept, told_by(|| {
         crate::notes::make_folder(&root, "", "archive").unwrap();
