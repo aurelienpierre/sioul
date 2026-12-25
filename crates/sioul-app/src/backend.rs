@@ -8651,9 +8651,8 @@ impl qobject::Sioul {
         if let Some(control) = &watcher {
             control.stop();
         }
-        if let Ok(mut statuses) = shared.statuses.lock() {
-            statuses.remove(&id);
-        }
+        // Its last sync's lines, its mail's and its calendars', in the one place (review 47, R47-6).
+        forget_said(&shared, &id);
         // Switched off, an account can be removed all the same.
         let line = match config.every_account().find(|a| a.id == id) {
             None => say("account-unknown", &[("id", id.clone())]),
@@ -13743,6 +13742,8 @@ mod tests {
         let source = include_str!("backend.rs");
         let enabled = source.split("fn set_account_enabled(mut self: Pin<&mut Self>, id: &QString, on: bool) -> QString {").nth(1).unwrap().split("\n    }\n").next().unwrap();
         assert!(enabled.contains("if !on {\n            forget_said(&shared, &id);\n        }"), "switched off: forgotten");
+        let removed = source.split("fn remove_account(mut self: Pin<&mut Self>, id: &QString, delete_mail: bool) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(removed.contains("forget_said(&shared, &id);") && !removed.contains("statuses.remove("), "removed: forgotten in the one place, its calendars' line too (R47-6)");
         let lasting = "let lasting = result.as_ref().err().is_some_and(SyncError::is_lasting);";
         let mail = source.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<Report, SyncError>) {").nth(1).unwrap();
         assert!(mail.find(lasting).unwrap() < mail.find("statuses.insert(account.id.clone(), (line.clone(), problem, lasting));").unwrap(), "mail");
