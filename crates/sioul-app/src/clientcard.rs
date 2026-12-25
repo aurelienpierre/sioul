@@ -22,7 +22,9 @@
 //! answer for (an invoice that does not read, the invoices not held here), nor one with a file of
 //! its own (what the person wrote stays reachable). One without is removed once Undo's seconds
 //! are past (`remove_now`): its own record alone (`record::remove`), its profile out of the
-//! file; never `keep::erase`, never a file of it, nothing that travels as an erasure.
+//! file; never `keep::erase`, never a file of it, nothing that travels as an erasure. An
+//! extension's client is said « Not a client » instead (`extension::decline`), so that its set's
+//! next refresh does not make it again (review 61 R61-1).
 //!
 //! Every function takes where it reads (`Where`): the window gives the notes folder's file
 //! and the store's door as they are now, tests a folder and a door in memory. I/O: the forms'
@@ -520,7 +522,14 @@ pub(crate) fn hidden_while_removed(id: &str) -> String {
 /// and those joined into it (`record::remove`: never purged, never marked erased, never a file of
 /// it), and the profiles they came from out of `sioul-clients.toml` (one another client still
 /// names stays); a profile alone, out of the file.
-pub(crate) fn remove_now(at: &Where, id: &str, here: &Invoices, contacts: &[Contact]) -> Result<(), String> {
+///
+/// **An extension's client** (a person of a set the extension says are clients: `from` set) is
+/// said « Not a client » instead (`extension::decline`: its record kept, out of the lists, and
+/// its person's mark kept so), as its set's next refresh would make it again from the same card
+/// (`extension::take`, review 61 R61-1). A person of a set among the records removed (its mark
+/// noted on a client made by hand, or on one joined into it) is kept « not a client » by that mark
+/// (`extension::mark_declined`) for the same reason. Both are records of the client alone.
+pub(crate) fn remove_now(at: &Where, id: &str, here: &Invoices, contacts: &[Contact], today: jiff::civil::Date) -> Result<(), String> {
     if let Some(why) = stays(at, id, here, contacts)? {
         return Err(why);
     }
@@ -528,9 +537,18 @@ pub(crate) fn remove_now(at: &Where, id: &str, here: &Invoices, contacts: &[Cont
     match find(at, id, &profiles)? {
         Lives::Store(c) => {
             let door = at.door.ok_or_else(gone)?;
-            let removed = record::remove(door, &c.id).map_err(|e| words(&e))?;
-            let still = record::every(door).map_err(|e| words(&e))?.items;
-            for profile in removed.iter().map(|r| r.profile.as_str()).filter(|p| !p.is_empty()) {
+            let went = if c.from.is_empty() {
+                let removed = record::remove(door, &c.id).map_err(|e| words(&e))?;
+                for mark in removed.iter().map(|r| r.mark.as_str()).filter(|m| !m.is_empty()) {
+                    clients::extension::mark_declined(door, mark, today).map_err(|e| words(&e))?;
+                }
+                removed
+            } else {
+                let joined = record::joined_into(door, &c.id).map_err(|e| words(&e))?;
+                std::iter::once(clients::extension::decline(door, &c.id, today).map_err(|e| words(&e))?).chain(joined).collect()
+            };
+            let still: Vec<Client> = record::every(door).map_err(|e| words(&e))?.items.into_iter().filter(|s| !went.iter().any(|w| w.id == s.id)).collect();
+            for profile in went.iter().map(|r| r.profile.as_str()).filter(|p| !p.is_empty()) {
                 if !still.iter().any(|c| c.profile == profile) {
                     clients::remove(at.file, profile)?;
                 }
@@ -714,6 +732,11 @@ mod tests {
         Invoices { held: true, ..Invoices::default() }
     }
 
+    /// The day a test's Delete runs.
+    fn day() -> jiff::civil::Date {
+        jiff::civil::date(2026, 12, 25)
+    }
+
     /// Review 59 R59-1: a client's Delete and its « Annuler » never take what the person wrote.
     /// On the real sealed store and in memory: a client with a note and a scanned contract (or
     /// one joined into it with a note) stays, said why, past Undo's seconds too, the store's own
@@ -735,7 +758,7 @@ mod tests {
             let note = clients::file::write_note(door, &client.id, &clients::file::Note { title: "First call".into(), text: "What I noted after the call.".into(), ..Default::default() }, &settings).unwrap();
             let scan = clients::file::attach(door, &client.id, "contract.pdf", "", "", "application/pdf", b"%PDF-1.7 a scanned contract", &settings).unwrap();
             assert_eq!(stays(&at, &client.id, &none_here(), &[lumen()]).unwrap(), Some(keeps_file.clone()), "{name}: Delete refused");
-            assert_eq!(remove_now(&at, &client.id, &none_here(), &[lumen()]), Err(keeps_file.clone()), "{name}: past Undo's seconds, or its « Annuler » right after making");
+            assert_eq!(remove_now(&at, &client.id, &none_here(), &[lumen()], day()), Err(keeps_file.clone()), "{name}: past Undo's seconds, or its « Annuler » right after making");
             assert!(record::remove(door, &client.id).is_err(), "{name}: the store's own removal refuses a client with a file");
             assert_eq!(clients::file::note(door, &client.id, &note.id).unwrap().unwrap().text.trim(), "What I noted after the call.", "{name}: the note");
             assert_eq!(clients::file::attachment_bytes(door, &client.id, &scan.id).unwrap(), b"%PDF-1.7 a scanned contract", "{name}: the scan");
@@ -749,7 +772,7 @@ mod tests {
             put(door, &host);
             put(door, &joined);
             let theirs = clients::file::write_note(door, &joined.id, &clients::file::Note { title: "Old".into(), text: "Kept.".into(), ..Default::default() }, &settings).unwrap();
-            assert_eq!(remove_now(&at, &host.id, &none_here(), &[]), Err(keeps_file.clone()), "{name}: a joined client's file");
+            assert_eq!(remove_now(&at, &host.id, &none_here(), &[], day()), Err(keeps_file.clone()), "{name}: a joined client's file");
             assert_eq!(clients::file::note(door, &joined.id, &theirs.id).unwrap().unwrap().text.trim(), "Kept.");
             assert!(record::read(door, &host.id).unwrap().is_some() && record::read(door, &joined.id).unwrap().is_some());
         }
@@ -775,7 +798,7 @@ mod tests {
             let joined = Client { id: record::card_id("c-42"), joined: client.id.clone(), ..Client::default() };
             put(door, &joined);
             assert_eq!(stays(&at, &client.id, &none_here(), &[lumen()]).unwrap(), None, "{name}");
-            remove_now(&at, &client.id, &none_here(), &[lumen()]).unwrap();
+            remove_now(&at, &client.id, &none_here(), &[lumen()], day()).unwrap();
             assert!(record::read(door, &client.id).unwrap().is_none() && record::read(door, &joined.id).unwrap().is_none(), "{name}: its record and the joined one's");
             let left = Clients::read_file(&folder.0).unwrap();
             assert!(left.get("lumen").is_none() && left.get("other").is_some(), "{name}: its profile out, the other kept");
@@ -787,6 +810,54 @@ mod tests {
         }
         assert!(memory.purged.lock().unwrap().is_empty(), "nothing purged");
         assert!(memory.removed_kept().contains(&record::record_path(&record::card_id("c-41"))), "its earlier versions kept by the store");
+    }
+
+    /// Review 61 R61-1: an extension's client deleted is never made again by its set's next
+    /// refresh. A set's own client is said « Not a client » (its record kept out of the lists, its
+    /// person's mark kept so); a person of the set noted on a client made by hand goes with that
+    /// client's record, kept « not a client » by its mark. `extension::take` with the same cards
+    /// then makes nobody, on the real sealed store and in memory; nothing purged, never erased.
+    #[test]
+    fn an_extension_s_client_deleted_is_not_made_again() {
+        use sioul_core::extensions::reply::{ContactSet, Person};
+        sioul_core::config::stand_ins_only();
+        let folder = Folder::new("delete-set");
+        let real = sealed(&folder, "store");
+        let memory = Memory::new();
+        let person = |id: &str, name: &str| Person { id: id.into(), name: name.into(), ..Person::default() };
+        let set = ContactSet { id: "clients".into(), name: "Clients".into(), clients: true, people: vec![person("p-1", "Marie Exemple"), person("p-2", "Robin Exemple")], ..ContactSet::default() };
+        let mark = |id: &str| sioul_core::extensions::person_mark("booking", "clients", id);
+        let card = |name: &str, uid: &str| {
+            let path = folder.0.join(name);
+            std::fs::write(&path, format!("BEGIN:VCARD\r\nVERSION:3.0\r\nUID:{uid}\r\nFN:Someone\r\nEND:VCARD\r\n")).unwrap();
+            path
+        };
+        let cards = vec![(mark("p-1"), card("a.vcf", "card-a")), (mark("p-2"), card("b.vcf", "card-b"))];
+        for (name, door) in [("sealed", &real as &dyn Door), ("memory", &memory as &dyn Door)] {
+            let file = folder.file();
+            let at = Where { file: &file, door: Some(door) };
+            // Robin's card held first by a client made by hand: the set notes its mark on it.
+            let robin = record::make_new(door, "Robin", &["card-b".into()], Billing::default()).unwrap();
+            let taken = clients::extension::take(door, "booking", &set, &cards, true).unwrap();
+            assert_eq!((taken.made, taken.known), (1, 1), "{name}");
+            let marie = record::read(door, &clients::extension::mark_id(&mark("p-1"))).unwrap().unwrap();
+            assert_eq!(marie.from, "booking/clients", "{name}");
+            assert_eq!(record::read(door, &robin.id).unwrap().unwrap().mark, mark("p-2"), "{name}");
+            for id in [&marie.id, &robin.id] {
+                assert_eq!(stays(&at, id, &none_here(), &[]).unwrap(), None, "{name}: nothing keeps it");
+                remove_now(&at, id, &none_here(), &[], day()).unwrap();
+            }
+            assert!(record::list(door).unwrap().items.is_empty(), "{name}: both out of the lists");
+            assert_eq!(record::read(door, &marie.id).unwrap().unwrap().declined, Some(day()), "{name}: the set's client said « Not a client », its record kept");
+            assert!(record::read(door, &robin.id).unwrap().is_none(), "{name}: the hand-made client's record gone");
+            assert!(clients::extension::is_declined(door, &mark("p-1")).unwrap() && clients::extension::is_declined(door, &mark("p-2")).unwrap(), "{name}: both marks kept");
+            // The set's next refresh, with the same cards: nobody made again.
+            let again = clients::extension::take(door, "booking", &set, &cards, true).unwrap();
+            assert_eq!((again.made, again.declined), (0, 2), "{name}");
+            assert!(record::list(door).unwrap().items.is_empty(), "{name}: still out of the lists");
+            assert!(clients::keep::erased(door).unwrap().is_empty(), "{name}: never erased");
+        }
+        assert!(memory.purged.lock().unwrap().is_empty(), "nothing purged");
     }
 
     /// Review 59 R59-2 and R59-4: a new client never takes a card another client holds (said
@@ -824,7 +895,7 @@ mod tests {
             let client = record::read(&door, &made).unwrap().unwrap();
             let profile = Clients::read_file(&folder.0).unwrap().get(&client.profile).cloned().unwrap();
             assert_eq!((profile.name.as_str(), profile.contact.as_str(), client.billing.clone()), ("Robin Exemple", "sioul:contact/c-77", Billing::default()), "its billing in its profile");
-            remove_now(&at, &made, &none_here(), &[]).unwrap();
+            remove_now(&at, &made, &none_here(), &[], day()).unwrap();
             assert!(record::read(&door, &made).unwrap().is_none() && Clients::read_file(&folder.0).unwrap().get(&client.profile).is_none(), "round {round}: taken back whole");
             assert_eq!(std::fs::read_to_string(&file).unwrap().trim_end(), WRITTEN.trim_end(), "round {round}: X's profile as it was");
             assert_eq!(clients::file::note(&door, &x.id, &note.id).unwrap().unwrap().text.trim(), "Mine.");
@@ -833,7 +904,7 @@ mod tests {
             let past = make(&at, true, &fresh, &[]).unwrap();
             assert_eq!(past, record::card_id("c-77"), "round {round}");
             assert_eq!(record::read(&door, &past).unwrap().unwrap().billing.address.city, "Nantes");
-            remove_now(&at, &past, &none_here(), &[]).unwrap();
+            remove_now(&at, &past, &none_here(), &[], day()).unwrap();
             assert!(sioul_core::clients::keep::erased(&door).unwrap().is_empty(), "round {round}: never erased");
         }
 
@@ -842,7 +913,7 @@ mod tests {
         put(&door, &declined);
         let made = make(&at, true, &json!({ "name": "Sam", "cards": "c-88" }), &[]).unwrap();
         assert_ne!(made, declined.id);
-        remove_now(&at, &made, &none_here(), &[]).unwrap();
+        remove_now(&at, &made, &none_here(), &[], day()).unwrap();
         assert_eq!(record::read(&door, &declined.id).unwrap().unwrap().declined, declined.declined, "the declined one untouched");
 
         let no_store = make(&alone, true, &json!({ "name": "Atelier", "cards": "" }), &[]).unwrap();
@@ -872,7 +943,7 @@ mod tests {
         for reference in [clients::client_uri(&client.id), "lumen".to_string(), "sioul:contact/c-41".to_string()] {
             let issued = Invoice { number: "2026-001".into(), client_ref: reference.clone(), ..Invoice::default() };
             assert_eq!(stays(&at, &client.id, &with(vec![issued.clone()]), &[lumen()]).unwrap(), keeps, "{reference}");
-            assert!(remove_now(&at, &client.id, &with(vec![issued]), &[lumen()]).is_err());
+            assert!(remove_now(&at, &client.id, &with(vec![issued]), &[lumen()], day()).is_err());
         }
 
         // (2) By the card's organisation, as a project typed it.
@@ -910,7 +981,7 @@ mod tests {
         std::fs::remove_file(invoices.join(sioul_core::invoice::DRAFTS).join("d-cut.toml")).unwrap();
         std::fs::write(invoices.join("2026-009.toml"), "number = \"2026-009\"\ndate = oops\n").unwrap();
         assert_eq!(Invoices::read_in(&invoices, Vec::new(), true).unread, 1, "an issued record that does not read");
-        assert!(remove_now(&at, &first.id, &Invoices::read_in(&invoices, Vec::new(), true), &[]).is_err());
+        assert!(remove_now(&at, &first.id, &Invoices::read_in(&invoices, Vec::new(), true), &[], day()).is_err());
 
         // (6) Not held here: never « none ».
         assert_eq!(stays(&at, &first.id, &Invoices::default(), &[]).unwrap(), Some(tr().text("thing-client-invoices-not-here", None)));

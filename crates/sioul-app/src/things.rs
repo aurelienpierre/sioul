@@ -336,7 +336,7 @@ fn client_removed(shared: &Shared, id: &str) -> Option<String> {
     let done = client_places().and_then(|(file, door)| {
         let here = client_invoices(shared);
         let contacts = crate::work::loaded(shared).contacts.clone();
-        crate::clientcard::remove_now(&crate::clientcard::Where { file: &file, door: door.as_deref() }, id, &here, &contacts)
+        crate::clientcard::remove_now(&crate::clientcard::Where { file: &file, door: door.as_deref() }, id, &here, &contacts, jiff::Zoned::now().date())
     });
     done.err()
 }
