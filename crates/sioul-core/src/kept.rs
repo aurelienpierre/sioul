@@ -574,8 +574,10 @@ pub struct Kept {
     /// everything does not walk them. Set by the window before each update.
     pub notes_watched: bool,
     /// When the notes folder was last walked whole, here or asked away from
-    /// the lock (`NotesWalk`); none at the start of a run.
-    notes_looked: Option<Instant>,
+    /// the lock (`NotesWalk`); none at the start of a run. By the wall clock:
+    /// `Instant` stops while a phone sleeps (review 50, R50-12, the lesson of
+    /// R49-1), and the net is an hour of the day, not of awake time.
+    notes_looked: Option<SystemTime>,
     /// The stamps taken by the update under way, and their time.
     stamped: usize,
     stamping: Duration,
@@ -820,11 +822,11 @@ impl Kept {
             }
             let handed = self.handed.take().filter(|(of, _)| of.as_path() == root).map(|(_, walk)| walk);
             let empty = self.notes.is_empty() && self.folders.is_empty() && handed.is_none();
-            let walk = if whole { Some(NotesWalk::First) } else { self.notes_walk_due(told, began) }.or(empty.then_some(NotesWalk::Empty));
+            let walk = if whole { Some(NotesWalk::First) } else { self.notes_walk_due(told, read_at) }.or(empty.then_some(NotesWalk::Empty));
             let here = whole || empty || (!self.notes_away && walk.is_some());
             if walk.is_some() && (here || self.notes_away) {
                 // Walked now, or asked now away from the lock: the net counts from here.
-                self.notes_looked = Some(began);
+                self.notes_looked = Some(read_at);
                 refreshed.notes_walk = walk;
             }
             if here {
@@ -944,14 +946,16 @@ impl Kept {
     /// phone, else `LOOK_EVERY`), the first look of a run included; a look at
     /// everything on a computer whose notes no watch answers for. Never at a
     /// look at everything otherwise: the notes named are the ones read.
-    fn notes_walk_due(&self, told: &Told, now: Instant) -> Option<NotesWalk> {
+    /// `now` by the wall clock; a clock set back by `every` or more counts as
+    /// `every` gone by (a walk then, once), a smaller step back as nothing.
+    fn notes_walk_due(&self, told: &Told, now: SystemTime) -> Option<NotesWalk> {
         if told.unnamed(Kind::Notes) {
             return Some(NotesWalk::Unnamed);
         }
         let every = if self.notes_watched || self.notes_away { NOTES_LOOK_EVERY } else { LOOK_EVERY };
         match self.notes_looked {
             None => return Some(NotesWalk::First),
-            Some(at) if now.saturating_duration_since(at) >= every => return Some(NotesWalk::Net),
+            Some(at) if now.duration_since(at).unwrap_or_else(|back| back.duration()) >= every => return Some(NotesWalk::Net),
             Some(_) => {}
         }
         (told.all && !self.notes_watched && !self.notes_away).then_some(NotesWalk::Everything)

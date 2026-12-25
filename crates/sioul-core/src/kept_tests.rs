@@ -762,9 +762,13 @@ fn the_notes_are_walked_only_where_nothing_names_them() {
     let (_, done) = kept.refresh(&place.config, &told, &BTreeSet::new());
     assert_eq!(done.notes_walk, Some(NotesWalk::Unnamed), "{done:?}");
     // The net: an hour after the last walk, said or not (a minute's look never walks).
-    let in_an_hour = Instant::now() + NOTES_LOOK_EVERY + Duration::from_secs(1);
+    // By the wall clock (review 50, R50-12: `Instant` stops while a phone sleeps); a clock set
+    // back an hour or more walks once, a smaller step back nothing.
+    let in_an_hour = SystemTime::now() + NOTES_LOOK_EVERY + Duration::from_secs(1);
     assert_eq!(kept.notes_walk_due(&Told::default(), in_an_hour), Some(NotesWalk::Net));
-    assert_eq!(kept.notes_walk_due(&Told::everything(), Instant::now() + Duration::from_secs(60)), None);
+    assert_eq!(kept.notes_walk_due(&Told::everything(), SystemTime::now() + Duration::from_secs(60)), None);
+    assert_eq!(kept.notes_walk_due(&Told::default(), SystemTime::now() - NOTES_LOOK_EVERY - Duration::from_secs(60)), Some(NotesWalk::Net));
+    assert_eq!(kept.notes_walk_due(&Told::default(), SystemTime::now() - Duration::from_secs(5)), None);
     // A walk finds a note written in place, said by nobody (the net, or the first look of a run).
     std::fs::write(&lease, "# Lease, renewed\n").unwrap();
     kept.notes_looked = None;
@@ -776,7 +780,7 @@ fn the_notes_are_walked_only_where_nothing_names_them() {
     // No watch on a computer (macOS, Windows, a folder too big): a look at everything walks, as
     // before, and the net comes each `LOOK_EVERY`.
     kept.notes_watched = false;
-    assert_eq!(kept.notes_walk_due(&Told::default(), Instant::now() + LOOK_EVERY + Duration::from_secs(1)), Some(NotesWalk::Net));
+    assert_eq!(kept.notes_walk_due(&Told::default(), SystemTime::now() + LOOK_EVERY + Duration::from_secs(1)), Some(NotesWalk::Net));
     let (_, done, _) = everything_looked(&mut kept, &place.config, |_| {});
     assert_eq!(done.notes_walk, Some(NotesWalk::Everything), "{done:?}");
     let (_, done) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
