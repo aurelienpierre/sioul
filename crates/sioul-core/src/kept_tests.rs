@@ -548,10 +548,10 @@ fn a_change_missed_while_stopped_is_found_after_a_restart() {
 }
 
 /// A copy of another format is never read; one of another build is read,
-/// its notes read again at the look that follows (once after an install):
-/// the look away from the lock counts them as moved, so that it asks an
-/// update (review 50, R50-4: they settled without a move), and once read
-/// by this build nothing more moves.
+/// its notes read again at the first update after the one that shows the
+/// copy (once after an install), which the window asks right after it
+/// (`kept_look_due`; review 50, R50-4: they settled without a move; review
+/// 54, R54-2), and once read by this build nothing more moves.
 #[test]
 fn a_copy_of_another_build_is_read_its_notes_read_again() {
     assert!(Kept::restore(b"{}").is_none());
