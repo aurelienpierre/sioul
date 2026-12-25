@@ -1409,7 +1409,17 @@ pub(crate) fn client_choices(shared: &Shared, query: &str) -> String {
 /// profile to make, filled from the card, when there is none
 /// (`"exists": false`).
 pub(crate) fn client_profile(shared: &Shared, reference: &str) -> String {
-    let clients = clients_now();
+    // The store's clients listed once, for the profiles as invoices read them and for the card's
+    // id of a profile some client names (review 59 R59-6: it was listed twice).
+    let listed = match clients::door::opening() {
+        clients::door::Opening::Open(door) => clients::record::list(door.as_ref()).ok().map(|read| read.items),
+        clients::door::Opening::NoStore => Some(Vec::new()),
+        clients::door::Opening::Wait => None,
+    };
+    let clients = match (&listed, load_config().records_root()) {
+        (Some(listed), Some(root)) => Clients::read_file(&root).map(|file| file.with_clients(listed)).unwrap_or_default(),
+        _ => Clients::default(),
+    };
     let world = loaded(shared);
     let (client, profile) = clients::resolve(reference, &clients, &world.contacts);
     let made = profile.cloned().unwrap_or_else(|| Profile {
@@ -1427,7 +1437,7 @@ pub(crate) fn client_profile(shared: &Shared, reference: &str) -> String {
     // none yet, a new client's card filled with its name and its contact card.
     let card = match profile.map(|p| p.id.as_str()) {
         Some(id) if id.starts_with(clients::address::PREFIX) => id[clients::address::PREFIX.len()..].to_string(),
-        Some(id) => crate::clientcard::card_id_of_profile(clients::door::opened().ok().as_deref(), id),
+        Some(id) => crate::clientcard::card_id_among(listed.as_deref().unwrap_or_default(), id),
         None => String::new(),
     };
     let fill = json!({ "name": made.name, "cards": clients::ties::card_of_address(&made.contact).unwrap_or_default() });

@@ -14504,6 +14504,10 @@ mod tests {
             assert!(!page.contains("sioul.clientProfile("), "{name} reads a client's profile on the window's thread");
             assert!(page.contains(needs), "{name} asks it: {needs}");
         }
+        // The store's clients listed once for it, never a second time for the card's id.
+        let invoices = std::fs::read_to_string(dir.join("src/invoices.rs")).unwrap();
+        let body = invoices.split("pub(crate) fn client_profile(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert_eq!((body.matches("record::list(").count(), body.matches("card_id_of_profile(").count(), body.matches("clients_now()").count()), (1, 0, 0), "{body}");
     }
 
     /// A message opened reads no address book on the window's thread: its

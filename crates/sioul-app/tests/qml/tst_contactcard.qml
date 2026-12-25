@@ -81,11 +81,19 @@ Item {
         signal placesChanged
         signal hoursFound(string key, string found)
         signal answered(string key, string answer)
+        signal thingWritten(string token, string answer)
+        signal thingMade(string token, string answer)
 
         property string status: ""
         // The card's calendar lines and the agendas « Lier à… » offers (`ask("card-agendas")`).
         property var calendars: ({ lines: [], agendas: [] })
         function ask(kind, json) { return kind === "card-agendas" ? JSON.stringify(mock.calendars) : "" }
+        // What was asked again after a write (`askSaid`), answered later by `answered`.
+        property var saidAsks: []
+        function askSaid(kind, json) {
+            mock.saidAsks = mock.saidAsks.concat([kind + " " + json])
+            return ""
+        }
         // How many things the card is tied to.
         property int ties: 1
         // The address books, read only ones too, as the view lists them.
@@ -122,7 +130,12 @@ Item {
         function setContactsFilter(filter) { mock.filters = mock.filters.concat([JSON.parse(filter)]) }
         function searchContacts(words) {}
         function contactHours(key) { return key === root.office.key ? JSON.stringify(root.hours) : "" }
-        function clientProfile(ref) { return JSON.stringify({ exists: false, summary: "" }) }
+        // The old synchronous reader: counted, never to be called (review 59 R59-6).
+        property int readOnTheWindowsThread: 0
+        function clientProfile(ref) {
+            mock.readOnTheWindowsThread += 1
+            return JSON.stringify({ exists: false, summary: "" })
+        }
         // A card's list as the backend says it (`senders::person_json`), when a test gives one.
         property var reach: null
         function personOf(key) { return mock.reach ? JSON.stringify(mock.reach) : "null" }
@@ -233,6 +246,8 @@ Item {
             mock.status = ""
             mock.filters = []
             mock.calendars = { lines: [], agendas: [] }
+            mock.saidAsks = []
+            mock.readOnTheWindowsThread = 0
             shell.subscribed = []
             shell.agendasOpened = []
         }
@@ -467,6 +482,28 @@ Item {
             verify(!shown(readOnly, "thingActions").deletable, "Delete greyed on a card of a book read only")
             verify(!says(readOnly, "ui-edit"), "nor Edit")
             verify(says(readOnly, "ui-close"), "Close stays")
+        }
+
+        // The card's client profile line is asked off the window's thread (review 59 R59-6): at the
+        // card's opening and after each write of a client, said by its answer alone; another
+        // card's answer, or a write of another kind, changes nothing.
+        function test_its_client_profile_is_asked_off_the_window_s_thread() {
+            const page = opened(root.jeanne)
+            const key = "client-profile " + JSON.stringify({ reference: "sioul:contact/jeanne-1" })
+            compare(mock.saidAsks, [key], "asked as the card opens")
+            verify(!shown(page, "contactClientProfile"), "nothing said before its answer")
+            mock.answered("client-profile " + JSON.stringify({ reference: "sioul:contact/other-1" }), JSON.stringify({ exists: true, summary: "Another" }))
+            verify(!shown(page, "contactClientProfile"), "another card's answer")
+            mock.answered(key, JSON.stringify({ exists: true, summary: "A business · France", card: "c1" }))
+            tryVerify(() => shown(page, "contactClientProfile") !== undefined, 2000, "said by its answer")
+            compare(shown(page, "contactClientProfile").text, "clients-profile-line:A business · France")
+            compare(page.clientProfile.card, "c1")
+            mock.thingWritten("", JSON.stringify({ kind: "task", id: "t1" }))
+            compare(mock.saidAsks.length, 1, "a task's write asks nothing")
+            mock.thingWritten("", JSON.stringify({ kind: "client", id: "c1" }))
+            mock.thingMade("", JSON.stringify({ kind: "client", id: "c2" }))
+            compare(mock.saidAsks, [key, key, key], "asked again after each write of a client")
+            compare(mock.readOnTheWindowsThread, 0, "never read on the window's thread")
         }
 
         // The card closes by its ✕ at its top right (CardClose.qml); the links toolbar is

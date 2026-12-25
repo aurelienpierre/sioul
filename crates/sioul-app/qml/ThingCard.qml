@@ -1213,8 +1213,9 @@ CardFrame {
             }
             Keys.onTabPressed: event => card.tabOut(textArea, true, event)
             Keys.onBacktabPressed: event => card.tabOut(textArea, false, event)
+            // Only the text's own area writes: the hidden ones of the other editors never do (review 59 R59-7).
             onEditingFinished: {
-                if (textArea.text !== textArea.loaded)
+                if (editor.kind === "text" && textArea.text !== textArea.loaded)
                     editor.written(textArea.text)
             }
         }

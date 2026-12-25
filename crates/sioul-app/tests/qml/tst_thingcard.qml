@@ -1203,10 +1203,15 @@ Item {
                 verify(code.indexOf("ClientProfileDialog") < 0 && code.indexOf("profileForm") < 0, name + ": the form is gone")
             verify(contacts.indexOf("onClicked: page.window.openClient(page.clientProfile)") >= 0, "a contact's « Modifier »")
             verify(projects.indexOf("onClicked: page.window.openClient(page.profile)") >= 0, "a project's")
+            // « Ajouter ▸ Client » asks its profile off the window's thread, then opens it (review 59 R59-6).
             const added = main.split("} else if (kind === \"client\") {")[1].split("} else if")[0]
-            verify(added.indexOf("window.openCard({ kind: \"client\"") >= 0 && added.indexOf("cardHost.startNew(\"client\"") >= 0, "« Ajouter ▸ Client »: " + added)
-            const opener = main.split("    function openClient(profile) {")[1].split("\n    }\n")[0]
-            verify(opener.indexOf("kind: \"client\", itemId: profile.card") >= 0 && opener.indexOf("cardHost.startNew(\"client\", profile.fill") >= 0, opener)
+            verify(added.indexOf("sioul.askSaid(\"client-profile\", window.clientAsked)") >= 0 && added.indexOf("clientProfile(") < 0, "« Ajouter ▸ Client »: " + added)
+            verify(added.indexOf("tie: fill.tie") >= 0, "tied to what it was added from (R59-9)")
+            const answered = main.split("key !== \"client-profile \" + window.clientAsked")[1].split("\n        }\n")[0]
+            verify(answered.indexOf("window.openClient(JSON.parse(answer || \"{}\"), window.clientFrom)") >= 0, answered)
+            const opener = main.split("    function openClient(profile, from) {")[1].split("\n    }\n")[0]
+            verify(opener.indexOf("kind: \"client\", itemId: profile.card") >= 0 && opener.indexOf("cardHost.startNew(\"client\", fill)") >= 0 && opener.indexOf("fill.tie = from.tie") >= 0, opener)
+            verify(contacts.indexOf("sioul.clientProfile(") < 0 && contacts.indexOf("askSaid(\"client-profile\"") >= 0, "Contacts asks it")
         }
 
         // An address nobody changed is never written (review 57 R57-1): a street and a text that
@@ -1220,10 +1225,14 @@ Item {
             win.requestActivate()
             tryVerify(() => win.active, 2000, "the card's window in front")
             verify(host.show({ kind: "routine", itemId: "structured" }))
-            tryVerify(() => host.thingCard !== null && host.thingCard.there && root.find(host.thingCard, "thingPart-places-0-lines") !== null && root.find(host.thingCard, "thingText") !== null, 5000)
+            // The text's own area, the one shown (review 59 R59-7: every block holds a hidden one).
+            const shownText = () => root.all(host.thingCard, c => c.objectName === "thingText" && c.visible)[0]
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && root.find(host.thingCard, "thingPart-places-0-lines") !== null && shownText() !== undefined, 5000)
             const card = host.thingCard
             const street = root.find(card, "thingPart-places-0-lines")
-            const note = root.find(card, "thingText")
+            const note = shownText()
+            compare(note.held, "Porte\u00a0B, code 12", "the note's own area, its text held with a no-break space")
+            verify(note.text.indexOf("Porte") === 0, "shown: " + note.text)
             street.forceActiveFocus()
             root.find(card, "thingPart-places-0-city").forceActiveFocus()
             note.forceActiveFocus()
@@ -1248,6 +1257,21 @@ Item {
             verify(note.text.indexOf("\t") < 0 && street.text.indexOf("\t") < 0, "no tab typed")
             wait(50)
             compare(mock.changes.length, 0, "tabbed through: nothing written")
+
+            // A hidden area of another editor never writes, even given words and left.
+            const hidden = root.all(card, c => c.objectName === "thingText" && !c.visible)[0]
+            verify(hidden !== undefined, "a hidden area")
+            hidden.text = "X"
+            hidden.editingFinished()
+            wait(50)
+            compare(mock.changes.length, 0, "a hidden area wrote nothing")
+            // The text's own area writes what was typed, and only that field.
+            note.forceActiveFocus()
+            note.text = "Porte C"
+            root.find(card, "thingPart-places-0-city").forceActiveFocus()
+            tryVerify(() => mock.changes.length === 1, 2000, "the note written once")
+            compare([mock.changes[0].field, mock.changes[0].value], ["note", "Porte C"])
+            mock.changes = []
 
             // Words changed are written, the street one a line.
             street.text = "2 rue de l'Exemple"

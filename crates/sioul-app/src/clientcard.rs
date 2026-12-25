@@ -87,8 +87,13 @@ fn find(at: &Where, id: &str, profiles: &Clients) -> Result<Lives, String> {
 
 /// The card's id of a client of the store, or of a profile no client names yet.
 pub(crate) fn card_id_of_profile(door: Option<&dyn Door>, profile: &str) -> String {
-    let named = door.and_then(|door| record::list(door).ok()).and_then(|read| read.items.into_iter().filter(|c| c.profile == profile).map(|c| c.id).min());
-    named.unwrap_or_else(|| format!("{PROFILE}{profile}"))
+    let listed = door.and_then(|door| record::list(door).ok()).map(|read| read.items).unwrap_or_default();
+    card_id_among(&listed, profile)
+}
+
+/// `card_id_of_profile` among the clients of the store as listed already (`listed`).
+pub(crate) fn card_id_among(listed: &[Client], profile: &str) -> String {
+    listed.iter().filter(|c| c.profile == profile).map(|c| c.id.clone()).min().unwrap_or_else(|| format!("{PROFILE}{profile}"))
 }
 
 /// A postal address as the card's address editor holds it.
