@@ -128,9 +128,9 @@ Whom an extension's appointment is with is the door's own `CONTACT` (above): no 
 
 `moving::plan` (pure, the same on every device) and `moving::apply`:
 - a client profile becomes a client naming it, with its card, its id made from its card's UID when it names one, else from the profile's id; a client holding the card already (found by `profile`, then by card) gets the profile instead; its billing stays the profile's until the gate;
-- a project's card, a draft's or an issued invoice's card: that card's human becomes a client; a name alone makes none;
+- a project's card, a draft's or an issued invoice's card: that card's human becomes a client; a name alone makes none; a card a declined record holds ("Not a client") makes none, and its draft keeps billing the card (review 63 R63-2);
 - Sioul's links from an event to a client's card become the client's ties; taking them out of the events, where they may be written, goes through the window's unlink (`work::unlink`: a meeting with others is left as it is), only through the gate;
-- a profiles' file that does not read stops the move with its error: never a move made of nothing; each thing moves once (`data/clients/moved.toml`), so a client erased since never comes back;
+- a profiles' file that does not read stops the move with its error: never a move made of nothing; each thing moves once (`data/clients/moved.toml`), so a client erased since never comes back; a client's Delete, its make's « Annuler » and its "Not a client" note `client:<card_id>` for every card of the records that went (`moving::note_cards_gone`), so that a project naming one of those cards makes no client again, whatever the client's own id was;
 - issued invoices are read, never rewritten.
 
 **When it runs** (`sioul-app/src/clientfiles.rs`): once the store is open, at the first exchange's turn after the window opens (with sharing or without), again when the gate opens, and whenever an exchange brought clients' files or client profiles. A file that does not read makes it wait for the next turn.

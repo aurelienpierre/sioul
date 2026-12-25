@@ -570,7 +570,8 @@ pub(crate) fn unmake_now(at: &Where, id: &str, here: &Invoices, today: jiff::civ
 
 /// What a client's Delete or its make's « Annuler » takes, once nothing keeps it: its own
 /// record and those joined into it, or « Not a client » for an extension's client, and the
-/// profiles they came from out of the file (`remove_now`).
+/// profiles they came from out of the file (`remove_now`). Their cards are noted as moved
+/// (`moving::note_cards_gone`), so that no move makes a client of them again.
 fn take_out(at: &Where, lives: Lives, today: jiff::civil::Date) -> Result<(), String> {
     match lives {
         Lives::Store(c) => {
@@ -585,6 +586,9 @@ fn take_out(at: &Where, lives: Lives, today: jiff::civil::Date) -> Result<(), St
                 let joined = record::joined_into(door, &c.id).map_err(|e| words(&e))?;
                 std::iter::once(clients::extension::decline(door, &c.id, today).map_err(|e| words(&e))?).chain(joined).collect()
             };
+            // Their cards noted as moved: a project or an invoice naming one makes no client of it
+            // again (review 63 R63-2).
+            clients::moving::note_cards_gone(door, &went).map_err(|e| words(&e))?;
             let still: Vec<Client> = record::every(door).map_err(|e| words(&e))?.items.into_iter().filter(|s| !went.iter().any(|w| w.id == s.id)).collect();
             for profile in went.iter().map(|r| r.profile.as_str()).filter(|p| !p.is_empty()) {
                 if !still.iter().any(|c| c.profile == profile) {
@@ -896,6 +900,49 @@ mod tests {
             assert!(clients::keep::erased(door).unwrap().is_empty(), "{name}: never erased");
         }
         assert!(memory.purged.lock().unwrap().is_empty(), "nothing purged");
+    }
+
+    /// Review 63 R63-2: a client deleted whose card a project names is not made again by the
+    /// move. An extension's client said « Not a client » (its record kept, declined), and a client
+    /// made by hand that held the card as its second one: the move's plan, read with the records
+    /// as they are here and as another device reads it before they arrive, makes no client of
+    /// either card. Only the moved keys are written: nothing purged, nothing erased.
+    #[test]
+    fn a_client_deleted_is_not_made_again_from_a_project_s_card() {
+        use sioul_core::clients::moving;
+        use sioul_core::extensions::reply::{ContactSet, Person};
+        sioul_core::config::stand_ins_only();
+        let folder = Folder::new("delete-project-card");
+        let door = Memory::new();
+        let file = folder.file();
+        let at = Where { file: &file, door: Some(&door) };
+        let set = ContactSet { id: "clients".into(), name: "Clients".into(), clients: true, people: vec![Person { id: "p-1".into(), name: "Marie Exemple".into(), ..Person::default() }], ..ContactSet::default() };
+        let mark = sioul_core::extensions::person_mark("booking", "clients", "p-1");
+        let vcf = folder.0.join("a.vcf");
+        std::fs::write(&vcf, "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:card-a\r\nFN:Someone\r\nEND:VCARD\r\n").unwrap();
+        assert_eq!(clients::extension::take(&door, "booking", &set, &[(mark.clone(), vcf)], true).unwrap().made, 1);
+        let marie = clients::extension::mark_id(&mark);
+        // Made by hand: its id its first card's, « card-b » its second card.
+        let robin = record::make_new(&door, "Robin", &["card-r".into(), "card-b".into()], Billing::default()).unwrap();
+        let projects: Vec<sioul_core::projects::Project> = ["card-a", "card-b"]
+            .iter()
+            .map(|uid| sioul_core::projects::Project { id: format!("p-{uid}"), title: "P".into(), client: Some(format!("sioul:contact/{uid}")), ..Default::default() })
+            .collect();
+        let pass = |existing: &[Client]| moving::apply(&door, &moving::plan(&Clients::default(), &[], &[], &projects, &[], existing), None).unwrap();
+        assert_eq!(pass(&record::every(&door).unwrap().items).clients, 0, "both cards held: nothing to make");
+        for id in [&marie, &robin.id] {
+            remove_now(&at, id, &none_here(), &[], day()).unwrap();
+        }
+        assert_eq!(record::read(&door, &marie).unwrap().unwrap().declined, Some(day()), "« Not a client », its record kept");
+        assert!(record::read(&door, &robin.id).unwrap().is_none());
+        assert_eq!(pass(&record::every(&door).unwrap().items).clients, 0, "the records as they are here");
+        assert_eq!(pass(&[]).clients, 0, "another device, before the records arrive");
+        assert!(record::list(&door).unwrap().items.is_empty(), "no client of either card");
+        for uid in ["card-a", "card-b"] {
+            assert!(record::read(&door, &record::card_id(uid)).unwrap().is_none(), "{uid}");
+        }
+        assert!(clients::keep::erased(&door).unwrap().is_empty(), "never erased");
+        assert!(door.purged.lock().unwrap().is_empty(), "nothing purged");
     }
 
     /// Review 59 R59-2 and R59-4: a new client never takes a card another client holds (said

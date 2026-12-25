@@ -118,8 +118,12 @@ pub fn plan(profiles: &Clients, drafts: &[Invoice], issued: &[Invoice], projects
         };
         by_profile.insert(profile.id.clone(), id);
     }
+    // A card a declined record holds makes none: « Not a client » is the person's word that this
+    // card is no client (review 63 R63-2). A project naming it, an invoice billing it, leave it a
+    // card; the record is kept, so this holds wherever it arrives.
+    let declined = |uid: &str| existing.iter().any(|c| c.declined.is_some() && c.cards.iter().any(|u| u == uid));
     let by_card = |out: &mut Plan, uid: &str| {
-        if holder(out, uid).is_none() {
+        if holder(out, uid).is_none() && !declined(uid) {
             let id = record::card_id(uid);
             out.clients.insert(id.clone(), Client { id, cards: vec![uid.to_string()], ..Client::default() });
         }
@@ -297,6 +301,17 @@ pub fn make_of_profile(door: &dyn Door, profile: &Profile) -> Result<Option<Clie
     let made = record::make_as(door, &Client { id, name, cards: card.into_iter().collect(), profile: profile.id.clone(), ..Client::default() })?;
     // Made meanwhile under that id by another pass for this profile: the same client.
     Ok(Some(made).filter(|c| c.profile == profile.id))
+}
+
+/// The cards of clients that went (a Delete, « Annuler », « Not a client »)
+/// noted as moved, one `client:<card_id>` each, so that no move makes a
+/// client of them again from a project or an invoice that names the card
+/// (review 63 R63-2): a client holding a card as its second one, or with an
+/// id of its own, left no key the move would meet. Only `moved.toml` is
+/// written; a client made by hand on that card later is not stopped.
+pub fn note_cards_gone(door: &dyn Door, gone: &[Client]) -> Result<(), Error> {
+    let keys: Vec<String> = gone.iter().flat_map(|c| c.cards.iter()).map(|u| u.trim()).filter(|u| !u.is_empty()).map(|u| format!("client:{}", record::card_id(u))).collect();
+    note_moved(door, &keys)
 }
 
 /// Keys noted as moved once (`MOVED`), each with today's day; one there is
@@ -620,6 +635,31 @@ mod tests {
         let (billed, _) = crate::clients::resolve(&after[0].client_ref, &Clients::default().with_clients(&record::list(&door).unwrap().items), &[ana]);
         assert_eq!(billed.name, "Ana Exemple", "never an address as the name");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Review 63 R63-2: a card a declined record holds (« Not a client ») makes no client, from
+    /// a project naming it, an invoice or a draft billing it: the draft keeps billing its card,
+    /// no event's link moves. The same card with no record makes its client, as before. Its
+    /// cards noted gone (`note_cards_gone`), that plan, met where the record has not arrived,
+    /// makes nothing.
+    #[test]
+    fn a_card_said_not_a_client_makes_no_client() {
+        let door = Memory::new();
+        let declined = Client { id: "x-set".into(), cards: vec!["c-x".into()], declined: Some("2026-12-20".parse().unwrap()), ..Client::default() };
+        let projects = vec![Project { id: "p".into(), title: "P".into(), client: Some("sioul:contact/c-x".into()), ..Project::default() }];
+        let drafts = vec![invoice("d-x", "", "sioul:contact/c-x")];
+        let issued = vec![invoice("d-0", "2026-001", "sioul:contact/c-x")];
+        let event = EventRef { uid: "e-x".into(), summary: "Meeting".into(), start: 1_764_756_000, links: vec![crate::tasks::Link { uri: "sioul:contact/c-x".into(), ..Default::default() }], ..EventRef::default() };
+        let p = plan(&Clients::default(), &drafts, &issued, &projects, std::slice::from_ref(&event), std::slice::from_ref(&declined));
+        assert!(p.clients.is_empty(), "{:?}", p.clients);
+        assert!(p.drafts.is_empty() && p.event_ties.is_empty() && p.events.is_empty(), "{p:?}");
+        // Without the declined record: its card's client, as before.
+        let fresh = plan(&Clients::default(), &drafts, &issued, &projects, std::slice::from_ref(&event), &[]);
+        assert_eq!(fresh.clients.keys().cloned().collect::<Vec<_>>(), vec![record::card_id("c-x")]);
+        note_cards_gone(&door, std::slice::from_ref(&declined)).unwrap();
+        assert!(moved_keys(&door).unwrap().contains_key(&format!("client:{}", record::card_id("c-x"))));
+        assert_eq!(apply(&door, &fresh, None).unwrap(), Moved::default(), "nothing made, nothing tied");
+        assert!(record::ids(&door).unwrap().is_empty(), "no client made");
     }
 
     /// A 0.1.0-shaped reader (today's `resolve` over profiles alone) given a
