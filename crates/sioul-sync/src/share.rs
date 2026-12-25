@@ -10185,9 +10185,23 @@ fn opens_full(sharing: &Sharing, computer: &str, round: u32) -> bool {
     let Some(turn) = open(sharing.key, &bound(computer, round, record.n, record.c), &record.s).and_then(|plain| serde_json::from_slice::<Turn>(&plain).ok()) else { return false };
     let full = record.n == 1 && turn.full;
     if let Ok(mut seen) = FIRST_LINES.lock() {
-        seen.insert(at, full);
+        remember_first_line(&mut seen, at, full, FIRST_LINES_KEPT);
     }
     full
+}
+
+/// Rounds' first lines remembered at most (`FIRST_LINES`): one per round of
+/// each computer in each folder, rounds that only grow in number, kept for
+/// the process's life, grew without end on a device left running for weeks.
+const FIRST_LINES_KEPT: usize = 20_000;
+
+/// `full` remembered for the round `at`; past `most`, the memory starts again
+/// with it alone (each round's first line read once more when looked at).
+fn remember_first_line(seen: &mut BTreeMap<(PathBuf, String, u32), bool>, at: (PathBuf, String, u32), full: bool, most: usize) {
+    if seen.len() >= most && !seen.contains_key(&at) {
+        seen.clear();
+    }
+    seen.insert(at, full);
 }
 
 /// Whether each round's first line read by `later_full` opens a full round,
@@ -12899,6 +12913,23 @@ pub fn sealed(folder: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The rounds' first lines remembered (`FIRST_LINES`) stay within their
+    /// count: a round remembered again replaces itself; a new one past the
+    /// count starts the memory again with it alone.
+    #[test]
+    fn the_rounds_first_lines_remembered_stay_within_their_count() {
+        let mut seen = BTreeMap::new();
+        let at = |round: u32| (PathBuf::from("/shared"), "computer".to_string(), round);
+        for round in 1..=3 {
+            remember_first_line(&mut seen, at(round), round == 1, 3);
+        }
+        remember_first_line(&mut seen, at(2), true, 3);
+        assert_eq!((seen.len(), seen.get(&at(2))), (3, Some(&true)), "the same round: no new room");
+        remember_first_line(&mut seen, at(4), false, 3);
+        assert_eq!(seen.len(), 1, "past the count: started again");
+        assert_eq!(seen.get(&at(4)), Some(&false));
+    }
 
     /// A store's stamps taken from its folders' listings, in one pass, are
     /// each file's own (`stamp_at`), hidden files left out (perf, 16 December
