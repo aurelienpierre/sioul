@@ -2317,8 +2317,11 @@ fn keep_card(key: &FileKey, stamp_id: &Option<String>, making: u64, card: &Card)
 /// start read its 491 inbox cards one after the other, 969 ms), then taken
 /// on this thread in the listing's order: each kept as `kept_card` keeps what
 /// it reads, and counted as parsed here. By the listing's index; a file that
-/// does not read or parse is there as none.
-fn cards_read_at_once(listed: &[(PathBuf, crate::files::Metadata, FileKey)], stamp_id: &Option<String>, making: u64) -> std::collections::HashMap<usize, Option<Card>> {
+/// does not read or parse is there as none. Read in the making's `pass`, as
+/// one after the other reads (`maildir::read_one_listed`): its folder's list
+/// and what lies on the way asked once, not three `stat`s a card on a sealed
+/// profile (review 44, R44-2); the pass is shared by the pool's threads.
+fn cards_read_at_once(listed: &[(PathBuf, crate::files::Metadata, FileKey)], stamp_id: &Option<String>, making: u64, pass: &crate::files::Pass) -> std::collections::HashMap<usize, Option<Card>> {
     let mut found = std::collections::HashMap::new();
     let mut missing = Vec::new();
     for (i, (path, meta, key)) in listed.iter().enumerate() {
@@ -2333,7 +2336,7 @@ fn cards_read_at_once(listed: &[(PathBuf, crate::files::Metadata, FileKey)], sta
     }
     let read = crate::pool::map(&missing, |&i| {
         let path = &listed[i].0;
-        crate::files::read(path).ok().and_then(|raw| maildir::card_of_raw(path, &raw))
+        pass.read(path).ok().and_then(|raw| maildir::card_of_raw(path, &raw))
     });
     for (i, card) in missing.into_iter().zip(read) {
         let (path, meta, key) = &listed[i];
@@ -2382,7 +2385,7 @@ fn triaged_in(dir: &Path, account: Option<&String>, keep: impl Fn(Option<crate::
     }
     let kept_before = listed.iter().filter(|(_, _, key)| CARDS.lock().ok().is_some_and(|kept| kept.as_ref().is_some_and(|k| k.stamp_id == stamp_id && k.cards.contains_key(key)))).count();
     let reading = std::time::Instant::now();
-    let mut cards = if at_once { cards_read_at_once(&listed, &stamp_id, making) } else { std::collections::HashMap::new() };
+    let mut cards = if at_once { cards_read_at_once(&listed, &stamp_id, making, &pass) } else { std::collections::HashMap::new() };
     let mut counted = times.get();
     counted.messages += listed.len();
     counted.cards_read += listed.len() - kept_before;
@@ -4438,6 +4441,53 @@ mod tests {
         let (_, serial_again, serial_parsed) = made(false);
         assert_eq!((serial_kept.cards_read, serial_again.cards_read, serial_parsed), (200, 1, 1), "one after the other alike");
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Review 44, R44-2: on a sealed profile, the cards read at once ask the
+    /// disk no more than one after the other: both read in the making's pass
+    /// (`cards_read_at_once`'s `pass.read`), the folder's list and the way to
+    /// it asked once, not about three `stat`s a card (two for the list, one
+    /// for the way), which reads without the pass cost at a start with 491 cards.
+    #[test]
+    fn the_cards_read_at_once_ask_the_disk_no_more_than_one_after_the_other() {
+        crate::config::stand_ins_only();
+        let _turn = GATHERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let base = std::env::temp_dir().join(format!("sioul-porch-at-once-sealed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let store = std::sync::Arc::new(crate::sealed::Store::create(&crate::sealed::Folders::under(&base), &crate::sealed::RootKey::test(), crate::sealed::Options::default()).unwrap());
+        let mounted = crate::sealed::files::mount(store.clone());
+        let root = base.join("data").join("mail").join("home");
+        for sub in ["new", "cur", "tmp"] {
+            crate::files::create_dir_all(root.join(sub)).unwrap();
+        }
+        let now = jiff::Timestamp::now().as_second();
+        let cards = 60;
+        for uid in 1..=cards {
+            let date = jiff::Timestamp::from_second(now - uid as i64 * 60).unwrap().strftime("%a, %d %b %Y %H:%M:%S +0000").to_string();
+            let text = format!("From: Sender {uid} <s{uid}@sealed.example.org>\r\nTo: you@home.example.org\r\nMessage-ID: <m{uid}@sealed.example.org>\r\nDate: {date}\r\nSubject: Note {uid}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nLine {uid}.\r\n");
+            crate::files::write(root.join("cur").join(format!("{}.U1-{uid}.sioul{}2,S", now - 600, maildir::INFO)), text).unwrap();
+        }
+        let src = Source { account: Some("home".into()), address: Some("you@home.example.org".into()), folder: root.clone(), trusted_ids: Vec::new(), priority: Priority::Average, shielded: false, words: crate::words::Words::builtin(), spam: None };
+        let (senders, known, state) = (Senders::default(), SenderList::default(), PorchState::default());
+        let asked = |at_once: bool| {
+            if let Some(k) = CARDS.lock().unwrap().as_mut() {
+                k.cards.clear();
+                k.bytes = 0;
+            }
+            let _ = store.asks_counted();
+            let (items, times) = gather_timed_as(std::slice::from_ref(&src), None, &known, &senders, &state, now, at_once);
+            (items.iter().map(|t| format!("{t:?}")).collect::<Vec<String>>(), times.cards_read, store.asks_counted())
+        };
+        let (one_by_one, read, serial) = asked(false);
+        let (at_once, read_at_once, parallel) = asked(true);
+        assert_eq!(at_once, one_by_one, "the same Porch");
+        assert_eq!((read, read_at_once), (cards, cards), "every card read in both makings");
+        // The pool's threads may each find the list not yet looked at in the pass: a look or two each, never one a card.
+        let racing = 3 * crate::pool::bound() as u64;
+        assert!(parallel.0 <= serial.0 + racing, "at once: {parallel:?} stats; one after the other: {serial:?}");
+        assert!(parallel.0 < cards as u64, "fewer stats than cards: {parallel:?}");
+        drop(mounted);
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     /// The cards kept weigh at most their limit (`cards_bytes`): past it,

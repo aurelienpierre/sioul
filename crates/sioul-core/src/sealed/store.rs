@@ -352,6 +352,15 @@ impl Store {
         counted.1 += u64::from(locked);
     }
 
+    /// What the disk was asked through this store since the last line, every
+    /// caller and thread together: the `stat`s and the reads under a folder's
+    /// lock. Emptied, as `asks_line` empties it (tests).
+    #[cfg(test)]
+    pub(crate) fn asks_counted(&self) -> (u64, u64) {
+        let asks = std::mem::take(&mut *self.asks.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
+        asks.values().fold((0, 0), |(stats, locked), (looks, held)| (stats + looks, locked + held))
+    }
+
     /// What the disk was asked through this store since the last line, by
     /// caller, the most first, fifteen at most, each with its three busiest
     /// threads: `sioul-perf: store asks: <file:line> <stats> stats, <n>
