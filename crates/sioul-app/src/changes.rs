@@ -889,7 +889,8 @@ fn is_note(name: &str) -> bool {
 
 /// A folder's files and the folders in it, as the disk holds them now: hidden
 /// names and files half written (`.new`, `.tmp`) left out; of a notes
-/// folder (`notes`), its notes alone (`is_note`).
+/// folder (`notes`), its notes alone (`is_note`), and none of the folders
+/// the notes' walk leaves out (`notes::skipped_name`: `node_modules`, `target`).
 fn listed_folder(dir: &std::path::Path, notes: bool) -> (BTreeMap<String, (std::time::SystemTime, u64)>, Vec<std::path::PathBuf>) {
     use crate::files::Probe as _;
     let (mut files, mut folders) = (BTreeMap::new(), Vec::new());
@@ -904,6 +905,9 @@ fn listed_folder(dir: &std::path::Path, notes: bool) -> (BTreeMap<String, (std::
         // asked apart before, then asked again for its time (perf, 16 December 2026).
         let folder = entry.file_type().is_ok_and(|kind| if kind.is_symlink() { path.present_dir() } else { kind.present_dir() });
         if folder {
+            if notes && sioul_core::notes::skipped_name(&name) {
+                continue;
+            }
             folders.push(path);
         } else if (!notes || is_note(&name))
             && let Ok(meta) = entry.metadata()
@@ -2020,8 +2024,12 @@ mod tests {
         for name in ["a.txt", "b.pdf", "c.toml", "d.md", "e.mp3", "f.odt", "g.png", "sioul-budgets.toml", "h.md~", ".i.md"] {
             std::fs::write(dir.join(name), name).unwrap();
         }
-        let (files, _) = listed_folder(&dir, true);
+        for folder in ["sub", "node_modules", "target"] {
+            std::fs::create_dir(dir.join(folder)).unwrap();
+        }
+        let (files, below) = listed_folder(&dir, true);
         assert_eq!(files.keys().map(String::as_str).collect::<Vec<_>>(), ["a.txt", "b.pdf", "d.md", "e.mp3", "f.odt", "g.png"]);
+        assert_eq!(below, [dir.join("sub")], "the folders the notes' walk leaves out are not watched (review 50, R50-13)");
         let (all, _) = listed_folder(&dir, false);
         assert!(all.contains_key("c.toml") && all.contains_key("sioul-budgets.toml"), "a calendar's folder keeps every file but hidden ones");
         let seen = Seen { kind: Kind::Notes, root: Some(dir.clone()), files: files.clone() };

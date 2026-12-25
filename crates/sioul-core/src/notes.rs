@@ -26,6 +26,14 @@ use std::path::{Path, PathBuf};
 /// Folders never read: tools' own, and hidden ones.
 const SKIPPED: &[&str] = &["node_modules", "target", ".git", ".obsidian", ".trash"];
 
+/// Whether a file or folder of the notes named `name` is never read: a
+/// hidden one, or a tool's own folder (`SKIPPED`). The walk and the
+/// window's watch leave out the same ones (review 50, R50-13: the watch
+/// watched `node_modules` and `target`, and counted them toward its most).
+pub fn skipped_name(name: &str) -> bool {
+    name.starts_with('.') || SKIPPED.contains(&name)
+}
+
 /// A link found in a note.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub struct NoteLink {
@@ -1292,7 +1300,7 @@ impl Vault {
             for entry in entries.filter_map(Result::ok) {
                 let path = entry.path();
                 let name = entry.file_name().to_string_lossy().to_string();
-                if name.starts_with('.') || SKIPPED.contains(&name.as_str()) {
+                if skipped_name(&name) {
                     continue;
                 }
                 let Ok(kind) = entry.file_type() else { continue };
