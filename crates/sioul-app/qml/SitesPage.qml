@@ -39,8 +39,6 @@ Item {
     property alias bitwardenUnlock: unlock
     property alias bitwardenKeyView: unlock.keyView
     property alias loginChooser: chooser
-    property alias addSiteDialog: adding
-    property alias addSiteFind: adding.findText
     // The files the sites offer, and their card (the window's images).
     property alias downloads: siteFiles
     // What follows Bitwarden's unlocking: the login filled ("fill") or chosen ("choose").
@@ -213,10 +211,15 @@ Item {
     function showPresets() {
         list.showPresets()
     }
-    // A site to pin from Add… on a card: its form, the site tied to `tie` (an address) once pinned.
+    // A site to pin: its side card where you are, a known site's name or an https address, the
+    // site tied to `tie` (an address) once pinned (card-unity step 12).
     function startAdd(tie) {
-        adding.tie = tie || ""
-        adding.open()
+        page.window.openCard({ kind: "site", making: true, fill: { tie: tie || "" } })
+    }
+    // A site's name, address, type, categories and whom you open it for: its side card.
+    function edit(site) {
+        if (site)
+            page.window.openCard({ kind: "site", itemId: site.id, title: site.name })
     }
     function showFilters() {
         list.showFilters()
@@ -633,10 +636,7 @@ Item {
                 page.menuId = id
                 siteMenu.popup()
             }
-            onAddAsked: {
-                adding.tie = ""
-                adding.open()
-            }
+            onAddAsked: page.startAdd("")
             onPinned: problem => {
                 page.problem = problem
                 page.reload()
@@ -1051,7 +1051,7 @@ Item {
             if (page.window.bookmarksPage)
                 page.window.bookmarksPage.captureFromSite(address, title)
         }
-        onEditAsked: editing.begin(page.menuSite)
+        onEditAsked: page.edit(page.menuSite)
         onRemoveAsked: siteRemove.ask(page.menuSite ? page.menuSite.name : "", page.sioul.text("site-remove-ask"), page.sioul.text("site-remove"))
     }
 
@@ -1353,30 +1353,6 @@ Item {
                 theme: page.theme
                 onChosen: item => page.fillChosen(item)
             }
-        }
-    }
-
-    // A site's name, address, type and categories, changed.
-    SiteEditDialog {
-        id: editing
-
-        sioul: page.sioul
-        theme: page.theme
-        room: page.width
-        onSaved: page.reload()
-    }
-
-    // A site added: from the sites people usually keep, or by hand; it opens once pinned.
-    SiteAddDialog {
-        id: adding
-
-        sioul: page.sioul
-        theme: page.theme
-        room: page.width
-        roomTall: page.height
-        onAdded: id => {
-            page.reload()
-            page.open(id)
         }
     }
 }

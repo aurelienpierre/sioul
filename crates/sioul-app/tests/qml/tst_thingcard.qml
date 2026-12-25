@@ -30,6 +30,7 @@ Item {
     function openProject(id) { root.opened.push({ kind: "project-page", id: id }) }
     function openSupply(id) { root.opened.push({ kind: "supply-page", id: id }) }
     function openPage(kind, id) { root.opened.push({ kind: kind + "-page", id: id }) }
+    function openSite(id) { root.opened.push({ kind: "site-open", id: id }) }
     function linkFrom(source) {}
     function openChain(source) {}
 
@@ -121,6 +122,26 @@ Item {
         return { accounts: [{ value: "", word: mock.text("movement-form-account-budget") }, { value: "main", word: "Compte courant" }], budgets: [{ value: "home", word: "Maison" }], "movement-every": [{ value: "", word: mock.text("budget-add-once") }, { value: "month", word: mock.text("thing-movement-every-month") }] }
     }
 
+    // A site's table (sheets.rs, SITE), its words French: its name asked, which a new one reads
+    // as a known site's word or an https address (card-unity step 12).
+    function siteSpots() {
+        const w = mock.text
+        return [
+            { field: "name", place: "asked", editor: "line", word: w("thing-site-asked"), from: "" },
+            { field: "url", place: "pill", editor: "line", word: w("site-field-url"), from: "" },
+            { field: "kind", place: "pill", editor: "choice", word: w("site-field-kind"), from: "site-kinds" },
+            { field: "area", place: "pill", editor: "area", word: w("site-filter-for"), from: "" },
+            { field: "categories", place: "detail", editor: "category", word: w("site-field-categories"), from: "site-categories" },
+            { field: "person", place: "detail", editor: "choice", word: w("site-field-for"), from: "site-persons" },
+            { field: "announced_by", place: "detail", editor: "lines", word: w("thing-site-announced-by"), from: "" },
+            { field: "realtime", place: "detail", editor: "flag", word: w("thing-site-realtime"), from: "", on: true, off: false },
+            { field: "muted", place: "detail", editor: "flag", word: w("site-mute"), from: "", on: true, off: false }
+        ].map(s => Object.assign({ only_new: false, on: null, off: null }, s))
+    }
+    function siteSheet() {
+        return { kind: "site", "new": mock.text("thing-new-site"), spots: root.siteSpots(), presets: {}, blocks: [], reads: [], needs: "" }
+    }
+
     function options() {
         return {
             "areas": ["work", "admin", "household", "personal"].map(a => ({ value: a, word: mock.text("area-" + a) })),
@@ -144,6 +165,7 @@ Item {
         property var routines: ({ "morning": { title: "Matin", step: ["10 min Étirements"], auto: false } })
         // A bank's line (`ledger::card_record`): its amount, day, account and state are the bank's.
         property var movements: ({ "bank:main/X1": { who: "Boulangerie", amount: -12.4, day: "2026-12-24", account: "main", budgets: "home", state: "", gross: null, fees: [], paid_on: "", note: "", fixed: ["amount", "day", "account", "state"], says: "" } })
+        property var sites: ({ "bank": { name: "Ma banque", url: "https://bank.example.org", kind: "mailbox", area: "admin", categories: [], person: "", announced_by: ["example.org"], realtime: false, muted: false } })
         property var supplies: ({ "s1": { name: "Timbres", category: ["Poste"], area: "work", low_at: 10, packaging: "", unit: "", ean: "", buy: null, buy_vat: null, sell: null, bought_by: null, reference: "", sku: "", link: "", project: "", note: "", fields: {} } })
 
         signal answered(string key, string answer)
@@ -201,6 +223,14 @@ Item {
         function ask(kind, json) {
             const asked = JSON.parse(json || "{}")
             mock.asked = mock.asked.concat([{ kind: kind, args: asked }])
+            if (kind === "new-thing" && asked.kind === "site")
+                return JSON.stringify({ kind: "site", id: "", uri: "", title: "", sheet: root.siteSheet(), shown: {}, record: Object.assign({}, asked.fill || {}), now: {}, options: { areas: root.options().areas, "site-kinds": [{ value: "mailbox", word: mock.text("site-kind-mailbox") }] }, making: true })
+            if (kind === "thing-card" && asked.kind === "site") {
+                const site = mock.sites[asked.id]
+                if (!site)
+                    return JSON.stringify({ kind: asked.kind, id: asked.id, problem: mock.text("thing-gone") })
+                return JSON.stringify({ kind: "site", id: asked.id, uri: "sioul:site/" + asked.id, title: site.name, sheet: root.siteSheet(), shown: { name: site.name, url: site.url, kind: mock.text("site-kind-" + site.kind), area: mock.text("area-" + site.area), categories: "", person: "", announced_by: site.announced_by.join(", "), realtime: "", muted: "" }, record: site, options: { areas: root.options().areas, "site-kinds": [{ value: "mailbox", word: mock.text("site-kind-mailbox") }] }, making: false })
+            }
             if (kind === "new-thing" && asked.kind === "movement") {
                 const record = Object.assign({ day: "2026-12-25", budgets: "home" }, asked.fill || {})
                 return JSON.stringify({ kind: "movement", id: "", uri: "", title: "", sheet: root.movementSheet(true), shown: { day: "25 déc.", budgets: "Maison" }, record: record, now: { day: "2026-12-25", budgets: "home" }, options: root.movementOptions(), making: true })
@@ -252,6 +282,17 @@ Item {
         function makeThing(token, kind, edit, ties) {
             const sent = JSON.parse(edit)
             mock.makes = mock.makes.concat([{ kind: kind, edit: sent.held, fill: sent.fill, now: sent.now, ties: JSON.parse(ties) }])
+            // A site: a known site's word or an https address (`sites::made_from`); anything else
+            // refused, said in the status line by the forms' thread.
+            if (kind === "site") {
+                const refused = !/^https:\/\//.test(sent.held.name) && sent.held.name.indexOf("://") >= 0
+                if (refused)
+                    mock.status = mock.text("site-https-only")
+                else
+                    mock.sites = Object.assign({}, mock.sites, { "proton-mail": { name: "Proton Mail", url: "https://mail.proton.me", kind: "mailbox", area: "admin", categories: [], person: "", announced_by: ["proton.me"], realtime: false, muted: false } })
+                Qt.callLater(() => mock.thingMade(token, JSON.stringify({ kind: kind, id: refused ? "" : "proton-mail", uri: refused ? "" : "sioul:site/proton-mail", problem: refused ? mock.text("site-https-only") : "" })))
+                return
+            }
             // A movement: a line of its budget, or a recurring payment, which has no card of its own.
             if (kind === "movement") {
                 const id = ["month", "year"].indexOf(sent.held.every) >= 0 ? "" : "line:new"
@@ -757,9 +798,53 @@ Item {
             tryVerify(() => !host.open, 5000, "no card of its own: closed")
         }
 
+        // A site on the side card (card-unity step 12, side cards' step 7): « Ouvrir » opens it on
+        // the Sites page; a new one asks a known site's name or its https address, and is made at
+        // Enter with its tie; an address that is not https is refused in the status line, the
+        // card staying with its words; a known site's word is made, the card going on as its card.
+        function test_a_site_opens_and_a_new_one_is_made_from_a_word() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.thingKinds.indexOf("site") >= 0)
+            verify(host.show({ kind: "site", itemId: "bank" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && host.thingCard.kind === "site", 5000)
+            const card = host.thingCard
+            compare(card.title, "Ma banque")
+            compare(root.find(card, "thingPill-url").word, mock.text("site-field-url") + " https://bank.example.org")
+            const open = root.find(card, "thingOpenSite")
+            verify(open !== null && open.visible, "« Ouvrir » on its bar")
+            root.opened = []
+            open.clicked()
+            compare(root.opened, [{ kind: "site-open", id: "bank" }])
+
+            const fresh = createTemporaryObject(hostComponent, win.contentItem)
+            verify(fresh.startNew("site", { tie: "mid:offer@example.org" }))
+            tryVerify(() => fresh.thingCard !== null && fresh.thingCard.making && fresh.thingCard.there && fresh.thingCard.kind === "site", 5000)
+            const making = fresh.thingCard
+            compare(making.titlePlaceholder, mock.text("thing-site-asked"))
+            verify(!root.find(making, "thingOpenSite").visible, "nothing to open before it is made")
+            mock.status = ""
+            const field = root.find(making, "cardTitleField")
+            field.text = "http://shop.example.org"
+            field.accepted()
+            compare(mock.makes.length, 1)
+            compare([mock.makes[0].kind, mock.makes[0].edit.name], ["site", "http://shop.example.org"])
+            tryCompare(mock, "status", mock.text("site-https-only"))
+            tryVerify(() => making.makingToken === "", 2000)
+            verify(making.making, "refused: the card stays")
+            compare(making.typedTitle, "http://shop.example.org", "its words kept")
+            making.writeTitle()
+            const again = root.find(making, "cardTitleField")
+            again.text = "proton"
+            again.accepted()
+            compare(mock.makes.length, 2)
+            compare([mock.makes[1].kind, mock.makes[1].edit.name, mock.makes[1].ties], ["site", "proton", ["mid:offer@example.org"]])
+            tryVerify(() => !making.making && making.thingId === "proton-mail", 5000, "the card goes on as the site's")
+            tryCompare(making, "title", "Proton Mail")
+        }
+
         // Its words: every word the card says is in the French catalogue.
         function test_its_words_are_french() {
-            for (const key of ["thing-add-detail", "thing-all-details", "thing-new-project", "thing-project-for-client", "thing-own-page", "thing-add-line", "thing-file-choose", "thing-removed", "thing-new-movement", "thing-movement-every", "thing-movement-every-month", "thing-movement-every-year"])
+            for (const key of ["thing-add-detail", "thing-all-details", "thing-new-project", "thing-project-for-client", "thing-own-page", "thing-add-line", "thing-file-choose", "thing-removed", "thing-new-movement", "thing-movement-every", "thing-movement-every-month", "thing-movement-every-year", "thing-new-site", "thing-site-asked", "thing-site-kept"])
                 verify(mock.words[key] !== undefined, key)
             compare(mock.words["thing-all-details"], "Tous les détails")
         }

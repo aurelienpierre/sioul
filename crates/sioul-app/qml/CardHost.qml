@@ -57,7 +57,7 @@ Item {
     readonly property DoseCard doseCard: doseLoader.item as DoseCard
     readonly property ThingCard thingCard: thingLoader.item as ThingCard
     // The types whose card is the one side card (ThingCard.qml), as `things::MOVED` says them.
-    readonly property var thingKinds: ["project", "contract", "supply", "paper", "budget", "time", "routine", "movement"]
+    readonly property var thingKinds: ["project", "contract", "supply", "paper", "budget", "time", "routine", "movement", "site"]
     // A card naming health is open (a dose's, a prescription's date, an errand's task): the
     // phone's Recents keep Sioul's picture out meanwhile (RecentsGuard.qml, main.qml).
     readonly property bool healthShown: host.open && (host.ref.card === "dose"

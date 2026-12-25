@@ -201,6 +201,198 @@ pub(crate) fn add(edit: &str) -> String {
     }
 }
 
+// ---------------------------------------------------------------- the side card
+
+// A site on the one side card (card-unity step 12, the side cards' step 7): read whole, each
+// field written alone as its file keys it, made from a word that finds a known site or from an
+// https address, removed and put back whole. Called by the forms' thread (`things`), never the
+// window's.
+
+/// A site's switches, as its file keys them and its card names them.
+const FLAGS: &[&str] = &["realtime", "muted", "background", "microphone", "camera", "screen", "clipboard", "discard"];
+
+/// A switch of a site as it holds (`Site::of`: a chat kept open unless said…).
+fn flag_of(site: &Site, flag: &str) -> bool {
+    match flag {
+        "realtime" => site.realtime,
+        "muted" => site.muted,
+        "background" => site.background,
+        "microphone" => site.microphone,
+        "camera" => site.camera,
+        "screen" => site.screen,
+        "clipboard" => site.clipboard,
+        _ => site.discard,
+    }
+}
+
+/// A site as its side card reads it (`sheets::SITE`): its fields, its type one of `TYPES`, what
+/// it is for as it holds (as you said, else as its type goes: `Area::id`, domains joined by +),
+/// its switches as they hold, and whom you open it for (`person`: a tie kept on this device, ""
+/// for you).
+pub(crate) fn record_of(site: &Site, person: &str) -> serde_json::Value {
+    let mut record = serde_json::json!({
+        "name": site.name, "url": site.url, "kind": site.kind, "area": site.area.id(), "categories": site.categories,
+        "announced_by": site.announced_by, "person": person,
+    });
+    for flag in FLAGS {
+        record[*flag] = serde_json::json!(flag_of(site, flag));
+    }
+    record
+}
+
+/// Site `id` as its side card reads it (`record_of`). I/O: off the window's thread.
+pub(crate) fn card_record(id: &str) -> Result<serde_json::Value, String> {
+    let config = load_config();
+    let account = config.site(id).ok_or_else(|| tr().text("thing-gone", None))?;
+    let site = Site::of(account).ok_or_else(|| tr().text("thing-gone", None))?;
+    let person = serde_json::from_str::<serde_json::Value>(&crate::persons::site_person(id)).ok().and_then(|p| p["id"].as_str().map(str::to_string)).unwrap_or_default();
+    Ok(record_of(&site, &person))
+}
+
+/// A field of a site's card as its file keys it (its type is `site`); an address that is not
+/// https refused, in words.
+pub(crate) fn setting_of(field: &str, value: &serde_json::Value) -> Result<(&'static str, sioul_core::config::SettingValue), String> {
+    use sioul_core::config::SettingValue;
+    let text = value.as_str().unwrap_or_default().trim().to_string();
+    let words = |v: &serde_json::Value| -> Vec<String> { v.as_array().into_iter().flatten().filter_map(|w| w.as_str()).map(|w| w.trim().to_string()).filter(|w| !w.is_empty()).collect() };
+    if let Some(flag) = FLAGS.iter().find(|f| **f == field) {
+        return Ok((flag, SettingValue::Bool(value.as_bool().unwrap_or(false))));
+    }
+    match field {
+        "name" => Ok(("name", SettingValue::Text(text))),
+        "area" => Ok(("area", SettingValue::Text(text))),
+        "kind" => Ok(("site", SettingValue::Text(text))),
+        "url" if text.starts_with("https://") && !sites::host_of(&text).is_empty() => Ok(("url", SettingValue::Text(text))),
+        "url" => Err(tr().text("site-https-only", None)),
+        "categories" => Ok(("categories", SettingValue::Texts(words(value)))),
+        "announced_by" => Ok(("announced_by", SettingValue::Texts(words(value)))),
+        _ => Err(tr().text("thing-gone", None)),
+    }
+}
+
+/// One field of site `id` written from its side card, alone; whom you open it for as this
+/// device's tie. What went wrong in words. I/O: off the window's thread.
+pub(crate) fn write_field(id: &str, field: &str, value: &serde_json::Value) -> Result<(), String> {
+    if field == "person" {
+        let problem = crate::persons::set_site_for(id, value.as_str().unwrap_or_default());
+        return if problem.is_empty() { Ok(()) } else { Err(problem) };
+    }
+    let (key, setting) = setting_of(field, value)?;
+    sioul_core::config::set_value(&crate::backend::config_path(), &format!("site.{id}.{key}"), &setting)
+}
+
+/// The site people usually keep that a word names (`presets`' rows): the one whose name is the
+/// word, else the first whose name, host, words about it and categories hold every word of it,
+/// accents and case aside.
+pub(crate) fn known_site(typed: &str, rows: &[serde_json::Value]) -> Option<serde_json::Value> {
+    let folded = |t: &str| sioul_core::words::folded(t);
+    let typed = folded(typed);
+    let words: Vec<&str> = typed.split_whitespace().collect();
+    if words.is_empty() {
+        return None;
+    }
+    let text = |row: &serde_json::Value, field: &str| row[field].as_str().unwrap_or_default().to_string();
+    let all = |row: &serde_json::Value| folded(&[text(row, "name"), text(row, "host"), text(row, "about"), row["categories"].as_array().into_iter().flatten().filter_map(|c| c.as_str()).collect::<Vec<_>>().join(" ")].join(" "));
+    rows.iter().find(|row| folded(&text(row, "name")) == typed).or_else(|| rows.iter().find(|row| words.iter().all(|w| all(row).contains(w)))).cloned()
+}
+
+/// What a new site's card made: the words typed as its name read first (an https address: its
+/// host as its name; else a word that finds a known site, which gives its name and address, and
+/// its type, what it is for, who announces it and its categories where the card held none),
+/// then what the card held over them. Its fields for `add`, or why not, in words: an address
+/// that is not https, a word no known site has, a site already among yours (`kept`: their
+/// places, `sites::place_of`).
+pub(crate) fn made_from(record: &serde_json::Value, rows: &[serde_json::Value], kept: &[String]) -> Result<serde_json::Value, String> {
+    let text = |field: &str| record[field].as_str().unwrap_or_default().trim().to_string();
+    let (typed, url) = (text("name"), text("url"));
+    let refused = || tr().text("site-https-only", None);
+    let mut made = record.clone();
+    if url.is_empty() {
+        if typed.starts_with("https://") {
+            let host = sites::host_of(&typed);
+            if host.is_empty() {
+                return Err(refused());
+            }
+            made["url"] = serde_json::json!(typed);
+            made["name"] = serde_json::json!(host);
+        } else if typed.contains("://") {
+            // An address of its own, not encrypted: never a known site's word.
+            return Err(refused());
+        } else {
+            let known = known_site(&typed, rows).ok_or_else(refused)?;
+            for field in ["name", "url", "kind", "area", "announced_by", "categories"] {
+                let given = &record[field];
+                let empty = given.is_null() || given.as_str() == Some("") || given.as_array().is_some_and(Vec::is_empty);
+                if field == "name" || field == "url" || empty {
+                    made[field] = known[field].clone();
+                }
+            }
+        }
+    } else if !url.starts_with("https://") || sites::host_of(&url).is_empty() {
+        return Err(refused());
+    }
+    let place = sites::place_of(made["url"].as_str().unwrap_or_default());
+    if kept.contains(&place) {
+        return Err(say("thing-site-kept", &[("name", made["name"].as_str().unwrap_or_default().to_string())]));
+    }
+    Ok(made)
+}
+
+/// A new site made from its side card (`made_from`, against the sites people usually keep and
+/// yours), then its switches and whom you open it for, as the card held them. Its id. I/O: off
+/// the window's thread.
+pub(crate) fn card_make(record: &serde_json::Value) -> Result<String, String> {
+    let offered: serde_json::Value = serde_json::from_str(&presets("", "")).unwrap_or_default();
+    let rows = offered["sites"].as_array().cloned().unwrap_or_default();
+    let kept: Vec<String> = sites::sites(&load_config()).iter().map(|s| sites::place_of(&s.url)).collect();
+    let made = made_from(record, &rows, &kept)?;
+    let answer: serde_json::Value = serde_json::from_str(&add(&made.to_string())).unwrap_or_default();
+    if let Some(problem) = answer["error"].as_str().filter(|p| !p.is_empty()) {
+        return Err(problem.to_string());
+    }
+    let id = answer["id"].as_str().unwrap_or_default().to_string();
+    for field in FLAGS.iter().copied().chain(["person"]) {
+        if record.get(field).is_some_and(|v| !v.is_null() && v.as_str() != Some("")) {
+            write_field(&id, field, &record[field])?;
+        }
+    }
+    Ok(id)
+}
+
+/// Site `id` taken out from its card: its record whole, and what its file said itself of what
+/// it is for and who announces it (none: as its type and its address go), for `put_back`; what
+/// stays of its sign-in on this device in words (`siteview::forget_line`, Android), else "".
+/// I/O: off the window's thread.
+pub(crate) fn card_take(id: &str) -> Result<(serde_json::Value, String), String> {
+    let config = load_config();
+    let account = config.site(id).ok_or_else(|| tr().text("thing-gone", None))?;
+    let own = serde_json::json!({ "area": account.area.clone().unwrap_or_default(), "announced_by": account.announced_by });
+    let kept = card_record(id)?;
+    sioul_core::config::remove_site(&crate::backend::config_path(), id)?;
+    let left = crate::siteview::forget_line(kept["url"].as_str().unwrap_or_default(), kept["name"].as_str().unwrap_or_default());
+    Ok((serde_json::json!({ "id": id, "record": kept, "own": own }), left))
+}
+
+/// A site taken out put back under its id, its fields as its file said them and its switches as
+/// they held (only those its type would not give again), whom you open it for (its place in the
+/// list the last). Its id. I/O: off the window's thread.
+pub(crate) fn put_back(kept: &serde_json::Value) -> Result<String, String> {
+    let (id, record, own) = (kept["id"].as_str().unwrap_or_default().to_string(), &kept["record"], &kept["own"]);
+    let text = |field: &str| record[field].as_str().unwrap_or_default().to_string();
+    let words = |v: &serde_json::Value| -> Vec<String> { v.as_array().into_iter().flatten().filter_map(|w| w.as_str().map(str::to_string)).collect() };
+    let path = crate::backend::config_path();
+    sioul_core::config::add_site_as(&path, &id, &text("name"), &text("url"), &text("kind"), own["area"].as_str().unwrap_or_default(), &words(&own["announced_by"]), &words(&record["categories"]))?;
+    let config = load_config();
+    let fresh = config.site(&id).and_then(Site::of).ok_or_else(|| tr().text("thing-gone", None))?;
+    for flag in FLAGS.iter().copied().filter(|f| record[*f].as_bool().is_some_and(|on| on != flag_of(&fresh, f))) {
+        write_field(&id, flag, &record[flag])?;
+    }
+    if !text("person").is_empty() {
+        write_field(&id, "person", &record["person"])?;
+    }
+    Ok(id)
+}
+
 /// A site moved one place up (-1) or down (1) in the list; returns what went wrong, else "".
 pub(crate) fn move_site(id: &str, delta: i64) -> String {
     // The order travels as its own setting once each site travels apart (format 2 of the sharing).
@@ -1013,6 +1205,82 @@ pub(crate) fn bitwarden_lock(shared: &Shared) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The usual sites a word is looked for among, as `presets` lists them.
+    fn usual() -> Vec<serde_json::Value> {
+        vec![
+            serde_json::json!({ "name": "Proton Mail", "url": "https://mail.proton.me", "host": "mail.proton.me", "kind": "mailbox", "categories": ["Mail"], "area": "admin", "about": "Encrypted mail", "announced_by": ["proton.me"] }),
+            serde_json::json!({ "name": "Santé publique", "url": "https://sante.example.org", "host": "sante.example.org", "kind": "mailbox", "categories": ["Santé"], "area": "admin", "about": "Assurance", "announced_by": [] }),
+            serde_json::json!({ "name": "Element", "url": "https://app.element.io", "host": "app.element.io", "kind": "chat", "categories": [], "area": "leisure", "about": "Matrix chat", "announced_by": [] }),
+        ]
+    }
+
+    /// A new site from its side card (card-unity step 12): an address that is not https is
+    /// refused in the words the status line says; a word no known site has too; a known site's
+    /// word pins it with its address, type, what it is for and who announces it; an https
+    /// address is named by its host; what the card held wins over the known site's; a site
+    /// already yours is refused, named.
+    #[test]
+    fn a_new_site_is_a_known_site_or_an_https_address() {
+        sioul_core::config::stand_ins_only();
+        let rows = usual();
+        let https_only = tr().text("site-https-only", None);
+        assert_eq!(made_from(&serde_json::json!({ "name": "http://shop.example.org" }), &rows, &[]).unwrap_err(), https_only);
+        assert_eq!(made_from(&serde_json::json!({ "name": "Shop", "url": "http://shop.example.org" }), &rows, &[]).unwrap_err(), https_only, "an address held on the card");
+        assert_eq!(made_from(&serde_json::json!({ "name": "nothing like it" }), &rows, &[]).unwrap_err(), https_only, "a word no known site has");
+        let proton = made_from(&serde_json::json!({ "name": "proton" }), &rows, &[]).unwrap();
+        assert_eq!((proton["name"].as_str(), proton["url"].as_str(), proton["kind"].as_str(), proton["area"].as_str()), (Some("Proton Mail"), Some("https://mail.proton.me"), Some("mailbox"), Some("admin")));
+        assert_eq!(proton["announced_by"], serde_json::json!(["proton.me"]));
+        assert_eq!(made_from(&serde_json::json!({ "name": "SANTE" }), &rows, &[]).unwrap()["name"], "Santé publique", "accents and case aside");
+        let element = made_from(&serde_json::json!({ "name": "element", "kind": "video", "area": "work", "categories": [] }), &rows, &[]).unwrap();
+        assert_eq!((element["kind"].as_str(), element["area"].as_str(), element["url"].as_str()), (Some("video"), Some("work"), Some("https://app.element.io")), "held over the known site's");
+        let typed = made_from(&serde_json::json!({ "name": "https://a.example.org/login" }), &rows, &[]).unwrap();
+        assert_eq!((typed["name"].as_str(), typed["url"].as_str()), (Some("a.example.org"), Some("https://a.example.org/login")));
+        let kept = vec![sites::place_of("https://mail.proton.me/")];
+        assert_eq!(made_from(&serde_json::json!({ "name": "proton" }), &rows, &kept).unwrap_err(), say("thing-site-kept", &[("name", "Proton Mail".to_string())]));
+        assert!(made_from(&serde_json::json!({ "name": "element" }), &rows, &kept).is_ok(), "another one is made");
+    }
+
+    /// The known site a word names: the one of that name first, then the first whose name,
+    /// host, words about it and categories hold every word; none for no word.
+    #[test]
+    fn a_word_finds_the_known_site_it_names() {
+        let mut rows = usual();
+        rows.insert(0, serde_json::json!({ "name": "Proton Drive", "url": "https://drive.proton.me", "host": "drive.proton.me", "kind": "other", "categories": [], "area": "admin", "about": "", "announced_by": [] }));
+        assert_eq!(known_site("proton mail", &rows).unwrap()["url"], "https://mail.proton.me", "its name, whole");
+        assert_eq!(known_site("proton", &rows).unwrap()["url"], "https://drive.proton.me", "the first that holds the word");
+        assert_eq!(known_site("matrix", &rows).unwrap()["name"], "Element", "by the words about it");
+        assert_eq!(known_site("mail.proton.me", &rows).unwrap()["name"], "Proton Mail", "by its host");
+        assert!(known_site("  ", &rows).is_none());
+    }
+
+    /// A site's card reads every field its table places, what it is for as it holds (as its
+    /// type goes when unsaid), its switches as they hold; and writes each field as its file keys
+    /// it: its type as `site`, a switch as a yes or no, an address that is not https refused.
+    #[test]
+    fn a_site_s_card_reads_and_writes_each_field_as_its_file_keys_it() {
+        use sioul_core::config::SettingValue;
+        sioul_core::config::stand_ins_only();
+        let site = Site { id: "chat".into(), name: "Chat".into(), url: "https://chat.example.org".into(), kind: "chat".into(), categories: vec!["Friends".into()], realtime: false, muted: true, background: true, microphone: true, camera: true, screen: false, clipboard: true, discard: false, announced_by: vec!["example.org".into()], area: sioul_core::areas::Area::LEISURE, personal: true };
+        let record = record_of(&site, "lou");
+        assert_eq!((record["area"].as_str(), record["kind"].as_str(), record["person"].as_str()), (Some("leisure"), Some("chat"), Some("lou")));
+        assert_eq!((record["muted"].as_bool(), record["background"].as_bool(), record["screen"].as_bool()), (Some(true), Some(true), Some(false)));
+        let sheet = sioul_core::sheets::sheet("site").unwrap();
+        for spot in sheet.spots {
+            assert!(record.get(spot.field).is_some(), "“{}” is read: {record}", spot.field);
+            if spot.field != "person" {
+                assert!(setting_of(spot.field, &record[spot.field]).is_ok(), "“{}” is written", spot.field);
+            }
+        }
+        assert_eq!(setting_of("kind", &serde_json::json!("video")).unwrap(), ("site", SettingValue::Text("video".into())));
+        assert_eq!(setting_of("muted", &serde_json::json!(false)).unwrap(), ("muted", SettingValue::Bool(false)));
+        assert_eq!(setting_of("categories", &serde_json::json!(["Bank", " "])).unwrap(), ("categories", SettingValue::Texts(vec!["Bank".into()])));
+        assert_eq!(setting_of("url", &serde_json::json!("http://chat.example.org")).unwrap_err(), tr().text("site-https-only", None));
+        assert!(setting_of("url", &serde_json::json!("https://")).is_err(), "no host");
+        for flag in FLAGS {
+            assert!(sheet.places(flag), "{flag} has its place on the card");
+        }
+    }
 
     /// The vault locks once unused as long as chosen, as Bitwarden's own apps
     /// do (decided 3 November 2026): kept while used, never with "when Sioul

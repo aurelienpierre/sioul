@@ -788,6 +788,13 @@ CardFrame {
             visible: !card.making && file !== "" && !file.startsWith("content:")
             text: card.sioul.text("ui-open")
             onClicked: card.window.openFile(file.startsWith("file:") ? file : card.theme.fileUrl(file))
+        },
+        // A site: « Ouvrir », on the Sites page (card-unity step 12).
+        Button {
+            objectName: "thingOpenSite"
+            visible: card.there && !card.making && card.kind === "site"
+            text: card.sioul.text("ui-open")
+            onClicked: card.window.openSite(card.thing.id)
         }
     ]
 

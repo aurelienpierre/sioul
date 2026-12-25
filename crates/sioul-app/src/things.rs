@@ -25,7 +25,7 @@ use sioul_core::sheets::{self, Editor, Sheet, Spot};
 use std::sync::Arc;
 
 /// The types whose card reads and writes here, in the plan's order.
-pub(crate) const MOVED: &[&str] = &["project", "contract", "supply", "paper", "budget", "time", "routine", "movement"];
+pub(crate) const MOVED: &[&str] = &["project", "contract", "supply", "paper", "budget", "time", "routine", "movement", "site"];
 
 /// The types whose writer keeps its files as they were and offers its own « Annuler »
 /// (`ledger::with_undo`): a movement's change may record a line, and its removal leave out a
@@ -96,6 +96,8 @@ fn read(kind: &str, id: &str) -> Result<Value, String> {
         }
         // Its fields, what it keeps as it is (a bank's amount and day) and why (card-unity step 11).
         "movement" => crate::ledger::card_record(id),
+        // Its fields, its switches, whom you open it for (card-unity step 12).
+        "site" => crate::sites::card_record(id),
         "paper" => {
             let wallet = crate::papers::wallet()?;
             let paper = wallet.get(id).ok_or_else(|| tr().text("papers-gone", None))?;
@@ -337,8 +339,20 @@ fn write(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, record: &Val
         // A new one: a line of its budget, or a recurring payment (« Se répète », no card of its
         // own: ""). One there is written a field at a time (`write_field`).
         "movement" if id.is_empty() => crate::ledger::card_make(qt, shared, record),
+        // A word that finds a known site, or an https address (`sites::made_from`); one there is
+        // written a field at a time (`write_field`).
+        "site" if id.is_empty() => {
+            let made = crate::sites::card_make(record)?;
+            sites_said(qt);
+            Ok(made)
+        }
         _ => Err(tr().text("thing-gone", None)),
     }
+}
+
+/// The sites changed: the Sites page reads them again.
+fn sites_said(qt: &QtThread) {
+    let _ = qt.queue(|mut sioul| sioul.as_mut().sites_changed());
 }
 
 /// The papers changed: the pages that show them read them again (the wallet, a person's page).
@@ -356,6 +370,11 @@ fn write_field(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field:
     match kind {
         "supply" => Some(crate::supplies::write_field(id, field, value).map(|()| id.to_string())),
         "movement" => Some(crate::ledger::card_change(qt, shared, id, field, value)),
+        "site" => {
+            let written = crate::sites::write_field(id, field, value).map(|()| id.to_string());
+            sites_said(qt);
+            Some(written)
+        }
         _ => None,
     }
 }
@@ -373,6 +392,11 @@ fn unmake(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> String {
         "supply" => crate::supplies::take(id).err().unwrap_or_default(),
         // Its own « Annuler » puts the budget file back (`OWN_UNDO`): never taken here.
         "movement" => String::new(),
+        "site" => {
+            let problem = sioul_core::config::remove_site(&crate::backend::config_path(), id).err().unwrap_or_default();
+            sites_said(qt);
+            problem
+        }
         // Its lines stay in the file.
         "budget" => crate::projects::remove_budget(qt, shared, id),
         "time" => time_session(id).map(|s| crate::projects::remove_time(qt, shared, &s.key())).unwrap_or_else(|e| e),
@@ -509,6 +533,14 @@ fn options(shared: &Shared, sheet: &Sheet, record: &Value) -> Value {
             // As its budget says, then the bank accounts (a movement's « Compte »).
             "accounts" => std::iter::once(json!({ "value": "", "word": tr().text("movement-form-account-budget", None) }))
                 .chain(load_config().records_root().and_then(|root| sioul_core::budget::Ledger::load(&root).ok()).map(|ledger| ledger.bank_accounts.iter().map(|a| json!({ "value": a.id, "word": a.title })).collect::<Vec<_>>()).unwrap_or_default())
+                .collect(),
+            // A site's types, in words.
+            "site-kinds" => sioul_core::sites::TYPES.iter().map(|k| json!({ "value": k, "word": tr().text(&format!("site-kind-{k}"), None) })).collect(),
+            // The categories the sites have, each once.
+            "site-categories" => sioul_core::sites::sites(&load_config()).into_iter().flat_map(|s| s.categories).collect::<std::collections::BTreeSet<_>>().into_iter().map(|c| json!({ "value": c, "word": c })).collect(),
+            // You, then the household (a site's « Ouvert pour »).
+            "site-persons" => std::iter::once(json!({ "value": "", "word": tr().text("site-for-you", None) }))
+                .chain(crate::persons::paper_choices(&crate::persons::store()).into_iter().filter(|p| p["id"] != sioul_core::persons::ME).map(|p| json!({ "value": p["id"], "word": p["name"] })))
                 .collect(),
             // Once, each month, each year (a new movement's « Se répète »).
             "movement-every" => [("", "budget-add-once"), ("month", "thing-movement-every-month"), ("year", "thing-movement-every-year")].iter().map(|(v, w)| json!({ "value": v, "word": tr().text(w, None) })).collect(),
@@ -961,6 +993,11 @@ fn removed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> Result<
         return Ok(());
     }
     let line = say("thing-removed", &[("kind", tr().text(&format!("chain-kind-{kind}"), None)), ("title", title)]);
+    // What stays of it that its removal could not take (a site's sign-in on a phone), said with it.
+    let line = match kept["left"].as_str().filter(|left| !left.is_empty()) {
+        Some(left) => format!("{line} {left}"),
+        None => line,
+    };
     let (kind, id) = (kind.to_string(), id.to_string());
     crate::mail::offer_back(qt, shared, line, move |qt, shared| {
         // Put back by the forms' thread too: Undo runs on the window's.
@@ -1030,6 +1067,14 @@ fn taken(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> Result<Va
         "supply" => crate::supplies::put_away(id),
         // By what it is made from, its files' « Annuler » offered by its writer (`OWN_UNDO`).
         "movement" => crate::ledger::card_remove(qt, shared, id).map(|()| json!({})),
+        // Its record whole; on Android, what stays of its sign-in on this device (`left`), said
+        // with its removal.
+        "site" => {
+            let (mut kept, left) = crate::sites::card_take(id)?;
+            kept["left"] = json!(left);
+            sites_said(qt);
+            Ok(kept)
+        }
         // The paper as the wallet held it (its renewal, its file's name), and whom it was for.
         "paper" => {
             let wallet = crate::papers::wallet()?;
@@ -1062,6 +1107,11 @@ fn put_whole(qt: &QtThread, shared: &Arc<Shared>, kind: &str, kept: &Value) -> R
             Ok(id)
         }
         "supply" => crate::supplies::bring_back(kept),
+        "site" => {
+            let id = crate::sites::put_back(kept)?;
+            sites_said(qt);
+            Ok(id)
+        }
         "routine" => {
             let routine: sioul_core::routines::Routine = serde_json::from_value(kept.clone()).map_err(|e| e.to_string())?;
             let id = routine.id.clone();
@@ -1537,6 +1587,29 @@ mod tests {
         assert!(removal.find("OWN_UNDO.contains(&kind)").unwrap() < removal.find("offer_back(").unwrap(), "no second Undo: {removal}");
         let made = made_record(sheet, &json!({ "day": "2026-12-25", "budgets": "home" }), &json!({}), &json!({ "who": "Bakery", "amount": "−12,40", "every": "month" })).unwrap();
         assert_eq!((made["amount"].clone(), made["budgets"].clone(), made["every"].clone(), made["day"].clone()), (json!(-12.4), json!("home"), json!("month"), json!("2026-12-25")));
+    }
+
+    /// A site on the side card (card-unity step 12): written a field at a time as its file keys
+    /// it (`sites::write_field`), made from a known site's word or an https address
+    /// (`sites::card_make`), taken out whole and put back; the Sites page told each time. What
+    /// its removal leaves (a phone's sign-in) is said with it, in the line that offers « Annuler ».
+    #[test]
+    fn a_site_s_card_is_written_by_its_own_writer() {
+        assert!(MOVED.contains(&"site") && !OWN_UNDO.contains(&"site"));
+        assert!(uri("site", "bank").starts_with("sioul:site/"));
+        let code = include_str!("things.rs").split("#[cfg(test)]").next().unwrap().to_string();
+        let body = |function: &str| code.split(function).nth(1).unwrap().split("\n}\n").next().unwrap().to_string();
+        for (function, call) in [("fn read(", "crate::sites::card_record(id)"), ("fn write_field(", "crate::sites::write_field("), ("fn write(", "crate::sites::card_make("), ("fn taken(", "crate::sites::card_take("), ("fn put_whole(", "crate::sites::put_back(")] {
+            let at = body(function);
+            assert!(at.contains(call), "{function}: {at}");
+        }
+        for function in ["fn write_field(", "fn write(", "fn taken(", "fn put_whole(", "fn unmake("] {
+            let at = body(function);
+            let site = at.split("\"site\"").nth(1).unwrap_or_default().split("\n        }").next().unwrap_or_default();
+            assert!(site.contains("sites_said(qt"), "{function}: the Sites page told");
+        }
+        let removal = body("fn removed(");
+        assert!(removal.find("kept[\"left\"]").unwrap() < removal.find("offer_back(").unwrap(), "what stays said with the removal: {removal}");
     }
 
     /// A sequence's card holds its steps one a line, as its form wrote them, and its writer

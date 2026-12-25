@@ -2,15 +2,14 @@
 // Copyright © 2026 Aurélien Pierre
 
 // Android's Sites page (qml/android/SitesPage.qml), on a stand-in for Sioul,
-// at a phone's size (412 × 891): the computer's list, menu and forms
-// (SitesList.qml, SiteRow.qml, SiteMenu.qml, SiteEditDialog.qml,
-// SiteAddDialog.qml). Each line says where its site opens; the sites for
+// at a phone's size (412 × 891): the computer's list and menu (SitesList.qml,
+// SiteRow.qml, SiteMenu.qml). Each line says where its site opens; the sites for
 // other hours fold under one line; the filter and the order by type; a tap
 // opens the site through Rust (`siteOpen`, with Sioul's colours), in Sioul's
 // own screen or in the browser, its news seen either way, and what went
 // wrong said; the menu without what only Qt WebEngine carries (kept open,
 // the call switches, the devices, another login), a move, the type; a site
-// added from a usual site, opened once pinned; a site changed; a site
+// added and a site changed on its side card (card-unity step 12); a site
 // removed; a notice's click handled by the site alone. Run by tools/qml-test.sh.
 
 import QtQuick
@@ -121,7 +120,12 @@ Item {
         id: fakeWindow
 
         property var menuAt: null
+        // The side cards asked (`openCard`).
+        property var cards: []
 
+        function openCard(ref) {
+            fakeWindow.cards = fakeWindow.cards.concat([ref])
+        }
         function openChain(uri) {
             mock.note("chain " + uri)
         }
@@ -263,33 +267,22 @@ Item {
             compare(menu.total, 3)
         }
 
-        // A usual site taken, pinned, then opened; a site changed; a site removed.
+        // A site added and a site changed on its side card (card-unity step 12), never a form of
+        // the page; a site removed from its menu, once asked.
         function test_add_change_and_remove() {
-            const listed = list()
-            listed.addAsked()
-            wait(50)
-            const adding = walk(root, i => i.hasOwnProperty("shownPresets"), [])[0] || page.children.map(c => c.item).find(i => i && i.shownPresets !== undefined)
-            verify(adding, "the form made at first use")
-            verify(adding.visible)
-            compare(adding.shownPresets.length, 1)
-            adding.take(adding.shownPresets[0])
-            adding.save()
-            const added = mock.asked.find(a => a.indexOf("add ") === 0)
-            const edit = JSON.parse(added.slice(4))
-            compare([edit.name, edit.url, edit.kind, edit.area], ["Health insurance", "https://health.example.org", "mailbox", "admin"])
-            verify(mock.asked.some(a => a.indexOf("open health ") === 0), "opened once pinned")
-            // Changed: every field written, whom it is for.
+            fakeWindow.cards = []
+            list().addAsked()
+            compare(fakeWindow.cards.length, 1, "Add opens a new site's side card")
+            compare([fakeWindow.cards[0].kind, fakeWindow.cards[0].making, fakeWindow.cards[0].fill.tie], ["site", true, ""])
+            page.startAdd("mid:offer@example.org")
+            compare(fakeWindow.cards[1].fill.tie, "mid:offer@example.org", "Add… on a message ties it once made")
             mock.asked = []
             page.menuId = "bank"
             page.siteMenu.editAsked()
-            wait(50)
-            const editing = page.children.map(c => c.item).find(i => i && i.hasOwnProperty("persons"))
-            verify(editing && editing.visible)
-            editing.save()
-            for (const field of ["name My bank", "url https://bank.example.org", "site mailbox", "categories [\"Money\"]"])
-                verify(mock.asked.indexOf("set bank " + field) >= 0, field + " in " + mock.asked)
-            verify(mock.asked.indexOf("for bank ") >= 0)
-            verify(!editing.visible, "saved, it closes")
+            compare(fakeWindow.cards.length, 3)
+            compare([fakeWindow.cards[2].kind, fakeWindow.cards[2].itemId, fakeWindow.cards[2].title], ["site", "bank", "My bank"], "Change… opens its side card")
+            compare(mock.asked.filter(a => a.indexOf("set ") === 0 || a.indexOf("add ") === 0), [], "nothing written by the page")
+            verify(page.children.every(c => !c.item || c.item.persons === undefined), "no form of the page")
             // Removed, once asked.
             page.siteMenu.removeAsked()
             wait(50)

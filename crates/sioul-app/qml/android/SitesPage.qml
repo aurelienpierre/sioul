@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-// The Sites page on Android. The computer's list, menu and forms
-// (SitesList.qml, SiteMenu.qml, SiteEditDialog.qml, SiteAddDialog.qml): a
-// site added from the usual sites or by hand, changed, removed, its type and
-// what it is for, the filter, the order, each site's icon and news. Qt
+// The Sites page on Android. The computer's list and menu (SitesList.qml,
+// SiteMenu.qml), a site's side card (ThingCard.qml): a site added from the
+// usual sites, a known site's name or an https address, changed, removed,
+// its type and what it is for, the filter, the order, each site's icon and
+// news. Qt
 // WebEngine has no Android version: a site opens in a screen of Sioul's own
 // around the system's web view (SiteScreen.java), or in the browser where
 // this device's web view cannot carry it; each line says which, and why
 // (siteview.rs). Same name and same calls as the computer's page, as far as
-// the window uses them (open, clickNotice, openSettings, sites, menuId,
-// siteMenu, presetsMenu, filterMenu).
+// the window uses them (open, clickNotice, openSettings, startAdd, edit,
+// sites, menuId, siteMenu, presetsMenu, filterMenu).
 
 pragma ComponentBehavior: Bound
 
@@ -53,6 +54,16 @@ Item {
             page.outside(answer.browser)
         if (answer.browser || answer.here === true)
             page.sioul.siteSeen(id)
+    }
+    // A site to pin: its side card where you are, a known site's name or an https address, the
+    // site tied to `tie` (an address) once pinned (card-unity step 12).
+    function startAdd(tie) {
+        page.window.openCard({ kind: "site", making: true, fill: { tie: tie || "" } })
+    }
+    // A site's name, address, type, categories and whom you open it for: its side card.
+    function edit(site) {
+        if (site)
+            page.window.openCard({ kind: "site", itemId: site.id, title: site.name })
     }
     // The browser, given an address (a test stands one in).
     property var outside: address => Qt.openUrlExternally(address)
@@ -105,7 +116,7 @@ Item {
                 page.menuId = id
                 siteMenu.popup()
             }
-            onAddAsked: adding.now().open()
+            onAddAsked: page.startAdd("")
             onPinned: problem => {
                 page.problem = problem
                 page.reload()
@@ -125,39 +136,10 @@ Item {
         calls: false
         onSaid: problem => page.problem = problem
         onChanged: page.reload()
-        onEditAsked: editing.now().begin(page.menuSite)
+        onEditAsked: page.edit(page.menuSite)
         onRemoveAsked: removing.now().ask(page.menuSite ? page.menuSite.name : "", page.sioul.text("site-remove-ask-android"), page.sioul.text("site-remove"))
     }
 
-    // The forms, made the first time they are asked for (Later.qml).
-    Later {
-        id: editing
-
-        sourceComponent: Component {
-            SiteEditDialog {
-                sioul: page.sioul
-                theme: page.theme
-                room: page.width
-                onSaved: page.reload()
-            }
-        }
-    }
-    Later {
-        id: adding
-
-        sourceComponent: Component {
-            SiteAddDialog {
-                sioul: page.sioul
-                theme: page.theme
-                room: page.width
-                roomTall: page.height
-                onAdded: id => {
-                    page.reload()
-                    page.open(id)
-                }
-            }
-        }
-    }
     // Out of Sioul, and its sign-in on this device forgotten as far as the
     // web view can: the line under the title says what stays (review K1).
     Later {

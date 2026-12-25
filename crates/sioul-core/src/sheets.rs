@@ -412,12 +412,15 @@ const SITE: Sheet = Sheet {
     kind: "site",
     new_word: "thing-new-site",
     spots: &[
-        // A word that finds a known site, or an https address.
-        asked("url", "site-field-url"),
+        // Its name; a new one's is read first as a word that finds a known site, or an https
+        // address (`sites::made_from`, card-unity step 12).
+        asked("name", "thing-site-asked"),
+        pill("url", Line, "site-field-url", ""),
         pill("kind", Choice, "site-field-kind", "site-kinds"),
-        pill("area", Area, "site-field-for", ""),
-        detail("name", Line, "site-field-name", ""),
+        pill("area", Area, "site-filter-for", ""),
         detail("categories", Category, "site-field-categories", "site-categories"),
+        // Whom you open it for: a tie kept on this device (`LocalLinks`), not a field of its file.
+        detail("person", Choice, "site-field-for", "site-persons"),
         detail("announced_by", Lines, "thing-site-announced-by", ""),
         detail("realtime", Flag, "thing-site-realtime", ""),
         detail("muted", Flag, "site-mute", ""),
@@ -428,7 +431,8 @@ const SITE: Sheet = Sheet {
         detail("clipboard", Flag, "site-clipboard", ""),
         detail("discard", Flag, "site-discard", ""),
     ],
-    presets: &[("area", "\"admin\"")],
+    // What it is for as its type goes (a secure mailbox your admin), or as a known site says.
+    presets: &[],
     blocks: &[],
     apart: &[],
     reads: &[],
@@ -546,7 +550,9 @@ mod tests {
             for spot in sheet.spots {
                 let field = spot.field.split('.').next().unwrap_or_default();
                 let made_with = spot.only_new && (field == "stock" || field == "address" || field == "every");
-                assert!(readable.iter().any(|f| f == field) || form.iter().any(|f| f == field) || made_with, "{}: “{}” is no field of the type", sheet.kind, spot.field);
+                // A site's person is a tie kept on this device (`LocalLinks`), never its file's.
+                let tie_here = sheet.kind == "site" && field == "person";
+                assert!(readable.iter().any(|f| f == field) || form.iter().any(|f| f == field) || made_with || tie_here, "{}: “{}” is no field of the type", sheet.kind, spot.field);
             }
             for (field, _) in sheet.apart {
                 assert!(!sheet.places(field), "{}: “{field}” is both on the card and apart", sheet.kind);

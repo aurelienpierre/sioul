@@ -682,9 +682,9 @@ SioulWindow {
             if (window.bookmarksPage)
                 bookmarksPage.startAdd(fill)
         } else if (kind === "site") {
-            window.page = 3
-            if (window.sitesPage)
-                sitesPage.startAdd(fill.tie)
+            // Its side card where you are, its tie given: a known site's name or an https
+            // address (card-unity step 12).
+            cardHost.startNew("site", { tie: fill.tie || "" })
         } else if (kind === "time") {
             // Its side card where you are, on its task or its project (side cards, step 5).
             cardHost.startNew("time", { project: fill.project || "", task: fill.task || "" })
@@ -1466,8 +1466,9 @@ SioulWindow {
         mailOpener.back()
     }
 
-    // A site of the Sites page, opened.
+    // A site of the Sites page, opened (from its side card's « Ouvrir » too: the card leaves).
     function openSite(id) {
+        cardHost.leave()
         window.page = 3
         sitesPage.open(id)
     }
@@ -5461,14 +5462,11 @@ SioulWindow {
                 () => sitesPage.byCategory = true,
                 () => {},
                 () => grabber.save("areas-sites-sorted"),
-                () => sitesPage.addSiteDialog.open(),
+                () => cardHost.startNew("site", {}),
                 () => {},
                 () => {},
-                () => sitesPage.addSiteDialog.contentItem.parent.grabToImage(result => result.saveToFile(grabber.folder + "/areas-add.png")),
-                () => sitesPage.addSiteFind = "banque",
-                () => {},
-                () => sitesPage.addSiteDialog.contentItem.parent.grabToImage(result => result.saveToFile(grabber.folder + "/areas-add-bank.png")),
-                () => sitesPage.addSiteDialog.close(),
+                () => grabber.save("areas-add"),
+                () => cardHost.close(),
                 () => window.page = 10,
                 () => {},
                 () => {},

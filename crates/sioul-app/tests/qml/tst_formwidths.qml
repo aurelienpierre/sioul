@@ -94,9 +94,6 @@ Item {
         function personCardDetails(id) { return "{}" }
         function clientProfile(reference) { return "{}" }
         function routines() { return "[]" }
-        function sitePresets(country, region) { return "[]" }
-        function siteList() { return "[]" }
-        function sitePerson(site) { return "" }
         function supplyFields() { return "[]" }
         function supplyCard(id) { return "{}" }
     }
@@ -118,7 +115,6 @@ Item {
     Component { id: routinesMade; RoutinesDialog { sioul: mock; theme: testTheme; window: windowMock } }
     Component { id: personMade; PersonDialog { sioul: mock; theme: testTheme; window: windowMock } }
     Component { id: supplyMade; SupplyCard { sioul: mock; theme: testTheme; window: windowMock } }
-    Component { id: siteMade; SiteEditDialog { sioul: mock; theme: testTheme } }
 
     TestCase {
         name: "FormWidths"
@@ -199,8 +195,7 @@ Item {
             { name: "client", made: clientMade, show: d => d.edit("") },
             { name: "routines", made: routinesMade, show: d => d.show() },
             { name: "person", made: personMade, show: d => d.begin("Une personne", "", "", [], "") },
-            { name: "supply", made: supplyMade, show: d => d.begin({ title: "Farine de blé T65" }) },
-            { name: "site", made: siteMade, show: d => d.begin(null) }
+            { name: "supply", made: supplyMade, show: d => d.begin({ title: "Farine de blé T65" }) }
         ]
 
         function run(lang, width, height) {
