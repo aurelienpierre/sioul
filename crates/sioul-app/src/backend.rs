@@ -8319,9 +8319,14 @@ impl qobject::Sioul {
         let qt = self.qt_thread();
         // The persons' store written: the household and the pages read it again (`persons_changed`,
         // as a field written on the card says it), then the asker is told.
+        // Said only when the act wrote: a refusal leaves the pages as they are, its words with
+        // them (review 63 R63-3; the store's own write says the persons changed too).
         let tell: crate::persons::Tell = Arc::new(move |token: String, answer: String| {
+            let written = serde_json::from_str::<serde_json::Value>(&answer).ok().is_some_and(|a| a["problem"].as_str().is_none_or(str::is_empty));
             let _ = qt.queue(move |mut sioul| {
-                sioul.as_mut().persons_changed();
+                if written {
+                    sioul.as_mut().persons_changed();
+                }
                 sioul.as_mut().thing_written(QString::from(&token), QString::from(&answer));
             });
         });
@@ -14527,7 +14532,12 @@ mod tests {
         }
         let act = code.split("    fn person_act(&self, token: &QString, act: &QString, json: &QString) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
         assert!(act.contains("crate::persons::act_off(&self.shared().form_writes,") && act.contains("thing_written("), "{act}");
-        for writer in ["link_card(", "not_a_person(", "same_as(", "handover_said(", "persons::change("] {
+        // The persons said changed only when the act wrote (review 63 R63-3).
+        assert!(act.contains("if written {\n                    sioul.as_mut().persons_changed();") && act.contains("a[\"problem\"].as_str().is_none_or(str::is_empty)"), "{act}");
+        // The store's writer spelt in parts, so that the guard over tests writing the persons
+        // does not take this test for one (review 63 R63-1).
+        let change = ["persons", "::change("].concat();
+        for writer in ["link_card(", "not_a_person(", "same_as(", "handover_said(", change.as_str()] {
             assert!(!act.contains(writer), "{writer} on the window's thread: {act}");
         }
         let choices = code.split("\"person-card-choices\" => {").nth(1).unwrap().split("\n            }\n").next().unwrap();

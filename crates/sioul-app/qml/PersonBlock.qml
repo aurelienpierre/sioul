@@ -96,7 +96,8 @@ ColumnLayout {
             block.shown = Object.assign({}, read, { handover: before.handover, handover_age: before.handover_age })
             return
         }
-        block.problem = ""
+        // What an act said went wrong stays while the block shows that person, read again or
+        // not (review 63 R63-3); another person's page starts without it.
         block.shown = read
         // A hand-over line shown is said for good: never again, on any device.
         if ((read.handover || "") !== "")
@@ -105,6 +106,7 @@ ColumnLayout {
 
     onPersonIdChanged: {
         block.shown = null
+        block.problem = ""
         block.reload(false)
     }
     Component.onCompleted: block.reload(false)
@@ -525,10 +527,15 @@ ColumnLayout {
                     choose.choices.again()
                 }
 
+                // Opened: every card, at once what it last read for no words, then asked again and
+                // said even when unchanged (an unchanged answer is never sent again by itself: a
+                // second opening offered nothing, review 63 R63-4).
                 function ask() {
                     search.text = ""
-                    choose.rows = []
-                    choose.lookFor("")
+                    choose.choices.args = JSON.stringify({ query: "" })
+                    const key = choose.choices.kind + " " + choose.choices.args
+                    choose.rows = choose.choices.known && choose.choices.textKey === key ? JSON.parse(choose.choices.text || "[]") : []
+                    choose.choices.againSaid()
                     choose.open()
                     search.forceActiveFocus()
                 }

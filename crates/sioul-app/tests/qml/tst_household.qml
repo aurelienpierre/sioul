@@ -161,8 +161,14 @@ Item {
             mock.acts = mock.acts.concat([{ token: token, act: act, args: args }])
             if (act === "handover")
                 mock.handed.push(args.id + "@" + args.age)
-            const answer = JSON.stringify({ kind: "person", id: args.id || args.keep, act: act, problem: mock.actProblem })
-            Qt.callLater(() => mock.thingWritten(token, answer))
+            const problem = mock.actProblem
+            const answer = JSON.stringify({ kind: "person", id: args.id || args.keep, act: act, problem: problem })
+            // As backend.rs `person_act` tells it: the persons said changed only when the act wrote.
+            Qt.callLater(() => {
+                if (problem === "")
+                    mock.personsChanged()
+                mock.thingWritten(token, answer)
+            })
         }
         // The cards offered to link (`ask("person-card-choices")`), by the words asked.
         property var cardChoices: [{ uid: "c-sam", name: "Sam Exemple", detail: "sam@example.org", of: "" }, { uid: "c-noe", name: "Noé Exemple", detail: "", of: "Robin" }]
@@ -538,6 +544,43 @@ Item {
             const link = acts()[acts().length - 1]
             compare([link.act, link.args.id, link.args.uid, link.args.linked], ["link-card", "p-lea", "c-sam", true])
             tryVerify(() => !picker.visible, 2000, "the picker closed")
+        }
+
+        // An act that went wrong keeps its words while the page shows that person, read again
+        // after it (another device, the household) or not; another person's page starts without
+        // them (review 63 R63-3). On a person with no hand-over line, whose reading keeps nothing.
+        function test_an_act_s_problem_stays_with_its_person() {
+            mock.handover = ""
+            openPerson("p-lea")
+            mock.actProblem = "person-gone"
+            find(person, "personNotAPerson").clicked()
+            tryVerify(() => find(person, "personProblem").visible && find(person, "personProblem").text === "person-gone", 2000, "said by its answer")
+            mock.actProblem = ""
+            const reads = mock.pageReads
+            mock.personsChanged()
+            tryVerify(() => mock.pageReads > reads, 2000, "read again")
+            wait(200)
+            verify(find(person, "personProblem").visible, "still said once read again")
+            openPerson("me")
+            verify(!find(person, "personProblem").visible, "another person's page starts without it")
+            mock.handover = "From 16, Léa can have a carte Vitale and a reimbursement account in Léa’s own name."
+        }
+
+        // « Lier une fiche… » opened again offers its cards at once (review 63 R63-4: an unchanged
+        // answer is not sent again, and the second opening showed none).
+        function test_the_card_picker_opened_again_offers_its_cards() {
+            openPerson("p-lea")
+            const block = find(person, "thingPersonBlock").item
+            find(person, "personLinkCard").clicked()
+            const picker = block.cardPicker.item
+            tryVerify(() => picker !== null && picker.opened && picker.rows.length === 2, 2000, "the cards offered")
+            picker.close()
+            tryVerify(() => !picker.visible, 2000)
+            find(person, "personLinkCard").clicked()
+            tryVerify(() => picker.opened, 2000)
+            compare(picker.rows.length, 2, "offered again at once")
+            picker.close()
+            tryVerify(() => !picker.visible, 2000)
         }
 
         // A person made or changed elsewhere (an agenda's role, another device): the household
