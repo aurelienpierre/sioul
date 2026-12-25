@@ -16343,6 +16343,7 @@ thing-person-name = Nom
 thing-person-card = Sa fiche de contact
 thing-person-since = Depuis
 thing-person-until = Jusqu’au
+thing-person-card-taken-by = Cette fiche de contact est déjà celle de { $name } : une fiche pour une seule personne.
 thing-new-routine = Nouvelle séquence
 thing-routine-auto = Chaque étape commence seule
 thing-gone = Ce n’est plus là, ou cela ne se change pas ici.

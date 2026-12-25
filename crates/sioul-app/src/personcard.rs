@@ -1,0 +1,594 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! A person of the household, and you, on the one side card (card-unity step 13d;
+//! docs/persons.md, "A person's card"): their record as the card reads it, each field written
+//! alone into the persons' store (`persons::change`), a new one made as their form made one
+//! (`persons::save`), their Delete.
+//!
+//! **Nothing a person holds is rewritten differently.** A field is written only when what the
+//! card sends differs from what it read; then that field alone changes, every other key of the
+//! person (their switches for AI agents, the hand-over said, what a later version wrote) as the
+//! store holds it. A phone, an e-mail address or a place keeps its id, its order and every key
+//! the card does not show; one the card does not show (no number, no address) stays as it is.
+//! What the card sends as it read writes nothing: the store's file stays byte for byte.
+//!
+//! **Delete** removes the person's own record alone, once Undo's seconds are past
+//! (`remove_now`), and their names join those no old text makes a person of again: their
+//! papers, letters, budgets, agendas, ties, health records and everything else written for
+//! them stay as they are, on every device. You are never removed.
+//!
+//! Every function takes the store's file (`path`): the window gives the profile's, tests a
+//! folder of their own. I/O: the forms' thread, never the window's.
+
+use crate::backend::{say, tr};
+use serde_json::{Value, json};
+use sioul_core::persons::{self, ME, Persons, Place, Reach, Relation};
+use std::collections::BTreeMap;
+use std::path::Path;
+
+fn gone() -> String {
+    tr().text("person-gone", None)
+}
+
+/// A day as the card holds it ("2014-05-12"), "" for none.
+fn day(date: Option<jiff::civil::Date>) -> String {
+    date.map(|d| d.to_string()).unwrap_or_default()
+}
+
+/// A value's words, trimmed: a text as it is, a number or a flag as JSON writes it, "" for none.
+fn text(value: &Value) -> String {
+    match value {
+        Value::String(words) => words.trim().to_string(),
+        Value::Null => String::new(),
+        other => other.to_string(),
+    }
+}
+
+/// Whether the card shows a phone or an e-mail address: one with a number or an address.
+fn reach_shown(reach: &Reach) -> bool {
+    !reach.value.trim().is_empty()
+}
+
+/// Whether the card shows a place: one whose name or address says something.
+fn place_shown(place: &Place) -> bool {
+    [&place.name, &place.postcode, &place.city, &place.state, &place.country].iter().any(|p| !p.trim().is_empty()) || place.lines.iter().any(|l| !l.trim().is_empty())
+}
+
+/// A list's entries in the card's order (`order`, then id).
+fn in_order<T>(list: &BTreeMap<String, T>, order: impl Fn(&T) -> u32) -> Vec<(&String, &T)> {
+    let mut out: Vec<(&String, &T)> = list.iter().collect();
+    out.sort_by_key(|(id, entry)| (order(entry), (*id).clone()));
+    out
+}
+
+/// A street's lines as compared: each trimmed, those with no words left out.
+fn lines_of(lines: &[String]) -> Vec<String> {
+    lines.iter().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect()
+}
+
+/// A street as the card sent it: a list of lines, or a text of several.
+fn sent_lines(value: &Value) -> Vec<String> {
+    match value {
+        Value::Array(list) => list.iter().map(text).filter(|l| !l.is_empty()).collect(),
+        Value::String(words) => words.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// The record a person's card reads: the fields of their sheet (`sheets::PERSON`), their
+/// phones, e-mail addresses and places as lists in their order, each with its id; their first
+/// contact card (the others stay, listed by their page); their signature as a picture to show.
+/// Yours (`ME`) keeps no relation, nor what is said of someone else (`fixed`), and is never
+/// removed (`stays`).
+pub(crate) fn read(store: &Persons, id: &str) -> Result<Value, String> {
+    let me = id == ME;
+    let person = if me { store.me() } else { store.get(id).cloned().ok_or_else(gone)? };
+    let mut fixed: Vec<&str> = Vec::new();
+    if me {
+        fixed.extend(["relation", "lives_with", "cards", "of", "since", "until"]);
+    } else if person.relation() != Relation::OtherParent && person.of.is_empty() {
+        // Whose children: a child's other parent's alone.
+        fixed.push("of");
+    }
+    let reaches = |list: &BTreeMap<String, Reach>| -> Vec<Value> { in_order(list, |r| r.order).into_iter().filter(|(_, r)| reach_shown(r)).map(|(id, r)| json!({ "id": id, "label": r.label, "value": r.value })).collect() };
+    let places: Vec<Value> = in_order(&person.places, |p| p.order)
+        .into_iter()
+        .filter(|(_, p)| place_shown(p))
+        .map(|(id, p)| json!({ "id": id, "label": p.label, "name": p.name, "lines": p.lines, "postcode": p.postcode, "city": p.city, "state": p.state, "country": p.country }))
+        .collect();
+    Ok(json!({
+        "me": me,
+        "stays": me,
+        "name": person.name,
+        "relation": if me { String::new() } else { person.relation.clone() },
+        "full_name": person.full_name,
+        "usual_name": person.usual_name,
+        "born": day(person.born),
+        "lives_with": person.lives_with == Some(true),
+        "phones": reaches(&person.phones),
+        "emails": reaches(&person.emails),
+        "places": places,
+        "cards": person.cards.first().cloned().unwrap_or_default(),
+        "of": person.of,
+        "since": day(person.since),
+        "until": day(person.until),
+        "signature": person.signature().map(|s| s.data_url()).unwrap_or_default(),
+        "fixed": fixed,
+    }))
+}
+
+/// A day sent by the card: "" for none, else a whole date; what was held when it says the same.
+fn day_written(held: Option<jiff::civil::Date>, value: &Value) -> Result<Option<jiff::civil::Date>, String> {
+    match text(value).as_str() {
+        "" => Ok(None),
+        typed if typed == day(held) => Ok(held),
+        typed => typed.parse::<jiff::civil::Date>().map(Some).map_err(|_| say("papers-bad-date", &[("date", typed.to_string())])),
+    }
+}
+
+/// Phones or e-mail addresses as the card sent them, made the person's list: each entry kept
+/// under its id with every key the card does not show, its label and its number written only
+/// when they changed; a new one under an id of its own. While the card's entries come in the
+/// order it read them, each keeps its `order`; otherwise they are numbered as they come
+/// (`persons::keyed`). Those the card does not show stay as they are.
+fn reaches_written(sent: &Value, before: &BTreeMap<String, Reach>) -> Result<BTreeMap<String, Reach>, String> {
+    let list = match sent {
+        Value::Array(list) => list.clone(),
+        Value::Null => Vec::new(),
+        _ => return Err(gone()),
+    };
+    let shown: Vec<String> = in_order(before, |r| r.order).into_iter().filter(|(_, r)| reach_shown(r)).map(|(id, _)| id.clone()).collect();
+    let given: Vec<(String, Reach)> = list
+        .iter()
+        .filter_map(|entry| {
+            let (id, label, value) = (text(&entry["id"]), text(&entry["label"]), text(&entry["value"]));
+            if value.is_empty() {
+                return None;
+            }
+            let written = match before.get(&id) {
+                Some(kept) => Reach { label: if label == kept.label.trim() { kept.label.clone() } else { label }, value: if value == kept.value.trim() { kept.value.clone() } else { value }, ..kept.clone() },
+                None => Reach { label, value, ..Reach::default() },
+            };
+            Some((id, written))
+        })
+        .collect();
+    let same_order = given.len() == shown.len() && given.iter().zip(&shown).all(|((id, _), was)| id == was);
+    let mut out: BTreeMap<String, Reach> = if same_order { given.into_iter().collect() } else { persons::keyed(given, before, |r, at| r.order = at) };
+    for (id, kept) in before.iter().filter(|(_, r)| !reach_shown(r)) {
+        out.entry(id.clone()).or_insert_with(|| kept.clone());
+    }
+    Ok(out)
+}
+
+/// A part of a place sent by the card: what was held when it says the same, trimmed, else the
+/// words sent.
+fn part_written(held: &str, value: &Value) -> String {
+    let sent = text(value);
+    if sent == held.trim() { held.to_string() } else { sent }
+}
+
+/// Places as the card sent them, made the person's list, as `reaches_written`: each part
+/// written only when it changed, the street a list of lines, the country typed made its code
+/// (`clients::country`, as their form did), every other key kept.
+fn places_written(sent: &Value, before: &BTreeMap<String, Place>) -> Result<BTreeMap<String, Place>, String> {
+    let list = match sent {
+        Value::Array(list) => list.clone(),
+        Value::Null => Vec::new(),
+        _ => return Err(gone()),
+    };
+    let shown: Vec<String> = in_order(before, |p| p.order).into_iter().filter(|(_, p)| place_shown(p)).map(|(id, _)| id.clone()).collect();
+    let given: Vec<(String, Place)> = list
+        .iter()
+        .filter_map(|entry| {
+            let id = text(&entry["id"]);
+            let kept = before.get(&id).cloned().unwrap_or_default();
+            let lines = sent_lines(&entry["lines"]);
+            let country = {
+                let typed = text(&entry["country"]);
+                if typed == kept.country.trim() { kept.country.clone() } else { sioul_core::clients::country(&typed).map_or_else(|| typed.to_uppercase(), |c| c.code.to_string()) }
+            };
+            let place = Place {
+                label: part_written(&kept.label, &entry["label"]),
+                name: part_written(&kept.name, &entry["name"]),
+                lines: if lines == lines_of(&kept.lines) { kept.lines.clone() } else { lines },
+                postcode: part_written(&kept.postcode, &entry["postcode"]),
+                city: part_written(&kept.city, &entry["city"]),
+                state: part_written(&kept.state, &entry["state"]),
+                country,
+                ..kept
+            };
+            place_shown(&place).then_some((id, place))
+        })
+        .collect();
+    let same_order = given.len() == shown.len() && given.iter().zip(&shown).all(|((id, _), was)| id == was);
+    let mut out: BTreeMap<String, Place> = if same_order { given.into_iter().collect() } else { persons::keyed(given, before, |p, at| p.order = at) };
+    for (id, kept) in before.iter().filter(|(_, p)| !place_shown(p)) {
+        out.entry(id.clone()).or_insert_with(|| kept.clone());
+    }
+    Ok(out)
+}
+
+/// The person holding contact card `uid`, other than `id`, by name.
+fn holder_of(store: &Persons, uid: &str, id: &str) -> Option<String> {
+    store.of_card(uid).filter(|p| p.id != id).map(|p| p.name.clone())
+}
+
+/// One field of person `id` (you by `ME`) written into the store at `path`, as their card sent
+/// it (`things::value_for`): nothing when it says what the card read; that field alone
+/// otherwise, every other key of the person and of the store as it holds them. A name taken by
+/// another of the same side, a card another person holds, a field yours does not have: refused,
+/// said why. Their old and new names when the name changed (the texts that named them follow:
+/// `persons::rename_texts`).
+pub(crate) fn write_field(path: &Path, id: &str, field: &str, value: &Value) -> Result<Option<(String, String)>, String> {
+    let me = id == ME;
+    persons::change(path, |store| -> Result<Option<(String, String)>, String> {
+        let mut person = if me { store.me() } else { store.get(id).cloned().ok_or_else(gone)? };
+        // As the card read it: nothing written.
+        if read(store, id)?.get(field) == Some(value) {
+            return Ok(None);
+        }
+        let mut renamed = None;
+        match field {
+            "name" => {
+                let name = text(value);
+                if name == person.name.trim() {
+                    return Ok(None);
+                }
+                if !me {
+                    if name.is_empty() {
+                        return Err(tr().text("person-no-name", None));
+                    }
+                    let side = person.relation().holds_papers();
+                    if store.persons.iter().any(|p| p.id != id && p.relation().holds_papers() == side && p.named(&name)) {
+                        return Err(say("person-name-taken", &[("name", name)]));
+                    }
+                    if persons::key(&person.name) != persons::key(&name) {
+                        renamed = Some((person.name.clone(), name.clone()));
+                    }
+                }
+                person.name = name;
+            }
+            "full_name" => person.full_name = part_written(&person.full_name, value),
+            "usual_name" => person.usual_name = part_written(&person.usual_name, value),
+            // A word this Sioul does not know stays as written while the same relation is said.
+            "relation" if !me => {
+                let said = Relation::parse(&text(value));
+                if Relation::parse(&person.relation) != said {
+                    person.relation = said.id().to_string();
+                }
+            }
+            "born" => person.born = day_written(person.born, value)?,
+            "since" if !me => person.since = day_written(person.since, value)?,
+            "until" if !me => person.until = day_written(person.until, value)?,
+            // Unticked, "no" said only where something was said before.
+            "lives_with" if !me => person.lives_with = if value.as_bool().unwrap_or(false) { Some(true) } else { person.lives_with.map(|_| false) },
+            "phones" => person.phones = reaches_written(value, &person.phones)?,
+            "emails" => person.emails = reaches_written(value, &person.emails)?,
+            "places" => person.places = places_written(value, &person.places)?,
+            // Their first card replaced, the others kept in their order; a card another person
+            // holds is theirs (one person a card), never taken from them here.
+            "cards" if !me => {
+                let uid = text(value);
+                if !uid.is_empty()
+                    && let Some(name) = holder_of(store, &uid, id)
+                {
+                    return Err(say("thing-person-card-taken-by", &[("name", name)]));
+                }
+                let mut cards: Vec<String> = person.cards.iter().skip(1).filter(|c| **c != uid).cloned().collect();
+                if !uid.is_empty() {
+                    cards.insert(0, uid);
+                }
+                person.cards = cards;
+            }
+            // Children of the household alone, as their form chose them.
+            "of" if !me => {
+                let sent: Vec<String> = value.as_array().map(|l| l.iter().map(text).filter(|c| !c.is_empty()).collect()).unwrap_or_default();
+                if sent != person.of.iter().map(|c| c.trim().to_string()).filter(|c| !c.is_empty()).collect::<Vec<_>>() {
+                    person.of = sent.into_iter().filter(|c| store.get(c).is_some_and(|p| p.relation() == Relation::Child)).collect();
+                }
+            }
+            // A picture as the window makes one (a data URL), or "" to take it out; one that
+            // does not read is refused, the one kept left.
+            "signature" => {
+                let picture = text(value);
+                person.signature = if picture.is_empty() { String::new() } else { sioul_core::signature::Signature::from_data_url(&picture).map_err(|e| say("signature-not-read", &[("detail", e)]))?.to_base64() };
+            }
+            _ => return Err(gone()),
+        }
+        if !me {
+            // Named by hand: a person, whatever was said of the name before.
+            store.a_person_again(&person.names());
+        }
+        store.put(person);
+        Ok(renamed)
+    })?
+}
+
+/// What a person's form gives `persons::save` from a new person's card (`record`, its fields
+/// as `read` names them): their names, relation, days, children, first card, phones, e-mail
+/// addresses and places (each new), and their signature when one was drawn.
+fn edit_of(record: &Value) -> Value {
+    let entries = |field: &str| -> Vec<Value> { record[field].as_array().map(|l| l.iter().map(|e| json!({ "label": text(&e["label"]), "value": text(&e["value"]) })).collect()).unwrap_or_default() };
+    let places: Vec<Value> = record["places"]
+        .as_array()
+        .map(|l| l.iter().map(|p| json!({ "label": text(&p["label"]), "name": text(&p["name"]), "lines": sent_lines(&p["lines"]).join("\n"), "postcode": text(&p["postcode"]), "city": text(&p["city"]), "state": text(&p["state"]), "country": text(&p["country"]) })).collect())
+        .unwrap_or_default();
+    let mut edit = json!({
+        "name": text(&record["name"]),
+        "full_name": text(&record["full_name"]),
+        "usual_name": text(&record["usual_name"]),
+        "relation": text(&record["relation"]),
+        "born": text(&record["born"]),
+        "lives_with": record["lives_with"].as_bool().unwrap_or(false),
+        "of": record["of"].as_array().map(|l| l.iter().map(text).collect::<Vec<_>>()).unwrap_or_default(),
+        "card": text(&record["cards"]),
+        "phones": entries("phones"),
+        "emails": entries("emails"),
+        "places": places,
+    });
+    let signature = text(&record["signature"]);
+    if !signature.is_empty() {
+        edit["signature"] = json!(signature);
+    }
+    edit
+}
+
+/// A new person made from their card (`record`, the card's fields), as their form made one
+/// (`persons::save`: a name taken by another of the same side refused, their relation, their
+/// children, their card, their names no longer « not a person »); their own days of the
+/// relation written after. A card another person holds is refused, said why, nothing made.
+/// Their id.
+pub(crate) fn make(record: &Value) -> Result<String, String> {
+    let uid = text(&record["cards"]);
+    if !uid.is_empty()
+        && let Some(name) = holder_of(&crate::persons::store(), &uid, "")
+    {
+        return Err(say("thing-person-card-taken-by", &[("name", name)]));
+    }
+    let answer: Value = serde_json::from_str(&crate::persons::save("", &edit_of(record).to_string())).unwrap_or_default();
+    if let Some(error) = answer["error"].as_str().filter(|e| !e.is_empty()) {
+        return Err(error.to_string());
+    }
+    let id = answer["id"].as_str().filter(|i| !i.is_empty()).map(str::to_string).ok_or_else(gone)?;
+    for field in ["since", "until"] {
+        if !text(&record[field]).is_empty() {
+            write_field(&Persons::default_path(), &id, field, &record[field])?;
+        }
+    }
+    Ok(id)
+}
+
+/// Whether person `id` may be removed from their card: you never are (said why); someone no
+/// longer here is said gone.
+pub(crate) fn removable(store: &Persons, id: &str) -> Result<(), String> {
+    if id == ME {
+        return Err(tr().text("person-me-stays", None));
+    }
+    store.get(id).map(|_| ()).ok_or_else(gone)
+}
+
+/// Person `id` removed now (their Delete past Undo's seconds): their own record alone, their
+/// names among those no old text makes a person of again (`Persons::not_persons`), so that no
+/// agenda's name nor paper's holder brings them back. Their papers, letters, budgets, agendas,
+/// ties and everything written for them stay as they are; nothing of theirs is erased. You are
+/// never removed. I/O: the forms' thread.
+pub(crate) fn remove_now(path: &Path, id: &str) -> Result<(), String> {
+    if id == ME {
+        return Err(tr().text("person-me-stays", None));
+    }
+    persons::change(path, |store| {
+        let Some(gone) = store.get(id).cloned() else { return };
+        store.remove(id);
+        for name in [&gone.name, &gone.full_name].into_iter().map(|n| n.trim()).filter(|n| !n.is_empty()) {
+            if !store.not_a_person(name) {
+                store.not_persons.push(name.to_string());
+            }
+        }
+    })
+}
+
+/// A person just made from their card taken back (its Undo): their own record alone.
+pub(crate) fn unmake(path: &Path, id: &str) -> Result<(), String> {
+    if id == ME {
+        return Ok(());
+    }
+    persons::change(path, |store| {
+        store.remove(id);
+    })
+}
+
+/// The household's relations as a person's « Relation » offers them, in their form's order and
+/// words: [{value, word}].
+pub(crate) fn relations() -> Vec<Value> {
+    Relation::CHOSEN
+        .iter()
+        .map(|r| {
+            let word = match r {
+                Relation::Unsaid => "unsaid",
+                Relation::OtherParent => "other-parent-alone",
+                other => other.id(),
+            };
+            json!({ "value": r.id(), "word": tr().text(&format!("person-relation-{word}"), None) })
+        })
+        .collect()
+}
+
+/// The household's children, whose other parent someone may be: [{value: id, word: name}].
+pub(crate) fn children(store: &Persons) -> Vec<Value> {
+    store.persons.iter().filter(|p| p.relation() == Relation::Child).map(|p| json!({ "value": p.id, "word": p.name })).collect()
+}
+
+/// A person's card shows "You" for you while you gave yourself no name.
+pub(crate) fn name_shown(record: &mut Value) {
+    if record["me"] == json!(true) && text(&record["name"]).is_empty() {
+        record["name"] = json!(crate::persons::you());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A store of its own, in the test's folder under the stand-in data folder: never the
+    /// profile's persons.
+    fn own_store(name: &str, text: &str) -> std::path::PathBuf {
+        sioul_core::config::stand_ins_only();
+        let dir = sioul_core::config::data_dir().join(format!("personcard-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(persons::FILE);
+        std::fs::write(&path, text).unwrap();
+        path
+    }
+
+    /// A store written by hand, in an order and with keys Sioul does not write itself: what a
+    /// later version wrote, an entry the card does not show, orders with gaps, a street with an
+    /// empty line, a relation word unknown here, switches for agents, the hand-over said.
+    const STORE: &str = "# Written by hand.\nformat = 4\nnames_read = 1\nnot_persons = [\"Banque\"]\nlater = \"kept\"\n\n[person.p-lea]\nname = \"Léa\"\nfull_name = \"Léa Martin \"\nrelation = \"child\"\nborn = 2014-05-12\nlives_with = true\nagents = true\nagents_health = true\nhanded = 16\ncards = [\"c-1\", \"c-2\"]\nusual_name = \"Lé\"\nwhat_later = 3\n\n[person.p-lea.phones.ph1]\nlabel = \"mobile\"\nvalue = \"+33 6 00 00 00 02\"\norder = 4\nlater = true\n\n[person.p-lea.phones.ph2]\nlabel = \"cousin's\"\nvalue = \"+33 6 00 00 00 03\"\norder = 9\n\n[person.p-lea.phones.ph3]\nlabel = \"work\"\norder = 1\n\n[person.p-lea.emails.em1]\nlabel = \"personal\"\nvalue = \"lea@example.org\"\n\n[person.p-lea.places.pl1]\nlabel = \"Atelier\"\nname = \"Collège de l'Exemple\"\nlines = [\"3 rue de l'École\", \"\", \"Bâtiment B \"]\npostcode = \"75011\"\ncity = \"Paris\"\ncountry = \"fr\"\norder = 2\nwing = \"B\"\n\n[person.p-lea.places.pl2]\nlabel = \"other\"\n\n[person.p-sam]\nname = \"Sam\"\nrelation = \"other-parent\"\nof = [\"p-lea\", \"p-gone\"]\nsince = 2010-01-01\n\n[person.p-kai]\nname = \"Kai\"\nrelation = \"grand-aunt\"\nlives_with = false\n\n[me]\nname = \"Alix\"\nagents = true\nhealth_to_agents = false\n";
+
+    /// Every field of every person's card read, then sent back as read through what the card's
+    /// writes go through (`things::value_for`, then `write_field`): the store's file stays byte
+    /// for byte (the brief of card-unity 13d: nothing a person holds rewritten differently).
+    #[test]
+    fn a_person_read_and_written_back_as_read_changes_nothing() {
+        let path = own_store("as-read", STORE);
+        let sheet = sioul_core::sheets::sheet("person").unwrap();
+        for id in ["p-lea", "p-sam", "p-kai", ME] {
+            let store = Persons::read(&path).unwrap();
+            let record = read(&store, id).unwrap();
+            let fixed: Vec<String> = serde_json::from_value(record["fixed"].clone()).unwrap();
+            for spot in sheet.spots.iter().filter(|s| !fixed.iter().any(|f| f == s.field)) {
+                let sent = crate::things::value_for(spot, &record[spot.field]).unwrap();
+                assert_eq!(write_field(&path, id, spot.field, &sent).unwrap(), None, "{id}: {}", spot.field);
+                assert_eq!(std::fs::read_to_string(&path).unwrap(), STORE, "{id}: “{}” written back as read changed the file", spot.field);
+            }
+            assert_eq!(read(&Persons::read(&path).unwrap(), id).unwrap(), record, "{id} reads the same");
+        }
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// A field changed alone: the others, the switches for agents and what a later version
+    /// wrote stay; a phone, a place keep their ids and the keys the card does not show; one
+    /// not shown stays; a line added gets an id; the country typed becomes its code.
+    #[test]
+    fn a_field_written_alone_keeps_every_other_key() {
+        let path = own_store("alone", STORE);
+        let store = Persons::read(&path).unwrap();
+        let record = read(&store, "p-lea").unwrap();
+        // The number of the first phone changed, a phone added.
+        let mut phones = record["phones"].as_array().unwrap().clone();
+        assert_eq!(phones.len(), 2, "the phone with no number is not shown: {phones:?}");
+        assert_eq!(phones[0]["id"], "ph1", "in their order");
+        phones[0]["value"] = json!("+33 6 00 00 00 12");
+        phones.push(json!({ "label": "home", "value": "+33 1 00 00 00 00" }));
+        write_field(&path, "p-lea", "phones", &json!(phones)).unwrap();
+        let lea = Persons::read(&path).unwrap().get("p-lea").cloned().unwrap();
+        assert_eq!(lea.phones["ph1"].value, "+33 6 00 00 00 12");
+        assert_eq!(lea.phones["ph1"].other.get("later"), Some(&toml::Value::Boolean(true)), "a key the card does not show");
+        assert_eq!(lea.phones["ph2"].label, "cousin's", "a label of their own");
+        assert_eq!(lea.phones["ph3"].label, "work", "one with no number stays");
+        assert_eq!(lea.phones.len(), 4);
+        let added = lea.phones.iter().find(|(_, r)| r.value == "+33 1 00 00 00 00").unwrap();
+        assert!(!["ph1", "ph2", "ph3"].contains(&added.0.as_str()));
+        // The rest of Léa as it was.
+        assert!(lea.agents && lea.agents_health && lea.handed == 16, "their switches and the hand-over said");
+        assert_eq!(lea.other.get("what_later"), Some(&toml::Value::Integer(3)));
+        assert_eq!(lea.full_name, "Léa Martin ", "untouched: as written");
+        assert_eq!(lea.cards, vec!["c-1", "c-2"]);
+        // A place's city changed: its street, its country, its own key kept; the empty place stays.
+        let mut places = read(&Persons::read(&path).unwrap(), "p-lea").unwrap()["places"].as_array().unwrap().clone();
+        assert_eq!(places.len(), 1);
+        places[0]["city"] = json!("Lyon");
+        write_field(&path, "p-lea", "places", &crate::things::value_for(sioul_core::sheets::sheet("person").unwrap().spots.iter().find(|s| s.field == "places").unwrap(), &json!(places)).unwrap()).unwrap();
+        let lea = Persons::read(&path).unwrap().get("p-lea").cloned().unwrap();
+        assert_eq!(lea.places["pl1"].city, "Lyon");
+        assert_eq!(lea.places["pl1"].lines, vec!["3 rue de l'École", "", "Bâtiment B "], "the street as written");
+        assert_eq!(lea.places["pl1"].country, "fr", "the country as written while unchanged");
+        assert_eq!(lea.places["pl1"].other.get("wing"), Some(&toml::Value::String("B".into())));
+        assert!(lea.places.contains_key("pl2"), "a place the card does not show stays");
+        // Its country typed by its name: its code.
+        places[0]["country"] = json!("Belgique");
+        write_field(&path, "p-lea", "places", &json!(places)).unwrap();
+        assert_eq!(Persons::read(&path).unwrap().get("p-lea").unwrap().places["pl1"].country, "BE");
+        // The store's own keys as they were.
+        let store = Persons::read(&path).unwrap();
+        assert_eq!(store.not_persons, vec!["Banque"]);
+        assert_eq!(store.other.get("later"), Some(&toml::Value::String("kept".into())));
+        assert!(store.me.other.get("health_to_agents").is_none() && store.me.health_to_agents == Some(false), "your own health's switch as said");
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// A relation's word unknown here stays while the same is said; « lives with you » unticked
+    /// as read writes nothing, and once said, « no » is written; a name another child has is refused; a card
+    /// Sam holds is refused as Léa's; your own card has no relation.
+    #[test]
+    fn what_a_person_s_card_refuses_or_keeps() {
+        // Its own store, but the guard reads the test's words: held as every test writing persons.
+        let _people = crate::test_locks::people();
+        let path = own_store("refuses", STORE);
+        let lives = sioul_core::sheets::sheet("person").unwrap().spots.iter().find(|s| s.field == "lives_with").unwrap();
+        assert_eq!(write_field(&path, "p-kai", "lives_with", &crate::things::value_for(lives, &json!(false)).unwrap()).unwrap(), None);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), STORE);
+        write_field(&path, "p-kai", "lives_with", &json!(true)).unwrap();
+        write_field(&path, "p-kai", "lives_with", &json!(false)).unwrap();
+        assert_eq!(Persons::read(&path).unwrap().get("p-kai").unwrap().lives_with, Some(false), "said no once said");
+        write_field(&path, "p-kai", "relation", &json!("")).unwrap();
+        assert_eq!(Persons::read(&path).unwrap().get("p-kai").unwrap().relation, "grand-aunt", "unsaid both ways: as written");
+        write_field(&path, "p-kai", "relation", &json!("kin")).unwrap();
+        assert_eq!(Persons::read(&path).unwrap().get("p-kai").unwrap().relation, "kin");
+        assert!(write_field(&path, "p-kai", "name", &json!("léa")).is_err(), "a name of the same side taken");
+        persons::change(&path, |s| s.get_mut("p-sam").unwrap().cards = vec!["c-9".into()]).unwrap();
+        assert!(write_field(&path, "p-lea", "cards", &json!("c-9")).is_err(), "Sam's card stays Sam's");
+        assert!(write_field(&path, ME, "relation", &json!("child")).is_err(), "you have no relation");
+        assert_eq!(Persons::read(&path).unwrap().get("p-lea").unwrap().cards, vec!["c-1", "c-2"]);
+        write_field(&path, "p-lea", "cards", &json!("c-3")).unwrap();
+        assert_eq!(Persons::read(&path).unwrap().get("p-lea").unwrap().cards, vec!["c-3", "c-2"], "the first replaced, the other kept");
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// Delete: the person's own record alone, their names no longer made a person of by an old
+    /// text; every other person, every key of the store as it was; you are never removed. A new
+    /// person's Undo takes their record alone.
+    #[test]
+    fn a_person_s_delete_takes_their_record_alone() {
+        let path = own_store("delete", STORE);
+        assert!(remove_now(&path, ME).is_err());
+        assert!(removable(&Persons::read(&path).unwrap(), ME).is_err());
+        let before = Persons::read(&path).unwrap();
+        remove_now(&path, "p-lea").unwrap();
+        let after = Persons::read(&path).unwrap();
+        assert!(after.get("p-lea").is_none());
+        assert_eq!(after.get("p-sam").unwrap().of, vec!["p-lea", "p-gone"], "Sam's children as written: nothing of another person rewritten");
+        assert_eq!(after.not_persons, vec!["Banque", "Léa", "Léa Martin"]);
+        assert_eq!(after.persons.len(), before.persons.len() - 1);
+        assert_eq!(after.me, before.me);
+        assert_eq!(after.other, before.other);
+        unmake(&path, "p-kai").unwrap();
+        let undone = Persons::read(&path).unwrap();
+        assert!(undone.get("p-kai").is_none());
+        assert_eq!(undone.not_persons, after.not_persons, "a new person's Undo says nothing of their name");
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// The Delete and the Undo of a person never go through what erases or reaches what the
+    /// person wrote: no `keep::erase`, no `persons::remove` (which rewrites papers, budgets,
+    /// agendas and ties), no other file than the persons' store.
+    #[test]
+    fn no_delete_nor_undo_of_a_person_reaches_anything_else() {
+        let code = include_str!("personcard.rs").split("#[cfg(test)]").next().unwrap();
+        for function in ["pub(crate) fn remove_now(", "pub(crate) fn unmake("] {
+            let body = code.split(function).nth(1).unwrap().split("\n}\n").next().unwrap();
+            for never in ["keep::erase", "crate::persons::remove", "LocalLinks", "Wallet", "budget", "agendas", "files::"] {
+                assert!(!body.contains(never), "{function} names {never}");
+            }
+        }
+        let things = include_str!("things.rs");
+        for function in ["fn taken(", "fn later_of(", "fn unmake(", "fn put_whole("] {
+            let body = things.split(function).nth(1).unwrap().split("\n}\n").next().unwrap();
+            let person = body.split("\"person\"").nth(1).unwrap_or_default().split("\n        \"").next().unwrap_or_default();
+            assert!(!person.is_empty(), "{function} knows a person");
+            assert!(!person.contains("persons::remove(") && !person.contains("keep::erase"), "{function}: {person}");
+        }
+    }
+}

@@ -753,7 +753,7 @@ fn rename_agendas(before: &Persons, id: &str, new: &str) {
 
 /// The papers' holder texts that named a person by `old`, made `new`
 /// (`persons::rename_holders`), those tied to them and those matched by text alike.
-fn rename_texts(id: &str, old: &str, new: &str) {
+pub(crate) fn rename_texts(id: &str, old: &str, new: &str) {
     let config = load_config();
     let own = own_names(&config);
     let local = LocalLinks::load(&LocalLinks::default_path());
@@ -1093,26 +1093,7 @@ pub(crate) fn keeps_html(shown: &serde_json::Value) -> String {
     html
 }
 
-// ---------------------------------------------------------------- your details from a card, a person removed
-
-/// "Fill from the card": what the cards linked to a person say (their
-/// phones, e-mail addresses and postal addresses, `persons::from_card`), as
-/// the form's rows take them: {phones: [{label, value}], emails, places:
-/// [{label, lines, postcode, city, country}]}. Nothing is written: the form
-/// keeps what you keep.
-pub(crate) fn card_details(id: &str) -> String {
-    let store = store();
-    let Some(person) = store.profile(id) else { return "null".into() };
-    let contacts = sioul_core::contacts::all();
-    let (mut phones, mut emails, mut places) = (Vec::new(), Vec::new(), Vec::new());
-    for card in person.cards.iter().filter_map(|uid| contacts.iter().find(|c| &c.uid == uid)) {
-        let (p, e, a) = persons::from_card(card);
-        phones.extend(p.into_iter().map(|r| serde_json::json!({ "label": r.label, "value": r.value })));
-        emails.extend(e.into_iter().map(|r| serde_json::json!({ "label": r.label, "value": r.value })));
-        places.extend(a.into_iter().map(|p| serde_json::json!({ "label": p.label, "name": p.name, "lines": p.lines.join("\n"), "postcode": p.postcode, "city": p.city, "state": p.state, "country": p.country })));
-    }
-    json(&serde_json::json!({ "phones": phones, "emails": emails, "places": places }))
-}
+// ---------------------------------------------------------------- a person removed
 
 /// What points at a person, as "Remove…" says it before anything is done
 /// (docs/persons.md): how many papers, letters, budgets, sites and agendas,

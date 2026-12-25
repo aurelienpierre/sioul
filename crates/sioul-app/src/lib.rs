@@ -228,6 +228,8 @@ mod outlook;
 mod outside;
 mod papers;
 mod pdfforms;
+// A person of the household, and you, on the one side card: their record, each field written alone, their Delete (card-unity step 13d).
+mod personcard;
 mod persons;
 mod payments;
 // What the person waits for at the start, measured: the first page's views and the jobs' runs (`sioul-perf` lines).

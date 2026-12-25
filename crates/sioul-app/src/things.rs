@@ -26,7 +26,7 @@ use sioul_core::sheets::{self, Editor, Sheet, Spot};
 use std::sync::Arc;
 
 /// The types whose card reads and writes here, in the plan's order.
-pub(crate) const MOVED: &[&str] = &["project", "contract", "supply", "paper", "budget", "time", "routine", "movement", "site", "bookmark", "client"];
+pub(crate) const MOVED: &[&str] = &["project", "contract", "supply", "paper", "budget", "time", "routine", "movement", "site", "bookmark", "client", "person"];
 
 /// The types whose writer keeps its files as they were and offers its own « Annuler »
 /// (`ledger::with_undo`): a movement's change may record a line, and its removal leave out a
@@ -111,6 +111,9 @@ fn read(kind: &str, id: &str) -> Result<Value, String> {
             let (file, door) = client_places()?;
             crate::clientcard::read(&crate::clientcard::Where { file: &file, door: door.as_deref() }, id, &[])
         }
+        // Their fields as their sheet names them, their lists in their order with their ids
+        // (card-unity step 13d); yours too (`ME`), with no relation.
+        "person" => crate::personcard::read(&crate::persons::store(), id),
         "paper" => {
             let wallet = crate::papers::wallet()?;
             let paper = wallet.get(id).ok_or_else(|| tr().text("papers-gone", None))?;
@@ -425,6 +428,12 @@ fn write(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, record: &Val
             let gate = door.is_some() && crate::clientfiles::gate_open();
             crate::clientcard::make(&crate::clientcard::Where { file: &file, door: door.as_deref() }, gate, record, &crate::work::loaded(shared).contacts)
         }
+        // A person as their form made one (`persons::save`); one there is written a field at a time.
+        "person" if id.is_empty() => {
+            let made = crate::personcard::make(record)?;
+            persons_said(qt);
+            Ok(made)
+        }
         _ => Err(tr().text("thing-gone", None)),
     }
 }
@@ -432,6 +441,11 @@ fn write(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, record: &Val
 /// The sites changed: the Sites page reads them again.
 fn sites_said(qt: &QtThread) {
     let _ = qt.queue(|mut sioul| sioul.as_mut().sites_changed());
+}
+
+/// The persons changed: the household and a person's page read them again.
+fn persons_said(qt: &QtThread) {
+    let _ = qt.queue(|mut sioul| sioul.as_mut().persons_changed());
 }
 
 /// The papers changed: the pages that show them read them again (the wallet, a person's page).
@@ -461,6 +475,19 @@ fn write_field(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field:
             let at = crate::clientcard::Where { file: &file, door: door.as_deref() };
             crate::clientcard::write_field(&at, id, field, value, &crate::work::loaded(shared).contacts).map(|()| crate::clientcard::now_id(&at, id))
         })),
+        // That field alone (`personcard::write_field`), every other key as the store holds it; a
+        // new name followed by the papers' and the agendas' texts that named the old one.
+        "person" => {
+            let written = crate::personcard::write_field(&sioul_core::persons::Persons::default_path(), id, field, value).map(|renamed| {
+                if let Some((old, new)) = renamed {
+                    crate::persons::rename_texts(id, &old, &new);
+                    papers_said(qt);
+                }
+                id.to_string()
+            });
+            persons_said(qt);
+            Some(written)
+        }
         _ => None,
     }
 }
@@ -489,6 +516,12 @@ fn unmake(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> String {
         // Made a moment ago, never a client there before (`clientcard::make`): its own record
         // and profile alone, as its Delete (`clientcard::remove_now`); never erased.
         "client" => client_removed(shared, id).unwrap_or_default(),
+        // Made a moment ago: their own record alone (`personcard::unmake`), never what is tied to them.
+        "person" => {
+            let problem = crate::personcard::unmake(&sioul_core::persons::Persons::default_path(), id).err().unwrap_or_default();
+            persons_said(qt);
+            problem
+        }
         // Its lines stay in the file.
         "budget" => crate::projects::remove_budget(qt, shared, id),
         "time" => time_session(id).map(|s| crate::projects::remove_time(qt, shared, &s.key())).unwrap_or_else(|e| e),
@@ -589,7 +622,7 @@ pub(crate) fn value_for(spot: &Spot, sent: &Value) -> Result<Value, String> {
             other => json!(text(other).split(',').map(str::trim).filter(|w| !w.is_empty()).collect::<Vec<_>>()),
         }),
         Editor::Own => Ok(sent.clone()),
-        Editor::Line | Editor::Text | Editor::Choice | Editor::File => Ok(json!(text(sent))),
+        Editor::Line | Editor::Text | Editor::Choice | Editor::File | Editor::Signature => Ok(json!(text(sent))),
         // Structured entries (card-unity step 13b): each kept whole, every key it holds besides
         // its parts too (an id, an order, what a later version wrote); one whose parts say
         // nothing taken out; one address saying nothing, none (null).
@@ -780,6 +813,9 @@ fn options(shared: &Shared, sheet: &Sheet, record: &Value) -> Value {
             // A client's types, and the contact cards by their names (a client's, a person's card).
             "client-kinds" => crate::clientcard::kinds(),
             "contacts" => crate::clientcard::cards(&crate::work::loaded(shared).contacts),
+            // Who a person is to you, as their form offered it; the children whose other parent they may be.
+            "person-relations" => crate::personcard::relations(),
+            "children" => crate::personcard::children(&crate::persons::store()),
             // A client's identifiers' kinds, as its profile's form offered them.
             "client-id-kinds" => crate::invoices::id_kinds(&Default::default()).into_iter().map(|k| json!({ "value": k["kind"], "word": k["label"] })).collect(),
             // Once, each month, each year (a new movement's « Se répète »).
@@ -847,6 +883,9 @@ fn words_in(tr: &Translator, spot: &Spot, value: &Value, options: &Value) -> Str
         Editor::Own => String::new(),
         // A file by its name, not its whole path.
         Editor::File => text.rsplit(['/', '\\']).next().unwrap_or_default().to_string(),
+        // A signature kept is said by the field's name: its picture shows in its block.
+        Editor::Signature if text.is_empty() => String::new(),
+        Editor::Signature => tr.text(spot.word, None),
         Editor::Line | Editor::Text => text.to_string(),
         Editor::Address => entry_words(tr, spot, value),
         Editor::Places => value.as_array().map(|list| list.iter().map(|e| entry_words(tr, spot, e)).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" · ")).unwrap_or_default(),
@@ -900,6 +939,10 @@ pub(crate) fn amount_words(tr: &Translator, value: &Value, currency: &str) -> St
 fn as_shown(shared: &Shared, kind: &str, mut record: Value) -> Value {
     if kind == "client" {
         crate::clientcard::name_shown(&mut record, &crate::work::loaded(shared).contacts);
+    }
+    // You, with no name given yourself: « You ».
+    if kind == "person" {
+        crate::personcard::name_shown(&mut record);
     }
     record
 }
@@ -1355,6 +1398,12 @@ fn later_of(kind: &str, id: &str, kept: &Value) -> Option<Later> {
             let id = id.to_string();
             Some(Later { hides: sioul_core::bookmarks::uri(&id), act: Box::new(move |_| crate::bookmarks::remove_later(&id)) })
         }
+        // A person: their own record alone, once Undo's seconds are past (`personcard::remove_now`);
+        // nothing tied to them, nothing written for them, ever erased.
+        "person" => {
+            let id = id.to_string();
+            Some(Later { hides: sioul_core::persons::uri(&id), act: Box::new(move |_| crate::personcard::remove_now(&sioul_core::persons::Persons::default_path(), &id).err()) })
+        }
         "site" => {
             let text = |field: &str| kept["record"][field].as_str().unwrap_or_default().to_string();
             let (url, name) = (text("url"), text("name"));
@@ -1436,6 +1485,12 @@ fn taken(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> Result<Va
             let leaves = if projects.is_empty() { String::new() } else { say("thing-client-named-by", &[("titles", projects.join(", "))]) };
             Ok(json!({ "id": id, "leaves": leaves }))
         }
+        // Nothing taken yet: their record alone goes once « Annuler »'s seconds are past
+        // (`later_of`); you stay, said why.
+        "person" => {
+            crate::personcard::removable(&crate::persons::store(), id)?;
+            Ok(json!({ "id": id }))
+        }
         // The paper as the wallet held it (its renewal, its file's name), and whom it was for.
         "paper" => {
             let wallet = crate::papers::wallet()?;
@@ -1476,6 +1531,11 @@ fn put_whole(qt: &QtThread, shared: &Arc<Shared>, kind: &str, kept: &Value) -> R
         "bookmark" => crate::bookmarks::put_back(kept),
         // Never taken out before « Annuler »'s seconds were past: there as it was.
         "client" => kept["id"].as_str().filter(|id| !id.is_empty()).map(str::to_string).ok_or_else(|| tr().text("thing-gone", None)),
+        // Never taken out before « Annuler »'s seconds were past: there as they were.
+        "person" => {
+            persons_said(qt);
+            kept["id"].as_str().filter(|id| !id.is_empty()).map(str::to_string).ok_or_else(|| tr().text("thing-gone", None))
+        }
         "routine" => {
             let routine: sioul_core::routines::Routine = serde_json::from_value(kept.clone()).map_err(|e| e.to_string())?;
             let id = routine.id.clone();

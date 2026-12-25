@@ -34,7 +34,7 @@ ColumnLayout {
     // "This is not a person" or "Remove…" said from a chip's menu: their page, if open, closes.
     signal notAPerson(string id)
 
-    // "Remove…", from a chip's menu or a person's page: what points at them said first (RemovePersonDialog.qml).
+    // "Remove…", from a chip's menu: what points at them said first (RemovePersonDialog.qml).
     function askRemove(id) {
         if (id !== "" && id !== "me")
             removeDialog.ask(id)

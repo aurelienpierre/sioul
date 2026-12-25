@@ -11,7 +11,7 @@
 // book when more than one can take it. "Duplicates" opens in the
 // place of a card. Right click on a name for what is not in view. At the
 // head, the household (« Proches », docs/persons.md): a person's page opens
-// in the place of a card too. A contact you bill shows its client profile
+// in the place of a card too, as their side card (PersonPage.qml); a new person's card where you are. A contact you bill shows its client profile
 // (what its invoices print; changed on the client's side card, ThingCard.qml) and "Bill this client".
 // Above the list, the views' one head (ViewHead.qml): the tabs Liste and
 // Carte, ⋮ (Chercher les doublons, Importer…, Sélectionner) and ⚙; then
@@ -303,19 +303,15 @@ Item {
             (personLoader.item as PersonPage).reload()
     }
 
-    // The person's form: new (a name and a card perhaps), or theirs.
-    // A person from Add…: their form, a contact's name and card when made from one, tied to `tie` once saved.
+    // A new person on their side card where you are (card-unity step 13d): a name and a contact
+    // card perhaps (« This is a person in your household… »), tied to `tie` once made (Add…).
     function startPerson(name, card, tie) {
-        page.personFormNow().begin(name || "", card || "", "", [], tie || "")
-    }
-
-    function personFormNow() {
-        const dialog = personForm.now()
-        const household = JSON.parse(page.sioul.household() || "{}")
-        dialog.relations = household.relations || []
-        dialog.labels = household.labels || dialog.labels
-        dialog.children = (household.persons || []).filter(p => p.relation === "child").map(p => ({ id: p.id, name: p.name }))
-        return dialog
+        const fill = { name: name || "" }
+        if (card)
+            fill.cards = card
+        if (tie)
+            fill.tie = tie
+        page.window.cardHost.startNew("person", fill)
     }
 
     function open(key) {
@@ -719,16 +715,13 @@ Item {
                 theme: page.theme
                 chosen: page.personId
                 onOpenPerson: id => page.openPerson(id)
-                onAddPerson: page.personFormNow().begin("", "", "")
+                onAddPerson: page.startPerson("", "", "")
                 onNotAPerson: id => {
                     if (page.personId === id)
                         page.openPerson("")
                 }
-                onRenamePerson: id => {
-                    const person = JSON.parse(page.sioul.personPage(id) || "null")
-                    if (person)
-                        page.personFormNow().edit(person)
-                }
+                // Renamed on their card, its title.
+                onRenamePerson: id => page.openPerson(id)
             }
 
             // The selection: how many, all shown, what to do with them; one row on a phone.
@@ -1756,8 +1749,6 @@ Item {
                     window: page.window
                     personId: page.personId
                     onCloseAsked: page.openPerson("")
-                    onEditAsked: person => page.personFormNow().edit(person)
-                    onRemoveAsked: id => household.askRemove(id)
                     onOpenContact: key => page.open(key)
                     onChanged: household.reload()
                     onKeepsAsked: person => {
@@ -1794,7 +1785,8 @@ Item {
         }
     }
 
-    // A client written or made on its side card: the open card's profile line read again.
+    // A client written or made on its side card: the open card's profile line read again; a person,
+    // the household.
     Connections {
         target: page.sioul
         ignoreUnknownSignals: true
@@ -1811,6 +1803,12 @@ Item {
         const read = JSON.parse(answer || "{}")
         if (read.kind === "client")
             page.readClientProfile()
+        // A person made or changed on their card: the household, and the person the open card is.
+        if (read.kind === "person") {
+            household.reload()
+            if (page.person && page.person.uid)
+                page.cardPerson = JSON.parse(page.sioul.personOfCard(page.person.uid) || "null")
+        }
     }
 
     // Right click on a name.
@@ -1883,28 +1881,6 @@ Item {
                 MenuItem {
                     text: page.sioul.text("ui-link-existing")
                     onTriggered: page.window.linkFrom(rowMenuForm.source)
-                }
-            }
-        }
-    }
-
-    // A person's form: new from Household or a card, or theirs.
-    Later {
-        id: personForm
-
-        sourceComponent: Component {
-            PersonDialog {
-                sioul: page.sioul
-                theme: page.theme
-                window: page.window
-                onSaved: id => {
-                    household.reload()
-                    if (page.person && page.person.uid)
-                        page.cardPerson = JSON.parse(page.sioul.personOfCard(page.person.uid) || "null")
-                    if (id !== "" && page.person === null)
-                        page.openPerson(id)
-                    else if (personLoader.item)
-                        (personLoader.item as PersonPage).reload()
                 }
             }
         }
@@ -2088,7 +2064,7 @@ Item {
         }
         MenuItem {
             text: page.sioul.text("person-card-new")
-            onTriggered: page.personFormNow().begin(cardLink.target.name, cardLink.target.uid, "")
+            onTriggered: page.startPerson(cardLink.target.name, cardLink.target.uid, "")
         }
     }
 

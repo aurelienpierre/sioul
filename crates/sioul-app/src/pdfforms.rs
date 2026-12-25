@@ -2,8 +2,8 @@
 // Copyright © 2026 Aurélien Pierre
 
 //! PDF forms and signatures in the window (docs/pdf-forms.md): the QML
-//! object `PdfForms`, which PdfFormDialog.qml and the person's form
-//! (PersonDialog.qml) make for themselves.
+//! object `PdfForms`, which PdfFormDialog.qml makes for itself and a
+//! person's side card (ThingCard.qml, its signature) finds on the window.
 //!
 //! - **A form**: its fields read (`form`), to be filled in the dialog; a
 //!   filled copy written beside the original under a free name ("Form –

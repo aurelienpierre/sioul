@@ -1,0 +1,572 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// What a person's side card gathers under their fields, on their page in Contacts
+// (docs/persons.md; card-unity step 13d): made by ThingCard.qml for a person shown in a
+// page's place. Each section only when it holds something: the hand-over line said once at 16
+// and 18; their papers with where each stands, and a paper to add for them; their agendas,
+// with who does what; the letters for them; the budgets and the sites for them; the contact
+// cards that are them, each with its sheet, and one to link; what reaches you from them. At
+// the foot, quiet: what Sioul keeps about them, the relation's end, « Same as… », « This is
+// not a person », and whether AI agents reach them, in words that lead to Settings ▸ AI agents.
+// Their fields (names, relation, days, phones, places, signature) are the card's own.
+//
+// Read off the window's thread (`ask("person-page")`), again whenever what it shows changes.
+
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+
+ColumnLayout {
+    id: block
+
+    required property var sioul
+    required property var theme
+    required property var window
+    property string personId: ""
+    // persons::page: {id, me, name, papers, agendas, letters, budgets, sites, cards, reaches,
+    // handover, handover_age, can_end, same_as, agents, agents_health…}; null before it is read.
+    property var shown: null
+    property string problem: ""
+    readonly property bool there: block.shown !== null && block.shown.id === block.personId
+
+    // What Sioul keeps about them, the relation's end, a card of theirs opened, a change made
+    // here (the household reads it again): the page holding the card answers.
+    signal keepsAsked(var person)
+    signal endAsked(var person)
+    signal openContact(string key)
+    signal changed
+
+    spacing: block.theme.rowGap
+
+    readonly property Asked pageAsk: Asked {
+        sioul: block.sioul
+        kind: "person-page"
+        // A stand-in for Sioul with no `ask` (the tests' own) reads it directly.
+        direct: () => typeof block.sioul.personPage === "function" ? block.sioul.personPage(block.personId) : "null"
+        onArrived: text => block.took(text)
+    }
+
+    // Read again; `kept`, for a change heard from elsewhere: the hand-over line stays said while
+    // the block shows that person.
+    property bool keepHandover: false
+    function reload(kept) {
+        if (block.personId === "")
+            return
+        block.keepHandover = kept === true
+        block.pageAsk.args = JSON.stringify({ id: block.personId })
+        block.pageAsk.againSaid()
+    }
+
+    function took(text) {
+        const read = JSON.parse(text || "null")
+        if (read === null || read.id !== block.personId)
+            return
+        const before = block.shown
+        if (block.keepHandover && before && before.id === read.id && (before.handover || "") !== "") {
+            block.shown = Object.assign({}, read, { handover: before.handover, handover_age: before.handover_age })
+            return
+        }
+        block.problem = ""
+        block.shown = read
+        // A hand-over line shown is said for good: never again, on any device.
+        if ((read.handover || "") !== "")
+            block.sioul.personHandoverSaid(block.personId, read.handover_age)
+    }
+
+    onPersonIdChanged: {
+        block.shown = null
+        block.reload(false)
+    }
+    Component.onCompleted: block.reload(false)
+
+    // The person, their agendas, papers, letters, budgets, sites or ties changed, here or on
+    // another device: read again.
+    Connections {
+        target: block.sioul
+        ignoreUnknownSignals: true
+
+        function onPersonsChanged() {
+            block.reload(true)
+        }
+        function onAgendasChanged() {
+            block.reload(true)
+        }
+        function onPapersChanged() {
+            block.reload(true)
+        }
+        function onLettersChanged() {
+            block.reload(true)
+        }
+        function onMoneyChanged() {
+            block.reload(true)
+        }
+        function onSitesChanged() {
+            block.reload(true)
+        }
+        function onLinksChanged() {
+            block.reload(true)
+        }
+    }
+
+    // A heading of the block, as a card's blocks are headed.
+    component Head: Label {
+        Layout.fillWidth: true
+        Layout.topMargin: block.theme.rowGap
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        font.weight: Font.DemiBold
+        color: block.theme.text
+    }
+
+    // Once, at 16 and at 18, in an admin window: what passes to them; at 18, what Sioul keeps can be handed over.
+    Label {
+        objectName: "personHandover"
+        visible: block.there && (block.shown.handover || "") !== ""
+        Layout.fillWidth: true
+        text: block.there ? (block.shown.handover || "") : ""
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        color: block.theme.text
+    }
+    Button {
+        visible: block.there && block.shown.handover_age === 18
+        flat: true
+        text: block.there ? block.theme.plain(block.sioul.textWith("person-keeps", "name", block.shown.name)) : ""
+        onClicked: block.keepsAsked(block.shown)
+    }
+
+    // Their papers, each with where it stands, as on the Papers page.
+    Head {
+        visible: block.there && block.shown.holds_papers && block.shown.papers.length > 0
+        text: block.sioul.text("person-papers")
+    }
+    Repeater {
+        model: block.there && block.shown.holds_papers ? block.shown.papers : []
+
+        delegate: ItemDelegate {
+            id: paperRow
+
+            required property var modelData
+            readonly property bool attention: ["renew", "ended", "old"].includes(paperRow.modelData.standing)
+
+            Layout.fillWidth: true
+            padding: 6
+            onClicked: block.window.openCard({ kind: "dated", datedKind: "paper", srcKey: paperRow.modelData.id, title: paperRow.modelData.title })
+            contentItem: ColumnLayout {
+                spacing: 2
+
+                Label {
+                    Layout.fillWidth: true
+                    text: paperRow.modelData.title
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    color: block.theme.text
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: [paperRow.modelData.kind_label, paperRow.modelData.line].filter(t => t !== "").join(" · ")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    font.pixelSize: 13
+                    color: paperRow.attention ? block.theme.warm : block.theme.muted
+                }
+            }
+        }
+    }
+    Button {
+        objectName: "personAddPaper"
+        visible: block.there && block.shown.holds_papers
+        flat: true
+        icon.name: "list-add"
+        icon.color: block.theme.text
+        text: block.there ? (block.shown.me ? block.sioul.text("papers-add") : block.theme.plain(block.sioul.textWith("person-add-paper", "name", block.shown.name))) : ""
+        // A new paper on its side card, « Pour » set to them.
+        onClicked: block.window.openCard({ kind: "paper", making: true, fill: { holder: [block.personId] } })
+    }
+
+    // Their agendas, each with who does what; a child's other parent's, the children's they share.
+    Head {
+        visible: block.there && (block.shown.agendas || []).length > 0
+        text: block.sioul.text("person-agendas")
+    }
+    Repeater {
+        model: block.there ? (block.shown.agendas || []) : []
+
+        delegate: RowLayout {
+            id: agendaRow
+
+            required property var modelData
+
+            Layout.fillWidth: true
+            spacing: 8
+
+            Label {
+                Layout.fillWidth: true
+                text: agendaRow.modelData.whose ? agendaRow.modelData.name + " · " + agendaRow.modelData.whose : agendaRow.modelData.name
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                color: block.theme.text
+            }
+            Button {
+                objectName: "personWhoDoesWhat"
+                visible: agendaRow.modelData.child
+                flat: true
+                text: block.sioul.text("holder-who-does-what")
+                onClicked: whoDoesWhat.now().openOn(agendaRow.modelData.id)
+            }
+        }
+    }
+
+    // Letters addressed to them (their address block's name, or a card's "For").
+    Head {
+        visible: block.there && (block.shown.letters || []).length > 0
+        text: block.sioul.text("person-letters")
+    }
+    Repeater {
+        model: block.there ? (block.shown.letters || []) : []
+
+        delegate: ItemDelegate {
+            id: letterRow
+
+            required property var modelData
+
+            Layout.fillWidth: true
+            padding: 6
+            onClicked: block.window.openLetter(letterRow.modelData.id)
+            contentItem: Label {
+                text: [letterRow.modelData.sender, letterRow.modelData.kind_label, letterRow.modelData.received].filter(t => t !== "").join(" · ")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: block.theme.text
+            }
+        }
+    }
+
+    // Money: the budgets for them; the sites you open for them.
+    Head {
+        visible: block.there && ((block.shown.budgets || []).length > 0 || (block.shown.sites || []).length > 0)
+        text: block.sioul.text("person-money")
+    }
+    Repeater {
+        model: block.there ? (block.shown.budgets || []) : []
+
+        delegate: ItemDelegate {
+            id: budgetRow
+
+            required property var modelData
+
+            objectName: "personBudget"
+            Layout.fillWidth: true
+            padding: 6
+            onClicked: block.window.openPage("budget", budgetRow.modelData.id)
+            contentItem: Label {
+                text: budgetRow.modelData.title
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                color: block.theme.text
+            }
+        }
+    }
+    Repeater {
+        model: block.there ? (block.shown.sites || []) : []
+
+        delegate: ItemDelegate {
+            id: siteRow
+
+            required property var modelData
+
+            objectName: "personSite"
+            Layout.fillWidth: true
+            padding: 6
+            onClicked: block.window.openThing({ kind: "site", uri: "sioul:site/" + encodeURIComponent(siteRow.modelData.id), key: siteRow.modelData.id, title: siteRow.modelData.name })
+            contentItem: Label {
+                text: block.theme.plain(block.sioul.textWith("person-site", "name", siteRow.modelData.name))
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                color: block.theme.text
+            }
+        }
+    }
+
+    // The cards that are them, each with how it reaches you, and one to link.
+    Head {
+        visible: block.there && !block.shown.me && block.shown.cards.length > 0
+        text: block.sioul.text("person-contacts")
+    }
+    Repeater {
+        model: block.there ? block.shown.cards : []
+
+        delegate: ColumnLayout {
+            id: cardRow
+
+            required property var modelData
+
+            Layout.fillWidth: true
+            spacing: 0
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                ItemDelegate {
+                    Layout.fillWidth: true
+                    padding: 6
+                    onClicked: block.openContact(cardRow.modelData.key)
+                    contentItem: ColumnLayout {
+                        spacing: 2
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: cardRow.modelData.name
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            color: block.theme.text
+                        }
+                        Label {
+                            visible: cardRow.modelData.detail !== ""
+                            Layout.fillWidth: true
+                            text: cardRow.modelData.detail
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            font.pixelSize: 13
+                            color: block.theme.muted
+                        }
+                    }
+                }
+                Button {
+                    objectName: "personUnlinkCard"
+                    flat: true
+                    text: block.sioul.text("person-unlink-card")
+                    onClicked: {
+                        block.problem = block.sioul.linkPersonCard(block.personId, cardRow.modelData.uid, false)
+                        block.reload(false)
+                        block.changed()
+                    }
+                }
+            }
+            // How this card reaches you: its sheet, on a line of its own under the card, so that
+            // the card's name keeps its width at 412 points (review L10).
+            Button {
+                objectName: "personCardSheet"
+                visible: block.there && block.shown.reaches !== null && block.shown.reaches !== undefined
+                flat: true
+                text: block.sioul.text("person-card-sheet")
+                Accessible.name: block.theme.plain(block.sioul.textWith("attention-sheet-title", "name", cardRow.modelData.name))
+                onClicked: block.window.openPersonSheet(cardRow.modelData.key, "")
+            }
+        }
+    }
+    Button {
+        objectName: "personLinkCard"
+        visible: block.there && !block.shown.me
+        flat: true
+        icon.name: "contact-new"
+        icon.color: block.theme.text
+        text: block.sioul.text("person-link-card")
+        onClicked: picker.now().ask()
+    }
+    // One of your people, said; with no card linked, that Sioul cannot recognise them yet.
+    Label {
+        objectName: "personReaches"
+        visible: block.there && !!block.shown.reaches
+        Layout.fillWidth: true
+        text: block.there && block.shown.reaches ? block.shown.reaches.line : ""
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        color: block.theme.text
+    }
+    Label {
+        visible: block.there && !!block.shown.reaches && block.shown.reaches.untied !== ""
+        Layout.fillWidth: true
+        text: block.there && block.shown.reaches ? block.shown.reaches.untied : ""
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        font.pixelSize: 13
+        color: block.theme.muted
+    }
+
+    Label {
+        visible: block.problem !== ""
+        Layout.fillWidth: true
+        text: block.problem
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        color: block.theme.warm
+    }
+
+    // At the foot, quiet: what Sioul keeps about them, the relation's end, and what agents may read.
+    Flow {
+        visible: block.there && !block.shown.me
+        Layout.topMargin: block.theme.rowGap
+        Layout.fillWidth: true
+        spacing: block.theme.pillGap
+
+        Button {
+            objectName: "personKeeps"
+            flat: true
+            text: block.there ? block.theme.plain(block.sioul.textWith("person-keeps", "name", block.shown.name)) : ""
+            onClicked: block.keepsAsked(block.shown)
+        }
+        Button {
+            objectName: "personEnds"
+            visible: block.there && block.shown.can_end === true
+            flat: true
+            text: block.sioul.text("person-ends")
+            onClicked: block.endAsked(block.shown)
+        }
+        Button {
+            objectName: "personSameAs"
+            visible: block.there && (block.shown.same_as || []).length > 0
+            flat: true
+            text: block.sioul.text("person-same-as")
+            onClicked: sameMenu.popup()
+        }
+        Button {
+            objectName: "personNotAPerson"
+            flat: true
+            text: block.sioul.text("person-not-a-person")
+            onClicked: {
+                block.problem = block.sioul.notAPerson(block.personId)
+                if (block.problem === "")
+                    block.changed()
+            }
+        }
+    }
+    // Whether agents reach them, in words: kept, open, or open with their health
+    // (docs/persons.md). Their switches have one place, Settings ▸ AI agents, where the words
+    // lead. You are always open.
+    Link {
+        objectName: "personAgents"
+        visible: block.there && !block.shown.me
+        Layout.fillWidth: true
+        theme: block.theme
+        text: !block.there || block.shown.agents !== true ? block.sioul.text("person-agents-state-kept") : block.shown.agents_health === true ? block.sioul.text("person-agents-state-health") : block.sioul.text("person-agents-state-open")
+        onActivated: block.sioul.reminderOpened("settings:person", "", "")
+    }
+
+    // "Same as…": the person chosen joined into this one (Léa and "Léa M.").
+    SioulMenu {
+        id: sameMenu
+
+        Instantiator {
+            model: block.there ? (block.shown.same_as || []) : []
+
+            delegate: MenuItem {
+                required property var modelData
+
+                text: block.theme.plain(modelData.name)
+                onTriggered: {
+                    block.problem = block.sioul.samePerson(block.personId, modelData.id)
+                    block.reload(false)
+                    block.changed()
+                }
+            }
+            onObjectAdded: (index, object) => sameMenu.insertItem(index, object)
+            onObjectRemoved: (index, object) => sameMenu.removeItem(object)
+        }
+    }
+
+    // Who does what, a week of one child's agenda (`children::who_does_what`).
+    Later {
+        id: whoDoesWhat
+
+        sourceComponent: Component {
+            WhoDoesWhat {
+                sioul: block.sioul
+                theme: block.theme
+                window: block.window
+                narrow: block.width < 560
+            }
+        }
+    }
+
+    // A contact card to link: by the words typed. Made at its first press.
+    Later {
+        id: picker
+
+        sourceComponent: Component {
+            SafePopup {
+                id: choose
+
+                property var rows: []
+
+                function ask() {
+                    search.text = ""
+                    choose.rows = JSON.parse(block.sioul.personCardChoices("") || "[]")
+                    choose.open()
+                    search.forceActiveFocus()
+                }
+
+                objectName: "personCardPicker"
+                parent: Overlay.overlay
+                anchors.centerIn: parent
+                modal: true
+                width: Math.min(420, choose.roomWidth - 16)
+                height: Math.min(480, choose.roomHeight - 16)
+
+                contentItem: ColumnLayout {
+                    spacing: 6
+
+                    TextField {
+                        id: search
+
+                        Layout.fillWidth: true
+                        placeholderText: block.sioul.text("ui-search")
+                        onTextEdited: choose.rows = JSON.parse(block.sioul.personCardChoices(search.text) || "[]")
+                    }
+                    ListView {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        model: choose.rows
+
+                        delegate: ItemDelegate {
+                            id: choice
+
+                            required property var modelData
+
+                            width: ListView.view.width
+                            padding: 6
+                            onClicked: {
+                                block.problem = block.sioul.linkPersonCard(block.personId, choice.modelData.uid, true)
+                                choose.close()
+                                block.reload(false)
+                                block.changed()
+                            }
+                            contentItem: ColumnLayout {
+                                spacing: 2
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: choice.modelData.name
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideRight
+                                    color: block.theme.text
+                                }
+                                Label {
+                                    readonly property string of: choice.modelData.of ? block.theme.plain(block.sioul.textWith("person-card-of", "name", choice.modelData.of)) : ""
+
+                                    visible: text !== ""
+                                    Layout.fillWidth: true
+                                    text: [choice.modelData.detail, of].filter(t => t !== "").join(" · ")
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideRight
+                                    font.pixelSize: 13
+                                    color: block.theme.muted
+                                }
+                            }
+                        }
+                    }
+                    Button {
+                        Layout.alignment: Qt.AlignRight
+                        text: block.sioul.text("ui-cancel")
+                        onClicked: choose.close()
+                    }
+                }
+            }
+        }
+    }
+}

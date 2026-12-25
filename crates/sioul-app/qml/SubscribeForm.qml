@@ -288,13 +288,12 @@ ColumnLayout {
         }
         onPersonChosen: id => form.personId = id
         onNameGiven: name => form.personName = name
+        // Their side card where you are (card-unity step 13d), chosen once made (`thingMade`).
         onNewPersonAsked: relation => {
-            const household = JSON.parse(form.sioul.household() || "{}")
-            const dialog = personForm.now()
-            dialog.relations = household.relations || []
-            dialog.labels = household.labels || dialog.labels
-            dialog.children = (household.persons || []).filter(p => p.relation === "child").map(p => ({ id: p.id, name: p.name }))
-            dialog.begin("", "", relation, [])
+            form.personAsker = "agenda-person-" + Date.now()
+            const window = form.sioulWindow()
+            if (window && window.cardHost)
+                window.cardHost.startNew("person", { relation: relation, asker: form.personAsker })
         }
     }
     Flow {
@@ -394,20 +393,19 @@ ColumnLayout {
         }
     }
 
-    // A person's form, from "New person…": chosen for the new calendar once saved.
-    Later {
-        id: personForm
+    // A person made from « New person… » on their side card: chosen for the new calendar (the
+    // token its card begins with this ask).
+    property string personAsker: ""
+    Connections {
+        target: form.sioul
+        ignoreUnknownSignals: true
 
-        sourceComponent: Component {
-            PersonDialog {
-                sioul: form.sioul
-                theme: form.theme
-                window: form.sioulWindow()
-                onSaved: id => {
-                    if (id !== "")
-                        form.personId = id
-                }
-            }
+        function onThingMade(token, answer) {
+            const read = JSON.parse(answer || "{}")
+            if (form.personAsker === "" || read.kind !== "person" || (read.id || "") === "" || !token.startsWith(form.personAsker + "-"))
+                return
+            form.personAsker = ""
+            form.personId = read.id
         }
     }
 }

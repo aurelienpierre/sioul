@@ -91,7 +91,6 @@ Item {
         function projectRows() { return JSON.stringify([{ id: "p", title: "Un projet au long titre pour un client", for_client: true }]) }
         function taskChoices(project) { return "[]" }
         function zoneOffset() { return 60 }
-        function personCardDetails(id) { return "{}" }
         function routines() { return "[]" }
         function supplyFields() { return "[]" }
         function supplyCard(id) { return "{}" }
@@ -111,7 +110,6 @@ Item {
     Component { id: medicineMade; MedicineDialog { sioul: mock; theme: testTheme } }
     Component { id: prescriptionMade; PrescriptionDialog { sioul: mock; theme: testTheme } }
     Component { id: routinesMade; RoutinesDialog { sioul: mock; theme: testTheme; window: windowMock } }
-    Component { id: personMade; PersonDialog { sioul: mock; theme: testTheme; window: windowMock } }
     Component { id: supplyMade; SupplyCard { sioul: mock; theme: testTheme; window: windowMock } }
 
     TestCase {
@@ -191,7 +189,6 @@ Item {
             { name: "medicine", made: medicineMade, show: d => d.edit(null, []) },
             { name: "prescription", made: prescriptionMade, show: d => d.edit(null) },
             { name: "routines", made: routinesMade, show: d => d.show() },
-            { name: "person", made: personMade, show: d => d.begin("Une personne", "", "", [], "") },
             { name: "supply", made: supplyMade, show: d => d.begin({ title: "Farine de blé T65" }) }
         ]
 

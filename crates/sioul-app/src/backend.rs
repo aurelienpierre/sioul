@@ -380,10 +380,6 @@ pub mod qobject {
         #[qinvokable]
         fn household(self: &Sioul) -> QString;
 
-        /// A person's page, as JSON (`persons::page`); "null" when gone.
-        #[qinvokable]
-        fn person_page(self: &Sioul, id: &QString) -> QString;
-
         /// The persons made from older texts on this device, each with what
         /// named them, for the Porch's card said once in an admin window
         /// (`persons::made_card`): JSON `[{id, name, from}]`, `[]` none.
@@ -393,10 +389,6 @@ pub mod qobject {
         /// That card said: never shown again here.
         #[qinvokable]
         fn persons_made_said(self: &Sioul);
-
-        /// A person saved from their form (new when `id` is empty): {"id"} or {"error"}.
-        #[qinvokable]
-        fn save_person(self: Pin<&mut Sioul>, id: &QString, edit: &QString) -> QString;
 
         /// "Open to AI agents" on a person's page; returns what went wrong, else "".
         #[qinvokable]
@@ -433,10 +425,6 @@ pub mod qobject {
         /// "This is not a person"; returns what went wrong, else "".
         #[qinvokable]
         fn not_a_person(self: Pin<&mut Sioul>, id: &QString) -> QString;
-
-        /// What a person's linked cards say, for "Fill from the card" (`persons::card_details`).
-        #[qinvokable]
-        fn person_card_details(self: &Sioul, id: &QString) -> QString;
 
         /// What points at a person, said before "Remove…" (`persons::removal`); "null" for you or someone gone.
         #[qinvokable]
@@ -4288,6 +4276,7 @@ pub mod qobject {
         /// "thing-card" and "new-thing" (a thing's side card, a new one's: {kind, id} or {kind, fill}, `things`).
         /// "client-profile" (a client's profile by a contact's address or a name, one to make
         /// when there is none, with its side card's id or fill: {reference}, `invoices::client_profile`).
+        /// "person-page" (what a person's side card gathers on their page: {id}, `persons::page`).
         #[qinvokable]
         fn ask(self: &Sioul, kind: &QString, json: &QString) -> QString;
         /// As `ask`, its answer said by `answered` even when unchanged: a page
@@ -8313,24 +8302,12 @@ impl qobject::Sioul {
         QString::from(&crate::persons::household())
     }
 
-    fn person_page(&self, id: &QString) -> QString {
-        QString::from(&crate::persons::page(&id.to_string()))
-    }
-
     fn persons_made(&self) -> QString {
         QString::from(&crate::persons::made_card())
     }
 
     fn persons_made_said(&self) {
         crate::persons::made_said();
-    }
-
-    fn save_person(self: Pin<&mut Self>, id: &QString, edit: &QString) -> QString {
-        let edit = edit.to_string();
-        let answer = crate::persons::save(&id.to_string(), &edit);
-        let saved = saved_id(&id.to_string(), &answer);
-        work::tie_made(&self.qt_thread(), &self.shared(), &edit, &saved.map(|id| sioul_core::links::person_uri(&id)).unwrap_or_default());
-        QString::from(&answer)
     }
 
     fn set_person_agents(self: Pin<&mut Self>, id: &QString, on: bool) -> QString {
@@ -8363,10 +8340,6 @@ impl qobject::Sioul {
 
     fn not_a_person(self: Pin<&mut Self>, id: &QString) -> QString {
         QString::from(&crate::persons::not_a_person(&id.to_string()))
-    }
-
-    fn person_card_details(&self, id: &QString) -> QString {
-        QString::from(&crate::persons::card_details(&id.to_string()))
     }
 
     fn person_removal(&self, id: &QString) -> QString {
@@ -12901,6 +12874,14 @@ impl qobject::Sioul {
                 let reference = asked["reference"].as_str().unwrap_or_default().to_string();
                 let shared = self.shared();
                 Arc::new(move || crate::invoices::client_profile(&shared, &reference))
+            }
+            // What a person's side card gathers on their page, by {id}: their papers, agendas,
+            // letters, budgets, sites and cards, read here, never on the window's thread (card-unity
+            // step 13d).
+            "person-page" => {
+                let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
+                let id = asked["id"].as_str().unwrap_or_default().to_string();
+                Arc::new(move || crate::persons::page(&id))
             }
             "event-card" => {
                 let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();

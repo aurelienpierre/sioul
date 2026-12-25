@@ -79,6 +79,10 @@ pub enum Editor {
     Ids,
     /// The fields a person made for every thing of the type (a supply's own fields).
     Own,
+    /// A signature as a picture (a person's: `persons::Person::signature`), drawn on the screen
+    /// or taken from a scan or a photo, its paper made transparent; a data URL, "" for none
+    /// (card-unity step 13d). Never an electronic signature in the legal sense.
+    Signature,
 }
 
 /// One field's place on a card.
@@ -224,7 +228,7 @@ pub struct Sheet {
     pub needs: &'static str,
 }
 
-use Editor::{Amount, Area, Category, Choice, Choices, Day, File, Flag, Lines, Line, Number, Own, Text};
+use Editor::{Amount, Area, Category, Choice, Choices, Day, File, Flag, Lines, Line, Number, Own, Signature, Text};
 
 const PROJECT: Sheet = Sheet {
     kind: "project",
@@ -535,7 +539,7 @@ const PERSON: Sheet = Sheet {
         detail("of", Choices, "person-of", "children"),
         detail("since", Day, "thing-person-since", ""),
         detail("until", Day, "thing-person-until", ""),
-        block("signature", File, "person-section-signature"),
+        block("signature", Signature, "person-section-signature"),
     ],
     presets: &[],
     blocks: &[],

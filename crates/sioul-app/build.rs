@@ -311,7 +311,7 @@ fn main() {
         "qml/RuleCombo.qml",
         "qml/Household.qml",
         "qml/PersonPage.qml",
-        "qml/PersonDialog.qml",
+        "qml/PersonBlock.qml",
         // PDF forms filled, and a signature drawn (docs/pdf-forms.md).
         "qml/PdfFormDialog.qml",
         "qml/SignaturePad.qml",

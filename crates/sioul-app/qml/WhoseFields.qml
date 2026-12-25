@@ -10,7 +10,7 @@
 // One uniform list of roles: yours, a child's, another parent's, a partner's,
 // someone else's (a co-worker's, a friend's), shared. A child's, a partner's
 // or another parent's: one of your people of that relation, chosen in the
-// list or made with "New person…" (the caller opens the person's form);
+// list or made with "New person…" (the caller opens a new person's side card);
 // someone else's: any of your people, or a name typed, or nobody; a shared
 // one's: a name typed. It says what it was told and keeps nothing: the host
 // writes, then gives it back its new state.
@@ -36,7 +36,7 @@ ColumnLayout {
     property string name: ""
 
     // Its role chosen; one of your people chosen ("" none); a shared one's name typed;
-    // "New person…" asked, with the relation the person's form starts from.
+    // "New person…" asked, with the relation the person's side card starts from.
     signal whoseChosen(string whose)
     signal personChosen(string id)
     signal nameGiven(string name)

@@ -88,6 +88,9 @@ CardFrame {
         const given = card.fill && typeof card.fill.title === "string" ? card.fill.title.trim() : ""
         return given !== "" && typed.trim() === given ? "" : typed
     }
+    // Shown in a page's place rather than the window's card place (a person's page in Contacts,
+    // PersonPage.qml): the type's own block is the page's (`PersonBlock`), « Sa page » is not offered.
+    readonly property bool inPage: card.host !== null && card.host !== undefined && card.host.inPage === true
     readonly property var lineRead: card.making && card.there && (card.thing.sheet.reads || []).length > 0 && card.typedLine.trim() !== "" && typeof card.sioul.thingLine === "function" ? JSON.parse(card.sioul.thingLine(card.kind, card.typedLine) || "{}") : ({})
 
     typeKind: card.kind
@@ -99,7 +102,8 @@ CardFrame {
     titlePlaceholder: card.making ? card.askedSpot.word : ""
     heldCount: card.heldTies.length
     toolSource: card.there && !card.making && (card.thing.uri || "") !== "" ? { uri: card.thing.uri, kind: card.kind, key: card.thing.id, title: card.thing.title } : null
-    deletable: card.there && !card.making
+    // A thing that is never removed (your own card, `record.stays`): Delete greyed.
+    deletable: card.there && !card.making && !(card.thing.record && card.thing.record.stays === true)
     onDeleteAsked: card.remove()
     onTitleWritten: title => {
         if (card.making)
@@ -305,6 +309,9 @@ CardFrame {
             if (/^--\d{2}-\d{2}$/.test(String(value || "")))
                 return new Date(2000, Number(String(value).slice(2, 4)) - 1, Number(String(value).slice(5, 7))).toLocaleDateString(Qt.locale(card.sioul.text("qt-locale")), "d MMMM")
             return value === null || value === undefined ? "" : String(value).trim()
+        case "signature":
+            // A signature kept is said by the field's name: its picture shows in its block.
+            return String(value || "") !== "" ? spot.word : ""
         case "file":
             // By its name, not its whole address.
             return decodeURIComponent(String(value || "").split(/[\/\\]/).pop())
@@ -449,7 +456,10 @@ CardFrame {
         const given = Object.assign({}, card.fill)
         delete given.tie
         const edit = { fill: given, now: card.thing.now === undefined ? null : card.thing.now, held: held }
-        card.makingToken = "new-" + card.kind + "-" + Date.now() + "-" + Math.floor(Math.random() * 1e9)
+        // Begun by what asked it (`fill.asker`: an agenda's « Nouvelle personne… »), which
+        // knows the thing made by its token's start (`thingMade`).
+        const asker = typeof card.fill.asker === "string" && card.fill.asker !== "" ? card.fill.asker + "-" : ""
+        card.makingToken = asker + "new-" + card.kind + "-" + Date.now() + "-" + Math.floor(Math.random() * 1e9)
         card.makingOpened = card.host.opened
         card.sioul.makeThing(card.makingToken, card.kind, JSON.stringify(edit), JSON.stringify(card.heldTies.map(t => t.uri)))
     }
@@ -603,7 +613,8 @@ CardFrame {
     // Never the field its title writes (a bookmark's title, once its address made it).
     readonly property var missing: card.spots.filter(s => (s.place === "detail" || s.place === "block") && s.field !== card.askedSpot.field && !card.hasValue(s) && card.added[s.field] !== true && card.fixed.indexOf(s.field) < 0)
     // The pills shown: those always there, then the details that say something or were asked.
-    readonly property var pillSpots: card.spots.filter(s => s.field !== card.askedSpot.field && (s.place === "pill" || (s.place === "detail" && s.editor !== "own" && (card.hasValue(s) || card.added[s.field] === true))))
+    // A field the thing keeps as it is and that says nothing (your own card's relation) is no pill.
+    readonly property var pillSpots: card.spots.filter(s => s.field !== card.askedSpot.field && !(card.fixed.indexOf(s.field) >= 0 && !card.hasValue(s)) && (s.place === "pill" || (s.place === "detail" && s.editor !== "own" && (card.hasValue(s) || card.added[s.field] === true))))
     // The blocks shown: those that say something or were asked, every one with « Tous les détails ».
     // A supply's own fields asked by « + Détail » show as a block too (their pill would say nothing).
     readonly property var blockSpots: card.spots.filter(s => (s.place === "block" && (card.hasValue(s) || card.added[s.field] === true || card.allDetails)) || (s.editor === "own" && card.added[s.field] === true && !card.allDetails))
@@ -798,6 +809,29 @@ CardFrame {
         }
     }
 
+    // A person's own block on their page (PersonBlock.qml): their papers, agendas, letters,
+    // budgets, sites and cards, what reaches you from them, the foot's quiet buttons; made for a
+    // person's card in a page's place only (card-unity step 13d). What it asks of the page
+    // (what Sioul keeps, the relation's end, a card opened) goes to the host's `personAsked`.
+    Loader {
+        objectName: "thingPersonBlock"
+        active: card.there && !card.making && card.kind === "person" && card.inPage
+        visible: active
+        Layout.fillWidth: true
+        sourceComponent: Component {
+            PersonBlock {
+                sioul: card.sioul
+                theme: card.theme
+                window: card.window
+                personId: card.there ? card.thing.id : ""
+                onKeepsAsked: person => card.host.personAsked("keeps", person)
+                onEndAsked: person => card.host.personAsked("ends", person)
+                onOpenContact: key => card.host.personAsked("contact", key)
+                onChanged: card.host.personAsked("changed", null)
+            }
+        }
+    }
+
     Later {
         id: removeAsk
 
@@ -918,6 +952,72 @@ CardFrame {
         }
     }
 
+    // A signature drawn on the screen or taken from a scan (a person's, `signature` editor): made
+    // a picture by the window's PDF forms (main.qml's PdfForms: its ink kept, its paper made
+    // transparent), then written as any field (`change`). What went wrong said in the status line.
+    readonly property var forms: card.window && card.window.pdfForms ? card.window.pdfForms : null
+    property var signatureSpot: null
+    // A scan made a signature off the window's thread (pdfforms.rs): its ticket until it answers (0: none).
+    property int scanTicket: 0
+    property var signaturePadMade: null
+    property var scanPickerMade: null
+
+    function signatureMade(answer) {
+        const got = JSON.parse(answer || "{}")
+        if (got.error) {
+            card.said(got.error)
+            return
+        }
+        if (card.signatureSpot && (got.signature || "") !== "")
+            card.change(card.signatureSpot, got.signature)
+    }
+
+    function drawSignature(spot) {
+        card.signatureSpot = spot
+        if (card.signaturePadMade === null)
+            card.signaturePadMade = signaturePadForm.createObject(card)
+        card.signaturePadMade.begin()
+    }
+
+    function scanSignature(spot) {
+        card.signatureSpot = spot
+        if (card.scanPickerMade === null)
+            card.scanPickerMade = scanPickerForm.createObject(card)
+        card.scanPickerMade.open()
+    }
+
+    Connections {
+        target: card.forms
+        ignoreUnknownSignals: true
+
+        function onAnswered(ticket, answer) {
+            if (ticket !== card.scanTicket)
+                return
+            card.scanTicket = 0
+            card.signatureMade(answer)
+        }
+    }
+
+    Component {
+        id: signaturePadForm
+
+        SignaturePad {
+            sioul: card.sioul
+            theme: card.theme
+            onUsed: picture => card.signatureMade(card.forms.signatureFromDrawing(picture))
+        }
+    }
+
+    Component {
+        id: scanPickerForm
+
+        FileDialog {
+            fileMode: FileDialog.OpenFile
+            nameFilters: [card.sioul.text("signature-pictures") + " (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.gif)"]
+            onAccepted: card.scanTicket = card.forms.signatureFromFile(selectedFile.toString())
+        }
+    }
+
     // « Lier à… » on a new thing: the thing chosen is held (`heldTies`). Made at its first press.
     property var tiePickerMade: null
     function tiePicker() {
@@ -943,10 +1043,13 @@ CardFrame {
     actions: [
         Button {
             objectName: "thingPage"
-            visible: card.there && !card.making && ["project", "supply", "budget"].indexOf(card.kind) >= 0
+            visible: card.there && !card.making && (["project", "supply", "budget"].indexOf(card.kind) >= 0 || (card.kind === "person" && !card.inPage))
             text: card.sioul.text("thing-own-page")
             onClicked: {
-                if (card.kind === "supply")
+                // A person's page, in Contacts: their papers, agendas, cards and the rest.
+                if (card.kind === "person")
+                    card.window.openPerson(card.thing.id)
+                else if (card.kind === "supply")
                     card.window.openSupply(card.thing.id)
                 else if (card.kind === "budget")
                     card.window.openPage("budget", card.thing.id)
@@ -1085,6 +1188,65 @@ CardFrame {
             onClicked: {
                 editor.done()
                 card.chooseFile(editor.spot)
+            }
+        }
+        // A signature (a person's): its picture, drawn again or taken from a scan, or taken out;
+        // made for that editor alone. A picture for forms and letters, never a legal signature.
+        Loader {
+            objectName: "thingSignature"
+            active: editor.kind === "signature"
+            visible: active
+            Layout.fillWidth: true
+            sourceComponent: Component {
+                ColumnLayout {
+                    spacing: 4
+
+                    Image {
+                        objectName: "thingSignaturePicture"
+                        visible: String(editor.value || "") !== ""
+                        Layout.preferredWidth: Math.min(280, editor.width)
+                        Layout.preferredHeight: 56
+                        source: String(editor.value || "")
+                        fillMode: Image.PreserveAspectFit
+                        horizontalAlignment: Image.AlignLeft
+                        Accessible.name: editor.spot ? editor.spot.word : ""
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: card.theme.pillGap
+
+                        Button {
+                            objectName: "thingSignatureDraw"
+                            enabled: card.forms !== null
+                            flat: true
+                            icon.name: "document-sign"
+                            icon.color: card.theme.text
+                            text: card.sioul.text("signature-draw")
+                            ToolTip.visible: hovered
+                            ToolTip.text: card.sioul.text("signature-not-legal")
+                            ToolTip.delay: 600
+                            onClicked: card.drawSignature(editor.spot)
+                        }
+                        Button {
+                            objectName: "thingSignatureScan"
+                            enabled: card.forms !== null
+                            flat: true
+                            icon.name: "document-open"
+                            icon.color: card.theme.text
+                            text: card.sioul.text("signature-from-scan")
+                            onClicked: card.scanSignature(editor.spot)
+                        }
+                        Button {
+                            objectName: "thingSignatureTakeOut"
+                            visible: String(editor.value || "") !== ""
+                            flat: true
+                            icon.name: "edit-delete"
+                            icon.color: card.theme.text
+                            text: card.sioul.text("signature-take-out")
+                            onClicked: editor.written("")
+                        }
+                    }
+                }
             }
         }
         DateField {

@@ -639,9 +639,15 @@ SioulWindow {
             window.page = 5
             contactsPage.startNew("", fill.tie)
         } else if (kind === "person") {
-            window.page = 5
-            // A contact's own card ties them as it is made (`card`): no second tie.
-            contactsPage.startPerson(fill.name, fill.uses === "contact" ? decodeURIComponent(fill.tie.slice("sioul:contact/".length)) : "", fill.uses === "contact" ? "" : fill.tie)
+            // Their side card where you are (card-unity step 13d), their name given; a contact's
+            // own card is theirs as they are made (`cards`), no second tie; anything else tied.
+            const card = fill.uses === "contact" ? decodeURIComponent(fill.tie.slice("sioul:contact/".length)) : ""
+            const personFill = { name: fill.name || "" }
+            if (card !== "")
+                personFill.cards = card
+            else if (fill.tie)
+                personFill.tie = fill.tie
+            cardHost.startNew("person", personFill)
         } else if (kind === "client") {
             // Its client's side card where you are when it is one, else a new client's, filled
             // from the contact or the name and tied to what it was added from (card-unity step

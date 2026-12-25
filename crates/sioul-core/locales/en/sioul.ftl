@@ -15874,6 +15874,7 @@ thing-person-name = Name
 thing-person-card = Their contact card
 thing-person-since = Since
 thing-person-until = Until
+thing-person-card-taken-by = This contact card is { $name }'s already: one person a card.
 thing-new-routine = New sequence
 thing-routine-auto = Each step starts by itself
 thing-gone = This is no longer here, or it cannot be changed here.

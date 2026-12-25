@@ -351,17 +351,34 @@ ColumnLayout {
         setup.read()
     }
 
-    // "New person…" from an agenda's chooser: the person's form, its relation the agenda's; chosen once saved.
+    // "New person…" from an agenda's chooser: their side card where you are (card-unity step
+    // 13d), their relation the agenda's; chosen for that agenda once made (`thingMade`, by the
+    // token its card begins with this ask).
+    property var personFor: null
     function newPerson(agenda, field) {
-        const household = JSON.parse(setup.sioul.household() || "{}")
-        const dialog = personForm.now()
-        dialog.relations = household.relations || []
-        dialog.labels = household.labels || dialog.labels
-        dialog.children = (household.persons || []).filter(p => p.relation === "child").map(p => ({ id: p.id, name: p.name }))
-        dialog.place = agenda.id
-        dialog.field = field
         const relation = field === "parent_person" ? "other-parent" : ({ child: "child", partner: "partner", parent: "other-parent" })[agenda.whose] || ""
-        dialog.begin("", "", relation, field === "parent_person" && agenda.person_id ? [agenda.person_id] : [])
+        const asker = "agenda-person-" + Date.now()
+        const fill = { relation: relation, asker: asker }
+        if (field === "parent_person" && agenda.person_id)
+            fill.of = [agenda.person_id]
+        setup.personFor = { asker: asker, place: agenda.id, field: field }
+        const window = setup.sioulWindow()
+        if (window && window.cardHost)
+            window.cardHost.startNew("person", fill)
+    }
+
+    Connections {
+        target: setup.sioul
+        ignoreUnknownSignals: true
+
+        function onThingMade(token, answer) {
+            const asked = setup.personFor
+            const read = JSON.parse(answer || "{}")
+            if (asked === null || read.kind !== "person" || (read.id || "") === "" || !token.startsWith(asked.asker + "-"))
+                return
+            setup.personFor = null
+            setup.setPerson(asked.place, asked.field, read.id)
+        }
     }
 
     // Remove… (or Stop showing…): its card (RemovalCard.qml), over the page; the agenda's card closed first.
@@ -1160,28 +1177,6 @@ ColumnLayout {
                 sioul: setup.sioul
                 theme: setup.theme
                 onClosed: setup.read()
-            }
-        }
-    }
-
-    // A person's form, from an agenda's "New person…": chosen for that agenda once saved.
-    Later {
-        id: personForm
-
-        sourceComponent: Component {
-            PersonDialog {
-                id: agendaPersonForm
-
-                property string place: ""
-                property string field: ""
-
-                sioul: setup.sioul
-                theme: setup.theme
-                window: setup.sioulWindow()
-                onSaved: id => {
-                    if (id !== "" && agendaPersonForm.place !== "")
-                        setup.setPerson(agendaPersonForm.place, agendaPersonForm.field, id)
-                }
             }
         }
     }
