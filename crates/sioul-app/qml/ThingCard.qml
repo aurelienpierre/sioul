@@ -1264,6 +1264,17 @@ CardFrame {
                             onClicked: editor.written("")
                         }
                     }
+                    // What it is, said where nothing hovers (a phone): never a legal signature
+                    // (review 62 R62-14). A computer says it as Draw…'s tooltip; the pad says it too.
+                    Label {
+                        objectName: "thingSignatureNotLegal"
+                        visible: card.onPhone
+                        Layout.fillWidth: true
+                        text: card.sioul.text("signature-not-legal")
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: card.theme.muted
+                    }
                 }
             }
         }

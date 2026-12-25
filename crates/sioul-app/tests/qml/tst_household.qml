@@ -653,6 +653,13 @@ Item {
             tryVerify(() => find(person, "thingBlock-signature") !== null && find(person, "thingSignatureScan") !== null, 2000, "its block")
             verify(find(person, "thingSignatureDraw").enabled && find(person, "thingSignatureScan").enabled)
             verify(!find(person, "thingSignaturePicture").visible, "none kept")
+            // What it is: on a phone, where nothing hovers, a line under its buttons (review 62 R62-14).
+            const notLegal = find(person, "thingSignatureNotLegal")
+            compare(notLegal.text, "signature-not-legal")
+            compare(notLegal.visible, false, "a computer says it as Draw…'s tooltip")
+            person.card.onPhone = true
+            verify(notLegal.visible, "a phone says it on a line")
+            person.card.onPhone = false
             mock.changes = []
             person.card.signatureSpot = person.card.spots.find(s => s.field === "signature")
             person.card.scanTicket = formsStandIn.signatureFromFile("file:///stand-in/scan.jpg")
