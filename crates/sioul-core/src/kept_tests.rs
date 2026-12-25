@@ -900,8 +900,9 @@ fn a_note_read_too_soon_is_read_again_at_the_next_update() {
     settled(&lease);
     let mut kept = away();
     kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
-    // Written a second ago and named: read at once, not trusted yet.
-    let written = SystemTime::now() - Duration::from_secs(1);
+    // Written 300 ms ago and named: read at once, not trusted yet. The machine has 1.7 s for the
+    // writes and the update below (review 52, R52-7: a loaded runner, an antivirus on each write).
+    let written = SystemTime::now() - Duration::from_millis(300);
     let rewrite = |text: &str| {
         std::fs::write(&lease, text).unwrap();
         std::fs::File::options().write(true).open(&lease).unwrap().set_modified(written).unwrap();
@@ -911,10 +912,11 @@ fn a_note_read_too_soon_is_read_again_at_the_next_update() {
     told.said(Kind::Notes);
     told.named(Kind::Notes, &["flat/lease.md".to_string()]);
     kept.refresh(&place.config, &told, &BTreeSet::new());
-    assert!(!kept.notes["flat/lease.md"].sure, "read within two seconds of its write (this machine took over a second to read one note)");
+    assert!(!kept.notes["flat/lease.md"].sure, "read within two seconds of its write (this machine took over 1.7 s to write and read one note)");
     // Written again in the same second by another program, the same size and time, named by nobody.
     rewrite("# Lease C\n");
-    std::thread::sleep(Duration::from_millis(1100));
+    // Past two seconds after the write's time, however long the steps above took.
+    std::thread::sleep(Duration::from_millis(1800));
     let (after, done) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
     assert_eq!((done.notes_walk, done.files, done.notes_settled), (None, 0, 1), "{done:?}");
     assert!(after.vault.as_deref().is_some_and(|v| v.notes.iter().any(|n| n.path == "flat/lease.md" && n.title == "Lease C")), "the second write read");
@@ -1095,4 +1097,50 @@ fn the_notes_structural_acts_are_read_by_name() {
     told.named(Kind::Notes, &[crate::notes::folder_named("archive")]);
     let after = read(&mut kept, told, "a folder gone, named");
     assert!(after.vault.as_deref().is_some_and(|v| !v.notes.iter().any(|n| n.path.starts_with("archive/"))));
+}
+
+/// Review 52, R52-5 and R52-6, on a phone's kept reading. The names read
+/// while a look ran stay noted after its walk is applied only while a later
+/// look runs (its walk is older than they are), and stop being noted once
+/// none does (they grew until the next look). A look that ends with nothing
+/// moved drops a walk still waiting from an earlier one: what that walk saw
+/// is no longer on the disk (a file made and removed meanwhile, named by
+/// nobody), and applied it would bring it back until the next walk, an hour.
+#[test]
+fn a_waiting_walk_is_dropped_when_a_later_look_finds_nothing_moved() {
+    let place = Place::new("waiting-walk");
+    settled(&place.note("flat/lease.md", "# Lease\n"));
+    let mut kept = away();
+    kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    // A look walks, a note is named and read meanwhile, the walk is handed in.
+    let known = kept.notes_look_begins().unwrap();
+    let walk = Vault::walk(&known.root);
+    settled(&place.note("plan.md", "# Plan\n"));
+    let mut told = Told::default();
+    told.said(Kind::Notes);
+    told.named(Kind::Notes, &["plan.md".to_string()]);
+    kept.refresh(&place.config, &told, &BTreeSet::new());
+    kept.notes_looked_away(known.root.clone(), Some(walk), BTreeSet::new());
+    // A second look begins before that walk is applied: the name stays noted after it.
+    let second = kept.notes_look_begins().unwrap();
+    let (after, _) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert!(kept.named_since.as_ref().is_some_and(|names| names.contains("plan.md")), "a look under way: still noted");
+    place.same(&after, "the first walk applied, a look under way");
+    kept.notes_looked_away(second.root.clone(), Some(Vault::walk(&second.root)), BTreeSet::new());
+    let (after, _) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert!(kept.named_since.is_none(), "applied with no look under way: no longer noted");
+    place.same(&after, "the second walk applied");
+    // A look walks while a file exists that nobody names; its walk waits.
+    let known = kept.notes_look_begins().unwrap();
+    let ghost = place.note("ghost.pdf", "%PDF-1.4\n");
+    let walk = Vault::walk(&known.root);
+    kept.notes_looked_away(known.root.clone(), Some(walk), BTreeSet::new());
+    assert!(kept.handed.is_some());
+    // Removed before that walk is applied, named by nobody: the next look finds nothing moved.
+    std::fs::remove_file(&ghost).unwrap();
+    assert!(!notes_looked(&mut kept), "nothing moved against what is known");
+    assert!(kept.handed.is_none() && kept.named_since.is_none(), "the waiting walk dropped");
+    let (after, _) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert!(after.vault.as_deref().is_some_and(|v| !v.notes.iter().any(|n| n.path == "ghost.pdf")), "the file made and removed does not come back");
+    place.same(&after, "a waiting walk dropped");
 }

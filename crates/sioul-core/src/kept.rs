@@ -541,10 +541,16 @@ pub struct Kept {
     /// known (`notes_look_begins`): its walk is older than they are, so they
     /// are read again by name once it is applied (review 50, R50-1: a phone's
     /// walk handed in late put back a note removed meanwhile and took out one
-    /// the exchange had just brought, for an hour). None while no such walk is
-    /// running nor waiting, or once a walk made here replaced what it was made
-    /// against (that walk is then not taken).
+    /// the exchange had just brought, for an hour). None while no look runs
+    /// and no walk waits (closed once a walk handed in is applied and no look
+    /// runs, or a look ends with nothing to hand in), or once a walk made here
+    /// replaced what it was made against (that walk is then not taken).
     named_since: Option<BTreeSet<String>>,
+    /// A look away from the lock under way (`notes_look_begins` to
+    /// `notes_looked_away`; one at a time, the window's `notes_checks`): the
+    /// names read meanwhile stay noted after a waiting walk is applied, as
+    /// that look's own walk will be older than they are (review 52, R52-5).
+    looking: bool,
     /// Notes a look away from the lock found only to be read once more (read
     /// within `SURE` of their write, or without a stamp): handed in by name,
     /// not as a walk, and read at the next update.
@@ -792,7 +798,7 @@ impl Kept {
         let mut notes_carried = false;
         if whole {
             // The tie index too: a setting may change what its stores say (the words, the agendas).
-            let (away, watched) = (self.notes_away, self.notes_watched);
+            let (away, watched, looking) = (self.notes_away, self.notes_watched, self.looking);
             // On a phone, walking the notes here holds this lock for seconds (review 50, R50-9: a
             // setting changed on the computer made the phone walk its 3 044 folders under it). No
             // setting changes what a note says, so when only the settings moved the notes are
@@ -803,6 +809,8 @@ impl Kept {
             *self = Kept::default();
             self.notes_away = away;
             self.notes_watched = watched;
+            // A look under way runs on: it ends here whatever this reading does (`notes_looked_away`).
+            self.looking = looking;
             self.zone = zone_name(&zone);
             self.config = config_stamp;
             self.config_sure = config_stamp.is_none_or(|s| s.sure_at(read_at));
@@ -921,6 +929,12 @@ impl Kept {
                 let mut again = named;
                 again.extend(self.named_since.iter().flatten().cloned());
                 refreshed.files += self.reread_notes(root, &again, true);
+                // Read again as they are now: with no look under way nothing more will be handed
+                // in against them, and they stop being noted (review 52, R52-5: the set grew with
+                // every name read until the next look). A look under way keeps them: its walk is older.
+                if !self.looking {
+                    self.named_since = None;
+                }
             } else {
                 refreshed.files += self.reread_notes(root, &named, true);
                 refreshed.files += self.reread_notes(root, &rebuild, false);
@@ -1273,6 +1287,7 @@ impl Kept {
         if self.handed.is_none() || self.named_since.is_none() {
             self.named_since = Some(BTreeSet::new());
         }
+        self.looking = true;
         Some(known)
     }
 
@@ -1281,16 +1296,25 @@ impl Kept {
     /// `root` were walked here since it began (a reading made whole, an
     /// empty folder: newer than it) or `root` is no longer the notes' folder;
     /// the notes found only to be read once more (`settle`), handed in by name.
+    /// Nothing moved: a walk still waiting from an earlier look is dropped.
     pub fn notes_looked_away(&mut self, root: PathBuf, walk: Option<crate::notes::Walk>, settle: BTreeSet<String>) {
+        self.looking = false;
         if self.notes_root.as_deref() != Some(root.as_path()) {
             return;
         }
         self.settle.extend(settle);
         match walk {
             Some(walk) if self.named_since.is_some() => self.handed = Some((root, walk)),
-            // Nothing will be handed in against what was known: the names stop being noted.
-            _ if self.handed.is_none() => self.named_since = None,
-            _ => {}
+            // Nothing moved against what was known as this look began, which lacked the moves of
+            // a walk still waiting: those are no longer on the disk (a file made and removed since,
+            // named by nobody), and that walk would bring it back until the next one, an hour
+            // later (review 52, R52-6). Dropped; nothing will be handed in: names stop being noted.
+            None => {
+                self.handed = None;
+                self.named_since = None;
+            }
+            // A walk made here since it began is newer: this one is not taken.
+            Some(_) => {}
         }
     }
 
