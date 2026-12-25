@@ -55,10 +55,20 @@ Item {
 
         property var words: root.french
         property string status: ""
+        // Keys whose words are made longer than a phone's line (`test_long_words_…`): another
+        // language's words, or a larger font's, standing in (review 45, R45-5).
+        property var longer: []
 
         function text(key) {
             const said = mock.words[key]
-            return said === undefined ? key : said
+            if (said === undefined)
+                return key
+            if (mock.longer.indexOf(key) < 0)
+                return said
+            let long = said
+            while (long.length < 90)
+                long += " " + said
+            return long
         }
         function textWith(key, name, value) {
             return mock.text(key).replace(new RegExp("\\{ *\\$" + name + " *\\}", "g"), value)
@@ -132,9 +142,11 @@ Item {
                     { label: "Pas encore passé sur le compte", value: "−12 345,67 €" }] }
             })
         }
-        // Settings ▸ Invoices as the core gives it (`invoices::settings_view`), its longest French values.
+        // Settings ▸ Invoices as the core gives it (`invoices::settings_view`), its longest French
+        // values; `invoiceMore` changes some (a company, the books declared).
+        property var invoiceMore: ({})
         function invoiceSettings() {
-            return JSON.stringify({
+            return JSON.stringify(Object.assign({
                 preset: "fr", chosen: true, presets: [{ id: "fr", name: "France, entreprise individuelle et société", supported: true, why_not: "" }],
                 limits: "Les règles de votre pays pour une facture émise en France, mentions obligatoires comprises.", why_not: "",
                 forms: [{ id: "ei", name: "Entrepreneur individuel (EI, micro-entreprise comprise)", company: false }], form: "ei", form_asked: true, company: false,
@@ -149,7 +161,7 @@ Item {
                 pattern: "{YYYY}-{N:3}", pattern_default: "{YYYY}-{N:3}", pattern_problem: "", payment: "Virement bancaire à réception de la facture",
                 penalty_default: "", penalty_rate: 12, periods: [], platform: "", qr: false, reset: "never", started: "2026-01-01",
                 terms_days: 30, terms_default: 30, trade: "", unread: [], vat_period: "", vl: false
-            })
+            }, mock.invoiceMore))
         }
     }
 
@@ -247,6 +259,24 @@ Item {
                 theme: phoneTheme
                 about: mock.text("set-invoicing-help")
                 more: true
+            }
+        }
+    }
+
+    // Settings ▸ Invoices, everything shown: under More, and the books' part opened.
+    Component {
+        id: invoicesWhole
+
+        ColumnLayout {
+            width: page.width
+
+            InvoiceSettings {
+                Layout.fillWidth: true
+                sioul: mock
+                theme: phoneTheme
+                about: mock.text("set-invoicing-help")
+                more: true
+                books: true
             }
         }
     }
@@ -541,6 +571,47 @@ Item {
             }
             look(page)
             compare(out.slice(0, 12).join("; "), "", out.length + " parts past the window's 412 points")
+        }
+
+        function test_long_words_never_widen_a_phone_s_settings_data() {
+            const labels = ["invoices-settings-preset", "set-invoice-legal-form", "set-invoice-name", "invoices-settings-ids", "invoices-settings-regime",
+                            "invoices-settings-schemes", "invoices-settings-banks", "set-invoice-payment", "invoices-settings-penalty", "invoices-settings-pattern",
+                            "invoices-settings-lines", "invoices-settings-insurance", "invoices-settings-capital", "invoices-settings-activities",
+                            "invoices-settings-started", "invoices-settings-rates", "invoices-settings-platform"]
+            const rows = [
+                { tag: "Sharing's link to Sealing", block: "share", key: "share-store-link" },
+                { tag: "Devices' link to Sealing", block: "devices", key: "devices-store-link" },
+                { tag: "Devices' change what travels", block: "devices", key: "devices-parts-change" },
+                { tag: "Invoices' QR code switch", block: "invoices", key: "invoices-settings-qr" },
+                // Found by this test: the books' switch laid the block 401 wide in French as it is.
+                { tag: "Invoices' books' switch", block: "invoices", key: "invoices-settings-vl" },
+                { tag: "Invoices' debits' box", block: "invoices", key: "invoices-settings-debits" }
+            ]
+            for (const key of labels)
+                rows.push({ tag: "Invoices' label " + key, block: "invoices", key: key })
+            return rows
+        }
+        // Review 45, R45-5: words longer than a phone's line (another language's, a larger
+        // font's) on each part item 6 fixed, one at a time, each row checked to fail on the files
+        // before the fix (1b2212341): Sharing's and Devices' links to Sealing, Devices' « Changer
+        // ce qui voyage… », Invoices' seventeen labels and its QR code's switch. Each wraps or is
+        // cut short; none widens the page. The words are on the page (a label hidden would prove
+        // nothing): Invoices as a company, its books declared and opened.
+        function test_long_words_never_widen_a_phone_s_settings(data) {
+            mock.longer = [data.key]
+            mock.invoiceMore = data.block === "invoices" ? { company: true, declares: true, activities: ["craft"],
+                                                             activity_choices: [{ id: "craft", name: "Prestations de services artisanales relevant des bénéfices industriels et commerciaux" }] } : {}
+            try {
+                const made = laid(data.block === "share" ? shareBlock : (data.block === "devices" ? devicesBlock : invoicesWhole), "fr")
+                wait(100)
+                const long = mock.text(data.key)
+                verify(long.length >= 90, "long words")
+                verify(walk(made, []).some(item => item.text === long), "the long words are on the page")
+                compare(past(made).join("; "), "", "nothing past the phone's column")
+            } finally {
+                mock.longer = []
+                mock.invoiceMore = ({})
+            }
         }
 
         function test_a_porch_row_fits_a_phone_data() {

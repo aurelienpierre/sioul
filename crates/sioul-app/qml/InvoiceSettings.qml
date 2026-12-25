@@ -756,11 +756,12 @@ ColumnLayout {
         Repeater {
             model: block.view ? block.view.activity_choices : []
 
-            delegate: CheckBox {
+            delegate: WrapCheckBox {
                 id: activity
 
                 required property var modelData
 
+                Layout.fillWidth: true
                 text: block.theme.plain(activity.modelData.name)
                 checked: block.view !== null && block.view.activities.indexOf(activity.modelData.id) >= 0
                 onToggled: block.save("activity", activity.checked ? block.view.activities.concat([activity.modelData.id]) : block.view.activities.filter(a => a !== activity.modelData.id))
@@ -806,8 +807,23 @@ ColumnLayout {
                 onActivated: index => block.save("trade", tradeChoice.trades[index])
             }
         }
+        // Its sentence wraps, as the QR code's (review 45, R45-5: at 393 points in French it laid
+        // the whole block 401 wide on a phone).
         Switch {
+            id: vlSwitch
+
+            Layout.fillWidth: true
             text: block.sioul.text("invoices-settings-vl")
+            contentItem: Text {
+                leftPadding: vlSwitch.indicator && !vlSwitch.mirrored ? vlSwitch.indicator.width + vlSwitch.spacing : 0
+                rightPadding: vlSwitch.indicator && vlSwitch.mirrored ? vlSwitch.indicator.width + vlSwitch.spacing : 0
+                text: vlSwitch.text
+                textFormat: Text.PlainText
+                font: vlSwitch.font
+                color: vlSwitch.palette.windowText
+                wrapMode: Text.Wrap
+                verticalAlignment: Text.AlignVCenter
+            }
             checked: block.view !== null && block.view.vl
             onToggled: block.save("vl", checked)
         }
@@ -841,7 +857,8 @@ ColumnLayout {
                 onActivated: index => block.save("vat_period", index === 1 ? "quarter" : "")
             }
         }
-        CheckBox {
+        WrapCheckBox {
+            Layout.fillWidth: true
             text: block.sioul.text("invoices-settings-debits")
             checked: block.view !== null && block.view.debits
             onToggled: block.save("debits", checked)
