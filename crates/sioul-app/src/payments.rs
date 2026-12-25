@@ -289,10 +289,21 @@ pub(crate) fn budget_filter(mode: &sioul_core::quiet::Mode, now: i64) -> (sioul_
 }
 
 fn budget_filter_in(path: &std::path::Path, mode: &sioul_core::quiet::Mode, now: i64) -> (sioul_core::areas::Area, sioul_core::areafilter::Shown) {
+    budget_filter_as(path, mode, now, true)
+}
+
+/// `budget_filter`, read alone: what it would give now, the ticks that
+/// lapsed let go in memory and never written (`nowkept::views_moment`, which
+/// asks it at each minute to know whether the budgets would change).
+pub(crate) fn budget_filter_read(mode: &sioul_core::quiet::Mode, now: i64) -> (sioul_core::areas::Area, sioul_core::areafilter::Shown) {
+    budget_filter_as(&view_path(), mode, now, false)
+}
+
+fn budget_filter_as(path: &std::path::Path, mode: &sioul_core::quiet::Mode, now: i64, write: bool) -> (sioul_core::areas::Area, sioul_core::areafilter::Shown) {
     let mut kept = kept_view(path);
     // A full list: every area unless you tick others, at any hour (docs/areas.md).
     let said = sioul_core::areafilter::full_list_says(sioul_core::areafilter::follows_hours(path, "budgets"), mode);
-    if kept.areas.settle(said, now) {
+    if kept.areas.settle(said, now) && write {
         write_view(path, &kept);
     }
     (kept.areas.shown(said, now), sioul_core::areafilter::shown(&kept.areas, said, now, tr()).on(tr(), mode))
@@ -356,6 +367,28 @@ mod tests {
         // « Ménage » with no hours of its own comes at any hour (`areas::brought`, M1).
         assert_eq!(budget_filter_in(&path, &mode(Time::Work), now).0, Area::WORK.with(Area::HOUSEHOLD));
         assert_eq!(budget_filter_in(&path, &mode(Time::Sleep), now).0, Area::LEISURE.with(Area::HOUSEHOLD), "at night, leisure's: never nothing");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The filter read alone (`budget_filter_read`, the minute's views moment):
+    /// the same answer as the budgets' own making, its file never written,
+    /// nor made when there is none.
+    #[test]
+    fn the_budgets_filter_read_alone_writes_nothing() {
+        let dir = std::env::temp_dir().join(format!("sioul-budgets-read-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("sioul").join("budgets-view.toml");
+        let now = 1_800_000_000;
+        assert_eq!(budget_filter_as(&path, &mode(Time::Work), now, false).0, Area::ALL);
+        assert!(!path.exists(), "nothing made");
+        tick_areas_in(&path, "work+leisure", &mode(Time::Work), now);
+        let before = std::fs::read(&path).unwrap();
+        for (time, at) in [(Time::Work, now), (Time::Admin, now + 7 * 86_400), (Time::Sleep, now + 86_400)] {
+            let read = budget_filter_as(&path, &mode(time), at, false);
+            assert_eq!(std::fs::read(&path).unwrap(), before, "read alone: the file as it was");
+            assert_eq!(read, budget_filter_in(&path, &mode(time), at), "the same answer as the making's");
+            std::fs::write(&path, &before).unwrap();
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

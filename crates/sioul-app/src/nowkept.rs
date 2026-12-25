@@ -59,6 +59,9 @@ pub(crate) struct Keeper {
     /// The end of what now is for that a thread waits for (Unix seconds; 0
     /// none): one waits at a time for one end.
     waiting: AtomicI64,
+    /// What the views read of the moment at the last minute (`ViewsMoment`):
+    /// the minute makes them again only when it changed.
+    views: Mutex<Option<ViewsMoment>>,
 }
 
 impl Keeper {
@@ -79,6 +82,68 @@ impl Keeper {
         *self.kept.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Arc::clone(&moment));
         moment
     }
+
+    /// The views' moment at this minute kept, in place of the last minute's:
+    /// whether it moved since (the first one always did: none was kept).
+    pub(crate) fn views_moved(&self, now: ViewsMoment) -> bool {
+        let mut kept = self.views.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let moved = kept.as_ref() != Some(&now);
+        *kept = Some(now);
+        moved
+    }
+}
+
+/// What the Porch, the budgets and the mailbox read of the moment, beside
+/// what changes by itself and is told (mail come, a file changed, a setting:
+/// those ask the views at once): the minute makes the views again only when
+/// it changed (perf plan of 24 December 2026, change 3), where it made them
+/// whenever the status line's words changed, which they did every minute.
+/// The minute's own tick (`backend`, the plan's clock) still makes them for
+/// a one-time code past its time, a new day and a time zone that turned.
+/// Each part, and what reads it:
+/// - `date`: the budgets' books, money lines, page and declared line
+///   (`movements::books`, `join_mails`, `budgets_page`, `books::overview_line`),
+///   the days the Porch, the mailbox and « until » words say (`tr.when`,
+///   `day_title`, `quiet::until_text`).
+/// - `hour`: what slides with the clock between two of those parts: an
+///   address's first fortnight on the Porch and in the money lines
+///   (`porch::gather_timed`'s `since`), the mailbox's two-week windows: they
+///   follow within the hour, or at the next mail come.
+/// - `mode`: what now is for on this device (`hours::mode_at`), whole: the
+///   matrix's column, a project's mail among people asleep (`sleeps`), the
+///   Porch opened in a quiet time, the addresses read on another device
+///   (`mail::read_here_only`), the mailbox's areas and its « rests until »
+///   line, the budgets' filter by the hours, and their « until » and « back ».
+/// - `attention`: the matrix's moment (`hours::attention_at`), whole: a slot
+///   for you, do-not-disturb, Free time's « Nothing at all », Reachable and
+///   its end, the Porch resting after a pause (`holds.porch_rests`), the
+///   time's span, a gathered time; what `attention::Attention::mail` filters by.
+/// - `porch_window`: the Porch's own windows (`view::porch`): the closing time
+///   of the window open now, and the next opening while closed.
+/// - `budgets`: the budgets' filter as it would be now, the ticks that lapsed
+///   let go (`payments::budget_filter_read`, never written).
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct ViewsMoment {
+    date: jiff::civil::Date,
+    hour: i8,
+    mode: Mode,
+    attention: sioul_core::attention::Now,
+    porch_window: (Option<i64>, Option<i64>),
+    budgets: (sioul_core::areas::Area, sioul_core::areafilter::Shown),
+}
+
+/// `ViewsMoment` from what was read.
+pub(crate) fn views_moment_of(mode: &Mode, attention: sioul_core::attention::Now, windows: &[sioul_core::config::AdminWindow], budgets: (sioul_core::areas::Area, sioul_core::areafilter::Shown), now: &jiff::Zoned) -> ViewsMoment {
+    let open = sioul_core::window::current(windows, now).map(|(_, closing)| closing.timestamp().as_second());
+    let next = if open.is_none() { sioul_core::window::next_opening(windows, now).map(|z| z.timestamp().as_second()) } else { None };
+    ViewsMoment { date: now.date(), hour: now.hour(), mode: mode.clone(), attention, porch_window: (open, next), budgets }
+}
+
+/// `ViewsMoment` now, read off the window's thread (the settings, the
+/// overrides, the budgets' view; nothing written).
+pub(crate) fn views_moment(hours: &crate::hours::Hours, mode: &Mode, now: &jiff::Zoned) -> ViewsMoment {
+    let windows = crate::backend::load_config().porch_windows();
+    views_moment_of(mode, crate::hours::attention_at(hours, mode, now), &windows, crate::payments::budget_filter_read(mode, now.timestamp().as_second()), now)
 }
 
 /// On the window's thread: `then` given what now is for on this device as
@@ -132,6 +197,8 @@ fn made(qt: &QtThread, shared: &Arc<Shared>) {
     let moment = make(&shared.hours, &now);
     // Mail's filter: the areas you ticked forgotten once the hours changed (a write, here, off the window's thread).
     let settled = at_minute && crate::mail::settle_mailbox_areas(&moment.mode, moment.made);
+    // What the views read of the moment, at the minute: made again only when it moved.
+    let moved = at_minute && shared.now_kept.views_moved(views_moment(&shared.hours, &moment.mode, &now));
     let moment = shared.now_kept.keep(moment);
     if let Some(until) = wake_at(&moment)
         && shared.now_kept.waiting.swap(until, Ordering::SeqCst) != until
@@ -148,7 +215,7 @@ fn made(qt: &QtThread, shared: &Arc<Shared>) {
         });
     }
     let json = moment.json.clone();
-    let _ = qt.queue(move |sioul| shown(sioul, &json, at_minute, settled));
+    let _ = qt.queue(move |sioul| shown(sioul, &json, at_minute, settled, moved));
 }
 
 /// What follows a making of what now is for (`shown`): the views made
@@ -162,35 +229,34 @@ struct FollowUps {
 }
 
 /// What follows the status line `line` made after `before`: nothing but
-/// at the minute; then the views when the line changed (the budgets' filter
-/// and the mailbox's follow the hours too: admin's to leisure leaves the
-/// quiet as it was), the Tasks page too when work came or went, and the
-/// mailbox, when open, after its areas were forgotten (`settled`) or the time
-/// changed. Never the mailbox together with the views: the views' job asks
-/// it itself once the Porch is made (`backend::show`), so a second one at
-/// once made the mailbox twice a minute with Mail open (perf plan of 24
-/// December 2026, change 2).
-fn follow_ups(before: &str, line: &str, minute: bool, settled: bool, mailbox_open: bool) -> FollowUps {
+/// at the minute; then the views when what they read of the moment moved
+/// (`ViewsMoment`, `moved`) or work came or went, the Tasks page too when
+/// work came or went, and the mailbox, when open, after its areas were
+/// forgotten (`settled`). Never the mailbox together with the views: the
+/// views' job asks it itself once the Porch is made (`backend::show`), so a
+/// second one at once made the mailbox twice a minute with Mail open (perf
+/// plan of 24 December 2026, change 2). The words of the line alone
+/// changing (« until 12:00 », what comes next) make nothing again (change 3).
+fn follow_ups(before: &str, line: &str, minute: bool, settled: bool, mailbox_open: bool, moved: bool) -> FollowUps {
     if !minute {
         return FollowUps::default();
     }
-    if before == line {
-        return FollowUps { mail: settled && mailbox_open, ..FollowUps::default() };
-    }
     let quiet = |json: &str| json.contains("\"quiet\":true");
-    FollowUps { views: true, work: quiet(before) != quiet(line), mail: false }
+    let work = before != line && quiet(before) != quiet(line);
+    let views = moved || work;
+    FollowUps { views, work, mail: !views && settled && mailbox_open }
 }
 
 /// On the window's thread: the JSON made shown, and at the minute what
 /// follows it (as `refresh_mode` did there, `follow_ups`): nothing read here.
-fn shown(mut sioul: Pin<&mut Sioul>, line: &str, minute: bool, settled: bool) {
+fn shown(mut sioul: Pin<&mut Sioul>, line: &str, minute: bool, settled: bool, moved: bool) {
     let before = sioul.as_ref().mode().to_string();
     let (qt, shared) = (sioul.qt_thread(), sioul.shared());
     let mailbox_open = shared.open_mailbox.lock().is_ok_and(|o| o.is_some());
     if before != line {
         sioul.as_mut().set_mode(QString::from(line));
     }
-    let then = follow_ups(&before, line, minute, settled, mailbox_open);
+    let then = follow_ups(&before, line, minute, settled, mailbox_open, moved);
     if then.views {
         crate::backend::show(&qt, &shared);
     }
@@ -208,26 +274,74 @@ mod tests {
     use sioul_core::quiet::Overrides;
 
     /// What follows the minute's making (`follow_ups`): never the mailbox
-    /// with the views, which bring it; the mailbox alone when the line stayed
-    /// and its areas were forgotten; nothing but at the minute.
+    /// with the views, which bring it; the views only when their moment
+    /// moved or work came or went; the mailbox alone when its areas were
+    /// forgotten; nothing but at the minute.
     #[test]
     fn the_minute_never_makes_the_mailbox_beside_the_views() {
         let (admin, leisure, evening) = (r#"{"quiet":false,"label":"admin"}"#, r#"{"quiet":false,"label":"leisure"}"#, r#"{"quiet":true,"label":"evening"}"#);
         for (before, line) in [(admin, admin), (admin, leisure), (leisure, evening), (evening, admin)] {
-            for (minute, settled, open) in (0..8).map(|n| (n & 1 == 1, n & 2 == 2, n & 4 == 4)) {
-                let then = follow_ups(before, line, minute, settled, open);
-                assert!(!(then.views && then.mail), "{before} {line} {minute} {settled} {open}: {then:?}");
+            for (minute, settled, open, moved) in (0..16).map(|n| (n & 1 == 1, n & 2 == 2, n & 4 == 4, n & 8 == 8)) {
+                let then = follow_ups(before, line, minute, settled, open, moved);
+                assert!(!(then.views && then.mail), "{before} {line} {minute} {settled} {open} {moved}: {then:?}");
                 if !minute {
                     assert_eq!(then, FollowUps::default());
                 }
             }
         }
         let none = FollowUps::default();
-        assert_eq!(follow_ups(admin, leisure, true, false, true), FollowUps { views: true, ..none }, "another time: the views, which bring the mailbox");
-        assert_eq!(follow_ups(leisure, evening, true, false, true), FollowUps { views: true, work: true, ..none }, "work went: the Tasks page too");
-        assert_eq!(follow_ups(admin, admin, true, true, true), FollowUps { mail: true, ..none }, "the areas forgotten, the line as it was: the mailbox alone");
-        assert_eq!(follow_ups(admin, admin, true, true, false), none, "Mail not open");
-        assert_eq!(follow_ups(admin, leisure, false, true, true), none, "not the minute");
+        assert_eq!(follow_ups(admin, leisure, true, false, true, true), FollowUps { views: true, ..none }, "another time: the views, which bring the mailbox");
+        assert_eq!(follow_ups(admin, leisure, true, true, true, false), FollowUps { mail: true, ..none }, "the words alone changed: no views; the areas forgotten: the mailbox");
+        assert_eq!(follow_ups(admin, leisure, true, false, true, false), none, "the words alone changed: nothing made");
+        assert_eq!(follow_ups(admin, admin, true, false, false, true), FollowUps { views: true, ..none }, "the line as it was, the moment moved (the hour turned): the views");
+        assert_eq!(follow_ups(leisure, evening, true, false, true, false), FollowUps { views: true, work: true, ..none }, "work went: the views and the Tasks page");
+        assert_eq!(follow_ups(admin, admin, true, true, true, false), FollowUps { mail: true, ..none }, "the areas forgotten, the line as it was: the mailbox alone");
+        assert_eq!(follow_ups(admin, admin, true, true, false, false), none, "Mail not open");
+        assert_eq!(follow_ups(admin, leisure, false, true, true, true), none, "not the minute");
+    }
+
+    /// The views' moment (`ViewsMoment`): the same for two minutes of one
+    /// time; another across admin's to work, work to quiet, a rest's end,
+    /// the day's turn, the hour's, the Porch's window, the budgets' filter;
+    /// kept by the keeper, which says whether it moved.
+    #[test]
+    fn the_views_moment_moves_only_with_what_the_views_read() {
+        use sioul_core::config::AdminWindow;
+        use sioul_core::quiet::{Blocks, mode as mode_at};
+        use sioul_core::vacations::DaysOff;
+        let window = |day: &str, start: &str, end: &str, kind: &str| AdminWindow { day: day.into(), start: start.into(), end: Some(end.into()), minutes: 0, kind: Some(kind.into()) };
+        // 2 October 2026 is a Friday: admin 09:00–11:00, work 11:00–17:00.
+        let hours = vec![window("friday", "09:00", "11:00", "admin"), window("friday", "11:00", "17:00", "work")];
+        let at = |text: &str| -> jiff::Zoned { text.parse().unwrap() };
+        // Done for now until 10:45 (`rest_until`): a rest with its end.
+        let paused = Overrides { rest_until: Some(at("2026-10-02T10:45[Europe/Paris]").timestamp().as_second()), ..Overrides::default() };
+        let every = sioul_core::areafilter::Shown { work: true, admin: true, household: true, leisure: true, label: String::new(), own: false, device: String::new() };
+        let budgets = (sioul_core::areas::Area::ALL, every.clone());
+        let moment = |when: &str, overrides: &Overrides, budgets: &(sioul_core::areas::Area, sioul_core::areafilter::Shown)| {
+            let now = at(when);
+            let mode = mode_at(&hours, &DaysOff::default(), overrides, &Blocks::default(), &now);
+            views_moment_of(&mode, sioul_core::attention::Now::of(&mode), &hours, budgets.clone(), &now)
+        };
+        let none = Overrides::default();
+        let (a, b) = (moment("2026-10-02T10:28[Europe/Paris]", &paused, &budgets), moment("2026-10-02T10:29[Europe/Paris]", &paused, &budgets));
+        assert_eq!(a, b, "two minutes of one rest");
+        assert_eq!(moment("2026-10-02T10:28[Europe/Paris]", &none, &budgets), moment("2026-10-02T10:29[Europe/Paris]", &none, &budgets), "two minutes of admin time");
+        assert_ne!(a, moment("2026-10-02T10:46[Europe/Paris]", &paused, &budgets), "the rest ended");
+        assert_ne!(moment("2026-10-02T10:59[Europe/Paris]", &none, &budgets), moment("2026-10-02T11:00[Europe/Paris]", &none, &budgets), "admin's to work: the hour and the time");
+        assert_ne!(moment("2026-10-02T16:59[Europe/Paris]", &none, &budgets), moment("2026-10-02T17:01[Europe/Paris]", &none, &budgets), "work's to the evening: quiet");
+        assert_ne!(moment("2026-10-02T10:10[Europe/Paris]", &none, &budgets), moment("2026-10-02T09:59[Europe/Paris]", &none, &budgets), "another hour");
+        assert_ne!(moment("2026-10-02T23:59[Europe/Paris]", &none, &budgets), moment("2026-10-03T00:00[Europe/Paris]", &none, &budgets), "the day's turn");
+        let ticked = (sioul_core::areas::Area::WORK, sioul_core::areafilter::Shown { own: true, ..every });
+        assert_ne!(moment("2026-10-02T10:28[Europe/Paris]", &none, &budgets), moment("2026-10-02T10:28[Europe/Paris]", &none, &ticked), "the budgets' filter");
+        // The Porch's window: open until 11:00 at 10:28; past its end, closed until the next.
+        let (open, closed) = (moment("2026-10-02T10:28[Europe/Paris]", &none, &budgets), moment("2026-10-02T18:00[Europe/Paris]", &none, &budgets));
+        assert!(open.porch_window.0.is_some() && open.porch_window.1.is_none(), "{open:?}");
+        assert!(closed.porch_window.0.is_none() && closed.porch_window.1.is_some(), "{closed:?}");
+        // The keeper: the first moment moved (none kept), the same again did not, another did.
+        let keeper = Keeper::default();
+        assert!(keeper.views_moved(a.clone()), "the first minute");
+        assert!(!keeper.views_moved(b), "the same moment");
+        assert!(keeper.views_moved(moment("2026-10-02T11:00[Europe/Paris]", &none, &budgets)), "another moment");
     }
 
     /// The premise of `follow_ups`: the views' job, once its Porch and budgets
