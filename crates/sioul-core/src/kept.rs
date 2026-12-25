@@ -29,7 +29,9 @@
 //!   whose notes no watch answers for. Elsewhere only the notes named are
 //!   read: the writers', the exchange's and the window's watch's names are
 //!   the list of what changed (25 December 2026: a phone walked its 3 044
-//!   folders after every exchange, 7 to 11 s each).
+//!   folders after every exchange, 7 to 11 s each). A note read within two
+//!   seconds of its write is read once more by name at the first update
+//!   past those two seconds (`settle`), as a walk would have read it.
 //! - **Rebuilt** when the configuration or the time zone changed, at the
 //!   first reading, and for the tie index when more than `BOUND` things
 //!   changed at once or two things share a key.
@@ -849,6 +851,14 @@ impl Kept {
                 refreshed.files += self.reread_notes(root, &again);
             } else if !named.is_empty() {
                 refreshed.files += self.reread_notes(root, &named);
+            }
+            // Read within `SURE` of their write and trusted from now on: read once more by name,
+            // as a walk would read them, now that walks come once an hour (review 50, R50-6: a
+            // write by another program within two seconds of Sioul's, which the watch takes for
+            // Sioul's own, waited for the net). No look at the disk to find them: what is kept.
+            if !restored {
+                let due: Vec<String> = self.notes.iter().filter(|(_, file)| !file.sure && file.stamp.is_some_and(|stamp| stamp.sure_at(read_at))).map(|(relative, _)| relative.clone()).collect();
+                self.settle.extend(due);
             }
             // Handed in by name, to be read once more (`settle`), but those this update read
             // already; not at the update that gives the copy kept at once, which looks at nothing.

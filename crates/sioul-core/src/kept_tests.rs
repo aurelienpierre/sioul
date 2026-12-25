@@ -874,6 +874,43 @@ fn a_note_read_too_soon_settles_without_a_move() {
     place.same(&after, "read once more");
 }
 
+/// Review 50, R50-6: a note read within two seconds of its write is not
+/// trusted yet; walks come once an hour now, so the first update past those
+/// two seconds reads it once more by name. A program that wrote it again in
+/// the same second, the same size and time, nobody naming it (the watch takes
+/// it for Sioul's own write), is read then, not an hour later; then trusted,
+/// it is read no more.
+#[test]
+fn a_note_read_too_soon_is_read_again_at_the_next_update() {
+    let place = Place::new("unsure");
+    let lease = place.note("flat/lease.md", "# Lease A\n");
+    settled(&lease);
+    let mut kept = away();
+    kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    // Written a second ago and named: read at once, not trusted yet.
+    let written = SystemTime::now() - Duration::from_secs(1);
+    let rewrite = |text: &str| {
+        std::fs::write(&lease, text).unwrap();
+        std::fs::File::options().write(true).open(&lease).unwrap().set_modified(written).unwrap();
+    };
+    rewrite("# Lease B\n");
+    let mut told = Told::default();
+    told.said(Kind::Notes);
+    told.named(Kind::Notes, &["flat/lease.md".to_string()]);
+    kept.refresh(&place.config, &told, &BTreeSet::new());
+    assert!(!kept.notes["flat/lease.md"].sure, "read within two seconds of its write (this machine took over a second to read one note)");
+    // Written again in the same second by another program, the same size and time, named by nobody.
+    rewrite("# Lease C\n");
+    std::thread::sleep(Duration::from_millis(1100));
+    let (after, done) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert_eq!((done.notes_walk, done.files, done.notes_settled), (None, 0, 1), "{done:?}");
+    assert!(after.vault.as_deref().is_some_and(|v| v.notes.iter().any(|n| n.path == "flat/lease.md" && n.title == "Lease C")), "the second write read");
+    assert!(kept.notes["flat/lease.md"].sure, "trusted from now on");
+    place.same(&after, "read once more, past two seconds");
+    let (_, done) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert_eq!((done.files, done.notes_settled), (0, 0), "trusted: read no more: {done:?}");
+}
+
 /// Review 50, R50-1: on a phone a walk of the notes takes seconds, and is
 /// handed in after the notes read by name meanwhile. Applied, it is older
 /// than they are: a note the exchange brought meanwhile stays (it used to
