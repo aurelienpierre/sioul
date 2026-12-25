@@ -6604,24 +6604,32 @@ fn held(phone: bool, lately: bool, problem: bool) -> bool {
     lately && (phone || !problem)
 }
 
-/// How long the accounts' reports answer « Sync now », in seconds: a fetch's
-/// longest wait (three minutes, sioul-sync fetch.rs `FETCH`), and a margin.
-/// Measured on the wall clock, which goes on while a phone sleeps (an
-/// `Instant` stops then: a press, the phone locked, unlocked hours later,
-/// and the return's syncs were said as the answer; review 49, R49-1).
-const ASKED_FOR: i64 = 4 * 60;
+/// How long the accounts' reports answer « Sync now », in seconds: ten
+/// minutes, past what one sync can wait before it reports (sioul-sync
+/// imap.rs: `CONNECT`, 20 s, then a `COMMAND` of up to 60 s for each of the
+/// greeting, STARTTLS, the sign-in, the capabilities and the folder, then a
+/// batch's `FETCH`, 3 min), so that a sync that times out is still said
+/// (review 49, R49-7: four minutes until then). Only each account's first
+/// report counts, so a longer window adds no answer. Measured on the wall
+/// clock, which goes on while a phone sleeps (an `Instant` stops then: a
+/// press, the phone locked, unlocked hours later, and the return's syncs
+/// were said as the answer; review 49, R49-1).
+const ASKED_FOR: i64 = 10 * 60;
 
-/// What « Sync now » asked (`sync_now`): when, and the accounts that answered
-/// since. Each account's first report within `ASKED_FOR` is the person's
-/// answer, said with the bar on a phone too (offline, refused, timed out,
-/// done); the reports of syncs nobody asked stay background lines, folded on
-/// a phone (the owner's decision on review 47's R47-4, 25 December 2026).
-/// Memory alone.
+/// What « Sync now » asked (`sync_now`): when, the accounts that answered
+/// since, and whether a line was said for it. Each account's first report
+/// within `ASKED_FOR` that is trouble (offline, refused, timed out) is the
+/// person's answer, said with the bar on a phone too, and so is the first
+/// « done » if no line was said before it: one « done » per press, never
+/// after another line, which it would cover (review 49, R49-7: the bar's text
+/// changed once per calendar account). The reports of syncs nobody asked stay
+/// background lines, folded on a phone (the owner's decision on review 47's
+/// R47-4, 25 December 2026). Memory alone.
 #[derive(Default)]
 pub(crate) struct SyncAsked {
     at: Option<i64>,
     answered: BTreeSet<String>,
-    trouble_said: bool,
+    said: bool,
 }
 
 impl SyncAsked {
@@ -6637,9 +6645,10 @@ impl SyncAsked {
     }
 
     /// Whether `account`'s report at `now` is said as the person's answer:
-    /// its first since « Sync now », within `ASKED_FOR`. One that went through
-    /// is not said once another account's trouble was (a problem, a wait,
-    /// drafts refused), which it would cover: that one stays in the bar.
+    /// its first since « Sync now », within `ASKED_FOR`. Trouble (a problem, a
+    /// wait, drafts refused) is always said; one that went through only when
+    /// no line was said for this press yet: one « done », never covering
+    /// another account's trouble, which stays in the bar.
     pub(crate) fn answers(&mut self, account: &str, trouble: bool, now: i64) -> bool {
         let Some(at) = self.at else { return false };
         // Past the window, or the clock put back before the press: no longer an answer.
@@ -6650,11 +6659,9 @@ impl SyncAsked {
         if !self.answered.insert(account.to_string()) {
             return false;
         }
-        if trouble {
-            self.trouble_said = true;
-            return true;
-        }
-        !self.trouble_said
+        let first = !self.said;
+        self.said = true;
+        trouble || first
     }
 }
 
@@ -7055,6 +7062,15 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
     want_password(shared, &account.id, result.as_ref().err());
     // Whether this device fetches the account now, for its claim on the sorting (`sorting`).
     crate::sorting::fetched(&shared.sorting, &account.id, result.is_ok());
+    let refused_drafts = matches!(&result, Ok(report) if !report.drafts_refused.is_empty());
+    // The first report since « Sync now » is the person's answer, whatever it says (R47-4),
+    // said as `tell` says (the kind cleared, the bar shown on a phone too, never held back),
+    // and before the report's own news (the rules' lines, older mail waiting for room), which
+    // follow it and are not covered by it (review 49, R49-3), as a calendar account's report does.
+    let told = answers_asked(shared, &account.id, result.is_err() || refused_drafts);
+    if told {
+        tell(qt, shared, line.clone());
+    }
     if let Ok(report) = &result {
         if !report.new.is_empty() {
             learn(qt, shared, &account.id);
@@ -7101,11 +7117,7 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
     // every line of a sync, on a computer its news and a server's wait, never its problem
     // (review 48, R48-3). What waits is dropped: its words are on the account's card. Drafts a
     // server refused are said once: never held back (R47-2).
-    let refused_drafts = matches!(&result, Ok(report) if !report.drafts_refused.is_empty());
     let quiet = held(cfg!(target_os = "android"), said_lately(shared), problem) && !refused_drafts;
-    // The first report since « Sync now » is the person's answer, whatever it says (R47-4).
-    let told = answers_asked(shared, &account.id, result.is_err() || refused_drafts);
-    let answer = told.then(|| line.clone());
     // A routine fetch is a past event: the refresh button's tip says it, never the status line,
     // which keeps what now is for in sight (the redesign of « now », choice 9).
     let routine = matches!(&result, Ok(report) if !report.first && report.drafts_refused.is_empty());
@@ -7125,10 +7137,6 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
             sioul.as_mut().set_status(QString::from(&line));
         }
     });
-    // Said as `tell` says: the kind cleared, the bar shown on a phone too, never held back.
-    if let Some(answer) = answer {
-        tell(qt, shared, answer);
-    }
     let unchanged = matches!(&result, Ok(report) if !report.first && report.new.is_empty() && report.elsewhere.is_empty() && !report.held_back);
     if mail_as_before(&account.id, &account.maildir_path(), unchanged && !problem) {
         // The Porch as it stands: its accounts' lines alone said again ("Synced at 14:05").
@@ -13874,10 +13882,13 @@ mod tests {
         assert!(asked.answers("gmail", true, at(3)), "refused or offline: said");
         assert!(!asked.answers("work", false, at(4)), "done after another's trouble: that one stays in the bar");
         assert!(asked.answers("calendars", true, at(5)), "a second trouble: said too");
-        assert!(!asked.answers("late", true, at(4 * 60)), "past ASKED_FOR: no longer an answer");
-        assert!(!asked.answers("late", true, at(4 * 60 + 1)), "and forgotten");
-        asked.ask(at(300));
-        assert!(asked.answers("home", false, at(301)), "asked again: each answers again");
+        assert!(asked.answers("slow", true, at(5 * 60)), "a sync timed out after four minutes: still said (R49-7)");
+        assert!(!asked.answers("late", true, at(10 * 60)), "past ASKED_FOR: no longer an answer");
+        assert!(!asked.answers("late", true, at(10 * 60 + 1)), "and forgotten");
+        asked.ask(at(1000 - 300));
+        assert!(asked.answers("home", false, at(1000 - 299)), "asked again: each answers again");
+        assert!(!asked.answers("cards", false, at(1000 - 298)), "one « done » per press (R49-7)");
+        assert!(asked.answers("gmail", true, at(1000 - 297)), "trouble after a « done »: said");
         // R49-1: the wall clock goes on while a phone sleeps, and the window put away forgets.
         asked.ask(at(1000));
         assert!(!asked.answers("gmail", true, at(1000 + 3 * 3600)), "unlocked hours later: no longer an answer");
@@ -13898,8 +13909,12 @@ mod tests {
         let mail = source.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<Report, SyncError>) {").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(mail.contains("let told = answers_asked(shared, &account.id, result.is_err() || refused_drafts);"), "mail: asked");
         assert!(mail.contains("} else if !quiet && !told {"), "mail: an answer is not said as a background line first");
-        let closure_end = mail.find("set_status(QString::from(&line));\n        }\n    });").unwrap();
-        assert!(closure_end < mail.find("if let Some(answer) = answer {\n        tell(qt, shared, answer);").expect("mail: told"), "mail: told after its closure");
+        // R49-3: the answer said before the report's own news (the rules' lines, older mail
+        // waiting for room), which follow it, as a calendar account's report does.
+        let answered = mail.find("let told = answers_asked(shared, &account.id, result.is_err() || refused_drafts);\n    if told {\n        tell(qt, shared, line.clone());\n    }").expect("mail: told at once");
+        assert!(answered < mail.find("crate::arrivals::in_window(qt, shared, &arrived, report.first);").unwrap(), "mail: the answer before the rules' lines");
+        assert!(answered < mail.find("set_status(qt, say(\"sync-held-back\"").unwrap(), "mail: the answer before « older mail waits for room »");
+        assert_eq!(mail.matches("tell(qt, shared, ").count(), 1, "mail: said once");
         let pim = include_str!("pim.rs");
         let dav = pim.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<dav::Report, SyncError>) {").nth(1).unwrap().split("\n}\n").next().unwrap();
         let told = dav.find("let told = crate::backend::answers_asked(shared, &account.id, problem || result.is_err());\n    if told {\n        tell(qt, shared, line.clone());").expect("calendars: told");
