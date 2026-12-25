@@ -1408,6 +1408,17 @@ pub(crate) fn client_choices(shared: &Shared, query: &str) -> String {
 /// contact (`sioul:contact/<uid>`), or of the name, a reference names; a
 /// profile to make, filled from the card, when there is none
 /// (`"exists": false`).
+/// The profile a reference names, for `client_profile`: a card a client of the store holds, its
+/// second card as well as its first, gives that client's profile (review 61 R61-11: `resolve`
+/// matches a client by its first card alone, so its second card read « no client profile » and
+/// « Ajouter ▸ Client » offered a new client that `make` then refused); anything else as
+/// invoices resolve it (`clients::resolve`).
+fn profile_of<'a>(reference: &str, listed: &[clients::record::Client], all: &'a Clients, contacts: &[sioul_core::contacts::Contact]) -> (invoice::Client, Option<&'a Profile>) {
+    let (client, resolved) = clients::resolve(reference, all, contacts);
+    let held = clients::ties::card_of_address(reference).and_then(|uid| clients::record::of_card(listed, &uid)).and_then(|c| c.profile_in(all).or_else(|| all.list.iter().find(|p| p.id == c.uri())));
+    (client, held.or(resolved))
+}
+
 pub(crate) fn client_profile(shared: &Shared, reference: &str) -> String {
     // The store's clients listed once, for the profiles as invoices read them and for the card's
     // id of a profile some client names (review 59 R59-6: it was listed twice).
@@ -1421,7 +1432,7 @@ pub(crate) fn client_profile(shared: &Shared, reference: &str) -> String {
         _ => Clients::default(),
     };
     let world = loaded(shared);
-    let (client, profile) = clients::resolve(reference, &clients, &world.contacts);
+    let (client, profile) = profile_of(reference, listed.as_deref().unwrap_or_default(), &clients, &world.contacts);
     let made = profile.cloned().unwrap_or_else(|| Profile {
         // Its contact by Sioul's own address, however the reference names the card.
         contact: sioul_core::contacts::card_address(&world.contacts, reference).unwrap_or_default(),
@@ -1936,6 +1947,30 @@ pub(crate) fn declared(qt: &QtThread, shared: &Arc<Shared>, key: &str, on: bool)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A card a client of the store holds as its second card is that client's (review 61
+    /// R61-11): its profile found, whose id is the client's address (no profile in the file) or
+    /// its profile of the file (before the gate); its first card the same; a card nobody holds
+    /// is nobody's, a name as invoices resolve it.
+    #[test]
+    fn a_client_is_found_by_its_second_card_too() {
+        use sioul_core::clients::record::Client;
+        let store = Client { id: "c-store".into(), name: "Atelier Exemple".into(), cards: vec!["card-1".into(), "card-2".into()], ..Client::default() };
+        let filed = Client { id: "c-filed".into(), profile: "lumen".into(), cards: vec!["card-3".into(), "card-4".into()], ..Client::default() };
+        let listed = vec![store.clone(), filed.clone()];
+        let file = Clients { list: vec![Profile { id: "lumen".into(), name: "Studio Lumen SARL".into(), contact: "sioul:contact/card-3".into(), ..Profile::default() }] };
+        let all = file.with_clients(&listed);
+        let found = |reference: &str| profile_of(reference, &listed, &all, &[]).1.map(|p| p.id.clone());
+        assert_eq!(found("sioul:contact/card-2"), Some(store.uri()), "its second card");
+        assert_eq!(found("sioul:contact/card-1"), Some(store.uri()), "its first card");
+        assert_eq!(found("sioul:contact/card-4"), Some("lumen".to_string()), "a second card before the gate: its profile of the file");
+        assert_eq!(found("sioul:contact/card-9"), None, "nobody's card");
+        assert_eq!(found("Studio Lumen SARL"), Some("lumen".to_string()), "a name, as invoices resolve it");
+        // The card's id given to the window: the client's own.
+        let shown = profile_of("sioul:contact/card-2", &listed, &all, &[]).1.map(|p| p.id.clone()).unwrap();
+        assert_eq!(shown.strip_prefix(clients::address::PREFIX), Some("c-store"));
+        assert_eq!(crate::clientcard::card_id_among(&listed, "lumen"), "c-filed");
+    }
 
     /// A project's rate in its client's currency (review 58 R58-2): its client named on the
     /// project by the card its profile is tied to (a profile with no name of its own, as one
