@@ -181,6 +181,8 @@ Item {
         // The projects as Sioul keeps them.
         property var projects: ({})
         property var routines: ({ "morning": { title: "Matin", step: ["10 min Étirements"], auto: false } })
+        // Labelled lines as a contact's card holds them: a label of two words, a key of its own.
+        property var labelled: ({ title: "Ada", emails: [{ label: "work,pref", value: "ada@example.org", kept: 1 }, { label: "home", value: "bea@example.org" }] })
         // A bank's line (`ledger::card_record`): its amount, day, account and state are the bank's.
         property var movements: ({ "bank:main/X1": { who: "Boulangerie", amount: -12.4, day: "2026-12-24", account: "main", budgets: "home", state: "", gross: null, fees: [], paid_on: "", note: "", fixed: ["amount", "day", "account", "state"], says: "" } })
         property var bookmarks: ({ "b1": { address: "https://library.example.org/hours", file: "", title: "Horaires de la bibliothèque", folder: "Ville", categories: ["Bibliothèque"], note: "", captures: [], file_text: "" } })
@@ -273,6 +275,16 @@ Item {
                 const record = Object.assign({ status: "", kind: "", area: "admin", ai: true }, asked.fill || {})
                 return JSON.stringify({ kind: asked.kind, id: "", uri: "", title: record.title || "", sheet: { kind: "project", "new": mock.text("thing-new-project"), spots: root.spots(true), presets: { status: "", kind: "" }, blocks: [] }, shown: mock.shownOf(record), record: record, now: { area: "admin", ai: true }, options: root.options(), making: true })
             }
+            // A table whose lines are labelled (a contact's e-mails, sheets.rs CONTACT, card-unity
+            // step 13a), on a stand-in card: its entries {label, value, …}, the labels' list.
+            if (kind === "thing-card" && asked.kind === "routine" && asked.id === "labelled") {
+                const spots = [
+                    { field: "title", place: "asked", editor: "line", word: mock.text("routines-title"), from: "", only_new: false, on: null, off: null },
+                    { field: "emails", place: "block", editor: "lines", word: mock.text("contact-emails"), from: "contact-labels", only_new: false, on: null, off: null }
+                ]
+                const labels = [{ value: "", word: "—" }].concat(["work", "home", "cell"].map(l => ({ value: l, word: mock.text("label-" + l) })))
+                return JSON.stringify({ kind: "routine", id: asked.id, uri: "", title: mock.labelled.title, sheet: { kind: "routine", "new": "", spots: spots, presets: {}, blocks: [] }, shown: { title: mock.labelled.title, emails: mock.labelled.emails.map(e => e.value).join(", ") }, record: mock.labelled, options: { "contact-labels": labels }, making: false })
+            }
             if (kind === "thing-card" && asked.kind === "routine") {
                 const routine = mock.routines[asked.id]
                 const spots = [
@@ -303,6 +315,12 @@ Item {
         // Written by the forms' thread, told a moment later.
         function changeThing(token, kind, id, field, value) {
             mock.changes = mock.changes.concat([{ kind: kind, id: id, field: field, value: JSON.parse(value) }])
+            // The labelled lines' stand-in is written as its writer would: read again as changed.
+            if (id === "labelled") {
+                const now = Object.assign({}, mock.labelled)
+                now[field] = JSON.parse(value)
+                mock.labelled = now
+            }
             Qt.callLater(() => mock.thingWritten(token, JSON.stringify({ kind: kind, id: id, field: field, problem: "" })))
         }
         // The card sends {fill, now, held}: what it was made from, what came from now, what was touched.
@@ -408,6 +426,7 @@ Item {
             mock.makes = []
             mock.makeProblem = ""
             mock.removed = []
+            mock.labelled = { title: "Ada", emails: [{ label: "work,pref", value: "ada@example.org", kept: 1 }, { label: "home", value: "bea@example.org" }] }
             mock.projects = { "p1": { title: "Atelier de reliure", status: "", kind: "", area: "leisure", rate: 0, client: "", budget: "", outcome: "", waiting_for: "", look_again: "", record: "", ai: true } }
             root.opened = []
             root.compact = false
@@ -750,6 +769,58 @@ Item {
             compare(mock.changes[0].field, "step")
             compare(mock.changes[0].value, ["10 min Étirements", "5 min Thé"])
             compare(card.pendingLines.step, 0, "no line waiting any more")
+        }
+
+        // Labelled lines (card-unity step 13a): what each is for shows before it, a label of two
+        // words by its first; a value changed keeps its label and every other key; a label chosen
+        // is written; a line added takes the label chosen before its words; a line emptied goes;
+        // plain lines show no label.
+        function test_a_labelled_line_keeps_its_label() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.show({ kind: "routine", itemId: "labelled" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && host.thingCard.thingId === "labelled", 5000)
+            const card = host.thingCard
+            tryVerify(() => root.find(card, "thingLine-emails-1") !== null, 2000)
+            const first = root.find(card, "thingLineLabel-emails-0")
+            verify(first.visible, "what it is for, before it")
+            compare(first.displayText, mock.text("label-work"), "« work,pref » by its first word")
+            compare(root.find(card, "thingLineLabel-emails-1").displayText, mock.text("label-home"))
+            compare(root.find(card, "thingLine-emails-0").text, "ada@example.org")
+
+            const line = root.find(card, "thingLine-emails-0")
+            line.text = "ada@exemple.org"
+            line.editingFinished()
+            compare(mock.changes.length, 1)
+            compare(mock.changes[0].field, "emails")
+            compare(mock.changes[0].value, [{ label: "work,pref", value: "ada@exemple.org", kept: 1 }, { label: "home", value: "bea@example.org" }], "its label and its own key kept")
+            wait(50)
+
+            const second = root.find(card, "thingLineLabel-emails-1")
+            second.activated(3)
+            compare(mock.changes.length, 2)
+            compare(mock.changes[1].value, [{ label: "work,pref", value: "ada@exemple.org", kept: 1 }, { label: "cell", value: "bea@example.org" }], "the label chosen written")
+            wait(50)
+
+            root.find(card, "thingAddLine").clicked()
+            tryVerify(() => root.find(card, "thingLine-emails-2") !== null, 2000, "a line added")
+            root.find(card, "thingLineLabel-emails-2").activated(2)
+            compare(mock.changes.length, 2, "a label alone writes nothing")
+            const added = root.find(card, "thingLine-emails-2")
+            added.text = "cy@example.org"
+            added.editingFinished()
+            compare(mock.changes.length, 3)
+            compare(mock.changes[2].value[2], { label: "home", value: "cy@example.org" }, "its label chosen before its words")
+            wait(50)
+
+            const emptied = root.find(card, "thingLine-emails-1")
+            emptied.text = " "
+            emptied.editingFinished()
+            compare(mock.changes.length, 4)
+            compare(mock.changes[3].value, [{ label: "work,pref", value: "ada@exemple.org", kept: 1 }, { label: "home", value: "cy@example.org" }], "a line emptied goes")
+
+            verify(host.show({ kind: "routine", itemId: "morning" }))
+            tryVerify(() => host.thingCard.thingId === "morning" && root.find(host.thingCard, "thingLine-step-0") !== null, 5000)
+            verify(!root.find(host.thingCard, "thingLineLabel-step-0").visible, "plain lines have no label")
         }
 
         // A bank's movement on the side card (card-unity step 11): its amount, its day, its account

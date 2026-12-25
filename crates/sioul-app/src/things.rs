@@ -496,13 +496,32 @@ pub(crate) fn value_for(spot: &Spot, sent: &Value) -> Result<Value, String> {
             };
             Ok(json!(words.into_iter().filter(|w| !w.is_empty()).collect::<Vec<_>>().join("+")))
         }
+        // A labelled line is an entry {label, value, …}: kept whole while its value says
+        // something, taken out once it says nothing (card-unity step 13a).
         Editor::Category | Editor::Choices | Editor::Lines => Ok(match sent {
-            Value::Array(list) => Value::Array(list.iter().filter(|v| !text(*v).trim().is_empty()).cloned().collect()),
+            Value::Array(list) => Value::Array(list.iter().filter(|v| !line_words(v).trim().is_empty()).cloned().collect()),
             other => json!(text(other).split(',').map(str::trim).filter(|w| !w.is_empty()).collect::<Vec<_>>()),
         }),
         Editor::Own => Ok(sent.clone()),
         Editor::Line | Editor::Text | Editor::Choice | Editor::File => Ok(json!(text(sent))),
     }
+}
+
+/// A line's words: a line of words as it is, a labelled line's entry by its value (never its
+/// label), anything else as JSON writes it; "" for none.
+fn line_words(line: &Value) -> String {
+    match line {
+        Value::String(words) => words.clone(),
+        Value::Object(entry) => entry.get("value").map(|v| v.as_str().map(str::to_string).unwrap_or_else(|| if v.is_null() { String::new() } else { v.to_string() })).unwrap_or_default(),
+        Value::Null => String::new(),
+        other => other.to_string(),
+    }
+}
+
+/// What a contact's address or number is for, as its form offered it: unsaid, work, home,
+/// mobile; each in the window's words (`label-*`), unsaid as a dash.
+fn contact_labels() -> Vec<Value> {
+    ["", "work", "home", "cell"].iter().map(|l| json!({ "value": l, "word": if l.is_empty() { "—".to_string() } else { tr().text(&format!("label-{l}"), None) } })).collect()
 }
 
 /// The lists a type's choices are made from, by the names its sheet gives (`Spot::from`):
@@ -517,7 +536,8 @@ fn options(shared: &Shared, sheet: &Sheet, record: &Value) -> Value {
     if sheet.spots.iter().any(|s| s.editor == Editor::Own) {
         out.insert("own".into(), serde_json::from_str(&crate::supplies::fields()).unwrap_or_else(|_| json!([])));
     }
-    for spot in sheet.spots.iter().filter(|s| matches!(s.editor, Editor::Choice | Editor::Choices | Editor::Category)) {
+    // Labelled lines name their labels' list too (card-unity step 13a).
+    for spot in sheet.spots.iter().filter(|s| matches!(s.editor, Editor::Choice | Editor::Choices | Editor::Category) || (s.editor == Editor::Lines && !s.from.is_empty())) {
         if out.contains_key(spot.from) {
             continue;
         }
@@ -558,6 +578,8 @@ fn options(shared: &Shared, sheet: &Sheet, record: &Value) -> Value {
             // A bookmark's folders, the whole list first, and the categories in use.
             "folders" => crate::bookmarks::folder_choices(),
             "bookmark-categories" => crate::bookmarks::category_choices(),
+            // What a contact's address or number is for (a labelled line's label).
+            "contact-labels" => contact_labels(),
             // Once, each month, each year (a new movement's « Se répète »).
             "movement-every" => [("", "budget-add-once"), ("month", "thing-movement-every-month"), ("year", "thing-movement-every-year")].iter().map(|(v, w)| json!({ "value": v, "word": tr().text(w, None) })).collect(),
             "budget-declare" => ["month", "quarter"].iter().map(|d| json!({ "value": d, "word": tr().text(&format!("budget-declare-{d}"), None) })).collect(),
@@ -608,7 +630,9 @@ fn words_of(spot: &Spot, value: &Value, options: &Value) -> String {
         Editor::Choice if text.is_empty() => String::new(),
         Editor::Choice => chosen(text).unwrap_or_else(|| text.to_string()),
         Editor::Area => text.split('+').filter(|a| !a.trim().is_empty()).map(|a| tr().text(&format!("area-{}", a.trim()), None)).collect::<Vec<_>>().join(", "),
-        Editor::Choices | Editor::Category | Editor::Lines => value.as_array().map(|list| list.iter().filter_map(|v| v.as_str().map(|s| chosen(s).unwrap_or_else(|| s.to_string()))).collect::<Vec<_>>().join(", ")).unwrap_or_default(),
+        Editor::Choices | Editor::Category => value.as_array().map(|list| list.iter().filter_map(|v| v.as_str().map(|s| chosen(s).unwrap_or_else(|| s.to_string()))).collect::<Vec<_>>().join(", ")).unwrap_or_default(),
+        // Lines by their words; a labelled line's by its value, never a label taken for a choice.
+        Editor::Lines => value.as_array().map(|list| list.iter().map(|v| line_words(v).trim().to_string()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(", ")).unwrap_or_default(),
         Editor::Own => String::new(),
         // A file by its name, not its whole path.
         Editor::File => text.rsplit(['/', '\\']).next().unwrap_or_default().to_string(),
@@ -1190,6 +1214,28 @@ mod tests {
         assert_eq!(value_for(spot("project", "ai"), &json!(false)).unwrap(), json!(true), "unticked: open to agents, whatever the profile says (R31-3)");
         assert_eq!(value_for(spot("project", "area"), &json!(["work", "admin"])).unwrap(), json!("work+admin"));
         assert_eq!(value_for(spot("paper", "tags"), &json!("car, home")).unwrap(), json!(["car", "home"]));
+    }
+
+    /// A labelled line (a contact's e-mail, card-unity step 13a) is kept whole as the card sends
+    /// it: its label as written (« work,pref » too) and every other key; one whose value says
+    /// nothing is taken out; its pill says the values, never the labels; plain lines stay words.
+    #[test]
+    fn a_labelled_line_keeps_its_label_and_every_other_key() {
+        sioul_core::config::stand_ins_only();
+        let emails = spot("contact", "emails");
+        let sent = json!([{ "label": "work,pref", "value": "ada@example.org", "kept": 1 }, { "label": "home", "value": "  " }, { "label": "", "value": "bea@example.org" }]);
+        let kept = value_for(emails, &sent).unwrap();
+        assert_eq!(kept, json!([{ "label": "work,pref", "value": "ada@example.org", "kept": 1 }, { "label": "", "value": "bea@example.org" }]));
+        assert_eq!(words_of(emails, &kept, &json!({ "contact-labels": contact_labels() })), "ada@example.org, bea@example.org");
+        let labels: Vec<String> = contact_labels().iter().map(|l| l["value"].as_str().unwrap().to_string()).collect();
+        assert_eq!(labels, ["", "work", "home", "cell"], "the contact form's labels, unsaid first");
+        let step = spot("routine", "step");
+        assert_eq!(value_for(step, &json!(["10 min Tea", " "])).unwrap(), json!(["10 min Tea"]));
+        assert_eq!(words_of(step, &json!(["10 min Tea", "5 min Walk"]), &json!({})), "10 min Tea, 5 min Walk");
+        // The labels' list goes with the card's lists, as a choice's does.
+        let code = include_str!("things.rs").split("#[cfg(test)]").next().unwrap().to_string();
+        let options = code.split("fn options(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(options.contains("s.editor == Editor::Lines && !s.from.is_empty()") && options.contains("\"contact-labels\" => contact_labels()"), "{options}");
     }
 
     /// One field set leaves every other as it was, a part of a field too.

@@ -59,7 +59,8 @@ pub enum Editor {
     File,
     /// A text, written in place in the body.
     Text,
-    /// Lines (addresses and numbers, steps), « Ajouter » at the end.
+    /// Lines (addresses and numbers, steps), « Ajouter » at the end; labelled when `Spot::from`
+    /// names a list of labels: each line then an entry {label, value, …} (a contact's e-mail).
     Lines,
     /// Yes or no, a box to tick; `Spot::from` is the value written when ticked ("" for true).
     Flag,
@@ -102,6 +103,12 @@ const fn detail(field: &'static str, editor: Editor, word: &'static str, from: &
 
 const fn block(field: &'static str, editor: Editor, word: &'static str) -> Spot {
     spot(field, Place::Block, editor, word, "", false)
+}
+
+/// Labelled lines as a block: each line an entry {label, value, …}, its label chosen from the
+/// list `labels` names (card-unity step 13a), every other key of the entry kept as it is.
+const fn labelled(field: &'static str, word: &'static str, labels: &'static str) -> Spot {
+    spot(field, Place::Block, Editor::Lines, word, labels, false)
 }
 
 impl Spot {
@@ -314,9 +321,9 @@ const CONTACT: Sheet = Sheet {
         asked("name", "contact-name"),
         pill("book", Choice, "contact-book", "books"),
         pill("categories", Category, "contact-categories", "contact-categories"),
-        block("emails", Lines, "contact-emails"),
-        block("phones", Lines, "contact-phones"),
-        block("addresses", Lines, "contact-address"),
+        labelled("emails", "contact-emails", "contact-labels"),
+        labelled("phones", "contact-phones", "contact-labels"),
+        labelled("addresses", "contact-address", "contact-labels"),
         detail("org", Line, "contact-org", ""),
         detail("title", Line, "contact-title", ""),
         detail("kind", Flag, "thing-contact-org", "org"),
@@ -632,6 +639,24 @@ mod tests {
         assert_eq!((flag("kind")["on"].clone(), flag("kind")["off"].clone()), (json!("project"), json!("")));
         assert_eq!((flag("ai")["on"].clone(), flag("ai")["off"].clone()), (json!(false), json!(true)), "unticked: open to agents, whatever the profile says");
         assert_eq!(flag("title")["on"], Value::Null);
+    }
+
+    /// A contact's e-mails, numbers and postal addresses are labelled lines: each names the
+    /// list of what it is for, as its form offered it (card-unity step 13a); no other type's
+    /// lines name one yet, so their lines stay words.
+    #[test]
+    fn a_contact_s_addresses_and_numbers_are_labelled_lines() {
+        let contact = sheet("contact").unwrap();
+        for field in ["emails", "phones", "addresses"] {
+            let spot = contact.spots.iter().find(|s| s.field == field).unwrap();
+            assert_eq!((spot.editor, spot.place, spot.from), (Lines, Place::Block, "contact-labels"), "{field}");
+        }
+        assert_eq!(contact.spots.iter().find(|s| s.field == "urls").unwrap().from, "", "a web address has no label");
+        for sheet in SHEETS.iter().filter(|s| s.kind != "contact") {
+            for spot in sheet.spots.iter().filter(|s| s.editor == Lines) {
+                assert_eq!(spot.from, "", "{}: “{}”", sheet.kind, spot.field);
+            }
+        }
     }
 
     /// A movement's line gives its amount and its day, and it is never made without an amount

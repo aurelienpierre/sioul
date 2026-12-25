@@ -266,8 +266,10 @@ CardFrame {
             return value === "" || value === null ? "" : chosen(value)
         case "choices":
         case "category":
-        case "lines":
             return (Array.isArray(value) ? value : []).map(v => typeof v === "string" ? chosen(v) : "").filter(w => w !== "").join(", ")
+        case "lines":
+            // A labelled line by its words (an e-mail address), never its label's.
+            return (Array.isArray(value) ? value : []).map(v => typeof v === "string" ? v : v !== null && typeof v === "object" ? String(v.value || "").trim() : "").filter(w => w !== "").join(", ")
         case "file":
             // By its name, not its whole address.
             return decodeURIComponent(String(value || "").split(/[\/\\]/).pop())
@@ -1001,51 +1003,111 @@ CardFrame {
             }
         }
         // Lines, « Ajouter » at the end: a line added stays on the card, empty, the caret in it,
-        // and is written once it holds words (review 31 R31-4).
+        // and is written once it holds words (review 31 R31-4). Labelled lines (a spot whose
+        // table names a list of labels, `Spot::from`: a contact's e-mails, « Travail »,
+        // « Domicile »…, card-unity step 13a) are entries {label, value, …}: what each is for
+        // chosen before it; its value typed; every other key of the entry, and its label until
+        // another is chosen, kept as the entry holds them (« work,pref » stays whole).
         Repeater {
             id: lines
 
             readonly property var kept: editor.kind === "lines" && Array.isArray(editor.value) ? editor.value : []
             readonly property int waiting: editor.kind === "lines" && editor.spot ? card.pendingLines[editor.spot.field] || 0 : 0
+            readonly property bool labelled: editor.kind === "lines" && (editor.options || []).length > 0
 
             model: lines.kept.concat(Array(lines.waiting).fill(""))
 
-            delegate: TextField {
-                id: line
+            delegate: RowLayout {
+                id: row
 
                 required property var modelData
                 required property int index
-                readonly property bool fresh: line.index >= lines.kept.length
+                readonly property bool fresh: row.index >= lines.kept.length
+                readonly property bool entry: row.modelData !== null && typeof row.modelData === "object"
+                // Its label as the entry holds it; a new line's as chosen before its words.
+                property string chosen: ""
+                readonly property string label: row.entry ? String(row.modelData.label || "") : row.chosen
+                // The labels offered: the list, then the one it holds that the list does not name.
+                readonly property string labelWord: row.label.split(",")[0].trim()
+                readonly property var labels: {
+                    const out = (editor.options || []).slice()
+                    if (row.labelWord !== "" && !out.some(o => o.value === row.labelWord))
+                        out.push({ value: row.labelWord, word: row.labelWord })
+                    return out
+                }
                 // Written once: the line made again by the write loses the caret, and
                 // that loss finishes its editing a second time.
                 property bool sent: false
 
-                objectName: "thingLine-" + (editor.spot ? editor.spot.field : "") + "-" + line.index
+                function focusLine() {
+                    line.forceActiveFocus()
+                }
+
+                // The entry with `change`, every other key kept: a plain line stays words.
+                function entryWith(change) {
+                    const was = row.entry ? row.modelData : { label: row.chosen, value: typeof row.modelData === "string" ? row.modelData : "" }
+                    return Object.assign({}, was, change)
+                }
+
                 Layout.fillWidth: true
-                text: typeof line.modelData === "string" ? line.modelData : line.modelData && line.modelData.value ? line.modelData.value : ""
-                Component.onCompleted: {
-                    if (card.focusLine && editor.spot && card.focusLine.field === editor.spot.field && card.focusLine.index === line.index)
-                        Qt.callLater(() => line.forceActiveFocus())
-                }
-                onActiveFocusChanged: {
-                    if (line.activeFocus && editor.spot)
-                        card.focusLine = { field: editor.spot.field, index: line.index }
-                }
-                onEditingFinished: {
-                    if (line.fresh) {
-                        if (line.sent || line.text.trim() === "")
+                spacing: 6
+
+                PlainComboBox {
+                    objectName: "thingLineLabel-" + (editor.spot ? editor.spot.field : "") + "-" + row.index
+                    visible: lines.labelled
+                    Layout.preferredWidth: 110
+                    model: row.labels.map(o => card.theme.plain(o.word))
+                    currentIndex: Math.max(0, row.labels.findIndex(o => o.value === row.labelWord))
+                    Accessible.name: card.sioul.text("person-label")
+                    onActivated: index => {
+                        const value = row.labels[index].value
+                        if (value === row.labelWord)
                             return
-                        line.sent = true
-                        const pending = Object.assign({}, card.pendingLines)
-                        pending[editor.spot.field] = Math.max(0, (pending[editor.spot.field] || 0) - 1)
-                        card.pendingLines = pending
-                        editor.written(lines.kept.concat([line.text]))
-                        return
+                        if (row.fresh) {
+                            row.chosen = value
+                            return
+                        }
+                        const all = lines.kept.slice()
+                        all[row.index] = row.entryWith({ label: value })
+                        editor.written(all)
                     }
-                    const all = lines.kept.slice()
-                    if (typeof all[line.index] === "string" && all[line.index] !== line.text) {
-                        all[line.index] = line.text
-                        editor.written(all.filter(l => typeof l !== "string" || l.trim() !== ""))
+                }
+                TextField {
+                    id: line
+
+                    objectName: "thingLine-" + (editor.spot ? editor.spot.field : "") + "-" + row.index
+                    Layout.fillWidth: true
+                    text: typeof row.modelData === "string" ? row.modelData : row.entry && row.modelData.value ? String(row.modelData.value) : ""
+                    Component.onCompleted: {
+                        if (card.focusLine && editor.spot && card.focusLine.field === editor.spot.field && card.focusLine.index === row.index)
+                            Qt.callLater(() => line.forceActiveFocus())
+                    }
+                    onActiveFocusChanged: {
+                        if (line.activeFocus && editor.spot)
+                            card.focusLine = { field: editor.spot.field, index: row.index }
+                    }
+                    onEditingFinished: {
+                        // An entry taken out once its words are: a line left empty says nothing.
+                        const said = l => typeof l === "string" ? l.trim() !== "" : l !== null && typeof l === "object" && String(l.value || "").trim() !== ""
+                        if (row.fresh) {
+                            if (row.sent || line.text.trim() === "")
+                                return
+                            row.sent = true
+                            const pending = Object.assign({}, card.pendingLines)
+                            pending[editor.spot.field] = Math.max(0, (pending[editor.spot.field] || 0) - 1)
+                            card.pendingLines = pending
+                            editor.written(lines.kept.concat([lines.labelled ? row.entryWith({ value: line.text }) : line.text]))
+                            return
+                        }
+                        const all = lines.kept.slice()
+                        const was = all[row.index]
+                        if (typeof was === "string" && was !== line.text)
+                            all[row.index] = line.text
+                        else if (row.entry && String(was.value || "") !== line.text)
+                            all[row.index] = row.entryWith({ value: line.text })
+                        else
+                            return
+                        editor.written(all.filter(said))
                     }
                 }
             }
@@ -1062,7 +1124,7 @@ CardFrame {
                 Qt.callLater(() => {
                     const added = lines.itemAt(card.focusLine ? card.focusLine.index : -1)
                     if (added)
-                        added.forceActiveFocus()
+                        added.focusLine()
                 })
             }
         }
