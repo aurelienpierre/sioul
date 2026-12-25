@@ -2267,19 +2267,30 @@ fn cards_made(making: u64) {
 /// How old a message file's time and change time are before its card is kept (`CARDS`).
 const CARD_SETTLES: std::time::Duration = std::time::Duration::from_secs(2);
 
-/// The card of the message at `path` (`key`, its `file_key`): as kept
-/// (`CARDS`), else read now, and kept once its file has settled.
-fn kept_card(path: &Path, key: &FileKey, stamp_id: &Option<String>, making: u64, listed: (&crate::files::Metadata, &crate::files::Pass)) -> Option<Card> {
-    let kept = CARDS.lock().ok().and_then(|mut kept| {
+/// The card of the message at `path` (`key`, its `file_key`) as kept
+/// (`CARDS`), now said read by `making`; none when it is not kept.
+fn card_kept(key: &FileKey, stamp_id: &Option<String>, making: u64) -> Option<Card> {
+    CARDS.lock().ok().and_then(|mut kept| {
         let (card, read, _) = kept.as_mut().filter(|k| k.stamp_id == *stamp_id)?.cards.get_mut(key)?;
         *read = (*read).max(making);
         Some(card.clone())
-    });
-    if kept.is_some() {
-        return kept;
+    })
+}
+
+/// The card of the message at `path` (`key`, its `file_key`): as kept
+/// (`CARDS`), else read now, and kept once its file has settled.
+fn kept_card(path: &Path, key: &FileKey, stamp_id: &Option<String>, making: u64, listed: (&crate::files::Metadata, &crate::files::Pass)) -> Option<Card> {
+    if let Some(card) = card_kept(key, stamp_id, making) {
+        return Some(card);
     }
     let card = maildir::read_one_listed(path, listed.0, listed.1)?;
-    // Both its times, the file's and its inode's change (`file_key`), old enough.
+    keep_card(key, stamp_id, making, &card);
+    Some(card)
+}
+
+/// A card read now kept (`CARDS`) once both its file's times, the file's and
+/// its inode's change (`file_key`), are `CARD_SETTLES` old.
+fn keep_card(key: &FileKey, stamp_id: &Option<String>, making: u64, card: &Card) {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos() as i128);
     let changed = (key.2 as i128).max(key.4);
     if now - changed >= CARD_SETTLES.as_nanos() as i128
@@ -2290,7 +2301,7 @@ fn kept_card(path: &Path, key: &FileKey, stamp_id: &Option<String>, making: u64,
             *kept = Some(CardsKept::new(stamp_id.clone(), at));
         }
         if let Some(k) = kept.as_mut() {
-            let weight = card_weight(&card);
+            let weight = card_weight(card);
             if let Some((_, _, before)) = k.cards.insert(key.clone(), (card.clone(), making, weight)) {
                 k.bytes -= before;
             }
@@ -2298,7 +2309,41 @@ fn kept_card(path: &Path, key: &FileKey, stamp_id: &Option<String>, making: u64,
             k.fit(making, cards_bytes());
         }
     }
-    Some(card)
+}
+
+/// The cards of the files listed that are kept nowhere (neither `CARDS` nor
+/// this thread's `maildir::CardsKept`), read and parsed at once on the
+/// process's pool (`pool::map`; perf plan of 24 December 2026, change 1: a
+/// start read its 491 inbox cards one after the other, 969 ms), then taken
+/// on this thread in the listing's order: each kept as `kept_card` keeps what
+/// it reads, and counted as parsed here. By the listing's index; a file that
+/// does not read or parse is there as none.
+fn cards_read_at_once(listed: &[(PathBuf, crate::files::Metadata, FileKey)], stamp_id: &Option<String>, making: u64) -> std::collections::HashMap<usize, Option<Card>> {
+    let mut found = std::collections::HashMap::new();
+    let mut missing = Vec::new();
+    for (i, (path, meta, key)) in listed.iter().enumerate() {
+        if let Some(card) = card_kept(key, stamp_id, making) {
+            found.insert(i, Some(card));
+        } else if let Some(card) = maildir::kept_listed(path, meta) {
+            keep_card(key, stamp_id, making, &card);
+            found.insert(i, Some(card));
+        } else {
+            missing.push(i);
+        }
+    }
+    let read = crate::pool::map(&missing, |&i| {
+        let path = &listed[i].0;
+        crate::files::read(path).ok().and_then(|raw| maildir::card_of_raw(path, &raw))
+    });
+    for (i, card) in missing.into_iter().zip(read) {
+        let (path, meta, key) = &listed[i];
+        maildir::keep_listed(path, meta, card.as_ref());
+        if let Some(card) = &card {
+            keep_card(key, stamp_id, making, card);
+        }
+        found.insert(i, card);
+    }
+    found
 }
 
 /// The messages of a folder (its `new` and `cur`, else the folder itself)
@@ -2306,8 +2351,10 @@ fn kept_card(path: &Path, key: &FileKey, stamp_id: &Option<String>, making: u64,
 /// each with its triage: kept from an earlier making while its file, its
 /// own inputs and the seal stay (`TRIAGED`), else made now. As `maildir::read_messages_where`
 /// then `triage` would give them, the card's account set first. `making`:
-/// this making's number (`cards_making`), said of each card and triage it meets.
-fn triaged_in(dir: &Path, account: Option<&String>, keep: impl Fn(Option<crate::card::ImapOrigin>) -> bool, take: impl Fn(&Card) -> bool, ctx: &Context, seal: u64, making: u64, times: &std::cell::Cell<GatherTimes>) -> Vec<Triaged> {
+/// this making's number (`cards_making`), said of each card and triage it
+/// meets; `at_once`: the cards kept nowhere read at once on the pool
+/// (`cards_read_at_once`), else one after the other as they come (the tests' measure).
+fn triaged_in(dir: &Path, account: Option<&String>, keep: impl Fn(Option<crate::card::ImapOrigin>) -> bool, take: impl Fn(&Card) -> bool, ctx: &Context, (seal, making, at_once): (u64, u64, bool), times: &std::cell::Cell<GatherTimes>) -> Vec<Triaged> {
     let stamp_id = trust::own_stamp_id();
     // One pass (`files::Pass`), each message's size and time from its folder's listing: a
     // metadata each, at every making of the Porch, before (perf, 16 December 2026).
@@ -2315,69 +2362,84 @@ fn triaged_in(dir: &Path, account: Option<&String>, keep: impl Fn(Option<crate::
     let maildir = [dir.join("new"), dir.join("cur")];
     let folders: Vec<PathBuf> = if maildir.iter().any(|d| pass.is_dir(d)) { maildir.into_iter().filter(|d| pass.is_dir(d)).collect() } else { vec![dir.to_path_buf()] };
     let mut out = Vec::new();
+    // Every message file first, as listed; then the cards kept nowhere, read at once.
+    let mut listed = Vec::new();
     for folder in folders {
         for entry in pass.read_dir(&folder).into_iter().flatten().filter_map(Result::ok) {
             let path = entry.path();
             let hidden = path.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with('.'));
-            let listed = match entry.file_type() {
+            let metadata = match entry.file_type() {
                 Ok(kind) if kind.is_symlink() => pass.metadata(&path),
                 _ => entry.metadata(),
             };
-            let Ok(meta) = listed else { continue };
+            let Ok(meta) = metadata else { continue };
             if !meta.present_file() || hidden || !keep(maildir::origin_of(&path)) {
                 continue;
             }
             let key = file_key(&path, &meta);
-            let reading = std::time::Instant::now();
-            let kept_before = CARDS.lock().ok().is_some_and(|kept| kept.as_ref().is_some_and(|k| k.stamp_id == stamp_id && k.cards.contains_key(&key)));
-            let card = kept_card(&path, &key, &stamp_id, making, (&meta, &pass));
-            let mut counted = times.get();
-            counted.messages += 1;
-            if !kept_before {
-                counted.cards_read += 1;
-                counted.read += reading.elapsed();
-            }
-            times.set(counted);
-            let Some(mut card) = card else { continue };
-            card.account = account.cloned();
-            if !take(&card) {
-                continue;
-            }
-            let own = own_inputs(&card, ctx);
-            let kept = TRIAGED.lock().ok().and_then(|mut kept| {
-                let v = kept.as_mut().filter(|(at, _)| *at == seal)?.1.get_mut(&key).filter(|v| v.own == own)?;
-                v.met = v.met.max(making);
-                Some(v.clone())
-            });
-            if let Some(v) = kept {
-                out.push(Triaged { card, lane: v.lane, trust: v.trust, code: None, reasons: v.reasons, priority: v.priority, checks: v.checks, assessment: v.assessment });
-                continue;
-            }
-            let triaging = std::time::Instant::now();
-            let triaged = triage(card, ctx);
-            let mut counted = times.get();
-            counted.triaged += 1;
-            counted.triage += triaging.elapsed();
-            times.set(counted);
-            // Kept only when what decided it was what its stamp says: your
-            // words on spam are read again every two seconds at most
-            // (`spam::labels::kept`), and a log come between the stamp and
-            // the triage would keep a verdict made on what the stamp does not
-            // say (review of 1a2c6a2, C1).
-            if triaged.code.is_none()
-                && own_inputs(&triaged.card, ctx) == own
-                && let Ok(mut kept) = TRIAGED.lock()
-            {
-                if kept.as_ref().is_none_or(|(at, all)| *at != seal || all.len() >= TRIAGED_KEPT) {
-                    *kept = Some((seal, std::collections::HashMap::new()));
-                }
-                if let Some((_, all)) = kept.as_mut() {
-                    let t = &triaged;
-                    all.insert(key, Verdict { lane: t.lane.clone(), trust: t.trust, reasons: t.reasons.clone(), priority: t.priority, checks: t.checks.clone(), assessment: t.assessment.clone(), own, met: making });
-                }
-            }
-            out.push(triaged);
+            listed.push((path, meta, key));
         }
+    }
+    let kept_before = listed.iter().filter(|(_, _, key)| CARDS.lock().ok().is_some_and(|kept| kept.as_ref().is_some_and(|k| k.stamp_id == stamp_id && k.cards.contains_key(key)))).count();
+    let reading = std::time::Instant::now();
+    let mut cards = if at_once { cards_read_at_once(&listed, &stamp_id, making) } else { std::collections::HashMap::new() };
+    let mut counted = times.get();
+    counted.messages += listed.len();
+    counted.cards_read += listed.len() - kept_before;
+    counted.read += reading.elapsed();
+    times.set(counted);
+    for (i, (path, meta, key)) in listed.into_iter().enumerate() {
+        let card = match cards.remove(&i) {
+            Some(card) => card,
+            None => {
+                // One after the other (or a card let go since): its reading timed as it comes.
+                let reading = std::time::Instant::now();
+                let card = kept_card(&path, &key, &stamp_id, making, (&meta, &pass));
+                let mut counted = times.get();
+                counted.read += reading.elapsed();
+                times.set(counted);
+                card
+            }
+        };
+        let Some(mut card) = card else { continue };
+        card.account = account.cloned();
+        if !take(&card) {
+            continue;
+        }
+        let own = own_inputs(&card, ctx);
+        let kept = TRIAGED.lock().ok().and_then(|mut kept| {
+            let v = kept.as_mut().filter(|(at, _)| *at == seal)?.1.get_mut(&key).filter(|v| v.own == own)?;
+            v.met = v.met.max(making);
+            Some(v.clone())
+        });
+        if let Some(v) = kept {
+            out.push(Triaged { card, lane: v.lane, trust: v.trust, code: None, reasons: v.reasons, priority: v.priority, checks: v.checks, assessment: v.assessment });
+            continue;
+        }
+        let triaging = std::time::Instant::now();
+        let triaged = triage(card, ctx);
+        let mut counted = times.get();
+        counted.triaged += 1;
+        counted.triage += triaging.elapsed();
+        times.set(counted);
+        // Kept only when what decided it was what its stamp says: your
+        // words on spam are read again every two seconds at most
+        // (`spam::labels::kept`), and a log come between the stamp and
+        // the triage would keep a verdict made on what the stamp does not
+        // say (review of 1a2c6a2, C1).
+        if triaged.code.is_none()
+            && own_inputs(&triaged.card, ctx) == own
+            && let Ok(mut kept) = TRIAGED.lock()
+        {
+            if kept.as_ref().is_none_or(|(at, all)| *at != seal || all.len() >= TRIAGED_KEPT) {
+                *kept = Some((seal, std::collections::HashMap::new()));
+            }
+            if let Some((_, all)) = kept.as_mut() {
+                let t = &triaged;
+                all.insert(key, Verdict { lane: t.lane.clone(), trust: t.trust, reasons: t.reasons.clone(), priority: t.priority, checks: t.checks.clone(), assessment: t.assessment.clone(), own, met: making });
+            }
+        }
+        out.push(triaged);
     }
     out.sort_by_key(|t| t.card.date.unwrap_or(0));
     out
@@ -2406,6 +2468,12 @@ pub struct GatherTimes {
 
 /// `gather`, with what it met, read and decided (`GatherTimes`).
 pub fn gather_timed(sources: &[Source], projects: Option<&ProjectStore>, known: &SenderList, senders: &Senders, state: &PorchState, now: i64) -> (Vec<Triaged>, GatherTimes) {
+    gather_timed_as(sources, projects, known, senders, state, now, true)
+}
+
+/// `gather_timed`, the cards kept nowhere read at once (`at_once`) or one
+/// after the other (the tests' measure of the same answer, and its time).
+fn gather_timed_as(sources: &[Source], projects: Option<&ProjectStore>, known: &SenderList, senders: &Senders, state: &PorchState, now: i64, at_once: bool) -> (Vec<Triaged>, GatherTimes) {
     #[cfg(test)]
     crate::config::stand_ins_only();
     let times = std::cell::Cell::new(GatherTimes::default());
@@ -2429,7 +2497,7 @@ pub fn gather_timed(sources: &[Source], projects: Option<&ProjectStore>, known: 
             let fresh = account.is_some_and(|a| !state.done.contains_key(a));
             let since = now - i64::from(crate::config::DEFAULT_SYNC_DAYS) * 86_400;
             let take = |card: &Card| (!fresh || card.date.is_none_or(|d| d >= since)) && senders.who_of(card) != crate::reach::Who::Blocked;
-            triaged_in(&src.folder, src.account.as_ref(), |origin| !state.is_done(account, origin), take, &ctx, seal, making, &times)
+            triaged_in(&src.folder, src.account.as_ref(), |origin| !state.is_done(account, origin), take, &ctx, (seal, making, at_once), &times)
                 .into_iter()
                 .chain(flagged_since(src, &ctx, state, senders, now))
                 .chain(account.filter(|_| !moved.is_empty()).map_or_else(Vec::new, |a| moved_items(src, &ctx, &crate::folders::saved(a), &moved, &said)))
@@ -4302,6 +4370,69 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// The cards kept nowhere read at once on the pool (`cards_read_at_once`,
+    /// the perf plan's change 1): the same Porch as one after the other,
+    /// card for card and in the same order, over 200 messages of varied
+    /// sizes, one not settled yet and one that does not parse; the next
+    /// making reads none again once every file settled.
+    #[test]
+    fn the_cards_read_at_once_make_the_same_porch_as_one_after_the_other() {
+        crate::config::stand_ins_only();
+        let _turn = GATHERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let root = std::env::temp_dir().join(format!("sioul-porch-at-once-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for sub in ["new", "cur", "tmp"] {
+            std::fs::create_dir_all(root.join(sub)).unwrap();
+        }
+        let now = jiff::Timestamp::now().as_second();
+        let message = |uid: usize, minutes: i64| {
+            let date = jiff::Timestamp::from_second(now - minutes * 60).unwrap().strftime("%a, %d %b %Y %H:%M:%S +0000").to_string();
+            let body = format!("Line {uid} of the garden's notes. ").repeat(1 + (uid * 37) % 400);
+            format!("From: Sender {uid} <s{uid}@at-once.example.org>\r\nTo: you@home.example.org\r\nMessage-ID: <m{uid}@at-once.example.org>\r\nDate: {date}\r\nSubject: Note {uid}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n{body}\r\n")
+        };
+        for uid in 1..=198 {
+            let sub = if uid % 3 == 0 { "new" } else { "cur" };
+            let flags = if sub == "cur" { format!("{}2,S", maildir::INFO) } else { String::new() };
+            // Some share a minute: the order among them is the listing's.
+            std::fs::write(root.join(sub).join(format!("{}.U1-{uid}.sioul{flags}", now - 600)), message(uid, (uid as i64) / 4)).unwrap();
+        }
+        std::fs::write(root.join("cur").join(format!("{}.U1-199.sioul{}2,S", now - 600, maildir::INFO)), b"").unwrap();
+        std::thread::sleep(CARD_SETTLES + std::time::Duration::from_millis(100));
+        // Written just now: not settled, never kept.
+        std::fs::write(root.join("new").join(format!("{now}.U1-200.sioul")), message(200, 0)).unwrap();
+        let src = Source { account: Some("home".into()), address: Some("you@home.example.org".into()), folder: root.clone(), trusted_ids: Vec::new(), priority: Priority::Average, shielded: false, words: crate::words::Words::builtin(), spam: None };
+        let (senders, known, state) = (Senders::default(), SenderList::default(), PorchState::default());
+        let forget_cards = || {
+            if let Some(k) = CARDS.lock().unwrap().as_mut() {
+                k.cards.clear();
+                k.bytes = 0;
+            }
+        };
+        let made = |at_once: bool| {
+            maildir::parses_reset();
+            let (items, times) = gather_timed_as(std::slice::from_ref(&src), None, &known, &senders, &state, now, at_once);
+            (items.iter().map(|t| format!("{t:?}")).collect::<Vec<String>>(), times, maildir::parses())
+        };
+        forget_cards();
+        let (one_by_one, serial, parsed) = made(false);
+        forget_cards();
+        let (at_once, parallel, parsed_at_once) = made(true);
+        assert_eq!(at_once, one_by_one, "the same Porch, card for card, in the same order");
+        assert!(one_by_one.len() >= 198, "{}", one_by_one.len());
+        assert_eq!((parallel.messages, parallel.cards_read), (serial.messages, serial.cards_read), "{parallel:?} {serial:?}");
+        assert_eq!((parallel.messages, parallel.cards_read, parsed_at_once), (200, 200, parsed), "every card read and counted once");
+        // The next making: only the file not settled is read again; once it settled, none.
+        let (again, times, parsed) = made(true);
+        assert_eq!(again, at_once);
+        assert!(times.cards_read <= 1 && parsed <= 1, "{times:?} {parsed}");
+        std::thread::sleep(CARD_SETTLES + std::time::Duration::from_millis(100));
+        made(true);
+        let (settled, times, parsed) = made(true);
+        assert_eq!(settled, at_once);
+        assert_eq!((times.cards_read, parsed), (0, 0), "every card kept: none read");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// The cards kept weigh at most their limit (`cards_bytes`): past it,
     /// those no later making read go first, then all of them; the Porch is
     /// the same, card for card, whatever was dropped and read again.
@@ -4415,6 +4546,28 @@ mod tests {
             println!("porch: {what}: {} messages, {} triaged, {:.0} ms of CPU, {:.0} ms", items.len(), TRIAGES.with(std::cell::Cell::get), (cpu_ns() - cpu) as f64 / 1e6, wall.elapsed().as_secs_f64() * 1e3);
             items
         };
+        // The cards read one after the other, then at once (the perf plan's change 1): the same,
+        // and at once in less time where the pool has more than one thread (a bench: a bound of time).
+        let forget_cards = || {
+            if let Some(k) = CARDS.lock().unwrap().as_mut() {
+                k.cards.clear();
+                k.bytes = 0;
+            }
+        };
+        let cards_in = |at_once: bool| {
+            forget_cards();
+            let (items, times) = gather_timed_as(&sources, Some(&store), &known, &senders, &state, now, at_once);
+            println!("porch: {} cards read {} in {} ms", times.cards_read, if at_once { "at once" } else { "one after the other" }, times.read.as_millis());
+            (items.len(), times.read)
+        };
+        let (serial, at_once) = (cards_in(false), cards_in(true));
+        assert_eq!(serial.0, at_once.0);
+        if crate::pool::bound() > 2 && serial.1 > std::time::Duration::from_millis(50) {
+            assert!(at_once.1 < serial.1, "at once {:?}, one after the other {:?}", at_once.1, serial.1);
+        }
+        // Made anew below: nothing kept from the two makings above.
+        forget_cards();
+        *TRIAGED.lock().unwrap() = None;
         let items = run("made anew", &store, &known, &senders);
         run("kept", &store, &known, &senders);
         run("kept again", &store, &known, &senders);

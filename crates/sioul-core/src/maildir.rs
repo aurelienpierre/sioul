@@ -143,6 +143,43 @@ fn read_one_as(path: &Path, meta: Option<&crate::files::Metadata>, pass: Option<
     Some(card)
 }
 
+/// A message file's bytes as its card, its path and origin set: `read_one`
+/// without the reading, for bytes read on a pool's thread (`porch`'s cards
+/// read in parallel). Pure: nothing kept, nothing counted.
+pub fn card_of_raw(path: &Path, raw: &[u8]) -> Option<Card> {
+    let mut card = Card::from_bytes(raw)?;
+    card.path = Some(path.to_path_buf());
+    card.origin = origin_of(path);
+    Some(card)
+}
+
+/// The card this thread read already of the file at `path` (`meta`, as its
+/// folder's listing said) while a `CardsKept` lives, as `read_one_listed`
+/// would give it without reading.
+pub fn kept_listed(path: &Path, meta: &crate::files::Metadata) -> Option<Card> {
+    let key = kept_key(path, Some(meta))?;
+    let mut card = KEPT.with(|kept| kept.borrow().as_ref().and_then(|kept| kept.get(&key).cloned()))?;
+    card.path = Some(path.to_path_buf());
+    card.origin = origin_of(path);
+    Some(card)
+}
+
+/// A card parsed on another thread (`card_of_raw`) taken as this thread's
+/// own reading: counted as parsed here, and kept while a `CardsKept` lives,
+/// as `read_one_listed` does with what it parses.
+pub fn keep_listed(path: &Path, meta: &crate::files::Metadata, card: Option<&Card>) {
+    parsed_once();
+    if let Some(card) = card
+        && let Some(key) = kept_key(path, Some(meta))
+    {
+        KEPT.with(|kept| {
+            if let Some(kept) = kept.borrow_mut().as_mut() {
+                kept.insert(key, card.clone());
+            }
+        });
+    }
+}
+
 type KeptCards = std::collections::HashMap<(String, u64, u64, u64), Card>;
 
 thread_local! {
