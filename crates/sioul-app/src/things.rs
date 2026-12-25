@@ -513,10 +513,13 @@ pub(crate) fn value_for(spot: &Spot, sent: &Value) -> Result<Value, String> {
         // its parts too (an id, an order, what a later version wrote); one whose parts say
         // nothing taken out; one address saying nothing, none (null).
         Editor::Address => Ok(entry_kept(spot, sent)),
-        Editor::Places | Editor::Ids => Ok(match sent {
-            Value::Array(list) => Value::Array(list.iter().map(|e| entry_kept(spot, e)).filter(|e| !e.is_null()).collect()),
-            _ => json!([]),
-        }),
+        // A list, or none (null); anything else is refused, never written as no entry at all
+        // (review 57 R57-9: places sent as a text would have wiped every place).
+        Editor::Places | Editor::Ids => match sent {
+            Value::Array(list) => Ok(Value::Array(list.iter().map(|e| entry_kept(spot, e)).filter(|e| !e.is_null()).collect())),
+            Value::Null => Ok(json!([])),
+            _ => Err(tr().text("thing-gone", None)),
+        },
     }
 }
 
@@ -1479,6 +1482,19 @@ mod tests {
         assert!(options.contains("Editor::Places | Editor::Ids"), "{options}");
         let place_labels: Vec<String> = person_labels("place").iter().map(|l| l["value"].as_str().unwrap().to_string()).collect();
         assert_eq!(place_labels, ["", "home", "work", "school", "other"], "unsaid first, then the form's");
+    }
+
+    /// Review 57 R57-9: places or identifiers sent as anything but a list are refused, never
+    /// written as no entry at all; none (null) is none.
+    #[test]
+    fn places_or_identifiers_sent_as_no_list_are_refused() {
+        sioul_core::config::stand_ins_only();
+        for spot in [spot("person", "places"), spot("client", "billing.ids")] {
+            for sent in [json!({ "city": "Lyon" }), json!("1 rue de l'Exemple"), json!(3), json!(true)] {
+                assert!(value_for(spot, &sent).is_err(), "{} {sent}", spot.field);
+            }
+            assert_eq!(value_for(spot, &Value::Null).unwrap(), json!([]), "{}", spot.field);
+        }
     }
 
     /// Review 55–56 R56-6: a line's entry with no `value` (a place, an address in its parts) is

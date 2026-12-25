@@ -86,7 +86,9 @@ Item {
                 delivery: { lines: [], postcode: "", city: "Lyon", country: "" },
                 ids: [{ kind: "siren", value: "904 123 452", printed: false }, { kind: "duns", value: "X1", printed: true }]
             },
-            birthday: "1984-05-12"
+            birthday: "1984-05-12",
+            // A text held with a no-break space, as another program may write one (review 57 R57-1).
+            note: "Porte\u00a0B, code 12"
         }
     }
     function structuredSpots() {
@@ -98,13 +100,14 @@ Item {
             { field: "billing.address", place: "block", editor: "address", word: w("thing-client-billing-address"), from: "", parts: ["lines", "postcode", "city", "country"] },
             { field: "billing.delivery", place: "block", editor: "address", word: w("clients-delivery"), from: "", parts: ["lines", "postcode", "city", "country"] },
             { field: "billing.ids", place: "block", editor: "ids", word: w("clients-ids"), from: "client-id-kinds", parts: ["kind", "value", "printed"] },
-            { field: "birthday", place: "detail", editor: "day", word: w("contact-birthday"), from: "year-optional", parts: [] }
+            { field: "birthday", place: "detail", editor: "day", word: w("contact-birthday"), from: "year-optional", parts: [] },
+            { field: "note", place: "block", editor: "text", word: w("project-field-outcome"), from: "", parts: [] }
         ].map(s => Object.assign({ only_new: false, on: null, off: null }, s))
     }
     function structuredShown() {
         const r = mock.structured
         const said = v => v === null || v === undefined || (Array.isArray(v) && v.length === 0) ? "" : "…"
-        return { title: r.title, places: said(r.places), phones: said(r.phones), "billing.address": said(r.billing.address), "billing.delivery": said(r.billing.delivery), "billing.ids": said(r.billing.ids), birthday: r.birthday || "" }
+        return { title: r.title, places: said(r.places), phones: said(r.phones), "billing.address": said(r.billing.address), "billing.delivery": said(r.billing.delivery), "billing.ids": said(r.billing.ids), birthday: r.birthday || "", note: r.note || "" }
     }
     function structuredOptions() {
         const w = mock.text
@@ -1101,6 +1104,131 @@ Item {
             verify(fields.length >= 18, "every part, label, kind, value and tick: " + fields.length)
             for (const item of fields)
                 verify(item.mapToItem(null, item.width, 0).x <= edge + 0.5, item.objectName + " ends inside the card")
+        }
+
+        // An address nobody changed is never written (review 57 R57-1): a street and a text that
+        // hold a no-break space, focused then left, write nothing; Tab leaves a street or a
+        // text for the next field, never typed into it.
+        function test_an_address_nobody_edited_is_never_rewritten() {
+            const held = root.structuredRecord()
+            held.places[0].lines = ["1\u00a0rue de l'Exemple", "Bâtiment B"]
+            mock.structured = held
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            win.requestActivate()
+            tryVerify(() => win.active, 2000, "the card's window in front")
+            verify(host.show({ kind: "routine", itemId: "structured" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && root.find(host.thingCard, "thingPart-places-0-lines") !== null && root.find(host.thingCard, "thingText") !== null, 5000)
+            const card = host.thingCard
+            const street = root.find(card, "thingPart-places-0-lines")
+            const note = root.find(card, "thingText")
+            street.forceActiveFocus()
+            root.find(card, "thingPart-places-0-city").forceActiveFocus()
+            note.forceActiveFocus()
+            root.find(card, "thingPart-places-0-city").forceActiveFocus()
+            wait(50)
+            compare(mock.changes.length, 0, "focused and left: nothing written")
+
+            street.forceActiveFocus()
+            keyClick(Qt.Key_Tab)
+            tryVerify(() => root.find(card, "thingPart-places-0-postcode").activeFocus, 2000, "Tab goes on to the postcode")
+            verify(street.text.indexOf("\t") < 0, "no tab typed into the street")
+            note.forceActiveFocus()
+            keyClick(Qt.Key_Tab)
+            tryVerify(() => !note.activeFocus, 2000, "Tab leaves the text")
+            verify(note.text.indexOf("\t") < 0, "no tab typed into the text")
+            note.forceActiveFocus()
+            keyClick(Qt.Key_Backtab)
+            tryVerify(() => !note.activeFocus, 2000, "Shift+Tab leaves it backwards")
+            street.forceActiveFocus()
+            keyClick(Qt.Key_Backtab)
+            tryVerify(() => !street.activeFocus, 2000, "Shift+Tab leaves the street backwards")
+            verify(note.text.indexOf("\t") < 0 && street.text.indexOf("\t") < 0, "no tab typed")
+            wait(50)
+            compare(mock.changes.length, 0, "tabbed through: nothing written")
+
+            // Words changed are written, the street one a line.
+            street.text = "2 rue de l'Exemple"
+            street.editingFinished()
+            compare(mock.changes.length, 1)
+            compare(mock.changes[0].value[0].lines, ["2 rue de l'Exemple"])
+        }
+
+        // Tab after a part is written goes on to the next part (review 57 R57-3): the entries are
+        // not made again by a write, so the focus stays where Tab put it.
+        function test_tab_after_a_write_goes_on() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            win.requestActivate()
+            tryVerify(() => win.active, 2000, "the card's window in front")
+            verify(host.show({ kind: "routine", itemId: "structured" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && root.find(host.thingCard, "thingPart-places-0-postcode") !== null, 5000)
+            const card = host.thingCard
+            const postcode = root.find(card, "thingPart-places-0-postcode")
+            postcode.forceActiveFocus()
+            postcode.selectAll()
+            keyClick(Qt.Key_7)
+            keyClick(Qt.Key_Tab)
+            tryCompare(mock.changes, "length", 1)
+            wait(100)
+            verify(root.find(card, "thingPart-places-0-city").activeFocus, "the city has the focus after the postcode is written")
+            compare(mock.changes[0].value[0].postcode, "7")
+            const value = root.find(card, "thingIdValue-billing.ids-0")
+            value.forceActiveFocus()
+            value.selectAll()
+            keyClick(Qt.Key_5)
+            keyClick(Qt.Key_Tab)
+            tryCompare(mock.changes, "length", 2)
+            wait(100)
+            verify(root.find(card, "thingIdPrinted-billing.ids-0").activeFocus, "its tick has the focus after the value is written")
+        }
+
+        // The day's editor follows the day held each time it opens (review 57 R57-2): a year
+        // left out, then put back by Undo, shows again with its year, unticked, and a day picked
+        // keeps that year; unticked then ticked again on a day without its year, the field
+        // shows it.
+        function test_a_birthday_s_editor_follows_its_undo() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.show({ kind: "routine", itemId: "structured" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && host.thingCard.thingId === "structured", 5000)
+            const card = host.thingCard
+            const overlay = card.Overlay.overlay
+            const open = () => {
+                card.editing = null
+                root.find(card, "thingPill-birthday").clicked()
+                tryVerify(() => card.editing !== null && root.find(overlay, "thingNoYear") !== null, 2000)
+            }
+            open()
+            const tick = root.find(overlay, "thingNoYear")
+            tick.checked = true
+            tick.clicked()
+            compare(mock.changes[0].value, "--05-12")
+            tryCompare(root.find(overlay, "dateText"), "text", "--05-12")
+            // Undo: its year back, the card read again as the window's answer comes.
+            mock.structured = Object.assign({}, mock.structured, { birthday: "1984-05-12" })
+            const reread = () => mock.answered(card.cardAsk.kind + " " + card.cardAsk.args, mock.ask(card.cardAsk.kind, card.cardAsk.args))
+            reread()
+            tryVerify(() => card.thing.record.birthday === "1984-05-12", 2000, "its year back")
+            open()
+            verify(!root.find(overlay, "thingNoYear").checked, "unticked once its year is back")
+            tryCompare(root.find(overlay, "dateText"), "text", "1984-05-12")
+            const day = root.find(overlay, "thingDay")
+            day.openMonth()
+            tryVerify(() => day.monthPopup !== null && root.find(day.monthPopup.contentItem, "dateMonth") !== null, 2000)
+            root.find(day.monthPopup.contentItem, "dateMonth").clicked(new Date(1984, 4, 13))
+            compare(mock.changes[mock.changes.length - 1].value, "1984-05-13", "a day picked keeps its year")
+
+            // A day without its year: unticked, the field waits for a whole day; ticked again, it shows.
+            mock.structured = Object.assign({}, mock.structured, { birthday: "--05-12" })
+            reread()
+            tryVerify(() => card.thing.record.birthday === "--05-12", 2000, "held without its year")
+            open()
+            const again = root.find(overlay, "thingNoYear")
+            verify(again.checked)
+            again.checked = false
+            again.clicked()
+            tryCompare(root.find(overlay, "dateText"), "text", "")
+            again.checked = true
+            again.clicked()
+            tryCompare(root.find(overlay, "dateText"), "text", "--05-12")
         }
 
         // A bank's movement on the side card (card-unity step 11): its amount, its day, its account

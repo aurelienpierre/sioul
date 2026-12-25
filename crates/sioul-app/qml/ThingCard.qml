@@ -538,6 +538,22 @@ CardFrame {
     }
 
     // An item under `item` by its objectName (a part's field of a structured entry).
+    // A line, place or identifier added by « Ajouter » no longer waits: it was written.
+    function lessPending(field) {
+        const pending = Object.assign({}, card.pendingLines)
+        pending[field] = Math.max(0, (pending[field] || 0) - 1)
+        card.pendingLines = pending
+    }
+
+    // Tab in a text of several lines goes on to the next field, Shift+Tab back to the one
+    // before, never typed into it (review 57 R57-1: a keyboard alone could not leave a street).
+    function tabOut(item, forward, event) {
+        const next = item.nextItemInFocusChain(forward)
+        if (next && next !== item)
+            next.forceActiveFocus(forward ? Qt.TabFocusReason : Qt.BacktabFocusReason)
+        event.accepted = true
+    }
+
     function findNamed(item, name) {
         if (!item)
             return null
@@ -1022,6 +1038,23 @@ CardFrame {
         readonly property bool yearOptional: editor.kind === "day" && editor.spot !== null && editor.spot.from === "year-optional"
         property var yearAsked: null
         readonly property bool noYear: editor.yearOptional && (editor.yearAsked !== null ? editor.yearAsked === true : /^--/.test(String(editor.value || "")))
+        // The day shown: the one held, a day without its year only while the year is left out.
+        readonly property string dayHeld: editor.kind === "day" && editor.value && (editor.noYear || !/^--/.test(String(editor.value))) ? String(editor.value) : ""
+
+        // The day's editor follows the day held each time it opens and each time it changes (an
+        // Undo): the tick as the day says it, the field bound to it again, since the field sets
+        // its own date as it is typed or picked (review 57 R57-2).
+        function followDay() {
+            editor.yearAsked = null
+            if (editor.kind === "day")
+                editor.showDay()
+        }
+        function showDay() {
+            dayField.date = Qt.binding(() => editor.dayHeld)
+            noYearTick.checked = Qt.binding(() => editor.noYear)
+        }
+        onSpotChanged: editor.followDay()
+        onValueChanged: editor.followDay()
 
         signal written(var value)
         signal done
@@ -1066,7 +1099,7 @@ CardFrame {
             pickLabel: editor.spot ? editor.spot.word : ""
             yearless: editor.noYear
             // A day without its year shown only while the year is left out.
-            date: editor.kind === "day" && editor.value && (editor.noYear || !/^--/.test(String(editor.value))) ? String(editor.value) : ""
+            date: editor.dayHeld
             onEdited: {
                 if (dayField.date === "" || /^\d{4}-\d{2}-\d{2}$/.test(dayField.date) || (dayField.yearless && /^--\d{2}-\d{2}$/.test(dayField.date)))
                     editor.written(dayField.date)
@@ -1075,20 +1108,23 @@ CardFrame {
         // « Sans l’année »: the day and the month alone (the owner's decision of 25 December 2026);
         // ticked on a whole day, its year goes; unticked, the year is typed or picked again.
         WrapCheckBox {
+            id: noYearTick
+
             objectName: "thingNoYear"
             visible: editor.yearOptional
             Layout.fillWidth: true
             text: card.sioul.text("date-no-year")
             checked: editor.noYear
             onClicked: {
-                editor.yearAsked = checked
                 const held = String(editor.value || "")
-                if (checked && /^\d{4}-\d{2}-\d{2}$/.test(held)) {
-                    dayField.date = "--" + held.slice(5)
-                    editor.written(dayField.date)
-                } else if (!checked && /^--/.test(held)) {
-                    dayField.date = ""
+                const asked = checked
+                if (asked && /^\d{4}-\d{2}-\d{2}$/.test(held)) {
+                    editor.written("--" + held.slice(5))
+                    return
                 }
+                // Nothing written: the field shows what the tick now says, bound to it again.
+                editor.yearAsked = asked
+                editor.showDay()
             }
         }
         // One choice: the chosen one marked; a press keeps it and closes.
@@ -1153,14 +1189,32 @@ CardFrame {
         TextArea {
             id: textArea
 
+            // The text held, and as the area first showed it (its own reading of it: a no-break
+            // space read as a space): written only once the person changed it, so that a text
+            // nobody touched keeps every character it holds (review 57 R57-1).
+            readonly property string held: editor.kind === "text" && editor.value ? String(editor.value) : ""
+            property string loaded: ""
+
+            function load() {
+                textArea.text = textArea.held
+                textArea.loaded = textArea.text
+            }
+
             objectName: "thingText"
             visible: editor.kind === "text"
             Layout.fillWidth: true
             wrapMode: TextEdit.Wrap
-            text: editor.kind === "text" && editor.value ? String(editor.value) : ""
             Accessible.name: editor.spot ? editor.spot.word : ""
+            Component.onCompleted: textArea.load()
+            // Read again: shown, unless words typed here wait to be written.
+            onHeldChanged: {
+                if (!textArea.activeFocus || textArea.text === textArea.loaded)
+                    textArea.load()
+            }
+            Keys.onTabPressed: event => card.tabOut(textArea, true, event)
+            Keys.onBacktabPressed: event => card.tabOut(textArea, false, event)
             onEditingFinished: {
-                if (textArea.text !== String(editor.value || ""))
+                if (textArea.text !== textArea.loaded)
                     editor.written(textArea.text)
             }
         }
@@ -1215,18 +1269,20 @@ CardFrame {
             readonly property int waiting: editor.kind === "lines" && editor.spot ? card.pendingLines[editor.spot.field] || 0 : 0
             readonly property bool labelled: editor.kind === "lines" && (editor.options || []).length > 0
 
-            model: lines.kept.concat(Array(lines.waiting).fill(""))
+            // By count, each row reading its line from `kept`: a write that keeps the count makes
+            // no row again, so the focus stays where Tab put it (review 57 R57-3).
+            model: lines.kept.length + lines.waiting
 
             delegate: RowLayout {
                 id: row
 
-                required property var modelData
                 required property int index
                 readonly property bool fresh: row.index >= lines.kept.length
-                readonly property bool entry: row.modelData !== null && typeof row.modelData === "object"
+                readonly property var held: row.fresh ? "" : lines.kept[row.index]
+                readonly property bool entry: row.held !== null && typeof row.held === "object"
                 // Its label as the entry holds it; a new line's as chosen before its words.
                 property string chosen: ""
-                readonly property string label: row.entry ? String(row.modelData.label || "") : row.chosen
+                readonly property string label: row.entry ? String(row.held.label || "") : row.chosen
                 // Written once: the line made again by the write loses the caret, and
                 // that loss finishes its editing a second time.
                 property bool sent: false
@@ -1237,9 +1293,12 @@ CardFrame {
 
                 // The entry with `change`, every other key kept: a plain line stays words.
                 function entryWith(change) {
-                    const was = row.entry ? row.modelData : { label: row.chosen, value: typeof row.modelData === "string" ? row.modelData : "" }
+                    const was = row.entry ? row.held : { label: row.chosen, value: typeof row.held === "string" ? row.held : "" }
                     return Object.assign({}, was, change)
                 }
+
+                // A row that is a line again (written, or one before it taken out) may be sent anew.
+                onFreshChanged: row.sent = false
 
                 Layout.fillWidth: true
                 spacing: 6
@@ -1271,7 +1330,7 @@ CardFrame {
 
                     objectName: "thingLine-" + (editor.spot ? editor.spot.field : "") + "-" + row.index
                     Layout.fillWidth: true
-                    text: typeof row.modelData === "string" ? row.modelData : row.entry && row.modelData.value ? String(row.modelData.value) : ""
+                    text: typeof row.held === "string" ? row.held : row.entry && row.held.value ? String(row.held.value) : ""
                     Component.onCompleted: {
                         if (card.focusLine && editor.spot && card.focusLine.field === editor.spot.field && card.focusLine.index === row.index)
                             Qt.callLater(() => line.forceActiveFocus())
@@ -1287,10 +1346,10 @@ CardFrame {
                             if (row.sent || line.text.trim() === "")
                                 return
                             row.sent = true
-                            const pending = Object.assign({}, card.pendingLines)
-                            pending[editor.spot.field] = Math.max(0, (pending[editor.spot.field] || 0) - 1)
-                            card.pendingLines = pending
+                            // Written before its wait is counted off: the row stays, now a line.
+                            const field = editor.spot.field
                             editor.written(lines.kept.concat([lines.labelled ? row.entryWith({ value: line.text }) : line.text]))
+                            card.lessPending(field)
                             return
                         }
                         const all = lines.kept.slice()
@@ -1336,12 +1395,12 @@ CardFrame {
                 return out
             }
 
-            model: editor.kind === "address" || editor.kind === "places" ? entries.kept.concat(Array(entries.waiting).fill(null)) : []
+            // By count, as the lines (review 57 R57-3).
+            model: editor.kind === "address" || editor.kind === "places" ? entries.kept.length + entries.waiting : 0
 
             delegate: RowLayout {
                 id: entryRow
 
-                required property var modelData
                 required property int index
                 readonly property bool fresh: entryRow.index >= entries.kept.length
                 // A new entry's label as chosen before its words.
@@ -1350,6 +1409,8 @@ CardFrame {
                 // lists, never the record's arrays).
                 readonly property var held: entryRow.fresh ? (entries.labelled ? { label: entryRow.chosen } : {}) : entries.kept[entryRow.index]
                 property bool sent: false
+
+                onFreshChanged: entryRow.sent = false
 
                 function focusLine() {
                     const first = card.findNamed(entryRow, "thingPart-" + editor.spot.field + "-" + entryRow.index + "-" + (editor.spot.parts || [])[0])
@@ -1365,21 +1426,23 @@ CardFrame {
                         return
                     }
                     const all = entries.kept.slice()
-                    if (entryRow.fresh) {
+                    const added = entryRow.fresh
+                    if (added) {
                         if (entryRow.sent || !card.entrySays(editor.spot, now)) {
                             if (change.label !== undefined)
                                 entryRow.chosen = change.label
                             return
                         }
                         entryRow.sent = true
-                        const pending = Object.assign({}, card.pendingLines)
-                        pending[editor.spot.field] = Math.max(0, (pending[editor.spot.field] || 0) - 1)
-                        card.pendingLines = pending
                         all.push(now)
                     } else {
                         all[entryRow.index] = now
                     }
+                    const field = editor.spot.field
                     editor.written(all.filter(e => card.entrySays(editor.spot, e)))
+                    // Its wait counted off once written: the row stays, now an entry.
+                    if (added)
+                        card.lessPending(field)
                 }
 
                 Layout.fillWidth: true
@@ -1474,17 +1537,39 @@ CardFrame {
                                         TextArea {
                                             id: partArea
 
+                                            // As the area first showed it: written only once
+                                            // changed, a street nobody touched kept to the
+                                            // character (review 57 R57-1, as the text's).
+                                            readonly property string held: part.shown
+                                            property string loaded: ""
+
+                                            function load() {
+                                                partArea.text = partArea.held
+                                                partArea.loaded = partArea.text
+                                            }
+
                                             objectName: "thingPart-" + (editor.spot ? editor.spot.field : "") + "-" + entryRow.index + "-" + part.name
                                             wrapMode: TextEdit.Wrap
-                                            text: part.shown
                                             placeholderText: card.theme.plain(part.hint)
                                             Accessible.name: part.hint
-                                            Component.onCompleted: part.placed(partArea)
+                                            Component.onCompleted: {
+                                                partArea.load()
+                                                part.placed(partArea)
+                                            }
+                                            onHeldChanged: {
+                                                if (!partArea.activeFocus || partArea.text === partArea.loaded)
+                                                    partArea.load()
+                                            }
+                                            Keys.onTabPressed: event => card.tabOut(partArea, true, event)
+                                            Keys.onBacktabPressed: event => card.tabOut(partArea, false, event)
                                             onActiveFocusChanged: {
                                                 if (partArea.activeFocus)
                                                     part.focused()
                                             }
-                                            onEditingFinished: part.keep(partArea.text)
+                                            onEditingFinished: {
+                                                if (partArea.text !== partArea.loaded)
+                                                    part.keep(partArea.text)
+                                            }
                                         }
                                     }
                                 }
@@ -1504,12 +1589,12 @@ CardFrame {
             readonly property var kept: editor.kind === "ids" && Array.isArray(editor.value) ? editor.value : []
             readonly property int waiting: editor.kind === "ids" && editor.spot ? card.pendingLines[editor.spot.field] || 0 : 0
 
-            model: editor.kind === "ids" ? idRows.kept.concat(Array(idRows.waiting).fill(null)) : []
+            // By count, as the lines (review 57 R57-3).
+            model: editor.kind === "ids" ? idRows.kept.length + idRows.waiting : 0
 
             delegate: RowLayout {
                 id: idRow
 
-                required property var modelData
                 required property int index
                 readonly property bool fresh: idRow.index >= idRows.kept.length
                 // A new one's kind and tick as chosen before its value: the list's first, printed.
@@ -1524,6 +1609,8 @@ CardFrame {
                 }
                 property bool sent: false
 
+                onFreshChanged: idRow.sent = false
+
                 function focusLine() {
                     idValue.forceActiveFocus()
                 }
@@ -1537,14 +1624,16 @@ CardFrame {
                             return
                         }
                         idRow.sent = true
-                        const pending = Object.assign({}, card.pendingLines)
-                        pending[editor.spot.field] = Math.max(0, (pending[editor.spot.field] || 0) - 1)
-                        card.pendingLines = pending
                         all.push(now)
                     } else {
                         all[idRow.index] = now
                     }
+                    const field = editor.spot.field
+                    const added = idRow.fresh
                     editor.written(all.filter(e => e !== null && typeof e === "object" && String(e.value || "").trim() !== ""))
+                    // Its wait counted off once written: the row stays, now an identifier.
+                    if (added)
+                        card.lessPending(field)
                 }
 
                 Layout.fillWidth: true
