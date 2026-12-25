@@ -16203,6 +16203,7 @@ day-line-remove = Retirer
 # « La journée », une seule liste par heure (tasks-availability §6.1) : les quelques mots à droite d’une ligne.
 day-row-by = avant { $hour }
 day-row-until = jusqu’à { $hour }
+day-row-until-day = jusqu’à { $day }, { $hour }
 day-row-minutes = { $minutes } min
 day-row-later = plus tard aujourd’hui
 day-row-tick = Fait : { $title }

@@ -53,6 +53,10 @@ Item {
 
         function text(key) { return key }
         function textWith(key, name, value) { return key + ":" + value }
+        function textArgs(key, args) {
+            const given = JSON.parse(args)
+            return key + ":" + Object.keys(given).map(name => given[name]).join("|")
+        }
         function ask(kind, args) {
             mock.asked = mock.asked.concat([kind + " " + args])
             return kind === "day-page" && !mock.keepsNothing ? mock.pageText : ""
@@ -165,6 +169,37 @@ Item {
             later.lines = later.lines.concat([{ at: 5, was: "- Zz new line", words: "Zz new line", link: "", struck: false, kind: "line", done: false, key: "", start: 0 }])
             mock.answered(mock.asked[before], JSON.stringify(later))
             compare(page.shown.lines.length, 3, "the line just written shows, not the reading before it")
+        }
+
+        // An appointment over several days, placed on each (25 December: a stay from the 25th
+        // 16:00 to the 27th 17:00 read « jusqu'à 17:00 » on the 25th, as if it ended that day).
+        // The day it begins: its hour, and its end with its day. A day it covers whole: a whole
+        // day, first, no hour, its end with its day. The day it ends: no hour, first, its end's hour.
+        function test_an_appointment_over_several_days_says_the_day_it_ends() {
+            const at = text => new Date(text).getTime() / 1000
+            const stay = { kind: "event", uri: "sioul:event/zz-stay", key: "/c/zz-stay.ics", title: "Zz stay", start: at("2026-12-25T16:00:00"), end: at("2026-12-27T17:00:00"), all_day: false, done: false }
+            const meal = date => ({ kind: "event", uri: "sioul:event/zz-meal", key: "/c/zz-meal.ics", title: "Zz meal", start: at(date + "T09:00:00"), end: at(date + "T10:00:00"), all_day: false, done: false })
+            const pageOf = date => JSON.stringify(Object.assign({}, root.page, { date: date, title: date, today: false, earlier: [], lines: [], placed: [meal(date), stay] }))
+            const endDay = new Date(stay.end * 1000).toLocaleDateString(Qt.locale("qt-locale"), "dddd d")
+            const order = page => page.rows.filter(r => r.type === "placed").map(r => r.title)
+            const stayOf = page => page.rows.find(r => r.key === "/c/zz-stay.ics")
+
+            mock.pageText = pageOf("2026-12-25")
+            const page = made()
+            compare(page.hourOf(stayOf(page)), "16:00", "the day it begins: its hour")
+            compare(page.wordsOf(stayOf(page)), "day-row-until-day:" + endDay + "|17:00", "its end says its day")
+            compare(order(page), ["Zz meal", "Zz stay"], "by its hour")
+
+            page.take(pageOf("2026-12-26"))
+            compare(stayOf(page).rank, 0, "a day it covers whole: a whole day")
+            compare(page.hourOf(stayOf(page)), "", "no hour it began on another day")
+            compare(page.wordsOf(stayOf(page)), "day-row-until-day:" + endDay + "|17:00")
+            compare(order(page), ["Zz stay", "Zz meal"], "first, as a whole day")
+
+            page.take(pageOf("2026-12-27"))
+            compare(page.hourOf(stayOf(page)), "", "the day it ends: no hour of its own")
+            compare(page.wordsOf(stayOf(page)), "day-row-until:17:00", "its end's hour, the day being this one")
+            compare(order(page), ["Zz stay", "Zz meal"], "first, begun before the day")
         }
 
         // What Sioul places comes before the lines, an earlier written day above them all.

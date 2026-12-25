@@ -76,6 +76,16 @@ Item {
 
     readonly property string today: page.shown ? (page.shown.today ? page.shown.date : "") : ""
     readonly property string day: page.shown ? page.shown.date : page.date
+    // The day shown, from its midnight to the next, in seconds: an appointment over several
+    // days is placed on each of them (`days::placed`), and its hours are said against these.
+    readonly property var bounds: {
+        if (page.day === "")
+            return { start: 0, end: 0 }
+        const start = new Date(page.day + "T00:00:00")
+        const end = new Date(start)
+        end.setDate(end.getDate() + 1)
+        return { start: start.getTime() / 1000, end: end.getTime() / 1000 }
+    }
     // The rows of the list: each earlier day's head and lines, then the day's own
     // head and one list by time (tasks-availability §6.1): whole days, then the
     // appointments, the tasks the day lays and the written lines that start with
@@ -92,8 +102,13 @@ Item {
         }
         out.push({ type: "head", title: page.shown.title, date: page.shown.date, shown: true })
         const timed = []
-        for (const placed of page.shown.placed || [])
-            timed.push(Object.assign({ type: "placed", rank: placed.all_day ? 0 : placed.start > 0 ? 1 : 2, time: placed.start }, placed))
+        for (const placed of page.shown.placed || []) {
+            // An appointment begun on an earlier day comes first, at no hour of its own; one
+            // that also goes on past the day holds the whole of it, as a whole day does.
+            const before = page.beganBefore(placed)
+            const rank = placed.all_day || (before && page.endsAfter(placed)) ? 0 : placed.start > 0 ? 1 : 2
+            timed.push(Object.assign({ type: "placed", rank: rank, time: before ? page.bounds.start : placed.start }, placed))
+        }
         for (const line of page.shown.lines || [])
             if (line.hour > 0)
                 timed.push(Object.assign({ type: "line", date: page.shown.date, rank: 1, time: line.hour }, line))
@@ -219,7 +234,7 @@ Item {
     // A row's hour on the page: an appointment's start, where the day lays a task (or
     // when it was done); « – » for a task at no time; "" for a whole day.
     function hourOf(row) {
-        if (row.all_day)
+        if (row.all_day || page.beganBefore(row))
             return ""
         if (!row.start)
             return row.kind === "task" ? "–" : ""
@@ -230,12 +245,29 @@ Item {
         return Qt.formatTime(new Date(seconds * 1000), "HH:mm")
     }
 
-    // The few muted words on a row's right (§6.1): an appointment « jusqu'à 14:45 »; a
+    // An appointment at hours that began before the day shown, or ends after it.
+    function beganBefore(row) {
+        return row.kind === "event" && !row.all_day && row.start > 0 && row.start < page.bounds.start
+    }
+    function endsAfter(row) {
+        return row.kind === "event" && !row.all_day && row.end > page.bounds.end
+    }
+
+    // The few muted words on a row's right (§6.1): an appointment « jusqu'à 14:45 », its
+    // day said when it ends on another (« jusqu'à dimanche 27, 17:00 »: 25 December, a
+    // stay of three days read as ending at 17:00 the same day); a
     // task dated today « avant 18:15 » (its diamond drawn beside), its length, « plus
     // tard aujourd'hui » once put back; a task done, its minutes.
     function wordsOf(row) {
-        if (row.kind === "event")
-            return row.all_day || !row.end ? "" : page.sioul.textWith("day-row-until", "hour", page.clock(row.end))
+        if (row.kind === "event") {
+            if (row.all_day || !row.end)
+                return ""
+            if (page.endsAfter(row))
+                return page.sioul.textArgs("day-row-until-day", JSON.stringify({
+                    day: new Date(row.end * 1000).toLocaleDateString(Qt.locale(page.sioul.text("qt-locale")), "dddd d"),
+                    hour: page.clock(row.end) }))
+            return page.sioul.textWith("day-row-until", "hour", page.clock(row.end))
+        }
         const words = []
         if (!row.done && row.dated && row.by > 0)
             words.push(page.sioul.textWith("day-row-by", "hour", page.clock(row.by)))
