@@ -587,7 +587,7 @@ pub(crate) fn card_change(qt: &QtThread, shared: &Arc<Shared>, key: &str, field:
 pub(crate) fn card_make(qt: &QtThread, shared: &Arc<Shared>, record: &Value) -> Result<String, String> {
     let (_, root) = folder()?;
     let today = sioul_core::zone::now().date();
-    let origin = say("budget-origin-hand", &[("date", today.to_string())]);
+    let origin = origin_of(record, today, |uri| crate::work::loaded(shared).world().describe(uri).title);
     if let Some(preset) = preset_of(record, today) {
         if preset.amount == 0.0 || !preset.amount.is_finite() {
             return Err(tr().text("budget-add-bad-amount", None));
@@ -611,6 +611,32 @@ pub(crate) fn card_make(qt: &QtThread, shared: &Arc<Shared>, record: &Value) -> 
     });
     refused(&answer)?;
     key_of(&address).ok_or_else(|| tr().text("movement-gone", None))
+}
+
+/// The words a source tie gives a new movement's comment: a message, a letter, a text.
+fn source_word(uri: &str) -> Option<&'static str> {
+    if uri.starts_with("mid:") || uri.starts_with("sioul:mail/") {
+        Some("payment-origin-mail")
+    } else if uri.starts_with("sioul:letter/") {
+        Some("payment-origin-letter")
+    } else if uri.starts_with("sioul:text/") {
+        Some("payment-origin-text")
+    } else {
+        None
+    }
+}
+
+/// The comment a new movement's line carries in the budget file: where it came from, by its
+/// first tie that is a message, a letter or a text, named by `describe` (a message's subject, a
+/// letter's sender, a text's person), as « A payment… » wrote it before the side card (review
+/// 51–53 R5153-3, docs/accounting.md); else made by hand.
+pub(crate) fn origin_of(record: &Value, today: jiff::civil::Date, describe: impl Fn(&str) -> String) -> String {
+    let date = today.to_string();
+    let source = record["ties"].as_array().into_iter().flatten().filter_map(Value::as_str).find_map(|uri| source_word(uri).map(|word| (word, uri)));
+    match source {
+        Some((word, uri)) => say(word, &[("title", describe(uri)), ("date", date)]),
+        None => say("budget-origin-hand", &[("date", date)]),
+    }
 }
 
 /// Movement `key` removed from its card by what it is made from (Delete, Not this time, Leave
@@ -1152,6 +1178,31 @@ mod card_tests {
 
     fn day(year: i16, month: i8, day: i8) -> jiff::civil::Date {
         jiff::civil::date(year, month, day)
+    }
+
+    /// A payment made from a message, a letter or a text says so in its comment, named by its
+    /// source (the message's subject, the letter's sender, the text's person), as « A payment… »
+    /// wrote it; one made by hand, or tied only to a task, says « by hand » (review 51–53 R5153-3).
+    #[test]
+    fn a_payment_s_comment_names_its_source() {
+        sioul_core::config::stand_ins_only();
+        let today = day(2026, 12, 25);
+        let date = || today.to_string();
+        let named = |uri: &str| match uri {
+            "mid:bill@example.org" => "Your December bill".to_string(),
+            "sioul:letter/l1" => "Family allowance office".to_string(),
+            "sioul:text/t1" => "+33100000000".to_string(),
+            _ => "?".to_string(),
+        };
+        let of = |ties: Value| origin_of(&j!({ "who": "X", "amount": -12.5, "ties": ties }), today, named);
+        assert_eq!(of(j!(["mid:bill@example.org"])), say("payment-origin-mail", &[("title", "Your December bill".into()), ("date", date())]));
+        assert_eq!(of(j!(["sioul:task/t9", "sioul:letter/l1"])), say("payment-origin-letter", &[("title", "Family allowance office".into()), ("date", date())]), "the first source, past a task");
+        assert_eq!(of(j!(["sioul:text/t1"])), say("payment-origin-text", &[("title", "+33100000000".into()), ("date", date())]));
+        assert_eq!(of(j!(["sioul:task/t9"])), say("budget-origin-hand", &[("date", date())]));
+        assert_eq!(origin_of(&j!({ "who": "X" }), today, named), say("budget-origin-hand", &[("date", date())]));
+        let code = include_str!("ledger.rs").split("#[cfg(test)]").next().unwrap();
+        let make = code.split("pub(crate) fn card_make(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(make.contains("origin_of(record"), "{make}");
     }
 
     /// A new movement's line in French and in English (card-unity step 11, side cards §2.3):
