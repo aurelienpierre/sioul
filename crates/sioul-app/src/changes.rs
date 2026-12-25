@@ -858,6 +858,10 @@ pub(crate) struct Disk {
     /// Folders never watched, nor anything below them: Sioul's papers and
     /// letters kept in the notes, which their own writers say.
     pub skip: BTreeSet<std::path::PathBuf>,
+    /// `MOST_FOLDERS` reached: a folder made since is not watched, so the
+    /// watch no longer answers for the notes (`notes_answered`) until it is
+    /// planned again (review 50, R50-7).
+    pub full: bool,
 }
 
 /// A change found on the disk is said once quiet this long (two looks)…
@@ -1064,6 +1068,12 @@ impl Disk {
             let made: Vec<std::path::PathBuf> = below.into_iter().filter(|folder| !self.folders.contains_key(folder) && !self.skip.contains(folder)).collect();
             for folder in made {
                 if self.folders.len() >= MOST_FOLDERS {
+                    // Not watched: what another program writes there is not named, so the notes
+                    // are looked at as where no watch answers for them.
+                    if !self.full {
+                        eprintln!("sioul: more than {MOST_FOLDERS} folders watched: another program's changes to the notes show when they are next walked");
+                    }
+                    self.full = true;
                     break;
                 }
                 // A folder made below (or moved in): its notes are new, read at once, and again once watched.
@@ -1174,13 +1184,17 @@ pub(crate) fn others_only(files: Vec<Vec<String>>, here: &SaidHere, first: i64) 
 
 /// Whether the watch answers for the notes (`Shared::notes_watched`): its
 /// plan holds the notes' folders (none on a system with no watch, past
-/// `MOST_FOLDERS`, or a sealed notes folder), `watches` says each is
+/// `MOST_FOLDERS`, or a sealed notes folder) and no folder made since was
+/// left unwatched for want of room (`Disk::full`), `watches` says each is
 /// watched, and no folder it leaves out lies in the notes (Sioul's papers'
 /// and letters' folders kept there before the lists moved: their writers
 /// say papers and letters, not the notes' names), as `present` finds them.
 /// A look at everything then walks no note: the watch names what another
 /// program writes there (`disk_arrived`).
 pub(crate) fn notes_answered(disk: &Disk, watches: impl Fn(&std::path::Path) -> bool, present: impl Fn(&std::path::Path) -> bool) -> bool {
+    if disk.full {
+        return false;
+    }
     let notes: Vec<(&std::path::PathBuf, &Seen)> = disk.folders.iter().filter(|(_, seen)| seen.kind == Kind::Notes).collect();
     let roots: BTreeSet<&std::path::PathBuf> = notes.iter().filter_map(|(_, seen)| seen.root.as_ref()).collect();
     let left_out = disk.skip.iter().any(|skip| roots.iter().any(|root| skip.starts_with(root) && skip != *root) && present(skip));
@@ -1870,6 +1884,27 @@ mod tests {
         let found = &disk.pending[&Kind::Notes];
         assert!(found.files.contains(&vec!["a.md".to_string()]) && found.files.contains(&vec!["new/d.md".to_string()]), "{found:?}");
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// Review 50, R50-7: past `MOST_FOLDERS` a folder made is not watched,
+    /// and the watch says so: it no longer answers for the notes, which are
+    /// then looked at as where no watch answers for them.
+    #[test]
+    fn past_the_most_folders_the_watch_no_longer_answers_for_the_notes() {
+        let notes = std::env::temp_dir().join(format!("sioul-disk-full-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&notes);
+        std::fs::create_dir_all(&notes).unwrap();
+        let mut disk = Disk::default();
+        disk.folders.insert(notes.clone(), Seen { kind: Kind::Notes, root: Some(notes.clone()), files: BTreeMap::new() });
+        for i in 1..MOST_FOLDERS {
+            disk.folders.insert(std::path::PathBuf::from(format!("/elsewhere/calendar-{i}")), Seen { kind: Kind::Calendars, root: None, files: BTreeMap::new() });
+        }
+        assert!(notes_answered(&disk, |_| true, |_| true), "every folder watched, room for none more");
+        std::fs::create_dir(notes.join("research")).unwrap();
+        disk.told(&[notes.clone()].into(), false, 1_000);
+        assert!(disk.full && !disk.folders.contains_key(&notes.join("research")), "made past the most: not watched");
+        assert!(!notes_answered(&disk, |_| true, |_| true), "the watch no longer answers for the notes");
+        let _ = std::fs::remove_dir_all(&notes);
     }
 
     /// Review 50, R50-5: the watch's names come with their word, as the
