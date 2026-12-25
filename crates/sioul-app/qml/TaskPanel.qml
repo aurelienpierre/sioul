@@ -873,8 +873,8 @@ CardFrame {
             return panel.sioul.text("task-pill-length-empty")
         if (!panel.twoLengths())
             return panel.minutesText(panel.edit.estimate)
-        const long = !panel.form && panel.detail !== null && panel.detail.long_now === true
-        return panel.sioul.textArgs(long ? "task-length-long" : "task-length-short", JSON.stringify({ length: panel.minutesText(long ? panel.edit.estimate_long : panel.edit.estimate) }))
+        const isLong = !panel.form && panel.detail !== null && panel.detail.long_now === true
+        return panel.sioul.textArgs(isLong ? "task-length-long" : "task-length-short", JSON.stringify({ length: panel.minutesText(isLong ? panel.edit.estimate_long : panel.edit.estimate) }))
     }
 
     // What it waits for, in a task not read yet; with a gap in minutes, or in
@@ -4083,9 +4083,9 @@ CardFrame {
                         highlighted: true
                         onClicked: {
                             panel.change("estimate", minutes.value)
-                            const long = longMinutes.value > minutes.value ? longMinutes.value : 0
-                            if (panel.edit !== null && (panel.edit.estimate_long || 0) !== long)
-                                panel.change("estimate_long", long)
+                            const longEstimate = longMinutes.value > minutes.value ? longMinutes.value : 0
+                            if (panel.edit !== null && (panel.edit.estimate_long || 0) !== longEstimate)
+                                panel.change("estimate_long", longEstimate)
                             otherForm.close()
                         }
                     }
