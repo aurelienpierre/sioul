@@ -423,6 +423,40 @@ fn handover_line(store: &Persons, person: &Person, today: jiff::civil::Date) -> 
     say(if age >= 18 { "person-handover-18" } else { "person-handover-16" }, &[("name", person.name.clone())])
 }
 
+/// Where a person's act is told once made (`act_off`): its token and its answer; the window's
+/// `thing_written`, or a test's.
+pub(crate) type Tell = std::sync::Arc<dyn Fn(String, String) + Send + Sync>;
+
+/// A person's act on their page or in the household (PersonBlock.qml, Household.qml,
+/// ContactsPage.qml), made by the forms' thread, never the window's (the standing rule of 15
+/// December 2026: each locked, read and wrote the persons, the ties and the agendas' settings
+/// there): "link-card" {id, uid, linked}, "not-a-person" {id}, "same-as" {keep, other},
+/// "handover" {id, age}. Told once made (`tell`): `token` and {kind "person", id, act,
+/// problem}, `problem` what went wrong, "" for nothing; an act that breaks is told too.
+pub(crate) fn act_off(queue: &crate::eventwrites::Queue, token: String, act: String, json: String, tell: Tell) {
+    queue.put(
+        "formwrites",
+        Box::new(move || {
+            let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
+            let broke = || (asked["id"].as_str().unwrap_or_default().to_string(), tr().text("task-save-failed-unknown", None));
+            let (id, problem) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| act_now(&act, &asked))).unwrap_or_else(|_| broke());
+            tell(token, serde_json::json!({ "kind": "person", "id": id, "act": act, "problem": problem }).to_string());
+        }),
+    );
+}
+
+/// `act_off`'s work: whom the act is about, and what went wrong, else "". I/O: the forms' thread.
+fn act_now(act: &str, asked: &serde_json::Value) -> (String, String) {
+    let text = |key: &str| asked[key].as_str().unwrap_or_default().to_string();
+    match act {
+        "link-card" => (text("id"), link_card(&text("id"), &text("uid"), asked["linked"].as_bool().unwrap_or(false))),
+        "not-a-person" => (text("id"), not_a_person(&text("id"))),
+        "same-as" => (text("keep"), same_as(&text("keep"), &text("other"))),
+        "handover" => (text("id"), handover_said(&text("id"), asked["age"].as_u64().and_then(|a| u8::try_from(a).ok()).unwrap_or(0))),
+        _ => (text("id"), tr().text("task-save-failed-unknown", None)),
+    }
+}
+
 /// A hand-over line shown: said, on every device, never again (`Person::handed`).
 pub(crate) fn handover_said(id: &str, age: u8) -> String {
     persons::change(&Persons::default_path(), |store| {
@@ -1570,5 +1604,44 @@ mod tests {
         assert!(serde_json::from_str::<serde_json::Value>(&remove(ME, true)).unwrap()["error"].is_string());
         assert_eq!(removal(ME), "null");
         persons::change(&Persons::default_path(), |s| s.a_person_again(&["Pim".to_string()])).unwrap();
+    }
+
+    /// A person's acts from their page and the household (implementer 62's « Not done »: they
+    /// locked, read and wrote the persons on the window's thread): each made by the forms'
+    /// thread, never the one that asked, in the order asked, and told by its token with whom it
+    /// was about, the act and what went wrong; a card linked then taken off, the hand-over said
+    /// at 16, an act it does not know said in words. The window has no synchronous door to them.
+    #[test]
+    fn a_person_s_acts_are_made_off_the_window_s_thread() {
+        let own = OwnSetup::new("persons-acts");
+        let made: serde_json::Value = serde_json::from_str(&save("", &serde_json::json!({ "name": "Wren", "relation": "child" }).to_string())).unwrap();
+        let wren = own.made(made["id"].as_str().unwrap_or_else(|| panic!("{made}")));
+        let queue = crate::eventwrites::Queue::default();
+        let here = std::thread::current().id();
+        let told = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let tell: Tell = {
+            let told = std::sync::Arc::clone(&told);
+            std::sync::Arc::new(move |token, answer| told.lock().unwrap().push((token, serde_json::from_str::<serde_json::Value>(&answer).unwrap(), std::thread::current().id())))
+        };
+        let ask = |token: &str, act: &str, args: serde_json::Value| act_off(&queue, token.to_string(), act.to_string(), args.to_string(), std::sync::Arc::clone(&tell));
+        let cards = || Persons::load(&Persons::default_path()).get(&wren).map(|p| p.cards.clone()).unwrap_or_default();
+        ask("t1", "link-card", serde_json::json!({ "id": wren, "uid": "card-wren-acts", "linked": true }));
+        assert!(queue.wait_idle(std::time::Duration::from_secs(60)));
+        assert_eq!(cards(), ["card-wren-acts"], "linked");
+        ask("t2", "handover", serde_json::json!({ "id": wren, "age": 16 }));
+        ask("t3", "link-card", serde_json::json!({ "id": wren, "uid": "card-wren-acts", "linked": false }));
+        ask("t4", "rename", serde_json::json!({ "id": wren }));
+        assert!(queue.wait_idle(std::time::Duration::from_secs(60)));
+        assert!(cards().is_empty(), "taken off");
+        assert_eq!(Persons::load(&Persons::default_path()).get(&wren).map(|p| p.handed), Some(16), "the hand-over said for good");
+        let told = told.lock().unwrap();
+        assert_eq!(told.iter().map(|(t, _, _)| t.as_str()).collect::<Vec<_>>(), ["t1", "t2", "t3", "t4"], "each told, in the order asked");
+        assert!(told.iter().all(|(_, _, thread)| *thread != here), "never on the thread that asked");
+        for (token, answer, _) in told.iter() {
+            assert_eq!((answer["kind"].as_str(), answer["id"].as_str()), (Some("person"), Some(wren.as_str())), "{token}: {answer}");
+        }
+        assert_eq!(told.iter().map(|(_, a, _)| a["act"].as_str().unwrap_or_default().to_string()).collect::<Vec<_>>(), ["link-card", "handover", "link-card", "rename"]);
+        assert!(told[..3].iter().all(|(_, a, _)| a["problem"] == ""), "{told:?}");
+        assert_eq!(told[3].1["problem"].as_str(), Some(tr().text("task-save-failed-unknown", None).as_str()), "an act it does not know, said");
     }
 }

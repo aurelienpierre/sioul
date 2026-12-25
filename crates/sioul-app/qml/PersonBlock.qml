@@ -11,7 +11,10 @@
 // not a person », and whether AI agents reach them, in words that lead to Settings ▸ AI agents.
 // Their fields (names, relation, days, phones, places, signature) are the card's own.
 //
-// Read off the window's thread (`ask("person-page")`), again whenever what it shows changes.
+// Read off the window's thread (`ask("person-page")`), again whenever what it shows changes; its
+// acts (a card linked or taken off, « Same as… », « This is not a person », the hand-over line
+// said) made by the forms' thread (`personAct`), each answer taken by its token; the cards
+// offered to link asked too (`ask("person-card-choices")`).
 
 pragma ComponentBehavior: Bound
 
@@ -47,6 +50,32 @@ ColumnLayout {
         onArrived: text => block.took(text)
     }
 
+    // An act of the block asked of the forms' thread (`personAct`): its answer comes by
+    // `thingWritten` with this token, the last asked; the hand-over line's is not waited for.
+    property int acts: 0
+    property string actAsked: ""
+    function act(what, args) {
+        block.acts += 1
+        block.actAsked = "person-block " + block.personId + " " + block.acts
+        block.sioul.personAct(block.actAsked, what, JSON.stringify(args))
+    }
+    // Its answer: what went wrong said; read again, and the page told, as the synchronous calls
+    // did (« This is not a person » only when done).
+    function acted(token, answer) {
+        if (token === "" || token !== block.actAsked)
+            return
+        block.actAsked = ""
+        const read = JSON.parse(answer || "{}")
+        block.problem = read.problem || ""
+        if (read.act === "not-a-person") {
+            if (block.problem === "")
+                block.changed()
+            return
+        }
+        block.reload(false)
+        block.changed()
+    }
+
     // Read again; `kept`, for a change heard from elsewhere: the hand-over line stays said while
     // the block shows that person.
     property bool keepHandover: false
@@ -71,7 +100,7 @@ ColumnLayout {
         block.shown = read
         // A hand-over line shown is said for good: never again, on any device.
         if ((read.handover || "") !== "")
-            block.sioul.personHandoverSaid(block.personId, read.handover_age)
+            block.sioul.personAct("", "handover", JSON.stringify({ id: block.personId, age: read.handover_age }))
     }
 
     onPersonIdChanged: {
@@ -106,6 +135,9 @@ ColumnLayout {
         }
         function onLinksChanged() {
             block.reload(true)
+        }
+        function onThingWritten(token, answer) {
+            block.acted(token, answer)
         }
     }
 
@@ -338,11 +370,7 @@ ColumnLayout {
                     objectName: "personUnlinkCard"
                     flat: true
                     text: block.sioul.text("person-unlink-card")
-                    onClicked: {
-                        block.problem = block.sioul.linkPersonCard(block.personId, cardRow.modelData.uid, false)
-                        block.reload(false)
-                        block.changed()
-                    }
+                    onClicked: block.act("link-card", { id: block.personId, uid: cardRow.modelData.uid, linked: false })
                 }
             }
             // How this card reaches you: its sheet, on a line of its own under the card, so that
@@ -387,6 +415,7 @@ ColumnLayout {
     }
 
     Label {
+        objectName: "personProblem"
         visible: block.problem !== ""
         Layout.fillWidth: true
         text: block.problem
@@ -426,11 +455,7 @@ ColumnLayout {
             objectName: "personNotAPerson"
             flat: true
             text: block.sioul.text("person-not-a-person")
-            onClicked: {
-                block.problem = block.sioul.notAPerson(block.personId)
-                if (block.problem === "")
-                    block.changed()
-            }
+            onClicked: block.act("not-a-person", { id: block.personId })
         }
     }
     // Whether agents reach them, in words: kept, open, or open with their health
@@ -446,6 +471,7 @@ ColumnLayout {
     }
 
     // "Same as…": the person chosen joined into this one (Léa and "Léa M.").
+    readonly property alias sameAsMenu: sameMenu
     SioulMenu {
         id: sameMenu
 
@@ -456,11 +482,7 @@ ColumnLayout {
                 required property var modelData
 
                 text: block.theme.plain(modelData.name)
-                onTriggered: {
-                    block.problem = block.sioul.samePerson(block.personId, modelData.id)
-                    block.reload(false)
-                    block.changed()
-                }
+                onTriggered: block.act("same-as", { keep: block.personId, other: modelData.id })
             }
             onObjectAdded: (index, object) => sameMenu.insertItem(index, object)
             onObjectRemoved: (index, object) => sameMenu.removeItem(object)
@@ -481,7 +503,9 @@ ColumnLayout {
         }
     }
 
-    // A contact card to link: by the words typed. Made at its first press.
+    // A contact card to link: by the words typed, asked off the window's thread (every address
+    // book is read). Made at its first press.
+    readonly property alias cardPicker: picker
     Later {
         id: picker
 
@@ -490,10 +514,21 @@ ColumnLayout {
                 id: choose
 
                 property var rows: []
+                readonly property Asked choices: Asked {
+                    sioul: block.sioul
+                    kind: "person-card-choices"
+                    onArrived: text => choose.rows = JSON.parse(text || "[]")
+                }
+
+                function lookFor(words) {
+                    choose.choices.args = JSON.stringify({ query: words })
+                    choose.choices.again()
+                }
 
                 function ask() {
                     search.text = ""
-                    choose.rows = JSON.parse(block.sioul.personCardChoices("") || "[]")
+                    choose.rows = []
+                    choose.lookFor("")
                     choose.open()
                     search.forceActiveFocus()
                 }
@@ -511,9 +546,10 @@ ColumnLayout {
                     TextField {
                         id: search
 
+                        objectName: "personCardSearch"
                         Layout.fillWidth: true
                         placeholderText: block.sioul.text("ui-search")
-                        onTextEdited: choose.rows = JSON.parse(block.sioul.personCardChoices(search.text) || "[]")
+                        onTextEdited: choose.lookFor(search.text)
                     }
                     ListView {
                         Layout.fillWidth: true
@@ -526,13 +562,12 @@ ColumnLayout {
 
                             required property var modelData
 
+                            objectName: "personCardChoice"
                             width: ListView.view.width
                             padding: 6
                             onClicked: {
-                                block.problem = block.sioul.linkPersonCard(block.personId, choice.modelData.uid, true)
+                                block.act("link-card", { id: block.personId, uid: choice.modelData.uid, linked: true })
                                 choose.close()
-                                block.reload(false)
-                                block.changed()
                             }
                             contentItem: ColumnLayout {
                                 spacing: 2

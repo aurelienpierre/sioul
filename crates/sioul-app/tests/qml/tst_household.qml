@@ -144,16 +144,21 @@ Item {
             return JSON.stringify({ store: true, problem: "", kinds: [], families: [], choices: [], chips: [] })
         }
         property var handed: []
-        function personHandoverSaid(id, age) {
-            mock.handed.push(id + "@" + age)
-            return ""
+        // A person's acts (`personAct`), made later as the forms' thread makes them, each told
+        // by its token: what was asked, and what each answer says went wrong.
+        property var acts: []
+        property string actProblem: ""
+        function personAct(token, act, json) {
+            const args = JSON.parse(json)
+            mock.acts = mock.acts.concat([{ token: token, act: act, args: args }])
+            if (act === "handover")
+                mock.handed.push(args.id + "@" + args.age)
+            const answer = JSON.stringify({ kind: "person", id: args.id || args.keep, act: act, problem: mock.actProblem })
+            Qt.callLater(() => mock.thingWritten(token, answer))
         }
-        function notAPerson(id) {
-            return ""
-        }
-        function samePerson(keep, other) {
-            return ""
-        }
+        // The cards offered to link (`ask("person-card-choices")`), by the words asked.
+        property var cardChoices: [{ uid: "c-sam", name: "Sam Exemple", detail: "sam@example.org", of: "" }, { uid: "c-noe", name: "Noé Exemple", detail: "", of: "Robin" }]
+        property var choiceAsks: []
         function reminderOpened(kind, uri, key) {
             mock.settingsAsked.push(kind)
         }
@@ -164,12 +169,6 @@ Item {
         function setPersonAgentsHealth(id, on) {
             mock.health.push(id + "=" + on)
             return ""
-        }
-        function linkPersonCard(id, uid, linked) {
-            return ""
-        }
-        function personCardChoices(query) {
-            return "[]"
         }
         // The persons as their side card reads them (`personcard::read`), changed by the card as
         // the forms' thread would: told a moment later.
@@ -221,6 +220,10 @@ Item {
                 return mock.personCard(asked.id)
             if (kind === "person-page")
                 return mock.personPage(asked.id)
+            if (kind === "person-card-choices") {
+                mock.choiceAsks = mock.choiceAsks.concat([asked.query])
+                return JSON.stringify(mock.cardChoices.filter(c => c.name.toLowerCase().indexOf(asked.query.toLowerCase()) >= 0))
+            }
             return ""
         }
         // Said again even when unchanged: its answer comes by `answered`, a moment later.
@@ -475,6 +478,54 @@ Item {
             verify(find(person, "personKeeps").visible && find(person, "personSameAs").visible && find(person, "personNotAPerson").visible)
             verify(!find(person, "personEnds").visible, "a child's relation has no end to say")
             compare(past(person, []).join("; "), "", "nothing past 412 points")
+        }
+
+        // The block's acts are asked of the forms' thread (`personAct`), never made on the
+        // window's (implementer 62's « Not done »): a card taken off, « This is not a person »,
+        // « Same as… », a card chosen in the picker, whose cards are asked too; each answer taken
+        // by its own token, what went wrong said, the page read again once told; another
+        // token's answer changes nothing.
+        function test_the_block_s_acts_are_asked_off_the_window_s_thread() {
+            openPerson("p-lea")
+            const block = find(person, "thingPersonBlock").item
+            mock.acts = []
+            // What the person asked (the hand-over line, said again at each reading, apart).
+            const acts = () => mock.acts.filter(a => a.act !== "handover")
+            let reads = mock.pageReads
+            find(person, "personUnlinkCard").clicked()
+            compare(acts().length, 1, "asked")
+            const unlink = acts()[0]
+            compare([unlink.act, unlink.args.id, unlink.args.uid, unlink.args.linked], ["link-card", "p-lea", "c-lea", false])
+            verify(unlink.token !== "", "with a token of its own")
+            compare(mock.pageReads, reads, "nothing read again before its answer")
+            tryVerify(() => mock.pageReads > reads, 2000, "read again once told")
+            // Another token's answer, then this act's own, which says what went wrong.
+            mock.thingWritten("another", JSON.stringify({ kind: "person", id: "p-lea", act: "same-as", problem: "elsewhere" }))
+            verify(!find(person, "personProblem").visible, "another token's answer")
+            mock.actProblem = "person-gone"
+            find(person, "personNotAPerson").clicked()
+            compare([acts()[1].act, acts()[1].args.id], ["not-a-person", "p-lea"])
+            tryVerify(() => find(person, "personProblem").visible && find(person, "personProblem").text === "person-gone", 2000, "said by its answer")
+            mock.actProblem = ""
+            // « Same as… »: Léa M. joined into Léa.
+            block.sameAsMenu.itemAt(0).triggered()
+            compare([acts()[2].act, acts()[2].args.keep, acts()[2].args.other], ["same-as", "p-lea", "p-lea-m"])
+            tryVerify(() => !find(person, "personProblem").visible, 2000, "nothing wrong")
+            // The picker: its cards asked off the window's thread, then narrowed by the words typed.
+            find(person, "personLinkCard").clicked()
+            const picker = block.cardPicker.item
+            tryVerify(() => picker !== null && picker.opened && picker.rows.length === 2, 2000, "the cards offered")
+            compare(mock.choiceAsks[mock.choiceAsks.length - 1], "")
+            const search = find(picker.contentItem, "personCardSearch")
+            search.text = "sam"
+            search.textEdited()
+            tryVerify(() => picker.rows.length === 1 && picker.rows[0].uid === "c-sam", 2000)
+            compare(mock.choiceAsks[mock.choiceAsks.length - 1], "sam")
+            tryVerify(() => find(picker.contentItem, "personCardChoice") !== null, 2000)
+            find(picker.contentItem, "personCardChoice").clicked()
+            const link = acts()[acts().length - 1]
+            compare([link.act, link.args.id, link.args.uid, link.args.linked], ["link-card", "p-lea", "c-sam", true])
+            tryVerify(() => !picker.visible, 2000, "the picker closed")
         }
 
         // A person made or changed elsewhere (an agenda's role, another device): the household

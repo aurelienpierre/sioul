@@ -1792,6 +1792,10 @@ Item {
         ignoreUnknownSignals: true
 
         function onThingWritten(token, answer) {
+            if (token !== "" && token === page.cardLinkAsked) {
+                page.cardLinkAsked = ""
+                page.problem = JSON.parse(answer || "{}").problem || ""
+            }
             page.clientChanged(answer)
         }
         function onThingMade(token, answer) {
@@ -2036,7 +2040,9 @@ Item {
         }
     }
 
-    // "This is a person in your household…": one of them, or a new person, with this card.
+    // "This is a person in your household…": one of them, or a new person, with this card; the
+    // link asked of the forms' thread, its answer waited for by this token.
+    property string cardLinkAsked: ""
     SioulMenu {
         id: cardLink
 
@@ -2050,10 +2056,11 @@ Item {
                 required property var modelData
 
                 text: page.theme.plain(modelData.name)
+                // Linked by the forms' thread (`personAct`); its answer said by its token, the
+                // household and the card's person read again then (`clientChanged`).
                 onTriggered: {
-                    page.problem = page.sioul.linkPersonCard(modelData.id, cardLink.target.uid, true)
-                    page.cardPerson = JSON.parse(page.sioul.personOfCard(cardLink.target.uid) || "null")
-                    household.reload()
+                    page.cardLinkAsked = "contacts-card-link " + cardLink.target.uid + " " + modelData.id
+                    page.sioul.personAct(page.cardLinkAsked, "link-card", JSON.stringify({ id: modelData.id, uid: cardLink.target.uid, linked: true }))
                 }
             }
             onObjectAdded: (index, object) => cardLink.insertItem(index, object)

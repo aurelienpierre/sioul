@@ -398,17 +398,9 @@ pub mod qobject {
         #[qinvokable]
         fn set_person_agents_health(self: Pin<&mut Sioul>, id: &QString, on: bool) -> QString;
 
-        /// A card linked to a person, or taken off them; returns what went wrong, else "".
-        #[qinvokable]
-        fn link_person_card(self: Pin<&mut Sioul>, id: &QString, uid: &QString, linked: bool) -> QString;
-
         /// The person a contact card is, as JSON {id, name}, or "null".
         #[qinvokable]
         fn person_of_card(self: &Sioul, uid: &QString) -> QString;
-
-        /// Cards to link to a person, by the words typed, as JSON.
-        #[qinvokable]
-        fn person_card_choices(self: &Sioul, query: &QString) -> QString;
 
         /// An agenda's person chosen ("person", "parent_person"), by id, its name beside; returns what went wrong, else "".
         #[qinvokable]
@@ -422,9 +414,14 @@ pub mod qobject {
         #[qinvokable]
         fn make_person_of(self: Pin<&mut Sioul>, name: &QString) -> QString;
 
-        /// "This is not a person"; returns what went wrong, else "".
+        /// A person's act on their page or in the household, made by the forms' thread, never
+        /// the window's (`persons::act_off`): "link-card" {id, uid, linked} (a card linked to
+        /// them, one person's at a time, or taken off them), "not-a-person" {id} ("This is not a
+        /// person"), "same-as" {keep, other} ("Same as…": `other` joined into `keep`),
+        /// "handover" {id, age} (a hand-over line shown, said for good at 16 and 18). Told by
+        /// `thing_written` with `token`: {kind "person", id, act, problem}.
         #[qinvokable]
-        fn not_a_person(self: Pin<&mut Sioul>, id: &QString) -> QString;
+        fn person_act(self: &Sioul, token: &QString, act: &QString, json: &QString);
 
         /// What points at a person, said before "Remove…" (`persons::removal`); "null" for you or someone gone.
         #[qinvokable]
@@ -438,10 +435,6 @@ pub mod qobject {
         #[qinvokable]
         fn undo_remove_person(self: Pin<&mut Sioul>, undo: &QString) -> QString;
 
-        /// "Same as…": `other` joined into `keep`; returns what went wrong, else "".
-        #[qinvokable]
-        fn same_person(self: Pin<&mut Sioul>, keep: &QString, other: &QString) -> QString;
-
         /// "Ends…" (`persons::end`): {"saved", "taken_out"} or {"error"}.
         #[qinvokable]
         fn end_person(self: Pin<&mut Sioul>, id: &QString, ending: &QString) -> QString;
@@ -449,10 +442,6 @@ pub mod qobject {
         /// "What Sioul keeps about…" (`persons::keeps`): {"html", "pdf", "files", "folder"} or {"error"}.
         #[qinvokable]
         fn person_keeps(self: Pin<&mut Sioul>, id: &QString, folder: &QString) -> QString;
-
-        /// A hand-over line shown, said for good (16, 18); returns what went wrong, else "".
-        #[qinvokable]
-        fn person_handover_said(self: Pin<&mut Sioul>, id: &QString, age: i32) -> QString;
 
         /// A site's person, by id ("" nobody): the one you open it for; returns what went wrong, else "".
         #[qinvokable]
@@ -4278,6 +4267,8 @@ pub mod qobject {
         /// when there is none, with its side card's id or fill: {reference}, `invoices::client_profile`;
         /// "client-open" the same for « Ajouter ▸ Client », a kind of its own).
         /// "person-page" (what a person's side card gathers on their page: {id}, `persons::page`).
+        /// "person-card-choices" (the cards a person's page offers to link, by the words typed:
+        /// {query}, `persons::card_choices`).
         #[qinvokable]
         fn ask(self: &Sioul, kind: &QString, json: &QString) -> QString;
         /// As `ask`, its answer said by `answered` even when unchanged: a page
@@ -8319,16 +8310,8 @@ impl qobject::Sioul {
         QString::from(&crate::persons::set_agents_health(&id.to_string(), on))
     }
 
-    fn link_person_card(self: Pin<&mut Self>, id: &QString, uid: &QString, linked: bool) -> QString {
-        QString::from(&crate::persons::link_card(&id.to_string(), &uid.to_string(), linked))
-    }
-
     fn person_of_card(&self, uid: &QString) -> QString {
         QString::from(&crate::persons::of_card(&uid.to_string()))
-    }
-
-    fn person_card_choices(&self, query: &QString) -> QString {
-        QString::from(&crate::persons::card_choices(&query.to_string()))
     }
 
     fn set_letter_for(self: Pin<&mut Self>, id: &QString, persons: &QString) -> QString {
@@ -8339,8 +8322,12 @@ impl qobject::Sioul {
         QString::from(&crate::persons::make_person_of(&name.to_string()))
     }
 
-    fn not_a_person(self: Pin<&mut Self>, id: &QString) -> QString {
-        QString::from(&crate::persons::not_a_person(&id.to_string()))
+    fn person_act(&self, token: &QString, act: &QString, json: &QString) {
+        let qt = self.qt_thread();
+        let tell: crate::persons::Tell = Arc::new(move |token: String, answer: String| {
+            let _ = qt.queue(move |mut sioul| sioul.as_mut().thing_written(QString::from(&token), QString::from(&answer)));
+        });
+        crate::persons::act_off(&self.shared().form_writes, token.to_string(), act.to_string(), json.to_string(), tell);
     }
 
     fn person_removal(&self, id: &QString) -> QString {
@@ -8353,10 +8340,6 @@ impl qobject::Sioul {
 
     fn undo_remove_person(self: Pin<&mut Self>, undo: &QString) -> QString {
         QString::from(&crate::persons::undo_remove(&undo.to_string()))
-    }
-
-    fn same_person(self: Pin<&mut Self>, keep: &QString, other: &QString) -> QString {
-        QString::from(&crate::persons::same_as(&keep.to_string(), &other.to_string()))
     }
 
     fn end_person(self: Pin<&mut Self>, id: &QString, ending: &QString) -> QString {
@@ -8373,10 +8356,6 @@ impl qobject::Sioul {
 
     fn site_person(&self, site: &QString) -> QString {
         QString::from(&crate::persons::site_person(&site.to_string()))
-    }
-
-    fn person_handover_said(self: Pin<&mut Self>, id: &QString, age: i32) -> QString {
-        QString::from(&crate::persons::handover_said(&id.to_string(), u8::try_from(age).unwrap_or(0)))
     }
 
     fn set_agenda_person(self: Pin<&mut Self>, id: &QString, field: &QString, person: &QString) -> QString {
@@ -12886,6 +12865,13 @@ impl qobject::Sioul {
                 let id = asked["id"].as_str().unwrap_or_default().to_string();
                 Arc::new(move || crate::persons::page(&id))
             }
+            // The cards a person's page offers to link, by {query}: every address book read and the
+            // persons' store (made again when old texts name people), never on the window's thread.
+            "person-card-choices" => {
+                let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
+                let query = asked["query"].as_str().unwrap_or_default().to_string();
+                Arc::new(move || crate::persons::card_choices(&query))
+            }
             "event-card" => {
                 let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
                 let key = asked["key"].as_str().unwrap_or_default().to_string();
@@ -14493,6 +14479,47 @@ mod tests {
         let invoices = std::fs::read_to_string(dir.join("src/invoices.rs")).unwrap();
         let body = invoices.split("pub(crate) fn client_profile(").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert_eq!((body.matches("record::list(").count(), body.matches("card_id_of_profile(").count(), body.matches("clients_now()").count()), (1, 0, 0), "{body}");
+    }
+
+    /// A person's page and the household act off the window's thread (implementer 62's « Not
+    /// done »: a card linked or taken off, « Same as… », « This is not a person » and the
+    /// hand-over line locked, read and wrote the persons, the ties and the agendas' settings
+    /// there; the cards offered to link read every address book there): the five synchronous
+    /// invokables are gone, `person_act` only queues the act on the forms' thread, the cards
+    /// offered are asked (`person-card-choices`), and no page calls the old doors.
+    #[test]
+    fn a_person_s_page_acts_off_the_window_s_thread() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
+        let code = backend.split("\nmod tests {").next().unwrap();
+        for gone in ["fn link_person_card(", "fn person_card_choices(", "fn same_person(", "fn person_handover_said(", "fn not_a_person(self"] {
+            assert!(!code.contains(gone), "a synchronous door left: {gone}");
+        }
+        let act = code.split("    fn person_act(&self, token: &QString, act: &QString, json: &QString) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(act.contains("crate::persons::act_off(&self.shared().form_writes,") && act.contains("thing_written("), "{act}");
+        for writer in ["link_card(", "not_a_person(", "same_as(", "handover_said(", "persons::change("] {
+            assert!(!act.contains(writer), "{writer} on the window's thread: {act}");
+        }
+        let choices = code.split("\"person-card-choices\" => {").nth(1).unwrap().split("\n            }\n").next().unwrap();
+        assert!(choices.contains("Arc::new(move || crate::persons::card_choices(&query))"), "{choices}");
+        let persons = std::fs::read_to_string(dir.join("src/persons.rs")).unwrap();
+        let off = persons.split("pub(crate) fn act_off(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(off.contains("queue.put(") && off.find("queue.put(").unwrap() < off.find("act_now(").unwrap() && off.contains("tell(token,"), "{off}");
+        let mut pages = Vec::new();
+        for folder in ["qml", "qml/android"] {
+            for entry in std::fs::read_dir(dir.join(folder)).unwrap().flatten() {
+                if entry.path().extension().is_some_and(|e| e == "qml") {
+                    pages.push((entry.path().display().to_string(), std::fs::read_to_string(entry.path()).unwrap()));
+                }
+            }
+        }
+        for (name, page) in &pages {
+            for door in ["sioul.linkPersonCard(", "sioul.personCardChoices(", "sioul.samePerson(", "sioul.personHandoverSaid(", "sioul.notAPerson("] {
+                assert!(!page.contains(door), "{name} calls {door}");
+            }
+        }
+        let block = std::fs::read_to_string(dir.join("qml/PersonBlock.qml")).unwrap();
+        assert!(block.contains("kind: \"person-card-choices\"") && block.contains("sioul.personAct("), "the block asks");
     }
 
     /// A message opened reads no address book on the window's thread: its

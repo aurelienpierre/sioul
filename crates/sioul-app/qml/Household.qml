@@ -52,12 +52,23 @@ ColumnLayout {
     spacing: 4
     Component.onCompleted: household.reload()
 
-    // A person made, changed or gone, here or on another device: shown at once.
+    // « This is not a person » asked of the forms' thread: its answer's token.
+    property string actAsked: ""
+
+    // A person made, changed or gone, here or on another device: shown at once; the household's
+    // own act once it is done.
     Connections {
         target: household.sioul
+        ignoreUnknownSignals: true
 
         function onPersonsChanged() {
             household.reload()
+        }
+        function onThingWritten(token, answer) {
+            if (token !== "" && token === household.actAsked) {
+                household.actAsked = ""
+                household.reload()
+            }
         }
     }
 
@@ -225,9 +236,10 @@ ColumnLayout {
         MenuItem {
             enabled: menu.target !== null && menu.target.id !== "me"
             text: household.sioul.text("person-not-a-person")
+            // Made by the forms' thread (`personAct`), the household read again once it is told.
             onTriggered: {
-                household.sioul.notAPerson(menu.target.id)
-                household.reload()
+                household.actAsked = "household not-a-person " + menu.target.id
+                household.sioul.personAct(household.actAsked, "not-a-person", JSON.stringify({ id: menu.target.id }))
                 household.notAPerson(menu.target.id)
             }
         }
