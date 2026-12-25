@@ -15146,6 +15146,8 @@ task-categories-taken = Categories taken off: { $what }.
 card-notes-read = Back to reading
 card-notes-edit = Edit the notes
 date-format-hint = YYYY-MM-DD
+# A day and a month alone, the year left out (a birthday whose year is not known), on the side card's day.
+date-no-year = Without the year
 project-cannot-delete = A project is closed or archived from its menu (⋯), never deleted.
 budget-delete-where = A budget is removed from its form (Edit).
 ui-actions-cannot-delete = This cannot be deleted here.

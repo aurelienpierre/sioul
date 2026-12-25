@@ -293,12 +293,52 @@ CardFrame {
         case "lines":
             // A labelled line by its words (an e-mail address), never its label's.
             return (Array.isArray(value) ? value : []).map(v => typeof v === "string" ? v : v !== null && typeof v === "object" ? String(v.value || "").trim() : "").filter(w => w !== "").join(", ")
+        case "address":
+            return card.entryWords(spot, value)
+        case "places":
+            return (Array.isArray(value) ? value : []).map(e => card.entryWords(spot, e)).filter(w => w !== "").join(" · ")
+        case "ids":
+            // An identifier by its kind's word and its value (« SIREN 904 123 452 »).
+            return (Array.isArray(value) ? value : []).filter(e => e !== null && typeof e === "object" && String(e.value || "").trim() !== "").map(e => (e.kind ? chosen(e.kind) + " " : "") + String(e.value).trim()).join(", ")
+        case "day":
+            // A day without its year by its day and month (« 12 mai »), until Sioul says it again.
+            if (/^--\d{2}-\d{2}$/.test(String(value || "")))
+                return new Date(2000, Number(String(value).slice(2, 4)) - 1, Number(String(value).slice(5, 7))).toLocaleDateString(Qt.locale(card.sioul.text("qt-locale")), "d MMMM")
+            return value === null || value === undefined ? "" : String(value).trim()
         case "file":
             // By its name, not its whole address.
             return decodeURIComponent(String(value || "").split(/[\/\\]/).pop())
         default:
             return value === null || value === undefined ? "" : String(value).trim()
         }
+    }
+
+    // A part of a structured entry in words: a text on its lines or a street's lines, by commas.
+    function partWords(entry, part) {
+        const v = entry !== null && typeof entry === "object" ? entry[part] : null
+        const lines = v !== null && typeof v === "object" && typeof v.length === "number" ? Array.prototype.slice.call(v) : typeof v === "string" ? v.split("\n") : v === null || v === undefined || typeof v === "boolean" ? [] : [String(v)]
+        return lines.map(l => String(l).trim()).filter(l => l !== "").join(", ")
+    }
+
+    // A structured entry on one line, as Sioul says it once read again (`things::entry_words`):
+    // its name, its street, « postcode city », its state, its country as typed.
+    function entryWords(spot, entry) {
+        const parts = spot.parts || []
+        const out = []
+        for (const part of parts) {
+            if (part === "kind" || part === "printed" || (part === "postcode" && parts.indexOf("city") >= 0))
+                continue
+            const words = part === "city" ? [card.partWords(entry, "postcode"), card.partWords(entry, "city")].filter(w => w !== "").join(" ") : card.partWords(entry, part)
+            if (words !== "")
+                out.push(words)
+        }
+        return out.join(", ")
+    }
+
+    // Whether a structured entry says something: a part that is words (an identifier's kind, its
+    // « printed » and a place's label say nothing alone).
+    function entrySays(spot, entry) {
+        return (spot.parts || []).some(p => p !== "kind" && p !== "printed" && card.partWords(entry, p) !== "")
     }
 
     // What a pill says: a value's words, a number's or a day's with its name (« Seuil 10 »);
@@ -482,6 +522,20 @@ CardFrame {
         const field = card.findField(card)
         if (field)
             field.forceActiveFocus()
+    }
+
+    // An item under `item` by its objectName (a part's field of a structured entry).
+    function findNamed(item, name) {
+        if (!item)
+            return null
+        if (item.objectName === name)
+            return item
+        for (const kid of item.children || []) {
+            const found = card.findNamed(kid, name)
+            if (found)
+                return found
+        }
+        return item.contentItem && item.contentItem !== item ? card.findNamed(item.contentItem, name) : null
     }
 
     function findField(item) {
@@ -887,6 +941,51 @@ CardFrame {
         }
     ]
 
+    // What a line or a place is for: its label chosen from the list its table names (`offered`,
+    // [{value, word}]), or words typed (the owner's decision of 25 December 2026: a person's own
+    // words are first-class); a typed word that is one of the list's (case aside) is that label.
+    // The label held shows by its first word (« work,pref »), as itself when the list lacks it,
+    // and stays whole until another is chosen or typed. `chosen` says a label other than the one held.
+    component LabelBox: PlainComboBox {
+        id: labelBox
+
+        property var offered: []
+        property string label: ""
+        readonly property string labelWord: labelBox.label.split(",")[0].trim()
+        readonly property var labels: {
+            const out = (labelBox.offered || []).slice()
+            if (labelBox.labelWord !== "" && !out.some(o => o.value === labelBox.labelWord))
+                out.push({ value: labelBox.labelWord, word: labelBox.labelWord })
+            return out
+        }
+
+        signal chosen(string value)
+
+        // Words typed as a label: one of the list's by its word or its value, case aside; else
+        // the words as typed.
+        function labelOf(typed) {
+            const words = String(typed || "").trim()
+            const found = labelBox.labels.find(o => String(o.word).toLowerCase() === words.toLowerCase() || String(o.value).toLowerCase() === words.toLowerCase())
+            return found ? found.value : words
+        }
+        function take(value) {
+            if (value !== labelBox.labelWord)
+                labelBox.chosen(value)
+        }
+
+        editable: true
+        model: labelBox.labels.map(o => card.theme.plain(o.word))
+        currentIndex: Math.max(0, labelBox.labels.findIndex(o => o.value === labelBox.labelWord))
+        Accessible.name: card.sioul.text("person-label")
+        onActivated: index => labelBox.take(labelBox.labels[index].value)
+        onAccepted: labelBox.take(labelBox.labelOf(labelBox.editText))
+        // Typed, then left without Enter: kept as well.
+        onActiveFocusChanged: {
+            if (!labelBox.activeFocus && labelBox.editText !== labelBox.currentText)
+                labelBox.take(labelBox.labelOf(labelBox.editText))
+        }
+    }
+
     // One field's editor, by what its table says (sheets.rs, `Editor`): one field, a day, a
     // list, boxes to tick, the domain, categories, a file, a text, lines. `written` says its
     // new value; `done` that its pop-up may close.
@@ -897,6 +996,11 @@ CardFrame {
         property var value: null
         property var options: []
         readonly property string kind: editor.spot ? editor.spot.editor : ""
+        // A day whose year may be left out (a contact's birthday, card-unity step 13b): its tick
+        // « Sans l’année » as the person set it, else as the day held says it (« --05-12 »).
+        readonly property bool yearOptional: editor.kind === "day" && editor.spot !== null && editor.spot.from === "year-optional"
+        property var yearAsked: null
+        readonly property bool noYear: editor.yearOptional && (editor.yearAsked !== null ? editor.yearAsked === true : /^--/.test(String(editor.value || "")))
 
         signal written(var value)
         signal done
@@ -939,10 +1043,31 @@ CardFrame {
             sioul: card.sioul
             locale: Qt.locale(card.sioul.text("qt-locale"))
             pickLabel: editor.spot ? editor.spot.word : ""
-            date: editor.kind === "day" && editor.value ? String(editor.value) : ""
+            yearless: editor.noYear
+            // A day without its year shown only while the year is left out.
+            date: editor.kind === "day" && editor.value && (editor.noYear || !/^--/.test(String(editor.value))) ? String(editor.value) : ""
             onEdited: {
-                if (dayField.date === "" || /^\d{4}-\d{2}-\d{2}$/.test(dayField.date))
+                if (dayField.date === "" || /^\d{4}-\d{2}-\d{2}$/.test(dayField.date) || (dayField.yearless && /^--\d{2}-\d{2}$/.test(dayField.date)))
                     editor.written(dayField.date)
+            }
+        }
+        // « Sans l’année »: the day and the month alone (the owner's decision of 25 December 2026);
+        // ticked on a whole day, its year goes; unticked, the year is typed or picked again.
+        WrapCheckBox {
+            objectName: "thingNoYear"
+            visible: editor.yearOptional
+            Layout.fillWidth: true
+            text: card.sioul.text("date-no-year")
+            checked: editor.noYear
+            onClicked: {
+                editor.yearAsked = checked
+                const held = String(editor.value || "")
+                if (checked && /^\d{4}-\d{2}-\d{2}$/.test(held)) {
+                    dayField.date = "--" + held.slice(5)
+                    editor.written(dayField.date)
+                } else if (!checked && /^--/.test(held)) {
+                    dayField.date = ""
+                }
             }
         }
         // One choice: the chosen one marked; a press keeps it and closes.
@@ -1081,14 +1206,6 @@ CardFrame {
                 // Its label as the entry holds it; a new line's as chosen before its words.
                 property string chosen: ""
                 readonly property string label: row.entry ? String(row.modelData.label || "") : row.chosen
-                // The labels offered: the list, then the one it holds that the list does not name.
-                readonly property string labelWord: row.label.split(",")[0].trim()
-                readonly property var labels: {
-                    const out = (editor.options || []).slice()
-                    if (row.labelWord !== "" && !out.some(o => o.value === row.labelWord))
-                        out.push({ value: row.labelWord, word: row.labelWord })
-                    return out
-                }
                 // Written once: the line made again by the write loses the caret, and
                 // that loss finishes its editing a second time.
                 property bool sent: false
@@ -1112,15 +1229,11 @@ CardFrame {
                     visible: active
                     Layout.preferredWidth: 110
                     sourceComponent: Component {
-                        PlainComboBox {
+                        LabelBox {
                             objectName: "thingLineLabel-" + (editor.spot ? editor.spot.field : "") + "-" + row.index
-                            model: row.labels.map(o => card.theme.plain(o.word))
-                            currentIndex: Math.max(0, row.labels.findIndex(o => o.value === row.labelWord))
-                            Accessible.name: card.sioul.text("person-label")
-                            onActivated: index => {
-                                const value = row.labels[index].value
-                                if (value === row.labelWord)
-                                    return
+                            offered: editor.options || []
+                            label: row.label
+                            onChosen: value => {
                                 if (row.fresh) {
                                     row.chosen = value
                                     return
@@ -1172,17 +1285,302 @@ CardFrame {
                 }
             }
         }
+        // Structured entries (card-unity step 13b): one address (a client's billing address, its
+        // delivery), or places (a person's, a contact's postal addresses), each labelled as a
+        // line is, its parts one a line (the street on several), the postcode beside the city,
+        // the state beside the country. A part changed writes the entry with it, every other key
+        // kept as the entry holds it (an id, an order, what a later version wrote); an entry whose
+        // parts say nothing goes; one added is written once a part holds words, its label chosen
+        // or typed before.
+        Repeater {
+            id: entries
+
+            readonly property bool one: editor.kind === "address"
+            readonly property var kept: entries.one ? (editor.value !== null && typeof editor.value === "object" && !Array.isArray(editor.value) ? [editor.value] : []) : editor.kind === "places" && Array.isArray(editor.value) ? editor.value : []
+            // One address with nothing said yet shows its fields at once; places wait for « Ajouter ».
+            readonly property int waiting: entries.one ? (entries.kept.length === 0 ? 1 : 0) : editor.kind === "places" && editor.spot ? card.pendingLines[editor.spot.field] || 0 : 0
+            readonly property bool labelled: editor.kind === "places" && (editor.options || []).length > 0
+            // The parts in rows: the postcode beside the city, the state beside the country.
+            readonly property var rows: {
+                const parts = editor.spot && (editor.kind === "address" || editor.kind === "places") ? editor.spot.parts || [] : []
+                const out = []
+                for (let i = 0; i < parts.length; i++) {
+                    if ((parts[i] === "postcode" && parts[i + 1] === "city") || (parts[i] === "state" && parts[i + 1] === "country")) {
+                        out.push([parts[i], parts[i + 1]])
+                        i++
+                    } else {
+                        out.push([parts[i]])
+                    }
+                }
+                return out
+            }
+
+            model: editor.kind === "address" || editor.kind === "places" ? entries.kept.concat(Array(entries.waiting).fill(null)) : []
+
+            delegate: RowLayout {
+                id: entryRow
+
+                required property var modelData
+                required property int index
+                readonly property bool fresh: entryRow.index >= entries.kept.length
+                // A new entry's label as chosen before its words.
+                property string chosen: ""
+                // The entry as the card read it (not `modelData`, which a model gives as Qt's own
+                // lists, never the record's arrays).
+                readonly property var held: entryRow.fresh ? (entries.labelled ? { label: entryRow.chosen } : {}) : entries.kept[entryRow.index]
+                property bool sent: false
+
+                function focusLine() {
+                    const first = card.findNamed(entryRow, "thingPart-" + editor.spot.field + "-" + entryRow.index + "-" + (editor.spot.parts || [])[0])
+                    if (first)
+                        first.forceActiveFocus()
+                }
+
+                // The entry with `change`, every other key kept; written as its spot keeps it.
+                function write(change) {
+                    const now = Object.assign({}, entryRow.held, change)
+                    if (entries.one) {
+                        editor.written(card.entrySays(editor.spot, now) ? now : null)
+                        return
+                    }
+                    const all = entries.kept.slice()
+                    if (entryRow.fresh) {
+                        if (entryRow.sent || !card.entrySays(editor.spot, now)) {
+                            if (change.label !== undefined)
+                                entryRow.chosen = change.label
+                            return
+                        }
+                        entryRow.sent = true
+                        const pending = Object.assign({}, card.pendingLines)
+                        pending[editor.spot.field] = Math.max(0, (pending[editor.spot.field] || 0) - 1)
+                        card.pendingLines = pending
+                        all.push(now)
+                    } else {
+                        all[entryRow.index] = now
+                    }
+                    editor.written(all.filter(e => card.entrySays(editor.spot, e)))
+                }
+
+                Layout.fillWidth: true
+                spacing: 6
+
+                Loader {
+                    active: entries.labelled
+                    visible: active
+                    Layout.preferredWidth: 110
+                    Layout.alignment: Qt.AlignTop
+                    sourceComponent: Component {
+                        LabelBox {
+                            objectName: "thingEntryLabel-" + (editor.spot ? editor.spot.field : "") + "-" + entryRow.index
+                            offered: editor.options || []
+                            label: String(entryRow.held.label || "")
+                            onChosen: value => entryRow.write({ label: value })
+                        }
+                    }
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+
+                    Repeater {
+                        model: entries.rows
+
+                        delegate: RowLayout {
+                            id: partRow
+
+                            required property var modelData
+
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            Repeater {
+                                model: partRow.modelData
+
+                                delegate: Loader {
+                                    id: part
+
+                                    required property string modelData
+                                    required property int index
+                                    readonly property string name: part.modelData
+                                    // The street and a contact's address hold several lines.
+                                    readonly property bool several: part.name === "lines" || part.name === "value"
+                                    readonly property string shown: {
+                                        const v = entryRow.held[part.name]
+                                        return v !== null && typeof v === "object" && typeof v.length === "number" ? Array.prototype.slice.call(v).join("\n") : v === null || v === undefined ? "" : String(v)
+                                    }
+                                    readonly property string hint: part.name === "value" ? (editor.spot ? editor.spot.word : "") : card.sioul.text(part.name === "lines" ? "person-place-street" : "person-place-" + part.name)
+
+                                    // The first of two (the postcode, the state) is narrow.
+                                    Layout.preferredWidth: partRow.modelData.length > 1 && part.index === 0 ? 90 : -1
+                                    Layout.fillWidth: !(partRow.modelData.length > 1 && part.index === 0)
+                                    sourceComponent: part.several ? severalLines : oneLine
+
+                                    // Kept: its words, when they changed; a street's lines as a list, one a line.
+                                    function keep(text) {
+                                        if (text === part.shown)
+                                            return
+                                        entryRow.write({ [part.name]: part.name === "lines" ? text.split("\n").map(l => l.trim()).filter(l => l !== "") : text })
+                                    }
+                                    function placed(item) {
+                                        if (card.focusLine && editor.spot && card.focusLine.field === editor.spot.field && card.focusLine.index === entryRow.index && card.focusLine.part === part.name)
+                                            Qt.callLater(() => item.forceActiveFocus())
+                                    }
+                                    function focused() {
+                                        card.focusLine = { field: editor.spot.field, index: entryRow.index, part: part.name }
+                                    }
+
+                                    Component {
+                                        id: oneLine
+
+                                        TextField {
+                                            id: partField
+
+                                            objectName: "thingPart-" + (editor.spot ? editor.spot.field : "") + "-" + entryRow.index + "-" + part.name
+                                            text: part.shown
+                                            placeholderText: card.theme.plain(part.hint)
+                                            Accessible.name: part.hint
+                                            Component.onCompleted: part.placed(partField)
+                                            onActiveFocusChanged: {
+                                                if (partField.activeFocus)
+                                                    part.focused()
+                                            }
+                                            onEditingFinished: part.keep(partField.text)
+                                        }
+                                    }
+                                    Component {
+                                        id: severalLines
+
+                                        TextArea {
+                                            id: partArea
+
+                                            objectName: "thingPart-" + (editor.spot ? editor.spot.field : "") + "-" + entryRow.index + "-" + part.name
+                                            wrapMode: TextEdit.Wrap
+                                            text: part.shown
+                                            placeholderText: card.theme.plain(part.hint)
+                                            Accessible.name: part.hint
+                                            Component.onCompleted: part.placed(partArea)
+                                            onActiveFocusChanged: {
+                                                if (partArea.activeFocus)
+                                                    part.focused()
+                                            }
+                                            onEditingFinished: part.keep(partArea.text)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // Identifiers (a client's, card-unity step 13b): each its kind chosen (one it holds that
+        // the list does not name shown as itself), its value typed, printed on invoices or not;
+        // every other key kept. One emptied goes; one added is written once its value is typed,
+        // with the kind and the tick chosen before.
+        Repeater {
+            id: idRows
+
+            readonly property var kept: editor.kind === "ids" && Array.isArray(editor.value) ? editor.value : []
+            readonly property int waiting: editor.kind === "ids" && editor.spot ? card.pendingLines[editor.spot.field] || 0 : 0
+
+            model: editor.kind === "ids" ? idRows.kept.concat(Array(idRows.waiting).fill(null)) : []
+
+            delegate: RowLayout {
+                id: idRow
+
+                required property var modelData
+                required property int index
+                readonly property bool fresh: idRow.index >= idRows.kept.length
+                // A new one's kind and tick as chosen before its value: the list's first, printed.
+                property var chosen: ({ kind: (editor.options || []).length > 0 ? editor.options[0].value : "other", value: "", printed: true })
+                readonly property var held: idRow.fresh ? idRow.chosen : idRows.kept[idRow.index]
+                readonly property var kinds: {
+                    const out = (editor.options || []).slice()
+                    const kind = String(idRow.held.kind || "")
+                    if (kind !== "" && !out.some(o => o.value === kind))
+                        out.push({ value: kind, word: kind })
+                    return out
+                }
+                property bool sent: false
+
+                function focusLine() {
+                    idValue.forceActiveFocus()
+                }
+
+                function write(change) {
+                    const now = Object.assign({}, idRow.held, change)
+                    const all = idRows.kept.slice()
+                    if (idRow.fresh) {
+                        if (idRow.sent || String(now.value || "").trim() === "") {
+                            idRow.chosen = now
+                            return
+                        }
+                        idRow.sent = true
+                        const pending = Object.assign({}, card.pendingLines)
+                        pending[editor.spot.field] = Math.max(0, (pending[editor.spot.field] || 0) - 1)
+                        card.pendingLines = pending
+                        all.push(now)
+                    } else {
+                        all[idRow.index] = now
+                    }
+                    editor.written(all.filter(e => e !== null && typeof e === "object" && String(e.value || "").trim() !== ""))
+                }
+
+                Layout.fillWidth: true
+                spacing: 6
+
+                PlainComboBox {
+                    objectName: "thingIdKind-" + (editor.spot ? editor.spot.field : "") + "-" + idRow.index
+                    Layout.preferredWidth: 110
+                    model: idRow.kinds.map(o => card.theme.plain(o.word))
+                    currentIndex: Math.max(0, idRow.kinds.findIndex(o => o.value === idRow.held.kind))
+                    Accessible.name: editor.spot ? editor.spot.word : ""
+                    onActivated: index => {
+                        if (idRow.kinds[index].value !== idRow.held.kind)
+                            idRow.write({ kind: idRow.kinds[index].value })
+                    }
+                }
+                TextField {
+                    id: idValue
+
+                    objectName: "thingIdValue-" + (editor.spot ? editor.spot.field : "") + "-" + idRow.index
+                    Layout.fillWidth: true
+                    text: String(idRow.held.value || "")
+                    Accessible.name: editor.spot ? editor.spot.word : ""
+                    Component.onCompleted: {
+                        if (card.focusLine && editor.spot && card.focusLine.field === editor.spot.field && card.focusLine.index === idRow.index)
+                            Qt.callLater(() => idValue.forceActiveFocus())
+                    }
+                    onActiveFocusChanged: {
+                        if (idValue.activeFocus && editor.spot)
+                            card.focusLine = { field: editor.spot.field, index: idRow.index }
+                    }
+                    onEditingFinished: {
+                        if (idValue.text !== String(idRow.held.value || ""))
+                            idRow.write({ value: idValue.text })
+                    }
+                }
+                // Printed on invoices (« Imprimé »); held by the identifier as it is, true unless said.
+                CheckBox {
+                    objectName: "thingIdPrinted-" + (editor.spot ? editor.spot.field : "") + "-" + idRow.index
+                    text: card.sioul.text("clients-id-printed")
+                    checked: idRow.held.printed !== false
+                    onClicked: idRow.write({ printed: checked })
+                }
+            }
+        }
         Button {
             objectName: "thingAddLine"
-            visible: editor.kind === "lines"
+            visible: editor.kind === "lines" || editor.kind === "places" || editor.kind === "ids"
             text: card.sioul.text("thing-add-line")
             onClicked: {
+                const list = editor.kind === "places" ? entries : editor.kind === "ids" ? idRows : lines
                 const pending = Object.assign({}, card.pendingLines)
                 pending[editor.spot.field] = (pending[editor.spot.field] || 0) + 1
-                card.focusLine = { field: editor.spot.field, index: lines.kept.length + pending[editor.spot.field] - 1 }
+                card.focusLine = { field: editor.spot.field, index: list.kept.length + pending[editor.spot.field] - 1 }
                 card.pendingLines = pending
                 Qt.callLater(() => {
-                    const added = lines.itemAt(card.focusLine ? card.focusLine.index : -1)
+                    const added = list.itemAt(card.focusLine ? card.focusLine.index : -1)
                     if (added)
                         added.focusLine()
                 })

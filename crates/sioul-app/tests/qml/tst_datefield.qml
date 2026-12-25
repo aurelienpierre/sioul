@@ -179,6 +179,35 @@ Item {
             compare(text.text, "")
         }
 
+        // A day without its year (a contact's birthday, card-unity step 13b): shown and typed as
+        // « --05-12 », its mask holds no year; the month opens on its month of this year; a day
+        // picked gives its day and month alone; a whole date again once `yearless` is let go.
+        function test_a_day_without_its_year() {
+            const date = createTemporaryObject(dateComponent, root, { date: "--05-12", yearless: true })
+            const text = find(date, "dateText")
+            compare(text.inputMask.replace(/;.*$/, ""), "--99-99", "no year in the mask")
+            compare(text.text, "--05-12")
+            mouseClick(find(date, "dateButton"))
+            verify(date.monthOpen)
+            compare(date.shownYear, new Date().getFullYear(), "this year's month")
+            compare(date.shownMonth, 4)
+            pickDay(date, 20)
+            compare(date.date, "--05-20", "the day picked without its year")
+            verify(!date.monthOpen)
+            text.forceActiveFocus()
+            text.selectAll()
+            keyClick(Qt.Key_Delete)
+            compare(date.date, "", "emptied")
+            compare(text.cursorPosition, 2, "typed after the two dashes")
+            for (const digit of "0229")
+                keyClick(digit)
+            compare(date.date, "--02-29", "typed: its month, then its day")
+            date.yearless = false
+            date.date = "2026-03-04"
+            compare(text.inputMask.replace(/;.*$/, ""), "9999-99-99", "a whole date's mask again")
+            compare(text.text, "2026-03-04")
+        }
+
         function test_the_arrows_are_named() {
             compare(named.arrowName(-1), "Previous month: September 2026")
             compare(named.arrowName(1), "Next month: November 2026")

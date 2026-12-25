@@ -23,8 +23,13 @@ Item {
     property var sioul: null
     // Month and day names in Sioul's language.
     property var locale: Qt.locale()
-    // "2026-10-05".
+    // "2026-10-05"; "--10-05" while `yearless`.
     property string date: ""
+    // A day and a month alone, the year left out ("--05-12", as a vCard's birthday may say it):
+    // the mask holds no year, a day picked gives its day and month (card-unity step 13b).
+    property bool yearless: false
+    // The first place a digit is typed in: after the mask's two dashes while `yearless`.
+    readonly property int firstPlace: field.yearless ? 2 : 0
     // The calendar button's name, said on hover and to screen readers.
     property string pickLabel: ""
     // The month shown by the picker (month 0 is January).
@@ -49,9 +54,9 @@ Item {
         return n < 10 ? "0" + n : String(n)
     }
 
-    // A date as 2026-10-05.
+    // A date as 2026-10-05; as --10-05 while `yearless`.
     function iso(d) {
-        return d.getFullYear() + "-" + field.pad(d.getMonth() + 1) + "-" + field.pad(d.getDate())
+        return (field.yearless ? "-" : d.getFullYear()) + "-" + field.pad(d.getMonth() + 1) + "-" + field.pad(d.getDate())
     }
 
     // A month arrow's name, for a screen reader and its tip: "Previous month:
@@ -64,7 +69,9 @@ Item {
     function openMonth() {
         // A date not whole yet (being typed, emptied, or a day that is none) opens on today's
         // month: read as it stood, it gave no year at all, and the month opened on January 1900.
-        const typed = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(field.date) ? new Date(field.date + "T12:00:00") : null
+        // A day without its year opens on its month of this year.
+        const whole = /^--[0-9]{2}-[0-9]{2}$/.test(field.date) ? new Date().getFullYear() + field.date.slice(1) : field.date
+        const typed = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(whole) ? new Date(whole + "T12:00:00") : null
         const shown = typed !== null && !isNaN(typed.getTime()) && typed.getFullYear() >= 1900 ? typed : new Date(Date.now() + (field.sioul && typeof field.sioul.zoneOffset === "function" ? field.sioul.zoneOffset(Date.now() / 1000) + new Date(Date.now()).getTimezoneOffset() * 60000 : 0))
         field.shownYear = shown.getFullYear()
         field.shownMonth = shown.getMonth()
@@ -95,7 +102,7 @@ Item {
     // `masking` keeps it from the date.
     property bool masking: false
     function remask() {
-        const mask = text.activeFocus || /[0-9]/.test(field.date) ? "9999-99-99" : ""
+        const mask = text.activeFocus || /[0-9]/.test(field.date) ? (field.yearless ? "--99-99" : "9999-99-99") : ""
         if (text.inputMask.replace(/;.*$/, "") === mask)
             return
         field.masking = true
@@ -106,6 +113,7 @@ Item {
             text.text = Qt.binding(() => field.date)
     }
     onDateChanged: field.remask()
+    onYearlessChanged: field.remask()
 
     // The form closed or the field hidden, the month goes with it.
     onVisibleChanged: {
@@ -140,7 +148,7 @@ Item {
                 const emptied = !/[0-9]/.test(text.text)
                 field.date = emptied ? "" : text.text
                 if (emptied)
-                    text.cursorPosition = 0
+                    text.cursorPosition = field.firstPlace
                 field.edited()
             }
             // By Tab the whole date is selected, so that the first digit starts over: the
@@ -150,7 +158,7 @@ Item {
                 // An empty field, however it was entered, is typed from its first place (a click
                 // puts the cursor where it fell, where the digits typed were lost: see onReleased).
                 if (text.activeFocus && !/[0-9]/.test(field.date))
-                    text.cursorPosition = 0
+                    text.cursorPosition = field.firstPlace
                 if (text.activeFocus && (text.focusReason === Qt.TabFocusReason || text.focusReason === Qt.BacktabFocusReason))
                     text.selectAll()
                 else if (!text.activeFocus && !field.sheet && field.monthOpen)
@@ -159,7 +167,7 @@ Item {
             // A click on an empty field: the cursor back to its first place, once the click placed it.
             onReleased: {
                 if (!/[0-9]/.test(field.date))
-                    text.cursorPosition = 0
+                    text.cursorPosition = field.firstPlace
             }
             // Esc belongs to the month while it is open, not to the dialog around the field.
             Keys.onShortcutOverride: event => event.accepted = field.monthOpen && event.key === Qt.Key_Escape

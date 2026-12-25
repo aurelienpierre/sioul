@@ -71,6 +71,50 @@ Item {
         return all.filter(s => making || !s.only_new)
     }
 
+    // Structured entries' table (sheets.rs PERSON, CLIENT and CONTACT, card-unity step 13b),
+    // on a stand-in card: a person's places and phones, a client's billing address, delivery
+    // and identifiers, a contact's birthday whose year may be left out.
+    function structuredRecord() {
+        return {
+            title: "Lou",
+            places: [{ id: "p1", label: "home", name: "", lines: ["1 rue de l'Exemple", "Bâtiment B"], postcode: "75011", city: "Paris", state: "", country: "FR", order: 0, later: { kept: true } }],
+            phones: [{ id: "t1", label: "mobile", value: "01 23 45 67 89", order: 0 }],
+            billing: {
+                kind: "business",
+                address: { lines: ["12 Example Street"], postcode: "10001", city: "New York", country: "US", newer: 1 },
+                delivery: { lines: [], postcode: "", city: "Lyon", country: "" },
+                ids: [{ kind: "siren", value: "904 123 452", printed: false }, { kind: "duns", value: "X1", printed: true }]
+            },
+            birthday: "1984-05-12"
+        }
+    }
+    function structuredSpots() {
+        const w = mock.text
+        return [
+            { field: "title", place: "asked", editor: "line", word: w("routines-title"), from: "", parts: [] },
+            { field: "places", place: "block", editor: "places", word: w("person-section-places"), from: "person-place-labels", parts: ["name", "lines", "postcode", "city", "state", "country"] },
+            { field: "phones", place: "block", editor: "lines", word: w("contact-phones"), from: "person-phone-labels", parts: [] },
+            { field: "billing.address", place: "block", editor: "address", word: w("thing-client-billing-address"), from: "", parts: ["lines", "postcode", "city", "country"] },
+            { field: "billing.delivery", place: "block", editor: "address", word: w("clients-delivery"), from: "", parts: ["lines", "postcode", "city", "country"] },
+            { field: "billing.ids", place: "block", editor: "ids", word: w("clients-ids"), from: "client-id-kinds", parts: ["kind", "value", "printed"] },
+            { field: "birthday", place: "detail", editor: "day", word: w("contact-birthday"), from: "year-optional", parts: [] }
+        ].map(s => Object.assign({ only_new: false, on: null, off: null }, s))
+    }
+    function structuredShown() {
+        const r = mock.structured
+        const said = v => v === null || v === undefined || (Array.isArray(v) && v.length === 0) ? "" : "…"
+        return { title: r.title, places: said(r.places), phones: said(r.phones), "billing.address": said(r.billing.address), "billing.delivery": said(r.billing.delivery), "billing.ids": said(r.billing.ids), birthday: r.birthday || "" }
+    }
+    function structuredOptions() {
+        const w = mock.text
+        const labels = (kind, ids) => [{ value: "", word: "—" }].concat(ids.map(l => ({ value: l, word: w("person-label-" + kind + "-" + l) })))
+        return {
+            "person-place-labels": labels("place", ["home", "work", "school", "other"]),
+            "person-phone-labels": labels("phone", ["mobile", "home", "work", "other"]),
+            "client-id-kinds": [{ value: "siren", word: "SIREN" }, { value: "siret", word: "SIRET" }, { value: "vat", word: w("invoices-id-vat") }, { value: "other", word: w("invoices-id-other") }]
+        }
+    }
+
     // A supply's table (sheets.rs, SUPPLY), its words French.
     function supplySpots(making) {
         const w = mock.text
@@ -183,6 +227,10 @@ Item {
         property var routines: ({ "morning": { title: "Matin", step: ["10 min Étirements"], auto: false } })
         // Labelled lines as a contact's card holds them: a label of two words, a key of its own.
         property var labelled: ({ title: "Ada", emails: [{ label: "work,pref", value: "ada@example.org", kept: 1 }, { label: "home", value: "bea@example.org" }] })
+        // Structured entries (card-unity step 13b) as a person and a client hold them: a place in
+        // parts with its id, its order and a key of a later version; a billing address and a
+        // delivery; identifiers, one not printed, one of a kind no list names; a numbered phone.
+        property var structured: root.structuredRecord()
         // A bank's line (`ledger::card_record`): its amount, day, account and state are the bank's.
         property var movements: ({ "bank:main/X1": { who: "Boulangerie", amount: -12.4, day: "2026-12-24", account: "main", budgets: "home", state: "", gross: null, fees: [], paid_on: "", note: "", fixed: ["amount", "day", "account", "state"], says: "" } })
         property var bookmarks: ({ "b1": { address: "https://library.example.org/hours", file: "", title: "Horaires de la bibliothèque", folder: "Ville", categories: ["Bibliothèque"], note: "", captures: [], file_text: "" } })
@@ -286,6 +334,8 @@ Item {
                 const labels = [{ value: "", word: "—" }].concat(["work", "home", "cell"].map(l => ({ value: l, word: mock.text("label-" + l) })))
                 return JSON.stringify({ kind: "routine", id: asked.id, uri: "", title: mock.labelled.title, sheet: { kind: "routine", "new": "", spots: spots, presets: {}, blocks: [] }, shown: { title: mock.labelled.title, emails: mock.labelled.emails.map(e => e.value).join(", ") }, record: mock.labelled, options: { "contact-labels": labels }, making: false })
             }
+            if (kind === "thing-card" && asked.kind === "routine" && asked.id === "structured")
+                return JSON.stringify({ kind: "routine", id: asked.id, uri: "", title: mock.structured.title, sheet: { kind: "routine", "new": "", spots: root.structuredSpots(), presets: {}, blocks: [] }, shown: root.structuredShown(), record: mock.structured, options: root.structuredOptions(), making: false })
             if (kind === "thing-card" && asked.kind === "routine") {
                 const routine = mock.routines[asked.id]
                 const spots = [
@@ -327,6 +377,16 @@ Item {
         // Written by the forms' thread, told a moment later.
         function changeThing(token, kind, id, field, value) {
             mock.changes = mock.changes.concat([{ kind: kind, id: id, field: field, value: JSON.parse(value) }])
+            // The structured entries' stand-in, a field or a part of one (« billing.address »).
+            if (id === "structured") {
+                const now = JSON.parse(JSON.stringify(mock.structured))
+                const parts = field.split(".")
+                let at = now
+                for (const part of parts.slice(0, -1))
+                    at = at[part] = at[part] || {}
+                at[parts[parts.length - 1]] = JSON.parse(value)
+                mock.structured = now
+            }
             // The labelled lines' stand-in is written as its writer would: read again as changed.
             if (id === "labelled") {
                 const now = Object.assign({}, mock.labelled)
@@ -447,6 +507,7 @@ Item {
             mock.makeProblem = ""
             mock.removed = []
             mock.labelled = { title: "Ada", emails: [{ label: "work,pref", value: "ada@example.org", kept: 1 }, { label: "home", value: "bea@example.org" }] }
+            mock.structured = root.structuredRecord()
             mock.projects = { "p1": { title: "Atelier de reliure", status: "", kind: "", area: "leisure", rate: 0, client: "", budget: "", outcome: "", waiting_for: "", look_again: "", record: "", ai: true } }
             root.opened = []
             root.compact = false
@@ -841,6 +902,191 @@ Item {
             verify(host.show({ kind: "routine", itemId: "morning" }))
             tryVerify(() => host.thingCard.thingId === "morning" && root.find(host.thingCard, "thingLine-step-0") !== null, 5000)
             compare(root.find(host.thingCard, "thingLineLabel-step-0"), null, "plain lines have no label, none made")
+        }
+
+        // Structured entries on the side card (card-unity step 13b): a place's parts each in its
+        // field, the street on its lines; a part changed writes the entry with it, its id, its
+        // order and a later version's key kept; a label typed is the person's own words, or the
+        // list's when it names one (case aside); a place added takes the label chosen before its
+        // words, and one emptied goes.
+        function test_a_place_keeps_every_other_key() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.show({ kind: "routine", itemId: "structured" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && host.thingCard.thingId === "structured", 5000)
+            const card = host.thingCard
+            tryVerify(() => root.find(card, "thingPart-places-0-city") !== null, 2000)
+            const street = root.find(card, "thingPart-places-0-lines")
+            compare(street.text, "1 rue de l'Exemple\nBâtiment B", "the street on its lines")
+            compare(root.find(card, "thingPart-places-0-postcode").text, "75011")
+            compare(root.find(card, "thingEntryLabel-places-0").displayText, mock.text("person-label-place-home"))
+            const kept = { id: "p1", label: "home", name: "", lines: ["1 rue de l'Exemple", "Bâtiment B"], postcode: "75011", state: "", country: "FR", order: 0, later: { kept: true } }
+
+            const city = root.find(card, "thingPart-places-0-city")
+            city.text = "Lyon"
+            city.editingFinished()
+            compare(mock.changes.length, 1)
+            compare(mock.changes[0].field, "places")
+            compare(mock.changes[0].value, [Object.assign({}, kept, { city: "Lyon" })], "its id, order and a later key kept")
+            wait(50)
+
+            const lines = root.find(card, "thingPart-places-0-lines")
+            lines.text = "1 rue de l'Exemple\n\n Bâtiment C "
+            lines.editingFinished()
+            compare(mock.changes[1].value[0].lines, ["1 rue de l'Exemple", "Bâtiment C"], "one a line, empty ones out")
+            wait(50)
+
+            // A label typed: words of the person's own, or the list's own word, case aside.
+            let label = root.find(card, "thingEntryLabel-places-0")
+            label.editText = "Atelier"
+            label.accepted()
+            compare(mock.changes[2].value[0].label, "Atelier", "a label of the person's own")
+            compare(mock.changes[2].value[0].id, "p1")
+            wait(50)
+            label = root.find(card, "thingEntryLabel-places-0")
+            compare(label.displayText, "Atelier", "shown as itself")
+            label.editText = mock.text("person-label-place-school").toLowerCase()
+            label.accepted()
+            compare(mock.changes[3].value[0].label, "school", "the list's word typed is its label")
+            wait(50)
+
+            // A place added: its label chosen first writes nothing; its words write it with that label.
+            const block = root.find(card, "thingBlock-places")
+            root.find(block, "thingAddLine").clicked()
+            tryVerify(() => root.find(card, "thingPart-places-1-city") !== null, 2000, "a place added")
+            root.find(card, "thingEntryLabel-places-1").activated(2)
+            compare(mock.changes.length, 4, "a label alone writes nothing")
+            const added = root.find(card, "thingPart-places-1-city")
+            added.text = "Nantes"
+            added.editingFinished()
+            compare(mock.changes.length, 5)
+            compare(mock.changes[4].value[1], { label: "work", city: "Nantes" }, "its label chosen before its words")
+            wait(50)
+
+            const emptied = root.find(card, "thingPart-places-1-city")
+            emptied.text = ""
+            emptied.editingFinished()
+            compare(mock.changes.length, 6)
+            compare(mock.changes[5].value.length, 1, "a place whose parts say nothing goes")
+            compare(mock.changes[5].value[0].id, "p1")
+        }
+
+        // A client's billing address is one address (card-unity step 13b): its parts in fields, a
+        // part changed writes it whole with the key a newer version wrote; one emptied is none
+        // (null). Its identifiers: the value and « printed » each written with every other key; a
+        // kind no list names shown as itself; one added takes the kind chosen before its value.
+        // A person's phone's label typed keeps its id and order.
+        function test_an_address_and_identifiers_keep_every_other_key() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.show({ kind: "routine", itemId: "structured" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && host.thingCard.thingId === "structured", 5000)
+            const card = host.thingCard
+            tryVerify(() => root.find(card, "thingPart-billing.address-0-postcode") !== null, 2000)
+            compare(root.find(card, "thingEntryLabel-billing.address-0"), null, "one address has no label")
+            const postcode = root.find(card, "thingPart-billing.address-0-postcode")
+            postcode.text = "10002"
+            postcode.editingFinished()
+            compare(mock.changes[0].field, "billing.address")
+            compare(mock.changes[0].value, { lines: ["12 Example Street"], postcode: "10002", city: "New York", country: "US", newer: 1 })
+            wait(50)
+
+            const delivery = root.find(card, "thingPart-billing.delivery-0-city")
+            delivery.text = " "
+            delivery.editingFinished()
+            compare(mock.changes[1].field, "billing.delivery")
+            compare(mock.changes[1].value, null, "an address saying nothing is none")
+            wait(50)
+
+            const value = root.find(card, "thingIdValue-billing.ids-0")
+            compare(value.text, "904 123 452")
+            verify(!root.find(card, "thingIdPrinted-billing.ids-0").checked, "not printed, as held")
+            value.text = "904 123 453"
+            value.editingFinished()
+            compare(mock.changes[2].field, "billing.ids")
+            compare(mock.changes[2].value, [{ kind: "siren", value: "904 123 453", printed: false }, { kind: "duns", value: "X1", printed: true }])
+            wait(50)
+            const printed = root.find(card, "thingIdPrinted-billing.ids-0")
+            printed.checked = true
+            printed.clicked()
+            compare(mock.changes[3].value[0], { kind: "siren", value: "904 123 453", printed: true })
+            wait(50)
+            const other = root.find(card, "thingIdKind-billing.ids-1")
+            compare(other.displayText, "duns", "a kind no list names, as itself")
+            other.activated(1)
+            compare(mock.changes[4].value[1], { kind: "siret", value: "X1", printed: true })
+            wait(50)
+
+            root.find(root.find(card, "thingBlock-billing.ids"), "thingAddLine").clicked()
+            tryVerify(() => root.find(card, "thingIdValue-billing.ids-2") !== null, 2000, "an identifier added")
+            root.find(card, "thingIdKind-billing.ids-2").activated(2)
+            compare(mock.changes.length, 5, "a kind alone writes nothing")
+            const added = root.find(card, "thingIdValue-billing.ids-2")
+            added.text = "FR12904123453"
+            added.editingFinished()
+            compare(mock.changes[5].value[2], { kind: "vat", value: "FR12904123453", printed: true }, "its kind chosen before, printed unless said")
+            wait(50)
+
+            const phone = root.find(card, "thingLineLabel-phones-0")
+            phone.editText = "Bureau"
+            phone.accepted()
+            compare(mock.changes[6].field, "phones")
+            compare(mock.changes[6].value, [{ id: "t1", label: "Bureau", value: "01 23 45 67 89", order: 0 }], "a label typed, its id and order kept")
+        }
+
+        // A birthday without its year (the owner's decision of 25 December 2026): « Sans l’année »
+        // in its day's editor; ticked on a whole day, its day and month alone are written; a
+        // day without its year shows as such, its tick ticked.
+        function test_a_birthday_without_its_year() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.show({ kind: "routine", itemId: "structured" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && host.thingCard.thingId === "structured", 5000)
+            const card = host.thingCard
+            const pill = root.find(card, "thingPill-birthday")
+            verify(pill !== null && pill.visible)
+            pill.clicked()
+            tryVerify(() => card.editing !== null && card.editing.field === "birthday", 2000)
+            const overlay = card.Overlay.overlay
+            tryVerify(() => root.find(overlay, "thingNoYear") !== null, 2000)
+            const tick = root.find(overlay, "thingNoYear")
+            verify(tick.visible, "offered on a birthday")
+            verify(!tick.checked, "a whole day")
+            compare(root.find(overlay, "dateText").text, "1984-05-12")
+            tick.checked = true
+            tick.clicked()
+            compare(mock.changes.length, 1)
+            compare(mock.changes[0].field, "birthday")
+            compare(mock.changes[0].value, "--05-12", "its day and month alone")
+            compare(card.wordsOf(card.spots.find(s => s.field === "birthday"), "--05-12"), "12 mai", "said by its day and month")
+            tryCompare(root.find(overlay, "dateText"), "text", "--05-12")
+            card.editAnchor = card
+            wait(50)
+            card.editing = null
+            pill.clicked()
+            tryVerify(() => card.editing !== null && root.find(overlay, "thingNoYear") !== null, 2000)
+            verify(root.find(overlay, "thingNoYear").checked, "a day without its year, ticked")
+
+            // No other day offers it.
+            verify(host.show({ kind: "project", itemId: "p1" }))
+            tryVerify(() => host.thingCard.kind === "project" && host.thingCard.there, 5000)
+            host.thingCard.addDetail("")
+            tryVerify(() => root.find(host.thingCard, "thingAll-look_again") !== null, 2000)
+            compare(root.find(root.find(host.thingCard, "thingAll-look_again"), "thingNoYear").visible, false, "a project's day keeps its year")
+        }
+
+        // At a phone's 412 points in French: a place's and an identifier's fields within the card.
+        function test_structured_entries_fit_a_phone() {
+            win.width = 412
+            win.height = 891
+            root.compact = true
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.show({ kind: "routine", itemId: "structured" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && root.find(host.thingCard, "thingIdPrinted-billing.ids-1") !== null, 5000)
+            const card = host.thingCard
+            waitForRendering(card)
+            const edge = card.mapToItem(null, card.width, 0).x
+            const fields = root.all(card, c => /^thing(Part|EntryLabel|IdKind|IdValue|IdPrinted|LineLabel)-/.test(c.objectName || "") && c.visible)
+            verify(fields.length >= 18, "every part, label, kind, value and tick: " + fields.length)
+            for (const item of fields)
+                verify(item.mapToItem(null, item.width, 0).x <= edge + 0.5, item.objectName + " ends inside the card")
         }
 
         // A bank's movement on the side card (card-unity step 11): its amount, its day, its account
