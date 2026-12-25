@@ -8325,7 +8325,30 @@ impl qobject::Sioul {
                 sioul.as_mut().thing_written(QString::from(&token), QString::from(&answer));
             });
         });
-        crate::persons::act_off(&self.shared().form_writes, token.to_string(), act.to_string(), json.to_string(), tell);
+        // « This is not a person »'s « Annuler » (review 62 R62-9), in the status line: the files
+        // as they were put back by the forms' thread, never the window's, while each is still as
+        // the act left it; the persons, the ties and the agendas read again.
+        let (qt, shared) = (self.qt_thread(), self.shared());
+        let offer: crate::persons::Offer = Arc::new(move |line: String, files: Vec<sioul_core::agentwrites::FileChange>| {
+            let said = sioul_core::agentwrites::Said { at: sioul_core::zone::now().timestamp().as_millisecond(), line: line.clone(), files };
+            crate::mail::offer_back(&qt, &shared, line, move |qt, shared| {
+                let (said, qt) = (said.clone(), qt.clone());
+                shared.form_writes.put(
+                    "formwrites",
+                    Box::new(move || {
+                        if !said.put_back() {
+                            set_status(&qt, tr().text("person-undo-changed", None));
+                        }
+                        for kind in [sioul_core::changes::Kind::Persons, sioul_core::changes::Kind::Links, sioul_core::changes::Kind::Agendas] {
+                            sioul_core::changes::said(kind);
+                        }
+                        let _ = qt.queue(|mut sioul| sioul.as_mut().persons_changed());
+                    }),
+                );
+                String::new()
+            });
+        });
+        crate::persons::act_off(&self.shared().form_writes, token.to_string(), act.to_string(), json.to_string(), tell, offer);
     }
 
     fn person_removal(&self, id: &QString) -> QString {

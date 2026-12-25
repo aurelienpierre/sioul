@@ -427,30 +427,35 @@ fn handover_line(store: &Persons, person: &Person, today: jiff::civil::Date) -> 
 /// `thing_written`, or a test's.
 pub(crate) type Tell = std::sync::Arc<dyn Fn(String, String) + Send + Sync>;
 
+/// Where an act's « Annuler » is offered (`act_off`): its line and the files as they were
+/// before it; the window's status line (`mail::offer_back`, backend's `person_act`), or a test's.
+pub(crate) type Offer = std::sync::Arc<dyn Fn(String, Vec<sioul_core::agentwrites::FileChange>) + Send + Sync>;
+
 /// A person's act on their page or in the household (PersonBlock.qml, Household.qml,
 /// ContactsPage.qml), made by the forms' thread, never the window's (the standing rule of 15
 /// December 2026: each locked, read and wrote the persons, the ties and the agendas' settings
 /// there): "link-card" {id, uid, linked}, "not-a-person" {id}, "same-as" {keep, other},
 /// "handover" {id, age}. Told once made (`tell`): `token` and {kind "person", id, act,
 /// problem}, `problem` what went wrong, "" for nothing; an act that breaks is told too.
-pub(crate) fn act_off(queue: &crate::eventwrites::Queue, token: String, act: String, json: String, tell: Tell) {
+/// "not-a-person" offers its « Annuler » (`offer`, review 62 R62-9).
+pub(crate) fn act_off(queue: &crate::eventwrites::Queue, token: String, act: String, json: String, tell: Tell, offer: Offer) {
     queue.put(
         "formwrites",
         Box::new(move || {
             let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
             let broke = || (asked["id"].as_str().unwrap_or_default().to_string(), tr().text("task-save-failed-unknown", None));
-            let (id, problem) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| act_now(&act, &asked))).unwrap_or_else(|_| broke());
+            let (id, problem) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| act_now(&act, &asked, &offer))).unwrap_or_else(|_| broke());
             tell(token, serde_json::json!({ "kind": "person", "id": id, "act": act, "problem": problem }).to_string());
         }),
     );
 }
 
 /// `act_off`'s work: whom the act is about, and what went wrong, else "". I/O: the forms' thread.
-fn act_now(act: &str, asked: &serde_json::Value) -> (String, String) {
+fn act_now(act: &str, asked: &serde_json::Value, offer: &Offer) -> (String, String) {
     let text = |key: &str| asked[key].as_str().unwrap_or_default().to_string();
     match act {
         "link-card" => (text("id"), link_card(&text("id"), &text("uid"), asked["linked"].as_bool().unwrap_or(false))),
-        "not-a-person" => (text("id"), not_a_person(&text("id"))),
+        "not-a-person" => (text("id"), not_a_person_undone_by(&text("id"), offer)),
         "same-as" => (text("keep"), same_as(&text("keep"), &text("other"))),
         "handover" => (text("id"), handover_said(&text("id"), asked["age"].as_u64().and_then(|a| u8::try_from(a).ok()).unwrap_or(0))),
         _ => (text("id"), tr().text("task-save-failed-unknown", None)),
@@ -957,6 +962,31 @@ pub(crate) fn not_a_person(id: &str) -> String {
     }
     let _ = LocalLinks::change(&LocalLinks::default_path(), |local| persons::retie(local, id, ""));
     move_agenda_keys(id, "");
+    String::new()
+}
+
+/// "This is not a person" with its « Annuler » (review 62 R62-9: one press, no question, and
+/// nothing to take it back): the files it writes (the persons, the ties, the settings that hold
+/// the agendas' keys) read before, then `not_a_person`, then the line « … is no longer among
+/// your people » offered with those files as they were (`offer`), which its Undo puts back
+/// while each is still as the act left it (`agentwrites::Said::put_back`). Nothing else.
+fn not_a_person_undone_by(id: &str, offer: &Offer) -> String {
+    let name = Persons::load(&Persons::default_path()).get(id).map(|p| p.name.clone()).unwrap_or_default();
+    let was: Vec<(std::path::PathBuf, Option<String>)> = [Persons::default_path(), LocalLinks::default_path(), crate::backend::config_path()]
+        .into_iter()
+        .map(|path| {
+            let text = crate::files::read_to_string(&path).ok();
+            (path, text)
+        })
+        .collect();
+    let problem = not_a_person(id);
+    if !problem.is_empty() {
+        return problem;
+    }
+    let files: Vec<sioul_core::agentwrites::FileChange> = was.into_iter().map(|(path, before)| sioul_core::agentwrites::FileChange::of(&path, before)).filter(|f| f.before != f.after).collect();
+    if !files.is_empty() {
+        offer(say("person-removed", &[("name", name)]), files);
+    }
     String::new()
 }
 
@@ -1623,7 +1653,12 @@ mod tests {
             let told = std::sync::Arc::clone(&told);
             std::sync::Arc::new(move |token, answer| told.lock().unwrap().push((token, serde_json::from_str::<serde_json::Value>(&answer).unwrap(), std::thread::current().id())))
         };
-        let ask = |token: &str, act: &str, args: serde_json::Value| act_off(&queue, token.to_string(), act.to_string(), args.to_string(), std::sync::Arc::clone(&tell));
+        let offered = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let offer: Offer = {
+            let offered = std::sync::Arc::clone(&offered);
+            std::sync::Arc::new(move |line, files| offered.lock().unwrap().push((line, files)))
+        };
+        let ask = |token: &str, act: &str, args: serde_json::Value| act_off(&queue, token.to_string(), act.to_string(), args.to_string(), std::sync::Arc::clone(&tell), std::sync::Arc::clone(&offer));
         let cards = || Persons::load(&Persons::default_path()).get(&wren).map(|p| p.cards.clone()).unwrap_or_default();
         ask("t1", "link-card", serde_json::json!({ "id": wren, "uid": "card-wren-acts", "linked": true }));
         assert!(queue.wait_idle(std::time::Duration::from_secs(60)));
@@ -1643,5 +1678,17 @@ mod tests {
         assert_eq!(told.iter().map(|(_, a, _)| a["act"].as_str().unwrap_or_default().to_string()).collect::<Vec<_>>(), ["link-card", "handover", "link-card", "rename"]);
         assert!(told[..3].iter().all(|(_, a, _)| a["problem"] == ""), "{told:?}");
         assert_eq!(told[3].1["problem"].as_str(), Some(tr().text("task-save-failed-unknown", None).as_str()), "an act it does not know, said");
+        drop(told);
+        assert!(offered.lock().unwrap().is_empty(), "no « Annuler » but for « This is not a person »");
+        // « This is not a person » (review 62 R62-9): gone, their name among those that are no
+        // person, and an « Annuler » offered with the files as they were, which puts them back.
+        ask("t5", "not-a-person", serde_json::json!({ "id": wren }));
+        assert!(queue.wait_idle(std::time::Duration::from_secs(60)));
+        assert!(Persons::load(&Persons::default_path()).get(&wren).is_none() && Persons::load(&Persons::default_path()).not_a_person("Wren"));
+        let (line, files) = offered.lock().unwrap().pop().expect("an « Annuler » offered");
+        assert_eq!(line, say("person-removed", &[("name", "Wren".to_string())]));
+        assert!(files.iter().any(|f| f.path == Persons::default_path()), "{files:?}");
+        assert!(sioul_core::agentwrites::Said { at: 1, line, files }.put_back(), "put back while nothing changed since");
+        assert!(Persons::load(&Persons::default_path()).get(&wren).is_some() && !Persons::load(&Persons::default_path()).not_a_person("Wren"), "back as before");
     }
 }
