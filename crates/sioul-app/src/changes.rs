@@ -1155,12 +1155,17 @@ pub(crate) fn others_only(files: Vec<Vec<String>>, here: &SaidHere, first: i64) 
 
 /// Whether the watch answers for the notes (`Shared::notes_watched`): its
 /// plan holds the notes' folders (none on a system with no watch, past
-/// `MOST_FOLDERS`, or a sealed notes folder), and `watches` says each is
-/// watched. A look at everything then walks no note: the watch names what
-/// another program writes there (`disk_arrived`).
-pub(crate) fn notes_answered(disk: &Disk, watches: impl Fn(&std::path::Path) -> bool) -> bool {
-    let mut notes = disk.folders.iter().filter(|(_, seen)| seen.kind == Kind::Notes).peekable();
-    notes.peek().is_some() && notes.all(|(dir, _)| watches(dir))
+/// `MOST_FOLDERS`, or a sealed notes folder), `watches` says each is
+/// watched, and no folder it leaves out lies in the notes (Sioul's papers'
+/// and letters' folders kept there before the lists moved: their writers
+/// say papers and letters, not the notes' names), as `present` finds them.
+/// A look at everything then walks no note: the watch names what another
+/// program writes there (`disk_arrived`).
+pub(crate) fn notes_answered(disk: &Disk, watches: impl Fn(&std::path::Path) -> bool, present: impl Fn(&std::path::Path) -> bool) -> bool {
+    let notes: Vec<(&std::path::PathBuf, &Seen)> = disk.folders.iter().filter(|(_, seen)| seen.kind == Kind::Notes).collect();
+    let roots: BTreeSet<&std::path::PathBuf> = notes.iter().filter_map(|(_, seen)| seen.root.as_ref()).collect();
+    let left_out = disk.skip.iter().any(|skip| roots.iter().any(|root| skip.starts_with(root) && skip != *root) && present(skip));
+    !notes.is_empty() && notes.iter().all(|(dir, _)| watches(dir)) && !left_out
 }
 
 /// The folders the disk's watcher watches now: the notes' root (from the
@@ -1268,7 +1273,7 @@ pub(crate) fn watch(qt: &QtThread, shared: &Arc<Shared>) {
                 // Whether it answers for the notes now: every folder of theirs watched (none over
                 // `MOST_FOLDERS`, none the system refused). Kept while hidden: shown again, every
                 // folder is listed again (`away`), what changed meanwhile named (item 16).
-                shared.notes_watched.store(notes_answered(&disk, |dir| told.watches(dir)), Ordering::SeqCst);
+                shared.notes_watched.store(notes_answered(&disk, |dir| told.watches(dir), |dir| crate::files::metadata(dir).is_ok_and(|m| m.is_dir())), Ordering::SeqCst);
                 let mut heard = told.take_told();
                 // Folders made below, watched now: listed again, what was written before their watch found.
                 heard.folders.extend(std::mem::take(&mut disk.fresh));
@@ -2110,25 +2115,31 @@ mod tests {
         let work = source("work.rs");
         assert!(work.contains("kept.notes_watched = shared.notes_watched.load(Ordering::SeqCst);"));
         let watch = changes.split("pub(crate) fn watch(").nth(1).unwrap();
-        assert!(watch.contains("shared.notes_watched.store(notes_answered(&disk, |dir| told.watches(dir)), Ordering::SeqCst);"));
+        assert!(watch.contains("shared.notes_watched.store(notes_answered(&disk, |dir| told.watches(dir), |dir| crate::files::metadata(dir).is_ok_and(|m| m.is_dir())), Ordering::SeqCst);"));
     }
 
     /// The watch answers for the notes only when it holds their folders and
-    /// watches each: none planned (a system without a watch, a folder too big,
-    /// a sealed one), or one the system refused, and a look at everything walks
-    /// them as before.
+    /// watches each, and leaves none of them out: none planned (a system
+    /// without a watch, a folder too big, a sealed one), one the system
+    /// refused, or Sioul's papers kept in the notes (their writers do not name
+    /// the notes), and a look at everything walks them as before.
     #[test]
     fn the_watch_answers_for_the_notes_only_when_it_watches_every_folder() {
         let root = std::path::PathBuf::from("/vault");
         let seen = |kind: Kind| Seen { kind, root: (kind == Kind::Notes).then(|| root.clone()), files: BTreeMap::new() };
         let mut disk = Disk::default();
-        assert!(!notes_answered(&disk, |_| true), "no folder of the notes planned");
+        assert!(!notes_answered(&disk, |_| true, |_| true), "no folder of the notes planned");
         disk.folders.insert(std::path::PathBuf::from("/cal"), seen(Kind::Calendars));
-        assert!(!notes_answered(&disk, |_| true), "a calendar's folder alone");
+        assert!(!notes_answered(&disk, |_| true, |_| true), "a calendar's folder alone");
         disk.folders.insert(root.clone(), seen(Kind::Notes));
         disk.folders.insert(root.join("flat"), seen(Kind::Notes));
-        assert!(notes_answered(&disk, |_| true));
-        assert!(!notes_answered(&disk, |dir| dir != root.join("flat").as_path()), "one refused by the system");
-        assert!(notes_answered(&disk, |dir| dir != std::path::Path::new("/cal")), "a calendar's folder is not the notes'");
+        assert!(notes_answered(&disk, |_| true, |_| true));
+        assert!(!notes_answered(&disk, |dir| dir != root.join("flat").as_path(), |_| true), "one refused by the system");
+        assert!(notes_answered(&disk, |dir| dir != std::path::Path::new("/cal"), |_| true), "a calendar's folder is not the notes'");
+        // Sioul's papers' folder in the notes, left out of the watch: there, not answered; not there, answered.
+        disk.skip.insert(root.join("papers"));
+        disk.skip.insert(std::path::PathBuf::from("/elsewhere/Papers"));
+        assert!(!notes_answered(&disk, |_| true, |dir| dir == root.join("papers").as_path()), "the papers in the notes");
+        assert!(notes_answered(&disk, |_| true, |dir| dir != root.join("papers").as_path()), "no papers' folder in the notes; one elsewhere");
     }
 }

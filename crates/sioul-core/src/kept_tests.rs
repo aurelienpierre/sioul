@@ -734,10 +734,11 @@ fn the_notes_are_walked_only_where_nothing_names_them() {
     let (_, done) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
     assert_eq!(done.notes_walk, Some(NotesWalk::First), "{done:?}");
     // Written in place by another program, said by nobody: a look at everything walks nothing.
-    std::fs::write(&plan, "# Plan, changed\n").unwrap();
-    let (quiet, done) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    let (quiet, done, tries) = everything_looked(&mut kept, &place.config, |i| std::fs::write(&plan, format!("# Plan {i}\n")).unwrap());
     assert_eq!((done.notes_walk, done.notes_named), (None, 0), "{done:?}");
-    assert!(quiet.vault.as_deref().is_some_and(|v| v.notes.iter().any(|n| n.path == "plan.md" && n.title == "Plan")), "not read: nobody named it");
+    // A try read whole (the settings moved) read the plan as written then.
+    let read = if tries == 0 { "Plan".to_string() } else { format!("Plan {}", tries - 1) };
+    assert!(quiet.vault.as_deref().is_some_and(|v| v.notes.iter().any(|n| n.path == "plan.md" && n.title == read)), "not read: nobody named it");
     // Named by the window's watch: read alone, no walk.
     let mut told = Told::default();
     told.named(Kind::Notes, &["plan.md".to_string()]);
@@ -765,14 +766,14 @@ fn the_notes_are_walked_only_where_nothing_names_them() {
     // before, and the net comes each `LOOK_EVERY`.
     kept.notes_watched = false;
     assert_eq!(kept.notes_walk_due(&Told::default(), Instant::now() + LOOK_EVERY + Duration::from_secs(1)), Some(NotesWalk::Net));
-    let (_, done) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    let (_, done, _) = everything_looked(&mut kept, &place.config, |_| {});
     assert_eq!(done.notes_walk, Some(NotesWalk::Everything), "{done:?}");
     let (_, done) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
     assert_eq!(done.notes_walk, None, "{done:?}");
     // A phone, watched or not: a look at everything never walks its notes (seconds there).
     let mut phone = away();
     phone.refresh(&place.config, &Told::everything(), &BTreeSet::new());
-    let (_, done) = phone.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    let (_, done, _) = everything_looked(&mut phone, &place.config, |_| {});
     assert!(!done.notes_look_due && done.notes_walk.is_none(), "{done:?}");
     // The first look of a run, from the copy kept: one walk asked away from the lock, then none.
     let mut again = Kept::restore(&phone.snapshot().unwrap()).unwrap();
@@ -781,6 +782,24 @@ fn the_notes_are_walked_only_where_nothing_names_them() {
     assert!(done.notes_look_due && done.notes_walk == Some(NotesWalk::First), "{done:?}");
     let (_, done) = again.refresh(&place.config, &Told::everything(), &BTreeSet::new());
     assert!(!done.notes_look_due, "asked once: {done:?}");
+}
+
+/// A look at everything (`Told::everything`) that read nothing whole: the
+/// settings' file, which other tests write meanwhile, taken as it is just
+/// before, and the look tried again in the rare case it moved in between;
+/// `before` runs before each try, given its number. The reading, its
+/// update, and how many tries read everything whole first.
+fn everything_looked(kept: &mut Kept, config: &Config, mut before: impl FnMut(usize)) -> (Arc<Loaded>, Refreshed, usize) {
+    for i in 0..5 {
+        before(i);
+        kept.config = Stamp::read(&crate::config::default_path());
+        kept.config_sure = true;
+        let (loaded, done) = kept.refresh(config, &Told::everything(), &BTreeSet::new());
+        if !done.whole {
+            return (loaded, done, i);
+        }
+    }
+    panic!("the settings' file moved at every try");
 }
 
 /// Why the notes were walked, and how many were named, are in the update's line.
