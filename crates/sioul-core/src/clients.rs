@@ -272,7 +272,8 @@ pub fn save(file: &Path, profile: &Profile) -> Result<String, String> {
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct ProfileChange {
-    /// A new profile's contact (`sioul:contact/<uid>`).
+    /// The profile's contact card (`sioul:contact/<uid>`): a new profile's, or one changed
+    /// (`change`; a client's record keeps its cards, `apply_change` never writes it).
     pub contact: Option<String>,
     pub kind: Option<String>,
     pub name: Option<String>,
@@ -334,6 +335,16 @@ pub fn change(file: &Path, id: &str, change: &ProfileChange) -> Result<String, S
         let Some(list) = doc.get_mut(TABLE).and_then(Item::as_array_of_tables_mut) else { return Ok(None) };
         let Some(table) = list.iter_mut().find(|t| !id.is_empty() && t.get("id").and_then(Item::as_str) == Some(id)) else { return Ok(None) };
         apply_change(table, change);
+        // Its contact card, which a profile alone holds (a client's record keeps its cards):
+        // changed on the client's card while the profile is still its billing identity, so
+        // that its invoices find it by the card it now names (review 59 R59-5).
+        if let Some(contact) = change.contact.as_deref().map(str::trim) {
+            if contact.is_empty() {
+                table.remove("contact");
+            } else {
+                put(table, "contact", toml_edit::value(contact));
+            }
+        }
         // What it now says must read back as a profile, else nothing is written.
         toml::from_str::<Manifest>(&doc.to_string()).map_err(|e| fail(e.to_string()))?;
         let temporary = file.with_extension("toml.new");

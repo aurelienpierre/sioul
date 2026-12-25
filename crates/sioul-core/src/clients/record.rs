@@ -488,6 +488,76 @@ pub fn make_from_card(door: &dyn Door, card_uid: &str, billing: Billing) -> Resu
     make(door, "", &[card_uid.to_string()], billing)
 }
 
+/// A new client made by the person on its card: always a record of its own,
+/// never one there already (`make` gives the client holding a card back, a
+/// declined or joined one too, which a card's « Annuler » would then take
+/// out). Refused while a client of the lists holds one of its cards: one
+/// card, one client. Its id is its first card's (`card_id`) while no record
+/// and no erased mark has it, else an id of its own.
+pub fn make_new(door: &dyn Door, name: &str, cards: &[String], billing: Billing) -> Result<Client, Error> {
+    let cards: Vec<String> = cards.iter().map(|c| c.trim().to_string()).filter(|c| !c.is_empty()).collect();
+    let all = list(door)?.items;
+    if cards.iter().any(|u| of_card(&all, u).is_some()) {
+        return Err(Error::Refused("a card another client holds"));
+    }
+    let id = match cards.first().map(|first| card_id(first)) {
+        Some(id) if !was_erased(door, &id)? && read(door, &id)?.is_none() => id,
+        _ => crate::ids::new(),
+    };
+    create(door, &Client { id, name: name.trim().to_string(), cards, billing, ..Client::default() })
+}
+
+/// The records joined into client `id` by Same as…, directly or through
+/// another (`find` from them lands on it).
+pub fn joined_into(door: &dyn Door, id: &str) -> Result<Vec<Client>, Error> {
+    let mut out = Vec::new();
+    for c in every(door)?.items.into_iter().filter(|c| !c.joined.is_empty() && c.id != id) {
+        if find(door, &c.id)?.is_some_and(|end| end.id == id) {
+            out.push(c);
+        }
+    }
+    Ok(out)
+}
+
+/// Whether client `id`, or a client joined into it, has a file of its own
+/// (`file::has_file`: a description, a note, a row, an attachment).
+pub fn holds_a_file(door: &dyn Door, id: &str) -> Result<bool, Error> {
+    if super::file::has_file(door, id)? {
+        return Ok(true);
+    }
+    for c in joined_into(door, id)? {
+        if super::file::has_file(door, &c.id)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Client `id` taken out by its Delete or by « Annuler » right after it was
+/// made: its own record and the records of the clients joined into it, each
+/// through the door (the store keeps their earlier versions), each noted as
+/// moved so that no move makes it again. **Never anything of their files**:
+/// refused while one of them has one (`holds_a_file`); nothing purged, no
+/// erased mark (that is `keep::erase`'s, the person's own « Erase »), so
+/// that nothing of what the person wrote is lost, here or on another device.
+/// The records taken out, for their profiles (`profile`), which are the
+/// caller's to take out of `sioul-clients.toml`.
+pub fn remove(door: &dyn Door, id: &str) -> Result<Vec<Client>, Error> {
+    let client = read(door, id)?.ok_or(Error::NotFound)?;
+    let all: Vec<Client> = std::iter::once(client).chain(joined_into(door, id)?).collect();
+    for c in &all {
+        if super::file::has_file(door, &c.id)? {
+            return Err(Error::Refused("a client with a file of its own"));
+        }
+    }
+    super::moving::note_moved(door, &all.iter().map(|c| format!("client:{}", c.id)).collect::<Vec<_>>())?;
+    for c in &all {
+        door.remove(&record_path(&c.id))?;
+    }
+    crate::changes::said(crate::changes::Kind::Clients);
+    Ok(all)
+}
+
 /// A client written as made elsewhere (the move, an extension): kept as it
 /// is when its id is there already.
 pub(crate) fn make_as(door: &dyn Door, client: &Client) -> Result<Client, Error> {

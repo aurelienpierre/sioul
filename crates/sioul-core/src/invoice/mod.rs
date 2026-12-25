@@ -239,6 +239,29 @@ pub fn drafts_in(dir: &Path) -> Vec<Invoice> {
     out
 }
 
+/// How many invoices of `dir` this device cannot read, so cannot say whom
+/// they bill: issued records that do not read (`Invoice::unreadable`, their
+/// client unknown), draft files `drafts_in` passes over (written by a newer
+/// Sioul, cut by a sync app, edited by hand), and a folder there that does
+/// not open (one). A folder not there is none: no invoice. For a client's
+/// Delete, which never takes out a client such an invoice may bill.
+pub fn unread_in(dir: &Path) -> usize {
+    let folder = |path: &Path| match crate::files::read_dir(path) {
+        Ok(entries) => Ok(entries.filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "toml")).collect::<Vec<PathBuf>>()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(_) => Err(()),
+    };
+    let issued = match folder(dir) {
+        Ok(_) => records_in(dir).iter().filter(|i| i.unreadable).count(),
+        Err(()) => 1,
+    };
+    let drafts = match folder(&dir.join(DRAFTS)) {
+        Ok(paths) => paths.iter().filter(|p| read_draft(p).is_none()).count(),
+        Err(()) => 1,
+    };
+    issued + drafts
+}
+
 /// One draft of `dir`, by its id: its one file read (its own, else the
 /// conflicted copy whose id it is), never the folder (the second review of
 /// phase 3, R4).

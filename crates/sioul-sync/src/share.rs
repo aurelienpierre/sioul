@@ -872,6 +872,22 @@ pub fn client_files_held_in(memory: &Path, computer: &str) -> bool {
     Memory::load(memory, computer).client_files_held
 }
 
+/// The invoices' folder in the sharing (issued records, drafts, external
+/// invoices), in the part « drafts ».
+pub const INVOICES: &str = "data/invoices/";
+
+/// Whether this device's exchanges have received the store `store` (a
+/// store's name, `INVOICES`): its sharing joined, and the store read at an
+/// exchange, which first brought it whole from the others' records (a store
+/// new here joins as a new device does). False while its part is off here,
+/// or before the exchange that first reads it. Read from the memory's file
+/// alone, as `client_files_held_in`. For a client's Delete, which never takes
+/// out a client on a device that may not hold its invoices.
+pub fn store_received_in(memory: &Path, computer: &str, store: &str) -> bool {
+    let memory = Memory::load(memory, computer);
+    memory.joined && memory.places.contains_key(store)
+}
+
 /// Whether the sharing can bring this device's persons' store back once it
 /// is lost here (`sioul_core::persons::set_own_health_by_hand`'s
 /// `rebuildable`; review F1 of 22 December 2026): this device shares its
@@ -1656,7 +1672,7 @@ pub fn stores_of(config: &Config, roots: &Roots, shares: &dyn Fn(&str) -> bool) 
         // before; travels once every other device says it has the store (`turns_shared`).
         folder("time", TURNS, d.join("turns"), Shape::Toml(&TURNS_RULES), &[]),
         folder("drafts", "data/drafts/", d.join("drafts"), Shape::Whole, &[]),
-        folder("drafts", "data/invoices/", d.join("invoices"), Shape::Whole, &[]),
+        folder("drafts", INVOICES, d.join("invoices"), Shape::Whole, &[]),
         folder("senders", "data/pgp/others/", d.join("pgp").join("others"), Shape::Whole, &[]),
         // Your security keys as a computer of yours read them, their certificates with them (public
         // parts only: `securitykey::shared_cards`), so that every device encrypts to you, hands your
@@ -12958,6 +12974,30 @@ pub fn sealed(folder: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A store is received once this device's sharing joined and an exchange
+    /// read it (`store_received_in`): never before, never while its part is
+    /// off here (no exchange reads it), never by another computer's memory.
+    #[test]
+    fn a_store_is_received_once_an_exchange_read_it() {
+        let dir = std::env::temp_dir().join(format!("sioul-store-received-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("memory.json");
+        assert!(!store_received_in(&path, "pc", INVOICES), "no memory: never received");
+        let write = |joined: bool, places: &[&str]| {
+            let memory = Memory { computer: "pc".into(), joined, places: places.iter().map(|s| (s.to_string(), "/somewhere".to_string())).collect(), ..Memory::default() };
+            std::fs::write(&path, serde_json::to_string(&memory).unwrap()).unwrap();
+        };
+        write(false, &[INVOICES]);
+        assert!(!store_received_in(&path, "pc", INVOICES), "its sharing not joined yet");
+        write(true, &["config/config.toml"]);
+        assert!(!store_received_in(&path, "pc", INVOICES), "its part off here: never read");
+        write(true, &["config/config.toml", INVOICES]);
+        assert!(store_received_in(&path, "pc", INVOICES));
+        assert!(!store_received_in(&path, "phone", INVOICES), "another computer's memory");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// The rounds' first lines remembered (`FIRST_LINES`) stay within their
     /// count: a round remembered again replaces itself; a new one past the

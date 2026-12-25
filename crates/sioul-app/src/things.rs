@@ -297,13 +297,12 @@ fn client_places() -> Result<(std::path::PathBuf, Option<Arc<dyn sioul_core::cli
     }
 }
 
-/// Every invoice issued and every draft, and the clients external invoices are tied to (by
-/// the person or by a rule), for a client's Delete (`clientcard::has_invoices`).
-fn client_invoices(shared: &Shared) -> (Vec<sioul_core::invoice::Invoice>, Vec<String>) {
+/// Every invoice issued and every draft, those that do not read, the clients external invoices
+/// are tied to (by the person or by a rule), and whether this device holds them all, for a
+/// client's Delete (`clientcard::stays`).
+fn client_invoices(shared: &Shared) -> crate::clientcard::Invoices {
     use sioul_core::invoice::external::ties::Tie;
     let folder = sioul_core::invoice::folder();
-    let mut invoices = sioul_core::invoice::all_in(&folder);
-    invoices.extend(sioul_core::invoice::drafts_in(&folder));
     let records = sioul_core::invoice::external::all_in(&folder);
     let external = if records.is_empty() {
         Vec::new()
@@ -314,16 +313,27 @@ fn client_invoices(shared: &Shared) -> (Vec<sioul_core::invoice::Invoice>, Vec<S
             _ => None,
         }).collect()
     };
-    (invoices, external)
+    crate::clientcard::Invoices::read_in(&folder, external, invoices_held())
 }
 
-/// Client `id` removed now (its Delete past Undo's seconds, a new one's Undo): what went wrong
-/// in words, else none. I/O: off the window's thread.
+/// Whether this device holds every invoice the sharing holds: no sharing set up (those here
+/// are all of them), or the part « drafts », which carries `data/invoices/`, on here and its
+/// folder received at an exchange (`share::store_received_in`). A phone with that part off,
+/// or before its first exchange, holds none of the others' invoices: a client's Delete there
+/// is never taken for « no invoice » (review 59 R59-3).
+fn invoices_held() -> bool {
+    let here = crate::share::here();
+    here.folder_path().is_none() || (here.shares("drafts", &load_config()) && sioul_sync::share::store_received_in(&crate::share::memory_path(), &here.id, sioul_sync::share::INVOICES))
+}
+
+/// Client `id` removed now (its Delete past Undo's seconds, a new one's Undo): its own record
+/// and profile alone (`clientcard::remove_now`), what went wrong in words, else none. I/O: off
+/// the window's thread.
 fn client_removed(shared: &Shared, id: &str) -> Option<String> {
     let done = client_places().and_then(|(file, door)| {
-        let (invoices, external) = client_invoices(shared);
+        let here = client_invoices(shared);
         let contacts = crate::work::loaded(shared).contacts.clone();
-        crate::clientcard::remove_now(&crate::clientcard::Where { file: &file, door: door.as_deref() }, id, &load_config().clients, &invoices, &contacts, &external)
+        crate::clientcard::remove_now(&crate::clientcard::Where { file: &file, door: door.as_deref() }, id, &here, &contacts)
     });
     done.err()
 }
@@ -406,17 +416,14 @@ fn write(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, record: &Val
         }
         // A web bookmark from its address; one there is written a field at a time.
         "bookmark" if id.is_empty() => crate::bookmarks::card_make(record),
-        // A client where clients live now: a profile of the file before the gate, then its
-        // client of the store made at once by the move, as every pass makes it; a client of the
-        // store past the gate (`clientcard::make`). One there is written a field at a time.
+        // A client where clients live now: a profile of the file before the gate, with its
+        // client of the store made at once as the move makes it (this profile alone); a client
+        // of the store past the gate; a card another client holds refused (`clientcard::make`).
+        // One there is written a field at a time.
         "client" if id.is_empty() => {
             let (file, door) = client_places()?;
             let gate = door.is_some() && crate::clientfiles::gate_open();
-            let made = crate::clientcard::make(&crate::clientcard::Where { file: &file, door: door.as_deref() }, gate, record, &crate::work::loaded(shared).contacts)?;
-            if door.is_some() && made.starts_with(crate::clientcard::PROFILE) {
-                crate::clientfiles::pass_now(qt, shared);
-            }
-            Ok(crate::clientcard::now_id(&crate::clientcard::Where { file: &file, door: door.as_deref() }, &made))
+            crate::clientcard::make(&crate::clientcard::Where { file: &file, door: door.as_deref() }, gate, record, &crate::work::loaded(shared).contacts)
         }
         _ => Err(tr().text("thing-gone", None)),
     }
@@ -452,7 +459,7 @@ fn write_field(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field:
         // (a profile the move made a client of since its card opened goes by that client's).
         "client" => Some(client_places().and_then(|(file, door)| {
             let at = crate::clientcard::Where { file: &file, door: door.as_deref() };
-            crate::clientcard::write_field(&at, id, field, value).map(|()| crate::clientcard::now_id(&at, id))
+            crate::clientcard::write_field(&at, id, field, value, &crate::work::loaded(shared).contacts).map(|()| crate::clientcard::now_id(&at, id))
         })),
         _ => None,
     }
@@ -479,7 +486,8 @@ fn unmake(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> String {
         }
         // Made a moment ago: nothing but its address holds it.
         "bookmark" => crate::bookmarks::remove(id),
-        // Made a moment ago: erased, its profile out of the file (`clientcard::remove_now`).
+        // Made a moment ago, never a client there before (`clientcard::make`): its own record
+        // and profile alone, as its Delete (`clientcard::remove_now`); never erased.
         "client" => client_removed(shared, id).unwrap_or_default(),
         // Its lines stay in the file.
         "budget" => crate::projects::remove_budget(qt, shared, id),
@@ -1283,6 +1291,11 @@ fn removed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> Result<
         return Ok(());
     }
     let line = say("thing-removed", &[("kind", tr().text(&format!("chain-kind-{kind}"), None)), ("title", title)]);
+    // What its removal leaves behind, said in the same line (a client's projects that name it).
+    let line = match kept["leaves"].as_str().map(str::trim).filter(|l| !l.is_empty()) {
+        Some(leaves) => format!("{line} {leaves}"),
+        None => line,
+    };
     let later = later_of(kind, id, &kept);
     let (kind, id) = (kind.to_string(), id.to_string());
     let back = move |qt: &QtThread, shared: &Arc<Shared>| {
@@ -1399,14 +1412,20 @@ fn taken(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> Result<Va
         }
         // Nothing taken yet: removed with its captures once « Annuler » is past (`later_of`).
         "bookmark" => crate::bookmarks::card_take(id),
-        // A client with invoices stays, said why; one without waits for « Annuler »'s seconds (`later_of`).
+        // A client with invoices, or a file of its own, stays, said why (`clientcard::stays`);
+        // one without waits for « Annuler »'s seconds (`later_of`), the projects that name it
+        // said in its line (`leaves`).
         "client" => {
             let (file, door) = client_places()?;
-            let (invoices, external) = client_invoices(shared);
-            if crate::clientcard::has_invoices(&crate::clientcard::Where { file: &file, door: door.as_deref() }, id, &invoices, &crate::work::loaded(shared).contacts, &external)? {
-                return Err(tr().text("thing-client-keeps-invoices", None));
+            let at = crate::clientcard::Where { file: &file, door: door.as_deref() };
+            let here = client_invoices(shared);
+            let loaded = crate::work::loaded(shared);
+            if let Some(why) = crate::clientcard::stays(&at, id, &here, &loaded.contacts)? {
+                return Err(why);
             }
-            Ok(json!({ "id": id }))
+            let projects = crate::clientcard::projects_naming(&at, id, &loaded.projects, &loaded.contacts)?;
+            let leaves = if projects.is_empty() { String::new() } else { say("thing-client-named-by", &[("titles", projects.join(", "))]) };
+            Ok(json!({ "id": id, "leaves": leaves }))
         }
         // The paper as the wallet held it (its renewal, its file's name), and whom it was for.
         "paper" => {

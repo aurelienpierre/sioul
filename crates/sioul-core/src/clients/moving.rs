@@ -272,6 +272,33 @@ pub fn apply(door: &dyn Door, plan: &Plan, gate: Option<Gate>) -> Result<Moved, 
     Ok(moved)
 }
 
+/// The client of profile `profile`, made now as the move makes it (`plan`,
+/// this profile alone), for a client made on its card before the gate: the
+/// client naming it already; none while another client of the lists holds
+/// its card (the move's next pass gives it the profile, as `plan` does);
+/// else made, its id its card's (`record::card_id`) or its profile's
+/// (`profile_id`), an id of its own when that one was erased or is another
+/// record's. Its billing identity stays the profile's (one truth until the
+/// gate). Not noted as moved, and never stopped by what was moved before: a
+/// client made by the person and taken back by « Annuler » is made again the
+/// same way. One profile, never a whole pass.
+pub fn make_of_profile(door: &dyn Door, profile: &Profile) -> Result<Option<Client>, Error> {
+    let existing = record::every(door)?.items;
+    if let Some(found) = existing.iter().filter(|c| c.profile == profile.id && c.listed()).min_by(|a, b| a.id.cmp(&b.id)) {
+        return Ok(Some(found.clone()));
+    }
+    let card = card_of(&profile.contact);
+    if card.as_deref().is_some_and(|uid| record::of_card(&existing, uid).is_some()) {
+        return Ok(None);
+    }
+    let id = card.as_deref().map_or_else(|| profile_id(&profile.id), record::card_id);
+    let id = if record::was_erased(door, &id)? || existing.iter().any(|c| c.id == id) { crate::ids::new() } else { id };
+    let name = if card.is_none() { profile.name.trim().to_string() } else { String::new() };
+    let made = record::make_as(door, &Client { id, name, cards: card.into_iter().collect(), profile: profile.id.clone(), ..Client::default() })?;
+    // Made meanwhile under that id by another pass for this profile: the same client.
+    Ok(Some(made).filter(|c| c.profile == profile.id))
+}
+
 /// Keys noted as moved once (`MOVED`), each with today's day; one there is
 /// left as it is. A list that does not read is damaged, never written over.
 pub(crate) fn note_moved(door: &dyn Door, keys: &[String]) -> Result<(), Error> {

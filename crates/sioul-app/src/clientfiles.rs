@@ -74,14 +74,6 @@ pub(crate) fn gate_open() -> bool {
     sioul_sync::share::client_files_held_in(&crate::share::memory_path(), &crate::share::here().id)
 }
 
-/// A pass now, on the caller's thread (never the window's): a profile made on a client's card
-/// before the gate gets its client at once, as every pass makes one (`clientcard::make`).
-pub(crate) fn pass_now(qt: &QtThread, shared: &Arc<Shared>) {
-    if matches!(door::opening(), Opening::Open(_)) {
-        pass(qt, shared, gate_open());
-    }
-}
-
 /// One pass: clients erased elsewhere purged, the move, the links it hands
 /// back taken out of the events through the gate.
 fn pass(qt: &QtThread, shared: &Arc<Shared>, gate_open: bool) {

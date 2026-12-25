@@ -16,10 +16,13 @@
 //! early. A new client is a profile of the file before the gate, as a 0.1.0 device reads it,
 //! and a client of the store after (`record::make`).
 //!
-//! **Delete** (the owner's decision of 25 December 2026, 22:10): a client with invoices
-//! (issued, drafts, or external invoices tied by the person or by a rule) is never removed,
-//! said why; one without is removed once Undo's seconds are past (`remove_now`: erased from
-//! the store, its profile out of the file; a profile alone, out of the file).
+//! **Delete** (the owner's decision of 25 December 2026, 22:10, and review 59): a client with
+//! invoices (issued, drafts, or external invoices tied by the person or by a rule, as the tie
+//! index and `clients::resolve` find them) is never removed, said why, nor one this device cannot
+//! answer for (an invoice that does not read, the invoices not held here), nor one with a file of
+//! its own (what the person wrote stays reachable). One without is removed once Undo's seconds
+//! are past (`remove_now`): its own record alone (`record::remove`), its profile out of the
+//! file; never `keep::erase`, never a file of it, nothing that travels as an erasure.
 //!
 //! Every function takes where it reads (`Where`): the window gives the notes folder's file
 //! and the store's door as they are now, tests a folder and a door in memory. I/O: the forms'
@@ -242,7 +245,9 @@ fn write_billing(at: &Where, lives: &Lives, change: &ProfileChange) -> Result<()
 /// One field of client `id` written from its card (`value` as `things::value_for` made it):
 /// its name, its first card, the day it agreed, or a part of its billing identity, written
 /// where it lives now. A field the card holds as it is (a profile alone's card) is refused.
-pub(crate) fn write_field(at: &Where, id: &str, field: &str, value: &Value) -> Result<(), String> {
+/// Its first card changed while its profile is still its billing identity (before the gate)
+/// is that profile's `contact` too, so that its invoices find it by the card it names now.
+pub(crate) fn write_field(at: &Where, id: &str, field: &str, value: &Value, contacts: &[Contact]) -> Result<(), String> {
     let profiles = profiles_of(at.file)?;
     let lives = find(at, id, &profiles)?;
     let store = |c: &Client, change: Change| -> Result<(), String> {
@@ -261,8 +266,19 @@ pub(crate) fn write_field(at: &Where, id: &str, field: &str, value: &Value) -> R
                 return Ok(());
             }
             let door = at.door.ok_or_else(gone)?;
-            if !card.is_empty() && record::of_card(&record::list(door).map_err(|e| words(&e))?.items, &card).is_some_and(|other| other.id != c.id) {
-                return Err(tr().text("thing-client-card-taken", None));
+            if !card.is_empty() {
+                let listed = record::list(door).map_err(|e| words(&e))?.items;
+                if let Some(other) = record::of_card(&listed, &card).filter(|other| other.id != c.id) {
+                    let billed = other.billing_of(&profiles).name.trim().to_string();
+                    return Err(say("thing-client-card-taken-by", &[("name", if billed.is_empty() { other.shown_name(contacts) } else { billed })]));
+                }
+            }
+            // Before the gate its profile bills it: its card there first (review 59 R59-5).
+            if let Some(profile) = c.profile_in(&profiles) {
+                let contact = if card.is_empty() { String::new() } else { sioul_core::links::contact_uri(&card) };
+                if profile.contact.trim() != contact {
+                    clients::change(at.file, &profile.id, &ProfileChange { contact: Some(contact), ..ProfileChange::default() })?;
+                }
             }
             let add: Vec<String> = std::iter::once(card.clone()).filter(|u| !u.is_empty()).chain(c.cards.iter().skip(1).filter(|u| **u != card).cloned()).collect();
             store(c, Change { remove_cards: c.cards.clone(), add_cards: add, ..Change::default() })
@@ -317,10 +333,27 @@ fn billing_whole(record: &Value) -> Result<ProfileChange, String> {
     crate::invoices::checked(change)
 }
 
-/// A new client made from its card: past the gate (`gate_open`, every device knows clients)
-/// a client of the store (`record::make`; a card a client holds already gives that client, as
-/// it is); before it, or with no store here, a profile of the file, as a 0.1.0 device reads
-/// it. Its card's id.
+/// The client that holds card `card` already, by its name: a client of the store's lists
+/// (`record::of_card`), or a profile of the file naming that card. None for no card.
+fn holder_of(at: &Where, card: &str, profiles: &Clients, contacts: &[Contact]) -> Result<Option<String>, String> {
+    if card.is_empty() {
+        return Ok(None);
+    }
+    if let Some(door) = at.door {
+        let listed = record::list(door).map_err(|e| words(&e))?.items;
+        if let Some(c) = record::of_card(&listed, card) {
+            let billed = c.billing_of(profiles).name.trim().to_string();
+            return Ok(Some(if billed.is_empty() { c.shown_name(contacts) } else { billed }));
+        }
+    }
+    Ok(profiles.list.iter().find(|p| clients::ties::card_of_address(&p.contact).as_deref() == Some(card)).map(|p| clients::name_shown(p, contacts)))
+}
+
+/// A new client made from its card, never one there already: a card another client holds is
+/// refused, said whose (one card, one client). Past the gate (`gate_open`, every device knows
+/// clients) a client of the store (`record::make_new`); before it, or with no store here, a
+/// profile of the file, as a 0.1.0 device reads it, and, with a store, its client made at once
+/// as the move makes it (`moving::make_of_profile`, this profile alone). Its card's id.
 pub(crate) fn make(at: &Where, gate_open: bool, record: &Value, contacts: &[Contact]) -> Result<String, String> {
     let name = text(&record["name"]);
     if name.is_empty() {
@@ -328,16 +361,15 @@ pub(crate) fn make(at: &Where, gate_open: bool, record: &Value, contacts: &[Cont
     }
     let card = text(&record["cards"]);
     let mut change = billing_whole(record)?;
+    if let Some(holder) = holder_of(at, &card, &profiles_of(at.file)?, contacts)? {
+        return Err(say("thing-client-card-taken-by", &[("name", holder)]));
+    }
     if let (Some(door), true) = (at.door, gate_open) {
-        let all = record::list(door).map_err(|e| words(&e))?.items;
-        if let Some(found) = record::of_card(&all, &card).filter(|_| !card.is_empty()) {
-            return Ok(found.id.clone());
-        }
         // A name that is its card's own follows the card renamed, as the move's clients do.
         let shown = contacts.iter().find(|c| c.uid == card).map(|c| if c.name.trim().is_empty() { c.org.trim().to_string() } else { c.name.trim().to_string() });
         let own = if shown.as_deref() == Some(name.as_str()) { "" } else { name.as_str() };
         let cards: Vec<String> = std::iter::once(card).filter(|c| !c.is_empty()).collect();
-        let made = record::make(door, own, &cards, Billing::default()).map_err(|e| words(&e))?;
+        let made = record::make_new(door, own, &cards, Billing::default()).map_err(|e| words(&e))?;
         record::change(door, &made.id, &Change { billing: Some(change), ..Change::default() }).map_err(|e| words(&e))?;
         return Ok(made.id);
     }
@@ -347,31 +379,123 @@ pub(crate) fn make(at: &Where, gate_open: bool, record: &Value, contacts: &[Cont
     }
     change.contact = Some(card).filter(|c| !c.is_empty()).map(|uid| sioul_core::links::contact_uri(&uid));
     let made = clients::change(at.file, "", &change)?;
+    if let Some(door) = at.door {
+        let profile = profiles_of(at.file)?.get(&made).cloned().ok_or_else(gone)?;
+        if let Some(client) = clients::moving::make_of_profile(door, &profile).map_err(|e| words(&e))? {
+            return Ok(client.id);
+        }
+    }
     Ok(format!("{PROFILE}{made}"))
 }
 
-/// Whether client `id` has invoices: issued or drafts naming it (by its address, a card of it,
-/// its profile, its billing name: the clients' tie index, as every reader finds them), external
-/// invoices tied to it (`external`: the clients they are tied to, by the person or by a rule).
-pub(crate) fn has_invoices(at: &Where, id: &str, invoices: &[Invoice], contacts: &[Contact], external: &[String]) -> Result<bool, String> {
-    let profiles = profiles_of(at.file)?;
-    Ok(match find(at, id, &profiles)? {
+/// What a client's Delete reads of the invoices on this device (`things::client_invoices`).
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Invoices {
+    /// Every issued invoice (credit notes and deposits too) and every draft.
+    pub all: Vec<Invoice>,
+    /// The clients external invoices are tied to, by the person or by a rule.
+    pub external: Vec<String>,
+    /// Issued records and drafts that do not read here (`invoice::unread_in`): whom they bill is unknown.
+    pub unread: usize,
+    /// Whether this device holds the invoices the sharing holds (no sharing; or the part
+    /// « drafts » on here and its folder received): false, those here are not all of them.
+    pub held: bool,
+}
+
+impl Invoices {
+    /// The invoices of folder `folder` (`invoice::folder()`), with the external ties and
+    /// whether this device holds them all, as the caller found them.
+    pub(crate) fn read_in(folder: &Path, external: Vec<String>, held: bool) -> Invoices {
+        let mut all = sioul_core::invoice::all_in(folder);
+        all.extend(sioul_core::invoice::drafts_in(folder));
+        Invoices { all, external, unread: sioul_core::invoice::unread_in(folder), held }
+    }
+}
+
+/// What names one client, for what bills it: its id and those of the clients joined into it,
+/// the profiles they came from (or the profile alone's id), and every profile as invoices read
+/// them (the file's, then the store's clients: `Clients::with_clients`).
+struct Named {
+    ids: Vec<String>,
+    profiles: Vec<String>,
+    all: Clients,
+}
+
+fn named(at: &Where, lives: &Lives, profiles: &Clients) -> Result<Named, String> {
+    let listed = match at.door {
+        Some(door) => record::list(door).map_err(|e| words(&e))?.items,
+        None => Vec::new(),
+    };
+    let all = profiles.clone().with_clients(&listed);
+    Ok(match lives {
         Lives::Store(c) => {
-            if external.iter().any(|e| *e == c.id) {
-                return Ok(true);
-            }
             let door = at.door.ok_or_else(gone)?;
-            let all = record::every(door).map_err(|e| words(&e))?.items;
-            let sources = clients::ties::Sources { contacts, invoices, profiles: Some(&profiles), ..clients::ties::Sources::default() };
-            let index = clients::ties::Index::build(door, &all, &sources);
-            index.of_client(&c.id).iter().any(|t| t.how == clients::ties::TieHow::Invoice)
+            let joined = record::joined_into(door, &c.id).map_err(|e| words(&e))?;
+            let every: Vec<&Client> = std::iter::once(c).chain(joined.iter()).collect();
+            Named { ids: every.iter().map(|c| c.id.clone()).collect(), profiles: every.iter().map(|c| c.profile.clone()).filter(|p| !p.is_empty()).collect(), all }
         }
-        // A profile alone: the invoices that bill it, as they find their profile (`clients::resolve`).
-        Lives::File(p) => {
-            let only = Clients { list: vec![p.clone()] };
-            invoices.iter().any(|i| clients::resolve(&i.client_ref, &only, contacts).1.is_some())
-        }
+        Lives::File(p) => Named { ids: Vec::new(), profiles: vec![p.id.clone()], all },
     })
+}
+
+impl Named {
+    /// Whether `reference` (an invoice's or a project's client) is billed as this client: its
+    /// address (or a joined one's), or as `clients::resolve` finds its profile: its profile, a
+    /// card of it, its card's name or organisation.
+    fn bills(&self, reference: &str, contacts: &[Contact]) -> bool {
+        let address = |id: &String| clients::client_uri(id);
+        self.ids.iter().any(|id| address(id) == reference.trim()) || clients::resolve(reference, &self.all, contacts).1.is_some_and(|p| self.profiles.contains(&p.id) || self.ids.iter().any(|id| address(id) == p.id))
+    }
+}
+
+/// Whether an invoice of `here` bills the client `lives`: by the clients' tie index (joins
+/// followed), as `clients::resolve` bills it (`Named::bills`), or an external invoice tied to it
+/// or to a client joined into it.
+fn billed(at: &Where, lives: &Lives, named: &Named, here: &Invoices, contacts: &[Contact], profiles: &Clients) -> Result<bool, String> {
+    if here.external.iter().any(|e| named.ids.contains(e)) || here.all.iter().any(|i| named.bills(&i.client_ref, contacts)) {
+        return Ok(true);
+    }
+    let Lives::Store(c) = lives else { return Ok(false) };
+    let door = at.door.ok_or_else(gone)?;
+    let every = record::every(door).map_err(|e| words(&e))?.items;
+    let sources = clients::ties::Sources { contacts, invoices: here.all.as_slice(), profiles: Some(profiles), ..clients::ties::Sources::default() };
+    let index = clients::ties::Index::build(door, &every, &sources);
+    Ok(index.of_client(&c.id).iter().any(|t| t.how == clients::ties::TieHow::Invoice))
+}
+
+/// Why client `id` stays when its Delete asks (the owner's decision of 25 December 2026, 22:10,
+/// and review 59): an invoice bills it (`billed`); this device cannot say (an invoice or a draft
+/// that does not read, the invoices not all held here); it, or a client joined into it, has a
+/// file of its own (a description, notes, rows, documents: what the person wrote is never taken
+/// with it). None: nothing keeps it.
+pub(crate) fn stays(at: &Where, id: &str, here: &Invoices, contacts: &[Contact]) -> Result<Option<String>, String> {
+    let profiles = profiles_of(at.file)?;
+    let lives = find(at, id, &profiles)?;
+    if !here.held {
+        return Ok(Some(tr().text("thing-client-invoices-not-here", None)));
+    }
+    if here.unread > 0 {
+        return Ok(Some(tr().text("thing-client-invoices-unread", None)));
+    }
+    let named = named(at, &lives, &profiles)?;
+    if billed(at, &lives, &named, here, contacts, &profiles)? {
+        return Ok(Some(tr().text("thing-client-keeps-invoices", None)));
+    }
+    if let (Lives::Store(c), Some(door)) = (&lives, at.door)
+        && record::holds_a_file(door, &c.id).map_err(|e| words(&e))?
+    {
+        return Ok(Some(tr().text("thing-client-keeps-file", None)));
+    }
+    Ok(None)
+}
+
+/// The titles of the projects whose client is client `id` (`Named::bills`): their client names
+/// nothing once it is removed, said in its Delete's line (review 59 R59-12).
+pub(crate) fn projects_naming(at: &Where, id: &str, projects: &[sioul_core::projects::Project], contacts: &[Contact]) -> Result<Vec<String>, String> {
+    let profiles = profiles_of(at.file)?;
+    let lives = find(at, id, &profiles)?;
+    let named = named(at, &lives, &profiles)?;
+    Ok(projects.iter().filter(|p| p.client.as_deref().is_some_and(|c| !c.trim().is_empty() && named.bills(c, contacts))).map(|p| p.title.clone()).collect())
 }
 
 /// What a client's Delete leaves out of the lists while Undo's seconds run: its address.
@@ -379,25 +503,28 @@ pub(crate) fn hidden_while_removed(id: &str) -> String {
     if id.starts_with(PROFILE) { String::new() } else { sioul_core::clients::client_uri(id) }
 }
 
-/// Client `id` removed once Undo's seconds are past: asked again whether it has invoices
-/// (one made meanwhile keeps it), then erased from the store with its profile
-/// (`keep::erase`: on every device, never made again), or a profile alone taken out of the file.
-pub(crate) fn remove_now(at: &Where, id: &str, settings: &sioul_core::clients::template::Settings, invoices: &[Invoice], contacts: &[Contact], external: &[String]) -> Result<(), String> {
-    if has_invoices(at, id, invoices, contacts, external)? {
-        return Err(tr().text("thing-client-keeps-invoices", None));
+/// Client `id` taken out: its Delete once Undo's seconds are past, or « Annuler » right after
+/// it was made (`make` never gives a client there already). Asked again first (`stays`: an
+/// invoice or a file made meanwhile keeps it). **Only its own record goes**: the store's record
+/// and those joined into it (`record::remove`: never purged, never marked erased, never a file of
+/// it), and the profiles they came from out of `sioul-clients.toml` (one another client still
+/// names stays); a profile alone, out of the file.
+pub(crate) fn remove_now(at: &Where, id: &str, here: &Invoices, contacts: &[Contact]) -> Result<(), String> {
+    if let Some(why) = stays(at, id, here, contacts)? {
+        return Err(why);
     }
     let profiles = profiles_of(at.file)?;
     match find(at, id, &profiles)? {
         Lives::Store(c) => {
             let door = at.door.ok_or_else(gone)?;
-            let all = record::every(door).map_err(|e| words(&e))?.items;
-            let sources = clients::ties::Sources { contacts, invoices, profiles: Some(&profiles), ..clients::ties::Sources::default() };
-            let index = clients::ties::Index::build(door, &all, &sources);
-            match sioul_core::clients::keep::erase(door, &c.id, settings, &index, sioul_core::zone::now().date(), Some(at.file)) {
-                Ok(_) => Ok(()),
-                Err(clients::Error::KeptUntil(day)) => Err(say("clients-erase-kept-until", &[("day", tr().day(day))])),
-                Err(e) => Err(words(&e)),
+            let removed = record::remove(door, &c.id).map_err(|e| words(&e))?;
+            let still = record::every(door).map_err(|e| words(&e))?.items;
+            for profile in removed.iter().map(|r| r.profile.as_str()).filter(|p| !p.is_empty()) {
+                if !still.iter().any(|c| c.profile == profile) {
+                    clients::remove(at.file, profile)?;
+                }
             }
+            Ok(())
         }
         Lives::File(p) => clients::remove(at.file, &p.id).map(|_| ()),
     }
@@ -509,11 +636,11 @@ mod tests {
             let held = door.paths().into_iter().map(|p| door.read_text(&p).unwrap()).collect::<Vec<_>>();
             for field in ["billing.kind", "billing.address", "billing.delivery", "billing.ids", "billing.language", "billing.currency", "billing.terms_days", "billing.end_of_month", "billing.email", "billing.order"] {
                 let value = field.split('.').try_fold(&record, |at, part| at.get(part)).cloned().unwrap_or(Value::Null);
-                write_field(&at, &id, field, &value).unwrap();
+                write_field(&at, &id, field, &value, &[lumen()]).unwrap();
             }
             if with_store {
-                write_field(&at, &id, "billing.name", &record["billing"]["name"]).unwrap();
-                write_field(&at, &id, "cards", &record["cards"]).unwrap();
+                write_field(&at, &id, "billing.name", &record["billing"]["name"], &[lumen()]).unwrap();
+                write_field(&at, &id, "cards", &record["cards"], &[lumen()]).unwrap();
             }
             assert_eq!(std::fs::read_to_string(folder.file()).unwrap(), WRITTEN, "the profiles' file byte for byte");
             assert_eq!(door.paths().into_iter().map(|p| door.read_text(&p).unwrap()).collect::<Vec<_>>(), held, "the store as it was");
@@ -535,83 +662,288 @@ mod tests {
         let at = Where { file: &file, door: Some(&door) };
         let client = Client { id: record::card_id("c-41"), cards: vec!["c-41".into()], profile: "lumen".into(), ..Client::default() };
         sioul_core::clients::moving::apply(&door, &sioul_core::clients::moving::Plan { clients: [(client.id.clone(), client.clone())].into_iter().collect(), ..Default::default() }, None).unwrap();
-        let address = json!({ "lines": ["12\u{a0}rue de l'Exemple", "Bâtiment B"], "postcode": "75012", "city": "Paris", "country": "France" });
-        write_field(&at, &client.id, "billing.address", &address).unwrap();
+        // Another country typed by its name (review 59 R59-10: the same one is no change at all).
+        let address = json!({ "lines": ["12\u{a0}rue de l'Exemple", "Bâtiment B"], "postcode": "75012", "city": "Paris", "country": "Belgique" });
+        write_field(&at, &client.id, "billing.address", &address, &[lumen()]).unwrap();
         let text = std::fs::read_to_string(folder.file()).unwrap();
-        assert!(text.contains("postcode = \"75012\"") && text.contains("country = \"FR\"") && text.contains("# Since the first job.") && text.contains("mood = ") && text.contains("printed = false"), "{text}");
+        assert!(text.contains("postcode = \"75012\"") && text.contains("country = \"BE\"") && text.contains("# Since the first job.") && text.contains("mood = ") && text.contains("printed = false"), "{text}");
         assert!(record::read(&door, &client.id).unwrap().unwrap().billing.address.postcode.is_empty(), "nothing in the record before the gate");
 
         // Through the gate: adopted, the file no longer holds it; the card writes the record.
         sioul_core::clients::moving::adopt(&door, &folder.file()).unwrap();
-        write_field(&at, &client.id, "billing.order", &json!("PO-8")).unwrap();
+        write_field(&at, &client.id, "billing.order", &json!("PO-8"), &[lumen()]).unwrap();
         assert_eq!(record::read(&door, &client.id).unwrap().unwrap().billing.order, "PO-8");
         assert!(!std::fs::read_to_string(folder.file()).unwrap().contains("PO-8"));
         assert_eq!(read(&at, &format!("{PROFILE}lumen"), &[lumen()]).unwrap()["billing"]["order"], "PO-8", "its profile's id finds the client that adopted it");
     }
 
-    /// A new client: before the gate a profile of the file (as a 0.1.0 device reads it), past it
-    /// a client of the store; a card a client holds gives that client; with no store, a profile.
+
+    /// The move's client of profile « lumen » (card c-41), its billing still the profile's.
+    fn lumen_in(door: &dyn Door) -> Client {
+        let client = Client { id: record::card_id("c-41"), cards: vec!["c-41".into()], profile: "lumen".into(), ..Client::default() };
+        put(door, &client);
+        client
+    }
+
+    /// A client written as the move writes one (`moving::apply`).
+    fn put(door: &dyn Door, client: &Client) {
+        sioul_core::clients::moving::apply(door, &sioul_core::clients::moving::Plan { clients: [(client.id.clone(), client.clone())].into_iter().collect(), ..Default::default() }, None).unwrap();
+    }
+
+    /// A sealed store of the test's own on the disk, under its folder: the clients' real door.
+    fn sealed(folder: &Folder, name: &str) -> sioul_core::clients::door::Sealed {
+        let folders = sioul_core::sealed::Folders::under(&folder.0.join(name));
+        let store = sioul_core::sealed::Store::create(&folders, &sioul_core::sealed::RootKey::from_bytes([7u8; 32]), sioul_core::sealed::Options::default()).unwrap();
+        sioul_core::clients::door::Sealed::here_only(std::sync::Arc::new(store))
+    }
+
+    /// Invoices held here, none of them.
+    fn none_here() -> Invoices {
+        Invoices { held: true, ..Invoices::default() }
+    }
+
+    /// Review 59 R59-1: a client's Delete and its « Annuler » never take what the person wrote.
+    /// On the real sealed store and in memory: a client with a note and a scanned contract (or
+    /// one joined into it with a note) stays, said why, past Undo's seconds too, the store's own
+    /// removal refuses it, and its note, its scan, its record and its profile are there after,
+    /// byte for byte; nothing is purged, no erased mark is written.
     #[test]
-    fn a_new_client_is_made_where_clients_live() {
+    fn a_client_s_delete_never_takes_what_the_person_wrote() {
+        sioul_core::config::stand_ins_only();
+        let folder = Folder::new("delete-file");
+        let real = sealed(&folder, "store");
+        let memory = Memory::new();
+        let settings = sioul_core::clients::template::Settings::default();
+        let keeps_file = tr().text("thing-client-keeps-file", None);
+        for (name, door) in [("sealed", &real as &dyn Door), ("memory", &memory as &dyn Door)] {
+            std::fs::write(folder.file(), WRITTEN).unwrap();
+            let file = folder.file();
+            let at = Where { file: &file, door: Some(door) };
+            let client = lumen_in(door);
+            let note = clients::file::write_note(door, &client.id, &clients::file::Note { title: "First call".into(), text: "What I noted after the call.".into(), ..Default::default() }, &settings).unwrap();
+            let scan = clients::file::attach(door, &client.id, "contract.pdf", "", "", "application/pdf", b"%PDF-1.7 a scanned contract", &settings).unwrap();
+            assert_eq!(stays(&at, &client.id, &none_here(), &[lumen()]).unwrap(), Some(keeps_file.clone()), "{name}: Delete refused");
+            assert_eq!(remove_now(&at, &client.id, &none_here(), &[lumen()]), Err(keeps_file.clone()), "{name}: past Undo's seconds, or its « Annuler » right after making");
+            assert!(record::remove(door, &client.id).is_err(), "{name}: the store's own removal refuses a client with a file");
+            assert_eq!(clients::file::note(door, &client.id, &note.id).unwrap().unwrap().text.trim(), "What I noted after the call.", "{name}: the note");
+            assert_eq!(clients::file::attachment_bytes(door, &client.id, &scan.id).unwrap(), b"%PDF-1.7 a scanned contract", "{name}: the scan");
+            assert!(record::read(door, &client.id).unwrap().is_some(), "{name}: the record");
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), WRITTEN, "{name}: the profile");
+            assert!(sioul_core::clients::keep::erased(door).unwrap().is_empty(), "{name}: no erased mark");
+
+            // A client whose file is one joined into it (Same as…): the same.
+            let host = Client { id: record::card_id("c-50"), cards: vec!["c-50".into()], ..Client::default() };
+            let joined = Client { id: record::card_id("c-51"), joined: host.id.clone(), ..Client::default() };
+            put(door, &host);
+            put(door, &joined);
+            let theirs = clients::file::write_note(door, &joined.id, &clients::file::Note { title: "Old".into(), text: "Kept.".into(), ..Default::default() }, &settings).unwrap();
+            assert_eq!(remove_now(&at, &host.id, &none_here(), &[]), Err(keeps_file.clone()), "{name}: a joined client's file");
+            assert_eq!(clients::file::note(door, &joined.id, &theirs.id).unwrap().unwrap().text.trim(), "Kept.");
+            assert!(record::read(door, &host.id).unwrap().is_some() && record::read(door, &joined.id).unwrap().is_some());
+        }
+        assert!(memory.purged.lock().unwrap().is_empty(), "nothing purged");
+    }
+
+    /// Review 59 R59-1: a client without a file and without invoices goes alone: its record (the
+    /// store keeps its earlier versions) and the clients joined into it, its profile out of the
+    /// file, every other profile kept; no erased mark, nothing purged, its card's id made again
+    /// as it was; no move makes it again.
+    #[test]
+    fn a_client_without_a_file_goes_alone() {
+        sioul_core::config::stand_ins_only();
+        let folder = Folder::new("delete-alone");
+        let real = sealed(&folder, "store");
+        let memory = Memory::new();
+        let other = "[[client]]\nid = \"other\"\nname = \"Atelier Autre\"\n";
+        for (name, door) in [("sealed", &real as &dyn Door), ("memory", &memory as &dyn Door)] {
+            std::fs::write(folder.file(), format!("{WRITTEN}{other}")).unwrap();
+            let file = folder.file();
+            let at = Where { file: &file, door: Some(door) };
+            let client = lumen_in(door);
+            let joined = Client { id: record::card_id("c-42"), joined: client.id.clone(), ..Client::default() };
+            put(door, &joined);
+            assert_eq!(stays(&at, &client.id, &none_here(), &[lumen()]).unwrap(), None, "{name}");
+            remove_now(&at, &client.id, &none_here(), &[lumen()]).unwrap();
+            assert!(record::read(door, &client.id).unwrap().is_none() && record::read(door, &joined.id).unwrap().is_none(), "{name}: its record and the joined one's");
+            let left = Clients::read_file(&folder.0).unwrap();
+            assert!(left.get("lumen").is_none() && left.get("other").is_some(), "{name}: its profile out, the other kept");
+            assert!(sioul_core::clients::keep::erased(door).unwrap().is_empty() && !record::was_erased(door, &client.id).unwrap(), "{name}: never erased");
+            // No move makes it again; made again by the person, the same id.
+            put(door, &client);
+            assert!(record::read(door, &client.id).unwrap().is_none(), "{name}: the move leaves it out");
+            assert_eq!(record::make_new(door, "", &["c-41".into()], Billing::default()).unwrap().id, client.id, "{name}: its card's id again");
+        }
+        assert!(memory.purged.lock().unwrap().is_empty(), "nothing purged");
+        assert!(memory.removed_kept().contains(&record::record_path(&record::card_id("c-41"))), "its earlier versions kept by the store");
+    }
+
+    /// Review 59 R59-2 and R59-4: a new client never takes a card another client holds (said
+    /// whose, gate shut and open, a profile alone's too), and nothing is written; « Annuler »
+    /// right after making takes what that make wrote alone (its record, its profile), the other
+    /// client, its note and its profile as they were; made again, the same card's client is
+    /// made again with its card's id, before the gate and past it (never an erased id).
+    #[test]
+    fn a_new_client_and_its_undo_never_touch_another() {
         sioul_core::config::stand_ins_only();
         let folder = Folder::new("make");
         let door = Memory::new();
-        let record = json!({ "name": "Lou Exemple", "cards": "c-41", "billing": { "kind": "public", "address": { "lines": ["1 Place"], "postcode": "", "city": "Lyon", "country": "France" }, "delivery": null, "ids": [{ "kind": "siret", "value": "1", "printed": true }] } });
+        std::fs::write(folder.file(), WRITTEN).unwrap();
         let file = folder.file();
-        let before = Where { file: &file, door: Some(&door) };
-        let id = make(&before, false, &record, &[lumen()]).unwrap();
-        let profile = id.strip_prefix(PROFILE).expect("a profile before the gate");
-        let read_back = Clients::read_file(&folder.0).unwrap();
-        let made = read_back.get(profile).unwrap();
-        assert_eq!((made.name.as_str(), made.kind.as_str(), made.contact.as_str(), made.address.country.as_str()), ("Lou Exemple", "public", "sioul:contact/c-41", "FR"));
-        assert_eq!(made.ids, vec![Identifier { kind: "siret".into(), value: "1".into(), printed: true }]);
-        assert!(door.paths().is_empty(), "nothing in the store before the gate");
-
-        let past = make(&before, true, &record, &[lumen()]).unwrap();
-        let client = record::read(&door, &past).unwrap().unwrap();
-        assert_eq!((client.name.as_str(), client.billing.kind.as_str(), client.billing.address.city.as_str()), ("", "public", "Lyon"), "its card's name followed");
-        assert_eq!(make(&before, true, &record, &[lumen()]).unwrap(), past, "one card, one client");
-
+        let at = Where { file: &file, door: Some(&door) };
+        let x = lumen_in(&door);
+        let settings = sioul_core::clients::template::Settings::default();
+        let note = clients::file::write_note(&door, &x.id, &clients::file::Note { title: "X".into(), text: "Mine.".into(), ..Default::default() }, &settings).unwrap();
+        let store_before: Vec<_> = door.paths().into_iter().map(|p| (p.clone(), door.read_text(&p).unwrap())).collect();
+        let taken = say("thing-client-card-taken-by", &[("name", "Studio Lumen SARL".to_string())]);
+        let record = json!({ "name": "Lou Exemple", "cards": "c-41", "billing": { "kind": "public", "name": "Mairie Exemple", "address": { "lines": ["1 Place"], "city": "Lyon", "country": "France" } } });
+        for gate in [false, true] {
+            assert_eq!(make(&at, gate, &record, &[lumen()]), Err(taken.clone()), "gate open: {gate}");
+        }
         let alone = Where { file: &file, door: None };
-        assert!(make(&alone, true, &json!({ "name": "Atelier", "cards": "" }), &[]).unwrap().starts_with(PROFILE), "no store: a profile");
+        assert_eq!(make(&alone, false, &record, &[lumen()]), Err(taken.clone()), "a profile alone holds it");
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), WRITTEN, "nothing written in the file");
+        assert_eq!(door.paths().into_iter().map(|p| (p.clone(), door.read_text(&p).unwrap())).collect::<Vec<_>>(), store_before, "nothing written in the store");
+
+        let fresh = json!({ "name": "Robin Exemple", "cards": "c-77", "billing": { "kind": "consumer", "address": { "lines": ["2 Rue"], "city": "Nantes", "country": "France" } } });
+        for round in 0..2 {
+            // Before the gate: a profile, and its client made at once (this profile alone, no pass).
+            let made = make(&at, false, &fresh, &[]).unwrap();
+            assert_eq!(made, record::card_id("c-77"), "round {round}: its card's id, never an erased one");
+            let client = record::read(&door, &made).unwrap().unwrap();
+            let profile = Clients::read_file(&folder.0).unwrap().get(&client.profile).cloned().unwrap();
+            assert_eq!((profile.name.as_str(), profile.contact.as_str(), client.billing.clone()), ("Robin Exemple", "sioul:contact/c-77", Billing::default()), "its billing in its profile");
+            remove_now(&at, &made, &none_here(), &[]).unwrap();
+            assert!(record::read(&door, &made).unwrap().is_none() && Clients::read_file(&folder.0).unwrap().get(&client.profile).is_none(), "round {round}: taken back whole");
+            assert_eq!(std::fs::read_to_string(&file).unwrap().trim_end(), WRITTEN.trim_end(), "round {round}: X's profile as it was");
+            assert_eq!(clients::file::note(&door, &x.id, &note.id).unwrap().unwrap().text.trim(), "Mine.");
+            assert_eq!(door.read_text(&record::record_path(&x.id)).unwrap(), store_before.iter().find(|(p, _)| *p == record::record_path(&x.id)).unwrap().1, "X's record as it was");
+            // Past the gate: a client of the store, its card's id again each time.
+            let past = make(&at, true, &fresh, &[]).unwrap();
+            assert_eq!(past, record::card_id("c-77"), "round {round}");
+            assert_eq!(record::read(&door, &past).unwrap().unwrap().billing.address.city, "Nantes");
+            remove_now(&at, &past, &none_here(), &[]).unwrap();
+            assert!(sioul_core::clients::keep::erased(&door).unwrap().is_empty(), "round {round}: never erased");
+        }
+
+        // A declined client of that card: a new client of an id of its own; « Annuler » takes that one alone.
+        let declined = Client { id: record::card_id("c-88"), cards: vec!["c-88".into()], declined: Some("2026-12-01".parse().unwrap()), ..Client::default() };
+        put(&door, &declined);
+        let made = make(&at, true, &json!({ "name": "Sam", "cards": "c-88" }), &[]).unwrap();
+        assert_ne!(made, declined.id);
+        remove_now(&at, &made, &none_here(), &[]).unwrap();
+        assert_eq!(record::read(&door, &declined.id).unwrap().unwrap().declined, declined.declined, "the declined one untouched");
+
+        let no_store = make(&alone, true, &json!({ "name": "Atelier", "cards": "" }), &[]).unwrap();
+        assert!(no_store.starts_with(PROFILE), "no store: a profile");
     }
 
-    /// Delete: a client billed by an invoice (issued or a draft, by its address or its profile)
-    /// or tied to an external invoice is never removed, said why; one without is erased with its
-    /// profile; a profile alone is taken out of the file.
+    /// Review 59 R59-3: every invoice that bills a client keeps it, as `clients::resolve` bills
+    /// it as well as by the tie index, and Delete refuses while this device cannot say. Each case
+    /// failed before: (1) a card changed before the gate, an invoice naming the old one (and the
+    /// card's change now reaches the profile, R59-5); (2) an invoice naming the card's
+    /// organisation; (3) two clients on one card, the profile of the larger id billing it; (4) an
+    /// external invoice tied to a client joined into it; (5) a draft or an issued record that does
+    /// not read; (6) the invoices not held here.
     #[test]
-    fn a_client_with_invoices_is_never_removed() {
+    fn every_invoice_that_bills_a_client_keeps_it() {
         sioul_core::config::stand_ins_only();
-        let folder = Folder::new("delete");
+        let folder = Folder::new("billed");
         std::fs::write(folder.file(), WRITTEN).unwrap();
         let door = Memory::new();
         let file = folder.file();
         let at = Where { file: &file, door: Some(&door) };
-        let client = Client { id: record::card_id("c-41"), cards: vec!["c-41".into()], profile: "lumen".into(), ..Client::default() };
-        sioul_core::clients::moving::apply(&door, &sioul_core::clients::moving::Plan { clients: [(client.id.clone(), client.clone())].into_iter().collect(), ..Default::default() }, None).unwrap();
-        let settings = sioul_core::clients::template::Settings::default();
+        let client = lumen_in(&door);
+        let keeps = Some(tr().text("thing-client-keeps-invoices", None));
+        let draft = |reference: &str| Invoice { draft: "d-1".into(), client_ref: reference.into(), ..Invoice::default() };
+        let with = |invoices: Vec<Invoice>| Invoices { all: invoices, held: true, ..Invoices::default() };
+        assert_eq!(stays(&at, &client.id, &with(vec![draft("Someone else")]), &[lumen()]).unwrap(), None);
         for reference in [clients::client_uri(&client.id), "lumen".to_string(), "sioul:contact/c-41".to_string()] {
-            let issued = [Invoice { number: "2026-001".into(), client_ref: reference.clone(), ..Invoice::default() }];
-            assert!(has_invoices(&at, &client.id, &issued, &[lumen()], &[]).unwrap(), "{reference}");
-            assert!(remove_now(&at, &client.id, &settings, &issued, &[lumen()], &[]).is_err());
+            let issued = Invoice { number: "2026-001".into(), client_ref: reference.clone(), ..Invoice::default() };
+            assert_eq!(stays(&at, &client.id, &with(vec![issued.clone()]), &[lumen()]).unwrap(), keeps, "{reference}");
+            assert!(remove_now(&at, &client.id, &with(vec![issued]), &[lumen()]).is_err());
         }
-        let draft = [Invoice { draft: "d1".into(), client_ref: "lumen".into(), ..Invoice::default() }];
-        assert!(has_invoices(&at, &client.id, &draft, &[lumen()], &[]).unwrap(), "a draft");
-        assert!(has_invoices(&at, &client.id, &[], &[lumen()], std::slice::from_ref(&client.id)).unwrap(), "an external invoice tied");
-        assert!(record::read(&door, &client.id).unwrap().is_some() && Clients::read_file(&folder.0).unwrap().get("lumen").is_some(), "kept");
 
-        assert!(!has_invoices(&at, &client.id, &[], &[lumen()], &[]).unwrap());
-        assert_eq!(hidden_while_removed(&client.id), clients::client_uri(&client.id));
-        remove_now(&at, &client.id, &settings, &[], &[lumen()], &[]).unwrap();
-        assert!(record::read(&door, &client.id).unwrap().is_none(), "erased");
-        assert!(Clients::read_file(&folder.0).unwrap().get("lumen").is_none(), "its profile out of the file");
+        // (2) By the card's organisation, as a project typed it.
+        assert_eq!(stays(&at, &client.id, &with(vec![draft("Studio Lumen")]), &[lumen()]).unwrap(), keeps, "the card's organisation");
 
-        std::fs::write(folder.file(), WRITTEN).unwrap();
+        // (1) Its record's card changed without its profile (before R59-5): the old card bills it.
+        record::change(&door, &client.id, &Change { remove_cards: vec!["c-41".into()], add_cards: vec!["c-99".into()], ..Change::default() }).unwrap();
+        assert_eq!(stays(&at, &client.id, &with(vec![draft("sioul:contact/c-41")]), &[lumen()]).unwrap(), keeps, "the profile's card");
+        // R59-5: changed on the card, the profile follows.
+        write_field(&at, &client.id, "cards", &json!("c-41"), &[lumen()]).unwrap();
+        write_field(&at, &client.id, "cards", &json!("c-98"), &[lumen()]).unwrap();
+        assert_eq!(Clients::read_file(&folder.0).unwrap().get("lumen").unwrap().contact, "sioul:contact/c-98");
+        assert_eq!(stays(&at, &client.id, &with(vec![draft("sioul:contact/c-98")]), &[]).unwrap(), keeps, "the card it names now");
+        write_field(&at, &client.id, "cards", &json!("c-41"), &[lumen()]).unwrap();
+
+        // (3) Two clients on one card: the index ties to the smaller id, its profile bills the other.
+        let first = Client { id: "00000000-0000-4000-8000-000000000000".into(), cards: vec!["c-41".into()], ..Client::default() };
+        put(&door, &first);
+        assert!(first.id < client.id);
+        assert_eq!(stays(&at, &client.id, &with(vec![draft("sioul:contact/c-41")]), &[lumen()]).unwrap(), keeps, "two clients, one card");
+
+        // (4) An external invoice tied to a client joined into it.
+        let joined = Client { id: record::card_id("c-43"), joined: client.id.clone(), ..Client::default() };
+        put(&door, &joined);
+        assert_eq!(stays(&at, &client.id, &Invoices { external: vec![joined.id.clone()], held: true, ..Invoices::default() }, &[lumen()]).unwrap(), keeps, "an external invoice of a joined client");
+
+        // (5) What does not read: a draft cut by a sync app, an issued record of a newer Sioul.
+        let invoices = folder.0.join("invoices");
+        std::fs::create_dir_all(invoices.join(sioul_core::invoice::DRAFTS)).unwrap();
+        assert_eq!(Invoices::read_in(&invoices, Vec::new(), true).unread, 0, "a folder with nothing unread");
+        std::fs::write(invoices.join(sioul_core::invoice::DRAFTS).join("d-cut.toml"), "client_ref = \"sioul:contact/c-4").unwrap();
+        let here = Invoices::read_in(&invoices, Vec::new(), true);
+        assert_eq!((here.unread, here.all.len()), (1, 0), "a draft that does not read is counted, never listed");
+        assert_eq!(stays(&at, &first.id, &here, &[]).unwrap(), Some(tr().text("thing-client-invoices-unread", None)));
+        std::fs::remove_file(invoices.join(sioul_core::invoice::DRAFTS).join("d-cut.toml")).unwrap();
+        std::fs::write(invoices.join("2026-009.toml"), "number = \"2026-009\"\ndate = oops\n").unwrap();
+        assert_eq!(Invoices::read_in(&invoices, Vec::new(), true).unread, 1, "an issued record that does not read");
+        assert!(remove_now(&at, &first.id, &Invoices::read_in(&invoices, Vec::new(), true), &[]).is_err());
+
+        // (6) Not held here: never « none ».
+        assert_eq!(stays(&at, &first.id, &Invoices::default(), &[]).unwrap(), Some(tr().text("thing-client-invoices-not-here", None)));
+        assert!(record::read(&door, &first.id).unwrap().is_some() && record::read(&door, &client.id).unwrap().is_some(), "both kept");
+
+        // A profile alone: what bills it as invoices find it, among every profile of the file.
         let alone = Where { file: &file, door: None };
         let id = format!("{PROFILE}lumen");
-        assert!(has_invoices(&alone, &id, &[Invoice { number: "2026-002".into(), client_ref: "sioul:contact/c-41".into(), ..Invoice::default() }], &[lumen()], &[]).unwrap());
+        assert_eq!(stays(&alone, &id, &with(vec![draft("Studio Lumen SARL")]), &[lumen()]).unwrap(), keeps);
+        assert_eq!(stays(&alone, &id, &with(Vec::new()), &[lumen()]).unwrap(), None);
         assert_eq!(hidden_while_removed(&id), "");
-        remove_now(&alone, &id, &settings, &[], &[lumen()], &[]).unwrap();
-        assert!(Clients::read_file(&folder.0).unwrap().list.is_empty());
+        assert_eq!(hidden_while_removed(&client.id), clients::client_uri(&client.id));
+    }
+
+    /// Review 59 R59-12: the projects whose client is this one, as their invoices would bill it,
+    /// are said in its Delete's line; another client's are not.
+    #[test]
+    fn the_projects_that_name_a_client_are_said() {
+        sioul_core::config::stand_ins_only();
+        let folder = Folder::new("projects");
+        std::fs::write(folder.file(), WRITTEN).unwrap();
+        let door = Memory::new();
+        let file = folder.file();
+        let at = Where { file: &file, door: Some(&door) };
+        let client = lumen_in(&door);
+        let project = |title: &str, client: Option<&str>| sioul_core::projects::Project { id: title.to_lowercase(), title: title.into(), client: client.map(str::to_string), ..Default::default() };
+        let projects = [project("Site", Some("sioul:contact/c-41")), project("Logo", Some("Studio Lumen")), project("Garden", Some("Someone else")), project("Own", None), project("Address", Some(&clients::client_uri(&client.id)))];
+        assert_eq!(projects_naming(&at, &client.id, &projects, &[lumen()]).unwrap(), vec!["Site", "Logo", "Address"]);
+        let line = say("thing-client-named-by", &[("titles", "Site, Logo, Address".to_string())]);
+        assert!(line.contains("Site, Logo, Address"), "{line}");
+    }
+
+    /// Review 59: neither a client's Delete nor its « Annuler » ever reaches the erasing of its
+    /// file (`keep::erase`, the person's own « Erase »): not in this file's code, nor in
+    /// `things.rs`'s, nor through the client's files' pass on the forms' thread.
+    #[test]
+    fn no_delete_nor_undo_of_a_client_erases() {
+        let erase = ["keep", "::", "erase("].concat();
+        for (name, source) in [("clientcard.rs", include_str!("clientcard.rs")), ("things.rs", include_str!("things.rs")), ("clientfiles.rs", include_str!("clientfiles.rs"))] {
+            let code: Vec<&str> = source.lines().filter(|l| !l.trim_start().starts_with("//")).collect();
+            assert!(!code.iter().any(|l| l.contains(&erase)), "{name} calls {erase}");
+        }
+        let things = include_str!("things.rs");
+        let unmake = things.split("fn unmake(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(unmake.contains("\"client\" => client_removed(shared, id)"), "« Annuler » after making goes through remove_now");
+        assert!(!include_str!("clientfiles.rs").contains(&["pass", "_now"].concat()), "no whole pass for one new client");
     }
 }
