@@ -697,14 +697,36 @@ pub(crate) fn brought(written: &BTreeSet<String>) {
 
 /// `brought`, its stamps in `dir`.
 fn brought_into(dir: &std::path::Path, written: &BTreeSet<String>) {
+    brought_through(dir, written, |kind| sioul_core::changes::brought_in(dir, kind));
+}
+
+/// `brought_into`, each kind handed to `bring`, which says whether the
+/// window's listener in this process took it (else it was stamped for the
+/// window of another process). The views' stamp, which the watcher of this
+/// process's window or of the other's hears alike, is written for what the
+/// Porch reads that is no kind (review 44, R44-1), and for a kind taken here
+/// whose word (`heard`) leaves the views as they were: its writers in the
+/// window ask them, an exchange asks nothing (review 46, R46-2: a dose's
+/// alarm brought a sender made trusted, and the phone's Porch waited for the
+/// minute's net). Never for kinds stamped: their own stamps make the views
+/// there (`arrived_came`), and a second ask could make a second making.
+fn brought_through(dir: &std::path::Path, written: &BTreeSet<String>, bring: impl Fn(Kind) -> bool) {
+    let mut views = written.iter().any(|store| porch_alone_reads(store));
     for kind in kinds_written(written) {
-        sioul_core::changes::brought_in(dir, kind);
+        if bring(kind) && views_unheard(kind) {
+            views = true;
+        }
     }
-    // What the Porch reads that is no kind: its views' stamp, which the watcher of
-    // this process's window or of the other's hears alike (review 44, R44-1).
-    if written.iter().any(|store| porch_alone_reads(store)) {
+    if views {
         let _ = sioul_core::changes::stamp_views_in(dir);
     }
+}
+
+/// Whether the views (the Porch, the budgets, the mailbox: `remade`, and the
+/// mailbox's topics) read `kind`, and its word in the window (`heard`) does not
+/// make them again.
+fn views_unheard(kind: Kind) -> bool {
+    (remade(&BTreeSet::from([kind])).views || kind == Kind::Topics) && !heard(kind).views
 }
 
 /// The stores no kind names (`known_kinds_of` gives them none) that the
@@ -1910,6 +1932,47 @@ mod tests {
         assert!(watch.contains("if changed.contains(sioul_core::changes::VIEWS) {\n                    crate::backend::show(&qt, &shared);"), "{watch}");
         let brought = source.split("pub(crate) fn brought(written: &BTreeSet<String>) {").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
         assert!(brought.contains("brought_into(&sioul_core::changes::stamps_dir(), written);"), "{brought}");
+    }
+
+    /// Review 46, R46-2: an exchange run in the window's own process (a dose's
+    /// alarm, a time note's action, on a phone) hands its kinds to this
+    /// window's listener, whose word makes no views for most of them; the
+    /// views' stamp then, which this window's watcher hears. A sender made
+    /// trusted (`config/safe-senders.txt`, Mail) or a topic taken here writes
+    /// it; the same store stamped for another process's window does not (its
+    /// kind's stamp makes the views there); a kind whose word makes the views
+    /// itself (Links) and one the views do not read (Supplies) write none.
+    #[test]
+    fn what_an_exchange_in_the_window_s_process_brought_makes_its_views_again() {
+        let dir = std::env::temp_dir().join(format!("sioul-views-brought-here-{}", std::process::id()));
+        let written = |stores: &[&str]| -> BTreeSet<String> { stores.iter().map(|s| s.to_string()).collect() };
+        let views = |dir: &std::path::Path| sioul_core::changes::listed_in(dir).contains_key(sioul_core::changes::VIEWS);
+        // No window listening here: each kind stamped for the other process's window, no views' stamp.
+        let _ = std::fs::remove_dir_all(&dir);
+        brought_through(&dir, &written(&["config/safe-senders.txt"]), |kind| {
+            let _ = sioul_core::changes::stamp_in(&dir, kind);
+            false
+        });
+        assert!(sioul_core::changes::listed_in(&dir).contains_key(Kind::Mail.id()), "the kind stamped");
+        assert!(!views(&dir), "stamped: no views' stamp beside it");
+        // The window listening in this process: said to it, and the views' stamp.
+        for (store, kind, stamped) in [("config/safe-senders.txt", Kind::Mail, true), (sioul_sync::share::TOPICS, Kind::Topics, true), ("data/links.toml", Kind::Links, false), (sioul_sync::share::SUPPLIES, Kind::Supplies, false)] {
+            let _ = std::fs::remove_dir_all(&dir);
+            let taken = std::sync::Mutex::new(Vec::new());
+            brought_through(&dir, &written(&[store]), |kind| {
+                taken.lock().unwrap().push(kind);
+                true
+            });
+            assert_eq!(*taken.lock().unwrap(), [kind], "{store}: said to the window here");
+            assert_eq!(views(&dir), stamped, "{store}: the views' stamp");
+            assert!(!sioul_core::changes::listed_in(&dir).contains_key(kind.id()), "{store}: never the kind's stamp too");
+        }
+        assert!(heard(Kind::Links).views && !heard(Kind::Mail).views, "the premise: Links' word makes the views, Mail's does not");
+        let _ = std::fs::remove_dir_all(&dir);
+        // The real path hands each kind to sioul-core's `brought_in`, which says whether it was taken.
+        let source = include_str!("changes.rs");
+        let into = source.split("fn brought_into(dir: &std::path::Path, written: &BTreeSet<String>) {").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        assert!(into.contains("brought_through(dir, written, |kind| sioul_core::changes::brought_in(dir, kind));"), "{into}");
     }
 
     /// Regression (live refresh, 13 December 2026): the agents' journal was
