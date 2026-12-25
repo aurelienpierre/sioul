@@ -119,6 +119,41 @@ Item {
         }
     }
 
+    // A client's table (sheets.rs CLIENT, card-unity step 13c), its words French, and a client as
+    // `clientcard::read` gives it: a public body, its delivery, an identifier left unprinted and
+    // one of a kind no list names (moved from the profile form's test, tst_invoices.qml).
+    function clientSpots() {
+        const w = mock.text
+        const one = (field, place, editor, word, from, parts) => ({ field: field, place: place, editor: editor, word: w(word), from: from || "", only_new: false, on: editor === "flag" ? true : null, off: editor === "flag" ? false : null, parts: parts || [] })
+        const address = ["lines", "postcode", "city", "country"]
+        return [
+            one("name", "asked", "line", "thing-client-name"),
+            one("billing.kind", "pill", "choice", "thing-client-kind", "client-kinds"),
+            one("cards", "pill", "choice", "thing-client-card", "contacts"),
+            one("billing.address", "block", "address", "thing-client-billing-address", "", address),
+            one("billing.delivery", "block", "address", "clients-delivery", "", address),
+            one("billing.ids", "block", "ids", "clients-ids", "client-id-kinds", ["kind", "value", "printed"]),
+            one("billing.name", "detail", "line", "clients-name"),
+            one("billing.language", "detail", "line", "thing-client-language"),
+            one("billing.currency", "detail", "line", "invoices-currency"),
+            one("billing.terms_days", "detail", "number", "invoices-terms-days"),
+            one("billing.end_of_month", "detail", "flag", "invoices-end-of-month"),
+            one("billing.email", "detail", "line", "clients-email"),
+            one("billing.order", "detail", "line", "invoices-order"),
+            one("agreed", "detail", "day", "thing-client-agreed")
+        ]
+    }
+    function clientRecord() {
+        return { name: "Fernhill Library", cards: "fernhill", agreed: "", billing: { kind: "public", name: "Fernhill Library", address: { lines: ["2 Rue de l’Exemple"], postcode: "69006", city: "Lyon", country: "FR" }, delivery: { lines: ["Entrepôt"], postcode: "69007", city: "Lyon", country: "" }, ids: [{ kind: "siret", value: "732 829 320 00017", printed: false }, { kind: "ridet", value: "1234567", printed: true }], language: "fr", currency: "", terms_days: 45, end_of_month: false, email: "billing@example.org", order: "" } }
+    }
+    function clientAnswer(id) {
+        const r = mock.clients[id]
+        const w = mock.text
+        const shown = { name: r.name, "billing.kind": w("invoices-client-kind-" + r.billing.kind), cards: "Fernhill", "billing.address": "2 Rue de l’Exemple, 69006 Lyon, France", "billing.delivery": "Entrepôt, 69007 Lyon", "billing.ids": "SIRET 732 829 320 00017, ridet 1234567", "billing.name": r.billing.name, "billing.language": r.billing.language, "billing.currency": "", "billing.terms_days": String(r.billing.terms_days), "billing.end_of_month": "", "billing.email": r.billing.email, "billing.order": "", agreed: "" }
+        const options = { "client-kinds": ["business", "consumer", "public"].map(k => ({ value: k, word: w("invoices-client-kind-" + k) })), contacts: [{ value: "", word: "—" }, { value: "fernhill", word: "Fernhill" }], "client-id-kinds": [{ value: "siren", word: "SIREN" }, { value: "siret", word: "SIRET" }, { value: "vat", word: w("invoices-id-vat") }, { value: "other", word: w("invoices-id-other") }] }
+        return JSON.stringify({ kind: "client", id: id, uri: "sioul:client/" + id, title: r.name, sheet: { kind: "client", "new": w("thing-new-client"), spots: root.clientSpots(), presets: {}, blocks: [] }, shown: shown, record: r, options: options, making: false })
+    }
+
     // A supply's table (sheets.rs, SUPPLY), its words French.
     function supplySpots(making) {
         const w = mock.text
@@ -243,6 +278,7 @@ Item {
         })
         property var bookmarks: ({ "b1": { address: "https://library.example.org/hours", file: "", title: "Horaires de la bibliothèque", folder: "Ville", categories: ["Bibliothèque"], note: "", captures: [], file_text: "" } })
         property var sites: ({ "bank": { name: "Ma banque", url: "https://bank.example.org", kind: "mailbox", area: "admin", categories: [], person: "", announced_by: ["example.org"], realtime: false, muted: false } })
+        property var clients: ({ "c1": root.clientRecord() })
         property var supplies: ({ "s1": { name: "Timbres", category: ["Poste"], area: "work", low_at: 10, packaging: "", unit: "", ean: "", buy: null, buy_vat: null, sell: null, bought_by: null, reference: "", sku: "", link: "", project: "", note: "", fields: {} } })
 
         signal answered(string key, string answer)
@@ -354,6 +390,8 @@ Item {
                 ]
                 return JSON.stringify({ kind: "routine", id: asked.id, uri: "", title: routine.title, sheet: { kind: "routine", "new": mock.text("thing-new-routine"), spots: spots, presets: {}, blocks: [] }, shown: { title: routine.title, step: routine.step.join(", "), auto: routine.auto ? mock.text("thing-routine-auto") : "" }, record: routine, options: {}, making: false })
             }
+            if (kind === "thing-card" && asked.kind === "client")
+                return mock.clients[asked.id] ? root.clientAnswer(asked.id) : JSON.stringify({ kind: "client", id: asked.id, problem: mock.text("thing-gone") })
             if (kind === "thing-card" && asked.kind === "supply") {
                 const supply = mock.supplies[asked.id]
                 if (!supply)
@@ -517,6 +555,7 @@ Item {
             mock.removed = []
             mock.labelled = { title: "Ada", emails: [{ label: "work,pref", value: "ada@example.org", kept: 1 }, { label: "home", value: "bea@example.org" }] }
             mock.structured = root.structuredRecord()
+            mock.clients = { "c1": root.clientRecord() }
             mock.projects = { "p1": { title: "Atelier de reliure", status: "", kind: "", area: "leisure", rate: 0, client: "", budget: "", outcome: "", waiting_for: "", look_again: "", record: "", ai: true } }
             root.opened = []
             root.compact = false
@@ -1104,6 +1143,70 @@ Item {
             verify(fields.length >= 18, "every part, label, kind, value and tick: " + fields.length)
             for (const item of fields)
                 verify(item.mapToItem(null, item.width, 0).x <= edge + 0.5, item.objectName + " ends inside the card")
+        }
+
+        // A client on the side card (card-unity step 13c; moved from the profile form's test): its
+        // type, its billing address and delivery, an identifier left unprinted and one of a kind
+        // no list names, each as held; a field changed is one order of that field alone; Delete
+        // goes to the forms' thread, which keeps a client with invoices (`clientcard`).
+        function test_a_client_opens_on_the_side_card() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.thingKinds.indexOf("client") >= 0, "the host knows clients")
+            verify(host.show({ kind: "client", itemId: "c1" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && host.thingCard.kind === "client" && root.find(host.thingCard, "thingIdPrinted-billing.ids-1") !== null, 5000)
+            const card = host.thingCard
+            compare(card.title, "Fernhill Library")
+            compare(root.find(card, "thingPill-billing.kind").word, mock.text("invoices-client-kind-public"), "a public body")
+            compare(root.find(card, "thingPill-cards").word, "Fernhill")
+            compare(root.find(card, "thingPart-billing.address-0-city").text, "Lyon")
+            compare(root.find(card, "thingPart-billing.address-0-country").text, "FR")
+            compare(root.find(card, "thingPart-billing.delivery-0-lines").text, "Entrepôt", "its delivery, as held")
+            verify(!root.find(card, "thingIdPrinted-billing.ids-0").checked, "unprinted, as held")
+            compare(root.find(card, "thingIdKind-billing.ids-1").displayText, "ridet", "a kind no list names, as itself")
+            compare(root.find(card, "thingPill-billing.email").word, mock.text("clients-email") + " billing@example.org")
+            compare(mock.changes.length, 0, "nothing written by reading")
+
+            card.change(card.spots.find(s => s.field === "billing.email"), "accounts@example.org")
+            compare(mock.changes.length, 1)
+            compare([mock.changes[0].kind, mock.changes[0].id, mock.changes[0].field, mock.changes[0].value], ["client", "c1", "billing.email", "accounts@example.org"], "that field alone")
+            compare(card.thing.record.billing.ids[0].printed, false, "the rest as held")
+            verify(card.deletable)
+            card.deleteAsked()
+            compare(mock.removed, ["c1"])
+        }
+
+        // At a phone's 412 points in French, every detail shown: a client's card within its width.
+        function test_a_client_s_card_fits_a_phone() {
+            win.width = 412
+            win.height = 891
+            root.compact = true
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.show({ kind: "client", itemId: "c1" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && root.find(host.thingCard, "thingIdPrinted-billing.ids-1") !== null, 5000)
+            const card = host.thingCard
+            card.addDetail("")
+            waitForRendering(card)
+            const edge = card.mapToItem(null, card.width, 0).x
+            const shown = root.all(card, c => /^thing(Pill|Part|IdKind|IdValue|IdPrinted|All)-/.test(c.objectName || "") && c.visible)
+            verify(shown.length >= 15, "pills, parts and identifiers: " + shown.length)
+            for (const item of shown)
+                verify(item.mapToItem(null, item.width, 0).x <= edge + 0.5, item.objectName + " ends inside the card")
+        }
+
+        // Every way that opened the client profile's form opens the client's side card: a
+        // contact's « Modifier », a project's, « Ajouter ▸ Client »; the form is gone.
+        function test_every_opener_of_a_client_opens_its_card() {
+            const contacts = root.read("../../qml/ContactsPage.qml")
+            const projects = root.read("../../qml/ProjectsPage.qml")
+            const main = root.read("../../qml/main.qml")
+            for (const [name, code] of [["ContactsPage", contacts], ["ProjectsPage", projects], ["main", main]])
+                verify(code.indexOf("ClientProfileDialog") < 0 && code.indexOf("profileForm") < 0, name + ": the form is gone")
+            verify(contacts.indexOf("onClicked: page.window.openClient(page.clientProfile)") >= 0, "a contact's « Modifier »")
+            verify(projects.indexOf("onClicked: page.window.openClient(page.profile)") >= 0, "a project's")
+            const added = main.split("} else if (kind === \"client\") {")[1].split("} else if")[0]
+            verify(added.indexOf("window.openCard({ kind: \"client\"") >= 0 && added.indexOf("cardHost.startNew(\"client\"") >= 0, "« Ajouter ▸ Client »: " + added)
+            const opener = main.split("    function openClient(profile) {")[1].split("\n    }\n")[0]
+            verify(opener.indexOf("kind: \"client\", itemId: profile.card") >= 0 && opener.indexOf("cardHost.startNew(\"client\", profile.fill") >= 0, opener)
         }
 
         // An address nobody changed is never written (review 57 R57-1): a street and a text that
