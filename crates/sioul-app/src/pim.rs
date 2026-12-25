@@ -355,6 +355,13 @@ fn dav_said(result: &Result<dav::Report, SyncError>, name: &str) -> Option<crate
     }
 }
 
+/// Whether an account's line, from `before` to `now` (problem, lasting),
+/// stopped being a problem or stopped lasting: what its card's line and the
+/// warm dot read went away (review 47, R47-5). None before: nothing shown.
+fn mended(before: Option<(bool, bool)>, now: (bool, bool)) -> bool {
+    before.is_some_and(|before| before.0 && before != now)
+}
+
 /// What a sync said: the account's status, conflicts in the status line, the pages again.
 fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<dav::Report, SyncError>) {
     eprintln!("{}", sync_line(&result));
@@ -364,9 +371,12 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
         Err(e) => (e.sentence(tr(), &account.id), !matches!(e, SyncError::Wait { .. })),
     };
     let lasting = result.as_ref().err().is_some_and(SyncError::is_lasting);
+    let mut before = None;
     if let Ok(mut statuses) = shared.statuses.lock() {
+        before = statuses.get(&account.id).map(|&(_, problem, lasting)| (problem, lasting));
         statuses.insert(account.id.clone(), (line.clone(), problem, lasting));
     }
+    let mended = mended(before, (problem, lasting));
     if let Ok(mut said) = shared.dav_said.lock() {
         match dav_said(&result, &account.address.clone().unwrap_or_else(|| account.id.clone())) {
             Some(now) => said.insert(account.id.clone(), now),
@@ -451,6 +461,12 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
         show(qt, shared);
         crate::work::show_work(qt, shared);
         show_pim(qt, shared);
+    } else if mended {
+        // Gone through again with nothing new: its card's line and the warm dot go out at once,
+        // as a mail account's report sends them (`mail_as_before`), not at the next views
+        // making, up to five minutes later (review 47, R47-5).
+        let accounts = crate::backend::accounts_view(shared);
+        let _ = qt.queue(move |mut sioul| sioul.as_mut().set_accounts(QString::from(&accounts)));
     }
     // Calendars and address books its server listed for the first time: Agenda ⚙ lists them.
     if registered {
@@ -3023,6 +3039,26 @@ pub(crate) fn add_account(qt: &QtThread, shared: &Arc<Shared>, address: String, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A calendar or contacts account whose sync goes through again after a problem sends the
+    /// accounts' view at once, as a mail account's does: the warm dot and the card's line do
+    /// not wait for the next views making (review 47, R47-5).
+    #[test]
+    fn a_calendar_account_gone_through_again_is_shown_at_once() {
+        assert!(mended(Some((true, true)), (false, false)), "a refusal, then through");
+        assert!(mended(Some((true, false)), (false, false)), "offline, then through");
+        assert!(mended(Some((true, true)), (true, false)), "a refusal, then one calendar failed: the dot goes");
+        assert!(!mended(Some((false, false)), (false, false)), "through, through: nothing to send");
+        assert!(!mended(Some((true, true)), (true, true)), "the same problem");
+        assert!(!mended(None, (false, false)), "its first sync: the views come with what it brought");
+        let source = include_str!("pim.rs");
+        let dav = source.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<dav::Report, SyncError>) {").nth(1).unwrap().split("\n}\n").next().unwrap();
+        let kept = dav.find("before = statuses.get(&account.id).map(|&(_, problem, lasting)| (problem, lasting));").expect("the line before read");
+        assert!(kept < dav.find("statuses.insert(account.id.clone(), (line.clone(), problem, lasting));").unwrap(), "read before it is replaced");
+        assert!(dav.contains("let mended = mended(before, (problem, lasting));"));
+        let sent = dav.split("} else if mended {").nth(1).expect("sent when nothing else made the views").split("\n    }\n").next().unwrap();
+        assert!(sent.contains("crate::backend::accounts_view(shared)") && sent.contains("set_accounts(QString::from(&accounts))"), "the accounts' view sent");
+    }
 
     /// The key and the sentence of a status line's answer (`unreadable_answer`), checked to be
     /// the answer for `status`.
