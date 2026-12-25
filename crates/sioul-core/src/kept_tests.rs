@@ -950,14 +950,51 @@ fn a_walk_handed_in_late_keeps_what_was_read_by_name_meanwhile() {
     assert!(vault.notes.iter().any(|n| n.path == "work/plan.md") && vault.folders.contains(&"work".to_string()), "the note brought meanwhile stays: {:?}", vault.folders);
     assert!(!vault.notes.iter().any(|n| n.path == "old.md"), "the note removed meanwhile does not come back");
     place.same(&after, "a walk handed in late");
-    // A walk made here since (the folder emptied and filled again, read whole) is newer: a late one is not taken.
+    // A walk made here since (a reading made whole where it walks here: a computer's) is newer:
+    // a late one is not taken.
     let known = kept.notes_look_begins().unwrap();
     let stale = Vault::walk(&known.root);
     let mut settings = Told::default();
     settings.said(Kind::Settings);
-    kept.refresh(&place.config, &settings, &BTreeSet::new());
+    kept.notes_away = false;
+    let (_, done) = kept.refresh(&place.config, &settings, &BTreeSet::new());
+    assert_eq!((done.whole, done.notes_walk), (true, Some(NotesWalk::First)), "{done:?}");
     kept.notes_looked_away(known.root.clone(), Some(stale), BTreeSet::new());
     assert!(kept.handed.is_none() && kept.named_since.is_none(), "a walk older than the one made here is not taken");
+}
+
+/// Review 50, R50-9: on a phone a reading made whole for a setting (one
+/// changed on the computer, brought by the exchange) no longer walks the
+/// notes under the kept reading's lock: no setting changes what a note
+/// says, so they are carried across as read, with a look away from the lock
+/// still under way and the names read meanwhile; read whole, the rest equals
+/// a full read. A computer still walks them there (a millisecond or two).
+#[test]
+fn a_phone_s_reading_made_whole_for_a_setting_does_not_walk_its_notes() {
+    let place = Place::new("whole-phone");
+    let lease = place.note("flat/lease.md", "# Lease\n");
+    settled(&lease);
+    place.task("rent", "Pay the rent", Some("sioul:note/flat/lease.md"));
+    let mut kept = away();
+    kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    let known = kept.notes_look_begins().unwrap();
+    let walk = Vault::walk(&known.root);
+    // A note made and named while the look runs, then a setting said: made whole.
+    place.note("plan.md", "# Plan\n");
+    let mut told = Told::default();
+    told.named(Kind::Notes, &["plan.md".to_string()]);
+    told.said(Kind::Settings);
+    let (whole, done) = kept.refresh(&place.config, &told, &BTreeSet::new());
+    assert!(done.whole && done.notes_walk.is_none() && !done.notes_look_due, "no walk, here or asked: {done:?}");
+    assert_eq!(done.notes_named, 1, "{done:?}");
+    place.same(&whole, "made whole, the notes carried across");
+    ties_same(&mut kept, &place.config, &whole, "the index made whole beside the notes carried");
+    // The look under way still hands its walk in, and the note named meanwhile stays.
+    kept.notes_looked_away(known.root.clone(), Some(walk), BTreeSet::new());
+    assert!(kept.handed.is_some(), "carried across: still taken");
+    let (after, _) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    place.same(&after, "the late walk applied after a reading made whole");
+    assert!(after.vault.as_deref().is_some_and(|v| v.notes.iter().any(|n| n.path == "plan.md")));
 }
 
 /// A note gone by its name takes the folders it emptied out of the notes'

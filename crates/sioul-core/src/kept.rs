@@ -586,6 +586,59 @@ pub struct Kept {
     saved: Option<Instant>,
 }
 
+/// The notes as read, carried across a reading made whole on a phone for a
+/// setting alone (`Kept::refresh`; review 50, R50-9): their files, folders
+/// and days, their links as resolved, and the looks away from the lock under
+/// way with what they hand in. Nothing else is: the rest is read whole.
+struct NotesCarried {
+    root: Option<PathBuf>,
+    notes: BTreeMap<String, NoteFile>,
+    folders: Vec<String>,
+    births: Piece<Births>,
+    resolved: BTreeMap<String, Vec<NoteLink>>,
+    resolution: Vec<(String, Vec<String>)>,
+    vault: Option<Arc<Vault>>,
+    handed: Option<(PathBuf, crate::notes::Walk)>,
+    named_since: Option<BTreeSet<String>>,
+    settle: BTreeSet<String>,
+    rebuild: BTreeSet<String>,
+    looked: Option<SystemTime>,
+}
+
+impl NotesCarried {
+    fn take(kept: &mut Kept) -> NotesCarried {
+        NotesCarried {
+            root: kept.notes_root.take(),
+            notes: std::mem::take(&mut kept.notes),
+            folders: std::mem::take(&mut kept.folders),
+            births: std::mem::take(&mut kept.births),
+            resolved: std::mem::take(&mut kept.resolved),
+            resolution: std::mem::take(&mut kept.resolution),
+            vault: kept.made_vault.take(),
+            handed: kept.handed.take(),
+            named_since: kept.named_since.take(),
+            settle: std::mem::take(&mut kept.settle),
+            rebuild: std::mem::take(&mut kept.rebuild),
+            looked: kept.notes_looked.take(),
+        }
+    }
+
+    fn put(self, kept: &mut Kept) {
+        kept.notes_root = self.root;
+        kept.notes = self.notes;
+        kept.folders = self.folders;
+        kept.births = self.births;
+        kept.resolved = self.resolved;
+        kept.resolution = self.resolution;
+        kept.made_vault = self.vault;
+        kept.handed = self.handed;
+        kept.named_since = self.named_since;
+        kept.settle = self.settle;
+        kept.rebuild = self.rebuild;
+        kept.notes_looked = self.looked;
+    }
+}
+
 /// A time zone by its name, as compared between updates.
 fn zone_name(zone: &jiff::tz::TimeZone) -> String {
     zone.iana_name().map_or_else(|| format!("{zone:?}"), str::to_string)
@@ -733,15 +786,28 @@ impl Kept {
         let config_moved = told.all && (config_stamp != self.config || !self.config_sure);
         let restored = std::mem::take(&mut self.restored);
         let whole = (self.loaded.is_none() && !restored) || zone_name(&zone) != self.zone || settings_said || config_moved;
+        // Made whole on a phone for a setting alone: the notes as read are carried across.
+        let mut notes_carried = false;
         if whole {
             // The tie index too: a setting may change what its stores say (the words, the agendas).
             let (away, watched) = (self.notes_away, self.notes_watched);
+            // On a phone, walking the notes here holds this lock for seconds (review 50, R50-9: a
+            // setting changed on the computer made the phone walk its 3 044 folders under it). No
+            // setting changes what a note says, so when only the settings moved the notes are
+            // carried across as read, and read again by their names and the net as at any update;
+            // their folder changed, they are cleared below. A time zone changes their days, and a
+            // first reading has none: read whole.
+            let carried = (away && (self.loaded.is_some() || restored) && zone_name(&zone) == self.zone && !self.notes.is_empty()).then(|| NotesCarried::take(self));
             *self = Kept::default();
             self.notes_away = away;
             self.notes_watched = watched;
             self.zone = zone_name(&zone);
             self.config = config_stamp;
             self.config_sure = config_stamp.is_none_or(|s| s.sure_at(read_at));
+            if let Some(carried) = carried {
+                carried.put(self);
+                notes_carried = true;
+            }
         }
         let mut refreshed = Refreshed { whole, restored: restored && !whole, ..Refreshed::default() };
         self.stamped = 0;
@@ -822,8 +888,8 @@ impl Kept {
             }
             let handed = self.handed.take().filter(|(of, _)| of.as_path() == root).map(|(_, walk)| walk);
             let empty = self.notes.is_empty() && self.folders.is_empty() && handed.is_none();
-            let walk = if whole { Some(NotesWalk::First) } else { self.notes_walk_due(told, read_at) }.or(empty.then_some(NotesWalk::Empty));
-            let here = whole || empty || (!self.notes_away && walk.is_some());
+            let walk = if whole && !notes_carried { Some(NotesWalk::First) } else { self.notes_walk_due(told, read_at) }.or(empty.then_some(NotesWalk::Empty));
+            let here = (whole && !notes_carried) || empty || (!self.notes_away && walk.is_some());
             if walk.is_some() && (here || self.notes_away) {
                 // Walked now, or asked now away from the lock: the net counts from here.
                 self.notes_looked = Some(read_at);
@@ -870,7 +936,7 @@ impl Kept {
             }
             // A walk of the notes asked where they are looked at away from every lock (`check_notes`).
             refreshed.notes_look_due = !here && self.notes_away && walk.is_some();
-            if self.births.refresh(&[Births::path()], whole, Births::read) {
+            if self.births.refresh(&[Births::path()], whole && !notes_carried, Births::read) {
                 refreshed.pieces += 1;
                 self.unsaved = true;
                 self.dirty_notes = true;
