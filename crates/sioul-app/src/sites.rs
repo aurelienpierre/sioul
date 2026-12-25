@@ -334,6 +334,9 @@ pub(crate) fn made_from(record: &serde_json::Value, rows: &[serde_json::Value], 
     let (typed, url) = (text("name"), text("url"));
     let refused = || tr().text("site-https-only", None);
     let mut made = record.clone();
+    // A host typed without its scheme that no usual site holds (« example.org »): its https
+    // address, as a bookmark's card does (review 51–53 R5153-18).
+    let typed = if !typed.contains("://") && !typed.contains(char::is_whitespace) && typed.contains('.') && known_sites(&typed, rows).is_empty() { format!("https://{typed}") } else { typed };
     if url.is_empty() {
         if typed.starts_with("https://") {
             let host = sites::host_of(&typed);
@@ -1264,6 +1267,10 @@ mod tests {
         assert_eq!((element["kind"].as_str(), element["area"].as_str(), element["url"].as_str()), (Some("video"), Some("work"), Some("https://app.element.io")), "held over the known site's");
         let typed = made_from(&serde_json::json!({ "name": "https://a.example.org/login" }), &rows, &[]).unwrap();
         assert_eq!((typed["name"].as_str(), typed["url"].as_str()), (Some("a.example.org"), Some("https://a.example.org/login")));
+        // A host without its scheme: its https address (R5153-18); a usual site's host stays that site.
+        let bare = made_from(&serde_json::json!({ "name": "b.example.org/login" }), &rows, &[]).unwrap();
+        assert_eq!((bare["name"].as_str(), bare["url"].as_str()), (Some("b.example.org"), Some("https://b.example.org/login")));
+        assert_eq!(made_from(&serde_json::json!({ "name": "mail.proton.me" }), &rows, &[]).unwrap()["name"], "Proton Mail");
         let kept = vec![(sites::place_of("https://mail.proton.me/"), String::new())];
         assert_eq!(made_from(&serde_json::json!({ "name": "proton" }), &rows, &kept).unwrap_err(), say("thing-site-kept", &[("name", "Proton Mail".to_string())]));
         assert!(made_from(&serde_json::json!({ "name": "element" }), &rows, &kept).is_ok(), "another one is made");
