@@ -1321,7 +1321,7 @@ fn later_of(kind: &str, id: &str, kept: &Value) -> Option<Later> {
         // of 25 December 2026, 22:10), asked again then whether an invoice names it.
         "client" => {
             let id = id.to_string();
-            Some(Later { hides: crate::clientcard::hidden_while_removed(&id), act: Box::new(move |shared| client_removed(shared, &id)) })
+            Some(Later { hides: crate::clientcard::hidden_while_removed(&id), act: Box::new(move |shared: &Shared| client_removed(shared, &id)) })
         }
         "bookmark" => {
             let id = id.to_string();
