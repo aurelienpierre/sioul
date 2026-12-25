@@ -400,8 +400,25 @@ pub(crate) fn card_take(id: &str) -> Result<serde_json::Value, String> {
     let account = config.site(id).ok_or_else(|| tr().text("thing-gone", None))?;
     let own = serde_json::json!({ "area": account.area.clone().unwrap_or_default(), "announced_by": account.announced_by });
     let kept = card_record(id)?;
-    sioul_core::config::remove_site(&crate::backend::config_path(), id)?;
+    take_with(id, kept["person"].as_str().unwrap_or_default(), &crate::persons::set_site_for, &|id| sioul_core::config::remove_site(&crate::backend::config_path(), id))?;
     Ok(serde_json::json!({ "id": id, "record": kept, "own": own }))
+}
+
+/// Site `id` taken out with whom it is opened for (`person`, "" none): its tie on this device
+/// untied first, so that a site made later under the same id is opened for nobody until said
+/// (review 55–56 R56-10), then the site out of its file (`remove`); when that fails, its tie
+/// put back as it was. `put_back` ties it again with the site. `tie`: the ties' writer
+/// (`persons::set_site_for`, "" when written), given so that the order is tested on its own.
+fn take_with(id: &str, person: &str, tie: &dyn Fn(&str, &str) -> String, remove: &dyn Fn(&str) -> Result<(), String>) -> Result<(), String> {
+    let problem = tie(id, "");
+    if !problem.is_empty() {
+        return Err(problem);
+    }
+    remove(id).inspect_err(|_| {
+        if !person.is_empty() {
+            let _ = tie(id, person);
+        }
+    })
 }
 
 /// A site taken out put back under its id, its fields as its file said them and its switches as
@@ -438,7 +455,15 @@ pub(crate) fn remove(id: &str) -> String {
     let site = sites::sites(&load_config()).into_iter().find(|s| s.id == id);
     match sioul_core::config::remove_site(&crate::backend::config_path(), id) {
         Err(e) => e,
-        Ok(()) => site.map(|s| crate::siteview::forget_line(&s.url, &s.name)).unwrap_or_default(),
+        Ok(()) => {
+            // Its person's tie goes with it, as at the card's Delete (review 55–56 R56-10): a
+            // site made later under the same id is opened for nobody until said.
+            let untied = crate::persons::set_site_for(id, "");
+            if !untied.is_empty() {
+                return untied;
+            }
+            site.map(|s| crate::siteview::forget_line(&s.url, &s.name)).unwrap_or_default()
+        }
     }
 }
 
@@ -1236,6 +1261,56 @@ pub(crate) fn bitwarden_lock(shared: &Shared) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A site taken out by its card unties whom it was opened for first, so that a site made
+    /// later under the same id inherits nobody; the site then leaves its file; when that fails,
+    /// the tie is put back as it was; when the untying fails, the site stays. Taken out by ⋮ ▸
+    /// Remove, its tie goes too; `put_back` ties it again (review 55–56 R56-10).
+    #[test]
+    fn a_site_taken_out_takes_its_person_s_tie_with_it() {
+        use std::cell::RefCell;
+        let calls: RefCell<Vec<String>> = RefCell::new(Vec::new());
+        let tie = |site: &str, person: &str| -> String {
+            calls.borrow_mut().push(format!("tie {site} {person}"));
+            String::new()
+        };
+        let removed = |site: &str| -> Result<(), String> {
+            calls.borrow_mut().push(format!("remove {site}"));
+            Ok(())
+        };
+        assert_eq!(take_with("ameli", "odile", &tie, &removed), Ok(()));
+        assert_eq!(*calls.borrow(), ["tie ameli ", "remove ameli"], "untied, then out of its file");
+        calls.borrow_mut().clear();
+        let refused = |site: &str| -> Result<(), String> {
+            calls.borrow_mut().push(format!("remove {site}"));
+            Err("locked".to_string())
+        };
+        assert_eq!(take_with("ameli", "odile", &tie, &refused), Err("locked".to_string()));
+        assert_eq!(*calls.borrow(), ["tie ameli ", "remove ameli", "tie ameli odile"], "the site stays: its tie put back");
+        calls.borrow_mut().clear();
+        assert_eq!(take_with("bank", "", &tie, &refused), Err("locked".to_string()));
+        assert_eq!(*calls.borrow(), ["tie bank ", "remove bank"], "nobody to put back");
+        calls.borrow_mut().clear();
+        let cannot = |site: &str, person: &str| -> String {
+            calls.borrow_mut().push(format!("tie {site} {person}"));
+            "links.toml: refused".to_string()
+        };
+        assert_eq!(take_with("ameli", "odile", &cannot, &removed), Err("links.toml: refused".to_string()));
+        assert_eq!(*calls.borrow(), ["tie ameli "], "the site never taken out while its tie stays");
+        // The card's Delete and ⋮ ▸ Remove both untie; Undo ties again.
+        let code = include_str!("sites.rs").split("#[cfg(test)]").next().unwrap();
+        let body = |function: &str| code.split(function).nth(1).unwrap().split("\n}\n").next().unwrap().to_string();
+        assert!(body("pub(crate) fn card_take(").contains("take_with(id, kept[\"person\"]"));
+        let remove = body("pub(crate) fn remove(id: &str)");
+        assert!(remove.find("remove_site(").unwrap() < remove.find("set_site_for(id, \"\")").unwrap(), "{remove}");
+        assert!(body("pub(crate) fn put_back(").contains("write_field(&id, \"person\""));
+        // A tie untied leaves the next site of that id opened for nobody.
+        let mut local = sioul_core::links::LocalLinks::default();
+        sioul_core::persons::tie_site(&mut local, "ameli", "odile");
+        assert_eq!(sioul_core::persons::site_for(&local, "ameli").as_deref(), Some("odile"));
+        assert!(sioul_core::persons::tie_site(&mut local, "ameli", ""));
+        assert_eq!(sioul_core::persons::site_for(&local, "ameli"), None);
+    }
 
     /// The usual sites a word is looked for among, as `presets` lists them.
     fn usual() -> Vec<serde_json::Value> {

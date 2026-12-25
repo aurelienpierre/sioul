@@ -382,9 +382,9 @@ fn sites_for(config: &Config, local: &LocalLinks, id: &str) -> Vec<serde_json::V
 /// A site's person chosen ("Odile's ameli account, which you open for
 /// Odile"), by id; "" nobody. Returns what went wrong, else "".
 pub(crate) fn set_site_for(site: &str, person: &str) -> String {
-    let store = store();
     let person = person.trim();
-    if !person.is_empty() && store.get(person).is_none() {
+    // Untied ("") without reading the persons.
+    if !person.is_empty() && store().get(person).is_none() {
         return tr().text("person-gone", None);
     }
     LocalLinks::change(&LocalLinks::default_path(), |local| persons::tie_site(local, site, person)).err().unwrap_or_default()
