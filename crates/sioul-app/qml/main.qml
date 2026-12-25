@@ -8228,11 +8228,12 @@ SioulWindow {
                         mailPage.leaveMessage()
                     return 0
                 }], grabber.tourGo(1), [() => {
-                    if (!tasksPage.shown || !tasksPage.shown.now.now) {
+                    const task = firstTask()
+                    if (!task) {
                         console.warn("tour: MISSING card-chain: no task to start the chain of ties from")
                         return 0
                     }
-                    window.openChain("sioul:task/" + tasksPage.shown.now.now.uid)
+                    window.openChain("sioul:task/" + task.uid)
                     return 2
                 }, () => {
                     if (window.page === 16)
