@@ -307,15 +307,16 @@ SioulWindow {
     readonly property var notesPage: notesPageLoader.item
     // A voice memo records (NotesPage.qml), whatever page shows: the rail's Notes line says so.
     readonly property bool memoRecording: window.notesPage !== null && window.notesPage.recording === true
-    // An account whose last sync went wrong (`accounts`' `status_error`): a warm dot on Accounts in
-    // the places and, on a phone, on the button that opens them; its words on the account's card.
-    readonly property bool accountTrouble: {
-        try {
-            const accounts = JSON.parse(sioul.accounts || "[]")
-            return Array.isArray(accounts) && accounts.some(a => a.status_error === true)
-        } catch (e) {
-            return false
-        }
+    // An account that needs you (AccountTrouble.qml: switched on, its password wanted, its sign-in
+    // refused, or a problem that lasts; never an offline spell): a warm dot on Accounts in the
+    // places and, on a phone, on the button that opens them; its words on the account's card, and
+    // the accounts named to screen readers on both (`accountTroubleSaid`).
+    readonly property bool accountTrouble: accountTroubleOf.any
+    readonly property string accountTroubleSaid: accountTroubleOf.any ? sioul.textWith("accounts-need-you", "names", accountTroubleOf.names.join(", ")) : ""
+    AccountTrouble {
+        id: accountTroubleOf
+
+        accounts: sioul.accounts
     }
     readonly property var projectsPage: projectsPageLoader.item
     readonly property var timePage: timePageLoader.item
@@ -8904,9 +8905,11 @@ SioulWindow {
                             icon.color: theme.text
                             display: AbstractButton.IconOnly
                             Accessible.name: sioul.text("ui-menu")
+                            // The dot's words, for a screen reader (review 45, R45-9).
+                            Accessible.description: window.accountTroubleSaid
                             onClicked: window.placesOpen = true
 
-                            // An account's sync went wrong: Accounts, in the places, says which.
+                            // An account needs you: Accounts, in the places, says which.
                             Rectangle {
                                 objectName: "menuTroubleDot"
                                 visible: window.accountTrouble

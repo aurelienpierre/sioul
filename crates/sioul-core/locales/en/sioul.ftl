@@ -363,6 +363,8 @@ account-service-google = Google: calendars, contacts and tasks
 account-switch-help = Off, it keeps its settings and is neither synced nor shown.
 account-on = “{ $id }” is on again.
 account-off = “{ $id }” is off: kept with its settings, neither synced nor shown.
+# Said to a screen reader on the places' button and on Accounts while a warm dot shows there: the accounts that need you (main.qml `accountTroubleSaid`).
+accounts-need-you = Accounts to look at: { $names }.
 account-details = Server and folders
 account-settings = Settings for this address
 scout-button = What this server offers

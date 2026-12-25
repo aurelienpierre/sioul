@@ -128,6 +128,12 @@ Item {
         SignalSpy {}
     }
 
+    Component {
+        id: troubleComponent
+
+        AccountTrouble {}
+    }
+
     TestCase {
         name: "LinePopups"
         when: windowShown
@@ -468,12 +474,44 @@ Item {
             mock.status = ""
             mock.accounts = "[]"
             line.destroy()
-            // The window's dots: on the places' button (a phone's) and on Accounts.
+        }
+
+        // Review 45, R45-2: the warm dot counts what the person can act on, on accounts switched
+        // on: a password wanted, a sign-in refused, a problem that lasts (a certificate, no
+        // server). An account switched off with an old refusal, an offline spell (a network
+        // error, its line still on the card) and a server's wait light nothing. Each account
+        // needing the person is named once, for a screen reader (R45-9).
+        function test_the_warm_dot_counts_what_you_can_act_on() {
+            const trouble = createTemporaryObject(troubleComponent, root)
+            const accounts = list => JSON.stringify(list)
+            const refused = "gmail: Google refused this password."
+            compare(trouble.any, false, "nothing said")
+            trouble.accounts = accounts([{ id: "gmail", identity: "noa@gmail.example", enabled: false, status: refused, status_error: true, status_lasting: true, password_wanted: true, sign_in_refused: true }])
+            compare(trouble.any, false, "switched off: no dot")
+            trouble.accounts = accounts([{ id: "home", identity: "noa@example.org", enabled: true, status: "home: the server cannot be reached (timed out).", status_error: true, status_lasting: false, password_wanted: false, sign_in_refused: false }])
+            compare(trouble.any, false, "offline: no dot, its line on the card")
+            trouble.accounts = accounts([{ id: "home", identity: "noa@example.org", enabled: true, status: "home: the server asks to wait until 14:20.", status_error: false, status_lasting: false }])
+            compare(trouble.any, false, "a server's wait: no dot")
+            trouble.accounts = accounts([{ id: "gmail", identity: "noa@gmail.example", enabled: true, status: refused, status_error: true, status_lasting: true, password_wanted: true, sign_in_refused: true },
+                                         { id: "gmail-dav", identity: "noa@gmail.example", enabled: true, status: "", status_error: false, sign_in_refused: true },
+                                         { id: "work", identity: "noa@work.example", enabled: true, status: "work: the certificate could not be checked.", status_error: true, status_lasting: true },
+                                         { id: "home", identity: "noa@example.org", enabled: true, status: "home: the server cannot be reached.", status_error: true, status_lasting: false }])
+            compare(trouble.any, true, "a refusal, a certificate: the dot")
+            compare(trouble.names, ["noa@gmail.example", "noa@work.example"], "each named once, never the offline one")
+            trouble.accounts = accounts([{ id: "phone", enabled: true, status: "", status_error: false, password_wanted: true }])
+            compare(trouble.names, ["phone"], "no password here yet: the dot, named by its id")
+            trouble.accounts = "not JSON"
+            compare(trouble.any, false, "an unreadable view: none")
+            // The window's dots and their words: on the places' button (a phone's) and on Accounts.
             const main = code(Qt.resolvedUrl("../../qml/main.qml"))
-            verify(/readonly property bool accountTrouble:[\s\S]*?status_error === true/.test(main), "main.qml's accountTrouble reads the accounts' errors")
+            verify(/readonly property bool accountTrouble: accountTroubleOf\.any/.test(main), "main.qml's accountTrouble is AccountTrouble's")
+            verify(/AccountTrouble \{\s*id: accountTroubleOf\s*accounts: sioul\.accounts\s*\}/.test(main), "fed with the accounts' view")
+            verify(/accountTroubleSaid: accountTroubleOf\.any \? sioul\.textWith\("accounts-need-you", "names", accountTroubleOf\.names\.join\(", "\)\) : ""/.test(main), "the accounts named")
+            verify(/Accessible\.description: window\.accountTroubleSaid\s*onClicked: window\.placesOpen = true/.test(main), "the places' button says them")
             verify(/objectName: "menuTroubleDot"\s*visible: window\.accountTrouble/.test(main), "the places' button's dot")
             const places = code(Qt.resolvedUrl("../../qml/Places.qml"))
             verify(/objectName: "accountsDot"\s*visible: sioulButton\.modelData\.page === 11 && column\.window\.accountTrouble === true/.test(places), "Accounts' dot")
+            verify(/Accessible\.description: \[sioulButton\.modelData\.page === 11 \? \(column\.window\.accountTroubleSaid \|\| ""\) : "", sioulButton\.keys\]/.test(places), "Accounts says them before its keys")
         }
     }
 }

@@ -409,6 +409,8 @@ fn main() {
         "qml/TextsSetup.qml",
         "qml/LineButton.qml",
         "qml/StatusLine.qml",
+        // The accounts that need the person: the warm dots on the places' button and on Accounts.
+        "qml/AccountTrouble.qml",
         "qml/KeysHint.qml",
         "qml/TitleBar.qml",
         "qml/WindowEdges.qml",

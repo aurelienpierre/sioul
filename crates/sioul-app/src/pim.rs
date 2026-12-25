@@ -363,8 +363,9 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
         // The server asked Sioul to wait: said calmly, with the time it tries again, never as a problem.
         Err(e) => (e.sentence(tr(), &account.id), !matches!(e, SyncError::Wait { .. })),
     };
+    let lasting = result.as_ref().err().is_some_and(SyncError::is_lasting);
     if let Ok(mut statuses) = shared.statuses.lock() {
-        statuses.insert(account.id.clone(), (line.clone(), problem));
+        statuses.insert(account.id.clone(), (line.clone(), problem, lasting));
     }
     if let Ok(mut said) = shared.dav_said.lock() {
         match dav_said(&result, &account.address.clone().unwrap_or_else(|| account.id.clone())) {

@@ -1300,6 +1300,11 @@ pub struct AccountView {
     pub status: String,
     /// That last thing was a problem.
     pub status_error: bool,
+    /// That problem lasts until something is corrected (`SyncError::is_lasting`:
+    /// a refused password, a certificate, no server, a wrong address): the
+    /// window's warm dot on Accounts counts it. Never an offline spell, a
+    /// timeout or a server's wait, which pass by themselves.
+    pub status_lasting: bool,
     /// "above", "average", "below".
     pub priority: &'static str,
     /// Signed in with Google (its tokens in the keyring): it can be signed in again.
@@ -1348,9 +1353,9 @@ pub struct AccountView {
 
 /// The accounts of the configuration, those switched off too (sites are not
 /// accounts: docs/sites.md), with what sync last said about each (`status`:
-/// the sentence, and whether it is a problem) and those whose password is
-/// wanted (`wanted`, by id).
-pub fn accounts(config: &Config, tr: &Translator, status: &BTreeMap<String, (String, bool)>, wanted: &BTreeSet<String>) -> Vec<AccountView> {
+/// the sentence, whether it is a problem, and whether that problem lasts) and
+/// those whose password is wanted (`wanted`, by id).
+pub fn accounts(config: &Config, tr: &Translator, status: &BTreeMap<String, (String, bool, bool)>, wanted: &BTreeSet<String>) -> Vec<AccountView> {
     // The mailbox's colours, as it draws them: the addresses that sync, by priority.
     let mut ranked: Vec<&Account> = config.accounts.iter().filter(|a| a.syncs()).collect();
     ranked.sort_by_key(|a| a.priority);
@@ -1394,7 +1399,7 @@ pub fn accounts(config: &Config, tr: &Translator, status: &BTreeMap<String, (Str
                 rows.push(Figure { label: tr.text("account-row-dav", None), value: crate::vdir::Kind::Contacts.root().join(&a.id).display().to_string() });
                 rows.push(Figure { label: String::new(), value: crate::vdir::Kind::Calendars.root().join(&a.id).display().to_string() });
             }
-            let (status, status_error) = status.get(&a.id).cloned().unwrap_or_default();
+            let (status, status_error, status_lasting) = status.get(&a.id).cloned().unwrap_or_default();
             AccountView {
                 id: a.id.clone(),
                 kind: match a.kind {
@@ -1408,6 +1413,7 @@ pub fn accounts(config: &Config, tr: &Translator, status: &BTreeMap<String, (Str
                 rows,
                 status,
                 status_error,
+                status_lasting: status_error && status_lasting,
                 priority: a.priority.as_str(),
                 google: a.auth.as_deref() == Some("google"),
                 microsoft: a.is_microsoft(),
@@ -2803,7 +2809,7 @@ host = "outlook.office365.com"
         )
         .unwrap();
         let tr = Translator::new("en");
-        let synced: BTreeMap<String, (String, bool)> = [("yahoo".to_string(), ("Synced at 14:05".to_string(), false))].into();
+        let synced: BTreeMap<String, (String, bool, bool)> = [("yahoo".to_string(), ("Synced at 14:05".to_string(), false, false))].into();
         for wanted in [BTreeSet::new(), ["yahoo", "calendars", "gmail", "old"].iter().map(|s| s.to_string()).collect::<BTreeSet<String>>()] {
             let views = accounts(&config, &tr, &synced, &wanted);
             let view = |id: &str| views.iter().find(|v| v.id == id).unwrap();
@@ -2813,6 +2819,52 @@ host = "outlook.office365.com"
             assert_eq!((view("gmail").password_based, view("gmail").password_wanted, view("gmail").sign_in_refused), (false, false, some));
             assert_eq!((view("old").password_based, view("old").password_wanted), (false, false), "Microsoft's sign-in instead");
         }
+    }
+
+    /// What a sync said is given with whether its problem lasts (review 45,
+    /// R45-2): the window's warm dot on Accounts counts a refused password or
+    /// a certificate, never an offline spell, whose words stay on the card.
+    /// An account never synced says none; a line that is no problem never lasts.
+    #[test]
+    fn an_account_s_problem_says_whether_it_lasts() {
+        let config: Config = toml::from_str(
+            r#"
+[[account]]
+id = "home"
+kind = "imap"
+address = "noa@example.com"
+host = "imap.example.com"
+
+[[account]]
+id = "work"
+kind = "imap"
+address = "noa@example.org"
+host = "imap.example.org"
+
+[[account]]
+id = "old"
+kind = "imap"
+address = "old@example.net"
+host = "imap.example.net"
+"#,
+        )
+        .unwrap();
+        let tr = Translator::new("en");
+        let said: BTreeMap<String, (String, bool, bool)> = [
+            ("home".to_string(), ("home: the server refused the password.".to_string(), true, true)),
+            ("work".to_string(), ("work: the server cannot be reached (timed out).".to_string(), true, false)),
+        ]
+        .into();
+        let views = accounts(&config, &tr, &said, &BTreeSet::new());
+        let view = |id: &str| views.iter().find(|v| v.id == id).unwrap();
+        assert_eq!((view("home").status_error, view("home").status_lasting), (true, true));
+        assert_eq!((view("work").status.as_str(), view("work").status_error, view("work").status_lasting), ("work: the server cannot be reached (timed out).", true, false), "offline: its line on the card, nothing lasting");
+        assert_eq!((view("old").status.as_str(), view("old").status_error, view("old").status_lasting), ("", false, false), "never synced");
+        let calm: BTreeMap<String, (String, bool, bool)> = [("home".to_string(), ("Synced at 14:05".to_string(), false, true))].into();
+        assert!(!accounts(&config, &tr, &calm, &BTreeSet::new()).iter().any(|v| v.status_lasting), "no problem, nothing lasting");
+        let json = serde_json::to_value(&views).unwrap();
+        let home = json.as_array().unwrap().iter().find(|v| v["id"] == "home").unwrap();
+        assert_eq!(home["status_lasting"], serde_json::json!(true), "the window reads it by this name");
     }
 
     /// The password dialog looks in a vault for the name an account logs in

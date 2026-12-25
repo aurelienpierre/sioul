@@ -4820,8 +4820,11 @@ pub(crate) struct Shared {
     /// open with every lane and address, new mail told, mail looked for every
     /// minute (`follow_reachable`).
     pub(crate) reachable: AtomicBool,
-    /// Per account, the last thing its watcher said, and whether it is a problem.
-    pub(crate) statuses: Mutex<BTreeMap<String, (String, bool)>>,
+    /// Per account, the last thing its watcher said, whether it is a problem,
+    /// and whether that problem lasts until something is corrected
+    /// (`SyncError::is_lasting`: the warm dot on Accounts counts those). An
+    /// account switched off says none (`forget_said`).
+    pub(crate) statuses: Mutex<BTreeMap<String, (String, bool, bool)>>,
     /// Per account, what its last sync of calendars said went wrong: the whole
     /// account, or some of its calendars alone (`busytime::DavSaid`, `pim::reported`).
     pub(crate) dav_said: Mutex<BTreeMap<String, crate::busytime::DavSaid>>,
@@ -6853,6 +6856,18 @@ pub(crate) fn start_watcher(qt: &QtThread, shared: &Arc<Shared>, account: Accoun
     });
 }
 
+/// Forgets what an account's last sync said, its mail's or its calendars'
+/// (`statuses`, `dav_said`): an account switched off says nothing on its card
+/// nor in the warm dot on Accounts (review 45, R45-2). Memory alone.
+pub(crate) fn forget_said(shared: &Shared, id: &str) {
+    if let Ok(mut statuses) = shared.statuses.lock() {
+        statuses.remove(id);
+    }
+    if let Ok(mut said) = shared.dav_said.lock() {
+        said.remove(id);
+    }
+}
+
 /// Notes whether an account's password is wanted after what its sync said
 /// (`error`: None when it went through, or a password was given): none
 /// here, or refused. Its card then offers to give one, prominently.
@@ -6917,8 +6932,9 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
         Ok(report) if !report.drafts_refused.is_empty() => format!("{line} {}", say("sync-drafts-refused", &[("words", report.drafts_refused.join("; "))])),
         _ => line,
     };
+    let lasting = result.as_ref().err().is_some_and(SyncError::is_lasting);
     if let Ok(mut statuses) = shared.statuses.lock() {
-        statuses.insert(account.id.clone(), (line.clone(), problem));
+        statuses.insert(account.id.clone(), (line.clone(), problem, lasting));
     }
     want_password(shared, &account.id, result.as_ref().err());
     // Whether this device fetches the account now, for its claim on the sorting (`sorting`).
@@ -8515,6 +8531,11 @@ impl qobject::Sioul {
             start_watchers(&qt, &shared);
         } else if let Some(control) = shared.watchers.lock().ok().and_then(|mut w| w.remove(&id)) {
             control.stop();
+        }
+        // Switched off: what its last sync said goes with it, its card and the warm dot quiet
+        // (review 45, R45-2: an old refusal kept the dot lit until a restart).
+        if !on {
+            forget_said(&shared, &id);
         }
         self.as_mut().set_status(QString::from(&say(if on { "account-on" } else { "account-off" }, &[("id", id)])));
         show(&qt, &shared);
@@ -13634,6 +13655,31 @@ mod tests {
         assert!(!dav.contains("set_status(qt, line)"), "never said without its kind");
     }
 
+    /// An account switched off forgets what its last sync said, its mail's and its calendars'
+    /// (review 45, R45-2: an old refusal kept the warm dot on Accounts lit until a restart);
+    /// every report keeps whether its problem lasts, which the dot counts (no offline spell).
+    #[test]
+    fn an_account_switched_off_says_nothing_of_its_last_sync() {
+        let shared = Shared::default();
+        shared.statuses.lock().unwrap().insert("gmail".into(), ("gmail: Google refused this password.".into(), true, true));
+        shared.statuses.lock().unwrap().insert("home".into(), ("Synced at 14:05".into(), false, false));
+        shared.dav_said.lock().unwrap().insert("gmail".into(), crate::busytime::DavSaid::Account("gmail: refused.".into()));
+        forget_said(&shared, "gmail");
+        assert!(!shared.statuses.lock().unwrap().contains_key("gmail"), "its line gone");
+        assert!(!shared.dav_said.lock().unwrap().contains_key("gmail"), "its calendars' line gone");
+        assert!(shared.statuses.lock().unwrap().contains_key("home"), "the others keep theirs");
+        let source = include_str!("backend.rs");
+        let enabled = source.split("fn set_account_enabled(mut self: Pin<&mut Self>, id: &QString, on: bool) -> QString {").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(enabled.contains("if !on {\n            forget_said(&shared, &id);\n        }"), "switched off: forgotten");
+        let lasting = "let lasting = result.as_ref().err().is_some_and(SyncError::is_lasting);";
+        let mail = source.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<Report, SyncError>) {").nth(1).unwrap();
+        assert!(mail.find(lasting).unwrap() < mail.find("statuses.insert(account.id.clone(), (line.clone(), problem, lasting));").unwrap(), "mail");
+        let pim = include_str!("pim.rs");
+        let dav = pim.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<dav::Report, SyncError>) {").nth(1).unwrap();
+        assert!(dav.find(lasting).unwrap() < dav.find("statuses.insert(account.id.clone(), (line.clone(), problem, lasting));").unwrap(), "calendars");
+        assert!(SyncError::Login(String::new()).is_lasting() && !SyncError::Network(String::new()).is_lasting(), "a refusal lasts, an offline spell does not");
+    }
+
     /// The ties « Lier à… » held on a form go to what its save names, never to a form refused
     /// (review 9 R9-11; its own test since review 10 R10-11).
     #[test]
@@ -14003,7 +14049,7 @@ mod tests {
         account.smtp_host = Some("smtp.mail.yahoo.com".into());
         account.smtp_port = Some(4652);
         let config = Config { accounts: vec![account], ..Config::default() };
-        let synced: BTreeMap<String, (String, bool)> = [("relogin-any".to_string(), ("Synced at 14:05".to_string(), false))].into();
+        let synced: BTreeMap<String, (String, bool, bool)> = [("relogin-any".to_string(), ("Synced at 14:05".to_string(), false, false))].into();
         let card = |wanted: &BTreeSet<String>| {
             let views = view::accounts(&config, tr(), &synced, wanted);
             (views[0].password_based, views[0].password_wanted)

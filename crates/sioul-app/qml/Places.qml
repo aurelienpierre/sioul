@@ -256,8 +256,11 @@ Item {
                         column.window.placesOpen = false
                     }
 
-                    // An account's sync went wrong (main.qml's `accountTrouble`): a warm dot on
-                    // Accounts, whose card says what; never a band over the page.
+                    // An account needs you (main.qml's `accountTrouble`): a warm dot on Accounts,
+                    // whose card says what; never a band over the page. Its words said to a
+                    // screen reader before the button's keys (review 45, R45-9).
+                    Accessible.description: [sioulButton.modelData.page === 11 ? (column.window.accountTroubleSaid || "") : "", sioulButton.keys].filter(words => words !== "").join(" ")
+
                     Rectangle {
                         objectName: "accountsDot"
                         visible: sioulButton.modelData.page === 11 && column.window.accountTrouble === true

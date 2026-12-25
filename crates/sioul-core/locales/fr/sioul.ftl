@@ -381,6 +381,7 @@ account-service-google = Google : agendas, contacts et tâches
 account-switch-help = Éteint, il garde ses réglages et n’est ni synchronisé ni montré.
 account-on = « { $id } » est rallumé.
 account-off = « { $id } » est éteint : gardé avec ses réglages, ni synchronisé ni montré.
+accounts-need-you = Comptes à regarder : { $names }.
 account-details = Serveur et dossiers
 account-settings = Réglages de cette adresse
 scout-button = Ce que ce serveur offre
