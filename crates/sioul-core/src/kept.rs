@@ -1144,12 +1144,21 @@ impl Kept {
     }
 
     /// The notes `named` read again alone, each by one look at its file: a
-    /// note made is added with the folders above it, a note gone taken out.
+    /// note made is added with the folders above it, a note gone taken out;
+    /// a folder named (`notes::folder_named`) by one look at it (`reread_folder`).
     fn reread_notes(&mut self, root: &Path, named: &BTreeSet<String>) -> usize {
         let now = SystemTime::now();
         let mut read = 0;
         for relative in named {
             read += 1;
+            // A folder named (`notes::folder_named`): one look, never a walk (review 52, R52-1, R52-4).
+            if let Some(folder) = relative.strip_suffix('/') {
+                self.reread_folder(root, folder);
+                if let Some(since) = self.named_since.as_mut() {
+                    since.insert(relative.clone());
+                }
+                continue;
+            }
             match Listed::at(root, relative) {
                 Some(listed) => {
                     let stamp = listed.metadata.as_ref().map(|m| Stamp::of(&listed.path, m));
@@ -1185,6 +1194,32 @@ impl Kept {
             }
         }
         read
+    }
+
+    /// A folder of the notes named by its writer or the window's watch
+    /// (`notes::folder_named`), looked at once: there, it joins the notes'
+    /// folders with every folder above it; gone (or not one the walk lists:
+    /// hidden, a tools' own, a link), it leaves them with every folder and
+    /// note below it. An empty folder made, removed or carried along in a
+    /// rename is known so without a walk of the notes.
+    fn reread_folder(&mut self, root: &Path, folder: &str) {
+        let parts: Vec<&str> = folder.split('/').collect();
+        let listed = !parts.iter().any(|part| part.is_empty() || crate::notes::skipped_name(part));
+        // As the walk sees it: a folder, not a link to one (`Vault::walk`).
+        let there = listed && crate::files::symlink_metadata(parts.iter().fold(root.to_path_buf(), |path, part| path.join(part))).is_ok_and(|m| m.file_type().present_dir());
+        if there {
+            let mut above = String::new();
+            for part in &parts {
+                above = if above.is_empty() { (*part).to_string() } else { format!("{above}/{part}") };
+                if !self.folders.contains(&above) {
+                    self.folders.push(above.clone());
+                }
+            }
+        } else {
+            let below = format!("{folder}/");
+            self.folders.retain(|kept| kept != folder && !kept.starts_with(&below));
+            self.notes.retain(|relative, _| !relative.starts_with(&below));
+        }
     }
 
     /// A walk of the notes (`Vault::walk`, made here or away from the lock):

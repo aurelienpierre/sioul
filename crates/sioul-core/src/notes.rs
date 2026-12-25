@@ -113,6 +113,36 @@ pub fn text_stem(name: &str) -> &str {
     name
 }
 
+/// A folder of the notes as Sioul names it beside the notes' own names
+/// (`changes::said_of`, the window's watch): its path in the notes and a
+/// `/` ("admin/letters/"). The kept reading looks at such a name once, as a
+/// folder: there, it is among the notes' folders; gone, it leaves them with
+/// what was below it (`kept`). Review 52, R52-1 and R52-4: a folder made,
+/// renamed, moved or removed was said without names, which walked the notes
+/// whole, seconds on a phone.
+pub fn folder_named(path: &str) -> String {
+    format!("{}/", path.trim_end_matches('/'))
+}
+
+/// The names of a folder moved from `path` to `new_path` and of what it
+/// held, for `changes::said_of`: the folder and each folder below it, from
+/// and to (`folder_named`), and each note moved, from and to.
+fn moved_names(vault: &Vault, path: &str, new_path: &str, moved: &[(String, String)]) -> Vec<String> {
+    let prefix = format!("{path}/");
+    let mut names = vec![folder_named(path), folder_named(new_path)];
+    for folder in &vault.folders {
+        if let Some(rest) = folder.strip_prefix(&prefix) {
+            names.push(folder_named(folder));
+            names.push(folder_named(&format!("{new_path}/{rest}")));
+        }
+    }
+    for (from, to) in moved {
+        names.push(from.clone());
+        names.push(to.clone());
+    }
+    names
+}
+
 /// One note, as the index knows it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub struct Note {
@@ -172,14 +202,16 @@ pub fn trash(root: &Path, path: &str) -> Result<String, String> {
     }
     crate::files::rename(root.join(&path), &to).map_err(|e| format!("{path}: {e}"))?;
     Births::moved(&root.join(&path), &to);
-    crate::changes::said(crate::changes::Kind::Notes);
+    // Named, gone from the notes (the trash is hidden: never named, never read).
+    crate::changes::said_of(crate::changes::Kind::Notes, std::slice::from_ref(&path));
     crate::wiring::signals::raise("note");
     Ok(target)
 }
 
 /// Puts back a note from the trash, where it was.
 pub fn untrash(root: &Path, trashed: &str, path: &str) -> Result<(), String> {
-    let to = root.join(normalize(path).ok_or_else(|| format!("{path}: outside the notes"))?);
+    let relative = normalize(path).ok_or_else(|| format!("{path}: outside the notes"))?;
+    let to = root.join(&relative);
     // Only from the vault's own trash.
     let from = normalize(trashed).filter(|t| t.starts_with(".trash/")).ok_or_else(|| format!("{trashed}: outside the notes"))?;
     if to.present() {
@@ -187,7 +219,7 @@ pub fn untrash(root: &Path, trashed: &str, path: &str) -> Result<(), String> {
     }
     crate::files::rename(root.join(&from), &to).map_err(|e| format!("{path}: {e}"))?;
     Births::moved(&root.join(&from), &to);
-    crate::changes::said(crate::changes::Kind::Notes);
+    crate::changes::said_of(crate::changes::Kind::Notes, std::slice::from_ref(&relative));
     Ok(())
 }
 
@@ -216,7 +248,8 @@ pub fn rename(vault: &Vault, path: &str, name: &str) -> Result<(String, Vec<Stri
     }
     crate::files::rename(vault.root.join(path), vault.root.join(&new_path)).map_err(|e| format!("{path}: {e}"))?;
     Births::moved(&vault.root.join(path), &vault.root.join(&new_path));
-    crate::changes::said(crate::changes::Kind::Notes);
+    // Both its names: the notes changed below name themselves (`write`).
+    crate::changes::said_of(crate::changes::Kind::Notes, &[path.to_string(), new_path.clone()]);
     // The ways other notes name it, and what they say now.
     let old_name = path.rsplit('/').next().unwrap_or(path);
     let old_stem = if note.kind == NoteKind::Text { text_stem(old_name) } else { old_name };
@@ -271,7 +304,7 @@ pub fn make_folder(root: &Path, parent: &str, name: &str) -> Result<String, Stri
         return Err(format!("{path}: taken"));
     }
     crate::files::create_dir_all(root.join(&path)).map_err(|e| format!("{path}: {e}"))?;
-    crate::changes::said(crate::changes::Kind::Notes);
+    crate::changes::said_of(crate::changes::Kind::Notes, &[folder_named(&path)]);
     Ok(path)
 }
 
@@ -293,9 +326,10 @@ pub fn rename_folder(vault: &Vault, path: &str, name: &str) -> Result<(String, V
     }
     crate::files::rename(vault.root.join(&path), vault.root.join(&new_path)).map_err(|e| format!("{path}: {e}"))?;
     Births::moved(&vault.root.join(&path), &vault.root.join(&new_path));
-    crate::changes::said(crate::changes::Kind::Notes);
     let prefix = format!("{path}/");
     let moved: Vec<(String, String)> = vault.notes.iter().filter_map(|n| n.path.strip_prefix(&prefix).map(|rest| (n.path.clone(), format!("{new_path}/{rest}")))).collect();
+    // Every name it changed, its folders' too: read by name, never a walk (the notes changed below name themselves).
+    crate::changes::said_of(crate::changes::Kind::Notes, &moved_names(vault, &path, &new_path, &moved));
     for other in vault.notes.iter().filter(|n| n.kind == NoteKind::Text) {
         let here = moved.iter().find(|(from, _)| *from == other.path).map_or(other.path.clone(), |(_, to)| to.clone());
         let Ok(text) = crate::files::read_to_string(vault.root.join(&here)) else { continue };
@@ -385,9 +419,9 @@ pub fn move_folder(vault: &Vault, path: &str, parent: &str) -> Result<(String, V
     }
     crate::files::rename(vault.root.join(&path), vault.root.join(&new_path)).map_err(|e| format!("{path}: {e}"))?;
     Births::moved(&vault.root.join(&path), &vault.root.join(&new_path));
-    crate::changes::said(crate::changes::Kind::Notes);
     let prefix = format!("{path}/");
     let moved: Vec<(String, String)> = vault.notes.iter().filter_map(|n| n.path.strip_prefix(&prefix).map(|rest| (n.path.clone(), format!("{new_path}/{rest}")))).collect();
+    crate::changes::said_of(crate::changes::Kind::Notes, &moved_names(vault, &path, &new_path, &moved));
     follow_moves(vault, &moved)?;
     Ok((new_path, moved))
 }
@@ -413,7 +447,7 @@ pub fn move_note(vault: &Vault, path: &str, folder: &str) -> Result<(String, Vec
     }
     crate::files::rename(vault.root.join(&note.path), vault.root.join(&new_path)).map_err(|e| format!("{path}: {e}"))?;
     Births::moved(&vault.root.join(&note.path), &vault.root.join(&new_path));
-    crate::changes::said(crate::changes::Kind::Notes);
+    crate::changes::said_of(crate::changes::Kind::Notes, &[note.path.clone(), new_path.clone()]);
     let changed = follow_moves(vault, &[(note.path.clone(), new_path.clone())])?;
     Ok((new_path, changed))
 }
@@ -427,7 +461,7 @@ pub fn remove_folder(root: &Path, path: &str) -> Result<(), String> {
         return Err(format!("{path}: not empty"));
     }
     crate::files::remove_dir(&full).map_err(|e| format!("{path}: {e}"))?;
-    crate::changes::said(crate::changes::Kind::Notes);
+    crate::changes::said_of(crate::changes::Kind::Notes, &[folder_named(&path)]);
     Ok(())
 }
 
@@ -521,6 +555,8 @@ fn trash_folder_with(root: &Path, path: &str, remove: impl Fn(&Path) -> std::io:
     let path = normalize(path).filter(|p| !p.is_empty()).ok_or_else(|| FolderKept::of(format!("{path}: outside the notes")))?;
     let (files, folders) = everything_under(root, &path).map_err(FolderKept::of)?;
     let mut trashed = TrashedFolder { path: path.clone(), files: Vec::new(), folders: folders.clone() };
+    // Each folder by its name, as it is once the delete ends or stops (each file names itself, `trash`).
+    let named: Vec<String> = folders.iter().chain(std::iter::once(&path)).map(|folder| folder_named(folder)).collect();
     for file in files {
         match trash(root, &file) {
             Ok(to) => trashed.files.push((to, file)),
@@ -535,12 +571,12 @@ fn trash_folder_with(root: &Path, path: &str, remove: impl Fn(&Path) -> std::io:
             // Everything back where it was, the folders made again as needed; what cannot come
             // back (its place taken meanwhile) stays in the trash, named apart.
             let why = format!("{folder}: {e}");
-            crate::changes::said(crate::changes::Kind::Notes);
+            crate::changes::said_of(crate::changes::Kind::Notes, &named);
             let left = put_back(root, &trashed).into_iter().map(|(from, _)| from).collect();
             return Err(FolderKept { why, left });
         }
     }
-    crate::changes::said(crate::changes::Kind::Notes);
+    crate::changes::said_of(crate::changes::Kind::Notes, &named);
     Ok(trashed)
 }
 
@@ -568,11 +604,15 @@ fn put_back(root: &Path, trashed: &TrashedFolder) -> Vec<(String, String)> {
     if let Err(e) = crate::files::create_dir_all(root.join(&folder)) {
         return trashed.files.iter().map(|(from, _)| (from.clone(), format!("{folder}: {e}"))).collect();
     }
+    let mut made = vec![folder_named(&folder)];
     for inside in &trashed.folders {
         if let Some(inside) = normalize(inside).filter(|i| i.starts_with(&format!("{folder}/"))) {
-            let _ = crate::files::create_dir_all(root.join(inside));
+            let _ = crate::files::create_dir_all(root.join(&inside));
+            made.push(folder_named(&inside));
         }
     }
+    // The folders made again by their names, empty ones too (each file names itself, `untrash`).
+    crate::changes::said_of(crate::changes::Kind::Notes, &made);
     let mut problems = Vec::new();
     for (from, file) in &trashed.files {
         if let Some(parent) = root.join(file).parent() {
@@ -2525,6 +2565,55 @@ mod tests {
         untrash(&dir, &trashed, &path).unwrap();
         assert!(Vault::open(&dir).note(&path).is_some());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// What `run` said of the notes: every word with names (a word without
+    /// them walks the notes), and those names together.
+    fn notes_named<R>(run: impl FnOnce() -> R) -> (R, std::collections::BTreeSet<String>) {
+        let ((out, ids), kinds) = crate::changes::heard(|| crate::changes::heard_ids(run));
+        let said = kinds.iter().filter(|kind| **kind == crate::changes::Kind::Notes).count();
+        let named: Vec<&Vec<String>> = ids.iter().filter(|(kind, _)| *kind == crate::changes::Kind::Notes).map(|(_, names)| names).collect();
+        assert_eq!(said, named.len(), "every word of the notes names what it changed: {ids:?}");
+        (out, named.into_iter().flatten().cloned().collect())
+    }
+
+    /// Review 52, R52-4: Sioul's own acts on the notes' structure name every
+    /// path they changed, a folder by its path and a `/` (`folder_named`),
+    /// so that the window's reading reads those alone and never walks the
+    /// notes for them: a folder made, a note renamed and moved, a folder
+    /// renamed with an empty folder inside, one moved with its note, an empty
+    /// one removed, a note trashed and put back, a folder deleted with what
+    /// it holds and put back.
+    #[test]
+    fn structural_acts_name_what_they_changed() {
+        let root = std::env::temp_dir().join(format!("sioul-acts-named-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("trip/photos")).unwrap();
+        std::fs::write(root.join("trip/day.md"), "# Day\n").unwrap();
+        std::fs::write(root.join("index.md"), "See [[trip/day]].\n").unwrap();
+        let names = |list: &[&str]| list.iter().map(|name| name.to_string()).collect::<std::collections::BTreeSet<String>>();
+        let (made, said) = notes_named(|| make_folder(&root, "", "archive").unwrap());
+        assert_eq!((made.as_str(), said), ("archive", names(&["archive/"])));
+        let (_, said) = notes_named(|| rename(&Vault::open(&root), "trip/day.md", "First day").unwrap());
+        assert_eq!(said, names(&["trip/day.md", "trip/First day.md", "index.md"]), "both its names, and the note whose link followed");
+        let (_, said) = notes_named(|| move_note(&Vault::open(&root), "trip/First day.md", "archive").unwrap());
+        assert_eq!(said, names(&["trip/First day.md", "archive/First day.md", "index.md"]));
+        let (_, said) = notes_named(|| rename_folder(&Vault::open(&root), "trip", "voyage").unwrap());
+        assert_eq!(said, names(&["trip/", "voyage/", "trip/photos/", "voyage/photos/"]), "the empty folder carried along named too");
+        let (_, said) = notes_named(|| move_folder(&Vault::open(&root), "archive", "voyage").unwrap());
+        assert_eq!(said, names(&["archive/", "voyage/archive/", "archive/First day.md", "voyage/archive/First day.md", "index.md"]));
+        let ((), said) = notes_named(|| remove_folder(&root, "voyage/photos").unwrap());
+        assert_eq!(said, names(&["voyage/photos/"]));
+        let (trashed, said) = notes_named(|| trash(&root, "voyage/archive/First day.md").unwrap());
+        assert_eq!(said, names(&["voyage/archive/First day.md"]), "gone from the notes; the trash, hidden, is never named");
+        let ((), said) = notes_named(|| untrash(&root, &trashed, "voyage/archive/First day.md").unwrap());
+        assert_eq!(said, names(&["voyage/archive/First day.md"]));
+        let (deleted, said) = notes_named(|| trash_folder(&root, "voyage").unwrap());
+        assert_eq!(said, names(&["voyage/archive/First day.md", "voyage/archive/", "voyage/"]));
+        let ((), said) = notes_named(|| untrash_folder(&root, &deleted).unwrap());
+        assert_eq!(said, names(&["voyage/archive/First day.md", "voyage/archive/", "voyage/"]));
+        assert_eq!(folder_named("a/b/"), "a/b/");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

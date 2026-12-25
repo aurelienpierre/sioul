@@ -1020,3 +1020,70 @@ fn a_note_gone_by_name_takes_its_emptied_folders() {
     assert!(!folders.iter().any(|f| f.starts_with("trip")) && folders.contains(&"flat".to_string()), "{folders:?}");
     place.same(&after, "a note and its folders gone, named");
 }
+
+/// What `run` said, as the window's listeners tell it to the kept reading
+/// (`changes::listen`, `listen_items`): each kind said, and the names given.
+fn told_by(run: impl FnOnce()) -> Told {
+    let (((), ids), kinds) = crate::changes::heard(|| crate::changes::heard_ids(run));
+    let mut told = Told::default();
+    for kind in kinds {
+        told.said(kind);
+    }
+    for (kind, names) in ids {
+        told.named(kind, &names);
+    }
+    told
+}
+
+/// Review 52, R52-4: Sioul's own acts on the notes' structure name what
+/// they changed, a folder by its path and a `/` (`notes::folder_named`),
+/// and the kept reading reads those names alone, a folder by one look: a
+/// folder made empty, a note moved into it, a folder renamed with an empty
+/// one inside, an empty one removed, a folder deleted with its note and put
+/// back. None walks the notes (each did, said without names: 7 to 11 s on a
+/// phone), and each reading equals a full read. A folder named gone takes
+/// what was below it out, notes included.
+#[test]
+fn the_notes_structural_acts_are_read_by_name() {
+    let place = Place::new("acts");
+    std::fs::create_dir_all(place.notes.join("trip/photos")).unwrap();
+    let day = place.note("trip/day.md", "# Day\n");
+    settled(&day);
+    let mut kept = away();
+    kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    let read = |kept: &mut Kept, told: Told, said: &str| -> Arc<Loaded> {
+        assert!(!told.unnamed(Kind::Notes) && told.names(Kind::Notes).count() > 0, "{said}: named");
+        let (after, done) = kept.refresh(&place.config, &told, &BTreeSet::new());
+        assert_eq!((done.whole, done.notes_walk, done.notes_look_due), (false, None, false), "{said}: no walk: {done:?}");
+        place.same(&after, said);
+        after
+    };
+    let folders = |loaded: &Loaded| loaded.vault.as_deref().map(|v| v.folders.clone()).unwrap_or_default();
+    let root = place.notes.clone();
+    let after = read(&mut kept, told_by(|| {
+        crate::notes::make_folder(&root, "", "archive").unwrap();
+    }), "an empty folder made");
+    assert!(folders(&after).contains(&"archive".to_string()), "{:?}", folders(&after));
+    let vault = after.vault.clone().unwrap();
+    let after = read(&mut kept, told_by(|| {
+        crate::notes::move_note(&vault, "trip/day.md", "archive").unwrap();
+    }), "a note moved");
+    let vault = after.vault.clone().unwrap();
+    let after = read(&mut kept, told_by(|| {
+        crate::notes::rename_folder(&vault, "trip", "voyage").unwrap();
+    }), "a folder renamed with an empty one inside");
+    assert!(folders(&after).contains(&"voyage/photos".to_string()) && !folders(&after).iter().any(|f| f.starts_with("trip")), "{:?}", folders(&after));
+    let after = read(&mut kept, told_by(|| crate::notes::remove_folder(&root, "voyage/photos").unwrap()), "an empty folder removed");
+    assert!(!folders(&after).contains(&"voyage/photos".to_string()));
+    let mut deleted = None;
+    read(&mut kept, told_by(|| deleted = Some(crate::notes::trash_folder(&root, "archive").unwrap())), "a folder deleted with its note");
+    let after = read(&mut kept, told_by(|| crate::notes::untrash_folder(&root, &deleted.unwrap()).unwrap()), "and put back");
+    assert!(after.vault.as_deref().is_some_and(|v| v.notes.iter().any(|n| n.path == "archive/day.md")));
+    // Removed by another program, named by its folder alone: its notes go with it.
+    std::fs::remove_dir_all(root.join("archive")).unwrap();
+    let mut told = Told::default();
+    told.said(Kind::Notes);
+    told.named(Kind::Notes, &[crate::notes::folder_named("archive")]);
+    let after = read(&mut kept, told, "a folder gone, named");
+    assert!(after.vault.as_deref().is_some_and(|v| !v.notes.iter().any(|n| n.path.starts_with("archive/"))));
+}
