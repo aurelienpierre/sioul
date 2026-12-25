@@ -1307,8 +1307,8 @@ CardFrame {
 
         objectName: "eventCardBefore"
 
-        // `appointmentView`: {leave_at, line, preparation, before, more, bring,
-        // to_do_before, getting_there, coming_back, steps_after, also, leg_of}.
+        // `appointmentView` (pairs.rs `AppointmentView`): {leave_at, line, preparation, before, more,
+        // bring, to_do_before, before_tasks, getting_there, coming_back, steps_after, set_aside, leg_of}.
         property var shown: null
         readonly property var legOf: part.shown && part.shown.leg_of ? part.shown.leg_of : null
         // What to do before it: the tasks tied to this time of it, its preparation's steps, else
