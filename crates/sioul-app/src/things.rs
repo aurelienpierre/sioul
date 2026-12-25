@@ -473,8 +473,9 @@ fn unmake(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> String {
         "supply" => crate::supplies::take(id).err().unwrap_or_default(),
         // Its own « Annuler » puts the budget file back (`OWN_UNDO`): never taken here.
         "movement" => String::new(),
+        // Made a moment ago: whom it was made for untied with it (review 58 R58-1).
         "site" => {
-            let problem = sioul_core::config::remove_site(&crate::backend::config_path(), id).err().unwrap_or_default();
+            let problem = crate::sites::unmake(id).err().unwrap_or_default();
             sites_said(qt);
             problem
         }

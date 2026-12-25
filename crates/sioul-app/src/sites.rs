@@ -421,6 +421,16 @@ fn take_with(id: &str, person: &str, tie: &dyn Fn(&str, &str) -> String, remove:
     })
 }
 
+/// A site made a moment ago taken out again (its new card's « Annuler », `things::unmake`):
+/// with whom it was made for, as at Delete (`take_with`), so that the same site made again
+/// under the freed id is opened for nobody until said (review 58 R58-1). The tie is read from
+/// this device's ties, the person kept or not. I/O: off the window's thread.
+pub(crate) fn unmake(id: &str) -> Result<(), String> {
+    let local = sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path());
+    let person = sioul_core::persons::site_for(&local, id).unwrap_or_default();
+    take_with(id, &person, &crate::persons::set_site_for, &|id| sioul_core::config::remove_site(&crate::backend::config_path(), id))
+}
+
 /// A site taken out put back under its id, its fields as its file said them and its switches as
 /// they held (only those its type would not give again), whom you open it for (its place in the
 /// list the last). Its id. I/O: off the window's thread.
@@ -1310,6 +1320,58 @@ mod tests {
         assert_eq!(sioul_core::persons::site_for(&local, "ameli").as_deref(), Some("p-ward"));
         assert!(sioul_core::persons::tie_site(&mut local, "ameli", ""));
         assert_eq!(sioul_core::persons::site_for(&local, "ameli"), None);
+    }
+
+    /// A site made on its card for someone, then « Annuler » at once (`unmake`): its tie goes
+    /// with it, so the same site made again for yourself takes the freed id opened for nobody
+    /// (review 58 R58-1: it said « Ouvert pour » the first person). On this test's own settings
+    /// and this device's ties and persons (stand-ins), held one test at a time.
+    #[test]
+    fn a_site_unmade_at_once_takes_its_person_s_tie_with_it() {
+        sioul_core::config::stand_ins_only();
+        // It writes the persons and the ties: one test at a time, held past its cleaning.
+        let _people = crate::test_locks::people();
+        let dir = sioul_core::config::data_dir().join(format!("site-unmade-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let config = dir.join("config.toml");
+        std::fs::write(&config, "language = \"en\"\n").unwrap();
+        crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = Some(config.clone()));
+        let person = format!("p-site-unmade-{}", std::process::id());
+        // What the test made taken out whatever happened: the person, any tie to them, its settings.
+        struct Clean(String, std::path::PathBuf);
+        impl Drop for Clean {
+            fn drop(&mut self) {
+                let _ = sioul_core::persons::change(&sioul_core::persons::Persons::default_path(), |store| store.remove(&self.0));
+                let them = sioul_core::persons::uri(&self.0);
+                let _ = sioul_core::links::LocalLinks::change(&sioul_core::links::LocalLinks::default_path(), |local| {
+                    let before = local.links.len();
+                    local.links.retain(|e| e.to != them && e.from != them);
+                    local.links.len() != before
+                });
+                crate::backend::TEST_CONFIG.with(|own| *own.borrow_mut() = None);
+                let _ = std::fs::remove_dir_all(&self.1);
+            }
+        }
+        let _clean = Clean(person.clone(), dir.clone());
+        sioul_core::persons::change(&sioul_core::persons::Persons::default_path(), |s| s.put(sioul_core::persons::Person { id: person.clone(), name: format!("Zz Unmade {}", std::process::id()), relation: "kin".into(), ..Default::default() })).unwrap();
+        let ties = || sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path());
+        let address = "https://unmade.example.org";
+        let made = card_make(&serde_json::json!({ "name": address, "person": person })).unwrap();
+        assert_eq!(card_record(&made).unwrap()["person"].as_str(), Some(person.as_str()), "made for them");
+        assert_eq!(unmake(&made), Ok(()));
+        assert!(load_config().site(&made).is_none(), "out of its file");
+        assert_eq!(sioul_core::persons::site_for(&ties(), &made), None, "its tie gone with it");
+        let again = card_make(&serde_json::json!({ "name": address })).unwrap();
+        assert_eq!(again, made, "the freed id");
+        assert_eq!(card_record(&again).unwrap()["person"].as_str(), Some(""), "made for yourself: opened for nobody");
+        // Unmade when made for nobody: nothing to untie, out all the same.
+        assert_eq!(unmake(&again), Ok(()));
+        assert!(load_config().site(&again).is_none());
+        // The card's « Annuler » goes through it.
+        let code = include_str!("things.rs").split("#[cfg(test)]").next().unwrap();
+        let unmade = code.split("fn unmake(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(unmade.split("\"site\"").nth(1).is_some_and(|site| site.contains("crate::sites::unmake(id)")), "{unmade}");
     }
 
     /// The usual sites a word is looked for among, as `presets` lists them.
