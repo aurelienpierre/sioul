@@ -341,4 +341,52 @@ mod tests {
         assert_eq!(heard.recv_timeout(Duration::from_secs(30)).unwrap().1, "rows");
         assert!(heard.recv_timeout(Duration::from_millis(300)).is_err(), "said once");
     }
+
+    /// Contacts' line and « Ajouter ▸ Client » ask a client's profile at once (review 61 R61-2):
+    /// the line's answer still being made when « Ajouter ▸ Client » asks, both are answered,
+    /// each under its own key. With one kind for both, the line's answer was dropped for the
+    /// newer ask; asked the other way round, the card never opened. The kinds are those the two
+    /// pages ask, each answer matched in its page by that kind.
+    #[test]
+    fn two_askers_of_a_client_s_profile_are_both_answered() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let asked_by = |file: &str, asker: &str, answer: &str| -> String {
+            let code = std::fs::read_to_string(dir.join(file)).unwrap();
+            let end = code.find(&format!("\", {asker})")).unwrap_or_else(|| panic!("{file} asks for {asker}"));
+            let start = code[..end].rfind("askSaid(\"").unwrap() + "askSaid(\"".len();
+            let kind = code[start..end].to_string();
+            assert!(code.contains(&format!("{answer}\"{kind} \" + {asker}")), "{file} takes its answer by its kind {kind}");
+            kind
+        };
+        let line = asked_by("qml/ContactsPage.qml", "page.clientAsked", "key === ");
+        let card = asked_by("qml/main.qml", "window.clientAsked", "key !== ");
+        assert_ne!(line, card, "two askers, two kinds");
+        let (line, card) = (format!("test-{line}"), format!("test-{card}"));
+        let (release, held) = mpsc::channel::<()>();
+        let held = Arc::new(Mutex::new(held));
+        let (said, heard) = mpsc::channel::<(String, String)>();
+        let said = Arc::new(Mutex::new(said));
+        let publish: Publish = Arc::new(move |key, answer| {
+            let _ = said.lock().unwrap().send((key, answer));
+        });
+        let job = |answer: &'static str, wait: bool| {
+            let held = Arc::clone(&held);
+            Arc::new(move || {
+                if wait {
+                    let _ = held.lock().unwrap().recv_timeout(Duration::from_secs(30));
+                }
+                answer.to_string()
+            }) as Work
+        };
+        let (of_line, of_card) = ("{\"reference\":\"sioul:contact/a\"}", "{\"reference\":\"sioul:contact/b\",\"n\":1}");
+        assert_eq!(ask_with(&line, of_line, job("line", true), Arc::clone(&publish), true), "");
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(ask_with(&card, of_card, job("card", false), Arc::clone(&publish), true), "");
+        release.send(()).unwrap();
+        let mut both = vec![heard.recv_timeout(Duration::from_secs(10)).expect("a first answer"), heard.recv_timeout(Duration::from_secs(10)).expect("both answered")];
+        both.sort();
+        let mut asked = vec![(key(&card, of_card), "card".to_string()), (key(&line, of_line), "line".to_string())];
+        asked.sort();
+        assert_eq!(both, asked, "each answered under its own key");
+    }
 }

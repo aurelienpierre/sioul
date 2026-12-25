@@ -656,7 +656,7 @@ SioulWindow {
             window.clientAsks += 1
             window.clientFrom = { name: fill.name || "", tie: fill.tie || "" }
             window.clientAsked = JSON.stringify({ reference: fill.client || "", n: window.clientAsks })
-            sioul.askSaid("client-profile", window.clientAsked)
+            sioul.askSaid("client-open", window.clientAsked)
         } else if (kind === "project") {
             // Its side card where you are, its title and its tie given (side cards, step 4).
             cardHost.startNew("project", fill)
@@ -1307,8 +1307,9 @@ SioulWindow {
         cardHost.startNew("client", fill)
     }
 
-    // « Ajouter ▸ Client »'s question (`client-profile`, each one its own by `n`) and what it adds
-    // the client from: its card opened once the answer comes.
+    // « Ajouter ▸ Client »'s question (`client-open`, each one its own by `n`; a kind of its own,
+    // as Contacts' line asks `client-profile` and a kind makes only its newest ask: review 61
+    // R61-2) and what it adds the client from: its card opened once the answer comes.
     property string clientAsked: ""
     property var clientFrom: null
     property int clientAsks: 0
@@ -1317,7 +1318,7 @@ SioulWindow {
         ignoreUnknownSignals: true
 
         function onAnswered(key, answer) {
-            if (window.clientAsked === "" || key !== "client-profile " + window.clientAsked)
+            if (window.clientAsked === "" || key !== "client-open " + window.clientAsked)
                 return
             window.clientAsked = ""
             window.openClient(JSON.parse(answer || "{}"), window.clientFrom)

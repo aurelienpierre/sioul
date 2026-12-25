@@ -1229,11 +1229,12 @@ Item {
                 verify(code.indexOf("ClientProfileDialog") < 0 && code.indexOf("profileForm") < 0, name + ": the form is gone")
             verify(contacts.indexOf("onClicked: page.window.openClient(page.clientProfile)") >= 0, "a contact's « Modifier »")
             verify(projects.indexOf("onClicked: page.window.openClient(page.profile)") >= 0, "a project's")
-            // « Ajouter ▸ Client » asks its profile off the window's thread, then opens it (review 59 R59-6).
+            // « Ajouter ▸ Client » asks its profile off the window's thread, then opens it (review 59 R59-6),
+            // by a kind of its own: Contacts' line asks `client-profile` (review 61 R61-2).
             const added = main.split("} else if (kind === \"client\") {")[1].split("} else if")[0]
-            verify(added.indexOf("sioul.askSaid(\"client-profile\", window.clientAsked)") >= 0 && added.indexOf("clientProfile(") < 0, "« Ajouter ▸ Client »: " + added)
+            verify(added.indexOf("sioul.askSaid(\"client-open\", window.clientAsked)") >= 0 && added.indexOf("clientProfile(") < 0, "« Ajouter ▸ Client »: " + added)
             verify(added.indexOf("tie: fill.tie") >= 0, "tied to what it was added from (R59-9)")
-            const answered = main.split("key !== \"client-profile \" + window.clientAsked")[1].split("\n        }\n")[0]
+            const answered = main.split("key !== \"client-open \" + window.clientAsked")[1].split("\n        }\n")[0]
             verify(answered.indexOf("window.openClient(JSON.parse(answer || \"{}\"), window.clientFrom)") >= 0, answered)
             const opener = main.split("    function openClient(profile, from) {")[1].split("\n    }\n")[0]
             verify(opener.indexOf("kind: \"client\", itemId: profile.card") >= 0 && opener.indexOf("cardHost.startNew(\"client\", fill)") >= 0 && opener.indexOf("fill.tie = from.tie") >= 0, opener)

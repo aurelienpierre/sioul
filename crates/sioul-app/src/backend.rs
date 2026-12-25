@@ -4275,7 +4275,8 @@ pub mod qobject {
         /// "card-agendas" (a contact card's calendar lines and the agendas « Lier à… » offers: {uid}, `together::card_view`).
         /// "thing-card" and "new-thing" (a thing's side card, a new one's: {kind, id} or {kind, fill}, `things`).
         /// "client-profile" (a client's profile by a contact's address or a name, one to make
-        /// when there is none, with its side card's id or fill: {reference}, `invoices::client_profile`).
+        /// when there is none, with its side card's id or fill: {reference}, `invoices::client_profile`;
+        /// "client-open" the same for « Ajouter ▸ Client », a kind of its own).
         /// "person-page" (what a person's side card gathers on their page: {id}, `persons::page`).
         #[qinvokable]
         fn ask(self: &Sioul, kind: &QString, json: &QString) -> QString;
@@ -12867,9 +12868,11 @@ impl qobject::Sioul {
                 Arc::new(move || crate::things::new_card(&shared, &asked))
             }
             // A client's profile by {reference} (a contact's address or a name): the contact's
-            // line, « Ajouter ▸ Client »'s card; the profiles' file and the store read here, never
-            // on the window's thread (review 59 R59-6).
-            "client-profile" => {
+            // line (`client-profile`), « Ajouter ▸ Client »'s card (`client-open`); the profiles'
+            // file and the store read here, never on the window's thread (review 59 R59-6). Two
+            // kinds, as a kind makes only its newest ask: one asker's answer never drops the
+            // other's (review 61 R61-2).
+            "client-profile" | "client-open" => {
                 let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
                 let reference = asked["reference"].as_str().unwrap_or_default().to_string();
                 let shared = self.shared();
@@ -14472,15 +14475,16 @@ mod tests {
 
     /// A client's profile is read off the window's thread wherever the window shows or opens
     /// it (review 59 R59-6): Contacts' profile line, at each card opened and after each write of
-    /// a client, and « Ajouter ▸ Client » ask it (`client-profile`); no page calls a synchronous
-    /// reader of it, and the window has none left to call.
+    /// a client (`client-profile`), and « Ajouter ▸ Client » (`client-open`, a kind of its own:
+    /// review 61 R61-2, `asked::tests::two_askers_of_a_client_s_profile_are_both_answered`) ask
+    /// it; no page calls a synchronous reader of it, and the window has none left to call.
     #[test]
     fn a_client_s_profile_is_asked_off_the_window_s_thread() {
         let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
         assert!(!backend.contains(&["fn client_profile(self", ": &Sioul"].concat()), "no synchronous invokable");
-        assert!(backend.contains("\"client-profile\" => {"), "asked by its kind");
-        for (name, needs) in [("qml/ContactsPage.qml", "\"client-profile\""), ("qml/main.qml", "askSaid(\"client-profile\"")] {
+        assert!(backend.contains("\"client-profile\" | \"client-open\" => {"), "both kinds asked of the one reader");
+        for (name, needs) in [("qml/ContactsPage.qml", "\"client-profile\""), ("qml/main.qml", "askSaid(\"client-open\"")] {
             let page = std::fs::read_to_string(dir.join(name)).unwrap();
             assert!(!page.contains("sioul.clientProfile("), "{name} reads a client's profile on the window's thread");
             assert!(page.contains(needs), "{name} asks it: {needs}");
