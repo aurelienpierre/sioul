@@ -511,13 +511,23 @@ pub(crate) fn change_of(field: &str, value: &Value) -> Result<acts::Change, Stri
     Ok(change)
 }
 
+/// What was paid as the card sent it, with its amount's sign: « 52 » typed on −50 € is −52, as
+/// the old form took it « without its sign » (review 51–53 R5153-6); what was paid never goes
+/// the other way than its amount. As sent when the amount is none or nothing was typed.
+pub(crate) fn gross_signed(gross: &Value, amount: Option<f64>) -> Value {
+    match (gross.as_f64(), amount) {
+        (Some(g), Some(a)) if (a < 0.0 && g > 0.0) || (a > 0.0 && g < 0.0) => j!(-g),
+        _ => gross.clone(),
+    }
+}
+
 /// What a new movement's card holds, as `acts::make` takes it: its day today unless said;
 /// to come when said (or when its day is ahead, which `make` decides).
 pub(crate) fn new_of(record: &Value, today: jiff::civil::Date) -> acts::New {
     let text = |field: &str| record[field].as_str().unwrap_or_default().trim().to_string();
     acts::New {
         label: text("who"),
-        gross: money_of(&record["gross"]),
+        gross: money_of(&gross_signed(&record["gross"], record["amount"].as_f64())),
         net: money_of(&record["amount"]),
         fees: fees_of_lines(&record["fees"]),
         account: some(&text("account")),
@@ -566,7 +576,9 @@ fn key_of(address: &str) -> Option<String> {
 /// One field of movement `key` changed from its card (`change_of`), with the files' Undo;
 /// its key as written (a mail's movement recorded as a line goes by the line's).
 pub(crate) fn card_change(qt: &QtThread, shared: &Arc<Shared>, key: &str, field: &str, value: &Value) -> Result<String, String> {
-    let change = change_of(field, value)?;
+    // What was paid takes the movement's own sign (`gross_signed`).
+    let value = if field == "gross" { gross_signed(value, card_record(key).ok().and_then(|r| r["amount"].as_f64())) } else { value.clone() };
+    let change = change_of(field, &value)?;
     let (config, root) = folder()?;
     let today = sioul_core::zone::now().date();
     let words = sioul_core::words::Words::of(&config);
@@ -1178,6 +1190,24 @@ mod card_tests {
 
     fn day(year: i16, month: i8, day: i8) -> jiff::civil::Date {
         jiff::civil::date(year, month, day)
+    }
+
+    /// What was paid, typed without its sign on money out, takes the amount's sign: on −50 €,
+    /// « 52 » is −52, made or changed, never « figures that do not add up » (review 51–53
+    /// R5153-6); typed with a sign the other way, the same.
+    #[test]
+    fn what_was_paid_takes_the_amount_s_sign() {
+        assert_eq!(gross_signed(&j!(52.0), Some(-50.0)), j!(-52.0));
+        assert_eq!(gross_signed(&j!(-52.0), Some(-50.0)), j!(-52.0));
+        assert_eq!(gross_signed(&j!(-103.0), Some(100.0)), j!(103.0));
+        assert_eq!(gross_signed(&j!(103.0), Some(100.0)), j!(103.0));
+        assert_eq!(gross_signed(&Value::Null, Some(-50.0)), Value::Null, "nothing typed");
+        assert_eq!(gross_signed(&j!(52.0), None), j!(52.0), "no amount to follow");
+        let new = new_of(&j!({ "who": "Shop", "amount": -50.0, "gross": 52.0, "budgets": "home" }), day(2026, 12, 25));
+        assert_eq!((new.gross, new.net), (Some(Money::from(-52.0)), Some(Money::from(-50.0))));
+        let code = include_str!("ledger.rs").split("#[cfg(test)]").next().unwrap();
+        let change = code.split("pub(crate) fn card_change(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(change.find("gross_signed(").unwrap() < change.find("change_of(").unwrap(), "{change}");
     }
 
     /// A payment made from a message, a letter or a text says so in its comment, named by its
