@@ -261,6 +261,8 @@ pub(crate) fn write_field(at: &Where, id: &str, field: &str, value: &Value, cont
     };
     match (field, &lives) {
         ("name", Lives::Store(c)) if text(value) == c.name.trim() => Ok(()),
+        // Its card's name typed as it is shown: it stays its card's, following its renames (R59-8).
+        ("name", Lives::Store(c)) if c.name.trim().is_empty() && text(value) == c.shown_name(contacts) => Ok(()),
         ("name", Lives::Store(c)) => store(c, Change { name: Some(text(value)), ..Change::default() }),
         ("name", Lives::File(p)) if text(value) == p.name.trim() => Ok(()),
         ("name", Lives::File(_)) => write_billing(at, &lives, &ProfileChange { name: Some(text(value)), ..ProfileChange::default() }),
@@ -291,6 +293,10 @@ pub(crate) fn write_field(at: &Where, id: &str, field: &str, value: &Value, cont
         ("agreed", Lives::Store(c)) => {
             let day = text(value);
             let agreed = if day.is_empty() { None } else { Some(day.parse().map_err(|_| say("papers-bad-date", &[("date", day.clone())]))?) };
+            // Said as it is held: nothing written.
+            if agreed == c.agreed {
+                return Ok(());
+            }
             store(c, Change { agreed: Some(agreed), ..Change::default() })
         }
         (part, _) if part.starts_with("billing.") => {
@@ -609,10 +615,10 @@ mod tests {
         billed.into_iter().map(|c| (c.clone(), page(&c))).collect()
     }
 
-    /// Every field of a client read, then each written back as read (the card's no-op): the
-    /// profiles' file is the same byte for byte, the record the same, and an invoice prints the
-    /// same client and the same page, before the gate (its billing in the file) and with no
-    /// store (a profile alone).
+    /// Every field of a client read, then each written back as read through `things::value_for`
+    /// (the card's no-op), its name its card gives and its agreed day too: the profiles' file is
+    /// the same byte for byte, the record the same, and an invoice prints the same client and the
+    /// same page, before the gate (its billing in the file) and with no store (a profile alone).
     #[test]
     fn a_client_read_and_written_back_as_read_changes_nothing() {
         sioul_core::config::stand_ins_only();
@@ -639,13 +645,14 @@ mod tests {
             assert_eq!(record["billing"]["delivery"]["city"], "Lyon");
             assert_eq!(record["billing"]["terms_days"], 45);
             let held = door.paths().into_iter().map(|p| door.read_text(&p).unwrap()).collect::<Vec<_>>();
-            for field in ["billing.kind", "billing.address", "billing.delivery", "billing.ids", "billing.language", "billing.currency", "billing.terms_days", "billing.end_of_month", "billing.email", "billing.order"] {
-                let value = field.split('.').try_fold(&record, |at, part| at.get(part)).cloned().unwrap_or(Value::Null);
-                write_field(&at, &id, field, &value, &[lumen()]).unwrap();
-            }
-            if with_store {
-                write_field(&at, &id, "billing.name", &record["billing"]["name"], &[lumen()]).unwrap();
-                write_field(&at, &id, "cards", &record["cards"], &[lumen()]).unwrap();
+            // Each value as the card sends it back, through what the card's writes go through
+            // (`things::value_for`: an address's entry kept, a flag's value, review 59 R59-10).
+            let sheet = sioul_core::sheets::sheet("client").unwrap();
+            let fixed: Vec<&str> = record["fixed"].as_array().map(|f| f.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+            for spot in sheet.spots.iter().filter(|s| !fixed.contains(&s.field)) {
+                let value = spot.field.split('.').try_fold(&record, |at, part| at.get(part)).cloned().unwrap_or(Value::Null);
+                let sent = crate::things::value_for(spot, &value).unwrap();
+                write_field(&at, &id, spot.field, &sent, &[lumen()]).unwrap_or_else(|e| panic!("{}: {e}", spot.field));
             }
             assert_eq!(std::fs::read_to_string(folder.file()).unwrap(), WRITTEN, "the profiles' file byte for byte");
             assert_eq!(door.paths().into_iter().map(|p| door.read_text(&p).unwrap()).collect::<Vec<_>>(), held, "the store as it was");
