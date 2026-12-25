@@ -4489,9 +4489,11 @@ mod tests {
         assert_eq!(at_once, one_by_one, "the same Porch");
         assert_eq!((read, read_at_once), (cards, cards), "every card read in both makings");
         // The pool's threads may each find the list not yet looked at in the pass: a look or two each, never one a card.
+        // Relative to the serial making alone (review 46, R46-8: an absolute « fewer than the cards »
+        // could fail in a close race on a machine of thirty cores or more). Without the pass, about
+        // three stats a card: past this bound on any machine of fewer than sixty cores.
         let racing = 3 * crate::pool::bound() as u64;
         assert!(parallel.0 <= serial.0 + racing, "at once: {parallel:?} stats; one after the other: {serial:?}");
-        assert!(parallel.0 < cards as u64, "fewer stats than cards: {parallel:?}");
         drop(mounted);
         let _ = std::fs::remove_dir_all(&base);
     }
