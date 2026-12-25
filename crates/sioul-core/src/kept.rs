@@ -883,7 +883,7 @@ impl Kept {
             refreshed.notes_named = named.len();
             // Another build's notes, read again by this one with those named; not at the update
             // that gives the copy kept at once, which looks at nothing (`restore`).
-            if !restored {
+            if !refreshed.restored {
                 named.extend(std::mem::take(&mut self.rebuild));
             }
             let handed = self.handed.take().filter(|(of, _)| of.as_path() == root).map(|(_, walk)| walk);
@@ -924,13 +924,13 @@ impl Kept {
             // as a walk would read them, now that walks come once an hour (review 50, R50-6: a
             // write by another program within two seconds of Sioul's, which the watch takes for
             // Sioul's own, waited for the net). No look at the disk to find them: what is kept.
-            if !restored {
+            if !refreshed.restored {
                 let due: Vec<String> = self.notes.iter().filter(|(_, file)| !file.sure && file.stamp.is_some_and(|stamp| stamp.sure_at(read_at))).map(|(relative, _)| relative.clone()).collect();
                 self.settle.extend(due);
             }
             // Handed in by name, to be read once more (`settle`), but those this update read
             // already; not at the update that gives the copy kept at once, which looks at nothing.
-            if !restored && !self.settle.is_empty() {
+            if !refreshed.restored && !self.settle.is_empty() {
                 let settle: BTreeSet<String> = std::mem::take(&mut self.settle).into_iter().filter(|relative| !self.reparsed.contains(relative)).collect();
                 refreshed.notes_settled += self.reread_notes(root, &settle);
             }
