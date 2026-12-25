@@ -15857,6 +15857,7 @@ thing-client-agreed = Agreed on
 thing-new-site = New site
 thing-site-asked = A known site's name, or its https:// address
 thing-site-kept = { $name } is already among your sites.
+thing-site-several = { $count } usual sites hold “{ $word }”: { $names }. Type the name of the one you want.
 thing-site-announced-by = Announced by mail from
 thing-site-realtime = Its notifications at once
 thing-new-person = New person

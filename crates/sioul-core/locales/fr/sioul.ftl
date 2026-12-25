@@ -16326,6 +16326,7 @@ thing-client-agreed = D’accord le
 thing-new-site = Nouveau site
 thing-site-asked = Le nom d’un site connu, ou son adresse https://
 thing-site-kept = { $name } est déjà parmi vos sites.
+thing-site-several = { $count } sites connus contiennent « { $word } » : { $names }. Tapez le nom de celui que vous voulez.
 thing-site-announced-by = Annoncé par le courriel de
 thing-site-realtime = Ses notifications tout de suite
 thing-new-person = Nouvelle personne

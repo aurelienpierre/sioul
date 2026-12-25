@@ -281,19 +281,44 @@ pub(crate) fn write_field(id: &str, field: &str, value: &serde_json::Value) -> R
     sioul_core::config::set_value(&crate::backend::config_path(), &format!("site.{id}.{key}"), &setting)
 }
 
-/// The site people usually keep that a word names (`presets`' rows): the one whose name is the
-/// word, else the first whose name, host, words about it and categories hold every word of it,
-/// accents and case aside.
-pub(crate) fn known_site(typed: &str, rows: &[serde_json::Value]) -> Option<serde_json::Value> {
+/// The sites people usually keep that a word names (`presets`' rows): the one whose name is the
+/// word alone; else every one whose name, host, words about it and categories hold every word
+/// of it, accents and case aside. One is pinned only when the word names it alone (review 51–53
+/// R5153-8: « banque » pinned whichever bank came first).
+pub(crate) fn known_sites(typed: &str, rows: &[serde_json::Value]) -> Vec<serde_json::Value> {
     let folded = |t: &str| sioul_core::words::folded(t);
     let typed = folded(typed);
     let words: Vec<&str> = typed.split_whitespace().collect();
     if words.is_empty() {
-        return None;
+        return Vec::new();
     }
     let text = |row: &serde_json::Value, field: &str| row[field].as_str().unwrap_or_default().to_string();
+    if let Some(named) = rows.iter().find(|row| folded(&text(row, "name")) == typed) {
+        return vec![named.clone()];
+    }
     let all = |row: &serde_json::Value| folded(&[text(row, "name"), text(row, "host"), text(row, "about"), row["categories"].as_array().into_iter().flatten().filter_map(|c| c.as_str()).collect::<Vec<_>>().join(" ")].join(" "));
-    rows.iter().find(|row| folded(&text(row, "name")) == typed).or_else(|| rows.iter().find(|row| words.iter().all(|w| all(row).contains(w)))).cloned()
+    rows.iter().filter(|row| words.iter().all(|w| all(row).contains(w))).cloned().collect()
+}
+
+/// The most usual sites' names a refusal lists when a word names several.
+const SEVERAL_SHOWN: usize = 5;
+
+/// The one known site a word names, or why not in words: none holds it (the https sentence: the
+/// field's placeholder says both ways), or several do, counted and named (the first few) so that
+/// one is typed by its name.
+fn the_known_site(typed: &str, rows: &[serde_json::Value]) -> Result<serde_json::Value, String> {
+    let found = known_sites(typed, rows);
+    match found.as_slice() {
+        [] => Err(tr().text("site-https-only", None)),
+        [one] => Ok(one.clone()),
+        several => {
+            let mut names: Vec<String> = several.iter().take(SEVERAL_SHOWN).map(|row| row["name"].as_str().unwrap_or_default().to_string()).collect();
+            if several.len() > SEVERAL_SHOWN {
+                names.push("…".to_string());
+            }
+            Err(say("thing-site-several", &[("count", several.len().to_string()), ("word", typed.trim().to_string()), ("names", names.join(", "))]))
+        }
+    }
 }
 
 /// What a new site's card made: the words typed as its name read first (an https address: its
@@ -319,7 +344,7 @@ pub(crate) fn made_from(record: &serde_json::Value, rows: &[serde_json::Value], 
             // An address of its own, not encrypted: never a known site's word.
             return Err(refused());
         } else {
-            let known = known_site(&typed, rows).ok_or_else(refused)?;
+            let known = the_known_site(&typed, rows)?;
             for field in ["name", "url", "kind", "area", "announced_by", "categories"] {
                 let given = &record[field];
                 let empty = given.is_null() || given.as_str() == Some("") || given.as_array().is_some_and(Vec::is_empty);
@@ -1240,17 +1265,25 @@ mod tests {
         assert!(made_from(&serde_json::json!({ "name": "element" }), &rows, &kept).is_ok(), "another one is made");
     }
 
-    /// The known site a word names: the one of that name first, then the first whose name,
-    /// host, words about it and categories hold every word; none for no word.
+    /// The known sites a word names: the one of that name alone first, else every one whose
+    /// name, host, words about it and categories hold every word; none for no word. A word that
+    /// several hold pins none: the refusal counts and names them (review 51–53 R5153-8).
     #[test]
     fn a_word_finds_the_known_site_it_names() {
+        sioul_core::config::stand_ins_only();
         let mut rows = usual();
         rows.insert(0, serde_json::json!({ "name": "Proton Drive", "url": "https://drive.proton.me", "host": "drive.proton.me", "kind": "other", "categories": [], "area": "admin", "about": "", "announced_by": [] }));
-        assert_eq!(known_site("proton mail", &rows).unwrap()["url"], "https://mail.proton.me", "its name, whole");
-        assert_eq!(known_site("proton", &rows).unwrap()["url"], "https://drive.proton.me", "the first that holds the word");
-        assert_eq!(known_site("matrix", &rows).unwrap()["name"], "Element", "by the words about it");
-        assert_eq!(known_site("mail.proton.me", &rows).unwrap()["name"], "Proton Mail", "by its host");
-        assert!(known_site("  ", &rows).is_none());
+        let urls = |typed: &str| known_sites(typed, &rows).iter().map(|r| r["url"].as_str().unwrap_or_default().to_string()).collect::<Vec<_>>();
+        assert_eq!(urls("proton mail"), ["https://mail.proton.me"], "its name, whole");
+        assert_eq!(urls("proton"), ["https://drive.proton.me", "https://mail.proton.me"], "every one that holds the word");
+        assert_eq!(known_sites("matrix", &rows)[0]["name"], "Element", "by the words about it");
+        assert_eq!(known_sites("mail.proton.me", &rows)[0]["name"], "Proton Mail", "by its host");
+        assert!(known_sites("  ", &rows).is_empty());
+        assert_eq!(the_known_site("proton", &rows).unwrap_err(), say("thing-site-several", &[("count", "2".into()), ("word", "proton".into()), ("names", "Proton Drive, Proton Mail".into())]));
+        assert_eq!(the_known_site("proton drive", &rows).unwrap()["name"], "Proton Drive");
+        assert_eq!(made_from(&serde_json::json!({ "name": "proton" }), &rows, &[]).unwrap_err(), say("thing-site-several", &[("count", "2".into()), ("word", "proton".into()), ("names", "Proton Drive, Proton Mail".into())]), "nothing pinned");
+        let many: Vec<serde_json::Value> = (0..7).map(|n| serde_json::json!({ "name": format!("Bank {n}"), "url": format!("https://bank{n}.example.org"), "host": "", "categories": [], "about": "" })).collect();
+        assert_eq!(the_known_site("bank", &many).unwrap_err(), say("thing-site-several", &[("count", "7".into()), ("word", "bank".into()), ("names", "Bank 0, Bank 1, Bank 2, Bank 3, Bank 4, …".into())]));
     }
 
     /// A site's card reads every field its table places, what it is for as it holds (as its
