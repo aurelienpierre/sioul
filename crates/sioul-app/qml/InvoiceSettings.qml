@@ -501,11 +501,15 @@ ColumnLayout {
             onClicked: block.banks = block.banks.concat([{ holder: "", iban: "", bic: "" }])
         }
         // Its sentence wraps (as WrapCheckBox's): one that does not fill the width keeps its own,
-        // and the whole block was then laid wider than a phone's screen.
+        // and the whole block was then laid wider than a phone's screen. No wider than its words:
+        // on a computer a click in the row's blank part toggled it (review 47, R47-6), as for the
+        // books' switch, the debits' box and the activities below.
         Switch {
             id: qrSwitch
 
+            objectName: "invoiceQr"
             Layout.fillWidth: true
+            Layout.maximumWidth: qrSwitch.implicitWidth
             text: block.sioul.text("invoices-settings-qr")
             contentItem: Text {
                 leftPadding: qrSwitch.indicator && !qrSwitch.mirrored ? qrSwitch.indicator.width + qrSwitch.spacing : 0
@@ -761,7 +765,9 @@ ColumnLayout {
 
                 required property var modelData
 
+                objectName: "invoiceActivity"
                 Layout.fillWidth: true
+                Layout.maximumWidth: activity.implicitWidth
                 text: block.theme.plain(activity.modelData.name)
                 checked: block.view !== null && block.view.activities.indexOf(activity.modelData.id) >= 0
                 onToggled: block.save("activity", activity.checked ? block.view.activities.concat([activity.modelData.id]) : block.view.activities.filter(a => a !== activity.modelData.id))
@@ -812,7 +818,9 @@ ColumnLayout {
         Switch {
             id: vlSwitch
 
+            objectName: "invoiceVl"
             Layout.fillWidth: true
+            Layout.maximumWidth: vlSwitch.implicitWidth
             text: block.sioul.text("invoices-settings-vl")
             contentItem: Text {
                 leftPadding: vlSwitch.indicator && !vlSwitch.mirrored ? vlSwitch.indicator.width + vlSwitch.spacing : 0
@@ -858,7 +866,11 @@ ColumnLayout {
             }
         }
         WrapCheckBox {
+            id: debitsBox
+
+            objectName: "invoiceDebits"
             Layout.fillWidth: true
+            Layout.maximumWidth: debitsBox.implicitWidth
             text: block.sioul.text("invoices-settings-debits")
             checked: block.view !== null && block.view.debits
             onToggled: block.save("debits", checked)

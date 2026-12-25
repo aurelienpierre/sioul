@@ -195,6 +195,33 @@ Item {
             verify(named(block, "invoiceSettingsBooks")[0].visible, "France's preset declares")
         }
 
+        // On a computer the QR code's and the books' switches, the debits' box and the activities'
+        // boxes are no wider than their words: a click in the row's blank part toggles nothing
+        // (review 47, R47-6: they filled the width, so a click anywhere in it ticked « TVA sur les
+        // débits »). Their words still toggle them; a phone's width still wraps them (tst_phonewidths).
+        function test_a_box_s_blank_part_toggles_nothing_on_a_computer() {
+            mock.asked = false
+            const block = createTemporaryObject(blockComponent, root, { width: 760 })
+            tryVerify(() => block.view !== null, 2000)
+            block.more = true
+            block.books = true
+            waitForRendering(block)
+            const boxes = ["invoiceQr", "invoiceVl", "invoiceDebits", "invoiceActivity"].map(name => named(block, name)[0])
+            for (const box of boxes) {
+                verify(box && box.visible, "shown")
+                verify(box.width <= box.implicitWidth + 0.5 && box.width < block.width - 100, box.objectName + " as wide as its words: " + box.width + " of " + block.width)
+                const before = box.checked
+                const saves = mock.saved.length
+                const blank = box.mapToItem(block, 0, box.height / 2)
+                mouseClick(block, block.width - 10, blank.y)
+                wait(20)
+                compare(box.checked, before, box.objectName + ": a click in the blank part toggles nothing")
+                compare(mock.saved.length, saves, box.objectName + ": nothing saved")
+                mouseClick(box, box.width / 2, box.height / 2)
+                tryVerify(() => mock.saved.length === saves + 1, 1000, box.objectName + ": its words toggle it")
+            }
+        }
+
         // At a phone's 360 points: nothing past the edge, More and the books unfolded.
         function test_a_phone_keeps_it_within_its_width() {
             mock.asked = false
