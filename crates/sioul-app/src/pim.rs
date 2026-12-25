@@ -356,10 +356,12 @@ fn dav_said(result: &Result<dav::Report, SyncError>, name: &str) -> Option<crate
 }
 
 /// Whether an account's line, from `before` to `now` (problem, lasting),
-/// stopped being a problem or stopped lasting: what its card's line and the
-/// warm dot read went away (review 47, R47-5). None before: nothing shown.
-fn mended(before: Option<(bool, bool)>, now: (bool, bool)) -> bool {
-    before.is_some_and(|before| before.0 && before != now)
+/// changed what its card and the warm dot read: a problem gone or come
+/// (a calendar that failed in a report that went through, `status_of`),
+/// a problem that stopped or started lasting (review 47, R47-5; review 48,
+/// R48-5). None before (a first sync) counts as changed: one JSON sent.
+fn card_moved(before: Option<(bool, bool)>, now: (bool, bool)) -> bool {
+    before != Some(now)
 }
 
 /// What a sync said: the account's status, conflicts in the status line, the pages again.
@@ -376,7 +378,7 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
         before = statuses.get(&account.id).map(|&(_, problem, lasting)| (problem, lasting));
         statuses.insert(account.id.clone(), (line.clone(), problem, lasting));
     }
-    let mended = mended(before, (problem, lasting));
+    let moved = card_moved(before, (problem, lasting));
     if let Ok(mut said) = shared.dav_said.lock() {
         match dav_said(&result, &account.address.clone().unwrap_or_else(|| account.id.clone())) {
             Some(now) => said.insert(account.id.clone(), now),
@@ -469,10 +471,11 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
         show(qt, shared);
         crate::work::show_work(qt, shared);
         show_pim(qt, shared);
-    } else if mended {
-        // Gone through again with nothing new: its card's line and the warm dot go out at once,
-        // as a mail account's report sends them (`mail_as_before`), not at the next views
-        // making, up to five minutes later (review 47, R47-5).
+    } else if moved {
+        // Nothing new, but its card's line or the warm dot changed (gone through again, or a
+        // calendar failing in a report that went through): sent at once, as a mail account's
+        // report sends them (`mail_as_before`), not at the next views making, up to five
+        // minutes later (review 47, R47-5; review 48, R48-5).
         let accounts = crate::backend::accounts_view(shared);
         let _ = qt.queue(move |mut sioul| sioul.as_mut().set_accounts(QString::from(&accounts)));
     }
@@ -3053,18 +3056,20 @@ mod tests {
     /// not wait for the next views making (review 47, R47-5).
     #[test]
     fn a_calendar_account_gone_through_again_is_shown_at_once() {
-        assert!(mended(Some((true, true)), (false, false)), "a refusal, then through");
-        assert!(mended(Some((true, false)), (false, false)), "offline, then through");
-        assert!(mended(Some((true, true)), (true, false)), "a refusal, then one calendar failed: the dot goes");
-        assert!(!mended(Some((false, false)), (false, false)), "through, through: nothing to send");
-        assert!(!mended(Some((true, true)), (true, true)), "the same problem");
-        assert!(!mended(None, (false, false)), "its first sync: the views come with what it brought");
+        assert!(card_moved(Some((true, true)), (false, false)), "a refusal, then through");
+        assert!(card_moved(Some((true, false)), (false, false)), "offline, then through");
+        assert!(card_moved(Some((true, true)), (true, false)), "a refusal, then one calendar failed: the dot goes");
+        assert!(card_moved(Some((false, false)), (true, false)), "through, then one calendar failed with nothing new: its card says so at once (R48-5)");
+        assert!(card_moved(Some((true, false)), (true, true)), "offline, then refused: the dot comes");
+        assert!(!card_moved(Some((false, false)), (false, false)), "through, through: nothing to send");
+        assert!(!card_moved(Some((true, true)), (true, true)), "the same problem");
+        assert!(card_moved(None, (false, false)), "its first sync: sent, one JSON (R48-5)");
         let source = include_str!("pim.rs");
         let dav = source.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<dav::Report, SyncError>) {").nth(1).unwrap().split("\n}\n").next().unwrap();
         let kept = dav.find("before = statuses.get(&account.id).map(|&(_, problem, lasting)| (problem, lasting));").expect("the line before read");
         assert!(kept < dav.find("statuses.insert(account.id.clone(), (line.clone(), problem, lasting));").unwrap(), "read before it is replaced");
-        assert!(dav.contains("let mended = mended(before, (problem, lasting));"));
-        let sent = dav.split("} else if mended {").nth(1).expect("sent when nothing else made the views").split("\n    }\n").next().unwrap();
+        assert!(dav.contains("let moved = card_moved(before, (problem, lasting));"));
+        let sent = dav.split("} else if moved {").nth(1).expect("sent when nothing else made the views").split("\n    }\n").next().unwrap();
         assert!(sent.contains("crate::backend::accounts_view(shared)") && sent.contains("set_accounts(QString::from(&accounts))"), "the accounts' view sent");
     }
 

@@ -48,12 +48,15 @@ pub mod qobject {
         #[qproperty(QString, accounts)]
         #[qproperty(QString, blocked)]
         #[qproperty(QString, status)]
-        // The status line said by an account's or a calendar's sync in the background (`reported`
-        // here and in pim.rs, through `set_status_background`): that very line, set in the same
-        // closure as `status` and right before it. The status is a background line exactly while
-        // it equals this one: whatever else is said, by Rust or by QML (both write `status` in many
-        // places), differs from it, so the kind can never outlive its line. A phone gives such a
-        // line no bar of its own: the account's card keeps it (StatusLine.qml `backgroundSaid`).
+        // The status line said in the background (`set_status_background`): an account's or a
+        // calendar's sync problem or its server's wait (`reported` here and in pim.rs), or the read
+        // mark of a message opened refused for its whole account (mail.rs `act_now`). That very
+        // line, set in the same closure as `status` and right before it; `set_status`, and so
+        // `tell`, clears it the same way before its own line. The status is a background line
+        // while it equals this one: a direct write of `status` (Rust's or QML's) in other words
+        // differs from it, so the kind never outlives its line; one in the very same words would
+        // be taken for it. A phone gives such a line no bar of its own: the account's card says
+        // the account's problem, in its sync's words (StatusLine.qml `backgroundSaid`).
         #[qproperty(QString, status_background)]
         // The status line's answer for a writer's refusal of a file that does not read, composed
         // off the window's thread (`ask_unreadable`): JSON {of, key, line}; "" for any other line.
@@ -6760,9 +6763,8 @@ fn give_password(qt: &QtThread, shared: &Arc<Shared>, id: String, password: Stri
         let problem = match outcome {
             Ok(account) => {
                 want_password(&shared, &account.id, None);
-                if let Ok(mut statuses) = shared.statuses.lock() {
-                    statuses.remove(&account.id);
-                }
+                // Its last sync's lines, its calendars' in Agenda ⚙ too, in the one place (review 48, R48-6).
+                forget_said(&shared, &account.id);
                 if account.is_dav() {
                     crate::pim::start_dav_watcher(&qt, &shared, account);
                 } else {
@@ -8736,6 +8738,12 @@ impl qobject::Sioul {
         if let Some(control) = &watcher {
             control.stop();
         }
+        // Its calendars' watcher too, before its lines are forgotten: a report between the two put
+        // them back for an id that no longer exists (review 48, R48-6). A sync already running
+        // still reports once when it ends, as a mail watcher's does.
+        if config.every_account().any(|a| a.id == id && a.is_dav()) {
+            pim::stop_dav_watcher(&shared, &id);
+        }
         // Its last sync's lines, its mail's and its calendars', in the one place (review 47, R47-6).
         forget_said(&shared, &id);
         // Switched off, an account can be removed all the same.
@@ -8748,9 +8756,6 @@ impl qobject::Sioul {
                 return;
             }
             Some(account) => {
-                if account.is_dav() {
-                    pim::stop_dav_watcher(&shared, &id);
-                }
                 // The keyring keeps one password per login and server: another
                 // account on the same (a cPanel host's mail and calendars) keeps it.
                 let shared_password = config.every_account().any(|a| a.id != id && a.host == account.host && a.login() == account.login());
@@ -13780,9 +13785,10 @@ mod tests {
     /// The person's own answer is never taken for a background line (review 47, R47-1): an act
     /// on an account meets its watcher's problem (the same refusal, the same sentence), and a
     /// phone folded it, the flag gone back with nothing said. `set_status`, and so `tell`,
-    /// clears the kind before the line in one closure; a background line waits while a line of
-    /// the person's is fresh, so that « Saved. » is never cut short; the read mark of a message
-    /// opened, not an act of the person's, is said as a sync's line.
+    /// clears the kind before the line in one closure; on a phone a background line gives way to
+    /// a line said through `tell` within 30 s, so that its bar is not cut short (R48-3); the read
+    /// mark of a message opened, not an act of the person's, refused for its whole account, is
+    /// said as a sync's line (R48-4).
     #[test]
     fn a_person_s_own_answer_is_never_a_background_line() {
         let shared = Shared::default();
@@ -13888,6 +13894,16 @@ mod tests {
         assert!(enabled.contains("if !on {\n            forget_said(&shared, &id);\n        }"), "switched off: forgotten");
         let removed = source.split("fn remove_account(mut self: Pin<&mut Self>, id: &QString, delete_mail: bool) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
         assert!(removed.contains("forget_said(&shared, &id);") && !removed.contains("statuses.remove("), "removed: forgotten in the one place, its calendars' line too (R47-6)");
+        let forgotten = removed.find("forget_said(&shared, &id);").unwrap();
+        assert!(removed.find("control.stop();").unwrap() < forgotten, "removed: its mail's watcher stopped first");
+        assert!(removed.find("pim::stop_dav_watcher(&shared, &id);").expect("its calendars' watcher stopped") < forgotten, "removed: its calendars' watcher stopped first (R48-6)");
+        assert_eq!(removed.matches("pim::stop_dav_watcher(").count(), 1, "stopped in one place");
+        let given = source.split("\nfn give_password(qt: &QtThread, shared: &Arc<Shared>, id: String, password: String) {").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(given.contains("forget_said(&shared, &account.id);") && !given.contains("statuses.remove("), "a password given: its calendars' line in Agenda ⚙ goes too (R48-6)");
+        for (name, file) in [("gmail.rs", include_str!("gmail.rs")), ("outlook.rs", include_str!("outlook.rs"))] {
+            let code = file.split("\n#[cfg(test)]").next().unwrap();
+            assert!(code.contains("forget_said(&shared, &account.id);") && !code.contains("statuses.remove("), "{name}: in the one place");
+        }
         let lasting = "let lasting = result.as_ref().err().is_some_and(SyncError::is_lasting);";
         let mail = source.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<Report, SyncError>) {").nth(1).unwrap();
         assert!(mail.find(lasting).unwrap() < mail.find("statuses.insert(account.id.clone(), (line.clone(), problem, lasting));").unwrap(), "mail");

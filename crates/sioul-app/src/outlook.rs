@@ -9,7 +9,7 @@
 //! XOAUTH2, sioul-sync's `sasl.rs`). The mailbox is tried before anything is
 //! kept (`microsoft::sign_in`). docs/microsoft.md.
 
-use crate::backend::{QtThread, Shared, config_path, load_config, say, show, start_watcher, tell, tr, want_password};
+use crate::backend::{QtThread, Shared, config_path, forget_said, load_config, say, show, start_watcher, tell, tr, want_password};
 use cxx_qt_lib::QString;
 use sioul_core::config::{self, Account, AccountKind, Security};
 use sioul_sync::discover::MicrosoftKind;
@@ -97,9 +97,7 @@ pub(crate) fn add_microsoft_mail(qt: &QtThread, shared: &Arc<Shared>, address: S
         });
         if let Ok(account) = outcome.as_ref() {
             want_password(&shared, &account.id, None);
-            if let Ok(mut statuses) = shared.statuses.lock() {
-                statuses.remove(&account.id);
-            }
+            forget_said(&shared, &account.id);
             // Its watcher knew the account as it was (a password, another login): another starts.
             if let Some(control) = shared.watchers.lock().ok().and_then(|mut w| w.remove(&account.id)) {
                 control.stop();

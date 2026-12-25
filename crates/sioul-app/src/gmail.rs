@@ -9,7 +9,7 @@
 //! `sasl.rs`). The other way, an app password, is the usual mail form
 //! (`backend::add_mail`), with Google's words. docs/google.md, "Mail".
 
-use crate::backend::{QtThread, Shared, config_path, load_config, say, show, start_watcher, tr, want_password};
+use crate::backend::{QtThread, Shared, config_path, forget_said, load_config, say, show, start_watcher, tr, want_password};
 use crate::pim::google_sentence;
 use cxx_qt_lib::QString;
 use sioul_core::config::{self, Account, AccountKind, Security};
@@ -91,9 +91,7 @@ pub(crate) fn add_google_mail(qt: &QtThread, shared: &Arc<Shared>, address: Stri
         });
         if let Ok(account) = outcome.as_ref() {
             want_password(&shared, &account.id, None);
-            if let Ok(mut statuses) = shared.statuses.lock() {
-                statuses.remove(&account.id);
-            }
+            forget_said(&shared, &account.id);
             // A watcher waiting after a refusal tries again at once; none, one starts.
             start_watcher(&qt, &shared, account.clone());
         }
