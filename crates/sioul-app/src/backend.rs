@@ -12052,9 +12052,13 @@ impl qobject::Sioul {
 
     fn dnd_change(self: Pin<&mut Self>, verb: &QString, json: &QString) -> QString {
         let (answer, changed) = crate::everywhere::change(&self.shared().hours, &verb.to_string(), &json.to_string());
-        // The list or a shared setting changed: your other devices told at once.
+        // The list or a shared setting changed: your other devices told at once, and the Porch
+        // made again here, which reads « Always through » (`compute`): the exchange sends and
+        // writes nothing here, so it asks no views (review 46, R46-3).
         if changed {
-            crate::share::exchange(&self.qt_thread(), &self.shared());
+            let (qt, shared) = (self.qt_thread(), self.shared());
+            show(&qt, &shared);
+            crate::share::exchange(&qt, &shared);
         }
         QString::from(&answer)
     }

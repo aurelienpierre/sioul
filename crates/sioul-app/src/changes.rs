@@ -1863,6 +1863,10 @@ mod tests {
         let retie = backend.split("\nfn retie_project(").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
         assert!(retie.contains("if sioul_core::links::LocalLinks::add_all(&path, &ties.links[before..]).unwrap_or(false) {\n            show(&qt, &shared);"), "{retie}");
         assert!(backend.contains("retie_project(qt, shared, project.to_string());"));
+        // « Always through » changed in its setup page: the Porch made again here, beside the
+        // exchange that tells the other devices (review 46, R46-3).
+        let dnd = backend.split("fn dnd_change(self: Pin<&mut Self>, verb: &QString, json: &QString) -> QString {").nth(1).and_then(|rest| rest.split("\n    }\n").next()).unwrap();
+        assert!(dnd.contains("if changed {\n            let (qt, shared) = (self.qt_thread(), self.shared());\n            show(&qt, &shared);"), "{dnd}");
     }
 
     /// Review 44, R44-1: the people let through whatever (« Always through »,
