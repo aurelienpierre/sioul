@@ -1390,16 +1390,44 @@ fn replan_now(qt: &QtThread, shared: &Arc<Shared>) {
     }
     // The notes looked at by their stamps on a thread of their own, never under the kept
     // reading's lock (a phone's notes folder takes seconds): the plan made again only when
-    // something moved (`sioul_core::kept::check_notes`).
-    if shared.notes_check_due.swap(false, Ordering::SeqCst) && !shared.notes_checking.swap(true, Ordering::SeqCst) {
+    // something moved (`sioul_core::kept::check_notes`). A look asked while one runs is made
+    // after it, by the same thread (`notes_checks`).
+    if notes_checks_begin(&shared.notes_check_due, &shared.notes_checking) {
         let (qt, shared) = (qt.clone(), Arc::clone(shared));
         crate::spawn_named("kept-notes", move || {
-            let moved = sioul_core::kept::check_notes(&shared.kept);
-            shared.notes_checking.store(false, Ordering::SeqCst);
-            if moved {
-                show_work(&qt, &shared);
-            }
+            notes_checks(&shared.notes_check_due, &shared.notes_checking, || sioul_core::kept::check_notes(&shared.kept), || show_work(&qt, &shared));
         });
+    }
+}
+
+/// Whether the caller is to make the looks at the notes asked
+/// (`Shared::notes_check_due`, `notes_checks`): one is asked and none runs.
+/// An ask made while one runs stays asked, for the one running (review 50,
+/// R50-2: it was dropped, and the next walk came an hour later).
+pub(crate) fn notes_checks_begin(due: &std::sync::atomic::AtomicBool, checking: &std::sync::atomic::AtomicBool) -> bool {
+    due.load(Ordering::SeqCst) && !checking.swap(true, Ordering::SeqCst)
+}
+
+/// The looks at the notes asked, made one after the other until none is
+/// asked, those asked while one ran included: `look` makes one and says
+/// whether something moved, `moved` follows each that did (the plan made
+/// again at once, not after the looks asked later). `checking` is let go at
+/// the end, and taken again when an ask came between the last look and
+/// then. How many looks were made.
+pub(crate) fn notes_checks(due: &std::sync::atomic::AtomicBool, checking: &std::sync::atomic::AtomicBool, mut look: impl FnMut() -> bool, mut moved: impl FnMut()) -> usize {
+    let mut made = 0;
+    loop {
+        while due.swap(false, Ordering::SeqCst) {
+            made += 1;
+            if look() {
+                moved();
+            }
+        }
+        checking.store(false, Ordering::SeqCst);
+        // Asked after the last look, before `checking` was let go: made here, unless another thread took it.
+        if !due.load(Ordering::SeqCst) || checking.swap(true, Ordering::SeqCst) {
+            return made;
+        }
     }
 }
 
@@ -6289,6 +6317,46 @@ pub(crate) fn mail_note(qt: &QtThread, shared: &Arc<Shared>, path: &str) -> Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Review 50, R50-2: a look at the notes asked while one runs (a phone's
+    /// walk takes seconds: two notes moved within ten seconds) is made after
+    /// it by the same thread, never dropped, and never two at once; each look
+    /// that found a move makes the plan again at once. An ask that comes as
+    /// the thread lets go is taken by it again.
+    #[test]
+    fn a_look_at_the_notes_asked_while_one_runs_is_made_after_it() {
+        use std::sync::atomic::AtomicBool;
+        let (due, checking) = (AtomicBool::new(false), AtomicBool::new(false));
+        assert!(!notes_checks_begin(&due, &checking), "none asked");
+        due.store(true, Ordering::SeqCst);
+        assert!(notes_checks_begin(&due, &checking));
+        let (mut looks, mut plans) = (0, 0);
+        let made = notes_checks(
+            &due,
+            &checking,
+            || {
+                looks += 1;
+                if looks == 1 {
+                    // Another update asks while this one walks.
+                    due.store(true, Ordering::SeqCst);
+                    assert!(!notes_checks_begin(&due, &checking), "one at a time");
+                    assert!(due.load(Ordering::SeqCst), "the ask is kept for the one running");
+                }
+                looks == 2
+            },
+            || plans += 1,
+        );
+        assert_eq!((made, plans), (2, 1), "both looks made, the plan made again for the one that moved");
+        assert!(!due.load(Ordering::SeqCst) && !checking.load(Ordering::SeqCst), "nothing left asked, none running");
+        // Running already: an ask waits for it (the old code cleared it here).
+        checking.store(true, Ordering::SeqCst);
+        due.store(true, Ordering::SeqCst);
+        assert!(!notes_checks_begin(&due, &checking) && due.load(Ordering::SeqCst));
+        let source = include_str!("work.rs");
+        let run = source.split("\nfn replan_now(").nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap();
+        assert!(run.contains("if notes_checks_begin(&shared.notes_check_due, &shared.notes_checking) {"), "{run}");
+        assert!(!run.contains("notes_check_due.swap(false, Ordering::SeqCst) && !shared.notes_checking"), "the ask is never cleared before the check is taken");
+    }
 
     /// Review 26 R26-4 and R26-11: a task that gathers is shown from what is in memory, its
     /// events' needs read with them (their files are never opened: here there are none); two
