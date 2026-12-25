@@ -2334,13 +2334,19 @@ fn cards_read_at_once(listed: &[(PathBuf, crate::files::Metadata, FileKey)], sta
             missing.push(i);
         }
     }
+    // None: not read (gone since the listing); Some(None): read, and it did not parse.
     let read = crate::pool::map(&missing, |&i| {
         let path = &listed[i].0;
-        pass.read(path).ok().and_then(|raw| maildir::card_of_raw(path, &raw))
+        pass.read(path).ok().map(|raw| maildir::card_of_raw(path, &raw))
     });
-    for (i, card) in missing.into_iter().zip(read) {
+    for (i, read) in missing.into_iter().zip(read) {
         let (path, meta, key) = &listed[i];
-        maildir::keep_listed(path, meta, card.as_ref());
+        // Counted as parsed only once its bytes were read, as one after the other counts
+        // (`maildir::read_one_listed`): a file gone meanwhile is no parse (review 44, R44-7).
+        let card = read.and_then(|card| {
+            maildir::keep_listed(path, meta, card.as_ref());
+            card
+        });
         if let Some(card) = &card {
             keep_card(key, stamp_id, making, card);
         }
@@ -4488,6 +4494,53 @@ mod tests {
         assert!(parallel.0 < cards as u64, "fewer stats than cards: {parallel:?}");
         drop(mounted);
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// Review 44, R44-7: a message file gone between the folder's listing and
+    /// its reading at once is no card and no parse (`maildir::parses`, which
+    /// the tests of every crate count), as one after the other; one that was
+    /// read and does not parse still counts, as before.
+    #[test]
+    fn a_card_gone_between_the_listing_and_the_reading_is_no_parse() {
+        crate::config::stand_ins_only();
+        let _turn = GATHERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let root = std::env::temp_dir().join(format!("sioul-porch-gone-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let now = jiff::Timestamp::now().as_second();
+        for uid in 1..=8 {
+            let date = jiff::Timestamp::from_second(now - uid * 60).unwrap().strftime("%a, %d %b %Y %H:%M:%S +0000").to_string();
+            let text = format!("From: Sender {uid} <s{uid}@gone.example.org>\r\nTo: you@home.example.org\r\nMessage-ID: <g{uid}@gone.example.org>\r\nDate: {date}\r\nSubject: Note {uid}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nLine {uid}.\r\n");
+            std::fs::write(root.join(format!("{}.U1-{uid}.sioul{}2,S", now - 600, maildir::INFO)), text).unwrap();
+        }
+        let empty = root.join(format!("{}.U1-9.sioul{}2,S", now - 600, maildir::INFO));
+        std::fs::write(&empty, b"").unwrap();
+        let pass = crate::files::Pass::new();
+        let mut listed: Vec<(PathBuf, crate::files::Metadata, FileKey)> = pass
+            .read_dir(&root)
+            .unwrap()
+            .filter_map(Result::ok)
+            .map(|entry| {
+                let path = entry.path();
+                let meta = entry.metadata().unwrap();
+                let key = file_key(&path, &meta);
+                (path, meta, key)
+            })
+            .collect();
+        listed.sort_by(|a, b| a.0.cmp(&b.0));
+        assert_eq!(listed.len(), 9);
+        // Gone after the listing: the third one.
+        let gone = listed.iter().position(|(path, _, _)| path.to_string_lossy().contains(".U1-3.")).unwrap();
+        std::fs::remove_file(&listed[gone].0).unwrap();
+        maildir::parses_reset();
+        let found = cards_read_at_once(&listed, &None, cards_making(), &pass);
+        assert_eq!(found.len(), 9, "every file listed has its place");
+        assert!(found.get(&gone).is_some_and(Option::is_none), "the file gone: no card");
+        let not_parsed = listed.iter().position(|(path, _, _)| *path == empty).unwrap();
+        assert!(found.get(&not_parsed).is_some_and(Option::is_none), "the empty file: no card");
+        assert_eq!(found.values().filter(|card| card.is_some()).count(), 7);
+        assert_eq!(maildir::parses(), 8, "seven cards and the empty file parsed; the file gone not counted");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// The cards kept weigh at most their limit (`cards_bytes`): past it,
