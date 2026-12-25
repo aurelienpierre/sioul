@@ -371,6 +371,30 @@ impl Translator {
         self.text(if m.is_negative() { "money-negative" } else { "money-positive" }, Some(&args))
     }
 
+    /// An amount always with its two decimals, as a card shows one typed or read: "€12.00",
+    /// "−12,45 €" (`money` leaves a whole amount's cents out). The true minus, U+2212.
+    pub fn money_cents(&self, m: Money) -> String {
+        let (units, cents) = m.split();
+        let mut args = FluentArgs::new();
+        args.set("value", format!("{}{}{cents:02}", group_thousands(units, &self.text("thousands-separator", None)), self.text("decimal-separator", None)));
+        self.text(if m.is_negative() { "money-negative" } else { "money-positive" }, Some(&args))
+    }
+
+    /// A plain number in this language: a whole one without decimals ("3", "−2"), another
+    /// with up to two ("12,5", "0,25"); the true minus, U+2212. A count, days, minutes.
+    pub fn plain_number(&self, value: f64) -> String {
+        let hundredths = (value * 100.0).round();
+        if !hundredths.is_finite() {
+            return String::new();
+        }
+        let sign = if hundredths < 0.0 { "−" } else { "" };
+        let all = hundredths.abs() as i64;
+        let (units, part) = (all / 100, all % 100);
+        let whole = group_thousands(units, &self.text("thousands-separator", None));
+        let decimals = if part == 0 { String::new() } else { format!("{}{}", self.text("decimal-separator", None), format!("{part:02}").trim_end_matches('0')) };
+        format!("{sign}{whole}{decimals}")
+    }
+
     /// An amount in another currency, signed, without symbol: "−20", "−1 234,50".
     pub fn number(&self, m: Money) -> String {
         let sign = if m.is_negative() { "−" } else { "" };
@@ -828,6 +852,21 @@ mod tests {
         assert_eq!(Translator::new("en").money(Money(-123456)), "−€1,234.56");
         assert_eq!(Translator::new("fr").money(Money(-123456)), "−1\u{202f}234,56\u{a0}€");
         assert_eq!(Translator::new("fr").money(Money(25000)), "250\u{a0}€");
+    }
+
+    /// A card's amount keeps its two decimals and the true minus in each language, the C
+    /// locale's English too (review 51–53 R5153-1: « -12,4 » for −12,45).
+    #[test]
+    fn money_with_its_cents_and_plain_numbers() {
+        let (fr, c) = (Translator::new("fr"), Translator::new("C"));
+        assert_eq!(fr.money_cents(Money(-1245)), "−12,45\u{a0}€");
+        assert_eq!(fr.money_cents(Money(-1200)), "−12,00\u{a0}€");
+        assert_eq!(fr.money_cents(Money(123450)), "1\u{202f}234,50\u{a0}€");
+        assert_eq!(fr.money_cents(Money(5)), "0,05\u{a0}€");
+        assert_eq!(c.money_cents(Money(-1245)), "−€12.45");
+        assert_eq!(c.money_cents(Money(123400)), "€1,234.00");
+        assert_eq!((fr.plain_number(3.0), fr.plain_number(12.5), fr.plain_number(-2.0), fr.plain_number(0.25)), ("3".to_string(), "12,5".to_string(), "−2".to_string(), "0,25".to_string()));
+        assert_eq!((c.plain_number(1500.0), c.plain_number(-0.5), c.plain_number(f64::NAN)), ("1,500".to_string(), "−0.5".to_string(), String::new()));
     }
 
     /// An amount in its own currency (an invoice's): euros as always, pounds

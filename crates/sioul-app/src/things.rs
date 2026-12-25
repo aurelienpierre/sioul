@@ -21,6 +21,7 @@
 use crate::backend::{QtThread, Shared, load_config, say, set_status, tr};
 use cxx_qt_lib::QString;
 use serde_json::{Map, Value, json};
+use sioul_core::i18n::Translator;
 use sioul_core::sheets::{self, Editor, Sheet, Spot};
 use std::sync::Arc;
 
@@ -612,24 +613,34 @@ fn options(shared: &Shared, sheet: &Sheet, record: &Value) -> Value {
 }
 
 /// A field's value in words, as its pill or its block shows it: "" when it has none (its
-/// pill then says the field's name, faint).
+/// pill then says the field's name, faint). In the window's language (`words_in`).
 fn words_of(spot: &Spot, value: &Value, options: &Value) -> String {
+    words_in(tr(), spot, value, options)
+}
+
+/// `words_of` in the language of `tr`: an amount is money, with its two decimals and the
+/// true minus (« −12,45 € », review 51–53 R5153-1); a number a plain one (« 3 », « 12,5 »).
+fn words_in(tr: &Translator, spot: &Spot, value: &Value, options: &Value) -> String {
     let text = value.as_str().unwrap_or_default().trim();
     let chosen = |v: &str| options[spot.from].as_array().and_then(|list| list.iter().find(|o| o["value"].as_str() == Some(v))).and_then(|o| o["word"].as_str()).map(str::to_string);
     match spot.editor {
         Editor::Flag => {
             let (on, _) = flag_values(spot);
-            if *value == on && !value.is_null() { tr().text(spot.word, None) } else { String::new() }
+            if *value == on && !value.is_null() { tr.text(spot.word, None) } else { String::new() }
         }
-        Editor::Amount | Editor::Number => match value.as_f64() {
-            Some(n) if n != 0.0 => tr().decimal(n as f32),
+        Editor::Amount => match value.as_f64() {
+            Some(n) if n != 0.0 => tr.money_cents(sioul_core::money::Money::from(n)),
             _ => String::new(),
         },
-        Editor::Day => text.parse::<jiff::civil::Date>().map(|d| tr().day(d)).unwrap_or_default(),
+        Editor::Number => match value.as_f64() {
+            Some(n) if n != 0.0 => tr.plain_number(n),
+            _ => String::new(),
+        },
+        Editor::Day => text.parse::<jiff::civil::Date>().map(|d| tr.day(d)).unwrap_or_default(),
         // "" is none: a project open says nothing (its state shows once it waits or is closed).
         Editor::Choice if text.is_empty() => String::new(),
         Editor::Choice => chosen(text).unwrap_or_else(|| text.to_string()),
-        Editor::Area => text.split('+').filter(|a| !a.trim().is_empty()).map(|a| tr().text(&format!("area-{}", a.trim()), None)).collect::<Vec<_>>().join(", "),
+        Editor::Area => text.split('+').filter(|a| !a.trim().is_empty()).map(|a| tr.text(&format!("area-{}", a.trim()), None)).collect::<Vec<_>>().join(", "),
         Editor::Choices | Editor::Category => value.as_array().map(|list| list.iter().filter_map(|v| v.as_str().map(|s| chosen(s).unwrap_or_else(|| s.to_string()))).collect::<Vec<_>>().join(", ")).unwrap_or_default(),
         // Lines by their words; a labelled line's by its value, never a label taken for a choice.
         Editor::Lines => value.as_array().map(|list| list.iter().map(|v| line_words(v).trim().to_string()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(", ")).unwrap_or_default(),
@@ -698,11 +709,11 @@ pub(crate) fn line_read(kind: &str, line: &str) -> String {
     let words = sioul_core::words::current();
     let yesterday = [tr().text("calls-day-yesterday", None)];
     let (title, amount, day) = crate::ledger::line_of(&words.capture, &yesterday, line, sioul_core::zone::now().date());
-    json!(line_fields(sheet, &title, amount, day)).to_string()
+    json!(line_fields(tr(), sheet, &title, amount, day)).to_string()
 }
 
-/// `line_read`'s answer from what the line gave.
-fn line_fields(sheet: &Sheet, title: &str, amount: Option<f64>, day: Option<jiff::civil::Date>) -> Value {
+/// `line_read`'s answer from what the line gave, its pills' words in the language of `tr`.
+fn line_fields(tr: &Translator, sheet: &Sheet, title: &str, amount: Option<f64>, day: Option<jiff::civil::Date>) -> Value {
     let mut fields = Map::new();
     if let Some(amount) = amount {
         fields.insert("amount".into(), json!(amount));
@@ -710,7 +721,7 @@ fn line_fields(sheet: &Sheet, title: &str, amount: Option<f64>, day: Option<jiff
     if let Some(day) = day {
         fields.insert("day".into(), json!(day.to_string()));
     }
-    let shown: Map<String, Value> = sheet.spots.iter().filter(|s| sheet.reads.contains(&s.field)).filter_map(|s| fields.get(s.field).map(|v| (s.field.to_string(), json!(words_of(s, v, &json!({})))))).collect();
+    let shown: Map<String, Value> = sheet.spots.iter().filter(|s| sheet.reads.contains(&s.field)).filter_map(|s| fields.get(s.field).map(|v| (s.field.to_string(), json!(words_in(tr, s, v, &json!({})))))).collect();
     json!({ "title": title, "fields": fields, "shown": shown })
 }
 
@@ -1637,10 +1648,10 @@ mod tests {
     fn a_movement_s_card_reads_its_line_and_keeps_its_own_undo() {
         sioul_core::config::stand_ins_only();
         let sheet = sheets::sheet("movement").unwrap();
-        let read = line_fields(sheet, "Bakery", Some(-12.4), Some(jiff::civil::date(2026, 12, 24)));
+        let read = line_fields(tr(), sheet, "Bakery", Some(-12.4), Some(jiff::civil::date(2026, 12, 24)));
         assert_eq!((read["title"].as_str(), read["fields"]["amount"].as_f64(), read["fields"]["day"].as_str()), (Some("Bakery"), Some(-12.4), Some("2026-12-24")));
         assert!(read["shown"]["amount"].as_str().is_some_and(|w| !w.is_empty()) && read["shown"]["day"].as_str().is_some_and(|w| !w.is_empty()), "{read}");
-        assert_eq!(line_fields(sheet, "Coffee", None, None)["fields"], json!({}));
+        assert_eq!(line_fields(tr(), sheet, "Coffee", None, None)["fields"], json!({}));
         assert_eq!(line_read("project", "Garden 12"), "{}", "a project's line is its title");
         assert!(MOVED.contains(&"movement") && OWN_UNDO.contains(&"movement") && TIED_BY_WRITER.contains(&"movement"));
         let code = include_str!("things.rs").split("#[cfg(test)]").next().unwrap().to_string();
@@ -1652,6 +1663,31 @@ mod tests {
         assert!(removal.find("OWN_UNDO.contains(&kind)").unwrap() < removal.find("offer_back(").unwrap(), "no second Undo: {removal}");
         let made = made_record(sheet, &json!({ "day": "2026-12-25", "budgets": "home" }), &json!({}), &json!({ "who": "Bakery", "amount": "−12,40", "every": "month" })).unwrap();
         assert_eq!((made["amount"].clone(), made["budgets"].clone(), made["every"].clone(), made["day"].clone()), (json!(-12.4), json!("home"), json!("month"), json!("2026-12-25")));
+    }
+
+    /// A movement's amount, its gross and the amount its typed line gives show as money: two
+    /// decimals, the true minus, in the language's own way, French and the C locale's English
+    /// (review 51–53 R5153-1: « -12,4 » for −12,45, the gross the same); a number of days or a
+    /// count without « ,0 ». The real formatter, never a mock's.
+    #[test]
+    fn a_card_s_amounts_are_money_with_their_cents() {
+        sioul_core::config::stand_ins_only();
+        let (fr, c) = (sioul_core::i18n::Translator::new("fr"), sioul_core::i18n::Translator::new("C"));
+        let (amount, gross) = (spot("movement", "amount"), spot("movement", "gross"));
+        assert_eq!(words_in(&fr, amount, &json!(-12.45), &json!({})), "−12,45\u{a0}€");
+        assert_eq!(words_in(&fr, amount, &json!(-45.99), &json!({})), "−45,99\u{a0}€");
+        assert_eq!(words_in(&fr, amount, &json!(-245), &json!({})), "−245,00\u{a0}€");
+        assert_eq!(words_in(&fr, gross, &json!(-1234.5), &json!({})), "−1\u{202f}234,50\u{a0}€");
+        assert_eq!(words_in(&fr, amount, &json!(93), &json!({})), "93,00\u{a0}€");
+        assert_eq!(words_in(&c, amount, &json!(-12.45), &json!({})), "−€12.45");
+        assert_eq!(words_in(&c, gross, &json!(52), &json!({})), "€52.00");
+        assert_eq!(words_in(&fr, amount, &json!(0.0), &json!({})), "", "nothing said");
+        let sheet = sheets::sheet("movement").unwrap();
+        let typed = line_fields(&fr, sheet, "Boulangerie", Some(-12.45), None);
+        assert_eq!(typed["shown"]["amount"], "−12,45\u{a0}€", "the typed line's pill");
+        assert_eq!(line_fields(&c, sheet, "Bakery", Some(-12.45), None)["shown"]["amount"], "−€12.45");
+        let days = spot("contract", "notice_days");
+        assert_eq!((words_in(&fr, days, &json!(30), &json!({})), words_in(&c, days, &json!(2.5), &json!({}))), ("30".to_string(), "2.5".to_string()));
     }
 
     /// A site on the side card (card-unity step 12): written a field at a time as its file keys
