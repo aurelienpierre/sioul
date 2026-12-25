@@ -135,6 +135,17 @@ Item {
             compare(mock.calls.filter(c => c.action === "capture-text").length, 1, "read once")
         }
 
+        // Made with its record and the capture asked at once (the card's block, made once the
+        // card is read): read; asked again after "" (the card opened again by « Lire »): read again.
+        function test_a_capture_asked_with_its_record_is_read_and_again() {
+            const block = createTemporaryObject(blockComponent, root, { record: root.web, asked: "c2" })
+            tryVerify(() => block.reading !== null && block.reading.id === "c2")
+            compare(mock.calls.filter(c => c.action === "capture-text").length, 1)
+            block.asked = ""
+            block.asked = "c2"
+            tryVerify(() => mock.calls.filter(c => c.action === "capture-text").length === 2, 2000, "asked again: read again")
+        }
+
         // A file's bookmark: its name and its text, no captures.
         function test_a_file_shows_its_name_and_text() {
             const block = createTemporaryObject(blockComponent, root, { record: { address: "", file: "Lease.pdf", title: "Lease", folder: "", categories: [], note: "", file_text: "The lease's text.", captures: [] } })

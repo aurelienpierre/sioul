@@ -24,8 +24,11 @@ ColumnLayout {
     property string bookmarkId: ""
     // The card's record (`bookmarks::record_of`): {address, file, captures, file_text, …}.
     property var record: ({})
-    // A capture to read as the card opens (the capture bar's « Lire »), once.
+    // A capture to read as the card opens (the capture bar's « Lire »), once for each time it
+    // is asked: the card gives it again at each opening, "" between two.
     property string asked: ""
+    // The capture asked that was read already (`asked` is never written here: it follows the card).
+    property string answered: ""
     // A capture's text, read in the card: {id, text}; null when none is read.
     property var reading: null
     property string problem: ""
@@ -68,15 +71,24 @@ ColumnLayout {
         block.reading = null
         block.problem = ""
     }
-    onRecordChanged: {
+    // The capture asked read once the record holds it: as the block is made with both (a card
+    // opened by « Lire »), when the record comes after, or when the card asks it again.
+    function readAsked() {
         // Read from the record itself: `captures` may not follow it yet as this runs.
         const captures = block.record.captures ? Array.from(block.record.captures) : []
-        if (block.asked !== "" && block.reading === null && captures.some(c => c.id === block.asked)) {
-            const capture = block.asked
-            block.asked = ""
-            block.read(capture)
+        if (block.asked !== "" && block.asked !== block.answered && captures.some(c => c.id === block.asked)) {
+            block.answered = block.asked
+            block.read(block.asked)
         }
     }
+    onRecordChanged: block.readAsked()
+    onAskedChanged: {
+        if (block.asked === "")
+            block.answered = ""
+        else
+            block.readAsked()
+    }
+    Component.onCompleted: block.readAsked()
 
     spacing: 4
 

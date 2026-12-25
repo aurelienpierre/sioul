@@ -141,6 +141,8 @@ Item {
             making: ref.making === true,
             fill: ref.fill || null,
             details: ref.details === true,
+            // A bookmark's capture to read at once (the capture bar's « Lire »).
+            read: ref.read || "",
             keys: ref.kind === "dose" ? host.keysOf(ref) : []
         }
     }
@@ -199,6 +201,9 @@ Item {
             // inventory's), never as the last one left it.
             else
                 host.thingCard.allDetails = host.ref.details === true
+            // A bookmark's capture to read as it opens (« Lire »), asked again at each opening.
+            host.thingCard.readAsked = ""
+            host.thingCard.readAsked = host.ref.read || ""
         })
     }
 

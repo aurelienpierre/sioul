@@ -68,6 +68,10 @@ CardFrame {
     // to it when the card is read again.
     property var pendingLines: ({})
     property var focusLine: null
+    // A bookmark's capture to read in its block (the capture bar's « Lire »), given by the host
+    // at each opening (`CardHost.thingFollows`): "" then the capture, so that the same one
+    // asked again is read again (review 51–53 R5153-4).
+    property string readAsked: ""
     // The field whose editor is open under its pill, and that pill.
     property var editing: null
     property Item editAnchor: card
@@ -679,7 +683,7 @@ CardFrame {
                 bookmarkId: card.there ? card.thing.id : ""
                 record: card.there && card.thing.record ? card.thing.record : ({})
                 // A capture asked to be read as the card opens (the capture bar's « Lire »).
-                asked: card.host && card.host.ref && card.host.ref.read ? card.host.ref.read : ""
+                asked: card.readAsked
                 onChanged: card.cardAsk.again()
             }
         }

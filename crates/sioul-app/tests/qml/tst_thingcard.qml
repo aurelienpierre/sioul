@@ -190,6 +190,7 @@ Item {
         property var supplies: ({ "s1": { name: "Timbres", category: ["Poste"], area: "work", low_at: 10, packaging: "", unit: "", ean: "", buy: null, buy_vat: null, sell: null, bought_by: null, reference: "", sku: "", link: "", project: "", note: "", fields: {} } })
 
         signal answered(string key, string answer)
+        signal bookmarksAnswered(int ticket, string answer)
         signal thingWritten(string token, string answer)
         signal thingMade(string token, string answer)
         signal linksChanged
@@ -310,6 +311,17 @@ Item {
                 return JSON.stringify({ kind: asked.kind, id: asked.id, uri: "sioul:" + asked.kind + "/" + asked.id, title: record.title, sheet: { kind: "project", "new": mock.text("thing-new-project"), spots: root.spots(false), presets: {}, blocks: [] }, shown: mock.shownOf(record), record: record, options: root.options(), making: false })
             }
             return ""
+        }
+
+        // The bookmarks' thread (BookmarkBlock.qml's calls), answered a moment later: a capture's text.
+        property var bookmarkCalls: []
+        property int tickets: 0
+        function bookmarksCall(action, args) {
+            mock.bookmarkCalls = mock.bookmarkCalls.concat([{ action: action, args: JSON.parse(args) }])
+            const ticket = ++mock.tickets
+            const answer = action === "capture-text" ? JSON.stringify({ problem: "", text: "Lundi : fermé" }) : ""
+            Qt.callLater(() => mock.bookmarksAnswered(ticket, answer))
+            return ticket
         }
 
         // Written by the forms' thread, told a moment later.
@@ -1052,6 +1064,29 @@ Item {
             title.accepted()
             tryVerify(() => !unticked.making, 5000)
             compare(root.opened, [], "unticked: no capture")
+        }
+
+        // The capture bar's « Lire » (BookmarksPage.qml `openCard(id, capture)`): the card opens
+        // with the capture's text read in its block; asked again while the card shows that
+        // bookmark, it is read again (review 51–53 R5153-4: `CardHost.copyOf` dropped `read`).
+        function test_read_opens_the_bookmark_with_its_capture_s_text() {
+            mock.bookmarks = Object.assign({}, mock.bookmarks, { "b2": { address: "https://pool.example.org", file: "", title: "Piscine", folder: "", categories: [], note: "", file_text: "", captures: [{ id: "c1", line: "Capturée le 20 déc.", ended: "ended", pages: 1, keep: false, signed: false, open: false, site: "" }] } })
+            mock.bookmarkCalls = []
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.show({ kind: "bookmark", itemId: "b2", read: "c1" }))
+            compare(host.ref.read, "c1", "the host keeps what to read")
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && host.thingCard.thingId === "b2", 5000)
+            const block = root.find(host.thingCard, "thingBookmarkBlock")
+            tryVerify(() => block !== null && block.item !== null && block.item.reading !== null, 2000, "the capture read as the card opens")
+            compare([block.item.reading.id, block.item.reading.text], ["c1", "Lundi : fermé"])
+            compare(mock.bookmarkCalls.filter(c => c.action === "capture-text").length, 1)
+            block.item.reading = null
+            verify(host.show({ kind: "bookmark", itemId: "b2", read: "c1" }))
+            tryVerify(() => block.item.reading !== null, 2000, "asked again on the card already open: read again")
+            compare(mock.bookmarkCalls.filter(c => c.action === "capture-text").length, 2)
+            verify(host.show({ kind: "bookmark", itemId: "b2" }))
+            wait(50)
+            compare(mock.bookmarkCalls.filter(c => c.action === "capture-text").length, 2, "opened without « Lire »: nothing read")
         }
 
         // Its words: every word the card says is in the French catalogue.
