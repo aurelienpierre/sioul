@@ -186,10 +186,11 @@ fn may_ask_at(host: &str, login: Option<&str>, now: i64) -> Result<(), SyncError
 /// after a restart. Until 9 December 2026 every refusal kept came back as a
 /// bare "refused the password", in the server's words ("Invalid
 /// credentials"), Yahoo's page lost. Microsoft's own words stay its own.
+/// A refusal kept without words (a server that gave none) is said the same
+/// way, its sentence saying no words in their place: until 25 December 2026
+/// it came back as "(401)", and Google's and Yahoo's pages were lost
+/// (review 45, R45-3).
 fn replayed(host: &str, said: &str) -> SyncError {
-    if said.is_empty() {
-        return SyncError::Login("401".into());
-    }
     if crate::microsoft::message_of(said).is_some() {
         return SyncError::Login(said.to_string());
     }
@@ -527,8 +528,16 @@ mod tests {
         // Another server's words, kept: its own, a bare 401 too.
         refused("relogin.example.org:993", login, "[AUTHENTICATIONFAILED] Authentication failed.");
         assert_eq!(may_ask("relogin.example.org:993", Some(login)), Err(SyncError::Login("[AUTHENTICATIONFAILED] Authentication failed.".into())));
+        // A refusal kept without words: a bare refusal, never "(401)"; Google's and Yahoo's
+        // with their page all the same (review 45, R45-3).
         refused("relogin.example.org:443", login, "");
-        assert_eq!(may_ask("relogin.example.org:443", Some(login)), Err(SyncError::Login("401".into())));
+        assert_eq!(may_ask("relogin.example.org:443", Some(login)), Err(SyncError::Login(String::new())));
+        refused("imap.gmail.com:993", login, "");
+        assert_eq!(may_ask("imap.gmail.com:993", Some(login)), Err(SyncError::AppPassword(AppPasswords::Google, String::new())));
+        refused("imap.mail.yahoo.com:993", login, "");
+        assert_eq!(may_ask("imap.mail.yahoo.com:993", Some(login)), Err(SyncError::AppPassword(AppPasswords::Yahoo, String::new())));
+        forgive_host("imap.gmail.com:993");
+        forgive_host("imap.mail.yahoo.com:993");
         // Another account on the same servers, refused too: a password given for one, or a
         // refresh of one, lifts its own refusals alone (the review of 9 December 2026).
         let mut other = account.clone();

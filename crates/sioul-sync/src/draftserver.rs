@@ -118,8 +118,62 @@ enum Stop {
 /// A server's answer read as a refusal, anything else as a broken connection.
 fn stop_of(e: async_imap::error::Error) -> Stop {
     match e {
-        async_imap::error::Error::No(words) | async_imap::error::Error::Bad(words) => Stop::Refused(crate::server_words(&words)),
+        async_imap::error::Error::No(text) => Stop::Refused(refusal(&crate::server_words(&text), code_in(&text), "NO")),
+        async_imap::error::Error::Bad(text) => Stop::Refused(refusal(&crate::server_words(&text), code_in(&text), "BAD")),
         other => Stop::Broken(imap::server(other)),
+    }
+}
+
+/// A refusal's words as kept and said (`Done::failed`), as the server wrote
+/// them: its response code as IMAP spells it (`[TRYCREATE]`, from `code`,
+/// the code's name as async-imap and imap-proto write it), then its words;
+/// with neither, its answer itself (`NO`, `BAD`). Never empty: an empty
+/// refusal means "nothing to say" to the drafts' mirror (a broken
+/// connection, a file that does not read), and a refusal without words is
+/// a refusal all the same, said once (review 45, R45-3).
+fn refusal(words: &str, code: Option<&str>, answer: &str) -> String {
+    match (code.and_then(imap_code), words.trim()) {
+        (Some(code), "") => code.to_string(),
+        (Some(code), words) => format!("{code} {words}"),
+        (None, "") => answer.to_string(),
+        (None, words) => words.to_string(),
+    }
+}
+
+/// The response code inside async-imap's text of a NO or BAD (`code:
+/// Some(TryCreate), info: …`, or `outcome: Outcome { code: Some(…), … }`):
+/// its name and what follows; None when the server gave none.
+fn code_in(text: &str) -> Option<&str> {
+    text.split_once("code: Some(").map(|(_, code)| code)
+}
+
+/// A response code, named as imap-proto names it (`TryCreate`, its leading
+/// word), as IMAP spells it (`[TRYCREATE]`): the codes a refusal carries
+/// (RFC 3501 §7.1, RFC 5464 §4); None for the others, which say nothing to
+/// a person (`UidNext`, `AppendUid`…).
+fn imap_code(name: &str) -> Option<&'static str> {
+    let name: String = name.chars().take_while(|c| c.is_ascii_alphanumeric()).collect();
+    Some(match name.as_str() {
+        "Alert" => "[ALERT]",
+        "BadCharset" => "[BADCHARSET]",
+        "Parse" => "[PARSE]",
+        "ReadOnly" => "[READ-ONLY]",
+        "ReadWrite" => "[READ-WRITE]",
+        "TryCreate" => "[TRYCREATE]",
+        "UidNotSticky" => "[UIDNOTSTICKY]",
+        "MetadataLongEntries" => "[METADATA LONGENTRIES]",
+        "MetadataMaxSize" => "[METADATA MAXSIZE]",
+        "MetadataTooMany" => "[METADATA TOOMANY]",
+        "MetadataNoPrivate" => "[METADATA NOPRIVATE]",
+        _ => return None,
+    })
+}
+
+/// A tagged answer's status as IMAP writes it, for a refusal without words.
+fn answer_of(status: &Status) -> &'static str {
+    match status {
+        Status::Bad => "BAD",
+        _ => "NO",
     }
 }
 
@@ -285,7 +339,10 @@ where
         };
         match response.parsed() {
             Response::Continue { .. } => break,
-            Response::Done { tag, outcome, .. } if tag == &id => return Err(Stop::Refused(outcome.information.as_deref().unwrap_or_default().trim().to_string())),
+            Response::Done { tag, status, outcome } if tag == &id => {
+                let code = outcome.code.as_ref().map(|c| format!("{c:?}"));
+                return Err(Stop::Refused(refusal(outcome.information.as_deref().unwrap_or_default(), code.as_deref(), answer_of(status))));
+            }
             _ => {}
         }
     }
@@ -311,7 +368,9 @@ where
         if let Response::Done { tag, status, outcome } = response.parsed()
             && tag == &id
         {
-            let words = format!("{} {}", outcome.code.as_ref().map(|c| format!("{c:?}")).unwrap_or_default(), outcome.information.as_deref().unwrap_or("")).trim().to_string();
+            // The server's words as it wrote them, never Rust's name of its code (review 45, R45-3).
+            let code = outcome.code.as_ref().map(|c| format!("{c:?}"));
+            let words = refusal(outcome.information.as_deref().unwrap_or_default(), code.as_deref(), answer_of(status));
             return match status {
                 Status::Ok => Ok(match &outcome.code {
                     Some(ResponseCode::AppendUid(validity, set)) => match set.as_slice() {
@@ -383,6 +442,8 @@ mod tests {
         no_appenduid: bool,
         /// APPEND never answered: a link too slow, a server stuck.
         stuck: bool,
+        /// APPEND refused with this alone, no words (`NO [TRYCREATE]`, `NO`).
+        bare: Option<&'static str>,
     }
 
     type Folder = Arc<Mutex<Server>>;
@@ -447,6 +508,8 @@ mod tests {
                 let held = server.kept.iter().find(|m| !m.flags.contains("\\Deleted") && named.is_some() && draftserver::field(&m.raw, "Message-ID") == named).map(|m| m.uid);
                 if server.full {
                     format!("{tag} NO [OVERQUOTA] Quota exceeded\r\n")
+                } else if let Some(bare) = server.bare {
+                    format!("{tag} {bare}\r\n")
                 } else if let Some(uid) = held.filter(|_| server.gmail) {
                     // Gmail: one message per Message-ID; the second is the first.
                     format!("{tag} OK [APPENDUID 7 {uid}] Appended\r\n")
@@ -736,6 +799,45 @@ mod tests {
         first.discard();
         second.discard();
         round_on(&folder, &account);
+    }
+
+    /// A server that refuses a copy without a word (`NO [TRYCREATE]`, a bare
+    /// `NO` or `BAD`): a refusal all the same, said once with what it did
+    /// say (review 45, R45-3: its empty words read as "nothing to say" to the
+    /// mirror, and the person was never told). Every way a refusal comes
+    /// keeps its code as IMAP spells it, never Rust's name of it.
+    #[test]
+    fn a_refusal_without_words_is_said_once_all_the_same() {
+        for (name, bare, said_as) in [("bare-code", "NO [TRYCREATE]", "[TRYCREATE]"), ("bare-no", "NO", "NO"), ("bare-bad", "BAD", "BAD")] {
+            let account = account(name);
+            let folder: Folder = Arc::new(Mutex::new(Server { bare: Some(bare), ..Server::default() }));
+            let draft = Draft { subject: "One".into(), body: "First.".into(), ..Draft::new(&account.id) };
+            draft.save().unwrap();
+            let (done, said, _) = round_on(&folder, &account);
+            assert_eq!(done.failed.iter().map(|(_, _, words)| words.as_str()).collect::<Vec<_>>(), [said_as], "{bare}");
+            assert_eq!(said, [said_as.to_string()], "said once: {bare}");
+            wait_over(&draft.id);
+            let (done, said, _) = round_on(&folder, &account);
+            assert_eq!((done.failed.len(), said.len()), (1, 0), "tried again, said no more: {bare}");
+            draft.discard();
+        }
+        // The other ways a refusal comes: async-imap's text of a NO or BAD.
+        let stop = |e: async_imap::error::Error| match stop_of(e) {
+            Stop::Refused(words) => words,
+            Stop::Broken(e) => panic!("broken: {e:?}"),
+        };
+        assert_eq!(stop(async_imap::error::Error::No("code: Some(TryCreate), info: None".into())), "[TRYCREATE]");
+        assert_eq!(stop(async_imap::error::Error::No("code: Some(TryCreate), info: Some(\"Mailbox doesn't exist\")".into())), "[TRYCREATE] Mailbox doesn't exist");
+        assert_eq!(stop(async_imap::error::Error::No("code: None, info: None".into())), "NO");
+        assert_eq!(stop(async_imap::error::Error::Bad("code: None, info: None".into())), "BAD");
+        assert_eq!(stop(async_imap::error::Error::No("code: None, info: Some(\"[OVERQUOTA] Quota exceeded\")".into())), "[OVERQUOTA] Quota exceeded");
+        assert_eq!(stop(async_imap::error::Error::No("outcome: Outcome { code: Some(TryCreate), information: None }".into())), "[TRYCREATE]");
+        // The answer before the literal and the one after it: the same words for the same answer.
+        assert_eq!(refusal("Mailbox doesn't exist", Some("TryCreate"), answer_of(&Status::No)), "[TRYCREATE] Mailbox doesn't exist");
+        assert_eq!(refusal("", Some("AppendUid(7, [Uid(3)])"), answer_of(&Status::No)), "NO", "a code that says nothing to a person");
+        assert_eq!(refusal("  ", None, answer_of(&Status::Bad)), "BAD");
+        assert!(!format!("{:?}", ResponseCode::TryCreate).contains('['), "imap-proto's name, which `imap_code` spells as IMAP does");
+        assert_eq!(imap_code(&format!("{:?}", ResponseCode::ReadOnly)), Some("[READ-ONLY]"));
     }
 
     /// An answer to an encrypted message, its Encrypt unticked (a recipient's
