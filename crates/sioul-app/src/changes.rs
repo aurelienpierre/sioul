@@ -25,7 +25,9 @@
 //! is not their view's (a rule, an upkeep, the calendars' sync, Undo) are
 //! gathered and make their views again once the burst settles (`settle`),
 //! unless a view was made again since the last of them (`Asked`): the
-//! views' own writers are never followed by a second remake.
+//! views' own writers are never followed by a second remake. Ties, contacts
+//! and persons said here make the Porch, the budgets and the mailbox again
+//! the same way (`Heard::views`), the Porch reading them.
 
 use crate::backend::{QtThread, Shared};
 use sioul_core::changes::Kind;
