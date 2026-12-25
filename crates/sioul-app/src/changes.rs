@@ -1847,6 +1847,10 @@ mod tests {
     /// whatever (change 3). One assertion per kind and source.
     #[test]
     fn the_porch_s_own_inputs_make_its_views_again_from_every_source() {
+        // It writes no person nor tie: it reads `retie_project`'s source, which names
+        // `LocalLinks::add_all(`; the guard over tests that write them matches that text
+        // (test_locks_tests.rs), so the lock is held as every such test holds it.
+        let _people = crate::test_locks::people();
         let one = |kind: Kind| -> BTreeSet<Kind> { [kind].into_iter().collect() };
         for kind in [Kind::Links, Kind::Contacts, Kind::Persons] {
             // From another program or device (`arrived_came`, the stamps' watch, the sharing).
