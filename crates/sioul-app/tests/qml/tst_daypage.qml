@@ -44,6 +44,9 @@ Item {
         property var settings: []
         property var views: ({})
         property string pageText: JSON.stringify(root.page)
+        // Sioul keeps no reading yet: `ask` answers "" and the page waits for `answered`,
+        // as on every first opening of the real window.
+        property bool keepsNothing: false
 
         signal answered(string key, string answer)
         signal tasksChanged()
@@ -52,7 +55,7 @@ Item {
         function textWith(key, name, value) { return key + ":" + value }
         function ask(kind, args) {
             mock.asked = mock.asked.concat([kind + " " + args])
-            return kind === "day-page" ? mock.pageText : ""
+            return kind === "day-page" && !mock.keepsNothing ? mock.pageText : ""
         }
         function dayWrite(order) { mock.writes = mock.writes.concat([JSON.parse(order)]) }
         property var statuses: []
@@ -104,6 +107,7 @@ Item {
             mock.settings = []
             mock.views = ({})
             mock.pageText = JSON.stringify(root.page)
+            mock.keepsNothing = false
             shell.opened = []
         }
 
@@ -135,6 +139,32 @@ Item {
             if (item.contentItem && item.contentItem !== item)
                 return find(item.contentItem, name, seen)
             return null
+        }
+
+        // The reading comes later than the ask, as on every first opening: the page takes it by
+        // the very question it asked, the folder told included, and no answer to another
+        // question. Regression of 25 December: R28-14 added the folder to the question and not
+        // to the key, every later answer was dropped and the page stayed blank on both devices.
+        function test_a_reading_that_comes_later_fills_the_page() {
+            mock.keepsNothing = true
+            const page = made()
+            compare(page.shown, null, "nothing kept yet: the page waits")
+            mock.answered("day-page " + JSON.stringify({ date: "", earlier: 7 }), mock.pageText)
+            compare(page.shown, null, "an answer to another question is not taken")
+            mock.answered(mock.asked[0], mock.pageText)
+            verify(page.shown !== null, "the answer to the question asked is taken")
+            compare(page.shown.date, "2026-12-23")
+            compare(page.rows.filter(r => r.type === "placed").length, 2, "the day's appointment and task shown")
+            // A folder told at the first line goes with the next question, and its answer is taken too.
+            page.toldFolder = "Zz days"
+            const before = mock.asked.length
+            mock.answered("day-written 1", "")
+            compare(mock.asked.length, before + 1, "the page asks again after its write")
+            verify(mock.asked[before].indexOf("Zz days") > 0, "the folder told goes with the question")
+            const later = JSON.parse(mock.pageText)
+            later.lines = later.lines.concat([{ at: 5, was: "- Zz new line", words: "Zz new line", link: "", struck: false, kind: "line", done: false, key: "", start: 0 }])
+            mock.answered(mock.asked[before], JSON.stringify(later))
+            compare(page.shown.lines.length, 3, "the line just written shows, not the reading before it")
         }
 
         // What Sioul places comes before the lines, an earlier written day above them all.

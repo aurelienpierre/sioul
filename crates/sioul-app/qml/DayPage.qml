@@ -126,10 +126,17 @@ Item {
         return head
     }
 
+    // What the page asks of Sioul: the day, the earlier days, the folder told. One place
+    // makes it, so that the answer's key (`onAnswered`) is always the question asked:
+    // R28-14 added the folder to the question and not to the key, and every answer
+    // that came later than the ask was dropped, the page left blank (25 December).
+    function asked() {
+        return JSON.stringify({ date: page.date, earlier: page.earlier, folder: page.toldFolder })
+    }
+
     // Read the page again: the day asked, with the earlier days asked.
     function load() {
-        const asked = JSON.stringify({ date: page.date, earlier: page.earlier, folder: page.toldFolder })
-        const kept = page.sioul.ask("day-page", asked)
+        const kept = page.sioul.ask("day-page", page.asked())
         if (kept !== "")
             page.take(kept)
     }
@@ -269,7 +276,7 @@ Item {
         target: page.sioul
 
         function onAnswered(key, answer) {
-            if (key === "day-page " + JSON.stringify({ date: page.date, earlier: page.earlier }))
+            if (key === "day-page " + page.asked())
                 page.take(answer)
             else if (key.startsWith("day-written "))
                 page.load()
