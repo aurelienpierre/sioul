@@ -57,12 +57,18 @@ fn duration(minutes: u32) -> String {
 }
 
 /// The currency a project's rate is billed in, as its invoices bill it (`life::currency_of`):
-/// its client's (`clients::resolve`: the profile of the card or of the name `client` gives),
-/// else the invoices' settings', else euros. I/O: off the window's thread.
-pub(crate) fn rate_currency(client: &str) -> String {
-    let clients = clients_now();
-    let (_, profile) = clients::resolve(client, &clients, &[]);
-    life::currency_of(&settings_of(&load_config()), profile.map_or("", |p| p.currency.as_str()))
+/// its client's, resolved with the contacts as invoices resolve it (`clients::resolve`: the
+/// profile of the card, of a contact's uid, or of the name `client` gives; review 58 R58-2),
+/// else the invoices' settings', else euros. The one answer of the project's card and the
+/// Projects page (`projects::page_view`, review 58 R58-11). I/O: off the window's thread.
+pub(crate) fn rate_currency(client: &str, contacts: &[sioul_core::contacts::Contact]) -> String {
+    rate_currency_in(client, &clients_now(), contacts, &settings_of(&load_config()))
+}
+
+/// `rate_currency` from what was read.
+fn rate_currency_in(client: &str, clients: &Clients, contacts: &[sioul_core::contacts::Contact], settings: &InvoiceSettings) -> String {
+    let (_, profile) = clients::resolve(client, clients, contacts);
+    life::currency_of(settings, profile.map_or("", |p| p.currency.as_str()))
 }
 
 /// The client profiles of the notes folder, as they are now.
@@ -1920,6 +1926,29 @@ pub(crate) fn declared(qt: &QtThread, shared: &Arc<Shared>, key: &str, on: bool)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A project's rate in its client's currency (review 58 R58-2): its client named on the
+    /// project by the card its profile is tied to (a profile with no name of its own, as one
+    /// made from a card), found through the contacts as invoices find it; without the contacts,
+    /// the settings' currency (what the card said before); by its card's address or its own
+    /// name, its currency too; no client, the settings'.
+    #[test]
+    fn a_project_s_rate_is_in_its_client_s_currency_found_by_its_card() {
+        let settings = InvoiceSettings { currency: "GBP".into(), ..InvoiceSettings::default() };
+        let clients = Clients {
+            list: vec![
+                Profile { id: "acme".into(), contact: sioul_core::links::contact_uri("uid-acme"), currency: "chf".into(), ..Profile::default() },
+                Profile { id: "lumen".into(), name: "Lumen".into(), currency: "USD".into(), ..Profile::default() },
+            ],
+        };
+        let contacts = vec![sioul_core::contacts::Contact { uid: "uid-acme".into(), name: "Ada Example".into(), org: "ACME".into(), ..Default::default() }];
+        assert_eq!(rate_currency_in("ACME", &clients, &contacts, &settings), "CHF", "by its card's organisation");
+        assert_eq!(rate_currency_in("Ada Example", &clients, &contacts, &settings), "CHF", "by its card's name");
+        assert_eq!(rate_currency_in("ACME", &clients, &[], &settings), "GBP", "without the contacts: what the card said before");
+        assert_eq!(rate_currency_in(&sioul_core::links::contact_uri("uid-acme"), &clients, &contacts, &settings), "CHF", "by its card's address");
+        assert_eq!(rate_currency_in("Lumen", &clients, &contacts, &settings), "USD", "by its own name");
+        assert_eq!(rate_currency_in("Nobody", &clients, &contacts, &settings), "GBP", "no client: the settings'");
+    }
 
     /// The list's words: never "overdue"; a draft's day from its id; the
     /// statuses the filter offers are those there are.

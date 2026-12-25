@@ -683,6 +683,23 @@ Item {
             mock.shownExtra = ({})
         }
 
+        // A client's project says its rate as its side card does, in its client's currency
+        // (Rust's `rate_words`), never in euros worked out here (review 58 R58-11); no rate, none said.
+        function test_the_rate_is_said_in_its_client_s_currency() {
+            mock.shownExtra = { for_client: true, client: "ACME", rate: 60, rate_words: "60,00 CHF" }
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            page.open("lumen")
+            const head = named(page, "projectHeadLine")
+            tryVerify(() => head !== null && head.text.indexOf("project-rate: 60,00 CHF") >= 0, 2000, "the card's words: " + (head ? head.text : ""))
+            verify(head.text.indexOf("money-positive") < 0, "never worked out in euros: " + head.text)
+            mock.shownExtra = { for_client: true, client: "ACME", rate: 0, rate_words: "" }
+            page.open("thesis")
+            page.open("lumen")
+            tryVerify(() => named(page, "projectHeadLine").text.indexOf("project-rate") < 0, 2000, "no rate: none said")
+            mock.shownExtra = ({})
+        }
+
         function test_an_archived_project_is_read_only_and_reopens() {
             const page = createTemporaryObject(pageComponent, root)
             waitForRendering(page)

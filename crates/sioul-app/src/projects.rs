@@ -199,12 +199,25 @@ pub(crate) fn page_view(shared: &Arc<Shared>, open: &str) -> String {
     // Off the window's thread: the plan of today, made now when the Tasks job has none yet.
     let plan = work::plan_today(shared, true);
     let list: serde_json::Value = serde_json::from_str(&page_rows_with(shared, plan.as_ref())).unwrap_or_default();
-    let shown: serde_json::Value = if open.is_empty() { serde_json::Value::Null } else { serde_json::from_str(&page_with(shared, open, plan.as_ref())).unwrap_or_default() };
+    let mut shown: serde_json::Value = if open.is_empty() { serde_json::Value::Null } else { serde_json::from_str(&page_with(shared, open, plan.as_ref())).unwrap_or_default() };
+    if shown.is_object() {
+        // Its rate in its client's currency, the card's answer (review 58 R58-11).
+        let currency = crate::invoices::rate_currency(shown["client"].as_str().unwrap_or_default(), &loaded(shared).contacts);
+        rate_said(&mut shown, &currency);
+    }
     let routes: serde_json::Value = if open.is_empty() { serde_json::json!([]) } else { serde_json::from_str(&crate::backend::settings_rows(shared, &format!("project:{open}"))).unwrap_or_else(|_| serde_json::json!([])) };
     let client = shown.get("client").and_then(|c| c.as_str()).unwrap_or_default();
     let for_client = shown.get("for_client").and_then(|c| c.as_bool()).unwrap_or(false);
     let profile: serde_json::Value = if for_client && !client.is_empty() { serde_json::from_str(&crate::invoices::client_profile(shared, client)).unwrap_or_default() } else { serde_json::Value::Null };
     json(&serde_json::json!({ "open": open, "rows": list.get("rows").cloned().unwrap_or_else(|| serde_json::json!([])), "filter": list.get("filter").cloned().unwrap_or_default(), "shown": shown, "routes": routes, "profile": profile }))
+}
+
+/// A project's page given its rate in words (`rate_words`, "" for none) in `currency`, as its
+/// side card says it (`things::amount_words`, the card's `field_words` for an amount): one
+/// answer, never euros beside the card's francs (review 58 R58-11).
+fn rate_said(shown: &mut serde_json::Value, currency: &str) {
+    let words = crate::things::amount_words(tr(), &shown["rate"], currency);
+    shown["rate_words"] = serde_json::json!(words);
 }
 
 /// Saves a project from its form (a new one when `id` is empty); returns {"id"} or {"error"}.
@@ -879,6 +892,33 @@ fn paid_back(number: &str, before: PaidBefore, today: Date) -> Result<(), String
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The Projects page says a project's rate as its side card says it, in its client's
+    /// currency (review 58 R58-11): the card's words for the same rate and currency, francs
+    /// never in euros, none for no rate; the page's currency is the card's
+    /// (`invoices::rate_currency` with the contacts).
+    #[test]
+    fn the_page_says_the_rate_as_its_card_does() {
+        sioul_core::config::stand_ins_only();
+        let rate = sioul_core::sheets::sheet("project").unwrap().spots.iter().find(|s| s.field == "rate").unwrap();
+        for (amount, currency) in [(60.0, "CHF"), (62.5, "EUR"), (60.0, ""), (-12.0, "GBP")] {
+            let mut shown = serde_json::json!({ "title": "Garden", "for_client": true, "client": "ACME", "rate": amount });
+            rate_said(&mut shown, currency);
+            let card = crate::things::field_words(tr(), rate, &serde_json::json!({ "rate": amount, "currency": currency }), &serde_json::json!({}));
+            assert!(!card.is_empty(), "{currency}");
+            assert_eq!(shown["rate_words"].as_str(), Some(card.as_str()), "{currency}");
+        }
+        let mut francs = serde_json::json!({ "rate": 60.0 });
+        rate_said(&mut francs, "CHF");
+        let words = francs["rate_words"].as_str().unwrap_or_default().to_string();
+        assert!(words.contains("CHF") && !words.contains('€'), "{words}");
+        let mut none = serde_json::json!({ "rate": 0.0 });
+        rate_said(&mut none, "CHF");
+        assert_eq!(none["rate_words"], "", "no rate: none said");
+        let code = include_str!("projects.rs").split("\nmod tests {").next().unwrap();
+        let view = code.split("pub(crate) fn page_view(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(view.contains("crate::invoices::rate_currency(") && view.contains("&loaded(shared).contacts") && view.contains("rate_said(&mut shown"), "{view}");
+    }
 
     /// The form's « Enregistrer » is gone with its form (side cards, step 4): a project is
     /// written by its card's writes alone (`things`), never by a synchronous invokable.

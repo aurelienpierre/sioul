@@ -78,8 +78,6 @@ fn read(kind: &str, id: &str) -> Result<Value, String> {
             if let Some(fields) = record.as_object_mut() {
                 fields.remove("created");
                 fields.remove("changed");
-                // Its rate's currency, its client's, as its invoices bill it: read, never written.
-                fields.insert(sheets::CURRENCY.into(), json!(crate::invoices::rate_currency(project.client.as_deref().unwrap_or_default())));
             }
             Ok(record)
         }
@@ -879,7 +877,7 @@ pub(crate) fn field_words(tr: &Translator, spot: &Spot, record: &Value, options:
 }
 
 /// An amount in words in `currency` (ISO 4217, "" for euros); "" for none or nought.
-fn amount_words(tr: &Translator, value: &Value, currency: &str) -> String {
+pub(crate) fn amount_words(tr: &Translator, value: &Value, currency: &str) -> String {
     match value.as_f64() {
         Some(n) if n != 0.0 => tr.money_cents_in(sioul_core::money::Money::from(n), currency),
         _ => String::new(),
@@ -898,6 +896,13 @@ pub(crate) fn card(shared: &Shared, asked: &str) -> String {
         // A client without a name of its own is said by its card's (the move's, one made from a card).
         if kind == "client" {
             crate::clientcard::name_shown(&mut record, &crate::work::loaded(shared).contacts);
+        }
+        // A project's rate in its client's currency, as its invoices bill it, the client found
+        // by its contacts too (review 58 R58-2): read for the card alone, never written
+        // (`write` takes it out), and no longer at each field written or put back (R58-8).
+        if kind == "project" {
+            let client = record["client"].as_str().unwrap_or_default().to_string();
+            record[sheets::CURRENCY] = json!(crate::invoices::rate_currency(&client, &crate::work::loaded(shared).contacts));
         }
         let options = options(shared, sheet, &record);
         Ok(json!({ "kind": kind, "id": id, "uri": uri(kind, id), "title": title_of(sheet, &record), "sheet": sheet.view(tr(), false), "shown": shown(sheet, &record, &options), "record": record, "options": options, "making": false }))
@@ -2099,10 +2104,12 @@ mod tests {
         assert_eq!(field_words(&fr, spot("project", "title"), &project, &json!({})), "Garden", "any other field as words_in");
         let shown = shown(sheets::sheet("movement").unwrap(), &movement, &json!({}));
         assert!(!shown["gross"].as_str().unwrap().contains('€'), "{shown}");
-        // Read with the project, never written back to its file.
+        // Read for the card with the contacts (review 58 R58-2), never written back to its file.
         let code = include_str!("things.rs").split("#[cfg(test)]").next().unwrap();
+        let card = code.split("pub(crate) fn card(shared: &Shared, asked: &str)").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(card.contains("rate_currency(&client, &crate::work::loaded(shared).contacts)"), "{card}");
         let read = code.split("fn read(kind: &str, id: &str)").nth(1).unwrap().split("\"contract\" =>").next().unwrap();
-        assert!(read.contains("rate_currency("), "{read}");
+        assert!(!read.contains("rate_currency("), "not at each write: {read}");
         let write = code.split("fn write(qt: &QtThread").nth(1).unwrap().split("\"contract\" =>").next().unwrap();
         assert!(write.contains("fields.remove(sheets::CURRENCY)"), "{write}");
     }

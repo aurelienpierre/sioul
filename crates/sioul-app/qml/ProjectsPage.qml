@@ -262,13 +262,6 @@ Item {
             page.open(first.id)
     }
 
-    // An amount as the core says amounts: digits in your language's way, the
-    // currency where it puts it ("€62.50", "62,50 €"), cents only when there are some.
-    function money(value) {
-        const digits = Number(value).toLocaleString(page.window.sioulLocale, "f", Number.isInteger(value) ? 0 : 2)
-        return page.sioul.textWith("money-positive", "value", digits)
-    }
-
     // The draft of the hours not billed yet (the project's draft, the time
     // since added, never time a draft holds or you took out), in the editor;
     // what was added said in the status line.
@@ -593,8 +586,10 @@ Item {
                         color: page.theme.text
                     }
                     Label {
+                        objectName: "projectHeadLine"
                         Layout.fillWidth: true
-                        text: page.shown ? [page.shown.for_client ? page.sioul.text("project-kind-project") : page.sioul.text("project-kind-own"), page.shown.client, page.shown.for_client && page.shown.rate > 0 ? page.sioul.textWith("project-rate", "rate", page.money(page.shown.rate)) : "", (page.shown.state || "open") !== "open" ? page.sioul.text("project-status-" + page.shown.state) : page.standing !== null && page.standing.waiting ? page.sioul.text("project-status-waiting") : ""].filter(t => t !== "").join("  ·  ") : ""
+                        // Its rate as its side card says it, in its client's currency (Rust's `rate_words`).
+                        text: page.shown ? [page.shown.for_client ? page.sioul.text("project-kind-project") : page.sioul.text("project-kind-own"), page.shown.client, page.shown.for_client && (page.shown.rate_words || "") !== "" ? page.sioul.textWith("project-rate", "rate", page.shown.rate_words) : "", (page.shown.state || "open") !== "open" ? page.sioul.text("project-status-" + page.shown.state) : page.standing !== null && page.standing.waiting ? page.sioul.text("project-status-waiting") : ""].filter(t => t !== "").join("  ·  ") : ""
                         textFormat: Text.PlainText
                         wrapMode: Text.Wrap
                         color: page.theme.muted
