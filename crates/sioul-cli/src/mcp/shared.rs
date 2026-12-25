@@ -481,16 +481,19 @@ pub fn update_site(s: &Session, args: &Args) -> Result<Answer, String> {
     // Whom it is opened for: a tie of this device's, written apart from config.toml.
     let person = changes.remove("person").map(|value| site_person_asked(&value)).transpose()?;
     let line = s.say("agent-site-changed", &[("site", one_line(&site.name))]);
-    let mut said = None;
+    // Its fields in config.toml and its person's tie, one change with one Undo (review 55–56 R56-7).
+    let mut steps: Vec<(std::path::PathBuf, Box<dyn FnOnce() -> Result<(), String> + '_>)> = Vec::new();
     if !changes.is_empty() {
         let settings = site_settings(&changes)?;
         let path = writable_config(s)?;
-        said = change_and_say(&path, || site_written(&path, &id, &settings), |_| line.clone())?;
+        let (at, id) = (path.clone(), id.clone());
+        steps.push((path, Box::new(move || site_written(&at, &id, &settings))));
     }
     if let Some(person) = person {
-        let tied = change_and_say(&ties, || LocalLinks::change(&ties, |local| sioul_core::persons::tie_site(local, &id, &person)), |_| line.clone())?;
-        said = said.or(tied);
+        let (at, id) = (ties.clone(), id.clone());
+        steps.push((ties.clone(), Box::new(move || LocalLinks::change(&at, |local| sioul_core::persons::tie_site(local, &id, &person)).map(|_| ()))));
     }
+    let said = super::settings::changes_and_say(steps, &line)?;
     Ok(Answer { text: told(said.clone()), data: json!({ "site": links::site_uri(&id), "changed": said.is_some() }) })
 }
 

@@ -55,6 +55,34 @@ pub(super) fn change_and_say<T>(path: &Path, write: impl FnOnce() -> Result<T, S
     Ok(Some(line))
 }
 
+/// One write that touches several files (`steps`, each a file and its write, in order), said
+/// once in the window with one Undo that puts every file back (review 55–56 R56-7: a site's
+/// fields and whom it is opened for were two lines, the Undo putting back one). A file left as
+/// it was is not named. When a write fails, those before it are still said, then its error.
+pub(super) fn changes_and_say(steps: Vec<(PathBuf, Box<dyn FnOnce() -> Result<(), String> + '_>)>, line: &str) -> Result<Option<String>, String> {
+    let mut changed = Vec::new();
+    let mut failed = None;
+    for (path, write) in steps {
+        let before = crate::files::read_to_string(&path).ok();
+        if let Err(e) = write() {
+            failed = Some(e);
+            break;
+        }
+        let change = sioul_core::agentwrites::FileChange::of(&path, before);
+        if change.before != change.after {
+            changed.push(change);
+        }
+    }
+    let said = (!changed.is_empty()).then(|| {
+        super::items::say_in_window(line.to_string(), changed);
+        line.to_string()
+    });
+    match failed {
+        Some(e) => Err(e),
+        None => Ok(said),
+    }
+}
+
 /// What the agent is told once a change is written: the window's sentence,
 /// or that nothing needed changing.
 pub(super) fn told(said: Option<String>) -> String {

@@ -474,3 +474,44 @@ fn every_field_of_a_device_is_read_and_written_through_mcp() {
     assert_eq!((record["name"].as_str(), record["number"].as_str()), (Some("Pocket"), Some("+33199001234")), "{record:?}");
     let _ = std::fs::remove_file(&path);
 }
+
+/// A change that writes two files (a site's fields in config.toml and whom it is opened for
+/// in the ties) is said once in the window, with one Undo that puts both back; a file left as
+/// it was is not named; a write that fails leaves those before it said, then its error
+/// (review 55–56 R56-7). `update_site` writes its two through it.
+#[test]
+fn two_files_changed_at_once_are_one_line_with_one_undo() {
+    let home = home();
+    let (first, second, third) = (home.root.join("data/sioul/two-files-a.toml"), home.root.join("data/sioul/two-files-b.toml"), home.root.join("data/sioul/two-files-c.toml"));
+    std::fs::write(&first, "a = 1\n").unwrap();
+    std::fs::write(&second, "b = 1\n").unwrap();
+    std::fs::write(&third, "c = 1\n").unwrap();
+    let line = format!("Two files changed {}.", std::process::id());
+    let steps: Vec<(std::path::PathBuf, Box<dyn FnOnce() -> Result<(), String> + '_>)> = vec![
+        (first.clone(), Box::new(|| std::fs::write(&first, "a = 2\n").map_err(|e| e.to_string()))),
+        (second.clone(), Box::new(|| std::fs::write(&second, "b = 2\n").map_err(|e| e.to_string()))),
+        (third.clone(), Box::new(|| Ok(()))),
+    ];
+    assert_eq!(super::super::settings::changes_and_say(steps, &line).unwrap().as_deref(), Some(line.as_str()));
+    let said: Vec<sioul_core::agentwrites::Said> = sioul_core::agentwrites::since(0).0.into_iter().filter(|s| s.line == line).collect();
+    assert_eq!(said.len(), 1, "one line in the window");
+    let named: Vec<&std::path::Path> = said[0].files.iter().map(|f| f.path.as_path()).collect();
+    assert_eq!(named, [first.as_path(), second.as_path()], "both files, never one left as it was");
+    assert!(said[0].put_back(), "one Undo");
+    assert_eq!((std::fs::read_to_string(&first).unwrap(), std::fs::read_to_string(&second).unwrap()), ("a = 1\n".to_string(), "b = 1\n".to_string()), "both put back");
+    // A write that fails: the one before it said, then the error.
+    let failing = format!("One file changed {}.", std::process::id());
+    let steps: Vec<(std::path::PathBuf, Box<dyn FnOnce() -> Result<(), String> + '_>)> = vec![(first.clone(), Box::new(|| std::fs::write(&first, "a = 3\n").map_err(|e| e.to_string()))), (second.clone(), Box::new(|| Err("refused".to_string())))];
+    assert_eq!(super::super::settings::changes_and_say(steps, &failing), Err("refused".to_string()));
+    let said: Vec<sioul_core::agentwrites::Said> = sioul_core::agentwrites::since(0).0.into_iter().filter(|s| s.line == failing).collect();
+    assert_eq!((said.len(), said[0].files.len()), (1, 1), "what was written is said, with its Undo");
+    // Nothing changed: nothing said.
+    let steps: Vec<(std::path::PathBuf, Box<dyn FnOnce() -> Result<(), String> + '_>)> = vec![(third.clone(), Box::new(|| Ok(())))];
+    assert_eq!(super::super::settings::changes_and_say(steps, "Nothing."), Ok(None));
+    let code = include_str!("../shared.rs");
+    let update = code.split("pub fn update_site(").nth(1).unwrap().split("\n}\n").next().unwrap();
+    assert!(update.contains("changes_and_say(steps") && !update.contains("change_and_say("), "{update}");
+    for path in [&first, &second, &third] {
+        let _ = std::fs::remove_file(path);
+    }
+}
