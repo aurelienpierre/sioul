@@ -5833,8 +5833,23 @@ pub(crate) fn add_offers(shared: &Shared, source: &str) -> String {
         return "[]".to_string();
     }
     let facts = add_facts(shared, &source, kind);
-    let offers: Vec<AddOffer> = sioul_core::adding::offers(kind, &facts).into_iter().map(|o| AddOffer { kind: o.kind, uses: o.uses, words: tr().text(&o.words, None) }).collect();
+    let offers: Vec<AddOffer> = offered_here(sioul_core::adding::offers(kind, &facts), ON_A_PHONE).into_iter().map(|o| AddOffer { kind: o.kind, uses: o.uses, words: tr().text(&o.words, None) }).collect();
     crate::backend::json(&offers)
+}
+
+/// Whether this build is a phone's (Android).
+pub(crate) const ON_A_PHONE: bool = cfg!(target_os = "android");
+
+/// The kinds a device has no page for, never offered to be made there (Add…, « Nouveau… »): a
+/// phone has no Bookmarks page, and its bookmarks are not shared yet, so one made there would
+/// show nowhere (review 51–53 R5153-11). Offered again once the phone has the page.
+pub(crate) fn kinds_without_a_page(phone: bool) -> &'static [&'static str] {
+    if phone { &["bookmark"] } else { &[] }
+}
+
+/// Add…'s offers that this device can show once made (`kinds_without_a_page`).
+fn offered_here(offers: Vec<sioul_core::adding::Offer>, phone: bool) -> Vec<sioul_core::adding::Offer> {
+    offers.into_iter().filter(|o| !kinds_without_a_page(phone).contains(&o.kind)).collect()
 }
 
 /// What a new thing starts with (`add_fill`): the table's answer for the
@@ -6317,6 +6332,23 @@ pub(crate) fn mail_note(qt: &QtThread, shared: &Arc<Shared>, path: &str) -> Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A phone has no Bookmarks page: Add… never offers a bookmark there, nor does « Nouveau… »
+    /// (the features' hidden kinds); a computer offers both (review 51–53 R5153-11).
+    #[test]
+    fn a_phone_is_never_offered_a_bookmark() {
+        let facts = sioul_core::adding::Facts { sender: true, ..Default::default() };
+        let kinds = |phone| offered_here(sioul_core::adding::offers(sioul_core::links::Kind::Mail, &facts), phone).into_iter().map(|o| o.kind).collect::<Vec<_>>();
+        assert!(kinds(false).contains(&"bookmark") && kinds(false).contains(&"site"));
+        assert!(!kinds(true).contains(&"bookmark") && kinds(true).contains(&"site"), "{:?}", kinds(true));
+        assert_eq!(kinds(true).len() + 1, kinds(false).len(), "nothing else left out");
+        let mut features = serde_json::json!({ "hidden": { "kinds": ["supply"] } });
+        crate::backend::hide_kinds_without_a_page(&mut features, true);
+        assert_eq!(features["hidden"]["kinds"], serde_json::json!(["supply", "bookmark"]));
+        let mut computer = serde_json::json!({ "hidden": { "kinds": [] } });
+        crate::backend::hide_kinds_without_a_page(&mut computer, false);
+        assert_eq!(computer["hidden"]["kinds"], serde_json::json!([]));
+    }
 
     /// Review 50, R50-2: a look at the notes asked while one runs (a phone's
     /// walk takes seconds: two notes moved within ten seconds) is made after

@@ -23,7 +23,7 @@ Everything lives in the sealed store ([store.md](store.md)), as clients' files d
 
 The person's folder and file names never become a path of the store (its paths are made of ids): the tree is a list inside it. **An export writes it in clear, on demand** (`bookmarks::export`, the page's "Write them out…", `sioul bookmarks export DIR`): one real folder per folder, each bookmark a folder by its title holding `bookmark.toml`, its file under its own name and its text, and a folder per capture; a name taken gets " (2)", nothing is written over.
 
-A file that does not read is passed over and counted, never the end of the list. On a profile with no store (a phone today) there are no bookmarks (`Error::NoStore`); while the store cannot be opened (the keyring locked) every call says so (`Error::NotOpen`), never "none".
+A file that does not read is passed over and counted, never the end of the list. On a profile with no store (a phone today) there are no bookmarks (`Error::NoStore`). A phone has no Bookmarks page and its bookmarks are not shared yet, so neither « Nouveau… » nor Add… offers a bookmark there (`work::kinds_without_a_page`, added to the features' hidden kinds); while the store cannot be opened (the keyring locked) every call says so (`Error::NotOpen`), never "none".
 
 **Not shared yet.** No part of the sharing names `data/bookmarks/`, so nothing of it travels (phase 2 adds the part, gated on every device knowing bookmarks). An older Sioul never sees a bookmark; a tie `sioul:bookmark/<id>` that a task or a note carries reaches it as an address of kind `Other` (`links::kind_of`), shown as an unknown address, nothing lost.
 

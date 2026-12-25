@@ -5804,11 +5804,20 @@ fn features_json() -> String {
     use sioul_core::features::{self, Feature, Features};
     let config = load_config();
     let mut json = Features::read(&config).json(tr());
+    hide_kinds_without_a_page(&mut json, crate::work::ON_A_PHONE);
     let profile = features::Profile::of(&config);
     let today = sioul_core::zone::now().date();
     let offer: Option<Feature> = features::offer_due(&config, &profile, today).filter(|f| features::offer(&config_path(), *f, today).is_ok());
     json["offer"] = offer.map_or(serde_json::Value::Null, |f| serde_json::json!({ "id": f.id(), "line": say("feature-offer", &[("name", f.name(tr()))]) }));
     json.to_string()
+}
+
+/// The kinds this device has no page for (`work::kinds_without_a_page`: a phone's bookmarks)
+/// added to the features' hidden kinds, which « Nouveau… » leaves out.
+pub(crate) fn hide_kinds_without_a_page(json: &mut serde_json::Value, phone: bool) {
+    if let Some(kinds) = json["hidden"]["kinds"].as_array_mut() {
+        kinds.extend(crate::work::kinds_without_a_page(phone).iter().map(|k| serde_json::json!(k)));
+    }
 }
 
 /// The optional features read again and given to the window, on a thread of
