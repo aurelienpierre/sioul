@@ -426,6 +426,32 @@ pub(crate) fn name_shown(record: &mut Value) {
     }
 }
 
+/// A record as its card shows it, someone no longer here left out (review 62 R62-3): a person's
+/// `of` keeps the children still here; a budget's `person` gone reads "" (nobody said). The ids
+/// stay in the record the writers read (`things::changed` writes from `read`, never from this).
+pub(crate) fn gone_unshown(store: &Persons, kind: &str, record: &mut Value) {
+    match kind {
+        "person" => {
+            let Some(of) = record["of"].as_array() else { return };
+            let here: Vec<Value> = of.iter().filter(|c| c.as_str().is_some_and(|c| !store.gone(c))).cloned().collect();
+            // Whose children, as `read` says it: a child's other parent's alone, once none is here.
+            let fixed = Relation::parse(record["relation"].as_str().unwrap_or_default()) != Relation::OtherParent && here.is_empty();
+            record["of"] = json!(here);
+            if fixed && let Some(list) = record["fixed"].as_array_mut()
+                && !list.iter().any(|f| f.as_str() == Some("of"))
+            {
+                list.push(json!("of"));
+            }
+        }
+        "budget" => {
+            if record["person"].as_str().is_some_and(|p| !p.is_empty() && store.gone(p)) {
+                record["person"] = json!("");
+            }
+        }
+        _ => {}
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -568,6 +594,41 @@ mod tests {
         let undone = Persons::read(&path).unwrap();
         assert!(undone.get("p-kai").is_none());
         assert_eq!(undone.not_persons, after.not_persons, "a new person's Undo says nothing of their name");
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// Someone removed is never shown by their id (review 62 R62-3): Léa deleted, the card of
+    /// Sam (Léa's other parent) says no child, and a budget for Léa says « Pour » nobody; a budget
+    /// for someone here and one for nobody read as they are; the record the writers read keeps
+    /// the ids (`things::changed` writes from `read`); `things::as_shown` leaves them out for
+    /// both types.
+    #[test]
+    fn a_removed_person_is_never_shown_by_their_id() {
+        let path = own_store("gone-shown", STORE);
+        let before = Persons::read(&path).unwrap();
+        let mut sam = read(&before, "p-sam").unwrap();
+        gone_unshown(&before, "person", &mut sam);
+        assert_eq!(sam["of"], json!(["p-lea"]), "a child long gone left out, Léa shown");
+        remove_now(&path, "p-lea").unwrap();
+        let store = Persons::read(&path).unwrap();
+        let mut sam = read(&store, "p-sam").unwrap();
+        assert_eq!(sam["of"], json!(["p-lea", "p-gone"]), "the record as the store holds it");
+        gone_unshown(&store, "person", &mut sam);
+        assert_eq!(sam["of"], json!([]), "Sam's card names no child");
+        let mut kai = read(&store, "p-kai").unwrap();
+        let held = kai.clone();
+        gone_unshown(&store, "person", &mut kai);
+        assert_eq!(kai, held, "nothing gone: as read");
+        for (person, shown) in [("p-lea", ""), ("p-kai", "p-kai"), ("", ""), (ME, ME)] {
+            let mut budget = json!({ "title": "School", "person": person });
+            gone_unshown(&store, "budget", &mut budget);
+            assert_eq!(budget["person"], json!(shown), "a budget for {person:?}");
+        }
+        let things = include_str!("things.rs");
+        let as_shown = things.split("fn as_shown(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(as_shown.contains("kind == \"person\" || kind == \"budget\"") && as_shown.contains("gone_unshown("), "{as_shown}");
+        let changed = things.split("fn changed(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(changed.contains("let record = read(kind, id)?;") && changed.contains("with_field(&record, field"), "the writers keep what the record holds");
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 

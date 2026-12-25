@@ -955,6 +955,13 @@ fn as_shown(shared: &Shared, kind: &str, mut record: Value) -> Value {
     if kind == "person" {
         crate::personcard::name_shown(&mut record);
     }
+    // Someone no longer here (their Delete leaves the ids that named them) is never shown by
+    // their id: a child's other parent's « Enfants de », a budget's « Pour » say nothing of them
+    // (review 62 R62-3). Shown only: the record keeps them until that field is changed, so a
+    // change of another field writes them back as they were.
+    if kind == "person" || kind == "budget" {
+        crate::personcard::gone_unshown(&crate::persons::store(), kind, &mut record);
+    }
     record
 }
 
