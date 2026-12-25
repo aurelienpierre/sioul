@@ -85,37 +85,3 @@ fn ids_name_nothing_else() {
     assert_eq!(crate::links::kind_of(&uri(&id)), crate::links::Kind::Bookmark);
 }
 
-/// A bookmark taken out from its card and put back by « Annuler » (card-unity step 12): every
-/// file it had comes back under its id, its file's bytes, its text, a capture's archive and
-/// record, as they were; the list holds it again; put back twice, the second is refused; what
-/// is kept for the Undo reads back from its JSON whole.
-#[test]
-fn a_bookmark_taken_out_is_put_back_whole() {
-    let memory = Memory::new();
-    {
-        let door: &dyn Door = &memory;
-        let pdf = add(door, New { file: Some(("Lease.pdf".into(), b"%PDF bytes".to_vec(), "The lease.".into())), folder: "Home".into(), note: "Signed".into(), ..New::default() }).unwrap();
-        let web = add(door, New { address: Some("https://news.example/a".into()), ..New::default() }).unwrap();
-        let capture = format!("{FOLDER}/captures/{}/20261225-1200", web.id);
-        door.write_unversioned(&format!("{capture}/001.html.gz"), b"gz bytes", Expect::Absent).unwrap();
-        door.write(&format!("{capture}/capture.toml"), b"id = 1", Expect::Any).unwrap();
-        let taken = take(door, &web.id).unwrap();
-        assert_eq!(get(door, &web.id), Err(Error::NotFound));
-        assert!(door.read(&format!("{capture}/001.html.gz")).unwrap().is_none(), "its captures go with it");
-        assert_eq!(taken.files.len(), 3, "{:?}", taken.files.iter().map(|f| &f.0).collect::<Vec<_>>());
-        assert_eq!(taken.files.last().unwrap().0, mark_path(&web.id), "its own last");
-        let kept = Taken::of_json(&taken.to_json()).unwrap();
-        assert_eq!(kept, taken);
-        put_back(door, &kept).unwrap();
-        assert_eq!(get(door, &web.id).unwrap(), web);
-        assert_eq!(door.read(&format!("{capture}/001.html.gz")).unwrap().unwrap().bytes, b"gz bytes");
-        assert_eq!(door.read(&format!("{capture}/capture.toml")).unwrap().unwrap().bytes, b"id = 1");
-        assert!(put_back(door, &kept).is_err(), "never over a bookmark there");
-        let file = take(door, &pdf.id).unwrap();
-        put_back(door, &file).unwrap();
-        assert_eq!((door.read(&file_path(&pdf.id)).unwrap().unwrap().bytes, get(door, &pdf.id).unwrap().note), (b"%PDF bytes".to_vec(), "Signed".to_string()));
-        assert_eq!(list(door).unwrap().bookmarks.len(), 2);
-        assert!(Taken::of_json(&serde_json::json!({ "id": "../x", "files": [] })).is_none());
-        assert!(put_back(door, &Taken { id: "bbbbbbbbbbbbbbbb".into(), files: vec![("data/notes/x.md".into(), b"x".to_vec())] }).is_err(), "only the bookmarks' own files");
-    }
-}

@@ -8211,7 +8211,10 @@ impl qobject::Sioul {
     }
 
     fn bookmarks_call(&self, action: &QString, args: &QString) -> i32 {
-        crate::bookmarks::call(&self.qt_thread(), &action.to_string(), &args.to_string())
+        let (action, args) = (action.to_string(), args.to_string());
+        // The list leaves out a bookmark whose removal waits for its Undo's seconds (in memory).
+        let args = if action == "page" { crate::bookmarks::args_hiding(&args, &crate::mail::hidden_later(&self.shared())) } else { args };
+        crate::bookmarks::call(&self.qt_thread(), &action, &args)
     }
 
     fn capture_hold(&self) -> QString {

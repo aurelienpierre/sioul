@@ -68,7 +68,7 @@ fn work(jobs: &mpsc::Receiver<Job>) {
 fn answer(action: &str, args: &Value) -> String {
     let text = |name: &str| args[name].as_str().unwrap_or_default().to_string();
     match action {
-        "page" => page(),
+        "page" => page(&hidden_of(args)),
         "card" => card(&text("id")),
         "add" => add(&text("asked")),
         "change" => change(&text("id"), &text("asked")),
@@ -98,9 +98,26 @@ fn door() -> Result<Arc<dyn Door>, Error> {
     bookmarks::opened()
 }
 
+/// The addresses the window asked to leave out of the list (`args_hiding`).
+fn hidden_of(args: &Value) -> std::collections::BTreeSet<String> {
+    args["hidden"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect()
+}
+
+/// The list's call's arguments with the bookmarks whose removal waits for its Undo's seconds
+/// (`hidden`, their addresses: `mail::hidden_later`), which the list leaves out meanwhile.
+pub(crate) fn args_hiding(args: &str, hidden: &std::collections::BTreeSet<String>) -> String {
+    let mut args: Value = serde_json::from_str(args).unwrap_or_else(|_| json!({}));
+    if !args.is_object() {
+        args = json!({});
+    }
+    args["hidden"] = json!(hidden);
+    args.to_string()
+}
+
 /// The page's data: whether the store is open, the folders, every bookmark
-/// with its last capture in a line. JSON.
-pub(crate) fn page() -> String {
+/// with its last capture in a line, but those `hidden` (their addresses: a
+/// removal waiting for its Undo's seconds). JSON.
+pub(crate) fn page(hidden: &std::collections::BTreeSet<String>) -> String {
     let door = match door() {
         Ok(door) => door,
         Err(e) => return json(&json!({ "store": if e == Error::NoStore { "none" } else { "wait" }, "problem": words(&e), "folders": [], "bookmarks": [], "categories": [], "unread": 0 })),
@@ -110,6 +127,7 @@ pub(crate) fn page() -> String {
             let rows: Vec<Value> = listed
                 .bookmarks
                 .iter()
+                .filter(|mark| !hidden.contains(&mark.uri()))
                 .map(|mark| {
                     let captures = capture::list(door.as_ref(), &mark.id).unwrap_or_default();
                     let last = captures.first().map(|c| capture_view(&c.record));
@@ -212,9 +230,10 @@ pub(crate) fn remove(id: &str) -> String {
 // ---------------------------------------------------------------- the side card
 
 // A bookmark on the one side card (card-unity step 12, the side cards' step 7): read whole, each
-// field written alone (`bookmarks::Edit`), a web bookmark made from its address, taken out whole
-// and put back by « Annuler », its captures with it (`bookmarks::take`). Called by the forms'
-// thread (`things`), never the window's; the store's door is shared with the bookmarks' thread.
+// field written alone (`bookmarks::Edit`), a web bookmark made from its address, removed once
+// « Annuler »'s seconds are past (`remove_later`), its captures with it. Called by the forms'
+// thread (`things`) and the Undo's timer, never the window's; the store's door is shared with
+// the bookmarks' thread.
 
 /// A bookmark as its side card reads it (`sheets::BOOKMARK`): its address or its file's name, its
 /// title, folder, categories and note; for its block (`bookmark-captures`), its captures, newest
@@ -289,16 +308,35 @@ pub(crate) fn card_make(record: &Value) -> Result<String, String> {
     door().and_then(|door| bookmarks::add(door.as_ref(), new)).map(|mark| mark.id).map_err(|e| words(&e))
 }
 
-/// Bookmark `id` taken out from its card, everything it held kept for its « Annuler »
-/// (`bookmarks::take`, as JSON). I/O: the sealed store.
+/// Bookmark `id` removed from its card: nothing is taken now, and nothing of it held in memory
+/// (the owner's decision of 25 December 2026, review 51–53 R5153-10: a whole site's capture
+/// copied for the Undo's seconds weighed about 110 MB, and a capture still running broke the
+/// Undo). It leaves its list while its removal waits (`mail::hidden_later`), and is removed for
+/// good once « Annuler »'s seconds are past (`remove_later`). What the Undo needs: its id.
 pub(crate) fn card_take(id: &str) -> Result<Value, String> {
-    door().and_then(|door| bookmarks::take(door.as_ref(), id)).map(|taken| taken.to_json()).map_err(|e| words(&e))
+    if id.trim().is_empty() {
+        return Err(tr().text("thing-gone", None));
+    }
+    Ok(json!({ "id": id }))
 }
 
-/// A bookmark taken out put back whole under its id (`card_take`). Its id. I/O: the sealed store.
+/// A bookmark whose removal was undone: nothing to write back, it was never taken out; its list
+/// shows it again as it is read. Its id.
 pub(crate) fn put_back(kept: &Value) -> Result<String, String> {
-    let taken = bookmarks::Taken::of_json(kept).ok_or_else(|| tr().text("thing-gone", None))?;
-    door().and_then(|door| bookmarks::put_back(door.as_ref(), &taken)).map(|()| taken.id.clone()).map_err(|e| words(&e))
+    kept["id"].as_str().filter(|id| !id.is_empty()).map(str::to_string).ok_or_else(|| tr().text("thing-gone", None))
+}
+
+/// Bookmark `id` removed for good once its Undo's seconds are past (`things::later_of`): a
+/// capture of it still running is let go first, under the lock a page being saved holds, so
+/// that nothing of it is written after its removal (no orphan files); then the bookmark with
+/// its captures. What went wrong in words, else none. I/O: the sealed store, off the window's
+/// thread (the Undo's timer).
+pub(crate) fn remove_later(id: &str) -> Option<String> {
+    let mine = format!("{id}/");
+    if let Some(runs) = RUNS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_mut() {
+        runs.retain(|key, _| !key.starts_with(&mine));
+    }
+    Some(remove(id)).filter(|problem| !problem.is_empty())
 }
 
 /// A folder made, renamed, removed (with its bookmarks when `with`). "" or what went wrong.
@@ -533,6 +571,30 @@ mod tests {
             assert!(edit_of(spot.field, &record[spot.field]).is_ok(), "“{}” is written", spot.field);
         }
         assert_eq!((record["address"].as_str(), record["captures"][0]["id"].as_str()), (Some("https://library.example.org/hours"), Some("c1")));
+    }
+
+    /// A bookmark's Delete on its card holds nothing in memory and takes nothing out at once: its
+    /// removal waits for « Annuler »'s seconds (`things::later_of` → `remove_later`), which first
+    /// lets go a capture of it still running, then removes it; meanwhile its list leaves it out
+    /// (`args_hiding` → `page`), and Undo has nothing to write back (review 51–53 R5153-10).
+    #[test]
+    fn a_bookmark_s_removal_waits_for_its_undo_s_seconds() {
+        sioul_core::config::stand_ins_only();
+        let kept = card_take("aaaaaaaaaaaaaaaa").unwrap();
+        assert_eq!(kept, json!({ "id": "aaaaaaaaaaaaaaaa" }), "no file, no copy");
+        assert_eq!(put_back(&kept).unwrap(), "aaaaaaaaaaaaaaaa");
+        assert!(card_take(" ").is_err() && put_back(&json!({})).is_err());
+        let hidden: std::collections::BTreeSet<String> = [bookmarks::uri("aaaaaaaaaaaaaaaa")].into();
+        let args: Value = serde_json::from_str(&args_hiding("{}", &hidden)).unwrap();
+        assert_eq!(hidden_of(&args), hidden);
+        assert_eq!(hidden_of(&serde_json::from_str(&args_hiding("not json", &hidden)).unwrap()), hidden);
+        let code = include_str!("bookmarks.rs").split("#[cfg(test)]").next().unwrap();
+        let body = |function: &str| code.split(function).nth(1).unwrap().split("\n}\n").next().unwrap().to_string();
+        let page = body("pub(crate) fn page(");
+        assert!(page.contains(".filter(|mark| !hidden.contains(&mark.uri()))"), "{page}");
+        let later = body("pub(crate) fn remove_later(");
+        assert!(later.find("runs.retain(").unwrap() < later.find("remove(id)").unwrap(), "its capture let go first: {later}");
+        assert!(!code.contains("bookmarks::take(") && !code.contains("Taken::"), "nothing of it copied");
     }
 
     /// A whole website's view goes nowhere but its own host on the web

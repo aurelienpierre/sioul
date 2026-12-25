@@ -1079,10 +1079,15 @@ struct Later {
 
 /// What the removal of thing `id` of `kind` leaves to do past Undo's seconds, from what
 /// `taken` kept: a site's sign-in on this device (a phone's) forgotten then, never before, so
-/// that « Annuler » brings the site back signed in (review 51–53 R5153-7). None for a type
-/// whose removal is whole at once.
-fn later_of(kind: &str, _id: &str, kept: &Value) -> Option<Later> {
+/// that « Annuler » brings the site back signed in (review 51–53 R5153-7); a bookmark removed
+/// then, with its captures, left out of its list meanwhile, so that nothing of it is held in
+/// memory and Undo cannot fail (R5153-10). None for a type whose removal is whole at once.
+fn later_of(kind: &str, id: &str, kept: &Value) -> Option<Later> {
     match kind {
+        "bookmark" => {
+            let id = id.to_string();
+            Some(Later { hides: sioul_core::bookmarks::uri(&id), act: Box::new(move |_| crate::bookmarks::remove_later(&id)) })
+        }
         "site" => {
             let text = |field: &str| kept["record"][field].as_str().unwrap_or_default().to_string();
             let (url, name) = (text("url"), text("name"));
@@ -1147,7 +1152,7 @@ fn taken(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> Result<Va
             sites_said(qt);
             Ok(kept)
         }
-        // Every file it has, its captures with it, kept whole for « Annuler » (`bookmarks::take`).
+        // Nothing taken yet: removed with its captures once « Annuler » is past (`later_of`).
         "bookmark" => crate::bookmarks::card_take(id),
         // The paper as the wallet held it (its renewal, its file's name), and whom it was for.
         "paper" => {
@@ -1743,8 +1748,9 @@ mod tests {
 
     /// A bookmark on the side card (card-unity step 12): its address is asked of a new one only,
     /// so one there goes by its title (`title_of`); a new one's status line names its address. It
-    /// is written a field at a time, made from its address, taken out with its captures and put
-    /// back whole by its own writer (`bookmarks::take`, `put_back`).
+    /// is written a field at a time, made from its address; its Delete removes it with its
+    /// captures once « Annuler »'s seconds are past, left out of its list meanwhile (`later_of`,
+    /// review 51–53 R5153-10).
     #[test]
     fn a_bookmark_s_card_goes_by_its_title_once_made() {
         let sheet = sheets::sheet("bookmark").unwrap();
@@ -1758,6 +1764,9 @@ mod tests {
             let at = body(function);
             assert!(at.contains(call), "{function}: {at}");
         }
+        let later = later_of("bookmark", "aaaaaaaaaaaaaaaa", &json!({ "id": "aaaaaaaaaaaaaaaa" })).expect("removed once Undo's seconds are past");
+        assert_eq!(later.hides, sioul_core::bookmarks::uri("aaaaaaaaaaaaaaaa"), "left out of its list meanwhile");
+        assert!(body("fn later_of(").contains("crate::bookmarks::remove_later(&id)"));
     }
 
     /// A sequence's card holds its steps one a line, as its form wrote them, and its writer
