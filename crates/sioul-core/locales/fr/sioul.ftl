@@ -773,6 +773,7 @@ movement-form-note = Note
 movement-form-bank = Son montant et son jour sont ceux de la banque ; ce qui a été payé, ses frais, son budget et vos mots peuvent changer.
 movement-form-occurrence = Cette fois seulement : le paiement régulier reste tel quel.
 movement-form-told = Un courriel ou un courrier en parle : son montant change une fois enregistré avec « Un paiement… ».
+movement-gross-other-currency = Ce qui a été payé est en { $currency }, tel qu’il a été lu : il reste ainsi.
 money-mail-joined = le même paiement que { $who }, { $day }
 money-mail-carried = fait partie du versement « { $who } » du { $day }
 money-mail-fees = les frais de { $who }, { $day }

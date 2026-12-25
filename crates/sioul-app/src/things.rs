@@ -74,6 +74,8 @@ fn read(kind: &str, id: &str) -> Result<Value, String> {
             if let Some(fields) = record.as_object_mut() {
                 fields.remove("created");
                 fields.remove("changed");
+                // Its rate's currency, its client's, as its invoices bill it: read, never written.
+                fields.insert(sheets::CURRENCY.into(), json!(crate::invoices::rate_currency(project.client.as_deref().unwrap_or_default())));
             }
             Ok(record)
         }
@@ -294,6 +296,7 @@ fn write(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, record: &Val
             if let Some(fields) = record.as_object_mut() {
                 fields.remove("created");
                 fields.remove("changed");
+                fields.remove(sheets::CURRENCY);
             }
             saved(id, &crate::projects::save(qt, shared, id, &record.to_string()))
         }
@@ -739,10 +742,8 @@ fn words_in(tr: &Translator, spot: &Spot, value: &Value, options: &Value) -> Str
             let (on, _) = flag_values(spot);
             if *value == on && !value.is_null() { tr.text(spot.word, None) } else { String::new() }
         }
-        Editor::Amount => match value.as_f64() {
-            Some(n) if n != 0.0 => tr.money_cents(sioul_core::money::Money::from(n)),
-            _ => String::new(),
-        },
+        // Euros: a field's own currency is its record's (`field_words`).
+        Editor::Amount => amount_words(tr, value, ""),
         Editor::Number => match value.as_f64() {
             Some(n) if n != 0.0 => tr.plain_number(n),
             _ => String::new(),
@@ -779,9 +780,29 @@ fn words_in(tr: &Translator, spot: &Spot, value: &Value, options: &Value) -> Str
     }
 }
 
-/// Each field's words (`words_of`), by field.
+/// Each field's words (`field_words`), by field.
 fn shown(sheet: &Sheet, record: &Value, options: &Value) -> Value {
-    Value::Object(sheet.spots.iter().map(|s| (s.field.to_string(), json!(words_of(s, &field_value(record, s.field), options)))).collect())
+    Value::Object(sheet.spots.iter().map(|s| (s.field.to_string(), json!(field_words(tr(), s, record, options)))).collect())
+}
+
+/// A field's words from its record, in the language of `tr`: an amount in its own currency,
+/// the one the record's key its spot names holds (`Spot::from`: a gross paid in dollars is
+/// « 50,00 $ US », never « 50,00 € »; review 55–56 R56-1), with its two decimals and the true
+/// minus; any other field as `words_in` says it.
+pub(crate) fn field_words(tr: &Translator, spot: &Spot, record: &Value, options: &Value) -> String {
+    let value = field_value(record, spot.field);
+    match spot.editor {
+        Editor::Amount => amount_words(tr, &value, field_value(record, spot.from).as_str().unwrap_or_default()),
+        _ => words_in(tr, spot, &value, options),
+    }
+}
+
+/// An amount in words in `currency` (ISO 4217, "" for euros); "" for none or nought.
+fn amount_words(tr: &Translator, value: &Value, currency: &str) -> String {
+    match value.as_f64() {
+        Some(n) if n != 0.0 => tr.money_cents_in(sioul_core::money::Money::from(n), currency),
+        _ => String::new(),
+    }
 }
 
 // ---------------------------------------------------------------- the card's reads
@@ -1942,6 +1963,33 @@ mod tests {
         assert_eq!(line_fields(&c, sheet, "Bakery", Some(-12.45), None)["shown"]["amount"], "−€12.45");
         let days = spot("contract", "notice_days");
         assert_eq!((words_in(&fr, days, &json!(30), &json!({})), words_in(&c, days, &json!(2.5), &json!({}))), ("30".to_string(), "2.5".to_string()));
+    }
+
+    /// Each amount on a card in its own currency, the one its record's key names (review 55–56
+    /// R56-1): what was paid in dollars is never « 50,00 € »; a project's rate in its client's
+    /// currency, read with the project and never written back; euros when none is said. The
+    /// real formatter, both languages.
+    #[test]
+    fn each_amount_is_said_in_its_own_currency() {
+        sioul_core::config::stand_ins_only();
+        let (fr, c) = (sioul_core::i18n::Translator::new("fr"), sioul_core::i18n::Translator::new("C"));
+        let movement = json!({ "amount": 44.12, "currency": "EUR", "gross": 50.0, "gross_currency": "USD" });
+        assert_eq!(field_words(&fr, spot("movement", "gross"), &movement, &json!({})), "50,00\u{a0}$ US");
+        assert_eq!(field_words(&c, spot("movement", "gross"), &movement, &json!({})), "$50.00");
+        assert_eq!(field_words(&fr, spot("movement", "amount"), &movement, &json!({})), "44,12\u{a0}€");
+        let project = json!({ "title": "Garden", "rate": 60, "currency": "CHF" });
+        assert_eq!(field_words(&fr, spot("project", "rate"), &project, &json!({})), "60,00\u{a0}CHF");
+        assert_eq!(field_words(&c, spot("project", "rate"), &json!({ "rate": -60.5, "currency": "GBP" }), &json!({})), "−£60.50");
+        assert_eq!(field_words(&fr, spot("project", "rate"), &json!({ "rate": 60 }), &json!({})), "60,00\u{a0}€", "no currency said: euros");
+        assert_eq!(field_words(&fr, spot("project", "title"), &project, &json!({})), "Garden", "any other field as words_in");
+        let shown = shown(sheets::sheet("movement").unwrap(), &movement, &json!({}));
+        assert!(!shown["gross"].as_str().unwrap().contains('€'), "{shown}");
+        // Read with the project, never written back to its file.
+        let code = include_str!("things.rs").split("#[cfg(test)]").next().unwrap();
+        let read = code.split("fn read(kind: &str, id: &str)").nth(1).unwrap().split("\"contract\" =>").next().unwrap();
+        assert!(read.contains("rate_currency("), "{read}");
+        let write = code.split("fn write(qt: &QtThread").nth(1).unwrap().split("\"contract\" =>").next().unwrap();
+        assert!(write.contains("fields.remove(sheets::CURRENCY)"), "{write}");
     }
 
     /// A site on the side card (card-unity step 12): written a field at a time as its file keys

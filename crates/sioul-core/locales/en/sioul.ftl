@@ -750,6 +750,7 @@ movement-form-note = Note
 movement-form-bank = Its amount and its day are the bank's; what was paid, its fees, its budget and your words can change.
 movement-form-occurrence = This time only: the recurring payment stays as it is.
 movement-form-told = A mail or a letter tells of it: its amount changes once it is recorded with “A payment…”.
+movement-gross-other-currency = What was paid is in { $currency }, as it was read: it stays so.
 money-mail-joined = the same payment as { $who }, { $day }
 money-mail-carried = part of the payout “{ $who }” of { $day }
 money-mail-fees = the fees of { $who }, { $day }

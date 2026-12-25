@@ -25,7 +25,7 @@
 use crate::files::Probe as _;
 use crate::backend::{QtThread, Shared, load_config, say, show, tr};
 use serde::Deserialize;
-use serde_json::{Value, json as j};
+use serde_json::{Map, Value, json as j};
 use sioul_core::agentwrites::{FileChange, Said};
 use sioul_core::money::Money;
 use sioul_core::movements::{self, Fee, FeeFrom, FeeKind, Store, Way, acts};
@@ -346,9 +346,10 @@ pub(crate) fn put_back(qt: &QtThread, shared: &Arc<Shared>, address: &str) -> St
 /// `acts::Allowed::fields` and `acts::Change` give it.
 const CARD_FIELDS: &[(&str, &str)] = &[("who", "label"), ("amount", "net"), ("day", "day"), ("account", "account"), ("budgets", "budget"), ("state", "planned"), ("gross", "gross"), ("fees", "fees"), ("paid_on", "paid_on"), ("note", "note")];
 
-/// A fee as a line of its card: its kind's words, then its amount (« Les frais bancaires 1,20 € »).
-pub(crate) fn fee_line(kind: &str, amount: f64) -> String {
-    format!("{} {}", tr().text(&format!("movement-fee-kind-{}", FeeKind::parse(kind).id()), None), tr().money(Money::from(amount.abs())))
+/// A fee as a line of its card: its kind's words, then its amount in `currency`, the
+/// movement's, with its two decimals (« Les frais bancaires 1,20 € », « … 1,00 € »).
+pub(crate) fn fee_line(kind: &str, amount: f64, currency: &str) -> String {
+    format!("{} {}", tr().text(&format!("movement-fee-kind-{}", FeeKind::parse(kind).id()), None), tr().money_cents_in(Money::from(amount.abs()), currency))
 }
 
 /// An amount as typed: « −12,40 », « 1 200,50 € », « +1200 », « 12.40 »; the last of a
@@ -454,11 +455,31 @@ pub(crate) fn line_of(w: &sioul_core::words::CaptureWords, yesterday: &[String],
 /// A movement as its card reads it, from its data (`moneylist::data`), what it allows
 /// (`acts::Allowed::fields`) and why the rest stays (`says_of`): its sheet's fields, then the
 /// fields it keeps as they are (`fixed`: a bank's line's amount and day) and why (`says`).
+///
+/// Each amount in its own currency (review 55–56 R56-1): its amount and its fees in the
+/// movement's (`currency`), what was paid in the one it was paid in (`gross_currency`, the
+/// movement's when the payer paid in it). What was paid in another currency is kept as it was
+/// read (its currency is the processor's, `fields`: read only), with why (`says_of`): a figure
+/// typed would count in the movement's currency.
 pub(crate) fn card_of(data: &Value, allowed: &[&str], says: &str) -> Value {
-    let fixed: Vec<&str> = CARD_FIELDS.iter().filter(|(_, form)| !allowed.contains(form)).map(|(card, _)| *card).collect();
+    let currency = data["currency"].as_str().filter(|c| !c.trim().is_empty()).unwrap_or("EUR").to_string();
+    let gross_currency = data["gross_currency"].as_str().filter(|c| !c.trim().is_empty()).unwrap_or(&currency).to_uppercase();
+    let foreign = !gross_currency.eq_ignore_ascii_case(&currency);
+    let mut fixed: Vec<&str> = CARD_FIELDS.iter().filter(|(_, form)| !allowed.contains(form)).map(|(card, _)| *card).collect();
+    let mut says_of = Map::new();
+    for field in &fixed {
+        says_of.insert(field.to_string(), j!(says));
+    }
+    if foreign {
+        if !fixed.contains(&"gross") {
+            fixed.push("gross");
+        }
+        says_of.insert("gross".into(), j!(say("movement-gross-other-currency", &[("currency", gross_currency.clone())])));
+    }
     // Yours: an estimate (a rule's, a payout's share) is Sioul's, never a line to change.
-    let fees: Vec<String> = data["fees"].as_array().into_iter().flatten().filter(|f| f["about"] != true).map(|f| fee_line(f["kind"].as_str().unwrap_or("processor"), f["amount"].as_f64().unwrap_or(0.0))).collect();
+    let fees: Vec<String> = data["fees"].as_array().into_iter().flatten().filter(|f| f["about"] != true).map(|f| fee_line(f["kind"].as_str().unwrap_or("processor"), f["amount"].as_f64().unwrap_or(0.0), &currency)).collect();
     let state = data["state"].as_str().unwrap_or_default();
+    let says = if fixed.is_empty() { String::new() } else if says.is_empty() { says_of.get("gross").and_then(Value::as_str).unwrap_or_default().to_string() } else { says.to_string() };
     j!({
         "who": data["who"].as_str().unwrap_or_default(),
         "amount": data["amount"],
@@ -470,9 +491,18 @@ pub(crate) fn card_of(data: &Value, allowed: &[&str], says: &str) -> Value {
         "fees": fees,
         "paid_on": data["paid_on"].as_str().unwrap_or_default(),
         "note": data["note"].as_str().unwrap_or_default(),
+        "currency": currency,
+        "gross_currency": gross_currency,
         "fixed": fixed,
-        "says": if fixed.is_empty() { "" } else { says },
+        "says": says,
+        "says_of": says_of,
     })
+}
+
+/// Why a movement's card keeps `field` as it is (`card_of`'s `fixed`), or None when it may change.
+fn kept_why(card: &Value, field: &str) -> Option<String> {
+    let fixed = card["fixed"].as_array()?.iter().any(|f| f.as_str() == Some(field));
+    fixed.then(|| card["says_of"][field].as_str().or_else(|| card["says"].as_str()).unwrap_or_default().to_string()).map(|why| if why.is_empty() { tr().text("movement-refused-told", None) } else { why })
 }
 
 /// Movement `key` as its card reads it (`card_of`). I/O: off the window's thread.
@@ -576,8 +606,14 @@ fn key_of(address: &str) -> Option<String> {
 /// One field of movement `key` changed from its card (`change_of`), with the files' Undo;
 /// its key as written (a mail's movement recorded as a line goes by the line's).
 pub(crate) fn card_change(qt: &QtThread, shared: &Arc<Shared>, key: &str, field: &str, value: &Value) -> Result<String, String> {
+    let card = card_record(key).ok();
+    // What the card keeps as it is (a bank's amount, what was paid in another currency) is
+    // never written, whoever sends it (review 55–56 R56-1).
+    if let Some(why) = card.as_ref().and_then(|c| kept_why(c, field)) {
+        return Err(why);
+    }
     // What was paid takes the movement's own sign (`gross_signed`).
-    let value = if field == "gross" { gross_signed(value, card_record(key).ok().and_then(|r| r["amount"].as_f64())) } else { value.clone() };
+    let value = if field == "gross" { gross_signed(value, card.as_ref().and_then(|r| r["amount"].as_f64())) } else { value.clone() };
     let change = change_of(field, &value)?;
     let (config, root) = folder()?;
     let today = sioul_core::zone::now().date();
@@ -1258,8 +1294,11 @@ mod card_tests {
         sioul_core::config::stand_ins_only();
         assert_eq!((amount_typed("1 200,50 €"), amount_typed("1,234.50"), amount_typed("−12,40"), amount_typed("+1200")), (Some(1200.5), Some(1234.5), Some(-12.4), Some(1200.0)));
         assert_eq!((amount_typed("24/12"), amount_typed("hier"), amount_typed("0")), (None, None, None));
-        let fee = fee_of_line(&fee_line("bank", 1.2)).unwrap();
+        let fee = fee_of_line(&fee_line("bank", 1.2, "EUR")).unwrap();
         assert_eq!((fee.kind, fee.amount, fee.from), (FeeKind::Bank, Money::from(1.2), FeeFrom::Hand));
+        // Two decimals, a whole fee too, read back the same (review 55–56 R56-1).
+        assert!(fee_line("bank", 1.0, "EUR").ends_with(&tr().money_cents(Money::from(1.0))), "{}", fee_line("bank", 1.0, "EUR"));
+        assert_eq!(fee_of_line(&fee_line("commission", 1.0, "EUR")).map(|f| (f.kind, f.amount)), Some((FeeKind::Commission, Money::from(1.0))));
         assert_eq!(fee_of_line("commission 2,50").map(|f| (f.kind, f.amount)), Some((FeeKind::Commission, Money::from(2.5))));
         assert_eq!(fee_of_line("3").map(|f| f.kind), Some(FeeKind::Processor), "no kind named: the processor's");
         assert!(fee_of_line("no amount here").is_none());
@@ -1284,6 +1323,49 @@ mod card_tests {
         let planned = j!({ "who": "Rent", "amount": -650.0, "day": "2027-01-05", "budgets": [{ "id": "home" }], "state": "planned", "fees": [] });
         let line = card_of(&planned, &["label", "gross", "fees", "net", "day", "paid_on", "note", "budget", "planned", "account"], "");
         assert_eq!((line["fixed"].clone(), line["says"].clone(), line["state"].clone()), (j!([]), j!(""), j!("planned")));
+    }
+
+    /// What was paid in another currency is said in that currency on the card, never in euros,
+    /// and kept as it was read, with why; the amount and the fees stay in the movement's own;
+    /// what was paid in the movement's currency may change. On the real formatter, in both
+    /// languages (review 55–56 R56-1).
+    #[test]
+    fn what_was_paid_in_another_currency_is_said_in_it() {
+        sioul_core::config::stand_ins_only();
+        let data = j!({ "who": "Client A", "amount": 44.12, "currency": "EUR", "day": "2026-12-20", "budgets": [{ "id": "work" }], "state": "done", "gross": 50.0, "gross_currency": "USD", "fees": [{ "kind": "processor", "amount": 1.0, "from": "export", "about": false }] });
+        let all = ["label", "gross", "fees", "net", "day", "paid_on", "note", "budget", "planned", "account"];
+        let card = card_of(&data, &all, "");
+        assert_eq!((card["currency"].as_str(), card["gross_currency"].as_str()), (Some("EUR"), Some("USD")));
+        assert_eq!(card["fixed"], j!(["gross"]), "kept as it was read");
+        let why = say("movement-gross-other-currency", &[("currency", "USD".to_string())]);
+        assert_eq!((card["says_of"]["gross"].as_str(), card["says"].as_str()), (Some(why.as_str()), Some(why.as_str())));
+        assert!(why.contains("USD"), "{why}");
+        assert_eq!(kept_why(&card, "gross").as_deref(), Some(why.as_str()));
+        assert_eq!(kept_why(&card, "note"), None);
+        let sheet = sioul_core::sheets::sheet("movement").unwrap();
+        let spot = |field: &str| sheet.spots.iter().find(|s| s.field == field).unwrap();
+        for lang in ["fr", "C"] {
+            let tr = sioul_core::i18n::Translator::new(lang);
+            let gross = crate::things::field_words(&tr, spot("gross"), &card, &j!({}));
+            assert_eq!(gross, tr.money_cents_in(Money::from(50.0), "USD"), "{lang}");
+            assert!(!gross.contains('€') && gross.contains("50"), "{lang}: {gross}");
+            assert_eq!(crate::things::field_words(&tr, spot("amount"), &card, &j!({})), tr.money_cents(Money::from(44.12)), "{lang}");
+        }
+        assert!(card["fees"][0].as_str().unwrap().ends_with(&tr().money_cents(Money::from(1.0))), "{}", card["fees"][0]);
+        // Paid in the movement's own currency: said in it, and it may change.
+        let own = card_of(&j!({ "who": "Client B", "amount": 48.5, "currency": "EUR", "gross": 50.0, "gross_currency": null, "fees": [] }), &all, "");
+        assert_eq!((own["gross_currency"].as_str(), own["fixed"].clone(), own["says"].as_str()), (Some("EUR"), j!([]), Some("")));
+        assert_eq!(kept_why(&own, "gross"), None);
+        let fr = sioul_core::i18n::Translator::new("fr");
+        assert_eq!(crate::things::field_words(&fr, spot("gross"), &own, &j!({})), "50,00\u{a0}€");
+        // A bank's line paid in another currency: its amount keeps the bank's words, what was paid its own.
+        let bank = card_of(&data, &["label", "gross", "fees", "paid_on", "note", "budget"], "The bank's");
+        assert_eq!(bank["fixed"], j!(["amount", "day", "account", "state", "gross"]));
+        assert_eq!((kept_why(&bank, "amount").as_deref(), kept_why(&bank, "gross").as_deref()), (Some("The bank's"), Some(why.as_str())));
+        // The card's writer asks first what the card keeps.
+        let code = include_str!("ledger.rs").split("#[cfg(test)]").next().unwrap();
+        let change = code.split("pub(crate) fn card_change(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(change.find("kept_why(").unwrap() < change.find("acts::change(").unwrap(), "{change}");
     }
 
     /// One field of the card is one change of that field alone, as the form's: an amount never

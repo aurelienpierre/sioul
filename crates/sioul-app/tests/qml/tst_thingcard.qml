@@ -233,7 +233,11 @@ Item {
         // delivery; identifiers, one not printed, one of a kind no list names; a numbered phone.
         property var structured: root.structuredRecord()
         // A bank's line (`ledger::card_record`): its amount, day, account and state are the bank's.
-        property var movements: ({ "bank:main/X1": { who: "Boulangerie", amount: -12.4, day: "2026-12-24", account: "main", budgets: "home", state: "", gross: null, fees: [], paid_on: "", note: "", fixed: ["amount", "day", "account", "state"], says: "" } })
+        property var movements: ({
+            "bank:main/X1": { who: "Boulangerie", amount: -12.4, day: "2026-12-24", account: "main", budgets: "home", state: "", gross: null, fees: [], paid_on: "", note: "", fixed: ["amount", "day", "account", "state"], says: "" },
+            // Paid in dollars, its bank's net in euros (review 55–56 R56-1): what was paid kept as read, with its own why.
+            "bank:main/X2": { who: "Client A", amount: 44.12, currency: "EUR", day: "2026-12-20", account: "main", budgets: "home", state: "", gross: 50, gross_currency: "USD", fees: [], paid_on: "", note: "", fixed: ["amount", "day", "account", "state", "gross"], says_of: { gross: "Ce qui a été payé est en USD, tel qu’il a été lu\u202f: il reste ainsi." }, shown: { who: "Client A", amount: "44,12\u00a0€", day: "20 déc.", account: "Compte courant", budgets: "Maison", state: "", gross: "50,00\u00a0$ US", fees: "", paid_on: "", note: "" } }
+        })
         property var bookmarks: ({ "b1": { address: "https://library.example.org/hours", file: "", title: "Horaires de la bibliothèque", folder: "Ville", categories: ["Bibliothèque"], note: "", captures: [], file_text: "" } })
         property var sites: ({ "bank": { name: "Ma banque", url: "https://bank.example.org", kind: "mailbox", area: "admin", categories: [], person: "", announced_by: ["example.org"], realtime: false, muted: false } })
         property var supplies: ({ "s1": { name: "Timbres", category: ["Poste"], area: "work", low_at: 10, packaging: "", unit: "", ean: "", buy: null, buy_vat: null, sell: null, bought_by: null, reference: "", sku: "", link: "", project: "", note: "", fields: {} } })
@@ -319,7 +323,8 @@ Item {
                 if (!movement)
                     return JSON.stringify({ kind: asked.kind, id: asked.id, problem: mock.text("thing-gone") })
                 const record = Object.assign({}, movement, { says: movement.fixed.length > 0 ? mock.text("movement-form-bank") : "" })
-                return JSON.stringify({ kind: "movement", id: asked.id, uri: "sioul:movement/" + encodeURIComponent(asked.id), title: movement.who, sheet: root.movementSheet(false), shown: { who: movement.who, amount: "−12,40", day: "24 déc.", account: "Compte courant", budgets: "Maison", state: "", gross: "", fees: "", paid_on: "", note: "" }, record: record, options: root.movementOptions(), making: false })
+                delete record.shown
+                return JSON.stringify({ kind: "movement", id: asked.id, uri: "sioul:movement/" + encodeURIComponent(asked.id), title: movement.who, sheet: root.movementSheet(false), shown: movement.shown || { who: movement.who, amount: "−12,40", day: "24 déc.", account: "Compte courant", budgets: "Maison", state: "", gross: "", fees: "", paid_on: "", note: "" }, record: record, options: root.movementOptions(), making: false })
             }
             if (kind === "new-thing") {
                 const record = Object.assign({ status: "", kind: "", area: "admin", ai: true }, asked.fill || {})
@@ -1125,6 +1130,30 @@ Item {
             verify(card.missing.every(s => card.fixed.indexOf(s.field) < 0), "« + Détail » offers nothing it keeps")
             card.addDetail("")
             verify(card.allSpots.every(s => card.fixed.indexOf(s.field) < 0), "nor « Tous les détails »")
+        }
+
+        // What was paid in another currency (review 55–56 R56-1): its pill says it in that
+        // currency; a press says why it stays as it was read, its own words before the bank's,
+        // and writes nothing; the bank's amount still says the bank's words.
+        function test_what_was_paid_in_another_currency_says_its_own_why() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.show({ kind: "movement", itemId: "bank:main/X2" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && host.thingCard.kind === "movement" && host.thingCard.thing.record.who === "Client A", 5000)
+            const card = host.thingCard
+            waitForRendering(host)
+            const gross = root.find(card, "thingPill-gross")
+            verify(gross !== null && gross.visible, "what was paid shows")
+            compare(gross.word, mock.text("movement-form-paid") + " 50,00\u00a0$ US")
+            verify(gross.word.indexOf("€") < 0, "never in euros")
+            mock.status = ""
+            gross.clicked()
+            compare(mock.status, mock.movements["bank:main/X2"].says_of.gross, "its own why")
+            verify(card.editing === null, "no editor opens")
+            mock.status = ""
+            root.find(card, "thingPill-amount").clicked()
+            compare(mock.status, mock.text("movement-form-bank"), "the amount says the bank's")
+            compare(mock.changes.length, 0, "nothing written")
+            compare(card.whyKept("note"), mock.text("movement-form-bank"), "a field with no words of its own: the thing's")
         }
 
         // A new movement's line read as it is typed (card-unity step 11, side cards §2.3): its

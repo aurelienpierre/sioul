@@ -604,11 +604,19 @@ CardFrame {
         return null
     }
 
+    // Why the thing keeps `field` as it is: its own words when the record gives some (what was
+    // paid in another currency, review 55–56 R56-1), else the thing's (a bank's line).
+    function whyKept(field) {
+        const record = card.there && card.thing.record ? card.thing.record : {}
+        const own = record.says_of && typeof record.says_of[field] === "string" ? record.says_of[field] : ""
+        return own !== "" ? own : (record.says || "")
+    }
+
     // A pill's editor under it (a sheet on a phone); a field the thing keeps as it is opens
     // none: the status line says why.
     function openEditor(spot, pill) {
         if (card.fixed.indexOf(spot.field) >= 0) {
-            card.said(card.thing.record.says || "")
+            card.said(card.whyKept(spot.field))
             return
         }
         card.editAnchor = pill

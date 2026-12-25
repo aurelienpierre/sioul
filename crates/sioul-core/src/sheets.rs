@@ -43,7 +43,9 @@ pub enum Editor {
     Line,
     /// A number.
     Number,
-    /// An amount of money, typed with its minus for money out.
+    /// An amount of money, typed with its minus for money out; in the currency the record's key
+    /// `Spot::from` names holds (ISO 4217: a movement's `currency`, what was paid's
+    /// `gross_currency`, a project's rate its client's), euros when it names none.
     Amount,
     /// A day, the calendar.
     Day,
@@ -90,7 +92,8 @@ pub struct Spot {
     pub editor: Editor,
     /// Its name on the card: a message id of both catalogues.
     pub word: &'static str,
-    /// The list a choice is made from (`Editor::Choice`, `Choices`), or a flag's value when ticked.
+    /// The list a choice is made from (`Editor::Choice`, `Choices`), or a flag's value when
+    /// ticked, or the record's key holding an amount's currency (`Editor::Amount`).
     pub from: &'static str,
     /// Offered on a new thing only (a project's switch for agents, a supply's first count).
     pub only_new: bool,
@@ -116,6 +119,12 @@ pub const PARTS: &[&str] = &["name", "lines", "postcode", "city", "state", "coun
 /// A day's `Spot::from` when a day and a month alone may be said, the year left out: a
 /// contact's birthday (« --05-12 », as vCard allows; the owner's decision of 25 December 2026).
 pub const YEAR_OPTIONAL: &str = "year-optional";
+/// An amount's `Spot::from`: the record's key holding its currency (a movement's amount, a
+/// project's rate, as its invoices bill it).
+pub const CURRENCY: &str = "currency";
+/// What was paid's `Spot::from`: the currency it was paid in, the movement's own when the
+/// payer paid in it.
+pub const GROSS_CURRENCY: &str = "gross_currency";
 
 const fn spot(field: &'static str, place: Place, editor: Editor, word: &'static str, from: &'static str, only_new: bool) -> Spot {
     Spot { field, place, editor, word, from, only_new, parts: &[] }
@@ -230,7 +239,8 @@ const PROJECT: Sheet = Sheet {
         detail("look_again", Day, "project-field-look-again", ""),
         detail("kind", Flag, "thing-project-for-client", "project"),
         detail("client", Line, "project-field-client", ""),
-        detail("rate", Amount, "project-field-rate", ""),
+        // In its client's currency, as its invoices bill it (the record's `currency`, read only).
+        detail("rate", Amount, "project-field-rate", CURRENCY),
         detail("budget", Choice, "project-field-budget", "budgets"),
         spot("ai", Place::Detail, Flag, "thing-project-kept-from-agents", "false", true),
     ],
@@ -406,14 +416,15 @@ const MOVEMENT: Sheet = Sheet {
     new_word: "thing-new-movement",
     spots: &[
         asked("who", "budget-add-label"),
-        pill("amount", Amount, "budget-add-amount", ""),
+        pill("amount", Amount, "budget-add-amount", CURRENCY),
         pill("day", Day, "budget-add-date", ""),
         pill("account", Choice, "movement-form-account", "accounts"),
         pill("budgets", Choice, "budget-add-budget", "budgets"),
         // A new one only: each month or year, it is made a recurring payment of its budget.
         spot("every", Place::Detail, Choice, "thing-movement-every", "movement-every", true),
         detail("state", Flag, "movement-form-planned", "planned"),
-        detail("gross", Amount, "movement-form-paid", ""),
+        // In the currency it was paid in (review 55–56 R56-1).
+        detail("gross", Amount, "movement-form-paid", GROSS_CURRENCY),
         detail("fees", Lines, "movement-form-fees", ""),
         detail("paid_on", Day, "movement-form-paid-on", ""),
         block("note", Text, "movement-form-note"),
@@ -753,6 +764,19 @@ mod tests {
         assert_eq!((spot("billing.address")["editor"].clone(), spot("billing.address")["parts"].clone()), (json!("address"), json!(ADDRESS_PARTS)));
         assert_eq!((spot("billing.ids")["editor"].clone(), spot("billing.ids")["parts"].clone()), (json!("ids"), json!(ID_PARTS)));
         assert_eq!(spot("name")["parts"], json!([]));
+    }
+
+    /// Every amount names the record's key holding its currency, or none (euros): a movement's
+    /// amount and what was paid, a project's rate (review 55–56 R56-1).
+    #[test]
+    fn an_amount_names_its_currency() {
+        let at = |kind: &str, field: &str| sheet(kind).unwrap().spots.iter().find(|s| s.field == field).unwrap().from;
+        assert_eq!((at("movement", "amount"), at("movement", "gross"), at("project", "rate")), (CURRENCY, GROSS_CURRENCY, CURRENCY));
+        for sheet in SHEETS {
+            for spot in sheet.spots.iter().filter(|s| s.editor == Amount) {
+                assert!(["", CURRENCY, GROSS_CURRENCY].contains(&spot.from), "{}: “{}”", sheet.kind, spot.field);
+            }
+        }
     }
 
     /// A movement's line gives its amount and its day, and it is never made without an amount

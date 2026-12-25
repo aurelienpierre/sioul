@@ -374,10 +374,27 @@ impl Translator {
     /// An amount always with its two decimals, as a card shows one typed or read: "€12.00",
     /// "−12,45 €" (`money` leaves a whole amount's cents out). The true minus, U+2212.
     pub fn money_cents(&self, m: Money) -> String {
-        let (units, cents) = m.split();
         let mut args = FluentArgs::new();
-        args.set("value", format!("{}{}{cents:02}", group_thousands(units, &self.text("thousands-separator", None)), self.text("decimal-separator", None)));
+        args.set("value", self.cents_digits(m));
         self.text(if m.is_negative() { "money-negative" } else { "money-positive" }, Some(&args))
+    }
+
+    /// An amount in `currency` (ISO 4217) always with its two decimals, as a card shows one:
+    /// euros as `money_cents` writes them, pounds and dollars with their sign, any other
+    /// currency with its code (« $50.00 », « 50,00 $ US », « CHF 1,234.00 »); the true minus.
+    /// Never a € for another currency (review 55–56 R56-1).
+    pub fn money_cents_in(&self, m: Money, currency: &str) -> String {
+        let code = currency.trim().to_uppercase();
+        if code.is_empty() || code == "EUR" {
+            return self.money_cents(m);
+        }
+        self.money_with_symbol(m, &code, self.cents_digits(m))
+    }
+
+    /// An amount's digits with its two decimals, in this language's separators, without sign.
+    fn cents_digits(&self, m: Money) -> String {
+        let (units, cents) = m.split();
+        format!("{}{}{cents:02}", group_thousands(units, &self.text("thousands-separator", None)), self.text("decimal-separator", None))
     }
 
     /// A plain number in this language: a whole one without decimals ("3", "−2"), another
@@ -409,11 +426,17 @@ impl Translator {
         if code.is_empty() || code == "EUR" {
             return self.money(m);
         }
+        self.money_with_symbol(m, &code, self.digits(m))
+    }
+
+    /// `digits` (unsigned) in currency `code` (not euros): its sign where this language knows
+    /// one, else its code; the true minus.
+    fn money_with_symbol(&self, m: Money, code: &str, digits: String) -> String {
         let symbol = self.text(&format!("currency-symbol-{code}"), None);
         let known = !symbol.is_empty() && !symbol.starts_with("currency-symbol-");
         let mut args = FluentArgs::new();
-        args.set("value", self.digits(m));
-        args.set("symbol", if known { symbol } else { code });
+        args.set("value", digits);
+        args.set("symbol", if known { symbol } else { code.to_string() });
         let id = match (known, m.is_negative()) {
             (true, false) => "money-symbol-positive",
             (true, true) => "money-symbol-negative",
@@ -883,6 +906,23 @@ mod tests {
         assert_eq!(fr.money_in(Money(123450), "CHF"), "1\u{202f}234,50\u{a0}CHF");
         assert_eq!((en.percent_bp(2000), en.percent_bp(550), fr.percent_bp(1240)), ("20%".to_string(), "5.5%".to_string(), "12,4\u{202f}%".to_string()));
         assert_eq!((en.thousandths(1500), fr.thousandths(2_000_125)), ("1.5".to_string(), "2\u{202f}000,125".to_string()));
+    }
+
+    /// A card's amount in its own currency keeps its two decimals and the true minus: a gross
+    /// paid in dollars is never said in euros (review 55–56 R56-1).
+    #[test]
+    fn money_with_its_cents_in_its_own_currency() {
+        let (en, fr, c) = (Translator::new("en"), Translator::new("fr"), Translator::new("C"));
+        assert_eq!(fr.money_cents_in(Money(5000), "USD"), "50,00\u{a0}$ US");
+        assert_eq!(fr.money_cents_in(Money(-5000), "usd"), "−50,00\u{a0}$ US");
+        assert_eq!(en.money_cents_in(Money(5000), "USD"), "$50.00");
+        assert_eq!(c.money_cents_in(Money(-123400), "GBP"), "−£1,234.00");
+        assert_eq!(en.money_cents_in(Money(123450), "CHF"), "CHF 1,234.50");
+        assert_eq!(fr.money_cents_in(Money(5), "CHF"), "0,05\u{a0}CHF");
+        assert_eq!((fr.money_cents_in(Money(-1200), "EUR"), fr.money_cents_in(Money(-1200), "")), (fr.money_cents(Money(-1200)), fr.money_cents(Money(-1200))), "euros as always");
+        for (tr, currency) in [(&en, "USD"), (&fr, "USD"), (&fr, "CHF"), (&c, "GBP")] {
+            assert!(!tr.money_cents_in(Money(5000), currency).contains('€'), "{currency}");
+        }
     }
 
     #[test]

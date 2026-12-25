@@ -56,6 +56,14 @@ fn duration(minutes: u32) -> String {
     sioul_core::timereport::duration(minutes).replace(' ', "\u{a0}")
 }
 
+/// The currency a project's rate is billed in, as its invoices bill it (`life::currency_of`):
+/// its client's (`clients::resolve`: the profile of the card or of the name `client` gives),
+/// else the invoices' settings', else euros. I/O: off the window's thread.
+pub(crate) fn rate_currency(client: &str) -> String {
+    let (_, profile) = clients::resolve(client, &clients_now(), &[]);
+    life::currency_of(&settings_of(&load_config()), profile.map_or("", |p| p.currency.as_str()))
+}
+
 /// The client profiles of the notes folder, as they are now.
 fn clients_now() -> Clients {
     load_config().records_root().and_then(|root| Clients::load(&root).ok()).unwrap_or_default()
