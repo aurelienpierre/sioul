@@ -421,7 +421,7 @@ pub fn add_letter(s: &Session, args: &Args) -> Result<Answer, String> {
     }
     write::may_write(&consent, &projects)?;
     if access::kept_for_persons_in(s, &loaded.local, &[], &[(id.clone(), letter.reading.addressee.clone())]).contains(&links::letter_uri(&id)) {
-        return Err("This letter would be kept from agents once written: its address block names someone of the household the person keeps from agents. Nothing was written.".into());
+        return Err("This letter would be kept from agents once written: its address block names someone of the household the person keeps from agents, or a name that is no person here (someone removed, or a name said to be no person). Nothing was written.".into());
     }
     // Something to do while received or a draft; done once sent, unless said.
     letter.status = if args.has("done") { if args.flag("done")? { "done" } else { "new" } } else if state == State::Sent { "done" } else { "new" }.into();

@@ -571,6 +571,33 @@ mod tests {
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 
+    /// A person kept from agents, then their Delete: their letters and papers stay kept from
+    /// agents as they were (review 62 R62-2; the owner's standing rule: what is kept from agents
+    /// stays kept). A letter tied to them, a letter whose block names them, a paper tied to them
+    /// with no holder text: all three still kept once their record is gone.
+    #[test]
+    fn a_person_s_delete_keeps_what_was_kept_from_agents() {
+        let path = own_store("kept", "format = 4\nnames_read = 1\n\n[person.p-noe]\nname = \"Noé\"\nfull_name = \"Noé Durand\"\nrelation = \"child\"\nagents = false\n\n[me]\nname = \"Alix\"\n");
+        let mut local = sioul_core::links::LocalLinks::default();
+        persons::tie_letter(&mut local, "l-tied", &["p-noe".to_string()]);
+        persons::tie_paper(&mut local, "p-tied", &["p-noe".to_string()]);
+        let letters = vec![("l-tied".to_string(), "Odile".to_string()), ("l-block".to_string(), "Noé DURAND".to_string()), ("l-own".to_string(), "Alix".to_string())];
+        let paper = sioul_core::papers::Paper { id: "p-tied".into(), ..sioul_core::papers::Paper::default() };
+        let own = vec!["Alix".to_string()];
+        let kept = |store: &Persons| {
+            let mut all = store.kept_letters(&letters, &local, &own);
+            all.extend(store.kept_from_agents(std::slice::from_ref(&paper), &local, &own, true).into_iter().filter(|u| u.starts_with("sioul:paper/")));
+            all.into_iter().collect::<Vec<_>>()
+        };
+        let wanted = ["sioul:letter/l-block", "sioul:letter/l-tied", "sioul:paper/p-tied"];
+        assert_eq!(kept(&Persons::read(&path).unwrap()), wanted, "while here");
+        remove_now(&path, "p-noe").unwrap();
+        let after = Persons::read(&path).unwrap();
+        assert!(after.get("p-noe").is_none());
+        assert_eq!(kept(&after), wanted, "still kept once their record is gone");
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
     /// Every way that opened the person's form opens their side card (card-unity step 13d): no
     /// file names the form any more; « Ajouter ▸ Personne », the household's « + », a contact's
     /// « This is a person in your household… » and the agendas' « New person… » open a new

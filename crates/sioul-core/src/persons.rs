@@ -672,6 +672,12 @@ pub fn own_health_open_in(path: &Path, unsaid: bool) -> bool {
 /// How a letter's tie to the person it is addressed to reads in `links.toml`.
 pub const ADDRESSED: &str = "to";
 
+/// A text's words as `key` reads them (case and accents aside), for
+/// matching a name within an address block in any order.
+fn words_of(text: &str) -> BTreeSet<String> {
+    key(text).split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_string).collect()
+}
+
 /// A name as compared: case and accents aside, spaces made one.
 pub fn key(text: &str) -> String {
     crate::words::folded(text).split_whitespace().collect::<Vec<_>>().join(" ")
@@ -1108,10 +1114,43 @@ impl Persons {
 
     /// The letters kept from AI agents for a person's sake, by address: a
     /// letter for a person not opened to agents (by its ties, else its
-    /// addressee). `letters`: each letter's id and addressee.
+    /// addressee); a letter tied to someone no longer here (`gone`); and,
+    /// when no tie says whom it is for, a letter whose address block names a
+    /// name that is no person (`not_persons`), as a person's Delete leaves
+    /// their names there: what was kept while they were here stays kept once
+    /// they are gone (review 62, R62-2). `letters`: each letter's id and addressee.
     pub fn kept_letters(&self, letters: &[(String, String)], local: &LocalLinks, own: &[String]) -> BTreeSet<String> {
         let open = |id: &str| id == ME || self.get(id).is_some_and(|p| p.agents);
-        letters.iter().filter(|(id, addressee)| self.letter_for(id, addressee, local, own).iter().any(|p| !open(p))).map(|(id, _)| links::letter_uri(id)).collect()
+        let kept = |id: &str, addressee: &str| {
+            let tied = tied_to(local, Kind::Letter, id, ADDRESSED);
+            if tied.iter().any(|p| self.gone(p)) {
+                return true;
+            }
+            if self.letter_for(id, addressee, local, own).iter().any(|p| !open(p)) {
+                return true;
+            }
+            tied.is_empty() && self.names_no_person(addressee)
+        };
+        letters.iter().filter(|(id, addressee)| kept(id, addressee)).map(|(id, _)| links::letter_uri(id)).collect()
+    }
+
+    /// Whether `id` is a person's id that is neither you nor anyone here: one
+    /// whose record went (a Delete, which leaves their ties), or one whose
+    /// record has not reached this device yet. What is tied to them stays
+    /// kept from agents (`kept_letters`, `kept_from_agents`).
+    pub fn gone(&self, id: &str) -> bool {
+        id != ME && self.get(id).is_none()
+    }
+
+    /// Whether an address block names a name that is no person
+    /// (`not_persons`), its words in any order, case and accents aside, as
+    /// `addressed` reads a person's name.
+    fn names_no_person(&self, addressee: &str) -> bool {
+        let words = words_of(addressee);
+        !words.is_empty() && self.not_persons.iter().any(|name| {
+            let wanted = words_of(name);
+            !wanted.is_empty() && wanted.iter().all(|w| words.contains(w))
+        })
     }
 
     /// Whether someone of the household's health reaches AI agents: open to
@@ -1144,7 +1183,8 @@ impl Persons {
 
     /// What never reaches an AI agent, by address (docs/mcp.md): the papers
     /// for a person not opened to agents, or for a name that is nobody's (a
-    /// paper of two, when either is); health papers (a health card, a health
+    /// paper of two, when either is), or tied to someone no longer here
+    /// (`gone`: a Delete leaves the tie, review 62 R62-2); health papers (a health card, a health
     /// cover) of anyone whose health is not open to agents (`health_open`;
     /// yours while `own_health` is closed, as `agents::Access` reads it);
     /// and the closed persons' own addresses. You are always open.
@@ -1152,6 +1192,11 @@ impl Persons {
         let open = |id: &str| id == ME || self.get(id).is_some_and(|p| p.agents);
         let mut kept: BTreeSet<String> = self.persons.iter().filter(|p| !open(&p.id)).map(|p| uri(&p.id)).collect();
         for paper in papers {
+            // Tied to someone no longer here (their Delete leaves the tie): kept, as it was while they were here.
+            if tied_persons(local, &paper.id).iter().any(|id| self.gone(id)) {
+                kept.insert(links::paper_uri(&paper.id));
+                continue;
+            }
             let holders = self.holders_of(paper, local, own);
             let health = paper.kind.family() == "health";
             let closed = !holders.texts.is_empty() || holders.persons.iter().any(|id| !open(id));
@@ -1185,12 +1230,12 @@ impl Persons {
     /// its words in any order ("Léa MARTIN", "MARTIN Léa"), case and accents
     /// aside. A block naming nobody here gives nobody.
     pub fn addressed(&self, addressee: &str, own: &[String]) -> Vec<String> {
-        let words: BTreeSet<String> = key(addressee).split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_string).collect();
+        let words = words_of(addressee);
         if words.is_empty() {
             return Vec::new();
         }
         let within = |name: &str| {
-            let wanted: Vec<String> = key(name).split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_string).collect();
+            let wanted = words_of(name);
             !wanted.is_empty() && wanted.iter().all(|w| words.contains(w))
         };
         let mut out: Vec<String> = Vec::new();
@@ -2015,6 +2060,41 @@ mod tests {
         again.names_read = 0;
         again.read_names(&BTreeMap::new(), &[paper("rib", "Banque")], &own);
         assert!(!again.persons.iter().any(|p| p.named("Banque")), "never made again from its text");
+    }
+
+    /// What was kept from agents for a person stays kept once their record is gone (a Delete
+    /// leaves their ties and puts their names among `not_persons`; review 62 R62-2): a letter
+    /// tied to them, a letter with no tie whose block names them, and a paper tied to them with
+    /// no holder text stay kept; your own letter, a letter tied to you and an open person's
+    /// paper stay given.
+    #[test]
+    fn what_was_kept_for_a_person_stays_kept_once_they_are_gone() {
+        let mut persons = Persons::default();
+        let noe = persons.put(Person { name: "Noé".into(), full_name: "Noé Durand".into(), relation: "child".into(), ..Person::default() });
+        let odile = persons.put(Person { name: "Odile".into(), relation: "parent".into(), agents: true, ..Person::default() });
+        let own = vec!["Alix Martin".to_string()];
+        let mut local = LocalLinks::default();
+        assert!(tie_letter(&mut local, "l-tied", &[noe.clone()]));
+        assert!(tie_letter(&mut local, "l-mine", &[ME.to_string()]));
+        tie_paper(&mut local, "p-tied", &[noe.clone()]);
+        tie_paper(&mut local, "p-odile", &[odile.clone()]);
+        let letters: Vec<(String, String)> = [("l-tied", "Mme Odile Durand"), ("l-block", "Noé DURAND"), ("l-mine", "Noé DURAND"), ("l-own", "Alix MARTIN")].iter().map(|(i, a)| (i.to_string(), a.to_string())).collect();
+        let papers = [paper("p-tied", ""), paper("p-odile", "")];
+        let letters_kept = |p: &Persons, local: &LocalLinks| p.kept_letters(&letters, local, &own).into_iter().map(|u| links::id_of(&u)).collect::<Vec<_>>();
+        let papers_kept = |p: &Persons, local: &LocalLinks| p.kept_from_agents(&papers, local, &own, true).into_iter().filter(|u| u.starts_with("sioul:paper/")).map(|u| links::id_of(&u)).collect::<Vec<_>>();
+        assert_eq!(letters_kept(&persons, &local), ["l-block", "l-tied"], "while here: closed");
+        assert_eq!(papers_kept(&persons, &local), ["p-tied"]);
+        // Their Delete (`personcard::remove_now`): their record alone, their names among those that are no person.
+        let gone = persons.get(&noe).cloned().unwrap();
+        assert!(persons.remove(&noe));
+        persons.not_persons.extend([gone.name.clone(), gone.full_name.clone()]);
+        assert!(persons.gone(&noe) && !persons.gone(ME) && !persons.gone(&odile));
+        assert_eq!(letters_kept(&persons, &local), ["l-block", "l-tied"], "still kept once gone");
+        assert_eq!(papers_kept(&persons, &local), ["p-tied"], "a paper tied to them with no holder text still kept");
+        // Their record arriving again (another device's Undo): their own switch decides, as before.
+        persons.put(Person { agents: true, ..gone });
+        persons.a_person_again(&["Noé".into(), "Noé Durand".into()]);
+        assert!(letters_kept(&persons, &local).is_empty() && papers_kept(&persons, &local).is_empty(), "opened: given");
     }
 
     #[test]
