@@ -158,17 +158,16 @@ pub fn writable_over<T: serde::de::DeserializeOwned>(path: &Path, form: Form) ->
 /// The guard a writer of Sioul's own memory or cache takes before it writes
 /// `path` whole (review 40 R40-2): such a file rebuilds itself, so one that
 /// does not read never blocks its feature for good. The days' changes of
-/// meals and naps no longer take it (Round 3 item 11): they are the person's
-/// own and travel, so they keep the strict refusal. Missing, empty (no
+/// meals and naps take it too (`needs::Days::change_file`, R40-3): their copy
+/// aside, then the press written, as before the audit. Missing, empty (no
 /// bytes, or white space alone: a device that stopped mid-write; JSON
 /// refuses an empty text where TOML reads it as empty) or reading as `T`:
 /// written as it is (`None`). There but not reading: moved aside whole,
 /// byte for byte, as `<name>.broken-<time>` (as `save_state_merged` does),
 /// said once in the log, and written new (`Some(copy)`). Only when it cannot
 /// even be moved aside is the write refused. The person's own content (ties,
-/// own time, meeting lines, « not the same », mappings, the invoice journal,
-/// the days' changes of meals and naps) keeps the strict refusal of
-/// `writable_over` and `read_to_write`.
+/// own time, meeting lines, « not the same », mappings, the invoice journal)
+/// keeps the strict refusal of `writable_over`.
 pub fn set_aside_if_unreadable<T: serde::de::DeserializeOwned>(path: &Path, form: Form) -> Result<Option<PathBuf>, String> {
     if files::read_to_string(path).is_ok_and(|text| text.trim_start_matches('\u{feff}').trim().is_empty()) {
         return Ok(None);

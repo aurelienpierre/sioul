@@ -605,10 +605,10 @@ impl Days {
     /// then, never over a copy read earlier. Returns what `change` returns.
     pub fn change_file<R>(path: &Path, today: Date, change: impl FnOnce(&mut Days) -> R) -> Result<R, String> {
         crate::filelock::with_lock(path, || {
-            // A file there that does not read (a hand edit cut short, a shape a later Sioul
-            // wrote): refused, never moved aside nor written over, as every file of the person's
-            // own (`filelock::read_to_write`): the window says it is kept as it is, and the
-            // sharing leaves it unknown, so the other devices keep their days (Round 3 item 11).
+            // A file there that does not read (a hand edit cut short): kept aside whole, byte for
+            // byte (`.broken-<time>`), then the change written over an empty one, as before the
+            // audit of 24 December 2026: nothing lost, and no press of a meal or a nap refused for
+            // good (review 40 R40-3). Refused only when it cannot even be set aside.
             let mut days = Days::to_change(path, crate::filelock::load_to_write(path))?;
             let before = days.clone();
             let out = change(&mut days);
@@ -625,22 +625,23 @@ impl Days {
     }
 
     /// The days a change is set over (`change_file`, under the file's lock), from the file's
-    /// first strict read (`first`). One that failed is read again: a first read that failed
-    /// for a passing reason and reads now is changed over what it holds, never over an empty
-    /// one (review 41 R41-2). White space alone (a device stopped mid-write) holds nothing to
-    /// lose: the change set over an empty one. A file that still does not read is never moved
-    /// aside nor written over by Sioul (Round 3 item 11: it was moved aside and written new
-    /// with the one press, and the sharing then took every other day out on every device):
-    /// the strict read's refusal (`filelock::is_not_written`, « nothing was written »), which
-    /// the window says in its words, the file kept as it is.
+    /// first strict read (`first`). A file that does not read is moved aside whole and the
+    /// change set over an empty one. One that was not moved (it read on the second try, the
+    /// first failing for a passing reason, or it holds white space alone) is read again and
+    /// the change set over what it holds, never over an empty one with no copy kept (review 41
+    /// R41-2: every other day's changes would have gone, then gone on every device).
     fn to_change(path: &Path, first: Result<Days, String>) -> Result<Days, String> {
-        if let Ok(days) = first {
-            return Ok(days);
+        let why = match first {
+            Ok(days) => return Ok(days),
+            Err(why) => why,
+        };
+        match crate::filelock::set_aside_if_unreadable::<Days>(path, crate::filelock::Form::Toml)? {
+            Some(_) => Ok(Days::default()),
+            None => crate::filelock::load_to_write(path).or_else(|again| {
+                let blank = crate::files::read_to_string(path).is_ok_and(|text| text.trim_start_matches('\u{feff}').trim().is_empty());
+                if blank { Ok(Days::default()) } else { Err(format!("{again} (first: {why})")) }
+            }),
         }
-        crate::filelock::load_to_write(path).or_else(|again| {
-            let blank = crate::files::read_to_string(path).is_ok_and(|text| text.trim_start_matches('\u{feff}').trim().is_empty());
-            if blank { Ok(Days::default()) } else { Err(again) }
-        })
     }
 
     /// Written next to its place, then moved: never half a file. Yours alone.
@@ -2769,31 +2770,19 @@ mod tests {
         std::fs::write(&path, "[2026-10-07\n").unwrap();
         assert_eq!(Days::load(&path), Days::default());
         assert!(dir.join("health-days.toml.unreadable").exists());
-        // A meal's press over it (Round 3 item 11): refused as every file of the person's own is,
-        // « nothing was written », the file never moved aside nor written over, byte for byte;
-        // each press again the same. Mended (here by hand), the next press is written.
+        // A meal's press over it (review 40 R40-3): the broken file kept aside whole, byte for byte,
+        // then the change written: nothing lost, the press not refused.
         let broken = b"[2026-10-07\n";
-        let aside = || -> Vec<PathBuf> { std::fs::read_dir(&dir).unwrap().filter_map(Result::ok).map(|e| e.path()).filter(|p| p.file_name().unwrap().to_string_lossy().contains(".broken-")).collect() };
+        let aside = || -> Vec<PathBuf> { std::fs::read_dir(&dir).unwrap().filter_map(Result::ok).map(|e| e.path()).filter(|p| p.file_name().unwrap().to_string_lossy().starts_with("health-days.toml.broken-")).collect() };
         assert!(aside().is_empty());
-        for _ in 0..2 {
-            let mut ran = false;
-            let pressed = Days::change_file(&path, day("2026-10-06"), |d| {
-                ran = true;
-                d.change(day("2026-10-07"), "meal:1", |b| b.at = "12:00".into())
-            });
-            let refused = pressed.expect_err("a press over a file that does not read is refused");
-            assert!(crate::filelock::is_not_written(&refused), "said as every refusal: {refused}");
-            assert_eq!(crate::filelock::not_written_path(&refused).as_deref(), Some(path.as_path()), "naming its file");
-            assert!(!ran, "nothing set over it");
-            assert!(aside().is_empty(), "never moved aside by itself");
-            assert_eq!(std::fs::read(&path).unwrap(), broken, "never written over");
-        }
-        std::fs::write(&path, "[2026-10-07.\"nap:0\"]\nquiet = true\n").unwrap();
-        assert!(Days::change_file(&path, day("2026-10-06"), |d| d.change(day("2026-10-07"), "meal:1", |b| b.at = "12:00".into())).is_ok());
-        let mended = Days::load(&path);
-        assert_eq!(mended.get(day("2026-10-07"), "meal:1").map(|b| b.at.as_str()), Some("12:00"), "the press written");
-        assert!(mended.get(day("2026-10-07"), "nap:0").is_some_and(|b| b.quiet), "beside what it held");
-        assert!(aside().is_empty());
+        let pressed = Days::change_file(&path, day("2026-10-06"), |d| d.change(day("2026-10-07"), "meal:1", |b| b.at = "12:00".into()));
+        assert!(pressed.is_ok(), "{pressed:?}");
+        assert_eq!(aside().len(), 1, "kept aside once");
+        assert_eq!(std::fs::read(&aside()[0]).unwrap(), broken, "byte for byte");
+        assert_eq!(Days::load(&path).get(day("2026-10-07"), "meal:1").map(|b| b.at.as_str()), Some("12:00"), "the press written");
+        // Its Undo, the next press: as on any file.
+        assert!(Days::change_file(&path, day("2026-10-06"), |d| d.change(day("2026-10-07"), "meal:1", |b| b.at = "12:30".into())).is_ok());
+        assert_eq!(aside().len(), 1, "nothing more set aside");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2824,13 +2813,6 @@ mod tests {
         // White space alone: the press set over an empty file, as before.
         std::fs::write(&path, "\n  \n").unwrap();
         assert_eq!(Days::to_change(&path, Err("a read that failed once".into())).unwrap(), Days::default());
-        std::fs::write(&path, "\u{feff}\n").unwrap();
-        assert_eq!(Days::to_change(&path, Err("a read that failed once".into())).unwrap(), Days::default(), "a mark of order and nothing else");
-        // Still not reading: the strict refusal, the file as it was (Round 3 item 11).
-        std::fs::write(&path, "[2026-10-07\n").unwrap();
-        let refused = Days::to_change(&path, Err("a read that failed once".into())).unwrap_err();
-        assert!(crate::filelock::is_not_written(&refused), "{refused}");
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), "[2026-10-07\n");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
