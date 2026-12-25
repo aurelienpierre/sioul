@@ -146,6 +146,7 @@ CardFrame {
         card.titleEditing = false
         card.pendingLines = ({})
         card.focusLine = null
+        card.signatureLeft()
         card.cardAsk.args = JSON.stringify({ kind: kind, id: id })
         card.cardAsk.again()
     }
@@ -179,6 +180,7 @@ CardFrame {
         card.allDetails = details === true
         card.pendingLines = ({})
         card.focusLine = null
+        card.signatureLeft()
         card.thing = null
         const given = Object.assign({}, card.fill)
         delete given.tie
@@ -969,6 +971,14 @@ CardFrame {
     property int scanTicket: 0
     property var signaturePadMade: null
     property var scanPickerMade: null
+
+    // The card goes to another thing (`show`, `startNew`): a signature asked for the one it
+    // showed (a scan still read off the window's thread, a drawing being made) is no longer
+    // taken: its answer would land on whatever the card shows now (review 62 R62-5).
+    function signatureLeft() {
+        card.scanTicket = 0
+        card.signatureSpot = null
+    }
 
     function signatureMade(answer) {
         const got = JSON.parse(answer || "{}")

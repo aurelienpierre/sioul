@@ -669,6 +669,27 @@ Item {
             mock.records = persons
         }
 
+        // A scan's signature goes to the person it was asked for (review 62 R62-5): asked on
+        // Léa's card, which shows you before the scan's answer comes: nothing is written, to
+        // anyone; a drawing used once the card shows another person is not written either.
+        function test_a_signature_stays_with_the_person_it_was_asked_for() {
+            openPerson("p-lea")
+            mock.changes = []
+            person.card.signatureSpot = person.card.spots.find(s => s.field === "signature")
+            person.card.scanTicket = formsStandIn.signatureFromFile("file:///stand-in/scan.jpg")
+            // The stand-in answers at the next turn: the card shows you first.
+            person.personId = "me"
+            verify(person.card.there && person.card.thing.id === "me")
+            compare(person.card.scanTicket, 0, "the ticket left with Léa's card")
+            wait(50)
+            compare(mock.changes.length, 0, "Léa's scan written to nobody")
+            person.card.signatureSpot = person.card.spots.find(s => s.field === "signature")
+            person.personId = "p-lea"
+            verify(person.card.there && person.card.thing.id === "p-lea")
+            person.card.signatureMade(formsStandIn.signatureFromDrawing("data:image/png;base64,iVBORw0KGgo="))
+            compare(mock.changes.length, 0, "your drawing written to nobody")
+        }
+
         // "Remove…" from a chip's menu: what points at Léa said first, given to you, then undone; you are never offered.
         function test_a_person_removed_with_undo() {
             mock.removed = []
