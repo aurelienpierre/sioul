@@ -46,6 +46,8 @@ Item {
     // Sites opened this session stay loaded: going back to one does not reload it.
     property var visited: ({})
     property string problem: ""
+    // ⋮ ▸ Remove waiting for its answer (`removeSite`, by the forms' thread): its token, "" none.
+    property string removeToken: ""
     // Each site's view, once made, by its id.
     property var siteViews: ({})
     // The web notices Sioul told (`siteNotified` true), kept by "<site
@@ -513,9 +515,17 @@ Item {
 
     Connections {
         target: page.sioul
+        ignoreUnknownSignals: true
 
         function onSitesChanged() {
             page.reload()
+        }
+        // ⋮ ▸ Remove's answer: what went wrong, or what stays, said under the title.
+        function onThingWritten(token, answer) {
+            if (token === "" || token !== page.removeToken)
+                return
+            page.removeToken = ""
+            page.problem = JSON.parse(answer || "{}").problem || ""
         }
     }
 
@@ -1197,11 +1207,13 @@ Item {
 
         sioul: page.sioul
         theme: page.theme
+        // Taken out by the forms' thread; the list follows `sitesChanged`, the line its answer.
         onConfirmed: {
-            page.problem = page.sioul.removeSite(page.menuId)
+            page.problem = ""
+            page.removeToken = "site-remove-" + Date.now() + "-" + Math.floor(Math.random() * 1e9)
+            page.sioul.removeSite(page.removeToken, page.menuId)
             if (page.menuId === page.openId)
                 page.openId = ""
-            page.reload()
         }
     }
 

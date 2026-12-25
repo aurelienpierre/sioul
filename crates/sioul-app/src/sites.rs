@@ -457,24 +457,49 @@ pub(crate) fn move_site(id: &str, delta: i64) -> String {
     sioul_core::config::move_site(&crate::backend::config_path(), id, delta, crate::share::writes_format_2()).err().unwrap_or_default()
 }
 
+/// ⋮ ▸ Remove (the Sites page's menu, once asked): `remove`'s work by the forms' thread, never
+/// the window's (review 58 R58-4: the ties were locked, read and written there). Once done the
+/// pages read the sites again (`sites_changed`), and the page that asked is told by
+/// `thing_written` with `token`: {kind "site", id, removed, problem}, `problem` what went wrong
+/// or what stays on this device, "" for nothing.
+pub(crate) fn remove_off(qt: &QtThread, shared: &Arc<Shared>, token: String, id: String) {
+    let (qt, queue) = (qt.clone(), shared.form_writes.clone());
+    queue.put(
+        "formwrites",
+        Box::new(move || {
+            let problem = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| remove(&id))).unwrap_or_else(|_| tr().text("task-save-failed-unknown", None));
+            let answer = serde_json::json!({ "kind": "site", "id": id, "removed": true, "problem": problem }).to_string();
+            let _ = qt.queue(move |mut sioul| {
+                sioul.as_mut().sites_changed();
+                sioul.as_mut().thing_written(cxx_qt_lib::QString::from(&token), cxx_qt_lib::QString::from(&answer));
+            });
+        }),
+    );
+}
+
 /// A site taken out of Sioul. On a computer its sign-ins stay in its
 /// profile until cleared; on Android its sign-in on this device is
 /// forgotten as far as the web view can (`siteview::forget_line`, review
 /// K1). Returns what went wrong, or what stays on this device, else "".
+/// I/O: off the window's thread (`remove_off`).
 pub(crate) fn remove(id: &str) -> String {
-    let site = sites::sites(&load_config()).into_iter().find(|s| s.id == id);
-    match sioul_core::config::remove_site(&crate::backend::config_path(), id) {
-        Err(e) => e,
-        Ok(()) => {
-            // Its person's tie goes with it, as at the card's Delete (review 55–56 R56-10): a
-            // site made later under the same id is opened for nobody until said.
-            let untied = crate::persons::set_site_for(id, "");
-            if !untied.is_empty() {
-                return untied;
-            }
-            site.map(|s| crate::siteview::forget_line(&s.url, &s.name)).unwrap_or_default()
-        }
+    let site = sites::sites(&load_config()).into_iter().find(|s| s.id == id).map(|s| (s.url, s.name));
+    remove_with(id, site, &|id| sioul_core::config::remove_site(&crate::backend::config_path(), id), &|url, name| crate::siteview::forget_line(url, name), &|id| crate::persons::set_site_for(id, ""))
+}
+
+/// `remove`'s order, its writers given so that it is tested on its own: the site out of its
+/// file (`take_out`; refused: nothing else, its error); then its sign-in on this device
+/// forgotten (`forget`, from the address and name `site` had), whatever comes next; then whom
+/// it was opened for untied (`untie`), as at the card's Delete (review 55–56 R56-10), so that a
+/// site made later under the same id is opened for nobody until said. An untying that fails
+/// never keeps the sign-in (review 58 R58-4): both lines said, the forget's first.
+fn remove_with(id: &str, site: Option<(String, String)>, take_out: &dyn Fn(&str) -> Result<(), String>, forget: &dyn Fn(&str, &str) -> String, untie: &dyn Fn(&str) -> String) -> String {
+    if let Err(problem) = take_out(id) {
+        return problem;
     }
+    let forgot = site.map(|(url, name)| forget(&url, &name)).unwrap_or_default();
+    let untied = untie(id);
+    [forgot, untied].into_iter().filter(|line| !line.trim().is_empty()).collect::<Vec<_>>().join(" ")
 }
 
 /// Where sites' icons are kept: the senders' domains' too (`faces`).
@@ -1307,12 +1332,10 @@ mod tests {
         };
         assert_eq!(take_with("ameli", "p-ward", &cannot, &removed), Err("links.toml: refused".to_string()));
         assert_eq!(*calls.borrow(), ["tie ameli "], "the site never taken out while its tie stays");
-        // The card's Delete and ⋮ ▸ Remove both untie; Undo ties again.
+        // The card's Delete and ⋮ ▸ Remove both untie (Remove: `a_site_removed_from_its_menu_…`); Undo ties again.
         let code = include_str!("sites.rs").split("#[cfg(test)]").next().unwrap();
         let body = |function: &str| code.split(function).nth(1).unwrap().split("\n}\n").next().unwrap().to_string();
         assert!(body("pub(crate) fn card_take(").contains("take_with(id, kept[\"person\"]"));
-        let remove = body("pub(crate) fn remove(id: &str)");
-        assert!(remove.find("remove_site(").unwrap() < remove.find("set_site_for(id, \"\")").unwrap(), "{remove}");
         assert!(body("pub(crate) fn put_back(").contains("write_field(&id, \"person\""));
         // A tie untied leaves the next site of that id opened for nobody.
         let mut local = sioul_core::links::LocalLinks::default();
@@ -1320,6 +1343,66 @@ mod tests {
         assert_eq!(sioul_core::persons::site_for(&local, "ameli").as_deref(), Some("p-ward"));
         assert!(sioul_core::persons::tie_site(&mut local, "ameli", ""));
         assert_eq!(sioul_core::persons::site_for(&local, "ameli"), None);
+    }
+
+    /// ⋮ ▸ Remove (review 58 R58-4): the site out of its file first, then its sign-in on this
+    /// device forgotten, then its tie untied; an untying that fails still forgets the sign-in,
+    /// both lines said; a removal refused does nothing else. Its work goes by the forms' thread,
+    /// never the window's, and the page is told by its token.
+    #[test]
+    fn a_site_removed_from_its_menu_is_forgotten_whatever_its_tie_does() {
+        use std::cell::RefCell;
+        let calls: RefCell<Vec<String>> = RefCell::new(Vec::new());
+        let out = |site: &str| -> Result<(), String> {
+            calls.borrow_mut().push(format!("out {site}"));
+            Ok(())
+        };
+        let forget = |url: &str, name: &str| -> String {
+            calls.borrow_mut().push(format!("forget {url} {name}"));
+            "Its cookies stay.".to_string()
+        };
+        let untie = |site: &str| -> String {
+            calls.borrow_mut().push(format!("untie {site}"));
+            String::new()
+        };
+        let site = || Some(("https://bank.example.org".to_string(), "Bank".to_string()));
+        assert_eq!(remove_with("bank", site(), &out, &forget, &untie), "Its cookies stay.");
+        assert_eq!(*calls.borrow(), ["out bank", "forget https://bank.example.org Bank", "untie bank"], "out, forgotten, untied");
+        calls.borrow_mut().clear();
+        let refused = |site: &str| -> String {
+            calls.borrow_mut().push(format!("untie {site}"));
+            "links.toml: refused".to_string()
+        };
+        assert_eq!(remove_with("bank", site(), &out, &forget, &refused), "Its cookies stay. links.toml: refused", "both said");
+        assert_eq!(*calls.borrow(), ["out bank", "forget https://bank.example.org Bank", "untie bank"], "forgotten even though its tie stays");
+        calls.borrow_mut().clear();
+        let nothing = |url: &str, name: &str| -> String {
+            calls.borrow_mut().push(format!("forget {url} {name}"));
+            String::new()
+        };
+        assert_eq!(remove_with("bank", site(), &out, &nothing, &refused), "links.toml: refused");
+        calls.borrow_mut().clear();
+        assert_eq!(remove_with("bank", site(), &out, &nothing, &untie), "", "nothing to say");
+        calls.borrow_mut().clear();
+        let locked = |site: &str| -> Result<(), String> {
+            calls.borrow_mut().push(format!("out {site}"));
+            Err("config.toml: locked".to_string())
+        };
+        assert_eq!(remove_with("bank", site(), &locked, &forget, &untie), "config.toml: locked");
+        assert_eq!(*calls.borrow(), ["out bank"], "the site stays: neither forgotten nor untied");
+        calls.borrow_mut().clear();
+        assert_eq!(remove_with("gone", None, &out, &forget, &untie), "", "a site not listed: nothing to forget");
+        assert_eq!(*calls.borrow(), ["out gone", "untie gone"]);
+        // `remove` gives the real writers in that order; the window only queues it.
+        let code = include_str!("sites.rs").split("#[cfg(test)]").next().unwrap();
+        let body = |text: &str, function: &str| text.split(function).nth(1).unwrap().split("\n}\n").next().unwrap().to_string();
+        let remove = body(code, "pub(crate) fn remove(id: &str)");
+        assert!(remove.contains("remove_with(id, site, ") && remove.find("remove_site(").unwrap() < remove.find("forget_line(").unwrap() && remove.find("forget_line(").unwrap() < remove.find("set_site_for(id, \"\")").unwrap(), "{remove}");
+        let off = body(code, "pub(crate) fn remove_off(");
+        assert!(off.contains("form_writes") && off.contains("remove(&id)") && off.contains("sites_changed()") && off.contains("thing_written("), "{off}");
+        let backend = include_str!("backend.rs");
+        let window = backend.split("    fn remove_site(&self, token: &QString, id: &QString) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(window.contains("crate::sites::remove_off(") && !window.contains("crate::sites::remove("), "the window's thread only queues it: {window}");
     }
 
     /// A site made on its card for someone, then « Annuler » at once (`unmake`): its tie goes

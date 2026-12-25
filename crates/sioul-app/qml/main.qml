@@ -3822,8 +3822,8 @@ SioulWindow {
                 () => {},
                 () => {},
                 () => {
-                    sioul.removeSite("test-chat")
-                    sitesPage.reload()
+                    // Taken out by the forms' thread: the page reads its list again at `sitesChanged`.
+                    sioul.removeSite("", "test-chat")
                 },
                 () => {},
                 () => {},

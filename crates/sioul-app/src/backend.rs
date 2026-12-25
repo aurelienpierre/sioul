@@ -3514,9 +3514,11 @@ pub mod qobject {
         #[qinvokable]
         fn move_site(self: Pin<&mut Sioul>, id: &QString, delta: i32) -> QString;
 
-        /// A site taken out of Sioul; its sign-ins stay in its profile until cleared.
+        /// A site taken out of Sioul (⋮ ▸ Remove), by the forms' thread; its sign-ins stay in
+        /// its profile until cleared. The page told by `thing_written` with `token`:
+        /// {kind "site", id, removed, problem} (`sites::remove_off`).
         #[qinvokable]
-        fn remove_site(self: Pin<&mut Sioul>, id: &QString) -> QString;
+        fn remove_site(self: &Sioul, token: &QString, id: &QString);
 
         /// Android: a site opened in Sioul's own screen around the system's
         /// web view, or its address for the browser where this device's web
@@ -11666,10 +11668,8 @@ impl qobject::Sioul {
         QString::from(&said)
     }
 
-    fn remove_site(mut self: Pin<&mut Self>, id: &QString) -> QString {
-        let problem = crate::sites::remove(&id.to_string());
-        self.as_mut().sites_changed();
-        QString::from(&problem)
+    fn remove_site(&self, token: &QString, id: &QString) {
+        crate::sites::remove_off(&self.qt_thread(), &self.shared(), token.to_string(), id.to_string());
     }
 
     fn site_open(&self, id: &QString, look: &QString) -> QString {

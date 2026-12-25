@@ -52,6 +52,9 @@ Item {
         ]
 
         signal sitesChanged()
+        signal thingWritten(string token, string answer)
+        // The token ⋮ ▸ Remove was last asked with (`removeSite`), answered later by `thingWritten`.
+        property string removeToken: ""
 
         function note(what) {
             mock.asked = mock.asked.concat([what])
@@ -96,10 +99,10 @@ Item {
             mock.note("move " + id + " " + delta)
             return ""
         }
-        function removeSite(id) {
+        // Queued by the forms' thread: nothing answered at once (review 58 R58-4).
+        function removeSite(token, id) {
             mock.note("remove " + id)
-            // What stays of its sign-in on this device, when the web view could not forget it all.
-            return "site-forget-cookies"
+            mock.removeToken = token
         }
         function sitePresets(country, region) {
             return JSON.stringify({ country: "", region: "", countries: [], types: ["mailbox"], categories: [], sites: [{ name: "Health insurance", url: "https://health.example.org", host: "health.example.org", kind: "mailbox", categories: ["Health"], area: "admin", about: "", announced_by: ["example.org"], calls: null, kept: false }] })
@@ -289,9 +292,20 @@ Item {
             const removing = page.children.map(c => c.item).find(i => i && i.hasOwnProperty("commands"))
             verify(removing && removing.visible)
             compare(removing.sentence, "site-remove-ask-android", "the question says its sign-in on this device goes too")
+            page.problem = "an older line"
             removing.confirmed()
             verify(mock.asked.indexOf("remove bank") >= 0)
+            verify(mock.removeToken !== "", "asked with a token of its own")
+            compare(page.problem, "", "nothing said until its answer comes")
+            // Another page's answer is not this one's.
+            mock.thingWritten("another", JSON.stringify({ kind: "site", id: "bank", removed: true, problem: "not mine" }))
+            compare(page.problem, "")
+            // What stays of its sign-in on this device, when the web view could not forget it all.
+            mock.thingWritten(mock.removeToken, JSON.stringify({ kind: "site", id: "bank", removed: true, problem: "site-forget-cookies" }))
             compare(page.problem, "site-forget-cookies", "what stays said under the title")
+            compare(page.removeToken, "", "answered once")
+            mock.thingWritten(mock.removeToken, JSON.stringify({ kind: "site", id: "bank", removed: true, problem: "again" }))
+            compare(page.problem, "site-forget-cookies", "a second answer of the same token is not taken")
         }
 
         // A site without a name shows its address; Android's page makes no ⚙ (review C2).

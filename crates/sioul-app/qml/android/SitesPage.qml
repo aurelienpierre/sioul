@@ -31,6 +31,8 @@ Item {
     property var sites: []
     // What went wrong last, said above the list.
     property string problem: ""
+    // ⋮ ▸ Remove waiting for its answer (`removeSite`, by the forms' thread): its token, "" none.
+    property string removeToken: ""
     // The site the menu acts on: the one long-pressed.
     property string menuId: ""
     readonly property var menuSite: page.sites.find(s => s.id === page.menuId) || null
@@ -83,9 +85,17 @@ Item {
 
     Connections {
         target: page.sioul
+        ignoreUnknownSignals: true
 
         function onSitesChanged() {
             page.reload()
+        }
+        // ⋮ ▸ Remove's answer: what went wrong, or what stays of its sign-in, under the title.
+        function onThingWritten(token, answer) {
+            if (token === "" || token !== page.removeToken)
+                return
+            page.removeToken = ""
+            page.problem = JSON.parse(answer || "{}").problem || ""
         }
     }
 
@@ -149,9 +159,11 @@ Item {
             ConfirmDialog {
                 sioul: page.sioul
                 theme: page.theme
+                // Taken out by the forms' thread; the list follows `sitesChanged`, the line its answer.
                 onConfirmed: {
-                    page.problem = page.sioul.removeSite(page.menuId)
-                    page.reload()
+                    page.problem = ""
+                    page.removeToken = "site-remove-" + Date.now() + "-" + Math.floor(Math.random() * 1e9)
+                    page.sioul.removeSite(page.removeToken, page.menuId)
                 }
             }
         }
