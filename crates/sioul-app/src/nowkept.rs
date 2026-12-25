@@ -153,9 +153,11 @@ pub(crate) fn views_due(last: Option<&(ViewsMoment, std::time::Instant)>, now: &
 ///   of the window open now, and the next opening while closed.
 /// - `budgets`: the budgets' filter as it would be now, the ticks that lapsed
 ///   let go (`payments::budget_filter_read`, never written).
-/// - `held_apps`: the held notifications' ledger as it stands (its time and
-///   length, `appnotes::ledger_stamp`), which the Porch's line on other apps
-///   reads on a phone; Java writes it and asks no views. None on a computer.
+/// - `held_apps`: the Porch's line on other apps, its words as they stand
+///   (`appnotes::porch_line_at`): what waits until when, what came back
+///   lately. Java writes the ledger and asks no views; every notification
+///   rewrites it, a hold's time over writes nothing, so the line's words are
+///   compared, not the file (review 46, R46-1). "" on a computer.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ViewsMoment {
     date: jiff::civil::Date,
@@ -164,24 +166,24 @@ pub(crate) struct ViewsMoment {
     attention: sioul_core::attention::Now,
     porch_window: (Option<i64>, Option<i64>),
     budgets: (sioul_core::areas::Area, sioul_core::areafilter::Shown),
-    held_apps: Option<(std::time::SystemTime, u64)>,
+    held_apps: String,
 }
 
 /// `ViewsMoment` from what was read.
 pub(crate) fn views_moment_of(mode: &Mode, attention: sioul_core::attention::Now, windows: &[sioul_core::window::AdminWindow], budgets: (sioul_core::areas::Area, sioul_core::areafilter::Shown), now: &jiff::Zoned) -> ViewsMoment {
     let open = sioul_core::window::current(windows, now).map(|(_, closing)| closing.timestamp().as_second());
     let next = if open.is_none() { sioul_core::window::next_opening(windows, now).map(|z| z.timestamp().as_second()) } else { None };
-    ViewsMoment { date: now.date(), hour: now.hour(), mode: mode.clone(), attention, porch_window: (open, next), budgets, held_apps: None }
+    ViewsMoment { date: now.date(), hour: now.hour(), mode: mode.clone(), attention, porch_window: (open, next), budgets, held_apps: String::new() }
 }
 
 /// `ViewsMoment` now, read off the window's thread (the settings, the
-/// overrides, the budgets' view, the held apps' ledger's stamp; nothing
-/// written). The minute and the views' job both make it here, so that the
-/// same moment compares equal.
+/// overrides, the budgets' view, the held apps' ledger; nothing written).
+/// The minute and the views' job both make it here, so that the same moment
+/// compares equal.
 pub(crate) fn views_moment(hours: &crate::hours::Hours, mode: &Mode, now: &jiff::Zoned) -> ViewsMoment {
     let windows = crate::backend::load_config().porch_windows();
     let moment = views_moment_of(mode, crate::hours::attention_at(hours, mode, now), &windows, crate::payments::budget_filter_read(mode, now.timestamp().as_second()), now);
-    ViewsMoment { held_apps: crate::appnotes::ledger_stamp(), ..moment }
+    ViewsMoment { held_apps: crate::appnotes::porch_line_at(now), ..moment }
 }
 
 /// On the window's thread: `then` given what now is for on this device as
@@ -376,10 +378,10 @@ mod tests {
         let (open, closed) = (moment("2026-10-02T10:28[Europe/Paris]", &none, &budgets), moment("2026-10-02T18:00[Europe/Paris]", &none, &budgets));
         assert!(open.porch_window.0.is_some() && open.porch_window.1.is_none(), "{open:?}");
         assert!(closed.porch_window.0.is_none() && closed.porch_window.1.is_some(), "{closed:?}");
-        // The held apps' ledger written (Java, on a phone): another moment.
-        let held = ViewsMoment { held_apps: Some((std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_790_000_000), 120)), ..a.clone() };
+        // The Porch's line on other apps (a phone's): another moment when its words change.
+        let held = ViewsMoment { held_apps: "Notifications held until 13:00: Journal.".into(), ..a.clone() };
         assert_ne!(a, held, "a notification held");
-        assert_ne!(held, ViewsMoment { held_apps: Some((std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_790_000_000), 180)), ..a.clone() }, "the ledger written again within its clock's second");
+        assert_ne!(held, ViewsMoment { held_apps: "Notifications held until 13:00: Journal and Boutique.".into(), ..a.clone() }, "a second app held");
         // The keeper: none made yet, due; made with a moment, the same is not due, another is.
         let keeper = Keeper::default();
         assert!(keeper.views_due(&a), "no making yet");
@@ -419,8 +421,8 @@ mod tests {
 
     /// `views_moment` with its real readers (review 44, R44-4): the settings'
     /// Porch windows, the matrix's moment as `hours::attention_at` makes it,
-    /// the budgets' filter as `payments::budget_filter_read` reads it, the held
-    /// apps' ledger's stamp; made twice at one time, the same moment, so that
+    /// the budgets' filter as `payments::budget_filter_read` reads it, the
+    /// Porch's line on other apps; made twice at one time, the same moment, so that
     /// the minute never makes the views again for nothing.
     #[test]
     fn the_views_moment_is_made_from_what_the_views_read() {
@@ -433,7 +435,7 @@ mod tests {
         let made = views_moment(&hours, &mode, &now);
         assert_eq!(made, views_moment(&hours, &mode, &now), "the same moment twice");
         let by_hand = views_moment_of(&mode, crate::hours::attention_at(&hours, &mode, &now), &crate::backend::load_config().porch_windows(), crate::payments::budget_filter_read(&mode, now.timestamp().as_second()), &now);
-        assert_eq!(made, ViewsMoment { held_apps: crate::appnotes::ledger_stamp(), ..by_hand }, "each part from its own reader");
+        assert_eq!(made, ViewsMoment { held_apps: crate::appnotes::porch_line_at(&now), ..by_hand }, "each part from its own reader");
         // A pause pressed is read by the matrix's moment: another moment.
         let stamp = now.timestamp().as_second();
         Overrides { paused_since: Some(stamp - 60), ..Overrides::default() }.save(&Overrides::default_path()).unwrap();
@@ -443,21 +445,44 @@ mod tests {
         crate::everywhere::files_cleared();
     }
 
-    /// The ledger's stamp (`appnotes::changed`), as the moment reads it: none
-    /// without a file; another once the file is written again.
+    /// The held apps' part of the moment is the Porch's line on other apps,
+    /// read from a real ledger (review 46, R46-1, R46-6): a notification let
+    /// through rewrites the ledger (`heard`, its app's `seen`) and moves
+    /// nothing; a second app held moves it; a hold's time over moves it with
+    /// no write. Before, the ledger's time and length moved it at every
+    /// notification of any app, and missed the end of a hold.
     #[test]
-    fn the_held_apps_ledger_moves_the_moment_when_written() {
+    fn the_held_apps_move_the_moment_as_the_porch_s_line_does() {
         sioul_core::config::stand_ins_only();
-        let dir = sioul_core::config::cache_dir().join(format!("nowkept-ledger-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("ledger.toml");
-        assert_eq!(crate::appnotes::changed(&path), None, "no ledger: nothing");
-        std::fs::write(&path, "held = 1\n").unwrap();
-        let first = crate::appnotes::changed(&path);
-        assert!(first.is_some());
-        std::fs::write(&path, "held = 1\nback = 2\n").unwrap();
-        assert_ne!(crate::appnotes::changed(&path), first, "written again, even within the clock's second: its length moved");
-        let _ = std::fs::remove_dir_all(&dir);
+        let _files = crate::everywhere::FILES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        crate::everywhere::files_cleared();
+        let hours = crate::hours::Hours::default();
+        let at = |text: &str| -> jiff::Zoned { text.parse().unwrap() };
+        let (now, later) = (at("2026-10-02T10:20[Europe/Paris]"), at("2026-10-02T10:23[Europe/Paris]"));
+        let moment = |when: &jiff::Zoned| views_moment(&hours, &crate::hours::mode_at(&hours, when), when);
+        assert_eq!(moment(&now).held_apps, "", "no ledger: nothing");
+        let stamp = now.timestamp().as_second();
+        let held = |label: &str| sioul_core::appnotes::Held { app: format!("org.example.{label}"), label: label.into(), kind: "gathered".into(), since: stamp - 60, until: stamp + 120, ..Default::default() };
+        let path = sioul_core::appnotes::Ledger::default_path();
+        let mut ledger = sioul_core::appnotes::Ledger::default();
+        ledger.held.insert("k1".into(), held("Journal"));
+        ledger.save(&path).unwrap();
+        let one = moment(&now);
+        assert!(!one.held_apps.is_empty(), "one app held: the line says it");
+        assert_eq!(one.held_apps, crate::appnotes::porch_line_at(&now), "the Porch's own line");
+        // A notification let through: the ledger written again, its words the same.
+        ledger.heard = stamp + 30;
+        ledger.apps.entry("org.example.Chat".into()).or_default().seen = stamp + 30;
+        ledger.save(&path).unwrap();
+        assert_eq!(moment(&now), one, "a notification let through moves nothing");
+        // A second app held: other words.
+        ledger.held.insert("k2".into(), held("Boutique"));
+        ledger.save(&path).unwrap();
+        let two = moment(&now);
+        assert_ne!(two.held_apps, one.held_apps, "a second app held");
+        // Their time over (10:22), nothing written: the line goes, the moment moves.
+        assert_ne!(moment(&later).held_apps, two.held_apps, "a hold's end, with no write");
+        crate::everywhere::files_cleared();
     }
 
     /// The wiring of change 3 (review 44, R44-4): the views' job keeps the

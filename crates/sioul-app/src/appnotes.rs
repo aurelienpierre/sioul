@@ -85,14 +85,6 @@ pub(crate) fn changed(path: &Path) -> Option<(SystemTime, u64)> {
     crate::files::metadata(path).ok().and_then(|m| Some((m.modified().ok()?, m.len())))
 }
 
-/// The held notifications' ledger as it stands (`changed`), which the
-/// Porch's line on other apps reads (`with_line`): Java writes it and asks
-/// no views, so the minute compares it (`nowkept::ViewsMoment`; review 44,
-/// R44-1). None where there is none (a computer: no listener there).
-pub(crate) fn ledger_stamp() -> Option<(SystemTime, u64)> {
-    changed(&Ledger::default_path())
-}
-
 /// The clock as it stands, kept a minute in the listener's process: read
 /// again sooner when the pause or free time, Health, the hours or the
 /// settings change. Asked at every notification.
@@ -1311,11 +1303,21 @@ pub(crate) fn let_talk_then(hours: &crate::hours::Hours, key: &str) -> String {
 /// The Porch's line on other apps (`appnotes::porch_line`); "" when nothing
 /// waits nor came back lately, and on a computer (no listener there).
 pub(crate) fn porch_line() -> String {
+    porch_line_at(&sioul_core::zone::now())
+}
+
+/// `porch_line` at `now`: also what the minute compares of the held apps
+/// (`nowkept::ViewsMoment`), the line's own words, so that the views are made
+/// again when it changes and only then: a notification let through rewrites
+/// the ledger and changes no word, and a hold's time over changes them with
+/// no write (review 46, R46-1). On a phone, one small file read a minute; on
+/// a computer, one look that finds none.
+pub(crate) fn porch_line_at(now: &jiff::Zoned) -> String {
     let path = Ledger::default_path();
     if !path.present() {
         return String::new();
     }
-    appnotes::porch_line(tr(), &Ledger::load(&path), &sioul_core::zone::now())
+    appnotes::porch_line(tr(), &Ledger::load(&path), now)
 }
 
 /// The Porch's JSON with its line on other apps (`apps_line`), when there is one.
