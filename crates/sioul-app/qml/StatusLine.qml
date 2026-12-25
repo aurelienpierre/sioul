@@ -83,6 +83,9 @@ Item {
     readonly property bool above: !line.atTop
     // The status said lately, for the phone's bar above the line.
     property bool statusFresh: false
+    // The room the bar above the line takes while it shows: whoever holds the line gives it that
+    // room over it (main.qml's bottom room), so that the bar never lies over a page's field.
+    readonly property real aboveRoom: aboveBar.visible ? aboveBar.height : 0
     // For the documentation's pictures and the tests (main.qml's grabber): the door holds
     // the card, and the card the reach part that the bell's card was.
     readonly property alias weatherApplet: weatherApplet
@@ -436,7 +439,7 @@ Item {
     }
 
     // A phone: what happened last, above the line for ten seconds (Undo's own ten), never in
-    // the door's place and never over the line.
+    // the door's place and never over the line; in room of its own (`aboveRoom`), never over the page.
     Rectangle {
         id: aboveBar
 

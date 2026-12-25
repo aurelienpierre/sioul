@@ -311,5 +311,57 @@ Item {
             verify(Math.abs(popup.x + popup.width - (root.width - testTheme.gap)) < 1 || popup.x >= line.weatherApplet.mapToItem(root, 0, 0).x - 0.5, "by its button")
             popup.close()
         }
+
+        // A file's text (qml-test.sh allows reading files), its comments left out.
+        function code(url) {
+            const request = new XMLHttpRequest()
+            request.open("GET", url, false)
+            request.send()
+            return request.responseText.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "")
+        }
+
+        // 25 December 2026, on the phone: a sync refusal said above the line lay over « La
+        // journée »'s field « Une ligne », which could not be reached while it showed. The bar
+        // above a phone's line takes room of its own (`aboveRoom`), which the window gives it over
+        // the line: the pages shrink by it, never covered. A computer's line, at the top, takes none.
+        function test_the_bar_above_a_phone_s_line_takes_room_of_its_own() {
+            const line = made(true)
+            const find = (item, name) => {
+                if (item.objectName === name)
+                    return item
+                for (const kid of item.children || []) {
+                    const found = find(kid, name)
+                    if (found)
+                        return found
+                }
+                return null
+            }
+            const bar = find(line, "lineAbove")
+            verify(bar !== null, "the bar above the line")
+            compare(line.aboveRoom, 0, "nothing said: no room taken")
+            mock.status = "home: the server refused the password."
+            tryVerify(() => bar.visible, 2000, "said above the line")
+            verify(bar.height > 0)
+            compare(line.aboveRoom, bar.height, "its room, the bar's height")
+            compare(bar.mapToItem(line, 0, 0).y, -bar.height, "right above the line, in that room")
+            mock.status = ""
+            tryCompare(line, "aboveRoom", 0)
+            mock.undoLine = "Moved. Undo"
+            compare(line.aboveRoom, bar.height, "Undo's ten seconds take the same room")
+            mock.undoLine = ""
+            compare(line.aboveRoom, 0)
+            line.destroy()
+            const top = made(false)
+            mock.status = "home: the server refused the password."
+            compare(top.aboveRoom, 0, "a computer's line says it in the title bar")
+            mock.status = ""
+            top.destroy()
+            // The window gives that room: the bottom's room is the line's 44 points and the bar's,
+            // the line loaded at its bottom, 44 high.
+            const main = code(Qt.resolvedUrl("../../qml/main.qml"))
+            verify(/Layout\.preferredHeight:\s*44 \+ \(bottomLine\.item \? \(bottomLine\.item as StatusLine\)\.aboveRoom : 0\)/.test(main), "main.qml's bottom room grows by aboveRoom")
+            const loader = main.slice(main.indexOf("id: bottomLine"), main.indexOf("sourceComponent: StatusLine"))
+            verify(loader.indexOf("anchors.bottom: parent.bottom") >= 0 && loader.indexOf("height: 44") >= 0 && loader.indexOf("anchors.fill") < 0, "the line at the room's bottom, 44 high: " + loader)
+        }
     }
 }

@@ -9071,14 +9071,18 @@ SioulWindow {
 
                 // On a phone, the status line at the bottom (StatusLine.qml), 44 points high so that
                 // « C'est trop » is a 44-point target (the redesign of « now »); a computer's is its
-                // title bar, at the top.
+                // title bar, at the top. What happened last shows above the line for its ten seconds
+                // in room of its own (`aboveRoom`): the pages shrink by it, never covered (a sync
+                // refusal lay over « La journée »'s field « Une ligne », 25 December 2026).
                 Rectangle {
+                    objectName: "bottomRoom"
                     visible: !window.ownTitleBar
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 44
+                    Layout.preferredHeight: 44 + (bottomLine.item ? (bottomLine.item as StatusLine).aboveRoom : 0)
                     color: theme.surface
 
                     Rectangle {
+                        y: parent.height - 44
                         width: parent.width
                         height: 1
                         color: theme.line
@@ -9087,7 +9091,10 @@ SioulWindow {
                     Loader {
                         id: bottomLine
 
-                        anchors.fill: parent
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        height: 44
                         active: !window.ownTitleBar
                         sourceComponent: StatusLine {
                             window: window
