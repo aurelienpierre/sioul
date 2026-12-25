@@ -384,6 +384,12 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
         };
     }
     crate::backend::want_password(shared, &account.id, refusal(&result));
+    // The first report since « Sync now » is the person's answer, said with the bar on a phone
+    // too, whatever it says (the owner's decision on review 47's R47-4); the news below follow it.
+    let told = crate::backend::answers_asked(shared, &account.id, problem || result.is_err());
+    if told {
+        tell(qt, shared, line.clone());
+    }
     // The pages again only when something came, went or clashed: a sync that
     // changed nothing every quarter of an hour costs nothing (a phone's battery).
     let registered = result.as_ref().is_ok_and(|report| report.registered > 0);
@@ -453,7 +459,9 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
         // card: a background line, which a phone gives no bar of its own (review 45, R45-1).
         // On a phone, not while a line said through `tell` is fresh (review 47, R47-1; review 48, R48-3).
         Err(_) => {
-            set_status_background(qt, shared, line);
+            if !told {
+                set_status_background(qt, shared, line);
+            }
             true
         }
     };

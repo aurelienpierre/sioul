@@ -4829,6 +4829,8 @@ pub(crate) struct Shared {
     /// Per account, what its last sync of calendars said went wrong: the whole
     /// account, or some of its calendars alone (`busytime::DavSaid`, `pim::reported`).
     pub(crate) dav_said: Mutex<BTreeMap<String, crate::busytime::DavSaid>>,
+    /// What « Sync now » asked and which accounts answered it (`SyncAsked`).
+    pub(crate) sync_asked: Mutex<SyncAsked>,
     /// The people's pictures as known, and when they were read (`faces::faces`).
     pub(crate) faces: Mutex<Option<(std::time::Instant, Arc<sioul_core::faces::Faces>)>>,
     /// The addresses whose picture the web is asked for at the next tick
@@ -6593,6 +6595,55 @@ fn held(phone: bool, lately: bool, problem: bool) -> bool {
     lately && (phone || !problem)
 }
 
+/// How long the accounts' reports answer « Sync now »: a fetch's longest
+/// wait (three minutes, sioul-sync fetch.rs `FETCH`), and a margin.
+const ASKED_FOR: std::time::Duration = std::time::Duration::from_secs(4 * 60);
+
+/// What « Sync now » asked (`sync_now`): when, and the accounts that answered
+/// since. Each account's first report within `ASKED_FOR` is the person's
+/// answer, said with the bar on a phone too (offline, refused, timed out,
+/// done); the reports of syncs nobody asked stay background lines, folded on
+/// a phone (the owner's decision on review 47's R47-4, 25 December 2026).
+/// Memory alone.
+#[derive(Default)]
+pub(crate) struct SyncAsked {
+    at: Option<std::time::Instant>,
+    answered: BTreeSet<String>,
+    trouble_said: bool,
+}
+
+impl SyncAsked {
+    /// « Sync now » pressed at `now`: every account's next report answers it.
+    pub(crate) fn ask(&mut self, now: std::time::Instant) {
+        *self = SyncAsked { at: Some(now), ..SyncAsked::default() };
+    }
+
+    /// Whether `account`'s report at `now` is said as the person's answer:
+    /// its first since « Sync now », within `ASKED_FOR`. One that went through
+    /// is not said once another account's trouble was (a problem, a wait,
+    /// drafts refused), which it would cover: that one stays in the bar.
+    pub(crate) fn answers(&mut self, account: &str, trouble: bool, now: std::time::Instant) -> bool {
+        let Some(at) = self.at else { return false };
+        if now.saturating_duration_since(at) >= ASKED_FOR {
+            *self = SyncAsked::default();
+            return false;
+        }
+        if !self.answered.insert(account.to_string()) {
+            return false;
+        }
+        if trouble {
+            self.trouble_said = true;
+            return true;
+        }
+        !self.trouble_said
+    }
+}
+
+/// Whether an account's report answers « Sync now » (`SyncAsked::answers`), now.
+pub(crate) fn answers_asked(shared: &Shared, account: &str, trouble: bool) -> bool {
+    shared.sync_asked.lock().is_ok_and(|mut asked| asked.answers(account, trouble, std::time::Instant::now()))
+}
+
 /// What the status line says once a mail folder was deleted with what it
 /// held (`mailbox::delete_folder_with_all`): done, how many messages went
 /// to the trash, or on Gmail that the labels alone went; stopped, why
@@ -7034,6 +7085,9 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
     // server refused are said once: never held back (R47-2).
     let refused_drafts = matches!(&result, Ok(report) if !report.drafts_refused.is_empty());
     let quiet = held(cfg!(target_os = "android"), said_lately(shared), problem) && !refused_drafts;
+    // The first report since « Sync now » is the person's answer, whatever it says (R47-4).
+    let told = answers_asked(shared, &account.id, result.is_err() || refused_drafts);
+    let answer = told.then(|| line.clone());
     // A routine fetch is a past event: the refresh button's tip says it, never the status line,
     // which keeps what now is for in sight (the redesign of « now », choice 9).
     let routine = matches!(&result, Ok(report) if !report.first && report.drafts_refused.is_empty());
@@ -7042,7 +7096,7 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
         sioul.as_mut().set_busy(false);
         if routine {
             sioul.as_mut().set_synced(QString::from(&line));
-        } else if !quiet {
+        } else if !quiet && !told {
             // Its kind first, with the line itself, as `set_status_background` does (R45-1);
             // news (a first fetch's count, drafts refused) clears it, as `set_status` does (R47-1).
             if background {
@@ -7053,6 +7107,10 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
             sioul.as_mut().set_status(QString::from(&line));
         }
     });
+    // Said as `tell` says: the kind cleared, the bar shown on a phone too, never held back.
+    if let Some(answer) = answer {
+        tell(qt, shared, answer);
+    }
     let unchanged = matches!(&result, Ok(report) if !report.first && report.new.is_empty() && report.elsewhere.is_empty() && !report.held_back);
     if mail_as_before(&account.id, &account.maildir_path(), unchanged && !problem) {
         // The Porch as it stands: its accounts' lines alone said again ("Synced at 14:05").
@@ -8004,6 +8062,10 @@ impl qobject::Sioul {
         pim::show_pim(&qt, &shared);
         work::show_work(&qt, &shared);
         update_weather(&qt, &shared);
+        // Each account's next report is the person's answer (`SyncAsked`), asked before any starts.
+        if let Ok(mut asked) = shared.sync_asked.lock() {
+            asked.ask(std::time::Instant::now());
+        }
         let calendars = pim::start_dav_watchers(&qt, &shared);
         if start_watchers(&qt, &shared) == 0 && calendars == 0 {
             self.as_mut().set_status(QString::from(&tr().text("sync-nothing", None)));
@@ -13711,7 +13773,7 @@ mod tests {
         assert!(mail.contains(" && !refused_drafts;\n"), "drafts refused never held back while a person's line is fresh (R47-2)");
         let pim = include_str!("pim.rs");
         let dav = pim.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<dav::Report, SyncError>) {").nth(1).unwrap().split("\n}\n").next().unwrap();
-        assert!(dav.contains("Err(_) => {\n            set_status_background(qt, shared, line);"), "a calendar account's problem too");
+        assert!(dav.contains("Err(_) => {\n            if !told {\n                set_status_background(qt, shared, line);"), "a calendar account's problem too, unless it answers « Sync now »");
         assert!(!dav.contains("set_status(qt, line)"), "never said without its kind");
     }
 
@@ -13768,6 +13830,44 @@ mod tests {
         let mail = source.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<Report, SyncError>) {").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(mail.contains("held(cfg!(target_os = \"android\"), said_lately(shared), problem)"), "a mail account's report: by `held`, on the device it runs on");
         assert!(!mail.contains("let quiet = said_lately(shared)"), "never held whatever the device");
+    }
+
+    /// « Sync now » pressed: each account's next report is the person's answer, said through
+    /// `tell` (the kind cleared, the bar shown on a phone too, never held), offline, refused,
+    /// timed out or done; the reports of syncs nobody asked stay background lines (the owner's
+    /// decision on review 47's R47-4). Before, a phone showed « Refreshing… » and then nothing.
+    #[test]
+    fn sync_now_says_each_account_s_next_report_as_the_person_s_answer() {
+        let start = std::time::Instant::now();
+        let at = |seconds: u64| start + std::time::Duration::from_secs(seconds);
+        let mut asked = SyncAsked::default();
+        assert!(!asked.answers("gmail", true, at(0)), "nothing asked: a background line");
+        asked.ask(at(0));
+        assert!(asked.answers("home", false, at(2)), "done: said");
+        assert!(!asked.answers("home", false, at(60)), "its next report: a sync nobody asked");
+        assert!(asked.answers("gmail", true, at(3)), "refused or offline: said");
+        assert!(!asked.answers("work", false, at(4)), "done after another's trouble: that one stays in the bar");
+        assert!(asked.answers("calendars", true, at(5)), "a second trouble: said too");
+        assert!(!asked.answers("late", true, at(4 * 60)), "past ASKED_FOR: no longer an answer");
+        assert!(!asked.answers("late", true, at(4 * 60 + 1)), "and forgotten");
+        asked.ask(at(300));
+        assert!(asked.answers("home", false, at(301)), "asked again: each answers again");
+        let shared = Shared::default();
+        assert!(!answers_asked(&shared, "gmail", true), "the window's own: nothing asked yet");
+        shared.sync_asked.lock().unwrap().ask(std::time::Instant::now());
+        assert!(answers_asked(&shared, "gmail", true) && !answers_asked(&shared, "gmail", true), "asked: once per account");
+        let source = include_str!("backend.rs");
+        let now = source.split("\n    fn sync_now(mut self: Pin<&mut Self>) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(now.find("asked.ask(std::time::Instant::now());").expect("asked") < now.find("pim::start_dav_watchers(").unwrap(), "asked before any watcher starts");
+        let mail = source.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<Report, SyncError>) {").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(mail.contains("let told = answers_asked(shared, &account.id, result.is_err() || refused_drafts);"), "mail: asked");
+        assert!(mail.contains("} else if !quiet && !told {"), "mail: an answer is not said as a background line first");
+        let closure_end = mail.find("set_status(QString::from(&line));\n        }\n    });").unwrap();
+        assert!(closure_end < mail.find("if let Some(answer) = answer {\n        tell(qt, shared, answer);").expect("mail: told"), "mail: told after its closure");
+        let pim = include_str!("pim.rs");
+        let dav = pim.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<dav::Report, SyncError>) {").nth(1).unwrap().split("\n}\n").next().unwrap();
+        let told = dav.find("let told = crate::backend::answers_asked(shared, &account.id, problem || result.is_err());\n    if told {\n        tell(qt, shared, line.clone());").expect("calendars: told");
+        assert!(told < dav.find("let changed = match result {").unwrap(), "calendars: the answer before the sync's news");
     }
 
     /// An account switched off forgets what its last sync said, its mail's and its calendars'
