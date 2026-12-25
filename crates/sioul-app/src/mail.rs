@@ -687,24 +687,43 @@ fn hidden(shared: &Shared) -> (BTreeSet<PathBuf>, BTreeSet<String>) {
 }
 
 /// The things whose removal waits for its ten seconds (`Work::Later`'s `hides`), by address:
-/// their lists leave them out meanwhile, and show them again at "Undo".
+/// their lists leave them out meanwhile, and show them again at "Undo". One taken by its timer
+/// stays left out while its removal runs (`done` forgets it once done), so that a list read
+/// meanwhile never shows it again (review 55–56 R56-3); one taken by "Undo" is forgotten first.
 pub(crate) fn hidden_later(shared: &Shared) -> BTreeSet<String> {
-    fn add(work: &Work, hidden: &mut BTreeSet<String>) {
-        match work {
-            Work::Later { hides, .. } if !hides.is_empty() => {
-                hidden.insert(hides.clone());
-            }
-            Work::Many(works) => works.iter().for_each(|w| add(w, hidden)),
-            _ => {}
-        }
-    }
     let mut hidden = BTreeSet::new();
     for pending in shared.pending.lock().map(|p| p.clone()).unwrap_or_default() {
-        if !pending.taken.load(Ordering::Relaxed) {
-            add(&pending.work, &mut hidden);
-        }
+        later_hides(&pending.work, &mut hidden);
     }
     hidden
+}
+
+/// What a work's waiting removals leave out of their lists (`Work::Later`'s `hides`).
+fn later_hides(work: &Work, hidden: &mut BTreeSet<String>) {
+    match work {
+        Work::Later { hides, .. } if !hides.is_empty() => {
+            hidden.insert(hides.clone());
+        }
+        Work::Many(works) => works.iter().for_each(|w| later_hides(w, hidden)),
+        _ => {}
+    }
+}
+
+/// The type and the id a thing's address names (« sioul:bookmark/b1 »), for `thing_written`.
+fn kind_and_id(address: &str) -> Option<(&str, &str)> {
+    address.strip_prefix("sioul:")?.split_once('/').filter(|(kind, id)| !kind.is_empty() && !id.is_empty())
+}
+
+/// The window told that what a removal past its seconds left out is gone (`thing_written` for
+/// its type): its list is read again without it, never left showing it (review 55–56 R56-3).
+fn tell_gone(qt: &QtThread, work: &Work) {
+    let mut gone = BTreeSet::new();
+    later_hides(work, &mut gone);
+    for address in gone {
+        let Some((kind, id)) = kind_and_id(&address) else { continue };
+        let answer = serde_json::json!({ "kind": kind, "id": id, "field": "", "problem": "" }).to_string();
+        let _ = qt.queue(move |mut sioul| sioul.as_mut().thing_written(QString::default(), QString::from(&answer)));
+    }
 }
 
 /// What you said of a message, spam or not, by the act that says it (Spam
@@ -2386,6 +2405,7 @@ fn done(qt: &QtThread, shared: &Arc<Shared>, pending: &Arc<Pending>) {
     let line = perform_moving(&pending.work, shared, &mut moved).or_else(|| Some(pending.line.clone()));
     tell_moved(qt, &moved);
     forget(qt, shared, pending);
+    tell_gone(qt, &pending.work);
     if let Some(line) = line {
         tell(qt, shared, line);
     }
@@ -3451,12 +3471,22 @@ mod tests {
         assert_eq!(acts.load(Ordering::Relaxed), 0, "nothing done before its time");
         assert_eq!(perform(&pending.work, &shared).as_deref(), Some("forgotten"));
         assert_eq!((acts.load(Ordering::Relaxed), backs.load(Ordering::Relaxed)), (1, 0), "done once, nothing put back");
-        // Taken (by "Undo" or its timer), it hides nothing any more.
+        // Taken by its timer, its removal running: still left out, so that a list read
+        // meanwhile never shows it again (review 55–56 R56-3).
         pending.taken.store(true, Ordering::Relaxed);
+        assert_eq!(hidden_later(&shared).into_iter().collect::<Vec<_>>(), ["sioul:bookmark/b1"], "left out while its removal runs");
+        // Forgotten (done, or "Undo"), it hides nothing any more.
+        shared.pending.lock().unwrap().clear();
         assert!(hidden_later(&shared).is_empty());
         let code = include_str!("mail.rs").split("#[cfg(test)]\nmod tests").next().unwrap();
         let undo = code.split("pub(crate) fn undo(").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(!undo.contains("act("), "Undo never does what waited: {undo}");
+        assert!(undo.find("forget(qt, shared, &pending)").unwrap() < undo.find("back(qt, shared)").unwrap(), "Undo forgets before it puts back: shown again at once");
+        let done = code.split("\nfn done(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        let (performed, forgotten, told) = (done.find("perform_moving(").unwrap(), done.find("forget(qt, shared, pending)").unwrap(), done.find("tell_gone(qt, &pending.work)").unwrap());
+        assert!(performed < forgotten && forgotten < told, "left out until done, then its list read again: {done}");
+        assert_eq!(kind_and_id("sioul:bookmark/b1"), Some(("bookmark", "b1")));
+        assert_eq!((kind_and_id("mid:x@example.org"), kind_and_id("sioul:bookmark/"), kind_and_id("")), (None, None, None));
     }
 
     /// The read mark of a message opened is folded on a phone only when its refusal is the
