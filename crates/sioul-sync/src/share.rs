@@ -257,8 +257,8 @@ pub struct Rules {
     /// a chain from format 1 (the rules a store is made with), each link one
     /// format later. Format 2 (`FORMAT`) names lists by ids and divides lists
     /// shared whole until then element by element; the settings' format 3
-    /// divides the topics and the availabilities by their ids, and their
-    /// format 4 (`SETTINGS_FORMAT`) the rotations. A device writes a later format once every device in the sharing
+    /// (`SETTINGS_FORMAT`) divides the topics and the availabilities by their
+    /// ids. A device writes a later format once every device in the sharing
     /// reads it (`format_open`, `part_open`); until then, the rules of the
     /// format it writes, which an older Sioul reads.
     pub next: Option<&'static Rules>,
@@ -372,35 +372,6 @@ static CONFIG_RULES_3: Rules = Rules {
         // Named as the topics are (`keyed`, never `with_ids`): Sioul writes every id, and a
         // list given ids at the switch would take the other path of the switch (`give_ids`).
         keyed("for_you", &["id"]),
-    ],
-    whole: &[],
-    local: CONFIG_LOCAL,
-    next: Some(&CONFIG_RULES_4),
-};
-/// The settings' format 4 (`SETTINGS_FORMAT`, review 41 R41-8): the custody
-/// planner's rotations (`[[rotation]]`) one each, by their ids, beside all
-/// that format 3 divides. Until then the list travels whole, and two devices
-/// changing two rotations in the same exchange keep only the later list. A
-/// device writes it once every device in the sharing says it reads it
-/// (`part_open`); a Sioul that reads format 3 at most (0.6.0) holds the gate
-/// while it counts, and one that meets format 4 all the same holds the
-/// settings (`share-newer`), the whole list's entry kept waiting, until it is
-/// updated.
-static CONFIG_RULES_4: Rules = Rules {
-    keyed: &[
-        Keyed { list: "account", by: &["id"], local: &["maildir", "history_weeks"], also: &[], ids: false },
-        with_ids("site", &["id"]),
-        with_ids("routine", &["id"]),
-        with_ids("tasks.kind", &["id"]),
-        with_ids("time_off", &[]),
-        keyed("words.*.*.add", &[]),
-        keyed("words.*.*.remove", &[]),
-        keyed("words.*.*.add.*", &[]),
-        keyed("topic", &["id"]),
-        keyed("agenda.availabilities", &["id"]),
-        keyed("for_you", &["id"]),
-        // Every rotation has its id from its making (`rotation::save_in` replaces by it).
-        keyed("rotation", &["id"]),
     ],
     whole: &[],
     local: CONFIG_LOCAL,
@@ -1463,8 +1434,8 @@ pub fn part_format(part: &str) -> u32 {
         return 1;
     }
     #[cfg(test)]
-    if part == "settings" && tests::SETTINGS_READ.with(std::cell::Cell::get) > 0 {
-        return tests::SETTINGS_READ.with(std::cell::Cell::get);
+    if part == "settings" && tests::SETTINGS_BEFORE_3.with(std::cell::Cell::get) {
+        return 2;
     }
     match part {
         "settings" => SETTINGS_FORMAT,
@@ -1485,11 +1456,8 @@ pub fn part_format(part: &str) -> u32 {
 /// counts, the settings stay in format 2, the lists whole, which it reads.
 /// Meeting format 3 all the same (a device that no longer counted it), it
 /// holds the settings (`share-newer`): nothing of them is sent from it nor
-/// written there until it is updated. Format 4 (`CONFIG_RULES_4`, review 41
-/// R41-8) divides the rotations by their ids the same way, one step of the
-/// chain after format 3 (`switch_step`), its gate opened by every device
-/// saying it reads 4 (0.6.0 says 3).
-pub const SETTINGS_FORMAT: u32 = 4;
+/// written there until it is updated.
+pub const SETTINGS_FORMAT: u32 = 3;
 
 /// The parts whose format goes past format 2, with the format this Sioul
 /// reads them in: what this device's entry says (`devices::Entry::part_formats`).
@@ -13119,11 +13087,10 @@ mod tests {
         /// (0.1.0 up to 72e996b7): the notes read in format 1 only
         /// (`part_format`), and its stores built without the setting.
         pub(super) static BEFORE_NEVER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-        /// An exchange as a Sioul that reads the settings in that format at most
-        /// (`part_format`; 0: this Sioul's `SETTINGS_FORMAT`): 2 for one before the
-        /// settings' format 3 (0.5.4), 3 for one before format 4 (0.6.0), so that a
-        /// record of a later format holds them (`share-newer`), as that older code does.
-        pub(super) static SETTINGS_READ: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+        /// An exchange as a Sioul before the settings' format 3 (0.5.4): the
+        /// settings read in format 2 at most (`part_format`), so that a record of
+        /// format 3 holds them (`share-newer`), as that older code does.
+        pub(super) static SETTINGS_BEFORE_3: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     }
 
     /// A computer of its own: its folders, its name, its memory.
