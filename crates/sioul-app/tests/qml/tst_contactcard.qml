@@ -87,7 +87,12 @@ Item {
         property string status: ""
         // The card's calendar lines and the agendas « Lier à… » offers (`ask("card-agendas")`).
         property var calendars: ({ lines: [], agendas: [] })
-        function ask(kind, json) { return kind === "card-agendas" ? JSON.stringify(mock.calendars) : "" }
+        // Every kind asked, in turn (review 62 R62-7 counts the household's and a card's person's).
+        property var asked: []
+        function ask(kind, json) {
+            mock.asked = mock.asked.concat([kind])
+            return kind === "card-agendas" ? JSON.stringify(mock.calendars) : ""
+        }
         // What was asked again after a write (`askSaid`), answered later by `answered`.
         property var saidAsks: []
         function askSaid(kind, json) {
@@ -139,8 +144,16 @@ Item {
         // A card's list as the backend says it (`senders::person_json`), when a test gives one.
         property var reach: null
         function personOf(key) { return mock.reach ? JSON.stringify(mock.reach) : "null" }
-        function personOfCard(uid) { return "null" }
-        function household() { return JSON.stringify({ persons: [], others: [], relations: [] }) }
+        // The old synchronous readers of persons: counted, never to be called (review 62 R62-7).
+        property int personsReadOnTheWindowsThread: 0
+        function personOfCard(uid) {
+            mock.personsReadOnTheWindowsThread += 1
+            return "null"
+        }
+        function household() {
+            mock.personsReadOnTheWindowsThread += 1
+            return JSON.stringify({ persons: [], others: [], relations: [] })
+        }
         // As the backend: only the books a contact can go into, those that can be written.
         function addressBooks() { return JSON.stringify(mock.books.filter(b => !b.read_only).map(b => ({ id: b.place, name: b.name }))) }
         function newContactBook() { return mock.proposed }
@@ -504,6 +517,21 @@ Item {
             mock.thingMade("", JSON.stringify({ kind: "client", id: "c2" }))
             compare(mock.saidAsks, [key, key, key], "asked again after each write of a client")
             compare(mock.readOnTheWindowsThread, 0, "never read on the window's thread")
+        }
+
+        // A person written on their card (a field, as the backend says it: the persons changed,
+        // then the write told) reads the household and the open card's person once each, both
+        // asked off the window's thread; neither synchronous reader is called (review 62 R62-7:
+        // three household reads and a card's person there for each field).
+        function test_a_person_written_is_read_off_the_window_s_thread() {
+            const page = opened(root.jeanne)
+            verify(mock.asked.indexOf("person-of-card") >= 0, "the card's person asked as it opens")
+            mock.asked = []
+            mock.personsChanged()
+            mock.thingWritten("", JSON.stringify({ kind: "person", id: "p-1", field: "name", problem: "" }))
+            compare(mock.asked.filter(k => k === "household").length, 1, "the household asked once: " + mock.asked.join(","))
+            compare(mock.asked.filter(k => k === "person-of-card").length, 1, "the card's person asked once")
+            compare(mock.personsReadOnTheWindowsThread, 0, "nothing read on the window's thread")
         }
 
         // The card closes by its ✕ at its top right (CardClose.qml); the links toolbar is

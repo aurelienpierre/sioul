@@ -100,8 +100,16 @@ Item {
         property string handover: "From 16, Léa can have a carte Vitale and a reimbursement account in Léa’s own name."
         property int pageReads: 0
 
-        // Made up: no real person.
+        // The household as `ask("household")` answers it: at once what was last made, and said
+        // again a moment later, as asked.rs says an answer that changed. The synchronous reader is
+        // counted, never to be called (review 62 R62-7).
+        property int householdReadOnTheWindowsThread: 0
         function household() {
+            mock.householdReadOnTheWindowsThread += 1
+            return mock.householdNow()
+        }
+        // Made up: no real person.
+        function householdNow() {
             return JSON.stringify({
                 persons: [
                     { id: "me", name: "persons-you", relation: "me", line: "" },
@@ -220,6 +228,10 @@ Item {
                 return mock.personCard(asked.id)
             if (kind === "person-page")
                 return mock.personPage(asked.id)
+            if (kind === "household") {
+                Qt.callLater(() => mock.answered(kind + " " + json, mock.householdNow()))
+                return mock.householdNow()
+            }
             if (kind === "person-card-choices") {
                 mock.choiceAsks = mock.choiceAsks.concat([asked.query])
                 return JSON.stringify(mock.cardChoices.filter(c => c.name.toLowerCase().indexOf(asked.query.toLowerCase()) >= 0))
@@ -536,8 +548,8 @@ Item {
             verify(find(household, "householdChip:Noé") === null)
             mock.noe = true
             mock.personsChanged()
-            waitForRendering(household)
-            verify(find(household, "householdChip:Noé") !== null, "the household")
+            tryVerify(() => find(household, "householdChip:Noé") !== null, 2000, "the household")
+            compare(mock.householdReadOnTheWindowsThread, 0, "asked, never read on the window's thread")
             let reads = mock.pageReads
             mock.agendasChanged()
             tryVerify(() => mock.pageReads > reads, 2000, "the page, its agendas")

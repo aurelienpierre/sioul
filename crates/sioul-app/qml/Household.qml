@@ -45,30 +45,28 @@ ColumnLayout {
         return household.Window.window
     }
 
+    // Read off the window's thread (`ask("household")`: the persons' store and the settings),
+    // shown when its answer comes; asked again on each change of the persons (review 62 R62-7).
+    readonly property Asked householdAsk: Asked {
+        sioul: household.sioul
+        kind: "household"
+        onArrived: text => household.shown = JSON.parse(text || "null") || ({ persons: [], others: [], relations: [] })
+    }
     function reload() {
-        household.shown = JSON.parse(household.sioul.household() || "null") || ({ persons: [], others: [], relations: [] })
+        household.householdAsk.again()
     }
 
     spacing: 4
     Component.onCompleted: household.reload()
 
-    // « This is not a person » asked of the forms' thread: its answer's token.
-    property string actAsked: ""
-
-    // A person made, changed or gone, here or on another device: shown at once; the household's
-    // own act once it is done.
+    // A person made, changed or gone, here or on another device (a field written on a card, an
+    // act of a person's page, « This is not a person » below: each says it once): shown at once.
     Connections {
         target: household.sioul
         ignoreUnknownSignals: true
 
         function onPersonsChanged() {
             household.reload()
-        }
-        function onThingWritten(token, answer) {
-            if (token !== "" && token === household.actAsked) {
-                household.actAsked = ""
-                household.reload()
-            }
         }
     }
 
@@ -236,10 +234,10 @@ ColumnLayout {
         MenuItem {
             enabled: menu.target !== null && menu.target.id !== "me"
             text: household.sioul.text("person-not-a-person")
-            // Made by the forms' thread (`personAct`), the household read again once it is told.
+            // Made by the forms' thread (`personAct`), the household read again once it says the
+            // persons changed.
             onTriggered: {
-                household.actAsked = "household not-a-person " + menu.target.id
-                household.sioul.personAct(household.actAsked, "not-a-person", JSON.stringify({ id: menu.target.id }))
+                household.sioul.personAct("", "not-a-person", JSON.stringify({ id: menu.target.id }))
                 household.notAPerson(menu.target.id)
             }
         }

@@ -331,10 +331,26 @@ Item {
             page.readBooks()
         page.readClientProfile()
         page.readMail()
-        page.cardPerson = page.person && page.person.uid ? JSON.parse(page.sioul.personOfCard(page.person.uid) || "null") : null
+        page.readCardPerson()
     }
-    // The person of the household the open card is, {id, name}, or null.
+    // The person of the household the open card is, {id, name}, or null: asked off the window's
+    // thread (`ask("person-of-card")`, review 62 R62-7), at each card opened and after each
+    // person written; another card's person is never shown meanwhile.
     property var cardPerson: null
+    readonly property Asked cardPersonAsk: Asked {
+        sioul: page.sioul
+        kind: "person-of-card"
+        onArrived: text => page.cardPerson = JSON.parse(text || "null")
+    }
+    function readCardPerson() {
+        const uid = page.person && page.person.uid ? page.person.uid : ""
+        const args = JSON.stringify({ uid: uid })
+        if (page.cardPersonAsk.args !== args)
+            page.cardPerson = null
+        page.cardPersonAsk.args = args
+        if (uid !== "")
+            page.cardPersonAsk.again()
+    }
 
     function readMail() {
         page.mail = page.person ? JSON.parse(page.sioul.personOf(page.openKey) || "null") || page.noMail : page.noMail
@@ -1285,7 +1301,8 @@ Item {
                                             return
                                         }
                                         cardLink.target = page.person
-                                        cardLink.choices = (JSON.parse(page.sioul.household() || "{}").persons || []).filter(p => p.id !== "me")
+                                        // The household as « Proches » holds it, read off the window's thread.
+                                        cardLink.choices = (household.shown.persons || []).filter(p => p.id !== "me")
                                         cardLink.popup()
                                     }
                                 }
@@ -1750,7 +1767,6 @@ Item {
                     personId: page.personId
                     onCloseAsked: page.openPerson("")
                     onOpenContact: key => page.open(key)
-                    onChanged: household.reload()
                     onKeepsAsked: person => {
                         keepsFolder.person = person
                         keepsFolder.open()
@@ -1807,12 +1823,10 @@ Item {
         const read = JSON.parse(answer || "{}")
         if (read.kind === "client")
             page.readClientProfile()
-        // A person made or changed on their card: the household, and the person the open card is.
-        if (read.kind === "person") {
-            household.reload()
-            if (page.person && page.person.uid)
-                page.cardPerson = JSON.parse(page.sioul.personOfCard(page.person.uid) || "null")
-        }
+        // A person made or changed on their card: the person the open card is, asked again (the
+        // household reads itself again when the persons change: review 62 R62-7).
+        if (read.kind === "person")
+            page.readCardPerson()
     }
 
     // Right click on a name.

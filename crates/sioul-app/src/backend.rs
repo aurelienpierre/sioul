@@ -398,10 +398,6 @@ pub mod qobject {
         #[qinvokable]
         fn set_person_agents_health(self: Pin<&mut Sioul>, id: &QString, on: bool) -> QString;
 
-        /// The person a contact card is, as JSON {id, name}, or "null".
-        #[qinvokable]
-        fn person_of_card(self: &Sioul, uid: &QString) -> QString;
-
         /// An agenda's person chosen ("person", "parent_person"), by id, its name beside; returns what went wrong, else "".
         #[qinvokable]
         fn set_agenda_person(self: Pin<&mut Sioul>, id: &QString, field: &QString, person: &QString) -> QString;
@@ -4268,7 +4264,8 @@ pub mod qobject {
         /// "client-open" the same for « Ajouter ▸ Client », a kind of its own).
         /// "person-page" (what a person's side card gathers on their page: {id}, `persons::page`).
         /// "person-card-choices" (the cards a person's page offers to link, by the words typed:
-        /// {query}, `persons::card_choices`).
+        /// {query}, `persons::card_choices`). "household" (Contacts' « Proches », `persons::household`).
+        /// "person-of-card" (the person of the household a contact card is: {uid}, `persons::of_card`).
         #[qinvokable]
         fn ask(self: &Sioul, kind: &QString, json: &QString) -> QString;
         /// As `ask`, its answer said by `answered` even when unchanged: a page
@@ -8310,10 +8307,6 @@ impl qobject::Sioul {
         QString::from(&crate::persons::set_agents_health(&id.to_string(), on))
     }
 
-    fn person_of_card(&self, uid: &QString) -> QString {
-        QString::from(&crate::persons::of_card(&uid.to_string()))
-    }
-
     fn set_letter_for(self: Pin<&mut Self>, id: &QString, persons: &QString) -> QString {
         QString::from(&crate::persons::set_letter_for(&id.to_string(), &persons.to_string()))
     }
@@ -8324,8 +8317,13 @@ impl qobject::Sioul {
 
     fn person_act(&self, token: &QString, act: &QString, json: &QString) {
         let qt = self.qt_thread();
+        // The persons' store written: the household and the pages read it again (`persons_changed`,
+        // as a field written on the card says it), then the asker is told.
         let tell: crate::persons::Tell = Arc::new(move |token: String, answer: String| {
-            let _ = qt.queue(move |mut sioul| sioul.as_mut().thing_written(QString::from(&token), QString::from(&answer)));
+            let _ = qt.queue(move |mut sioul| {
+                sioul.as_mut().persons_changed();
+                sioul.as_mut().thing_written(QString::from(&token), QString::from(&answer));
+            });
         });
         crate::persons::act_off(&self.shared().form_writes, token.to_string(), act.to_string(), json.to_string(), tell);
     }
@@ -12872,6 +12870,15 @@ impl qobject::Sioul {
                 let query = asked["query"].as_str().unwrap_or_default().to_string();
                 Arc::new(move || crate::persons::card_choices(&query))
             }
+            // Contacts' « Proches » and the person a contact card is: the persons' store and the
+            // settings read here, never on the window's thread, once per change (review 62 R62-7:
+            // each field written on a person's card read them three times there).
+            "household" => Arc::new(crate::persons::household),
+            "person-of-card" => {
+                let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
+                let uid = asked["uid"].as_str().unwrap_or_default().to_string();
+                Arc::new(move || crate::persons::of_card(&uid))
+            }
             "event-card" => {
                 let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
                 let key = asked["key"].as_str().unwrap_or_default().to_string();
@@ -14520,6 +14527,28 @@ mod tests {
         }
         let block = std::fs::read_to_string(dir.join("qml/PersonBlock.qml")).unwrap();
         assert!(block.contains("kind: \"person-card-choices\"") && block.contains("sioul.personAct("), "the block asks");
+        assert!(act.contains("persons_changed()"), "the household told once the act is made");
+    }
+
+    /// A person written on their card reads the household and the card's person once each, off
+    /// the window's thread (review 62 R62-7: three `household()` and a `personOfCard` there for
+    /// each field): « Proches » asks it on `personsChanged` alone, Contacts asks the card's person,
+    /// neither reads it again for a person written nor for the person's page changed.
+    #[test]
+    fn a_person_written_reads_the_household_off_the_window_s_thread() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
+        let code = backend.split("\nmod tests {").next().unwrap();
+        assert!(!code.contains("fn person_of_card("), "no synchronous reader of a card's person");
+        assert!(code.contains("\"household\" => Arc::new(crate::persons::household),") && code.contains("Arc::new(move || crate::persons::of_card(&uid))"), "both asked");
+        let household = std::fs::read_to_string(dir.join("qml/Household.qml")).unwrap();
+        assert!(!household.contains("sioul.household(") && household.contains("kind: \"household\""), "« Proches » asks");
+        let contacts = std::fs::read_to_string(dir.join("qml/ContactsPage.qml")).unwrap();
+        assert!(!contacts.contains("sioul.personOfCard(") && !contacts.contains("sioul.household("), "Contacts reads neither on the window's thread");
+        let changed = contacts.split("    function clientChanged(answer) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(!changed.contains("household.reload()") && changed.contains("page.readCardPerson()"), "{changed}");
+        let page = contacts.split("PersonPage {").nth(1).unwrap().split("\n                }\n").next().unwrap();
+        assert!(!page.contains("household.reload()"), "{page}");
     }
 
     /// A message opened reads no address book on the window's thread: its
