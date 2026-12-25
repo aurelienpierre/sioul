@@ -83,6 +83,7 @@ Item {
             thing.show("person", page.personId, false)
         } else {
             thing.cardAsk.againSaid()
+            thing.ownReload()
         }
     }
 

@@ -445,7 +445,7 @@ Item {
         // The card sends {fill, now, held}: what it was made from, what came from now, what was touched.
         function makeThing(token, kind, edit, ties) {
             const sent = JSON.parse(edit)
-            mock.makes = mock.makes.concat([{ kind: kind, edit: sent.held, fill: sent.fill, now: sent.now, ties: JSON.parse(ties) }])
+            mock.makes = mock.makes.concat([{ kind: kind, edit: sent.held, fill: sent.fill, now: sent.now, ties: JSON.parse(ties), token: token }])
             // A bookmark from its address: its id; the card goes on as its card.
             if (kind === "bookmark") {
                 mock.bookmarks = Object.assign({}, mock.bookmarks, { "bm-new": { address: "https://" + sent.held.address, file: "", title: sent.held.address, folder: (sent.fill || {}).folder || "", categories: [], note: "", captures: [], file_text: "" } })
@@ -609,6 +609,32 @@ Item {
             verify(!card.making)
             field.accepted()
             compare(mock.makes.length, 1, "never twice")
+        }
+
+        // A new thing asked for by a form that waits for it (an agenda's « New person… », card-unity
+        // step 13d): its make's token begins with what asked it, so that the form knows the thing
+        // made (`thingMade`); one asked by nobody begins as before.
+        function test_a_new_thing_says_who_asked_for_it() {
+            const host = newProject({ title: "Atelier", asker: "agenda-person-7" })
+            root.find(host.thingCard, "cardTitleField").accepted()
+            compare(mock.makes.length, 1)
+            verify(mock.makes[0].token.startsWith("agenda-person-7-new-project-"), mock.makes[0].token)
+            const plain = newProject({ title: "Jardin" })
+            root.find(plain.thingCard, "cardTitleField").accepted()
+            verify(mock.makes[1].token.startsWith("new-project-"), mock.makes[1].token)
+        }
+
+        // A field the thing keeps as it is and that says nothing is no pill (your own card's
+        // relation, card-unity step 13d); one that says something stays, its editor never opened.
+        function test_a_kept_field_that_says_nothing_is_no_pill() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            mock.movements = Object.assign({}, mock.movements, { "bank:main/X3": { who: "Gare", amount: -3, day: "2026-12-20", account: "", budgets: "home", state: "", gross: null, fees: [], paid_on: "", note: "", fixed: ["amount", "day", "account"], says: "", shown: { who: "Gare", amount: "−3,00", day: "20 déc.", account: "", budgets: "Maison", state: "", gross: "", fees: "", paid_on: "", note: "" } } })
+            verify(host.show({ kind: "movement", itemId: "bank:main/X3" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && host.thingCard.thing.id === "bank:main/X3", 5000)
+            const card = host.thingCard
+            verify(root.find(card, "thingPill-amount") !== null, "kept, and says something: a pill")
+            verify(card.pillSpots.every(s => s.field !== "account"), "kept, and says nothing: no pill")
+            verify(card.missing.every(s => s.field !== "account"), "nor a line of « + Détail »")
         }
 
         // What the card showed is what is made (review 31 R31-1): a page's fill and the hour's

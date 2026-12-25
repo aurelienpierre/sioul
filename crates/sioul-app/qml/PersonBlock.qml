@@ -44,8 +44,6 @@ ColumnLayout {
     readonly property Asked pageAsk: Asked {
         sioul: block.sioul
         kind: "person-page"
-        // A stand-in for Sioul with no `ask` (the tests' own) reads it directly.
-        direct: () => typeof block.sioul.personPage === "function" ? block.sioul.personPage(block.personId) : "null"
         onArrived: text => block.took(text)
     }
 

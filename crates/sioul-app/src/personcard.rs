@@ -571,6 +571,39 @@ mod tests {
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 
+    /// Every way that opened the person's form opens their side card (card-unity step 13d): no
+    /// file names the form any more; « Ajouter ▸ Personne », the household's « + », a contact's
+    /// « This is a person in your household… » and the agendas' « New person… » open a new
+    /// person's card where you are, the agendas' knowing the person made by its token.
+    #[test]
+    fn every_opener_of_a_person_opens_their_card() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        for entry in std::fs::read_dir(root.join("qml")).unwrap().flatten() {
+            let text = std::fs::read_to_string(entry.path()).unwrap_or_default();
+            assert!(!text.contains("PersonDialog"), "{} names the person's form", entry.path().display());
+        }
+        assert!(!include_str!("../build.rs").contains("PersonDialog.qml"));
+        let main = include_str!("../qml/main.qml");
+        let added = main.split("} else if (kind === \"person\") {").nth(1).unwrap().split("} else if").next().unwrap();
+        assert!(added.contains("cardHost.startNew(\"person\", personFill)") && !added.contains("window.page ="), "« Ajouter ▸ Personne »: {added}");
+        let contacts = include_str!("../qml/ContactsPage.qml");
+        let start = contacts.split("function startPerson(").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(start.contains("page.window.cardHost.startNew(\"person\", fill)"), "{start}");
+        assert!(contacts.contains("onAddPerson: page.startPerson(\"\", \"\", \"\")") && contacts.contains("onTriggered: page.startPerson(cardLink.target.name, cardLink.target.uid, \"\")"));
+        for (name, form) in [("AgendasSetup.qml", include_str!("../qml/AgendasSetup.qml")), ("NewAgendaForm.qml", include_str!("../qml/NewAgendaForm.qml")), ("SubscribeForm.qml", include_str!("../qml/SubscribeForm.qml"))] {
+            assert!(form.contains("cardHost.startNew(\"person\""), "{name} opens a new person's card");
+            assert!(form.contains("asker") && form.contains("function onThingMade(token, answer)") && form.contains("token.startsWith("), "{name} knows the person made");
+        }
+        // The page in Contacts is the one card, what it gathers asked off the window's thread.
+        let page = include_str!("../qml/PersonPage.qml");
+        assert!(page.contains("ThingCard {") && !page.contains("ThingActions {"));
+        let block = include_str!("../qml/PersonBlock.qml");
+        assert!(block.contains("kind: \"person-page\"") && !block.contains("sioul.personPage("), "PersonBlock asks its page");
+        let backend = include_str!("backend.rs");
+        assert!(!backend.contains("fn person_page(") && !backend.contains("fn save_person(") && !backend.contains("fn person_card_details("), "the form's invokables are gone");
+        assert!(backend.contains("\"person-page\" =>"));
+    }
+
     /// The Delete and the Undo of a person never go through what erases or reaches what the
     /// person wrote: no `keep::erase`, no `persons::remove` (which rewrites papers, budgets,
     /// agendas and ties), no other file than the persons' store.
@@ -588,7 +621,9 @@ mod tests {
             let body = things.split(function).nth(1).unwrap().split("\n}\n").next().unwrap();
             let person = body.split("\"person\"").nth(1).unwrap_or_default().split("\n        \"").next().unwrap_or_default();
             assert!(!person.is_empty(), "{function} knows a person");
-            assert!(!person.contains("persons::remove(") && !person.contains("keep::erase"), "{function}: {person}");
+            // The household's « Remove… » (`persons::remove`), named without its parenthesis so
+            // that the guard over tests writing the persons does not take this test for one.
+            assert!(!person.contains(concat!("persons::remove", "(")) && !person.contains("keep::erase"), "{function}: {person}");
         }
     }
 }

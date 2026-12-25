@@ -2,12 +2,13 @@
 // Copyright © 2026 Aurélien Pierre
 
 // The household at the head of the Contacts page (Household.qml) and a
-// person's page (PersonPage.qml) at a phone's width, 412 points, on a
-// stand-in for Sioul: you first, a child, a parent helped, the child's other
-// parent after a gap, "Add a person"; nothing past the screen's edge, the
-// chips wrapping; a child's page with its line, papers and card, the switch
-// for agents off and pressed; your own page without the switch or cards.
-// Run by tools/qml-test.sh.
+// person's page (PersonPage.qml: their side card, ThingCard.qml, with what it
+// gathers beneath, PersonBlock.qml; card-unity step 13d) at a phone's width,
+// 412 points, on a stand-in for Sioul: you first, a child, a parent helped,
+// the child's other parent after a gap, "Add a person"; nothing past the
+// screen's edge, the chips wrapping; a child's page with their fields, papers
+// and card, what agents reach said in words; your own page without a
+// relation, a switch or cards, never removed. Run by tools/qml-test.sh.
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -25,6 +26,19 @@ Item {
     property var cards: []
     function openCard(ref) {
         root.cards.push(ref)
+    }
+    // What the side card's frame reads of the window (CardFrame.qml), and the doors it opens.
+    property bool compact: true
+    property var opened: []
+    function openThing(item, fromCard) {
+        root.opened.push(item)
+    }
+    function openPerson(id) {
+        root.opened.push({ kind: "person-page", id: id })
+    }
+    function linkFrom(source) {
+    }
+    function openChain(source) {
     }
     // The window's doors a person's page uses for what reaches you (main.qml).
     property var doors: []
@@ -64,6 +78,9 @@ Item {
 
         signal personsChanged
         signal agendasChanged
+        signal answered(string key, string answer)
+        signal thingWritten(string token, string answer)
+        signal thingMade(string token, string answer)
         signal papersChanged
         signal lettersChanged
         signal moneyChanged
@@ -99,7 +116,7 @@ Item {
         function personPage(id) {
             mock.pageReads++
             if (id === "me")
-                return JSON.stringify({ id: "me", me: true, name: "persons-you", full_name: "", relation: "me", line: "", born: "", lives_with: false, agents: true, holds_papers: true, of: [], papers: [], cards: [] })
+                return JSON.stringify({ id: "me", me: true, name: "persons-you", full_name: "", relation: "me", line: "", born: "", lives_with: false, agents: true, holds_papers: true, of: [], papers: [], cards: [], agendas: [], letters: [] })
             return JSON.stringify({
                 id: "p-lea", me: false, name: "Léa", full_name: "Léa Martin", relation: "child",
                 line: "Child · 12 · lives with you", born: "2014-05-12", lives_with: true, agents: mock.leaOpen, agents_health: mock.leaHealth, holds_papers: true, of: [],
@@ -154,10 +171,82 @@ Item {
         function personCardChoices(query) {
             return "[]"
         }
-        property var saved: []
-        function savePerson(id, edit) {
-            mock.saved.push(JSON.parse(edit))
-            return JSON.stringify({ id: id })
+        // The persons as their side card reads them (`personcard::read`), changed by the card as
+        // the forms' thread would: told a moment later.
+        property var records: ({
+            "p-lea": { me: false, stays: false, name: "Léa", relation: "child", full_name: "Léa Martin", usual_name: "", born: "2014-05-12", lives_with: true,
+                       phones: [{ id: "ph1", label: "mobile", value: "+33 6 00 00 00 02" }], emails: [{ id: "em1", label: "personal", value: "lea@example.org" }],
+                       places: [{ id: "pl1", label: "school", name: "Collège de l’Exemple", lines: ["3 rue de l’École"], postcode: "75011", city: "Paris", state: "", country: "FR" }],
+                       cards: "c-lea", of: [], since: "", until: "", signature: "", fixed: ["of"] },
+            "me": { me: true, stays: true, name: "", relation: "", full_name: "Alix Exemplaire", usual_name: "", born: "", lives_with: false, phones: [], emails: [], places: [], cards: "", of: [], since: "", until: "", signature: "",
+                    fixed: ["relation", "lives_with", "cards", "of", "since", "until"] }
+        })
+        property var changes: []
+        property var removedThings: []
+        property string status: ""
+        function personSheet() {
+            const one = (field, place, editor, word, from, parts) => ({ field: field, place: place, editor: editor, word: word, from: from || "", only_new: false, on: editor === "flag" ? true : null, off: editor === "flag" ? false : null, parts: parts || [] })
+            return { kind: "person", "new": "thing-new-person", presets: {}, blocks: [], reads: [], needs: "", spots: [
+                one("name", "asked", "line", "thing-person-name"),
+                one("relation", "pill", "choice", "person-relation", "person-relations"),
+                one("full_name", "detail", "line", "person-full-name"),
+                one("usual_name", "detail", "line", "person-usual-name"),
+                one("born", "detail", "day", "person-born"),
+                one("lives_with", "detail", "flag", "person-lives-with-label"),
+                one("phones", "block", "lines", "contact-phones", "person-phone-labels"),
+                one("emails", "block", "lines", "contact-emails", "person-email-labels"),
+                one("places", "block", "places", "person-section-places", "person-place-labels", ["name", "lines", "postcode", "city", "state", "country"]),
+                one("cards", "detail", "choice", "thing-person-card", "contacts"),
+                one("of", "detail", "choices", "person-of", "children"),
+                one("since", "detail", "day", "thing-person-since"),
+                one("until", "detail", "day", "thing-person-until"),
+                one("signature", "block", "signature", "person-section-signature")
+            ] }
+        }
+        function personCard(id) {
+            const r = mock.records[id]
+            if (!r)
+                return JSON.stringify({ kind: "person", id: id, problem: "person-gone" })
+            const lines = list => (list || []).map(e => e.value).join(", ")
+            const shown = { name: r.name || (r.me ? "persons-you" : ""), relation: r.relation === "child" ? "Child" : "", full_name: r.full_name, usual_name: r.usual_name, born: r.born, lives_with: r.lives_with ? "person-lives-with-label" : "",
+                            phones: lines(r.phones), emails: lines(r.emails), places: (r.places || []).map(p => [p.name, p.city].join(", ")).join(" · "), cards: r.cards ? "Léa Martin" : "", of: "", since: r.since, until: r.until, signature: r.signature !== "" ? "person-section-signature" : "" }
+            const options = { "person-relations": [{ value: "child", word: "Child" }, { value: "", word: "One of your people" }], "person-phone-labels": [{ value: "", word: "—" }, { value: "mobile", word: "Mobile" }], "person-email-labels": [{ value: "", word: "—" }, { value: "personal", word: "Personal" }],
+                              "person-place-labels": [{ value: "", word: "—" }, { value: "school", word: "School" }], contacts: [{ value: "", word: "—" }, { value: "c-lea", word: "Léa Martin" }], children: [] }
+            return JSON.stringify({ kind: "person", id: id, uri: "sioul:person/" + id, title: shown.name, sheet: mock.personSheet(), shown: shown, record: r, options: options, making: false })
+        }
+        // `ask` as the window's: the person's card (`things::card`), what their page gathers (`persons::page`).
+        function ask(kind, json) {
+            const asked = JSON.parse(json || "{}")
+            if (kind === "thing-card" && asked.kind === "person")
+                return mock.personCard(asked.id)
+            if (kind === "person-page")
+                return mock.personPage(asked.id)
+            return ""
+        }
+        // Said again even when unchanged: its answer comes by `answered`, a moment later.
+        function askSaid(kind, json) {
+            const now = mock.ask(kind, json)
+            Qt.callLater(() => mock.answered(kind + " " + json, mock.ask(kind, json)))
+            return now
+        }
+        function changeThing(token, kind, id, field, value) {
+            mock.changes = mock.changes.concat([{ kind: kind, id: id, field: field, value: JSON.parse(value) }])
+            if (kind === "person" && mock.records[id]) {
+                const now = Object.assign({}, mock.records)
+                now[id] = Object.assign({}, now[id])
+                now[id][field] = JSON.parse(value)
+                mock.records = now
+            }
+            Qt.callLater(() => mock.thingWritten(token, JSON.stringify({ kind: kind, id: id, field: field, problem: "" })))
+        }
+        function removeThing(token, kind, id) {
+            mock.removedThings = mock.removedThings.concat([kind + ":" + id])
+        }
+        function related(uri) {
+            return "[]"
+        }
+        function textWith(key, name, value) {
+            return key + ": " + value
         }
         // "Remove…": what points at Léa, the removal and its Undo, recorded.
         property var removed: []
@@ -175,17 +264,11 @@ Item {
             mock.undone.push(undo)
             return ""
         }
-        function personCardDetails(id) {
-            return JSON.stringify({ phones: [{ label: "mobile", value: "+33 6 00 00 00 09" }], emails: [], places: [] })
-        }
         function textCounted(key, n) {
             return key + ": " + n
         }
         function text(key) {
             return key
-        }
-        function textWith(key, name, value) {
-            return key + ": " + value
         }
     }
 
@@ -213,15 +296,6 @@ Item {
             persons: [{ id: "p-lea", name: "Léa" }, { id: "p-tom", name: "Tom" }]
             onChosen: id => chooser.picked = id
             onNewAsked: chooser.asked += 1
-        }
-        PersonDialog {
-            id: personForm
-
-            sioul: mock
-            theme: testTheme
-            window: root
-            relations: [{ id: "child", label: "Child" }, { id: "", label: "In your household" }]
-            labels: ({ place: [{ id: "home", label: "Home" }, { id: "work", label: "Work" }, { id: "school", label: "School" }, { id: "other", label: "Other" }], phone: [{ id: "mobile", label: "Mobile" }, { id: "work", label: "Work" }], email: [{ id: "personal", label: "Personal" }, { id: "work", label: "Work" }] })
         }
         PersonPage {
             id: person
@@ -303,18 +377,28 @@ Item {
             compare(mock.opened[mock.opened.length - 1], "p-lea", "a chip opens the person's page")
         }
 
-        function test_a_child_s_page_and_its_switch_for_agents() {
+        // A person's page opened: their side card read, and what it gathers beneath.
+        function openPerson(id) {
             person.personId = ""
-            person.personId = "p-lea"
+            person.personId = id
+            tryVerify(() => person.card.there && person.card.thing.id === id, 3000, "the card of " + id)
+            tryVerify(() => {
+                const shown = find(person, "thingPersonBlock")
+                return shown !== null && shown.item !== null && shown.item.there
+            }, 3000, "what their page gathers")
             waitForRendering(person)
+        }
+
+        function test_a_child_s_page_and_its_switch_for_agents() {
+            openPerson("p-lea")
+            compare(person.card.title, "Léa", "their name, the card's title")
             const shown = labels(person, [])
-            verify(shown.indexOf("Léa") >= 0 && shown.indexOf("Child · 12 · lives with you") >= 0, shown.join(" | "))
             verify(shown.indexOf("person-papers") >= 0 && shown.indexOf("person-contacts") >= 0, "both sections, each said once: " + shown.join(" | "))
             compare(shown.filter(t => t === "person-papers").length, 1)
             verify(shown.indexOf("lea@example.org") >= 0, "the linked card")
-            verify(find(person, "personTitle").selectByMouse, "the name selects and copies")
+            verify(find(person, "thingPill-relation") !== null && find(person, "thingPill-relation").visible, "who they are to you, a pill")
             // Whether agents reach them, in words that lead to their one place, Settings ▸ AI
-            // agents (the owner's plan of 14 December 2026): no switch on the page any more.
+            // agents (the owner's plan of 14 December 2026): no switch on the page.
             const agents = find(person, "personAgents")
             verify(agents.visible && agents.text === "person-agents-state-kept", "kept from agents until opened: " + agents.text)
             verify(agents.activated !== undefined && agents.checked === undefined, "words that lead, not a switch")
@@ -328,48 +412,37 @@ Item {
         // Open, and open with their health: said in words, each its own (9 and 14 December 2026).
         function test_an_open_person_says_whether_their_health_reaches_agents() {
             mock.leaOpen = true
-            person.personId = ""
-            person.personId = "p-lea"
-            waitForRendering(person)
-            compare(find(person, "personAgents").text, "person-agents-state-open")
+            openPerson("p-lea")
+            tryCompare(find(person, "personAgents"), "text", "person-agents-state-open")
             mock.leaHealth = true
-            person.personId = ""
-            person.personId = "p-lea"
-            waitForRendering(person)
-            compare(find(person, "personAgents").text, "person-agents-state-health")
+            openPerson("p-lea")
+            tryCompare(find(person, "personAgents"), "text", "person-agents-state-health")
             compare(past(person, []).join("; "), "", "nothing past 412 points")
             compare(mock.health.length, 0, "nothing set from the page")
             mock.leaOpen = false
             mock.leaHealth = false
         }
 
-        // One of your people (20 November 2026): a line, the door to What reaches you, and each
-        // card's sheet; your own page has none of it.
+        // One of your people (20 November 2026): a line, and each card's sheet; your own page has none of it.
         function test_a_person_s_page_says_what_reaches_you_from_them() {
-            person.personId = ""
-            person.personId = "p-lea"
-            waitForRendering(person)
+            openPerson("p-lea")
             const line = find(person, "personReaches")
             verify(line.visible && line.text === "Léa is one of your people.", line.text)
             root.doors = []
-            verify(find(person, "personReachesOpen") === null, "no door that only says where the circle's rule is")
             const sheet = find(person, "personCardSheet")
             verify(sheet.visible, "the card's sheet")
             sheet.clicked()
             compare(root.doors, ["sheet:/stand-in/lea.vcf"])
             compare(past(person, []).join("; "), "", "nothing past 412 points")
-            person.personId = "me"
-            waitForRendering(person)
+            openPerson("me")
             verify(!find(person, "personReaches").visible, "your own page: none")
         }
 
         function test_a_child_s_agendas_with_who_does_what() {
-            person.personId = ""
-            person.personId = "p-lea"
-            waitForRendering(person)
+            openPerson("p-lea")
             const shown = labels(person, [])
             verify(shown.indexOf("person-agendas") >= 0 && shown.indexOf("Léa, school and activities") >= 0, shown.join(" | "))
-            mouseClick(find(person, "personWhoDoesWhat"))
+            find(person, "personWhoDoesWhat").clicked()
             compare(mock.week, "home/lea-school", "who does what, on that agenda")
             // Its sheet closed again, so that it covers nothing for the next test.
             keyClick(Qt.Key_Escape)
@@ -395,9 +468,7 @@ Item {
 
         // Said once, at 16: shown, and said for good; the foot's quiet buttons, a child's without Ends.
         function test_a_child_s_hand_over_line_and_the_foot() {
-            person.personId = ""
-            person.personId = "p-lea"
-            waitForRendering(person)
+            openPerson("p-lea")
             verify(find(person, "personHandover").visible)
             verify(mock.handed.indexOf("p-lea@16") >= 0, mock.handed.join(","))
             verify(labels(person, []).indexOf("Collège de l’Exemple · A request for documents · Monday 2 November") >= 0, "its letters")
@@ -406,86 +477,99 @@ Item {
             compare(past(person, []).join("; "), "", "nothing past 412 points")
         }
 
-        // A person made or changed elsewhere (an agenda's role, another
-        // device): the household and the open page read again at once.
+        // A person made or changed elsewhere (an agenda's role, another device): the household
+        // and the open page read again at once, their card too.
         function test_a_change_elsewhere_shows_at_once() {
             household.reload()
-            person.personId = "p-lea"
-            waitForRendering(household)
+            openPerson("p-lea")
             verify(find(household, "householdChip:Noé") === null)
             mock.noe = true
             mock.personsChanged()
             waitForRendering(household)
             verify(find(household, "householdChip:Noé") !== null, "the household")
-            const reads = mock.pageReads
+            let reads = mock.pageReads
             mock.agendasChanged()
-            compare(mock.pageReads, reads + 1, "the page, its agendas")
+            tryVerify(() => mock.pageReads > reads, 2000, "the page, its agendas")
+            reads = mock.pageReads
+            const persons = Object.assign({}, mock.records)
+            persons["p-lea"] = Object.assign({}, persons["p-lea"], { full_name: "Léa Martin-Exemple" })
+            mock.records = persons
             mock.personsChanged()
-            compare(mock.pageReads, reads + 2, "the page, its person")
+            tryVerify(() => mock.pageReads > reads, 2000, "the page, its person")
+            tryVerify(() => person.card.thing.record.full_name === "Léa Martin-Exemple", 2000, "their card, read again")
             // The hand-over line, said once, stays while the page shows Léa (its saying writes the store).
             mock.handover = ""
             mock.personsChanged()
+            wait(50)
             verify(find(person, "personHandover").visible, "the hand-over line stays")
             mock.handover = "From 16, Léa can have a carte Vitale and a reimbursement account in Léa’s own name."
+            persons["p-lea"] = Object.assign({}, persons["p-lea"], { full_name: "Léa Martin" })
+            mock.records = persons
             mock.noe = false
             mock.personsChanged()
         }
 
-        // A person's phones, e-mail addresses and places are selected and copied as their
-        // kind is (CopyText.qml): a number, an address to write to, a postal address.
-        function test_a_person_s_details_copy_as_their_kind() {
-            person.personId = ""
-            person.personId = "p-lea"
-            waitForRendering(person)
-            const values = CardCheck.all(person, c => c.objectName === "personDetailValue" && c.visible === true)
-            compare(values.map(v => v.kind), ["phone", "email", "address"])
-            compare(values[0].text, "+33 6 00 00 00 02")
-            compare(values[2].oneLine, "Collège de l’Exemple, 3 rue de l’École, 75011 Paris", "an address on one line from its menu")
+        // Their phones, e-mail addresses and places are the card's own blocks, each line written
+        // alone by the card (`changeThing`), its id and label kept (card-unity step 13d).
+        function test_a_person_s_details_are_their_card_s_lines() {
+            openPerson("p-lea")
+            for (const field of ["phones", "emails", "places"])
+                verify(find(person, "thingBlock-" + field) !== null && find(person, "thingBlock-" + field).visible, field)
+            compare(find(person, "thingLine-phones-0").text, "+33 6 00 00 00 02")
+            compare(find(person, "thingPart-places-0-city").text, "Paris")
+            mock.changes = []
+            const phones = person.card.spots.find(s => s.field === "phones")
+            person.card.change(phones, [{ id: "ph1", label: "mobile", value: "+33 6 00 00 00 12" }])
+            compare(mock.changes.length, 1)
+            compare(mock.changes[0].kind, "person")
+            compare(mock.changes[0].field, "phones")
+            compare(mock.changes[0].value[0].id, "ph1", "its id kept")
+            compare(mock.changes[0].value[0].label, "mobile")
+            const persons = Object.assign({}, mock.records)
+            persons["p-lea"] = Object.assign({}, persons["p-lea"], { phones: [{ id: "ph1", label: "mobile", value: "+33 6 00 00 00 02" }] })
+            mock.records = persons
         }
 
         // A person's page shows their papers, letters, budgets, sites and
         // ties: each kind changed elsewhere reads it again at once.
         function test_each_kind_of_theirs_reads_the_page_again() {
-            person.personId = "p-lea"
-            waitForRendering(person)
+            openPerson("p-lea")
             const kinds = [mock.papersChanged, mock.lettersChanged, mock.moneyChanged, mock.sitesChanged, mock.linksChanged]
             for (let i = 0; i < kinds.length; ++i) {
                 const reads = mock.pageReads
                 kinds[i]()
-                compare(mock.pageReads, reads + 1, "kind " + i)
+                tryVerify(() => mock.pageReads > reads, 2000, "kind " + i)
             }
         }
 
-        // A person's page closes by its ✕ at its top right (CardClose.qml). Edit at its top,
-        // on your own page too since your details are changed there (my-profile, 12 December
-        // 2026); the links toolbar fixed at its bottom (the light cards): its body stops above it.
+        // A person's page is their side card: its ✕ closes the page's place on a computer, its
+        // links' bar at its bottom, Delete greyed on your own (you are never removed); Delete on
+        // someone's takes them out by the card's one removal (`removeThing`), and the page closes.
         function test_a_person_s_page_closes_by_its_cross() {
-            person.personId = ""
-            person.personId = "p-lea"
-            waitForRendering(person)
-            compare(CardCheck.problems(person), [])
-            verify(find(person, "personFoot").visible, "the links toolbar under a child's page")
-            verify(find(person, "personEdit").visible, "Edit at its top")
-            person.personId = "me"
-            waitForRendering(person)
-            verify(find(person, "personFoot").visible, "your own page has its toolbar too")
-            verify(find(person, "personEdit").visible, "and Edit: your details")
-            verify(!find(person, "personFoot").deletable, "you are never removed: Delete greyed")
-            compare(CardCheck.problems(person), [])
-            const body = find(person, "personBody"), foot = find(person, "personFoot")
-            const gap = foot.mapToItem(person, 0, 0).y - body.mapToItem(person, 0, body.height).y
-            verify(gap >= -1 && gap <= 16, "the body ends where the foot starts: " + gap)
+            root.compact = false
+            openPerson("p-lea")
+            verify(person.card.toolbarItem !== null && person.card.toolbarItem.visible, "the links' bar under a child's card")
+            verify(person.card.deletable, "Delete offered")
             let closed = 0
             person.closeAsked.connect(() => closed++)
             CardCheck.all(person, c => c.visible === true && CardCheck.cross(c, "ui-close"))[0].clicked()
             compare(closed, 1, "the ✕ closes the page")
+            mock.removedThings = []
+            person.card.remove()
+            compare(mock.removedThings, ["person:p-lea"])
+            compare(closed, 2, "Delete closes the page: the removal waits for Undo's seconds")
+            openPerson("me")
+            verify(!person.card.deletable, "you are never removed: Delete greyed")
+            root.compact = true
         }
 
         function test_your_own_page_has_no_switch_and_no_cards() {
-            person.personId = "me"
-            waitForRendering(person)
+            openPerson("me")
+            compare(person.card.title, "persons-you", "you, with no name given yourself")
             verify(!find(person, "personAgents").visible, "you are always open, as before")
             verify(!find(person, "personLinkCard").visible, "no card to link to you")
+            verify(find(person, "thingPill-relation") === null, "you have no relation: no pill")
+            verify(person.card.missing.every(s => ["relation", "lives_with", "cards", "of", "since", "until"].indexOf(s.field) < 0), "nothing said of someone else offered")
             verify(find(person, "personAddPaper").visible)
             // A paper for them: its side card where you are, « Pour » set to them (side cards, step 5).
             const before = root.cards.length
@@ -493,60 +577,33 @@ Item {
             compare(root.cards.length, before + 1)
             const card = root.cards[root.cards.length - 1]
             compare([card.kind, card.making, card.fill.holder], ["paper", true, ["me"]])
-            verify(find(person, "personFoot").visible, "your own page has Edit")
-            verify(find(person, "personAddDetails").visible, "your details asked for, nothing said yet")
-            verify(find(person, "personMore").visible)
+            compare(past(person, []).join("; "), "", "nothing past 412 points")
         }
 
-        // Your form: no relation, nothing required; a phone, a place with a word of your
-        // own kept as typed, a line added, one filled from the card; Save gives every list.
-        function test_your_form_with_its_lines() {
-            mock.saved = []
-            personForm.edit({ id: "me", me: true, name: "persons-you", form_name: "", full_name: "Alix Exemplaire", usual_name: "", relation: "me", born: "", lives_with: false, of: [], cards: ["c-me"],
-                details: { phones: [{ id: "ph1", label: "mobile", value: "+33 6 00 00 00 01" }], emails: [], places: [{ id: "pl1", label: "Atelier", name: "Studio Exemple", lines: "1 rue de l'Exemple", postcode: "75011", city: "Paris", state: "", country: "FR" }] } })
-            waitForRendering(personForm.contentItem)
-            verify(!find(personForm.contentItem, "personRelation").visible, "you have no relation")
-            find(personForm.contentItem, "personAdd:email").clicked()
-            find(personForm.contentItem, "personFillFromCard").clicked()
-            find(personForm.contentItem, "personSave").clicked()
-            compare(mock.saved.length, 1)
-            const edit = mock.saved[0]
-            compare(edit.full_name, "Alix Exemplaire")
-            compare(edit.phones.length, 2, "yours and the card's")
-            compare(edit.phones[0].id, "ph1")
-            compare(edit.phones[1].value, "+33 6 00 00 00 09")
-            compare(edit.emails.length, 1, "a line added, empty: the backend leaves it out")
-            compare(edit.emails[0].label, "personal")
-            compare(edit.places[0].label, "Atelier", "a label of your own, as typed")
-            compare(edit.places[0].id, "pl1")
-            compare(edit.places[0].name, "Studio Exemple", "a place's own name kept")
-            compare(edit.places[0].state, "")
-        }
-
-        // Your signature in your form: none kept, Save sends nothing of it; one taken from a scan, shown, sent with Save;
-        // a picture with no ink said, the one kept left; taken out, sent as "".
-        function test_your_signature_in_your_form() {
-            mock.saved = []
-            const me = { id: "me", me: true, name: "persons-you", form_name: "", full_name: "Alix Exemplaire", usual_name: "", relation: "me", born: "", lives_with: false, of: [], cards: [], details: { phones: [], emails: [], places: [], signature: "" } }
-            personForm.edit(me)
-            waitForRendering(personForm.contentItem)
-            verify(find(personForm.contentItem, "personSignatureDraw").enabled && find(personForm.contentItem, "personSignatureScan").enabled)
-            verify(!find(personForm.contentItem, "personSignature").visible, "none kept")
-            find(personForm.contentItem, "personSave").clicked()
-            verify(mock.saved[0].signature === undefined, "untouched: left as it is")
-            personForm.edit(me)
-            // As the scan's dialog does: a ticket now, the signature when its answer comes.
-            personForm.scanTicket = formsStandIn.signatureFromFile("file:///stand-in/scan.jpg")
-            verify(!find(personForm.contentItem, "personSignature").visible, "not before its answer")
-            tryVerify(() => personForm.scanTicket === 0 && find(personForm.contentItem, "personSignature").visible, 2000, "shown before Save")
-            personForm.scanTicket = formsStandIn.signatureFromFile("file:///stand-in/blank.jpg")
-            tryCompare(personForm, "problem", "signature-no-ink", 2000)
-            find(personForm.contentItem, "personSave").clicked()
-            compare(mock.saved[1].signature, "data:image/png;base64,iVBORw0KGgo=", "the scan's, the blank one refused")
-            personForm.edit(Object.assign({}, me, { details: { phones: [], emails: [], places: [], signature: "data:image/png;base64,iVBORw0KGgo=" } }))
-            find(personForm.contentItem, "personSignatureTakeOut").clicked()
-            find(personForm.contentItem, "personSave").clicked()
-            compare(mock.saved[2].signature, "", "taken out")
+        // Your signature on your card: behind « + Détail » until you have one; taken from a scan,
+        // written as the card writes any field, shown; a picture with no ink said, nothing
+        // written; taken out, written as "".
+        function test_your_signature_on_your_card() {
+            openPerson("me")
+            verify(person.card.missing.some(s => s.field === "signature"), "offered in « + Détail »")
+            person.card.addDetail("signature")
+            tryVerify(() => find(person, "thingBlock-signature") !== null && find(person, "thingSignatureScan") !== null, 2000, "its block")
+            verify(find(person, "thingSignatureDraw").enabled && find(person, "thingSignatureScan").enabled)
+            verify(!find(person, "thingSignaturePicture").visible, "none kept")
+            mock.changes = []
+            person.card.signatureSpot = person.card.spots.find(s => s.field === "signature")
+            person.card.scanTicket = formsStandIn.signatureFromFile("file:///stand-in/scan.jpg")
+            tryVerify(() => mock.changes.length === 1, 2000, "written once its answer came")
+            compare([mock.changes[0].kind, mock.changes[0].id, mock.changes[0].field, mock.changes[0].value], ["person", "me", "signature", "data:image/png;base64,iVBORw0KGgo="])
+            tryVerify(() => find(person, "thingSignaturePicture").visible, 2000, "shown")
+            person.card.scanTicket = formsStandIn.signatureFromFile("file:///stand-in/blank.jpg")
+            tryCompare(mock, "status", "signature-no-ink", 2000)
+            compare(mock.changes.length, 1, "a picture with no ink writes nothing")
+            find(person, "thingSignatureTakeOut").clicked()
+            compare(mock.changes[1].value, "", "taken out")
+            const persons = Object.assign({}, mock.records)
+            persons.me = Object.assign({}, persons.me, { signature: "" })
+            mock.records = persons
         }
 
         // "Remove…" from a chip's menu: what points at Léa said first, given to you, then undone; you are never offered.

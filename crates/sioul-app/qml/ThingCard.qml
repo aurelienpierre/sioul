@@ -814,6 +814,8 @@ CardFrame {
     // person's card in a page's place only (card-unity step 13d). What it asks of the page
     // (what Sioul keeps, the relation's end, a card opened) goes to the host's `personAsked`.
     Loader {
+        id: personBlock
+
         objectName: "thingPersonBlock"
         active: card.there && !card.making && card.kind === "person" && card.inPage
         visible: active
@@ -830,6 +832,12 @@ CardFrame {
                 onChanged: card.host.personAsked("changed", null)
             }
         }
+    }
+
+    // The type's own block read again with the card (a person's page opened again).
+    function ownReload() {
+        if (personBlock.item)
+            personBlock.item.reload(false)
     }
 
     Later {
