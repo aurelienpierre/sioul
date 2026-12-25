@@ -6908,11 +6908,14 @@ pub(crate) fn passwords_wanted(shared: &Shared, config: &Config) -> BTreeSet<Str
 }
 
 /// Whether a mail account's report, said in the status line, is a background
-/// line (`set_status_background`): its sync's problem, its server's wait, or
-/// drafts its server refused, each said again at each sync and kept on the
-/// account's card. A first fetch's count is news, said once: never one.
+/// line (`set_status_background`): its sync's problem or its server's wait,
+/// each said again at each sync and kept on the account's card. What a report
+/// that went through says is news, said once: a first fetch's count, and the
+/// words of a server that refused to keep a draft (`sync-drafts-refused`,
+/// `draftserver::finish` says each refusal once, and the next report's
+/// « Synced at … » replaces it on the card): those show (review 47, R47-2).
 fn said_in_background(result: &Result<Report, SyncError>) -> bool {
-    !matches!(result, Ok(report) if report.first)
+    result.is_err()
 }
 
 /// What a watcher said: the account's status, the provider's id to learn,
@@ -6985,7 +6988,9 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
     }
     // Routine news waits while the line says what became of something you did.
     let recent = shared.said_at.lock().ok().and_then(|s| *s).is_some_and(|at| at.elapsed() < SAID_FOR);
-    let quiet = recent && !problem;
+    // Drafts a server refused are said once: never held back (review 47, R47-2).
+    let refused_drafts = matches!(&result, Ok(report) if !report.drafts_refused.is_empty());
+    let quiet = recent && !problem && !refused_drafts;
     // A routine fetch is a past event: the refresh button's tip says it, never the status line,
     // which keeps what now is for in sight (the redesign of « now », choice 9).
     let routine = matches!(&result, Ok(report) if !report.first && report.drafts_refused.is_empty());
@@ -13637,14 +13642,16 @@ mod tests {
     /// An account's or a calendar's sync problem is said with its kind (review 45, R45-1): the
     /// line itself set as `status_background` in the same closure as the status and right
     /// before it, so that a phone's status line gives it no bar of its own from its first
-    /// moment, whether the accounts' view came before it or not. A sync's problem, its server's
-    /// wait and drafts its server refused are such lines; a first fetch's count is news.
+    /// moment, whether the accounts' view came before it or not. A sync's problem and its
+    /// server's wait are such lines; a first fetch's count and drafts its server refused are
+    /// news, said once, never held back (review 47, R47-2).
     #[test]
     fn a_sync_s_problem_is_said_with_its_kind() {
         assert!(said_in_background(&Err(SyncError::Network("timed out".into()))), "offline: on the card, no bar");
         assert!(said_in_background(&Err(SyncError::Login("Invalid credentials".into()))));
         assert!(said_in_background(&Err(SyncError::Wait { host: "imap.example.org".into(), until: 0, status: 0 })), "a server's wait: on the card, no bar");
-        assert!(said_in_background(&Ok(Report { drafts_refused: vec!["No such folder".into()], ..Report::default() })));
+        assert!(!said_in_background(&Ok(Report { drafts_refused: vec!["No such folder".into()], ..Report::default() })), "drafts refused: said once, the bar shows (R47-2)");
+        assert!(!said_in_background(&Ok(Report::default())), "a routine fetch: the refresh button's tip");
         assert!(!said_in_background(&Ok(Report { first: true, new: vec![PathBuf::from("a")], ..Report::default() })), "a first fetch's count is news");
         let source = include_str!("backend.rs");
         let helper = source.split("pub(crate) fn set_status_background(qt: &QtThread, line: String) {").nth(1).expect("the helper").split("\n}\n").next().unwrap();
@@ -13655,6 +13662,8 @@ mod tests {
         let closure = mail.split("let background = said_in_background(&result);").nth(1).expect("the mail's report knows its kind").split("});").next().unwrap();
         let kind = closure.find("if background {\n                sioul.as_mut().set_status_background(QString::from(&line));").expect("the kind set in the closure");
         assert!(kind < closure.find("sioul.as_mut().set_status(QString::from(&line));").unwrap(), "mail: the kind before the line, in the same closure");
+        assert!(mail.contains("let refused_drafts = matches!(&result, Ok(report) if !report.drafts_refused.is_empty());"), "drafts refused known");
+        assert!(mail.contains(" && !refused_drafts;\n"), "drafts refused never held back while a person's line is fresh (R47-2)");
         let pim = include_str!("pim.rs");
         let dav = pim.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<dav::Report, SyncError>) {").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(dav.contains("Err(_) => {\n            set_status_background(qt, line);"), "a calendar account's problem too");
