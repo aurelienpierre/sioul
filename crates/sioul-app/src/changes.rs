@@ -352,7 +352,7 @@ pub(crate) fn known_kinds_of(store: &str) -> Option<Vec<Kind>> {
         "notes/sioul-cases.toml" | "notes/sioul-projects.toml" => vec![Kind::Projects],
         // Drafts, invoices, their lives and journals; the client profiles.
         // The invoices' folder holds drafts and records alike: both are said when it arrives.
-        "data/invoices/" => vec![Kind::Invoices, Kind::Issued],
+        share::INVOICES => vec![Kind::Invoices, Kind::Issued],
         share::CLIENTS => vec![Kind::Invoices],
         // Clients' files, each whole.
         share::CLIENT_FILES_STORE => vec![Kind::Clients],
@@ -1471,6 +1471,24 @@ mod tests {
         assert!(remade(&[Kind::Supplies].into_iter().collect()).work, "a supply low now may want its task to resupply");
         // Your rules and what they did on another device: the Rules page reads them again.
         assert_eq!((kinds_of(sioul_sync::share::RULES), kinds_of(sioul_sync::share::RULES_ACTS)), (vec![Kind::Rules], vec![Kind::Rules]));
+    }
+
+    /// The invoices' folder of the sharing is named by its one constant (`share::INVOICES`,
+    /// review 61 R61-7): the sharing's whole folders, the kinds said when it arrives and what
+    /// the window does after an exchange never spell it out, so that none of them misses it if
+    /// it moves.
+    #[test]
+    fn the_invoices_folder_is_named_once() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let literal = ["\"data/", "invoices/\""].concat();
+        for file in ["../sioul-sync/src/share.rs", "src/changes.rs", "src/share.rs"] {
+            let text = std::fs::read_to_string(dir.join(file)).unwrap();
+            let code = text.split("\nmod tests {").next().unwrap().split("#[cfg(test)]\nmod tests").next().unwrap();
+            let named: Vec<&str> = code.lines().filter(|l| l.contains(&literal) && !l.trim_start().starts_with("//")).collect();
+            let allowed = usize::from(file.ends_with("sioul-sync/src/share.rs"));
+            assert_eq!(named.len(), allowed, "{file}: {named:?}");
+            assert!(named.iter().all(|l| l.contains("pub const INVOICES")), "{file}: {named:?}");
+        }
     }
 
     /// What an exchange beside the window brought reaches the window (the

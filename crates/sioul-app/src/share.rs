@@ -3119,7 +3119,7 @@ fn exchange_now(qt: &QtThread, shared: &Arc<Shared>) {
                 // Clients' files: one copy or two, and the move when one is due (`clientfiles`).
                 crate::clientfiles::after_exchange(&qt, &shared, &outcome);
                 // A draft changed here and replaced whole by another device's later version is said.
-                crate::invoices::after_exchange(&qt, outcome.written.contains("data/invoices/"));
+                crate::invoices::after_exchange(&qt, outcome.written.contains(sioul_sync::share::INVOICES));
                 (received, pending, waits) = (outcome.received, outcome.pending, waits_said(&outcome.waits));
                 // On a phone, the window's exchange says what still waits, as the background's
                 // does: notes and papers « not-read » here mean Android's access to all files is

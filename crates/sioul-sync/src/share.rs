@@ -1919,7 +1919,7 @@ impl Found {
 /// Folders whose files travel whole (`Shape::Whole`, `Shape::Files`): their
 /// keys are the file's name and an empty entry, `#`, and a name may hold `#`
 /// itself ("Facture #123.pdf").
-const WHOLE_FOLDERS: &[&str] = &["data/drafts/", "data/invoices/", "data/pgp/others/", "data/calendars/local/", "data/contacts/local/", "state/shield/", "state/dav/local/", FILES];
+const WHOLE_FOLDERS: &[&str] = &["data/drafts/", INVOICES, "data/pgp/others/", "data/calendars/local/", "data/contacts/local/", "state/shield/", "state/dav/local/", FILES];
 
 /// The drafts' folder. A draft taken out on one device (sent, or thrown away)
 /// while another changed it, each unaware of the other, stays taken out on
