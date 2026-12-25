@@ -1273,7 +1273,7 @@ pub(crate) fn watch(qt: &QtThread, shared: &Arc<Shared>) {
                 // Whether it answers for the notes now: every folder of theirs watched (none over
                 // `MOST_FOLDERS`, none the system refused). Kept while hidden: shown again, every
                 // folder is listed again (`away`), what changed meanwhile named (item 16).
-                shared.notes_watched.store(notes_answered(&disk, |dir| told.watches(dir), |dir| crate::files::metadata(dir).is_ok_and(|m| m.is_dir())), Ordering::SeqCst);
+                shared.notes_watched.store(notes_answered(&disk, |dir| told.watches(dir), |dir| crate::files::is_dir(dir)), Ordering::SeqCst);
                 let mut heard = told.take_told();
                 // Folders made below, watched now: listed again, what was written before their watch found.
                 heard.folders.extend(std::mem::take(&mut disk.fresh));
@@ -2115,7 +2115,7 @@ mod tests {
         let work = source("work.rs");
         assert!(work.contains("kept.notes_watched = shared.notes_watched.load(Ordering::SeqCst);"));
         let watch = changes.split("pub(crate) fn watch(").nth(1).unwrap();
-        assert!(watch.contains("shared.notes_watched.store(notes_answered(&disk, |dir| told.watches(dir), |dir| crate::files::metadata(dir).is_ok_and(|m| m.is_dir())), Ordering::SeqCst);"));
+        assert!(watch.contains("shared.notes_watched.store(notes_answered(&disk, |dir| told.watches(dir), |dir| crate::files::is_dir(dir)), Ordering::SeqCst);"));
     }
 
     /// The watch answers for the notes only when it holds their folders and
