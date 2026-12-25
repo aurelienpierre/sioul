@@ -23,6 +23,13 @@
 //!   (`Told::everything`), is looked at by its stamps: only the files whose
 //!   stamp moved are read again. A file written less than two seconds before
 //!   it was stamped is read again at the next look, its time not trusted yet.
+//! - **The notes walked rarely** (`NotesWalk`): the notes folder is walked
+//!   whole only at the first look of a run, when the notes are said without
+//!   names, once an hour as a net, and at a look at everything on a computer
+//!   whose notes no watch answers for. Elsewhere only the notes named are
+//!   read: the writers', the exchange's and the window's watch's names are
+//!   the list of what changed (25 December 2026: a phone walked its 3 044
+//!   folders after every exchange, 7 to 11 s each).
 //! - **Rebuilt** when the configuration or the time zone changed, at the
 //!   first reading, and for the tie index when more than `BOUND` things
 //!   changed at once or two things share a key.
@@ -73,6 +80,43 @@ pub const BOUND: usize = 512;
 /// update anyway). Until 16 December 2026 a minute everywhere: some 2 000
 /// files stamped each minute at rest, the notes' half a second of it.
 pub const LOOK_EVERY: Duration = if cfg!(any(target_os = "linux", target_os = "android")) { Duration::from_secs(600) } else { Duration::from_secs(60) };
+
+/// The notes folder is walked whole at least this often, as a net, where
+/// the window's watch answers for the notes (`Kept::notes_watched`: it names
+/// what another program wrote there) and on a phone (`Kept::notes_away`,
+/// where a walk takes seconds: never at each look at everything, watched or
+/// not). Elsewhere every `LOOK_EVERY`, and at each look at everything.
+pub const NOTES_LOOK_EVERY: Duration = Duration::from_secs(3600);
+
+/// Why the notes folder is walked whole at an update (`Refreshed::notes_walk`):
+/// never at each minute, only for one of these.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotesWalk {
+    /// The first look of this run (after the copy kept), or everything read whole.
+    First,
+    /// The notes said changed without their names (a writer that could not name them).
+    Unnamed,
+    /// The net: `NOTES_LOOK_EVERY` since the last walk (`LOOK_EVERY` where nothing answers for the notes).
+    Net,
+    /// A look at everything on a computer whose notes no watch answers for (macOS,
+    /// Windows, a notes folder too big to watch): a walk there takes milliseconds.
+    Everything,
+    /// No note nor folder known yet (an empty notes folder): walked, as there is nothing to walk.
+    Empty,
+}
+
+impl NotesWalk {
+    /// Its words in the update's line.
+    pub fn word(self) -> &'static str {
+        match self {
+            NotesWalk::First => "the first look",
+            NotesWalk::Unnamed => "said without names",
+            NotesWalk::Net => "the net",
+            NotesWalk::Everything => "a look at everything, not watched",
+            NotesWalk::Empty => "none known yet",
+        }
+    }
+}
 
 /// The Porch's checks are kept at most this long across readings: what they
 /// say of a message may change with the time (`porch::Gate`).
@@ -359,6 +403,11 @@ pub struct Refreshed {
     /// (`check_notes`): what was said asks a look, which the update itself
     /// never makes (a phone's notes folder takes seconds to stamp).
     pub notes_look_due: bool,
+    /// Notes named this update (by their writers, the exchange, the window's watch), read again alone.
+    pub notes_named: usize,
+    /// Why the notes were walked whole here, or asked to be away from the lock
+    /// (`notes_look_due`); none when only the notes named were read.
+    pub notes_walk: Option<NotesWalk>,
     /// Where it went: each kind's look and reads, then the reading made of them.
     pub calendars: Duration,
     pub cards: Duration,
@@ -376,7 +425,7 @@ impl Refreshed {
     pub fn line(&self, loaded: &Loaded) -> String {
         let ms = |d: Duration| d.as_millis();
         format!(
-            "sioul-perf: kept: everything updated in {} ms{}: {} files and {} parts read again, {} stamped in {} ms (calendars {} ms, cards {} ms, notes {} ms, drafts {} ms, mail {} ms, budget, projects and links {} ms, assembled {} ms); {} tasks, {} events, {} contacts, {} notes, {} drafts, {} messages",
+            "sioul-perf: kept: everything updated in {} ms{}: {} files and {} parts read again, {} stamped in {} ms (calendars {} ms, cards {} ms, notes {} ms, drafts {} ms, mail {} ms, budget, projects and links {} ms, assembled {} ms); notes: {} named{}; {} tasks, {} events, {} contacts, {} notes, {} drafts, {} messages",
             ms(self.took),
             if self.whole {
                 ", read whole"
@@ -396,6 +445,12 @@ impl Refreshed {
             ms(self.mail),
             ms(self.small),
             ms(self.assembled),
+            self.notes_named,
+            match self.notes_walk {
+                None => String::new(),
+                Some(why) if self.notes_look_due => format!(", a walk asked away from the lock ({})", why.word()),
+                Some(why) => format!(", walked ({})", why.word()),
+            },
             loaded.tasks.len(),
             loaded.events.len(),
             loaded.contacts.len(),
@@ -487,6 +542,14 @@ pub struct Kept {
     /// update: where stamping them takes seconds (a phone's shared storage).
     /// Elsewhere (a computer's disk: a millisecond or two) an update looks at them itself.
     pub notes_away: bool,
+    /// The window's watch answers for the notes (sioul-app's `changes::Disk`:
+    /// inotify on every folder of the notes, each listed again when the window
+    /// comes back): what another program writes there is named, so a look at
+    /// everything does not walk them. Set by the window before each update.
+    pub notes_watched: bool,
+    /// When the notes folder was last walked whole, here or asked away from
+    /// the lock (`NotesWalk`); none at the start of a run.
+    notes_looked: Option<Instant>,
     /// The stamps taken by the update under way, and their time.
     stamped: usize,
     stamping: Duration,
@@ -644,9 +707,10 @@ impl Kept {
         let whole = (self.loaded.is_none() && !restored) || zone_name(&zone) != self.zone || settings_said || config_moved;
         if whole {
             // The tie index too: a setting may change what its stores say (the words, the agendas).
-            let away = self.notes_away;
+            let (away, watched) = (self.notes_away, self.notes_watched);
             *self = Kept::default();
             self.notes_away = away;
+            self.notes_watched = watched;
             self.zone = zone_name(&zone);
             self.config = config_stamp;
             self.config_sure = config_stamp.is_none_or(|s| s.sure_at(read_at));
@@ -703,7 +767,7 @@ impl Kept {
         refreshed.cards = step.elapsed();
         step = Instant::now();
 
-        // The notes: every file by its stamp, or the notes named alone.
+        // The notes: the notes named alone; every file by its stamp only for a walk (`NotesWalk`).
         let root = config.notes_root_path();
         if root != self.notes_root {
             self.notes.clear();
@@ -711,14 +775,23 @@ impl Kept {
             self.resolved.clear();
             self.resolution.clear();
             self.notes_root = root.clone();
+            self.notes_looked = None;
             self.dirty_notes = true;
         }
         let files_before = refreshed.files;
         if let Some(root) = root.as_deref() {
             let mut named: BTreeSet<String> = told.names(Kind::Notes).cloned().collect();
             named.extend(told.files.iter().filter_map(|f| f.strip_prefix(root).ok()).map(|rel| rel.components().map(|c| c.as_os_str().to_string_lossy().to_string()).collect::<Vec<_>>().join("/")));
+            refreshed.notes_named = named.len();
             let handed = self.handed.take().filter(|(of, _)| of.as_path() == root).map(|(_, walk)| walk);
-            let here = whole || (self.notes.is_empty() && self.folders.is_empty() && handed.is_none()) || (!self.notes_away && look(Kind::Notes));
+            let empty = self.notes.is_empty() && self.folders.is_empty() && handed.is_none();
+            let walk = if whole { Some(NotesWalk::First) } else { self.notes_walk_due(told, began) }.or(empty.then_some(NotesWalk::Empty));
+            let here = whole || empty || (!self.notes_away && walk.is_some());
+            if walk.is_some() && (here || self.notes_away) {
+                // Walked now, or asked now away from the lock: the net counts from here.
+                self.notes_looked = Some(began);
+                refreshed.notes_walk = walk;
+            }
             if here {
                 // The first reading, an empty folder, or a look where stamping the notes is quick: walked here.
                 let began = Instant::now();
@@ -737,8 +810,8 @@ impl Kept {
             } else if !named.is_empty() {
                 refreshed.files += self.reread_notes(root, &named);
             }
-            // A look at the notes asked where they are looked at away from every lock (`check_notes`).
-            refreshed.notes_look_due = !here && self.notes_away && look(Kind::Notes);
+            // A walk of the notes asked where they are looked at away from every lock (`check_notes`).
+            refreshed.notes_look_due = !here && self.notes_away && walk.is_some();
             if self.births.refresh(&[Births::path()], whole, Births::read) {
                 refreshed.pieces += 1;
                 self.unsaved = true;
@@ -807,6 +880,25 @@ impl Kept {
         refreshed.stamping = self.stamping;
         refreshed.took = began.elapsed();
         (loaded, refreshed)
+    }
+
+    /// Why the notes folder is to be walked whole at this update, if it is
+    /// (`NotesWalk`): said changed without names; the net, from the last walk
+    /// (`NOTES_LOOK_EVERY` where the watch answers for the notes or on a
+    /// phone, else `LOOK_EVERY`), the first look of a run included; a look at
+    /// everything on a computer whose notes no watch answers for. Never at a
+    /// look at everything otherwise: the notes named are the ones read.
+    fn notes_walk_due(&self, told: &Told, now: Instant) -> Option<NotesWalk> {
+        if told.unnamed(Kind::Notes) {
+            return Some(NotesWalk::Unnamed);
+        }
+        let every = if self.notes_watched || self.notes_away { NOTES_LOOK_EVERY } else { LOOK_EVERY };
+        match self.notes_looked {
+            None => return Some(NotesWalk::First),
+            Some(at) if now.saturating_duration_since(at) >= every => return Some(NotesWalk::Net),
+            Some(_) => {}
+        }
+        (told.all && !self.notes_watched && !self.notes_away).then_some(NotesWalk::Everything)
     }
 
     /// Every calendar's files looked at by their stamps; those that moved,
@@ -948,6 +1040,16 @@ impl Kept {
                 }
                 None => {
                     self.notes.remove(relative);
+                    // The folders above a note gone that are gone too (the exchange takes out the
+                    // folders it emptied): out of `Vault::folders`, one look each, nearest first.
+                    let parts: Vec<&str> = relative.split('/').collect();
+                    for depth in (1..parts.len()).rev() {
+                        let folder = parts[..depth].join("/");
+                        if !self.folders.contains(&folder) || crate::files::metadata(&root.join(&folder)).is_ok_and(|m| m.present_dir()) {
+                            break;
+                        }
+                        self.folders.retain(|f| *f != folder);
+                    }
                 }
             }
             self.reparsed.insert(relative.clone());
@@ -1492,35 +1594,115 @@ pub struct NotesKnown {
     folders: Vec<String>,
 }
 
-/// Whether a walk of the notes (`Vault::walk`) finds anything other than
-/// what is known: a file whose stamp moved or could not be trusted, a file
-/// or a folder made or gone.
-pub fn notes_moved(known: &NotesKnown, walk: &crate::notes::Walk) -> bool {
-    if walk.files.len() != known.files.len() || walk.folders.len() != known.folders.len() || walk.folders.iter().any(|f| !known.folders.contains(f)) {
-        return true;
+/// What a walk of the notes (`Vault::walk`) finds other than what is known
+/// (`notes_compared`), counted for the check's line (25 December 2026: a
+/// phone's every look said « something moved » and made the plan again).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct NotesMoved {
+    /// Files whose stamp moved, or was taken now and not then (or then and not now).
+    pub changed: usize,
+    /// Files made, and files gone.
+    pub made: usize,
+    pub gone: usize,
+    /// Folders made or gone.
+    pub folders: usize,
+    /// Files whose stamp stayed, read within `SURE` of their last write and
+    /// trusted from now on: the walk is handed in for them to be read once
+    /// more (`apply_walk`), but nothing moved.
+    pub settling: usize,
+    /// Files whose stamp stayed and is still under `SURE` old: a write in
+    /// the same tick of the clock would not show, so they count as moved.
+    pub doubtful: usize,
+    /// Files whose stamp cannot be taken, now nor when known: read again
+    /// whenever a walk is handed in, never a move by themselves (a look can
+    /// tell nothing new of them).
+    pub unstamped: usize,
+}
+
+impl NotesMoved {
+    /// Whether something moved: the plan is made again.
+    pub fn moved(&self) -> bool {
+        self.changed + self.made + self.gone + self.folders + self.doubtful > 0
     }
-    walk.files.iter().any(|listed| {
+
+    /// Whether the walk is handed in: something moved, or files to be read once more.
+    pub fn hand(&self) -> bool {
+        self.moved() || self.settling + self.unstamped > 0
+    }
+
+    /// Its words in the check's line: counts only.
+    pub fn words(&self) -> String {
+        let counts = format!(
+            "{} changed, {} made, {} gone, {} folders made or gone, {} settling, {} still doubtful, {} without a stamp",
+            self.changed, self.made, self.gone, self.folders, self.settling, self.doubtful, self.unstamped
+        );
+        if self.moved() { format!("something moved ({counts})") } else { format!("nothing moved ({counts})") }
+    }
+}
+
+/// A walk of the notes against what is known (`NotesMoved`): each file's
+/// stamp then and now, `now` the time a stamp is trusted from.
+pub fn notes_compared(known: &NotesKnown, walk: &crate::notes::Walk, now: SystemTime) -> NotesMoved {
+    let mut moved = NotesMoved::default();
+    let mut matched = 0;
+    for listed in &walk.files {
         let stamp = listed.metadata.as_ref().map(|m| Stamp::of(&listed.path, m));
-        known.files.get(&listed.relative).is_none_or(|(was, sure)| !sure || stamp.is_none() || *was != stamp)
-    })
+        let Some((was, sure)) = known.files.get(&listed.relative) else {
+            moved.made += 1;
+            continue;
+        };
+        matched += 1;
+        match (was, stamp) {
+            (None, None) => moved.unstamped += 1,
+            (Some(was), Some(now_stamp)) if *was == now_stamp => {
+                if !sure {
+                    if now_stamp.sure_at(now) {
+                        moved.settling += 1;
+                    } else {
+                        moved.doubtful += 1;
+                    }
+                }
+            }
+            _ => moved.changed += 1,
+        }
+    }
+    moved.gone = known.files.len().saturating_sub(matched);
+    let walked: BTreeSet<&String> = walk.folders.iter().collect();
+    let kept: BTreeSet<&String> = known.folders.iter().collect();
+    moved.folders = walked.symmetric_difference(&kept).count();
+    moved
+}
+
+/// Whether a walk of the notes finds anything that moved (`NotesMoved::moved`).
+pub fn notes_moved(known: &NotesKnown, walk: &crate::notes::Walk) -> bool {
+    notes_compared(known, walk, SystemTime::now()).moved()
 }
 
 /// The notes looked at by their stamps away from every lock: what is known
 /// taken under `kept`'s lock in a moment, the folder walked without it (a
-/// phone's notes folder takes seconds), and the walk handed in only when
-/// something moved, for the next update to read what moved. Whether it was
-/// (the caller then asks an update). Made when an update says so
-/// (`Refreshed::notes_look_due`).
+/// phone's notes folder takes seconds), and the walk handed in when
+/// something moved or notes are to be read once more (`NotesMoved::hand`),
+/// for the next update to read them. Whether something moved (the caller
+/// then makes the plan again; notes only settling ask no plan). Made when
+/// an update says so (`Refreshed::notes_look_due`): the first look of a run,
+/// the notes said without names, the hourly net (`NotesWalk`).
 pub fn check_notes(kept: &std::sync::Mutex<Kept>) -> bool {
+    check_notes_after(kept, Duration::ZERO)
+}
+
+/// `check_notes`, a stamp trusted as it will be `ahead` from now (the tests' clock).
+fn check_notes_after(kept: &std::sync::Mutex<Kept>, ahead: Duration) -> bool {
     let Some(known) = kept.lock().ok().and_then(|kept| kept.notes_known()) else { return false };
     let began = Instant::now();
     let walk = Vault::walk(&known.root);
-    let moved = notes_moved(&known, &walk);
-    eprintln!("sioul-perf: kept: the notes looked at away from the lock: {} files and {} folders stamped in {} ms, {}", walk.files.len(), walk.folders.len(), began.elapsed().as_millis(), if moved { "something moved" } else { "nothing moved" });
-    if moved && let Ok(mut kept) = kept.lock() {
+    let found = notes_compared(&known, &walk, SystemTime::now() + ahead);
+    eprintln!("sioul-perf: kept: the notes looked at away from the lock: {} files and {} folders stamped in {} ms, {}", walk.files.len(), walk.folders.len(), began.elapsed().as_millis(), found.words());
+    if found.hand()
+        && let Ok(mut kept) = kept.lock()
+    {
         kept.hand_notes_walk(known.root, walk);
     }
-    moved
+    found.moved()
 }
 
 /// The copy's format: another one is not read, the reading made whole instead.

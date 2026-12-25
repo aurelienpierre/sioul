@@ -715,3 +715,152 @@ fn every_file_is_looked_at_often_only_where_no_watch_hears_changes() {
     assert_eq!(LOOK_EVERY >= std::time::Duration::from_secs(600), watched);
     assert!(LOOK_EVERY >= std::time::Duration::from_secs(60));
 }
+
+/// The notes are read by their names; the folder is walked whole only at
+/// the first look of a run, when they are said without names, by the
+/// hourly net, and at a look at everything on a computer whose notes no
+/// watch answers for (item 16, 25 December 2026: a phone walked its 3 044
+/// folders after every exchange). A note written in place and named by
+/// nobody waits for the net where the watch answers for the notes.
+#[test]
+fn the_notes_are_walked_only_where_nothing_names_them() {
+    let place = Place::new("notes-named");
+    let lease = place.note("flat/lease.md", "# Lease\n");
+    let plan = place.note("plan.md", "# Plan\n");
+    settled(&lease);
+    settled(&plan);
+    // A computer whose watch answers for the notes.
+    let mut kept = Kept { notes_watched: true, ..Kept::new() };
+    let (_, done) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    assert_eq!(done.notes_walk, Some(NotesWalk::First), "{done:?}");
+    // Written in place by another program, said by nobody: a look at everything walks nothing.
+    std::fs::write(&plan, "# Plan, changed\n").unwrap();
+    let (quiet, done) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    assert_eq!((done.notes_walk, done.notes_named), (None, 0), "{done:?}");
+    assert!(quiet.vault.as_deref().is_some_and(|v| v.notes.iter().any(|n| n.path == "plan.md" && n.title == "Plan")), "not read: nobody named it");
+    // Named by the window's watch: read alone, no walk.
+    let mut told = Told::default();
+    told.named(Kind::Notes, &["plan.md".to_string()]);
+    let (named, done) = kept.refresh(&place.config, &told, &BTreeSet::new());
+    assert_eq!((done.notes_walk, done.notes_named, done.files), (None, 1, 1), "{done:?}");
+    place.same(&named, "a note named by the watch");
+    // Said without names: walked.
+    let mut told = Told::default();
+    told.said(Kind::Notes);
+    let (_, done) = kept.refresh(&place.config, &told, &BTreeSet::new());
+    assert_eq!(done.notes_walk, Some(NotesWalk::Unnamed), "{done:?}");
+    // The net: an hour after the last walk, said or not (a minute's look never walks).
+    let in_an_hour = Instant::now() + NOTES_LOOK_EVERY + Duration::from_secs(1);
+    assert_eq!(kept.notes_walk_due(&Told::default(), in_an_hour), Some(NotesWalk::Net));
+    assert_eq!(kept.notes_walk_due(&Told::everything(), Instant::now() + Duration::from_secs(60)), None);
+    // A walk finds a note written in place, said by nobody (the net, or the first look of a run).
+    std::fs::write(&lease, "# Lease, renewed\n").unwrap();
+    kept.notes_looked = None;
+    let (walked, done) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert_eq!(done.notes_walk, Some(NotesWalk::First), "{done:?}");
+    place.same(&walked, "a walk finds the note written in place");
+    let (_, done) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert_eq!(done.notes_walk, None, "the net counts from its walk: {done:?}");
+    // No watch on a computer (macOS, Windows, a folder too big): a look at everything walks, as
+    // before, and the net comes each `LOOK_EVERY`.
+    kept.notes_watched = false;
+    assert_eq!(kept.notes_walk_due(&Told::default(), Instant::now() + LOOK_EVERY + Duration::from_secs(1)), Some(NotesWalk::Net));
+    let (_, done) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    assert_eq!(done.notes_walk, Some(NotesWalk::Everything), "{done:?}");
+    let (_, done) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert_eq!(done.notes_walk, None, "{done:?}");
+    // A phone, watched or not: a look at everything never walks its notes (seconds there).
+    let mut phone = away();
+    phone.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    let (_, done) = phone.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    assert!(!done.notes_look_due && done.notes_walk.is_none(), "{done:?}");
+    // The first look of a run, from the copy kept: one walk asked away from the lock, then none.
+    let mut again = Kept::restore(&phone.snapshot().unwrap()).unwrap();
+    again.notes_away = true;
+    let (_, done) = again.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert!(done.notes_look_due && done.notes_walk == Some(NotesWalk::First), "{done:?}");
+    let (_, done) = again.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    assert!(!done.notes_look_due, "asked once: {done:?}");
+}
+
+/// Why the notes were walked, and how many were named, are in the update's line.
+#[test]
+fn the_kept_line_says_how_the_notes_were_read() {
+    let named = Refreshed { notes_named: 3, ..Refreshed::default() }.line(&Loaded::default());
+    assert!(named.contains("notes: 3 named;"), "{named}");
+    let walked = Refreshed { notes_walk: Some(NotesWalk::Net), ..Refreshed::default() }.line(&Loaded::default());
+    assert!(walked.contains("notes: 0 named, walked (the net);"), "{walked}");
+    let asked = Refreshed { notes_walk: Some(NotesWalk::First), notes_look_due: true, ..Refreshed::default() }.line(&Loaded::default());
+    assert!(asked.contains("notes: 0 named, a walk asked away from the lock (the first look);"), "{asked}");
+}
+
+/// A note read within two seconds of its write is read once more at the
+/// next look, but it moved nothing: the walk is handed in, no plan is made
+/// again (item 16: a phone said « something moved » at every look). One
+/// still under two seconds old stays a move; a stamp that moved, a file
+/// made or gone, a folder made or gone move; a file never stamped is read
+/// again without a move.
+#[test]
+fn a_note_read_too_soon_settles_without_a_move() {
+    let place = Place::new("settling");
+    let lease = place.note("flat/lease.md", "# Lease\n");
+    // Its time half a minute ahead: read now, whatever this machine's speed, it is not trusted yet.
+    std::fs::File::options().write(true).open(&lease).unwrap().set_modified(SystemTime::now() + Duration::from_secs(30)).unwrap();
+    let mut kept = away();
+    kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    let known = kept.notes_known().unwrap();
+    assert!(!known.files["flat/lease.md"].1, "read right after its write: not trusted yet");
+    let walk = Vault::walk(&place.notes);
+    let soon = notes_compared(&known, &walk, SystemTime::now());
+    let later = notes_compared(&known, &walk, SystemTime::now() + Duration::from_secs(60));
+    assert_eq!((soon.doubtful, soon.moved()), (1, true), "{soon:?}");
+    assert_eq!((later.settling, later.moved(), later.hand()), (1, false, true), "{later:?}");
+    assert!(later.words().starts_with("nothing moved (") && later.words().contains("1 settling"), "{}", later.words());
+    // Every other class against the same knowledge.
+    let mut other = walk.clone();
+    other.folders.push("trip".to_string());
+    other.files.push(Listed { path: place.notes.join("new.md"), relative: "new.md".into(), name: "new.md".into(), kind: crate::notes::NoteKind::Text, metadata: None });
+    let found = notes_compared(&known, &other, SystemTime::now() + Duration::from_secs(60));
+    assert_eq!((found.made, found.folders, found.moved()), (1, 1, true), "{found:?}");
+    let gone = notes_compared(&known, &crate::notes::Walk { files: Vec::new(), folders: walk.folders.clone() }, SystemTime::now());
+    assert_eq!((gone.gone, gone.moved()), (1, true), "{gone:?}");
+    let unstamped_known = NotesKnown { root: known.root.clone(), files: BTreeMap::from([("flat/lease.md".to_string(), (None, false))]), folders: known.folders.clone() };
+    let mut unstamped_walk = walk.clone();
+    unstamped_walk.files[0].metadata = None;
+    let unstamped = notes_compared(&unstamped_known, &unstamped_walk, SystemTime::now());
+    assert_eq!((unstamped.unstamped, unstamped.moved(), unstamped.hand()), (1, false, true), "{unstamped:?}");
+    assert_eq!(notes_compared(&unstamped_known, &walk, SystemTime::now()).changed, 1, "stamped now, not then");
+    // The whole round, as the stamps will be trusted: the look moves nothing (no plan made
+    // again) and hands the walk in; the next update reads the note once more.
+    let shared = std::sync::Mutex::new(std::mem::take(&mut kept));
+    assert!(!check_notes_after(&shared, Duration::from_secs(60)), "settling is no move");
+    let mut kept = shared.into_inner().unwrap();
+    assert!(kept.handed.is_some(), "handed in, to be read once more");
+    let (after, done) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert_eq!(done.files, 1, "{done:?}");
+    place.same(&after, "read once more");
+}
+
+/// A note gone by its name takes the folders it emptied out of the notes'
+/// folders (the exchange removes them): the page does not keep them until
+/// the next walk. A folder still there stays.
+#[test]
+fn a_note_gone_by_name_takes_its_emptied_folders() {
+    let place = Place::new("gone-folders");
+    std::fs::create_dir_all(place.notes.join("trip/days")).unwrap();
+    let day = place.note("trip/days/one.md", "# Day one\n");
+    place.note("flat/lease.md", "# Lease\n");
+    let mut kept = away();
+    let (first, _) = kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    assert!(first.vault.as_deref().is_some_and(|v| v.folders.contains(&"trip/days".to_string())));
+    std::fs::remove_file(&day).unwrap();
+    std::fs::remove_dir(place.notes.join("trip/days")).unwrap();
+    std::fs::remove_dir(place.notes.join("trip")).unwrap();
+    let mut told = Told::default();
+    told.named(Kind::Notes, &["trip/days/one.md".to_string()]);
+    let (after, done) = kept.refresh(&place.config, &told, &BTreeSet::new());
+    assert_eq!(done.notes_walk, None, "{done:?}");
+    let folders = after.vault.as_deref().map(|v| v.folders.clone()).unwrap_or_default();
+    assert!(!folders.iter().any(|f| f.starts_with("trip")) && folders.contains(&"flat".to_string()), "{folders:?}");
+    place.same(&after, "a note and its folders gone, named");
+}
