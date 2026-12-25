@@ -384,6 +384,14 @@ Item {
         }
     }
 
+    // A file of the window's, as text (a check of how main.qml calls the host).
+    function read(path) {
+        const file = new XMLHttpRequest()
+        file.open("GET", Qt.resolvedUrl(path), false)
+        file.send()
+        return file.responseText
+    }
+
     function find(item, name) {
         if (!item)
             return null
@@ -956,6 +964,24 @@ Item {
             ownField.accepted()
             compare(mock.makes.length, 5)
             compare([mock.makes[4].edit.who, mock.makes[4].edit.amount], ["Cantine", -45])
+        }
+
+        // « Un paiement… » (main.qml's `askPayment` → `CardHost.paymentFill`): what `paymentFrom`
+        // read becomes the card's fill, who its title, its source its tie, the amount, the day and
+        // the budget given; none said, none given. Made as given (review 51–53 R5153-12).
+        function test_a_payment_read_fills_the_movement_s_card() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            compare(host.paymentFill({ label: "CAF 93", source: "sioul:letter/l1", amount: -245, day: "2026-12-20", budget: "home", doubtful: true }), { title: "CAF 93", tie: "sioul:letter/l1", amount: -245, day: "2026-12-20", budgets: "home" })
+            compare(host.paymentFill({ label: "Pressing", source: "mid:p@example.org" }), { title: "Pressing", tie: "mid:p@example.org" }, "nothing said, nothing given")
+            compare(host.paymentFill(null), { title: "", tie: "" })
+            verify(host.startNew("movement", host.paymentFill({ label: "CAF 93", source: "sioul:letter/l1", amount: -245, day: "2026-12-20", budget: "home" })))
+            tryVerify(() => host.thingCard !== null && host.thingCard.making && host.thingCard.there, 5000)
+            root.find(host.thingCard, "cardTitleField").accepted()
+            compare(mock.makes.length, 1)
+            compare([mock.makes[0].edit.who, mock.makes[0].fill.amount, mock.makes[0].fill.day, mock.makes[0].fill.budgets, mock.makes[0].ties], ["CAF 93", -245, "2026-12-20", "home", ["sioul:letter/l1"]])
+            const code = root.read("../../qml/main.qml")
+            const ask = code.split("function askPayment(")[1].split("\n    }\n")[0]
+            verify(ask.indexOf("cardHost.startNew(\"movement\", cardHost.paymentFill(") >= 0 && ask.indexOf("note-doubtful") >= 0, ask)
         }
 
         // A new movement said to repeat is made as a recurring payment, which has no card of its

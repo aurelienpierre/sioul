@@ -980,14 +980,7 @@ SioulWindow {
             return
         }
         const p = read.payment
-        const fill = { title: p.label || "", tie: p.source || "" }
-        if (p.amount)
-            fill.amount = p.amount
-        if (p.day)
-            fill.day = p.day
-        if (p.budget)
-            fill.budgets = p.budget
-        cardHost.startNew("movement", fill)
+        cardHost.startNew("movement", cardHost.paymentFill(p))
         if (p.doubtful === true)
             sioul.status = sioul.text("note-doubtful")
     }

@@ -207,6 +207,21 @@ Item {
         })
     }
 
+    // « Un paiement… » from a message, a letter or a text: the new movement's fill from what
+    // `paymentFrom` read (`payment`): who as its title, its source as its tie, and the amount,
+    // the day and the budget it gives (main.qml's `askPayment`).
+    function paymentFill(payment) {
+        const p = payment || ({})
+        const fill = { title: p.label || "", tie: p.source || "" }
+        if (p.amount)
+            fill.amount = p.amount
+        if (p.day)
+            fill.day = p.day
+        if (p.budget)
+            fill.budgets = p.budget
+        return fill
+    }
+
     // A new thing's side card where you are (side cards §2.3): `kind` one of `thingKinds`;
     // `fill` its title, a tie (`tie`), its fields; `details` every field shown at once.
     function startNew(kind, fill, details) {
