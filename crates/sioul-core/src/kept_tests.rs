@@ -570,9 +570,18 @@ fn a_copy_of_another_build_is_read_its_notes_read_again() {
     let (first, done) = again.refresh(&place.config, &Told::default(), &BTreeSet::new());
     assert!(done.restored);
     place.same(&first, "another build's copy");
-    assert!(notes_looked(&mut again), "its notes to be read again");
-    let (read, done) = again.refresh(&place.config, &Told::default(), &BTreeSet::new());
-    assert_eq!(done.files, 1, "the one note, read again by this build");
+    // As on a phone after an install (review 52, R52-2): the look the restored update asks begins,
+    // the update the window asks right after it reads the note by name while the look walks, and
+    // the walk is handed in after it (something always moved since the last run): read once, not
+    // once more after the walk, under the lock.
+    let known = again.notes_look_begins().expect("a notes folder");
+    let walk = Vault::walk(&known.root);
+    let (_, during) = again.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert_eq!(during.files, 1, "the one note, read again by this build: {during:?}");
+    again.notes_looked_away(known.root.clone(), Some(walk), BTreeSet::new());
+    assert!(again.handed.is_some());
+    let (read, after) = again.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    assert_eq!(after.files, 0, "the walk handed in after it: not read again: {after:?}");
     place.same(&read, "read again by this build");
     assert!(!notes_looked(&mut again), "read by this build: nothing moves any more");
     // Read at the look that follows the restored update, with no look away from the lock asked first.
@@ -858,7 +867,7 @@ fn a_note_read_too_soon_settles_without_a_move() {
     assert_eq!((found.made, found.folders, found.moved()), (1, 1, true), "{found:?}");
     let gone = notes_compared(&known, &crate::notes::Walk { files: Vec::new(), folders: walk.folders.clone() }, SystemTime::now());
     assert_eq!((gone.gone, gone.moved()), (1, true), "{gone:?}");
-    let unstamped_known = NotesKnown { root: known.root.clone(), files: BTreeMap::from([("flat/lease.md".to_string(), (None, false))]), folders: known.folders.clone(), rebuild: 0 };
+    let unstamped_known = NotesKnown { root: known.root.clone(), files: BTreeMap::from([("flat/lease.md".to_string(), (None, false))]), folders: known.folders.clone() };
     let mut unstamped_walk = walk.clone();
     unstamped_walk.files[0].metadata = None;
     let unstamped = notes_compared(&unstamped_known, &unstamped_walk, SystemTime::now());
