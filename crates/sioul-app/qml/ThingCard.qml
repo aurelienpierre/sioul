@@ -451,7 +451,20 @@ CardFrame {
     // Delete on the links' bar: the thing taken out by the forms' thread (`removeThing`; a
     // project's tasks, notes, mail and time kept), said in the status line with « Annuler »,
     // which puts back the same thing with all it held. The card closes at once.
+    // A phone's site asks first, as its menu always did: its sign-in on this device goes with
+    // it once « Annuler »'s seconds are past (review 51–53 R5153-7).
+    property bool onPhone: Qt.platform.os === "android"
     function remove() {
+        if (!card.there || card.making)
+            return
+        if (card.kind === "site" && card.onPhone) {
+            removeAsk.now().ask(card.thing.title || "", card.sioul.text("site-remove-ask-android"), card.sioul.text("site-remove"))
+            return
+        }
+        card.removeNow()
+    }
+
+    function removeNow() {
         if (!card.there || card.making)
             return
         card.tokens += 1
@@ -685,6 +698,19 @@ CardFrame {
                 // A capture asked to be read as the card opens (the capture bar's « Lire »).
                 asked: card.readAsked
                 onChanged: card.cardAsk.again()
+            }
+        }
+    }
+
+    Later {
+        id: removeAsk
+
+        objectName: "thingRemoveAsk"
+        sourceComponent: Component {
+            ConfirmDialog {
+                sioul: card.sioul
+                theme: card.theme
+                onConfirmed: card.removeNow()
             }
         }
     }

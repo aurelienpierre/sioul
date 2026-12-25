@@ -1044,13 +1044,9 @@ fn removed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> Result<
         return Ok(());
     }
     let line = say("thing-removed", &[("kind", tr().text(&format!("chain-kind-{kind}"), None)), ("title", title)]);
-    // What stays of it that its removal could not take (a site's sign-in on a phone), said with it.
-    let line = match kept["left"].as_str().filter(|left| !left.is_empty()) {
-        Some(left) => format!("{line} {left}"),
-        None => line,
-    };
+    let later = later_of(kind, id, &kept);
     let (kind, id) = (kind.to_string(), id.to_string());
-    crate::mail::offer_back(qt, shared, line, move |qt, shared| {
+    let back = move |qt: &QtThread, shared: &Arc<Shared>| {
         // Put back by the forms' thread too: Undo runs on the window's.
         let (kind, id, kept) = (kind.clone(), id.clone(), kept.clone());
         let (qt2, queue, shared2) = (qt.clone(), shared.form_writes.clone(), Arc::clone(shared));
@@ -1066,8 +1062,34 @@ fn removed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> Result<
             }),
         );
         String::new()
-    });
+    };
+    match later {
+        Some(Later { hides, act }) => crate::mail::offer_back_then(qt, shared, line, hides, back, act),
+        None => crate::mail::offer_back(qt, shared, line, back),
+    }
     Ok(())
+}
+
+/// What a removal leaves to do once Undo's ten seconds are over, and the address its list
+/// leaves out meanwhile (`mail::offer_back_then`).
+struct Later {
+    hides: String,
+    act: Box<dyn Fn(&Shared) -> Option<String> + Send + Sync>,
+}
+
+/// What the removal of thing `id` of `kind` leaves to do past Undo's seconds, from what
+/// `taken` kept: a site's sign-in on this device (a phone's) forgotten then, never before, so
+/// that « Annuler » brings the site back signed in (review 51–53 R5153-7). None for a type
+/// whose removal is whole at once.
+fn later_of(kind: &str, _id: &str, kept: &Value) -> Option<Later> {
+    match kind {
+        "site" => {
+            let text = |field: &str| kept["record"][field].as_str().unwrap_or_default().to_string();
+            let (url, name) = (text("url"), text("name"));
+            Some(Later { hides: String::new(), act: Box::new(move |_| Some(crate::siteview::forget_line(&url, &name)).filter(|line| !line.is_empty())) })
+        }
+        _ => None,
+    }
 }
 
 /// Thing `id` of `kind` taken out, what it held given back whole as its type keeps it (a
@@ -1118,11 +1140,10 @@ fn taken(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> Result<Va
         "supply" => crate::supplies::put_away(id),
         // By what it is made from, its files' « Annuler » offered by its writer (`OWN_UNDO`).
         "movement" => crate::ledger::card_remove(qt, shared, id).map(|()| json!({})),
-        // Its record whole; on Android, what stays of its sign-in on this device (`left`), said
-        // with its removal.
+        // Its record whole; its sign-in on a phone forgotten only once « Annuler » is past
+        // (`later_of`).
         "site" => {
-            let (mut kept, left) = crate::sites::card_take(id)?;
-            kept["left"] = json!(left);
+            let kept = crate::sites::card_take(id)?;
             sites_said(qt);
             Ok(kept)
         }
@@ -1692,8 +1713,9 @@ mod tests {
 
     /// A site on the side card (card-unity step 12): written a field at a time as its file keys
     /// it (`sites::write_field`), made from a known site's word or an https address
-    /// (`sites::card_make`), taken out whole and put back; the Sites page told each time. What
-    /// its removal leaves (a phone's sign-in) is said with it, in the line that offers « Annuler ».
+    /// (`sites::card_make`), taken out whole and put back; the Sites page told each time. A
+    /// phone's sign-in is never forgotten at Delete: only once « Annuler »'s seconds are past
+    /// (`later_of`), so that Undo brings the site back signed in (review 51–53 R5153-7).
     #[test]
     fn a_site_s_card_is_written_by_its_own_writer() {
         assert!(MOVED.contains(&"site") && !OWN_UNDO.contains(&"site"));
@@ -1710,7 +1732,13 @@ mod tests {
             assert!(site.contains("sites_said(qt"), "{function}: the Sites page told");
         }
         let removal = body("fn removed(");
-        assert!(removal.find("kept[\"left\"]").unwrap() < removal.find("offer_back(").unwrap(), "what stays said with the removal: {removal}");
+        assert!(removal.find("later_of(kind").unwrap() < removal.find("offer_back_then(").unwrap(), "what waits for Undo's time: {removal}");
+        let later = later_of("site", "bank", &json!({ "id": "bank", "record": { "url": "https://bank.example.org", "name": "Bank" } })).expect("a site's sign-in waits for Undo's time");
+        assert_eq!(later.hides, "", "the site leaves its list at once, its file taken out");
+        assert_eq!((later.act)(&Shared::default()), None, "a computer forgets nothing: its sign-ins stay in its profile");
+        let take = include_str!("sites.rs").split("pub(crate) fn card_take(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(!take.contains("forget_line"), "never forgotten at Delete: {take}");
+        assert!(later_of("project", "p1", &json!({})).is_none(), "a project's removal is whole at once");
     }
 
     /// A bookmark on the side card (card-unity step 12): its address is asked of a new one only,

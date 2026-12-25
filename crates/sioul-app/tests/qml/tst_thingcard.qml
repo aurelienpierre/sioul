@@ -1066,6 +1066,32 @@ Item {
             compare(root.opened, [], "unticked: no capture")
         }
 
+        // A site's Delete on a phone asks first, as its menu always did (its sign-in on this
+        // device goes once « Annuler »'s seconds are past), and removes only once confirmed; on a
+        // computer it removes at once, with « Annuler » (review 51–53 R5153-7).
+        function test_a_phone_s_site_asks_before_its_delete() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.show({ kind: "site", itemId: "bank" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && host.thingCard.kind === "site", 5000)
+            const card = host.thingCard
+            card.onPhone = true
+            card.remove()
+            const ask = root.find(card, "thingRemoveAsk")
+            tryVerify(() => ask.item !== null && ask.item.opened, 2000, "asked first")
+            compare(ask.item.sentence, mock.text("site-remove-ask-android"))
+            compare(mock.removed, [], "nothing removed before the answer")
+            ask.item.confirmed()
+            compare(mock.removed, ["bank"])
+            ask.item.close()
+
+            const other = createTemporaryObject(hostComponent, win.contentItem)
+            verify(other.show({ kind: "site", itemId: "bank" }))
+            tryVerify(() => other.thingCard !== null && other.thingCard.there && other.thingCard.kind === "site", 5000)
+            other.thingCard.onPhone = false
+            other.thingCard.remove()
+            compare(mock.removed, ["bank", "bank"], "a computer: at once, with « Annuler »")
+        }
+
         // The capture bar's « Lire » (BookmarksPage.qml `openCard(id, capture)`): the card opens
         // with the capture's text read in its block; asked again while the card shows that
         // bookmark, it is read again (review 51–53 R5153-4: `CardHost.copyOf` dropped `read`).

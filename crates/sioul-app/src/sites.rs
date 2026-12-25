@@ -360,17 +360,16 @@ pub(crate) fn card_make(record: &serde_json::Value) -> Result<String, String> {
 }
 
 /// Site `id` taken out from its card: its record whole, and what its file said itself of what
-/// it is for and who announces it (none: as its type and its address go), for `put_back`; what
-/// stays of its sign-in on this device in words (`siteview::forget_line`, Android), else "".
-/// I/O: off the window's thread.
-pub(crate) fn card_take(id: &str) -> Result<(serde_json::Value, String), String> {
+/// it is for and who announces it (none: as its type and its address go), for `put_back`. Its
+/// sign-in on a phone is not forgotten here: only once « Annuler » is past (`things::later_of`,
+/// review 51–53 R5153-7). I/O: off the window's thread.
+pub(crate) fn card_take(id: &str) -> Result<serde_json::Value, String> {
     let config = load_config();
     let account = config.site(id).ok_or_else(|| tr().text("thing-gone", None))?;
     let own = serde_json::json!({ "area": account.area.clone().unwrap_or_default(), "announced_by": account.announced_by });
     let kept = card_record(id)?;
     sioul_core::config::remove_site(&crate::backend::config_path(), id)?;
-    let left = crate::siteview::forget_line(kept["url"].as_str().unwrap_or_default(), kept["name"].as_str().unwrap_or_default());
-    Ok((serde_json::json!({ "id": id, "record": kept, "own": own }), left))
+    Ok(serde_json::json!({ "id": id, "record": kept, "own": own }))
 }
 
 /// A site taken out put back under its id, its fields as its file said them and its switches as

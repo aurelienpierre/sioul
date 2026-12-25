@@ -85,6 +85,12 @@ enum Work {
     /// Your mail filters run on the inboxes, as you asked after their preview:
     /// each account's messages in one connection (`filters::perform`).
     Filters { planned: Vec<(Account, Vec<sioul_sync::filters::Job>)> },
+    /// What a side card's removal leaves to do once its ten seconds end, unless "Undo" came
+    /// first (the owner's decision of 25 December 2026: nothing that reaches beyond the thing's
+    /// own record goes before Undo's time is over): a phone's sign-in forgotten, a bookmark's
+    /// files removed. `act` says what it did, or none. `hides`: the thing's address, left out
+    /// of its list while it waits ("" for none: `hidden_later`).
+    Later { hides: String, act: Box<dyn Fn(&Shared) -> Option<String> + Send + Sync> },
 }
 
 pub(crate) struct Pending {
@@ -671,13 +677,34 @@ fn hidden(shared: &Shared) -> (BTreeSet<PathBuf>, BTreeSet<String>) {
             }
             Work::Many(works) => works.iter().for_each(|w| add(w, files, drafts)),
             // Leaving its list, a message stays in view where it is.
-            Work::Act { .. } | Work::AcrossRemote { .. } | Work::Skip { .. } | Work::Rest { .. } | Work::Untrash { .. } | Work::Back { .. } | Work::Unsubscribe { .. } | Work::LeaveLists { .. } => {}
+            Work::Act { .. } | Work::AcrossRemote { .. } | Work::Skip { .. } | Work::Rest { .. } | Work::Untrash { .. } | Work::Back { .. } | Work::Unsubscribe { .. } | Work::LeaveLists { .. } | Work::Later { .. } => {}
         }
     }
     for pending in shared.pending.lock().map(|p| p.clone()).unwrap_or_default() {
         add(&pending.work, &mut files, &mut drafts);
     }
     (files, drafts)
+}
+
+/// The things whose removal waits for its ten seconds (`Work::Later`'s `hides`), by address:
+/// their lists leave them out meanwhile, and show them again at "Undo".
+pub(crate) fn hidden_later(shared: &Shared) -> BTreeSet<String> {
+    fn add(work: &Work, hidden: &mut BTreeSet<String>) {
+        match work {
+            Work::Later { hides, .. } if !hides.is_empty() => {
+                hidden.insert(hides.clone());
+            }
+            Work::Many(works) => works.iter().for_each(|w| add(w, hidden)),
+            _ => {}
+        }
+    }
+    let mut hidden = BTreeSet::new();
+    for pending in shared.pending.lock().map(|p| p.clone()).unwrap_or_default() {
+        if !pending.taken.load(Ordering::Relaxed) {
+            add(&pending.work, &mut hidden);
+        }
+    }
+    hidden
 }
 
 /// What you said of a message, spam or not, by the act that says it (Spam
@@ -2444,6 +2471,26 @@ pub(crate) fn offer_back(qt: &QtThread, shared: &Arc<Shared>, line: String, back
     schedule(qt, shared, Work::Back { back: Box::new(back) }, line);
 }
 
+/// `offer_back` for a change in effect already (`back` puts it back) that leaves `later` to do
+/// once its ten seconds end: one line, one "Undo", which runs `back` and drops `later`; past
+/// them, `later` is done on the timer's thread and says its own line, if any. `hides`: the
+/// thing's address, left out of its list meanwhile (`hidden_later`), "" for none.
+pub(crate) fn offer_back_then(
+    qt: &QtThread,
+    shared: &Arc<Shared>,
+    line: String,
+    hides: String,
+    back: impl Fn(&QtThread, &Arc<Shared>) -> String + Send + Sync + 'static,
+    later: impl Fn(&Shared) -> Option<String> + Send + Sync + 'static,
+) {
+    schedule(qt, shared, later_work(hides, Box::new(back), Box::new(later)), line);
+}
+
+/// `offer_back_then`'s work: what is put back at "Undo", then what waits for the time.
+fn later_work(hides: String, back: Box<dyn Fn(&QtThread, &Arc<Shared>) -> String + Send + Sync>, later: Box<dyn Fn(&Shared) -> Option<String> + Send + Sync>) -> Work {
+    Work::Many(vec![Work::Back { back }, Work::Later { hides, act: later }])
+}
+
 /// Where a make begins (`pending_mark`): the acts waiting for Undo then, and
 /// the thread that makes. `fold_backs` folds what this thread offered since,
 /// by identity: the list shrinks when an earlier act's ten seconds end, and
@@ -2668,6 +2715,7 @@ fn perform_moving(work: &Work, shared: &Shared, moved: &mut Vec<(PathBuf, PathBu
             }
         }
         Work::Rest { .. } | Work::Untrash { .. } | Work::Back { .. } => None,
+        Work::Later { act, .. } => act(shared),
         Work::Unsubscribe { list, sender, account, way, .. } => Some(unsubscribe_now(list, sender, account, way, shared)),
         Work::LeaveLists { keys } => Some(crate::leave::perform(keys, shared)),
         Work::Filters { planned } => {
@@ -2999,7 +3047,8 @@ pub(crate) fn undo(qt: &QtThread, shared: &Arc<Shared>) -> Option<String> {
             show(qt, shared);
             (problem.unwrap_or_else(|| tr().text("undo-done", None)), None)
         }
-        Work::Act { .. } | Work::Across { .. } | Work::Batch { .. } | Work::AcrossRemote { .. } | Work::Many(_) | Work::Unsubscribe { .. } | Work::LeaveLists { .. } | Work::Filters { .. } => (tr().text("undo-done", None), None),
+        // What waited for its time is simply never done.
+        Work::Act { .. } | Work::Across { .. } | Work::Batch { .. } | Work::AcrossRemote { .. } | Work::Many(_) | Work::Unsubscribe { .. } | Work::LeaveLists { .. } | Work::Filters { .. } | Work::Later { .. } => (tr().text("undo-done", None), None),
     };
     tell(qt, shared, line);
     draft
@@ -3374,6 +3423,41 @@ pub(crate) fn rename_folder(qt: &QtThread, shared: &Arc<Shared>, account: &str, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A removal whose effect waits for its ten seconds (`offer_back_then`): while it waits, the
+    /// thing is left out of its list; past them, its act is done once and says its words, and
+    /// what "Undo" would put back is never run by the timer; an Undo taken leaves it undone and
+    /// the thing shown again (review 51–53 R5153-7 and R5153-10).
+    #[test]
+    fn what_waits_for_its_ten_seconds_is_done_once_past_them() {
+        use std::sync::atomic::AtomicUsize;
+        let shared = Shared::default();
+        let (acts, backs) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+        let (a, b) = (Arc::clone(&acts), Arc::clone(&backs));
+        let work = later_work(
+            "sioul:bookmark/b1".into(),
+            Box::new(move |_: &QtThread, _: &Arc<Shared>| {
+                b.fetch_add(1, Ordering::Relaxed);
+                String::new()
+            }),
+            Box::new(move |_: &Shared| {
+                a.fetch_add(1, Ordering::Relaxed);
+                Some("forgotten".to_string())
+            }),
+        );
+        let pending = Arc::new(Pending { work, line: "Removed.".into(), taken: AtomicBool::new(false), by: std::thread::current().id() });
+        shared.pending.lock().unwrap().push(Arc::clone(&pending));
+        assert_eq!(hidden_later(&shared).into_iter().collect::<Vec<_>>(), ["sioul:bookmark/b1"], "left out while it waits");
+        assert_eq!(acts.load(Ordering::Relaxed), 0, "nothing done before its time");
+        assert_eq!(perform(&pending.work, &shared).as_deref(), Some("forgotten"));
+        assert_eq!((acts.load(Ordering::Relaxed), backs.load(Ordering::Relaxed)), (1, 0), "done once, nothing put back");
+        // Taken (by "Undo" or its timer), it hides nothing any more.
+        pending.taken.store(true, Ordering::Relaxed);
+        assert!(hidden_later(&shared).is_empty());
+        let code = include_str!("mail.rs").split("#[cfg(test)]\nmod tests").next().unwrap();
+        let undo = code.split("pub(crate) fn undo(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(!undo.contains("act("), "Undo never does what waited: {undo}");
+    }
 
     /// The read mark of a message opened is folded on a phone only when its refusal is the
     /// account's own, on its card and its dot (review 47, R47-1). A refusal of that message or
