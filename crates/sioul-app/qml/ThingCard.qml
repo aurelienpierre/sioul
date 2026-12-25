@@ -1052,24 +1052,30 @@ CardFrame {
                 Layout.fillWidth: true
                 spacing: 6
 
-                PlainComboBox {
-                    objectName: "thingLineLabel-" + (editor.spot ? editor.spot.field : "") + "-" + row.index
-                    visible: lines.labelled
+                // Made for labelled lines alone: a phone pays for every object (docs/qt-quick.md).
+                Loader {
+                    active: lines.labelled
+                    visible: active
                     Layout.preferredWidth: 110
-                    model: row.labels.map(o => card.theme.plain(o.word))
-                    currentIndex: Math.max(0, row.labels.findIndex(o => o.value === row.labelWord))
-                    Accessible.name: card.sioul.text("person-label")
-                    onActivated: index => {
-                        const value = row.labels[index].value
-                        if (value === row.labelWord)
-                            return
-                        if (row.fresh) {
-                            row.chosen = value
-                            return
+                    sourceComponent: Component {
+                        PlainComboBox {
+                            objectName: "thingLineLabel-" + (editor.spot ? editor.spot.field : "") + "-" + row.index
+                            model: row.labels.map(o => card.theme.plain(o.word))
+                            currentIndex: Math.max(0, row.labels.findIndex(o => o.value === row.labelWord))
+                            Accessible.name: card.sioul.text("person-label")
+                            onActivated: index => {
+                                const value = row.labels[index].value
+                                if (value === row.labelWord)
+                                    return
+                                if (row.fresh) {
+                                    row.chosen = value
+                                    return
+                                }
+                                const all = lines.kept.slice()
+                                all[row.index] = row.entryWith({ label: value })
+                                editor.written(all)
+                            }
                         }
-                        const all = lines.kept.slice()
-                        all[row.index] = row.entryWith({ label: value })
-                        editor.written(all)
                     }
                 }
                 TextField {

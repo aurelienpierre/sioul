@@ -820,7 +820,7 @@ Item {
 
             verify(host.show({ kind: "routine", itemId: "morning" }))
             tryVerify(() => host.thingCard.thingId === "morning" && root.find(host.thingCard, "thingLine-step-0") !== null, 5000)
-            verify(!root.find(host.thingCard, "thingLineLabel-step-0").visible, "plain lines have no label")
+            compare(root.find(host.thingCard, "thingLineLabel-step-0"), null, "plain lines have no label, none made")
         }
 
         // A bank's movement on the side card (card-unity step 11): its amount, its day, its account
