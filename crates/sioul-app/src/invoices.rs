@@ -1439,7 +1439,7 @@ pub(crate) fn client_profile(shared: &Shared, reference: &str) -> String {
 
 /// The kinds of identifier a profile's form offers, and any its profile
 /// holds besides, by its own name: never shown as another (F17).
-fn id_kinds(p: &Profile) -> Vec<Value> {
+pub(crate) fn id_kinds(p: &Profile) -> Vec<Value> {
     let mut kinds = vec![json!({ "kind": "siren", "label": "SIREN" }), json!({ "kind": "siret", "label": "SIRET" }), json!({ "kind": "vat", "label": tr().text("invoices-id-vat", None) }), json!({ "kind": "other", "label": tr().text("invoices-id-other", None) })];
     for i in &p.ids {
         if !kinds.iter().any(|k| k["kind"] == i.kind.as_str()) {

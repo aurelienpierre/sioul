@@ -480,7 +480,8 @@ pub(crate) fn value_for(spot: &Spot, sent: &Value) -> Result<Value, String> {
         }
         Editor::Day => {
             let day = text(sent).trim().to_string();
-            if day.is_empty() || day.parse::<jiff::civil::Date>().is_ok() {
+            // A day and a month alone where its table allows it (a birthday, « --05-12 »).
+            if day.is_empty() || day.parse::<jiff::civil::Date>().is_ok() || (spot.year_optional() && yearless(&day).is_some()) {
                 Ok(json!(day))
             } else {
                 Err(say("papers-bad-date", &[("date", day)]))
@@ -505,7 +506,82 @@ pub(crate) fn value_for(spot: &Spot, sent: &Value) -> Result<Value, String> {
         }),
         Editor::Own => Ok(sent.clone()),
         Editor::Line | Editor::Text | Editor::Choice | Editor::File => Ok(json!(text(sent))),
+        // Structured entries (card-unity step 13b): each kept whole, every key it holds besides
+        // its parts too (an id, an order, what a later version wrote); one whose parts say
+        // nothing taken out; one address saying nothing, none (null).
+        Editor::Address => Ok(entry_kept(spot, sent)),
+        Editor::Places | Editor::Ids => Ok(match sent {
+            Value::Array(list) => Value::Array(list.iter().map(|e| entry_kept(spot, e)).filter(|e| !e.is_null()).collect()),
+            _ => json!([]),
+        }),
     }
+}
+
+/// A day without its year, « --05-12 », as a vCard's birthday may say it: the day in a leap
+/// year, so that the 29th of February is one; None for anything else.
+fn yearless(day: &str) -> Option<jiff::civil::Date> {
+    let (month, day) = day.strip_prefix("--")?.split_once('-')?;
+    if month.len() != 2 || day.len() != 2 {
+        return None;
+    }
+    jiff::civil::Date::new(2000, month.parse().ok()?, day.parse().ok()?).ok()
+}
+
+/// A part of a structured entry in words: a text trimmed, a street's lines joined by commas,
+/// "" for none (a tick, `printed`, is no words).
+fn part_words(entry: &Value, part: &str) -> String {
+    match &entry[part] {
+        Value::String(words) => words.lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join(", "),
+        Value::Array(lines) => lines.iter().filter_map(Value::as_str).map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join(", "),
+        Value::Number(n) => n.to_string(),
+        _ => String::new(),
+    }
+}
+
+/// A structured entry as the card sent it, kept whole: every key, its parts' and the others,
+/// as sent; its street's lines a list, one a line (a text of several lines split), lines with
+/// no words left out. Null when none of its parts says anything (an identifier's kind and its
+/// « printed » say nothing alone, nor a place's label).
+fn entry_kept(spot: &Spot, sent: &Value) -> Value {
+    let Value::Object(entry) = sent else {
+        return if line_words(sent).trim().is_empty() { Value::Null } else { sent.clone() };
+    };
+    let mut kept = entry.clone();
+    if let Some(lines) = kept.get_mut("lines") {
+        let list: Vec<Value> = match lines {
+            Value::Array(list) => list.iter().filter(|l| !line_words(l).trim().is_empty()).cloned().collect(),
+            Value::String(text) => text.lines().filter(|l| !l.trim().is_empty()).map(|l| json!(l)).collect(),
+            _ => Vec::new(),
+        };
+        *lines = Value::Array(list);
+    }
+    let kept = Value::Object(kept);
+    let says = spot.parts.iter().filter(|p| !matches!(**p, "kind" | "printed")).any(|p| !part_words(&kept, p).is_empty());
+    if says { kept } else { Value::Null }
+}
+
+/// A structured entry on one line, as its pill and its block say it: its name, its street,
+/// « postcode city », its state, its country by its name in the language of `tr` (« FR »:
+/// « France »), or a contact's address on its lines; joined by commas.
+fn entry_words(tr: &Translator, spot: &Spot, entry: &Value) -> String {
+    let has = |part: &str| spot.parts.contains(&part);
+    let mut said = Vec::new();
+    for part in spot.parts {
+        let words = match *part {
+            "postcode" if has("city") => continue,
+            "city" => [part_words(entry, "postcode"), part_words(entry, "city")].into_iter().filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" "),
+            "country" => {
+                let typed = part_words(entry, "country");
+                sioul_core::clients::country(&typed).map(|c| c.name(tr.language()).to_string()).unwrap_or(typed)
+            }
+            "kind" | "printed" => continue,
+            other => part_words(entry, other),
+        };
+        if !words.is_empty() {
+            said.push(words);
+        }
+    }
+    said.join(", ")
 }
 
 /// A line's words: a line of words as it is, a labelled line's entry by its value (never its
@@ -525,6 +601,18 @@ fn contact_labels() -> Vec<Value> {
     ["", "work", "home", "cell"].iter().map(|l| json!({ "value": l, "word": if l.is_empty() { "—".to_string() } else { tr().text(&format!("label-{l}"), None) } })).collect()
 }
 
+/// What a person's place, phone or e-mail address is for (`kind`: place, phone, email), as its
+/// form offers them (`persons::PLACE_LABELS`…), unsaid first as a dash; any other words typed
+/// are a label of the person's own (the owner's decision of 25 December 2026).
+fn person_labels(kind: &str) -> Vec<Value> {
+    let known: &[&str] = match kind {
+        "phone" => &sioul_core::persons::PHONE_LABELS,
+        "email" => &sioul_core::persons::EMAIL_LABELS,
+        _ => &sioul_core::persons::PLACE_LABELS,
+    };
+    std::iter::once(json!({ "value": "", "word": "—" })).chain(known.iter().map(|l| json!({ "value": l, "word": crate::eventplace::label_said(l, kind) }))).collect()
+}
+
 /// The lists a type's choices are made from, by the names its sheet gives (`Spot::from`):
 /// [{value, word}] each. I/O: off the window's thread.
 fn options(shared: &Shared, sheet: &Sheet, record: &Value) -> Value {
@@ -537,8 +625,9 @@ fn options(shared: &Shared, sheet: &Sheet, record: &Value) -> Value {
     if sheet.spots.iter().any(|s| s.editor == Editor::Own) {
         out.insert("own".into(), serde_json::from_str(&crate::supplies::fields()).unwrap_or_else(|_| json!([])));
     }
-    // Labelled lines name their labels' list too (card-unity step 13a).
-    for spot in sheet.spots.iter().filter(|s| matches!(s.editor, Editor::Choice | Editor::Choices | Editor::Category) || (s.editor == Editor::Lines && !s.from.is_empty())) {
+    // Labelled lines name their labels' list too (card-unity step 13a), places and identifiers
+    // theirs (step 13b); a day's `from` names no list.
+    for spot in sheet.spots.iter().filter(|s| matches!(s.editor, Editor::Choice | Editor::Choices | Editor::Category | Editor::Places | Editor::Ids) || (s.editor == Editor::Lines && !s.from.is_empty())) {
         if out.contains_key(spot.from) {
             continue;
         }
@@ -581,6 +670,12 @@ fn options(shared: &Shared, sheet: &Sheet, record: &Value) -> Value {
             "bookmark-categories" => crate::bookmarks::category_choices(),
             // What a contact's address or number is for (a labelled line's label).
             "contact-labels" => contact_labels(),
+            // What a person's place, phone or e-mail address is for.
+            "person-place-labels" => person_labels("place"),
+            "person-phone-labels" => person_labels("phone"),
+            "person-email-labels" => person_labels("email"),
+            // A client's identifiers' kinds, as its profile's form offered them.
+            "client-id-kinds" => crate::invoices::id_kinds(&Default::default()).into_iter().map(|k| json!({ "value": k["kind"], "word": k["label"] })).collect(),
             // Once, each month, each year (a new movement's « Se répète »).
             "movement-every" => [("", "budget-add-once"), ("month", "thing-movement-every-month"), ("year", "thing-movement-every-year")].iter().map(|(v, w)| json!({ "value": v, "word": tr().text(w, None) })).collect(),
             "budget-declare" => ["month", "quarter"].iter().map(|d| json!({ "value": d, "word": tr().text(&format!("budget-declare-{d}"), None) })).collect(),
@@ -636,7 +731,8 @@ fn words_in(tr: &Translator, spot: &Spot, value: &Value, options: &Value) -> Str
             Some(n) if n != 0.0 => tr.plain_number(n),
             _ => String::new(),
         },
-        Editor::Day => text.parse::<jiff::civil::Date>().map(|d| tr.day(d)).unwrap_or_default(),
+        // A day without its year by its day and month alone (« 12 mai »).
+        Editor::Day => text.parse::<jiff::civil::Date>().map(|d| tr.day(d)).ok().or_else(|| yearless(text).map(|d| tr.day_month(d))).unwrap_or_default(),
         // "" is none: a project open says nothing (its state shows once it waits or is closed).
         Editor::Choice if text.is_empty() => String::new(),
         Editor::Choice => chosen(text).unwrap_or_else(|| text.to_string()),
@@ -648,6 +744,22 @@ fn words_in(tr: &Translator, spot: &Spot, value: &Value, options: &Value) -> Str
         // A file by its name, not its whole path.
         Editor::File => text.rsplit(['/', '\\']).next().unwrap_or_default().to_string(),
         Editor::Line | Editor::Text => text.to_string(),
+        Editor::Address => entry_words(tr, spot, value),
+        Editor::Places => value.as_array().map(|list| list.iter().map(|e| entry_words(tr, spot, e)).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" · ")).unwrap_or_default(),
+        // An identifier by its kind's word and its value: « SIREN 904 123 452 ».
+        Editor::Ids => value
+            .as_array()
+            .map(|list| {
+                list.iter()
+                    .filter_map(|e| {
+                        let value = part_words(e, "value");
+                        let kind = e["kind"].as_str().unwrap_or_default();
+                        (!value.is_empty()).then(|| [chosen(kind).unwrap_or_else(|| kind.to_string()), value].into_iter().filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" "))
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            })
+            .unwrap_or_default(),
     }
 }
 
@@ -1273,6 +1385,84 @@ mod tests {
         let code = include_str!("things.rs").split("#[cfg(test)]").next().unwrap().to_string();
         let options = code.split("fn options(").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(options.contains("s.editor == Editor::Lines && !s.from.is_empty()") && options.contains("\"contact-labels\" => contact_labels()"), "{options}");
+    }
+
+    /// Structured entries (card-unity step 13b) are kept whole as the card sends them, every key
+    /// besides their parts too (an id, an order, what a later version wrote), and read the same
+    /// once kept: a person's place, a client's billing address, its identifiers, a contact's
+    /// address on its lines. One whose parts say nothing goes (a label, a kind or « printed »
+    /// alone say nothing); one address saying nothing is none. Each says itself on one line, its
+    /// country by its name in the window's language.
+    #[test]
+    fn structured_entries_are_kept_whole_and_said_on_one_line() {
+        sioul_core::config::stand_ins_only();
+        let (fr, en) = (sioul_core::i18n::Translator::new("fr"), sioul_core::i18n::Translator::new("en"));
+        let places = spot("person", "places");
+        let sent = json!([
+            { "id": "p1", "label": "home", "name": "", "lines": ["1 rue de l'Exemple", " ", "Bâtiment B"], "postcode": "75011", "city": "Paris", "state": "", "country": "FR", "order": 0, "later": { "kept": true } },
+            { "id": "p2", "label": "work", "name": "", "lines": [], "postcode": "", "city": "", "state": "", "country": "", "order": 1 },
+            { "id": "p3", "label": "", "name": "Studio Exemple", "order": 2 }
+        ]);
+        let kept = value_for(places, &sent).unwrap();
+        assert_eq!(kept, json!([
+            { "id": "p1", "label": "home", "name": "", "lines": ["1 rue de l'Exemple", "Bâtiment B"], "postcode": "75011", "city": "Paris", "state": "", "country": "FR", "order": 0, "later": { "kept": true } },
+            { "id": "p3", "label": "", "name": "Studio Exemple", "order": 2 }
+        ]));
+        assert_eq!(value_for(places, &kept).unwrap(), kept, "read the same once kept");
+        assert_eq!(words_in(&fr, places, &kept, &json!({})), "1 rue de l'Exemple, Bâtiment B, 75011 Paris, France · Studio Exemple");
+
+        let address = spot("client", "billing.address");
+        let sent = json!({ "lines": "12 Example Street\n\nUnit 4", "postcode": "10001", "city": "New York", "country": "US", "newer": 1 });
+        let kept = value_for(address, &sent).unwrap();
+        assert_eq!(kept, json!({ "lines": ["12 Example Street", "Unit 4"], "postcode": "10001", "city": "New York", "country": "US", "newer": 1 }));
+        assert_eq!(value_for(address, &kept).unwrap(), kept);
+        assert_eq!(words_in(&en, address, &kept, &json!({})), "12 Example Street, Unit 4, 10001 New York, United States");
+        assert_eq!(words_in(&fr, address, &json!({ "lines": [], "city": "Lyon", "country": "Narnia" }), &json!({})), "Lyon, Narnia", "a country Sioul does not know as typed");
+        assert_eq!(value_for(address, &json!({ "lines": [" "], "postcode": "", "city": "", "country": "" })).unwrap(), Value::Null, "an address saying nothing is none");
+        assert_eq!(value_for(spot("client", "billing.delivery"), &Value::Null).unwrap(), Value::Null);
+
+        let ids = spot("client", "billing.ids");
+        let sent = json!([{ "kind": "siren", "value": "904 123 452", "printed": false }, { "kind": "vat", "value": " ", "printed": true }, { "kind": "duns", "value": "X1", "printed": true }]);
+        let kept = value_for(ids, &sent).unwrap();
+        assert_eq!(kept, json!([{ "kind": "siren", "value": "904 123 452", "printed": false }, { "kind": "duns", "value": "X1", "printed": true }]), "« printed » kept, an empty value gone");
+        assert_eq!(words_in(&fr, ids, &kept, &json!({ "client-id-kinds": [{ "value": "siren", "word": "SIREN" }] })), "SIREN 904 123 452, duns X1", "a kind no list names as itself");
+
+        let addresses = spot("contact", "addresses");
+        let sent = json!([{ "label": "work,pref", "value": "1 Place de l'Exemple\n99999 Exempleville" }, { "label": "home", "value": "" }]);
+        let kept = value_for(addresses, &sent).unwrap();
+        assert_eq!(kept, json!([{ "label": "work,pref", "value": "1 Place de l'Exemple\n99999 Exempleville" }]), "a contact's address kept as its text, byte for byte");
+        assert_eq!(words_in(&fr, addresses, &kept, &json!({})), "1 Place de l'Exemple, 99999 Exempleville");
+
+        // The labels' and the kinds' lists go with the card's lists.
+        let code = include_str!("things.rs").split("#[cfg(test)]").next().unwrap().to_string();
+        let options = code.split("fn options(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        for list in ["person-place-labels", "person-phone-labels", "person-email-labels", "client-id-kinds"] {
+            assert!(options.contains(&format!("\"{list}\" =>")), "{list}");
+        }
+        assert!(options.contains("Editor::Places | Editor::Ids"), "{options}");
+        let place_labels: Vec<String> = person_labels("place").iter().map(|l| l["value"].as_str().unwrap().to_string()).collect();
+        assert_eq!(place_labels, ["", "home", "work", "school", "other"], "unsaid first, then the form's");
+    }
+
+    /// A contact's birthday may leave out its year (the owner's decision of 25 December 2026):
+    /// « --05-12 » is kept and said « 12 mai »; the 29th of February is a day; a month or a day
+    /// that is none is refused; no other day takes a day without its year.
+    #[test]
+    fn a_birthday_may_leave_out_its_year() {
+        sioul_core::config::stand_ins_only();
+        let birthday = spot("contact", "birthday");
+        for day in ["--05-12", "--02-29", "1984-05-12", ""] {
+            assert_eq!(value_for(birthday, &json!(day)).unwrap(), json!(day), "{day}");
+        }
+        for day in ["--13-01", "--04-31", "--5-12", "05-12", "--05-12-1984"] {
+            assert!(value_for(birthday, &json!(day)).is_err(), "{day}");
+        }
+        assert!(value_for(spot("project", "look_again"), &json!("--05-12")).is_err(), "a day of a project has its year");
+        assert!(value_for(spot("person", "born"), &json!("--05-12")).is_err(), "a person's birth is a whole date");
+        let (fr, en) = (sioul_core::i18n::Translator::new("fr"), sioul_core::i18n::Translator::new("en"));
+        assert_eq!(words_in(&fr, birthday, &json!("--05-12"), &json!({})), "12 mai");
+        assert_eq!(words_in(&en, birthday, &json!("--02-29"), &json!({})), "29 February");
+        assert_eq!(words_in(&fr, birthday, &json!("--13-01"), &json!({})), "");
     }
 
     /// One field set leaves every other as it was, a part of a field too.

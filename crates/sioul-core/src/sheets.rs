@@ -64,6 +64,17 @@ pub enum Editor {
     Lines,
     /// Yes or no, a box to tick; `Spot::from` is the value written when ticked ("" for true).
     Flag,
+    /// One postal address, an object of its parts (`Spot::parts`), each part a line of its own
+    /// in its editor, folded on one line on the card: a client's billing address, its delivery.
+    /// Every other key of the object is kept as it is.
+    Address,
+    /// Postal addresses, a list of entries of their parts (`Spot::parts`), each labelled from
+    /// the list `Spot::from` names, or with words typed: a person's places, a contact's postal
+    /// addresses. Every other key of an entry (its id, its order) is kept as it is.
+    Places,
+    /// Identifiers, a list of {kind, value, printed} (`invoice::Identifier`): the kind chosen
+    /// from the list `Spot::from` names, the value typed, printed on invoices or not.
+    Ids,
     /// The fields a person made for every thing of the type (a supply's own fields).
     Own,
 }
@@ -83,10 +94,31 @@ pub struct Spot {
     pub from: &'static str,
     /// Offered on a new thing only (a project's switch for agents, a supply's first count).
     pub only_new: bool,
+    /// The parts of a structured entry, in their order (`Address`, `Places`, `Ids`), each a key
+    /// of the entry: `ADDRESS_PARTS`, `PLACE_PARTS`, `ADDRESS_TEXT`, `ID_PARTS`; none for any
+    /// other editor (card-unity step 13b).
+    pub parts: &'static [&'static str],
 }
 
+/// An address as an invoice holds one (`invoice::Address`): the street on its lines, the
+/// postcode, the city, the country (a client's billing address, its delivery).
+pub const ADDRESS_PARTS: &[&str] = &["lines", "postcode", "city", "country"];
+/// A person's place (`persons::Place`): its own name first (an office, a school), then its
+/// address, with the state or region where its country's addresses carry one.
+pub const PLACE_PARTS: &[&str] = &["name", "lines", "postcode", "city", "state", "country"];
+/// A contact's postal address as its card is read (`contacts::Labeled`, vCard's ADR on its
+/// lines): one text of several lines, written back as it is while it is not changed.
+pub const ADDRESS_TEXT: &[&str] = &["value"];
+/// An identifier (`invoice::Identifier`): its kind, its value, printed on invoices or not.
+pub const ID_PARTS: &[&str] = &["kind", "value", "printed"];
+/// Every part a structured entry may have, as its editor knows them.
+pub const PARTS: &[&str] = &["name", "lines", "postcode", "city", "state", "country", "value", "kind", "printed"];
+/// A day's `Spot::from` when a day and a month alone may be said, the year left out: a
+/// contact's birthday (« --05-12 », as vCard allows; the owner's decision of 25 December 2026).
+pub const YEAR_OPTIONAL: &str = "year-optional";
+
 const fn spot(field: &'static str, place: Place, editor: Editor, word: &'static str, from: &'static str, only_new: bool) -> Spot {
-    Spot { field, place, editor, word, from, only_new }
+    Spot { field, place, editor, word, from, only_new, parts: &[] }
 }
 
 const fn asked(field: &'static str, word: &'static str) -> Spot {
@@ -111,7 +143,32 @@ const fn labelled(field: &'static str, word: &'static str, labels: &'static str)
     spot(field, Place::Block, Editor::Lines, word, labels, false)
 }
 
+/// One postal address in `parts`, as a block (a client's billing address).
+const fn address(field: &'static str, word: &'static str, parts: &'static [&'static str]) -> Spot {
+    Spot { field, place: Place::Block, editor: Editor::Address, word, from: "", only_new: false, parts }
+}
+
+/// Postal addresses in `parts` as a block, each labelled from the list `labels` names.
+const fn places(field: &'static str, word: &'static str, labels: &'static str, parts: &'static [&'static str]) -> Spot {
+    Spot { field, place: Place::Block, editor: Editor::Places, word, from: labels, only_new: false, parts }
+}
+
+/// Identifiers as a block, their kinds from the list `kinds` names.
+const fn ids(field: &'static str, word: &'static str, kinds: &'static str) -> Spot {
+    Spot { field, place: Place::Block, editor: Editor::Ids, word, from: kinds, only_new: false, parts: ID_PARTS }
+}
+
+/// A day whose year may be left out, behind « + Détail » (a contact's birthday).
+const fn yearless_day(field: &'static str, word: &'static str) -> Spot {
+    spot(field, Place::Detail, Editor::Day, word, YEAR_OPTIONAL, false)
+}
+
 impl Spot {
+    /// A day and a month alone may be said, the year left out (« --05-12 »).
+    pub fn year_optional(&self) -> bool {
+        self.editor == Editor::Day && self.from == YEAR_OPTIONAL
+    }
+
     /// A flag's value when ticked: true for "", false for "false", else the words its sheet
     /// names ("project", "org"); null for any other editor.
     pub fn on(&self) -> Value {
@@ -323,11 +380,11 @@ const CONTACT: Sheet = Sheet {
         pill("categories", Category, "contact-categories", "contact-categories"),
         labelled("emails", "contact-emails", "contact-labels"),
         labelled("phones", "contact-phones", "contact-labels"),
-        labelled("addresses", "contact-address", "contact-labels"),
+        places("addresses", "contact-address", "contact-labels", ADDRESS_TEXT),
         detail("org", Line, "contact-org", ""),
         detail("title", Line, "contact-title", ""),
         detail("kind", Flag, "thing-contact-org", "org"),
-        detail("birthday", Day, "contact-birthday", ""),
+        yearless_day("birthday", "contact-birthday"),
         block("urls", Lines, "contact-web"),
         block("notes", Text, "contact-notes"),
     ],
@@ -397,9 +454,9 @@ const CLIENT: Sheet = Sheet {
         asked("name", "thing-client-name"),
         pill("billing.kind", Choice, "thing-client-kind", "client-kinds"),
         pill("cards", Choice, "thing-client-card", "contacts"),
-        block("billing.address", Lines, "thing-client-billing-address"),
-        block("billing.delivery", Lines, "clients-delivery"),
-        block("billing.ids", Lines, "clients-ids"),
+        address("billing.address", "thing-client-billing-address", ADDRESS_PARTS),
+        address("billing.delivery", "clients-delivery", ADDRESS_PARTS),
+        ids("billing.ids", "clients-ids", "client-id-kinds"),
         detail("billing.name", Line, "clients-name", ""),
         detail("billing.language", Line, "thing-client-language", ""),
         detail("billing.currency", Line, "invoices-currency", ""),
@@ -460,9 +517,9 @@ const PERSON: Sheet = Sheet {
         detail("usual_name", Line, "person-usual-name", ""),
         detail("born", Day, "person-born", ""),
         detail("lives_with", Flag, "person-lives-with-label", ""),
-        block("phones", Lines, "contact-phones"),
-        block("emails", Lines, "contact-emails"),
-        block("places", Lines, "person-section-places"),
+        labelled("phones", "contact-phones", "person-phone-labels"),
+        labelled("emails", "contact-emails", "person-email-labels"),
+        places("places", "person-section-places", "person-place-labels", PLACE_PARTS),
         detail("cards", Choice, "thing-person-card", "contacts"),
         detail("of", Choices, "person-of", "children"),
         detail("since", Day, "thing-person-since", ""),
@@ -520,14 +577,14 @@ impl Sheet {
     }
 
     /// The card's table as the window reads it, its words in `tr`'s language:
-    /// {kind, new, spots: [{field, place, editor, word, from, only_new}], presets, blocks, reads, needs}.
+    /// {kind, new, spots: [{field, place, editor, word, from, only_new, on, off, parts}], presets, blocks, reads, needs}.
     /// A new thing's card (`making`) keeps the spots offered on a new one only.
     pub fn view(&self, tr: &crate::i18n::Translator, making: bool) -> Value {
         let spots: Vec<Value> = self
             .spots
             .iter()
             .filter(|s| making || !s.only_new)
-            .map(|s| json!({ "field": s.field, "place": s.place, "editor": s.editor, "word": tr.text(s.word, None), "from": s.from, "only_new": s.only_new, "on": s.on(), "off": s.off() }))
+            .map(|s| json!({ "field": s.field, "place": s.place, "editor": s.editor, "word": tr.text(s.word, None), "from": s.from, "only_new": s.only_new, "on": s.on(), "off": s.off(), "parts": s.parts }))
             .collect();
         json!({ "kind": self.kind, "new": tr.text(self.new_word, None), "spots": spots, "presets": Value::Object(self.preset()), "blocks": self.blocks, "reads": self.reads, "needs": self.needs })
     }
@@ -611,7 +668,7 @@ mod tests {
                 assert!(serde_json::from_str::<Value>(value).is_ok(), "{}: {field}'s preset is JSON", sheet.kind);
                 assert!(sheet.places(field), "{}: {field} is preset and has no place", sheet.kind);
             }
-            for spot in sheet.spots.iter().filter(|s| matches!(s.editor, Choice | Choices)) {
+            for spot in sheet.spots.iter().filter(|s| matches!(s.editor, Choice | Choices | Editor::Places | Editor::Ids)) {
                 assert!(!spot.from.is_empty(), "{}: “{}” names its list", sheet.kind, spot.field);
             }
         }
@@ -639,22 +696,63 @@ mod tests {
         assert_eq!(flag("title")["on"], Value::Null);
     }
 
-    /// A contact's e-mails, numbers and postal addresses are labelled lines: each names the
-    /// list of what it is for, as its form offered it (card-unity step 13a); no other type's
-    /// lines name one yet, so their lines stay words.
+    /// A contact's e-mails and numbers, and a person's, are labelled lines: each names the list
+    /// of what it is for (card-unity step 13a; a person's own words, step 13b); a contact's
+    /// postal addresses are labelled places of one text each, its lines as its card reads them
+    /// (step 13b). No other type's lines name a list, so their lines stay words.
     #[test]
     fn a_contact_s_addresses_and_numbers_are_labelled_lines() {
         let contact = sheet("contact").unwrap();
-        for field in ["emails", "phones", "addresses"] {
+        for field in ["emails", "phones"] {
             let spot = contact.spots.iter().find(|s| s.field == field).unwrap();
             assert_eq!((spot.editor, spot.place, spot.from), (Lines, Place::Block, "contact-labels"), "{field}");
         }
+        let addresses = contact.spots.iter().find(|s| s.field == "addresses").unwrap();
+        assert_eq!((addresses.editor, addresses.place, addresses.from, addresses.parts), (Editor::Places, Place::Block, "contact-labels", ADDRESS_TEXT));
         assert_eq!(contact.spots.iter().find(|s| s.field == "urls").unwrap().from, "", "a web address has no label");
-        for sheet in SHEETS.iter().filter(|s| s.kind != "contact") {
+        let person = sheet("person").unwrap();
+        for (field, labels) in [("phones", "person-phone-labels"), ("emails", "person-email-labels")] {
+            let spot = person.spots.iter().find(|s| s.field == field).unwrap();
+            assert_eq!((spot.editor, spot.from), (Lines, labels), "{field}");
+        }
+        for sheet in SHEETS.iter().filter(|s| s.kind != "contact" && s.kind != "person") {
             for spot in sheet.spots.iter().filter(|s| s.editor == Lines) {
                 assert_eq!(spot.from, "", "{}: “{}”", sheet.kind, spot.field);
             }
         }
+    }
+
+    /// Structured entries name their parts (card-unity step 13b): a person's places with their
+    /// name and state, a client's billing address and delivery as an invoice holds one, its
+    /// identifiers with their kind and « printed »; a contact's birthday may leave out its year,
+    /// and no other day may. Only these editors have parts, each one their editor knows.
+    #[test]
+    fn structured_entries_name_their_parts() {
+        let at = |kind: &str, field: &str| *sheet(kind).unwrap().spots.iter().find(|s| s.field == field).unwrap();
+        let places = at("person", "places");
+        assert_eq!((places.editor, places.from, places.parts), (Editor::Places, "person-place-labels", PLACE_PARTS));
+        for field in ["billing.address", "billing.delivery"] {
+            let address = at("client", field);
+            assert_eq!((address.editor, address.from, address.parts, address.place), (Editor::Address, "", ADDRESS_PARTS, Place::Block), "{field}");
+        }
+        let ids = at("client", "billing.ids");
+        assert_eq!((ids.editor, ids.from, ids.parts), (Editor::Ids, "client-id-kinds", ID_PARTS));
+        let birthday = at("contact", "birthday");
+        assert!(birthday.year_optional() && birthday.editor == Day && birthday.from == YEAR_OPTIONAL);
+        assert!(!at("person", "born").year_optional(), "a person's birth is a whole date");
+        for sheet in SHEETS {
+            for spot in sheet.spots {
+                let structured = matches!(spot.editor, Editor::Address | Editor::Places | Editor::Ids);
+                assert_eq!(!spot.parts.is_empty(), structured, "{}: “{}”", sheet.kind, spot.field);
+                assert!(spot.parts.iter().all(|p| PARTS.contains(p)), "{}: “{}”", sheet.kind, spot.field);
+                assert!(!spot.year_optional() || (sheet.kind, spot.field) == ("contact", "birthday"), "{}: “{}”", sheet.kind, spot.field);
+            }
+        }
+        let view = sheet("client").unwrap().view(&crate::i18n::Translator::new("fr"), false);
+        let spot = |field: &str| view["spots"].as_array().unwrap().iter().find(|s| s["field"] == field).cloned().unwrap();
+        assert_eq!((spot("billing.address")["editor"].clone(), spot("billing.address")["parts"].clone()), (json!("address"), json!(ADDRESS_PARTS)));
+        assert_eq!((spot("billing.ids")["editor"].clone(), spot("billing.ids")["parts"].clone()), (json!("ids"), json!(ID_PARTS)));
+        assert_eq!(spot("name")["parts"], json!([]));
     }
 
     /// A movement's line gives its amount and its day, and it is never made without an amount
