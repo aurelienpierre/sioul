@@ -520,6 +520,31 @@ mod tests {
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 
+    /// A kept signature read and sent back as read writes nothing (review 62 R62-8): the card
+    /// reads it as a data URL of the kept PNG, `value_for` keeps it as it is, and the store's
+    /// file stays byte for byte; taken out, it is written "".
+    #[test]
+    fn a_kept_signature_written_back_as_read_changes_nothing() {
+        use sioul_core::signature::{Rgba, Signature};
+        let mut pixels = vec![0u8; 6 * 3 * 4];
+        for at in [7, 8, 9, 10] {
+            pixels[at * 4..at * 4 + 4].copy_from_slice(&[20, 20, 60, 255]);
+        }
+        let kept = Signature::from_rgba(Rgba { width: 6, height: 3, pixels }).unwrap();
+        let text = format!("format = 4\nnames_read = 1\n\n[person.p-lea]\nname = \"Léa\"\nrelation = \"child\"\nsignature = \"{}\"\n\n[me]\nname = \"Alix\"\n", kept.to_base64());
+        let path = own_store("signature", &text);
+        let record = read(&Persons::read(&path).unwrap(), "p-lea").unwrap();
+        assert_eq!(record["signature"], json!(kept.data_url()));
+        let spot = sioul_core::sheets::sheet("person").unwrap().spots.iter().find(|s| s.field == "signature").unwrap();
+        let sent = crate::things::value_for(spot, &record["signature"]).unwrap();
+        assert_eq!(sent, record["signature"]);
+        assert_eq!(write_field(&path, "p-lea", "signature", &sent).unwrap(), None);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), text, "the file byte for byte");
+        write_field(&path, "p-lea", "signature", &json!("")).unwrap();
+        assert_eq!(Persons::read(&path).unwrap().get("p-lea").unwrap().signature, "", "taken out");
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
     /// A field changed alone: the others, the switches for agents and what a later version
     /// wrote stay; a phone, a place keep their ids and the keys the card does not show; one
     /// not shown stays; a line added gets an id; the country typed becomes its code.

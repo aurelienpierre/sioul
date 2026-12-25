@@ -1647,6 +1647,27 @@ mod tests {
         assert!(options.contains("s.editor == Editor::Lines && !s.from.is_empty()") && options.contains("\"contact-labels\" => contact_labels()"), "{options}");
     }
 
+    /// A kept signature (`Editor::Signature`, card-unity step 13d) reads on its pill as its
+    /// field's word, never a piece of its data URL (as a file, a base64 holding « / » would say
+    /// what follows it); none says nothing; the data URL read is what is sent back, unchanged
+    /// (review 62 R62-8).
+    #[test]
+    fn a_kept_signature_is_said_by_its_field_s_word() {
+        sioul_core::config::stand_ins_only();
+        let signature = spot("person", "signature");
+        assert!(signature.editor == Editor::Signature);
+        for language in ["en", "fr"] {
+            let tr = sioul_core::i18n::Translator::new(language);
+            let url = "data:image/png;base64,iVBORw0KGgo/AAAA+b/cd==";
+            assert_eq!(words_in(&tr, signature, &json!(url), &json!({})), tr.text(signature.word, None), "{language}");
+            assert_eq!(words_in(&tr, signature, &json!(""), &json!({})), "", "{language}: none kept");
+        }
+        let url = json!("data:image/png;base64,iVBORw0KGgo/AAAA+b/cd==");
+        assert_eq!(value_for(signature, &url).unwrap(), url, "sent back as read");
+        let said = shown(sheets::sheet("person").unwrap(), &json!({ "name": "Léa", "signature": url }), &json!({}));
+        assert_eq!(said["signature"], json!(tr().text(signature.word, None)));
+    }
+
     /// Structured entries (card-unity step 13b) are kept whole as the card sends them, every key
     /// besides their parts too (an id, an order, what a later version wrote), and read the same
     /// once kept: a person's place, a client's billing address, its identifiers, a contact's
