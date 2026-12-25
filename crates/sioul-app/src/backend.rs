@@ -4078,10 +4078,6 @@ pub mod qobject {
         #[qinvokable]
         fn invoice_clients(self: &Sioul, query: &QString) -> QString;
 
-        /// A client's profile, by a contact's address or a name (one to make when there is none).
-        #[qinvokable]
-        fn client_profile(self: &Sioul, reference: &QString) -> QString;
-
         /// Settings ▸ Invoices, as JSON (`invoices::settings_view`).
         #[qinvokable]
         fn invoice_settings(self: &Sioul) -> QString;
@@ -4290,6 +4286,8 @@ pub mod qobject {
         /// "find-time" (« Trouver un moment… »: {with, minutes, from, to, …}, `together::find_view`).
         /// "card-agendas" (a contact card's calendar lines and the agendas « Lier à… » offers: {uid}, `together::card_view`).
         /// "thing-card" and "new-thing" (a thing's side card, a new one's: {kind, id} or {kind, fill}, `things`).
+        /// "client-profile" (a client's profile by a contact's address or a name, one to make
+        /// when there is none, with its side card's id or fill: {reference}, `invoices::client_profile`).
         #[qinvokable]
         fn ask(self: &Sioul, kind: &QString, json: &QString) -> QString;
         /// As `ask`, its answer said by `answered` even when unchanged: a page
@@ -12517,10 +12515,6 @@ impl qobject::Sioul {
         QString::from(&crate::invoices::client_choices(&self.shared(), &query.to_string()))
     }
 
-    fn client_profile(&self, reference: &QString) -> QString {
-        QString::from(&crate::invoices::client_profile(&self.shared(), &reference.to_string()))
-    }
-
     fn invoice_settings(&self) -> QString {
         QString::from(&crate::invoices::settings_view())
     }
@@ -12898,6 +12892,15 @@ impl qobject::Sioul {
             "new-thing" => {
                 let (asked, shared) = (json.clone(), self.shared());
                 Arc::new(move || crate::things::new_card(&shared, &asked))
+            }
+            // A client's profile by {reference} (a contact's address or a name): the contact's
+            // line, « Ajouter ▸ Client »'s card; the profiles' file and the store read here, never
+            // on the window's thread (review 59 R59-6).
+            "client-profile" => {
+                let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
+                let reference = asked["reference"].as_str().unwrap_or_default().to_string();
+                let shared = self.shared();
+                Arc::new(move || crate::invoices::client_profile(&shared, &reference))
             }
             "event-card" => {
                 let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
@@ -14483,6 +14486,23 @@ mod tests {
         let page = std::fs::read_to_string(dir.join("qml/ProjectsPage.qml")).unwrap();
         for synchronous in ["sioul.projectsPage(", "sioul.projectPage(", "sioul.clientProfile(", "sioul.settings("] {
             assert!(!page.contains(synchronous), "ProjectsPage.qml asks {synchronous} on the window's thread");
+        }
+    }
+
+    /// A client's profile is read off the window's thread wherever the window shows or opens
+    /// it (review 59 R59-6): Contacts' profile line, at each card opened and after each write of
+    /// a client, and « Ajouter ▸ Client » ask it (`client-profile`); no page calls a synchronous
+    /// reader of it, and the window has none left to call.
+    #[test]
+    fn a_client_s_profile_is_asked_off_the_window_s_thread() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
+        assert!(!backend.contains(&["fn client_profile(self", ": &Sioul"].concat()), "no synchronous invokable");
+        assert!(backend.contains("\"client-profile\" => {"), "asked by its kind");
+        for (name, needs) in [("qml/ContactsPage.qml", "\"client-profile\""), ("qml/main.qml", "askSaid(\"client-profile\"")] {
+            let page = std::fs::read_to_string(dir.join(name)).unwrap();
+            assert!(!page.contains("sioul.clientProfile("), "{name} reads a client's profile on the window's thread");
+            assert!(page.contains(needs), "{name} asks it: {needs}");
         }
     }
 

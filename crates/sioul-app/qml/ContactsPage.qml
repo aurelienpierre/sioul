@@ -215,11 +215,24 @@ Item {
         function onAnswered(key, answer) {
             if (page.calendarsAsked !== "" && key === "card-agendas " + page.calendarsAsked)
                 page.calendars = JSON.parse(answer)
+            if (page.clientAsked !== "" && key === "client-profile " + page.clientAsked)
+                page.clientProfile = JSON.parse(answer || "null")
         }
     }
-    // The open contact as a client: its profile ({exists, summary, …}), read with it.
+    // The open contact as a client: its profile ({exists, summary, card, fill, …}), asked off the
+    // window's thread with the card and after each write of a client (review 59 R59-6).
     property var clientProfile: null
     readonly property string clientRef: page.person && page.person.uid ? "sioul:contact/" + encodeURIComponent(page.person.uid) : ""
+    readonly property string clientAsked: page.clientRef !== "" ? JSON.stringify({ reference: page.clientRef }) : ""
+    function readClientProfile() {
+        if (page.clientAsked === "") {
+            page.clientProfile = null
+            return
+        }
+        // Said again even when unchanged: a client written meanwhile is read after its write.
+        const kept = typeof page.sioul.askSaid === "function" ? page.sioul.askSaid("client-profile", page.clientAsked) : page.sioul.ask("client-profile", page.clientAsked)
+        page.clientProfile = kept !== "" ? JSON.parse(kept) : null
+    }
     // The contact open, as what new things are tied to.
     readonly property var source: page.person && page.person.uid ? { uri: "sioul:contact/" + encodeURIComponent(page.person.uid), kind: "contact", key: page.person.key || "", title: page.person.name, name: page.person.name, address: page.person.emails.length > 0 ? page.person.emails[0].value : "" } : null
     property bool editing: false
@@ -320,7 +333,7 @@ Item {
         page.person = key ? JSON.parse(page.sioul.contact(key) || "null") : null
         if (page.person !== null)
             page.readBooks()
-        page.clientProfile = page.clientRef !== "" ? JSON.parse(page.sioul.clientProfile(page.clientRef) || "null") : null
+        page.readClientProfile()
         page.readMail()
         page.cardPerson = page.person && page.person.uid ? JSON.parse(page.sioul.personOfCard(page.person.uid) || "null") : null
     }
@@ -1796,8 +1809,8 @@ Item {
 
     function clientChanged(answer) {
         const read = JSON.parse(answer || "{}")
-        if (read.kind === "client" && page.clientRef !== "")
-            page.clientProfile = JSON.parse(page.sioul.clientProfile(page.clientRef) || "null")
+        if (read.kind === "client")
+            page.readClientProfile()
     }
 
     // Right click on a name.

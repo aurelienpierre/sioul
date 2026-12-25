@@ -644,12 +644,13 @@ SioulWindow {
             contactsPage.startPerson(fill.name, fill.uses === "contact" ? decodeURIComponent(fill.tie.slice("sioul:contact/".length)) : "", fill.uses === "contact" ? "" : fill.tie)
         } else if (kind === "client") {
             // Its client's side card where you are when it is one, else a new client's, filled
-            // from the contact or the name (card-unity step 13c).
-            const profile = JSON.parse(sioul.clientProfile(fill.client) || "{}")
-            if (profile.card)
-                window.openCard({ kind: "client", itemId: profile.card, title: profile.name || "" }, false)
-            else
-                cardHost.startNew("client", profile.fill || { name: fill.name || "" })
+            // from the contact or the name and tied to what it was added from (card-unity step
+            // 13c); its profile asked off the window's thread, the card opened once it is answered
+            // (`onAnswered` below: review 59 R59-6, R59-9).
+            window.clientAsks += 1
+            window.clientFrom = { name: fill.name || "", tie: fill.tie || "" }
+            window.clientAsked = JSON.stringify({ reference: fill.client || "", n: window.clientAsks })
+            sioul.askSaid("client-profile", window.clientAsked)
         } else if (kind === "project") {
             // Its side card where you are, its title and its tie given (side cards, step 4).
             cardHost.startNew("project", fill)
@@ -1285,13 +1286,36 @@ SioulWindow {
 
     // A client's side card (card-unity step 13c), from what `clientProfile` says of a contact
     // or of a project's client: its client's card (`card`), else a new client's filled from it.
-    function openClient(profile) {
+    // `from`: what « Ajouter ▸ Client » adds it from ({name, tie}): a new client's name when
+    // its profile gives none, and the thing it is tied to as it is made.
+    function openClient(profile, from) {
         if (!profile)
             return
-        if (profile.card)
+        if (profile.card) {
             window.openCard({ kind: "client", itemId: profile.card, title: profile.name || "" }, false)
-        else
-            cardHost.startNew("client", profile.fill || ({}))
+            return
+        }
+        const fill = Object.assign({}, profile.fill || (from ? { name: from.name || "" } : ({})))
+        if (from && from.tie)
+            fill.tie = from.tie
+        cardHost.startNew("client", fill)
+    }
+
+    // « Ajouter ▸ Client »'s question (`client-profile`, each one its own by `n`) and what it adds
+    // the client from: its card opened once the answer comes.
+    property string clientAsked: ""
+    property var clientFrom: null
+    property int clientAsks: 0
+    Connections {
+        target: sioul
+        ignoreUnknownSignals: true
+
+        function onAnswered(key, answer) {
+            if (window.clientAsked === "" || key !== "client-profile " + window.clientAsked)
+                return
+            window.clientAsked = ""
+            window.openClient(JSON.parse(answer || "{}"), window.clientFrom)
+        }
     }
 
     function openCard(ref, fromCard) {
