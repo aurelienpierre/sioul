@@ -842,7 +842,7 @@ pub(crate) struct Found {
 
 /// Files changed on the disk by another program (an editor on a note, a
 /// drive's app syncing the notes, a tool writing a calendar's folder):
-/// this device's plain folders of the notes (their Markdown alone) and of
+/// this device's plain folders of the notes (their notes alone, `is_note`) and of
 /// its calendars and address books, watched by the stamps' watcher
 /// (`Told`), each folder told of a change compared with what was seen of
 /// it. What changed is said once quiet (`DISK_QUIET`, `DISK_MOST`), so
@@ -865,15 +865,21 @@ pub(crate) const DISK_QUIET: i64 = 2 * LOOK_MS;
 /// …or this long after its first, whatever: a long burst (agents writing reports) makes one word in ten seconds at most.
 pub(crate) const DISK_MOST: i64 = 10 * LOOK_MS;
 
-/// Whether `name` is a note the watcher names: Markdown alone (Sioul's lists
-/// beside the notes, `sioul-*.toml`, their own writers say).
+/// Whether `name` is a note the watcher names: every file the notes hold
+/// (`notes::kind_of_file`: Markdown and `.txt`, pictures, PDFs, sounds,
+/// office documents), as the kept reading reads them and the Notes page
+/// shows them; never Sioul's lists beside the notes (`sioul-*.toml`), which
+/// their own writers say. Until review 50 (R50-3) Markdown alone: since the
+/// watch's names are the kept reading's list of what another program wrote
+/// there, a PDF saved by a browser or a `.txt` note from another app waited
+/// for the hourly walk.
 fn is_note(name: &str) -> bool {
-    std::path::Path::new(name).extension().is_some_and(|extension| extension.eq_ignore_ascii_case("md"))
+    sioul_core::notes::kind_of_file(name).is_some()
 }
 
 /// A folder's files and the folders in it, as the disk holds them now: hidden
 /// names and files half written (`.new`, `.tmp`) left out; of a notes
-/// folder (`notes`), its Markdown alone.
+/// folder (`notes`), its notes alone (`is_note`).
 fn listed_folder(dir: &std::path::Path, notes: bool) -> (BTreeMap<String, (std::time::SystemTime, u64)>, Vec<std::path::PathBuf>) {
     use crate::files::Probe as _;
     let (mut files, mut folders) = (BTreeMap::new(), Vec::new());
@@ -1851,6 +1857,32 @@ mod tests {
         let found = &disk.pending[&Kind::Notes];
         assert!(found.files.contains(&vec!["a.md".to_string()]) && found.files.contains(&vec!["new/d.md".to_string()]), "{found:?}");
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// Review 50, R50-3: the watch names every file the notes hold, as the
+    /// kept reading reads them (`notes::kind_of_file`): `.txt` notes,
+    /// pictures, PDFs, sounds and office documents, not Markdown alone; never
+    /// Sioul's lists beside the notes, an editor's backup or a hidden file. A
+    /// `.txt` note written again by another program is named.
+    #[test]
+    fn the_watch_names_every_file_the_notes_hold() {
+        let dir = std::env::temp_dir().join(format!("sioul-watch-kinds-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for name in ["a.txt", "b.pdf", "c.toml", "d.md", "e.mp3", "f.odt", "g.png", "sioul-budgets.toml", "h.md~", ".i.md"] {
+            std::fs::write(dir.join(name), name).unwrap();
+        }
+        let (files, _) = listed_folder(&dir, true);
+        assert_eq!(files.keys().map(String::as_str).collect::<Vec<_>>(), ["a.txt", "b.pdf", "d.md", "e.mp3", "f.odt", "g.png"]);
+        let (all, _) = listed_folder(&dir, false);
+        assert!(all.contains_key("c.toml") && all.contains_key("sioul-budgets.toml"), "a calendar's folder keeps every file but hidden ones");
+        let seen = Seen { kind: Kind::Notes, root: Some(dir.clone()), files: files.clone() };
+        let mut now = files.clone();
+        now.insert("a.txt".to_string(), (std::time::SystemTime::UNIX_EPOCH, 99));
+        let mut pending = BTreeMap::new();
+        note_changes(&mut pending, &seen, &dir, &now, 1_000);
+        assert_eq!(pending.get(&Kind::Notes).map(|found| (found.files.clone(), found.listed)), Some((vec![vec!["a.txt".to_string()]], false)), "a text note written again: named, no list changed");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Regression (the review of live-refresh-2, 14 December 2026): a file is
