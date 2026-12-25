@@ -76,8 +76,14 @@ CardFrame {
     readonly property var fixed: card.there && card.thing.record && Array.isArray(card.thing.record.fixed) ? card.thing.record.fixed : []
     // What a new thing's line gives as it is typed, for the types whose table reads it
     // (`thingLine`: a movement's « Boulangerie −12,40 hier », its amount and its day):
-    // {title, fields, shown}; nothing for the others.
-    readonly property string typedLine: card.titleTyping.trim() !== "" ? card.titleTyping : card.typedTitle
+    // {title, fields, shown}; nothing for the others. Only what the person typed is read: a
+    // title the card was given (a letter's sender « CAF 93 », a task's « Payer cantine 45 »)
+    // is a title while it is left as it was, never a line (review 51–53 R5153-2).
+    readonly property string typedLine: {
+        const typed = card.titleTyping.trim() !== "" ? card.titleTyping : card.typedTitle
+        const given = card.fill && typeof card.fill.title === "string" ? card.fill.title.trim() : ""
+        return given !== "" && typed.trim() === given ? "" : typed
+    }
     readonly property var lineRead: card.making && card.there && (card.thing.sheet.reads || []).length > 0 && card.typedLine.trim() !== "" && typeof card.sioul.thingLine === "function" ? JSON.parse(card.sioul.thingLine(card.kind, card.typedLine) || "{}") : ({})
 
     typeKind: card.kind
@@ -241,9 +247,17 @@ CardFrame {
         return (typeof words === "string" && words !== "") || card.lineWords(spot) !== ""
     }
 
-    // What a new thing's line gives a field, in its pill's words, while nothing was set by hand.
+    // Whether what the card was made from gives `field` (a letter's amount, a message's day):
+    // a line typed never goes over it.
+    function given(field) {
+        const value = card.fill ? card.fill[field] : undefined
+        return value !== undefined && value !== null && value !== ""
+    }
+
+    // What a new thing's line gives a field, in its pill's words, while nothing was set by hand
+    // nor given by what it is made from.
     function lineWords(spot) {
-        if (!card.making || card.held[spot.field] !== undefined || !card.lineRead.shown)
+        if (!card.making || card.held[spot.field] !== undefined || card.given(spot.field) || !card.lineRead.shown)
             return ""
         const words = card.lineRead.shown[spot.field]
         return typeof words === "string" ? words : ""
@@ -342,13 +356,18 @@ CardFrame {
             return
         }
         const held = Object.assign({}, card.held)
-        // What its line gave (a movement's amount and day), unless set by hand; its title the rest.
+        // What its line gave (a movement's amount and day), unless set by hand or given by what
+        // it is made from; its title the rest, or the words whole when a field they gave was not
+        // taken (its number then stays part of the title).
         const read = card.lineRead.fields || {}
+        let whole = false
         for (const field in read) {
-            if (held[field] === undefined)
+            if (card.given(field))
+                whole = true
+            else if (held[field] === undefined)
                 held[field] = read[field]
         }
-        const title = (card.lineRead.title || "").trim() !== "" ? card.lineRead.title.trim() : typed
+        const title = !whole && (card.lineRead.title || "").trim() !== "" ? card.lineRead.title.trim() : typed
         held[card.askedSpot.field] = title
         // A value it cannot be made without (a movement's amount): its editor opens instead.
         const needs = card.thing.sheet.needs || ""

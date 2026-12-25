@@ -887,6 +887,65 @@ Item {
             compare([mock.makes[1].edit.who, mock.makes[1].edit.amount], ["Café", "3,20"])
         }
 
+        // A title the card was given is a title, never a line to read (review 51–53 R5153-2), from
+        // each source: « Un paiement… » from a letter whose sender reads « CAF 93 » is made with the
+        // letter's −245 and who « CAF 93 »; from a message, its amount and its day stay the
+        // message's; Add ▸ Mouvement from a task « Payer cantine 45 » or from a text ending in a
+        // number is made with no amount: the amount's editor opens. Typed by hand, the line is read
+        // again; a number typed beside an amount given stays in the words.
+        function test_a_given_title_is_never_read_as_a_line() {
+            const make = fill => {
+                const host = createTemporaryObject(hostComponent, win.contentItem)
+                verify(host.startNew("movement", fill))
+                tryVerify(() => host.thingCard !== null && host.thingCard.making && host.thingCard.there && host.thingCard.kind === "movement", 5000)
+                waitForRendering(host)
+                return host.thingCard
+            }
+            // A letter, as `askPayment("letter", …)` fills it: its sender, amount, day and budget.
+            const letter = make({ title: "CAF 93", amount: -245, day: "2026-12-20", budgets: "home", tie: "sioul:letter/caf" })
+            compare(letter.typedLine, "", "a given title is not a line")
+            verify(root.find(letter, "thingPill-amount").word.indexOf("93") < 0, "93 is no amount")
+            root.find(letter, "cardTitleField").accepted()
+            compare(mock.makes.length, 1, "made: its amount is the letter's")
+            compare([mock.makes[0].edit.who, mock.makes[0].edit.amount, mock.makes[0].edit.day, mock.makes[0].fill.amount, mock.makes[0].ties], ["CAF 93", undefined, undefined, -245, ["sioul:letter/caf"]])
+            // A message, as `askPayment("mail", …)` fills it: a sender's name ending in a number.
+            const message = make({ title: "Pressing 12", amount: -18.5, day: "2026-12-20", tie: "mid:pressing@example.org" })
+            root.find(message, "cardTitleField").accepted()
+            compare(mock.makes.length, 2)
+            compare([mock.makes[1].edit.who, mock.makes[1].edit.amount, mock.makes[1].fill.amount, mock.makes[1].fill.day], ["Pressing 12", undefined, -18.5, "2026-12-20"])
+            // A number typed by hand beside the amount given stays in the words, never over it.
+            const typed = make({ title: "CAF 93", amount: -245, tie: "sioul:letter/caf" })
+            const typedField = root.find(typed, "cardTitleField")
+            typedField.text = "Allocations 93"
+            verify(root.find(typed, "thingPill-amount").word.indexOf("93") < 0, "the letter's amount stays shown")
+            typedField.accepted()
+            compare(mock.makes.length, 3)
+            compare([mock.makes[2].edit.who, mock.makes[2].edit.amount, mock.makes[2].fill.amount], ["Allocations 93", undefined, -245])
+            // A task's title (Add ▸ Mouvement): no amount read from it, its editor opens.
+            const task = make({ title: "Payer cantine 45", tie: "sioul:task/t1" })
+            compare(task.typedLine, "")
+            root.find(task, "cardTitleField").accepted()
+            compare(mock.makes.length, 3, "not made with +45")
+            tryVerify(() => task.editing !== null && task.editing.field === "amount", 2000, "the amount's editor opens")
+            task.change(task.spots.find(s => s.field === "amount"), "−45")
+            task.makeNow(false)
+            compare(mock.makes.length, 4)
+            compare([mock.makes[3].edit.who, mock.makes[3].edit.amount], ["Payer cantine 45", "−45"])
+            // A text's first words (Add ▸ Mouvement): the same.
+            const text = make({ title: "Votre code 4521", tie: "sioul:text/abc" })
+            root.find(text, "cardTitleField").accepted()
+            compare(mock.makes.length, 4, "not made with +4521")
+            tryVerify(() => text.editing !== null && text.editing.field === "amount", 2000)
+            // Its words typed by hand are a line again.
+            const own = make({ title: "Payer cantine 45", tie: "sioul:task/t1" })
+            const ownField = root.find(own, "cardTitleField")
+            ownField.text = "Cantine −45"
+            tryCompare(own, "typedLine", "Cantine −45")
+            ownField.accepted()
+            compare(mock.makes.length, 5)
+            compare([mock.makes[4].edit.who, mock.makes[4].edit.amount], ["Cantine", -45])
+        }
+
         // A new movement said to repeat is made as a recurring payment, which has no card of its
         // own: the card closes; one filled from a message (« Un paiement… ») holds it as its tie.
         function test_a_recurring_movement_closes_its_card() {
