@@ -6543,7 +6543,7 @@ pub(crate) fn show(qt: &QtThread, shared: &Arc<Shared>) {
 /// `ownAnswer`; review 47, R47-1).
 pub(crate) fn set_status(qt: &QtThread, line: String) {
     let _ = qt.queue(move |mut sioul| {
-        sioul.as_mut().set_status_background(QString::new());
+        sioul.as_mut().set_status_background(QString::default());
         sioul.as_mut().set_status(QString::from(&line));
     });
 }
@@ -7025,7 +7025,7 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
             if background {
                 sioul.as_mut().set_status_background(QString::from(&line));
             } else {
-                sioul.as_mut().set_status_background(QString::new());
+                sioul.as_mut().set_status_background(QString::default());
             }
             sioul.as_mut().set_status(QString::from(&line));
         }
@@ -13709,7 +13709,7 @@ mod tests {
         let source = include_str!("backend.rs");
         let own = source.split("\npub(crate) fn set_status(qt: &QtThread, line: String) {").nth(1).expect("the helper").split("\n}\n").next().unwrap();
         assert_eq!(own.matches("qt.queue(").count(), 1, "one closure");
-        let (cleared, said) = (own.find("set_status_background(QString::new())").expect("the kind cleared"), own.find("set_status(QString::from(&line))").unwrap());
+        let (cleared, said) = (own.find("set_status_background(QString::default())").expect("the kind cleared"), own.find("set_status(QString::from(&line))").unwrap());
         assert!(cleared < said, "the kind cleared, then the line");
         let tell = source.split("\npub(crate) fn tell(qt: &QtThread, shared: &Shared, line: String) {").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(tell.contains("set_status(qt, line);") && !tell.contains("sioul.as_mut()"), "tell says through set_status");
@@ -13717,7 +13717,7 @@ mod tests {
         assert!(background.find("if said_lately(shared) {\n        return;\n    }").unwrap() < background.find("qt.queue(").unwrap(), "a background line waits for the person's");
         let mail = source.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<Report, SyncError>) {").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(mail.contains("let quiet = said_lately(shared) && !refused_drafts;"), "a mail account's problem waits too");
-        assert!(mail.contains("} else {\n                sioul.as_mut().set_status_background(QString::new());\n            }\n            sioul.as_mut().set_status(QString::from(&line));"), "a mail report's news clears the kind");
+        assert!(mail.contains("} else {\n                sioul.as_mut().set_status_background(QString::default());\n            }\n            sioul.as_mut().set_status(QString::from(&line));"), "a mail report's news clears the kind");
         let reader = include_str!("mail.rs");
         let act = reader.split("\nfn act_now(qt: &QtThread, shared: &Arc<Shared>, account: Account, file: PathBuf, action: Action, asked: bool) {").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(act.contains("if asked {\n                tell(&qt, &shared, line);\n            } else {"), "a button's refusal: the person's answer");

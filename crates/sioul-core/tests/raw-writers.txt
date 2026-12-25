@@ -1259,6 +1259,8 @@ sioul-sync/src/verify.rs	write_in_place	1	crate::files::remove_file(&temporary)
 
 # sioul-core/src/changes.rs: the time another program changed a kind of thing, for the window to read (state): no item.
 sioul-core/src/changes.rs	stamp_in	1	crate::files::write(dir.join(kind.id()), jiff::Timestamp::now().as_millisecond().to_string())
+# sioul-core/src/changes.rs: the time the Porch's own inputs (do-not-disturb lists, the notices' words) were brought beside the window, for it to make its views again (state, review 44 R44-1): no item.
+sioul-core/src/changes.rs	stamp_views_in	1	crate::files::write(dir.join(VIEWS), jiff::Timestamp::now().as_millisecond().to_string())
 # sioul-core/src/changes.rs: the time an agent's change was said with Undo, beside the kinds' stamps, for the window to read its journal (state): no item.
 sioul-core/src/changes.rs	stamp_journal_in	1	crate::files::write(dir.join(JOURNAL), jiff::Timestamp::now().as_millisecond().to_string())
 # sioul-core/src/changes.rs: the items another program named beside its stamp, started again once the window read them, or as it starts (state): no item.
