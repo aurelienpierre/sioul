@@ -133,7 +133,7 @@ pub(crate) struct ViewsMoment {
 }
 
 /// `ViewsMoment` from what was read.
-pub(crate) fn views_moment_of(mode: &Mode, attention: sioul_core::attention::Now, windows: &[sioul_core::config::AdminWindow], budgets: (sioul_core::areas::Area, sioul_core::areafilter::Shown), now: &jiff::Zoned) -> ViewsMoment {
+pub(crate) fn views_moment_of(mode: &Mode, attention: sioul_core::attention::Now, windows: &[sioul_core::window::AdminWindow], budgets: (sioul_core::areas::Area, sioul_core::areafilter::Shown), now: &jiff::Zoned) -> ViewsMoment {
     let open = sioul_core::window::current(windows, now).map(|(_, closing)| closing.timestamp().as_second());
     let next = if open.is_none() { sioul_core::window::next_opening(windows, now).map(|z| z.timestamp().as_second()) } else { None };
     ViewsMoment { date: now.date(), hour: now.hour(), mode: mode.clone(), attention, porch_window: (open, next), budgets }
@@ -306,7 +306,7 @@ mod tests {
     /// kept by the keeper, which says whether it moved.
     #[test]
     fn the_views_moment_moves_only_with_what_the_views_read() {
-        use sioul_core::config::AdminWindow;
+        use sioul_core::window::AdminWindow;
         use sioul_core::quiet::{Blocks, mode as mode_at};
         use sioul_core::vacations::DaysOff;
         let window = |day: &str, start: &str, end: &str, kind: &str| AdminWindow { day: day.into(), start: start.into(), end: Some(end.into()), minutes: 0, kind: Some(kind.into()) };
