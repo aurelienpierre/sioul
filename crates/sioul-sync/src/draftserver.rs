@@ -142,9 +142,12 @@ fn refusal(words: &str, code: Option<&str>, answer: &str) -> String {
 
 /// The response code inside async-imap's text of a NO or BAD (`code:
 /// Some(TryCreate), info: …`, or `outcome: Outcome { code: Some(…), … }`):
-/// its name and what follows; None when the server gave none.
+/// its name and what follows; None when the server gave none. Only the
+/// first `code: `, the field itself, which comes before the server's words
+/// in both forms: words that hold `code: Some(` after `code: None` are
+/// words, never a code (review 47, R47-6).
 fn code_in(text: &str) -> Option<&str> {
-    text.split_once("code: Some(").map(|(_, code)| code)
+    text.split_once("code: ")?.1.strip_prefix("Some(")
 }
 
 /// A response code, named as imap-proto names it (`TryCreate`, its leading
@@ -832,6 +835,11 @@ mod tests {
         assert_eq!(stop(async_imap::error::Error::Bad("code: None, info: None".into())), "BAD");
         assert_eq!(stop(async_imap::error::Error::No("code: None, info: Some(\"[OVERQUOTA] Quota exceeded\")".into())), "[OVERQUOTA] Quota exceeded");
         assert_eq!(stop(async_imap::error::Error::No("outcome: Outcome { code: Some(TryCreate), information: None }".into())), "[TRYCREATE]");
+        // Words that hold async-imap's own spelling of a code, with no code given: words alone (R47-6).
+        assert_eq!(stop(async_imap::error::Error::No("code: None, info: Some(\"odd code: Some(TryCreate) here\")".into())), "odd code: Some(TryCreate) here");
+        assert_eq!(stop(async_imap::error::Error::No("outcome: Outcome { code: None, information: Some(\"code: Some(ReadOnly)\") }".into())), "code: Some(ReadOnly)");
+        assert_eq!(code_in("code: None, info: Some(\"code: Some(TryCreate)\")"), None);
+        assert_eq!(code_in("code: Some(TryCreate), info: None"), Some("TryCreate), info: None"));
         // The answer before the literal and the one after it: the same words for the same answer.
         assert_eq!(refusal("Mailbox doesn't exist", Some("TryCreate"), answer_of(&Status::No)), "[TRYCREATE] Mailbox doesn't exist");
         assert_eq!(refusal("", Some("AppendUid(7, [Uid(3)])"), answer_of(&Status::No)), "NO", "a code that says nothing to a person");
