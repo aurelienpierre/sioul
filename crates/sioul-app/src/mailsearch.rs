@@ -594,32 +594,52 @@ pub(crate) fn clear(qt: &QtThread, shared: &Arc<Shared>) {
 
 /// The mail changed (a move done or undone, a fetch): the search shows it.
 /// A message whose file is gone (moved, renamed by a sync) has the mail kept
-/// here looked through again, without asking the servers again.
+/// here looked through again, without asking the servers again. Its callers
+/// run on the window's thread too (`backend::show`, `mail::show_mail`, from
+/// the minute's `nowkept::shown`): here, memory alone; each hit's file is
+/// asked of the disk on a thread of its own (`look_again`), and only while a
+/// search is shown (the standing rule of 15 December 2026: no I/O on the
+/// window's thread).
 pub(crate) fn changed(qt: &QtThread, shared: &Arc<Shared>) {
-    let (active, gone, search, generation) = with_state(|s| (s.active, s.local.iter().any(|h| !Path::new(&h.row.item.key).present()), s.search.clone(), s.generation));
+    if !with_state(|s| s.active) {
+        return;
+    }
+    let (qt, shared) = (qt.clone(), Arc::clone(shared));
+    crate::spawn_named("mailsearch", move || look_again(&qt, &shared));
+}
+
+/// `changed`'s work, off the window's thread: the search shown again, and the
+/// mail kept here looked through again when a hit's file is gone. The files
+/// are asked outside the search's lock: its keys copied under it, then let go.
+fn look_again(qt: &QtThread, shared: &Arc<Shared>) {
+    let (active, keys, search, generation) = with_state(|s| (s.active, s.local.iter().map(|h| h.row.item.key.clone()).collect::<Vec<String>>(), s.search.clone(), s.generation));
     if !active {
         return;
     }
+    let gone = any_gone(&keys);
     publish(qt, shared);
     if !gone || RESCANNING.swap(true, Ordering::SeqCst) {
         return;
     }
-    let (qt, shared) = (qt.clone(), Arc::clone(shared));
-    crate::spawn_named("mailsearch", move || {
-        // Files move in batches: the rescan waits for them to settle.
-        std::thread::sleep(Duration::from_millis(400));
-        let hidden = crate::mail::hidden_files(&shared);
-        if let Some((hits, total)) = scan(&shared.hours, &search, generation, &hidden) {
-            with_state(|s| {
-                if s.generation == generation {
-                    s.local = hits;
-                    s.local_total = total;
-                }
-            });
-        }
-        RESCANNING.store(false, Ordering::SeqCst);
-        publish(&qt, &shared);
-    });
+    // Files move in batches: the rescan waits for them to settle.
+    std::thread::sleep(Duration::from_millis(400));
+    let hidden = crate::mail::hidden_files(shared);
+    if let Some((hits, total)) = scan(&shared.hours, &search, generation, &hidden) {
+        with_state(|s| {
+            if s.generation == generation {
+                s.local = hits;
+                s.local_total = total;
+            }
+        });
+    }
+    RESCANNING.store(false, Ordering::SeqCst);
+    publish(qt, shared);
+}
+
+/// Whether a hit's file is gone (moved, renamed by a sync): asked of the disk,
+/// so never on the window's thread nor under the search's lock (`look_again`).
+fn any_gone(keys: &[String]) -> bool {
+    keys.iter().any(|key| !Path::new(key).present())
 }
 
 /// Messages acted on from their server (moved, archived, deleted): out of the list.
@@ -753,6 +773,36 @@ impl crate::backend::qobject::Sioul {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The search's look at its files after a change (`changed`) asks the disk
+    /// off its caller's thread, which is the window's from `backend::show`,
+    /// `mail::show_mail` and the minute (`nowkept::shown`), and outside the
+    /// search's lock: memory alone in `changed`, the files on a thread of its
+    /// own (implementer 46's finding, review 45's round; the standing rule of
+    /// 15 December 2026).
+    #[test]
+    fn a_change_asks_the_disk_off_the_window_s_thread() {
+        let dir = std::env::temp_dir().join(format!("sioul-search-gone-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (kept, moved) = (dir.join("1.U1-1.sioul:2,S"), dir.join("2.U1-2.sioul:2,S"));
+        std::fs::write(&kept, b"Subject: kept\r\n\r\n").unwrap();
+        std::fs::write(&moved, b"Subject: moved\r\n\r\n").unwrap();
+        let keys = [kept.display().to_string(), moved.display().to_string()];
+        assert!(!any_gone(&keys), "both here");
+        std::fs::remove_file(&moved).unwrap();
+        assert!(any_gone(&keys), "one moved away by a sync");
+        assert!(!any_gone(&[]), "no hit, nothing gone");
+        let _ = std::fs::remove_dir_all(&dir);
+        let source = include_str!("mailsearch.rs");
+        let body = |start: &str| source.split(start).nth(1).and_then(|rest| rest.split("\n}\n").next()).unwrap_or_else(|| panic!("{start}")).to_string();
+        let changed = body("pub(crate) fn changed(qt: &QtThread, shared: &Arc<Shared>) {");
+        assert!(!changed.contains("present()") && !changed.contains("any_gone(") && !changed.contains("publish("), "memory alone on the caller's thread: {changed}");
+        assert!(changed.contains("with_state(|s| s.active)") && changed.contains("crate::spawn_named(\"mailsearch\", move || look_again(&qt, &shared));"), "the look on a thread of its own: {changed}");
+        let look = body("fn look_again(qt: &QtThread, shared: &Arc<Shared>) {");
+        let lock = look.find("with_state(|s| (s.active, s.local.iter().map(|h| h.row.item.key.clone())").expect("the keys copied under the lock");
+        let asked = look.find("let gone = any_gone(&keys);").expect("the files asked");
+        assert!(lock < asked && !look[..asked].contains("present()"), "asked after the lock is let go");
+    }
 
     fn hit(account: &str, folder: &str, role: Role, date: i64, id: Option<&str>) -> Hit {
         let path = PathBuf::from(format!("/m/{account}/{folder}/{date}"));
