@@ -4737,6 +4737,7 @@ pub struct SioulRust {
     accounts: QString,
     blocked: QString,
     status: QString,
+    status_background: QString,
     unreadable_answer: QString,
     synced: QString,
     busy: bool,
