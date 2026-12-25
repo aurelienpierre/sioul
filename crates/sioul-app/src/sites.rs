@@ -1278,15 +1278,15 @@ mod tests {
             calls.borrow_mut().push(format!("remove {site}"));
             Ok(())
         };
-        assert_eq!(take_with("ameli", "odile", &tie, &removed), Ok(()));
+        assert_eq!(take_with("ameli", "p-ward", &tie, &removed), Ok(()));
         assert_eq!(*calls.borrow(), ["tie ameli ", "remove ameli"], "untied, then out of its file");
         calls.borrow_mut().clear();
         let refused = |site: &str| -> Result<(), String> {
             calls.borrow_mut().push(format!("remove {site}"));
             Err("locked".to_string())
         };
-        assert_eq!(take_with("ameli", "odile", &tie, &refused), Err("locked".to_string()));
-        assert_eq!(*calls.borrow(), ["tie ameli ", "remove ameli", "tie ameli odile"], "the site stays: its tie put back");
+        assert_eq!(take_with("ameli", "p-ward", &tie, &refused), Err("locked".to_string()));
+        assert_eq!(*calls.borrow(), ["tie ameli ", "remove ameli", "tie ameli p-ward"], "the site stays: its tie put back");
         calls.borrow_mut().clear();
         assert_eq!(take_with("bank", "", &tie, &refused), Err("locked".to_string()));
         assert_eq!(*calls.borrow(), ["tie bank ", "remove bank"], "nobody to put back");
@@ -1295,7 +1295,7 @@ mod tests {
             calls.borrow_mut().push(format!("tie {site} {person}"));
             "links.toml: refused".to_string()
         };
-        assert_eq!(take_with("ameli", "odile", &cannot, &removed), Err("links.toml: refused".to_string()));
+        assert_eq!(take_with("ameli", "p-ward", &cannot, &removed), Err("links.toml: refused".to_string()));
         assert_eq!(*calls.borrow(), ["tie ameli "], "the site never taken out while its tie stays");
         // The card's Delete and ⋮ ▸ Remove both untie; Undo ties again.
         let code = include_str!("sites.rs").split("#[cfg(test)]").next().unwrap();
@@ -1306,8 +1306,8 @@ mod tests {
         assert!(body("pub(crate) fn put_back(").contains("write_field(&id, \"person\""));
         // A tie untied leaves the next site of that id opened for nobody.
         let mut local = sioul_core::links::LocalLinks::default();
-        sioul_core::persons::tie_site(&mut local, "ameli", "odile");
-        assert_eq!(sioul_core::persons::site_for(&local, "ameli").as_deref(), Some("odile"));
+        sioul_core::persons::tie_site(&mut local, "ameli", "p-ward");
+        assert_eq!(sioul_core::persons::site_for(&local, "ameli").as_deref(), Some("p-ward"));
         assert!(sioul_core::persons::tie_site(&mut local, "ameli", ""));
         assert_eq!(sioul_core::persons::site_for(&local, "ameli"), None);
     }
