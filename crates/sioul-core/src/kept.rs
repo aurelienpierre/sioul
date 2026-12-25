@@ -405,6 +405,10 @@ pub struct Refreshed {
     pub notes_look_due: bool,
     /// Notes named this update (by their writers, the exchange, the window's watch), read again alone.
     pub notes_named: usize,
+    /// Notes read once more by name, to be trusted: read within `SURE` of
+    /// their write, or handed in by a look away from the lock (`settle`).
+    /// Not among `files`: nothing moved for them.
+    pub notes_settled: usize,
     /// Why the notes were walked whole here, or asked to be away from the lock
     /// (`notes_look_due`); none when only the notes named were read.
     pub notes_walk: Option<NotesWalk>,
@@ -425,7 +429,7 @@ impl Refreshed {
     pub fn line(&self, loaded: &Loaded) -> String {
         let ms = |d: Duration| d.as_millis();
         format!(
-            "sioul-perf: kept: everything updated in {} ms{}: {} files and {} parts read again, {} stamped in {} ms (calendars {} ms, cards {} ms, notes {} ms, drafts {} ms, mail {} ms, budget, projects and links {} ms, assembled {} ms); notes: {} named{}; {} tasks, {} events, {} contacts, {} notes, {} drafts, {} messages",
+            "sioul-perf: kept: everything updated in {} ms{}: {} files and {} parts read again, {} stamped in {} ms (calendars {} ms, cards {} ms, notes {} ms, drafts {} ms, mail {} ms, budget, projects and links {} ms, assembled {} ms); notes: {} named{}{}; {} tasks, {} events, {} contacts, {} notes, {} drafts, {} messages",
             ms(self.took),
             if self.whole {
                 ", read whole"
@@ -446,6 +450,7 @@ impl Refreshed {
             ms(self.small),
             ms(self.assembled),
             self.notes_named,
+            if self.notes_settled > 0 { format!(", {} settled", self.notes_settled) } else { String::new() },
             match self.notes_walk {
                 None => String::new(),
                 Some(why) if self.notes_look_due => format!(", a walk asked away from the lock ({})", why.word()),
@@ -530,6 +535,18 @@ pub struct Kept {
     restored: bool,
     /// A walk of the notes made away from the lock (`check_notes`), for the next update.
     handed: Option<(PathBuf, crate::notes::Walk)>,
+    /// The notes read by name since a look away from the lock took what was
+    /// known (`notes_look_begins`): its walk is older than they are, so they
+    /// are read again by name once it is applied (review 50, R50-1: a phone's
+    /// walk handed in late put back a note removed meanwhile and took out one
+    /// the exchange had just brought, for an hour). None while no such walk is
+    /// running nor waiting, or once a walk made here replaced what it was made
+    /// against (that walk is then not taken).
+    named_since: Option<BTreeSet<String>>,
+    /// Notes a look away from the lock found only to be read once more (read
+    /// within `SURE` of their write, or without a stamp): handed in by name,
+    /// not as a walk, and read at the next update.
+    settle: BTreeSet<String>,
     /// The notes' last walk made here, its folder and when: handed to the
     /// window's watch when it plans its folders (`notes_walked`), rather than
     /// a second walk of the same folder at start.
@@ -776,6 +793,9 @@ impl Kept {
             self.resolution.clear();
             self.notes_root = root.clone();
             self.notes_looked = None;
+            // A walk made away from the lock of the folder before is never taken, nor its names.
+            self.named_since = None;
+            self.settle.clear();
             self.dirty_notes = true;
         }
         let files_before = refreshed.files;
@@ -804,11 +824,24 @@ impl Kept {
                 self.walked = Some((Instant::now(), root.to_path_buf(), Arc::new(walked.clone())));
                 self.listing = Some((Instant::now(), Arc::new(listing)));
                 refreshed.files += self.apply_walk(walked, whole, &named);
+                // Newer than a walk running away from the lock: that one is not taken (`notes_looked_away`).
+                self.named_since = None;
             } else if let Some(walked) = handed {
-                // Walked away from the lock: only what moved is read.
-                refreshed.files += self.apply_walk(walked, false, &named);
+                // Walked away from the lock: only what moved is read. The walk is older than the
+                // notes read by name since it began, and than this update's: those are read
+                // again after it, as they are now (made, changed or gone, their folders with them).
+                refreshed.files += self.apply_walk(walked, false, &BTreeSet::new());
+                let mut again = named;
+                again.extend(self.named_since.iter().flatten().cloned());
+                refreshed.files += self.reread_notes(root, &again);
             } else if !named.is_empty() {
                 refreshed.files += self.reread_notes(root, &named);
+            }
+            // Handed in by name, to be read once more (`settle`), but those this update read
+            // already; not at the update that gives the copy kept at once, which looks at nothing.
+            if !restored && !self.settle.is_empty() {
+                let settle: BTreeSet<String> = std::mem::take(&mut self.settle).into_iter().filter(|relative| !self.reparsed.contains(relative)).collect();
+                refreshed.notes_settled += self.reread_notes(root, &settle);
             }
             // A walk of the notes asked where they are looked at away from every lock (`check_notes`).
             refreshed.notes_look_due = !here && self.notes_away && walk.is_some();
@@ -818,7 +851,7 @@ impl Kept {
                 self.dirty_notes = true;
             }
         }
-        self.dirty_notes |= refreshed.files > files_before;
+        self.dirty_notes |= refreshed.files > files_before || refreshed.notes_settled > 0;
         refreshed.notes = step.elapsed();
         step = Instant::now();
 
@@ -874,7 +907,7 @@ impl Kept {
         if told.all || whole {
             self.looked = Some(began);
         }
-        self.unsaved |= refreshed.files > 0 || whole;
+        self.unsaved |= refreshed.files > 0 || refreshed.notes_settled > 0 || whole;
         refreshed.assembled = step.elapsed();
         refreshed.stamped = self.stamped;
         refreshed.stamping = self.stamping;
@@ -1053,6 +1086,10 @@ impl Kept {
                 }
             }
             self.reparsed.insert(relative.clone());
+            // Read after a look away from the lock began: read again once its walk is applied.
+            if let Some(since) = self.named_since.as_mut() {
+                since.insert(relative.clone());
+            }
         }
         read
     }
@@ -1090,9 +1127,37 @@ impl Kept {
         Some(NotesKnown { root, files: self.notes.iter().map(|(relative, f)| (relative.clone(), (f.stamp, f.sure))).collect(), folders: self.folders.clone() })
     }
 
-    /// A walk of the notes made away from the lock, read at the next update.
-    pub fn hand_notes_walk(&mut self, root: PathBuf, walk: crate::notes::Walk) {
-        self.handed = Some((root, walk));
+    /// What is known of the notes, taken by a look away from the lock
+    /// (`check_notes`) as it begins: from now on the notes read by name are
+    /// noted (`named_since`), to be read again after its walk, which they are
+    /// newer than. A walk still waiting keeps the names noted since the look
+    /// it came from: they are newer than that one too.
+    pub fn notes_look_begins(&mut self) -> Option<NotesKnown> {
+        let known = self.notes_known()?;
+        if self.handed.is_none() {
+            self.named_since = Some(BTreeSet::new());
+        } else {
+            self.named_since.get_or_insert_default();
+        }
+        Some(known)
+    }
+
+    /// A look away from the lock ended (`check_notes`): its walk, when
+    /// something moved, handed in for the next update, unless the notes of
+    /// `root` were walked here since it began (a reading made whole, an
+    /// empty folder: newer than it) or `root` is no longer the notes' folder;
+    /// the notes found only to be read once more (`settle`), handed in by name.
+    pub fn notes_looked_away(&mut self, root: PathBuf, walk: Option<crate::notes::Walk>, settle: BTreeSet<String>) {
+        if self.notes_root.as_deref() != Some(root.as_path()) {
+            return;
+        }
+        self.settle.extend(settle);
+        match walk {
+            Some(walk) if self.named_since.is_some() => self.handed = Some((root, walk)),
+            // Nothing will be handed in against what was known: the names stop being noted.
+            _ if self.handed.is_none() => self.named_since = None,
+            _ => {}
+        }
     }
 
     /// The drafts' folder looked at: each file by its stamp.
@@ -1607,15 +1672,15 @@ pub struct NotesMoved {
     /// Folders made or gone.
     pub folders: usize,
     /// Files whose stamp stayed, read within `SURE` of their last write and
-    /// trusted from now on: the walk is handed in for them to be read once
-    /// more (`apply_walk`), but nothing moved.
+    /// trusted from now on: handed in by name to be read once more, but
+    /// nothing moved.
     pub settling: usize,
     /// Files whose stamp stayed and is still under `SURE` old: a write in
     /// the same tick of the clock would not show, so they count as moved.
     pub doubtful: usize,
-    /// Files whose stamp cannot be taken, now nor when known: read again
-    /// whenever a walk is handed in, never a move by themselves (a look can
-    /// tell nothing new of them).
+    /// Files whose stamp cannot be taken, now nor when known: handed in by
+    /// name to be read again, never a move by themselves (a look can tell
+    /// nothing new of them).
     pub unstamped: usize,
 }
 
@@ -1625,7 +1690,8 @@ impl NotesMoved {
         self.changed + self.made + self.gone + self.folders + self.doubtful > 0
     }
 
-    /// Whether the walk is handed in: something moved, or files to be read once more.
+    /// Whether anything is handed in: the walk when something moved, else
+    /// the names of the files to be read once more.
     pub fn hand(&self) -> bool {
         self.moved() || self.settling + self.unstamped > 0
     }
@@ -1643,7 +1709,15 @@ impl NotesMoved {
 /// A walk of the notes against what is known (`NotesMoved`): each file's
 /// stamp then and now, `now` the time a stamp is trusted from.
 pub fn notes_compared(known: &NotesKnown, walk: &crate::notes::Walk, now: SystemTime) -> NotesMoved {
+    notes_compared_named(known, walk, now).0
+}
+
+/// `notes_compared`, and the names of the notes only to be read once more
+/// (settling, without a stamp): when nothing moved they are handed in by
+/// name, not as the walk (`notes_looked_away`).
+fn notes_compared_named(known: &NotesKnown, walk: &crate::notes::Walk, now: SystemTime) -> (NotesMoved, BTreeSet<String>) {
     let mut moved = NotesMoved::default();
+    let mut settle = BTreeSet::new();
     let mut matched = 0;
     for listed in &walk.files {
         let stamp = listed.metadata.as_ref().map(|m| Stamp::of(&listed.path, m));
@@ -1653,11 +1727,15 @@ pub fn notes_compared(known: &NotesKnown, walk: &crate::notes::Walk, now: System
         };
         matched += 1;
         match (was, stamp) {
-            (None, None) => moved.unstamped += 1,
+            (None, None) => {
+                moved.unstamped += 1;
+                settle.insert(listed.relative.clone());
+            }
             (Some(was), Some(now_stamp)) if *was == now_stamp => {
                 if !sure {
                     if now_stamp.sure_at(now) {
                         moved.settling += 1;
+                        settle.insert(listed.relative.clone());
                     } else {
                         moved.doubtful += 1;
                     }
@@ -1670,7 +1748,7 @@ pub fn notes_compared(known: &NotesKnown, walk: &crate::notes::Walk, now: System
     let walked: BTreeSet<&String> = walk.folders.iter().collect();
     let kept: BTreeSet<&String> = known.folders.iter().collect();
     moved.folders = walked.symmetric_difference(&kept).count();
-    moved
+    (moved, settle)
 }
 
 /// Whether a walk of the notes finds anything that moved (`NotesMoved::moved`).
@@ -1679,28 +1757,28 @@ pub fn notes_moved(known: &NotesKnown, walk: &crate::notes::Walk) -> bool {
 }
 
 /// The notes looked at by their stamps away from every lock: what is known
-/// taken under `kept`'s lock in a moment, the folder walked without it (a
-/// phone's notes folder takes seconds), and the walk handed in when
-/// something moved or notes are to be read once more (`NotesMoved::hand`),
-/// for the next update to read them. Whether something moved (the caller
-/// then makes the plan again; notes only settling ask no plan). Made when
-/// an update says so (`Refreshed::notes_look_due`): the first look of a run,
-/// the notes said without names, the hourly net (`NotesWalk`).
+/// taken under `kept`'s lock in a moment (`Kept::notes_look_begins`), the
+/// folder walked without it (a phone's notes folder takes seconds), and,
+/// for the next update to read them, the walk handed in when something
+/// moved, else the names of the notes only to be read once more
+/// (`NotesMoved::hand`; `Kept::notes_looked_away`). Whether something moved
+/// (the caller then makes the plan again; notes only settling ask no plan).
+/// Made when an update says so (`Refreshed::notes_look_due`): the first look
+/// of a run, the notes said without names, the hourly net (`NotesWalk`).
 pub fn check_notes(kept: &std::sync::Mutex<Kept>) -> bool {
     check_notes_after(kept, Duration::ZERO)
 }
 
 /// `check_notes`, a stamp trusted as it will be `ahead` from now (the tests' clock).
 fn check_notes_after(kept: &std::sync::Mutex<Kept>, ahead: Duration) -> bool {
-    let Some(known) = kept.lock().ok().and_then(|kept| kept.notes_known()) else { return false };
+    let Some(known) = kept.lock().ok().and_then(|mut kept| kept.notes_look_begins()) else { return false };
     let began = Instant::now();
     let walk = Vault::walk(&known.root);
-    let found = notes_compared(&known, &walk, SystemTime::now() + ahead);
+    let (found, settle) = notes_compared_named(&known, &walk, SystemTime::now() + ahead);
     eprintln!("sioul-perf: kept: the notes looked at away from the lock: {} files and {} folders stamped in {} ms, {}", walk.files.len(), walk.folders.len(), began.elapsed().as_millis(), found.words());
-    if found.hand()
-        && let Ok(mut kept) = kept.lock()
-    {
-        kept.hand_notes_walk(known.root, walk);
+    // Always told, a walk or not: the names read meanwhile stop being noted when nothing is handed in.
+    if let Ok(mut kept) = kept.lock() {
+        kept.notes_looked_away(known.root, found.moved().then_some(walk), settle);
     }
     found.moved()
 }

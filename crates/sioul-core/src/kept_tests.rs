@@ -854,10 +854,58 @@ fn a_note_read_too_soon_settles_without_a_move() {
     let shared = std::sync::Mutex::new(std::mem::take(&mut kept));
     assert!(!check_notes_after(&shared, Duration::from_secs(60)), "settling is no move");
     let mut kept = shared.into_inner().unwrap();
-    assert!(kept.handed.is_some(), "handed in, to be read once more");
+    // By name, not as the walk (review 50, R50-1): a walk applied later would be older than what is read meanwhile.
+    assert!(kept.handed.is_none() && kept.settle.contains("flat/lease.md"), "handed in by name, to be read once more");
+    assert!(kept.named_since.is_none(), "nothing handed in against what was known: names no longer noted");
     let (after, done) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
-    assert_eq!(done.files, 1, "{done:?}");
+    assert_eq!((done.files, done.notes_settled), (0, 1), "{done:?}");
+    assert!(done.line(&after).contains("notes: 0 named, 1 settled;"), "{}", done.line(&after));
     place.same(&after, "read once more");
+}
+
+/// Review 50, R50-1: on a phone a walk of the notes takes seconds, and is
+/// handed in after the notes read by name meanwhile. Applied, it is older
+/// than they are: a note the exchange brought meanwhile stays (it used to
+/// leave the page for an hour), a note removed meanwhile does not come back,
+/// and the folders go with them.
+#[test]
+fn a_walk_handed_in_late_keeps_what_was_read_by_name_meanwhile() {
+    let place = Place::new("late-walk");
+    let lease = place.note("flat/lease.md", "# Lease\n");
+    let old = place.note("old.md", "# Old\n");
+    settled(&lease);
+    settled(&old);
+    let mut kept = away();
+    kept.refresh(&place.config, &Told::everything(), &BTreeSet::new());
+    // A look away from the lock begins, and walks the folder before the writes below.
+    let known = kept.notes_look_begins().expect("a notes folder");
+    let walk = Vault::walk(&known.root);
+    // Meanwhile a note is brought in a new folder and another removed, each named and read at once.
+    std::fs::create_dir_all(place.notes.join("work")).unwrap();
+    place.note("work/plan.md", "# Plan\n");
+    std::fs::remove_file(&old).unwrap();
+    let mut told = Told::default();
+    told.said(Kind::Notes);
+    told.named(Kind::Notes, &["work/plan.md".to_string(), "old.md".to_string()]);
+    let (read, done) = kept.refresh(&place.config, &told, &BTreeSet::new());
+    assert_eq!((done.notes_walk, done.files), (None, 2), "{done:?}");
+    place.same(&read, "read by name");
+    // The walk made before them handed in, as a phone hands it in (something always moved since the last run).
+    kept.notes_looked_away(known.root.clone(), Some(walk), BTreeSet::new());
+    assert!(kept.handed.is_some());
+    let (after, _) = kept.refresh(&place.config, &Told::default(), &BTreeSet::new());
+    let vault = after.vault.as_deref().unwrap();
+    assert!(vault.notes.iter().any(|n| n.path == "work/plan.md") && vault.folders.contains(&"work".to_string()), "the note brought meanwhile stays: {:?}", vault.folders);
+    assert!(!vault.notes.iter().any(|n| n.path == "old.md"), "the note removed meanwhile does not come back");
+    place.same(&after, "a walk handed in late");
+    // A walk made here since (the folder emptied and filled again, read whole) is newer: a late one is not taken.
+    let known = kept.notes_look_begins().unwrap();
+    let stale = Vault::walk(&known.root);
+    let mut settings = Told::default();
+    settings.said(Kind::Settings);
+    kept.refresh(&place.config, &settings, &BTreeSet::new());
+    kept.notes_looked_away(known.root.clone(), Some(stale), BTreeSet::new());
+    assert!(kept.handed.is_none() && kept.named_since.is_none(), "a walk older than the one made here is not taken");
 }
 
 /// A note gone by its name takes the folders it emptied out of the notes'
