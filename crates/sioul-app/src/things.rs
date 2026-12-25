@@ -25,7 +25,16 @@ use sioul_core::sheets::{self, Editor, Sheet, Spot};
 use std::sync::Arc;
 
 /// The types whose card reads and writes here, in the plan's order.
-pub(crate) const MOVED: &[&str] = &["project", "contract", "supply", "paper", "budget", "time", "routine"];
+pub(crate) const MOVED: &[&str] = &["project", "contract", "supply", "paper", "budget", "time", "routine", "movement"];
+
+/// The types whose writer keeps its files as they were and offers its own « Annuler »
+/// (`ledger::with_undo`): a movement's change may record a line, and its removal leave out a
+/// bank's line, which no field written back could take back. Their card offers no Undo of its own.
+const OWN_UNDO: &[&str] = &["movement"];
+
+/// The types whose writer ties the thing as it writes it (`acts::New::ties`: a message a
+/// movement is made from counts it once): their held ties go with their record.
+const TIED_BY_WRITER: &[&str] = &["movement"];
 
 /// The sheet of a type moved to the card, or why not.
 fn sheet_of(kind: &str) -> Result<&'static Sheet, String> {
@@ -85,6 +94,8 @@ fn read(kind: &str, id: &str) -> Result<Value, String> {
             let routine = config.routines.iter().find(|r| r.id == id).ok_or_else(|| tr().text("thing-gone", None))?;
             Ok(json!({ "title": routine.title, "step": sioul_core::routines::steps_text(&routine.steps).lines().map(str::to_string).collect::<Vec<_>>(), "auto": routine.auto }))
         }
+        // Its fields, what it keeps as it is (a bank's amount and day) and why (card-unity step 11).
+        "movement" => crate::ledger::card_record(id),
         "paper" => {
             let wallet = crate::papers::wallet()?;
             let paper = wallet.get(id).ok_or_else(|| tr().text("papers-gone", None))?;
@@ -323,6 +334,9 @@ fn write(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, record: &Val
             }
             Ok(id.to_string())
         }
+        // A new one: a line of its budget, or a recurring payment (« Se répète », no card of its
+        // own: ""). One there is written a field at a time (`write_field`).
+        "movement" if id.is_empty() => crate::ledger::card_make(qt, shared, record),
         _ => Err(tr().text("thing-gone", None)),
     }
 }
@@ -334,11 +348,14 @@ fn papers_said(qt: &QtThread) {
 
 /// One field of thing `id` written alone by its type's own writer, every other key left as
 /// its file holds it, for the types whose writer takes one key at a time (a supply's
-/// `supplies::Change`: a whole record would write back what the card did not touch); None:
-/// the type is written whole (`write`). I/O: off the window's thread.
-fn write_field(kind: &str, id: &str, field: &str, value: &Value) -> Option<Result<(), String>> {
+/// `supplies::Change`: a whole record would write back what the card did not touch; a
+/// movement's `acts::Change`, the field alone, as its kind allows it); its id as written (a
+/// mail's movement recorded as a line goes by the line's key). None: the type is written
+/// whole (`write`). I/O: off the window's thread.
+fn write_field(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field: &str, value: &Value) -> Option<Result<String, String>> {
     match kind {
-        "supply" => Some(crate::supplies::write_field(id, field, value)),
+        "supply" => Some(crate::supplies::write_field(id, field, value).map(|()| id.to_string())),
+        "movement" => Some(crate::ledger::card_change(qt, shared, id, field, value)),
         _ => None,
     }
 }
@@ -354,6 +371,8 @@ fn unmake(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> String {
         }
         // Made a moment ago: nothing but its first count holds it.
         "supply" => crate::supplies::take(id).err().unwrap_or_default(),
+        // Its own « Annuler » puts the budget file back (`OWN_UNDO`): never taken here.
+        "movement" => String::new(),
         // Its lines stay in the file.
         "budget" => crate::projects::remove_budget(qt, shared, id),
         "time" => time_session(id).map(|s| crate::projects::remove_time(qt, shared, &s.key())).unwrap_or_else(|e| e),
@@ -487,6 +506,12 @@ fn options(shared: &Shared, sheet: &Sheet, record: &Value) -> Value {
             "presets-in" => std::iter::once(json!({ "value": "", "word": tr().text("budget-starts-first", None) }))
                 .chain(load_config().records_root().and_then(|root| sioul_core::budget::Ledger::load(&root).ok()).map(|ledger| ledger.presets.iter().filter(|p| p.amount.cents() > 0).filter_map(|p| Some(json!({ "value": p.id.clone()?, "word": p.label }))).collect::<Vec<_>>()).unwrap_or_default())
                 .collect(),
+            // As its budget says, then the bank accounts (a movement's « Compte »).
+            "accounts" => std::iter::once(json!({ "value": "", "word": tr().text("movement-form-account-budget", None) }))
+                .chain(load_config().records_root().and_then(|root| sioul_core::budget::Ledger::load(&root).ok()).map(|ledger| ledger.bank_accounts.iter().map(|a| json!({ "value": a.id, "word": a.title })).collect::<Vec<_>>()).unwrap_or_default())
+                .collect(),
+            // Once, each month, each year (a new movement's « Se répète »).
+            "movement-every" => [("", "budget-add-once"), ("month", "thing-movement-every-month"), ("year", "thing-movement-every-year")].iter().map(|(v, w)| json!({ "value": v, "word": tr().text(w, None) })).collect(),
             "budget-declare" => ["month", "quarter"].iter().map(|d| json!({ "value": d, "word": tr().text(&format!("budget-declare-{d}"), None) })).collect(),
             // Nobody said, then the household, as its form offered them.
             "persons" => std::iter::once(json!({ "value": "", "word": tr().text("budget-for-nobody", None) }))
@@ -574,12 +599,47 @@ fn project_presets(area: &str, opens: bool) -> Value {
 /// `project_presets`). Read once as its card opens and sent back with its make, so that what
 /// the card showed is what is made, even past the hour. I/O: the config, off the window's thread.
 fn now_presets(kind: &str) -> Value {
+    if kind == "movement" {
+        return movement_presets();
+    }
     if kind != "project" {
         return json!({});
     }
     let config = load_config();
     let area = sioul_core::areas::new_task_preset(None, None, crate::hours::time_without_breaks(&sioul_core::zone::now()), config.tasks.new_area());
     project_presets(&area.id(), sioul_core::agents::opens_unsaid(&config.mcp))
+}
+
+/// What a new movement takes from now: today, and the first budget, as its form chose them
+/// (a budget's page, a tab's account given by `fill` go over them). I/O: off the window's thread.
+fn movement_presets() -> Value {
+    let first = load_config().records_root().and_then(|root| sioul_core::budget::Ledger::load(&root).ok()).and_then(|ledger| ledger.budgets.first().map(|b| b.id.clone())).unwrap_or_default();
+    json!({ "day": sioul_core::zone::now().date().to_string(), "budgets": first })
+}
+
+/// A new thing's line read as it is typed, for the types whose line gives fields
+/// (`Sheet::reads`; a movement's amount and day, `ledger::line_of`): {title, fields, shown},
+/// what was read as its record keeps it and in its pill's words; "{}" for the others. Pure
+/// reading, no file: asked by the window as the title is typed.
+pub(crate) fn line_read(kind: &str, line: &str) -> String {
+    let Some(sheet) = sheets::sheet(kind).filter(|s| !s.reads.is_empty()) else { return "{}".to_string() };
+    let words = sioul_core::words::current();
+    let yesterday = [tr().text("calls-day-yesterday", None)];
+    let (title, amount, day) = crate::ledger::line_of(&words.capture, &yesterday, line, sioul_core::zone::now().date());
+    json!(line_fields(sheet, &title, amount, day)).to_string()
+}
+
+/// `line_read`'s answer from what the line gave.
+fn line_fields(sheet: &Sheet, title: &str, amount: Option<f64>, day: Option<jiff::civil::Date>) -> Value {
+    let mut fields = Map::new();
+    if let Some(amount) = amount {
+        fields.insert("amount".into(), json!(amount));
+    }
+    if let Some(day) = day {
+        fields.insert("day".into(), json!(day.to_string()));
+    }
+    let shown: Map<String, Value> = sheet.spots.iter().filter(|s| sheet.reads.contains(&s.field)).filter_map(|s| fields.get(s.field).map(|v| (s.field.to_string(), json!(words_of(s, v, &json!({})))))).collect();
+    json!({ "title": title, "fields": fields, "shown": shown })
 }
 
 /// A new thing's record before anything is touched on its card: its sheet's presets, then
@@ -657,10 +717,14 @@ fn changed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field: &st
     }
     // A supply's own fields: what had no value is taken out by the Undo (review 34 R34-6).
     let before = if kind == "supply" && field == "fields" { crate::supplies::fields_before(&before, &value) } else { before };
-    let now = match write_field(kind, id, field, &value) {
-        Some(written) => written.map(|()| id.to_string())?,
+    let now = match write_field(qt, shared, kind, id, field, &value) {
+        Some(written) => written?,
         None => write(qt, shared, kind, id, &with_field(&record, field, value.clone()))?,
     };
+    // Its writer offered its own « Annuler » (a movement's files put back whole).
+    if OWN_UNDO.contains(&kind) {
+        return Ok(now);
+    }
     let title = title_of(sheet, &with_field(&record, field, value));
     let line = say("thing-changed", &[("title", title), ("field", tr().text(spot.word, None))]);
     let (kind, back_id, field) = (kind.to_string(), now.clone(), field.to_string());
@@ -678,7 +742,7 @@ fn put_back(qt: &QtThread, shared: &Arc<Shared>, kind: String, id: String, field
     queue.put(
         "formwrites",
         Box::new(move || {
-            let problem = match write_field(&kind, &id, &field, &before) {
+            let problem = match write_field(&qt, &shared, &kind, &id, &field, &before) {
                 Some(written) => written.err().unwrap_or_default(),
                 None => read(&kind, &id).and_then(|record| write(&qt, &shared, &kind, &id, &with_field(&record, &field, before))).err().unwrap_or_default(),
             };
@@ -695,8 +759,8 @@ fn put_back(qt: &QtThread, shared: &Arc<Shared>, kind: String, id: String, field
 /// came from now, as its card opened (`new_card`), then the fields touched on its card (its
 /// title among them), each as the card sends it (`value_for`); then the ties its « Lier à… »
 /// held (`ties`, addresses). One order of the forms' thread, one change with one « Annuler ».
-/// The window told by `thing_made` with `token`: {kind, id, uri, problem}; id "" when nothing
-/// was made.
+/// The window told by `thing_made` with `token`: {kind, id, uri, problem, made}; id "" when
+/// nothing was made, or what was made has no card of its own (`made` then true).
 pub(crate) fn make(qt: &QtThread, shared: &Arc<Shared>, token: String, kind: String, edit: String, ties: String) {
     let (qt, queue, shared) = (qt.clone(), shared.form_writes.clone(), Arc::clone(shared));
     queue.put(
@@ -704,14 +768,15 @@ pub(crate) fn make(qt: &QtThread, shared: &Arc<Shared>, token: String, kind: Str
         Box::new(move || {
             // A make that breaks (a panic on bad data) is still answered, so that the card never
             // waits for it (review 31 R31-9).
-            let (id, problem) = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| made(&qt, &shared, &kind, &edit, &ties))).unwrap_or_else(|_| Err(broke())) {
-                Ok((id, problems)) => (id, problems),
-                Err(problem) => (String::new(), problem),
+            let (id, problem, done) = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| made(&qt, &shared, &kind, &edit, &ties))).unwrap_or_else(|_| Err(broke())) {
+                Ok((id, problems)) => (id, problems, true),
+                Err(problem) => (String::new(), problem, false),
             };
             if !problem.is_empty() {
                 set_status(&qt, problem.clone());
             }
-            let answer = json!({ "kind": kind, "id": id, "uri": if id.is_empty() { String::new() } else { uri(&kind, &id) }, "problem": problem }).to_string();
+            // `made` with no id: made with no card of its own (a recurring payment): the card closes.
+            let answer = json!({ "kind": kind, "id": id, "uri": if id.is_empty() { String::new() } else { uri(&kind, &id) }, "problem": problem, "made": done }).to_string();
             let _ = qt.queue(move |mut sioul| sioul.as_mut().thing_made(QString::from(&token), QString::from(&answer)));
         }),
     );
@@ -746,13 +811,23 @@ fn made(qt: &QtThread, shared: &Arc<Shared>, kind: &str, edit: &str, ties: &str)
     let edit: Value = serde_json::from_str(edit).map_err(|e| e.to_string())?;
     // What came from now as the card opened; a card that did not say it, now's.
     let now = if edit["now"].is_object() { edit["now"].clone() } else { now_presets(kind) };
-    let record = made_record(sheet, &now, &edit["fill"], &edit["held"])?;
+    let mut record = made_record(sheet, &now, &edit["fill"], &edit["held"])?;
     let title = title_of(sheet, &record);
+    let held: Vec<String> = serde_json::from_str(ties).unwrap_or_default();
+    let tied_by_writer = TIED_BY_WRITER.contains(&kind);
+    if tied_by_writer {
+        record["ties"] = json!(held);
+    }
     // Each write below offers its own Undo: folded into one at the end.
     let mark = crate::mail::pending_mark(shared);
     let id = write(qt, shared, kind, "", &record)?;
     let (back_kind, back_id) = (kind.to_string(), id.clone());
+    // A writer with its own « Annuler » (`OWN_UNDO`) offered it already.
+    let own_undo = OWN_UNDO.contains(&kind);
     crate::mail::offer_back(qt, shared, tr().text("undo-done", None), move |qt, shared| {
+        if own_undo {
+            return String::new();
+        }
         let (kind, id) = (back_kind.clone(), back_id.clone());
         let (qt2, queue, shared2) = (qt.clone(), shared.form_writes.clone(), Arc::clone(shared));
         queue.put(
@@ -766,9 +841,10 @@ fn made(qt: &QtThread, shared: &Arc<Shared>, kind: &str, edit: &str, ties: &str)
         );
         String::new()
     });
-    let address = uri(kind, &id);
-    // A type with no address `links` reads (time spent, a routine) holds no tie.
-    let ties: Vec<String> = if address.is_empty() { Vec::new() } else { serde_json::from_str(ties).unwrap_or_default() };
+    let address = if id.is_empty() { String::new() } else { uri(kind, &id) };
+    // A type with no address `links` reads (time spent, a routine) holds no tie; a type whose
+    // writer tied it has them already.
+    let ties: Vec<String> = if address.is_empty() || tied_by_writer { Vec::new() } else { held };
     let mut seen = std::collections::BTreeSet::new();
     let problems: Vec<String> = ties
         .iter()
@@ -880,6 +956,10 @@ fn removed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> Result<
     let sheet = sheet_of(kind)?;
     let title = read(kind, id).map(|record| title_of(sheet, &record)).unwrap_or_default();
     let kept = taken(qt, shared, kind, id)?;
+    // Its writer offered its own « Annuler » (a movement's files put back whole).
+    if OWN_UNDO.contains(&kind) {
+        return Ok(());
+    }
     let line = say("thing-removed", &[("kind", tr().text(&format!("chain-kind-{kind}"), None)), ("title", title)]);
     let (kind, id) = (kind.to_string(), id.to_string());
     crate::mail::offer_back(qt, shared, line, move |qt, shared| {
@@ -948,6 +1028,8 @@ fn taken(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> Result<Va
         }
         // Archived when it has a history (never deleted then), else its table as the list held it.
         "supply" => crate::supplies::put_away(id),
+        // By what it is made from, its files' « Annuler » offered by its writer (`OWN_UNDO`).
+        "movement" => crate::ledger::card_remove(qt, shared, id).map(|()| json!({})),
         // The paper as the wallet held it (its renewal, its file's name), and whom it was for.
         "paper" => {
             let wallet = crate::papers::wallet()?;
@@ -1213,7 +1295,9 @@ mod tests {
         crate::supplies::set_field(&mut one, "low_at", &json!(10.0)).unwrap();
         assert_eq!(one, sioul_core::supplies::Change { low_at: Some("10".into()), ..Default::default() }, "one key alone");
         assert!(crate::supplies::set_field(&mut one, "colour", &json!("x")).is_err(), "no such field");
-        assert!(write_field("supply", "s1", "low_at", &json!(3)).is_some() && write_field("project", "p1", "title", &json!("x")).is_none(), "a supply is written field by field");
+        let code = include_str!("things.rs").split("#[cfg(test)]").next().unwrap().to_string();
+        let one = code.split("fn write_field(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(one.contains("\"supply\" => Some(") && !one.contains("\"project\""), "a supply is written field by field, a project whole: {one}");
         let made = made_record(sheet, &json!({}), &json!({ "name": "Stamps", "category": ["Post"] }), &json!({ "name": "Stamps", "stock": "40", "buy": "1,39 €" })).unwrap();
         assert_eq!((made["stock"].clone(), made["buy"].clone(), made["category"].clone()), (json!(40.0), json!(1.39), json!(["Post"])));
     }
@@ -1428,6 +1512,31 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A movement on the side card (card-unity step 11): its line gives its amount and its day,
+    /// in its pills' words; a project's line is its title alone. It is written a field at a time
+    /// by its own writer, with that writer's « Annuler » alone (no second one), tied as it is
+    /// written; a new one keeps « Se répète » and its amount as typed in French.
+    #[test]
+    fn a_movement_s_card_reads_its_line_and_keeps_its_own_undo() {
+        sioul_core::config::stand_ins_only();
+        let sheet = sheets::sheet("movement").unwrap();
+        let read = line_fields(sheet, "Bakery", Some(-12.4), Some(jiff::civil::date(2026, 12, 24)));
+        assert_eq!((read["title"].as_str(), read["fields"]["amount"].as_f64(), read["fields"]["day"].as_str()), (Some("Bakery"), Some(-12.4), Some("2026-12-24")));
+        assert!(read["shown"]["amount"].as_str().is_some_and(|w| !w.is_empty()) && read["shown"]["day"].as_str().is_some_and(|w| !w.is_empty()), "{read}");
+        assert_eq!(line_fields(sheet, "Coffee", None, None)["fields"], json!({}));
+        assert_eq!(line_read("project", "Garden 12"), "{}", "a project's line is its title");
+        assert!(MOVED.contains(&"movement") && OWN_UNDO.contains(&"movement") && TIED_BY_WRITER.contains(&"movement"));
+        let code = include_str!("things.rs").split("#[cfg(test)]").next().unwrap().to_string();
+        let one = code.split("fn write_field(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(one.contains("\"movement\" => Some(crate::ledger::card_change("), "{one}");
+        let change = code.split("fn changed(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(change.find("OWN_UNDO.contains(&kind)").unwrap() < change.find("offer_back(").unwrap(), "no second Undo: {change}");
+        let removal = code.split("fn removed(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(removal.find("OWN_UNDO.contains(&kind)").unwrap() < removal.find("offer_back(").unwrap(), "no second Undo: {removal}");
+        let made = made_record(sheet, &json!({ "day": "2026-12-25", "budgets": "home" }), &json!({}), &json!({ "who": "Bakery", "amount": "−12,40", "every": "month" })).unwrap();
+        assert_eq!((made["amount"].clone(), made["budgets"].clone(), made["every"].clone(), made["day"].clone()), (json!(-12.4), json!("home"), json!("month"), json!("2026-12-25")));
     }
 
     /// A sequence's card holds its steps one a line, as its form wrote them, and its writer

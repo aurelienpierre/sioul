@@ -123,14 +123,11 @@ Item {
         page.tab = index
     }
 
-    // A movement added by hand, from "New"; the bank accounts it may be on read
-    // as it opens, whether or not the Budgets tab is made.
+    // A movement added by hand: its side card where you are (card-unity step 11), its title
+    // and its tie given.
     function startNew(fill) {
-        page.newAccounts = JSON.parse(page.sioul.bank()).accounts.map(a => ({ id: a.id, title: a.title }))
-        newMovement.now().choose(fill || null)
+        page.window.openCard({ kind: "movement", making: true, fill: { title: fill ? fill.title || "" : "", tie: fill ? fill.tie || "" : "" } })
     }
-
-    property var newAccounts: []
 
     // A movement opened in the Movements tab, by its address (a link, a notice, a reminder).
     function openMovement(address) {
@@ -430,22 +427,6 @@ Item {
                     page.draftAsked = ""
                     page.invoiceAsked = ""
                 }
-            }
-        }
-    }
-
-    // A movement from "New", its budget chosen in it.
-    Later {
-        id: newMovement
-
-        sourceComponent: Component {
-            MovementDialog {
-                id: newMovementForm
-
-                sioul: page.sioul
-                theme: page.theme
-                budgets: page.view ? page.view.choices : []
-                accounts: page.newAccounts
             }
         }
     }

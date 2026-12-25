@@ -2,13 +2,13 @@
 // Copyright © 2026 Aurélien Pierre
 
 // The Budgets page's Movements tab (MovementsTab.qml, MovementActions.qml,
-// MovementDialog.qml; docs/accounting.md, "Movements tab"), on a stand-in
-// for Sioul: the rows by day, fees inside their row, no sum until the
-// filters ask a question that has one; the filters in use as words, each
-// ×'d; a row opened in its pane with Back; its menu by what it is made from
-// (Change…, Tie to…, Leave out at once, Delete asked once); the form
-// changing a bank line shows neither its amount nor its day and sends only
-// what changed; the declaration's sentences and the receipts book, each
+// docs/accounting.md, "Movements tab"), on a stand-in for Sioul: the rows
+// by day, fees inside their row, no sum until the filters ask a question
+// that has one; the filters in use as words, each ×'d; a row opened in its
+// pane with Back; its menu by what it is made from (Change…, Tie to…, Leave
+// out at once, Delete asked once); Change… and « New movement » open the
+// movement's side card (ThingCard.qml, card-unity step 11, whose own tests
+// are in tst_thingcard.qml); the declaration's sentences and the receipts book, each
 // declaration whose period is over said "Declared" with a tap; the page's
 // five tabs, Overview first, Invoices opened on a draft; at a phone's 412
 // points nothing passes the edge, nor past 360 a movement's pane.
@@ -127,8 +127,14 @@ Item {
 
         property bool compact: false
         property var menuAt: null
+        // The cards asked (`openCard`), and the window's card host (none here).
+        property var cards: []
+        property var cardHost: null
 
         function openThing(item) {
+        }
+        function openCard(ref) {
+            fakeWindow.cards = fakeWindow.cards.concat([ref])
         }
     }
 
@@ -252,28 +258,30 @@ Item {
             compare(mock.removed.length, 1, "nothing deleted before the answer")
         }
 
-        // Changing a bank line: neither its amount nor its day in the form,
-        // what its kind keeps said once; only what changed is sent.
-        function test_a_bank_line_changes_in_what_it_allows() {
+        // Change… on a bank line, from its menu and from its pane: the movement's side card by
+        // its key (card-unity step 11), never a form of its own; « New movement » opens a new
+        // one's card, on the account the tab shows when it shows one.
+        function test_change_opens_the_movement_s_side_card() {
+            fakeWindow.cards = []
             const tab = createTemporaryObject(tabComponent, root, { width: 900, height: 700 })
             tryVerify(() => named(tab, "movementRow").length === 2, 5000)
             tab.openMovement(root.bankRow.address)
             actionsOf(tab).changeNow(root.bankRow)
-            const amount = () => all(tab.Overlay.overlay, i => i.objectName === "movementAmount")[0]
-            tryVerify(() => amount() !== undefined, 3000)
-            verify(!amount().visible, "the bank's amount is not offered")
-            verify(all(tab.Overlay.overlay, i => i.objectName === "movementFormSays" && i.visible).length === 1)
-            const dialog = actionsOf(tab).changing
-            // « Lier à… » never offers the movement changed itself (review 9 R9-4).
-            const hold = all(tab.Overlay.overlay, i => i.objectName === "movementTieHold")[0]
-            compare([hold.kind, hold.thingId].join(" "), "movement bank:main/X1")
-            dialog.more = true
-            const gross = all(tab.Overlay.overlay, i => i.objectName === "movementGross")[0]
-            gross.text = "47"
-            dialog.save()
-            compare(mock.changes.length, 1)
-            compare(JSON.stringify(Object.keys(mock.changes[0].edit)), JSON.stringify(["gross"]), JSON.stringify(mock.changes[0].edit))
-            compare(mock.changes[0].edit.gross, -47, "what was paid goes the way the amount goes")
+            compare(fakeWindow.cards.length, 1)
+            compare([fakeWindow.cards[0].kind, fakeWindow.cards[0].itemId], ["movement", root.bankRow.key])
+            verify(all(tab.Overlay.overlay, i => i.objectName === "movementAmount").length === 0, "no form of its own")
+            tab.menuOf(root.bankRow.address)
+            tryVerify(() => all(tab.Overlay.overlay, i => i.objectName === "movementChange" && i.visible).length === 1, 3000)
+            all(tab.Overlay.overlay, i => i.objectName === "movementChange")[0].triggered()
+            compare(fakeWindow.cards.length, 2)
+            compare(fakeWindow.cards[1].itemId, root.bankRow.key)
+            actionsOf(tab).closeAll()
+            tab.asked = Object.assign({}, tab.asked, { account: ["main"] })
+            tab.startNew()
+            compare(fakeWindow.cards[2], { kind: "movement", making: true, fill: { account: "main" } })
+            tab.asked = Object.assign({}, tab.asked, { account: [] })
+            tab.startNew()
+            compare(fakeWindow.cards[3].fill, {})
         }
 
         // For the declaration: its sentences, the receipts book, Save; a row's

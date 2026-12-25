@@ -138,16 +138,19 @@ Item {
         tab.declaration = answer
     }
 
-    // "New movement".
+    // "New movement": its side card where you are (card-unity step 11), on the account the
+    // tab shows when it shows one.
     function startNew() {
-        newForm.now().choose()
+        const accounts = tab.asked.account || []
+        tab.window.openCard({ kind: "movement", making: true, fill: accounts.length === 1 ? { account: accounts[0] } : {} })
     }
 
-    // For the window's pictures: the form's More… unfolded; the first row with fees or a
-    // payout (else the first); every form and menu closed.
+    // For the window's pictures: the new movement's every detail shown; the first row with fees
+    // or a payout (else the first); every form and menu closed.
     function moreNew() {
-        if (newForm.item)
-            newForm.item.more = true
+        const host = tab.window.cardHost
+        if (host && host.thingCard && host.thingCard.kind === "movement")
+            host.thingCard.allDetails = true
     }
 
     function firstTold() {
@@ -158,7 +161,9 @@ Item {
     }
 
     function closeForms() {
-        newForm.close()
+        const host = tab.window.cardHost
+        if (host && host.open && host.kind === "thing")
+            host.close()
         actions.closeAll()
     }
 
@@ -751,26 +756,13 @@ Item {
 
         sioul: tab.sioul
         theme: tab.theme
-        window: tab.Window.window
+        // The window's own, which opens a movement's side card (Change…).
+        window: tab.window
         budgets: tab.shown.budgets
         accounts: tab.shown.accounts
         onSaid: (text, ask) => {
             tab.problem = text
             tab.reload()
-        }
-    }
-
-    // "New movement": who, the amount, its budget, its day; what was paid, its fees… under More.
-    Later {
-        id: newForm
-
-        sourceComponent: Component {
-            MovementDialog {
-                sioul: tab.sioul
-                theme: tab.theme
-                budgets: tab.shown.budgets
-                accounts: tab.shown.accounts
-            }
         }
     }
 

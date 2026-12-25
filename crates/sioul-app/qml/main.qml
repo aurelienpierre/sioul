@@ -660,11 +660,11 @@ SioulWindow {
             prefill.tie = fill.tie
             cardHost.startNew("contract", prefill)
         } else if (kind === "movement" && fill.uses === "message") {
-            // The message stays its source (PaymentForm.qml).
+            // Its side card filled from what the message says, the message tied (card-unity step 11).
             window.askPayment("mail", source.key, source.trust || "")
         } else if (kind === "movement") {
-            window.page = 9
-            budgetsPage.startNew(fill)
+            // Its side card where you are, its title and its tie given (card-unity step 11).
+            cardHost.startNew("movement", { title: fill.title || "", tie: fill.tie || "" })
         } else if (kind === "budget") {
             // Its side card where you are, its title and its tie given (side cards, step 5).
             cardHost.startNew("budget", { title: fill.title || "", tie: fill.tie || "" })
@@ -743,8 +743,7 @@ SioulWindow {
         } else if (kind === "time") {
             cardHost.startNew("time", {})
         } else if (kind === "movement") {
-            window.page = 9
-            budgetsPage.startNew()
+            cardHost.startNew("movement", {})
         } else if (kind === "paper") {
             cardHost.startNew("paper", {})
         } else if (kind === "letter" || kind === "letter-write") {
@@ -967,12 +966,27 @@ SioulWindow {
     readonly property var howWasItPopup: howWasItForm.item
 
     // "A payment…" from a message, by its file (`kind` "mail", `trust` its sender's
-    // level), or a paper letter, by its id (`kind` "letter"): a short form filled from
-    // what it says, any budget (PaymentForm.qml, made the first time).
+    // level), or a paper letter, by its id (`kind` "letter"): a new movement's side card where
+    // you are, filled from what it says (`paymentFrom`), any budget; the message or the letter
+    // held as its tie, which counts it once (card-unity step 11). From a sender not verified,
+    // the status line says to check it first; what could not be read is said there too.
     function askPayment(kind, key, trust) {
-        if (paymentForm.item === null)
-            paymentForm.setSource("PaymentForm.qml", { sioul: sioul, theme: theme })
-        paymentForm.item.ask(JSON.parse(sioul.paymentFrom(kind, key, trust || "")))
+        const read = JSON.parse(sioul.paymentFrom(kind, key, trust || "") || "{}")
+        if (!read.payment) {
+            sioul.status = read.problem || ""
+            return
+        }
+        const p = read.payment
+        const fill = { title: p.label || "", tie: p.source || "" }
+        if (p.amount)
+            fill.amount = p.amount
+        if (p.day)
+            fill.day = p.day
+        if (p.budget)
+            fill.budgets = p.budget
+        cardHost.startNew("movement", fill)
+        if (p.doubtful === true)
+            sioul.status = sioul.text("note-doubtful")
     }
 
     // A project's route that makes a task of each message: its form
@@ -8623,9 +8637,6 @@ SioulWindow {
     }
     Loader {
         id: suppliesUsedForm
-    }
-    Loader {
-        id: paymentForm
     }
     Loader {
         id: railTip

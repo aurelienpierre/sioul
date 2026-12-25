@@ -231,8 +231,6 @@ fn main() {
         "qml/TimePage.qml",
         "qml/BudgetDetail.qml",
         "qml/BalanceChart.qml",
-        "qml/MovementDialog.qml",
-        "qml/PaymentForm.qml",
         "qml/AheadChart.qml",
         "qml/ComingSection.qml",
         "qml/MovementActions.qml",

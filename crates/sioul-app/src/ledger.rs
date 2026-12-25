@@ -218,14 +218,7 @@ pub(crate) fn movement(address: &str) -> String {
     let store = Store::load(&root).unwrap_or_default();
     let allowed = acts::allowed(&books.ledger, &store, m);
     let r = moneyview::coming_row(&books.ledger, m, &Default::default(), tr(), today);
-    let says = match allowed.made {
-        "bank" | "joined" => tr().text("movement-form-bank", None),
-        "occurrence" => tr().text("movement-form-occurrence", None),
-        "told" => tr().text("movement-form-told", None),
-        "invoice" => tr().text("movement-refused-invoice", None),
-        "set-aside" => tr().text("movement-refused-set-aside", None),
-        _ => String::new(),
-    };
+    let says = says_of(allowed.made);
     // The payments a payout carried, each opened from its own row: said there, not twice.
     let carried: Vec<(String, String)> = m
         .carried
@@ -267,6 +260,19 @@ pub(crate) fn movement(address: &str) -> String {
     .to_string()
 }
 
+/// What a movement keeps as it is, by what it is made from (`acts::Allowed::made`), in words;
+/// "" for a line of yours, which changes whole.
+fn says_of(made: &str) -> String {
+    match made {
+        "bank" | "joined" => tr().text("movement-form-bank", None),
+        "occurrence" => tr().text("movement-form-occurrence", None),
+        "told" => tr().text("movement-form-told", None),
+        "invoice" => tr().text("movement-refused-invoice", None),
+        "set-aside" => tr().text("movement-refused-set-aside", None),
+        _ => String::new(),
+    }
+}
+
 /// The files a money act may write: the budget file and the store.
 fn money_files(root: &Path) -> Vec<PathBuf> {
     vec![root.join(sioul_core::budget::LEDGER), Store::path(root)]
@@ -301,78 +307,8 @@ fn with_undo(qt: &QtThread, shared: &Arc<Shared>, files: Vec<PathBuf>, act: impl
     j!({ "said": said }).to_string()
 }
 
-/// A fee as the form gives it: {kind, amount} in units, without sign.
-fn fees_of(value: &Value) -> Vec<Fee> {
-    value
-        .as_array()
-        .map(|all| {
-            all.iter()
-                .filter_map(|f| {
-                    let amount = Money::from(f["amount"].as_f64()?.abs());
-                    (amount != Money::ZERO).then(|| Fee { kind: FeeKind::parse(f["kind"].as_str().unwrap_or("processor")), amount, from: FeeFrom::Hand, about: false })
-                })
-                .collect()
-        })
-        .unwrap_or_default()
-}
-
 fn money_of(value: &Value) -> Option<Money> {
     value.as_f64().filter(|v| v.is_finite() && *v != 0.0).map(Money::from)
-}
-
-/// "New movement" (design §3.1): its form's JSON {label, gross, net, fees,
-/// account, budget, day, paid_on, planned, note}, amounts signed (+ in, −
-/// out); a line of the budget file, with Undo. Returns {said} or {problem}.
-pub(crate) fn make(qt: &QtThread, shared: &Arc<Shared>, edit: &str) -> String {
-    let (_, root) = match folder() {
-        Ok(found) => found,
-        Err(e) => return problem(e),
-    };
-    let edit: Value = serde_json::from_str(edit).unwrap_or_default();
-    let today = sioul_core::zone::now().date();
-    let new = acts::New {
-        label: edit["label"].as_str().unwrap_or_default().to_string(),
-        gross: money_of(&edit["gross"]),
-        net: money_of(&edit["net"]),
-        fees: fees_of(&edit["fees"]),
-        account: edit["account"].as_str().and_then(some),
-        budget: edit["budget"].as_str().unwrap_or_default().to_string(),
-        day: edit["day"].as_str().and_then(day_of).unwrap_or(today),
-        paid_on: edit["paid_on"].as_str().and_then(day_of),
-        planned: edit["planned"].as_bool().unwrap_or(false),
-        note: edit["note"].as_str().unwrap_or_default().to_string(),
-        ties: edit["ties"].as_array().map(|t| t.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default(),
-    };
-    let origin = say("budget-origin-hand", &[("date", today.to_string())]);
-    with_undo(qt, shared, money_files(&root), || acts::make(&root, tr(), &new, &origin, today).map(|act| act.said))
-}
-
-/// A movement changed (design §3.1): only the fields its JSON holds, each
-/// as `acts::change` takes it; a field its kind does not allow is refused,
-/// with why. With Undo. Returns {said} or {problem}.
-pub(crate) fn change(qt: &QtThread, shared: &Arc<Shared>, address: &str, edit: &str) -> String {
-    let (config, root) = match folder() {
-        Ok(found) => found,
-        Err(e) => return problem(e),
-    };
-    let edit: Value = serde_json::from_str(edit).unwrap_or_default();
-    let has = |key: &str| edit.get(key).is_some();
-    let today = sioul_core::zone::now().date();
-    let change = acts::Change {
-        label: edit["label"].as_str().map(str::to_string),
-        gross: has("gross").then(|| money_of(&edit["gross"])),
-        fees: has("fees").then(|| fees_of(&edit["fees"])),
-        net: money_of(&edit["net"]),
-        day: edit["day"].as_str().and_then(day_of),
-        paid_on: has("paid_on").then(|| edit["paid_on"].as_str().and_then(day_of)),
-        note: edit["note"].as_str().map(str::to_string),
-        budget: edit["budget"].as_str().and_then(some),
-        planned: edit["planned"].as_bool(),
-        account: edit["account"].as_str().and_then(some),
-    };
-    let words = sioul_core::words::Words::of(&config);
-    let origin = say("budget-origin-hand", &[("date", today.to_string())]);
-    with_undo(qt, shared, money_files(&root), || acts::change(&root, &words, tr(), address, &change, &origin, today).map(|act| act.said))
 }
 
 /// A movement removed by what it is made from (Delete, Not this time,
@@ -394,6 +330,296 @@ pub(crate) fn put_back(qt: &QtThread, shared: &Arc<Shared>, address: &str) -> St
         Err(e) => return problem(e),
     };
     with_undo(qt, shared, money_files(&root), || acts::put_back(&root, address).map(|_| tr().text("movement-put-back", None)))
+}
+
+// ---------------------------------------------------------------- the side card
+
+// A movement on the one side card (card-unity step 11, the side cards' step 6): read whole,
+// changed one field at a time by what it is made from (`acts::allowed`: a bank's line keeps
+// its amount and its day), made from its line (« Boulangerie −12,40 hier »), or as a
+// recurring payment of its budget (« Se répète »), removed by what it is made from. Each
+// act puts the budget file and the store back whole with its « Annuler » (`with_undo`): a
+// change may record a line that no field written back could take away. Called by the forms'
+// thread (`things`), never the window's.
+
+/// The movement card's fields (`sheets::MOVEMENT`), each with the form's name that
+/// `acts::Allowed::fields` and `acts::Change` give it.
+const CARD_FIELDS: &[(&str, &str)] = &[("who", "label"), ("amount", "net"), ("day", "day"), ("account", "account"), ("budgets", "budget"), ("state", "planned"), ("gross", "gross"), ("fees", "fees"), ("paid_on", "paid_on"), ("note", "note")];
+
+/// A fee as a line of its card: its kind's words, then its amount (« Les frais bancaires 1,20 € »).
+pub(crate) fn fee_line(kind: &str, amount: f64) -> String {
+    format!("{} {}", tr().text(&format!("movement-fee-kind-{}", FeeKind::parse(kind).id()), None), tr().money(Money::from(amount.abs())))
+}
+
+/// An amount as typed: « −12,40 », « 1 200,50 € », « +1200 », « 12.40 »; the last of a
+/// comma and a point is the decimal one. None for what is no amount, or nothing.
+pub(crate) fn amount_typed(text: &str) -> Option<f64> {
+    let plain: String = text.trim().trim_end_matches("EUR").chars().filter(|c| !c.is_whitespace() && *c != '€').collect::<String>().replace('−', "-");
+    if !plain.chars().any(|c| c.is_ascii_digit()) || !plain.chars().all(|c| c.is_ascii_digit() || matches!(c, ',' | '.' | '-' | '+')) {
+        return None;
+    }
+    let normal = match (plain.rfind(','), plain.rfind('.')) {
+        (Some(comma), Some(point)) if comma > point => plain.replace('.', "").replace(',', "."),
+        (Some(_), Some(_)) => plain.replace(',', ""),
+        (Some(_), None) => plain.replace(',', "."),
+        _ => plain,
+    };
+    normal.parse::<f64>().ok().filter(|n| n.is_finite() && *n != 0.0)
+}
+
+/// A fee read from a line of its card: its amount, the line's last words that read as one,
+/// and its kind, named by its words in the window's language or by its id; the processor's
+/// when the line names none. None for a line with no amount.
+pub(crate) fn fee_of_line(line: &str) -> Option<Fee> {
+    let words: Vec<&str> = line.split_whitespace().collect();
+    let (at, amount) = (0..words.len()).find_map(|i| amount_typed(&words[i..].join(" ")).map(|a| (i, a)))?;
+    let named = sioul_core::words::folded(&words[..at].join(" "));
+    let kind = [FeeKind::Processor, FeeKind::Commission, FeeKind::Conversion, FeeKind::Contributions, FeeKind::Bank]
+        .into_iter()
+        .find(|k| {
+            let word = sioul_core::words::folded(&tr().text(&format!("movement-fee-kind-{}", k.id()), None));
+            !named.is_empty() && (word == named || named == k.id() || (named.chars().count() >= 4 && word.contains(&named)))
+        })
+        .unwrap_or_default();
+    Some(Fee { kind, amount: Money::from(amount.abs()), from: FeeFrom::Hand, about: false })
+}
+
+/// The fees of a card's lines (`fee_of_line`), a line with no amount left out.
+fn fees_of_lines(value: &Value) -> Vec<Fee> {
+    value.as_array().into_iter().flatten().filter_map(Value::as_str).filter_map(fee_of_line).collect()
+}
+
+/// A day said in a movement's line: yesterday's words, else a day as a task's line reads it
+/// (`capture::parse_day_with`). A day ahead that the words do not say is ahead (a weekday, a
+/// day and month without the year) is the last one that came: a movement is mostly noted
+/// after it moved. None for what says no day.
+fn day_said(w: &sioul_core::words::CaptureWords, yesterday: &[String], phrase: &str, today: jiff::civil::Date) -> Option<jiff::civil::Date> {
+    let folded = sioul_core::words::folded(phrase);
+    if yesterday.iter().any(|y| sioul_core::words::folded(y) == folded) {
+        return today.yesterday().ok();
+    }
+    let found = sioul_core::capture::parse_day_with(w, phrase, today)?;
+    if found <= today {
+        return Some(found);
+    }
+    let ahead_said = w.tomorrow.iter().chain(&w.next_week).any(|t| sioul_core::words::folded(t) == folded) || w.in_.iter().any(|i| folded.starts_with(&format!("{} ", sioul_core::words::folded(i))));
+    if ahead_said || phrase.contains(&found.year().to_string()) {
+        return Some(found);
+    }
+    let weekday = !phrase.chars().any(|c| c.is_ascii_digit());
+    let back = if weekday { jiff::Span::new().days(7) } else { jiff::Span::new().years(1) };
+    found.checked_sub(back).ok()
+}
+
+/// A new movement's line as typed (side cards §2.3: « Boulangerie −12,40 hier »): who, its
+/// amount signed as typed (money out with its minus), and its day, read from the line's end
+/// (a day of one to three words, an amount of one or two, « € » apart), once each; what is
+/// left is who. `yesterday`: the words for yesterday.
+pub(crate) fn line_of(w: &sioul_core::words::CaptureWords, yesterday: &[String], text: &str, today: jiff::civil::Date) -> (String, Option<f64>, Option<jiff::civil::Date>) {
+    let mut words: Vec<&str> = text.split_whitespace().collect();
+    let (mut amount, mut day) = (None, None);
+    loop {
+        let mut took = false;
+        if day.is_none() {
+            for n in (1..=words.len().min(3)).rev() {
+                if let Some(found) = day_said(w, yesterday, &words[words.len() - n..].join(" "), today) {
+                    day = Some(found);
+                    words.truncate(words.len() - n);
+                    took = true;
+                    break;
+                }
+            }
+        }
+        if !took && amount.is_none() {
+            for n in (1..=words.len().min(2)).rev() {
+                if let Some(found) = amount_typed(&words[words.len() - n..].join(" ")) {
+                    amount = Some(found);
+                    words.truncate(words.len() - n);
+                    took = true;
+                    break;
+                }
+            }
+        }
+        // Who is never read away whole: a line of an amount alone keeps it as its words.
+        if !took || words.is_empty() {
+            break;
+        }
+    }
+    if words.is_empty() {
+        return (text.trim().to_string(), amount, day);
+    }
+    (words.join(" "), amount, day)
+}
+
+/// A movement as its card reads it, from its data (`moneylist::data`), what it allows
+/// (`acts::Allowed::fields`) and why the rest stays (`says_of`): its sheet's fields, then the
+/// fields it keeps as they are (`fixed`: a bank's line's amount and day) and why (`says`).
+pub(crate) fn card_of(data: &Value, allowed: &[&str], says: &str) -> Value {
+    let fixed: Vec<&str> = CARD_FIELDS.iter().filter(|(_, form)| !allowed.contains(form)).map(|(card, _)| *card).collect();
+    // Yours: an estimate (a rule's, a payout's share) is Sioul's, never a line to change.
+    let fees: Vec<String> = data["fees"].as_array().into_iter().flatten().filter(|f| f["about"] != true).map(|f| fee_line(f["kind"].as_str().unwrap_or("processor"), f["amount"].as_f64().unwrap_or(0.0))).collect();
+    let state = data["state"].as_str().unwrap_or_default();
+    j!({
+        "who": data["who"].as_str().unwrap_or_default(),
+        "amount": data["amount"],
+        "day": data["day"].as_str().unwrap_or_default(),
+        "account": data["account"].as_str().unwrap_or_default(),
+        "budgets": data["budgets"][0]["id"].as_str().unwrap_or_default(),
+        "state": if matches!(state, "planned" | "announced") { "planned" } else { "" },
+        "gross": data["gross"],
+        "fees": fees,
+        "paid_on": data["paid_on"].as_str().unwrap_or_default(),
+        "note": data["note"].as_str().unwrap_or_default(),
+        "fixed": fixed,
+        "says": if fixed.is_empty() { "" } else { says },
+    })
+}
+
+/// Movement `key` as its card reads it (`card_of`). I/O: off the window's thread.
+pub(crate) fn card_record(key: &str) -> Result<Value, String> {
+    let (config, root) = folder()?;
+    let today = sioul_core::zone::now().date();
+    let books = movements::books(&root, &sioul_core::words::Words::of(&config), today);
+    let (m, gone) = moneylist::get(&books, key).ok_or_else(|| tr().text("movement-gone", None))?;
+    if gone {
+        return Err(tr().text("movement-gone", None));
+    }
+    let store = Store::load(&root).unwrap_or_default();
+    let allowed = acts::allowed(&books.ledger, &store, m);
+    Ok(card_of(&moneylist::data(&books.ledger, m), &allowed.fields, &says_of(allowed.made)))
+}
+
+/// One field of a movement's card as `acts::change` takes it: that field alone; an amount
+/// never emptied, a day that reads. What went wrong in words.
+pub(crate) fn change_of(field: &str, value: &Value) -> Result<acts::Change, String> {
+    let text = value.as_str().unwrap_or_default().trim().to_string();
+    let mut change = acts::Change::default();
+    match field {
+        "who" => change.label = Some(text),
+        "amount" => change.net = Some(money_of(value).ok_or_else(|| tr().text("budget-add-bad-amount", None))?),
+        "day" => change.day = Some(day_of(&text).ok_or_else(|| say("papers-bad-date", &[("date", text.clone())]))?),
+        // None said: the account its budget fills, as the form's first choice said.
+        "account" => change.account = some(&text),
+        "budgets" => change.budget = some(&text),
+        "state" => change.planned = Some(text == "planned"),
+        "gross" => change.gross = Some(money_of(value)),
+        "fees" => change.fees = Some(fees_of_lines(value)),
+        "paid_on" => change.paid_on = Some(day_of(&text)),
+        "note" => change.note = Some(text),
+        _ => return Err(tr().text("thing-gone", None)),
+    }
+    Ok(change)
+}
+
+/// What a new movement's card holds, as `acts::make` takes it: its day today unless said;
+/// to come when said (or when its day is ahead, which `make` decides).
+pub(crate) fn new_of(record: &Value, today: jiff::civil::Date) -> acts::New {
+    let text = |field: &str| record[field].as_str().unwrap_or_default().trim().to_string();
+    acts::New {
+        label: text("who"),
+        gross: money_of(&record["gross"]),
+        net: money_of(&record["amount"]),
+        fees: fees_of_lines(&record["fees"]),
+        account: some(&text("account")),
+        budget: text("budgets"),
+        day: day_of(&text("day")).unwrap_or(today),
+        paid_on: day_of(&text("paid_on")),
+        planned: text("state") == "planned",
+        note: text("note"),
+        ties: record["ties"].as_array().map(|t| t.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default(),
+    }
+}
+
+/// A new movement said to repeat (« Se répète »: each month or each year), as the budget
+/// file's recurring payment: on its day's day of the month (and month, each year), from its
+/// day. None for one that happens once.
+pub(crate) fn preset_of(record: &Value, today: jiff::civil::Date) -> Option<sioul_core::budget::PresetEdit> {
+    let every = record["every"].as_str().filter(|e| matches!(*e, "month" | "year"))?;
+    let day = day_of(record["day"].as_str().unwrap_or_default()).unwrap_or(today);
+    let text = |field: &str| record[field].as_str().unwrap_or_default().trim().to_string();
+    Some(sioul_core::budget::PresetEdit {
+        budget: text("budgets"),
+        label: text("who"),
+        amount: record["amount"].as_f64().unwrap_or(0.0),
+        every: every.to_string(),
+        day: day.day(),
+        month: (every == "year").then(|| day.month()),
+        from: day.to_string(),
+        ..sioul_core::budget::PresetEdit::default()
+    })
+}
+
+/// What an act with Undo answered ({said} or {problem}): its problem.
+fn refused(answer: &str) -> Result<(), String> {
+    let read: Value = serde_json::from_str(answer).unwrap_or_default();
+    match read["problem"].as_str().filter(|p| !p.is_empty()) {
+        Some(problem) => Err(problem.to_string()),
+        None => Ok(()),
+    }
+}
+
+/// A movement's key, from its address.
+fn key_of(address: &str) -> Option<String> {
+    address.strip_prefix("sioul:movement/").map(sioul_core::notes::decode).filter(|k| !k.is_empty())
+}
+
+/// One field of movement `key` changed from its card (`change_of`), with the files' Undo;
+/// its key as written (a mail's movement recorded as a line goes by the line's).
+pub(crate) fn card_change(qt: &QtThread, shared: &Arc<Shared>, key: &str, field: &str, value: &Value) -> Result<String, String> {
+    let change = change_of(field, value)?;
+    let (config, root) = folder()?;
+    let today = sioul_core::zone::now().date();
+    let words = sioul_core::words::Words::of(&config);
+    let origin = say("budget-origin-hand", &[("date", today.to_string())]);
+    let mut address = String::new();
+    let answer = with_undo(qt, shared, money_files(&root), || {
+        acts::change(&root, &words, tr(), key, &change, &origin, today).map(|act| {
+            address = act.address;
+            act.said
+        })
+    });
+    refused(&answer)?;
+    Ok(key_of(&address).unwrap_or_else(|| key.to_string()))
+}
+
+/// A new movement made from its card, with the files' Undo: a line of its budget (`new_of`),
+/// its key; or a recurring payment (`preset_of`), which has no card of its own: "".
+pub(crate) fn card_make(qt: &QtThread, shared: &Arc<Shared>, record: &Value) -> Result<String, String> {
+    let (_, root) = folder()?;
+    let today = sioul_core::zone::now().date();
+    let origin = say("budget-origin-hand", &[("date", today.to_string())]);
+    if let Some(preset) = preset_of(record, today) {
+        if preset.amount == 0.0 || !preset.amount.is_finite() {
+            return Err(tr().text("budget-add-bad-amount", None));
+        }
+        let ledger = sioul_core::budget::Ledger::load(&root)?;
+        if !ledger.budgets.iter().any(|b| b.id == preset.budget) {
+            return Err(tr().text("movement-no-budget", None));
+        }
+        let said = say("budget-added", &[("budget", ledger.budget_title(&preset.budget).to_string())]);
+        let path = root.join(sioul_core::budget::LEDGER);
+        refused(&with_undo(qt, shared, money_files(&root), || sioul_core::budget::record_preset(&path, &preset, &origin).map(|()| said)))?;
+        return Ok(String::new());
+    }
+    let new = new_of(record, today);
+    let mut address = String::new();
+    let answer = with_undo(qt, shared, money_files(&root), || {
+        acts::make(&root, tr(), &new, &origin, today).map(|act| {
+            address = act.address;
+            act.said
+        })
+    });
+    refused(&answer)?;
+    key_of(&address).ok_or_else(|| tr().text("movement-gone", None))
+}
+
+/// Movement `key` removed from its card by what it is made from (Delete, Not this time, Leave
+/// out, Not a payout), with the files' Undo.
+pub(crate) fn card_remove(qt: &QtThread, shared: &Arc<Shared>, key: &str) -> Result<(), String> {
+    let (config, root) = folder()?;
+    let today = sioul_core::zone::now().date();
+    let words = sioul_core::words::Words::of(&config);
+    refused(&with_undo(qt, shared, money_files(&root), || acts::remove(&root, &words, tr(), key, today).map(|act| act.said)))
 }
 
 // ---------------------------------------------------------------- from mail
@@ -794,11 +1020,9 @@ mod tests {
         assert_eq!((said.len(), said[0]["words"].as_str()), (1, Some("My bank · other")));
     }
 
-    /// A fee from the form: its kind, its amount without sign, by your hand; none for nothing.
+    /// An amount the card sends: none for nothing, signed as typed.
     #[test]
-    fn the_forms_fees_are_costs_of_your_hand() {
-        let fees = fees_of(&j!([{ "kind": "commission", "amount": -12.5 }, { "kind": "processor", "amount": 0 }]));
-        assert_eq!(fees, vec![Fee { kind: FeeKind::Commission, amount: Money(1250), from: FeeFrom::Hand, about: false }]);
+    fn the_cards_amounts_are_signed() {
         assert_eq!(money_of(&j!(0)), None);
         assert_eq!(money_of(&j!(-52.3)), Some(Money(-5230)));
     }
@@ -920,4 +1144,103 @@ pub(crate) fn fold_budget_mail(qt: &QtThread, shared: &Arc<Shared>, budget: &str
         }
     });
     String::new()
+}
+
+#[cfg(test)]
+mod card_tests {
+    use super::*;
+
+    fn day(year: i16, month: i8, day: i8) -> jiff::civil::Date {
+        jiff::civil::date(year, month, day)
+    }
+
+    /// A new movement's line in French and in English (card-unity step 11, side cards §2.3):
+    /// who, the amount signed as typed, its day from the line's end; a day and month without
+    /// the year is the last one that came; « tomorrow » stays ahead; no amount, none.
+    #[test]
+    fn a_movement_s_line_is_read_in_both_languages() {
+        let words = sioul_core::words::Words::builtin();
+        let w = &words.capture;
+        let today = day(2026, 12, 25);
+        let yesterday = ["hier".to_string(), "yesterday".to_string()];
+        assert_eq!(line_of(w, &yesterday, "Boulangerie −12,40 hier", today), ("Boulangerie".to_string(), Some(-12.4), Some(day(2026, 12, 24))));
+        assert_eq!(line_of(w, &yesterday, "Bakery -12.40 yesterday", today), ("Bakery".to_string(), Some(-12.4), Some(day(2026, 12, 24))));
+        assert_eq!(line_of(w, &yesterday, "Loyer −650 € 1/12", today), ("Loyer".to_string(), Some(-650.0), Some(day(2026, 12, 1))), "the last 1 December, not the next");
+        assert_eq!(line_of(w, &yesterday, "Salary 1 200,50 tomorrow", today), ("Salary".to_string(), Some(1200.5), Some(day(2026, 12, 26))));
+        assert_eq!(line_of(w, &yesterday, "Coffee", today), ("Coffee".to_string(), None, None));
+        assert_eq!(line_of(w, &yesterday, "12,40", today), ("12,40".to_string(), Some(12.4), None), "who is never read away whole");
+    }
+
+    /// An amount as typed, in French and in English; a fee as a line of its card and back.
+    #[test]
+    fn a_fee_is_a_line_of_its_card_and_back() {
+        sioul_core::config::stand_ins_only();
+        assert_eq!((amount_typed("1 200,50 €"), amount_typed("1,234.50"), amount_typed("−12,40"), amount_typed("+1200")), (Some(1200.5), Some(1234.5), Some(-12.4), Some(1200.0)));
+        assert_eq!((amount_typed("24/12"), amount_typed("hier"), amount_typed("0")), (None, None, None));
+        let fee = fee_of_line(&fee_line("bank", 1.2)).unwrap();
+        assert_eq!((fee.kind, fee.amount, fee.from), (FeeKind::Bank, Money::from(1.2), FeeFrom::Hand));
+        assert_eq!(fee_of_line("commission 2,50").map(|f| (f.kind, f.amount)), Some((FeeKind::Commission, Money::from(2.5))));
+        assert_eq!(fee_of_line("3").map(|f| f.kind), Some(FeeKind::Processor), "no kind named: the processor's");
+        assert!(fee_of_line("no amount here").is_none());
+    }
+
+    /// A bank's movement on its card: its amount, its day, its account and whether it is to come
+    /// are the bank's (`fixed`), with why (`says`); a line of yours keeps nothing; an estimated
+    /// fee is Sioul's, never a line of the card. Every field of its sheet is read.
+    #[test]
+    fn a_bank_s_movement_keeps_its_amount_and_its_day() {
+        sioul_core::config::stand_ins_only();
+        let data = j!({ "who": "Bakery", "amount": -12.4, "day": "2026-12-24", "account": "main", "budgets": [{ "id": "home", "title": "Home", "amount": -12.4 }], "state": "done", "gross": null, "fees": [{ "kind": "bank", "amount": 0.5, "from": "hand", "about": false }, { "kind": "processor", "amount": 0.1, "from": "rule", "about": true }], "paid_on": null, "note": "" });
+        let bank = card_of(&data, &["label", "gross", "fees", "paid_on", "note", "budget"], "The bank's");
+        assert_eq!((bank["fixed"].clone(), bank["says"].clone()), (j!(["amount", "day", "account", "state"]), j!("The bank's")));
+        assert_eq!((bank["budgets"].as_str(), bank["amount"].as_f64(), bank["state"].as_str(), bank["paid_on"].as_str()), (Some("home"), Some(-12.4), Some(""), Some("")));
+        assert_eq!(bank["fees"].as_array().map(Vec::len), Some(1), "an estimate is Sioul's");
+        let sheet = sioul_core::sheets::sheet("movement").unwrap();
+        for spot in sheet.spots.iter().filter(|s| !s.only_new) {
+            assert!(bank.get(spot.field).is_some(), "“{}” is read", spot.field);
+            assert!(CARD_FIELDS.iter().any(|(card, _)| *card == spot.field), "“{}” is changed by its form's name", spot.field);
+        }
+        let planned = j!({ "who": "Rent", "amount": -650.0, "day": "2027-01-05", "budgets": [{ "id": "home" }], "state": "planned", "fees": [] });
+        let line = card_of(&planned, &["label", "gross", "fees", "net", "day", "paid_on", "note", "budget", "planned", "account"], "");
+        assert_eq!((line["fixed"].clone(), line["says"].clone(), line["state"].clone()), (j!([]), j!(""), j!("planned")));
+    }
+
+    /// One field of the card is one change of that field alone, as the form's: an amount never
+    /// emptied, a day that reads, « what was paid » and « paid another day » taken back to
+    /// none; « Se répète » makes, it never changes.
+    #[test]
+    fn one_field_of_the_card_is_one_change() {
+        sioul_core::config::stand_ins_only();
+        assert_eq!(change_of("amount", &j!(-12.4)).unwrap(), acts::Change { net: Some(Money::from(-12.4)), ..Default::default() });
+        assert!(change_of("amount", &Value::Null).is_err(), "an amount is never emptied");
+        assert_eq!(change_of("day", &j!("2026-12-24")).unwrap(), acts::Change { day: Some(day(2026, 12, 24)), ..Default::default() });
+        assert!(change_of("day", &j!("hier")).is_err());
+        assert_eq!(change_of("budgets", &j!("home")).unwrap().budget.as_deref(), Some("home"));
+        assert_eq!((change_of("state", &j!("planned")).unwrap().planned, change_of("state", &j!("")).unwrap().planned), (Some(true), Some(false)));
+        assert_eq!(change_of("gross", &Value::Null).unwrap().gross, Some(None), "what was paid: not known");
+        assert_eq!(change_of("paid_on", &j!("")).unwrap().paid_on, Some(None), "paid on its own day");
+        assert_eq!(change_of("who", &j!(" Bakery ")).unwrap().label.as_deref(), Some("Bakery"));
+        assert_eq!(change_of("fees", &j!(["commission 2,50"])).unwrap().fees.map(|f| f.len()), Some(1));
+        assert!(change_of("every", &j!("month")).is_err(), "« Se répète » makes, never changes");
+    }
+
+    /// A new movement is a line of its budget, tied as it is written (a message it comes from
+    /// counts it once); said to repeat, a recurring payment on its day's day of the month.
+    #[test]
+    fn a_new_movement_is_a_line_or_a_recurring_payment() {
+        sioul_core::config::stand_ins_only();
+        let today = day(2026, 12, 25);
+        let record = j!({ "who": "Bakery", "amount": -12.4, "day": "2026-12-24", "budgets": "home", "state": "", "fees": ["commission 0,40"], "ties": ["mid:a@example.org"] });
+        let new = new_of(&record, today);
+        assert_eq!((new.label.as_str(), new.net, new.budget.as_str(), new.day, new.planned), ("Bakery", Some(Money::from(-12.4)), "home", day(2026, 12, 24), false));
+        assert_eq!((new.fees.len(), new.ties.clone()), (1, vec!["mid:a@example.org".to_string()]));
+        assert_eq!(new_of(&j!({ "who": "Tea", "amount": -3.0, "budgets": "home" }), today).day, today, "today unless said");
+        assert!(preset_of(&record, today).is_none(), "once");
+        let mut monthly = record.clone();
+        monthly["every"] = j!("month");
+        let preset = preset_of(&monthly, today).unwrap();
+        assert_eq!((preset.every.as_str(), preset.day, preset.month, preset.from.as_str(), preset.amount, preset.budget.as_str()), ("month", 24, None, "2026-12-24", -12.4, "home"));
+        monthly["every"] = j!("year");
+        assert_eq!(preset_of(&monthly, today).unwrap().month, Some(12));
+    }
 }

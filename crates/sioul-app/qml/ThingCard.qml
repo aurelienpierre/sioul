@@ -71,6 +71,14 @@ CardFrame {
     // The field whose editor is open under its pill, and that pill.
     property var editing: null
     property Item editAnchor: card
+    // The fields the thing keeps as they are (a bank's line's amount and day, card-unity step
+    // 11), and why: their pills open no editor, a press says why in the status line.
+    readonly property var fixed: card.there && card.thing.record && Array.isArray(card.thing.record.fixed) ? card.thing.record.fixed : []
+    // What a new thing's line gives as it is typed, for the types whose table reads it
+    // (`thingLine`: a movement's « Boulangerie −12,40 hier », its amount and its day):
+    // {title, fields, shown}; nothing for the others.
+    readonly property string typedLine: card.titleTyping.trim() !== "" ? card.titleTyping : card.typedTitle
+    readonly property var lineRead: card.making && card.there && (card.thing.sheet.reads || []).length > 0 && card.typedLine.trim() !== "" && typeof card.sioul.thingLine === "function" ? JSON.parse(card.sioul.thingLine(card.kind, card.typedLine) || "{}") : ({})
 
     typeKind: card.kind
     typeWord: card.making && card.there ? card.thing.sheet["new"] : ""
@@ -230,7 +238,15 @@ CardFrame {
     // Whether a field says something: a detail with nothing waits in « + Détail ».
     function hasValue(spot) {
         const words = card.there && card.thing.shown ? card.thing.shown[spot.field] : ""
-        return typeof words === "string" && words !== ""
+        return (typeof words === "string" && words !== "") || card.lineWords(spot) !== ""
+    }
+
+    // What a new thing's line gives a field, in its pill's words, while nothing was set by hand.
+    function lineWords(spot) {
+        if (!card.making || card.held[spot.field] !== undefined || !card.lineRead.shown)
+            return ""
+        const words = card.lineRead.shown[spot.field]
+        return typeof words === "string" ? words : ""
     }
 
     // The words of a value as its pill says them, the card's own while the window has not
@@ -263,7 +279,7 @@ CardFrame {
     // What a pill says: a value's words, a number's or a day's with its name (« Seuil 10 »);
     // nothing said, the field's name, faint.
     function pillWord(spot) {
-        const words = card.there && card.thing.shown ? card.thing.shown[spot.field] || "" : ""
+        const words = card.lineWords(spot) || (card.there && card.thing.shown ? card.thing.shown[spot.field] || "" : "")
         if (words === "")
             return spot.word
         return ["number", "amount", "day", "line", "file"].indexOf(spot.editor) >= 0 ? spot.word + " " + words : words
@@ -314,16 +330,39 @@ CardFrame {
     // everything held, in one order of the forms' thread (`makeThing`). Asked once. Sent:
     // what it was made from (`fill`, its tie apart) and what came from now as it opened
     // (`now`), from which the thing is made as the card showed it, then what was touched.
-    function makeNow() {
-        const title = card.typedTitle.trim()
-        if (!card.making || card.makingToken !== "" || title === "")
+    // `leaving`: the card is being left; what it needs and lacks is then said, never asked.
+    function makeNow(leaving) {
+        const typed = card.typedTitle.trim()
+        if (!card.making || card.makingToken !== "" || typed === "")
             return
         if (!card.there) {
             card.makeAsked = true
             return
         }
         const held = Object.assign({}, card.held)
+        // What its line gave (a movement's amount and day), unless set by hand; its title the rest.
+        const read = card.lineRead.fields || {}
+        for (const field in read) {
+            if (held[field] === undefined)
+                held[field] = read[field]
+        }
+        const title = (card.lineRead.title || "").trim() !== "" ? card.lineRead.title.trim() : typed
         held[card.askedSpot.field] = title
+        // A value it cannot be made without (a movement's amount): its editor opens instead.
+        const needs = card.thing.sheet.needs || ""
+        const said = v => v !== null && v !== undefined && v !== "" && v !== 0
+        if (needs !== "" && !said(held[needs]) && !said(card.valueOf(needs))) {
+            const spot = card.spots.find(s => s.field === needs)
+            if (leaving === true || !spot) {
+                if (spot)
+                    card.said(card.sioul.textWith("thing-not-made-empty", "field", spot.word))
+                return
+            }
+            const pill = card.pillOf(needs)
+            if (pill)
+                card.openEditor(spot, pill)
+            return
+        }
         const given = Object.assign({}, card.fill)
         delete given.tie
         const edit = { fill: given, now: card.thing.now === undefined ? null : card.thing.now, held: held }
@@ -333,15 +372,19 @@ CardFrame {
     }
 
     // The new thing made (`thingMade`): the card goes on as its card, unless it was left
-    // meanwhile; not made, the status line says why and the card stays, its fields kept.
+    // meanwhile; made with no card of its own (a recurring payment), the card closes; not
+    // made, the status line says why and the card stays, its fields kept.
     function made(token, answer) {
         if (token === "" || token !== card.makingToken)
             return
         card.makingToken = ""
         const read = JSON.parse(answer || "{}")
         if ((read.id || "") === "") {
-            if (card.makingOpened !== card.host.opened)
+            const stays = card.makingOpened === card.host.opened
+            if (!stays || read.made === true)
                 card.making = false
+            if (stays && read.made === true)
+                card.host.close()
             return
         }
         const stays = card.makingOpened === card.host.opened && card.host.ref !== null && card.host.ref.card === "thing" && card.host.ref.making === true
@@ -357,7 +400,7 @@ CardFrame {
     function leave() {
         card.endTitle()
         if (card.making && card.typedTitle.trim() !== "")
-            card.makeNow()
+            card.makeNow(true)
     }
 
     function stepBack() {
@@ -425,8 +468,8 @@ CardFrame {
             })
     }
 
-    // The details « + Détail » lists: those with nothing said and not shown yet.
-    readonly property var missing: card.spots.filter(s => (s.place === "detail" || s.place === "block") && !card.hasValue(s) && card.added[s.field] !== true)
+    // The details « + Détail » lists: those with nothing said and not shown yet, and that change.
+    readonly property var missing: card.spots.filter(s => (s.place === "detail" || s.place === "block") && !card.hasValue(s) && card.added[s.field] !== true && card.fixed.indexOf(s.field) < 0)
     // The pills shown: those always there, then the details that say something or were asked.
     readonly property var pillSpots: card.spots.filter(s => s.place === "pill" || (s.place === "detail" && s.editor !== "own" && (card.hasValue(s) || card.added[s.field] === true)))
     // The blocks shown: those that say something or were asked, every one with « Tous les détails ».
@@ -434,7 +477,7 @@ CardFrame {
     readonly property var blockSpots: card.spots.filter(s => (s.place === "block" && (card.hasValue(s) || card.added[s.field] === true || card.allDetails)) || (s.editor === "own" && card.added[s.field] === true && !card.allDetails))
     // « Tous les détails »: every detail with nothing said yet, as a field under its name.
     // A supply's own fields among them (`own`): every field ready, the inventory's precision.
-    readonly property var allSpots: card.allDetails ? card.spots.filter(s => s.place === "detail" && (s.editor === "own" || (!card.hasValue(s) && card.added[s.field] !== true))) : []
+    readonly property var allSpots: card.allDetails ? card.spots.filter(s => s.place === "detail" && card.fixed.indexOf(s.field) < 0 && (s.editor === "own" || (!card.hasValue(s) && card.added[s.field] !== true))) : []
 
     function pillOf(field) {
         for (let i = 0; i < pillRepeater.count; i++) {
@@ -445,8 +488,13 @@ CardFrame {
         return null
     }
 
-    // A pill's editor under it (a sheet on a phone).
+    // A pill's editor under it (a sheet on a phone); a field the thing keeps as it is opens
+    // none: the status line says why.
     function openEditor(spot, pill) {
+        if (card.fixed.indexOf(spot.field) >= 0) {
+            card.said(card.thing.record.says || "")
+            return
+        }
         card.editAnchor = pill
         card.editing = spot
         editorPopup.now().open()
@@ -456,7 +504,7 @@ CardFrame {
     Keys.onPressed: event => {
         if (card.making && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) {
             card.endTitle()
-            card.makeNow()
+            card.makeNow(false)
             event.accepted = true
         }
     }

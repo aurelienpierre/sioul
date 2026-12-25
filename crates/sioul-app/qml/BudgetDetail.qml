@@ -297,7 +297,8 @@ ColumnLayout {
             text: detail.sioul.text("budget-add")
             icon.name: "list-add"
             icon.color: detail.theme.text
-            onClicked: movementDialog.now().begin(detail.budget)
+            // Its side card where you are, in this budget (card-unity step 11).
+            onClicked: detail.window.openCard({ kind: "movement", making: true, fill: { budgets: detail.budget } })
         }
     }
     Label {
@@ -462,20 +463,6 @@ ColumnLayout {
             theme: detail.theme
             window: detail.window
             budget: detail.budget
-        }
-    }
-
-    Later {
-        id: movementDialog
-
-        sourceComponent: Component {
-            MovementDialog {
-                id: movementDialogForm
-
-                sioul: detail.sioul
-                theme: detail.theme
-                onSaved: detail.reload()
-            }
         }
     }
 }

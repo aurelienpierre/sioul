@@ -1972,6 +1972,12 @@ pub mod qobject {
         #[qinvokable]
         fn change_row(self: &Sioul, token: &QString, id: &QString, fields: &QString, count: &QString);
 
+        /// A new thing's line read as it is typed, for the types whose line gives fields
+        /// (`things::line_read`, a movement's amount and day): {title, fields, shown}, "{}" for
+        /// the others. Pure reading, no file.
+        #[qinvokable]
+        fn thing_line(self: &Sioul, kind: &QString, line: &QString) -> QString;
+
         /// The appointments whose title holds `query`, a repeating one by its times to come
         /// (`search_things`' "occurrence" rows), looked for off the window's thread and
         /// brought by `appointments_found` (a task's « Libère » field, creation design §3).
@@ -2571,10 +2577,6 @@ pub mod qobject {
         fn reload_view_displays(self: Pin<&mut Sioul>);
 
 
-        /// A movement added by hand, once or recurring (JSON); returns what went wrong, else "".
-        #[qinvokable]
-        fn add_movement(self: Pin<&mut Sioul>, edit: &QString) -> QString;
-
         /// A project's billable time from one day to another, written as a
         /// spreadsheet (CSV) at a file address; returns what went wrong, else "".
         #[qinvokable]
@@ -2769,10 +2771,6 @@ pub mod qobject {
         #[qinvokable]
         fn payment_from(self: &Sioul, kind: &QString, key: &QString, trust: &QString) -> QString;
 
-        /// The payment's form saved into the budget file: {said} or {problem}.
-        #[qinvokable]
-        fn add_payment(self: Pin<&mut Sioul>, edit: &QString) -> QString;
-
         /// Your answer, once, on whether a payee's next movements go to a budget too: what it did, in words.
         #[qinvokable]
         fn decide_payee(self: Pin<&mut Sioul>, payee: &QString, budget: &QString, way: &QString, next: bool) -> QString;
@@ -2802,14 +2800,6 @@ pub mod qobject {
         /// One movement in full, by its address, with what it allows (`ledger::movement`).
         #[qinvokable]
         fn movement_detail(self: &Sioul, address: &QString) -> QString;
-
-        /// "New movement" from its form (JSON), with Undo: {said} or {problem}.
-        #[qinvokable]
-        fn make_movement(self: Pin<&mut Sioul>, edit: &QString) -> QString;
-
-        /// A movement changed in the fields its form gives (JSON), with Undo: {said} or {problem}.
-        #[qinvokable]
-        fn change_movement(self: Pin<&mut Sioul>, address: &QString, edit: &QString) -> QString;
 
         /// A movement removed by what it is made from, with Undo: {said} or {problem}.
         #[qinvokable]
@@ -10372,6 +10362,10 @@ impl qobject::Sioul {
         crate::things::change_row(&self.qt_thread(), &self.shared(), token.to_string(), id.to_string(), fields.to_string(), count.to_string());
     }
 
+    fn thing_line(&self, kind: &QString, line: &QString) -> QString {
+        QString::from(&crate::things::line_read(&kind.to_string(), &line.to_string()))
+    }
+
     fn ask_appointments(&self, query: &QString, from: &QString) {
         work::ask_appointments(&self.qt_thread(), &self.shared(), query.to_string(), from.to_string());
     }
@@ -10715,12 +10709,6 @@ impl qobject::Sioul {
         QString::from(&crate::payments::from(&kind.to_string(), &key.to_string(), &trust.to_string()))
     }
 
-    fn add_payment(self: Pin<&mut Self>, edit: &QString) -> QString {
-        let answer = crate::payments::add(&edit.to_string());
-        show(&self.qt_thread(), &self.shared());
-        QString::from(&answer)
-    }
-
     fn decide_payee(self: Pin<&mut Self>, payee: &QString, budget: &QString, way: &QString, next: bool) -> QString {
         let said = crate::payments::decide(&payee.to_string(), &budget.to_string(), &way.to_string(), next);
         show(&self.qt_thread(), &self.shared());
@@ -10755,14 +10743,6 @@ impl qobject::Sioul {
 
     fn movement_detail(&self, address: &QString) -> QString {
         QString::from(&crate::ledger::movement(&address.to_string()))
-    }
-
-    fn make_movement(self: Pin<&mut Self>, edit: &QString) -> QString {
-        QString::from(&crate::ledger::make(&self.qt_thread(), &self.shared(), &edit.to_string()))
-    }
-
-    fn change_movement(self: Pin<&mut Self>, address: &QString, edit: &QString) -> QString {
-        QString::from(&crate::ledger::change(&self.qt_thread(), &self.shared(), &address.to_string(), &edit.to_string()))
     }
 
     fn remove_movement(self: Pin<&mut Self>, address: &QString) -> QString {
@@ -11607,85 +11587,6 @@ impl qobject::Sioul {
 
     fn reload_view_displays(self: Pin<&mut Self>) {
         crate::viewdisplays::reload(&self.qt_thread(), &self.shared());
-    }
-
-    fn add_movement(mut self: Pin<&mut Self>, edit: &QString) -> QString {
-        #[derive(serde::Deserialize)]
-        struct Movement {
-            /// "once" or "recurring".
-            kind: String,
-            budget: String,
-            label: String,
-            amount: f64,
-            #[serde(default)]
-            date: String,
-            /// Recurring: "month" or "year", the day, the month of a yearly one, from, until.
-            #[serde(default)]
-            every: String,
-            #[serde(default)]
-            day: i8,
-            #[serde(default)]
-            month: Option<i8>,
-            #[serde(default)]
-            from: String,
-            #[serde(default)]
-            until: String,
-            #[serde(default)]
-            estimate: bool,
-            /// You pay it yourself, or send its invoice (`Preset::by_hand`).
-            #[serde(default)]
-            by_hand: bool,
-        }
-        let world = World::load();
-        let outcome = (|| {
-            let movement: Movement = serde_json::from_str(&edit.to_string()).map_err(|e| e.to_string())?;
-            let ledger = world.ledger().ok_or_else(|| tr().text("ui-no-budgets", None))?;
-            let path = world.ledger_path().ok_or_else(|| tr().text("ui-no-budgets", None))?;
-            if movement.amount == 0.0 || !movement.amount.is_finite() {
-                return Err(tr().text("budget-add-bad-amount", None));
-            }
-            let today = sioul_core::zone::now().date();
-            let origin = say("budget-origin-hand", &[("date", today.to_string())]);
-            if movement.kind == "recurring" {
-                let preset = budget::PresetEdit {
-                    budget: movement.budget.clone(),
-                    label: movement.label.clone(),
-                    amount: movement.amount,
-                    every: movement.every.clone(),
-                    day: movement.day,
-                    month: movement.month,
-                    from: movement.from.clone(),
-                    until: movement.until.clone(),
-                    estimate: movement.estimate,
-                    by_hand: movement.by_hand,
-                    ..budget::PresetEdit::default()
-                };
-                budget::record_preset(&path, &preset, &origin)?;
-            } else {
-                let date: jiff::civil::Date = movement.date.parse().unwrap_or(today);
-                let line = budget::Line {
-                    id: String::new(),
-                    budget: movement.budget.clone(),
-                    date,
-                    amount: sioul_core::money::Money::from_units(movement.amount),
-                    label: movement.label.trim().to_string(),
-                    planned: date > today,
-                    reserve: None,
-                    links: Vec::new(),
-                    preset: None,
-                    ..Default::default()
-                };
-                budget::record_line(&path, &line, &origin)?;
-            }
-            Ok::<String, String>(say("budget-added", &[("budget", ledger.budget_title(&movement.budget).to_string())]))
-        })();
-        let (line, problem) = match outcome {
-            Ok(line) => (line, String::new()),
-            Err(e) => (e.clone(), e),
-        };
-        self.as_mut().set_status(QString::from(&line));
-        show(&self.qt_thread(), &self.shared());
-        QString::from(&problem)
     }
 
     fn site_list(&self) -> QString {

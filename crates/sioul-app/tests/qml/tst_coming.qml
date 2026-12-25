@@ -91,9 +91,13 @@ Item {
         property bool compact: false
         property var menuAt: null
         property var opened: []
+        property var cards: []
 
         function openThing(item) {
             fakeWindow.opened = fakeWindow.opened.concat([item])
+        }
+        function openCard(ref) {
+            fakeWindow.cards = fakeWindow.cards.concat([ref])
         }
     }
 
@@ -285,15 +289,19 @@ Item {
             tryVerify(() => computer.bank !== null && computer.contracts !== null, 5000, "a computer's, with the tab")
         }
 
-        // A new movement names its bank account though the Budgets tab was never made.
-        function test_a_new_movement_has_its_accounts_on_a_phone() {
+        // A new movement opens its side card where you are (card-unity step 11), whose accounts
+        // Sioul gives with the card (`things::options`, "accounts"), though the Budgets tab was
+        // never made; Add's title and tie go with it.
+        function test_a_new_movement_opens_its_side_card_on_a_phone() {
             fakeWindow.compact = true
-            mock.bankAccounts = [{ id: "main", title: "Main account" }]
+            fakeWindow.cards = []
             const page = createTemporaryObject(pageComponent, root, { width: 412, height: 891 })
             tryVerify(() => named(page, "aheadAccount").length === 1, 5000)
             page.startNew()
             compare(page.bank, null)
-            compare(page.newAccounts, [{ id: "main", title: "Main account" }])
+            compare(fakeWindow.cards, [{ kind: "movement", making: true, fill: { title: "", tie: "" } }])
+            page.startNew({ title: "Bakery", tie: "mid:a@example.org" })
+            compare(fakeWindow.cards[1].fill, { title: "Bakery", tie: "mid:a@example.org" })
         }
 
         // The page opens with each account's sentences, what the hour leaves

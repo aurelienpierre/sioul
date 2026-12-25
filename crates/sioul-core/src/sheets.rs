@@ -143,6 +143,12 @@ pub struct Sheet {
     pub blocks: &'static [&'static str],
     /// The fields agents write that the card does not show, each with why.
     pub apart: &'static [(&'static str, &'static str)],
+    /// The fields a new one's line gives as it is typed (side cards §2.3: a movement's
+    /// « Boulangerie −12,40 hier » gives its amount and its day; `things::line_read`).
+    pub reads: &'static [&'static str],
+    /// The value it cannot be made without, besides its title (a movement's amount): at
+    /// Enter, when neither the card nor the line gives it, its editor opens instead.
+    pub needs: &'static str,
 }
 
 use Editor::{Amount, Area, Category, Choice, Choices, Day, File, Flag, Lines, Line, Number, Own, Text};
@@ -174,6 +180,8 @@ const PROJECT: Sheet = Sheet {
         ("routes", "The mail that belongs to it is set on its page (« Sa page »)."),
         ("models", "Its models of task are set on its page (« Sa page »)."),
     ],
+    reads: &[],
+    needs: "",
 };
 
 const PAPER: Sheet = Sheet {
@@ -193,6 +201,8 @@ const PAPER: Sheet = Sheet {
     presets: &[("kind", "\"other\"")],
     blocks: &[],
     apart: &[("renewal", "Written by « Planifier le renouvellement », the paper's own act, which makes its task.")],
+    reads: &[],
+    needs: "",
 };
 
 const BUDGET: Sheet = Sheet {
@@ -212,6 +222,8 @@ const BUDGET: Sheet = Sheet {
     presets: &[("period", "\"month\""), ("area", "\"admin\"")],
     blocks: &[],
     apart: &[("links", "Its ties are made by « Lier à… » and shown by « Liens », as every thing's.")],
+    reads: &[],
+    needs: "",
 };
 
 const CONTRACT: Sheet = Sheet {
@@ -236,6 +248,8 @@ const CONTRACT: Sheet = Sheet {
     presets: &[],
     blocks: &[],
     apart: &[],
+    reads: &[],
+    needs: "",
 };
 
 const TIME: Sheet = Sheet {
@@ -254,6 +268,8 @@ const TIME: Sheet = Sheet {
     presets: &[],
     blocks: &[],
     apart: &[],
+    reads: &[],
+    needs: "",
 };
 
 const SUPPLY: Sheet = Sheet {
@@ -287,6 +303,8 @@ const SUPPLY: Sheet = Sheet {
         ("archived", "« Archiver » on its bar puts it away; « Désarchiver » brings it back."),
         ("picture", "Its picture comes with « Chercher » on its code, never typed."),
     ],
+    reads: &[],
+    needs: "",
 };
 
 const CONTACT: Sheet = Sheet {
@@ -315,6 +333,8 @@ const CONTACT: Sheet = Sheet {
         ("geo", "Its place on the map is found from its address."),
         ("hours", "An office's hours are their own block (« Horaires »), read from their source."),
     ],
+    reads: &[],
+    needs: "",
 };
 
 const MOVEMENT: Sheet = Sheet {
@@ -326,6 +346,8 @@ const MOVEMENT: Sheet = Sheet {
         pill("day", Day, "budget-add-date", ""),
         pill("account", Choice, "movement-form-account", "accounts"),
         pill("budgets", Choice, "budget-add-budget", "budgets"),
+        // A new one only: each month or year, it is made a recurring payment of its budget.
+        spot("every", Place::Detail, Choice, "thing-movement-every", "movement-every", true),
         detail("state", Flag, "movement-form-planned", "planned"),
         detail("gross", Amount, "movement-form-paid", ""),
         detail("fees", Lines, "movement-form-fees", ""),
@@ -335,6 +357,8 @@ const MOVEMENT: Sheet = Sheet {
     presets: &[],
     blocks: &[],
     apart: &[],
+    reads: &["amount", "day"],
+    needs: "amount",
 };
 
 const BOOKMARK: Sheet = Sheet {
@@ -351,6 +375,8 @@ const BOOKMARK: Sheet = Sheet {
     presets: &[],
     blocks: &["bookmark-captures"],
     apart: &[("links", "Its ties are made by « Lier à… » and shown by « Liens », as every thing's.")],
+    reads: &[],
+    needs: "",
 };
 
 const CLIENT: Sheet = Sheet {
@@ -378,6 +404,8 @@ const CLIENT: Sheet = Sheet {
         ("archived", "« Archiver » on its bar puts it away; « Désarchiver » brings it back."),
         ("declined", "« Pas un client » on its bar takes it out of every list."),
     ],
+    reads: &[],
+    needs: "",
 };
 
 const SITE: Sheet = Sheet {
@@ -403,6 +431,8 @@ const SITE: Sheet = Sheet {
     presets: &[("area", "\"admin\"")],
     blocks: &[],
     apart: &[],
+    reads: &[],
+    needs: "",
 };
 
 const PERSON: Sheet = Sheet {
@@ -427,6 +457,8 @@ const PERSON: Sheet = Sheet {
     presets: &[],
     blocks: &[],
     apart: &[],
+    reads: &[],
+    needs: "",
 };
 
 const ROUTINE: Sheet = Sheet {
@@ -436,6 +468,8 @@ const ROUTINE: Sheet = Sheet {
     presets: &[],
     blocks: &[],
     apart: &[],
+    reads: &[],
+    needs: "",
 };
 
 /// The thirteen types on the one card, in « Nouveau »'s order.
@@ -471,7 +505,7 @@ impl Sheet {
     }
 
     /// The card's table as the window reads it, its words in `tr`'s language:
-    /// {kind, new, spots: [{field, place, editor, word, from, only_new}], presets, blocks}.
+    /// {kind, new, spots: [{field, place, editor, word, from, only_new}], presets, blocks, reads, needs}.
     /// A new thing's card (`making`) keeps the spots offered on a new one only.
     pub fn view(&self, tr: &crate::i18n::Translator, making: bool) -> Value {
         let spots: Vec<Value> = self
@@ -480,7 +514,7 @@ impl Sheet {
             .filter(|s| making || !s.only_new)
             .map(|s| json!({ "field": s.field, "place": s.place, "editor": s.editor, "word": tr.text(s.word, None), "from": s.from, "only_new": s.only_new, "on": s.on(), "off": s.off() }))
             .collect();
-        json!({ "kind": self.kind, "new": tr.text(self.new_word, None), "spots": spots, "presets": Value::Object(self.preset()), "blocks": self.blocks })
+        json!({ "kind": self.kind, "new": tr.text(self.new_word, None), "spots": spots, "presets": Value::Object(self.preset()), "blocks": self.blocks, "reads": self.reads, "needs": self.needs })
     }
 }
 
@@ -511,7 +545,7 @@ mod tests {
             let form = crate::fields::form_fields(sheet.kind);
             for spot in sheet.spots {
                 let field = spot.field.split('.').next().unwrap_or_default();
-                let made_with = spot.only_new && (field == "stock" || field == "address");
+                let made_with = spot.only_new && (field == "stock" || field == "address" || field == "every");
                 assert!(readable.iter().any(|f| f == field) || form.iter().any(|f| f == field) || made_with, "{}: “{}” is no field of the type", sheet.kind, spot.field);
             }
             for (field, _) in sheet.apart {
@@ -588,5 +622,23 @@ mod tests {
         assert_eq!((flag("kind")["on"].clone(), flag("kind")["off"].clone()), (json!("project"), json!("")));
         assert_eq!((flag("ai")["on"].clone(), flag("ai")["off"].clone()), (json!(false), json!(true)), "unticked: open to agents, whatever the profile says");
         assert_eq!(flag("title")["on"], Value::Null);
+    }
+
+    /// A movement's line gives its amount and its day, and it is never made without an amount
+    /// (card-unity step 11): what it reads and needs are fields of its card, and only it reads.
+    #[test]
+    fn a_movement_reads_its_line_and_needs_its_amount() {
+        let movement = sheet("movement").unwrap();
+        assert_eq!((movement.reads, movement.needs), (&["amount", "day"][..], "amount"));
+        for sheet in SHEETS {
+            for field in sheet.reads.iter().chain(std::iter::once(&sheet.needs).filter(|n| !n.is_empty())) {
+                assert!(sheet.spots.iter().any(|s| s.field == *field && s.place != Place::Asked), "{}: “{field}” has its pill", sheet.kind);
+            }
+        }
+        let view = movement.view(&crate::i18n::Translator::new("fr"), true);
+        assert_eq!((view["reads"].clone(), view["needs"].clone()), (json!(["amount", "day"]), json!("amount")));
+        let every = view["spots"].as_array().unwrap().iter().find(|s| s["field"] == "every").cloned().unwrap();
+        assert_eq!((every["only_new"].clone(), every["from"].clone()), (json!(true), json!("movement-every")), "« Se répète » on a new one only");
+        assert!(!movement.view(&crate::i18n::Translator::new("fr"), false)["spots"].as_array().unwrap().iter().any(|s| s["field"] == "every"));
     }
 }

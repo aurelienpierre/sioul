@@ -150,6 +150,8 @@ Panel {
     readonly property Item tiesItem: ties.item
     // The scrolling body itself, for a kind that reads where it is scrolled (a message's HTML).
     readonly property Item scrollItem: scroll
+    // What the title's field holds as it is typed, before Enter (a new movement's line read as typed).
+    readonly property string titleTyping: titleField.text
 
     signal editAsked
     // The title written in place, when it changed.

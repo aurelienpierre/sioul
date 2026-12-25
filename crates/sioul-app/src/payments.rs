@@ -2,8 +2,9 @@
 // Copyright © 2026 Aurélien Pierre
 
 //! Money movements from the window (docs/accounting.md, "Moving a movement",
-//! "A payment from any mail"): "A payment…" from a message or a letter, a
-//! short form filled from what it says, any budget chosen whatever the hour;
+//! "A payment from any mail"): "A payment…" from a message or a letter, what
+//! it says read for a new movement's side card (made by `things`, card-unity
+//! step 11), any budget chosen whatever the hour;
 //! a movement moved from its row, its effect said, and the payee's next
 //! movements asked about once, your answer the consent.
 
@@ -45,42 +46,6 @@ pub(crate) fn from(kind: &str, key: &str, trust: &str) -> String {
     match made {
         Some((payment, title)) if !payment.source.is_empty() => json!({ "payment": payment, "title": title, "budgets": budgets(&ledger) }).to_string(),
         _ => json!({ "problem": tr().text("payment-unread", None) }).to_string(),
-    }
-}
-
-/// The form's payment written into the budget file (`acts::Payment::record`):
-/// its message or letter in its links, a comment saying where it came from
-/// (`title`: the message's subject, the letter's sender). Returns {said} or {problem}.
-pub(crate) fn add(edit: &str) -> String {
-    #[derive(serde::Deserialize)]
-    struct Edit {
-        payment: acts::Payment,
-        #[serde(default)]
-        title: String,
-    }
-    let config = load_config();
-    let Some(root) = config.records_root() else { return json!({ "problem": tr().text("papers-no-store", None) }).to_string() };
-    let edit: Edit = match serde_json::from_str(edit) {
-        Ok(edit) => edit,
-        Err(e) => return json!({ "problem": e.to_string() }).to_string(),
-    };
-    let today = sioul_core::zone::now().date();
-    let origin = if edit.payment.source.starts_with("sioul:letter/") {
-        "payment-origin-letter"
-    } else if edit.payment.source.starts_with("sioul:text/") {
-        "payment-origin-text"
-    } else {
-        "payment-origin-mail"
-    };
-    let origin = say(origin, &[("title", edit.title.clone()), ("date", today.to_string())]);
-    match edit.payment.record(&root, today, &origin) {
-        Ok((_, written)) => {
-            // "Added" only when it was: the same payment a line holds already writes nothing.
-            let ledger = sioul_core::budget::Ledger::load(&root).unwrap_or_default();
-            let said = if written { "ui-line-added" } else { "ui-line-already" };
-            json!({ "said": say(said, &[("budget", ledger.budget_title(&edit.payment.budget).to_string())]) }).to_string()
-        }
-        Err(problem) => json!({ "problem": problem }).to_string(),
     }
 }
 

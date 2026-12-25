@@ -110,7 +110,6 @@ Item {
         function hasForm(address) { return false }
     }
 
-    Component { id: movementMade; MovementDialog { sioul: mock; theme: testTheme } }
     Component { id: bankMade; BankAccountDialog { sioul: mock; theme: testTheme } }
     Component { id: reserveMade; ReserveDialog { sioul: mock; theme: testTheme } }
     Component { id: medicineMade; MedicineDialog { sioul: mock; theme: testTheme } }
@@ -193,27 +192,6 @@ Item {
         }
 
         readonly property var cases: [
-            {
-                name: "movement, recurring",
-                made: movementMade,
-                show: d => {
-                    d.budgets = [{ id: "b", title: "Courses" }]
-                    d.begin("b")
-                    d.choosing = true
-                    d.recurring = true
-                }
-            },
-            {
-                name: "movement, once with more",
-                made: movementMade,
-                show: d => {
-                    d.budgets = [{ id: "b", title: "Courses" }]
-                    d.accounts = [{ id: "c", title: "Compte courant" }]
-                    d.begin("b")
-                    d.choosing = true
-                    d.more = true
-                }
-            },
             { name: "bank account", made: bankMade, show: d => d.edit(null) },
             { name: "reserve", made: reserveMade, show: d => d.edit(null) },
             { name: "medicine", made: medicineMade, show: d => d.edit(null, []) },

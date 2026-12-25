@@ -95,6 +95,32 @@ Item {
         return all.filter(s => making || !s.only_new).map(s => Object.assign({ on: null, off: null }, s))
     }
 
+    // A movement's table (sheets.rs, MOVEMENT), its words French: its line gives its amount and
+    // its day, and it is never made without an amount (card-unity step 11).
+    function movementSpots(making) {
+        const w = mock.text
+        const all = [
+            { field: "who", place: "asked", editor: "line", word: w("budget-add-label"), from: "", only_new: false },
+            { field: "amount", place: "pill", editor: "amount", word: w("budget-add-amount"), from: "", only_new: false },
+            { field: "day", place: "pill", editor: "day", word: w("budget-add-date"), from: "", only_new: false },
+            { field: "account", place: "pill", editor: "choice", word: w("movement-form-account"), from: "accounts", only_new: false },
+            { field: "budgets", place: "pill", editor: "choice", word: w("budget-add-budget"), from: "budgets", only_new: false },
+            { field: "every", place: "detail", editor: "choice", word: w("thing-movement-every"), from: "movement-every", only_new: true },
+            { field: "state", place: "detail", editor: "flag", word: w("movement-form-planned"), from: "planned", only_new: false, on: "planned", off: "" },
+            { field: "gross", place: "detail", editor: "amount", word: w("movement-form-paid"), from: "", only_new: false },
+            { field: "fees", place: "detail", editor: "lines", word: w("movement-form-fees"), from: "", only_new: false },
+            { field: "paid_on", place: "detail", editor: "day", word: w("movement-form-paid-on"), from: "", only_new: false },
+            { field: "note", place: "block", editor: "text", word: w("movement-form-note"), from: "", only_new: false }
+        ]
+        return all.filter(s => making || !s.only_new).map(s => Object.assign({ on: null, off: null }, s))
+    }
+    function movementSheet(making) {
+        return { kind: "movement", "new": mock.text("thing-new-movement"), spots: root.movementSpots(making), presets: {}, blocks: [], reads: ["amount", "day"], needs: "amount" }
+    }
+    function movementOptions() {
+        return { accounts: [{ value: "", word: mock.text("movement-form-account-budget") }, { value: "main", word: "Compte courant" }], budgets: [{ value: "home", word: "Maison" }], "movement-every": [{ value: "", word: mock.text("budget-add-once") }, { value: "month", word: mock.text("thing-movement-every-month") }] }
+    }
+
     function options() {
         return {
             "areas": ["work", "admin", "household", "personal"].map(a => ({ value: a, word: mock.text("area-" + a) })),
@@ -116,6 +142,8 @@ Item {
         // The projects as Sioul keeps them.
         property var projects: ({})
         property var routines: ({ "morning": { title: "Matin", step: ["10 min Étirements"], auto: false } })
+        // A bank's line (`ledger::card_record`): its amount, day, account and state are the bank's.
+        property var movements: ({ "bank:main/X1": { who: "Boulangerie", amount: -12.4, day: "2026-12-24", account: "main", budgets: "home", state: "", gross: null, fees: [], paid_on: "", note: "", fixed: ["amount", "day", "account", "state"], says: "" } })
         property var supplies: ({ "s1": { name: "Timbres", category: ["Poste"], area: "work", low_at: 10, packaging: "", unit: "", ean: "", buy: null, buy_vat: null, sell: null, bought_by: null, reference: "", sku: "", link: "", project: "", note: "", fields: {} } })
 
         signal answered(string key, string answer)
@@ -149,9 +177,41 @@ Item {
             return out
         }
 
+        // A new movement's line as `things::line_read` reads it (a stand-in): « hier » its day, a
+        // number its amount, the rest who.
+        function thingLine(kind, line) {
+            if (kind !== "movement")
+                return "{}"
+            const words = line.trim().split(/\s+/)
+            const fields = {}
+            const shown = {}
+            if (words.length > 1 && words[words.length - 1] === "hier") {
+                words.pop()
+                fields.day = "2026-12-24"
+                shown.day = "hier"
+            }
+            if (words.length > 1 && /^[−+-]?\d+(,\d+)?$/.test(words[words.length - 1])) {
+                const typed = words.pop()
+                fields.amount = Number(typed.replace("−", "-").replace(",", "."))
+                shown.amount = typed
+            }
+            return JSON.stringify({ title: words.join(" "), fields: fields, shown: shown })
+        }
+
         function ask(kind, json) {
-            const asked = JSON.parse(json)
+            const asked = JSON.parse(json || "{}")
             mock.asked = mock.asked.concat([{ kind: kind, args: asked }])
+            if (kind === "new-thing" && asked.kind === "movement") {
+                const record = Object.assign({ day: "2026-12-25", budgets: "home" }, asked.fill || {})
+                return JSON.stringify({ kind: "movement", id: "", uri: "", title: "", sheet: root.movementSheet(true), shown: { day: "25 déc.", budgets: "Maison" }, record: record, now: { day: "2026-12-25", budgets: "home" }, options: root.movementOptions(), making: true })
+            }
+            if (kind === "thing-card" && asked.kind === "movement") {
+                const movement = mock.movements[asked.id]
+                if (!movement)
+                    return JSON.stringify({ kind: asked.kind, id: asked.id, problem: mock.text("thing-gone") })
+                const record = Object.assign({}, movement, { says: movement.fixed.length > 0 ? mock.text("movement-form-bank") : "" })
+                return JSON.stringify({ kind: "movement", id: asked.id, uri: "sioul:movement/" + encodeURIComponent(asked.id), title: movement.who, sheet: root.movementSheet(false), shown: { who: movement.who, amount: "−12,40", day: "24 déc.", account: "Compte courant", budgets: "Maison", state: "", gross: "", fees: "", paid_on: "", note: "" }, record: record, options: root.movementOptions(), making: false })
+            }
             if (kind === "new-thing") {
                 const record = Object.assign({ status: "", kind: "", area: "admin", ai: true }, asked.fill || {})
                 return JSON.stringify({ kind: asked.kind, id: "", uri: "", title: record.title || "", sheet: { kind: "project", "new": mock.text("thing-new-project"), spots: root.spots(true), presets: { status: "", kind: "" }, blocks: [] }, shown: mock.shownOf(record), record: record, now: { area: "admin", ai: true }, options: root.options(), making: true })
@@ -192,6 +252,12 @@ Item {
         function makeThing(token, kind, edit, ties) {
             const sent = JSON.parse(edit)
             mock.makes = mock.makes.concat([{ kind: kind, edit: sent.held, fill: sent.fill, now: sent.now, ties: JSON.parse(ties) }])
+            // A movement: a line of its budget, or a recurring payment, which has no card of its own.
+            if (kind === "movement") {
+                const id = ["month", "year"].indexOf(sent.held.every) >= 0 ? "" : "line:new"
+                Qt.callLater(() => mock.thingMade(token, JSON.stringify({ kind: kind, id: id, uri: id === "" ? "" : "sioul:movement/line%3Anew", problem: "", made: true })))
+                return
+            }
             const problem = mock.makeProblem
             if (problem === "")
                 mock.projects = Object.assign({}, mock.projects, { "p-new": Object.assign({ status: "", kind: "", area: "admin", rate: 0, client: "", budget: "", outcome: "" }, sent.now || {}, sent.fill || {}, sent.held) })
@@ -612,9 +678,88 @@ Item {
             compare(card.pendingLines.step, 0, "no line waiting any more")
         }
 
+        // A bank's movement on the side card (card-unity step 11): its amount, its day, its account
+        // and whether it is to come are the bank's: their pills open no editor, a press says why
+        // in the status line and writes nothing; its budget changes; « + Détail » offers nothing
+        // it keeps.
+        function test_a_bank_s_amount_cannot_be_changed_and_says_why() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.thingKinds.indexOf("movement") >= 0)
+            verify(host.show({ kind: "movement", itemId: "bank:main/X1" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && host.thingCard.kind === "movement", 5000)
+            const card = host.thingCard
+            waitForRendering(host)
+            compare(card.fixed, ["amount", "day", "account", "state"])
+            mock.status = ""
+            const amount = root.find(card, "thingPill-amount")
+            verify(amount !== null && amount.visible, "its amount shows")
+            compare(amount.word, mock.text("budget-add-amount") + " −12,40")
+            amount.clicked()
+            compare(mock.status, mock.text("movement-form-bank"), "said why")
+            verify(card.editing === null, "no editor opens")
+            root.find(card, "thingPill-day").clicked()
+            verify(card.editing === null)
+            compare(mock.changes.length, 0, "nothing written")
+            root.find(card, "thingPill-budgets").clicked()
+            tryVerify(() => card.editing !== null && card.editing.field === "budgets", 2000, "its budget changes")
+            verify(card.missing.every(s => card.fixed.indexOf(s.field) < 0), "« + Détail » offers nothing it keeps")
+            card.addDetail("")
+            verify(card.allSpots.every(s => card.fixed.indexOf(s.field) < 0), "nor « Tous les détails »")
+        }
+
+        // A new movement's line read as it is typed (card-unity step 11, side cards §2.3): its
+        // amount and its day in their pills before Enter, made with them and who; one whose line
+        // gives no amount opens the amount's editor at Enter instead of being made; once given,
+        // it is made.
+        function test_a_new_movement_reads_its_line_and_needs_its_amount() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.startNew("movement", {}))
+            tryVerify(() => host.thingCard !== null && host.thingCard.making && host.thingCard.there && host.thingCard.kind === "movement", 5000)
+            const card = host.thingCard
+            const field = root.find(card, "cardTitleField")
+            field.text = "Boulangerie −12,40 hier"
+            tryCompare(root.find(card, "thingPill-amount"), "word", mock.text("budget-add-amount") + " −12,40")
+            compare(root.find(card, "thingPill-day").word, mock.text("budget-add-date") + " hier", "the line's day over today's")
+            verify(!root.find(card, "thingPill-amount").faint)
+            compare(mock.makes.length, 0, "nothing made while it is typed")
+            field.accepted()
+            compare(mock.makes.length, 1)
+            compare([mock.makes[0].edit.who, mock.makes[0].edit.amount, mock.makes[0].edit.day], ["Boulangerie", -12.4, "2026-12-24"])
+            tryVerify(() => !card.making && card.thingId === "line:new", 5000, "the card goes on as the movement's")
+
+            const again = createTemporaryObject(hostComponent, win.contentItem)
+            verify(again.startNew("movement", {}))
+            tryVerify(() => again.thingCard !== null && again.thingCard.making && again.thingCard.there, 5000)
+            const second = again.thingCard
+            const title = root.find(second, "cardTitleField")
+            title.text = "Café"
+            title.accepted()
+            compare(mock.makes.length, 1, "not made without its amount")
+            tryVerify(() => second.editing !== null && second.editing.field === "amount", 2000, "the amount's editor opens")
+            second.change(second.spots.find(s => s.field === "amount"), "3,20")
+            second.makeNow(false)
+            compare(mock.makes.length, 2)
+            compare([mock.makes[1].edit.who, mock.makes[1].edit.amount], ["Café", "3,20"])
+        }
+
+        // A new movement said to repeat is made as a recurring payment, which has no card of its
+        // own: the card closes; one filled from a message (« Un paiement… ») holds it as its tie.
+        function test_a_recurring_movement_closes_its_card() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.startNew("movement", { title: "Loyer", amount: -650, tie: "mid:loyer@example.org" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.making && host.thingCard.there, 5000)
+            const card = host.thingCard
+            compare(mock.asked.filter(a => a.kind === "new-thing").pop().args.fill, { title: "Loyer", amount: -650 }, "its tie apart")
+            card.change(card.spots.find(s => s.field === "every"), "month")
+            card.makeNow(false)
+            compare(mock.makes.length, 1, "its amount from the message: made at once")
+            compare([mock.makes[0].edit.every, mock.makes[0].ties], ["month", ["mid:loyer@example.org"]])
+            tryVerify(() => !host.open, 5000, "no card of its own: closed")
+        }
+
         // Its words: every word the card says is in the French catalogue.
         function test_its_words_are_french() {
-            for (const key of ["thing-add-detail", "thing-all-details", "thing-new-project", "thing-project-for-client", "thing-own-page", "thing-add-line", "thing-file-choose", "thing-removed"])
+            for (const key of ["thing-add-detail", "thing-all-details", "thing-new-project", "thing-project-for-client", "thing-own-page", "thing-add-line", "thing-file-choose", "thing-removed", "thing-new-movement", "thing-movement-every", "thing-movement-every-month", "thing-movement-every-year"])
                 verify(mock.words[key] !== undefined, key)
             compare(mock.words["thing-all-details"], "Tous les détails")
         }

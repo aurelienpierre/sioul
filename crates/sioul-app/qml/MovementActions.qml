@@ -31,8 +31,6 @@ Item {
     property var accounts: []
     // What an act on a movement could not do, in words; "" for nothing.
     property string problem: ""
-    // The form of Change…, once made (the window's tests).
-    readonly property var changing: changeForm.item
 
     // An act done: its effect in words, and what to ask once ({payee, budget, title, way}, or null).
     signal said(string text, var ask)
@@ -55,12 +53,12 @@ Item {
     // Every menu and form of it closed (the window's pictures).
     function closeAll() {
         menu.close()
-        changeForm.close()
     }
 
-    // Change… from elsewhere than the menu (a movement's pane).
+    // Change…, from the menu or a movement's pane: its side card (card-unity step 11), the
+    // fields its kind allows changed one at a time, the others said why on a press.
     function changeNow(row) {
-        changeForm.now().change(row)
+        actions.window.openCard({ kind: "movement", itemId: row.key || row.address, title: row.who || "" })
     }
 
     // The row Delete asks about, until its answer.
@@ -110,7 +108,7 @@ Item {
                     visible: rowMenu.allowed !== null && rowMenu.allowed.fields.length > 0 && rowMenu.row.gone !== true
                     height: visible ? implicitHeight : 0
                     text: actions.sioul.text("movement-change")
-                    onTriggered: changeForm.now().change(rowMenu.row)
+                    onTriggered: actions.changeNow(rowMenu.row)
                 }
                 MenuItem {
                     objectName: "movementPlace"
@@ -375,21 +373,6 @@ Item {
                         onClicked: sameForm.close()
                     }
                 }
-            }
-        }
-    }
-
-    // Change…: the movement's form, the fields its kind allows.
-    Later {
-        id: changeForm
-
-        sourceComponent: Component {
-            MovementDialog {
-                sioul: actions.sioul
-                theme: actions.theme
-                budgets: actions.budgets
-                accounts: actions.accounts
-                onChanged: text => actions.done(text)
             }
         }
     }
