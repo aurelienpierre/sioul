@@ -6598,9 +6598,12 @@ fn held(phone: bool, lately: bool, problem: bool) -> bool {
     lately && (phone || !problem)
 }
 
-/// How long the accounts' reports answer « Sync now »: a fetch's longest
-/// wait (three minutes, sioul-sync fetch.rs `FETCH`), and a margin.
-const ASKED_FOR: std::time::Duration = std::time::Duration::from_secs(4 * 60);
+/// How long the accounts' reports answer « Sync now », in seconds: a fetch's
+/// longest wait (three minutes, sioul-sync fetch.rs `FETCH`), and a margin.
+/// Measured on the wall clock, which goes on while a phone sleeps (an
+/// `Instant` stops then: a press, the phone locked, unlocked hours later,
+/// and the return's syncs were said as the answer; review 49, R49-1).
+const ASKED_FOR: i64 = 4 * 60;
 
 /// What « Sync now » asked (`sync_now`): when, and the accounts that answered
 /// since. Each account's first report within `ASKED_FOR` is the person's
@@ -6610,24 +6613,31 @@ const ASKED_FOR: std::time::Duration = std::time::Duration::from_secs(4 * 60);
 /// Memory alone.
 #[derive(Default)]
 pub(crate) struct SyncAsked {
-    at: Option<std::time::Instant>,
+    at: Option<i64>,
     answered: BTreeSet<String>,
     trouble_said: bool,
 }
 
 impl SyncAsked {
-    /// « Sync now » pressed at `now`: every account's next report answers it.
-    pub(crate) fn ask(&mut self, now: std::time::Instant) {
+    /// « Sync now » pressed at `now` (seconds of the wall clock): every account's next report answers it.
+    pub(crate) fn ask(&mut self, now: i64) {
         *self = SyncAsked { at: Some(now), ..SyncAsked::default() };
+    }
+
+    /// The window put away (`going_away`): nothing asked any more; the syncs
+    /// of its return are not answers to a press made before it went.
+    pub(crate) fn forget(&mut self) {
+        *self = SyncAsked::default();
     }
 
     /// Whether `account`'s report at `now` is said as the person's answer:
     /// its first since « Sync now », within `ASKED_FOR`. One that went through
     /// is not said once another account's trouble was (a problem, a wait,
     /// drafts refused), which it would cover: that one stays in the bar.
-    pub(crate) fn answers(&mut self, account: &str, trouble: bool, now: std::time::Instant) -> bool {
+    pub(crate) fn answers(&mut self, account: &str, trouble: bool, now: i64) -> bool {
         let Some(at) = self.at else { return false };
-        if now.saturating_duration_since(at) >= ASKED_FOR {
+        // Past the window, or the clock put back before the press: no longer an answer.
+        if now.saturating_sub(at) >= ASKED_FOR || now < at {
             *self = SyncAsked::default();
             return false;
         }
@@ -6644,7 +6654,7 @@ impl SyncAsked {
 
 /// Whether an account's report answers « Sync now » (`SyncAsked::answers`), now.
 pub(crate) fn answers_asked(shared: &Shared, account: &str, trouble: bool) -> bool {
-    shared.sync_asked.lock().is_ok_and(|mut asked| asked.answers(account, trouble, std::time::Instant::now()))
+    shared.sync_asked.lock().is_ok_and(|mut asked| asked.answers(account, trouble, jiff::Timestamp::now().as_second()))
 }
 
 /// What the status line says once a mail folder was deleted with what it
@@ -8066,7 +8076,7 @@ impl qobject::Sioul {
         update_weather(&qt, &shared);
         // Each account's next report is the person's answer (`SyncAsked`), asked before any starts.
         if let Ok(mut asked) = shared.sync_asked.lock() {
-            asked.ask(std::time::Instant::now());
+            asked.ask(jiff::Timestamp::now().as_second());
         }
         let calendars = pim::start_dav_watchers(&qt, &shared);
         if start_watchers(&qt, &shared) == 0 && calendars == 0 {
@@ -11359,6 +11369,10 @@ impl qobject::Sioul {
     fn going_away(mut self: Pin<&mut Self>) {
         self.as_mut().set_away(true);
         AWAY.store(true, Ordering::SeqCst);
+        // A « Sync now » pressed before: its answers end here (review 49, R49-1).
+        if let Ok(mut asked) = self.shared().sync_asked.lock() {
+            asked.forget();
+        }
         // How the pages were left, written at once by its own thread, and each change until
         // Sioul is back (the page shown, a scroll, kept as it leaves): Android may end it now.
         self.shared().view_writer.flush();
@@ -13844,8 +13858,8 @@ mod tests {
     /// decision on review 47's R47-4). Before, a phone showed « Refreshing… » and then nothing.
     #[test]
     fn sync_now_says_each_account_s_next_report_as_the_person_s_answer() {
-        let start = std::time::Instant::now();
-        let at = |seconds: u64| start + std::time::Duration::from_secs(seconds);
+        let start = 1_798_200_000_i64;
+        let at = |seconds: i64| start + seconds;
         let mut asked = SyncAsked::default();
         assert!(!asked.answers("gmail", true, at(0)), "nothing asked: a background line");
         asked.ask(at(0));
@@ -13858,13 +13872,23 @@ mod tests {
         assert!(!asked.answers("late", true, at(4 * 60 + 1)), "and forgotten");
         asked.ask(at(300));
         assert!(asked.answers("home", false, at(301)), "asked again: each answers again");
+        // R49-1: the wall clock goes on while a phone sleeps, and the window put away forgets.
+        asked.ask(at(1000));
+        assert!(!asked.answers("gmail", true, at(1000 + 3 * 3600)), "unlocked hours later: no longer an answer");
+        asked.ask(at(2000));
+        asked.forget();
+        assert!(!asked.answers("gmail", true, at(2001)), "put away: forgotten");
+        asked.ask(at(3000));
+        assert!(!asked.answers("gmail", true, at(2990)), "the clock put back before the press: no answer");
         let shared = Shared::default();
         assert!(!answers_asked(&shared, "gmail", true), "the window's own: nothing asked yet");
-        shared.sync_asked.lock().unwrap().ask(std::time::Instant::now());
+        shared.sync_asked.lock().unwrap().ask(jiff::Timestamp::now().as_second());
         assert!(answers_asked(&shared, "gmail", true) && !answers_asked(&shared, "gmail", true), "asked: once per account");
         let source = include_str!("backend.rs");
         let now = source.split("\n    fn sync_now(mut self: Pin<&mut Self>) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
-        assert!(now.find("asked.ask(std::time::Instant::now());").expect("asked") < now.find("pim::start_dav_watchers(").unwrap(), "asked before any watcher starts");
+        assert!(now.find("asked.ask(jiff::Timestamp::now().as_second());").expect("asked") < now.find("pim::start_dav_watchers(").unwrap(), "asked before any watcher starts");
+        let away = source.split("\n    fn going_away(mut self: Pin<&mut Self>) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(away.contains("asked.forget();"), "put away: the ask forgotten (R49-1)");
         let mail = source.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<Report, SyncError>) {").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(mail.contains("let told = answers_asked(shared, &account.id, result.is_err() || refused_drafts);"), "mail: asked");
         assert!(mail.contains("} else if !quiet && !told {"), "mail: an answer is not said as a background line first");
