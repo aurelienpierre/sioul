@@ -4374,7 +4374,8 @@ mod tests {
     /// the perf plan's change 1): the same Porch as one after the other,
     /// card for card and in the same order, over 200 messages of varied
     /// sizes, one not settled yet and one that does not parse; the next
-    /// making reads none again once every file settled.
+    /// making reads again only the one that does not parse once every file
+    /// settled, as one after the other does.
     #[test]
     fn the_cards_read_at_once_make_the_same_porch_as_one_after_the_other() {
         crate::config::stand_ins_only();
@@ -4421,15 +4422,21 @@ mod tests {
         assert!(one_by_one.len() >= 198, "{}", one_by_one.len());
         assert_eq!((parallel.messages, parallel.cards_read), (serial.messages, serial.cards_read), "{parallel:?} {serial:?}");
         assert_eq!((parallel.messages, parallel.cards_read, parsed_at_once), (200, 200, parsed), "every card read and counted once");
-        // The next making: only the file not settled is read again; once it settled, none.
+        // The next making: the file not settled is read again, and the one that does not
+        // parse (no card to keep, as one after the other); once the first settled, that one alone.
         let (again, times, parsed) = made(true);
         assert_eq!(again, at_once);
-        assert!(times.cards_read <= 1 && parsed <= 1, "{times:?} {parsed}");
+        assert!(times.cards_read <= 2 && parsed <= 2, "{times:?} {parsed}");
         std::thread::sleep(CARD_SETTLES + std::time::Duration::from_millis(100));
         made(true);
         let (settled, times, parsed) = made(true);
         assert_eq!(settled, at_once);
-        assert_eq!((times.cards_read, parsed), (0, 0), "every card kept: none read");
+        assert_eq!((times.cards_read, parsed), (1, 1), "every card kept: only the file that does not parse is read");
+        forget_cards();
+        let (_, serial_kept, _) = made(false);
+        made(false);
+        let (_, serial_again, serial_parsed) = made(false);
+        assert_eq!((serial_kept.cards_read, serial_again.cards_read, serial_parsed), (200, 1, 1), "one after the other alike");
         let _ = std::fs::remove_dir_all(&root);
     }
 
