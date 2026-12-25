@@ -894,17 +894,23 @@ pub(crate) fn amount_words(tr: &Translator, value: &Value, currency: &str) -> St
 
 // ---------------------------------------------------------------- the card's reads
 
+/// A record as its card shows it: a client without a name of its own said by its card's (the
+/// move's, one made from a card), so that its card, its change's line, its Undo's and its
+/// removal's name it (review 59 R59-8); every other type as read.
+fn as_shown(shared: &Shared, kind: &str, mut record: Value) -> Value {
+    if kind == "client" {
+        crate::clientcard::name_shown(&mut record, &crate::work::loaded(shared).contacts);
+    }
+    record
+}
+
 /// A thing's card whole, by {kind, id}: its sheet, its record, each field's words, its lists;
 /// {problem} when it cannot be read. Made off the window's thread (`ask("thing-card")`).
 pub(crate) fn card(shared: &Shared, asked: &str) -> String {
     let asked: Value = serde_json::from_str(asked).unwrap_or_default();
     let (kind, id) = (asked["kind"].as_str().unwrap_or_default(), asked["id"].as_str().unwrap_or_default());
     let answer = sheet_of(kind).and_then(|sheet| {
-        let mut record = read(kind, id)?;
-        // A client without a name of its own is said by its card's (the move's, one made from a card).
-        if kind == "client" {
-            crate::clientcard::name_shown(&mut record, &crate::work::loaded(shared).contacts);
-        }
+        let mut record = as_shown(shared, kind, read(kind, id)?);
         // A project's rate in its client's currency, as its invoices bill it, the client found
         // by its contacts too (review 58 R58-2): read for the card alone, never written
         // (`write` takes it out), and no longer at each field written or put back (R58-8).
@@ -1041,8 +1047,11 @@ fn changed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field: &st
         return Err(say("thing-not-made-empty", &[("field", tr().text(spot.word, None))]));
     }
     let record = read(kind, id)?;
+    let shown = as_shown(shared, kind, record.clone());
     let before = field_value(&record, field);
-    if before == value {
+    // Said as it is held, or as its card shows it (a client's name its card gives: typed as it
+    // is, it stays its card's and follows the card's renames, review 59 R59-8): nothing written.
+    if before == value || field_value(&shown, field) == value {
         return Ok(id.to_string());
     }
     // A supply's own fields: what had no value is taken out by the Undo (review 34 R34-6).
@@ -1055,7 +1064,7 @@ fn changed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field: &st
     if OWN_UNDO.contains(&kind) {
         return Ok(now);
     }
-    let title = title_of(sheet, &with_field(&record, field, value));
+    let title = title_of(sheet, &with_field(&shown, field, value));
     let line = say("thing-changed", &[("title", title), ("field", tr().text(spot.word, None))]);
     let (kind, back_id, field) = (kind.to_string(), now.clone(), field.to_string());
     crate::mail::offer_back(qt, shared, line, move |qt, shared| {
@@ -1284,7 +1293,7 @@ pub(crate) fn remove(qt: &QtThread, shared: &Arc<Shared>, token: String, kind: S
 /// `remove`'s work: what the thing held kept, the thing taken out, its Undo offered.
 fn removed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> Result<(), String> {
     let sheet = sheet_of(kind)?;
-    let title = read(kind, id).map(|record| title_of(sheet, &record)).unwrap_or_default();
+    let title = read(kind, id).map(|record| title_of(sheet, &as_shown(shared, kind, record))).unwrap_or_default();
     let kept = taken(qt, shared, kind, id)?;
     // Its writer offered its own « Annuler » (a movement's files put back whole).
     if OWN_UNDO.contains(&kind) {
@@ -1755,6 +1764,26 @@ mod tests {
         let code = include_str!("things.rs").split("#[cfg(test)]").next().unwrap().to_string();
         let change = code.split("fn changed(").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(change.contains("let before = field_value(") && change.contains("offer_back(") && change.contains("put_back("), "{change}");
+    }
+
+    /// A client named by its card is named in its change's line, its Undo's and its removal's
+    /// (review 59 R59-8): `changed` and `removed` read its record as its card shows it, and its
+    /// card's own name typed again writes nothing (it stays the card's, following its renames).
+    #[test]
+    fn a_client_named_by_its_card_is_named_in_its_lines() {
+        let code = include_str!("things.rs").split("#[cfg(test)]").next().unwrap().to_string();
+        let body = |name: &str| code.split(name).nth(1).unwrap().split("\n}\n").next().unwrap().to_string();
+        let change = body("fn changed(");
+        assert!(change.contains("let shown = as_shown(shared, kind, record.clone());") && change.contains("field_value(&shown, field) == value") && change.contains("title_of(sheet, &with_field(&shown, field, value))"), "{change}");
+        assert!(body("fn removed(").contains("title_of(sheet, &as_shown(shared, kind, record))"));
+        assert!(body("pub(crate) fn card(").contains("as_shown(shared, kind, read(kind, id)?)"));
+        // What `as_shown` gives a client: its own name, else its card's person, else its organisation.
+        let card = |name: &str, org: &str| sioul_core::contacts::Contact { uid: "c-1".into(), name: name.into(), org: org.into(), ..Default::default() };
+        for (own, contact, said) in [("", card("Lou Exemple", "Studio"), "Lou Exemple"), ("", card("", "Studio Lumen"), "Studio Lumen"), ("Atelier", card("Lou", ""), "Atelier")] {
+            let mut record = json!({ "name": own, "cards": "c-1" });
+            crate::clientcard::name_shown(&mut record, std::slice::from_ref(&contact));
+            assert_eq!(record["name"], said);
+        }
     }
 
     /// A contract made from what a message said (« Ajouter ▸ Contrat »), nothing touched on its
