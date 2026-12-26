@@ -801,8 +801,8 @@ msgstr "**Sioul en crée certaines de lui-même**, d’après ce que vos agendas
 
 #. paragraph
 #: docs/guide/going-further.md:189
-msgid "**A person's page** says who they are in one line, such as \"Child · 12 · lives with you\", then shows what is theirs."
-msgstr "**La page d’une personne** dit qui elle est en une ligne, comme « Enfant · 12 ans · vit avec vous », puis montre ce qui est à elle."
+msgid "**A person's page** is their card: their name, who they are to you, their details, then what is theirs."
+msgstr "**La page d’une personne** est sa fiche : son nom, qui elle est pour vous, ses détails, puis ce qui est à elle."
 
 #. cell
 #: docs/guide/going-further.md:191
@@ -837,8 +837,8 @@ msgstr "ses papiers, chacun avec où il en est"
 #. cell
 #: docs/guide/going-further.md:193
 msgctxt "column: How a thing becomes theirs"
-msgid "**For**, in a paper's form"
-msgstr "**Pour**, dans le formulaire d’un papier"
+msgid "**For**, on a paper's card"
+msgstr "**Pour**, sur la carte d’un papier"
 
 #. cell
 #: docs/guide/going-further.md:194
@@ -909,8 +909,8 @@ msgstr "les budgets et les sites que vous tenez pour elle"
 #. cell
 #: docs/guide/going-further.md:197
 msgctxt "column: How a thing becomes theirs"
-msgid "**For**, in a budget's form; **Opened for**, in a site's **Name and address…**"
-msgstr "**Pour**, dans le formulaire d’un budget ; **Ouvert pour**, dans **Nom et adresse…** d’un site"
+msgid "**For**, on a budget's card; **Opened for**, on a site's card"
+msgstr "**Pour**, sur la carte d’un budget ; **Ouvert pour**, sur la carte d’un site"
 
 #. heading
 #: docs/guide/going-further.md:199

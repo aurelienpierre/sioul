@@ -175,8 +175,8 @@ msgstr "**Son numéro, dans vos contacts** : un nouveau contact avec ce numér
 
 #. item
 #: docs/guide/texts.md:46
-msgid "**A payment, from what the text says**: the amount and the day read from its words, in a short form. It always asks you to check, since anyone can send a text under any name."
-msgstr "**Un paiement, d’après ce que dit le SMS** : le montant et le jour lus dans ses mots, dans un court formulaire. Il vous demande toujours de vérifier, car n’importe qui peut envoyer un SMS sous n’importe quel nom."
+msgid "**A payment, from what the text says**: a new movement's card where you are, the text's first words as its title and the text tied to it; you give the amount, since anyone can send a text under any name."
+msgstr "**Un paiement, d’après ce que dit le SMS** : la carte d’un nouveau mouvement là où vous êtes, les premiers mots du SMS comme titre et le SMS lié ; vous donnez le montant, car n’importe qui peut envoyer un SMS sous n’importe quel nom."
 
 #. item
 #: docs/guide/texts.md:47

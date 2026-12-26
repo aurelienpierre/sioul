@@ -419,8 +419,8 @@ msgstr "**Dans l’agenda**, pour un rendez-vous ;"
 
 #. item
 #: docs/guide/papers.md:119
-msgid "**A payment…**: a payment in your budgets, its form filled from what the letter says ([Mail about money](budgets.md#mail-about-money));"
-msgstr "**Un paiement…** : un paiement dans vos budgets, son formulaire rempli d’après ce que dit la lettre ([Les courriels qui parlent d’argent](budgets.md#mail-about-money)) ;"
+msgid "**A payment…**: a payment in your budgets, its card filled from what the letter says ([Mail about money](budgets.md#mail-about-money));"
+msgstr "**Un paiement…** : un paiement dans vos budgets, sa carte remplie d’après ce que dit la lettre ([Les courriels qui parlent d’argent](budgets.md#mail-about-money)) ;"
 
 #. item
 #: docs/guide/papers.md:120
