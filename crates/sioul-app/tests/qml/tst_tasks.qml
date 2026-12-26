@@ -247,8 +247,9 @@ Item {
             page.tasksText = JSON.stringify(Object.assign(JSON.parse(mock.tasks), { no_list: false }))
             wait(20)
             verify(form.asking && form.parent !== null, "kept while its answer is awaited")
+            mock.status = ""
             mock.thingWritten(mock.actTokens[0], JSON.stringify({ kind: "agenda", act: "new", place: "", problem: "agenda-new-failed" }))
-            compare(form.problem, "agenda-new-failed", "its answer heard")
+            compare(mock.status, "agenda-new-failed", "its form hidden: said in the status line (review 83 R83-5)")
             verify(!form.asking)
             mock.holdActs = false
         }

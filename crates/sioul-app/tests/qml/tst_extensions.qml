@@ -35,6 +35,8 @@ Item {
 
         property string extensions: ""
         property string extensionSignInForm: ""
+        // The window's status line (`sioul.status`).
+        property string status: ""
         property int pages: 0
         property var asked: []
 
@@ -303,6 +305,31 @@ Item {
             compare(mock.asked.filter(a => a.startsWith("calendar")), ["calendar timetable p-1 place:cloud/alex"], "chosen for its own agenda")
             verify(find(tab, "extensionNewCalendar:p-2") !== null && find(tab, "extensionNewCalendar:p-2").visible, "the other form stays open")
             tryVerify(() => find(tab, "extensionNewCalendar:p-1") === null, 2000, "put away once answered")
+            mock.holdActs = false
+        }
+
+        // The same, the first make refused once the other agenda's form opened (review 83 R83-5): its
+        // form is hidden, so its problem is said in the status line, and nothing is chosen.
+        function test_a_calendar_refused_while_another_form_opened_is_said_in_the_status_line() {
+            mock.holdActs = true
+            mock.actTokens = []
+            mock.asked = []
+            mock.status = ""
+            const tab = make([offer({ installed: true, enabled: true, signedIn: true, agendas: [
+                { id: "p-1", name: "Timetable: Alex", line: "Choose the calendar.", warn: true, place: "" },
+                { id: "p-2", name: "Timetable: Sam", line: "Choose the calendar.", warn: true, place: "" }
+            ] })])
+            find(tab, "extensionCalendar:p-1").activated(1)
+            const form = find(tab, "extensionNewCalendar:p-1")
+            find(form, "agendaNewName").text = "Alex"
+            form.make()
+            compare(mock.actTokens.length, 1)
+            find(tab, "extensionCalendar:p-2").activated(1)
+            verify(!form.visible, "the first kept, hidden")
+            mock.thingWritten(mock.actTokens[0], JSON.stringify({ kind: "agenda", act: "new", place: "", problem: "agenda-new-failed" }))
+            compare(mock.status, "agenda-new-failed", "said where it is seen")
+            compare(mock.asked.filter(a => a.startsWith("calendar")), [], "nothing chosen")
+            verify(find(tab, "extensionNewCalendar:p-2") !== null && find(tab, "extensionNewCalendar:p-2").visible, "the other form stays open")
             mock.holdActs = false
         }
 

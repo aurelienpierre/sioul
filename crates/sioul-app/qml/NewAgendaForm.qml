@@ -104,6 +104,10 @@ ColumnLayout {
         const answer = JSON.parse(text || "{}")
         const person = form.makingFor
         form.problem = answer.problem || ""
+        // A form kept hidden while asked (its host opened another): its problem said in the
+        // status line, where it is seen (review 83 R83-5).
+        if (form.problem !== "" && !form.visible)
+            form.sioul.status = form.problem
         if (form.problem === "") {
             // One of your people chosen: written as the agenda's line writes it.
             if (person !== "")
@@ -340,6 +344,8 @@ ColumnLayout {
                 return
             form.personAsked = ""
             form.problem = JSON.parse(answer || "{}").problem || ""
+            if (form.problem !== "" && !form.visible)
+                form.sioul.status = form.problem
         }
 
         function onThingMade(token, answer) {
