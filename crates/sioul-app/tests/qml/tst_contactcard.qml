@@ -153,6 +153,7 @@ Item {
         }
         function changeThing(token, kind, id, field, value) {
             mock.changes = mock.changes.concat([{ kind: kind, id: id, field: field, value: JSON.parse(value) }])
+            mock.tokens = mock.tokens.concat([token])
             if (field === "book") {
                 const next = Object.assign({}, mock.moved)
                 next[id] = JSON.parse(value)
@@ -161,6 +162,17 @@ Item {
         }
         function removeThing(token, kind, id) {
             mock.removedThings = mock.removedThings.concat([{ kind: kind, id: id }])
+        }
+        // Change `at` answered as the forms' thread answers it (`things::change`): the field as
+        // written in the file (`written`; by default as the card reads it now, `written_as_read`),
+        // or refused with `problem`.
+        property var tokens: []
+        function answerChange(at, written, problem) {
+            const change = Object.assign({ token: mock.tokens[mock.tokens.length - mock.changes.length + at] }, mock.changes[at])
+            const answer = { kind: change.kind, id: change.id, now: change.id, field: change.field, problem: problem || "" }
+            if (!problem)
+                answer.written = written !== undefined ? written : JSON.parse(mock.contactCard(change.id)).record[change.field]
+            mock.thingWritten(change.token, JSON.stringify(answer))
         }
         // A new contact's line as `things::line_read` reads it: its address apart from its name.
         function thingLine(kind, line) {
@@ -1170,14 +1182,17 @@ Item {
             writeFirstThenType(Qt.Key_9, Qt.Key_2)
             compare(mock.changes.length, 1, "the first written")
             phones([["cell", "tel:+33612345679"], ["work", "+33 1 00 00 00 01"], ["home", "+33 4 00 00 00 02"]])
+            // Its answer: the file as the write left it, the writer's layout.
+            mock.answerChange(0)
             wait(50)
             compare(card.thing.record.phones[0].value, "+33 6 12 34 56 79", "the read waits for the second")
             keyClick(Qt.Key_Return)
             compare(mock.changes.length, 2, "not refused for the writer's own layout")
             compare(mock.status, "")
             compare(mock.changes[1].value.map(e => e.value), ["tel:+33612345679", "+33 1 00 00 00 012", "+33 4 00 00 00 02"], "over the list as read")
-            // Read back; again, and another device changes the third number meanwhile: refused.
+            // Answered and read back; again, and another device changes the third number meanwhile: refused.
             phones([["cell", "tel:+33612345679"], ["work", "+33 1 00 00 00 012"], ["home", "+33 4 00 00 00 02"]])
+            mock.answerChange(1)
             second.focus = false
             tryVerify(() => card.thing.record.phones[1].value === "+33 1 00 00 00 012", 2000)
             mock.changes = []
@@ -1188,6 +1203,8 @@ Item {
             keyClick(Qt.Key_Return)
             compare(mock.changes.length, 1, "another line changed meanwhile: refused")
             verify(mock.status.indexOf("card-changed-since") === 0, mock.status)
+            // Its answer: written before the other device's change.
+            mock.answerChange(0, [["cell", "tel:+33612345678"], ["work", "+33 1 00 00 00 012"], ["home", "+33 4 00 00 00 02"]].map((p, at) => entry(p[0], p[1], at)))
             // Read back; again, and the read that comes still says the first as before its write: refused.
             second.focus = false
             phones([["cell", "tel:+33612345678"], ["work", "+33 1 00 00 00 012"], ["home", "+33 4 00 00 00 05"]])
@@ -1339,7 +1356,10 @@ Item {
             compare(mock.status, "card-changed-since-kept")
             compare(card.typing.index, 1, "the words wait in b")
             compare(b.text, "https://b.example.orgx")
-            // The second write read back (its line as sent): Enter writes b's words over it.
+            // Both writes answered, then the second read back (its line as sent): Enter writes b's
+            // words over it.
+            mock.answerChange(0, ["https://a.example.org1", "https://b.example.org"])
+            mock.answerChange(1, ["https://a.example.org12", "https://b.example.org"])
             urls(["https://a.example.org12", "https://b.example.org"])
             wait(50)
             compare(b.text, "https://b.example.orgx", "still waiting")
@@ -1414,6 +1434,122 @@ Item {
             keyClick(Qt.Key_Return)
             compare(mock.changes.length, 2, "never « a » sent back over « a12 »")
             compare(mock.status, "card-changed-since-kept")
+        }
+
+        // Review 75 R75-2 (probes O1otherBefore, O1stale): « a1 » written, « x » typed in b, and a
+        // read made before that write reached the file comes, another device's « z » in a's place.
+        // The write not answered yet, no read is taken for it: Enter is refused, the words wait in
+        // b; Enter again, from the read shown, still writes nothing. The write answered as written
+        // and its read come: Enter writes b's words over it, « a1 » kept.
+        function test_a_read_older_than_the_card_s_own_write_never_puts_it_back() {
+            mock.status = ""
+            mock.changes = []
+            const urls = list => {
+                root.cards = [root.office, Object.assign({}, root.jeanne, { urls: list }), root.shared]
+                mock.itemsChanged("contacts", JSON.stringify(["jeanne-1"]))
+            }
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org", "https://b.example.org", "https://c.example.org"] }), root.shared]
+            const card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            tryVerify(() => card.there && root.named(card, "thingLine-urls-2") !== undefined, 2000, "the card read")
+            const a = root.named(card, "thingLine-urls-0")
+            const b = root.named(card, "thingLine-urls-1")
+            a.forceActiveFocus()
+            a.cursorPosition = a.text.length
+            keyClick(Qt.Key_1)
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 1, "« a1 » written")
+            b.forceActiveFocus()
+            b.cursorPosition = b.text.length
+            keyClick(Qt.Key_X)
+            urls(["https://z.example.org", "https://b.example.org", "https://c.example.org"])
+            tryVerify(() => card.parked !== null, 2000, "the read waits")
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 1, "never [z, bx, c] sent over « a1 »")
+            compare(mock.status, "card-changed-since-kept")
+            compare(card.typing.index, 1, "the words wait in b")
+            compare(b.text, "https://b.example.orgx")
+            // Enter again, the write still not answered: the read shown is no base.
+            mock.status = ""
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 1, "never written from the read shown, older than « a1 »")
+            compare(mock.status, "card-changed-since-kept")
+            compare(b.text, "https://b.example.orgx", "the words still wait")
+            // A field of the card's written from that read waits too.
+            card.change(card.spots.find(s => s.field === "urls"), ["https://z.example.org", "https://b.example.org"])
+            compare(mock.changes.length, 1, "no write from the read older than « a1 »")
+            // Answered as written, then read back: Enter writes the words over it.
+            urls(["https://a.example.org1", "https://b.example.org", "https://c.example.org"])
+            mock.answerChange(0)
+            wait(50)
+            mock.status = ""
+            b.forceActiveFocus()
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 2, "written once the read of « a1 » came")
+            compare(JSON.stringify(mock.changes[1].value), JSON.stringify(["https://a.example.org1", "https://b.example.orgx", "https://c.example.org"]))
+            compare(mock.status, "")
+            compare(card.typing, null)
+        }
+
+        // Review 72 R72-N5: « 1 » written in a, « 2 » typed on that same line, then the write's
+        // answer and its read lay « a1 » out the writer's way (« a1/ »). The card knows that layout
+        // as its own write's (`written`): leaving the line writes its words, never refused, never
+        // set back to the line as read under them.
+        function test_the_line_just_written_typed_again_takes_its_own_layout() {
+            mock.status = ""
+            mock.changes = []
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org", "https://b.example.org"] }), root.shared]
+            const card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            tryVerify(() => card.there && root.named(card, "thingLine-urls-1") !== undefined, 2000, "the card read")
+            const a = root.named(card, "thingLine-urls-0")
+            a.forceActiveFocus()
+            a.cursorPosition = a.text.length
+            keyClick(Qt.Key_1)
+            keyClick(Qt.Key_Return)
+            keyClick(Qt.Key_2)
+            compare(card.typing.index, 0, "typed on the line just written")
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org1/", "https://b.example.org"] }), root.shared]
+            mock.answerChange(0)
+            mock.itemsChanged("contacts", JSON.stringify(["jeanne-1"]))
+            tryVerify(() => card.parked !== null, 2000, "the read waits")
+            root.named(card, "thingLine-urls-1").forceActiveFocus()
+            compare(mock.changes.length, 2, "never refused for its own layout")
+            compare(mock.status, "")
+            compare(JSON.stringify(mock.changes[1].value), JSON.stringify(["https://a.example.org12", "https://b.example.org"]), "the words typed, over the list as written")
+        }
+
+        // Review 76 R76-5: a number written, its label's list opened before the write's answer,
+        // which lays that number out the writer's way (a 4.0 card's `tel:`). Its own line as
+        // written has not moved: the label chosen is written onto it, never refused.
+        function test_a_label_chosen_after_its_own_line_came_back_laid_out_is_written() {
+            mock.status = ""
+            mock.changes = []
+            const entry = (label, value, at) => ({ label: label, value: value, was: value, at: at, of: 2, was_label: label })
+            root.cards = [root.office, Object.assign({}, root.jeanne, { phones: [entry("cell", "+33 6 12 34 56 78", 0), entry("", "+33 4 00 00 00 02", 1)] }), root.shared]
+            const card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            tryVerify(() => card.there && root.named(card, "thingLine-phones-1") !== undefined, 2000, "the card read")
+            const line = root.named(card, "thingLine-phones-1")
+            line.forceActiveFocus()
+            line.cursorPosition = line.text.length
+            keyClick(Qt.Key_Backspace)
+            keyClick(Qt.Key_3)
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 1, "the number written")
+            const box = root.named(card, "thingLineLabel-phones-1")
+            box.popup.open()
+            verify(box.openedOn !== "", "the list open on its line as sent")
+            const written = [entry("cell", "+33 6 12 34 56 78", 0), entry("", "tel:+33-4-00-00-00-03", 1)]
+            root.cards = [root.office, Object.assign({}, root.jeanne, { phones: written }), root.shared]
+            mock.answerChange(0, written)
+            tryVerify(() => card.thing.record.phones[1].value === "tel:+33-4-00-00-00-03", 2000, "taken as written")
+            box.activated(box.labels.findIndex(o => o.value === "work"))
+            box.popup.close()
+            compare(mock.changes.length, 2, "its own line: the label written")
+            compare(mock.status, "")
+            compare(JSON.stringify(mock.changes[1].value.map(e => [e.label, e.value])), JSON.stringify([["cell", "+33 6 12 34 56 78"], ["work", "tel:+33-4-00-00-00-03"]]))
+            compare(mock.changes[1].value[1].was, "tel:+33-4-00-00-00-03", "paired with its line as the file holds it")
         }
 
         // « Ajouter » pressed while words are typed in a line of the same list, by a click that
@@ -1571,8 +1707,10 @@ Item {
             b.forceActiveFocus()
             b.cursorPosition = b.text.length
             keyClick(Qt.Key_X)
-            // Both writes read back, the first address laid out the writer's way.
+            // Both writes answered and read back, the first address laid out the writer's way.
             root.cards = [root.office, jeanne(["https://a1.example.org/", "https://b.example.org"], "+33 6 12 34 56 789"), root.shared]
+            mock.answerChange(0)
+            mock.answerChange(1)
             mock.itemsChanged("contacts", JSON.stringify(["jeanne-1"]))
             wait(50)
             compare(b.text, "https://b.example.orgx", "not refilled while typing")

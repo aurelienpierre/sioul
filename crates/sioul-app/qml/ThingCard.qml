@@ -69,16 +69,21 @@ CardFrame {
     property var pendingLines: ({})
     property var focusLine: null
     // Words being typed in a line or an entry's part, not yet written ({field, index, part,
-    // read, begun, own}: what the field held, and that row's line, when the typing began; the
-    // card's own write of that field not read back yet): the card's reads wait meanwhile
-    // (`parked`), so that no row is made again nor refilled under them, and their write is
-    // checked against what was read then (`typedEnds`, review 70 R70-1).
+    // read, begun}: what the field held, and that row's line, when the typing began): the card's
+    // reads wait meanwhile (`parked`), so that no row is made again nor refilled under them, and
+    // their write is checked against what was read then (`typedEnds`, review 70 R70-1).
     property var typing: null
-    // The card's own writes not read back yet, by field ({before, sent, older}: the field as last
-    // read, as last sent, and as each write before the last sent it): a line the writer lays out
-    // its own way (a number, an address) is not taken for a change made meanwhile, nor a read made
-    // between two of those writes for the last one (`sameBut`, reviews 72 R72-N5 and 73 R73-2).
+    // The card's own writes not read back yet, by field ({before, sent, tokens, written, over}:
+    // the field as last read, as last sent, the writes not answered yet, the field as the last
+    // answer says the file holds it (things.rs `written_as_read`), and whether the card shows a
+    // read since that does not say that write). A read is the card's own write only when it says
+    // what that answer says: the writer's layout (a number, an address, an id given) is never
+    // taken for a change made meanwhile, and a read made before the write, or between two of
+    // them, is never taken for it (`sameBut`, reviews 70 R70-N1, 72 R72-N5, 75 R75-2).
     property var ownWrites: ({})
+    // The card's own writes taken as written, by field ({sent, written}): a list opened on a line
+    // as sent, which then shows that line as the file holds it, has not moved (review 76 R76-5).
+    property var laid: ({})
     // The card read again while words were typed: shown once they are written or left.
     property var parked: null
     // That read being shown (`showParked`): the rows it makes again end the editing of a field
@@ -178,6 +183,7 @@ CardFrame {
         card.parked = null
         card.giveBack = null
         card.ownWrites = ({})
+        card.laid = ({})
         card.signatureLeft()
         card.cardAsk.args = JSON.stringify({ kind: kind, id: id })
         card.cardAsk.again()
@@ -195,17 +201,103 @@ CardFrame {
             return
         }
         card.thing = read
-        // Shown: what it says is what the files hold, the card's own writes included; but for a
-        // read held back that a write of the card's was put into (`change`, its `patched`), that
-        // write is still not read back (review 73 R73-N4).
-        const own = {}
-        for (const field of Array.isArray(read.patched) ? read.patched : []) {
-            if (card.ownWrites[field] !== undefined)
-                own[field] = card.ownWrites[field]
-        }
-        card.ownWrites = own
+        card.ownWrites = card.ownLeft(read)
         if (read.title)
             card.host.named(read.id || "", read.title)
+    }
+
+    // The card's own writes a read just shown leaves not read back (review 75 R75-2). A write not
+    // answered yet stays, for that read may have been made before it reached the file: the card
+    // then shows a read that does not say it (`over`), from which nothing is written (`change`,
+    // `typedEnds`) until the read of that write comes. A write answered is read back, whatever
+    // the read says: it was asked after that answer (`written`); said as written, its lines as
+    // sent and as written are kept for a list open on one of them (`laid`). A read held back that
+    // a write of the card's was put into (`change`, its `patched`) keeps it (review 73 R73-N4).
+    function ownLeft(read) {
+        const patched = Array.isArray(read.patched) ? read.patched : []
+        const left = {}
+        for (const field in card.ownWrites) {
+            const own = card.ownWrites[field]
+            const value = card.valueIn(read.record || null, field)
+            if (patched.indexOf(field) >= 0)
+                left[field] = own
+            else if (own.tokens.length > 0)
+                left[field] = Object.assign({}, own, { over: card.canonical(value) !== card.canonical(own.sent) })
+            else if (own.written !== undefined && card.canonical(value) === card.canonical(own.written))
+                card.layOut(field, own)
+        }
+        return left
+    }
+
+    // The card's own write of `field` said as written: its lines as sent and as the file holds
+    // them, for a list opened on one of them (`ownLayout`).
+    function layOut(field, own) {
+        const laid = Object.assign({}, card.laid)
+        laid[field] = { sent: own.sent, written: own.written }
+        card.laid = laid
+    }
+
+    // Whether a list opened on `opened` (its line, `canonical`), whose row now holds `now`, saw
+    // the card's own write of that line come back as the file holds it, and nothing else move
+    // (review 76 R76-5).
+    function ownLayout(field, index, opened, now) {
+        const laid = card.laid[field]
+        if (!laid || !Array.isArray(laid.sent) || !Array.isArray(laid.written) || index >= laid.sent.length || index >= laid.written.length)
+            return false
+        return card.canonical(laid.sent[index]) === opened && card.canonical(laid.written[index]) === card.canonical(now)
+    }
+
+    // The answer to a write of the card's own (`token`, among its field's `tokens`): the field as
+    // the file holds it after that write (`written`), or a refusal. Once every write of that field
+    // is answered, the card takes the last answer as its own write: its record says the field as
+    // written (`takeWritten`), so that a second change pairs with its lines as the file holds them
+    // and a read that says it is its own, never another device's change (reviews 70 R70-N1, 72
+    // R72-N5); refused, the card is left to its read again. Words typed in that field meanwhile
+    // take it at their end (`typedEnds`); a read shown since that does not say it waits for the
+    // read asked now (`over`).
+    function ownAnswered(read, token) {
+        const field = read.field || ""
+        const own = card.ownWrites[field]
+        if (!own || token === "" || own.tokens.indexOf(token) < 0)
+            return
+        const answered = Object.assign({}, own, { tokens: own.tokens.filter(t => t !== token), written: (read.problem || "") === "" && read.written !== undefined ? read.written : undefined })
+        const left = Object.assign({}, card.ownWrites)
+        if (answered.tokens.length === 0 && answered.written === undefined)
+            delete left[field]
+        else
+            left[field] = answered
+        card.ownWrites = left
+        if (answered.tokens.length > 0 || answered.written === undefined)
+            return
+        if (answered.over) {
+            if (card.canonical(card.valueOf(field)) === card.canonical(answered.written))
+                card.takeWritten(field)
+            return
+        }
+        if (card.typing === null || card.typing.field !== field)
+            card.takeWritten(field)
+    }
+
+    // The card's own write of `field`, answered, taken as the file holds it: its record says the
+    // field as written (each line with what it was read as: a contact's `was`, a person's id), the
+    // rows it makes again saying nothing (`showing`), and the write read back.
+    function takeWritten(field) {
+        const own = card.ownWrites[field]
+        if (!own || own.written === undefined)
+            return
+        card.layOut(field, own)
+        const left = Object.assign({}, card.ownWrites)
+        delete left[field]
+        card.ownWrites = left
+        if (JSON.stringify(card.valueOf(field)) === JSON.stringify(own.written))
+            return
+        const showing = card.showing
+        card.showing = true
+        try {
+            card.thing = Object.assign({}, card.thing, { record: card.withValue(card.thing.record, field, own.written) })
+        } finally {
+            card.showing = showing
+        }
     }
 
     // The card read while words were typed, shown now.
@@ -238,8 +330,11 @@ CardFrame {
         const typed = card.typing
         if (typed !== null && typed.field === field && typed.index === index && typed.part === (part || ""))
             return
-        const read = card.valueOf(field)
-        card.typing = { field: field, index: index, part: part || "", read: read, begun: card.lineAt(read, index), own: card.ownWrites[field] || null }
+        // The card's own write answered and not read back: the field as written, never as sent
+        // (review 72 R72-N5).
+        const own = card.ownWrites[field]
+        const read = own && own.tokens.length === 0 && own.written !== undefined && !own.over ? own.written : card.valueOf(field)
+        card.typing = { field: field, index: index, part: part || "", read: read, begun: card.lineAt(read, index) }
     }
 
     // Row `index` of a field's value: a list's line (null past its end), else the one entry.
@@ -267,54 +362,71 @@ CardFrame {
             return false
         card.typing = null
         const parked = card.parked === null ? null : JSON.parse(card.parked)
-        const fresh = parked !== null && parked.kind === card.kind && (parked.id || "") === card.thingId ? card.valueIn(parked.record || null, field) : undefined
-        if (!changed || fresh === undefined || card.sameBut(fresh, typed)) {
+        let fresh = parked !== null && parked.kind === card.kind && (parked.id || "") === card.thingId ? card.valueIn(parked.record || null, field) : undefined
+        // No read came, but the card's own write of that field was answered meanwhile: the field
+        // as its answer says the file holds it is the read (`ownAnswered`, review 70 R70-N1).
+        const own = card.ownWrites[field]
+        const answered = fresh === undefined && own !== undefined && own.tokens.length === 0 && own.written !== undefined && !own.over
+        if (answered)
+            fresh = own.written
+        // The card shows a read that does not say its own write of that field (one made before
+        // it): nothing goes from it, which would put that write back as it was, until the read
+        // that says it comes (review 75 R75-2).
+        const waits = fresh === undefined && own !== undefined && own.over === true
+        const shown = () => {
+            if (answered)
+                card.takeWritten(field)
             card.showParked()
+        }
+        if (!changed || (fresh === undefined && !waits) || (fresh !== undefined && card.sameBut(fresh, typed))) {
+            shown()
             return false
         }
-        const now = card.lineAt(fresh, index)
-        const kept = still === true && (typed.begun === null ? Array.isArray(fresh) && Array.isArray(typed.read) && fresh.length === typed.read.length : now !== null && card.canonical(now) === card.canonical(typed.begun))
+        const now = card.lineAt(fresh !== undefined ? fresh : card.valueOf(field), index)
+        const count = fresh !== undefined ? fresh : card.valueOf(field)
+        const kept = still === true && (typed.begun === null ? Array.isArray(count) && Array.isArray(typed.read) && count.length === typed.read.length : now !== null && card.canonical(now) === card.canonical(typed.begun))
         card.sioul.status = card.sioul.text(kept ? "card-changed-since-kept" : "card-changed-since")
         if (!kept && card.focusLine !== null && card.focusLine.field === field && card.focusLine.index === index)
             card.focusLine = null
         card.giveBack = kept ? { field: field, index: index, part: typed.part, words: words } : null
+        if (answered)
+            card.takeWritten(field)
         card.showParked(!kept && typed.begun === null ? field : "")
         card.giveBack = null
-        // Typing goes on over the read shown, the card's own writes still not read back: a read
-        // that then says their last value laid out the writer's way is no change (review 73 R73-2).
+        // Typing goes on over the field as now shown; the card's own write not read back stays
+        // (`ownWrites`): a read that then says it as its answer does is no change.
         if (kept)
-            card.typing = { field: field, index: index, part: typed.part, read: fresh, begun: now, own: typed.own }
+            card.typing = { field: field, index: index, part: typed.part, read: card.valueOf(field), begun: now }
         return true
     }
 
     // Whether the field as read again (`fresh`) says what the typing began over (`typed.read`).
-    // While the card's own write of that field was not read back (`typed.own`), the lines that
-    // write changed may come back laid out the writer's way (a number as a 4.0 card's `tel:`, an
-    // address): no change made meanwhile, as long as they no longer say what they said before
-    // that write (a read made before it is a change); after several writes, only as the last
-    // sent them (a read made between two writes would put the older value back, reviews 73
-    // R73-2 and 74 R74-2), the row typed in is not one of them, and every other line and the
-    // count are as they were (review 72 R72-N5). The write then goes from the field as read
-    // again, those lines as the writer laid them.
+    // While the card's own write of that field was not read back, the read is that write only when
+    // every write of that field was answered and it says what the last answer says the file holds
+    // (`written`: the lines laid out the writer's way, a number as a 4.0 card's `tel:`, an address,
+    // a new line given its id): a read made before the write, or between two of them, never
+    // passes (reviews 70 R70-N1, 73 R73-2, 74 R74-2, 75 R75-2). Then every line the card's writes
+    // did not change pairs by place with the one the typing began over, the count kept, and the
+    // line typed in, if the card's writes changed it, was typed over as sent (review 72 R72-N5).
+    // The write then goes from the field as read again: nothing of what the typing began over is
+    // written but the words typed.
     function sameBut(fresh, typed) {
         if (card.canonical(fresh) === card.canonical(typed.read))
             return true
-        const own = typed.own
-        if (own === null || own === undefined || !Array.isArray(fresh) || !Array.isArray(typed.read) || !Array.isArray(own.sent) || fresh.length !== typed.read.length || fresh.length !== own.sent.length)
+        const own = card.ownWrites[typed.field]
+        if (own === undefined || own.tokens.length > 0 || own.written === undefined || card.canonical(fresh) !== card.canonical(own.written))
+            return false
+        if (!Array.isArray(fresh))
+            return card.canonical(typed.read) === card.canonical(own.sent)
+        const sent = Array.isArray(own.sent) ? own.sent : []
+        const read = Array.isArray(typed.read) ? typed.read : []
+        if (read.length !== fresh.length || sent.length !== fresh.length)
             return false
         const before = Array.isArray(own.before) ? own.before : []
-        const older = Array.isArray(own.older) ? own.older : []
-        // An earlier write that changed the count: its lines no longer pair with these by place.
-        if (older.some(o => !Array.isArray(o) || o.length !== own.sent.length))
+        const touched = k => k >= before.length || card.canonical(before[k]) !== card.canonical(sent[k])
+        if (typed.index < sent.length && touched(typed.index) && card.canonical(typed.begun) !== card.canonical(sent[typed.index]))
             return false
-        const touched = k => k >= before.length || k >= own.sent.length || card.canonical(before[k]) !== card.canonical(own.sent[k])
-        if (touched(typed.index))
-            return false
-        // One write not read back: a line it changed passes laid out the writer's way, so long as
-        // it no longer says what it said before. Several: only as the last sent it, since a read
-        // made between two of them, laid out the writer's way, says neither (review 74 R74-2).
-        const laidOut = (line, k) => older.length > 0 ? card.canonical(line) === card.canonical(own.sent[k]) : card.canonical(line) !== card.canonical(before[k])
-        return fresh.every((line, k) => touched(k) ? laidOut(line, k) : card.canonical(line) === card.canonical(typed.read[k]))
+        return fresh.every((line, k) => touched(k) || card.canonical(line) === card.canonical(read[k]))
     }
 
     // Whether a read held back while words are typed (`parked`) changed `field` from what the
@@ -367,6 +479,7 @@ CardFrame {
         card.parked = null
         card.giveBack = null
         card.ownWrites = ({})
+        card.laid = ({})
         card.signatureLeft()
         card.thing = null
         const given = Object.assign({}, card.fill)
@@ -594,6 +707,13 @@ CardFrame {
                 card.showParked()
             return
         }
+        // The card shows a read that does not say its own write of this field, not answered yet
+        // (one made before it reached the file, `over`): nothing goes from that read, which would
+        // put the write back as it was; said, until the read of that write comes (review 75 R75-2).
+        if (!card.making && card.ownWrites[spot.field] !== undefined && card.ownWrites[spot.field].over === true) {
+            card.sioul.status = card.sioul.text("card-changed-since")
+            return
+        }
         // A contact into another book: what that book would lose or change asked first, as the
         // Contacts page's chooser asked it; moved once said yes, or when there is nothing to say.
         if (card.kind === "contact" && spot.field === "book" && !card.making && confirmed !== true && value !== card.valueOf("book")) {
@@ -624,22 +744,26 @@ CardFrame {
             if (parked.record)
                 card.parked = JSON.stringify(Object.assign({}, parked, { record: card.withValue(parked.record, spot.field, card.valueOf(spot.field)), shown: Object.assign({}, parked.shown, { [spot.field]: shown[spot.field] }), patched: (parked.patched || []).concat([spot.field]) }))
         }
-        // Not read back yet: the field as last read (kept over several writes), as sent, and as
-        // each earlier write since that read sent it.
+        // Not read back yet: the field as last read (kept over several writes), as sent, the
+        // writes not answered yet (`ownAnswered`).
+        card.tokens += 1
+        const token = "thing-" + card.tokens + "-" + Date.now()
         const was = card.ownWrites[spot.field]
         const own = Object.assign({}, card.ownWrites)
-        own[spot.field] = { before: was ? was.before : before, sent: card.valueOf(spot.field), older: was ? (was.older || []).concat([was.sent]) : [] }
+        own[spot.field] = { before: was ? was.before : before, sent: card.valueOf(spot.field), tokens: (was ? was.tokens : []).concat([token]), written: undefined, over: false }
         card.ownWrites = own
-        card.tokens += 1
-        card.sioul.changeThing("thing-" + card.tokens + "-" + Date.now(), card.kind, card.thing.id, spot.field, JSON.stringify(value))
+        card.sioul.changeThing(token, card.kind, card.thing.id, spot.field, JSON.stringify(value))
     }
 
-    // A thing's change written, or put back by its Undo: read again, the window's own words.
-    // A change that moved its id (`now`: a stretch's key) follows it.
-    function written(answer) {
+    // A thing's change written, or put back by its Undo: read again, the window's own words,
+    // said even unchanged, so that the read of the card's own write always comes. The card's own
+    // write (`token`) taken as written (`ownAnswered`). A change that moved its id (`now`: a
+    // stretch's key) follows it.
+    function written(answer, token) {
         const read = JSON.parse(answer || "{}")
         if (card.making || !card.there || read.kind !== card.kind || read.id !== card.thing.id)
             return
+        card.ownAnswered(read, token || "")
         if ((read.now || "") !== "" && read.now !== read.id) {
             card.thingId = read.now
             card.thing = Object.assign({}, card.thing, { id: read.now })
@@ -647,7 +771,7 @@ CardFrame {
                 card.host.ref = Object.assign({}, card.host.ref, { itemId: read.now })
             card.cardAsk.args = JSON.stringify({ kind: card.kind, id: read.now })
         }
-        card.cardAsk.again()
+        card.cardAsk.againSaid()
     }
 
     // ---------------------------------------------------------------- making
@@ -915,7 +1039,7 @@ CardFrame {
         ignoreUnknownSignals: true
 
         function onThingWritten(token, answer) {
-            card.written(answer)
+            card.written(answer, token)
         }
         function onThingMade(token, answer) {
             card.made(token, answer)
@@ -1524,7 +1648,9 @@ CardFrame {
             }
             // The line moved under the open list: refused whatever was chosen, even the label the
             // line now in this row already has (review 76 R76-1). One opening, one choice.
-            const moved = labelBox.openedOn !== "" && labelBox.openedOn !== card.canonical(labelBox.line)
+            // The card's own write of that line come back as the file holds it is no move (review
+            // 76 R76-5).
+            const moved = labelBox.openedOn !== "" && labelBox.openedOn !== card.canonical(labelBox.line) && !card.ownLayout(labelBox.field, labelBox.index, labelBox.openedOn, labelBox.line)
             labelBox.openedOn = ""
             if (moved) {
                 card.sioul.status = card.sioul.text("card-changed-since")
@@ -1976,7 +2102,11 @@ CardFrame {
                         if (card.focusLine && editor.spot && card.focusLine.field === editor.spot.field && card.focusLine.index === row.index)
                             Qt.callLater(() => line.forceActiveFocus())
                     }
+                    // Its line taken as written while its words end (`showing`): the words are the
+                    // write's, never set back under it (`takeWritten`).
                     onHeldChanged: {
+                        if (card.showing && line.text !== line.loaded)
+                            return
                         if (!line.activeFocus || line.text === line.loaded)
                             line.load()
                     }
@@ -2240,7 +2370,11 @@ CardFrame {
                                                     partField.text = back
                                                 part.placed(partField)
                                             }
+                                            // Its line taken as written while its words end (`showing`): the words are the
+                                            // write's, never set back under it (`takeWritten`).
                                             onHeldChanged: {
+                                                if (card.showing && partField.text !== partField.loaded)
+                                                    return
                                                 if (!partField.activeFocus || partField.text === partField.loaded)
                                                     partField.load()
                                             }
@@ -2280,7 +2414,11 @@ CardFrame {
                                                     partArea.text = back
                                                 part.placed(partArea)
                                             }
+                                            // Its line taken as written while its words end (`showing`): the words are the
+                                            // write's, never set back under it (`takeWritten`).
                                             onHeldChanged: {
+                                                if (card.showing && partArea.text !== partArea.loaded)
+                                                    return
                                                 if (!partArea.activeFocus || partArea.text === partArea.loaded)
                                                     partArea.load()
                                             }
@@ -2384,7 +2522,7 @@ CardFrame {
                     onActivated: index => {
                         // Moved under the open list: refused, even the kind the identifier now in
                         // this row already has (review 76 R76-1).
-                        const moved = kindBox.openedOn !== "" && kindBox.openedOn !== card.canonical(idRow.held)
+                        const moved = kindBox.openedOn !== "" && kindBox.openedOn !== card.canonical(idRow.held) && !card.ownLayout(editor.spot ? editor.spot.field : "", idRow.index, kindBox.openedOn, idRow.held)
                         kindBox.openedOn = ""
                         if (moved) {
                             card.sioul.status = card.sioul.text("card-changed-since")
@@ -2432,7 +2570,11 @@ CardFrame {
                         if (card.focusLine && editor.spot && card.focusLine.field === editor.spot.field && card.focusLine.index === idRow.index)
                             Qt.callLater(() => idValue.forceActiveFocus())
                     }
+                    // Its line taken as written while its words end (`showing`): the words are the
+                    // write's, never set back under it (`takeWritten`).
                     onHeldChanged: {
+                        if (card.showing && idValue.text !== idValue.loaded)
+                            return
                         if (!idValue.activeFocus || idValue.text === idValue.loaded)
                             idValue.load()
                     }

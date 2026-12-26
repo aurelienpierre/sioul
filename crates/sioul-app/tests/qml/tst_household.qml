@@ -271,7 +271,13 @@ Item {
                 now[id][field] = JSON.parse(value)
                 mock.records = now
             }
-            Qt.callLater(() => mock.thingWritten(token, JSON.stringify({ kind: kind, id: id, field: field, problem: "" })))
+            // Answered as the backend does (`things::change`): the field as the card reads it
+            // from what was just written (`written_as_read`).
+            const card = kind === "person" ? JSON.parse(mock.personCard(id) || "{}") : {}
+            const answer = { kind: kind, id: id, field: field, problem: "" }
+            if (card.record && card.record[field] !== undefined)
+                answer.written = card.record[field]
+            Qt.callLater(() => mock.thingWritten(token, JSON.stringify(answer)))
         }
         function removeThing(token, kind, id) {
             mock.removedThings = mock.removedThings.concat([kind + ":" + id])

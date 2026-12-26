@@ -440,7 +440,18 @@ Item {
                 now[field] = JSON.parse(value)
                 mock.labelled = now
             }
-            Qt.callLater(() => mock.thingWritten(token, JSON.stringify({ kind: kind, id: id, field: field, problem: "" })))
+            // Answered as the backend does (`things::change`): the field as the card reads it
+            // from what was just written (`written_as_read`).
+            const asks = mock.asked
+            const read = JSON.parse(mock.ask("thing-card", JSON.stringify({ kind: kind, id: id })) || "{}")
+            mock.asked = asks
+            const answer = { kind: kind, id: id, field: field, problem: "" }
+            let at = read.record
+            for (const part of field.split("."))
+                at = at !== null && at !== undefined && typeof at === "object" ? at[part] : undefined
+            if (at !== undefined)
+                answer.written = at
+            Qt.callLater(() => mock.thingWritten(token, JSON.stringify(answer)))
         }
         // The card sends {fill, now, held}: what it was made from, what came from now, what was touched.
         function makeThing(token, kind, edit, ties) {
@@ -2001,6 +2012,8 @@ Item {
             tick.clicked()
             compare(mock.changes[0].value, "--05-12")
             tryCompare(root.find(overlay, "dateText"), "text", "--05-12")
+            // Its write answered before its « Annuler » can be pressed.
+            tryVerify(() => card.ownWrites.birthday === undefined, 2000, "the write answered")
             // Undo: its year back, the card read again as the window's answer comes.
             mock.structured = Object.assign({}, mock.structured, { birthday: "1984-05-12" })
             const reread = () => mock.answered(card.cardAsk.kind + " " + card.cardAsk.args, mock.ask(card.cardAsk.kind, card.cardAsk.args))
