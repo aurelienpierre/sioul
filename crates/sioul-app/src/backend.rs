@@ -1116,10 +1116,14 @@ pub mod qobject {
         #[qinvokable]
         fn set_follow_ups(self: Pin<&mut Sioul>, on: bool) -> QString;
 
-        /// A new agenda (part 5, `servers::make`): JSON {account, name, colour, events, tasks,
-        /// whose, person, area, reaches}; JSON {place, problem}.
+        /// An agenda made or subscribed to from its form, by the forms' thread, never the
+        /// window's: "new" (part 5, `servers::make`: JSON {account, name, colour, events, tasks,
+        /// whose, person, area, reaches}; answers {place, problem}), "subscribe" (a calendar by
+        /// its web address, `subscriptions::subscribe`: JSON {url, name, holidays, days_off,
+        /// after_class, id, whose, person, area}; answers {id, problem}). Told by `thing_written`
+        /// with `token`, the answer with {kind "agenda", act}.
         #[qinvokable]
-        fn new_agenda(self: Pin<&mut Sioul>, text: &QString) -> QString;
+        fn agenda_act(self: &Sioul, token: &QString, act: &QString, json: &QString);
 
         /// An agenda renamed, or recoloured ("#rrggbb"), sent by the next sync; what went wrong, else "".
         #[qinvokable]
@@ -1242,12 +1246,6 @@ pub mod qobject {
         /// calendar…), as JSON (`subscriptions::officials`).
         #[qinvokable]
         fn subscribe_officials(self: &Sioul) -> QString;
-
-        /// A calendar subscribed by its web address ({url, name, holidays,
-        /// days_off, after_class, id, whose, person, area}), then read at
-        /// once: {id, problem} as JSON (`subscriptions::subscribe`).
-        #[qinvokable]
-        fn subscribe_calendar(self: Pin<&mut Sioul>, text: &QString) -> QString;
 
         /// One field of a subscribed calendar ("url", "name", "holidays",
         /// "days_off", "after_class", "colour"); returns what went wrong, else "".
@@ -9397,10 +9395,6 @@ impl qobject::Sioul {
         QString::from(&crate::subscriptions::officials())
     }
 
-    fn subscribe_calendar(self: Pin<&mut Self>, text: &QString) -> QString {
-        QString::from(&crate::subscriptions::subscribe(&self.qt_thread(), &self.shared(), &text.to_string()))
-    }
-
     fn set_subscription_field(self: Pin<&mut Self>, id: &QString, field: &QString, value: &QString) -> QString {
         QString::from(&crate::subscriptions::set_field(&self.qt_thread(), &self.shared(), &id.to_string(), &field.to_string(), &value.to_string()))
     }
@@ -9464,12 +9458,28 @@ impl qobject::Sioul {
         QString::from(&problem)
     }
 
-    fn new_agenda(self: Pin<&mut Self>, text: &QString) -> QString {
-        let answer = match crate::servers::make(&self.qt_thread(), &self.shared(), &text.to_string()) {
-            Ok(place) => serde_json::json!({ "place": place, "problem": "" }),
-            Err(problem) => serde_json::json!({ "place": "", "problem": problem }),
-        };
-        QString::from(&answer.to_string())
+    fn agenda_act(&self, token: &QString, act: &QString, json: &QString) {
+        let (qt, shared, token, act, json) = (self.qt_thread(), self.shared(), token.to_string(), act.to_string(), json.to_string());
+        let queue = shared.form_writes.clone();
+        queue.put(
+            "formwrites",
+            Box::new(move || {
+                // An act that breaks is still answered, so that its form never waits for good.
+                let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match act.as_str() {
+                    "new" => match crate::servers::make(&qt, &shared, &json) {
+                        Ok(place) => serde_json::json!({ "place": place, "problem": "" }),
+                        Err(problem) => serde_json::json!({ "place": "", "problem": problem }),
+                    },
+                    "subscribe" => serde_json::from_str::<serde_json::Value>(&crate::subscriptions::subscribe(&qt, &shared, &json)).unwrap_or_default(),
+                    _ => serde_json::json!({ "problem": tr().text("task-save-failed-unknown", None) }),
+                }));
+                let mut answer = made.unwrap_or_else(|_| serde_json::json!({ "problem": tr().text("task-save-failed-unknown", None) }));
+                answer["kind"] = serde_json::json!("agenda");
+                answer["act"] = serde_json::json!(act);
+                let answer = answer.to_string();
+                let _ = qt.queue(move |mut sioul| sioul.as_mut().thing_written(QString::from(&token), QString::from(&answer)));
+            }),
+        );
     }
 
     fn rename_agenda(self: Pin<&mut Self>, id: &QString, name: &QString) -> QString {
@@ -14562,6 +14572,37 @@ mod tests {
         }
         let main = std::fs::read_to_string(dir.join("qml/main.qml")).unwrap();
         assert!(main.contains("sioul.hoursAct(\"demo-mark\", \"mark\", JSON.stringify({ key: contactsPage.openKey }))"));
+    }
+
+    /// An agenda made (« Nouvel agenda… », a new task list) or subscribed to from its form is
+    /// made by the forms' thread (`agenda_act` → `servers::make`, `subscriptions::subscribe`,
+    /// told by `thing_written` with its token): the synchronous invokables are gone, no page calls
+    /// them, each form asks with a token and hears its own answer (implementer 81).
+    #[test]
+    fn an_agenda_made_or_subscribed_is_off_the_window_s_thread() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
+        let code = backend.split("\nmod tests {").next().unwrap();
+        for gone in ["fn new_agenda(", "fn subscribe_calendar("] {
+            assert!(!code.contains(gone), "a synchronous door left: {gone}");
+        }
+        assert!(code.contains("fn agenda_act(self: &Sioul, token: &QString, act: &QString, json: &QString);"));
+        let act = code.split("    fn agenda_act(&self, token: &QString, act: &QString, json: &QString) {").nth(1).expect("its body").split("\n    }\n").next().unwrap();
+        for part in ["shared.form_writes.clone()", "queue.put(", "std::panic::catch_unwind(", "\"new\" => match crate::servers::make(&qt, &shared, &json)", "\"subscribe\" => serde_json::from_str::<serde_json::Value>(&crate::subscriptions::subscribe(&qt, &shared, &json))", "thing_written("] {
+            assert!(act.contains(part), "{part}: {act}");
+        }
+        for folder in ["qml", "qml/android"] {
+            for entry in std::fs::read_dir(dir.join(folder)).unwrap().flatten() {
+                if entry.path().extension().is_some_and(|e| e == "qml") {
+                    let text = std::fs::read_to_string(entry.path()).unwrap();
+                    assert!(!text.contains(".newAgenda(") && !text.contains(".subscribeCalendar("), "{} calls a synchronous door", entry.path().display());
+                }
+            }
+        }
+        for (page, call) in [("qml/NewAgendaForm.qml", "form.sioul.agendaAct(form.making, \"new\","), ("qml/SubscribeForm.qml", "form.sioul.agendaAct(form.making, \"subscribe\",")] {
+            let text = std::fs::read_to_string(dir.join(page)).unwrap();
+            assert!(text.contains(call) && text.contains("token === form.making"), "{page} asks and hears its own answer");
+        }
     }
 
     /// Every new invoice draft is made by the forms' thread (`make_invoice_draft`, told by

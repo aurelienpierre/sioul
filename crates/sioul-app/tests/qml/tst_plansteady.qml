@@ -74,9 +74,12 @@ Item {
         function refreshLists() { mock.refreshed += 1 }
         function agendasSetup() { return JSON.stringify({ agendas: [], accounts: [{ id: "dav", name: "you@example.org", google: false, kept: null }, { id: "local", name: "This device", google: false, kept: null }], persons: {} }) }
         property var made: []
-        function newAgenda(text) {
-            mock.made = mock.made.concat([JSON.parse(text)])
-            return JSON.stringify({ place: "dav/errands", problem: "" })
+        // An agenda made or subscribed to by the forms' thread (`agendaAct`), told a moment later
+        // by `thingWritten` with its token, as `agenda_act` answers.
+        signal thingWritten(string token, string answer)
+        function agendaAct(token, act, json) {
+            mock.made = mock.made.concat([JSON.parse(json)])
+            Qt.callLater(() => mock.thingWritten(token, JSON.stringify({ kind: "agenda", act: act, place: "dav/errands", problem: "" })))
         }
         function household() { return "{}" }
     }

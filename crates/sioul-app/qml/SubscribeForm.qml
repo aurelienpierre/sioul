@@ -62,7 +62,14 @@ ColumnLayout {
     signal cancelled
 
     // Opened again: the official calendars read, the person's country's shown, every field emptied.
+    // A subscription still asked by the form as it was is no longer this form's: its answer only
+    // says its problem (`leftToken`).
+    property string leftToken: ""
     function begin() {
+        if (form.making !== "") {
+            form.leftToken = form.making
+            form.making = ""
+        }
         try {
             form.offer = JSON.parse(form.sioul.subscribeOfficials() || "{}")
         } catch (e) {
@@ -124,7 +131,14 @@ ColumnLayout {
         return form.Window.window
     }
 
+    // The subscription asked of the forms' thread (`agendaAct("subscribe")`,
+    // `subscriptions::subscribe`), never made on the window's: its token until its answer ("" none),
+    // and the person chosen when it was pressed. A second press while it is asked makes nothing.
+    property string making: ""
+    property string makingFor: ""
     function make() {
+        if (form.making !== "")
+            return
         const holidays = form.kinds[kind.currentIndex]
         const areas = [[work, "work"], [admin, "admin"], [leisure, "leisure"]].filter(p => p[0].checked).map(p => p[1]).join("+")
         const asked = {
@@ -139,11 +153,20 @@ ColumnLayout {
             person: form.whose !== "yours" && form.personId === "" ? form.personName : "",
             area: areas
         }
-        const answer = JSON.parse(form.sioul.subscribeCalendar(JSON.stringify(asked)) || "{}")
+        form.problem = ""
+        form.making = "agenda-subscribe " + Date.now()
+        form.makingFor = form.whose !== "yours" ? form.personId : ""
+        form.sioul.agendaAct(form.making, "subscribe", JSON.stringify(asked))
+    }
+    function subscribedHeard(text) {
+        const answer = JSON.parse(text || "{}")
+        const person = form.makingFor
+        form.making = ""
+        form.makingFor = ""
         form.problem = answer.id ? "" : (answer.problem || "")
         // One of your people chosen: written as the agenda's line writes it.
-        if (answer.id && form.whose !== "yours" && form.personId !== "")
-            form.choosePerson("subscribed/" + answer.id)
+        if (answer.id && person !== "")
+            form.choosePerson("subscribed/" + answer.id, person)
         if (answer.id)
             form.done(answer.id)
     }
@@ -416,15 +439,26 @@ ColumnLayout {
     // The person chosen written for the agenda made, by the forms' thread
     // (`personAct("agenda-person")`, review 63 R63-10): what went wrong said on its answer.
     property string personAsked: ""
-    function choosePerson(place) {
+    function choosePerson(place, person) {
         form.personAsked = "agenda-person " + place + " " + Date.now()
-        form.sioul.personAct(form.personAsked, "agenda-person", JSON.stringify({ place: place, field: "person", person: form.personId }))
+        form.sioul.personAct(form.personAsked, "agenda-person", JSON.stringify({ place: place, field: "person", person: person }))
     }
     Connections {
         target: form.sioul
         ignoreUnknownSignals: true
 
         function onThingWritten(token, answer) {
+            if (token !== "" && token === form.making) {
+                form.subscribedHeard(answer)
+                return
+            }
+            if (token !== "" && token === form.leftToken) {
+                form.leftToken = ""
+                const problem = JSON.parse(answer || "{}").problem || ""
+                if (problem !== "")
+                    form.sioul.status = problem
+                return
+            }
             if (token === "" || token !== form.personAsked)
                 return
             form.personAsked = ""

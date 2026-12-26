@@ -45,7 +45,13 @@ Item {
                 : { act: "leave", sentence: "Stop showing “Sam’s chores”?", note: "", held: { events: 0, tasks: 3, meetings: 0 }, into: [], blocked: "", copy: "", devices: "" })
         }
         function removeAgendaAs(id, how) { mock.calls = mock.calls.concat([["remove", id, how]]); return "" }
-        function newAgenda(text) { mock.calls = mock.calls.concat([["new", JSON.parse(text)]]); return JSON.stringify({ place: "cloud/errands", problem: "" }) }
+        // An agenda made or subscribed to by the forms' thread (`agendaAct`), told a moment later
+        // by `thingWritten` with its token, as `agenda_act` answers.
+        signal thingWritten(string token, string answer)
+        function agendaAct(token, act, json) {
+            mock.calls = mock.calls.concat([["new", JSON.parse(json)]])
+            Qt.callLater(() => mock.thingWritten(token, JSON.stringify({ kind: "agenda", act: act, place: "cloud/errands", problem: "" })))
+        }
     }
 
     readonly property var view: ({

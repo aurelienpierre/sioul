@@ -48,8 +48,13 @@ ColumnLayout {
     signal made(string place)
     signal kept
 
-    // Opened afresh: on `account` (by id, "" the first) and named `name`.
+    // Opened afresh: on `account` (by id, "" the first) and named `name`. An agenda still asked
+    // by the form as it was is no longer this form's: its answer only says its problem (`leftToken`).
     function begin(account, name) {
+        if (form.making !== "") {
+            form.leftToken = form.making
+            form.making = ""
+        }
         accountChoice.currentIndex = Math.max(0, form.accounts.findIndex(a => a.id === account))
         newName.text = name || ""
         newEvents.checked = !form.tasksOnly
@@ -70,16 +75,34 @@ ColumnLayout {
         return form.Window.window
     }
 
+    // The agenda asked of the forms' thread (`agendaAct("new")`, `servers::make`), never made on
+    // the window's: its token until its answer ("" none), and the person chosen when Make was
+    // pressed. A second Make while it is asked makes nothing. `leftToken`: one asked before the form
+    // was opened afresh.
+    property string making: ""
+    property string makingFor: ""
+    property string leftToken: ""
     function make() {
+        if (form.making !== "" || form.account === null)
+            return
         const areas = [[newWork, "work"], [newAdmin, "admin"], [newLeisure, "leisure"]].filter(p => p[0].checked).map(p => p[1]).join("+")
         const named = form.whose !== "yours" && form.personId === ""
-        const answer = JSON.parse(form.sioul.newAgenda(JSON.stringify({ account: form.account.id, name: newName.text.trim(), colour: form.colour, events: !form.tasksOnly && (form.eventsOnly || newEvents.checked), tasks: !form.eventsOnly && (form.tasksOnly || (newTasks.enabled && newTasks.checked)), whose: form.whose, person: named ? form.name : "", area: areas, reaches: newWork.checked || newReaches.currentIndex === 0 ? "" : newReaches.choices[newReaches.currentIndex] })) || "{}")
+        form.problem = ""
+        form.making = "agenda-new " + Date.now()
+        form.makingFor = form.whose !== "yours" ? form.personId : ""
+        form.sioul.agendaAct(form.making, "new", JSON.stringify({ account: form.account.id, name: newName.text.trim(), colour: form.colour, events: !form.tasksOnly && (form.eventsOnly || newEvents.checked), tasks: !form.eventsOnly && (form.tasksOnly || (newTasks.enabled && newTasks.checked)), whose: form.whose, person: named ? form.name : "", area: areas, reaches: newWork.checked || newReaches.currentIndex === 0 ? "" : newReaches.choices[newReaches.currentIndex] }))
+    }
+    function madeHeard(text) {
+        const answer = JSON.parse(text || "{}")
+        const person = form.makingFor
+        form.making = ""
+        form.makingFor = ""
         form.problem = answer.problem || ""
         if (form.problem !== "")
             return
         // One of your people chosen: written as the agenda's line writes it.
-        if (form.whose !== "yours" && form.personId !== "")
-            form.choosePerson(answer.place)
+        if (person !== "")
+            form.choosePerson(answer.place, person)
         newName.text = ""
         form.made(answer.place)
     }
@@ -265,15 +288,26 @@ ColumnLayout {
     // The person chosen written for the agenda made, by the forms' thread
     // (`personAct("agenda-person")`, review 63 R63-10): what went wrong said on its answer.
     property string personAsked: ""
-    function choosePerson(place) {
+    function choosePerson(place, person) {
         form.personAsked = "agenda-person " + place + " " + Date.now()
-        form.sioul.personAct(form.personAsked, "agenda-person", JSON.stringify({ place: place, field: "person", person: form.personId }))
+        form.sioul.personAct(form.personAsked, "agenda-person", JSON.stringify({ place: place, field: "person", person: person }))
     }
     Connections {
         target: form.sioul
         ignoreUnknownSignals: true
 
         function onThingWritten(token, answer) {
+            if (token !== "" && token === form.making) {
+                form.madeHeard(answer)
+                return
+            }
+            if (token !== "" && token === form.leftToken) {
+                form.leftToken = ""
+                const problem = JSON.parse(answer || "{}").problem || ""
+                if (problem !== "")
+                    form.sioul.status = problem
+                return
+            }
             if (token === "" || token !== form.personAsked)
                 return
             form.personAsked = ""

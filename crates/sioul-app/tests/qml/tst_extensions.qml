@@ -75,10 +75,13 @@ Item {
         function agendasSetup() {
             return JSON.stringify({ accounts: [{ id: "cloud", name: "you@cloud.example.org", google: false }, { id: "local", name: "this computer", google: false }], persons: { partner: [{ id: "p-sam", name: "Sam" }], child: [], parent: [] } })
         }
-        function newAgenda(text) {
-            const asked = JSON.parse(text)
+        // An agenda made by the forms' thread (`agendaAct("new")`), told a moment later by
+        // `thingWritten` with its token, as `agenda_act` answers.
+        signal thingWritten(string token, string answer)
+        function agendaAct(token, act, json) {
+            const asked = JSON.parse(json)
             mock.asked = mock.asked.concat(["new " + asked.account + " " + asked.name + " " + asked.whose + " " + asked.events + " " + asked.tasks])
-            return JSON.stringify({ place: asked.account + "/new", problem: "" })
+            Qt.callLater(() => mock.thingWritten(token, JSON.stringify({ kind: "agenda", act: act, place: asked.account + "/new", problem: "" })))
         }
         // An agenda's person, written by the forms' thread (`personAct("agenda-person")`, review 63
         // R63-10); the old synchronous writer counted, never to be called.
@@ -300,6 +303,7 @@ Item {
             find(form, "agendaPerson").activated(1)
             compare(form.personId, "p-sam")
             form.make()
+            tryVerify(() => mock.asked.length === 3, 2000, "answered by the forms' thread")
             compare(mock.asked, ["new cloud Timetable: <b>Alex</b> partner true false", "person cloud/new person p-sam", "calendar timetable p-1 place:cloud/new"])
             compare(mock.personsWrittenHere, 0, "the agenda's person written off the window's thread")
             verify(find(tab, "extensionNewCalendar:p-1") === null, "closed once made")

@@ -81,7 +81,18 @@ Item {
         // « Un contact… » (shared availability §3.3): the agenda and the words typed.
         function attachAgenda(place, words) { mock.calls = mock.calls.concat([["attach", place, words]]) }
         function completions(text) { return "[]" }
-        function newAgenda(text) { mock.calls = mock.calls.concat([["new", JSON.parse(text)]]); return JSON.stringify({ place: "google/abc", problem: "" }) }
+        // An agenda made by the forms' thread (`agendaAct("new")`), told a moment later by
+        // `thingWritten` with its token, as `agenda_act` answers.
+        // Held (`holdActs`): answered by the test (`actTokens`).
+        property bool holdActs: false
+        property var actTokens: []
+        property string status: ""
+        function agendaAct(token, act, json) {
+            mock.calls = mock.calls.concat([["new", JSON.parse(json)]])
+            mock.actTokens = mock.actTokens.concat([token])
+            if (!mock.holdActs)
+                Qt.callLater(() => mock.thingWritten(token, JSON.stringify({ kind: "agenda", act: act, place: "google/abc", problem: "" })))
+        }
         function removedCopies() { return JSON.stringify({ copies: [], into: [] }) }
         // An agenda's person, written by the forms' thread (`personAct("agenda-person")`, review 63
         // R63-10) and told a moment later; the old synchronous writer counted, never to be called.
@@ -166,6 +177,9 @@ Item {
             mock.clipboard = true
             mock.firstPerson = ""
             mock.sharedWith = null
+            mock.holdActs = false
+            mock.actTokens = []
+            mock.status = ""
             root.width = 412
         }
 
@@ -524,6 +538,30 @@ Item {
             closeCard(setup)
         }
 
+        // A new agenda is made by the forms' thread (`agendaAct("new")`), never the window's: the
+        // form stays until its answer; a second Make while it is asked sends nothing; refused, said
+        // in the form; the answer of a form opened again since says its problem in the status line
+        // only (implementer 81).
+        function test_a_new_agenda_waits_for_its_answer_once() {
+            mock.holdActs = true
+            const setup = make()
+            mouseClick(root.named(setup, "agendaNew")[0])
+            wait(30)
+            root.named(setup, "agendaNewName")[0].text = "Swimming"
+            const button = root.named(setup, "agendaNewMake")[0]
+            mouseClick(button)
+            mouseClick(button)
+            compare(mock.calls.filter(c => c[0] === "new").length, 1, "one agenda while it is asked")
+            verify(setup.making, "the form stays until the answer")
+            mock.thingWritten(mock.actTokens[0], JSON.stringify({ kind: "agenda", act: "new", place: "", problem: "agenda-new-no-account" }))
+            verify(setup.making, "refused: the form stays")
+            compare(root.all(setup, c => c.visible && c.text === "agenda-new-no-account").length, 1, "its refusal said in the form")
+            mouseClick(button)
+            compare(mock.calls.filter(c => c[0] === "new").length, 2, "asked again once answered")
+            mock.thingWritten(mock.actTokens[1], JSON.stringify({ kind: "agenda", act: "new", place: "google/abc", problem: "" }))
+            tryVerify(() => !setup.making, 2000, "made: the form closes")
+        }
+
         // "New agenda…": its role sent with it; on Google, events only.
         function test_a_new_agenda_arrives_with_its_role() {
             const setup = make()
@@ -537,6 +575,7 @@ Item {
             const reaches = root.named(setup, "agendaNewReaches")[0]
             reaches.currentIndex = 1
             mouseClick(root.named(setup, "agendaNewMake")[0])
+            tryVerify(() => !setup.making, 2000, "the form closed once made, on the forms' thread's answer")
             const made = mock.calls[0]
             compare(made[0], "new")
             compare(JSON.stringify([made[1].account, made[1].name, made[1].events, made[1].tasks, made[1].whose, made[1].area, made[1].reaches]), JSON.stringify(["google", "Swimming", true, false, "yours", "admin+leisure", "outside-work"]))
@@ -652,6 +691,7 @@ Item {
             tryCompare(popup, "visible", false)
             root.named(form, "agendaNewName")[0].text = "School"
             mouseClick(root.named(setup, "agendaNewMake")[0])
+            tryVerify(() => mock.calls.some(c => c[0] === "person"), 2000, "the person written once the agenda is made")
             compare(JSON.stringify(mock.calls.filter(c => c[0] === "person")), JSON.stringify([["person", "google/abc", "person", "p-noe"]]))
             compare(mock.personsWrittenHere, 0, "the agenda's person written off the window's thread")
         }

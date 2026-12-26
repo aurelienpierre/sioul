@@ -67,9 +67,23 @@ Item {
                 ]
             })
         }
-        function subscribeCalendar(text) {
-            mock.calls = mock.calls.concat([["subscribe", JSON.parse(text)]])
-            return JSON.stringify(mock.refusal === "" ? { id: "timetable", problem: "" } : { id: "", problem: mock.refusal })
+        // A subscription made by the forms' thread (`agendaAct("subscribe")`), told a moment later
+        // by `thingWritten` with its token, as `agenda_act` answers; held (`holdActs`), answered by
+        // the test (`answerAct`).
+        property bool holdActs: false
+        property var actTokens: []
+        // The status line (a subscription's problem heard once its form was opened again).
+        property string status: ""
+        function agendaAct(token, act, json) {
+            mock.calls = mock.calls.concat([["subscribe", JSON.parse(json)]])
+            mock.actTokens = mock.actTokens.concat([token])
+            if (mock.holdActs)
+                return
+            const answer = mock.refusal === "" ? { id: "timetable", problem: "" } : { id: "", problem: mock.refusal }
+            Qt.callLater(() => mock.thingWritten(token, JSON.stringify(Object.assign({ kind: "agenda", act: act }, answer))))
+        }
+        function answerAct(at, answer) {
+            mock.thingWritten(mock.actTokens[at], JSON.stringify(Object.assign({ kind: "agenda", act: "subscribe" }, answer)))
         }
         function setSubscriptionField(id, field, value) { mock.calls = mock.calls.concat([["field", id, field, value]]); return "" }
         function refreshSubscription(id) { mock.calls = mock.calls.concat([["refresh", id]]); return "" }
@@ -160,6 +174,9 @@ Item {
             mock.calls = []
             mock.refusal = ""
             mock.home = "FR"
+            mock.holdActs = false
+            mock.actTokens = []
+            mock.status = ""
             root.width = 1344
         }
 
@@ -199,6 +216,7 @@ Item {
             waitForRendering(setup)
             const make = root.one(form, "subscribeMake")
             mouseClick(make)
+            tryCompare(form, "making", "", 2000, "answered by the forms' thread")
             const sent = mock.calls.find(c => c[0] === "subscribe")[1]
             compare(sent.url, "https://fr.ftp.opendatasoft.com/openscol/fr-en-calendrier-scolaire/Zone-A.ics")
             compare(sent.id, "fr-school-zone-a", "kept under the official calendar's id")
@@ -258,6 +276,7 @@ Item {
             root.one(form, "subscribePublic").currentIndex = 1
             root.one(form, "subscribePublic").activated(1)
             mouseClick(root.one(form, "subscribeMake"))
+            tryCompare(form, "making", "", 2000, "answered by the forms' thread")
             const sent = mock.calls.find(c => c[0] === "subscribe")[1]
             compare(sent.id, "gb-public-scotland")
             compare(sent.holidays, "public")
@@ -336,6 +355,7 @@ Item {
             kind.activated(1)
             verify(!busy.visible)
             mouseClick(root.one(form, "subscribeMake"))
+            tryCompare(form, "making", "", 2000, "answered by the forms' thread")
             compare(mock.calls[mock.calls.length - 1][1].engagements, null)
             // Opened again, a calendar of events ticked: sent so.
             mouseClick(root.one(setup, "agendaSubscribe"))
@@ -347,6 +367,7 @@ Item {
             mouseClick(busy)
             verify(busy.checked)
             mouseClick(root.one(form, "subscribeMake"))
+            tryCompare(form, "making", "", 2000, "answered by the forms' thread")
             const sent = mock.calls[mock.calls.length - 1][1]
             compare(sent.holidays, "")
             compare(sent.engagements, true)
@@ -354,6 +375,7 @@ Item {
             mouseClick(root.one(setup, "agendaSubscribe"))
             root.one(form, "subscribeAddress").text = "https://calendar.example.org/classes.ics"
             mouseClick(root.one(form, "subscribeMake"))
+            tryCompare(form, "making", "", 2000, "answered by the forms' thread")
             compare(mock.calls[mock.calls.length - 1][1].engagements, false)
             // A co-worker's agenda (someone else's, a name typed): never your busy time, no tick offered.
             mouseClick(root.one(setup, "agendaSubscribe"))
@@ -365,6 +387,7 @@ Item {
             typed.text = "Kim"
             typed.editingFinished()
             mouseClick(root.one(form, "subscribeMake"))
+            tryCompare(form, "making", "", 2000, "answered by the forms' thread")
             const theirs = mock.calls[mock.calls.length - 1][1]
             compare(JSON.stringify([theirs.whose, theirs.person, theirs.engagements]), JSON.stringify(["someone", "Kim", false]))
             compare(root.fits(setup).length, 0, "nothing wider than the panel")
@@ -399,8 +422,39 @@ Item {
             compare(form.personId, "p-noe")
             tryCompare(popup, "visible", false)
             mouseClick(root.one(form, "subscribeMake"))
+            tryCompare(form, "making", "", 2000, "answered by the forms' thread")
             compare(JSON.stringify(mock.calls.find(c => c[0] === "person")), JSON.stringify(["person", "subscribed/timetable", "person", "p-noe"]))
             compare(mock.personsWrittenHere, 0, "the agenda's person written off the window's thread")
+        }
+
+        // A subscription is made by the forms' thread (`agendaAct("subscribe")`), never the window's:
+        // nothing said before its answer; a second press while it is asked sends nothing; refused,
+        // said in the form, which stays; the answer of a form opened again since says its problem
+        // in the status line only (implementer 81).
+        function test_a_subscription_waits_for_its_answer_once() {
+            root.width = 412
+            mock.holdActs = true
+            const setup = made()
+            waitForRendering(setup)
+            mouseClick(root.one(setup, "agendaSubscribe"))
+            const form = root.one(setup, "subscribeForm")
+            waitForRendering(setup)
+            root.one(form, "subscribeAddress").text = "https://calendar.example.org/a.ics"
+            const make = root.one(form, "subscribeMake")
+            mouseClick(make)
+            mouseClick(make)
+            compare(mock.calls.filter(c => c[0] === "subscribe").length, 1, "one subscription while it is asked")
+            verify(form.visible && form.making !== "", "nothing said before the answer")
+            mock.answerAct(0, { id: "", problem: "subscribe-not-address" })
+            compare(root.one(form, "subscribeProblem").text, "subscribe-not-address", "its refusal said")
+            verify(form.visible, "the form stays")
+            compare(form.making, "")
+            mouseClick(make)
+            compare(mock.calls.filter(c => c[0] === "subscribe").length, 2, "asked again once answered")
+            form.begin()
+            mock.answerAct(1, { id: "", problem: "subscribe-not-address" })
+            compare(mock.status, "subscribe-not-address", "a form opened again: said in the status line")
+            compare(root.one(form, "subscribeProblem").text, "", "never in the form opened again")
         }
 
         // An address typed: no official id; the server's refusal said, the form kept.
@@ -425,6 +479,7 @@ Item {
             address.text = "http://calendar.example.org/a.ics"
             mock.refusal = "Only an address beginning with https:// or webcal:// is read."
             mouseClick(root.one(form, "subscribeMake"))
+            tryCompare(form, "making", "", 2000, "answered by the forms' thread")
             compare(mock.calls[0][1].id, "", "typed by hand: no official id")
             compare(root.one(form, "subscribeProblem").text, mock.refusal)
             verify(form.visible, "the form stays, to change the address")
@@ -444,6 +499,7 @@ Item {
             compare(root.one(form, "subscribeName").text, "Sam Exemple")
             compare(form.whose, "someone")
             mouseClick(root.one(form, "subscribeMake"))
+            tryCompare(form, "making", "", 2000, "answered by the forms' thread")
             const asked = mock.calls.filter(c => c[0] === "subscribe")[0][1]
             compare([asked.url, asked.whose, asked.person, asked.engagements], ["https://agenda.example.net/sam/busy", "someone", "Sam Exemple", false])
             // Opened afresh from its own button: nothing of the card left.
