@@ -1193,6 +1193,28 @@ pub const LETTERS_RECORDS: &str = "files/notes/letters/";
 /// record waiting.
 pub const LETTERS_FILES: &str = "files/letters/";
 
+/// On a device whose lists moved (it shares the scans under `LETTERS_FILES`):
+/// the records of scans under the name the notes folder gave them
+/// (`LETTERS_RECORDS`, below its top or no list nor text there), that no
+/// store here locates, still current in its memory while the same scan under
+/// its own name was taken out; each with the content it held. A plain
+/// take-out every version obeys: no format of its own. A scan alive keeps
+/// both records (sealed once, by its content).
+fn old_scans_taken_out(stores: &[Store], memory: &Memory) -> Vec<(String, String)> {
+    if !stores.iter().any(|store| store.folder && store.name == LETTERS_FILES) {
+        return Vec::new();
+    }
+    memory
+        .entries
+        .range(LETTERS_RECORDS.to_string()..)
+        .take_while(|(key, _)| key.starts_with(LETTERS_RECORDS))
+        .filter(|(_, known)| !known.h.is_empty())
+        .filter(|(key, _)| !flat_own(&file_of(key)[LETTERS_RECORDS.len()..]) && locate(stores, file_of(key)).is_none())
+        .filter(|(key, _)| memory.entries.get(&format!("{LETTERS_FILES}{}", &key[LETTERS_RECORDS.len()..])).is_some_and(|now| now.h.is_empty()))
+        .map(|(key, known)| (key.clone(), known.h.clone()))
+        .collect()
+}
+
 /// The parts of what is shared, each switched on or off on each device
 /// (docs/database.md, "Parts"): settings and accounts, senders, the calls
 /// your phones screened, the messages from your phones' notifications, the
@@ -9406,6 +9428,17 @@ pub fn exchange_with(sharing: &Sharing, stores: &[Store], now_ms: i64, notes: Op
             memory.entries.insert(fallback.clone(), Known { c: clock, w: sharing.computer.to_string(), h: String::new(), b: String::new() });
             out.push((fallback, None, clock, String::new()));
         }
+    }
+    // A letter's scan taken out under its own name since the storage move
+    // (`LETTERS_FILES`), here or on another device: its record under the name
+    // the notes folder gave it (`LETTERS_RECORDS`), which no store of this
+    // moved device locates, taken out too, with the content it held. Else a
+    // device not moved yet keeps it, and one joining in the notes folder's
+    // layout writes it back from that record, then sends it again once moved.
+    for (key, base) in old_scans_taken_out(stores, &memory) {
+        let clock = memory.tick(now_ms);
+        memory.entries.insert(key.clone(), Known { c: clock, w: sharing.computer.to_string(), h: String::new(), b: base.clone() });
+        out.push((key, None, clock, base));
     }
     // What the next look compares with: the files as found, those written
     // here as they are now (notes and papers), or to read again (the rest:

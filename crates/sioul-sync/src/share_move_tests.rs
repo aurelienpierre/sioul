@@ -391,6 +391,46 @@ fn a_scan_at_the_top_of_letters_is_no_record() {
     assert!(desk.read("letters/letters.toml").contains("caf"), "the list itself comes");
 }
 
+/// A scan taken out on a moved device: its record under the name the notes
+/// folder gave it (`LETTERS_RECORDS`), which no store of a moved device
+/// locates, is taken out too (`old_scans_taken_out`). The phone, not moved,
+/// loses its copy as the desk did, and a laptop joining in the notes
+/// folder's layout never writes the scan back from that record; the scan
+/// beside it stays everywhere.
+#[test]
+fn a_scan_taken_out_after_the_move_never_comes_back() {
+    let base = scratch("move-scan-gone");
+    let (folder, key, desk, phone) = desk_and_phone(&base);
+    put(&desk.notes.join("letters").join("2026").join("bank.pdf"), "%PDF bank");
+    desk.exchange(&folder, &key, NOW + 3 * MINUTE);
+    phone.exchange(&folder, &key, NOW + 3 * MINUTE + 30_000);
+    desk.moves(&folder, &key, NOW + 4 * MINUTE);
+    for at in 5..7 {
+        desk.exchange(&folder, &key, NOW + at * MINUTE);
+        phone.exchange(&folder, &key, NOW + at * MINUTE + 30_000);
+    }
+    let scan = |root: &Path, name: &str| root.join("2026").join(name);
+    assert!(scan(&desk.letters, "caf.pdf").is_file() && scan(&desk.letters, "bank.pdf").is_file(), "the move copied both scans");
+    assert!(scan(&phone.notes.join("letters"), "caf.pdf").is_file(), "the phone, not moved, holds it in its notes folder");
+    std::fs::remove_file(scan(&desk.letters, "caf.pdf")).unwrap();
+    for at in 8..10 {
+        desk.exchange(&folder, &key, NOW + at * MINUTE);
+        phone.exchange(&folder, &key, NOW + at * MINUTE + 30_000);
+    }
+    let old = Memory::load_all(&desk.c.memory, &desk.c.id).entries.get("files/notes/letters/2026/caf.pdf#").cloned();
+    assert!(old.as_ref().is_some_and(|known| known.h.is_empty() && known.w == desk.c.id), "its old record taken out by the desk: {old:?}");
+    assert!(!scan(&phone.notes.join("letters"), "caf.pdf").exists(), "taken out on the phone too");
+    assert!(scan(&phone.notes.join("letters"), "bank.pdf").is_file() && scan(&desk.letters, "bank.pdf").is_file(), "the other scan stays");
+    // A laptop joining with the notes folder's layout: never the scan taken out.
+    let laptop = Device::new(&base, "laptop");
+    std::fs::create_dir_all(&laptop.notes).unwrap();
+    laptop.says(&folder, &key, crate::devices::STORAGE_KNOWS);
+    laptop.exchange(&folder, &key, NOW + 11 * MINUTE);
+    assert!(!scan(&laptop.notes.join("letters"), "caf.pdf").exists(), "the scan taken out never comes back");
+    assert!(scan(&laptop.notes.join("letters"), "bank.pdf").is_file(), "the scan alive comes");
+    assert!(laptop.read("letters/letters.toml").contains("caf"), "the list itself comes");
+}
+
 /// Mail's filters fold into the rules only once every other device that
 /// counts runs the rules' phase 7 (`filters_as_rules`): alone, at once; a
 /// device whose Sioul is older keeps them as written until it says 7.
