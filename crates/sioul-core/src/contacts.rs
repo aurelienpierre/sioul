@@ -1901,8 +1901,11 @@ fn tel_uri(value: &str) -> Option<String> {
 /// each trimmed (« ext = 12 » as `ext=12`); the name letters, digits and `-`, the value with no
 /// space and only the characters a parameter's value holds (letters, digits, `-_.!~*'()`,
 /// `[]/:&+$`, `%` and two hex digits); an `ext` (an extension) phone digits alone, at least one
-/// digit (`-`, `.`, `(`, `)` as separators). None otherwise: words typed after a `;` (« ;ext=12
-/// (bureau) », « ; voir avec … ») are no parameter, and the line is written as text (review 79 R79-2).
+/// digit (`-`, `.`, `(`, `)` as separators); a `phone-context` a global number or a domain name
+/// (`context_reads`); a name with no value only `enumdi`, the one RFC 4759 defines so, since
+/// `ext`, `isub` and `phone-context` always take one. None otherwise: words typed after a `;`
+/// (« ;ext=12 (bureau) », « ; voir avec … », « ;bureau ») are no parameter, and the line is
+/// written as text (review 79 R79-2, review 81 R81-N1).
 fn tel_param(param: &str) -> Option<String> {
     let (name, value) = match param.split_once('=') {
         Some((name, value)) => (name.trim(), Some(value.trim())),
@@ -1912,14 +1915,27 @@ fn tel_param(param: &str) -> Option<String> {
         return None;
     }
     let Some(value) = value else {
-        return Some(name.to_string());
+        return name.eq_ignore_ascii_case("enumdi").then(|| name.to_string());
     };
     let bytes = value.as_bytes();
     let escaped = |at: usize| bytes.len() > at + 2 && bytes[at + 1].is_ascii_hexdigit() && bytes[at + 2].is_ascii_hexdigit();
     let holds = !value.is_empty()
         && value.char_indices().all(|(at, c)| c.is_ascii_alphanumeric() || "-_.!~*'()[]/:&+$".contains(c) || (c == '%' && escaped(at)));
     let extension = !name.eq_ignore_ascii_case("ext") || (value.chars().any(|c| c.is_ascii_digit()) && value.chars().all(|c| c.is_ascii_digit() || matches!(c, '-' | '.' | '(' | ')')));
-    (holds && extension).then(|| format!("{name}={value}"))
+    let context = !name.eq_ignore_ascii_case("phone-context") || context_reads(value);
+    (holds && extension && context).then(|| format!("{name}={value}"))
+}
+
+/// A `phone-context` value as RFC 3966 §3 writes it: a global number (`+`, then phone digits, one
+/// digit at least, `-`, `.`, `(`, `)` as separators), or a domain name (labels of letters,
+/// digits and inner hyphens, the last one beginning with a letter, a final dot allowed).
+fn context_reads(value: &str) -> bool {
+    if let Some(digits) = value.strip_prefix('+') {
+        return digits.chars().any(|c| c.is_ascii_digit()) && digits.chars().all(|c| c.is_ascii_digit() || matches!(c, '-' | '.' | '(' | ')'));
+    }
+    let name = value.strip_suffix('.').unwrap_or(value);
+    let label = |l: &str| !l.is_empty() && !l.starts_with('-') && !l.ends_with('-') && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+    !name.is_empty() && name.split('.').all(label) && name.rsplit('.').next().is_some_and(|top| top.starts_with(|c: char| c.is_ascii_alphabetic()))
 }
 
 /// A line's head (group, name and parameters, no colon) without the parameters named
@@ -3223,6 +3239,27 @@ mod tests {
         for words in ["tel:+33 6 00 00 00 05 ;ext=", "tel:+33 6 00 00 00 05;ext=12b", "tel:7042;phone-context=+33 1", "tel:+33 6 00 00 00 05;=12", "tel:+33 6 00 00 00 05;ext=12 bureau", "tel:+33 6 00 00 00 05;x=%4"] {
             assert_eq!(tel_uri(words), None, "{words}");
         }
+        // Review 81 R81-N1: a name with no value is `enumdi` alone (RFC 4759); `ext`, `isub` and
+        // `phone-context` take a value; a `phone-context` is a global number or a domain name.
+        assert_eq!(tel_uri("tel:+33 6 00 00 00 05;enumdi").as_deref(), Some("tel:+33-6-00-00-00-05;enumdi"));
+        assert_eq!(tel_uri("tel:7042;PHONE-CONTEXT=+33").as_deref(), Some("tel:7042;PHONE-CONTEXT=+33"));
+        assert_eq!(tel_uri("tel:7042;phone-context=+1-(212)").as_deref(), Some("tel:7042;phone-context=+1-(212)"));
+        assert_eq!(tel_uri("tel:7042;phone-context=a-1.example.com.").as_deref(), Some("tel:7042;phone-context=a-1.example.com."));
+        for words in [
+            "tel:+33 6 00 00 00 05;bureau",
+            "tel:+33 6 00 00 00 05;ext",
+            "tel:+33 6 00 00 00 05;isub",
+            "tel:7042;phone-context",
+            "tel:7042;phone-context=(bureau)",
+            "tel:7042;phone-context=+",
+            "tel:7042;phone-context=example.123",
+            "tel:7042;phone-context=-example.com",
+            "tel:7042;phone-context=example..com",
+        ] {
+            assert_eq!(tel_uri(words), None, "{words}");
+        }
+        let after = changed(RICH4, "phones", 0, "tel:+33 6 00 00 00 05;bureau");
+        same_but(RICH4, &after, "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-00", "TEL;TYPE=\"voice,cell\":tel:+33 6 00 00 00 05\\;bureau");
         // Words that are no number: text, `VALUE=uri` taken out; a text line stays text.
         let after = changed(RICH4, "phones", 0, "06 12 34 56 78 (Lou)");
         same_but(RICH4, &after, "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-00", "TEL;TYPE=\"voice,cell\":06 12 34 56 78 (Lou)");
