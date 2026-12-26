@@ -397,6 +397,14 @@ Item {
             find(block, "supplyFieldRemove:colour").clicked()
             compare([acted("field")[1].args.action, acted("field")[1].args.field].join("|"), "remove|colour")
             tryVerify(() => told === 2, 2000)
+            // A second « OK » while the first waits for its answer adds nothing (review 85 R85-4:
+            // two fields « Weight » made, `weight-2`, without the guard).
+            mock.answers = false
+            find(block, "supplyFieldAdd").clicked()
+            find(block, "supplyFieldName").text = "Width"
+            find(block, "supplyFieldOk").clicked()
+            find(block, "supplyFieldOk").clicked()
+            compare(acted("field").filter(a => a.args.action === "add" && a.args.name === "Width").length, 1, "one field asked")
         }
 
         // The card shows another supply when an answer comes: its problem in the status line, the
