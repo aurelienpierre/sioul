@@ -1663,21 +1663,51 @@ fn write_value(group: &str, property: &str, label: &str, value: &str, preferred:
 /// PREF and every other parameter as written (review 66 R66-1). An address's own `LABEL` and
 /// `GEO` parameters said where the old address was, so they go with it; its parts follow its
 /// lines as they were read when they are as many (`address_parts_over`). A number written as a
-/// link (`VALUE=uri`, vCard 4.0's `tel:`) stays one. A line without its colon (a broken card)
-/// is written anew.
+/// link (`VALUE=uri`, vCard 4.0's `tel:`) stays one, as RFC 3966 writes it (`tel_uri`: its
+/// spaces as `-`, never escaped as text is, review 68 R68-2); words that are no number there
+/// (a letter, a word) are written as text, `VALUE=uri` taken out of the line (RFC 6350 §6.4.1
+/// allows text, as the old form and DAVx⁵ write it). A line written as text stays text. A line
+/// without its colon (a broken card) is written anew.
 fn value_replaced(line: &str, property: &str, value: &str) -> String {
     let old = lines::value(line);
     let Some(head) = line.len().checked_sub(old.len() + 1).filter(|&at| line.as_bytes().get(at) == Some(&b':')).map(|at| &line[..at]) else {
         return write_value(group_of(line).map(|g| format!("{g}.")).as_deref().unwrap_or_default(), property, "", value, false);
     };
-    let written = match property {
-        "ADR" => lines::structured(&address_parts_over(&components(old), value)),
-        "URL" => one_line(value),
-        "TEL" if lines::params(line).iter().any(|(n, v)| n == "VALUE" && v.eq_ignore_ascii_case("uri")) && !value.trim_start().to_ascii_lowercase().starts_with("tel:") => format!("tel:{}", lines::escape(value.trim())),
+    let uri = property == "TEL" && lines::params(line).iter().any(|(n, v)| n == "VALUE" && v.eq_ignore_ascii_case("uri"));
+    let link = if uri { tel_uri(value) } else { None };
+    let written = match (property, &link) {
+        ("ADR", _) => lines::structured(&address_parts_over(&components(old), value)),
+        ("URL", _) => one_line(value),
+        ("TEL", Some(link)) => link.clone(),
         _ => lines::escape(value),
     };
-    let head = if property == "ADR" { without_params(head, &["LABEL", "GEO"]) } else { head.to_string() };
+    let head = if property == "ADR" {
+        without_params(head, &["LABEL", "GEO"])
+    } else if uri && link.is_none() {
+        without_params(head, &["VALUE"])
+    } else {
+        head.to_string()
+    };
     format!("{head}:{written}")
+}
+
+/// A number as a `tel:` link (RFC 3966 §3), for a line written as one (vCard 4.0's
+/// `TEL;VALUE=uri`, review 68 R68-2): « 06 12 34 56 78 » as `tel:06-12-34-56-78`, « +33 6 12 34
+/// 56 78 » as `tel:+33-6-12-34-56-78`, each run of spaces a `-` (a visual separator), `+` and
+/// the digits as typed, nothing escaped (a text's `\,` and `\;` would break the link); a link
+/// typed whole (« tel:+33-6-…;ext=12 ») kept as typed, its spaces as `-`. None when the words
+/// are no number a link can hold (a letter, a word: only digits, `+` first, `-`, `.`, `(`, `)`,
+/// `*`, `#`): the line is then written as text.
+fn tel_uri(value: &str) -> Option<String> {
+    let value = one_line(value.trim());
+    let dashed = |words: &str| words.split_whitespace().collect::<Vec<_>>().join("-");
+    if value.get(..4).is_some_and(|scheme| scheme.eq_ignore_ascii_case("tel:")) {
+        return Some(dashed(&value));
+    }
+    let number = dashed(&value);
+    let digits = number.strip_prefix('+').unwrap_or(number.as_str());
+    let fits = digits.chars().any(|c| c.is_ascii_digit()) && digits.chars().all(|c| c.is_ascii_digit() || matches!(c, '-' | '.' | '(' | ')' | '*' | '#'));
+    fits.then(|| format!("tel:{number}"))
 }
 
 /// A line's head (group, name and parameters, no colon) without the parameters named
@@ -2967,8 +2997,18 @@ mod tests {
         same_but(RICH4, &after, "TEL;TYPE=home;TYPE=voice:+33 4 00 00 00 01", "TEL;TYPE=home;TYPE=voice:+33 4 00 00 00 08");
         let after = changed(RICH4, "phones", 0, "tel:+33-6-00-00-00-07");
         same_but(RICH4, &after, "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-00", "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-07");
+        // A number typed on a `tel:` link: a link RFC 3966 reads, its spaces as `-` (review 68 R68-2).
         let after = changed(RICH4, "phones", 0, "+33 6 00 00 00 06");
-        same_but(RICH4, &after, "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-00", "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33 6 00 00 00 06");
+        same_but(RICH4, &after, "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-00", "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-06");
+        let after = changed(RICH4, "phones", 0, "06 12 34 56 78");
+        same_but(RICH4, &after, "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-00", "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:06-12-34-56-78");
+        let after = changed(RICH4, "phones", 0, "tel:+33 6 00 00 00 05;ext=12");
+        same_but(RICH4, &after, "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-00", "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-05;ext=12");
+        // Words that are no number: text, `VALUE=uri` taken out; a text line stays text.
+        let after = changed(RICH4, "phones", 0, "06 12 34 56 78 (Lou)");
+        same_but(RICH4, &after, "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-00", "TEL;TYPE=\"voice,cell\":06 12 34 56 78 (Lou)");
+        let after = changed(RICH4, "phones", 1, "04 00 00 00 08");
+        same_but(RICH4, &after, "TEL;TYPE=home;TYPE=voice:+33 4 00 00 00 01", "TEL;TYPE=home;TYPE=voice:04 00 00 00 08");
         let after = changed(RICH4, "emails", 0, "lou@example.net");
         same_but(RICH4, &after, "EMAIL;TYPE=work;PREF=1:lou@example.org", "EMAIL;TYPE=work;PREF=1:lou@example.net");
         // An address: its own LABEL and GEO go with the old address, its parts stay in their places.
