@@ -1474,7 +1474,11 @@ fn merge(original: &[String], out: &mut [Option<String>], added: &mut Vec<String
             Some(i) => {
                 if shown(&original[i]) != *value {
                     changed = true;
-                    out[i] = Some(value_replaced(&original[i], property, value));
+                    let now = value_replaced(&original[i], property, value);
+                    if property == "ADR" {
+                        stale_labels(original, out, i, &now);
+                    }
+                    out[i] = Some(now);
                 }
                 if labelled && !same_label(original, i, label, paired[k].is_some()) {
                     changed = true;
@@ -1496,6 +1500,10 @@ fn merge(original: &[String], out: &mut [Option<String>], added: &mut Vec<String
     }
     for &i in present.iter().filter(|i| !used.contains(i) && !shown(&original[**i]).is_empty()) {
         changed = true;
+        // An address's own label (a vCard 3.0 `LABEL` of its TYPE) goes with it; a group's goes below.
+        if property == "ADR" && group_of(&original[i]).is_none() {
+            stale_labels(original, out, i, "");
+        }
         out[i] = None;
         // The lines of its group go with it, unless another line still uses the group.
         if let Some((group, _)) = original[i].split([';', ':']).next().and_then(|h| h.rsplit_once('.')) {
@@ -1511,6 +1519,42 @@ fn merge(original: &[String], out: &mut [Option<String>], added: &mut Vec<String
         }
     }
     changed
+}
+
+/// The lines that still say where address line `i` was, once its value changed to `now` or it is
+/// taken out (review 68 R68-3): vCard 3.0's and 2.1's `LABEL` property (RFC 2426 §3.2.2), of its
+/// group (`item1.LABEL`), or, for an address of no group, one of no group with the same TYPE words
+/// (DAVx⁵, through ez-vcard, gives a 3.0 `LABEL` to the address of its TYPE, and the phone would
+/// show the old street); Apple's country code of its group (`X-ABADR`) when its country changed.
+/// Taken out: phones then show the address from its parts. Every other line as it is.
+fn stale_labels(original: &[String], out: &mut [Option<String>], i: usize, now: &str) {
+    let line = &original[i];
+    let country = |l: &str| components(lines::value(l)).get(6).map(|c| c.trim().to_lowercase()).unwrap_or_default();
+    let elsewhere = now.is_empty() || country(line) != country(now);
+    // What a line is for, its TYPE words as a set: PREF and 2.1's bare encoding words said nothing of it.
+    let types = |l: &str| {
+        let mut words: Vec<String> = types_of(&split_line(l)).into_iter().filter(|w| !matches!(w.as_str(), "pref" | "quoted-printable" | "base64" | "b" | "8bit" | "7bit")).collect();
+        words.sort();
+        words.dedup();
+        words
+    };
+    match group_of(line) {
+        Some(group) => {
+            for (j, other) in original.iter().enumerate() {
+                if j != i && in_group(other, group) && (lines::name(other) == "LABEL" || (elsewhere && lines::name(other) == "X-ABADR")) {
+                    out[j] = None;
+                }
+            }
+        }
+        None => {
+            let own = types(line);
+            for (j, other) in original.iter().enumerate() {
+                if lines::name(other) == "LABEL" && group_of(other).is_none() && types(other) == own {
+                    out[j] = None;
+                }
+            }
+        }
+    }
 }
 
 /// Whether `label`, as the form or an agent gives it, says what line `i` already says it is
@@ -3099,6 +3143,42 @@ mod tests {
         let mut agent = said(&card_fields(changed)["phones"]);
         agent[0]["value"] = "+33 6 00 00 00 09".into();
         assert!(with_field(changed, "phones", &agent).unwrap().is_some());
+    }
+
+    /// An address changed on the card takes out what still said the old one (review 68 R68-3): a
+    /// vCard 3.0 `LABEL` of its TYPE when it has no group, its group's `LABEL` when it has one, and
+    /// its group's Apple country code once its country changed; another TYPE's label, the group's
+    /// own label and every other line stay. An address taken out takes its `LABEL` with it.
+    #[test]
+    fn an_address_changed_takes_its_old_label_out() {
+        let card = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:l3\r\nFN:Lou\r\nADR;TYPE=HOME:;;1 rue de l'Exemple;Lyon;;69000;France\r\nLABEL;TYPE=HOME:1 rue de l'Exemple\\n69000 Lyon\r\nADR;TYPE=WORK:;;2 place du Marché;Lyon;;69001;France\r\nLABEL;TYPE=WORK:2 place du Marché\r\nitem1.ADR;TYPE=HOME:;;3 quai;Paris;;75001;France\r\nitem1.LABEL:3 quai\r\nitem1.X-ABADR:fr\r\nitem1.X-ABLabel:Atelier\r\nEND:VCARD\r\n";
+        let kept = |text: &str| lines::unfold(text).into_iter().filter(|l| lines::name(l) != "REV").collect::<Vec<_>>();
+        let changed = |at: usize, value: &str| {
+            let mut entries = card_fields(card)["addresses"].clone();
+            entries[at]["value"] = value.into();
+            kept(&with_field(card, "addresses", &entries).unwrap().unwrap())
+        };
+        let but = |from: &[&str], to: &[(&str, &str)]| {
+            lines::unfold(card)
+                .into_iter()
+                .filter(|l| !from.contains(&l.as_str()))
+                .map(|l| to.iter().find(|(a, _)| *a == l).map_or(l.clone(), |(_, b)| b.to_string()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            changed(0, "5 rue de l'Exemple\n69000 Lyon\nFrance"),
+            but(&["LABEL;TYPE=HOME:1 rue de l'Exemple\\n69000 Lyon"], &[("ADR;TYPE=HOME:;;1 rue de l'Exemple;Lyon;;69000;France", "ADR;TYPE=HOME:;;5 rue de l'Exemple;Lyon;;69000;France")]),
+            "no group: the LABEL of its TYPE out, the work one kept"
+        );
+        assert_eq!(changed(2, "4 quai\n75001 Paris\nFrance"), but(&["item1.LABEL:3 quai"], &[("item1.ADR;TYPE=HOME:;;3 quai;Paris;;75001;France", "item1.ADR;TYPE=HOME:;;4 quai;Paris;;75001;France")]), "its group's LABEL out, its country code and label kept");
+        assert_eq!(
+            changed(2, "3 quai\n1000 Bruxelles\nBelgique"),
+            but(&["item1.LABEL:3 quai", "item1.X-ABADR:fr"], &[("item1.ADR;TYPE=HOME:;;3 quai;Paris;;75001;France", "item1.ADR;TYPE=HOME:;;3 quai;Bruxelles;;1000;Belgique")]),
+            "another country: its country code out too"
+        );
+        let mut fewer = card_fields(card)["addresses"].clone();
+        fewer.as_array_mut().unwrap().remove(1);
+        assert_eq!(kept(&with_field(card, "addresses", &fewer).unwrap().unwrap()), but(&["ADR;TYPE=WORK:;;2 place du Marché;Lyon;;69001;France", "LABEL;TYPE=WORK:2 place du Marché"], &[]), "taken out with its label");
     }
 
     /// A label chosen on the side card is the person's choice (review 66 R66-N1): « work » chosen
