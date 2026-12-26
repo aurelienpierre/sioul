@@ -16,11 +16,14 @@ Canvas {
     required property var theme
     // `moneyview::ChartView`: {name, floor_label, chart: {points, without, floor_cents, marks, low_cents, high_cents, from, to}}.
     property var shown: null
+    // Its words in the window's font (« Police »): a canvas takes no font from the window.
+    readonly property string family: chart.theme.windowFamily || Qt.application.font.family
 
     implicitHeight: 150
     Accessible.role: Accessible.Chart
     Accessible.name: chart.shown ? chart.shown.name : ""
     onShownChanged: chart.requestPaint()
+    onFamilyChanged: chart.requestPaint()
     onWidthChanged: chart.requestPaint()
     onHeightChanged: chart.requestPaint()
 
@@ -79,7 +82,7 @@ Canvas {
         line(c.without, 0.4, 1.5)
         line(c.points, 1, 2)
         // The incomes above their step, the large payments below theirs.
-        ctx.font = "11px sans-serif"
+        ctx.font = "11px \"" + chart.family + "\""
         ctx.fillStyle = chart.theme.muted
         let lastRight = -1000
         for (const mark of c.marks) {

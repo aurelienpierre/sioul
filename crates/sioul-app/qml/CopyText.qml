@@ -172,7 +172,9 @@ TextEdit {
     color: person.theme.text
     selectionColor: person.theme.accent
     selectedTextColor: person.theme.accentText
-    // The size of the window's labels (SioulWindow.qml), which a TextEdit does not inherit.
+    // The size and the font of the window's labels (SioulWindow.qml, « Police »), which a
+    // TextEdit does not inherit.
+    font.family: person.theme.windowFamily || Qt.application.font.family
     font.pixelSize: 15
     activeFocusOnTab: true
     Accessible.role: Accessible.StaticText

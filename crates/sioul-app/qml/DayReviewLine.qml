@@ -63,6 +63,8 @@ ColumnLayout {
             readOnly: true
             selectByMouse: true
             wrapMode: TextEdit.Wrap
+            // The window's font (« Police »), which a TextEdit does not inherit.
+            font.family: line.theme.windowFamily || Qt.application.font.family
             color: line.theme.text
             onLinkActivated: link => Qt.openUrlExternally(link)
         }

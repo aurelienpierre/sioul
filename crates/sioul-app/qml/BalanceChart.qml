@@ -14,8 +14,11 @@ Canvas {
     property real low: 0
     property real high: 0
     property real target: 0
+    // Its words in the window's font (« Police »): a canvas takes no font from the window.
+    readonly property string family: chart.theme.windowFamily || Qt.application.font.family
 
     onPointsChanged: chart.requestPaint()
+    onFamilyChanged: chart.requestPaint()
     onWidthChanged: chart.requestPaint()
     onHeightChanged: chart.requestPaint()
 
@@ -70,7 +73,7 @@ Canvas {
         // A few labels under the line, never crowded.
         ctx.setLineDash([])
         ctx.fillStyle = chart.theme.muted
-        ctx.font = "11px sans-serif"
+        ctx.font = "11px \"" + chart.family + "\""
         ctx.textAlign = "center"
         const every = Math.max(1, Math.ceil(chart.points.length / Math.max(1, Math.floor(chart.width / 48))))
         for (let i = 0; i < chart.points.length; i += every)

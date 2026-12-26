@@ -250,7 +250,7 @@ SafeDialog {
                     selectByMouse: true
                     placeholderText: sheet.sioul.text("review-memo-hint")
                     color: sheet.theme.text
-                    font.family: sheet.theme.readingFamily || sheet.theme.windowFamily || font.family
+                    font.family: sheet.theme.readingFamily || sheet.theme.windowFamily || Qt.application.font.family
                     font.pixelSize: sheet.theme.readingSize
                     padding: 10
                     background: null
@@ -268,7 +268,7 @@ SafeDialog {
                     selectByMouse: true
                     wrapMode: TextEdit.Wrap
                     color: sheet.theme.text
-                    font.family: sheet.theme.readingFamily || sheet.theme.windowFamily || font.family
+                    font.family: sheet.theme.readingFamily || sheet.theme.windowFamily || Qt.application.font.family
                     font.pixelSize: sheet.theme.readingSize
                     onLinkActivated: link => Qt.openUrlExternally(link)
                 }
@@ -322,6 +322,8 @@ SafeDialog {
                             readOnly: true
                             selectByMouse: true
                             wrapMode: TextEdit.Wrap
+                            // The window's font (« Police »), which a TextEdit does not inherit.
+                            font.family: sheet.theme.windowFamily || Qt.application.font.family
                             color: sheet.theme.text
                             onLinkActivated: link => Qt.openUrlExternally(link)
                         }

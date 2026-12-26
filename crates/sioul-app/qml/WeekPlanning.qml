@@ -1581,6 +1581,8 @@ ColumnLayout {
     TextMetrics {
         id: listTimeWidth
 
+        // The window's font (« Police »), which the list's labels take from the window.
+        font.family: planning.theme.windowFamily || Qt.application.font.family
         font.pixelSize: 13
         font.features: { "tnum": 1 }
         text: "00:00 – 00:00"
@@ -1682,6 +1684,7 @@ ColumnLayout {
             FontMetrics {
                 id: barFont
 
+                font.family: planning.theme.windowFamily || Qt.application.font.family
                 font.pixelSize: 12
             }
             Repeater {
