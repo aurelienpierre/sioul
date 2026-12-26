@@ -1183,6 +1183,39 @@ fn a_list_given_with_its_read_is_refused_once_changed_elsewhere() {
     let _ = std::fs::remove_file(&file);
 }
 
+/// `was` compared as get_contact gave the lists, masked alike (a sign-in link said « [link
+/// hidden] » while numbers and links stay masked), and only for the lists `fields` writes
+/// (review 80 R80-6): neither refuses a write that goes over nothing changed elsewhere.
+#[test]
+fn a_list_read_masked_or_not_written_is_never_refused_for_it() {
+    let _home = super::home_lock();
+    let _home_dirs = home();
+    let mut server = server();
+    let book = vdir::collections(Kind::Contacts).into_iter().find(|c| c.account == vdir::LOCAL).expect("the local address book");
+    let file = book.dir.join("zz-fields-masked.vcf");
+    let card = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:zz-fields-masked\r\nFN:Zz Fields Masked\r\nN:Masked;Zz Fields;;;\r\nURL:https://example.org/a\r\nURL:https://example.org/s?token=9fK2abcdEFGH1234\r\nCATEGORIES:Amis\r\nREV:20261001T120000Z\r\nEND:VCARD\r\n";
+    vdir::write_item(&file, card).unwrap();
+    let uri = "sioul:contact/zz-fields-masked";
+    let read = record(&call(&mut server, "get_contact", json!({ "contact": uri })), "contact");
+    assert_eq!(read["urls"], json!(["https://example.org/a", "[link hidden]"]), "the sign-in link masked, as agents get it by default");
+    // The masked link taken out, the list given as read: written.
+    let answer = call(&mut server, "update_contact", json!({ "contact": uri, "fields": { "urls": ["https://example.org/a"] }, "was": { "urls": read["urls"].clone() } }));
+    assert_eq!(answer["isError"], false, "{answer}");
+    assert_eq!(sioul_core::contacts::card_fields(&std::fs::read_to_string(&file).unwrap())["urls"], json!(["https://example.org/a"]));
+    // Another device adds a web address; a write of the categories alone, given the old web
+    // addresses beside them, goes over no list changed: written.
+    let elsewhere = std::fs::read_to_string(&file).unwrap().replace("URL:https://example.org/a", "URL:https://example.org/a\r\nURL:https://example.org/z");
+    vdir::write_item(&file, &elsewhere).unwrap();
+    let answer = call(&mut server, "update_contact", json!({ "contact": uri, "fields": { "categories": ["Amis", "Club"] }, "was": { "urls": ["https://example.org/a"], "categories": ["Amis"] } }));
+    assert_eq!(answer["isError"], false, "{answer}");
+    let now = sioul_core::contacts::card_fields(&std::fs::read_to_string(&file).unwrap());
+    assert_eq!((now["urls"].clone(), now["categories"].clone()), (json!(["https://example.org/a", "https://example.org/z"]), json!(["Amis", "Club"])));
+    // The web addresses written over that change: still refused.
+    let refused = call(&mut server, "update_contact", json!({ "contact": uri, "fields": { "urls": ["https://example.org/b"] }, "was": { "urls": ["https://example.org/a"] } }));
+    assert_eq!(refused["isError"], true, "{refused}");
+    let _ = std::fs::remove_file(&file);
+}
+
 /// What a card's `fields` refuse, nothing written: a card kept from agents
 /// (a closed project's client), a read-only field (its reason), a mark
 /// other than an organisation's, a birthday that is no day, a card left with

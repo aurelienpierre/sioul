@@ -1404,7 +1404,14 @@ pub fn with_field_as_read(text: &str, field: &str, value: &serde_json::Value, re
 /// it was read (`read`); false for every other field, and for no list as read (null). What
 /// `with_field_as_read` refuses, and MCP's `update_contact` with its `was`.
 pub fn list_changed(text: &str, field: &str, read: &serde_json::Value) -> bool {
-    !read.is_null() && list_now(text, field).is_some_and(|now| list_read(field, read) != now)
+    list_changed_shown(text, field, read, str::to_string)
+}
+
+/// `list_changed`, each line of the list as `text` says it given first as its reader was given
+/// it (`shown`: an agent's mask, a sign-in link said « [link hidden] »), so that a list read
+/// masked compares with the file masked alike (review 80 R80-6).
+pub fn list_changed_shown(text: &str, field: &str, read: &serde_json::Value, shown: impl Fn(&str) -> String) -> bool {
+    !read.is_null() && list_now(text, field).is_some_and(|now| list_read(field, read) != now.iter().map(|l| shown(l.as_str()).trim().to_string()).collect::<Vec<String>>())
 }
 
 /// A list the card writes whole by value as `text` says it (`card_fields`' `urls`, `categories`);
@@ -3414,6 +3421,13 @@ mod tests {
         }
         // Another field with a list as read: as `with_field`.
         assert_eq!(bare(with_field_as_read(card, "notes", &serde_json::json!("Un mot"), Some(&serde_json::json!("autre")))), bare(with_field(card, "notes", &serde_json::json!("Un mot"))));
+        // Read masked (an agent's `get_contact`): compared with the file masked alike (R80-6).
+        let signing = "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:m1\r\nFN:Lou\r\nURL:https://example.org/a\r\nURL:https://example.org/s?token=9fK2abcdEFGH1234\r\nEND:VCARD\r\n";
+        let masked = serde_json::json!(["https://example.org/a", "[link hidden]"]);
+        let hide = |l: &str| if l.contains("token=") { "[link hidden]".to_string() } else { l.to_string() };
+        assert!(list_changed(signing, "urls", &masked), "unmasked, it differs");
+        assert!(!list_changed_shown(signing, "urls", &masked, hide), "masked alike: the same");
+        assert!(list_changed_shown(signing, "urls", &serde_json::json!(["https://example.org/a"]), hide), "a line fewer: changed");
     }
 
     /// An address changed on the card takes out what still said the old one (review 68 R68-3): a

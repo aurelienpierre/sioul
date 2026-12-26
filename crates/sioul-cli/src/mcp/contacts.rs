@@ -623,14 +623,19 @@ pub fn update_contact(s: &Session, args: &Args) -> Result<Answer, String> {
     // Web addresses and categories, written whole by value, given with the lists as get_contact
     // read them (`was`): refused when the text the write goes over no longer says them, nothing
     // written, as the window's card refuses them (`contacts::list_changed`, review 72 R72-N1).
-    // Without `was`: by value, as before.
+    // Compared as get_contact gave them, masked alike, and only the lists `fields` writes (review
+    // 80 R80-6). Without `was`: by value, as before.
     if let Some(was) = args.raw("was").filter(|w| !w.is_null()) {
         let was = was.as_object().ok_or("“was” is {urls, categories}: the lists as get_contact gave them.")?;
+        let mask = super::mask::of(s);
         for (field, read) in was {
             if !matches!(field.as_str(), "urls" | "categories") {
                 return Err(format!("“was” takes “urls” and “categories”, not “{}”.", one_line(field)));
             }
-            if contacts::list_changed(&card.text, field, read) {
+            if !given.contains_key(field.as_str()) {
+                continue;
+            }
+            if contacts::list_changed_shown(&card.text, field, read, |line| super::mask::text_as(line, mask)) {
                 return Err(format!("{} Nothing was written: read it again with get_contact.", s.tr.text(contacts::CHANGED_SINCE, None)));
             }
         }
