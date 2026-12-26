@@ -666,17 +666,37 @@ fn every_test_that_writes_the_shared_home_holds_its_lock() {
         "change_folder", "move_note",
     ];
     const FILES: [&str; 3] = ["sioul-cases.toml", "sioul-projects.toml", "persons.toml"];
-    let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/mcp");
+    // Every source file of the command line, its tests' modules included (review 68 R68-5: the
+    // plan import's tests in tasks.rs wrote the shared home unseen while this read `src/mcp/` alone).
+    let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut files: Vec<PathBuf> = Vec::new();
+    let mut folders = vec![src.clone()];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                files.push(path);
+            }
+        }
+    }
+    files.sort();
+    assert!(files.iter().any(|f| f.ends_with("tasks.rs")) && files.iter().any(|f| f.ends_with("mcp/tests/fields.rs")), "every file read: {files:?}");
     let mut unlocked = Vec::new();
-    for file in [src.join("tests.rs"), src.join("tests/fields.rs"), src.join("tests/fields_kept.rs"), src.join("tests/fields_filed.rs"), src.join("tests/fields_mail.rs"), src.join("tests/fields_money.rs"), src.join("tests/fields_shared.rs")] {
-        let text = std::fs::read_to_string(&file).unwrap();
+    for file in &files {
+        let text = std::fs::read_to_string(file).unwrap();
         for test in text.split("#[test]\n").skip(1) {
-            let name = test.split("fn ").nth(1).and_then(|rest| rest.split('(').next()).unwrap_or_default();
-            let body = test.split("\n}\n").next().unwrap_or_default();
+            let Some((head, rest)) = test.split_once("fn ") else { continue };
+            let name = rest.split('(').next().unwrap_or_default();
+            // A test in a module ends at the closing brace of its own indentation.
+            let line = head.rsplit('\n').next().unwrap_or_default();
+            let indent = &line[..line.len() - line.trim_start().len()];
+            let body = test.split(&format!("\n{indent}}}\n")).next().unwrap_or_default();
             let calls = TOOLS.iter().any(|tool| body.contains(&format!("\"{tool}\", json!")));
             let by_hand = body.contains("tasks::new_task(") || body.contains("vdir::write_item(") || body.contains("vdir::store_item(") || body.contains(".put_back()") || body.contains("&[\"VTODO\"]") || body.lines().any(|line| line.contains("fs::write(") && FILES.iter().any(|f| line.contains(f)));
             if (calls || by_hand) && !body.contains("home_lock()") && name != "every_test_that_writes_the_shared_home_holds_its_lock" {
-                unlocked.push(format!("{}: {name}", file.file_name().unwrap().to_string_lossy()));
+                unlocked.push(format!("{}: {name}", file.strip_prefix(&src).unwrap_or(file).display()));
             }
         }
     }
