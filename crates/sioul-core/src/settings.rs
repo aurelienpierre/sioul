@@ -1028,6 +1028,10 @@ pub fn for_view(view: &str, config: &Config, tr: &Translator, lists: &[(String, 
             s.choices = [("", "set-language-system"), ("fr", "set-language-fr"), ("en", "set-language-en")].iter().map(|(v, l)| Choice { value: SettingValue::Text(v.to_string()), label: tr.text(l, None) }).collect();
             let s = b.push("theme", "theme", Kind::Choice, SettingValue::Text(config.theme.clone().unwrap_or_default()));
             s.choices = [("", "set-theme-system"), ("light", "set-theme-light"), ("dark", "set-theme-dark")].iter().map(|(v, l)| Choice { value: SettingValue::Text(v.to_string()), label: tr.text(l, None) }).collect();
+            // The whole window's font: the system's, or one of the two Sioul carries for
+            // whoever reads more easily with them (17 December 2026; the app's `faces`).
+            let s = b.push("reading.face", "face", Kind::Choice, SettingValue::Text(config.reading.face().into()));
+            s.choices = crate::config::Reading::FACES.iter().map(|v| Choice { value: SettingValue::Text(v.to_string()), label: tr.text(&format!("set-face-{v}"), None) }).collect();
             // The places' names beside their icons, for whoever reads words more easily (main.qml).
             b.push("places_named", "places-named", Kind::Bool, SettingValue::Bool(config.places_named));
             // Passwords shown as they are typed, for whoever needs to see them (the window keeps it, per computer).
@@ -1835,6 +1839,14 @@ pub fn apply(config_path: &Path, config: &Config, key: &str, value: &SettingValu
             }
             set_value(config_path, key, &SettingValue::Text(way.to_string()))
         }
+        "reading.face" => {
+            let SettingValue::Text(face) = value else { return Err(format!("{key}: system, atkinson or opendyslexic expected")) };
+            let face = face.trim();
+            if !crate::config::Reading::FACES.contains(&face) {
+                return Err(format!("{face}: system, atkinson or opendyslexic expected"));
+            }
+            set_value(config_path, key, &SettingValue::Text(face.to_string()))
+        }
         "reading.emoji" => {
             let SettingValue::Text(way) = value else { return Err(format!("{key}: colour or mono expected")) };
             let way = way.trim();
@@ -2324,7 +2336,7 @@ mod tests {
             parameters,
             vec![
                 // colour: "screen_colours" and "calmer_colours" are the Sites page's (below).
-                "language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing", "rows.preset", "rows.pictures", "rows.opacity", "reading.emoji", "rows.no_emoji", "rows.colour_coding", "rows.marks", "rows.category_icon",
+                "language", "theme", "reading.face", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing", "rows.preset", "rows.pictures", "rows.opacity", "reading.emoji", "rows.no_emoji", "rows.colour_coding", "rows.marks", "rows.category_icon",
                 "weather.air_quality", "device_kind", "plain.carry", "plain.account", "agenda.time_zone", "window", "window.admin", "window.household", "for_you", "needs", "time_off", "reminders.mail", "reminders.mail_newsletters", "reminders.gather", "notices.informative_minutes", "reminders.gathered", "free_time.nothing",
                 "dnd.button", "dnd.focus", "dnd.pauses", "dnd.sleep", "reminders.before_event", "reminders.asked_days", "reminders.waits", "reminders.payment_days", "presets.paper-renewal-told.on", "presets.contract-notice-told.on", "presets.invoice-due-told.on", "reminders_closed",
                 "free_time.moves", "free_time.latest_after", "free_time.movement", "pause.helps", "pause.grounding", "pause.breathing", "pause.pace", "pause.after", "pause.country", "invoice",
@@ -2375,7 +2387,7 @@ mod tests {
         // reads, once in Porch ⚙, Mail ⚙ and Notes' "Aa", is Settings ▸ Display's alone).
         let mut seen: std::collections::BTreeMap<String, &str> = std::collections::BTreeMap::new();
         let look: Vec<String> = for_view("parameters", &config, &tr, &[], None).into_iter().filter(|s| s.section == "look").map(|s| s.key).collect();
-        assert_eq!(look, ["language", "theme", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing", "rows.preset", "rows.pictures", "rows.opacity", "reading.emoji", "rows.no_emoji", "rows.colour_coding", "rows.marks", "rows.category_icon", "weather.air_quality"], "what this device is: its card in Devices alone");
+        assert_eq!(look, ["language", "theme", "reading.face", "places_named", "passwords_shown", "reading.family", "reading.size", "reading.spacing", "rows.preset", "rows.pictures", "rows.opacity", "reading.emoji", "rows.no_emoji", "rows.colour_coding", "rows.marks", "rows.category_icon", "weather.air_quality"], "what this device is: its card in Devices alone");
         assert!(for_view("reading", &config, &tr, &[], None).is_empty(), "no reading panel of its own");
         // Who is on which list; when each list reaches you is the matrix's (What reaches you ▸ By person).
         assert_eq!(keys("senders"), vec!["safe", "restricted", "blocked"]);
@@ -2917,6 +2929,41 @@ mod tests {
         assert_eq!(read().rows, crate::config::Rows::sober());
         let en = for_view("parameters", &read(), &Translator::new("en"), &[], None);
         assert!(en.iter().filter(|s| s.key.starts_with("rows.")).all(|s| !s.label.starts_with("set-") && !s.help.starts_with("set-")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The window's font (Settings ▸ Display ▸ « Police », 17 December 2026): the
+    /// system's by default, in the look group after the colours, its three choices
+    /// named in both languages; the two fonts Sioul carries kept as their words,
+    /// anything else refused and the setting left as it was; a hand-written word
+    /// it does not know reads as the system's.
+    #[test]
+    fn the_window_s_font() {
+        let dir = std::env::temp_dir().join(format!("sioul-face-settings-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        std::fs::write(&path, "language = \"fr\"\n").unwrap();
+        let read = || Config::load(&path).unwrap();
+        let row = |config: &Config, lang: &str| for_view("parameters", config, &Translator::new(lang), &[], None).into_iter().find(|s| s.key == "reading.face").unwrap();
+        assert_eq!(read().reading.face(), "system");
+        let fr = row(&read(), "fr");
+        assert_eq!((fr.kind, fr.value.clone(), fr.section.as_str(), fr.label.as_str()), (Kind::Choice, SettingValue::Text("system".into()), "look", "Police"));
+        assert_eq!(fr.choices.iter().map(|c| c.value.clone()).collect::<Vec<_>>(), ["system", "atkinson", "opendyslexic"].map(|v| SettingValue::Text(v.into())));
+        for lang in ["fr", "en"] {
+            let row = row(&read(), lang);
+            assert!(!row.label.starts_with("set-") && !row.help.starts_with("set-") && row.choices.iter().all(|c| !c.label.starts_with("set-")), "{row:?}");
+        }
+        apply(&path, &read(), "reading.face", &SettingValue::Text(" opendyslexic ".into())).unwrap();
+        assert_eq!(read().reading.face(), "opendyslexic");
+        assert_eq!(row(&read(), "fr").value, SettingValue::Text("opendyslexic".into()));
+        assert!(apply(&path, &read(), "reading.face", &SettingValue::Text("comic".into())).is_err());
+        assert!(apply(&path, &read(), "reading.face", &SettingValue::Bool(true)).is_err());
+        assert_eq!(read().reading.face(), "opendyslexic", "a refused value leaves the setting as it was");
+        apply(&path, &read(), "reading.face", &SettingValue::Text("atkinson".into())).unwrap();
+        assert_eq!((read().reading.face(), read().reading.emoji(), read().reading.size), ("atkinson", "colour", 16), "the other reading settings untouched");
+        std::fs::write(&path, "language = \"fr\"\n[reading]\nface = \"comic\"\n").unwrap();
+        assert_eq!(read().reading.face(), "system", "an unknown font reads as the system's");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

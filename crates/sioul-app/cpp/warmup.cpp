@@ -16,6 +16,7 @@
 #include <QColor>
 #include <QFont>
 #include <QFontDatabase>
+#include <QGuiApplication>
 #include <QImage>
 #include <QImageReader>
 #include <QPainter>
@@ -36,6 +37,33 @@ extern "C" void sioul_warm_up()
         QFontDatabase::families();
         QImageReader::supportedImageFormats();
     }).detach();
+}
+
+// The window's font, one of the two Sioul carries (Settings ▸ Display ▸ « Police »,
+// `reading.face`; lib.rs `add_face`): its files (`files`, one name per line, in the
+// window's resources: fonts/fonts.qrc) added to the fonts the window may draw in. At the
+// start (`again` false), before the warm-up's thread reads the fonts, as Sioul Symbols:
+// nothing is asked of the fonts here, so their list is read once, on that thread. When
+// the setting changes (`again` true), on the settings' writer's thread or the
+// configuration's listener's, never the window's (QFontDatabase's functions are
+// thread-safe): added only when the family is not known yet, then the list read again
+// here, so that the window, told afterwards, finds the family ready. Returns, at the
+// start, whether a file was added; when it changes, whether the family is now known.
+extern "C" bool sioul_add_face(const char *family, const char *files, bool again)
+{
+    // No application, no fonts (a test of the window's code without one): Qt would abort.
+    if (qGuiApp == nullptr)
+        return false;
+    const QString name = QString::fromUtf8(family);
+    if (again && QFontDatabase::families().contains(name))
+        return true;
+    bool added = false;
+    const QStringList names = QString::fromUtf8(files).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    for (const QString &file : names) {
+        if (QFontDatabase::addApplicationFont(QStringLiteral(":/sioul/fonts/") + file) != -1)
+            added = true;
+    }
+    return again ? QFontDatabase::families().contains(name) : added;
 }
 
 // Emoji in black and white (Settings ▸ Display, `reading.emoji`). Qt (6.9 and

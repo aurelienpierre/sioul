@@ -122,6 +122,21 @@ fn main() {
     if !symbols_first(&families) || families.iter().any(|f| f == "Noto Emoji") {
         wrong.push(format!("emoji in colour: the bundled Noto Emoji is still asked for what the text's font lacks: {families:?}"));
     }
+    // The two fonts Sioul carries for the whole window (Settings ▸ Display ▸ « Police »): each
+    // face's files, in the window's resources, give the family the window then asks for
+    // (lib.rs `FACES`); added again, nothing more (the family is known already); the
+    // system's adds nothing.
+    for (face, family, _) in sioul_app::FACES {
+        if !sioul_app::add_face(face, true) {
+            wrong.push(format!("the font {face}: its files in fonts/fonts.qrc do not give the family \"{family}\" the window asks for (lib.rs `FACES`, cpp/warmup.cpp `sioul_add_face`)"));
+        }
+        if !sioul_app::add_face(face, true) {
+            wrong.push(format!("the font {face}: added a second time, its family is no longer known"));
+        }
+    }
+    if sioul_app::add_face("system", true) || sioul_app::face_family("system") != "" {
+        wrong.push("the system's font: something added, or a family named (lib.rs `add_face`, `face_family`)".into());
+    }
     wrong.extend(bundle_draws(crate_dir));
     wrong.extend(tinted_colour_icons(crate_dir));
     wrong.extend(symbols_lacking(crate_dir));

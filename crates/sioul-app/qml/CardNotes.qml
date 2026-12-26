@@ -286,7 +286,7 @@ ColumnLayout {
                     enabled: block.writable
                     placeholderText: block.sioul.text("task-field-notes")
                     wrapMode: TextArea.Wrap
-                    font.family: block.theme.readingFamily || font.family
+                    font.family: block.theme.readingFamily || block.theme.windowFamily || font.family
                     font.pixelSize: block.theme.readingSize
                     Accessible.name: block.sioul.text("task-field-notes")
 

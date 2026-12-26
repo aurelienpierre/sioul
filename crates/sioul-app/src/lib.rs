@@ -346,6 +346,11 @@ unsafe extern "C" {
     /// Sioul's symbols font, and the system's fonts and image formats read on
     /// a thread of their own (cpp/warmup.cpp); once the application is made.
     fn sioul_warm_up();
+    /// One of the fonts Sioul carries added to those the window may draw in:
+    /// `family` as its files name it, `files` one per line, in the window's
+    /// resources (cpp/warmup.cpp). `again` false at the start, before the
+    /// warm-up; true when the setting changes, off the window's thread.
+    fn sioul_add_face(family: *const std::ffi::c_char, files: *const std::ffi::c_char, again: bool) -> bool;
     /// Emoji in black and white (the bundled Noto Emoji among the fonts asked
     /// for what the text's font lacks) or in the system's colour font
     /// (cpp/warmup.cpp); those fonts then written into `families`, one per
@@ -802,7 +807,8 @@ pub fn run() -> i32 {
     zone.follow();
     // Emoji as Settings ▸ Display says, from the window's first text: in black and white, Qt is
     // told before its application is made (cpp/warmup.cpp).
-    let mono_emoji = backend::load_config().reading.emoji() == "mono";
+    let looks_read = backend::load_config().reading;
+    let mono_emoji = looks_read.emoji() == "mono";
     // The variables set here for Qt alone, taken out once Qt has read them (`forget_own_environment`).
     let mut own_variables: Vec<&'static str> = Vec::new();
     if mono_emoji && std::env::var_os(EMOJI_VARIABLE).is_none() {
@@ -858,6 +864,9 @@ pub fn run() -> i32 {
     emoji_font(mono_emoji);
     // Read by Qt now (a text laid out): out of the environment of what Sioul starts.
     forget_own_environment(&own_variables.iter().copied().filter(|v| *v == EMOJI_VARIABLE).collect::<Vec<_>>());
+    // The window's font, when Settings ▸ Display names one Sioul carries: added before the
+    // warm-up's thread reads the fonts, so that they are read once, there (`add_face`).
+    add_face(looks_read.face(), false);
     warm_up();
     timing("the application made");
     // Lets the desktop match the window with its desktop file, com.aurelienpierre.Sioul.desktop
@@ -1000,6 +1009,36 @@ pub fn keeps_pdf(shown: &str, path: &std::path::Path) -> String {
 pub fn warm_up() {
     // SAFETY: the application exists (the caller's word); the C++ side adds a font and starts a thread.
     unsafe { sioul_warm_up() };
+}
+
+/// The fonts Sioul carries for the whole window (Settings ▸ Display ▸
+/// « Police », `config::Reading::face`), both under the SIL Open Font
+/// License 1.1 (NOTICES.md): each face's word, its family as its files name
+/// it, and its files in the window's resources (fonts/fonts.qrc): regular,
+/// bold and italic, which the window draws in (bold italic made from them).
+pub const FACES: [(&str, &str, &[&str]); 2] = [
+    ("atkinson", "Atkinson Hyperlegible Next", &["AtkinsonHyperlegibleNext-Regular.ttf", "AtkinsonHyperlegibleNext-Bold.ttf", "AtkinsonHyperlegibleNext-Italic.ttf"]),
+    ("opendyslexic", "OpenDyslexic", &["OpenDyslexic-Regular.otf", "OpenDyslexic-Bold.otf", "OpenDyslexic-Italic.otf"]),
+];
+
+/// The family the window draws in for a face (`FACES`): "" for the
+/// system's, and for any word that names none.
+pub fn face_family(face: &str) -> &'static str {
+    FACES.iter().find(|(word, _, _)| *word == face).map_or("", |(_, family, _)| *family)
+}
+
+/// A face's files added to the fonts the window may draw in (`FACES`,
+/// cpp/warmup.cpp `sioul_add_face`); nothing for the system's. `again`
+/// false once, at the start, before `warm_up`: returns whether a file was
+/// added. True when the setting changes, off the window's thread, before the
+/// window is told (`backend::face_ready`): added only when the family is not
+/// known yet; returns whether it is known now. The application made.
+#[doc(hidden)]
+pub fn add_face(face: &str, again: bool) -> bool {
+    let Some((_, family, files)) = FACES.iter().find(|(word, _, _)| *word == face) else { return false };
+    let (Ok(family), Ok(files)) = (std::ffi::CString::new(*family), std::ffi::CString::new(files.join("\n"))) else { return false };
+    // SAFETY: two C strings that live through the call; the C++ side reads them only.
+    unsafe { sioul_add_face(family.as_ptr(), files.as_ptr(), again) }
 }
 
 /// Emoji in black and white, the first half, before Qt's application is

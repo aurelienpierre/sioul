@@ -726,15 +726,30 @@ pub struct Reading {
     /// read once at start (`Reading::emoji`).
     #[serde(default)]
     pub emoji: String,
+    /// The whole window's font (Settings ▸ Display ▸ « Police », 17 December 2026):
+    /// "system" (the system's, as before), or one of the two fonts Sioul carries,
+    /// "atkinson" (Atkinson Hyperlegible Next) or "opendyslexic" (OpenDyslexic);
+    /// read through `Reading::face`.
+    #[serde(default)]
+    pub face: String,
 }
 
 impl Reading {
     /// The emoji's two ways.
     pub const EMOJI: [&'static str; 2] = ["colour", "mono"];
 
+    /// The window's fonts: the system's first, then the two Sioul carries.
+    pub const FACES: [&'static str; 3] = ["system", "atkinson", "opendyslexic"];
+
     /// How emoji are drawn, one of `EMOJI`: anything else reads as "colour".
     pub fn emoji(&self) -> &'static str {
         Reading::EMOJI.iter().copied().find(|e| *e == self.emoji.trim()).unwrap_or("colour")
+    }
+
+    /// The window's font, one of `FACES`: anything else (a later version's
+    /// font, a typo by hand) reads as "system".
+    pub fn face(&self) -> &'static str {
+        Reading::FACES.iter().copied().find(|f| *f == self.face.trim()).unwrap_or("system")
     }
 
     fn default_size() -> u32 {
@@ -835,7 +850,7 @@ impl Default for Rows {
 
 impl Default for Reading {
     fn default() -> Reading {
-        Reading { family: String::new(), size: Reading::default_size(), spacing: Reading::default_spacing(), emoji: String::new() }
+        Reading { family: String::new(), size: Reading::default_size(), spacing: Reading::default_spacing(), emoji: String::new(), face: String::new() }
     }
 }
 

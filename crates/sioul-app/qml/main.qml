@@ -1678,6 +1678,8 @@ SioulWindow {
         readonly property string chosen: sioul.forcedTheme() || (sioul.reading ? JSON.parse(sioul.reading).theme : "")
         readonly property bool highContrast: Qt.styleHints.accessibility.contrastPreference === Qt.ContrastPreference.HighContrast
         dark: theme.darkFrom(chosen, Qt.styleHints.colorScheme, system.window.hslLightness, highContrast)
+        // The whole window's font (Settings ▸ Display ▸ « Police »): "" for the system's.
+        windowFamily: sioul.reading ? JSON.parse(sioul.reading).face_family || "" : ""
         readingFamily: sioul.reading ? JSON.parse(sioul.reading).family : ""
         readingSize: sioul.reading ? JSON.parse(sioul.reading).size : 16
         readingSpacing: sioul.reading ? JSON.parse(sioul.reading).spacing : 1.5

@@ -164,7 +164,9 @@ QtObject {
     // buttons (a report of 17 December 2026: "Unify heights for all objects").
     // A line of the window's font and 4 points of air above and below inside a
     // frame: 32 at the usual size, taller with a larger font.
-    readonly property FontMetrics controlMetrics: FontMetrics {}
+    readonly property FontMetrics controlMetrics: FontMetrics {
+        font.family: theme.windowFamily !== "" ? theme.windowFamily : Qt.application.font.family
+    }
     readonly property int controlHeight: Math.max(32, Math.ceil(theme.controlMetrics.height) + 14)
     // Inside such a control: 4 above and below, 10 before words (DropDown.qml's), 8
     // around an icon alone (a square), the icon 16.
@@ -238,6 +240,11 @@ QtObject {
     // their opacity (0.6 to 1), the address's colour coding, the mail marks, the category's icon.
     property var rows: ({ pictures: "grey", opacity: 0.8, colour_coding: false, marks: true, category_icon: false })
 
+    // The whole window's font, as Settings ▸ Display ▸ « Police » names it (`reading.face`): the
+    // family of one of the two fonts Sioul carries, added before the window is told (lib.rs
+    // `add_face`); "" for the system's. Every window of Sioul draws its text in it
+    // (SioulWindow.qml), long text too unless `readingFamily` names another.
+    property string windowFamily: ""
     // Long text (notes, mail, a task's notes): the family, size and spacing chosen in Settings ▸ Display (`reading.*`).
     property string readingFamily: ""
     property int readingSize: 16

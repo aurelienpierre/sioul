@@ -102,6 +102,8 @@ pub(super) const RANGES: &[(&str, Takes)] = &[
     ("rows.opacity", Takes::Number(0.6, 1.0)),
     // Emoji in colour or black and white (17 December 2026); `rows.no_emoji` is a switch, its type says all.
     ("reading.emoji", Takes::OneOf(&["colour", "mono"])),
+    // The whole window's font (17 December 2026): the system's, or one of the two Sioul carries.
+    ("reading.face", Takes::OneOf(&["system", "atkinson", "opendyslexic"])),
 ];
 
 impl Takes {

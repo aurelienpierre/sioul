@@ -106,7 +106,7 @@ ColumnLayout {
     FontMetrics {
         id: reading
 
-        font.family: notes.theme.readingFamily || words.font.family
+        font.family: notes.theme.readingFamily || notes.theme.windowFamily || words.font.family
         font.pixelSize: notes.theme.readingSize
     }
 
@@ -128,7 +128,7 @@ ColumnLayout {
         color: notes.theme.text
         selectionColor: notes.theme.accent
         selectedTextColor: notes.theme.accentText
-        font.family: notes.theme.readingFamily || font.family
+        font.family: notes.theme.readingFamily || notes.theme.windowFamily || font.family
         font.pixelSize: notes.theme.readingSize
         onLinkActivated: link => notes.follow(link)
         onLinkHovered: link => notes.pointed = link

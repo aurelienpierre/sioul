@@ -296,7 +296,11 @@ fn settings_arrived(qt: &QtThread, shared: &Arc<Shared>, kinds: &BTreeSet<Kind>)
     let word = config_word(&told);
     // The looks read here, on the listener's thread, never in the window's closure (io-threads
     // audit #3: each read the configuration on the window's thread).
-    let looks = told.contains(&Kind::Looks).then(|| (crate::backend::reading_json(), crate::backend::tag_looks_json()));
+    // The window's font, when an agent chose one (MCP's `edit_config`), added here first (`face_ready`).
+    let looks = told.contains(&Kind::Looks).then(|| {
+        crate::backend::face_ready();
+        (crate::backend::reading_json(), crate::backend::tag_looks_json())
+    });
     let _ = qt.queue(move |mut sioul| {
         for kind in told {
             match kind {

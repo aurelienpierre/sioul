@@ -522,7 +522,7 @@ Item {
                         wrapMode: TextArea.Wrap
                         selectByMouse: true
                         color: compose.theme.text
-                        font.family: compose.theme.readingFamily || font.family
+                        font.family: compose.theme.readingFamily || compose.theme.windowFamily || font.family
                         font.pixelSize: compose.theme.readingSize
                         padding: 12
                         background: null

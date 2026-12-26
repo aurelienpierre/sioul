@@ -5624,6 +5624,8 @@ fn write_setting(qt: &QtThread, shared: &Arc<Shared>, order: crate::settingswrit
     }
     // colour: the sites' colours travel with the reading's settings (docs/colour.md).
     if key.starts_with("reading.") || key.starts_with("rows.") || key == "theme" || key == "places_named" || key == "screen_colours" || key == "calmer_colours" {
+        // The window's font added here, on the writer's thread, before the window draws in it.
+        face_ready();
         let reading = reading_json();
         let _ = qt.queue(move |mut sioul| sioul.as_mut().set_reading(QString::from(&reading)));
     }
@@ -5714,15 +5716,29 @@ pub(crate) fn features_now(qt: &QtThread) {
     });
 }
 
+/// The window's font (Settings ▸ Display ▸ « Police »), when it is one Sioul
+/// carries, added to the fonts the window may draw in, unless it is there
+/// already (`crate::add_face`): off the window's thread (the settings'
+/// writer, the configuration's listener), before `reading_json` tells the
+/// window its family. At the start, lib.rs `run` adds it before the window.
+pub(crate) fn face_ready() {
+    let face = load_config().reading.face();
+    if face != "system" && !crate::add_face(face, true) {
+        eprintln!("Sioul: the font {face} could not be added; the window keeps the system's.");
+    }
+}
+
 pub(crate) fn reading_json() -> String {
     let config = load_config();
     let reading = config.reading;
     let emoji = reading.emoji();
+    // The whole window's font: its word, and the family the window draws in ("" for the system's).
+    let face = reading.face();
     // colour: and the sites' colours, as the Sites page's ⚙ has them (SitesPage.qml, docs/colour.md).
     // The lists' rows (Settings ▸ Display ▸ Rows of the lists, `config::Rows`): every list reads them.
     let rows = &config.rows;
     let rows = serde_json::json!({ "pictures": rows.pictures(), "opacity": rows.opacity(), "colour_coding": rows.colour_coding, "marks": rows.marks, "category_icon": rows.category_icon });
-    serde_json::json!({ "family": reading.family, "size": reading.size, "spacing": reading.spacing, "theme": config.theme.unwrap_or_default(), "places_named": config.places_named, "screen_colours": config.screen_colours.unwrap_or(true), "calmer_colours": config.calmer_colours.unwrap_or_default(), "emoji": emoji, "rows": rows }).to_string()
+    serde_json::json!({ "family": reading.family, "size": reading.size, "spacing": reading.spacing, "theme": config.theme.unwrap_or_default(), "places_named": config.places_named, "screen_colours": config.screen_colours.unwrap_or(true), "calmer_colours": config.calmer_colours.unwrap_or_default(), "emoji": emoji, "face": face, "face_family": crate::face_family(face), "rows": rows }).to_string()
 }
 
 /// What the Porch and the budgets read: the configuration and its lists.
@@ -13861,6 +13877,45 @@ mod tests {
         let written = source.split("\nfn write_setting(").nth(1).unwrap().split("\n}\n").next().unwrap();
         let arm = written.split("(AVAILABILITY_SAVE, config::SettingValue::Text(text)) => {").nth(1).unwrap().split("\n        }\n").next().unwrap();
         assert!(arm.contains("servers::save_availability_answered(&text)") && arm.contains("\"availability-saved\"") && arm.contains("\"token\": order.raw"), "{arm}");
+    }
+
+    /// The window's font (Settings ▸ Display ▸ « Police », 15cc): the core's choices and the
+    /// window's fonts agree; each face's files are in the window's resources and on disk, its
+    /// licence beside them and in NOTICES.md; the window is told the family to draw in; the
+    /// font is added off the window's thread before the window is told (the settings' writer,
+    /// the configuration's listener), and at the start before the warm-up's thread reads the
+    /// fonts, never on the window's thread once it runs.
+    #[test]
+    fn the_window_s_font_is_carried_and_added_before_the_window_draws_in_it() {
+        let faces: Vec<&str> = crate::FACES.iter().map(|(face, _, _)| *face).collect();
+        assert_eq!(std::iter::once("system").chain(faces.iter().copied()).collect::<Vec<_>>(), sioul_core::config::Reading::FACES, "the core's choices are the window's fonts");
+        assert_eq!((crate::face_family("atkinson"), crate::face_family("opendyslexic"), crate::face_family("system"), crate::face_family("comic")), ("Atkinson Hyperlegible Next", "OpenDyslexic", "", ""));
+        let qrc = include_str!("../fonts/fonts.qrc");
+        let notices = include_str!("../../../NOTICES.md");
+        let fonts = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fonts");
+        for (face, family, files) in crate::FACES {
+            assert_eq!(files.len(), 3, "{face}: regular, bold and italic");
+            for file in files {
+                assert!(qrc.contains(&format!("<file>{file}</file>")), "{file} in fonts.qrc");
+                assert!(fonts.join(file).metadata().is_ok_and(|m| m.len() > 10_000), "{file} on disk");
+            }
+            let licence = format!("LICENSE-{}", family.replace(' ', ""));
+            assert!(std::fs::read_to_string(fonts.join(&licence)).is_ok_and(|t| t.contains("SIL Open Font License, Version 1.1")), "{licence}");
+            assert!(notices.contains(&format!("**{family}**")) && notices.contains(&format!("`{licence}`")), "{family} in NOTICES.md");
+        }
+        let source = include_str!("backend.rs");
+        let reading = source.split("\npub(crate) fn reading_json() -> String {").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(reading.contains("\"face_family\": crate::face_family(face)"), "the window told the family");
+        let written = source.split("\nfn write_setting(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(written.find("face_ready();").is_some_and(|at| at < written.find("let reading = reading_json();").unwrap()), "added on the writer, before the window is told");
+        let changes = include_str!("changes.rs");
+        assert!(changes.find("crate::backend::face_ready();").is_some_and(|at| at < changes.find("(crate::backend::reading_json(), crate::backend::tag_looks_json())").unwrap()), "added on the listener, before the window is told");
+        let lib = include_str!("lib.rs");
+        let run = lib.split("add_face(looks_read.face(), false);").nth(1).unwrap();
+        assert!(run.find("warm_up();").is_some_and(|at| at < run.find("timing(\"the application made\")").unwrap()), "at the start, before the warm-up's thread");
+        let init = source.split("// Emoji follow Settings ▸ Display from before the window's first text").nth(1).unwrap().split("set_reading(").next().unwrap();
+        assert!(!init.contains("face_ready("), "never on the window's thread");
+        assert_eq!((source.matches("\n        face_ready();\n").count(), changes.matches("\n        crate::backend::face_ready();\n").count()), (1, 1), "the writer and the listener alone");
     }
 
     /// A setting changed from the window is written by the settings' writer (io-threads #5, the

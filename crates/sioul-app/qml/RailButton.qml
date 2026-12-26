@@ -146,6 +146,8 @@ Button {
             text: rail.named ? rail.name + (afterCaret.text !== "" ? "" : rail.after) : ""
             textFormat: Text.PlainText
             elide: Text.ElideRight
+            // The window's font (a plain Text takes the application's, never the window's).
+            font.family: rail.font.family
             font.pixelSize: 16
             color: rail.filled ? rail.theme.accentText : !rail.enabled ? rail.theme.muted : rail.theme.text
         }
