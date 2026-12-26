@@ -739,7 +739,10 @@ CardFrame {
     function leave() {
         // Words typed in a line, a place or an identifier end first, while the card still shows
         // their thing: written, or refused and said, as « Ajouter » ends them by taking the caret
-        // (review 75 R75-N2: the card shown for another thing dropped them unsaid).
+        // (review 75 R75-N2: the card shown for another thing dropped them unsaid). A word a
+        // phone's keyboard still composes (underlined, not yet in the line, nothing typed said)
+        // is committed first, so it counts as typed (review 76 R76-2).
+        Qt.inputMethod.commit()
         if (card.typing !== null)
             card.caretAway.forceActiveFocus()
         card.endTitle()
