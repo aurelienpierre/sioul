@@ -1,13 +1,13 @@
 ---
-description: What is built in Sioul and how far each part was tried - feature by feature, whether it is in the code being developed (main), in the latest published version (0.4.0, 10 December 2026), tried with a real service, device or AI client, or only against stand-ins, and what is not built yet.
+description: What is built in Sioul and how far each part was tried - feature by feature, whether it is in the code being developed (main), in the published version it was checked against (0.4.0, 10 December 2026), tried with a real service, device or AI client, or only against stand-ins, and what is not built yet.
 ---
 
 # What is built, and how far it was tried {#status}
 
-This guide describes Sioul as it is being developed (the code on `main`). The version you can download is **0.4.0, published on 10 December 2026**, from [the releases page](https://github.com/aurelienpierre/sioul/releases). On the day this page was checked, `main` held 20 commits that 0.4.0 does not have: [Since 0.4.0](#since-0-4-0) lists them. This page says, for each significant part of Sioul, where it stands:
+This guide describes Sioul as it is being developed (the code on `main`). The version you can download is the latest one on [the releases page](https://github.com/aurelienpierre/sioul/releases/latest). This page was checked against **0.4.0, published on 10 December 2026**: on that day, `main` held 20 commits that 0.4.0 does not have, which [Since 0.4.0](#since-0-4-0) lists; later versions hold them. This page says, for each significant part of Sioul, where it stands:
 
 - **In main**: in the code being developed, which this guide describes.
-- **In 0.4.0**: in the latest published version. Where 0.4.0 has a part without something this guide describes, the column says what it lacks.
+- **In 0.4.0**: in the version published on 10 December 2026, the one this page was checked against. Where 0.4.0 has a part without something this guide describes, the column says what it lacks.
 - **Tried for real**: run with a real service, a real account, a real device or a real AI client, and with which.
 - **Stand-ins only**: tried only against programs that imitate the service, in Sioul's tests.
 - **Unknown**: no trial is on record, either way.

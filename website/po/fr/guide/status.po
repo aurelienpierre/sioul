@@ -10,8 +10,8 @@ msgstr ""
 #. front:description
 #: docs/guide/status.md:2
 msgctxt "front:description"
-msgid "What is built in Sioul and how far each part was tried - feature by feature, whether it is in the code being developed (main), in the latest published version (0.4.0, 10 December 2026), tried with a real service, device or AI client, or only against stand-ins, and what is not built yet."
-msgstr "Ce qui est construit dans Sioul et jusqu’où chaque partie a été essayée – fonction par fonction, si elle est dans le code en développement (main), dans la dernière version publiée (0.4.0, 10 décembre 2026), essayée avec un vrai service, un vrai appareil ou un vrai client d’IA, ou seulement contre des doublures, et ce qui n’est pas encore construit."
+msgid "What is built in Sioul and how far each part was tried - feature by feature, whether it is in the code being developed (main), in the published version it was checked against (0.4.0, 10 December 2026), tried with a real service, device or AI client, or only against stand-ins, and what is not built yet."
+msgstr "Ce qui est construit dans Sioul et jusqu’où chaque partie a été essayée – fonction par fonction, si elle est dans le code en développement (main), dans la version publiée avec laquelle elle a été vérifiée (0.4.0, 10 décembre 2026), essayée avec un vrai service, un vrai appareil ou un vrai client d’IA, ou seulement contre des doublures, et ce qui n’est pas encore construit."
 
 #. heading
 #: docs/guide/status.md:5
@@ -20,8 +20,8 @@ msgstr "Ce qui est construit, et jusqu’où c’est essayé"
 
 #. paragraph
 #: docs/guide/status.md:7
-msgid "This guide describes Sioul as it is being developed (the code on `main`). The version you can download is **0.4.0, published on 10 December 2026**, from [the releases page](https://github.com/aurelienpierre/sioul/releases). On the day this page was checked, `main` held 20 commits that 0.4.0 does not have: [Since 0.4.0](#since-0-4-0) lists them. This page says, for each significant part of Sioul, where it stands:"
-msgstr "Ce guide décrit Sioul tel qu’il se développe (le code de `main`). La version que vous pouvez télécharger est **la 0.4.0, publiée le 10 décembre 2026**, sur [la page des versions](https://github.com/aurelienpierre/sioul/releases). Le jour où cette page a été vérifiée, `main` avait 20 commits que la 0.4.0 n’a pas : [Depuis la 0.4.0](#since-0-4-0) les liste. Cette page dit, pour chaque partie importante de Sioul, où elle en est :"
+msgid "This guide describes Sioul as it is being developed (the code on `main`). The version you can download is the latest one on [the releases page](https://github.com/aurelienpierre/sioul/releases/latest). This page was checked against **0.4.0, published on 10 December 2026**: on that day, `main` held 20 commits that 0.4.0 does not have, which [Since 0.4.0](#since-0-4-0) lists; later versions hold them. This page says, for each significant part of Sioul, where it stands:"
+msgstr "Ce guide décrit Sioul tel qu’il se développe (le code de `main`). La version que vous pouvez télécharger est la dernière de [la page des versions](https://github.com/aurelienpierre/sioul/releases/latest). Cette page a été vérifiée avec **la 0.4.0, publiée le 10 décembre 2026** : ce jour-là, `main` avait 20 commits que la 0.4.0 n’a pas, que [Depuis la 0.4.0](#since-0-4-0) liste ; les versions suivantes les ont. Cette page dit, pour chaque partie importante de Sioul, où elle en est :"
 
 #. item
 #: docs/guide/status.md:9
@@ -30,8 +30,8 @@ msgstr "**Dans main** : dans le code en développement, que ce guide décrit."
 
 #. item
 #: docs/guide/status.md:10
-msgid "**In 0.4.0**: in the latest published version. Where 0.4.0 has a part without something this guide describes, the column says what it lacks."
-msgstr "**Dans la 0.4.0** : dans la dernière version publiée. Quand la 0.4.0 a une partie sans quelque chose que ce guide décrit, la colonne dit ce qui lui manque."
+msgid "**In 0.4.0**: in the version published on 10 December 2026, the one this page was checked against. Where 0.4.0 has a part without something this guide describes, the column says what it lacks."
+msgstr "**Dans la 0.4.0** : dans la version publiée le 10 décembre 2026, celle avec laquelle cette page a été vérifiée. Quand la 0.4.0 a une partie sans quelque chose que ce guide décrit, la colonne dit ce qui lui manque."
 
 #. item
 #: docs/guide/status.md:11
