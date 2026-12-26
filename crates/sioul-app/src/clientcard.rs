@@ -929,13 +929,13 @@ mod tests {
             .map(|uid| sioul_core::projects::Project { id: format!("p-{uid}"), title: "P".into(), client: Some(format!("sioul:contact/{uid}")), ..Default::default() })
             .collect();
         let pass = |existing: &[Client]| moving::apply(&door, &moving::plan(&Clients::default(), &[], &[], &projects, &[], existing), None).unwrap();
-        assert_eq!(pass(&record::every(&door).unwrap().items).clients, 0, "both cards held: nothing to make");
+        assert_eq!(pass(record::every(&door).unwrap().items.as_slice()).clients, 0, "both cards held: nothing to make");
         for id in [&marie, &robin.id] {
             remove_now(&at, id, &none_here(), &[], day()).unwrap();
         }
         assert_eq!(record::read(&door, &marie).unwrap().unwrap().declined, Some(day()), "« Not a client », its record kept");
         assert!(record::read(&door, &robin.id).unwrap().is_none());
-        assert_eq!(pass(&record::every(&door).unwrap().items).clients, 0, "the records as they are here");
+        assert_eq!(pass(record::every(&door).unwrap().items.as_slice()).clients, 0, "the records as they are here");
         assert_eq!(pass(&[]).clients, 0, "another device, before the records arrive");
         assert!(record::list(&door).unwrap().items.is_empty(), "no client of either card");
         for uid in ["card-a", "card-b"] {
