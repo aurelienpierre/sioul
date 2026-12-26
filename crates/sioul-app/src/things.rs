@@ -2496,7 +2496,7 @@ mod tests {
         // A person's list answered from inside its write's lock, never a read after (review 80 R80-4).
         assert!(body.contains("\"person\" => {\n            let (now, list) = person_written(") && body.contains("None => listed.or_else(|| written_as_read(shared, kind, &now, field)),"), "{body}");
         let change = code.split("pub(crate) fn change(").nth(1).unwrap().split("\n}\n").next().unwrap();
-        assert!(change.contains("change_answer(&kind, &id, &now, &field, &problem, written)"), "{change}");
+        assert!(change.contains("change_answer(&kind, &at, &now, &field, &problem, written)"), "{change}");
         let _ = std::fs::remove_dir_all(&book.dir);
     }
 
