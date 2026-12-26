@@ -626,7 +626,7 @@ struct File {
     #[serde(default, skip_serializing_if = "is_zero")]
     circle_told: u32,
     #[serde(default, rename = "person", skip_serializing_if = "BTreeMap::is_empty")]
-    persons: BTreeMap<String, Person>,
+    persons: BTreeMap<String, Said>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     me: Option<Person>,
     /// Read entry by entry (`Gone`), leniently: one that does not read stays as it is.
@@ -634,6 +634,33 @@ struct File {
     gone: toml::Table,
     #[serde(flatten)]
     other: toml::Table,
+}
+
+/// A person's table as read, and whether it says their switch for agents
+/// itself (`agents`, always written). A table the sharing left holding that
+/// switch alone is a close made on another device after their Delete, before
+/// the two met: it reads as nobody, and closes their record (`From<File>`,
+/// review 67 R67-1). Written as the person alone.
+struct Said {
+    person: Person,
+    agents_said: bool,
+}
+
+impl Serialize for Said {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.person.serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for Said {
+    /// Read as a table first, to see which keys it says; then as a person,
+    /// a table that does not read as one failing the store's read as before.
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Said, D::Error> {
+        let table = toml::Table::deserialize(deserializer)?;
+        let agents_said = table.contains_key("agents");
+        let person = toml::Value::Table(table).try_into::<Person>().map_err(<D::Error as serde::de::Error>::custom)?;
+        Ok(Said { person, agents_said })
+    }
 }
 
 /// Someone a Delete took out (format 5, `[gone.<id>]` in the store; review
@@ -707,10 +734,30 @@ impl From<File> for Persons {
         // A `[person.me]` written by hand is you, never one of your people.
         // A table the sharing left empty (every field of it taken out on
         // another device: a person removed, a phone deleted) is nobody.
-        let mut persons: Vec<Person> = file.persons.into_iter().map(|(id, person)| tidy(Person { id, ..person })).filter(|p| !p.is_empty_table()).collect();
+        // One left saying `agents` alone (closed: the only value that reads
+        // as nobody) is a close another device made after their Delete
+        // here, the later act winning its entry: it closes their record,
+        // their health too, so that what they closed stays kept once they
+        // are gone (review 67 R67-1). An empty one says nothing of it.
+        let mut persons: Vec<Person> = Vec::new();
+        let mut closed_since: Vec<String> = Vec::new();
+        for (id, said) in file.persons {
+            let person = tidy(Person { id, ..said.person });
+            if !person.is_empty_table() {
+                persons.push(person);
+            } else if said.agents_said {
+                closed_since.push(person.id);
+            }
+        }
         let by_hand = persons.iter().position(|p| p.id == ME).map(|at| persons.remove(at));
         let me = tidy(Person { id: ME.into(), ..file.me.or(by_hand).unwrap_or_default() });
-        let (gone_records, gone_unread) = gone_read(file.gone);
+        let (mut gone_records, gone_unread) = gone_read(file.gone);
+        for id in closed_since {
+            if let Some(record) = gone_records.get_mut(&id) {
+                record.agents = false;
+                record.agents_health = false;
+            }
+        }
         Persons { format: file.format, names_read: file.names_read, not_persons: file.not_persons, circle_told: file.circle_told, persons, me, gone_records, gone_unread, other: file.other, lost: false }
     }
 }
@@ -725,7 +772,7 @@ fn tidy(mut person: Person) -> Person {
 
 impl From<Persons> for File {
     fn from(store: Persons) -> File {
-        let persons = store.persons.into_iter().filter(|p| !p.id.is_empty() && p.id != ME).map(|p| (p.id.clone(), p)).collect();
+        let persons = store.persons.into_iter().filter(|p| !p.id.is_empty() && p.id != ME).map(|p| (p.id.clone(), Said { person: p, agents_said: true })).collect();
         // You are always open to agents: written so, an older Sioul reading it
         // keeps it as written. Nothing said of you, nothing written.
         // Your own health's switch said, `[me]` is written for it too.
@@ -2380,6 +2427,47 @@ mod tests {
         let written = std::fs::read_to_string(&path).unwrap();
         assert!(written.contains(&format!("[gone.{lea}]")) && written.contains("agents_health = false"), "{written}");
         assert_eq!(Persons::read(&path).unwrap().gone_records[&lea], Gone::of(&gone));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// R67-1: a close made on another device after a person's Delete here,
+    /// before the two met, leaves their table holding `agents = false` alone
+    /// (the later act wins its entry). It reads as nobody and closes their
+    /// record, their health too: their tied letter, a block naming them and
+    /// their tied paper stay kept, and the record is written back closed. A
+    /// table the Delete's own sharing left empty says nothing, and an open
+    /// record stays open.
+    #[test]
+    fn a_close_made_elsewhere_after_a_delete_closes_their_record() {
+        let dir = scratch("closed-since");
+        let path = dir.join(FILE);
+        let text = "format = 5\n\n[person.p-noe]\nagents = false\n\n[person.p-kim]\n\n[gone.p-noe]\nname = \"Noé\"\nfull_name = \"Noé Durand\"\nrelation = \"child\"\nagents = true\nagents_health = true\n\n[gone.p-kim]\nname = \"Kim\"\nrelation = \"kin\"\nagents = true\nagents_health = true\n";
+        std::fs::write(&path, text).unwrap();
+        let read = Persons::read(&path).unwrap();
+        assert!(read.persons.is_empty(), "both tables read as nobody: {:?}", read.persons);
+        let (noe, kim) = (&read.gone_records["p-noe"], &read.gone_records["p-kim"]);
+        assert_eq!((noe.agents, noe.agents_health, kim.agents, kim.agents_health), (false, false, true, true), "the later close wins; an empty table closes nothing");
+        assert!(!read.tie_open("p-noe") && !read.tie_health_open("p-noe", true));
+        assert!(read.tie_open("p-kim") && read.tie_health_open("p-kim", true));
+        let own = vec!["Alix Martin".to_string()];
+        let mut local = LocalLinks::default();
+        assert!(tie_letter(&mut local, "l-noe", &["p-noe".to_string()]));
+        assert!(tie_letter(&mut local, "l-kim", &["p-kim".to_string()]));
+        tie_paper(&mut local, "pa-noe", &["p-noe".to_string()]);
+        tie_paper(&mut local, "h-kim", &["p-kim".to_string()]);
+        let letters: Vec<(String, String)> = [("l-noe", ""), ("l-noe-block", "Noé DURAND"), ("l-kim", ""), ("l-kim-block", "Kim")].iter().map(|(i, a)| (i.to_string(), a.to_string())).collect();
+        let papers = [paper("pa-noe", ""), Paper { kind: crate::papers::Kind::HealthCard, ..paper("h-kim", "") }];
+        let letters_kept = |p: &Persons| p.kept_letters(&letters, &local, &own).into_iter().map(|u| links::id_of(&u)).collect::<Vec<_>>();
+        let papers_kept = |p: &Persons| p.kept_from_agents(&papers, &local, &own, true).into_iter().filter(|u| u.starts_with("sioul:paper/")).map(|u| links::id_of(&u)).collect::<Vec<_>>();
+        assert_eq!(letters_kept(&read), ["l-noe", "l-noe-block"], "closed since: kept; Kim's given");
+        assert_eq!(papers_kept(&read), ["pa-noe"], "Kim's health paper given, by the record's switches");
+        // Written back: the leftover tables gone, the record closed, read back the same.
+        read.save(&path).unwrap();
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert!(!written.contains("[person."), "{written}");
+        let again = Persons::read(&path).unwrap();
+        assert_eq!(again.gone_records, read.gone_records, "{written}");
+        assert_eq!(letters_kept(&again), ["l-noe", "l-noe-block"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
