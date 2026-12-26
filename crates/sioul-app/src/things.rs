@@ -2146,6 +2146,20 @@ mod tests {
         assert_eq!((record["title"].as_str(), record["party"].as_str()), (Some("Flat insurance"), Some("Bay Mutual")));
     }
 
+    /// A supply made from a code that holds a count, an expiry and a batch (review 85 R85-1): the
+    /// three are its card's new-only spots, so what the code filled is made with it, the card
+    /// left after Enter as at Enter; the expiry as the card's day editor gives it.
+    #[test]
+    fn a_supply_made_from_a_code_keeps_its_first_lot() {
+        sioul_core::config::stand_ins_only();
+        let sheet = sheets::sheet("supply").unwrap();
+        let fill = json!({ "ean": "9520123456788", "stock": "12", "expiry": "2027-01-31", "batch": "ABC1" });
+        let record = made_record(sheet, &json!({}), &fill, &json!({ "name": "Drops" })).unwrap();
+        assert_eq!((record["stock"].as_str(), record["expiry"].as_str(), record["batch"].as_str(), record["ean"].as_str()), (Some("12"), Some("2027-01-31"), Some("ABC1"), Some("9520123456788")), "{record}");
+        let typed = made_record(sheet, &json!({}), &fill, &json!({ "name": "Drops", "batch": "ABC2" })).unwrap();
+        assert_eq!(typed["batch"].as_str(), Some("ABC2"), "what was typed wins over what the code said");
+    }
+
     /// A project whose card opened at a work hour is made with « work », as its card showed;
     /// the evening's preset reads as a project's own « personal » (R31-8); the profile's
     /// switch for agents kept unless the box was changed.

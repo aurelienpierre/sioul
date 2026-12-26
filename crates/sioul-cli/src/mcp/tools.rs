@@ -2350,11 +2350,20 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "add_supply",
         title: "Add a supply",
-        description: "Adds one supply to keep a stock of, as the Supplies page's New supply does: its fields in `fields`, as get_supply gives them, its name at least; its id is made from its name. What there is comes through supply_stock. In its project, open to agents; in none, while things outside projects are open. It changes nothing else. Said in Sioul's window with Undo. Only when the person asked for it.",
+        description: "Adds one supply to keep a stock of, as the Supplies page's New supply does: its fields in `fields`, as get_supply gives them, its name at least; its id is made from its name. Its first count in `quantity`, with what is known of that first lot in `lot` (its expiry, its batch, as a code read says them), written once; what comes later goes through supply_stock. In its project, open to agents; in none, while things outside projects are open. It changes nothing else. Said in Sioul's window with Undo. Only when the person asked for it.",
         writes: true,
         idempotent: false,
         open_world: false,
-        schema: || object(json!({ "fields": super::fields::schema("supply") }), &["fields"]),
+        schema: || {
+            object(
+                json!({
+                    "fields": super::fields::schema("supply"),
+                    "quantity": { "type": ["number", "string"], "description": "Its first count, 0 or more: 12, 1.5." },
+                    "lot": { "type": "object", "description": "With quantity: what is known of that first lot, each a text: in (the day, 2026-12-05), expiry (2027-01-31), batch, order, order_mail (mid:…).", "properties": { "in": { "type": "string" }, "expiry": { "type": "string" }, "batch": { "type": "string" }, "order": { "type": "string" }, "order_mail": { "type": "string" } } },
+                }),
+                &["fields"],
+            )
+        },
         run: super::filed::add_supply,
     },
     Tool {

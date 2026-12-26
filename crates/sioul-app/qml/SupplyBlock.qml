@@ -275,8 +275,9 @@ ColumnLayout {
     }
 
     // A lot may be added from what the code read says: its product is this one (or none yet), and
-    // what it holds was not the new card's already (a count alone was its first count).
-    readonly property bool codeLot: block.reading !== null && block.reading.reading.gtin !== "" && (block.reading.product === null || block.reading.product.id === block.supplyId) && (!block.readingMade || block.reading.reading.expiry !== "" || block.reading.reading.batch !== "")
+    // the code did not make this supply (its count, expiry and batch were its first lot then:
+    // review 85 R85-1).
+    readonly property bool codeLot: block.reading !== null && block.reading.reading.gtin !== "" && (block.reading.product === null || block.reading.product.id === block.supplyId) && !block.readingMade
     readonly property bool codeLink: block.reading !== null && block.reading.reading.link !== "" && block.shown !== null && block.shown.link !== block.reading.reading.link
     readonly property bool codeNote: block.reading !== null && block.reading.reading.text !== "" && block.shown !== null && block.shown.note !== block.reading.reading.text
 

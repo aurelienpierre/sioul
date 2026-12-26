@@ -359,6 +359,10 @@ const SUPPLY: Sheet = Sheet {
         pill("area", Area, "supplies-field-for", ""),
         // A new one's first count: afterwards worked out from its movements (« Recompter… »).
         spot("stock", Place::Pill, Number, "thing-supply-stock", "", true),
+        // That first count's lot, what a code read on the Stocks page said of it: written with
+        // the count when the supply is made, once (review 85 R85-1); afterwards the lot's own.
+        spot("expiry", Place::Detail, Day, "supplies-item-expiry", "", true),
+        spot("batch", Place::Detail, Line, "supplies-item-batch-label", "", true),
         pill("low_at", Number, "supplies-field-low-at", ""),
         detail("packaging", Line, "supplies-field-packaging", ""),
         detail("unit", Line, "supplies-field-unit", ""),
@@ -633,7 +637,7 @@ mod tests {
             let form = crate::fields::form_fields(sheet.kind);
             for spot in sheet.spots {
                 let field = spot.field.split('.').next().unwrap_or_default();
-                let made_with = spot.only_new && (field == "stock" || field == "address" || field == "every" || field == "capture");
+                let made_with = spot.only_new && (field == "stock" || field == "expiry" || field == "batch" || field == "address" || field == "every" || field == "capture");
                 assert!(readable.iter().any(|f| f == field) || form.iter().any(|f| f == field) || made_with, "{}: “{}” is no field of the type", sheet.kind, spot.field);
             }
             for (field, _) in sheet.apart {
@@ -700,6 +704,10 @@ mod tests {
         let shown = |view: &Value| view["spots"].as_array().unwrap().iter().map(|s| s["field"].as_str().unwrap().to_string()).collect::<Vec<_>>();
         assert!(shown(&supply.view(&tr, true)).contains(&"stock".to_string()));
         assert!(!shown(&supply.view(&tr, false)).contains(&"stock".to_string()));
+        // The first count's lot, a code's expiry and batch, on a new one alone (review 85 R85-1).
+        for field in ["expiry", "batch"] {
+            assert!(shown(&supply.view(&tr, true)).contains(&field.to_string()) && !shown(&supply.view(&tr, false)).contains(&field.to_string()), "{field}");
+        }
         let view = supply.view(&tr, false);
         assert_eq!(view["kind"], "supply");
         assert_eq!(view["spots"][0]["place"], "asked");

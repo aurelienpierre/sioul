@@ -125,22 +125,25 @@ Item {
         else
             page.newFromCode(read, lookUp)
     }
-    // A new product from a code: its EAN, its count as its first count, a link or a text as its
-    // own; a lot's expiry or batch left to its block once it is made, with the count (a lot of
-    // its own then, never a first count too), and the lookup asked made there.
+    // A new product from a code: its EAN, its count as its first count, with that first lot's
+    // expiry and batch when the code holds them (written once, as one lot, when it is made:
+    // review 85 R85-1), a link or a text as its own; the lookup asked made once it is made.
     function newFromCode(read, lookUp) {
         const r = read.reading
-        const lot = r.expiry !== "" || r.batch !== ""
         const fill = {}
         if (r.gtin !== "")
             fill.ean = r.gtin
-        if (read.count !== "" && !lot)
+        if (read.count !== "")
             fill.stock = read.count
+        if (r.expiry !== "")
+            fill.expiry = r.expiry
+        if (r.batch !== "")
+            fill.batch = r.batch
         if (r.kind === "link" && r.gtin === "")
             fill.link = r.link
         else if (r.kind === "text")
             fill.note = r.text
-        const code = lot || lookUp === true ? { read: read, lookUp: lookUp === true, made: true } : null
+        const code = lookUp === true ? { read: read, lookUp: true, made: true } : null
         page.window.cardHost.startNew("supply", fill, false, code)
     }
 

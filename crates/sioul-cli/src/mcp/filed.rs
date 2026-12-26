@@ -984,7 +984,15 @@ pub fn add_supply(s: &Session, args: &Args) -> Result<Answer, String> {
     let root = records_root(s)?;
     let given = given(args)?.ok_or("“fields” is needed: the supply's fields, its name at least, as get_supply gives them.")?;
     if given.get("items").is_some_and(|items| items.as_array().is_none_or(|a| !a.is_empty())) {
-        return Err("A new supply has no lot yet: its first comes in through supply_stock, once it is added.".into());
+        return Err("A new supply has no lot yet: its first comes with “quantity” and “lot”, or through supply_stock, once it is added.".into());
+    }
+    // Its first count, and that lot's expiry and batch, as a new card's « En stock », « À
+    // consommer avant le » and « Lot » write them at its making (review 85 R85-1): checked
+    // before anything is written.
+    let first = if args.has("quantity") { Some(quantity_given(args)?) } else { None };
+    let lot = lot_given(args.raw("lot"))?;
+    if first.is_none() && lot != supplies::ItemChange::default() {
+        return Err("“lot” is what is known of the first count: give “quantity” with it.".into());
     }
     let loaded = Loaded::read(&s.config);
     let consent = access::of(s, &loaded);
@@ -1002,6 +1010,14 @@ pub fn add_supply(s: &Session, args: &Args) -> Result<Answer, String> {
     write::may_write(&consent, &asked.change.project.iter().filter(|p| !p.is_empty()).cloned().collect::<Vec<_>>())?;
     let was = supply_files(&root);
     let id = supplies::change(&root, "", &asked.change).map_err(|r| r.sentence(&s.tr))?;
+    let now = sioul_core::zone::now().timestamp().as_second();
+    match first {
+        Some(quantity) if lot != supplies::ItemChange::default() => {
+            supplies::add_item(&root, &device(), &id, &lot, quantity, now).map_err(|r| r.sentence(&s.tr))?;
+        }
+        Some(quantity) => supplies::record(&root, &device(), &[supplies::by_hand(&id, supplies::Kind::Count, quantity, now)], &[])?,
+        None => {}
+    }
     let name = asked.change.name.clone().unwrap_or_default();
     say_in_window(s.say("agent-supply-made", &[("name", one_line(&name))]), was.into_iter().flat_map(undo_of).collect());
     let uri = links::supply_uri(&id);

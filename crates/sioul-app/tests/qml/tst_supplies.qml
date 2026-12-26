@@ -11,8 +11,8 @@
 // added, taken off, and "How many came in?" filled with what it is bought
 // by. A code read from the page, read by the forms' thread: a known EAN
 // opens its product's side card with what the code says, an unknown one a
-// new supply's card filled with its EAN and its count, a lot's expiry and
-// batch left to its block once made. Run by tools/qml-test.sh.
+// new supply's card filled with its EAN and its count, with that first lot's
+// expiry and batch when the code holds them. Run by tools/qml-test.sh.
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -364,8 +364,9 @@ Item {
         // A code read from the page goes to the forms' thread, never read on the window's: a known
         // EAN opens its product's side card with what the code says (and the lookup asked); an
         // unknown one opens a new supply's card where you are, its EAN filled and its count as its
-        // first count; a code with an expiry or a batch leaves its count to the lot its block offers
-        // once made, never a first count too; a code that says nothing is said in the status line.
+        // first count; a code with an expiry or a batch fills that first lot's expiry and batch
+        // beside its count, all written once at its making, its block offering no lot of it
+        // again (review 85 R85-1); a code that says nothing is said in the status line.
         function test_a_code_read_opens_the_side_card_filled() {
             page.fromCode([{ text: "(01)04006381333931(17)270131(10)ABC1", format: "Data Matrix", gs1: true }], true)
             const act = mock.calls.filter(c => c.what === "supplyAct")[0]
@@ -380,15 +381,19 @@ Item {
             compare(shell.made[0].kind, "supply")
             compare(JSON.stringify(shell.made[0].fill), JSON.stringify({ ean: "9520123456788" }))
             compare(shell.made[0].code, null, "nothing left for its block")
-            // Unknown, with an expiry and a batch: no first count; the code for its block, its lot.
+            // Unknown, with a count, an expiry and a batch: the first count and its lot, filled once.
             page.fromCode([{ text: "(01)09520123456788(17)270131(10)ABC1", format: "Data Matrix", gs1: true }], false)
             tryVerify(() => shell.made.length === 2, 2000)
-            compare(JSON.stringify(shell.made[1].fill), JSON.stringify({ ean: "9520123456788" }), "the count is the lot's")
-            compare([shell.made[1].code.made, shell.made[1].code.read.count, shell.made[1].code.read.reading.expiry].join("|"), "true|12|2027-01-31")
+            compare(JSON.stringify(shell.made[1].fill), JSON.stringify({ ean: "9520123456788", stock: "12", expiry: "2027-01-31", batch: "ABC1" }), "the count with its lot")
+            compare(shell.made[1].code, null, "nothing left for its block: no lot offered again")
+            // The lookup asked: the code goes to its block, marked made, which offers no lot of it.
+            page.fromCode([{ text: "(01)09520123456788(17)270131(10)ABC1", format: "Data Matrix", gs1: true }], true)
+            tryVerify(() => shell.made.length === 3, 2000)
+            compare([shell.made[2].code.made, shell.made[2].code.lookUp, shell.made[2].fill.stock].join("|"), "true|true|12")
             // Nothing read: said.
             page.fromCode([], false)
             tryCompare(mock, "status", "supplies-code-none")
-            compare(shell.opened.length + shell.made.length, 3, "nothing opened")
+            compare(shell.opened.length + shell.made.length, 4, "nothing opened")
         }
 
         // "Read a code" on a computer: an image with no code says so in one line, the card

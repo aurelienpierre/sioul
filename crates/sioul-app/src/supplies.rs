@@ -817,6 +817,8 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) ->
     let quantity = asked_text(&asked, "quantity");
     let lot = asked_text(&asked, "lot");
     let (id, problem, more) = match act {
+        // The acts that write a supply need its id: "" would make a new one no card asked for (review 85 R85-6).
+        "received" | "count" | "lot" | "lot-count" | "save" if id.trim().is_empty() => (String::new(), tr().text("thing-gone", None), serde_json::json!({})),
         "received" => (id.clone(), item_added(qt, shared, &id, &asked_object(&asked, "known"), &quantity), serde_json::json!({})),
         "count" => (id.clone(), moved(qt, shared, &id, "count", &quantity), serde_json::json!({})),
         "arrived" => (id.clone(), arrived(qt, shared, &asked_text(&asked, "task"), &quantity), serde_json::json!({})),
@@ -937,8 +939,9 @@ pub(crate) fn set_field(change: &mut Change, field: &str, value: &serde_json::Va
             change.fields = Some(own);
             return Ok(());
         }
-        // A new one's first count is written by `made`, never as a field.
-        "stock" => return Ok(()),
+        // A new one's first count, and its first lot's expiry and batch (a code's), are
+        // written by `made`, never as fields (review 85 R85-1).
+        "stock" | "expiry" | "batch" => return Ok(()),
         _ => return Err(tr().text("thing-gone", None)),
     };
     *slot = Some(text);
@@ -975,9 +978,22 @@ fn made_in(root: &std::path::Path, device: &str, now: i64, record: &serde_json::
             if typed.is_empty() { None } else { Some(Qty::parse(&typed).filter(|q| *q >= Qty::ZERO).ok_or_else(|| say("supplies-number-unreadable", &[("what", typed.clone())]))?) }
         }
     };
+    // Its first lot, what a code said of it: its expiry and its batch, made with the count
+    // (as the old form's Save did), so that the count is written once (review 85 R85-1).
+    let said = |field: &str| record[field].as_str().map(str::trim).filter(|t| !t.is_empty()).map(str::to_string);
+    let lot = supplies::ItemChange { expiry: said("expiry"), batch: said("batch"), ..supplies::ItemChange::default() };
+    if let Some(day) = &lot.expiry
+        && supplies::day_of(day).is_none()
+    {
+        return Err(say("supplies-day-unreadable", &[("what", day.clone())]));
+    }
     let id = supplies::change(root, "", &change).map_err(|refused| refused.sentence(tr()))?;
-    if let Some(count) = first {
-        supplies::record(root, device, &[supplies::by_hand(&id, Kind::Count, count, now)], &[])?;
+    match first {
+        Some(count) if lot != supplies::ItemChange::default() => {
+            supplies::add_item(root, device, &id, &lot, count, now).map_err(|refused| refused.sentence(tr()))?;
+        }
+        Some(count) => supplies::record(root, device, &[supplies::by_hand(&id, Kind::Count, count, now)], &[])?,
+        None => {}
     }
     Ok(id)
 }
@@ -998,6 +1014,17 @@ fn take_in(root: &std::path::Path, device: &str, id: &str) -> Result<String, Str
         && first.kind == Kind::Count
     {
         supplies::unrecord(root, device, &first.id)?;
+    }
+    // Its first lot, made with it from a code (`made_in`): its line taken back, then the
+    // supply out whole, its lot with it, when nothing else was written of it since.
+    if let [first] = lines.as_slice()
+        && first.kind == Kind::Received
+        && moves.unreadable.is_empty()
+        && List::load(root).ok().and_then(|list| list.get(id).map(|s| s.items.len() == 1 && s.items[0].id == first.item)).unwrap_or(false)
+    {
+        supplies::unrecord(root, device, &first.id)?;
+        let raw = supplies::take_supply(root, id).map_err(|refused| refused.sentence(tr()))?;
+        return Ok(serde_json::json!({ "raw": raw }).to_string());
     }
     put_away_in(root, device, id).map(|done| done.to_string())
 }
@@ -1424,6 +1451,43 @@ mod tests {
         take_in(&root, "dev-a", &glue).unwrap();
         assert!(List::load(&root).unwrap().get(&glue).is_some_and(|s| s.archived), "a history: archived, never deleted");
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A new supply made from a code that holds an expiry or a batch (review 85 R85-1): its
+    /// first count written once, as one lot with the code's expiry and batch, at its making;
+    /// without a count, neither (as the old form's Save); a day that does not read refused
+    /// before anything is made; the Undo of its making takes it out whole, its lot with it.
+    #[test]
+    fn a_supply_made_from_a_code_gets_its_lot_once() {
+        sioul_core::config::stand_ins_only();
+        let root = std::env::temp_dir().join(format!("sioul-app-supplies-made-lot-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let stock = |id: &str| supplies::stock_of(&supplies::lines_of(&supplies::latest(&supplies::read_moves(&root, "dev-a").lines), id));
+        let lines = |id: &str| supplies::read_moves(&root, "dev-a").lines.into_iter().filter(|l| l.supply == id).collect::<Vec<_>>();
+        let made = made_in(&root, "dev-a", 1_000, &serde_json::json!({ "name": "Drops", "ean": "03400930000120", "stock": "1", "expiry": "2028-03-31", "batch": "AB12" })).unwrap();
+        let drops = List::load(&root).unwrap().get(&made).cloned().unwrap();
+        assert_eq!((stock(&made), lines(&made).len(), lines(&made)[0].kind), (Qty::parse("1").unwrap(), 1, Kind::Received), "counted once, as a lot");
+        assert_eq!(drops.items.len(), 1);
+        assert_eq!((drops.items[0].expiry.as_str(), drops.items[0].batch.as_str(), drops.items[0].id.as_str()), ("2028-03-31", "AB12", lines(&made)[0].item.as_str()), "the code's expiry and batch on that lot");
+        let plain = made_in(&root, "dev-a", 1_100, &serde_json::json!({ "name": "Tape", "stock": 2, "expiry": "", "batch": " " })).unwrap();
+        assert_eq!((lines(&plain).len(), lines(&plain)[0].kind, List::load(&root).unwrap().get(&plain).map(|s| s.items.len())), (1, Kind::Count, Some(0)), "no expiry, no batch: a count");
+        let uncounted = made_in(&root, "dev-a", 1_200, &serde_json::json!({ "name": "Gauze", "batch": "L1" })).unwrap();
+        assert!(lines(&uncounted).is_empty() && stock(&uncounted) == Qty::ZERO, "no count: no lot");
+        assert!(made_in(&root, "dev-a", 1_300, &serde_json::json!({ "name": "Wrong", "stock": 1, "expiry": "31/03/2028" })).is_err());
+        assert!(List::load(&root).unwrap().supplies.iter().all(|s| s.name != "Wrong"), "refused before anything is made");
+        take_in(&root, "dev-a", &made).unwrap();
+        assert!(List::load(&root).unwrap().get(&made).is_none() && lines(&made).is_empty(), "made, then taken back: nothing left, its lot neither");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// The acts that write a supply refuse an empty id rather than make a new one (review 85 R85-6).
+    #[test]
+    fn a_supply_s_writing_acts_need_its_id() {
+        let source = include_str!("supplies.rs");
+        let act = source.split("\npub(crate) fn act(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        let guard = act.find("\"received\" | \"count\" | \"lot\" | \"lot-count\" | \"save\" if id.trim().is_empty()").expect("the guard");
+        assert!(act.find("\"received\" => ").is_some_and(|at| guard < at) && act.find("\"save\" => ").is_some_and(|at| guard < at), "before the acts it guards");
     }
 
     /// Delete on a supply's side card: one with a history is archived, never deleted, and comes

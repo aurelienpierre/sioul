@@ -161,6 +161,8 @@ Item {
             { field: "category", place: "pill", editor: "category", word: w("supplies-field-category"), from: "supply-categories", only_new: false },
             { field: "area", place: "pill", editor: "area", word: w("supplies-field-for"), from: "", only_new: false },
             { field: "stock", place: "pill", editor: "number", word: w("thing-supply-stock"), from: "", only_new: true },
+            { field: "expiry", place: "detail", editor: "day", word: w("supplies-item-expiry"), from: "", only_new: true },
+            { field: "batch", place: "detail", editor: "line", word: w("supplies-item-batch-label"), from: "", only_new: true },
             { field: "low_at", place: "pill", editor: "number", word: w("supplies-field-low-at"), from: "", only_new: false },
             { field: "packaging", place: "detail", editor: "line", word: w("supplies-field-packaging"), from: "", only_new: false },
             { field: "unit", place: "detail", editor: "line", word: w("supplies-field-unit"), from: "", only_new: false },
@@ -363,6 +365,11 @@ Item {
                 const record = Object.assign({}, movement, { says: movement.fixed.length > 0 ? mock.text("movement-form-bank") : "" })
                 delete record.shown
                 return JSON.stringify({ kind: "movement", id: asked.id, uri: "sioul:movement/" + encodeURIComponent(asked.id), title: movement.who, sheet: root.movementSheet(false), shown: movement.shown || { who: movement.who, amount: "−12,40", day: "24 déc.", account: "Compte courant", budgets: "Maison", state: "", gross: "", fees: "", paid_on: "", note: "" }, record: record, options: root.movementOptions(), making: false })
+            }
+            // A new supply from a code read on the Stocks page: its EAN, its first count and that lot's expiry and batch.
+            if (kind === "new-thing" && asked.kind === "supply") {
+                const fill = asked.fill || {}
+                return JSON.stringify({ kind: "supply", id: "", uri: "", title: "", sheet: { kind: "supply", "new": mock.text("thing-new-supply"), spots: root.supplySpots(true), presets: {}, blocks: ["supply-lots", "supply-planned", "supply-history"] }, shown: { ean: fill.ean || "", stock: fill.stock || "", expiry: fill.expiry || "", batch: fill.batch || "" }, record: Object.assign({}, fill), now: {}, options: { areas: root.options().areas, "supply-categories": [], projects: [], own: [] }, making: true })
             }
             if (kind === "new-thing") {
                 const record = Object.assign({ status: "", kind: "", area: "admin", ai: true }, asked.fill || {})
@@ -682,6 +689,22 @@ Item {
             compare(mock.makes[0].now, { area: "admin", ai: true }, "what came from now, as the card opened")
             compare(mock.makes[0].edit.title, "Assurance habitation")
             verify(mock.makes[0].edit.party === undefined, "untouched: not sent as touched")
+        }
+
+        // A new supply from a code with a count, an expiry and a batch (review 85 R85-1): the three
+        // shown on its new card and sent with its make, the card left after its name is typed
+        // as at Enter; none of them on a supply's card once made.
+        function test_a_supply_from_a_code_is_made_with_its_first_lot() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.startNew("supply", { ean: "9520123456788", stock: "12", expiry: "2027-01-31", batch: "ABC1" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.making && host.thingCard.there, 5000)
+            const shown = host.thingCard.pillSpots.map(s => s.field)
+            verify(shown.indexOf("expiry") >= 0 && shown.indexOf("batch") >= 0 && shown.indexOf("stock") >= 0, "shown with what the code said: " + shown.join(" "))
+            root.find(host.thingCard, "cardTitleField").text = "Gouttes"
+            host.close()
+            compare(mock.makes.length, 1, "made as the card was left")
+            compare([mock.makes[0].kind, mock.makes[0].fill.stock, mock.makes[0].fill.expiry, mock.makes[0].fill.batch, mock.makes[0].edit.name].join("|"), "supply|12|2027-01-31|ABC1|Gouttes")
+            verify(root.supplySpots(false).every(s => s.field !== "expiry" && s.field !== "batch"), "a made supply's card has no such spot")
         }
 
         // Closed with nothing typed: nothing is made. Left with a name typed: made.

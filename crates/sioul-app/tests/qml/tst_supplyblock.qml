@@ -345,16 +345,21 @@ Item {
             verify(!find(block, "supplyFromCode").visible)
         }
 
-        // A new supply made from a code: its count was its first count, so a code with no expiry nor
-        // batch offers no lot (never counted twice); one with them offers the lot, with its count.
-        function test_a_supply_made_from_a_code_offers_only_its_lot() {
+        // A new supply made from a code: its count, expiry and batch were its first lot, written
+        // at its making, so the code offers no lot again, with or without them (never counted
+        // twice: review 85 R85-1); the same code on a supply it did not make offers its lot.
+        function test_a_supply_made_from_a_code_offers_no_lot_again() {
             const block = made()
             const plain = { kind: "product", gtin: "4006381333931", expiry: "", best_before: false, batch: "", count: null, kilograms: null, link: "", text: "" }
             block.asked = { read: { reading: plain, line: "EAN", product: null, count: "", can_look_up: true, nothing: false }, lookUp: false, made: true }
             verify(!find(block, "supplyFromCode").visible, "nothing left to fill")
             block.asked = null
-            block.asked = { read: { reading: Object.assign({}, plain, { expiry: "2027-01-31", batch: "ABC1" }), line: "EAN", product: null, count: "12", can_look_up: false, nothing: false }, lookUp: false, made: true }
-            verify(find(block, "supplyFromCode").visible && find(block, "supplyCodeItem").visible)
+            const lot = { read: { reading: Object.assign({}, plain, { expiry: "2027-01-31", batch: "ABC1" }), line: "EAN", product: null, count: "12", can_look_up: false, nothing: false }, lookUp: false, made: true }
+            block.asked = lot
+            verify(!find(block, "supplyFromCode").visible && !find(block, "supplyCodeItem").visible, "its lot was made with it")
+            block.asked = null
+            block.asked = Object.assign({}, lot, { made: false })
+            verify(find(block, "supplyFromCode").visible && find(block, "supplyCodeItem").visible, "a code read on a supply it did not make")
         }
 
         // « Chercher » only on a press, filling only what is empty; « Comparer » opens what the forms'

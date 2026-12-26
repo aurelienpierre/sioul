@@ -120,8 +120,8 @@ msgstr "**À quoi il sert** : le travail, vos démarches, les loisirs, comme p
 
 #. item
 #: docs/guide/supplies.md:37
-msgid "**How many there are now**: a new one's first count, its first item."
-msgstr "**Combien il y en a maintenant** : le premier compte d’un nouvel article, son premier lot."
+msgid "**How many there are now**: a new one's first count, its first item; a code's **Use by** and **Batch** with it, when the code holds them."
+msgstr "**Combien il y en a maintenant** : le premier compte d’un nouvel article, son premier lot ; **À consommer avant le** et **Lot** d’un code avec lui, quand le code les contient."
 
 #. item
 #: docs/guide/supplies.md:38
@@ -200,13 +200,13 @@ msgstr "Ce qu’il remplit :"
 
 #. item
 #: docs/guide/supplies.md:62
-msgid "**An EAN or UPC** (the barcode on a box): a number only, never a name or a date. The product with that EAN opens, **Add an item** ready; or, if none has it, a new supply's card with the EAN filled, and the code's count as its first count."
-msgstr "**Un EAN ou un UPC** (le code-barres d’une boîte) : un numéro seulement, jamais un nom ni une date. L’article qui a cet EAN s’ouvre, **Ajouter un lot** prêt ; ou, si aucun ne l’a, la fiche d’un nouvel article avec l’EAN rempli, et le nombre du code comme son premier compte."
+msgid "**An EAN or UPC** (the barcode on a box): a number only, never a name or a date. The product with that EAN opens, **Add an item** ready; or, if none has it, a new supply's card with the EAN filled."
+msgstr "**Un EAN ou un UPC** (le code-barres d’une boîte) : un numéro seulement, jamais un nom ni une date. L’article qui a cet EAN s’ouvre, **Ajouter un lot** prêt ; ou, si aucun ne l’a, la fiche d’un nouvel article avec l’EAN rempli."
 
 #. item
 #: docs/guide/supplies.md:63
-msgid "**A GS1 code** (a square Data Matrix on medicines and cosmetics, a long GS1-128 on cartons, a QR code with a GS1 address): the EAN, and the item's **expiry**, **batch** and **count** (or its weight, when the unit is kg or g). The expiry and the batch belong to an item: the product's card offers **Add an item with this expiry and batch**, with the code's count. A new supply made from such a code offers it too, once it is made, and has no first count of its own, so that nothing is counted twice."
-msgstr "**Un code GS1** (un petit carré Data Matrix sur les médicaments et les cosmétiques, un long GS1-128 sur les cartons, un QR code avec une adresse GS1) : l’EAN, et la **date limite**, le **numéro de lot** et le **nombre** du lot (ou son poids, quand l’unité est kg ou g). La date et le numéro appartiennent à un lot : la fiche de l’article propose **Ajouter un lot avec cette date et ce numéro de lot**, avec le nombre du code. Un nouvel article créé à partir d’un tel code le propose aussi, une fois créé, et n’a pas de premier compte à lui, pour que rien ne soit compté deux fois."
+msgid "**A GS1 code** (a square Data Matrix on medicines and cosmetics, a long GS1-128 on cartons, a QR code with a GS1 address): the EAN, and the item's **expiry**, **batch** and **count** (or its weight, when the unit is kg or g). The expiry and the batch belong to an item: the product's card offers **Add an item with this expiry and batch**, with the code's count. A new supply made from such a code is made with that item: its card shows the code's count, expiry and batch, written once when you make it."
+msgstr "**Un code GS1** (un petit carré Data Matrix sur les médicaments et les cosmétiques, un long GS1-128 sur les cartons, un QR code avec une adresse GS1) : l’EAN, et la **date limite**, le **numéro de lot** et le **nombre** du lot (ou son poids, quand l’unité est kg ou g). La date et le numéro appartiennent à un lot : la fiche de l’article propose **Ajouter un lot avec cette date et ce numéro de lot**, avec le nombre du code. Un nouvel article créé à partir d’un tel code est créé avec ce lot : sa fiche montre le nombre, la date et le numéro du code, écrits une seule fois quand vous le créez."
 
 #. item
 #: docs/guide/supplies.md:64

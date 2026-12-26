@@ -34,7 +34,7 @@ A press on a supply, on the page, in the inventory or wherever it is linked, ope
 - **Name**: "Stamps", "Gift cards".
 - **Category**: a word of yours ("Post", "Shop"); the ones in use are offered.
 - **What it is for**: work, your admin, leisure, as a task's; nothing ticked, it shows at every time.
-- **How many there are now**: a new one's first count, its first item.
+- **How many there are now**: a new one's first count, its first item; a code's **Use by** and **Batch** with it, when the code holds them.
 - **Low at**: under how many it is low, of what is left once planned tasks have theirs; empty, never low.
 - Under **+ Detail**: the **packaging** ("box of 10", "500 g"), the **unit** (nothing for a piece, "g", "m", "sheets"), the **EAN or UPC** (the digits under its barcode: [Codes](#codes)), the **buying price** before VAT and with VAT and the **reselling price**, as you write them; **Usually bought by** (how many come in an order: what a task to resupply brings when it is done); the **supplier's reference**; **your own code** (SKU); a **link** (the supplier's page); **Its tasks to resupply go to the project**; and **your own fields**. The **note** is under them.
 
@@ -59,8 +59,8 @@ Under its fields, the card shows what the supply holds:
 
 What it fills:
 
-- **An EAN or UPC** (the barcode on a box): a number only, never a name or a date. The product with that EAN opens, **Add an item** ready; or, if none has it, a new supply's card with the EAN filled, and the code's count as its first count.
-- **A GS1 code** (a square Data Matrix on medicines and cosmetics, a long GS1-128 on cartons, a QR code with a GS1 address): the EAN, and the item's **expiry**, **batch** and **count** (or its weight, when the unit is kg or g). The expiry and the batch belong to an item: the product's card offers **Add an item with this expiry and batch**, with the code's count. A new supply made from such a code offers it too, once it is made, and has no first count of its own, so that nothing is counted twice.
+- **An EAN or UPC** (the barcode on a box): a number only, never a name or a date. The product with that EAN opens, **Add an item** ready; or, if none has it, a new supply's card with the EAN filled.
+- **A GS1 code** (a square Data Matrix on medicines and cosmetics, a long GS1-128 on cartons, a QR code with a GS1 address): the EAN, and the item's **expiry**, **batch** and **count** (or its weight, when the unit is kg or g). The expiry and the batch belong to an item: the product's card offers **Add an item with this expiry and batch**, with the code's count. A new supply made from such a code is made with that item: its card shows the code's count, expiry and batch, written once when you make it.
 - **Any other QR code**: a web address offered as the product's link, a text as its note; a new supply's card takes them at once.
 
 A code never holds a name or a price. Codes a shop prints itself (starting with 2) and books are kept as they are.

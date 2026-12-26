@@ -735,6 +735,23 @@ fn every_field_of_a_supply_is_read_and_written_through_mcp() {
     assert_ne!(added["isError"], true, "{added}");
     assert_eq!((added["structuredContent"]["fields"]["name"].as_str(), added["structuredContent"]["fields"]["low_at"].as_i64()), (Some("Zz fields envelopes"), Some(10)), "{added}");
     let _ = said_about("Zz fields envelopes");
+    // With its first count and what a code said of that lot (review 85 R85-1): one lot, counted once.
+    let counted = call(&mut server, "add_supply", json!({ "fields": { "name": "Zz fields drops" }, "quantity": 2, "lot": { "expiry": "2028-03-31", "batch": "AB12" } }));
+    assert_ne!(counted["isError"], true, "{counted}");
+    let drops = &counted["structuredContent"]["fields"];
+    let lots = drops["items"].as_array().cloned().unwrap_or_default();
+    assert_eq!((drops["stock"].as_f64(), lots.len()), (Some(2.0), 1), "{counted}");
+    assert_eq!((lots[0]["expiry"].as_str(), lots[0]["batch"].as_str()), (Some("2028-03-31"), Some("AB12")), "{counted}");
+    let _ = said_about("Zz fields drops");
+    for (arguments, why) in [
+        (json!({ "fields": { "name": "Zz fields gauze" }, "lot": { "batch": "L1" } }), "give “quantity”"),
+        (json!({ "fields": { "name": "Zz fields gauze" }, "quantity": 1, "lot": { "expiry": "soon" } }), "is a day"),
+        (json!({ "fields": { "name": "Zz fields gauze" }, "quantity": -1 }), "0 or more"),
+    ] {
+        let refused = call(&mut server, "add_supply", arguments.clone());
+        assert!(refused["isError"] == true && text(&refused).contains(why), "{arguments}: {refused}");
+    }
+    assert!(supplies::List::load(&root).unwrap().supplies.iter().all(|s| s.name != "Zz fields gauze"), "refused before anything is written");
     for (arguments, why) in [
         (json!({ "fields": { "unit": "box" } }), "needs a name"),
         (json!({ "fields": { "name": "Zz fields boxes", "items": [{ "id": "a" }] } }), "no lot yet"),
