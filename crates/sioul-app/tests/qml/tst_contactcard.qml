@@ -1135,6 +1135,70 @@ Item {
             compare(mock.status, "card-changed-since", "said: the words went")
         }
 
+        // Review 72 R72-N5: a number written, then another typed before the card is read again.
+        // The read laying the first out the writer's way (a 4.0 card's `tel:`) is no change made
+        // meanwhile: the second is written over the list as read. A read where another line
+        // changed too, or one that still says the first as before its write, is a change: refused.
+        function test_a_line_written_then_another_typed_before_the_read() {
+            const entry = (label, value, at) => ({ label: label, value: value, was: value, at: at, of: 3, was_label: label })
+            mock.status = ""
+            mock.changes = []
+            const phones = list => {
+                root.cards = [root.office, Object.assign({}, root.jeanne, { phones: list.map((p, at) => entry(p[0], p[1], at)) }), root.shared]
+                mock.itemsChanged("contacts", JSON.stringify(["jeanne-1"]))
+            }
+            root.cards = [root.office, Object.assign({}, root.jeanne, { phones: [entry("cell", "+33 6 12 34 56 78", 0), entry("work", "+33 1 00 00 00 01", 1), entry("home", "+33 4 00 00 00 02", 2)] }), root.shared]
+            const card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            tryVerify(() => card.there && root.named(card, "thingLine-phones-2") !== undefined, 2000, "the card read")
+            const first = root.named(card, "thingLine-phones-0")
+            const second = root.named(card, "thingLine-phones-1")
+            // The first number written as the second line is clicked; a digit typed there.
+            const writeFirstThenType = (digit, key) => {
+                first.forceActiveFocus()
+                first.cursorPosition = first.text.length
+                keyClick(Qt.Key_Backspace)
+                keyClick(digit)
+                second.forceActiveFocus()
+                second.cursorPosition = second.text.length
+                keyClick(key)
+            }
+            writeFirstThenType(Qt.Key_9, Qt.Key_2)
+            compare(mock.changes.length, 1, "the first written")
+            phones([["cell", "tel:+33612345679"], ["work", "+33 1 00 00 00 01"], ["home", "+33 4 00 00 00 02"]])
+            wait(50)
+            compare(card.thing.record.phones[0].value, "+33 6 12 34 56 79", "the read waits for the second")
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 2, "not refused for the writer's own layout")
+            compare(mock.status, "")
+            compare(mock.changes[1].value.map(e => e.value), ["tel:+33612345679", "+33 1 00 00 00 012", "+33 4 00 00 00 02"], "over the list as read")
+            // Read back; again, and another device changes the third number meanwhile: refused.
+            phones([["cell", "tel:+33612345679"], ["work", "+33 1 00 00 00 012"], ["home", "+33 4 00 00 00 02"]])
+            second.focus = false
+            tryVerify(() => card.thing.record.phones[1].value === "+33 1 00 00 00 012", 2000)
+            mock.changes = []
+            writeFirstThenType(Qt.Key_8, Qt.Key_3)
+            compare(mock.changes.length, 1)
+            phones([["cell", "tel:+33612345678"], ["work", "+33 1 00 00 00 012"], ["home", "+33 4 00 00 00 05"]])
+            wait(50)
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 1, "another line changed meanwhile: refused")
+            verify(mock.status.indexOf("card-changed-since") === 0, mock.status)
+            // Read back; again, and the read that comes still says the first as before its write: refused.
+            second.focus = false
+            phones([["cell", "tel:+33612345678"], ["work", "+33 1 00 00 00 012"], ["home", "+33 4 00 00 00 05"]])
+            tryVerify(() => card.thing.record.phones[2].value === "+33 4 00 00 00 05" && second.text === "+33 1 00 00 00 012", 2000)
+            mock.changes = []
+            mock.status = ""
+            writeFirstThenType(Qt.Key_7, Qt.Key_4)
+            compare(mock.changes.length, 1)
+            phones([["cell", "tel:+33612345678"], ["work", "+33 1 00 00 00 012"], ["home", "+33 4 00 00 00 05"]])
+            wait(50)
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 1, "a read made before the write: never written back over it")
+            verify(mock.status.indexOf("card-changed-since") === 0, mock.status)
+        }
+
         // Review 70 R70-2: an address typed then put back as it was writes nothing and leaves
         // nothing behind; once another device changed it and the card read it again, a letter
         // added is sent over the address as read again (its `was` the new one), never refused for

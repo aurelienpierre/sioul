@@ -69,10 +69,15 @@ CardFrame {
     property var pendingLines: ({})
     property var focusLine: null
     // Words being typed in a line or an entry's part, not yet written ({field, index, part,
-    // read, begun}: what the field held, and that row's line, when the typing began): the card's
-    // reads wait meanwhile (`parked`), so that no row is made again nor refilled under them,
-    // and their write is checked against what was read then (`typedEnds`, review 70 R70-1).
+    // read, begun, own}: what the field held, and that row's line, when the typing began; the
+    // card's own write of that field not read back yet): the card's reads wait meanwhile
+    // (`parked`), so that no row is made again nor refilled under them, and their write is
+    // checked against what was read then (`typedEnds`, review 70 R70-1).
     property var typing: null
+    // The card's own writes not read back yet, by field ({before, sent}: the field as last read,
+    // and as last sent): a line the writer lays out its own way (a number, an address) is not
+    // taken for a change made meanwhile (`sameBut`, review 72 R72-N5).
+    property var ownWrites: ({})
     // The card read again while words were typed: shown once they are written or left.
     property var parked: null
     // Words a write refused as changed meanwhile leaves in their row ({field, index, part,
@@ -162,6 +167,7 @@ CardFrame {
         card.typing = null
         card.parked = null
         card.giveBack = null
+        card.ownWrites = ({})
         card.signatureLeft()
         card.cardAsk.args = JSON.stringify({ kind: kind, id: id })
         card.cardAsk.again()
@@ -179,6 +185,8 @@ CardFrame {
             return
         }
         card.thing = read
+        // Shown: what it says is what the files hold, the card's own writes included.
+        card.ownWrites = ({})
         if (read.title)
             card.host.named(read.id || "", read.title)
     }
@@ -199,7 +207,7 @@ CardFrame {
         if (typed !== null && typed.field === field && typed.index === index && typed.part === (part || ""))
             return
         const read = card.valueOf(field)
-        card.typing = { field: field, index: index, part: part || "", read: read, begun: card.lineAt(read, index) }
+        card.typing = { field: field, index: index, part: part || "", read: read, begun: card.lineAt(read, index), own: card.ownWrites[field] || null }
     }
 
     // Row `index` of a field's value: a list's line (null past its end), else the one entry.
@@ -225,7 +233,7 @@ CardFrame {
         card.typing = null
         const parked = card.parked === null ? null : JSON.parse(card.parked)
         const fresh = parked !== null && parked.kind === card.kind && (parked.id || "") === card.thingId ? card.valueIn(parked.record || null, field) : undefined
-        if (!changed || fresh === undefined || card.canonical(fresh) === card.canonical(typed.read)) {
+        if (!changed || fresh === undefined || card.sameBut(fresh, typed)) {
             card.unpark()
             return false
         }
@@ -238,8 +246,28 @@ CardFrame {
         card.unpark()
         card.giveBack = null
         if (kept)
-            card.typing = { field: field, index: index, part: typed.part, read: fresh, begun: now }
+            card.typing = { field: field, index: index, part: typed.part, read: fresh, begun: now, own: null }
         return true
+    }
+
+    // Whether the field as read again (`fresh`) says what the typing began over (`typed.read`).
+    // While the card's own write of that field was not read back (`typed.own`), the lines that
+    // write changed may come back laid out the writer's way (a number as a 4.0 card's `tel:`, an
+    // address): no change made meanwhile, as long as they no longer say what they said before
+    // that write (a read made before it is a change), the row typed in is not one of them, and
+    // every other line and the count are as they were (review 72 R72-N5). The write then goes
+    // from the field as read again, those lines as the writer laid them.
+    function sameBut(fresh, typed) {
+        if (card.canonical(fresh) === card.canonical(typed.read))
+            return true
+        const own = typed.own
+        if (own === null || own === undefined || !Array.isArray(fresh) || !Array.isArray(typed.read) || !Array.isArray(own.sent) || fresh.length !== typed.read.length)
+            return false
+        const before = Array.isArray(own.before) ? own.before : []
+        const touched = k => k >= before.length || k >= own.sent.length || card.canonical(before[k]) !== card.canonical(own.sent[k])
+        if (touched(typed.index))
+            return false
+        return fresh.every((line, k) => touched(k) ? card.canonical(line) !== card.canonical(before[k]) : card.canonical(line) === card.canonical(typed.read[k]))
     }
 
     // Whether a read held back while words are typed (`parked`) changed `field` from what the
@@ -291,6 +319,7 @@ CardFrame {
         card.typing = null
         card.parked = null
         card.giveBack = null
+        card.ownWrites = ({})
         card.signatureLeft()
         card.thing = null
         const given = Object.assign({}, card.fill)
@@ -532,6 +561,7 @@ CardFrame {
             kept = (value || []).join("+")
         const shown = Object.assign({}, card.thing.shown)
         shown[spot.field] = card.wordsOf(spot, value)
+        const before = card.valueOf(spot.field)
         card.thing = Object.assign({}, card.thing, { record: card.withValue(card.thing.record, spot.field, card.making ? kept : card.asWritten(spot, kept)), shown: shown })
         if (card.making) {
             const held = Object.assign({}, card.held)
@@ -546,6 +576,10 @@ CardFrame {
             if (parked.record)
                 card.parked = JSON.stringify(Object.assign({}, parked, { record: card.withValue(parked.record, spot.field, card.valueOf(spot.field)), shown: Object.assign({}, parked.shown, { [spot.field]: shown[spot.field] }) }))
         }
+        // Not read back yet: the field as last read (kept over several writes), and as sent.
+        const own = Object.assign({}, card.ownWrites)
+        own[spot.field] = { before: card.ownWrites[spot.field] ? card.ownWrites[spot.field].before : before, sent: card.valueOf(spot.field) }
+        card.ownWrites = own
         card.tokens += 1
         card.sioul.changeThing("thing-" + card.tokens + "-" + Date.now(), card.kind, card.thing.id, spot.field, JSON.stringify(value))
     }
