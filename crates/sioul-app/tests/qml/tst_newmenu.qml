@@ -407,7 +407,9 @@ Item {
             const all = routes()
             // An invoice's draft is made off the window's thread and its editor opened on the answer
             // (`window.makeInvoiceDraft`, `invoiceDraftHeard`): it changes page then.
-            const pageChanged = /window\.page\s*=(?!=)|window\.open(InvoiceDraft|Invoice|Project|Supply|Site|Page|Person)\(|window\.makeInvoiceDraft\(/
+            // Every page opener of the window (main.qml), so that a later route through one of them
+            // never passes as « opens where you are » (review 65 R65-4).
+            const pageChanged = /window\.page\s*=(?!=)|window\.open(InvoiceDraft|Invoice|Project|Supply|Site|Page|Person|Note|Contact|Letter|Mail|Draft|Task|Texts|AgendaSetup|Client)\(|window\.makeInvoiceDraft\(/
             for (const kind of leaves) {
                 const route = all.find(r => r.kinds.indexOf(kind) >= 0)
                 verify(route !== undefined, kind + " has its route")
@@ -425,7 +427,7 @@ Item {
             verify(contact.indexOf("cardHost.startNew(\"contact\"") >= 0, contact)
             // A task: the host's card off Tasks; Tasks' own way on Tasks.
             const task = all.find(r => r.kinds.indexOf("task") >= 0).code
-            verify(task.indexOf("cardHost.startNewTask(null)") >= 0 && task.indexOf("window.page === 1") >= 0, task)
+            verify(task.indexOf("cardHost.startNewTask(null)") >= 0 && /window\.page === 1\b/.test(task), task)
         }
 
     }
