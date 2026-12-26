@@ -219,7 +219,7 @@ ColumnLayout {
     }
 
     function archive() {
-        if (block.shown !== null && !block.busy(["save"]))
+        if (block.shown !== null)
             block.act("save", { change: { archived: !block.shown.archived } })
     }
 

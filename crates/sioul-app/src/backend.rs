@@ -14517,6 +14517,46 @@ mod tests {
         assert!(main.contains("sioul.hoursAct(\"demo-mark\", \"mark\", JSON.stringify({ key: contactsPage.openKey }))"));
     }
 
+    /// A supply's stock, lots, planned tasks and history are its side card's block (SupplyBlock.qml,
+    /// card-unity step 14), read off the window's thread (`ask("supply-card")` → `supplies::card`);
+    /// its acts and the Stocks page's code read are made by the forms' thread (`supply_act` →
+    /// `supplies::act`, told by `thing_written` with their token): the synchronous doors are
+    /// gone, no page calls them, and the old supply dialog is gone with them.
+    #[test]
+    fn a_supply_s_block_reads_and_acts_off_the_window_s_thread() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
+        let code = backend.split("\nmod tests {").next().unwrap();
+        for gone in ["fn supply_card(self", "fn save_supply(self", "fn supply_moved(self", "fn supply_item_changed(self", "fn supply_item_added(self", "fn supply_item_counted(self", "fn supply_code_read(self", "fn supply_compare(self", "fn supply_field(self"] {
+            assert!(!code.contains(gone), "a synchronous door left: {gone}");
+        }
+        assert!(code.contains("fn supply_act(self: &Sioul, token: &QString, act: &QString, json: &QString);"));
+        let act = code.split("    fn supply_act(&self, token: &QString, act: &QString, json: &QString) {").nth(1).expect("its body").split("\n    }\n").next().unwrap();
+        assert!(act.contains("shared.form_writes.clone()") && act.contains("queue.put(") && act.contains("std::panic::catch_unwind(") && act.contains("crate::supplies::act(&qt, &shared, &act, &json)") && act.contains("thing_written("), "{act}");
+        let arm = code.split("\"supply-card\" => {").nth(1).expect("supply-card is asked").split("\n            }\n").next().unwrap();
+        assert!(arm.contains("crate::supplies::card(&shared, &id)"), "{arm}");
+        let supplies = std::fs::read_to_string(dir.join("src/supplies.rs")).unwrap();
+        let dispatch = supplies.split("pub(crate) fn act(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        for arm in ["\"received\" => ", "\"count\" => ", "\"arrived\" => ", "\"lot\" => ", "\"lot-count\" => ", "\"save\" => ", "\"field\" => ", "other => read_act(other, &asked)"] {
+            assert!(dispatch.contains(arm), "{arm}");
+        }
+        assert!(!dir.join("qml/SupplyCard.qml").exists(), "the old supply dialog is gone");
+        for folder in ["qml", "qml/android"] {
+            for entry in std::fs::read_dir(dir.join(folder)).unwrap().flatten() {
+                if entry.path().extension().is_some_and(|e| e == "qml") {
+                    let text = std::fs::read_to_string(entry.path()).unwrap();
+                    for door in [".supplyCard(", ".saveSupply(", ".supplyMoved(", ".supplyItemChanged(", ".supplyItemAdded(", ".supplyItemCounted(", ".supplyCodeRead(", ".supplyCompare(", ".supplyField(", "SupplyCard {"] {
+                        assert!(!text.contains(door), "{} calls {door}", entry.path().display());
+                    }
+                }
+            }
+        }
+        let block = std::fs::read_to_string(dir.join("qml/SupplyBlock.qml")).unwrap();
+        assert!(block.contains("kind: \"supply-card\"") && block.contains("block.sioul.supplyAct(token, name,") && block.contains("function onThingWritten(token, answer) {"), "the block asks and acts");
+        let page = std::fs::read_to_string(dir.join("qml/SuppliesPage.qml")).unwrap();
+        assert!(page.contains("page.sioul.supplyAct(token, \"code-read\",") && page.contains("function onThingWritten(token, answer) {"), "the page's code read is an act");
+    }
+
     /// A date asked's card is read off the window's thread (`ask("dated-card")` → `dated::card`)
     /// and its acts (a letter's task, its appointment, Done; a paper's renewal; an invoice paid;
     /// a prescription fetched), and the Projects page's « Payée », are made by the forms' thread
