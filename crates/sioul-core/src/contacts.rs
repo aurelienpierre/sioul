@@ -1851,11 +1851,12 @@ fn head_parts(head: &str) -> Vec<&str> {
 /// `TEL;VALUE=uri`, review 68 R68-2): « 06 12 34 56 78 » as `tel:06-12-34-56-78`, « +33 6 12 34
 /// 56 78 » as `tel:+33-6-12-34-56-78`, each run of spaces a `-` (a visual separator), `+` and
 /// the digits as typed, nothing escaped (a text's `\,` and `\;` would break the link); a link
-/// typed whole (« tel:+33-6-…;ext=12 ») kept as typed, its number's spaces as `-`, its parameters
-/// after the first `;` with no space around or in them. None when the words, or a link's number,
-/// are no number a link can hold (a letter, a word: only digits, `+` first, `-`, `.`, `(`, `)`,
-/// `*`, `#`): the line is then written as text, so « tel:+33-6-… (bureau) » keeps its words
-/// (review 70 R70-N2).
+/// typed whole (« tel:+33-6-…;ext=12 ») kept as typed, its number's spaces as `-`, each parameter
+/// after a `;` with no space around its name and its value (`tel_param`). None when the words, a
+/// link's number or one of its parameters are not what a link can hold (a letter, a word: only
+/// digits, `+` first, `-`, `.`, `(`, `)`, `*`, `#`; a parameter as RFC 3966 §3 writes one): the
+/// line is then written as text, so « tel:+33-6-… (bureau) » and « tel:…;ext=12 (bureau) » keep
+/// their words as typed (reviews 70 R70-N2, 79 R79-2).
 fn tel_uri(value: &str) -> Option<String> {
     let value = one_line(value.trim());
     let dashed = |words: &str| words.split_whitespace().collect::<Vec<_>>().join("-");
@@ -1870,11 +1871,39 @@ fn tel_uri(value: &str) -> Option<String> {
         if !fits(&number) {
             return None;
         }
-        let params = params.split(';').map(|p| p.split_whitespace().collect::<String>()).filter(|p| !p.is_empty());
-        return Some(std::iter::once(format!("{scheme}{number}")).chain(params).collect::<Vec<_>>().join(";"));
+        let mut out = vec![format!("{scheme}{number}")];
+        for param in params.split(';').filter(|p| !p.trim().is_empty()) {
+            out.push(tel_param(param)?);
+        }
+        return Some(out.join(";"));
     }
     let number = dashed(&value);
     fits(&number).then(|| format!("tel:{number}"))
+}
+
+/// One parameter of a `tel:` link typed whole, as RFC 3966 §3 writes one: its name and its value
+/// each trimmed (« ext = 12 » as `ext=12`); the name letters, digits and `-`, the value with no
+/// space and only the characters a parameter's value holds (letters, digits, `-_.!~*'()`,
+/// `[]/:&+$`, `%` and two hex digits); an `ext` (an extension) phone digits alone, at least one
+/// digit (`-`, `.`, `(`, `)` as separators). None otherwise: words typed after a `;` (« ;ext=12
+/// (bureau) », « ; voir avec … ») are no parameter, and the line is written as text (review 79 R79-2).
+fn tel_param(param: &str) -> Option<String> {
+    let (name, value) = match param.split_once('=') {
+        Some((name, value)) => (name.trim(), Some(value.trim())),
+        None => (param.trim(), None),
+    };
+    if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+        return None;
+    }
+    let Some(value) = value else {
+        return Some(name.to_string());
+    };
+    let bytes = value.as_bytes();
+    let escaped = |at: usize| bytes.len() > at + 2 && bytes[at + 1].is_ascii_hexdigit() && bytes[at + 2].is_ascii_hexdigit();
+    let holds = !value.is_empty()
+        && value.char_indices().all(|(at, c)| c.is_ascii_alphanumeric() || "-_.!~*'()[]/:&+$".contains(c) || (c == '%' && escaped(at)));
+    let extension = !name.eq_ignore_ascii_case("ext") || (value.chars().any(|c| c.is_ascii_digit()) && value.chars().all(|c| c.is_ascii_digit() || matches!(c, '-' | '.' | '(' | ')')));
+    (holds && extension).then(|| format!("{name}={value}"))
 }
 
 /// A line's head (group, name and parameters, no colon) without the parameters named
@@ -3166,6 +3195,18 @@ mod tests {
         same_but(RICH4, &after, "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-00", "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-05;ext=12");
         let after = changed(RICH4, "phones", 0, "tel:+33-6-00-00-00-04 (bureau)");
         same_but(RICH4, &after, "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-00", "TEL;TYPE=\"voice,cell\":tel:+33-6-00-00-00-04 (bureau)");
+        // Words after a `;` are no parameter of the link (review 79 R79-2): the line is text, the
+        // words as typed (its `;` escaped as text's), never glued into `;ext=12(bureau)` or `;voiravecLou`.
+        let after = changed(RICH4, "phones", 0, "tel:+33 6 00 00 00 05;ext=12 (bureau)");
+        same_but(RICH4, &after, "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-00", "TEL;TYPE=\"voice,cell\":tel:+33 6 00 00 00 05\\;ext=12 (bureau)");
+        let after = changed(RICH4, "phones", 0, "tel:+33 6 00 00 00 05; voir avec Lou");
+        same_but(RICH4, &after, "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-00", "TEL;TYPE=\"voice,cell\":tel:+33 6 00 00 00 05\\; voir avec Lou");
+        // A parameter RFC 3966 reads stays one; an extension with no digit, a value with a space: text.
+        assert_eq!(tel_uri("tel:7042 ; phone-context = example.com").as_deref(), Some("tel:7042;phone-context=example.com"));
+        assert_eq!(tel_uri("tel:+33 6 00 00 00 05;EXT=12;isub=%41b"), Some("tel:+33-6-00-00-00-05;EXT=12;isub=%41b".to_string()));
+        for words in ["tel:+33 6 00 00 00 05 ;ext=", "tel:+33 6 00 00 00 05;ext=12b", "tel:7042;phone-context=+33 1", "tel:+33 6 00 00 00 05;=12", "tel:+33 6 00 00 00 05;ext=12 bureau", "tel:+33 6 00 00 00 05;x=%4"] {
+            assert_eq!(tel_uri(words), None, "{words}");
+        }
         // Words that are no number: text, `VALUE=uri` taken out; a text line stays text.
         let after = changed(RICH4, "phones", 0, "06 12 34 56 78 (Lou)");
         same_but(RICH4, &after, "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-00", "TEL;TYPE=\"voice,cell\":06 12 34 56 78 (Lou)");
