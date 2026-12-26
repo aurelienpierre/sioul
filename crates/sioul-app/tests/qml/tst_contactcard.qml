@@ -94,6 +94,8 @@ Item {
                 return mock.contactCard(asked.id)
             if (kind === "contact-move")
                 return JSON.stringify(Object.assign({ key: asked.key, book: asked.book, name: asked.book, losses: [], reach: [] }, mock.moveAnswer || {}))
+            if (kind === "new-thing" && asked.kind === "contact")
+                return JSON.stringify({ kind: "contact", id: "", uri: "", title: "", sheet: mock.contactSheet(), shown: {}, record: { book: "cloud/contacts" }, now: { book: "cloud/contacts" }, options: { books: [{ value: "cloud/contacts", word: "Contacts" }], "contact-labels": [{ value: "", word: "—" }] }, making: true })
             return kind === "card-agendas" ? JSON.stringify(mock.calendars) : ""
         }
         // The contact's side card as `things::card` gives it: its table (`sheets`' CONTACT), its
@@ -144,7 +146,12 @@ Item {
         function removeThing(token, kind, id) {
             mock.removedThings = mock.removedThings.concat([{ kind: kind, id: id }])
         }
-        function thingLine(kind, line) { return "{}" }
+        // A new contact's line as `things::line_read` reads it: its address apart from its name.
+        function thingLine(kind, line) {
+            const words = line.split(" ")
+            const address = words.find(w => w.indexOf("@") > 0)
+            return address ? JSON.stringify({ title: words.filter(w => w !== address).join(" "), fields: { emails: [{ label: "", value: address }] }, shown: { emails: address } }) : "{}"
+        }
         // What was asked again after a write (`askSaid`), answered later by `answered`.
         property var saidAsks: []
         function askSaid(kind, json) {
@@ -265,6 +272,28 @@ Item {
         readonly property QtObject cardHost: QtObject {
             function startNew(kind, fill) {
                 shell.started = shell.started.concat([{ kind: kind, fill: fill }])
+            }
+        }
+    }
+
+    // The side card alone, in a host of its own (the window's card host, for a new contact).
+    Component {
+        id: bareCard
+
+        ThingCard {
+            width: 412
+            height: 891
+            sioul: mock
+            theme: testTheme
+            window: shell
+            host: QtObject {
+                readonly property var window: shell
+                readonly property var previous: null
+                property int opened: 1
+                property var ref: null
+                function named(itemId, title) {}
+                function close() {}
+                function back() {}
             }
         }
     }
@@ -648,6 +677,19 @@ Item {
             page.startNew("+33 6 00 00 00 01", "sioul:task/call-0")
             compare(shell.started, [{ kind: "contact", fill: { phones: [{ label: "", value: "+33 6 00 00 00 01" }], tie: "sioul:task/call-0" } }])
             compare(page.openKey, "", "the page's place unchanged")
+        }
+
+        // A new contact's line gives its address (side cards §2.3): shown in its block's line as
+        // it is typed, made with it; its book the one Sioul chose, shown on its pill.
+        function test_a_new_contact_s_line_gives_its_address() {
+            const card = createTemporaryObject(bareCard, root)
+            card.startNew("contact", {})
+            tryVerify(() => card.there, 2000, "the new card read")
+            card.typedTitle = "Jeanne jeanne@example.org"
+            const emails = card.spots.find(s => s.field === "emails")
+            compare(card.editorValue(emails), [{ label: "", value: "jeanne@example.org" }], "the line's address in its block")
+            verify(card.blockSpots.indexOf(emails) >= 0, "its block shown")
+            compare(card.lineRead.title, "Jeanne")
         }
 
         // An office's card on a phone: its hours in its block, « Rappeler… » within the screen.
