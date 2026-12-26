@@ -706,7 +706,7 @@ msgstr "Sans fiche, une facture prend le nom du contact et sa première adresse 
 #. paragraph
 #: docs/guide/time.md:246
 msgid "**Delete**, on a client's card, takes the client and its profile out once **Undo**'s seconds are past. A client that an invoice bills, or that has a file of its own, stays, and the status line says why. A client brought by an extension stays out, so that the extension's next refresh does not bring it back."
-msgstr "**Supprimer**, sur la carte d’un client, retire le client et sa fiche une fois passées les secondes d’**Annuler**. Un client qu’une facture facture, ou qui a un dossier à lui, reste, et la ligne d’état dit pourquoi. Un client apporté par une extension reste retiré, pour que la prochaine actualisation de l’extension ne le ramène pas."
+msgstr "**Supprimer**, sur la carte d’un client, retire le client et sa fiche une fois passées les secondes d’**Annuler**. Un client auquel une facture est adressée, ou qui a un dossier à lui, reste, et la ligne d’état dit pourquoi. Un client apporté par une extension reste retiré, pour que la prochaine actualisation de l’extension ne le ramène pas."
 
 #. heading
 #: docs/guide/time.md:248
