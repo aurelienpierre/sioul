@@ -586,6 +586,13 @@ fn take_out(at: &Where, lives: Lives, today: jiff::civil::Date) -> Result<(), St
     match lives {
         Lives::Store(c) => {
             let door = at.door.ok_or_else(gone)?;
+            // Their cards noted as moved first, before any record goes: a project or an invoice
+            // naming one makes no client of it again (review 63 R63-2), nor does a move pass read
+            // between the removal and the note (review 65 R65-3); a list that does not read stops
+            // the Delete before anything is taken out.
+            let joined = record::joined_into(door, &c.id).map_err(|e| words(&e))?;
+            let going: Vec<Client> = std::iter::once(c.clone()).chain(joined.iter().cloned()).collect();
+            clients::moving::note_cards_gone(door, &going).map_err(|e| words(&e))?;
             let went = if c.from.is_empty() {
                 // Before the gate its billing identity lives in its profile alone: written whole
                 // into its record first, so that the record's earlier version the store keeps once
@@ -599,12 +606,8 @@ fn take_out(at: &Where, lives: Lives, today: jiff::civil::Date) -> Result<(), St
                 }
                 removed
             } else {
-                let joined = record::joined_into(door, &c.id).map_err(|e| words(&e))?;
                 std::iter::once(clients::extension::decline(door, &c.id, today).map_err(|e| words(&e))?).chain(joined).collect()
             };
-            // Their cards noted as moved: a project or an invoice naming one makes no client of it
-            // again (review 63 R63-2).
-            clients::moving::note_cards_gone(door, &went).map_err(|e| words(&e))?;
             let still: Vec<Client> = record::every(door).map_err(|e| words(&e))?.items.into_iter().filter(|s| !went.iter().any(|w| w.id == s.id)).collect();
             for profile in went.iter().map(|r| r.profile.as_str()).filter(|p| !p.is_empty()) {
                 if !still.iter().any(|c| c.profile == profile) {
@@ -923,6 +926,31 @@ mod tests {
         let last = String::from_utf8_lossy(&last);
         assert!(last.contains("Studio Lumen SARL") && last.contains("904 123 452"), "{last}");
         assert!(record::read(&door, &client.id).unwrap().is_none(), "removed");
+    }
+
+    /// Review 65 R65-3: the cards are noted as moved before any record goes. An extension's
+    /// client, the list of moved cards damaged: its Delete is refused and it is not said « Not a
+    /// client » (the decline was written first, the note failing after, so its profile stayed a
+    /// profile alone in every list).
+    #[test]
+    fn a_delete_notes_the_cards_before_any_record_goes() {
+        use sioul_core::extensions::reply::{ContactSet, Person};
+        sioul_core::config::stand_ins_only();
+        let folder = Folder::new("delete-order");
+        let door = Memory::new();
+        let set = ContactSet { id: "clients".into(), name: "Clients".into(), clients: true, people: vec![Person { id: "p-1".into(), name: "Marie Exemple".into(), ..Person::default() }], ..ContactSet::default() };
+        let mark = sioul_core::extensions::person_mark("booking", "clients", "p-1");
+        let card = folder.0.join("a.vcf");
+        std::fs::write(&card, "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:card-a\r\nFN:Someone\r\nEND:VCARD\r\n").unwrap();
+        clients::extension::take(&door, "booking", &set, &[(mark.clone(), card)], true).unwrap();
+        let marie = record::read(&door, &clients::extension::mark_id(&mark)).unwrap().unwrap();
+        assert_eq!(marie.from, "booking/clients", "precondition: the set's client");
+        let file = folder.file();
+        let at = Where { file: &file, door: Some(&door as &dyn Door) };
+        door.damage(sioul_core::clients::moving::MOVED);
+        assert!(remove_now(&at, &marie.id, &none_here(), &[], day()).is_err(), "refused: its cards could not be noted");
+        assert_eq!(record::read(&door, &marie.id).unwrap().unwrap().declined, None, "never said « Not a client »");
+        assert!(!clients::extension::is_declined(&door, &mark).unwrap_or(false), "its mark not declined");
     }
 
     /// Review 61 R61-1: an extension's client deleted is never made again by its set's next
