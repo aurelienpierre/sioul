@@ -1560,6 +1560,79 @@ Item {
             compare(mock.changes[1].value[1].was, "tel:+33-4-00-00-00-03", "paired with its line as the file holds it")
         }
 
+        // Review 78 R78-1 (probe P1): the book changed, then « 1 » typed in a web address and
+        // written before the move's answer, so with the card's old file. The move answered (its
+        // new file), then the second write refused with the old file's id (`contact-gone`): that
+        // answer still takes its token out of the card's writes, so the field is never left
+        // `over` for good. Another line's words then write at the first Enter.
+        function test_a_write_sent_before_the_card_moved_is_answered_all_the_same() {
+            mock.status = ""
+            mock.changes = []
+            const urls = ["https://a.example.org", "https://b.example.org"]
+            const moved = Object.assign({}, root.jeanne, { key: "/books/jeanne2.vcf", place: "cloud/team", book: "Team", urls: urls })
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: urls }), root.shared, moved]
+            mock.books = [root.contactsBook, root.teamBook]
+            const card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            tryVerify(() => card.there && root.named(card, "thingLine-urls-1") !== undefined, 2000, "the card read")
+            card.change(card.spots.find(s => s.field === "book"), "cloud/team", true)
+            compare(mock.changes.length, 1, "the move sent")
+            const a = root.named(card, "thingLine-urls-0")
+            a.forceActiveFocus()
+            a.cursorPosition = a.text.length
+            keyClick(Qt.Key_1)
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 2, "« 1 » sent")
+            compare(mock.changes[1].id, root.jeanne.key, "with the old file")
+            // The move answered with its new file; the second write refused, its file gone.
+            mock.thingWritten(mock.tokens[mock.tokens.length - 2], JSON.stringify({ kind: "contact", id: root.jeanne.key, now: moved.key, field: "book", problem: "", written: "cloud/team" }))
+            mock.thingWritten(mock.tokens[mock.tokens.length - 1], JSON.stringify({ kind: "contact", id: root.jeanne.key, now: root.jeanne.key, field: "urls", problem: "contact-gone" }))
+            tryVerify(() => card.thingId === moved.key, 2000, "the card follows its new file")
+            compare(card.ownWrites.urls, undefined, "the refused write answered, though its answer names the old file")
+            tryVerify(() => card.thing.id === moved.key && card.thing.record.book === "cloud/team", 2000, "the new file read")
+            mock.itemsChanged("contacts", "[]")
+            wait(50)
+            compare(card.ownWrites.urls, undefined, "never left over by the reads")
+            const b = root.named(card, "thingLine-urls-1")
+            mock.status = ""
+            b.forceActiveFocus()
+            b.cursorPosition = b.text.length
+            keyClick(Qt.Key_X)
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 3, "Enter writes at the first press")
+            compare(mock.status, "")
+            compare(mock.changes[2].id, moved.key, "into the new file")
+            compare(JSON.stringify(mock.changes[2].value), JSON.stringify(["https://a.example.org", "https://b.example.orgx"]))
+            // A choice on that field is written too, never refused as changed elsewhere.
+            card.change(card.spots.find(s => s.field === "urls"), ["https://q.example.org"])
+            compare(mock.changes.length, 4, "a change of the field written")
+            compare(mock.status, "")
+        }
+
+        // Review 78 R78-1, its older case: the book changed, and a read of the old file made after
+        // the move comes back before the move's answer, saying the contact is gone. The answer
+        // still moves the card to its new file, which it reads: never left saying it is gone.
+        function test_a_move_answered_after_its_old_file_read_gone_follows_it() {
+            mock.status = ""
+            mock.changes = []
+            const moved = Object.assign({}, root.jeanne, { key: "/books/jeanne2.vcf", place: "cloud/team", book: "Team" })
+            root.cards = [root.office, root.jeanne, root.shared, moved]
+            mock.books = [root.contactsBook, root.teamBook]
+            const card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            tryVerify(() => card.there, 2000, "the card read")
+            card.change(card.spots.find(s => s.field === "book"), "cloud/team", true)
+            compare(mock.changes.length, 1, "the move sent")
+            root.cards = [root.office, root.shared, moved]
+            mock.itemsChanged("contacts", "[]")
+            tryVerify(() => !card.there && card.thing !== null && card.thing.problem === "contact-gone", 2000, "the old file read gone")
+            mock.thingWritten(mock.tokens[mock.tokens.length - 1], JSON.stringify({ kind: "contact", id: root.jeanne.key, now: moved.key, field: "book", problem: "", written: "cloud/team" }))
+            tryVerify(() => card.there && card.thing.id === moved.key, 2000, "the new file read")
+            compare(card.thingId, moved.key)
+            compare(card.thing.record.book, "cloud/team")
+            compare(card.ownWrites.book, undefined, "the move read back")
+        }
+
         // « Ajouter » pressed while words are typed in a line of the same list, by a click that
         // gives no focus (as on macOS): the words end first, written, before the rows are made
         // again with one more; the card waits on no row (review 72 R72-1, seen by implementer 73).

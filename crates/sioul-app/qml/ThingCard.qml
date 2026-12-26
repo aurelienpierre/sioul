@@ -759,16 +759,23 @@ CardFrame {
 
     // A thing's change written, or put back by its Undo: read again, the window's own words,
     // said even unchanged, so that the read of the card's own write always comes. The card's own
-    // write (`token`) taken as written (`ownAnswered`). A change that moved its id (`now`: a
-    // stretch's key) follows it.
+    // write (`token`) taken as written (`ownAnswered`), whatever id its answer names: a write
+    // sent before an earlier one moved the card's id (a contact's book, a stretch's start) is
+    // answered with the id it was sent with, and its token, the card's own, must still leave
+    // `ownWrites`, or its field stays `over` for good (review 78 R78-1). A change that moved its
+    // id (`now`: a stretch's key) follows it, even while the card shows that its old id could not
+    // be read (a read of the old file made after the move, before its answer).
     function written(answer, token) {
         const read = JSON.parse(answer || "{}")
-        if (card.making || !card.there || read.kind !== card.kind || read.id !== card.thing.id)
+        if (card.making)
             return
         card.ownAnswered(read, token || "")
+        if (read.kind !== card.kind || read.id !== card.thingId)
+            return
         if ((read.now || "") !== "" && read.now !== read.id) {
             card.thingId = read.now
-            card.thing = Object.assign({}, card.thing, { id: read.now })
+            if (card.there)
+                card.thing = Object.assign({}, card.thing, { id: read.now })
             if (card.host.ref !== null && card.host.ref.card === "thing")
                 card.host.ref = Object.assign({}, card.host.ref, { itemId: read.now })
             card.cardAsk.args = JSON.stringify({ kind: card.kind, id: read.now })
