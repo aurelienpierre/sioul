@@ -238,6 +238,9 @@ Item {
                 Qt.callLater(() => mock.answered(kind + " " + json, mock.householdNow()))
                 return mock.householdNow()
             }
+            // What points at a person before « Remove… » (`persons::removal`).
+            if (kind === "person-removal")
+                return mock.removalOf(asked.id)
             if (kind === "person-card-choices") {
                 mock.choiceAsks = mock.choiceAsks.concat([asked.query])
                 return JSON.stringify(mock.cardChoices.filter(c => c.name.toLowerCase().indexOf(asked.query.toLowerCase()) >= 0))
@@ -272,10 +275,18 @@ Item {
         // "Remove…": what points at Léa, the removal and its Undo, recorded.
         property var removed: []
         property var undone: []
-        function personRemoval(id) {
+        // How many papers Léa holds, as the next answer says it.
+        property int leaPapers: 2
+        function removalOf(id) {
             if (id === "me")
                 return "null"
-            return JSON.stringify({ id: id, name: "Léa", papers: 2, letters: 1, budgets: 1, sites: 0, agendas: 1, cards: 1, links: 3, health: false })
+            return JSON.stringify({ id: id, name: "Léa", papers: mock.leaPapers, letters: 1, budgets: 1, sites: 0, agendas: 1, cards: 1, links: 3, health: false })
+        }
+        // The old synchronous reader: counted, never to be called (review 63 R63-10).
+        property int removalReadOnTheWindowsThread: 0
+        function personRemoval(id) {
+            mock.removalReadOnTheWindowsThread += 1
+            return mock.removalOf(id)
         }
         function removePerson(id, toMe) {
             mock.removed.push(id + ":" + toMe)
@@ -744,6 +755,8 @@ Item {
         function test_a_person_removed_with_undo() {
             mock.removed = []
             mock.undone = []
+            mock.leaPapers = 2
+            mock.removalReadOnTheWindowsThread = 0
             household.askRemove("me")
             compare(mock.removed.length, 0)
             household.askRemove("p-lea")
@@ -751,6 +764,15 @@ Item {
             const overlay = household.Overlay.overlay
             tryVerify(() => find(overlay, "personRemovePoints") !== null && find(overlay, "personRemovePoints").visible, 2000)
             verify(find(overlay, "personRemovePoints").text.indexOf("person-remove-papers: 2") >= 0, find(overlay, "personRemovePoints").text)
+            // Asked off the window's thread (review 63 R63-10): a later answer for Léa takes its
+            // place; another person's answer opens nothing and changes nothing.
+            const dialog = find(overlay, "personRemovePoints")
+            mock.answered("person-removal " + JSON.stringify({ id: "p-kai" }), JSON.stringify({ id: "p-kai", name: "Kai", papers: 9, letters: 0, budgets: 0, sites: 0, agendas: 0, cards: 0, links: 0, health: false }))
+            verify(dialog.text.indexOf("person-remove-papers: 2") >= 0, "another person's answer: " + dialog.text)
+            mock.leaPapers = 3
+            mock.answered("person-removal " + JSON.stringify({ id: "p-lea" }), mock.removalOf("p-lea"))
+            tryVerify(() => dialog.text.indexOf("person-remove-papers: 3") >= 0, 2000, "a later answer for Léa: " + dialog.text)
+            compare(mock.removalReadOnTheWindowsThread, 0, "nothing read on the window's thread")
             verify(find(overlay, "personRemoveToMe").checked)
             find(overlay, "personRemoveDo").clicked()
             compare(mock.removed, ["p-lea:true"])

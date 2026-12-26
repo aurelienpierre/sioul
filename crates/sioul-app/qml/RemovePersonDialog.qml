@@ -30,12 +30,35 @@ SafeDialog {
     // Removed: the line the household says, and its Undo's token.
     signal removed(string id, string line, string undo)
 
+    // What points at them, read off the window's thread (`ask("person-removal")`, review 63
+    // R63-10): the dialog opens on its answer for the person asked; a later answer for the
+    // person shown (made after a change) takes its place; you or someone gone ("null"): nothing.
+    readonly property Asked removalAsk: Asked {
+        sioul: dialog.sioul
+        kind: "person-removal"
+        onArrived: text => dialog.heard(text)
+    }
+    // The person asked, until their answer opened the dialog.
+    property string wanted: ""
+
     function ask(id) {
-        dialog.shown = JSON.parse(dialog.sioul.personRemoval(id) || "null")
         dialog.problem = ""
         toMe.checked = true
-        if (dialog.shown)
+        dialog.wanted = id
+        dialog.removalAsk.args = JSON.stringify({ id: id })
+        dialog.removalAsk.againSaid()
+    }
+    function heard(text) {
+        const read = JSON.parse(text || "null")
+        if (!read)
+            return
+        if (read.id === dialog.wanted) {
+            dialog.wanted = ""
+            dialog.shown = read
             dialog.open()
+        } else if (dialog.opened && dialog.shown !== null && read.id === dialog.shown.id) {
+            dialog.shown = read
+        }
     }
 
     parent: Overlay.overlay

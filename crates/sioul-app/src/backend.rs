@@ -419,10 +419,6 @@ pub mod qobject {
         #[qinvokable]
         fn person_act(self: &Sioul, token: &QString, act: &QString, json: &QString);
 
-        /// What points at a person, said before "Remove…" (`persons::removal`); "null" for you or someone gone.
-        #[qinvokable]
-        fn person_removal(self: &Sioul, id: &QString) -> QString;
-
         /// "Remove…" (`persons::remove`): {line, undo} or {error}.
         #[qinvokable]
         fn remove_person(self: Pin<&mut Sioul>, id: &QString, to_me: bool) -> QString;
@@ -4263,6 +4259,8 @@ pub mod qobject {
         /// "person-of-card" (the person of the household a contact card is: {uid}, `persons::of_card`).
         /// "contact-move" (what a contact's card moved into another book would lose or change:
         /// {key, book}, `contactcard::move_check`).
+        /// "person-removal" (what points at a person, said before « Remove… »: {id};
+        /// "null" for you or someone gone: `persons::removal`).
         /// "contact-mail" ("Their list" for a contact's card, by its file: {key}; who they are,
         /// why, the choices, their addresses and numbers with lists of their own: `senders::person_json`).
         /// "contact-place" (where a contact lives: the first of {addresses} the map placed, as
@@ -8355,10 +8353,6 @@ impl qobject::Sioul {
             });
         });
         crate::persons::act_off(&self.shared().form_writes, token.to_string(), act.to_string(), json.to_string(), tell, offer);
-    }
-
-    fn person_removal(&self, id: &QString) -> QString {
-        QString::from(&crate::persons::removal(&id.to_string()))
     }
 
     fn remove_person(self: Pin<&mut Self>, id: &QString, to_me: bool) -> QString {
@@ -12910,6 +12904,13 @@ impl qobject::Sioul {
                 let uid = asked["uid"].as_str().unwrap_or_default().to_string();
                 Arc::new(move || crate::persons::of_card(&uid))
             }
+            // What points at a person before « Remove… », by {id}: the persons' store, the ties, the
+            // wallet, the letters, the budgets and the settings read here (review 63 R63-10).
+            "person-removal" => {
+                let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
+                let id = asked["id"].as_str().unwrap_or_default().to_string();
+                Arc::new(move || crate::persons::removal(&id))
+            }
             // A contact card's « How they reach you », by {key}: the settings, the senders' lists
             // and the card read here, never on the window's thread (implementer 66's note).
             "contact-mail" => {
@@ -14552,6 +14553,12 @@ mod tests {
             assert!(asker.contains(&format!("kind: \"{kind}\"")), "{name}: {asker}");
         }
         assert!(!block.contains("sioul.personOf(") && !block.contains("sioul.placeOf("), "nothing read on the window's thread");
+        // What « Remove… » says first, the same way (review 63 R63-10).
+        assert!(!code.contains(&["fn person_removal(", "self: &Sioul"].concat()) && !code.contains(&["fn person_removal(", "&self"].concat()), "no synchronous invokable");
+        let arm = code.split("\"person-removal\" => {").nth(1).expect("person-removal is asked").split("\n            }\n").next().unwrap();
+        assert!(arm.contains("Arc::new(move || crate::persons::removal(&id))"), "{arm}");
+        let dialog = std::fs::read_to_string(dir.join("qml/RemovePersonDialog.qml")).unwrap();
+        assert!(dialog.contains("kind: \"person-removal\"") && !dialog.contains("sioul.personRemoval("), "the dialog asks it");
     }
 
     /// A person's page and the household act off the window's thread (implementer 62's « Not
