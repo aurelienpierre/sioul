@@ -580,11 +580,6 @@ pub struct Imported {
     pub file_groups: Vec<FileGroup>,
 }
 
-/// The first word of a label, as the form keeps it: "work, home" → "work".
-fn first_label(label: &str) -> String {
-    label.split(',').next().unwrap_or("").trim().to_string()
-}
-
 /// One card planned: where it goes, what it held, what it will hold.
 struct Planned {
     path: PathBuf,
@@ -804,19 +799,21 @@ fn completed(text: &str, incoming: &Contact, groups: &[String], complete: bool, 
     let here = contacts::contact_quiet(&card, Path::new(""), &Collection { kind: crate::vdir::Kind::Contacts, account: String::new(), id: String::new(), dir: PathBuf::new(), name: String::new(), color: None, read_only: false, components: Vec::new() });
     let mut adds: Vec<(String, String)> = Vec::new();
     let mut said = |kind: &str, value: &str| adds.push((kind.to_string(), value.to_string()));
-    let keep = |list: &[Labeled]| list.iter().map(|l| Labeled { label: first_label(&l.label), value: l.value.clone() }).collect::<Vec<_>>();
+    // Each label as Sioul reads it, every word (review 66 R66-N2: the first word alone cut a label
+    // of the person's own words, « Atelier, Lyon », and wrote its grouped label as « Atelier »).
+    let keep = |list: &[Labeled]| list.to_vec();
     let mut emails = keep(&here.emails);
     for e in &incoming.emails {
         if !emails.iter().any(|h| h.value.eq_ignore_ascii_case(&e.value)) {
             said("email", &e.value);
-            emails.push(Labeled { label: first_label(&e.label), value: e.value.clone() });
+            emails.push(e.clone());
         }
     }
     let mut numbers = keep(&here.phones);
     for p in &incoming.phones {
         if !numbers.iter().any(|h| phones::key(&h.value, region) == phones::key(&p.value, region)) {
             said("phone", &p.value);
-            numbers.push(Labeled { label: first_label(&p.label), value: p.value.clone() });
+            numbers.push(p.clone());
         }
     }
     let folded = |t: &str| crate::text::fold(&t.to_lowercase()).into_iter().filter(|c| c.is_alphanumeric()).collect::<String>();
@@ -824,7 +821,7 @@ fn completed(text: &str, incoming: &Contact, groups: &[String], complete: bool, 
     for a in &incoming.addresses {
         if !addresses.iter().any(|h| folded(&h.value) == folded(&a.value)) {
             said("address", a.value.lines().next().unwrap_or(""));
-            addresses.push(Labeled { label: first_label(&a.label), value: a.value.clone() });
+            addresses.push(a.clone());
         }
     }
     let mut urls = here.urls.clone();

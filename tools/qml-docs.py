@@ -70,7 +70,7 @@ NAMED = {
     "SubscribeForm": "settings", "VacationsCalendars": "settings",
     "ExtensionsTab": "settings", "SignInWindow": "windows", "SignInSite": "windows",
     "ActionButton": "controls", "AddressField": "controls", "AudioPlayer": "controls",
-    "Avatar": "controls", "DateField": "controls", "Icon": "controls", "LabeledRows": "controls",
+    "Avatar": "controls", "DateField": "controls", "Icon": "controls",
     "Later": "controls", "MemoRecorder": "controls", "Panel": "controls", "PasswordField": "controls",
     "CostTiles": "controls", "ThingActions": "controls", "TimeDrag": "controls", "Paths": "parts",
     "WrapCheckBox": "controls", "PlainComboBox": "controls", "Tabs": "controls", "PageColumn": "controls", "ListPlace": "controls",

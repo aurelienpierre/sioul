@@ -330,3 +330,19 @@ fn a_file_s_own_groups_are_said_and_listed_ones_kept_only_when_asked() {
     assert!(after.contains("Famille"), "{after}");
     let _ = std::fs::remove_dir_all(&book.dir);
 }
+
+/// Review 66 R66-N2: completing a card keeps each label as Sioul reads it, every word: a label of
+/// the person's own words holding a comma stays whole, a TYPE of two words stays as it is, and a
+/// number the file adds with two words vCard knows is written with both.
+#[test]
+fn a_completed_card_keeps_its_labels_whole() {
+    let here = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:here-lou\r\nFN:Lou Exemple\r\nitem1.TEL;TYPE=WORK:+33 4 00 00 00 00\r\nitem1.X-ABLabel:Atelier\\, Lyon\r\nTEL;TYPE=WORK,HOME:+33 4 00 00 00 01\r\nEND:VCARD\r\n";
+    let incoming = Contact { name: "Lou Exemple".into(), phones: vec![Labeled { label: "cell, work".into(), value: "+33 6 00 00 00 02".into() }], ..Contact::default() };
+    let (after, adds) = completed(here, &incoming, &[], true, &|_: &str| false, None);
+    let after = after.expect("the number added");
+    let lines = lines::unfold(&after);
+    for kept in ["item1.TEL;TYPE=WORK:+33 4 00 00 00 00", "item1.X-ABLabel:Atelier\\, Lyon", "TEL;TYPE=WORK,HOME:+33 4 00 00 00 01", "TEL;TYPE=CELL,WORK:+33 6 00 00 00 02"] {
+        assert!(lines.contains(&kept.to_string()), "{kept}: {after}");
+    }
+    assert_eq!(adds, vec![("phone".to_string(), "+33 6 00 00 00 02".to_string())]);
+}

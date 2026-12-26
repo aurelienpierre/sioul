@@ -748,15 +748,6 @@ pub mod qobject {
         #[qinvokable]
         fn search_contacts(self: Pin<&mut Sioul>, query: &QString);
 
-        /// A contact, every field, as JSON; empty when it cannot be read.
-        #[qinvokable]
-        fn contact(self: &Sioul, key: &QString) -> QString;
-
-        /// Saves the contact form (JSON); an empty key makes a new contact.
-        /// Returns {"key": …} or {"error": …}.
-        #[qinvokable]
-        fn save_contact(self: Pin<&mut Sioul>, key: &QString, edit: &QString) -> QString;
-
         /// Deletes a contact after ten seconds to undo.
         #[qinvokable]
         fn delete_contact(self: Pin<&mut Sioul>, key: &QString);
@@ -2146,11 +2137,6 @@ pub mod qobject {
         /// ("": after the others); returns what went wrong, else "".
         #[qinvokable]
         fn move_step(self: Pin<&mut Sioul>, uid: &QString, before: &QString) -> QString;
-
-        /// A contact moved to another address book ("account/id"); returns {"key"},
-        /// {"error"}, or {"losses"} to confirm first.
-        #[qinvokable]
-        fn move_contact(self: Pin<&mut Sioul>, key: &QString, book: &QString, confirmed: bool) -> QString;
 
         /// The address books a contact can go into, as JSON.
         #[qinvokable]
@@ -9046,10 +9032,6 @@ impl qobject::Sioul {
         pim::show_pim(&self.qt_thread(), &shared);
     }
 
-    fn contact(&self, key: &QString) -> QString {
-        QString::from(&pim::contact(&key.to_string()))
-    }
-
     fn load_contact_photo(self: Pin<&mut Self>, url: &QString) {
         pim::load_contact_photo(&self.qt_thread(), &self.shared(), &url.to_string());
     }
@@ -9096,22 +9078,6 @@ impl qobject::Sioul {
 
     fn make_place_card(self: Pin<&mut Self>, place: &QString, press: i32) {
         crate::placesearch::make(&self.qt_thread(), &self.shared(), &place.to_string(), u64::try_from(press).unwrap_or(0));
-    }
-
-    fn save_contact(self: Pin<&mut Self>, key: &QString, edit: &QString) -> QString {
-        let edit = edit.to_string();
-        let answer = match pim::save_contact(&self.qt_thread(), &self.shared(), &key.to_string(), &edit) {
-            Ok(made) => {
-                // Tied to what its form held (Add…'s tie, « Lier à… »), by its UID, new or not.
-                if let Some(uid) = crate::files::read_to_string(Path::new(&made)).ok().and_then(|text| text.lines().find_map(|l| l.strip_prefix("UID:").map(|u| u.trim().to_string())))
-                {
-                    work::tie_made(&self.qt_thread(), &self.shared(), &edit, &sioul_core::links::contact_uri(&uid));
-                }
-                serde_json::json!({ "key": made })
-            }
-            Err(error) => serde_json::json!({ "error": error }),
-        };
-        QString::from(&answer.to_string())
     }
 
     fn delete_contact(self: Pin<&mut Self>, key: &QString) {
@@ -11017,10 +10983,6 @@ impl qobject::Sioul {
 
     fn move_task(self: Pin<&mut Self>, uid: &QString, list: &QString, confirmed: bool) -> QString {
         QString::from(&work::move_task(&self.qt_thread(), &self.shared(), &uid.to_string(), &list.to_string(), confirmed))
-    }
-
-    fn move_contact(self: Pin<&mut Self>, key: &QString, book: &QString, confirmed: bool) -> QString {
-        QString::from(&pim::move_contact(&self.qt_thread(), &self.shared(), &key.to_string(), &book.to_string(), confirmed))
     }
 
     fn address_books(&self) -> QString {

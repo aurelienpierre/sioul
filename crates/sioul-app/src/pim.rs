@@ -485,13 +485,6 @@ fn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Resu
     }
 }
 
-/// A contact, every field, for its card and its form.
-pub(crate) fn contact(key: &str) -> String {
-    let Some(path) = ours(key) else { return String::new() };
-    let Some(book) = collection_of(&path) else { return String::new() };
-    contacts::read(&path, &book).map(|c| json(&c)).unwrap_or_default()
-}
-
 /// Saves the contact form: into its file, or a new one in the address book
 /// the form chose (else the one Sioul chooses first, `new_contact_book`);
 /// then sent. Returns the contact's file.
@@ -581,43 +574,6 @@ pub(crate) fn books() -> String {
     // A book its server refused to make is never offered: its cards would stay on this device alone (review V9).
     let rows: Vec<serde_json::Value> = contacts::writable_books().into_iter().map(|c| serde_json::json!({ "id": format!("{}/{}", c.account, c.id), "name": c.label(&config, tr()), "kept": c.kept(&config, tr()) })).collect();
     json(&rows)
-}
-
-/// A contact moved to another address book: written there, then taken out
-/// here. When the book would not keep something the card holds, nothing moves
-/// until `confirmed`: returns `{"losses": [words]}`, else `{"key"}` or `{"error"}`.
-pub(crate) fn move_contact(qt: &QtThread, shared: &Arc<Shared>, key: &str, book: &str, confirmed: bool) -> String {
-    let fail = |e: String| serde_json::json!({ "error": e }).to_string();
-    let Some(from) = ours(key) else { return fail(tr().text("contact-gone", None)) };
-    let Some(target) = vdir::collections(Kind::Contacts).into_iter().find(|c| !c.read_only && !vdir::State::load(&c.state_path()).refused && format!("{}/{}", c.account, c.id) == book) else { return fail(tr().text("dav-no-book", None)) };
-    if collection_of(&from).is_some_and(|c| c.read_only) || target.read_only {
-        return fail(tr().text("contact-read-only", None));
-    }
-    if from.parent() == Some(target.dir.as_path()) {
-        return serde_json::json!({ "key": from.display().to_string() }).to_string();
-    }
-    let Ok(text) = crate::files::read_to_string(&from) else { return fail(tr().text("contact-gone", None)) };
-    let provider = sioul_core::capabilities::provider_of(load_config().account(&target.account));
-    let losses = sioul_core::capabilities::contact_losses(&text, provider);
-    // What the move does to who may reach the person, when it crosses a book whose groups are held back (review V1).
-    let config = load_config();
-    let reach = contacts::read(&from, &collection_of(&from).unwrap_or_else(|| target.clone()))
-        .map(|card| sioul_core::addressbooks::reach_of_move(&[&card], &target, &config, &sioul_core::porch::Senders::load(&config), tr()))
-        .unwrap_or_default();
-    if (!losses.is_empty() || reach.crosses) && !confirmed {
-        return serde_json::json!({ "losses": losses.iter().map(|l| tr().text(&format!("loss-{l}"), None)).collect::<Vec<_>>(), "reach": if reach.crosses { reach.said } else { Vec::new() } }).to_string();
-    }
-    let to = contacts::new_path(&target);
-    // Through the moves' journal: a step cut short is finished, never both, never neither (the check of ef8c0ca, low 27).
-    if let Err(e) = vdir::move_item(&from, &to) {
-        return fail(e);
-    }
-    for account in [account_of(&from), Some(target.account.clone())].into_iter().flatten() {
-        nudge(shared, &account);
-    }
-    tell(qt, shared, tr().text("contact-moved", None));
-    show_pim(qt, shared);
-    serde_json::json!({ "key": to.display().to_string() }).to_string()
 }
 
 /// Deletes a contact, after ten seconds to undo; one of a book you only read

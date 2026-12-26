@@ -1083,6 +1083,10 @@ fn import(s: &Session, file: &Path, no_sync: bool, dry_run: bool) -> Result<(), 
         let (path, new_text) = match everyone.iter().find(|c| c.uid == uid) {
             Some(found) => {
                 let current = crate::files::read_to_string(&found.key).map_err(|e| e.to_string())?;
+                // A plan says no labels: each value the card has keeps its own, as Sioul reads it
+                // (review 66 R66-N2: an empty label took a grouped Apple label off the card).
+                let labelled = |plan: &[Labeled], card: &[Labeled]| plan.iter().map(|e| Labeled { label: card.iter().find(|c| c.value == e.value).map(|c| c.label.clone()).unwrap_or_default(), value: e.value.clone() }).collect::<Vec<_>>();
+                let edit = ContactEdit { emails: labelled(&edit.emails, &found.emails), phones: labelled(&edit.phones, &found.phones), addresses: labelled(&edit.addresses, &found.addresses), ..edit.clone() };
                 (PathBuf::from(&found.key), contacts::apply(&current, &edit))
             }
             None => {
@@ -1711,6 +1715,28 @@ mod tests {
         vdir::write_item(&path, &dated).unwrap();
         import(&s, &file, true, false).unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), dated, "nothing written");
+        let _ = std::fs::remove_dir_all(&list.dir);
+        let _ = std::fs::remove_dir_all(&book.dir);
+    }
+
+    /// A plan file naming a card that is here says no labels: each value the card has keeps its
+    /// own, a grouped Apple label (« club ») and TYPE words alike, so the same values write
+    /// nothing (review 66 R66-N2).
+    #[test]
+    fn a_plan_keeps_the_labels_of_the_card_it_names() {
+        crate::mcp::tests::home();
+        sioul_core::config::stand_ins_only();
+        let s = Session { config: sioul_core::config::Config::default(), config_path: PathBuf::new(), tr: sioul_core::i18n::Translator::new("en") };
+        let list = vdir::create(Kind::Calendars, vdir::LOCAL, "Labels plan", None, &["VTODO"]).unwrap();
+        let book = vdir::create(Kind::Contacts, vdir::LOCAL, "Labels book", None, &[]).unwrap();
+        let card = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:labels-office\r\nFN:Example office\r\nitem1.EMAIL;TYPE=INTERNET:desk@example.org\r\nitem1.X-ABLabel:club\r\nTEL;TYPE=WORK,VOICE:+33 4 00 00 00 00\r\nREV:20261001T120000Z\r\nEND:VCARD\r\n";
+        let path = book.dir.join("labels-office.vcf");
+        vdir::write_item(&path, card).unwrap();
+        let file = sioul_core::config::state_dir().join("labels-import.toml");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, format!("list = \"local/{}\"\nbook = \"local/{}\"\nprefix = \"labels-\"\n\n[[contact]]\nkey = \"office\"\nname = \"Example office\"\nemails = [\"desk@example.org\"]\nphones = [\"+33 4 00 00 00 00\"]\n", list.id, book.id)).unwrap();
+        import(&s, &file, true, false).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), card, "nothing written");
         let _ = std::fs::remove_dir_all(&list.dir);
         let _ = std::fs::remove_dir_all(&book.dir);
     }

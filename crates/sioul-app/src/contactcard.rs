@@ -161,7 +161,7 @@ fn moved(from: &Path, place: &str) -> Result<(String, Vec<String>), String> {
 }
 
 /// What moving the card into the book at `place` would cost, asked before the move as the
-/// page's chooser asked it (`pim::move_contact`): {losses: [words], reach: [sentences]}, each
+/// page's chooser asked it before the side card: {losses: [words], reach: [sentences]}, each
 /// empty when nothing is to be said. Read off the window's thread (`ask("contact-move")`).
 pub(crate) fn move_check(asked: &str) -> String {
     let asked: Value = serde_json::from_str(asked).unwrap_or_default();
