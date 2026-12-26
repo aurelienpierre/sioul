@@ -1456,6 +1456,61 @@ Item {
             wait(50)
             compare([0, 1, 2].map(i => root.find(card, "thingIdValue-billing.ids-" + i).text), ["FR1", "904 123 452", "X12"], "shown as read")
             compare(mock.changes.length, 0)
+            // Review 73 R73-N5: another identifier changed elsewhere, its own still there as it
+            // was: Enter keeps the digit typed in its row, the caret there; Enter again writes it
+            // over the identifiers as read.
+            const third = root.find(card, "thingIdValue-billing.ids-2")
+            third.forceActiveFocus()
+            third.cursorPosition = third.text.length
+            keyClick(Qt.Key_4)
+            const changed = Object.assign({}, mock.structured.billing, { ids: [{ kind: "vat", value: "FR2", printed: true }].concat(mock.structured.billing.ids.slice(1)) })
+            mock.structured = Object.assign({}, mock.structured, { billing: changed })
+            reread()
+            wait(50)
+            mock.status = ""
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 0)
+            compare(mock.status, mock.text("card-changed-since-kept"))
+            compare(root.find(card, "thingIdValue-billing.ids-0").text, "FR2", "shown as read")
+            compare(third.text, "X124", "the digit kept in its row")
+            verify(third.activeFocus, "the caret there")
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 1)
+            compare(mock.changes[0].value.map(i => i.value), ["FR2", "904 123 452", "X124"])
+        }
+
+        // Review 73 R73-N5: a label chosen from its line's list while words are typed in that
+        // line's own text, another device having changed that line meanwhile: the label's end
+        // is not the words' end (another part): its write is refused, the words still typed;
+        // Enter in the text is then refused too, never the words over the line as read.
+        function test_a_label_chosen_while_its_line_is_typed_ends_nothing() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            win.requestActivate()
+            tryVerify(() => win.active, 2000, "the card's window in front")
+            verify(host.show({ kind: "routine", itemId: "labelled" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && host.thingCard.thingId === "labelled", 5000)
+            const card = host.thingCard
+            tryVerify(() => root.find(card, "thingLine-emails-1") !== null, 2000)
+            const reread = () => mock.answered(card.cardAsk.kind + " " + card.cardAsk.args, mock.ask(card.cardAsk.kind, card.cardAsk.args))
+            mock.status = ""
+            const ada = root.find(card, "thingLine-emails-0")
+            ada.forceActiveFocus()
+            ada.cursorPosition = ada.text.length
+            keyClick(Qt.Key_X)
+            compare(card.typing.part, "")
+            mock.labelled = { title: "Ada", emails: [{ label: "work,pref", value: "zz@example.org" }, { label: "home", value: "bea@example.org" }] }
+            reread()
+            wait(50)
+            const label = root.find(card, "thingLineLabel-emails-0")
+            label.activated(2)
+            compare(mock.changes.length, 0, "the label never written over the change")
+            compare(mock.status, mock.text("card-changed-since"))
+            verify(card.typing !== null && card.typing.part === "", "the words still typed")
+            compare(ada.text, "ada@example.orgx")
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 0, "never the words over the line as read")
+            compare(card.typing, null)
+            compare(root.find(card, "thingLine-emails-0").text, "zz@example.org", "shown as read")
         }
 
         // Review 73 R73-1 (probe PI2): a place's city kept by Enter while another device adds a

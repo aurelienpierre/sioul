@@ -1238,6 +1238,33 @@ Item {
             compare(mock.changes.length, 1)
         }
 
+        // Review 73 R73-N5: words typed in b while a line is appended elsewhere, then b left for
+        // no line: refused, the words go, and no row made again takes the caret back.
+        function test_a_refused_line_left_gives_no_row_the_caret() {
+            mock.status = ""
+            mock.changes = []
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org", "https://b.example.org"] }), root.shared]
+            const card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            tryVerify(() => card.there && root.named(card, "thingLine-urls-1") !== undefined, 2000, "the card read")
+            const b = root.named(card, "thingLine-urls-1")
+            b.forceActiveFocus()
+            b.cursorPosition = b.text.length
+            keyClick(Qt.Key_X)
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org", "https://b.example.org", "https://c.example.org"] }), root.shared]
+            mock.itemsChanged("contacts", JSON.stringify(["jeanne-1"]))
+            wait(50)
+            b.focus = false
+            compare(mock.changes.length, 0)
+            compare(mock.status, "card-changed-since")
+            compare(card.focusLine, null)
+            tryVerify(() => root.named(card, "thingLine-urls-2") !== undefined, 2000, "the lines as read")
+            wait(50)
+            verify(!root.named(card, "thingLine-urls-1").activeFocus, "no row takes the caret back")
+            compare(root.named(card, "thingLine-urls-1").text, "https://b.example.org")
+            compare(card.typing, null)
+        }
+
         // Review 73 R73-2 (probe PH): a written « a1 », then « a12 »; a digit typed in b; the read
         // asked after the first write ([a1, b]) comes only now. It is no layout of the card's own
         // last write: Enter is refused, never [a1, bx] sent over « a12 »; the words wait in b.
@@ -1281,6 +1308,35 @@ Item {
             compare(mock.changes.length, 3)
             compare(JSON.stringify(mock.changes[2].value), JSON.stringify(["https://a.example.org12", "https://b.example.orgx"]))
             compare(card.typing, null)
+        }
+
+        // Review 73 R73-N5: the same two writes, and a read made before both comes while b is
+        // typed: the line as it was before the first write is never taken for the writer's
+        // layout of the second (`before` kept over several writes): refused, nothing sent.
+        function test_a_read_before_two_writes_never_puts_the_first_back() {
+            mock.status = ""
+            mock.changes = []
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org", "https://b.example.org"] }), root.shared]
+            const card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            tryVerify(() => card.there && root.named(card, "thingLine-urls-1") !== undefined, 2000, "the card read")
+            const a = root.named(card, "thingLine-urls-0")
+            const b = root.named(card, "thingLine-urls-1")
+            a.forceActiveFocus()
+            a.cursorPosition = a.text.length
+            keyClick(Qt.Key_1)
+            keyClick(Qt.Key_Return)
+            keyClick(Qt.Key_2)
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 2, "written twice")
+            b.forceActiveFocus()
+            b.cursorPosition = b.text.length
+            keyClick(Qt.Key_X)
+            mock.itemsChanged("contacts", JSON.stringify(["jeanne-1"]))
+            wait(50)
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 2, "never « a » sent back over « a12 »")
+            compare(mock.status, "card-changed-since-kept")
         }
 
         // « Ajouter » pressed while words are typed in a line of the same list, by a click that
