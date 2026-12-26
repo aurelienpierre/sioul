@@ -1791,12 +1791,34 @@ mod tests {
         let queue = crate::eventwrites::Queue::default();
         let here = std::thread::current().id();
         let told = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        // The settings each act read on the queue's thread (`backend::config_path`).
+        let read_settings = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
         let tell: Tell = {
-            let told = std::sync::Arc::clone(&told);
-            std::sync::Arc::new(move |token, answer| told.lock().unwrap().push((token, serde_json::from_str::<serde_json::Value>(&answer).unwrap(), std::thread::current().id())))
+            let (told, read_settings) = (std::sync::Arc::clone(&told), std::sync::Arc::clone(&read_settings));
+            std::sync::Arc::new(move |token, answer| {
+                read_settings.lock().unwrap().push(crate::backend::config_path());
+                told.lock().unwrap().push((token, serde_json::from_str::<serde_json::Value>(&answer).unwrap(), std::thread::current().id()))
+            })
         };
         let offer: Offer = std::sync::Arc::new(|_: String, _: Vec<sioul_core::agentwrites::FileChange>| {});
-        let ask = |token: &str, act: &str, args: serde_json::Value| act_off(&queue, token.to_string(), act.to_string(), args.to_string(), std::sync::Arc::clone(&tell), std::sync::Arc::clone(&offer));
+        // Each act reads this test's own settings (`OwnSetup`), never the stand-in the process's
+        // other tests share (review 69 R69-8: « Remove… » snapshots them for its Undo): a job
+        // first gives the queue's thread this thread's settings and holds it until the act is
+        // queued behind it, so that both run on that one thread.
+        let settings = crate::backend::config_path();
+        let ask = |token: &str, act: &str, args: serde_json::Value| {
+            let (go, held) = std::sync::mpsc::channel::<()>();
+            let own = settings.clone();
+            queue.put(
+                "formwrites",
+                Box::new(move || {
+                    crate::backend::TEST_CONFIG.with(|config| *config.borrow_mut() = Some(own));
+                    let _ = held.recv_timeout(std::time::Duration::from_secs(60));
+                }),
+            );
+            act_off(&queue, token.to_string(), act.to_string(), args.to_string(), std::sync::Arc::clone(&tell), std::sync::Arc::clone(&offer));
+            let _ = go.send(());
+        };
         let last = || told.lock().unwrap().last().cloned().expect("told");
         let here_now = || Persons::load(&Persons::default_path()).get(&ivy).is_some();
         ask("r1", "remove", serde_json::json!({ "id": ivy, "to_me": true }));
@@ -1854,5 +1876,7 @@ mod tests {
         assert!(queue.wait_idle(std::time::Duration::from_secs(60)));
         assert!(last().1["problem"].as_str().is_some_and(|p| !p.is_empty()), "a day that does not read, said");
         assert!(told.lock().unwrap().iter().all(|(_, _, thread)| *thread != here), "never on the thread that asked");
+        let read = read_settings.lock().unwrap().clone();
+        assert!(!read.is_empty() && read.iter().all(|path| *path == settings), "every act read this test's own settings, {}: {read:?}", settings.display());
     }
 }
