@@ -4819,6 +4819,9 @@ pub(crate) struct Shared {
     /// The reading was made from the copy the last run kept: the re-plan
     /// that showed it asks a look at every file next (`work::read_loaded`).
     pub(crate) kept_look_due: AtomicBool,
+    /// Sioul is closing (`flush` has begun): the configuration's listener adds no font any
+    /// more (`changes::settings_arrived`, `face_ready`), the application soon gone.
+    pub(crate) closing: AtomicBool,
     /// An update asked a look at the notes (`work::read_loaded`), made after
     /// the re-plan on a thread of its own; and whether one runs now.
     pub(crate) notes_check_due: AtomicBool,
@@ -8772,6 +8775,8 @@ impl qobject::Sioul {
     }
 
     fn flush(self: Pin<&mut Self>) {
+        // Closing has begun: no font added from the configuration's listener from now on.
+        self.shared().closing.store(true, Ordering::SeqCst);
         // How the pages were left, written by its own thread at once (`viewstate`).
         let views = self.shared().view_writer.clone();
         views.flush();
@@ -13929,7 +13934,11 @@ mod tests {
         assert!(run.find("warm_up();").is_some_and(|at| at < run.find("timing(\"the application made\")").unwrap()), "at the start, before the warm-up's thread");
         let init = source.split("// Emoji follow Settings ▸ Display from before the window's first text").nth(1).unwrap().split("set_reading(").next().unwrap();
         assert!(!init.contains("face_ready("), "never on the window's thread");
-        assert_eq!((source.matches("\n        face_ready();\n").count(), changes.matches("\n        crate::backend::face_ready();\n").count()), (1, 1), "the writer and the listener alone");
+        assert_eq!((source.matches("\n        face_ready();\n").count(), changes.matches("\n            crate::backend::face_ready();\n").count()), (1, 1), "the writer and the listener alone");
+        // Not on the listener once closing has begun (review 86 R86-4): `flush` says so first.
+        assert!(changes.find("if !shared.closing.load(Ordering::SeqCst) {").is_some_and(|at| at < changes.find("crate::backend::face_ready();").unwrap()), "the listener skips it at closing");
+        let flush = source.split("fn flush(self: Pin<&mut Self>) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(flush.find("closing.store(true, Ordering::SeqCst);").is_some_and(|at| at < flush.find("settle_settings(").unwrap()), "said before anything closes");
     }
 
     /// A setting changed from the window is written by the settings' writer (io-threads #5, the

@@ -298,7 +298,11 @@ fn settings_arrived(qt: &QtThread, shared: &Arc<Shared>, kinds: &BTreeSet<Kind>)
     // audit #3: each read the configuration on the window's thread).
     // The window's font, when an agent chose one (MCP's `edit_config`), added here first (`face_ready`).
     let looks = told.contains(&Kind::Looks).then(|| {
-        crate::backend::face_ready();
+        // Not once Sioul is closing (`Shared::closing`, set as `flush` begins): the application
+        // Qt's font list needs may be going while this thread runs (review 86 R86-4).
+        if !shared.closing.load(Ordering::SeqCst) {
+            crate::backend::face_ready();
+        }
         (crate::backend::reading_json(), crate::backend::tag_looks_json())
     });
     let _ = qt.queue(move |mut sioul| {
