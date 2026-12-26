@@ -544,15 +544,18 @@ fn card_kind(card: &[String]) -> crate::titles::Card {
     let first = |property: &str| card.iter().find(|l| lines::name(l) == property).map(|l| shown(l)).unwrap_or_default();
     let fold = |t: &str| folded(t).split_whitespace().collect::<Vec<_>>().join(" ");
     let (name, org) = (first("FN"), first("ORG"));
+    // vCard 4.0's `KIND:individual` says it outright (what the office mark's ✕ writes in a 4.0
+    // card, review 66 R66-5): never an organisation's, whatever its organisation or its name line.
+    let individual = first("KIND").eq_ignore_ascii_case("individual");
     // vCard 4.0's KIND, Apple's mark on a 3.0 card (`X-ABShowAs:COMPANY`, what `as_office` writes
     // when its organisation is someone else's name), or its name its organisation's.
-    if first("KIND").eq_ignore_ascii_case("org") || first(SHOW_AS).eq_ignore_ascii_case("company") || (!org.is_empty() && fold(&org) == fold(&name)) {
+    if !individual && (first("KIND").eq_ignore_ascii_case("org") || first(SHOW_AS).eq_ignore_ascii_case("company") || (!org.is_empty() && fold(&org) == fold(&name))) {
         return Card::Company;
     }
     let Some(parts) = n_parts(card) else { return Card::Unknown };
     let names = |p: &[String; 5]| [fold(&p[0]), fold(&p[1])];
     if names(&parts).iter().all(String::is_empty) {
-        return Card::Company;
+        return if individual { Card::Unknown } else { Card::Company };
     }
     if names(&parts) == names(&structured_name(&name)) || names(&parts) == names(&guessed_before(&name)) {
         Card::Unknown
@@ -720,6 +723,13 @@ fn birthday_line(card: &[String], day: &str) -> String {
 /// what another application wrote is never rewritten for nothing. A card
 /// nothing changed in comes back exactly as it was.
 pub fn apply(text: &str, edit: &ContactEdit) -> String {
+    applied(text, edit, None)
+}
+
+/// `apply`, the entries of one property (`EMAIL`, `TEL`, `ADR`) paired with the lines they were
+/// read from (`paired`: each entry's value as read, in the edit's order, `WAS`): such an entry
+/// whose value changed rewrites its own line's value (`merge`).
+fn applied(text: &str, edit: &ContactEdit, paired: Option<(&str, &[Option<String>])>) -> String {
     let original = lines::unfold(text);
     let mut out: Vec<Option<String>> = original.iter().cloned().map(Some).collect();
     let mut added: Vec<String> = Vec::new();
@@ -770,8 +780,9 @@ pub fn apply(text: &str, edit: &ContactEdit) -> String {
     let addresses: Vec<(String, String)> = edit.addresses.iter().map(|e| (e.label.clone(), e.value.trim().to_string())).collect();
     let urls: Vec<(String, String)> = edit.urls.iter().map(|u| (String::new(), u.trim().to_string())).collect();
     for (property, wanted) in [("EMAIL", emails), ("TEL", phones), ("ADR", addresses), ("URL", urls)] {
+        let was: &[Option<String>] = paired.filter(|(p, _)| *p == property).map(|(_, was)| was).unwrap_or_default();
         // A web address has no label on the card: its line kept as it is, TYPE and all.
-        changed |= merge(&original, &mut out, &mut added, property, &wanted, property != "URL");
+        changed |= merge(&original, &mut out, &mut added, property, &wanted, was, property != "URL");
     }
     // The calendar lines, when given: each kept by its address, the others taken out, new ones added.
     for (line, wanted) in [(CalendarLine::Busy, &edit.busy_urls), (CalendarLine::Calendar, &edit.calendar_urls)] {
@@ -1158,12 +1169,16 @@ pub fn as_office(text: &str) -> Option<String> {
 }
 
 /// A card no longer marked as an organisation's (its pill's ✕ on the card, the owner's
-/// decision of 25 December 2026): what `as_office` writes taken back, in its version's way.
-/// `KIND:org` taken out; Apple's `X-ABShowAs:COMPANY` taken out; an organisation that only
-/// repeats the card's name (what `as_office` writes in a 3.0 card) taken out; a name line
-/// with no names (`N:;;;;`) given the guess of the card's name (`structured_name`), its title
-/// and additional names kept. Every other line byte for byte, `REV` renewed. None when the
-/// card is not said to be an organisation's.
+/// decision of 25 December 2026), in its version's way. vCard 4.0 says it outright: its `KIND`
+/// becomes `KIND:individual` (added when it has none), which `card_kind` reads before anything
+/// else, so that an organisation that repeats the name and a name line with no names, as other
+/// programs write them, stay on the card (review 66 R66-5). vCard 3.0 has no such word, so what
+/// `as_office` writes is taken back: an organisation that only repeats the card's name taken
+/// out, a name line with no names (`N:;;;;`) given the guess of the card's name
+/// (`structured_name`), its title and additional names kept. In both, Apple's
+/// `X-ABShowAs:COMPANY` taken out. Every other line byte for byte, `REV` renewed. None when the
+/// card is not said to be an organisation's, or when nothing here could say otherwise (a 3.0
+/// card with no name to guess its parts from: review 66 R66-N4).
 pub fn not_office(text: &str) -> Option<String> {
     let card = lines::unfold(text);
     if card_kind(&card) != crate::titles::Card::Company {
@@ -1171,17 +1186,26 @@ pub fn not_office(text: &str) -> Option<String> {
     }
     let fold = |t: &str| folded(t).split_whitespace().collect::<Vec<_>>().join(" ");
     let first = |property: &str| card.iter().find(|l| lines::name(l) == property).map(|l| shown(l)).unwrap_or_default();
+    let four = card.iter().any(|l| lines::name(l) == "VERSION" && lines::value(l).trim() == "4.0");
     let name = first("FN");
     let mut out: Vec<Option<String>> = card.iter().cloned().map(Some).collect();
+    let mut added = Vec::new();
+    if four {
+        match card.iter().position(|l| lines::name(l) == "KIND") {
+            Some(i) => out[i] = Some("KIND:individual".into()),
+            None => added.push("KIND:individual".to_string()),
+        }
+    }
     for (i, line) in card.iter().enumerate() {
         let property = lines::name(line);
         let said = shown(line);
-        let drop = (property == "KIND" && said.eq_ignore_ascii_case("org")) || (property == SHOW_AS && said.eq_ignore_ascii_case("company")) || (property == "ORG" && !said.is_empty() && fold(&said) == fold(&name));
+        let drop = (property == SHOW_AS && said.eq_ignore_ascii_case("company")) || (!four && ((property == "KIND" && said.eq_ignore_ascii_case("org")) || (property == "ORG" && !said.is_empty() && fold(&said) == fold(&name))));
         if drop {
             out[i] = None;
         }
     }
-    if let Some(parts) = n_parts(&card).filter(|p| [&p[0], &p[1]].iter().all(|n| n.trim().is_empty()))
+    if !four
+        && let Some(parts) = n_parts(&card).filter(|p| [&p[0], &p[1]].iter().all(|n| n.trim().is_empty()))
         && !name.trim().is_empty()
     {
         let mut guess = structured_name(&name);
@@ -1194,7 +1218,8 @@ pub fn not_office(text: &str) -> Option<String> {
             out[i] = Some(line);
         }
     }
-    Some(rewritten(out, Vec::new()))
+    let same = added.is_empty() && out.iter().zip(&card).all(|(now, was)| now.as_deref() == Some(was.as_str()));
+    (!same).then(|| rewritten(out, added))
 }
 
 /// The edit `apply` reads as no change at all: each field as the card's own lines say it,
@@ -1219,14 +1244,20 @@ pub fn edit_of(text: &str) -> ContactEdit {
     }
 }
 
+/// The key of a side card's entry that pairs it with the line it was read from: that line's
+/// value as read (review 66 R66-1). The card keeps every key of an entry, so a value changed
+/// there comes back with it, and `with_field` rewrites that line's value alone.
+pub const WAS: &str = "was";
+
 /// The fields a contact's side card shows and changes (`sheets`' CONTACT), from its text:
-/// {name (the name it is shown by), emails, phones, addresses ([{label, value}], labels as
-/// Sioul reads them), org, title, kind ("org" for an organisation's, else ""), birthday,
-/// urls, notes, categories}. Each written back as read changes nothing (`with_field`).
+/// {name (the name it is shown by), emails, phones, addresses ([{label, value, was}], labels
+/// as Sioul reads them, `was` the value as read: `WAS`), org, title, kind ("org" for an
+/// organisation's, else ""), birthday, urls, notes, categories}. Each written back as read
+/// changes nothing (`with_field`).
 pub fn card_fields(text: &str) -> serde_json::Value {
     let card = lines::unfold(text);
     let edit = edit_of(text);
-    let entries = |list: &[Labeled]| list.iter().map(|e| serde_json::json!({ "label": e.label, "value": e.value })).collect::<Vec<_>>();
+    let entries = |list: &[Labeled]| list.iter().map(|e| serde_json::json!({ "label": e.label, "value": e.value, WAS: e.value })).collect::<Vec<_>>();
     serde_json::json!({
         "name": display_name(&card),
         "emails": entries(&edit.emails),
@@ -1245,8 +1276,11 @@ pub fn card_fields(text: &str) -> serde_json::Value {
 /// The card's text with one field of its side card changed (`card_fields`' names), as the
 /// form would have written it and nothing else (`apply` over `edit_of`): every other line
 /// byte for byte. `value` as the card sends it: words, a list of words, a list of {label,
-/// value} (other keys left out), "org" or "" for `kind`. None when it changes nothing (a
-/// value written back as read); what went wrong for a field the card does not change here.
+/// value, was} (`was`: the value as it was read, `WAS`, which pairs the entry with its line:
+/// a value changed rewrites that line's value alone, its group, TYPE words, PREF and other
+/// parameters kept; other keys left out), "org" or "" for `kind`. None when it changes
+/// nothing (a value written back as read); what went wrong for a field the card does not
+/// change here.
 pub fn with_field(text: &str, field: &str, value: &serde_json::Value) -> Result<Option<String>, String> {
     let words = |v: &serde_json::Value| v.as_str().map(str::to_string).unwrap_or_else(|| if v.is_null() { String::new() } else { v.to_string() });
     let list = |v: &serde_json::Value| -> Vec<String> {
@@ -1255,18 +1289,20 @@ pub fn with_field(text: &str, field: &str, value: &serde_json::Value) -> Result<
             other => words(other).lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect(),
         }
     };
-    let labelled = |v: &serde_json::Value| -> Vec<Labeled> {
+    // Each entry with the value it was read with, when it says one (`WAS`).
+    let labelled = |v: &serde_json::Value| -> (Vec<Labeled>, Vec<Option<String>>) {
         v.as_array()
             .into_iter()
             .flatten()
             .map(|e| match e {
-                serde_json::Value::Object(entry) => Labeled { label: entry.get("label").map(words).unwrap_or_default(), value: entry.get("value").map(words).unwrap_or_default() },
-                other => Labeled { label: String::new(), value: words(other) },
+                serde_json::Value::Object(entry) => (Labeled { label: entry.get("label").map(words).unwrap_or_default(), value: entry.get("value").map(words).unwrap_or_default() }, entry.get(WAS).and_then(|w| w.as_str()).map(|w| w.trim().to_string())),
+                other => (Labeled { label: String::new(), value: words(other) }, None),
             })
-            .filter(|e| !e.value.trim().is_empty())
-            .collect()
+            .filter(|(e, _)| !e.value.trim().is_empty())
+            .unzip()
     };
     let mut edit = edit_of(text);
+    let mut paired: Option<(&str, Vec<Option<String>>)> = None;
     match field {
         "kind" => return Ok(if words(value).trim() == "org" { as_office(text) } else { not_office(text) }),
         "name" => edit.name = words(value),
@@ -1274,14 +1310,29 @@ pub fn with_field(text: &str, field: &str, value: &serde_json::Value) -> Result<
         "title" => edit.title = words(value),
         "birthday" => edit.birthday = words(value),
         "notes" => edit.notes = words(value),
-        "emails" => edit.emails = labelled(value),
-        "phones" => edit.phones = labelled(value),
-        "addresses" => edit.addresses = labelled(value),
+        "emails" | "phones" | "addresses" => {
+            let (entries, was) = labelled(value);
+            let property = match field {
+                "emails" => {
+                    edit.emails = entries;
+                    "EMAIL"
+                }
+                "phones" => {
+                    edit.phones = entries;
+                    "TEL"
+                }
+                _ => {
+                    edit.addresses = entries;
+                    "ADR"
+                }
+            };
+            paired = Some((property, was));
+        }
         "urls" => edit.urls = list(value),
         "categories" => edit.categories = Some(list(value)),
         other => return Err(format!("“{other}” is no field a contact's card changes")),
     }
-    let written = apply(text, &edit);
+    let written = applied(text, &edit, paired.as_ref().map(|(property, was)| (*property, was.as_slice())));
     Ok((written != text).then_some(written))
 }
 
@@ -1316,17 +1367,40 @@ pub(crate) fn rewritten(out: Vec<Option<String>>, mut added: Vec<String>) -> Str
 /// label (`labelled`: not a web address's, which the card does not show) compared as Sioul reads it (`label_read`: a group's Apple label, else its TYPE's
 /// words, every one of them); a new label rewrites only what that line says it is for
 /// (`relabel`); new values are added; values gone are removed, with the lines their group
-/// carried (Apple's `item1.X-ABLabel`). Returns whether anything changed.
-fn merge(original: &[String], out: &mut [Option<String>], added: &mut Vec<String>, property: &str, wanted: &[(String, String)], labelled: bool) -> bool {
+/// carried (Apple's `item1.X-ABLabel`). An entry that says the value it was read with (`was`,
+/// in `wanted`'s order: the side card's, `WAS`) is that line's first: its value changed there
+/// rewrites that line's value alone (`value_replaced`: its group, TYPE words, PREF and other
+/// parameters kept, review 66 R66-1), and its label is compared as the card holds it (`strict`
+/// in `same_label`); every other entry is paired by its value. A line with no value (an empty
+/// `EMAIL;TYPE=WORK:`, an address said only in its `LABEL` parameter) is never shown, so no
+/// edit names it: it stays (review 66 R66-8). Returns whether anything changed.
+#[allow(clippy::too_many_arguments)]
+fn merge(original: &[String], out: &mut [Option<String>], added: &mut Vec<String>, property: &str, wanted: &[(String, String)], was: &[Option<String>], labelled: bool) -> bool {
     let present: Vec<usize> = original.iter().enumerate().filter(|(_, l)| lines::name(l) == property).map(|(i, _)| i).collect();
     let mut used: Vec<usize> = Vec::new();
     let mut changed = false;
-    for (label, value) in wanted.iter().filter(|(_, v)| !v.is_empty()) {
-        let found = present.iter().copied().find(|i| !used.contains(i) && shown(&original[*i]) == *value);
+    // The entries that say the line they were read from, each paired with that line first.
+    let mut paired: Vec<Option<usize>> = vec![None; wanted.len()];
+    for (k, (_, value)) in wanted.iter().enumerate() {
+        let Some(read) = was.get(k).and_then(Option::as_deref).filter(|_| !value.is_empty()) else { continue };
+        if let Some(i) = present.iter().copied().find(|i| !used.contains(i) && shown(&original[*i]) == read) {
+            used.push(i);
+            paired[k] = Some(i);
+        }
+    }
+    for (k, (label, value)) in wanted.iter().enumerate().filter(|(_, (_, v))| !v.is_empty()) {
+        let found = paired[k].or_else(|| {
+            let found = present.iter().copied().find(|i| !used.contains(i) && shown(&original[*i]) == *value);
+            used.extend(found);
+            found
+        });
         match found {
             Some(i) => {
-                used.push(i);
-                if labelled && !same_label(original, i, label) {
+                if shown(&original[i]) != *value {
+                    changed = true;
+                    out[i] = Some(value_replaced(&original[i], property, value));
+                }
+                if labelled && !same_label(original, i, label, paired[k].is_some()) {
                     changed = true;
                     relabel(original, out, added, i, label);
                 }
@@ -1344,7 +1418,7 @@ fn merge(original: &[String], out: &mut [Option<String>], added: &mut Vec<String
             }
         }
     }
-    for &i in present.iter().filter(|i| !used.contains(i)) {
+    for &i in present.iter().filter(|i| !used.contains(i) && !shown(&original[**i]).is_empty()) {
         changed = true;
         out[i] = None;
         // The lines of its group go with it, unless another line still uses the group.
@@ -1366,15 +1440,21 @@ fn merge(original: &[String], out: &mut [Option<String>], added: &mut Vec<String
 /// Whether `label`, as the form or an agent gives it, says what line `i` already says it is
 /// for: the same words as Sioul reads them (`label_read`, case and order of TYPE aside, «
 /// mobile » being « cell »), or, for a line without a label of its own words, the first of its
-/// TYPE's words alone (what the older form wrote back: « work » for TYPE=WORK,HOME).
-fn same_label(card: &[String], i: usize, label: &str) -> bool {
+/// TYPE's words alone (what the older form wrote back: « work » for TYPE=WORK,HOME). `strict`:
+/// the label comes from the side card, which holds every word as read (`WAS`), so a choice
+/// there is the person's own: no first-word reading, and a label of their own words compared
+/// with its case (« bureau » → « Bureau » is a change; review 66 R66-N1).
+fn same_label(card: &[String], i: usize, label: &str, strict: bool) -> bool {
     let wanted = label_words(label);
     let read = label_read(card, i);
+    let own = group_of(&card[i]).and_then(|g| label_line_of(card, g)).is_some_and(|j| !lines::value(&card[j]).trim().is_empty());
+    if strict && own && own_words(label.trim()) {
+        return read.trim() == label.trim();
+    }
     if label_words(&read) == wanted || (wanted.is_empty() && read.trim().is_empty()) {
         return true;
     }
-    let own = group_of(&card[i]).and_then(|g| label_line_of(card, g)).is_some_and(|j| !lines::value(&card[j]).trim().is_empty());
-    !own && wanted.len() == 1 && label_words(&label_of(&split_line(&card[i]))).first() == wanted.first()
+    !strict && !own && wanted.len() == 1 && label_words(&label_of(&split_line(&card[i]))).first() == wanted.first()
 }
 
 /// Whether a label is the person's own words, which vCard's TYPE cannot say (« Bureau »,
@@ -1479,13 +1559,18 @@ fn with_types(line: &str, types: &[&str]) -> String {
     format!("{}:{value}", kept.join(";"))
 }
 
-/// A value's line, as vCard 3.0 writes it.
+/// A value's line, as vCard 3.0 writes it: every word of its label TYPE knows (« cell, work »:
+/// `TYPE=CELL,WORK`, as DAVx⁵ writes Android's « work mobile », review 66 R66-1).
 fn write_value(group: &str, property: &str, label: &str, value: &str, preferred: bool) -> String {
     let mut types: Vec<&str> = Vec::new();
     if property == "EMAIL" {
         types.push("INTERNET");
     }
-    types.extend(known_type(label));
+    for known in label.split(',').filter_map(known_type) {
+        if !types.contains(&known) {
+            types.push(known);
+        }
+    }
     if preferred {
         types.push("PREF");
     }
@@ -1496,6 +1581,88 @@ fn write_value(group: &str, property: &str, label: &str, value: &str, preferred:
         _ => lines::escape(value),
     };
     format!("{group}{property}{params}:{value}")
+}
+
+/// `line` with its value changed to `value` and nothing else: its group, name, TYPE words,
+/// PREF and every other parameter as written (review 66 R66-1). An address's own `LABEL` and
+/// `GEO` parameters said where the old address was, so they go with it; its parts follow its
+/// lines as they were read when they are as many (`address_parts_over`). A number written as a
+/// link (`VALUE=uri`, vCard 4.0's `tel:`) stays one. A line without its colon (a broken card)
+/// is written anew.
+fn value_replaced(line: &str, property: &str, value: &str) -> String {
+    let old = lines::value(line);
+    let Some(head) = line.len().checked_sub(old.len() + 1).filter(|&at| line.as_bytes().get(at) == Some(&b':')).map(|at| &line[..at]) else {
+        return write_value(group_of(line).map(|g| format!("{g}.")).as_deref().unwrap_or_default(), property, "", value, false);
+    };
+    let written = match property {
+        "ADR" => lines::structured(&address_parts_over(&components(old), value)),
+        "URL" => one_line(value),
+        "TEL" if lines::params(line).iter().any(|(n, v)| n == "VALUE" && v.eq_ignore_ascii_case("uri")) && !value.trim_start().to_ascii_lowercase().starts_with("tel:") => format!("tel:{}", lines::escape(value.trim())),
+        _ => lines::escape(value),
+    };
+    let head = if property == "ADR" { without_params(head, &["LABEL", "GEO"]) } else { head.to_string() };
+    format!("{head}:{written}")
+}
+
+/// A line's head (group, name and parameters, no colon) without the parameters named
+/// (`names`, upper case), every other part as written, quotes and all.
+fn without_params(head: &str, names: &[&str]) -> String {
+    let mut parts: Vec<&str> = Vec::new();
+    let (mut quoted, mut start) = (false, 0);
+    for (at, c) in head.char_indices() {
+        match c {
+            '"' => quoted = !quoted,
+            ';' if !quoted => {
+                parts.push(&head[start..at]);
+                start = at + 1;
+            }
+            _ => {}
+        }
+    }
+    parts.push(&head[start..]);
+    let first = parts.first().copied().unwrap_or_default();
+    let kept = parts.iter().skip(1).filter(|p| !p.split_once('=').is_some_and(|(n, _)| names.contains(&n.trim().to_ascii_uppercase().as_str())));
+    std::iter::once(first).chain(kept.copied()).collect::<Vec<_>>().join(";")
+}
+
+/// The lines of an address typed over one read from its line (`old`: its seven parts), back into
+/// ADR's parts: each line in the part it was shown from when there are as many lines as were
+/// shown (`address_lines`: box, extended, street, « code locality », region, country, those
+/// that said something), the code and the locality told apart as they were; else, or when the
+/// line of the code and the locality no longer reads as one, as an address typed anew
+/// (`address_parts`). So a street changed keeps the post-office box, the extended line and the
+/// region in their own parts.
+fn address_parts_over(old: &[String], text: &str) -> Vec<String> {
+    let pick = |i: usize| old.get(i).map(|s| s.trim().to_string()).unwrap_or_default();
+    let typed: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    // The places `address_lines` showed, in its order; usize::MAX for the line of the code and the locality.
+    const CITY: usize = usize::MAX;
+    let city_said = !pick(5).is_empty() || !pick(3).is_empty();
+    let shown: Vec<usize> = [0, 1, 2, CITY, 4, 6].into_iter().filter(|&i| if i == CITY { city_said } else { !pick(i).is_empty() }).collect();
+    if typed.len() != shown.len() {
+        return address_parts(text);
+    }
+    let mut parts = vec![String::new(); 7];
+    for (&at, line) in shown.iter().zip(&typed) {
+        if at != CITY {
+            parts[at] = (*line).to_string();
+            continue;
+        }
+        let (code, locality) = (pick(5), pick(3));
+        let split = match (code.is_empty(), locality.is_empty()) {
+            (false, true) => Some((line.to_string(), String::new())),
+            (true, false) => Some((String::new(), line.to_string())),
+            _ => line
+                .strip_prefix(&code)
+                .filter(|rest| rest.starts_with(' '))
+                .map(|rest| (code.clone(), rest.trim().to_string()))
+                .or_else(|| line.strip_suffix(&locality).filter(|rest| rest.ends_with(' ')).map(|rest| (rest.trim().to_string(), locality.clone())))
+                .or_else(|| line.split_once(' ').filter(|_| is_code_line(line)).map(|(c, l)| (c.to_string(), l.trim().to_string()))),
+        };
+        let Some((code, locality)) = split else { return address_parts(text) };
+        (parts[5], parts[3]) = (code, locality);
+    }
+    parts
 }
 
 /// A value written as it is (a date, a web address): without line breaks or
@@ -2603,35 +2770,182 @@ mod tests {
         PHOTO;ENCODING=b;TYPE=JPEG:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\r\n \
         AAAA\r\nREV:20261001T120000Z\r\nEND:VCARD\r\n";
 
+    /// A vCard 4.0 card as servers and phones write one (review 66 R66-8): numbers as `tel:`
+    /// links with quoted TYPE lists, several TYPE parameters on one line, Android's paired
+    /// types (`cell,work`, `fax,home`, as DAVx⁵ writes them), `KIND`, a year-less `BDAY`, a
+    /// picture as a `data:` link, an address said only in its `LABEL` parameter and an empty
+    /// e-mail line (both never shown, so never named by an edit), LF line endings alone.
+    const RICH4: &str = "BEGIN:VCARD\nVERSION:4.0\nPRODID:-//Example//Server 2.0//EN\nUID:urn:uuid:rich-4\nKIND:individual\n\
+        FN:Lou Exemple\nN:Exemple;Lou;;;\nORG:Exemple SARL\n\
+        EMAIL;TYPE=work;PREF=1:lou@example.org\nEMAIL;TYPE=home:\n\
+        TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-00\nTEL;TYPE=home;TYPE=voice:+33 4 00 00 00 01\n\
+        TEL;TYPE=cell,work;PREF=1:+33 6 00 00 00 02\nTEL;TYPE=fax,home;X-SERVICE=1:+33 4 00 00 00 03\n\
+        ADR;TYPE=work;LABEL=\"2 place du Marché\\n69000 Lyon\":;;;;;;\nADR;TYPE=home;GEO=\"geo:45.76,4.83\":;;3 rue de l'Exemple;Lyon;;69001;France\n\
+        BDAY:--0512\nNOTE:Un mot\nPHOTO:data:image/jpeg;base64,AAAA\nREV:20261001T120000Z\nEND:VCARD\n";
+
+    /// vCard 2.1's bare TYPE words (`TEL;CELL;VOICE`), as older phones and exports write them.
+    const RICH21: &str = "BEGIN:VCARD\r\nVERSION:2.1\r\nN:Exemple;Lou\r\nFN:Lou Exemple\r\nTEL;CELL;VOICE:+33 6 00 00 00 00\r\nTEL;WORK;FAX:+33 4 00 00 00 01\r\nEMAIL;INTERNET;PREF:lou@example.org\r\nEND:VCARD\r\n";
+
+    /// Entries as the side card holds them: each with its value as read (`WAS`).
+    fn read_entries(list: &[(&str, &str)]) -> serde_json::Value {
+        serde_json::Value::Array(list.iter().map(|(label, value)| serde_json::json!({ "label": label, "value": value, WAS: value })).collect())
+    }
+
+    /// Entries without what pairs them with their lines (`WAS`), to compare what they say.
+    fn said(entries: &serde_json::Value) -> serde_json::Value {
+        let mut out = entries.clone();
+        for entry in out.as_array_mut().into_iter().flatten() {
+            if let Some(entry) = entry.as_object_mut() {
+                entry.remove(WAS);
+            }
+        }
+        out
+    }
+
     /// Every field of the contact's side card read, then written back as read, one at a time:
-    /// nothing written, the file byte for byte (card-unity step 13e).
+    /// nothing written, the file byte for byte (card-unity step 13e), for a 3.0 card, a 4.0 card
+    /// with LF endings and a 2.1 card (review 66 R66-8).
     #[test]
     fn a_rich_card_read_and_written_back_as_read_changes_nothing() {
         let read = card_fields(RICH);
         assert_eq!(read["name"], "Lou Exemple");
-        assert_eq!(read["emails"], serde_json::json!([{ "label": "work", "value": "lou@example.org" }, { "label": "home", "value": "lou@example.net" }, { "label": "club", "value": "lou@example.com" }]));
-        assert_eq!(read["phones"], serde_json::json!([{ "label": "cell", "value": "+33 6 00 00 00 00" }, { "label": "", "value": "+33 4 00 00 00 01" }, { "label": "other", "value": "+33 4 00 00 00 02" }, { "label": "work, home", "value": "+33 4 00 00 00 03" }]));
+        assert_eq!(read["emails"], read_entries(&[("work", "lou@example.org"), ("home", "lou@example.net"), ("club", "lou@example.com")]));
+        assert_eq!(read["phones"], read_entries(&[("cell", "+33 6 00 00 00 00"), ("", "+33 4 00 00 00 01"), ("other", "+33 4 00 00 00 02"), ("work, home", "+33 4 00 00 00 03")]));
         assert_eq!((read["org"].as_str(), read["kind"].as_str(), read["birthday"].as_str()), (Some("Exemple SARL, Atelier"), Some(""), Some("--05-12")));
         assert_eq!(read["categories"], serde_json::json!(["Amis", "Chorale", "Voisins"]));
         assert_eq!(read["notes"], "Lunch, then the market\nand a coffee");
-        for (field, value) in read.as_object().unwrap() {
-            assert_eq!(with_field(RICH, field, value).unwrap(), None, "{field} written back as read changes the card");
+        let four = card_fields(RICH4);
+        assert_eq!(four["emails"], read_entries(&[("work", "lou@example.org")]), "an empty line is never shown");
+        assert_eq!(four["phones"], read_entries(&[("cell", "tel:+33-6-00-00-00-00"), ("home", "+33 4 00 00 00 01"), ("cell, work", "+33 6 00 00 00 02"), ("fax, home", "+33 4 00 00 00 03")]));
+        assert_eq!(four["addresses"], read_entries(&[("home", "3 rue de l'Exemple\n69001 Lyon\nFrance")]), "an address said only in its LABEL is never shown");
+        assert_eq!((four["kind"].as_str(), four["birthday"].as_str()), (Some(""), Some("--05-12")), "KIND:individual");
+        let older = card_fields(RICH21);
+        assert_eq!(older["phones"], read_entries(&[("cell", "+33 6 00 00 00 00"), ("work, fax", "+33 4 00 00 00 01")]));
+        for (sample, card) in [("3.0", RICH), ("4.0", RICH4), ("2.1", RICH21)] {
+            let read = card_fields(card);
+            for (field, value) in read.as_object().unwrap() {
+                assert_eq!(with_field(card, field, value).unwrap(), None, "{sample}: {field} written back as read changes the card");
+                // As an agent or an older card sends it, without what pairs entries with lines.
+                assert_eq!(with_field(card, field, &said(value)).unwrap(), None, "{sample}: {field} without `was`");
+            }
         }
-        // The same through the older reading of a label (the first TYPE word alone).
-        let mut phones = read["phones"].clone();
+        // The older reading of a label (the first TYPE word alone), as an older card sent it.
+        let mut phones = said(&read["phones"]);
         phones[3]["label"] = "work".into();
         assert_eq!(with_field(RICH, "phones", &phones).unwrap(), None, "« work » for TYPE=WORK,HOME");
         assert!(with_field(RICH, "photo", &serde_json::json!("x")).is_err(), "no field of the card");
     }
 
+    /// A field written leaves the lines no edit names as they are (review 66 R66-8): an empty
+    /// e-mail line and an address said only in its `LABEL` parameter stay through a note's
+    /// change and through a number's; LF endings come back as CRLF, as every write folds.
+    #[test]
+    fn a_field_written_keeps_the_lines_with_no_value() {
+        let kept = |text: &str| lines::unfold(text).into_iter().filter(|l| lines::name(l) != "REV").collect::<Vec<_>>();
+        let notes = with_field(RICH4, "notes", &serde_json::json!("Deux mots")).unwrap().unwrap();
+        let mut expected = kept(RICH4);
+        let at = expected.iter().position(|l| l == "NOTE:Un mot").unwrap();
+        expected[at] = "NOTE:Deux mots".into();
+        assert_eq!(kept(&notes), expected, "{notes}");
+        assert!(notes.contains("\r\nEMAIL;TYPE=home:\r\n") && notes.contains("ADR;TYPE=work;LABEL="), "{notes}");
+        let mut phones = card_fields(RICH4)["phones"].clone();
+        phones.as_array_mut().unwrap().remove(1);
+        let fewer = with_field(RICH4, "phones", &phones).unwrap().unwrap();
+        assert!(fewer.contains("\r\nEMAIL;TYPE=home:\r\n") && fewer.contains("ADR;TYPE=work;LABEL=") && !fewer.contains("+33 4 00 00 00 01"), "{fewer}");
+        let mut emails = card_fields(RICH4)["emails"].clone();
+        emails.as_array_mut().unwrap().clear();
+        let none = with_field(RICH4, "emails", &emails).unwrap().unwrap();
+        assert!(none.contains("\r\nEMAIL;TYPE=home:\r\n") && !none.contains("lou@example.org"), "{none}");
+    }
+
+    /// A value changed on the side card rewrites its own line's value alone (review 66 R66-1):
+    /// Android's paired types (`TYPE=cell,work`, `fax,home`, as DAVx⁵ writes « work mobile »
+    /// and « home fax »), PREF, VOICE, X- parameters, a group, several TYPE parameters, 2.1's
+    /// bare words, a 4.0 `tel:` link and the line's place all kept; an address's parts follow
+    /// its lines; one sent without what pairs it (an agent, an older card) writes every TYPE
+    /// word its label says; of two lines with one value, the one changed is the one written.
+    #[test]
+    fn a_value_changed_keeps_its_line_s_type_words_and_parameters() {
+        let changed = |card: &str, field: &str, at: usize, value: &str| {
+            let mut entries = card_fields(card)[field].clone();
+            entries[at]["value"] = value.into();
+            let written = with_field(card, field, &entries).unwrap().unwrap_or_else(|| panic!("{field} {at} changes the card"));
+            assert_eq!(said(&card_fields(&written)[field])[at]["label"], said(&card_fields(card)[field])[at]["label"], "{field} {at}: its label as it was");
+            lines::unfold(&written)
+        };
+        // The place of each line, and every other line, as they were.
+        let same_but = |card: &str, after: &[String], from: &str, to: &str| {
+            let expected: Vec<String> = lines::unfold(card).into_iter().map(|l| if l == from { to.to_string() } else { l }).filter(|l| lines::name(l) != "REV").collect();
+            assert_eq!(after.iter().filter(|l| lines::name(l) != "REV").cloned().collect::<Vec<_>>(), expected);
+        };
+        // vCard 4.0.
+        let after = changed(RICH4, "phones", 2, "+33 6 00 00 00 09");
+        same_but(RICH4, &after, "TEL;TYPE=cell,work;PREF=1:+33 6 00 00 00 02", "TEL;TYPE=cell,work;PREF=1:+33 6 00 00 00 09");
+        let after = changed(RICH4, "phones", 3, "+33 4 00 00 00 09");
+        same_but(RICH4, &after, "TEL;TYPE=fax,home;X-SERVICE=1:+33 4 00 00 00 03", "TEL;TYPE=fax,home;X-SERVICE=1:+33 4 00 00 00 09");
+        let after = changed(RICH4, "phones", 1, "+33 4 00 00 00 08");
+        same_but(RICH4, &after, "TEL;TYPE=home;TYPE=voice:+33 4 00 00 00 01", "TEL;TYPE=home;TYPE=voice:+33 4 00 00 00 08");
+        let after = changed(RICH4, "phones", 0, "tel:+33-6-00-00-00-07");
+        same_but(RICH4, &after, "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-00", "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-07");
+        let after = changed(RICH4, "phones", 0, "+33 6 00 00 00 06");
+        same_but(RICH4, &after, "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-00", "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33 6 00 00 00 06");
+        let after = changed(RICH4, "emails", 0, "lou@example.net");
+        same_but(RICH4, &after, "EMAIL;TYPE=work;PREF=1:lou@example.org", "EMAIL;TYPE=work;PREF=1:lou@example.net");
+        // An address: its own LABEL and GEO go with the old address, its parts stay in their places.
+        let after = changed(RICH4, "addresses", 0, "5 rue de l'Exemple\n69001 Lyon\nFrance");
+        same_but(RICH4, &after, "ADR;TYPE=home;GEO=\"geo:45.76,4.83\":;;3 rue de l'Exemple;Lyon;;69001;France", "ADR;TYPE=home:;;5 rue de l'Exemple;Lyon;;69001;France");
+        // vCard 3.0: a group, its Apple label, PREF in both ways, the post-office box and the region.
+        let after = changed(RICH, "phones", 0, "+33 6 00 00 00 09");
+        same_but(RICH, &after, "TEL;TYPE=VOICE,CELL;PREF=1:+33 6 00 00 00 00", "TEL;TYPE=VOICE,CELL;PREF=1:+33 6 00 00 00 09");
+        let after = changed(RICH, "phones", 2, "+33 4 00 00 00 09");
+        same_but(RICH, &after, "item2.TEL:+33 4 00 00 00 02", "item2.TEL:+33 4 00 00 00 09");
+        let after = changed(RICH, "emails", 2, "lou@example.fr");
+        same_but(RICH, &after, "item1.EMAIL;TYPE=INTERNET:lou@example.com", "item1.EMAIL;TYPE=INTERNET:lou@example.fr");
+        let after = changed(RICH, "addresses", 0, "BP 12\nBât. B\n2 rue de l'Exemple\n69002 Lyon\nRhône\nFrance");
+        same_but(RICH, &after, "ADR;TYPE=HOME;LABEL=\"1 rue\":BP 12;Bât. B;1 rue de l\\'Exemple;Lyon;Rhône;69000;France", "ADR;TYPE=HOME:BP 12;Bât. B;2 rue de l'Exemple;Lyon;Rhône;69002;France");
+        // Lines no longer as many as were shown: read as an address typed anew.
+        let after = changed(RICH, "addresses", 0, "2 rue de l'Exemple\n69002 Lyon");
+        assert!(after.contains(&"ADR;TYPE=HOME:;;2 rue de l'Exemple;Lyon;;69002;".to_string()), "{after:?}");
+        // vCard 2.1's bare words.
+        let after = changed(RICH21, "phones", 1, "+33 4 00 00 00 09");
+        same_but(RICH21, &after, "TEL;WORK;FAX:+33 4 00 00 00 01", "TEL;WORK;FAX:+33 4 00 00 00 09");
+        // Sent without `was` (an agent's update, an older card): a new line, with every TYPE word its label says.
+        let mut phones = said(&card_fields(RICH4)["phones"]);
+        phones[2]["value"] = "+33 6 00 00 00 09".into();
+        let anew = lines::unfold(&with_field(RICH4, "phones", &phones).unwrap().unwrap());
+        assert!(anew.contains(&"TEL;TYPE=CELL,WORK:+33 6 00 00 00 09".to_string()) && !anew.iter().any(|l| l.contains("+33 6 00 00 00 02")), "{anew:?}");
+        // Two lines with one value: the second changed on the card is the second written.
+        let twice = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:t\r\nFN:Lou\r\nTEL;TYPE=HOME:+33 4 00 00 00 00\r\nTEL;TYPE=WORK:+33 4 00 00 00 00\r\nEND:VCARD\r\n";
+        let after = changed(twice, "phones", 1, "+33 4 00 00 00 09");
+        same_but(twice, &after, "TEL;TYPE=WORK:+33 4 00 00 00 00", "TEL;TYPE=WORK:+33 4 00 00 00 09");
+        assert!(after.contains(&"TEL;TYPE=HOME:+33 4 00 00 00 00".to_string()), "{after:?}");
+    }
+
+    /// A label chosen on the side card is the person's choice (review 66 R66-N1): « work » chosen
+    /// for `TYPE=WORK,HOME` takes HOME off, and a word of their own changed in its case alone is
+    /// written; the same sent without `was` (an older reading) still changes nothing.
+    #[test]
+    fn a_label_chosen_on_the_card_is_written_as_chosen() {
+        let mut phones = card_fields(RICH)["phones"].clone();
+        phones[3]["label"] = "work".into();
+        let work = lines::unfold(&with_field(RICH, "phones", &phones).unwrap().unwrap());
+        assert!(work.contains(&"TEL;TYPE=WORK:+33 4 00 00 00 03".to_string()), "{work:?}");
+        let mut emails = card_fields(RICH)["emails"].clone();
+        emails[2]["label"] = "Club".into();
+        let club = lines::unfold(&with_field(RICH, "emails", &emails).unwrap().unwrap());
+        assert!(club.contains(&"item1.X-ABLabel:Club".to_string()) && club.contains(&"item1.EMAIL;TYPE=INTERNET:lou@example.com".to_string()), "{club:?}");
+        assert_eq!(with_field(RICH, "emails", &said(&emails)).unwrap(), None, "case aside without `was`");
+    }
+
     /// One field changed on the card: only its property's lines change (and REV); every other
-    /// line byte for byte, in its place.
+    /// line byte for byte, in its place. A new name moves the name's parts that were Sioul's guess
+    /// of the old one (`wanted_n`: RICH's N is « Lou Exemple »'s), as the form always did.
     #[test]
     fn a_field_changed_on_the_card_touches_only_its_property() {
         let read = card_fields(RICH);
         let before = lines::unfold(RICH);
         let changes: Vec<(&str, serde_json::Value, &[&str])> = vec![
-            ("name", serde_json::json!("Lou Exemple-Martin"), &["FN"]),
+            ("name", serde_json::json!("Lou Exemple-Martin"), &["FN", "N"]),
             ("org", serde_json::json!("Autre SARL"), &["ORG"]),
             ("title", serde_json::json!("Urbaniste"), &["TITLE"]),
             ("birthday", serde_json::json!("1984-05-12"), &["BDAY"]),
@@ -2645,6 +2959,9 @@ mod tests {
             let others = |l: &Vec<String>| l.iter().filter(|x| !properties.contains(&lines::name(x).as_str()) && lines::name(x) != "REV").cloned().collect::<Vec<_>>();
             assert_eq!(others(&after), others(&before), "{field}: only its lines");
             assert_eq!(card_fields(&lines::fold(&after))[field], if field == "kind" { serde_json::json!("org") } else { value.clone() }, "{field} reads back");
+            if field == "name" {
+                assert!(after.contains(&"N:Exemple-Martin;Lou;Marie;Dr;".to_string()), "the name's parts follow: {after:?}");
+            }
         }
         // Labelled lines: one value added, the others' lines as they were.
         let mut emails = read["emails"].as_array().unwrap().clone();
@@ -2667,7 +2984,7 @@ mod tests {
         let typed_lines = lines::unfold(&typed);
         assert!(typed_lines.contains(&"item2.TEL;TYPE=WORK,VOICE;X-KEEP=1:+33 4 00 00 00 00".to_string()) && typed_lines.contains(&"item2.X-ABLabel:Bureau".to_string()), "{typed}");
         assert!(typed_lines.contains(&"item1.X-ABLabel:club".to_string()), "another group untouched: {typed}");
-        assert_eq!(card_fields(&typed)["phones"], phones, "read back as typed");
+        assert_eq!(said(&card_fields(&typed)["phones"]), phones, "read back as typed");
         assert_eq!(with_field(&typed, "phones", &phones).unwrap(), None, "the same again: nothing");
         // Another word of its own: the label line alone changes.
         let atelier = with_field(&typed, "phones", &serde_json::json!([{ "label": "Atelier, Lyon", "value": "+33 4 00 00 00 00" }])).unwrap().unwrap();
@@ -2723,11 +3040,22 @@ mod tests {
         let at_work = person.replace("X-OTHER-APP:kept", "ORG:Exemple SARL");
         let shown = as_office(&at_work).unwrap();
         assert_eq!(kept(&not_office(&shown).unwrap()), kept(&at_work), "Apple's mark out, its organisation kept");
-        let four = "BEGIN:VCARD\r\nVERSION:4.0\r\nKIND:org\r\nFN:Cabinet Exemple\r\nN:;;;;\r\nEND:VCARD\r\n";
+        // vCard 4.0 says it outright: KIND:individual, its organisation and its name line as written (review 66 R66-5).
+        let four = "BEGIN:VCARD\r\nVERSION:4.0\r\nKIND:org\r\nFN:Cabinet Exemple\r\nORG:Cabinet Exemple\r\nN:;;;;\r\nEND:VCARD\r\n";
         let back = not_office(four).unwrap();
-        assert!(!back.contains("KIND") && back.contains("N:Exemple;Cabinet;;;\r\n"), "{back}");
+        assert_eq!(kept(&back), kept(&four.replace("KIND:org", "KIND:individual")), "{back}");
         assert_eq!(read(&back), "");
         assert_eq!(with_field(four, "kind", &serde_json::json!("")).unwrap().map(|t| read(&t)), Some(String::new()));
         assert_eq!(with_field(&back, "kind", &serde_json::json!("")).unwrap(), None, "unmarked already");
+        let again = as_office(&back).unwrap();
+        assert_eq!((read(&again), kept(&again)), ("org".to_string(), kept(four)), "marked again: as it was");
+        // A 4.0 card read as an organisation's by its organisation alone: KIND:individual added.
+        let nextcloud = "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Cabinet Exemple\r\nORG:Cabinet Exemple\r\nEND:VCARD\r\n";
+        assert_eq!(read(nextcloud), "org");
+        let back = not_office(nextcloud).unwrap();
+        assert_eq!(kept(&back), kept(&nextcloud.replace("END:VCARD", "KIND:individual\r\nEND:VCARD")), "{back}");
+        assert_eq!(read(&back), "");
+        // A 3.0 card with no name to guess its parts from: nothing written, rather than REV alone (R66-N4).
+        assert_eq!(not_office("BEGIN:VCARD\r\nVERSION:3.0\r\nN:;;;;\r\nORG:Cabinet\r\nEND:VCARD\r\n"), None);
     }
 }
