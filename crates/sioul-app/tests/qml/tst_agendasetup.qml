@@ -562,6 +562,44 @@ Item {
             tryVerify(() => !setup.making, 2000, "made: the form closes")
         }
 
+        // Review 81 R81-1, R81-N2: the person chosen when Make was pressed is written on the agenda
+        // made, never one chosen after (the choice changed while it is asked), and still when the
+        // form was put away and opened again before the answer.
+        function test_a_new_agenda_keeps_the_person_chosen_at_make() {
+            mock.holdActs = true
+            const setup = make()
+            mouseClick(root.named(setup, "agendaNew")[0])
+            const form = root.all(setup, c => c instanceof NewAgendaForm)[0]
+            wait(30)
+            form.whose = "child"
+            form.personId = "p-noe"
+            root.named(form, "agendaNewName")[0].text = "School"
+            mouseClick(root.named(setup, "agendaNewMake")[0])
+            compare(mock.calls.filter(c => c[0] === "new").length, 1)
+            compare(mock.calls.filter(c => c[0] === "new")[0][1].person, "", "a household person: written by its key once made")
+            // Another chosen while it is asked: the one chosen at Make is written.
+            form.personId = "p-lou"
+            mock.thingWritten(mock.actTokens[0], JSON.stringify({ kind: "agenda", act: "new", place: "google/abc", problem: "" }))
+            tryVerify(() => mock.calls.filter(c => c[0] === "person").length === 1, 2000, "the person written")
+            compare(JSON.stringify(mock.calls.filter(c => c[0] === "person")), JSON.stringify([["person", "google/abc", "person", "p-noe"]]), "the person as chosen at Make")
+            // Asked, then put away and opened again before its answer: written all the same.
+            mock.calls = []
+            mouseClick(root.named(setup, "agendaNew")[0])
+            wait(30)
+            form.whose = "child"
+            form.personId = "p-noe"
+            root.named(form, "agendaNewName")[0].text = "Swimming"
+            mouseClick(root.named(setup, "agendaNewMake")[0])
+            compare(mock.calls.filter(c => c[0] === "new").length, 1)
+            mouseClick(root.named(setup, "agendaNewKeep")[0])
+            mouseClick(root.named(setup, "agendaNew")[0])
+            compare(form.personId, "", "the form opened afresh")
+            mock.thingWritten(mock.actTokens[1], JSON.stringify({ kind: "agenda", act: "new", place: "google/def", problem: "" }))
+            tryVerify(() => mock.calls.filter(c => c[0] === "person").length === 1, 2000, "the person written for the agenda made")
+            compare(JSON.stringify(mock.calls.filter(c => c[0] === "person")), JSON.stringify([["person", "google/def", "person", "p-noe"]]))
+            compare(mock.status, "", "nothing to say")
+        }
+
         // "New agenda…": its role sent with it; on Google, events only.
         function test_a_new_agenda_arrives_with_its_role() {
             const setup = make()

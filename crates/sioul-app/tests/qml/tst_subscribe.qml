@@ -457,6 +457,43 @@ Item {
             compare(root.one(form, "subscribeProblem").text, "", "never in the form opened again")
         }
 
+        // Review 81 R81-1, R81-N2: the person chosen when the subscription was asked is written on
+        // it, never one chosen after, and still when the form was opened again before the answer.
+        function test_a_subscription_keeps_the_person_chosen_when_asked() {
+            root.width = 412
+            mock.holdActs = true
+            const setup = made()
+            waitForRendering(setup)
+            mouseClick(root.one(setup, "agendaSubscribe"))
+            const form = root.one(setup, "subscribeForm")
+            waitForRendering(setup)
+            root.one(form, "subscribeAddress").text = "https://calendar.example.org/a.ics"
+            form.whose = "child"
+            form.personId = "p-noe"
+            mouseClick(root.one(form, "subscribeMake"))
+            compare(mock.calls.filter(c => c[0] === "subscribe").length, 1)
+            form.personId = "p-lou"
+            mock.answerAct(0, { id: "timetable", problem: "" })
+            tryVerify(() => mock.calls.filter(c => c[0] === "person").length === 1, 2000, "the person written")
+            compare(JSON.stringify(mock.calls.filter(c => c[0] === "person")), JSON.stringify([["person", "subscribed/timetable", "person", "p-noe"]]), "the person as chosen when asked")
+            // Asked, then the form opened again before its answer: written all the same.
+            mock.calls = []
+            tryVerify(() => !form.visible, 2000, "subscribed: the form put away")
+            mouseClick(root.one(setup, "agendaSubscribe"))
+            const again = root.one(setup, "subscribeForm")
+            waitForRendering(setup)
+            root.one(again, "subscribeAddress").text = "https://calendar.example.org/b.ics"
+            again.whose = "child"
+            again.personId = "p-noe"
+            mouseClick(root.one(again, "subscribeMake"))
+            compare(mock.calls.filter(c => c[0] === "subscribe").length, 1)
+            again.begin()
+            compare(again.personId, "", "the form opened afresh")
+            mock.answerAct(1, { id: "b-ics", problem: "" })
+            tryVerify(() => mock.calls.filter(c => c[0] === "person").length === 1, 2000, "the person written for the subscription made")
+            compare(JSON.stringify(mock.calls.filter(c => c[0] === "person")), JSON.stringify([["person", "subscribed/b-ics", "person", "p-noe"]]))
+        }
+
         // An address typed: no official id; the server's refusal said, the form kept.
         function test_a_refusal_is_said_and_the_form_stays() {
             root.width = 412

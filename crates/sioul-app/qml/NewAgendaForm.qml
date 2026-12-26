@@ -53,7 +53,9 @@ ColumnLayout {
     function begin(account, name) {
         if (form.making !== "") {
             form.leftToken = form.making
+            form.leftFor = form.makingFor
             form.making = ""
+            form.makingFor = ""
         }
         accountChoice.currentIndex = Math.max(0, form.accounts.findIndex(a => a.id === account))
         newName.text = name || ""
@@ -82,6 +84,9 @@ ColumnLayout {
     property string making: ""
     property string makingFor: ""
     property string leftToken: ""
+    // The person chosen for `leftToken`, and the token of their writing on the agenda it made.
+    property string leftFor: ""
+    property string leftPersonAsked: ""
     function make() {
         if (form.making !== "" || form.account === null)
             return
@@ -301,8 +306,24 @@ ColumnLayout {
                 form.madeHeard(answer)
                 return
             }
+            // Asked by the form as it was before it was opened again: its problem said in the
+            // status line; made, the person chosen when it was asked written on it all the same
+            // (review 81 R81-1), its own problem said there too.
             if (token !== "" && token === form.leftToken) {
+                const read = JSON.parse(answer || "{}")
+                const person = form.leftFor
                 form.leftToken = ""
+                form.leftFor = ""
+                if ((read.problem || "") !== "" && !((read.problem || "") === "" && (read.place || "") !== ""))
+                    form.sioul.status = read.problem
+                else if (person !== "" && (read.problem || "") === "" && (read.place || "") !== "") {
+                    form.leftPersonAsked = "agenda-person " + read.place + " " + Date.now()
+                    form.sioul.personAct(form.leftPersonAsked, "agenda-person", JSON.stringify({ place: read.place, field: "person", person: person }))
+                }
+                return
+            }
+            if (token !== "" && token === form.leftPersonAsked) {
+                form.leftPersonAsked = ""
                 const problem = JSON.parse(answer || "{}").problem || ""
                 if (problem !== "")
                     form.sioul.status = problem
