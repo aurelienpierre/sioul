@@ -294,17 +294,55 @@ pub fn refused(host: &str, login: &str, said: &str) {
         known.refused.retain(|r| r.login != login);
         known.refused.push(Refused { login: login.to_string(), at: now, said: said.to_string() });
     });
-    eprintln!("{}", refused_line(host, said));
+    eprintln!("{}", refused_line(host, login, said));
 }
 
 /// The log's line of a refused password (on a phone, logcat's, tag `sioul`): the host and the
-/// server's own words (`said`, `server_words`), on one line and at most 300 characters; never the
-/// login nor the password, which no server's refusal holds (queue item 15: the phone's refusal had
-/// no line to read).
-fn refused_line(host: &str, said: &str) -> String {
+/// server's own words (`said`, `server_words`), on one line and at most 300 characters (queue item
+/// 15: the phone's refusal had no line to read). Never the login: most servers do not say it, a
+/// few do (« authentication failed for <user> »), so it is taken out of their words, whatever its
+/// case, and so is its part before « @ » (review 84 R84-5); the password never reaches here.
+fn refused_line(host: &str, login: &str, said: &str) -> String {
+    let mut said = without(said, login);
+    if let Some((user, _)) = login.split_once('@')
+        && user.trim().chars().count() >= 3
+    {
+        said = without(&said, user);
+    }
     let words: String = said.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(300).collect();
     let said = if words.is_empty() { "no words".to_string() } else { format!("“{words}”") };
     format!("sioul: {host} refused the password, saying {said}; nothing is sent there with it again until it changes")
+}
+
+/// `text` with each `words` in it, whatever its case, said « … »; as it was when `words` is blank.
+fn without(text: &str, words: &str) -> String {
+    let wanted: Vec<char> = words.trim().chars().flat_map(char::to_lowercase).collect();
+    if wanted.is_empty() {
+        return text.to_string();
+    }
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < chars.len() {
+        // The words' lowercase letters matched from `i`, a letter of the text at a time.
+        let (mut j, mut k) = (i, 0);
+        while k < wanted.len() && j < chars.len() {
+            let low: Vec<char> = chars[j].to_lowercase().collect();
+            if wanted.len() - k < low.len() || wanted[k..k + low.len()] != low[..] {
+                break;
+            }
+            k += low.len();
+            j += 1;
+        }
+        if k == wanted.len() {
+            out.push('…');
+            i = j;
+        } else {
+            out.push(chars[i]);
+            i += 1;
+        }
+    }
+    out
 }
 
 /// Every password refused, of every account, may be tried again, once.
@@ -570,11 +608,18 @@ mod tests {
     /// nothing of the login (queue item 15: the phone's logcat held no line of it).
     #[test]
     fn a_refusal_s_log_line_holds_the_server_s_words_alone() {
-        let line = refused_line("imap.gmail.com:993", "[AUTHENTICATIONFAILED] Invalid\r\n credentials (Failure)");
+        let line = refused_line("imap.gmail.com:993", "someone@example.org", "[AUTHENTICATIONFAILED] Invalid\r\n credentials (Failure)");
         assert_eq!(line, "sioul: imap.gmail.com:993 refused the password, saying “[AUTHENTICATIONFAILED] Invalid credentials (Failure)”; nothing is sent there with it again until it changes");
         assert!(!line.contains('\n'));
-        assert!(refused_line("h", "").contains("saying no words"));
-        let long = refused_line("h", &"x".repeat(1000));
+        assert!(refused_line("h", "someone@example.org", "").contains("saying no words"));
+        let long = refused_line("h", "someone@example.org", &"x".repeat(1000));
         assert!(long.matches('x').count() == 300, "{long}");
+        // A server that says the login (review 84 R84-5): taken out, whatever its case, and its
+        // part before « @ » too; other words kept.
+        let echoed = refused_line("mail.example.org:993", "Someone@Example.org", "authentication failed for SOMEONE@example.org (user someone)");
+        assert!(!echoed.to_lowercase().contains("someone"), "{echoed}");
+        assert!(echoed.contains("“authentication failed for … (user …)”"), "{echoed}");
+        assert_eq!(without("Ünïcode ÜNÏ", "ünï"), "…code …");
+        assert_eq!(without("as it was", "  "), "as it was");
     }
 }
