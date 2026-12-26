@@ -1234,6 +1234,51 @@ Item {
             compare(mock.changes.length, 1)
         }
 
+        // Review 73 R73-2 (probe PH): a written « a1 », then « a12 »; a digit typed in b; the read
+        // asked after the first write ([a1, b]) comes only now. It is no layout of the card's own
+        // last write: Enter is refused, never [a1, bx] sent over « a12 »; the words wait in b.
+        function test_a_read_between_two_writes_never_puts_the_older_back() {
+            mock.status = ""
+            mock.changes = []
+            const urls = list => {
+                root.cards = [root.office, Object.assign({}, root.jeanne, { urls: list }), root.shared]
+                mock.itemsChanged("contacts", JSON.stringify(["jeanne-1"]))
+            }
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org", "https://b.example.org"] }), root.shared]
+            const card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            tryVerify(() => card.there && root.named(card, "thingLine-urls-1") !== undefined, 2000, "the card read")
+            const a = root.named(card, "thingLine-urls-0")
+            const b = root.named(card, "thingLine-urls-1")
+            a.forceActiveFocus()
+            a.cursorPosition = a.text.length
+            keyClick(Qt.Key_1)
+            keyClick(Qt.Key_Return)
+            keyClick(Qt.Key_2)
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.map(c => c.value[0]), ["https://a.example.org1", "https://a.example.org12"], "written twice")
+            b.forceActiveFocus()
+            b.cursorPosition = b.text.length
+            keyClick(Qt.Key_X)
+            // The read made between the two writes.
+            urls(["https://a.example.org1", "https://b.example.org"])
+            wait(50)
+            compare(b.text, "https://b.example.orgx", "not refilled while typing")
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 2, "never « a1 » sent back over « a12 »")
+            compare(mock.status, "card-changed-since-kept")
+            compare(card.typing.index, 1, "the words wait in b")
+            compare(b.text, "https://b.example.orgx")
+            // The second write read back (its line as sent): Enter writes b's words over it.
+            urls(["https://a.example.org12", "https://b.example.org"])
+            wait(50)
+            compare(b.text, "https://b.example.orgx", "still waiting")
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 3)
+            compare(JSON.stringify(mock.changes[2].value), JSON.stringify(["https://a.example.org12", "https://b.example.orgx"]))
+            compare(card.typing, null)
+        }
+
         // « Ajouter » pressed while words are typed in a line of the same list, by a click that
         // gives no focus (as on macOS): the words end first, written, before the rows are made
         // again with one more; the card waits on no row (review 72 R72-1, seen by implementer 73).

@@ -74,9 +74,10 @@ CardFrame {
     // (`parked`), so that no row is made again nor refilled under them, and their write is
     // checked against what was read then (`typedEnds`, review 70 R70-1).
     property var typing: null
-    // The card's own writes not read back yet, by field ({before, sent}: the field as last read,
-    // and as last sent): a line the writer lays out its own way (a number, an address) is not
-    // taken for a change made meanwhile (`sameBut`, review 72 R72-N5).
+    // The card's own writes not read back yet, by field ({before, sent, older}: the field as last
+    // read, as last sent, and as each write before the last sent it): a line the writer lays out
+    // its own way (a number, an address) is not taken for a change made meanwhile, nor a read made
+    // between two of those writes for the last one (`sameBut`, reviews 72 R72-N5 and 73 R73-2).
     property var ownWrites: ({})
     // The card read again while words were typed: shown once they are written or left.
     property var parked: null
@@ -263,8 +264,10 @@ CardFrame {
         card.giveBack = kept ? { field: field, index: index, part: typed.part, words: words } : null
         card.showParked()
         card.giveBack = null
+        // Typing goes on over the read shown, the card's own writes still not read back: a read
+        // that then says their last value laid out the writer's way is no change (review 73 R73-2).
         if (kept)
-            card.typing = { field: field, index: index, part: typed.part, read: fresh, begun: now, own: null }
+            card.typing = { field: field, index: index, part: typed.part, read: fresh, begun: now, own: typed.own }
         return true
     }
 
@@ -272,20 +275,27 @@ CardFrame {
     // While the card's own write of that field was not read back (`typed.own`), the lines that
     // write changed may come back laid out the writer's way (a number as a 4.0 card's `tel:`, an
     // address): no change made meanwhile, as long as they no longer say what they said before
-    // that write (a read made before it is a change), the row typed in is not one of them, and
-    // every other line and the count are as they were (review 72 R72-N5). The write then goes
-    // from the field as read again, those lines as the writer laid them.
+    // that write (a read made before it is a change), nor what an earlier write of the card's
+    // sent and the last one changed (a read made between two writes would put the older value
+    // back, review 73 R73-2), the row typed in is not one of them, and every other line and the
+    // count are as they were (review 72 R72-N5). The write then goes from the field as read
+    // again, those lines as the writer laid them.
     function sameBut(fresh, typed) {
         if (card.canonical(fresh) === card.canonical(typed.read))
             return true
         const own = typed.own
-        if (own === null || own === undefined || !Array.isArray(fresh) || !Array.isArray(typed.read) || !Array.isArray(own.sent) || fresh.length !== typed.read.length)
+        if (own === null || own === undefined || !Array.isArray(fresh) || !Array.isArray(typed.read) || !Array.isArray(own.sent) || fresh.length !== typed.read.length || fresh.length !== own.sent.length)
             return false
         const before = Array.isArray(own.before) ? own.before : []
+        const older = Array.isArray(own.older) ? own.older : []
+        // An earlier write that changed the count: its lines no longer pair with these by place.
+        if (older.some(o => !Array.isArray(o) || o.length !== own.sent.length))
+            return false
         const touched = k => k >= before.length || k >= own.sent.length || card.canonical(before[k]) !== card.canonical(own.sent[k])
         if (touched(typed.index))
             return false
-        return fresh.every((line, k) => touched(k) ? card.canonical(line) !== card.canonical(before[k]) : card.canonical(line) === card.canonical(typed.read[k]))
+        const stale = (line, k) => older.some(o => card.canonical(o[k]) !== card.canonical(own.sent[k]) && card.canonical(o[k]) === card.canonical(line))
+        return fresh.every((line, k) => touched(k) ? card.canonical(line) !== card.canonical(before[k]) && !stale(line, k) : card.canonical(line) === card.canonical(typed.read[k]))
     }
 
     // Whether a read held back while words are typed (`parked`) changed `field` from what the
@@ -595,9 +605,11 @@ CardFrame {
             if (parked.record)
                 card.parked = JSON.stringify(Object.assign({}, parked, { record: card.withValue(parked.record, spot.field, card.valueOf(spot.field)), shown: Object.assign({}, parked.shown, { [spot.field]: shown[spot.field] }) }))
         }
-        // Not read back yet: the field as last read (kept over several writes), and as sent.
+        // Not read back yet: the field as last read (kept over several writes), as sent, and as
+        // each earlier write since that read sent it.
+        const was = card.ownWrites[spot.field]
         const own = Object.assign({}, card.ownWrites)
-        own[spot.field] = { before: card.ownWrites[spot.field] ? card.ownWrites[spot.field].before : before, sent: card.valueOf(spot.field) }
+        own[spot.field] = { before: was ? was.before : before, sent: card.valueOf(spot.field), older: was ? (was.older || []).concat([was.sent]) : [] }
         card.ownWrites = own
         card.tokens += 1
         card.sioul.changeThing("thing-" + card.tokens + "-" + Date.now(), card.kind, card.thing.id, spot.field, JSON.stringify(value))
