@@ -413,11 +413,21 @@ fn a_scan_taken_out_after_the_move_never_comes_back() {
     assert!(scan(&desk.letters, "caf.pdf").is_file() && scan(&desk.letters, "bank.pdf").is_file(), "the move copied both scans");
     assert!(scan(&phone.notes.join("letters"), "caf.pdf").is_file(), "the phone, not moved, holds it in its notes folder");
     std::fs::remove_file(scan(&desk.letters, "caf.pdf")).unwrap();
+    let old_record = || Memory::load_all(&desk.c.memory, &desk.c.id).entries.get("files/notes/letters/2026/caf.pdf#").cloned();
     for at in 8..10 {
         desk.exchange(&folder, &key, NOW + at * MINUTE);
         phone.exchange(&folder, &key, NOW + at * MINUTE + 30_000);
     }
-    let old = Memory::load_all(&desk.c.memory, &desk.c.id).entries.get("files/notes/letters/2026/caf.pdf#").cloned();
+    // A single file gone is held a while (`EMPTIED_WAIT`, counted from the look that first
+    // missed it, at 8 minutes): its old record is not taken out yet, so only a real take-out
+    // of the scan takes it out (review 84 R84-1).
+    let held = old_record();
+    assert!(held.as_ref().is_none_or(|known| !known.h.is_empty()), "not taken out while the scan is held: {held:?}");
+    for at in 19..21 {
+        desk.exchange(&folder, &key, NOW + at * MINUTE);
+        phone.exchange(&folder, &key, NOW + at * MINUTE + 30_000);
+    }
+    let old = old_record();
     assert!(old.as_ref().is_some_and(|known| known.h.is_empty() && known.w == desk.c.id), "its old record taken out by the desk: {old:?}");
     assert!(!scan(&phone.notes.join("letters"), "caf.pdf").exists(), "taken out on the phone too");
     assert!(scan(&phone.notes.join("letters"), "bank.pdf").is_file() && scan(&desk.letters, "bank.pdf").is_file(), "the other scan stays");
@@ -425,7 +435,7 @@ fn a_scan_taken_out_after_the_move_never_comes_back() {
     let laptop = Device::new(&base, "laptop");
     std::fs::create_dir_all(&laptop.notes).unwrap();
     laptop.says(&folder, &key, crate::devices::STORAGE_KNOWS);
-    laptop.exchange(&folder, &key, NOW + 11 * MINUTE);
+    laptop.exchange(&folder, &key, NOW + 21 * MINUTE);
     assert!(!scan(&laptop.notes.join("letters"), "caf.pdf").exists(), "the scan taken out never comes back");
     assert!(scan(&laptop.notes.join("letters"), "bank.pdf").is_file(), "the scan alive comes");
     assert!(laptop.read("letters/letters.toml").contains("caf"), "the list itself comes");
