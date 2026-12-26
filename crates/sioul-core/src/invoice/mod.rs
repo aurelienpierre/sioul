@@ -487,6 +487,24 @@ mod tests {
         dir
     }
 
+    /// Review 61 R61-9: a folder of the invoices that does not open is named by its own name,
+    /// never read as « no invoice »: the drafts' folder, or the invoices' folder itself; one not
+    /// there is none.
+    #[test]
+    fn an_invoices_folder_that_does_not_open_is_named() {
+        let here = dir("unread-folders");
+        assert!(unread_in(&here).is_empty(), "both there and empty, or the drafts' not there: none");
+        // The drafts' folder a file: it does not open as a folder.
+        std::fs::write(here.join(DRAFTS), "not a folder").unwrap();
+        assert_eq!(unread_in(&here), [DRAFTS.to_string()]);
+        // The invoices' folder itself a file: named by its name first (the drafts' below it as
+        // each system says it: not there on Windows, not a folder elsewhere).
+        let file = here.join("invoices-file");
+        std::fs::write(&file, "not a folder").unwrap();
+        assert_eq!(unread_in(&file).first().map(String::as_str), Some("invoices-file"));
+        let _ = std::fs::remove_dir_all(&here);
+    }
+
     /// Where a copy goes with no folder chosen: the invoices' folder in the
     /// documents folder as the system names it (`storage::documents`), never
     /// a path made of "~/Documents" as text (on Windows OneDrive may have
