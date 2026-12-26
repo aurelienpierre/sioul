@@ -39,6 +39,13 @@ Item {
         signal projectsChanged
         signal invoicesChanged
         signal sharedIn(string stores)
+        // An invoice's « Payée » (`datedAct`), made by the forms' thread and told by
+        // `thingWritten`: recorded, answered by the test itself.
+        signal thingWritten(string token, string answer)
+        property var datedActs: []
+        function datedAct(token, act, json) {
+            mock.datedActs = mock.datedActs.concat([{ token: token, act: act, args: JSON.parse(json) }])
+        }
 
         // What Rust's filter shows now ("leisure" as the hours say in the evening).
         property string ticked: "leisure"
@@ -685,6 +692,32 @@ Item {
 
         // A client's project says its rate as its side card does, in its client's currency
         // (Rust's `rate_words`), never in euros worked out here (review 58 R58-11); no rate, none said.
+        // An invoice's « Payée » is made by the forms' thread (`datedAct("invoice-paid")`): the
+        // answer comes later; the box toggled again while it is asked makes nothing more; its
+        // problem is said; answered, the page is read again.
+        function test_an_invoice_paid_waits_for_its_answer_once() {
+            mock.datedActs = []
+            mock.shownExtra = { for_client: true, client: "Example", unbilled: "2 h", invoices: [{ number: "F-1", date: "2099-01-02", total: "100 €", note: "", kind: "invoice", paid: false }] }
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            page.open("lumen")
+            tryVerify(() => named(page, "projectInvoicePaid") !== null, 2000, "its box")
+            const box = named(page, "projectInvoicePaid")
+            box.checked = true
+            box.toggled()
+            box.toggled()
+            compare(mock.datedActs.length, 1, "one while it is asked")
+            compare(mock.datedActs[0].act, "invoice-paid")
+            compare(JSON.stringify(mock.datedActs[0].args), JSON.stringify({ number: "F-1", paid: true }))
+            const reads = mock.reads
+            mock.thingWritten("another", JSON.stringify({ kind: "dated", act: "invoice-paid", key: "F-1", problem: "x" }))
+            compare(page.problem, "", "another asker's answer")
+            mock.thingWritten(mock.datedActs[0].token, JSON.stringify({ kind: "dated", act: "invoice-paid", key: "F-1", problem: "invoice-gone" }))
+            compare(page.problem, "invoice-gone", "its problem said")
+            verify(mock.reads > reads, "the page read again")
+            mock.shownExtra = ({})
+        }
+
         function test_the_rate_is_said_in_its_client_s_currency() {
             mock.shownExtra = { for_client: true, client: "ACME", rate: 60, rate_words: "60,00 CHF" }
             const page = createTemporaryObject(pageComponent, root)

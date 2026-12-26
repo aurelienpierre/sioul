@@ -999,11 +999,12 @@ Item {
                                 }
                             }
                             CheckBox {
+                                objectName: "projectInvoicePaid"
                                 // A credit note's box says "Paid back", while it has money to pay back.
                                 visible: bill.modelData.kind !== "credit-note" || bill.modelData.pay_back
                                 text: page.sioul.text(bill.modelData.kind === "credit-note" ? "invoice-paid-back" : "invoice-paid")
                                 checked: bill.modelData.paid
-                                onToggled: page.problem = page.sioul.setInvoicePaid(bill.modelData.number, checked)
+                                onToggled: page.setPaid(bill.modelData.number, checked)
                             }
                             Button {
                                 flat: true
@@ -1153,12 +1154,37 @@ Item {
         }
     }
 
+    // An invoice's « Payée » (or « Remboursée »), made by the forms' thread, never the window's
+    // (`datedAct("invoice-paid")`, `dated::act`): each asked and not yet answered, by its token,
+    // its number. A box toggled again while its invoice is asked makes nothing more; the answer's
+    // problem is said, and the page is read again.
+    property var paidPending: ({})
+    function setPaid(number, paid) {
+        if (Object.keys(page.paidPending).some(token => page.paidPending[token] === number))
+            return
+        const token = "invoice-paid " + number + " " + Date.now()
+        const pending = Object.assign({}, page.paidPending)
+        pending[token] = number
+        page.paidPending = pending
+        page.sioul.datedAct(token, "invoice-paid", JSON.stringify({ number: number, paid: paid }))
+    }
+    function paidHeard(token, answer) {
+        if (!Object.prototype.hasOwnProperty.call(page.paidPending, token))
+            return
+        const pending = Object.assign({}, page.paidPending)
+        delete pending[token]
+        page.paidPending = pending
+        page.problem = JSON.parse(answer || "{}").problem || ""
+        page.reload()
+    }
+
     // A client written or made on its side card: the project read again, its profile line with it.
     Connections {
         target: page.sioul
         ignoreUnknownSignals: true
 
         function onThingWritten(token, answer) {
+            page.paidHeard(token, answer)
             if (JSON.parse(answer || "{}").kind === "client")
                 page.reload()
         }

@@ -82,6 +82,27 @@ fn when(date: Date, at: Option<i64>, today: Date, zone: &TimeZone) -> String {
     }
 }
 
+/// A date asked's act from its card (DatedCard.qml) or the Projects page's
+/// « Payée », made by the forms' thread, never the window's
+/// (`Sioul::dated_act`): "letter-task", "letter-event" {id}, "letter-done"
+/// {id, project}, "plan-renewal" {id}, "invoice-paid" {number, paid},
+/// "refilled" {id}, each through the writer its page's button used. The
+/// answer: {kind "dated", act, key, problem}, the problem "" when done.
+pub(crate) fn act(qt: &crate::backend::QtThread, shared: &std::sync::Arc<Shared>, act: &str, json: &str) -> String {
+    let asked: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
+    let text = |name: &str| asked[name].as_str().unwrap_or_default().to_string();
+    let (key, problem) = match act {
+        "letter-task" => (text("id"), crate::letters::make_task(qt, shared, &text("id"))),
+        "letter-event" => (text("id"), crate::letters::make_event(qt, shared, &text("id"))),
+        "letter-done" => (text("id"), crate::letters::done(&text("id"), &text("project"))),
+        "plan-renewal" => (text("id"), crate::papers::plan_renewal(qt, shared, &text("id"))),
+        "invoice-paid" => (text("number"), crate::projects::set_paid(qt, shared, &text("number"), asked["paid"].as_bool().unwrap_or(true))),
+        "refilled" => (text("id"), crate::health::refilled(&shared.hours, &text("id"))),
+        _ => (String::new(), tr().text("task-save-failed-unknown", None)),
+    };
+    serde_json::json!({ "kind": "dated", "act": act, "key": key, "problem": problem }).to_string()
+}
+
 /// A date's card (`datedCard(kind, key)`), as JSON: its title, its mark's
 /// words, its day, its lines in its own page's words, what its Edit opens
 /// (`edit`: "letter-dates", "task", "event", "paper", "contract", "line",

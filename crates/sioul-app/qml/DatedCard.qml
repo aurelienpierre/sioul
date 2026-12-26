@@ -10,7 +10,8 @@
 // it has neither its task nor its event (then theirs), the paper's, the
 // contract's, the budget line's; an invoice is its own record, said so; a
 // prescription's form is Health's. Its own actions beside: See the scan, its
-// task, Into the agenda, Done; Plan the renewal; Paid; Fetched today.
+// task, Into the agenda, Done; Plan the renewal; Paid; Fetched today. Read
+// (`dated-card`) and its actions made (`datedAct`) off the window's thread.
 
 pragma ComponentBehavior: Bound
 
@@ -25,14 +26,37 @@ CardFrame {
     // Its kind as `dated::Kind` writes it ("letter", "notice"…) and its key.
     property string kind: ""
     property string key: ""
-    // What `datedCard` read: {there, kind, key, title, mark, when, filled, lines, edit, item, …}.
+    // What `dated::card` read: {there, kind, key, title, mark, when, filled, lines, edit, item, …};
+    // null until its answer comes.
     property var shown: null
     readonly property bool there: card.shown !== null && card.shown.there === true
     property string problem: ""
+    // Its record, read off the window's thread (`dated-card`, `dated::card`): an answer for
+    // another thing is never taken.
+    readonly property Asked datedAsk: Asked {
+        sioul: card.sioul
+        kind: "dated-card"
+        args: card.kind !== "" && card.key !== "" ? JSON.stringify({ kind: card.kind, key: card.key }) : ""
+        onArrived: card.took()
+    }
 
     function read() {
         card.problem = ""
-        card.shown = card.kind !== "" && card.key !== "" ? JSON.parse(card.sioul.datedCard(card.kind, card.key) || "{}") : null
+        if (card.kind === "" || card.key === "") {
+            card.shown = null
+            return
+        }
+        // Another thing than the one shown: nothing of the old one meanwhile.
+        if (card.datedAsk.textKey !== card.datedAsk.kind + " " + card.datedAsk.args)
+            card.shown = null
+        card.datedAsk.again()
+    }
+
+    function took() {
+        const ask = card.datedAsk
+        if (ask.text === "" || ask.args === "" || ask.textKey !== ask.kind + " " + ask.args)
+            return
+        card.shown = JSON.parse(ask.text)
         if (card.there)
             card.host.named("", card.shown.title)
     }
@@ -90,12 +114,63 @@ CardFrame {
         else
             card.window.agendaAgain()
     }
+    // Its own actions (a letter's task, its appointment, Done; a paper's renewal; an invoice
+    // paid; a prescription fetched), made by the forms' thread, never the window's (`datedAct`,
+    // `dated::act`). Each asked and not yet answered, by its token: {act, from}, the thing it was
+    // asked from. A second press of the same action on the same thing while one is asked makes
+    // nothing. Its answer is said by `written` while the card still shows that thing (Done closes
+    // the card); else its problem goes to the status line and the agenda's marks follow. A card
+    // put away while one is asked (a phone unloads it) leaves its answers to its host
+    // (`CardHost.leftActs`), which says them the same way.
+    property var actPending: ({})
+    function acting(act) {
+        return Object.keys(card.actPending).some(token => card.actPending[token].act === act && card.actPending[token].from === card.kind + " " + card.key)
+    }
+    function act(act, args) {
+        if (card.acting(act))
+            return
+        const token = "dated " + act + " " + card.key + " " + Date.now()
+        const pending = Object.assign({}, card.actPending)
+        pending[token] = { act: act, from: card.kind + " " + card.key }
+        card.actPending = pending
+        card.sioul.datedAct(token, act, JSON.stringify(args))
+    }
+    function actHeard(token, text) {
+        if (token === "" || !Object.prototype.hasOwnProperty.call(card.actPending, token))
+            return
+        const asked = card.actPending[token]
+        const pending = Object.assign({}, card.actPending)
+        delete pending[token]
+        card.actPending = pending
+        const problem = JSON.parse(text || "{}").problem || ""
+        if (asked.from !== card.kind + " " + card.key) {
+            if (problem !== "")
+                card.sioul.status = problem
+            else
+                card.window.agendaAgain()
+        } else if (asked.act === "letter-done") {
+            card.problem = problem
+            if (problem === "") {
+                card.window.agendaAgain()
+                card.host.close()
+            }
+        } else {
+            card.written(problem)
+        }
+    }
+    Component.onDestruction: {
+        const left = Object.keys(card.actPending).concat(Object.keys(card.personPending))
+        if (left.length > 0 && card.host && typeof card.host.actsLeft === "function")
+            card.host.actsLeft(left)
+    }
+
     Connections {
         target: card.sioul
         ignoreUnknownSignals: true
 
         function onThingWritten(token, answer) {
             card.personHeard(token, answer)
+            card.actHeard(token, answer)
         }
     }
 
@@ -121,7 +196,7 @@ CardFrame {
 
     iconName: "milestone"
     dot: card.theme.accent
-    title: card.there ? card.shown.title : card.sioul.text("card-gone")
+    title: card.there ? card.shown.title : card.shown !== null ? card.sioul.text("card-gone") : ""
     when: card.there ? card.shown.when : ""
     editable: card.there && card.shown.edit !== "none"
     why: card.there ? card.shown.why || "" : ""
@@ -221,7 +296,7 @@ CardFrame {
                 if ((card.shown.task || "") !== "")
                     card.host.follow({ kind: "task", owner: card.shown.task })
                 else
-                    card.written(card.sioul.letterTask(card.key))
+                    card.act("letter-task", { id: card.key })
             }
         },
         Button {
@@ -229,28 +304,23 @@ CardFrame {
             visible: card.there && (card.kind === "letter" || card.kind === "letter-appointment") && card.shown.into_agenda === true
             flat: true
             text: card.sioul.text("letters-event")
-            onClicked: card.written(card.sioul.letterEvent(card.key))
+            onClicked: card.act("letter-event", { id: card.key })
         },
         Button {
+            objectName: "datedLetterDone"
             visible: card.there && (card.kind === "letter" || card.kind === "letter-appointment")
             flat: true
             text: card.sioul.text("letters-done")
-            onClicked: {
-                const problem = card.sioul.letterDone(card.key, card.shown.project || "")
-                card.problem = problem
-                if (problem === "") {
-                    card.window.agendaAgain()
-                    card.host.close()
-                }
-            }
+            onClicked: card.act("letter-done", { id: card.key, project: card.shown.project || "" })
         },
         // A paper: its renewal, its file.
         Button {
+            objectName: "datedRenewal"
             visible: card.there && card.kind === "paper" && (card.shown.can_renew === true || (card.shown.renewal || "") !== "")
             enabled: card.there && card.shown.can_renew === true
             flat: true
             text: card.sioul.text(card.there && (card.shown.renewal || "") !== "" ? "papers-renewal-planned" : "papers-plan-renewal")
-            onClicked: card.written(card.sioul.planRenewal(card.key))
+            onClicked: card.act("plan-renewal", { id: card.key })
         },
         Button {
             visible: card.there && card.kind === "paper" && card.shown.file_there === true
@@ -270,17 +340,19 @@ CardFrame {
         },
         // An invoice: paid, with Undo in the status line.
         Button {
+            objectName: "datedPaid"
             visible: card.there && card.kind === "invoice" && card.shown.paid !== true
             flat: true
             text: card.sioul.text("dated-paid")
-            onClicked: card.written(card.sioul.setInvoicePaid(card.shown.number, true))
+            onClicked: card.act("invoice-paid", { number: card.shown.number, paid: true })
         },
         // A prescription: fetched today; its form is Health's.
         Button {
+            objectName: "datedRefilled"
             visible: card.there && (card.kind === "prescription-ends" || card.kind === "runs-out") && card.shown.fetched_today !== true
             flat: true
             text: card.sioul.text("health-refilled")
-            onClicked: card.written(card.sioul.refilled(card.key))
+            onClicked: card.act("refilled", { id: card.key })
         },
         // A contract's or a payment's page: Stop it…, its budget.
         Button {

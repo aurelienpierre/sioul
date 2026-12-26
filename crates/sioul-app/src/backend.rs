@@ -988,6 +988,15 @@ pub mod qobject {
         #[qinvokable]
         fn dated_card(self: &Sioul, kind: &QString, key: &QString) -> QString;
 
+        /// A date asked's act from its card (DatedCard.qml) or the Projects
+        /// page's « Payée », made by the forms' thread, never the window's
+        /// (`dated::act`): "letter-task", "letter-event" {id}, "letter-done"
+        /// {id, project}, "plan-renewal" {id}, "invoice-paid" {number, paid},
+        /// "refilled" {id}. Told by `thing_written` with `token`, the answer
+        /// {kind "dated", act, key, problem} ("" when done).
+        #[qinvokable]
+        fn dated_act(self: &Sioul, token: &QString, act: &QString, json: &QString);
+
         /// An appointment as part F says it, for its card (`agenda::appointment_card`):
         /// when to leave, what prepares it, Before and Bring. Reads only.
         #[qinvokable]
@@ -4010,10 +4019,6 @@ pub mod qobject {
         /// An invoice made before, to print again: {"html", "pdf"} or {"error"}.
         #[qinvokable]
         fn invoice_again(self: &Sioul, number: &QString) -> QString;
-
-        /// An invoice paid, or not; returns what went wrong.
-        #[qinvokable]
-        fn set_invoice_paid(self: Pin<&mut Sioul>, number: &QString, paid: bool) -> QString;
 
         /// Something new tied to `from`: "task", "note", "mail"; returns {"uid"}, {"path"}, {"draft"} or {"error"}.
         #[qinvokable]
@@ -9238,6 +9243,20 @@ impl qobject::Sioul {
         QString::from(&crate::dated::card(&self.shared(), &kind.to_string(), &key.to_string()))
     }
 
+    fn dated_act(&self, token: &QString, act: &QString, json: &QString) {
+        let (qt, shared, token, act, json) = (self.qt_thread(), self.shared(), token.to_string(), act.to_string(), json.to_string());
+        let queue = shared.form_writes.clone();
+        queue.put(
+            "formwrites",
+            Box::new(move || {
+                // An act that breaks is still answered, so that its button never waits for good.
+                let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::dated::act(&qt, &shared, &act, &json)))
+                    .unwrap_or_else(|_| serde_json::json!({ "kind": "dated", "act": act, "key": "", "problem": tr().text("task-save-failed-unknown", None) }).to_string());
+                let _ = qt.queue(move |mut sioul| sioul.as_mut().thing_written(QString::from(&token), QString::from(&answer)));
+            }),
+        );
+    }
+
     fn letter_dates(self: Pin<&mut Self>, id: &QString, edit: &QString) -> QString {
         let problem = crate::dated::letter_dates(&id.to_string(), &edit.to_string());
         if problem.is_empty() {
@@ -12426,10 +12445,6 @@ impl qobject::Sioul {
         QString::from(&crate::projects::invoice_again(&number.to_string()))
     }
 
-    fn set_invoice_paid(self: Pin<&mut Self>, number: &QString, paid: bool) -> QString {
-        QString::from(&crate::projects::set_paid(&self.qt_thread(), &self.shared(), &number.to_string(), paid))
-    }
-
     fn make_linked(self: Pin<&mut Self>, kind: &QString, from: &QString, key: &QString, start: f64) -> QString {
         QString::from(&work::make_linked(&self.qt_thread(), &self.shared(), &kind.to_string(), &from.to_string(), &key.to_string(), start))
     }
@@ -12860,6 +12875,13 @@ impl qobject::Sioul {
                 let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
                 let key = asked["key"].as_str().unwrap_or_default().to_string();
                 Arc::new(move || Some(crate::offices::contact_hours(&key)).filter(|t| !t.is_empty()).unwrap_or_else(|| "null".into()))
+            }
+            // A date asked's card, by {kind, key} (`dated::card`), read off the window's thread.
+            "dated-card" => {
+                let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
+                let (dated, key) = (asked["kind"].as_str().unwrap_or_default().to_string(), asked["key"].as_str().unwrap_or_default().to_string());
+                let shared = self.shared();
+                Arc::new(move || crate::dated::card(&shared, &dated, &key))
             }
             "event-card" => {
                 let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
@@ -14579,6 +14601,46 @@ mod tests {
         }
         let main = std::fs::read_to_string(dir.join("qml/main.qml")).unwrap();
         assert!(main.contains("sioul.hoursAct(\"demo-mark\", \"mark\", JSON.stringify({ key: contactsPage.openKey }))"));
+    }
+
+    /// A date asked's card is read off the window's thread (`ask("dated-card")` → `dated::card`)
+    /// and its acts (a letter's task, its appointment, Done; a paper's renewal; an invoice paid;
+    /// a prescription fetched), and the Projects page's « Payée », are made by the forms' thread
+    /// (`dated_act` → `dated::act`, told by `thing_written` with their token): `set_invoice_paid`
+    /// is gone, DatedCard.qml and ProjectsPage.qml call no synchronous door (implementer 83, the
+    /// window's thread). LettersSection, PorchPage, PapersPage and HealthPage still call theirs.
+    #[test]
+    fn a_date_asked_s_card_reads_and_acts_off_the_window_s_thread() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
+        let code = backend.split("\nmod tests {").next().unwrap();
+        assert!(!code.contains("fn set_invoice_paid("), "a synchronous door left");
+        assert!(code.contains("fn dated_act(self: &Sioul, token: &QString, act: &QString, json: &QString);"));
+        let act = code.split("    fn dated_act(&self, token: &QString, act: &QString, json: &QString) {").nth(1).expect("its body").split("\n    }\n").next().unwrap();
+        for part in ["shared.form_writes.clone()", "queue.put(", "std::panic::catch_unwind(", "crate::dated::act(&qt, &shared, &act, &json)", "thing_written("] {
+            assert!(act.contains(part), "{part}: {act}");
+        }
+        let arm = code.split("\"dated-card\" => {").nth(1).expect("dated-card is asked").split("\n            }\n").next().unwrap();
+        assert!(arm.contains("crate::dated::card(&shared, &dated, &key)"), "{arm}");
+        let dated = std::fs::read_to_string(dir.join("src/dated.rs")).unwrap();
+        let acts = dated.split("pub(crate) fn act(").nth(1).expect("dated::act").split("\n}\n").next().unwrap();
+        for part in [
+            "\"letter-task\" => (text(\"id\"), crate::letters::make_task(qt, shared, &text(\"id\")))",
+            "\"letter-event\" => (text(\"id\"), crate::letters::make_event(qt, shared, &text(\"id\")))",
+            "\"letter-done\" => (text(\"id\"), crate::letters::done(&text(\"id\"), &text(\"project\")))",
+            "\"plan-renewal\" => (text(\"id\"), crate::papers::plan_renewal(qt, shared, &text(\"id\")))",
+            "crate::projects::set_paid(qt, shared, &text(\"number\"), asked[\"paid\"].as_bool().unwrap_or(true))",
+            "\"refilled\" => (text(\"id\"), crate::health::refilled(&shared.hours, &text(\"id\")))",
+        ] {
+            assert!(acts.contains(part), "{part}: {acts}");
+        }
+        let card = std::fs::read_to_string(dir.join("qml/DatedCard.qml")).unwrap();
+        for door in [".datedCard(", ".letterTask(", ".letterEvent(", ".letterDone(", ".planRenewal(", ".setInvoicePaid(", ".refilled("] {
+            assert!(!card.contains(door), "DatedCard.qml calls {door}");
+        }
+        assert!(card.contains("kind: \"dated-card\"") && card.contains("card.sioul.datedAct(token, act, JSON.stringify(args))"), "the card asks and acts");
+        let projects = std::fs::read_to_string(dir.join("qml/ProjectsPage.qml")).unwrap();
+        assert!(!projects.contains(".setInvoicePaid(") && projects.contains("page.sioul.datedAct(token, \"invoice-paid\""), "the Projects page's « Payée »");
     }
 
     /// An agenda made (« Nouvel agenda… », a new task list) or subscribed to from its form is

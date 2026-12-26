@@ -67,6 +67,32 @@ Item {
     readonly property QtObject keeper: QtObject {
         property var forms: ({})
     }
+    // The acts a card asked and was put away before their answer (a phone unloads a closed
+    // card: DatedCard.qml), by token: each answer said here, its problem in the status line,
+    // else the agenda's marks follow (review 81 R81-N3).
+    property var leftActs: ({})
+    function actsLeft(tokens) {
+        const left = Object.assign({}, host.leftActs)
+        tokens.forEach(token => left[token] = true)
+        host.leftActs = left
+    }
+    readonly property Connections leftHeard: Connections {
+        target: host.sioul
+        ignoreUnknownSignals: true
+
+        function onThingWritten(token, answer) {
+            if (!Object.prototype.hasOwnProperty.call(host.leftActs, token))
+                return
+            const left = Object.assign({}, host.leftActs)
+            delete left[token]
+            host.leftActs = left
+            const problem = JSON.parse(answer || "{}").problem || ""
+            if (problem !== "")
+                host.sioul.status = problem
+            else
+                host.window.agendaAgain()
+        }
+    }
     // What a task's card offers to choose from (`taskCardChoices`).
     property var choices: ({ projects: [], kinds: [], categories: [] })
 
