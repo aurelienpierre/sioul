@@ -765,9 +765,22 @@ Item {
                     Loader {
                         id: firstList
 
+                        // Its form's make asked, said by the form (`asking`): a plain flag, so that
+                        // `active` reads no property of the item it makes (review 83 R83-N1).
+                        property bool held: false
+
                         Layout.fillWidth: true
-                        active: (page.shown !== null && page.shown.no_list) || (firstList.item !== null && (firstList.item as NewAgendaForm).asking)
+                        active: (page.shown !== null && page.shown.no_list) || firstList.held
                         visible: page.shown !== null && page.shown.no_list
+
+                        Connections {
+                            target: firstList.item
+                            ignoreUnknownSignals: true
+
+                            function onAskingChanged() {
+                                firstList.held = (firstList.item as NewAgendaForm).asking
+                            }
+                        }
                         sourceComponent: NewAgendaForm {
                             readonly property var setup: JSON.parse(page.sioul.agendasSetup() || "{}")
 

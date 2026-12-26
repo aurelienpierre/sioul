@@ -417,11 +417,23 @@ Item {
                             id: newCalendarLoader
 
                             readonly property string key: offer.modelData.id + "/" + agenda.modelData.id
+                            // Its form's make asked, said by the form (`asking`): a plain flag, so that
+                            // `active` reads no property of the item it makes (review 83 R83-N1).
+                            property bool held: false
 
                             Layout.fillWidth: true
                             Layout.maximumWidth: 460
-                            active: tab.making === newCalendarLoader.key || (newCalendarLoader.item !== null && (newCalendarLoader.item as NewAgendaForm).asking)
+                            active: tab.making === newCalendarLoader.key || newCalendarLoader.held
                             visible: tab.making === newCalendarLoader.key
+
+                            Connections {
+                                target: newCalendarLoader.item
+                                ignoreUnknownSignals: true
+
+                                function onAskingChanged() {
+                                    newCalendarLoader.held = (newCalendarLoader.item as NewAgendaForm).asking
+                                }
+                            }
 
                             sourceComponent: NewAgendaForm {
                                 id: newCalendar
