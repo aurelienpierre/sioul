@@ -45,10 +45,23 @@ SafeDialog {
     // What the card lacks that the office picked has: {phone, address}.
     property var offers: ({ phone: "", address: "" })
     property string problem: ""
+    // The pick and the additions asked of the forms' thread (`hoursAct`, `offices::act`) and not
+    // yet answered: the pick's token ("" none), each addition's token → what it adds. A second
+    // press while one is asked makes nothing. Those of a lookup begun since (`left`) are said in
+    // the status line when refused, never in this one.
+    property string picking: ""
+    property var adding: ({})
+    property var left: ({})
 
     signal picked
 
     function begin(key, shown) {
+        const left = Object.assign({}, lookup.left, lookup.adding)
+        if (lookup.picking !== "")
+            left[lookup.picking] = "pick"
+        lookup.left = left
+        lookup.picking = ""
+        lookup.adding = {}
         lookup.key = key
         lookup.shown = shown
         lookup.step = "ask"
@@ -74,32 +87,70 @@ SafeDialog {
         lookup.sioul.lookUpHours(lookup.key, JSON.stringify(asked))
     }
 
+    // One office picked: its hours written by the forms' thread, said on the answer (`heard`).
     function take(office) {
-        const answer = JSON.parse(lookup.sioul.pickHours(lookup.key, JSON.stringify(office)) || "{}")
-        if (answer.error) {
-            lookup.problem = answer.error
+        if (lookup.picking !== "" || lookup.step !== "answered")
             return
-        }
-        lookup.offers = answer.offers || { phone: "", address: "" }
-        lookup.changed = answer.changed !== false
-        lookup.step = "picked"
-        lookup.picked()
+        lookup.problem = ""
+        lookup.picking = "hours-pick " + lookup.key + " " + Date.now()
+        lookup.sioul.hoursAct(lookup.picking, "pick", JSON.stringify({ key: lookup.key, found: office }))
     }
 
+    // A number or an address the card lacks, added on its press, by the forms' thread.
     function add(what, value) {
-        const answer = JSON.parse(lookup.sioul.addToCard(lookup.key, what, value) || "{}")
-        if (answer.error) {
-            lookup.problem = answer.error
+        if (Object.keys(lookup.adding).some(token => lookup.adding[token] === what))
             return
+        lookup.problem = ""
+        const token = "hours-add-" + what + " " + lookup.key + " " + Date.now()
+        const next = Object.assign({}, lookup.adding)
+        next[token] = what
+        lookup.adding = next
+        lookup.sioul.hoursAct(token, "add", JSON.stringify({ key: lookup.key, what: what, value: value }))
+    }
+
+    function heard(token, text) {
+        if (token === "")
+            return
+        const answer = JSON.parse(text || "{}")
+        const problem = answer.error || ""
+        if (token === lookup.picking) {
+            lookup.picking = ""
+            if (problem !== "") {
+                lookup.problem = problem
+                return
+            }
+            lookup.offers = answer.offers || { phone: "", address: "" }
+            lookup.changed = answer.changed !== false
+            lookup.step = "picked"
+            lookup.picked()
+        } else if (Object.prototype.hasOwnProperty.call(lookup.adding, token)) {
+            const what = lookup.adding[token]
+            const adding = Object.assign({}, lookup.adding)
+            delete adding[token]
+            lookup.adding = adding
+            if (problem !== "") {
+                lookup.problem = problem
+                return
+            }
+            const next = Object.assign({}, lookup.offers)
+            next[what] = ""
+            lookup.offers = next
+        } else if (Object.prototype.hasOwnProperty.call(lookup.left, token)) {
+            const left = Object.assign({}, lookup.left)
+            delete left[token]
+            lookup.left = left
+            if (problem !== "")
+                lookup.sioul.status = problem
         }
-        const next = Object.assign({}, lookup.offers)
-        next[what] = ""
-        lookup.offers = next
     }
 
     Connections {
         target: lookup.sioul
+        ignoreUnknownSignals: true
 
+        function onThingWritten(token, answer) {
+            lookup.heard(token, answer)
+        }
         // The answer to this press, for this card, while it is awaited; a late one, for a card
         // closed since or an earlier press, says nothing.
         function onHoursFound(key, found) {

@@ -386,6 +386,28 @@ fn saved(shared: &Shared, key: &str, typed: &str) -> Result<Written, String> {
 /// (`sioul_core::duplicates::Done::kind`).
 pub(crate) const MARKED: &str = "office";
 
+/// An act of an office's hours on its card (`hours_act`), on the forms' thread, never the
+/// window's: "mark" {key} (`mark_office`), "call-back" {key} (`call_back`), "pick" {key, found}
+/// (`pick`, `found` one office as the lookup gave it), "add" {key, what, value} (`add_to_card`).
+/// Its answer: what the act gives, with {kind "hours", act, key}.
+pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> String {
+    let asked: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
+    let text = |name: &str| asked[name].as_str().unwrap_or_default().to_string();
+    let key = text("key");
+    let answer = match act {
+        "mark" => mark_office(qt, shared, &key),
+        "call-back" => call_back(qt, shared, &key),
+        "pick" => pick(qt, shared, &key, &asked["found"].to_string()),
+        "add" => add_to_card(qt, shared, &key, &text("what"), &text("value")),
+        _ => serde_json::json!({ "error": tr().text("task-save-failed-unknown", None) }).to_string(),
+    };
+    let mut answer: serde_json::Value = serde_json::from_str(&answer).unwrap_or_default();
+    answer["kind"] = serde_json::json!("hours");
+    answer["act"] = serde_json::json!(act);
+    answer["key"] = serde_json::json!(key);
+    answer.to_string()
+}
+
 /// "This is an office, a shop or a practice": the card marked as an
 /// organisation's through the contacts' writer (`contacts::as_office`), so
 /// that a lookup is offered on it; said with Undo, as the contacts' other
@@ -439,13 +461,11 @@ fn call_back_edit(contact: &Contact) -> sioul_core::tasks::TaskEdit {
     }
 }
 
-/// The last "Call back…" pressed: its card and when.
-static LAST_CALL_BACK: std::sync::Mutex<Option<(String, std::time::Instant)>> = std::sync::Mutex::new(None);
-
 /// Whether a press of "Call back…" on `key` makes its task: not a second
-/// press within a second (two quick presses make one task).
-fn call_back_now(key: &str) -> bool {
-    let mut last = LAST_CALL_BACK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+/// press within a second (two quick presses make one task). The last press,
+/// its card and when, kept by `Shared` (`call_back_last`), never a static.
+fn call_back_now(shared: &Shared, key: &str) -> bool {
+    let mut last = shared.call_back_last.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let again = last.as_ref().is_some_and(|(k, at)| k == key && at.elapsed() < std::time::Duration::from_secs(1));
     if !again {
         *last = Some((key.to_string(), std::time::Instant::now()));
@@ -460,7 +480,7 @@ fn call_back_now(key: &str) -> bool {
 pub(crate) fn call_back(qt: &QtThread, shared: &Arc<Shared>, key: &str) -> String {
     let fail = |e: String| serde_json::json!({ "error": e }).to_string();
     let Some((_, contact)) = card(key) else { return fail(tr().text("contact-gone", None)) };
-    if !call_back_now(key) {
+    if !call_back_now(shared, key) {
         return serde_json::json!({ "again": true }).to_string();
     }
     let edit = call_back_edit(&contact);
@@ -878,8 +898,9 @@ mod tests {
         assert!(call_back_edit(&contact("", Some("Mo-Fr 09:00-12:00"))).office_hours);
         let friend = call_back_edit(&contact("", None));
         assert!(!friend.office_hours && friend.kind == "call" && friend.title.contains("Example"));
-        assert!(call_back_now("/books/a.vcf") && !call_back_now("/books/a.vcf"), "twice in a second: once");
-        assert!(call_back_now("/books/b.vcf"), "another card");
+        let shared = Shared::default();
+        assert!(call_back_now(&shared, "/books/a.vcf") && !call_back_now(&shared, "/books/a.vcf"), "twice in a second: once");
+        assert!(call_back_now(&shared, "/books/b.vcf"), "another card");
     }
 
     /// A pick: its hours written with their source and the day, the tick for

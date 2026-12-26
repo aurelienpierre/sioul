@@ -71,6 +71,11 @@ Item {
         signal contactsChanged
         signal hoursFound(string key, string found)
         signal answered(string key, string answer)
+        // An act of the forms' thread answered (`thing_written`), by its token.
+        signal thingWritten(string token, string answer)
+
+        // The status line (an act's problem, once its card or lookup moved on).
+        property string status: ""
 
         // What the next ask of `contact-hours` answers: "" while the card is not read yet (said "null").
         property string section: ""
@@ -100,11 +105,36 @@ Item {
             mock.answered(kind + " " + json, answer)
             return answer
         }
-        function callBack(key) { mock.calls++; return JSON.stringify({ uid: "call-" + mock.calls }) }
-        function markOffice(key) { mock.marks++; return JSON.stringify({ ok: true }) }
         function lookUpHours(key, asked) { mock.asked = mock.asked.concat([asked]) }
-        function pickHours(key, found) { mock.picked = mock.picked.concat([found]); return JSON.stringify({ ok: true, changed: true, ticked: 0, offers: { phone: "+33 1 98 76 54 32", address: "" } }) }
-        function addToCard(key, what, value) { mock.added = mock.added.concat([what + "=" + value]); return JSON.stringify({ ok: true }) }
+        // An office's hours' acts, made by the forms' thread (`hoursAct` → `offices::act`): each
+        // {token, act, args} recorded, then answered a moment later as `offices::act` answers
+        // ({kind "hours", act, key} and what the act gives); held (`holdActs`), answered by the
+        // test (`answerAct`).
+        property var acts: []
+        property bool holdActs: false
+        function hoursAct(token, act, json) {
+            const args = JSON.parse(json)
+            mock.acts = mock.acts.concat([{ token: token, act: act, args: args }])
+            if (act === "call-back")
+                mock.calls++
+            else if (act === "mark")
+                mock.marks++
+            else if (act === "pick")
+                mock.picked = mock.picked.concat([JSON.stringify(args.found)])
+            else if (act === "add")
+                mock.added = mock.added.concat([args.what + "=" + args.value])
+            if (mock.holdActs)
+                return
+            const answer = mock.actAnswer(act)
+            Qt.callLater(() => mock.thingWritten(token, JSON.stringify(Object.assign({ kind: "hours", act: act, key: args.key }, answer))))
+        }
+        function actAnswer(act) {
+            return act === "call-back" ? { uid: "call-" + mock.calls } : act === "pick" ? { ok: true, changed: true, ticked: 0, offers: { phone: "+33 1 98 76 54 32", address: "" } } : { ok: true }
+        }
+        function answerAct(at, answer) {
+            const asked = mock.acts[at]
+            mock.thingWritten(asked.token, JSON.stringify(Object.assign({ kind: "hours", act: asked.act, key: asked.args.key }, answer || mock.actAnswer(asked.act))))
+        }
         function saveContactHours(key, typed) { mock.saved = mock.saved.concat([typed]); return JSON.stringify({ ok: true, changed: true, ticked: 0 }) }
 
         // As the core reads them, for what these tests type: days (English or French
@@ -323,6 +353,9 @@ Item {
             mock.saved = []
             mock.calls = 0
             mock.marks = 0
+            mock.acts = []
+            mock.holdActs = false
+            mock.status = ""
             mock.asks = []
             mock.readsHere = 0
         }
@@ -381,6 +414,7 @@ Item {
                 mouseClick(root.named(section, "openingHoursCallBack"))
                 mouseClick(root.named(section, "openingHoursCallBack"))
                 compare(mock.calls, 1, "two quick presses: one task")
+                tryVerify(() => answer !== null, 2000, "answered by the forms' thread")
                 compare(answer.uid, "call-1")
             }
         }
@@ -445,7 +479,7 @@ Item {
             section.marked.connect(a => answer = a)
             mouseClick(mark)
             compare(mock.marks, 1)
-            compare(answer.ok, true)
+            tryVerify(() => answer !== null && answer.ok === true, 2000, "answered by the forms' thread")
             mock.section = JSON.stringify(Object.assign({}, root.hall, { read_only: true }))
             section.reload()
             verify(!root.named(section, "openingHoursLookUp").visible && !root.named(section, "openingHoursChange").visible && !root.named(section, "openingHoursMark").visible)
@@ -640,13 +674,126 @@ Item {
             compare(mock.added.length, 0)
             mouseClick(root.named(holder.contentItem, "openingHoursLookupPick0"))
             compare(mock.picked.length, 1)
-            compare(holder.step, "picked")
+            tryCompare(holder, "step", "picked")
             const add = root.named(holder.contentItem, "openingHoursLookupAddPhone")
             verify(add.visible)
             compare(mock.added.length, 0, "never written by itself")
             mouseClick(add)
             compare(mock.added, ["phone=+33 1 98 76 54 32"])
+            tryVerify(() => !add.visible, 2000, "added once answered")
+            holder.close()
+        }
+
+        // The section's acts are made by the forms' thread (`hoursAct`), never the window's: each
+        // said only on its answer; a second press while one is asked makes nothing; a refusal said
+        // where the act was (« Rappeler… » and « C'est un bureau… » to the card, a pick in the
+        // status line); an answer heard once the section shows another card says its problem in
+        // the status line and nothing on that card (implementer 81, the window's thread).
+        function test_the_section_s_acts_wait_for_their_answer_once_each() {
+            mock.holdActs = true
+            mock.section = JSON.stringify(root.hall)
+            const section = createTemporaryObject(sectionComponent, root, { width: 600 })
+            section.reload()
+            waitForRendering(section)
+            let called = null
+            section.calledBack.connect(a => called = a)
+            mouseClick(root.named(section, "openingHoursCallBack"))
+            compare(mock.acts.length, 1)
+            compare([mock.acts[0].act, mock.acts[0].args.key], ["call-back", "/books/hall.vcf"])
+            compare(called, null, "nothing said before the answer")
+            wait(1100)
+            mouseClick(root.named(section, "openingHoursCallBack"))
+            compare(mock.acts.length, 1, "a second press while one is asked: nothing, even past a second")
+            mock.answerAct(0, { error: "task-no-list-yet" })
+            compare(called.error, "task-no-list-yet", "its refusal said")
+            // A pick of the directory's hours: one act; refused, said in the status line, read again.
+            const typed = Object.assign({}, root.hall.open, { page: "", site: "" })
+            const other = { view: Object.assign({}, typed, { lines: ["Monday: 9:00–12:00"] }), follow: { source: "service-public.gouv.fr", name: "Example town hall", hours: "Mo 09:00-12:00; PH off", reference: "ex-1", updated: "2025-08-05" } }
+            mock.section = JSON.stringify(Object.assign({}, root.hall, { open: typed, other: other, choices: [] }))
+            section.reload()
+            waitForRendering(section)
+            mouseClick(root.named(section, "openingHoursFollowOther"))
+            mouseClick(root.named(section, "openingHoursFollowOther"))
+            compare(mock.acts.length, 2, "one pick while it is asked")
+            compare([mock.acts[1].act, mock.acts[1].args.found.reference], ["pick", "ex-1"])
+            const asks = mock.asks.length
+            mock.answerAct(1, { error: "hours-read-only" })
+            compare(mock.status, "hours-read-only")
+            verify(mock.asks.length > asks, "the card's section read again")
+            // « C'est un bureau… »: one act; its answer said to the card.
+            mock.section = JSON.stringify(Object.assign({}, root.hall, { card: "", open: null, note: "", asked: null, mark: true }))
+            section.reload()
+            waitForRendering(section)
+            let marked = null
+            section.marked.connect(a => marked = a)
+            mouseClick(root.named(section, "openingHoursMark"))
+            mouseClick(root.named(section, "openingHoursMark"))
+            compare(mock.acts.length, 3, "one mark while it is asked")
+            compare(marked, null)
+            mock.answerAct(2)
+            compare(marked.ok, true)
+            // Asked, then the section shows another card: the answer's problem in the status line,
+            // nothing said to the other card.
+            mock.status = ""
+            marked = null
+            mouseClick(root.named(section, "openingHoursMark"))
+            compare(mock.acts.length, 4)
+            section.key = "/books/other.vcf"
+            mock.answerAct(3, { error: "contact-gone" })
+            compare(marked, null, "never said to another card")
+            compare(mock.status, "contact-gone")
+            compare(Object.keys(section.pending).length, 0, "every act answered")
+        }
+
+        // A lookup's pick and its additions are made by the forms' thread: the pick said once
+        // answered (its step, what the card lacks), never twice; an addition's offer goes once
+        // answered; a refusal said in the dialog; the answer of a lookup begun since says its
+        // problem in the status line, never in the new lookup (implementer 81).
+        function test_a_lookup_s_pick_and_additions_wait_for_their_answer() {
+            mock.holdActs = true
+            const holder = createTemporaryObject(lookupComponent, root, {})
+            const office = { source: "service-public.gouv.fr", name: "Mairie - Exempleville", address: "Place de l'Exemple\n99999 Exempleville", phone: "+33 1 98 76 54 32", hours: "Mo-Fr 09:00-17:00; PH off", note: "", lines: ["Monday to Friday: 9:00–17:00"], source_name: "the directory" }
+            const answered = () => {
+                mouseClick(root.named(holder.footer, "openingHoursLookupGo"))
+                mock.hoursFound("/books/hall.vcf", JSON.stringify({ press: holder.press, found: [office], failed: [] }))
+                waitForRendering(holder.contentItem)
+                compare(holder.step, "answered")
+            }
+            holder.begin("/books/hall.vcf", root.hall)
+            holder.width = 412
+            tryVerify(() => holder.opened, 2000)
+            answered()
+            mouseClick(root.named(holder.contentItem, "openingHoursLookupPick0"))
+            holder.take(office)
+            compare(mock.acts.length, 1, "one pick while it is asked")
+            compare([mock.acts[0].act, mock.acts[0].args.key, mock.acts[0].args.found.name], ["pick", "/books/hall.vcf", office.name])
+            compare(holder.step, "answered", "nothing said before the answer")
+            mock.answerAct(0, { error: "hours-read-only" })
+            compare(holder.problem, "hours-read-only", "refused: said in the dialog")
+            compare(holder.step, "answered")
+            mouseClick(root.named(holder.contentItem, "openingHoursLookupPick0"))
+            compare(mock.acts.length, 2)
+            mock.answerAct(1)
+            compare(holder.step, "picked")
+            const add = root.named(holder.contentItem, "openingHoursLookupAddPhone")
+            verify(add.visible)
+            mouseClick(add)
+            holder.add("phone", office.phone)
+            compare(mock.acts.length, 3, "one addition while it is asked")
+            compare([mock.acts[2].act, mock.acts[2].args.what, mock.acts[2].args.value], ["add", "phone", office.phone])
+            verify(add.visible, "its offer stays until the answer")
+            mock.answerAct(2)
             verify(!add.visible)
+            // A pick asked, then a lookup begun again: its refusal in the status line, not the new one's.
+            holder.begin("/books/hall.vcf", root.hall)
+            answered()
+            mouseClick(root.named(holder.contentItem, "openingHoursLookupPick0"))
+            compare(mock.acts.length, 4)
+            holder.begin("/books/hall.vcf", root.hall)
+            mock.answerAct(3, { error: "contact-gone" })
+            compare(holder.step, "ask", "the new lookup untouched")
+            compare(holder.problem, "")
+            compare(mock.status, "contact-gone")
             holder.close()
         }
 

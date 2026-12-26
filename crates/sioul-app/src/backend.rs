@@ -738,15 +738,16 @@ pub mod qobject {
         #[qinvokable]
         fn save_contact_hours(self: Pin<&mut Sioul>, key: &QString, typed: &QString) -> QString;
 
-        /// "This is an office, a shop or a practice": the card marked as an
-        /// organisation's (`contacts::as_office`): {"ok"} or {"error"}.
+        /// An office's hours' acts on its card, made by the forms' thread, never the window's
+        /// (`offices::act`): "mark" {key} ("This is an office, a shop or a practice", the card
+        /// marked as an organisation's: {"ok"}), "call-back" {key} (the task "Call ‹name›":
+        /// {"uid"}, or {"again"} for a second press within a second), "pick" {key, found} (one
+        /// office of "Is it this one?", its hours on the card: {"ok", "changed", "ticked",
+        /// "offers"}), "add" {key, what, value} (a number or an address a lookup found, added:
+        /// {"ok"}); each {"error"} when refused. Told by `thing_written` with `token`, the
+        /// answer with {kind "hours", act, key}.
         #[qinvokable]
-        fn mark_office(self: Pin<&mut Sioul>, key: &QString) -> QString;
-
-        /// "Call back…" on a card: the task "Call ‹name›", made at once:
-        /// {"uid"}, {"again"} (a second press within a second) or {"error"}.
-        #[qinvokable]
-        fn call_back(self: Pin<&mut Sioul>, key: &QString) -> QString;
+        fn hours_act(self: &Sioul, token: &QString, act: &QString, json: &QString);
 
         /// Looks a card's hours up because the person pressed Look up (JSON
         /// `hourslookup::Asked`, the words they saw, and `press`, its number);
@@ -754,14 +755,6 @@ pub mod qobject {
         #[qinvokable]
         fn look_up_hours(self: Pin<&mut Sioul>, key: &QString, asked: &QString);
 
-        /// One office of "Is it this one?" picked: its hours on the card.
-        /// {"ok", "changed", "ticked", "offers"} or {"error"}.
-        #[qinvokable]
-        fn pick_hours(self: Pin<&mut Sioul>, key: &QString, found: &QString) -> QString;
-
-        /// A number or an address a lookup found, added to the card ("phone" or "address"): {"ok"} or {"error"}.
-        #[qinvokable]
-        fn add_to_card(self: Pin<&mut Sioul>, key: &QString, what: &QString, value: &QString) -> QString;
 
         /// « Chercher un lieu » opened (`placesearch::begin`): the answer
         /// {kind: "begin", where, map, map_name, offline} comes in `place_search_said`.
@@ -4849,6 +4842,9 @@ pub(crate) struct Shared {
     /// The ids those writes moved (a contact's book, a stretch's start), for a change sent before
     /// its card heard the move (`things::Moved`, review 79 R79-1): touched by their thread alone.
     pub(crate) form_moved: Mutex<crate::things::Moved>,
+    /// The last "Call back…" pressed, its card and when: a second press within a second makes
+    /// nothing (`offices::call_back_now`).
+    pub(crate) call_back_last: Mutex<Option<(String, std::time::Instant)>>,
     pub(crate) work_generation: AtomicU64,
     pub(crate) work_shown_generation: AtomicU64,
     /// Each time the time running was shown at once (`work::focus_said`): a
@@ -8984,25 +8980,24 @@ impl qobject::Sioul {
         QString::from(&crate::offices::save_contact_hours(&self.qt_thread(), &self.shared(), &key.to_string(), &typed.to_string()))
     }
 
-    fn mark_office(self: Pin<&mut Self>, key: &QString) -> QString {
-        QString::from(&crate::offices::mark_office(&self.qt_thread(), &self.shared(), &key.to_string()))
-    }
-
-    fn call_back(self: Pin<&mut Self>, key: &QString) -> QString {
-        QString::from(&crate::offices::call_back(&self.qt_thread(), &self.shared(), &key.to_string()))
+    fn hours_act(&self, token: &QString, act: &QString, json: &QString) {
+        let (qt, shared, token, act, json) = (self.qt_thread(), self.shared(), token.to_string(), act.to_string(), json.to_string());
+        let queue = shared.form_writes.clone();
+        queue.put(
+            "formwrites",
+            Box::new(move || {
+                // An act that breaks is still answered, so that its button never waits for good.
+                let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::offices::act(&qt, &shared, &act, &json)))
+                    .unwrap_or_else(|_| serde_json::json!({ "kind": "hours", "act": act, "error": tr().text("task-save-failed-unknown", None) }).to_string());
+                let _ = qt.queue(move |mut sioul| sioul.as_mut().thing_written(QString::from(&token), QString::from(&answer)));
+            }),
+        );
     }
 
     fn look_up_hours(self: Pin<&mut Self>, key: &QString, asked: &QString) {
         crate::offices::look_up(&self.qt_thread(), &key.to_string(), &asked.to_string());
     }
 
-    fn pick_hours(self: Pin<&mut Self>, key: &QString, found: &QString) -> QString {
-        QString::from(&crate::offices::pick(&self.qt_thread(), &self.shared(), &key.to_string(), &found.to_string()))
-    }
-
-    fn add_to_card(self: Pin<&mut Self>, key: &QString, what: &QString, value: &QString) -> QString {
-        QString::from(&crate::offices::add_to_card(&self.qt_thread(), &self.shared(), &key.to_string(), &what.to_string(), &value.to_string()))
-    }
 
     fn place_search_begin(self: Pin<&mut Self>) {
         crate::placesearch::begin(&self.qt_thread());
@@ -14524,6 +14519,49 @@ mod tests {
         assert!(arm.contains("crate::offices::contact_hours(&key)") && arm.contains("\"null\""), "{arm}");
         let section = std::fs::read_to_string(dir.join("qml/OpeningHours.qml")).unwrap();
         assert!(section.contains("kind: \"contact-hours\"") && !section.contains("sioul.contactHours("), "the section asks it");
+    }
+
+    /// An office's hours' acts on its card (« Rappeler… », « C'est un bureau… », a pick of hours,
+    /// a number or an address added) are made by the forms' thread (`hours_act` →
+    /// `offices::act`, told by `thing_written` with their token): the synchronous invokables are
+    /// gone, no page calls them, `call_back`'s second press within a second is kept by `Shared`,
+    /// never a static (implementer 81, the window's thread).
+    #[test]
+    fn an_office_s_hours_acts_are_off_the_window_s_thread() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
+        let code = backend.split("\nmod tests {").next().unwrap();
+        for gone in ["fn mark_office(self", "fn call_back(self", "fn pick_hours(", "fn add_to_card(self"] {
+            assert!(!code.contains(gone), "a synchronous door left: {gone}");
+        }
+        assert!(code.contains("fn hours_act(self: &Sioul, token: &QString, act: &QString, json: &QString);"));
+        let act = code.split("    fn hours_act(&self, token: &QString, act: &QString, json: &QString) {").nth(1).expect("its body").split("\n    }\n").next().unwrap();
+        assert!(act.contains("shared.form_writes.clone()") && act.contains("queue.put(") && act.contains("std::panic::catch_unwind(") && act.contains("crate::offices::act(&qt, &shared, &act, &json)") && act.contains("thing_written("), "{act}");
+        let offices = std::fs::read_to_string(dir.join("src/offices.rs")).unwrap();
+        let offices = offices.split("#[cfg(test)]").next().unwrap();
+        assert!(!offices.contains("static "), "no static in offices.rs");
+        let dispatch = offices.split("pub(crate) fn act(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        for arm in ["\"mark\" => mark_office(", "\"call-back\" => call_back(", "\"pick\" => pick(", "\"add\" => add_to_card("] {
+            assert!(dispatch.contains(arm), "{arm}");
+        }
+        for folder in ["qml", "qml/android"] {
+            for entry in std::fs::read_dir(dir.join(folder)).unwrap().flatten() {
+                if entry.path().extension().is_some_and(|e| e == "qml") {
+                    let text = std::fs::read_to_string(entry.path()).unwrap();
+                    for door in [".markOffice(", ".callBack(", ".pickHours(", ".addToCard("] {
+                        assert!(!text.contains(&format!("sioul{door}")), "{} calls {door}", entry.path().display());
+                    }
+                }
+            }
+        }
+        for (page, calls) in [("qml/OpeningHours.qml", ["hours.sioul.hoursAct(token, name,"].as_slice()), ("qml/OpeningHoursLookup.qml", ["lookup.sioul.hoursAct(lookup.picking, \"pick\",", "lookup.sioul.hoursAct(token, \"add\","].as_slice())] {
+            let text = std::fs::read_to_string(dir.join(page)).unwrap();
+            for call in calls {
+                assert!(text.contains(call) && text.contains("function onThingWritten(token, answer) {"), "{page} asks {call} and hears its answer");
+            }
+        }
+        let main = std::fs::read_to_string(dir.join("qml/main.qml")).unwrap();
+        assert!(main.contains("sioul.hoursAct(\"demo-mark\", \"mark\", JSON.stringify({ key: contactsPage.openKey }))"));
     }
 
     /// Every new invoice draft is made by the forms' thread (`make_invoice_draft`, told by

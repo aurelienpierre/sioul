@@ -54,20 +54,67 @@ Section {
     // "This is an office…" pressed: {ok} or {error}.
     signal marked(var answer)
 
-    // A second press of "Call back…" within a second makes nothing (two quick presses, one task).
+    // Its acts (« Rappeler… », « C'est un bureau… », hours followed), made by the forms' thread,
+    // never the window's (`hoursAct`, `offices::act`): each asked and not yet answered, by its
+    // token, {act, key}. A second press of the same act on the same card while one is asked makes
+    // nothing; the answer is said where it was (`calledBack`, `marked`, the card read again), or
+    // its problem in the status line once the section shows another card.
+    property var pending: ({})
+    function asking(name) {
+        return Object.keys(hours.pending).some(token => hours.pending[token].act === name && hours.pending[token].key === hours.key)
+    }
+    function act(name, args) {
+        if (hours.key === "" || hours.asking(name))
+            return false
+        const token = "hours-" + name + " " + hours.key + " " + Date.now()
+        const next = Object.assign({}, hours.pending)
+        next[token] = { act: name, key: hours.key }
+        hours.pending = next
+        hours.sioul.hoursAct(token, name, JSON.stringify(Object.assign({ key: hours.key }, args)))
+        return true
+    }
+    function heard(token, text) {
+        if (token === "" || !Object.prototype.hasOwnProperty.call(hours.pending, token))
+            return
+        const asked = hours.pending[token]
+        const next = Object.assign({}, hours.pending)
+        delete next[token]
+        hours.pending = next
+        const answer = JSON.parse(text || "{}")
+        if (asked.key !== hours.key) {
+            if ((answer.error || "") !== "")
+                hours.sioul.status = answer.error
+            return
+        }
+        if (asked.act === "call-back")
+            hours.calledBack(answer)
+        else if (asked.act === "mark")
+            hours.marked(answer)
+        else {
+            if ((answer.error || "") !== "")
+                hours.sioul.status = answer.error
+            hours.reload()
+        }
+    }
+
+    // A second press of "Call back…" within a second, or while one is asked, makes nothing (two
+    // quick presses, one task).
     function callBack() {
-        if (calledAgain.running)
+        if (calledAgain.running || hours.asking("call-back"))
             return
         calledAgain.start()
-        hours.calledBack(JSON.parse(hours.sioul.callBack(hours.key) || "{}"))
+        hours.act("call-back", {})
+    }
+
+    // "This is an office, a shop or a practice": the card marked as an organisation's.
+    function mark() {
+        hours.act("mark", {})
     }
 
     // Hours followed by one press (another source's, or one office of several): picked as a
-    // lookup's pick writes them, with their source and their dates; read again at once.
+    // lookup's pick writes them, with their source and their dates; read again on the answer.
     function take(found) {
-        const answer = JSON.parse(hours.sioul.pickHours(hours.key, JSON.stringify(found)) || "{}")
-        hours.reload()
-        return answer
+        return hours.act("pick", { found: found })
     }
 
     function reload() {
@@ -88,9 +135,13 @@ Section {
 
     Connections {
         target: hours.sioul
+        ignoreUnknownSignals: true
 
         function onContactsChanged() {
             hours.reload()
+        }
+        function onThingWritten(token, answer) {
+            hours.heard(token, answer)
         }
     }
     Timer {
@@ -355,7 +406,7 @@ Section {
         ToolTip.visible: hovered
         ToolTip.text: hours.theme.plain(hours.sioul.text("hours-mark-why"))
         ToolTip.delay: 400
-        onClicked: hours.marked(JSON.parse(hours.sioul.markOffice(hours.key) || "{}"))
+        onClicked: hours.mark()
 
         contentItem: RowLayout {
             spacing: 6

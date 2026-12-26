@@ -2454,7 +2454,7 @@ SioulWindow {
                 () => {},
                 () => {},
                 () => grabber.save("hours-card-none"),
-                () => sioul.markOffice(contactsPage.openKey),
+                () => sioul.hoursAct("demo-mark", "mark", JSON.stringify({ key: contactsPage.openKey })),
                 () => {},
                 () => {},
                 // The card back at its top: its section beside its numbers now, the mark said with Undo.
