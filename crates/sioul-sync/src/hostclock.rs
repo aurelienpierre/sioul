@@ -301,13 +301,15 @@ pub fn refused(host: &str, login: &str, said: &str) {
 /// server's own words (`said`, `server_words`), on one line and at most 300 characters (queue item
 /// 15: the phone's refusal had no line to read). Never the login: most servers do not say it, a
 /// few do (« authentication failed for <user> »), so it is taken out of their words, whatever its
-/// case, and so is its part before « @ » (review 84 R84-5); the password never reaches here.
+/// case, and so is its part before « @ » where it stands as a word of its own (review 84 R84-5;
+/// review 85 R85-5: with `admin@…`, « Please contact your administrator » stays whole, never
+/// « Please contact your …istrator »); the password never reaches here.
 fn refused_line(host: &str, login: &str, said: &str) -> String {
-    let mut said = without(said, login);
+    let mut said = without(said, login, false);
     if let Some((user, _)) = login.split_once('@')
         && user.trim().chars().count() >= 3
     {
-        said = without(&said, user);
+        said = without(&said, user, true);
     }
     let words: String = said.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(300).collect();
     let said = if words.is_empty() { "no words".to_string() } else { format!("“{words}”") };
@@ -315,7 +317,8 @@ fn refused_line(host: &str, login: &str, said: &str) -> String {
 }
 
 /// `text` with each `words` in it, whatever its case, said « … »; as it was when `words` is blank.
-fn without(text: &str, words: &str) -> String {
+/// `whole`: only where `words` stands as a word of its own, no letter nor digit on either side.
+fn without(text: &str, words: &str, whole: bool) -> String {
     let wanted: Vec<char> = words.trim().chars().flat_map(char::to_lowercase).collect();
     if wanted.is_empty() {
         return text.to_string();
@@ -334,7 +337,8 @@ fn without(text: &str, words: &str) -> String {
             k += low.len();
             j += 1;
         }
-        if k == wanted.len() {
+        let alone = !whole || ((i == 0 || !chars[i - 1].is_alphanumeric()) && (j == chars.len() || !chars[j].is_alphanumeric()));
+        if k == wanted.len() && alone {
             out.push('…');
             i = j;
         } else {
@@ -619,7 +623,12 @@ mod tests {
         let echoed = refused_line("mail.example.org:993", "Someone@Example.org", "authentication failed for SOMEONE@example.org (user someone)");
         assert!(!echoed.to_lowercase().contains("someone"), "{echoed}");
         assert!(echoed.contains("“authentication failed for … (user …)”"), "{echoed}");
-        assert_eq!(without("Ünïcode ÜNÏ", "ünï"), "…code …");
-        assert_eq!(without("as it was", "  "), "as it was");
+        assert_eq!(without("Ünïcode ÜNÏ", "ünï", false), "…code …");
+        assert_eq!(without("as it was", "  ", false), "as it was");
+        // Review 85 R85-5: the part before « @ » only as a word of its own; the whole login anywhere.
+        let admin = refused_line("mail.example.org:993", "admin@example.org", "Please contact your Administrator (user Admin, admin@example.org)");
+        assert!(admin.contains("“Please contact your Administrator (user …, …)”"), "{admin}");
+        assert_eq!(without("Ünïcode ÜNÏ", "ünï", true), "Ünïcode …");
+        assert_eq!(without("info: more info, info2", "info", true), "…: more …, info2");
     }
 }
