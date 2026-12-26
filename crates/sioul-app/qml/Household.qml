@@ -268,10 +268,14 @@ ColumnLayout {
             household.reload()
             household.notAPerson(id)
         }
-        // Failed after its dialog closed or moved on: said on the line, as Undo's problem is.
+        // Failed after its dialog closed or moved on: said on the line, as Undo's problem is;
+        // while another removal's Undo shows, in the status line, that Undo kept (review 72 R72-N4).
         onFailed: (id, problem) => {
+            if (household.removedUndo !== "") {
+                household.sioul.status = problem
+                return
+            }
             household.removedLine = problem
-            household.removedUndo = ""
             removedFor.restart()
         }
     }

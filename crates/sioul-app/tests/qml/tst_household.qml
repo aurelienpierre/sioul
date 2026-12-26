@@ -1011,5 +1011,41 @@ Item {
             household.removedLine = ""
             household.removedUndo = ""
         }
+
+        // Review 72 R72-N4: a removal that fails once its dialog closed, while another's Undo
+        // shows, says its problem in the status line and leaves that Undo in place.
+        function test_a_removal_failed_keeps_another_s_undo() {
+            mock.removed = []
+            mock.holdActs = ["remove"]
+            mock.status = ""
+            household.removedLine = ""
+            household.removedUndo = ""
+            const overlay = household.Overlay.overlay
+            const lastRemove = () => mock.acts.filter(a => a.act === "remove").pop()
+            household.askRemove("p-lea")
+            tryVerify(() => find(overlay, "personRemovePoints") !== null && find(overlay, "personRemovePoints").visible, 2000)
+            const points = find(overlay, "personRemovePoints")
+            const remove = find(overlay, "personRemoveDo")
+            const cancel = find(overlay, "personRemoveCancel")
+            remove.clicked()
+            mock.thingWritten(lastRemove().token, JSON.stringify({ kind: "person", id: "p-lea", act: "remove", problem: "", line: "person-removed-to-me", undo: "1790000000003" }))
+            tryVerify(() => !points.visible, 2000, "removed: its dialog closes")
+            compare(household.removedUndo, "1790000000003")
+            household.askRemove("p-kai")
+            tryVerify(() => points.visible, 2000)
+            remove.clicked()
+            const kai = lastRemove()
+            compare(kai.args.id, "p-kai")
+            cancel.clicked()
+            tryVerify(() => !points.visible, 2000)
+            mock.thingWritten(kai.token, JSON.stringify({ kind: "person", id: "p-kai", act: "remove", problem: "person-gone" }))
+            compare(mock.status, "person-gone", "said in the status line")
+            compare(household.removedLine, "person-removed-to-me", "the first removal still said")
+            compare(household.removedUndo, "1790000000003", "with its Undo")
+            verify(find(household, "householdUndo").visible)
+            mock.holdActs = []
+            household.removedLine = ""
+            household.removedUndo = ""
+        }
     }
 }
