@@ -131,9 +131,10 @@ pub(crate) fn write_field(key: &str, field: &str, value: &Value, as_read: Option
 /// it, byte for byte (its PREF, parameters, groups, an address's parts and its name line, as
 /// MCP's Undo puts a whole file back), never the field written again over the card; only while
 /// its file still holds what that write wrote (`Kept::written`, never a read after it that a sync
-/// could have written first, review 79 R79-N1), the same lines in any order and folding, REV and
-/// PRODID aside (`same_lines`: a server that answered the write's PUT without an ETag has the
-/// card fetched again, laid out its own way, review 68 R68-N4). Changed since (another device,
+/// could have written first, review 79 R79-N1), the same lines in any folding, the properties in
+/// any order, each property's own lines in theirs, REV and PRODID aside (`same_lines`: a server
+/// that answered the write's PUT without an ETag has the card fetched again, laid out its own way,
+/// review 68 R68-N4). Changed since (another device,
 /// by hand, a server that changed a line): nothing is written, and it says so. The accounts
 /// whose sync is to run.
 pub(crate) fn put_back(kept: &Kept) -> Result<Vec<String>, String> {
@@ -145,15 +146,23 @@ pub(crate) fn put_back(kept: &Kept) -> Result<Vec<String>, String> {
     Ok(crate::pim::account_of(&kept.path).into_iter().collect())
 }
 
-/// Whether two texts of one card say the same lines, whatever their order, their folding and
-/// their line ends, REV and PRODID aside (which a server stamps as it stores a card): what a card
-/// fetched again after its PUT (no ETag in the server's answer) says of the text Sioul wrote.
-/// Any line changed, added or taken out, a parameter's case included: not the same.
+/// Whether two texts of one card say the same lines, whatever the order of their properties,
+/// their folding and their line ends, REV and PRODID aside (which a server stamps as it stores a
+/// card): what a card fetched again after its PUT (no ETag in the server's answer) says of the
+/// text Sioul wrote. Each property's own lines keep their order (review 80 R80-5): ez-vcard pairs
+/// a 3.0 card's LABELs with its addresses by their order, and the first number is the one called,
+/// so two of them swapped elsewhere is a change. Any line changed, added, taken out or moved
+/// among its property's, a parameter's case included: not the same.
 fn same_lines(a: &str, b: &str) -> bool {
     let lines = |text: &str| {
-        let mut lines: Vec<String> = sioul_core::lines::unfold(text).into_iter().map(|l| l.trim_end().to_string()).filter(|l| !l.is_empty() && !matches!(sioul_core::lines::name(l).as_str(), "REV" | "PRODID")).collect();
-        lines.sort();
-        lines
+        let mut by_name: std::collections::BTreeMap<String, Vec<String>> = std::collections::BTreeMap::new();
+        for line in sioul_core::lines::unfold(text).into_iter().map(|l| l.trim_end().to_string()).filter(|l| !l.is_empty()) {
+            let name = sioul_core::lines::name(&line);
+            if !matches!(name.as_str(), "REV" | "PRODID") {
+                by_name.entry(name).or_default().push(line);
+            }
+        }
+        by_name
     };
     lines(a) == lines(b)
 }
@@ -470,6 +479,27 @@ mod tests {
             vdir::store_item(&file, &changed).unwrap();
             assert_eq!(put_back(&kept), Err(tr().text("contact-changed-since", None)), "{name}: a line changed");
         }
+        // Two addresses of one card swapped elsewhere (review 80 R80-5): their 3.0 LABELs pair by
+        // order, so the swap is a change, never undone; the same lines with the properties moved
+        // (UID before END, as a server lays them out) are put back.
+        let two = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:zz-back-two\r\nFN:Lou Exemple\r\nADR;TYPE=HOME:;;1 rue A;Lyon;;69001;France\r\nLABEL;TYPE=HOME:1 rue A\r\nADR;TYPE=HOME:;;2 rue B;Lyon;;69002;France\r\nLABEL;TYPE=HOME:2 rue B\r\nNOTE:avant\r\nREV:20261001T120000Z\r\nEND:VCARD\r\n";
+        let file = book.dir.join("two.vcf");
+        vdir::store_item(&file, two).unwrap();
+        let key = file.display().to_string();
+        let (_, _, kept) = write_field(&key, "notes", &json!("après"), None).unwrap();
+        let kept = kept.unwrap();
+        let (a, b) = ("ADR;TYPE=HOME:;;1 rue A;Lyon;;69001;France", "ADR;TYPE=HOME:;;2 rue B;Lyon;;69002;France");
+        assert!(kept.written.contains(a) && kept.written.contains(b), "{}", kept.written);
+        let swapped = kept.written.replace(a, "\u{1}").replace(b, a).replace('\u{1}', b);
+        assert_ne!(swapped, kept.written);
+        vdir::store_item(&file, &swapped).unwrap();
+        assert_eq!(put_back(&kept), Err(tr().text("contact-changed-since", None)), "two addresses swapped elsewhere");
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), swapped, "nothing written");
+        let moved = kept.written.replace("UID:zz-back-two\r\n", "").replace("END:VCARD", "UID:zz-back-two\r\nEND:VCARD");
+        assert_ne!(moved, kept.written);
+        vdir::store_item(&file, &moved).unwrap();
+        put_back(&kept).unwrap_or_else(|e| panic!("refused after the server's own order of properties: {e}"));
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), two, "put back byte for byte");
         // A move, then a move back: its book again, its text as it was, under the key given back.
         let other = self::book("zz-card-back-to");
         let file = book.dir.join("moved.vcf");
