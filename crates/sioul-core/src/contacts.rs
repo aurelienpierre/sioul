@@ -727,9 +727,9 @@ pub fn apply(text: &str, edit: &ContactEdit) -> String {
 }
 
 /// `apply`, the entries of one property (`EMAIL`, `TEL`, `ADR`) paired with the lines they were
-/// read from (`paired`: each entry's value as read, in the edit's order, `WAS`): such an entry
-/// whose value changed rewrites its own line's value (`merge`).
-fn applied(text: &str, edit: &ContactEdit, paired: Option<(&str, &[Option<String>])>) -> String {
+/// read from (`paired`: each entry's value as read and its place, in the edit's order, `WAS`,
+/// `AT`): such an entry whose value changed rewrites its own line's value (`merge`).
+fn applied(text: &str, edit: &ContactEdit, paired: Option<(&str, &[Read])>) -> String {
     let original = lines::unfold(text);
     let mut out: Vec<Option<String>> = original.iter().cloned().map(Some).collect();
     let mut added: Vec<String> = Vec::new();
@@ -780,7 +780,7 @@ fn applied(text: &str, edit: &ContactEdit, paired: Option<(&str, &[Option<String
     let addresses: Vec<(String, String)> = edit.addresses.iter().map(|e| (e.label.clone(), e.value.trim().to_string())).collect();
     let urls: Vec<(String, String)> = edit.urls.iter().map(|u| (String::new(), u.trim().to_string())).collect();
     for (property, wanted) in [("EMAIL", emails), ("TEL", phones), ("ADR", addresses), ("URL", urls)] {
-        let was: &[Option<String>] = paired.filter(|(p, _)| *p == property).map(|(_, was)| was).unwrap_or_default();
+        let was: &[Read] = paired.filter(|(p, _)| *p == property).map(|(_, was)| was).unwrap_or_default();
         // A web address has no label on the card: its line kept as it is, TYPE and all.
         changed |= merge(&original, &mut out, &mut added, property, &wanted, was, property != "URL");
     }
@@ -1248,16 +1248,24 @@ pub fn edit_of(text: &str) -> ContactEdit {
 /// value as read (review 66 R66-1). The card keeps every key of an entry, so a value changed
 /// there comes back with it, and `with_field` rewrites that line's value alone.
 pub const WAS: &str = "was";
+/// Beside `WAS`, the entry's place among the lines of its property that say something, as read:
+/// of two lines with one value, the one an entry came from (review 66 R66-N3).
+pub const AT: &str = "at";
+
+/// What pairs an entry with the line it was read from: its value as read (`WAS`) and its place
+/// (`AT`), when the card gave them.
+type Read = Option<(String, Option<usize>)>;
 
 /// The fields a contact's side card shows and changes (`sheets`' CONTACT), from its text:
-/// {name (the name it is shown by), emails, phones, addresses ([{label, value, was}], labels
-/// as Sioul reads them, `was` the value as read: `WAS`), org, title, kind ("org" for an
-/// organisation's, else ""), birthday, urls, notes, categories}. Each written back as read
-/// changes nothing (`with_field`).
+/// {name (the name it is shown by), emails, phones, addresses ([{label, value, was, at}],
+/// labels as Sioul reads them, `was` the value as read and `at` its place: `WAS`, `AT`), org,
+/// title, kind ("org" for an organisation's, else ""), birthday, urls, notes, categories}. Each
+/// written back as read changes nothing (`with_field`).
 pub fn card_fields(text: &str) -> serde_json::Value {
     let card = lines::unfold(text);
     let edit = edit_of(text);
-    let entries = |list: &[Labeled]| list.iter().map(|e| serde_json::json!({ "label": e.label, "value": e.value, WAS: e.value })).collect::<Vec<_>>();
+    // `edit_of`'s entries are the lines that say something, in their order: `at` is that order.
+    let entries = |list: &[Labeled]| list.iter().enumerate().map(|(at, e)| serde_json::json!({ "label": e.label, "value": e.value, WAS: e.value, AT: at })).collect::<Vec<_>>();
     serde_json::json!({
         "name": display_name(&card),
         "emails": entries(&edit.emails),
@@ -1289,20 +1297,23 @@ pub fn with_field(text: &str, field: &str, value: &serde_json::Value) -> Result<
             other => words(other).lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect(),
         }
     };
-    // Each entry with the value it was read with, when it says one (`WAS`).
-    let labelled = |v: &serde_json::Value| -> (Vec<Labeled>, Vec<Option<String>>) {
+    // Each entry with the value it was read with and its place, when it says them (`WAS`, `AT`).
+    let labelled = |v: &serde_json::Value| -> (Vec<Labeled>, Vec<Read>) {
         v.as_array()
             .into_iter()
             .flatten()
             .map(|e| match e {
-                serde_json::Value::Object(entry) => (Labeled { label: entry.get("label").map(words).unwrap_or_default(), value: entry.get("value").map(words).unwrap_or_default() }, entry.get(WAS).and_then(|w| w.as_str()).map(|w| w.trim().to_string())),
+                serde_json::Value::Object(entry) => {
+                    let read = entry.get(WAS).and_then(|w| w.as_str()).map(|w| (w.trim().to_string(), entry.get(AT).and_then(serde_json::Value::as_u64).and_then(|n| usize::try_from(n).ok())));
+                    (Labeled { label: entry.get("label").map(words).unwrap_or_default(), value: entry.get("value").map(words).unwrap_or_default() }, read)
+                }
                 other => (Labeled { label: String::new(), value: words(other) }, None),
             })
             .filter(|(e, _)| !e.value.trim().is_empty())
             .unzip()
     };
     let mut edit = edit_of(text);
-    let mut paired: Option<(&str, Vec<Option<String>>)> = None;
+    let mut paired: Option<(&str, Vec<Read>)> = None;
     match field {
         "kind" => return Ok(if words(value).trim() == "org" { as_office(text) } else { not_office(text) }),
         "name" => edit.name = words(value),
@@ -1368,22 +1379,29 @@ pub(crate) fn rewritten(out: Vec<Option<String>>, mut added: Vec<String>) -> Str
 /// words, every one of them); a new label rewrites only what that line says it is for
 /// (`relabel`); new values are added; values gone are removed, with the lines their group
 /// carried (Apple's `item1.X-ABLabel`). An entry that says the value it was read with (`was`,
-/// in `wanted`'s order: the side card's, `WAS`) is that line's first: its value changed there
+/// in `wanted`'s order: the side card's, `WAS`, with its place among the lines that say
+/// something, `AT`, so that of two lines with one value it is its own, review 66 R66-N3) is
+/// that line's first: its value changed there
 /// rewrites that line's value alone (`value_replaced`: its group, TYPE words, PREF and other
 /// parameters kept, review 66 R66-1), and its label is compared as the card holds it (`strict`
 /// in `same_label`); every other entry is paired by its value. A line with no value (an empty
 /// `EMAIL;TYPE=WORK:`, an address said only in its `LABEL` parameter) is never shown, so no
 /// edit names it: it stays (review 66 R66-8). Returns whether anything changed.
 #[allow(clippy::too_many_arguments)]
-fn merge(original: &[String], out: &mut [Option<String>], added: &mut Vec<String>, property: &str, wanted: &[(String, String)], was: &[Option<String>], labelled: bool) -> bool {
+fn merge(original: &[String], out: &mut [Option<String>], added: &mut Vec<String>, property: &str, wanted: &[(String, String)], was: &[Read], labelled: bool) -> bool {
     let present: Vec<usize> = original.iter().enumerate().filter(|(_, l)| lines::name(l) == property).map(|(i, _)| i).collect();
+    // The lines that say something, in their order: an entry's place (`AT`) among them.
+    let saying: Vec<usize> = present.iter().copied().filter(|i| !shown(&original[*i]).is_empty()).collect();
     let mut used: Vec<usize> = Vec::new();
     let mut changed = false;
-    // The entries that say the line they were read from, each paired with that line first.
+    // The entries that say the line they were read from, each paired with that line first: at
+    // its place when that line still shows its value, else the first unused one showing it.
     let mut paired: Vec<Option<usize>> = vec![None; wanted.len()];
     for (k, (_, value)) in wanted.iter().enumerate() {
-        let Some(read) = was.get(k).and_then(Option::as_deref).filter(|_| !value.is_empty()) else { continue };
-        if let Some(i) = present.iter().copied().find(|i| !used.contains(i) && shown(&original[*i]) == read) {
+        let Some((read, at)) = was.get(k).and_then(Option::as_ref).filter(|_| !value.is_empty()) else { continue };
+        let fits = |i: &usize| !used.contains(i) && shown(&original[*i]) == *read;
+        let found = at.and_then(|n| saying.get(n).copied()).filter(|i| fits(i)).or_else(|| present.iter().copied().find(|i| fits(i)));
+        if let Some(i) = found {
             used.push(i);
             paired[k] = Some(i);
         }
@@ -2786,17 +2804,18 @@ mod tests {
     /// vCard 2.1's bare TYPE words (`TEL;CELL;VOICE`), as older phones and exports write them.
     const RICH21: &str = "BEGIN:VCARD\r\nVERSION:2.1\r\nN:Exemple;Lou\r\nFN:Lou Exemple\r\nTEL;CELL;VOICE:+33 6 00 00 00 00\r\nTEL;WORK;FAX:+33 4 00 00 00 01\r\nEMAIL;INTERNET;PREF:lou@example.org\r\nEND:VCARD\r\n";
 
-    /// Entries as the side card holds them: each with its value as read (`WAS`).
+    /// Entries as the side card holds them: each with its value as read and its place (`WAS`, `AT`).
     fn read_entries(list: &[(&str, &str)]) -> serde_json::Value {
-        serde_json::Value::Array(list.iter().map(|(label, value)| serde_json::json!({ "label": label, "value": value, WAS: value })).collect())
+        serde_json::Value::Array(list.iter().enumerate().map(|(at, (label, value))| serde_json::json!({ "label": label, "value": value, WAS: value, AT: at })).collect())
     }
 
-    /// Entries without what pairs them with their lines (`WAS`), to compare what they say.
+    /// Entries without what pairs them with their lines (`WAS`, `AT`), to compare what they say.
     fn said(entries: &serde_json::Value) -> serde_json::Value {
         let mut out = entries.clone();
         for entry in out.as_array_mut().into_iter().flatten() {
             if let Some(entry) = entry.as_object_mut() {
                 entry.remove(WAS);
+                entry.remove(AT);
             }
         }
         out
@@ -2915,10 +2934,15 @@ mod tests {
         let anew = lines::unfold(&with_field(RICH4, "phones", &phones).unwrap().unwrap());
         assert!(anew.contains(&"TEL;TYPE=CELL,WORK:+33 6 00 00 00 09".to_string()) && !anew.iter().any(|l| l.contains("+33 6 00 00 00 02")), "{anew:?}");
         // Two lines with one value: the second changed on the card is the second written.
-        let twice = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:t\r\nFN:Lou\r\nTEL;TYPE=HOME:+33 4 00 00 00 00\r\nTEL;TYPE=WORK:+33 4 00 00 00 00\r\nEND:VCARD\r\n";
+        let twice = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:t\r\nFN:Lou\r\nTEL;TYPE=HOME;X-A=1:+33 4 00 00 00 00\r\nTEL;TYPE=WORK;PREF=1:+33 4 00 00 00 00\r\nEND:VCARD\r\n";
         let after = changed(twice, "phones", 1, "+33 4 00 00 00 09");
-        same_but(twice, &after, "TEL;TYPE=WORK:+33 4 00 00 00 00", "TEL;TYPE=WORK:+33 4 00 00 00 09");
-        assert!(after.contains(&"TEL;TYPE=HOME:+33 4 00 00 00 00".to_string()), "{after:?}");
+        same_but(twice, &after, "TEL;TYPE=WORK;PREF=1:+33 4 00 00 00 00", "TEL;TYPE=WORK;PREF=1:+33 4 00 00 00 09");
+        assert!(after.contains(&"TEL;TYPE=HOME;X-A=1:+33 4 00 00 00 00".to_string()), "{after:?}");
+        // The first of the two taken out on the card: the second's line stays, as it was (R66-N3).
+        let mut phones = card_fields(twice)["phones"].clone();
+        phones.as_array_mut().unwrap().remove(0);
+        let after = lines::unfold(&with_field(twice, "phones", &phones).unwrap().unwrap());
+        assert!(after.contains(&"TEL;TYPE=WORK;PREF=1:+33 4 00 00 00 00".to_string()) && !after.iter().any(|l| l.contains("X-A=1")), "{after:?}");
     }
 
     /// A label chosen on the side card is the person's choice (review 66 R66-N1): « work » chosen

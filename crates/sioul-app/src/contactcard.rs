@@ -443,7 +443,7 @@ mod tests {
         let key = path.display().to_string();
         let read = read(&key).unwrap();
         assert_eq!((read["name"].as_str(), read["kind"].as_str(), read["birthday"].as_str()), (Some("Cabinet Exemple"), Some("org"), Some("--05-12")), "{read}");
-        assert_eq!((read["emails"].clone(), read["phones"].clone(), read["categories"].clone()), (json!([{ "label": "work", "value": "accueil@example.org", "was": "accueil@example.org" }]), json!([{ "label": "Standard", "value": "04 00 00 00 00", "was": "04 00 00 00 00" }]), json!(["Santé"])));
+        assert_eq!((read["emails"].clone(), read["phones"].clone(), read["categories"].clone()), (json!([{ "label": "work", "value": "accueil@example.org", "was": "accueil@example.org", "at": 0 }]), json!([{ "label": "Standard", "value": "04 00 00 00 00", "was": "04 00 00 00 00", "at": 0 }]), json!(["Santé"])));
         assert!(uri_of(&key).starts_with("sioul:contact/"));
         assert!(made_in(&book, &json!({ "name": " ", "phones": [{ "label": "", "value": "04" }] })).is_err());
         assert_eq!(book.items().len(), 1, "nothing more written");
