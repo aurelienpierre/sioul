@@ -151,6 +151,11 @@ Item {
         function personAct(token, act, json) {
             mock.personActs = mock.personActs.concat([{ token: token, act: act, args: JSON.parse(json) }])
         }
+        // A field changed is written into the stand-in's card, then answered a moment later as
+        // the backend answers it (`things::change`): the field as the card reads it from what was
+        // written (`written_as_read`), or `contact-gone`. Held (`holdAnswers`, the race tests'):
+        // nothing written, nothing answered until the test says so (`answerChange`).
+        property bool holdAnswers: false
         function changeThing(token, kind, id, field, value) {
             mock.changes = mock.changes.concat([{ kind: kind, id: id, field: field, value: JSON.parse(value) }])
             mock.tokens = mock.tokens.concat([token])
@@ -159,6 +164,34 @@ Item {
                 next[id] = JSON.parse(value)
                 mock.moved = next
             }
+            if (mock.holdAnswers)
+                return
+            if (field !== "book")
+                root.cards = root.cards.map(c => c.key === id ? mock.withField(c, field, JSON.parse(value)) : c)
+            const read = JSON.parse(mock.contactCard(id))
+            const answer = { kind: kind, id: id, now: id, field: field, problem: read.problem || "" }
+            if (!read.problem)
+                answer.written = read.record[field]
+            Qt.callLater(() => mock.thingWritten(token, JSON.stringify(answer)))
+        }
+        // Card `c` with `field` written as `value`, as `contacts::with_field` writes it: an
+        // office's flag its `card`; labelled lines with what pairs them to the file (`was`, `at`,
+        // `of`, `was_label`) read again from what was written, when the card had them.
+        function withField(c, field, value) {
+            if (field === "kind")
+                return Object.assign({}, c, { card: value === true || value === "org" ? "org" : "" })
+            if (["emails", "phones", "addresses"].indexOf(field) >= 0 && Array.isArray(value)) {
+                const paired = (c[field] || []).some(e => e !== null && typeof e === "object" && e.was !== undefined)
+                const saying = value.filter(e => String(e.value || "").trim() !== "")
+                const lines = saying.map((e, at) => {
+                    const line = Object.assign({}, e)
+                    for (const key of ["was", "at", "of", "was_label"])
+                        delete line[key]
+                    return paired ? Object.assign(line, { was: line.value, at: at, of: saying.length, was_label: line.label || "" }) : line
+                })
+                return Object.assign({}, c, { [field]: lines })
+            }
+            return Object.assign({}, c, { [field]: value })
         }
         function removeThing(token, kind, id) {
             mock.removedThings = mock.removedThings.concat([{ kind: kind, id: id }])
@@ -390,6 +423,7 @@ Item {
             mock.calendars = { lines: [], agendas: [] }
             mock.saidAsks = []
             mock.dropReads = 0
+            mock.holdAnswers = false
             mock.readOnTheWindowsThread = 0
             mock.changes = []
             mock.removedThings = []
@@ -996,6 +1030,8 @@ Item {
             compare(mock.changes[0].field, "phones")
             compare(JSON.stringify(mock.changes[0].value), JSON.stringify([Object.assign(entry("cell", "+33 6 12 34 56 78", 0, 2), { value: "+33 6 12 34 56 79" }), entry("work", "+33 1 00 00 00 01", 1, 2)]), "sent as read again, the line added elsewhere with it")
             compare(JSON.stringify(card.thing.record.phones), JSON.stringify([entry("cell", "+33 6 12 34 56 79", 0, 2), entry("work", "+33 1 00 00 00 01", 1, 2)]), "kept as written: a second change pairs with its line")
+            tryVerify(() => card.ownWrites.phones === undefined, 2000, "answered and read back")
+            compare(asked(), 2, "the read its answer asked")
             // Typed over again; meanwhile another device puts a line before it: refused, the words go.
             mock.changes = []
             mock.status = ""
@@ -1005,7 +1041,7 @@ Item {
             keyClick(Qt.Key_8)
             root.cards = [root.office, Object.assign({}, root.jeanne, { phones: [entry("home", "+33 4 00 00 00 02", 0, 3), entry("cell", "+33 6 12 34 56 79", 1, 3), entry("work", "+33 1 00 00 00 01", 2, 3)] }), root.shared]
             mock.itemsChanged("contacts", JSON.stringify([root.jeanne.key]))
-            compare(asked(), 2, "its file named: read again")
+            compare(asked(), 3, "its file named: read again")
             wait(50)
             compare(card.thing.record.phones.length, 2, "not shown while words are typed")
             keyClick(Qt.Key_Return)
@@ -1164,6 +1200,7 @@ Item {
         // meanwhile: the second is written over the list as read. A read where another line
         // changed too, or one that still says the first as before its write, is a change: refused.
         function test_a_line_written_then_another_typed_before_the_read() {
+            mock.holdAnswers = true
             const entry = (label, value, at) => ({ label: label, value: value, was: value, at: at, of: 3, was_label: label })
             mock.status = ""
             mock.changes = []
@@ -1234,6 +1271,7 @@ Item {
         // Enter is refused, nothing sent over aZ. The row typed in is one the card's own write
         // changed: its new words never pass for the writer's own layout (`sameBut`).
         function test_the_line_just_written_then_changed_elsewhere_is_refused() {
+            mock.holdAnswers = true
             mock.status = ""
             mock.changes = []
             const urls = list => {
@@ -1334,6 +1372,7 @@ Item {
         // asked after the first write ([a1, b]) comes only now. It is no layout of the card's own
         // last write: Enter is refused, never [a1, bx] sent over « a12 »; the words wait in b.
         function test_a_read_between_two_writes_never_puts_the_older_back() {
+            mock.holdAnswers = true
             mock.status = ""
             mock.changes = []
             const urls = list => {
@@ -1383,6 +1422,7 @@ Item {
         // last: while two writes are not read back, a line they changed passes only as the last
         // sent it. Enter is refused, never [a1/, bx] sent over « a12 »; the words wait in b.
         function test_a_read_between_two_writes_laid_out_never_puts_the_older_back() {
+            mock.holdAnswers = true
             mock.status = ""
             mock.changes = []
             const urls = list => {
@@ -1420,6 +1460,7 @@ Item {
         // typed: the line as it was before the first write is never taken for the writer's
         // layout of the second (`before` kept over several writes): refused, nothing sent.
         function test_a_read_before_two_writes_never_puts_the_first_back() {
+            mock.holdAnswers = true
             mock.status = ""
             mock.changes = []
             root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org", "https://b.example.org"] }), root.shared]
@@ -1451,6 +1492,7 @@ Item {
         // b; Enter again, from the read shown, still writes nothing. The write answered as written
         // and its read come: Enter writes b's words over it, « a1 » kept.
         function test_a_read_older_than_the_card_s_own_write_never_puts_it_back() {
+            mock.holdAnswers = true
             mock.status = ""
             mock.changes = []
             const urls = list => {
@@ -1564,6 +1606,7 @@ Item {
         // « a1 » written and not answered, « x » typed in b, then a read made before that write
         // comes (z in a's place): Enter is refused and the words wait in b.
         function olderReadShown() {
+            mock.holdAnswers = true
             root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org", "https://b.example.org", "https://c.example.org"] }), root.shared]
             const card = createTemporaryObject(bareCard, root)
             card.show("contact", root.jeanne.key)
@@ -1593,6 +1636,7 @@ Item {
         // as its own write's (`written`): leaving the line writes its words, never refused, never
         // set back to the line as read under them.
         function test_the_line_just_written_typed_again_takes_its_own_layout() {
+            mock.holdAnswers = true
             mock.status = ""
             mock.changes = []
             root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org", "https://b.example.org"] }), root.shared]
@@ -1620,6 +1664,7 @@ Item {
         // which lays that number out the writer's way (a 4.0 card's `tel:`). Its own line as
         // written has not moved: the label chosen is written onto it, never refused.
         function test_a_label_chosen_after_its_own_line_came_back_laid_out_is_written() {
+            mock.holdAnswers = true
             mock.status = ""
             mock.changes = []
             const entry = (label, value, at) => ({ label: label, value: value, was: value, at: at, of: 2, was_label: label })
@@ -1654,6 +1699,7 @@ Item {
         // as the write left it, without that line. The card keeps showing the newer read, and
         // Enter in b writes nothing from the answer's older list.
         function test_an_answer_older_than_the_read_shown_never_replaces_it() {
+            mock.holdAnswers = true
             mock.status = ""
             mock.changes = []
             root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org", "https://b.example.org"] }), root.shared]
@@ -1698,6 +1744,7 @@ Item {
         // answer, which comes with no read after it. Enter writes the second over the list as the
         // answer says the file holds it: the first as its `tel:` line, paired with that line.
         function test_an_answer_heard_while_typing_is_the_base_with_no_read_after_it() {
+            mock.holdAnswers = true
             const entry = (label, value, at) => ({ label: label, value: value, was: value, at: at, of: 2, was_label: label })
             mock.status = ""
             mock.changes = []
@@ -1729,11 +1776,39 @@ Item {
             compare(mock.changes[1].value[0].was, "tel:+33612345679", "paired with the file's line")
         }
 
+        // Review 78 R78-N1 (mutation K of review 78): a number written and left, its answer laid
+        // out the writer's way and no read after it. Nothing typed in that field: the card takes
+        // the answer at once as its own write, so a second change pairs with the file's line.
+        function test_an_answer_with_nothing_typed_is_taken_at_once() {
+            mock.holdAnswers = true
+            const entry = (label, value, at) => ({ label: label, value: value, was: value, at: at, of: 1, was_label: label })
+            mock.status = ""
+            mock.changes = []
+            root.cards = [root.office, Object.assign({}, root.jeanne, { phones: [entry("cell", "+33 6 12 34 56 78", 0)] }), root.shared]
+            const card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            tryVerify(() => card.there && root.named(card, "thingLine-phones-0") !== undefined, 2000, "the card read")
+            const line = root.named(card, "thingLine-phones-0")
+            line.forceActiveFocus()
+            line.cursorPosition = line.text.length
+            keyClick(Qt.Key_Backspace)
+            keyClick(Qt.Key_9)
+            line.focus = false
+            compare(mock.changes.length, 1, "written")
+            compare(card.typing, null)
+            mock.dropReads = 1
+            mock.answerChange(0, [entry("cell", "tel:+33612345679", 0)])
+            compare(card.ownWrites.phones, undefined, "taken at once")
+            compare(card.thing.record.phones[0].value, "tel:+33612345679", "as the file holds it")
+            compare(card.thing.record.phones[0].was, "tel:+33612345679", "paired with the file's line")
+        }
+
         // Review 78 R78-3 (mutation D): the card's own write answered while words are typed in
         // that field, not taken yet. Words that begin in another row of it begin over the field
         // as written, never as sent. No row reaches this through the window today (each end of
         // words takes the answer first): the call is made as a row whose end was lost would.
         function test_words_begun_after_an_answer_begin_over_the_field_as_written() {
+            mock.holdAnswers = true
             mock.status = ""
             mock.changes = []
             root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org", "https://b.example.org"] }), root.shared]
@@ -1757,6 +1832,7 @@ Item {
         // typed there before the write's answer, then the answer and its read lay the address out
         // the writer's way. Left, the address writes its words: the read shown never sets them back.
         function test_an_address_just_written_typed_again_keeps_its_words() {
+            mock.holdAnswers = true
             const entry = (label, value) => ({ label: label, value: value, was: value, at: 0, of: 1, was_label: label })
             mock.changes = []
             mock.status = ""
@@ -1791,6 +1867,7 @@ Item {
         // answer still takes its token out of the card's writes, so the field is never left
         // `over` for good. Another line's words then write at the first Enter.
         function test_a_write_sent_before_the_card_moved_is_answered_all_the_same() {
+            mock.holdAnswers = true
             mock.status = ""
             mock.changes = []
             const urls = ["https://a.example.org", "https://b.example.org"]
@@ -1838,6 +1915,7 @@ Item {
         // the move comes back before the move's answer, saying the contact is gone. The answer
         // still moves the card to its new file, which it reads: never left saying it is gone.
         function test_a_move_answered_after_its_old_file_read_gone_follows_it() {
+            mock.holdAnswers = true
             mock.status = ""
             mock.changes = []
             const moved = Object.assign({}, root.jeanne, { key: "/books/jeanne2.vcf", place: "cloud/team", book: "Team" })
@@ -1968,6 +2046,8 @@ Item {
             compare(mock.status, "")
             compare(card.typing, null)
             tryVerify(() => card.there && card.thingId === root.office.key, 2000, "the other contact shown")
+            // Its write answered before the next card opens, which would read again at that answer.
+            wait(50)
             // Refused, said: another device took b out meanwhile.
             mock.changes = []
             card = createTemporaryObject(bareCard, root)
@@ -1989,6 +2069,7 @@ Item {
         // back. Another address typed before its read, which lays the first out its own way:
         // written over the list as read, never refused for the writer's layout.
         function test_a_read_given_the_card_s_own_write_keeps_it_unread() {
+            mock.holdAnswers = true
             mock.status = ""
             mock.changes = []
             const jeanne = (urls, phone) => Object.assign({}, root.jeanne, { urls: urls, phones: [{ label: "cell", value: phone }] })
