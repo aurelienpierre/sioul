@@ -1529,6 +1529,48 @@ Item {
             compare([0, 1].map(i => root.find(card, "thingPart-places-" + i + "-city").text), ["Lyon", places[0].city])
         }
 
+        // Review 74 R74-N1 (`typedEnds`'s `showing` alone): two places added, a city typed in the
+        // first, another device appends a place meanwhile, Enter: refused, and that place goes with
+        // its words. Its city (in a Loader) ends its editing a second time as the read shown makes
+        // the rows again: that end is no act of the person's and counts off nothing, so the other
+        // place added still waits.
+        function test_a_new_place_refused_leaves_the_other_place_added() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            win.requestActivate()
+            tryVerify(() => win.active, 2000, "the card's window in front")
+            verify(host.show({ kind: "routine", itemId: "structured" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && root.find(host.thingCard, "thingPart-places-0-city") !== null, 5000)
+            const card = host.thingCard
+            const reread = () => mock.answered(card.cardAsk.kind + " " + card.cardAsk.args, mock.ask(card.cardAsk.kind, card.cardAsk.args))
+            mock.status = ""
+            mock.changes = []
+            const add = root.find(root.find(card, "thingBlock-places"), "thingAddLine")
+            add.clicked()
+            add.clicked()
+            tryVerify(() => root.find(card, "thingPart-places-2-city") !== null, 2000, "two places added")
+            compare(card.pendingLines.places, 2)
+            tryVerify(() => root.find(card, "thingPart-places-2-name").activeFocus, 2000, "the caret in the last place added")
+            const city = root.find(card, "thingPart-places-1-city")
+            city.forceActiveFocus()
+            verify(city.activeFocus)
+            keyClick(Qt.Key_X)
+            compare(city.text, "x")
+            compare(card.typing.part, "city")
+            const added = { id: "p2", label: "work", name: "Atelier Zz", lines: ["2 allée Zz"], postcode: "69001", city: "Lyon", state: "", country: "FR", order: 1 }
+            mock.structured = Object.assign({}, mock.structured, { places: mock.structured.places.concat([added]) })
+            reread()
+            tryVerify(() => card.parked !== null, 2000, "the read waits")
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 0, "never written over the place appended")
+            compare(mock.status, mock.text("card-changed-since"))
+            compare(card.pendingLines.places, 1, "the other place added still waits")
+            tryVerify(() => root.find(card, "thingPart-places-2-city") !== null, 2000, "the places as read, one added")
+            wait(50)
+            compare([0, 1, 2].map(i => root.find(card, "thingPart-places-" + i + "-city").text), [mock.structured.places[0].city, "Lyon", ""])
+            compare(root.find(card, "thingPart-places-3-city"), null)
+            compare(mock.changes.length, 0)
+        }
+
         // Review 73 R73-N5: a label chosen from its line's list while words are typed in that
         // line's own text, another device having changed that line meanwhile: the label's end
         // is not the words' end (another part): its write is refused, the words still typed;

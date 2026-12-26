@@ -1465,6 +1465,38 @@ Item {
             tryVerify(() => root.named(card, "thingLine-urls-2") === undefined, 2000, "never two")
         }
 
+        // Review 74 R74-N1: two lines added, « n » typed in the first, another device appends z
+        // meanwhile, Enter: refused, and that line goes with its words, counted off once: the
+        // other line added still waits, empty (a place's part, in a Loader, is tst_thingcard's).
+        function test_a_new_line_refused_leaves_the_other_line_added() {
+            mock.status = ""
+            mock.changes = []
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org"] }), root.shared]
+            const card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            tryVerify(() => card.there && root.named(card, "thingLine-urls-0") !== undefined, 2000, "the card read")
+            const add = root.named(root.named(card, "thingBlock-urls"), "thingAddLine")
+            add.clicked()
+            add.clicked()
+            tryVerify(() => root.named(card, "thingLine-urls-2") !== undefined && root.named(card, "thingLine-urls-2").activeFocus, 2000, "two lines added")
+            const first = root.named(card, "thingLine-urls-1")
+            first.forceActiveFocus()
+            keyClick(Qt.Key_N)
+            compare(card.typing.index, 1)
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org", "https://z.example.org"] }), root.shared]
+            mock.itemsChanged("contacts", JSON.stringify(["jeanne-1"]))
+            tryVerify(() => card.parked !== null, 2000, "the read waits")
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 0, "never written over z")
+            compare(mock.status, "card-changed-since")
+            compare(card.pendingLines.urls, 1, "the other line added still waits")
+            tryVerify(() => root.named(card, "thingLine-urls-2") !== undefined, 2000)
+            wait(50)
+            compare([0, 1, 2].map(i => root.named(card, "thingLine-urls-" + i).text), ["https://a.example.org", "https://z.example.org", ""], "the lines as read, one empty line")
+            verify(root.named(card, "thingLine-urls-3") === undefined)
+            compare(mock.changes.length, 0)
+        }
+
         // Review 73 R73-N4: a read held back while a number is typed; a web address written from
         // the card meanwhile (put into that read too); the number written by Enter, the read
         // shown. That read does not hold the address's write yet: still the card's own, not read
