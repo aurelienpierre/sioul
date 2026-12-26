@@ -1756,10 +1756,42 @@ fn value_replaced(line: &str, property: &str, value: &str) -> String {
         head.to_string()
     };
     // vCard 2.1's encoding said how the old value was written (`ENCODING=QUOTED-PRINTABLE`, its
-    // bare `QUOTED-PRINTABLE`, `CHARSET`): the new one is plain text, which a `=` and two hex
-    // digits must never be decoded from (review 68 R68-N3).
-    let head = without_params(&head, &["ENCODING", "CHARSET", "QUOTED-PRINTABLE"]);
+    // bare `QUOTED-PRINTABLE`): the new one is plain text, which a `=` and two hex digits must
+    // never be decoded from (review 68 R68-N3). Its `CHARSET` stays, said as the new value's,
+    // UTF-8: a 2.1 reader without it reads « Église » as ASCII or Latin-1 (review 70 R70-N3).
+    let head = charset_utf8(&without_params(&head, &["ENCODING", "QUOTED-PRINTABLE"]));
     format!("{head}:{written}")
+}
+
+/// A line's head with its `CHARSET` said as UTF-8, the charset of what Sioul writes: one that
+/// said it already kept as written, another (`ISO-8859-1`, which told how the old value's bytes
+/// were encoded) said anew; a head without one as it is.
+fn charset_utf8(head: &str) -> String {
+    let parts = head_parts(head);
+    let first = parts.first().copied().unwrap_or_default();
+    let said = parts.iter().skip(1).map(|p| match p.split_once('=') {
+        Some((name, value)) if name.trim().eq_ignore_ascii_case("CHARSET") && !value.trim().trim_matches('"').eq_ignore_ascii_case("UTF-8") => "CHARSET=UTF-8",
+        _ => p,
+    });
+    std::iter::once(first).chain(said).collect::<Vec<_>>().join(";")
+}
+
+/// A line's head cut at each `;` outside quotes: its group and name first, then each parameter as written.
+fn head_parts(head: &str) -> Vec<&str> {
+    let mut parts: Vec<&str> = Vec::new();
+    let (mut quoted, mut start) = (false, 0);
+    for (at, c) in head.char_indices() {
+        match c {
+            '"' => quoted = !quoted,
+            ';' if !quoted => {
+                parts.push(&head[start..at]);
+                start = at + 1;
+            }
+            _ => {}
+        }
+    }
+    parts.push(&head[start..]);
+    parts
 }
 
 /// A number as a `tel:` link (RFC 3966 §3), for a line written as one (vCard 4.0's
@@ -1785,19 +1817,7 @@ fn tel_uri(value: &str) -> Option<String> {
 /// (`names`, upper case; a bare word of 2.1, `QUOTED-PRINTABLE`, by itself), every other part as
 /// written, quotes and all.
 fn without_params(head: &str, names: &[&str]) -> String {
-    let mut parts: Vec<&str> = Vec::new();
-    let (mut quoted, mut start) = (false, 0);
-    for (at, c) in head.char_indices() {
-        match c {
-            '"' => quoted = !quoted,
-            ';' if !quoted => {
-                parts.push(&head[start..at]);
-                start = at + 1;
-            }
-            _ => {}
-        }
-    }
-    parts.push(&head[start..]);
+    let parts = head_parts(head);
     let first = parts.first().copied().unwrap_or_default();
     let kept = parts.iter().skip(1).filter(|p| !names.contains(&p.split_once('=').map_or(**p, |(n, _)| n).trim().to_ascii_uppercase().as_str()));
     std::iter::once(first).chain(kept.copied()).collect::<Vec<_>>().join(";")
@@ -3101,10 +3121,14 @@ mod tests {
         // vCard 2.1's bare words.
         let after = changed(RICH21, "phones", 1, "+33 4 00 00 00 09");
         same_but(RICH21, &after, "TEL;WORK;FAX:+33 4 00 00 00 01", "TEL;WORK;FAX:+33 4 00 00 00 09");
-        // 2.1's encoding of the old value goes with it: the new one is plain text (review 68 R68-N3).
+        // 2.1's encoding of the old value goes with it: the new one is plain text (review 68 R68-N3);
+        // its CHARSET stays, said as UTF-8, the new value's (review 70 R70-N3).
         let encoded = "BEGIN:VCARD\r\nVERSION:2.1\r\nFN:Lou\r\nADR;HOME;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:;;1 rue;Lyon;;69000;France\r\nTEL;WORK;QUOTED-PRINTABLE:+33 4 00 00 00 01\r\nEND:VCARD\r\n";
-        let after = changed(encoded, "addresses", 0, "2 rue\n69000 Lyon\nFrance");
-        same_but(encoded, &after, "ADR;HOME;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:;;1 rue;Lyon;;69000;France", "ADR;HOME:;;2 rue;Lyon;;69000;France");
+        let after = changed(encoded, "addresses", 0, "2 rue de l'Église\n69000 Lyon\nFrance");
+        same_but(encoded, &after, "ADR;HOME;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:;;1 rue;Lyon;;69000;France", "ADR;HOME;CHARSET=UTF-8:;;2 rue de l'Église;Lyon;;69000;France");
+        assert_eq!(charset_utf8("NOTE;CHARSET=ISO-8859-1"), "NOTE;CHARSET=UTF-8", "another charset said anew");
+        assert_eq!(charset_utf8("item1.ADR;HOME;charset=\"utf-8\""), "item1.ADR;HOME;charset=\"utf-8\"", "UTF-8 kept as written");
+        assert_eq!(charset_utf8("TEL;WORK"), "TEL;WORK", "none: none added");
         let after = changed(encoded, "phones", 0, "+33 4 00 00 00 09");
         same_but(encoded, &after, "TEL;WORK;QUOTED-PRINTABLE:+33 4 00 00 00 01", "TEL;WORK:+33 4 00 00 00 09");
         // Sent without `was` (an agent's update, an older card): a new line, with every TYPE word its label says.
