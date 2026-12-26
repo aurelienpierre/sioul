@@ -266,11 +266,12 @@ pub(crate) fn types_of(line: &Line) -> Vec<String> {
     line.params.iter().filter(|(n, _)| n == "TYPE").flat_map(|(_, v)| v.split(',').map(|t| t.trim().to_lowercase())).filter(|t| !t.is_empty()).collect()
 }
 
-/// "work", "home", "cell"…; "internet", "voice" and "pref" say nothing.
+/// "work", "home", "cell"…; "internet", "voice" and "pref" say nothing, nor vCard 2.1's bare
+/// encoding words (`TEL;WORK;QUOTED-PRINTABLE`: how the value is written, review 68 R68-N3).
 pub(crate) fn label_of(line: &Line) -> String {
     let mut labels: Vec<String> = Vec::new();
     for kind in types_of(line) {
-        if !matches!(kind.as_str(), "internet" | "voice" | "pref" | "x400") && !kind.starts_with("x-") && !labels.contains(&kind) {
+        if !matches!(kind.as_str(), "internet" | "voice" | "pref" | "x400" | "quoted-printable" | "base64" | "8bit" | "7bit") && !kind.starts_with("x-") && !labels.contains(&kind) {
             labels.push(kind);
         }
     }
@@ -1150,6 +1151,14 @@ pub fn as_office(text: &str) -> Option<String> {
     let four = card.iter().any(|l| lines::name(l) == "VERSION" && lines::value(l).trim() == "4.0");
     let mut out: Vec<Option<String>> = card.iter().cloned().map(Some).collect();
     let mut added = Vec::new();
+    if !four {
+        // vCard 4.0's word in an older card (another program's): `KIND:individual`, which
+        // `card_kind` reads first, would say otherwise than the mark and each press would add
+        // another; taken out, as `not_office` takes a 3.0 `KIND:org` out (review 68 R68-N2).
+        for (i, _) in card.iter().enumerate().filter(|(_, l)| lines::name(l) == "KIND" && shown(l).eq_ignore_ascii_case("individual")) {
+            out[i] = None;
+        }
+    }
     if four {
         match first("KIND") {
             Some(i) => out[i] = Some("KIND:org".into()),
@@ -1650,7 +1659,7 @@ fn with_types(line: &str, types: &[&str]) -> String {
     parts.push(&head[start..]);
     let says = |t: &str| {
         let t = t.trim().to_lowercase();
-        !t.is_empty() && !matches!(t.as_str(), "internet" | "voice" | "pref" | "x400") && !t.starts_with("x-")
+        !t.is_empty() && !matches!(t.as_str(), "internet" | "voice" | "pref" | "x400" | "quoted-printable" | "base64" | "8bit" | "7bit") && !t.starts_with("x-")
     };
     let mut kept: Vec<String> = vec![parts[0].to_string()];
     let mut placed = false;
@@ -1732,6 +1741,10 @@ fn value_replaced(line: &str, property: &str, value: &str) -> String {
     } else {
         head.to_string()
     };
+    // vCard 2.1's encoding said how the old value was written (`ENCODING=QUOTED-PRINTABLE`, its
+    // bare `QUOTED-PRINTABLE`, `CHARSET`): the new one is plain text, which a `=` and two hex
+    // digits must never be decoded from (review 68 R68-N3).
+    let head = without_params(&head, &["ENCODING", "CHARSET", "QUOTED-PRINTABLE"]);
     format!("{head}:{written}")
 }
 
@@ -1755,7 +1768,8 @@ fn tel_uri(value: &str) -> Option<String> {
 }
 
 /// A line's head (group, name and parameters, no colon) without the parameters named
-/// (`names`, upper case), every other part as written, quotes and all.
+/// (`names`, upper case; a bare word of 2.1, `QUOTED-PRINTABLE`, by itself), every other part as
+/// written, quotes and all.
 fn without_params(head: &str, names: &[&str]) -> String {
     let mut parts: Vec<&str> = Vec::new();
     let (mut quoted, mut start) = (false, 0);
@@ -1771,7 +1785,7 @@ fn without_params(head: &str, names: &[&str]) -> String {
     }
     parts.push(&head[start..]);
     let first = parts.first().copied().unwrap_or_default();
-    let kept = parts.iter().skip(1).filter(|p| !p.split_once('=').is_some_and(|(n, _)| names.contains(&n.trim().to_ascii_uppercase().as_str())));
+    let kept = parts.iter().skip(1).filter(|p| !names.contains(&p.split_once('=').map_or(**p, |(n, _)| n).trim().to_ascii_uppercase().as_str()));
     std::iter::once(first).chain(kept.copied()).collect::<Vec<_>>().join(";")
 }
 
@@ -3073,6 +3087,12 @@ mod tests {
         // vCard 2.1's bare words.
         let after = changed(RICH21, "phones", 1, "+33 4 00 00 00 09");
         same_but(RICH21, &after, "TEL;WORK;FAX:+33 4 00 00 00 01", "TEL;WORK;FAX:+33 4 00 00 00 09");
+        // 2.1's encoding of the old value goes with it: the new one is plain text (review 68 R68-N3).
+        let encoded = "BEGIN:VCARD\r\nVERSION:2.1\r\nFN:Lou\r\nADR;HOME;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:;;1 rue;Lyon;;69000;France\r\nTEL;WORK;QUOTED-PRINTABLE:+33 4 00 00 00 01\r\nEND:VCARD\r\n";
+        let after = changed(encoded, "addresses", 0, "2 rue\n69000 Lyon\nFrance");
+        same_but(encoded, &after, "ADR;HOME;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:;;1 rue;Lyon;;69000;France", "ADR;HOME:;;2 rue;Lyon;;69000;France");
+        let after = changed(encoded, "phones", 0, "+33 4 00 00 00 09");
+        same_but(encoded, &after, "TEL;WORK;QUOTED-PRINTABLE:+33 4 00 00 00 01", "TEL;WORK:+33 4 00 00 00 09");
         // Sent without `was` (an agent's update, an older card): a new line, with every TYPE word its label says.
         let mut phones = said(&card_fields(RICH4)["phones"]);
         phones[2]["value"] = "+33 6 00 00 00 09".into();
@@ -3317,5 +3337,14 @@ mod tests {
         assert_eq!(read(&back), "");
         // A 3.0 card with no name to guess its parts from: nothing written, rather than REV alone (R66-N4).
         assert_eq!(not_office("BEGIN:VCARD\r\nVERSION:3.0\r\nN:;;;;\r\nORG:Cabinet\r\nEND:VCARD\r\n"), None);
+        // A 3.0 card with vCard 4.0's `KIND:individual` (review 68 R68-N2): marked once, its KIND out
+        // with Apple's mark in, a second press writing nothing; taken off as any 3.0 card's.
+        let older = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:k\r\nKIND:individual\r\nFN:Jeanne Exemple\r\nN:Exemple;Jeanne;;;\r\nORG:Exemple SARL\r\nEND:VCARD\r\n";
+        let marked = as_office(older).unwrap();
+        assert_eq!(read(&marked), "org", "{marked}");
+        assert_eq!(kept(&marked), kept(&older.replace("KIND:individual\r\n", "").replace("END:VCARD", "X-ABShowAs:COMPANY\r\nEND:VCARD")), "{marked}");
+        assert_eq!(as_office(&marked), None, "marked already: never a second X-ABShowAs");
+        let back = not_office(&marked).unwrap();
+        assert_eq!((read(&back), kept(&back)), (String::new(), kept(&older.replace("KIND:individual\r\n", ""))), "{back}");
     }
 }
