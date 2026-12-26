@@ -399,6 +399,8 @@ pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) ->
         "call-back" => call_back(qt, shared, &key),
         "pick" => pick(qt, shared, &key, &asked["found"].to_string()),
         "add" => add_to_card(qt, shared, &key, &text("what"), &text("value")),
+        // The hours typed in its form (OpeningHoursForm.qml), as `typed` {open, phone, note, holidays_open}.
+        "save" => save_contact_hours(qt, shared, &key, &asked["typed"].to_string()),
         _ => serde_json::json!({ "error": tr().text("task-save-failed-unknown", None) }).to_string(),
     };
     let mut answer: serde_json::Value = serde_json::from_str(&answer).unwrap_or_default();

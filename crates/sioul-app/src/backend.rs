@@ -733,19 +733,15 @@ pub mod qobject {
         #[qinvokable]
         fn read_hours(self: &Sioul, text: &QString) -> QString;
 
-        /// Saves a card's hours from their form (JSON {open, phone, note,
-        /// holidays_open}): {"ok", "changed", "ticked"} or {"error"}.
-        #[qinvokable]
-        fn save_contact_hours(self: Pin<&mut Sioul>, key: &QString, typed: &QString) -> QString;
-
         /// An office's hours' acts on its card, made by the forms' thread, never the window's
         /// (`offices::act`): "mark" {key} ("This is an office, a shop or a practice", the card
         /// marked as an organisation's: {"ok"}), "call-back" {key} (the task "Call ‹name›":
         /// {"uid"}, or {"again"} for a second press within a second), "pick" {key, found} (one
         /// office of "Is it this one?", its hours on the card: {"ok", "changed", "ticked",
         /// "offers"}), "add" {key, what, value} (a number or an address a lookup found, added:
-        /// {"ok"}); each {"error"} when refused. Told by `thing_written` with `token`, the
-        /// answer with {kind "hours", act, key}.
+        /// {"ok"}), "save" {key, typed} (the hours typed in its form, {open, phone, note,
+        /// holidays_open}: {"ok", "changed", "ticked"}); each {"error"} when refused. Told by
+        /// `thing_written` with `token`, the answer with {kind "hours", act, key}.
         #[qinvokable]
         fn hours_act(self: &Sioul, token: &QString, act: &QString, json: &QString);
 
@@ -8980,10 +8976,6 @@ impl qobject::Sioul {
         QString::from(&crate::offices::read_hours(&text.to_string()))
     }
 
-    fn save_contact_hours(self: Pin<&mut Self>, key: &QString, typed: &QString) -> QString {
-        QString::from(&crate::offices::save_contact_hours(&self.qt_thread(), &self.shared(), &key.to_string(), &typed.to_string()))
-    }
-
     fn hours_act(&self, token: &QString, act: &QString, json: &QString) {
         let (qt, shared, token, act, json) = (self.qt_thread(), self.shared(), token.to_string(), act.to_string(), json.to_string());
         let queue = shared.form_writes.clone();
@@ -14564,7 +14556,11 @@ mod tests {
         let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
         let code = backend.split("\nmod tests {").next().unwrap();
-        for gone in ["fn mark_office(self", "fn call_back(self", "fn pick_hours(", "fn add_to_card(self"] {
+        // The hours typed in its form too (implementer 83): `save_contact_hours` is an act.
+        assert!(std::fs::read_to_string(dir.join("src/offices.rs")).unwrap().contains("\"save\" => save_contact_hours(qt, shared, &key, &asked[\"typed\"].to_string()),"));
+        let form = std::fs::read_to_string(dir.join("qml/OpeningHoursForm.qml")).unwrap();
+        assert!(!form.contains(".saveContactHours(") && form.contains("form.sioul.hoursAct(form.saving, \"save\","), "the form saves through the act");
+        for gone in ["fn mark_office(self", "fn call_back(self", "fn pick_hours(", "fn add_to_card(self", "fn save_contact_hours(self"] {
             assert!(!code.contains(gone), "a synchronous door left: {gone}");
         }
         assert!(code.contains("fn hours_act(self: &Sioul, token: &QString, act: &QString, json: &QString);"));

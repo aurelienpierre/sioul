@@ -123,19 +123,20 @@ Item {
                 mock.picked = mock.picked.concat([JSON.stringify(args.found)])
             else if (act === "add")
                 mock.added = mock.added.concat([args.what + "=" + args.value])
+            else if (act === "save")
+                mock.saved = mock.saved.concat([JSON.stringify(args.typed)])
             if (mock.holdActs)
                 return
             const answer = mock.actAnswer(act)
             Qt.callLater(() => mock.thingWritten(token, JSON.stringify(Object.assign({ kind: "hours", act: act, key: args.key }, answer))))
         }
         function actAnswer(act) {
-            return act === "call-back" ? { uid: "call-" + mock.calls } : act === "pick" ? { ok: true, changed: true, ticked: 0, offers: { phone: "+33 1 98 76 54 32", address: "" } } : { ok: true }
+            return act === "call-back" ? { uid: "call-" + mock.calls } : act === "pick" ? { ok: true, changed: true, ticked: 0, offers: { phone: "+33 1 98 76 54 32", address: "" } } : act === "save" ? { ok: true, changed: true, ticked: 0 } : { ok: true }
         }
         function answerAct(at, answer) {
             const asked = mock.acts[at]
             mock.thingWritten(asked.token, JSON.stringify(Object.assign({ kind: "hours", act: asked.act, key: asked.args.key }, answer || mock.actAnswer(asked.act))))
         }
-        function saveContactHours(key, typed) { mock.saved = mock.saved.concat([typed]); return JSON.stringify({ ok: true, changed: true, ticked: 0 }) }
 
         // As the core reads them, for what these tests type: days (English or French
         // two letters, a range), then hours ("9-12", "09:00-12:00", "9h"), going
@@ -835,6 +836,50 @@ Item {
             verify(sent.open.indexOf("mo 09:00-12:00, 14:00-18:00") >= 0, sent.open)
             verify(sent.note.indexOf("9-12 and 2-5") >= 0 && sent.note.indexOf("Closed in August") === 0, sent.note)
             compare(sent.holidays_open, false)
+        }
+
+        // Save is made by the forms' thread (`hoursAct("save")`), never the window's: the form
+        // waits for its answer; a second Save while it is asked makes nothing; refused, its
+        // problem is said and the form stays; saved, it closes and says so; closed meanwhile,
+        // a problem goes to the status line.
+        function test_the_form_s_save_waits_for_its_answer_once() {
+            mock.holdActs = true
+            mock.acts = []
+            mock.status = ""
+            const form = createTemporaryObject(formComponent, root, {})
+            const saved = { count: 0 }
+            form.saved.connect(() => saved.count++)
+            form.edit("/books/hall.vcf", root.hall)
+            tryVerify(() => form.opened, 2000)
+            waitForRendering(form.contentItem)
+            const save = root.named(form.footer, "openingHoursFormSave")
+            mouseClick(save)
+            mouseClick(save)
+            compare(mock.acts.length, 1, "one while it is asked")
+            compare(mock.acts[0].act, "save")
+            compare(mock.acts[0].args.key, "/books/hall.vcf")
+            verify(form.opened, "open until it is answered")
+            mock.thingWritten("another", JSON.stringify({ kind: "hours", act: "save", key: "/books/hall.vcf", error: "x" }))
+            verify(form.opened && form.problem === "", "another asker's answer")
+            mock.answerAct(0, { error: "hours-read-only" })
+            compare(form.problem, "hours-read-only", "said in the form")
+            verify(form.opened, "the form stays")
+            mouseClick(save)
+            compare(mock.acts.length, 2, "asked again")
+            mock.answerAct(1)
+            tryVerify(() => !form.opened, 2000, "saved: closed")
+            compare(saved.count, 1)
+            // Closed while asked: its problem goes to the status line.
+            form.edit("/books/hall.vcf", root.hall)
+            form.open()
+            tryVerify(() => form.opened, 2000)
+            mouseClick(save)
+            form.close()
+            tryVerify(() => !form.opened, 2000)
+            mock.answerAct(2, { error: "contact-gone" })
+            compare(mock.status, "contact-gone", "said in the status line")
+            compare(saved.count, 1, "nothing more said saved")
+            mock.holdActs = false
         }
 
         // "Open on public holidays": as the card says it; 24/7 ticks it; kept in what is saved (review 4).

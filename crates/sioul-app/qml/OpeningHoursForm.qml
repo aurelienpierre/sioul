@@ -11,10 +11,10 @@
 // of their own on public holidays tick. When it answers the phone at other
 // hours, those too; the free line for what Sioul cannot count. Save reads
 // what was typed last first, a word still being composed by a phone's
-// keyboard included. Saved through the contacts' own writer: what Sioul
-// counts is written in OpenStreetMap's syntax, what it cannot goes to the
-// free line, nothing dropped; hours that count the same as the card's are
-// left as they are.
+// keyboard included. Saved through the contacts' own writer, by the forms'
+// thread (`hoursAct("save")`): what Sioul counts is written in
+// OpenStreetMap's syntax, what it cannot goes to the free line, nothing
+// dropped; hours that count the same as the card's are left as they are.
 
 pragma ComponentBehavior: Bound
 
@@ -48,6 +48,35 @@ SafeDialog {
     }
 
     signal saved
+
+    // Save, made by the forms' thread, never the window's (`hoursAct("save")` → `offices::act` →
+    // `save_contact_hours`): the token asked and not yet answered, "" for none. A second Save
+    // while it is asked makes nothing; refused, its problem is said and the form stays; saved, it
+    // closes. Closed meanwhile (Cancel, Escape), a problem goes to the status line.
+    property string saving: ""
+    function savedHeard(token, text) {
+        if (token === "" || token !== form.saving)
+            return
+        form.saving = ""
+        const answer = JSON.parse(text || "{}")
+        if (answer.error) {
+            if (form.opened)
+                form.problem = answer.error
+            else
+                form.sioul.status = answer.error
+            return
+        }
+        form.close()
+        form.saved()
+    }
+    readonly property Connections heard: Connections {
+        target: form.sioul
+        ignoreUnknownSignals: true
+
+        function onThingWritten(token, answer) {
+            form.savedHeard(token, answer)
+        }
+    }
 
     // Opens on a card's hours as its section showed them.
     function edit(key, shown) {
@@ -143,6 +172,8 @@ SafeDialog {
     }
 
     function save() {
+        if (form.saving !== "")
+            return
         // The field typed in last gives up the focus: a word still being composed by a phone's
         // keyboard is committed and its editing ends, read as it ends; else read here.
         scroll.forceActiveFocus()
@@ -156,13 +187,9 @@ SafeDialog {
                 free = free === "" ? day : free + "; " + day
         }
         const typed = { open: shortForm.text, phone: phoneDiffers.checked ? phoneForm.text : "", note: free, holidays_open: holidaysOpen.checked }
-        const answer = JSON.parse(form.sioul.saveContactHours(form.key, JSON.stringify(typed)) || "{}")
-        if (answer.error) {
-            form.problem = answer.error
-            return
-        }
-        form.close()
-        form.saved()
+        form.problem = ""
+        form.saving = "hours-save " + form.key + " " + Date.now()
+        form.sioul.hoursAct(form.saving, "save", JSON.stringify({ key: form.key, typed: typed }))
     }
 
     objectName: "openingHoursForm"
