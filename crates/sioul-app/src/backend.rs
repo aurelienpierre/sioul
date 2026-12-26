@@ -12316,7 +12316,10 @@ impl qobject::Sioul {
         queue.put(
             "formwrites",
             Box::new(move || {
-                let answer = crate::invoices::new_draft(&shared, &making);
+                // A draft whose making breaks is still answered, so that the button that asked it
+                // is never left greyed (review 68 R68-N7).
+                let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::invoices::new_draft(&shared, &making)))
+                    .unwrap_or_else(|_| serde_json::json!({ "error": tr().text("task-save-failed-unknown", None) }).to_string());
                 let _ = qt.queue(move |mut sioul| sioul.as_mut().invoice_draft_made(QString::from(&token), QString::from(&answer)));
             }),
         );
@@ -14494,6 +14497,8 @@ mod tests {
         assert!(code.contains("fn make_invoice_draft(self: &Sioul, token: &QString, making: &QString);") && code.contains("fn invoice_draft_made(self: Pin<&mut Sioul>, token: QString, answer: QString);"));
         let made = code.split("    fn make_invoice_draft(&self, token: &QString, making: &QString) {").nth(1).expect("its body").split("\n    }\n").next().unwrap();
         assert!(made.contains("shared.form_writes.clone()") && made.contains("queue.put(") && made.contains("crate::invoices::new_draft(&shared, &making)") && made.contains("invoice_draft_made("), "{made}");
+        // Answered when the making breaks too: the button is never left greyed (review 68 R68-N7).
+        assert!(made.contains("std::panic::catch_unwind(") && made.contains("\"error\": tr().text(\"task-save-failed-unknown\""), "{made}");
         let block = std::fs::read_to_string(dir.join("qml/ContactBlock.qml")).unwrap();
         assert!(!block.contains("sioul.newInvoiceDraft(") && !block.contains("sioul.contactHours("), "nothing read or written on the window's thread");
         assert!(block.contains("block.sioul.makeInvoiceDraft(block.billAsked,") && block.contains("function onInvoiceDraftMade(token, answer) {"));
