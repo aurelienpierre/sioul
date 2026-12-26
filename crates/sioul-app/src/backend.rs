@@ -14549,7 +14549,13 @@ mod tests {
         assert!(act.contains("shared.form_writes.clone()") && act.contains("queue.put(") && act.contains("std::panic::catch_unwind(") && act.contains("crate::offices::act(&qt, &shared, &act, &json)") && act.contains("thing_written("), "{act}");
         let offices = std::fs::read_to_string(dir.join("src/offices.rs")).unwrap();
         let offices = offices.split("#[cfg(test)]").next().unwrap();
-        assert!(!offices.contains("static "), "no static in offices.rs");
+        // A declaration, never the word: `&'static str` is no static (review 81 R81-3).
+        let declared = |l: &str| {
+            let l = l.trim_start();
+            ["static ", "pub static ", "pub(crate) static ", "pub(super) static "].iter().any(|d| l.starts_with(d)) || l.starts_with("thread_local!")
+        };
+        assert!(!offices.lines().any(declared), "no static in offices.rs");
+        assert!(declared("    static LAST_CALL_BACK: Mutex<u8> = Mutex::new(0);") && !declared("fn map_stopped() -> &'static str {"), "a declaration is told from a lifetime");
         let dispatch = offices.split("pub(crate) fn act(").nth(1).unwrap().split("\n}\n").next().unwrap();
         for arm in ["\"mark\" => mark_office(", "\"call-back\" => call_back(", "\"pick\" => pick(", "\"add\" => add_to_card("] {
             assert!(dispatch.contains(arm), "{arm}");
