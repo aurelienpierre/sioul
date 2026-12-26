@@ -1199,6 +1199,41 @@ Item {
             verify(mock.status.indexOf("card-changed-since") === 0, mock.status)
         }
 
+        // Review 73 R73-3 (probe PS): « 1 » typed in a and written by Enter, « 2 » typed on the
+        // same line before the card is read again, and another device makes it aZ meanwhile:
+        // Enter is refused, nothing sent over aZ. The row typed in is one the card's own write
+        // changed: its new words never pass for the writer's own layout (`sameBut`).
+        function test_the_line_just_written_then_changed_elsewhere_is_refused() {
+            mock.status = ""
+            mock.changes = []
+            const urls = list => {
+                root.cards = [root.office, Object.assign({}, root.jeanne, { urls: list }), root.shared]
+                mock.itemsChanged("contacts", JSON.stringify(["jeanne-1"]))
+            }
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org", "https://b.example.org"] }), root.shared]
+            const card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            tryVerify(() => card.there && root.named(card, "thingLine-urls-1") !== undefined, 2000, "the card read")
+            const a = root.named(card, "thingLine-urls-0")
+            a.forceActiveFocus()
+            a.cursorPosition = a.text.length
+            keyClick(Qt.Key_1)
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 1, "« 1 » written")
+            compare(JSON.stringify(mock.changes[0].value), JSON.stringify(["https://a.example.org1", "https://b.example.org"]))
+            keyClick(Qt.Key_2)
+            compare(card.typing.index, 0, "typed on the line just written")
+            urls(["https://aZ.example.org", "https://b.example.org"])
+            wait(50)
+            compare(a.text, "https://a.example.org12", "not refilled while typing")
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 1, "never written over aZ")
+            compare(mock.status, "card-changed-since")
+            wait(50)
+            compare(root.named(card, "thingLine-urls-0").text, "https://aZ.example.org", "shown as read")
+            compare(mock.changes.length, 1)
+        }
+
         // « Ajouter » pressed while words are typed in a line of the same list, by a click that
         // gives no focus (as on macOS): the words end first, written, before the rows are made
         // again with one more; the card waits on no row (review 72 R72-1, seen by implementer 73).

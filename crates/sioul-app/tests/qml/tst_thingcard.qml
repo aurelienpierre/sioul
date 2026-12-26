@@ -1379,6 +1379,37 @@ Item {
             compare(card.typing, null)
         }
 
+        // Review 73 R73-3 (probe PT): a label typed, typed back as it was, then left: nothing
+        // written, and the typing ends, so the card's next read is shown at once rather than
+        // held back for good.
+        function test_a_label_typed_back_then_left_holds_back_no_read() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            win.requestActivate()
+            tryVerify(() => win.active, 2000, "the card's window in front")
+            verify(host.show({ kind: "routine", itemId: "labelled" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && host.thingCard.thingId === "labelled", 5000)
+            const card = host.thingCard
+            tryVerify(() => root.find(card, "thingLine-emails-1") !== null, 2000)
+            const reread = () => mock.answered(card.cardAsk.kind + " " + card.cardAsk.args, mock.ask(card.cardAsk.kind, card.cardAsk.args))
+            const label = root.find(card, "thingLineLabel-emails-0")
+            mouseClick(label.contentItem)
+            verify(label.activeFocus, "the label box's words in reach of the keys")
+            keyClick(Qt.Key_End)
+            keyClick(Qt.Key_X)
+            compare(card.typing.part, "label", "a label typed is words typed")
+            keyClick(Qt.Key_Backspace)
+            compare(label.editText, label.currentText, "typed back as it was")
+            root.find(card, "thingLine-emails-1").forceActiveFocus()
+            compare(mock.changes.length, 0, "nothing written")
+            compare(card.typing, null, "the typing ended")
+            // Another device changes the second address: shown at once.
+            mock.labelled = { title: "Ada", emails: [mock.labelled.emails[0], { label: "home", value: "zz@example.org" }] }
+            root.find(card, "thingLine-emails-1").focus = false
+            reread()
+            tryVerify(() => card.thing.record.emails[1].value === "zz@example.org", 2000, "read at once")
+            compare(card.parked, null)
+        }
+
         // Review 72 R72-S1 (b): an identifier being typed is words typed: a read that comes
         // meanwhile waits, so the digit typed stays and is written; an identifier put before it
         // elsewhere: refused at Enter, nothing sent, the identifiers shown as read.
