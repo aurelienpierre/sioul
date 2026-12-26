@@ -80,12 +80,23 @@ pub(crate) fn read(key: &str) -> Result<Value, String> {
 }
 
 /// What one field's write changed in its card's file, for its « Annuler » (review 66 R66-2): the
-/// file, its text before, and its text as the write left it.
+/// file, its text before, and its text as the write left it (`after`, read again for Undo to
+/// compare); `written`, the text the writer wrote, byte for byte, which the card's answer reads
+/// its field from (`field_written`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Kept {
     pub(crate) path: PathBuf,
     pub(crate) before: String,
     pub(crate) after: String,
+    pub(crate) written: String,
+}
+
+/// Field `field` as the card reads it (`read`: `card_fields`) from the text its write wrote: the
+/// writer's own layout (a 4.0 number as `tel:`, an address's lines), never a second read of the
+/// file, which a sync, MCP or another device could have written meanwhile and which the card
+/// would then take as its own write (review 78 R78-N2).
+pub(crate) fn field_written(kept: &Kept, field: &str) -> Value {
+    contacts::card_fields(&kept.written)[field].clone()
 }
 
 /// One field of the card written alone, every other line as its file holds it: the card's key
@@ -108,8 +119,8 @@ pub(crate) fn write_field(key: &str, field: &str, value: &Value) -> Result<(Stri
             vdir::write_item(&path, &written)?;
             let accounts = crate::pim::account_of(&path).into_iter().collect();
             // As the file reads now: what « Annuler » must find there to put the text back.
-            let after = crate::files::read_to_string(&path).unwrap_or(written);
-            Ok((key.to_string(), accounts, Some(Kept { path, before: text, after })))
+            let after = crate::files::read_to_string(&path).unwrap_or_else(|_| written.clone());
+            Ok((key.to_string(), accounts, Some(Kept { path, before: text, after, written })))
         }
         None => Ok((key.to_string(), Vec::new(), None)),
     }
@@ -431,6 +442,34 @@ mod tests {
         assert!(read(&key).is_err() && read(&there).is_err(), "the keys it had are gone: the card follows the one given back");
         let _ = std::fs::remove_dir_all(&book.dir);
         let _ = std::fs::remove_dir_all(&other.dir);
+    }
+
+    /// A change's answer reads its field from the text the writer wrote (`Kept::written`), never a
+    /// second read of the file (review 78 R78-N2): a sync that writes the file right after gives
+    /// its own lines to a read, never to that answer.
+    #[test]
+    fn a_change_s_answer_reads_the_text_written() {
+        let book = book("zz-card-written");
+        let file = book.dir.join("four.vcf");
+        vdir::store_item(&file, "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:zz-written-bytes\r\nFN:Lou Exemple\r\nTEL;VALUE=uri;TYPE=cell:tel:+33-6-00-00-00-00\r\nTEL;VALUE=uri;TYPE=work:tel:+33-4-00-00-00-01\r\nREV:20261001T120000Z\r\nEND:VCARD\r\n").unwrap();
+        let key = file.display().to_string();
+        let sheet = sioul_core::sheets::sheet("contact").unwrap();
+        let spot = sheet.spots.iter().find(|s| s.field == "phones").unwrap();
+        let mut phones = read(&key).unwrap()["phones"].clone();
+        phones[0]["value"] = json!("06 12 34 56 78");
+        let sent = crate::things::value_for(spot, &phones).unwrap();
+        let (_, _, kept) = write_field(&key, "phones", &sent).unwrap();
+        let kept = kept.unwrap();
+        assert_eq!(kept.written, std::fs::read_to_string(&file).unwrap(), "the text written, byte for byte");
+        let written = field_written(&kept, "phones");
+        assert_eq!(written, contacts::card_fields(&kept.written)["phones"]);
+        assert_eq!((written[0]["value"].as_str(), written[0]["was"].as_str()), (Some("tel:06-12-34-56-78"), Some("tel:06-12-34-56-78")), "the writer's layout: {written}");
+        // A sync writes the file again before any second read: the answer keeps what was written.
+        let synced = kept.written.replace("tel:+33-4-00-00-00-01", "tel:+33-4-00-00-00-99");
+        vdir::store_item(&file, &synced).unwrap();
+        assert_eq!(field_written(&kept, "phones")[1]["value"].as_str(), Some("tel:+33-4-00-00-00-01"), "never the sync's line");
+        assert_eq!(read(&key).unwrap()["phones"][1]["value"].as_str(), Some("tel:+33-4-00-00-00-99"), "a read says it");
+        let _ = std::fs::remove_dir_all(&book.dir);
     }
 
     /// A contact made on its card is written to its book once, with what its card held, an

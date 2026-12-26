@@ -1217,7 +1217,14 @@ fn changed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field: &st
             None => write(qt, shared, kind, id, &with_field(&record, field, value.clone()))?,
         },
     };
-    let written = written_as_read(shared, kind, &now, field);
+    // The field as written: a contact's from the text its writer wrote (`Kept::written`), so a
+    // sync, MCP or another device writing the file before a second read is never answered as the
+    // card's own write (review 78 R78-N2); a move (no `Kept`) and the other kinds, whose writers
+    // hand back no text, read the file again.
+    let written = match &kept {
+        Some(kept) => Some(crate::contactcard::field_written(kept, field)),
+        None => written_as_read(shared, kind, &now, field),
+    };
     // Its writer offered its own « Annuler » (a movement's files put back whole).
     if OWN_UNDO.contains(&kind) {
         return Ok((now, written));
@@ -2377,8 +2384,10 @@ mod tests {
         phones[0]["value"] = json!("06 12 34 56 78");
         let sent = value_for(spot("contact", "phones"), &phones).unwrap();
         let (now, _, kept) = crate::contactcard::write_field(&key, "phones", &sent).unwrap();
+        let kept = kept.unwrap();
         let written = written_as_read(&shared, "contact", &now, "phones").unwrap();
-        assert_eq!(written, sioul_core::contacts::card_fields(&kept.unwrap().after)["phones"], "the field as the file holds it");
+        assert_eq!(written, sioul_core::contacts::card_fields(&kept.after)["phones"], "the field as the file holds it");
+        assert_eq!(crate::contactcard::field_written(&kept, "phones"), written, "read from the text written, the same as the card reads it");
         assert_eq!(written[0]["value"], json!("tel:06-12-34-56-78"), "the writer's layout: {written}");
         assert_eq!(written[0]["was"], written[0]["value"], "what it was read as, for the next write");
         assert_ne!(written[0]["value"], sent[0]["value"], "never the value as sent");
@@ -2395,6 +2404,8 @@ mod tests {
         let body = code.split("fn changed(").nth(1).unwrap().split("\n}\n").next().unwrap();
         let read_at = body.find("written_as_read(shared, kind, &now, field)").expect("read after the write");
         assert!(body.find("write_field(qt, shared, kind, id, field, &value)").is_some_and(|w| w < read_at) && body.find("offer_back(").is_some_and(|o| o > read_at), "{body}");
+        // A contact's from the text its writer wrote, never read again (review 78 R78-N2).
+        assert!(body.contains("Some(kept) => Some(crate::contactcard::field_written(kept, field)),") && body.find("field_written(").is_some_and(|f| f < read_at), "{body}");
         let change = code.split("pub(crate) fn change(").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(change.contains("change_answer(&kind, &id, &now, &field, &problem, written)"), "{change}");
         let _ = std::fs::remove_dir_all(&book.dir);
