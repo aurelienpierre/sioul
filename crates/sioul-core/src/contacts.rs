@@ -1538,6 +1538,12 @@ fn merge(original: &[String], out: &mut [Option<String>], added: &mut Vec<String
                 }
                 if labelled && !same_label(original, i, label, paired[k].is_some()) {
                     changed = true;
+                    // An address of no group given words vCard knows changes its TYPE, by which
+                    // ez-vcard gives it its 3.0 `LABEL`: that label is taken out, as for a value
+                    // changed, or it would go to the next address of the old TYPE (review 70 R70-N4).
+                    if property == "ADR" && group_of(&original[i]).is_none() && !own_words(label.trim()) {
+                        stale_labels(original, out, i, "");
+                    }
                     relabel(original, out, added, i, label);
                 }
             }
@@ -3389,6 +3395,18 @@ mod tests {
         let mut fewer = card_fields(card)["addresses"].clone();
         fewer.as_array_mut().unwrap().remove(1);
         assert_eq!(kept(&with_field(card, "addresses", &fewer).unwrap().unwrap()), but(&["ADR;TYPE=HOME:;;2 rue B;Lyon;;69002;France", "LABEL;TYPE=HOME:2 rue B\\n69002 Lyon"], &[]), "taken out with its own label");
+        // Its label alone changed (its TYPE, review 70 R70-N4): its own 3.0 `LABEL` goes, so that the
+        // second HOME address keeps its own, never given the first's (ez-vcard pairs them by TYPE).
+        let mut relabelled = card_fields(card)["addresses"].clone();
+        relabelled[0]["label"] = "work".into();
+        let after = kept(&with_field(card, "addresses", &relabelled).unwrap().unwrap());
+        assert_eq!(after, but(&["LABEL;TYPE=HOME:1 rue A\\n69000 Lyon"], &[("ADR;TYPE=HOME:;;1 rue A;Lyon;;69000;France", "ADR;TYPE=WORK:;;1 rue A;Lyon;;69000;France")]), "the first's label out with its old TYPE");
+        let second = after.iter().position(|l| l == "ADR;TYPE=HOME:;;2 rue B;Lyon;;69002;France").unwrap();
+        assert_eq!(label_given(&after, second).map(|j| after[j].clone()), Some("LABEL;TYPE=HOME:2 rue B\\n69002 Lyon".to_string()), "the second keeps its own");
+        // The person's own words keep its TYPE, so its label stays its own.
+        relabelled[0]["label"] = "Atelier".into();
+        let own = kept(&with_field(card, "addresses", &relabelled).unwrap().unwrap());
+        assert!(own.contains(&"LABEL;TYPE=HOME:1 rue A\\n69000 Lyon".to_string()), "{own:?}");
     }
 
     /// A label chosen on the side card is the person's choice (review 66 R66-N1): « work » chosen
