@@ -270,3 +270,21 @@ fn an_entry_changed_never_takes_another_s_hidden_value_by_its_place() {
     let by_id = unmasked("entries", &json!([{ "id": "l2", "uri": "[link hidden]", "label": "Payer en ligne" }]), Some(&shown(&with_ids)), Some(&with_ids)).unwrap();
     assert_eq!(by_id, json!([{ "id": "l2", "uri": LINK_TWO, "label": "Payer en ligne" }]));
 }
+
+/// A card changed on another device between `Loaded::read` and the file's
+/// read that the write goes over (review 83 R83-6): `update_contact`'s guard
+/// says so, and the write is refused rather than built from the older card;
+/// the same text says nothing.
+#[test]
+fn a_card_changed_between_its_two_reads_is_never_written_back() {
+    let _home = home_lock();
+    home();
+    let book = vdir::collections(Kind::Contacts).into_iter().find(|c| c.account == vdir::LOCAL).expect("the local address book");
+    let path = book.dir.join("zz-two-reads.vcf");
+    let before = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:zz-two-reads\r\nFN:Zz Two Reads\r\nN:Reads;Zz Two;;;\r\nTEL;TYPE=cell:+33 6 00 00 00 01\r\nEND:VCARD\r\n";
+    let read = sioul_core::contacts::of_text(&path, before, &book).expect("a card");
+    assert!(!super::super::contacts::changed_since_read(&path, before, &book, &read), "the same text: nothing changed");
+    let synced = before.replace("+33 6 00 00 00 01", "+33 6 00 00 00 02");
+    assert!(super::super::contacts::changed_since_read(&path, &synced, &book, &read), "another device's number came in between: refused");
+    assert!(!super::super::contacts::changed_since_read(&path, "not a card", &book, &read), "a text that reads as no card says nothing");
+}

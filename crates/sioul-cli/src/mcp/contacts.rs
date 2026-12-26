@@ -63,6 +63,14 @@ fn find(loaded: &Loaded, consent: &Consent, wanted: &str) -> Result<Card, String
     Ok(Card { contact, path, book, text })
 }
 
+/// Whether the card's file, read now (`text`, what the write's `based` holds), says otherwise
+/// than the card `Loaded::read` parsed a moment before (`read`): another device's change synced
+/// in between, which a write built from `read` would put back (review 83 R83-6). A text that
+/// reads as no card says nothing here.
+pub(super) fn changed_since_read(path: &Path, text: &str, book: &Collection, read: &Contact) -> bool {
+    contacts::of_text(path, text, book).is_some_and(|now| now != *read)
+}
+
 /// A card's form as the window's form reads it: its name and every part of
 /// it, its categories and its address book, said.
 fn edit_of(contact: &Contact) -> ContactEdit {
@@ -627,6 +635,11 @@ pub fn update_contact(s: &Session, args: &Args) -> Result<Answer, String> {
     let consent = access::of(s, &loaded);
     let card = find(&loaded, &consent, &args.needed("contact")?)?;
     let given = super::fields::given(args)?.ok_or("“fields” is needed: the fields to change, as get_contact gives them in its own “fields”.")?;
+    // The edit is built from the card `Loaded::read` parsed; the write goes over `card.text`, read
+    // after it: refused when they differ, nothing written (review 83 R83-6).
+    if changed_since_read(&card.path, &card.text, &card.book, &card.contact) {
+        return Err(format!("{} Nothing was written: read it again with get_contact.", s.tr.text(contacts::CHANGED_SINCE, None)));
+    }
     let store = super::profile::store(s);
     // Each field, or entry of it, given back as get_contact read it, masked: the card's own (review 82).
     let (shown, real) = records(s, &store, &card);
