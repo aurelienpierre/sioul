@@ -112,7 +112,7 @@ fn refuse_marks(key: &str, value: &Value) -> Result<(), String> {
 /// (`shown`, as the agent read it) is the real one (`real`); in a list, an
 /// entry equal to the masked form of a read entry is that entry, the entries
 /// a form masks taken in order; in an object, each field by its key; in a
-/// list of objects, an entry by its `id`, else by its place. Several entries
+/// list of objects, an entry by its `id`, never by its place. Several entries
 /// of different texts masked alike, given back fewer or more times than they
 /// were read, are refused: which one is meant is not known. What is left
 /// holding a mark is refused afterwards (`refuse_marks`), nothing written.
@@ -146,11 +146,16 @@ pub(super) fn unmasked(key: &str, given: &Value, shown: Option<&Value>, real: Op
                     out.push(real_items[j].clone());
                     continue;
                 }
-                // An object changed in one of its fields: the read entry with its id, else at its place.
-                let by_id = item.get("id").filter(|id| !id.is_null()).and_then(|id| (0..real_items.len()).find(|&j| real_items[j].get("id") == Some(id)));
-                let read = by_id.or_else(|| (item.is_object() && at < real_items.len() && real_items[at].is_object()).then_some(at));
-                out.push(match read {
-                    Some(j) => unmasked(key, item, Some(&shown_items[j]), Some(&real_items[j]))?,
+                // An object changed in one of its fields: the read entry with its id, once; never one
+                // by its place (review 83 R83-2: two entries masked alike, the first taken out and the
+                // second changed, the second took the first's hidden value). With no id, or an id read
+                // nowhere, as given: a mark left in it is refused (`refuse_marks`), nothing written.
+                let by_id = item.get("id").filter(|id| !id.is_null()).and_then(|id| (0..real_items.len()).find(|&j| !taken[j] && real_items[j].get("id") == Some(id)));
+                out.push(match by_id {
+                    Some(j) => {
+                        taken[j] = true;
+                        unmasked(key, item, Some(&shown_items[j]), Some(&real_items[j]))?
+                    }
                     None => item.clone(),
                 });
             }

@@ -242,3 +242,31 @@ fn a_tool_s_fields_are_checked_for_marks_or_refused() {
     assert!(marks_refused("update_external_invoice", &given).is_none(), "left to the tool, which takes it back");
     assert!(marks_refused("a_tool_not_listed", &given).is_some_and(|why| why.contains("what Sioul hides from agents")), "refused before it runs");
 }
+
+/// Two sign-in links of a task's `links`, masked alike (review 83 R83-2):
+/// the first taken out and the second relabelled, it was written as the
+/// first link under the second's label, the second gone. Now an object that
+/// matches no read entry whole is taken as given, never by its place: its
+/// mark refused, nothing written; reordered as well, refused; an object
+/// given with its `id` is still taken back by it.
+#[test]
+fn an_entry_changed_never_takes_another_s_hidden_value_by_its_place() {
+    home();
+    let links = json!([{ "uri": LINK, "label": "Facture", "rel": "" }, { "uri": LINK_TWO, "label": "Payer", "rel": "" }]);
+    assert_eq!((shown(&links)[0]["uri"].clone(), shown(&links)[1]["uri"].clone()), (json!("[link hidden]"), json!("[link hidden]")), "precondition: both masked alike");
+    let renamed = json!([{ "uri": "[link hidden]", "label": "Payer en ligne", "rel": "" }]);
+    assert_eq!(unmasked("links", &renamed, Some(&shown(&links)), Some(&links)).unwrap(), renamed, "as given, never the first link by its place");
+    let record: Map<String, Value> = json!({ "links": links }).as_object().unwrap().clone();
+    let asked = |given: Value| changed("task", &record, json!({ "links": given }).as_object().unwrap());
+    let refused = asked(renamed).unwrap_err();
+    assert!(refused.contains("what Sioul hides from agents"), "{refused}");
+    let swapped = json!([{ "uri": "[link hidden]", "label": "Payer en ligne", "rel": "" }, { "uri": "[link hidden]", "label": "Facture", "rel": "" }]);
+    assert!(asked(swapped).unwrap_err().contains("what Sioul hides from agents"), "never the first link twice");
+    // Given back as read, beside a new one: kept, in order.
+    let kept = asked(json!([shown(&links)[0].clone(), shown(&links)[1].clone(), { "uri": "https://example.org/n", "label": "New", "rel": "" }])).unwrap();
+    assert_eq!(kept["links"], json!([links[0].clone(), links[1].clone(), { "uri": "https://example.org/n", "label": "New", "rel": "" }]));
+    // An object with its id: taken back by it, once.
+    let with_ids = json!([{ "id": "l1", "uri": LINK, "label": "Facture" }, { "id": "l2", "uri": LINK_TWO, "label": "Payer" }]);
+    let by_id = unmasked("entries", &json!([{ "id": "l2", "uri": "[link hidden]", "label": "Payer en ligne" }]), Some(&shown(&with_ids)), Some(&with_ids)).unwrap();
+    assert_eq!(by_id, json!([{ "id": "l2", "uri": LINK_TWO, "label": "Payer en ligne" }]));
+}
