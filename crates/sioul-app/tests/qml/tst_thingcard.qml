@@ -895,6 +895,27 @@ Item {
             tryVerify(() => !host.thingCard.allDetails, 2000, "from elsewhere: the card opens short")
         }
 
+        // Review 85 R85-2: a field of a block being typed in (a lot's batch in a supply's block),
+        // the focus still in it, ends before another thing opens, while the block still names its
+        // supply, so that what was typed is written to that one; the old card's rule.
+        function test_a_block_s_field_ends_before_another_thing_opens() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            verify(host.show({ kind: "supply", itemId: "s1" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && host.thingCard.kind === "supply", 5000)
+            const block = root.find(host.thingCard, "thingSupplyBlock")
+            tryVerify(() => block.item !== null, 2000)
+            win.requestActivate()
+            const ended = []
+            const field = Qt.createQmlObject("import QtQuick.Controls.Basic; TextField {}", block.item)
+            field.editingFinished.connect(() => ended.push(block.item ? block.item.supplyId + ":" + field.text : "gone:" + field.text))
+            field.forceActiveFocus()
+            tryVerify(() => field.activeFocus, 2000)
+            field.text = "L0913"
+            verify(host.thingCard.typing === null, "not one of the card's own fields")
+            verify(host.show({ kind: "contract", itemId: "c1" }))
+            compare(ended.join(" "), "s1:L0913", "ended once, for the supply it was typed for")
+        }
+
         // A paper (side cards, step 5): a new one where you are, its file and title given (an
         // attachment kept, a download), its tie held; its file chosen with the system's chooser
         // shows by its name; an existing one opens for its id.

@@ -902,11 +902,25 @@ CardFrame {
         // phone's keyboard still composes (underlined, not yet in the line, nothing typed said)
         // is committed first, so it counts as typed (review 76 R76-2).
         Qt.inputMethod.commit()
-        if (card.typing !== null)
+        // A field of a block typed in (a lot's batch or order in a supply's block) ends too, so
+        // that its `editingFinished` writes it to this thing before the next one shows (review
+        // 85 R85-2): the old supply card's rule, for every block.
+        if (card.typing !== null || card.focusInside())
             card.caretAway.forceActiveFocus()
         card.endTitle()
         if (card.making && card.typedTitle.trim() !== "")
             card.makeNow(true)
+    }
+
+    // Whether the window's keyboard focus is in the card, its blocks included.
+    function focusInside(): bool {
+        let item = card.Window.activeFocusItem
+        while (item !== null && item !== undefined) {
+            if (item === card)
+                return true
+            item = item.parent
+        }
+        return false
     }
 
     function stepBack() {
