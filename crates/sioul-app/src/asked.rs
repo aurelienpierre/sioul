@@ -358,7 +358,10 @@ mod tests {
             assert!(code.contains(&format!("{answer}\"{kind} \" + {asker}")), "{file} takes its answer by its kind {kind}");
             kind
         };
-        let line = asked_by("qml/ContactsPage.qml", "page.clientAsked", "key === ");
+        // The contact's card asks it by an `Asked` of its own (ContactBlock.qml, card-unity step
+        // 13e), which takes its answer by its kind and its question.
+        let block = std::fs::read_to_string(dir.join("qml/ContactBlock.qml")).unwrap();
+        let line = block.split("readonly property Asked clientAsk: Asked {").nth(1).and_then(|b| b.split("kind: \"").nth(1)).and_then(|k| k.split('"').next()).expect("the contact's card asks a client's profile").to_string();
         let card = asked_by("qml/main.qml", "window.clientAsked", "key !== ");
         assert_ne!(line, card, "two askers, two kinds");
         let (line, card) = (format!("test-{line}"), format!("test-{card}"));

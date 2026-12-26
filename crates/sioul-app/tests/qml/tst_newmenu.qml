@@ -391,8 +391,6 @@ Item {
             const inTheirPage = {
                 // What Sioul offers (fifty routines taken with one press) lives in Tasks ▸ Routines.
                 "routine": "the offer",
-                // The Contacts page's form, until the contact's side card (card-unity step 13e).
-                "contact-card": "the contact's form",
                 // A note is written in Notes, beside its list (card-unity §3.5); a memo is recorded there.
                 "note-written": "the note", "memo": "the recorder",
                 // A line of today's page, in Tasks ▸ « La journée ».
@@ -420,6 +418,9 @@ Item {
             }
             for (const kind in inTheirPage)
                 verify(leaves.indexOf(kind) >= 0, kind + " is a kind of « Nouveau »")
+            // A contact: its side card where you are (card-unity step 13e).
+            const contact = all.find(r => r.kinds.indexOf("contact-card") >= 0).code
+            verify(contact.indexOf("cardHost.startNew(\"contact\"") >= 0, contact)
             // A task: the host's card off Tasks; Tasks' own way on Tasks.
             const task = all.find(r => r.kinds.indexOf("task") >= 0).code
             verify(task.indexOf("cardHost.startNewTask(null)") >= 0 && task.indexOf("window.page === 1") >= 0, task)

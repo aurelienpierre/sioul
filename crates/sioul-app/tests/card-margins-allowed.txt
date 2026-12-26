@@ -41,10 +41,6 @@ TaskPanel.qml | rightPadding: 6 | 1 | a small button in a popup
 TaskPanel.qml | font.pixelSize: 19 | 1 | the task's own title field in the frame's title's place (`head`): a new task's line read as it is typed, its templates called by Enter
 TaskPanel.qml | CardTitle { | 1 | the task's own title in the frame's title's place (`head`), its time spent after its last word
 
-# Pages that show an object beside their list, not in the window's card place (step 13; the note stands on CardFrame since step 10, a person on the side card since step 13d).
-ContactsPage.qml | Panel { contactCard | 1 | the contact, until it is a side card
-ContactsPage.qml | ThingActions { | 1 | the contact's links' bar, until it is a side card
-
 # Pages that gather, not cards: their links' bar stays at the page's bottom.
 ProjectsPage.qml | ThingActions { | 1 | a project's page
 BudgetsPage.qml | ThingActions { | 1 | a budget's page

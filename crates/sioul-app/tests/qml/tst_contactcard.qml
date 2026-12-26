@@ -1,18 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright © 2026 Aurélien Pierre
 
-// A contact's card on a phone (ContactsPage.qml), on a stand-in for Sioul:
-// an office's card with its opening hours, tied to one thing or to twelve,
-// opens with its hours in sight, whole; what it is tied to scrolls with the
-// card and never takes its room; Close stays in sight. Delete beside Edit,
-// pressed, does what the row menu's Delete does and closes the card, and a
-// card of a book you only read offers none. With two address books, the
-// card's own is in its main part, in sight, a move asked of the backend and
-// the card's book shown until it has moved, a key opening its list and moving
-// nothing; with one, under More. A new
-// card's form asks its book when two can be written, the one Sioul chose
-// first already chosen, and its edit carries the place; a card that exists
-// carries none. Run by tools/qml-test.sh. Fiction only.
+// A contact on the Contacts page (ContactsPage.qml), on a stand-in for Sioul: the list's head
+// beside a card and alone; the contact opens as its side card (ThingCard.qml, card-unity step
+// 13e) in the page's place with no page margin, its own block under its fields
+// (ContactBlock.qml): its agendas, how they reach you as a word, its client's line asked off the
+// window's thread, the person it is, an office's hours in sight on a phone. Delete is the
+// card's links' bar's (the ten-seconds removal, asked of the backend), greyed on a card of a
+// book you only read, whose fields are never changed there; its ✕ closes the page's place.
+// Its book: a pill when several can take it, a move asked first when the backend says what it
+// would lose; none with one book. « Nouveau » opens a new contact's card where you are (the
+// window's card host), never the page's. Run by tools/qml-test.sh. Fiction only.
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -91,12 +89,69 @@ Item {
         property var asked: []
         function ask(kind, json) {
             mock.asked = mock.asked.concat([kind])
+            const asked = JSON.parse(json || "{}")
+            if (kind === "thing-card" && asked.kind === "contact")
+                return mock.contactCard(asked.id)
+            if (kind === "contact-move")
+                return JSON.stringify(Object.assign({ key: asked.key, book: asked.book, name: asked.book, losses: [], reach: [] }, mock.moveAnswer || {}))
             return kind === "card-agendas" ? JSON.stringify(mock.calendars) : ""
         }
+        // The contact's side card as `things::card` gives it: its table (`sheets`' CONTACT), its
+        // record (`contactcard::read`), each field's words, its lists.
+        function contactSheet() {
+            const one = (field, place, editor, word, from, parts) => ({ field: field, place: place, editor: editor, word: word, from: from || "", only_new: false, on: editor === "flag" ? "org" : null, off: editor === "flag" ? "" : null, parts: parts || [] })
+            return { kind: "contact", "new": "thing-new-contact", presets: {}, blocks: ["contact-availability"], reads: ["emails", "phones"], needs: "", spots: [
+                one("name", "asked", "line", "contact-name"),
+                one("book", "pill", "choice", "contact-book", "books"),
+                one("categories", "pill", "category", "contact-categories", "contact-categories"),
+                one("emails", "block", "lines", "contact-emails", "contact-labels"),
+                one("phones", "block", "lines", "contact-phones", "contact-labels"),
+                one("addresses", "block", "places", "contact-address", "contact-labels", ["value"]),
+                one("org", "detail", "line", "contact-org"),
+                one("title", "detail", "line", "contact-title"),
+                one("kind", "detail", "flag", "thing-contact-org", "org"),
+                one("birthday", "detail", "day", "contact-birthday", "year-optional"),
+                one("urls", "block", "lines", "contact-web"),
+                one("notes", "block", "text", "contact-notes")
+            ] }
+        }
+        function contactCard(key) {
+            const c = root.cards.find(x => x.key === key)
+            if (!c)
+                return JSON.stringify({ kind: "contact", id: key, problem: "contact-gone" })
+            const place = mock.moved[key] || c.place || "cloud/contacts"
+            const fields = ["name", "book", "categories", "emails", "phones", "addresses", "org", "title", "kind", "birthday", "urls", "notes"]
+            const record = { name: c.name, book: place, categories: c.categories, emails: c.emails, phones: c.phones, addresses: c.addresses, org: c.org, title: c.title, kind: c.card === "org" ? "org" : "", birthday: c.birthday, urls: c.urls, notes: c.notes,
+                             uid: c.uid, photo: c.photo, photo_web: c.photo_web, hours: c.hours, office: c.card === "org", read_only: c.read_only }
+            if (c.read_only)
+                Object.assign(record, { fixed: fields, says: "contact-read-only", stays: true })
+            const words = list => (list || []).map(e => e.value).join(", ")
+            const shown = { name: c.name, book: (mock.books.find(b => b.place === place) || { name: c.book }).name, categories: c.categories.join(", "), emails: words(c.emails), phones: words(c.phones), addresses: words(c.addresses), org: c.org, title: c.title, kind: c.card === "org" ? "thing-contact-org" : "", birthday: c.birthday, urls: c.urls.join(", "), notes: c.notes }
+            const options = { books: mock.books.filter(b => !b.read_only || b.place === place).map(b => ({ value: b.place, word: b.name })), "contact-categories": [], "contact-labels": [{ value: "", word: "—" }, { value: "work", word: "label-work" }, { value: "home", word: "label-home" }, { value: "cell", word: "label-cell" }] }
+            return JSON.stringify({ kind: "contact", id: key, uri: "sioul:contact/" + c.uid, title: c.name, sheet: mock.contactSheet(), shown: shown, record: record, options: options, making: false })
+        }
+        // A field changed on a card, a thing removed: what was asked of the forms' thread.
+        property var changes: []
+        property var removedThings: []
+        function changeThing(token, kind, id, field, value) {
+            mock.changes = mock.changes.concat([{ kind: kind, id: id, field: field, value: JSON.parse(value) }])
+            if (field === "book") {
+                const next = Object.assign({}, mock.moved)
+                next[id] = JSON.parse(value)
+                mock.moved = next
+            }
+        }
+        function removeThing(token, kind, id) {
+            mock.removedThings = mock.removedThings.concat([{ kind: kind, id: id }])
+        }
+        function thingLine(kind, line) { return "{}" }
         // What was asked again after a write (`askSaid`), answered later by `answered`.
         property var saidAsks: []
         function askSaid(kind, json) {
             mock.saidAsks = mock.saidAsks.concat([kind + " " + json])
+            // What moving a card would cost, answered a moment later as the backend does.
+            if (kind === "contact-move")
+                Qt.callLater(() => mock.answered(kind + " " + json, mock.ask(kind, json)))
             return ""
         }
         // How many things the card is tied to.
@@ -202,6 +257,16 @@ Item {
         property var agendasOpened: []
         function subscribeTo(url, owner) { shell.subscribed = shell.subscribed.concat([{ url: url, owner: owner }]) }
         function openAgendaSetup(place) { shell.agendasOpened = shell.agendasOpened.concat([place]) }
+        function openClient(profile) {}
+        function openPerson(id) {}
+        function openContact(key) {}
+        // The window's card host: what was started there ({kind, fill}).
+        property var started: []
+        readonly property QtObject cardHost: QtObject {
+            function startNew(kind, fill) {
+                shell.started = shell.started.concat([{ kind: kind, fill: fill }])
+            }
+        }
     }
 
     Component {
@@ -261,14 +326,19 @@ Item {
             mock.calendars = { lines: [], agendas: [] }
             mock.saidAsks = []
             mock.readOnTheWindowsThread = 0
+            mock.changes = []
+            mock.removedThings = []
+            mock.reach = null
+            shell.started = []
             shell.subscribed = []
             shell.agendasOpened = []
         }
 
         // The page with a card open, laid out.
-        function opened(card) {
-            const page = createTemporaryObject(pageComponent, root)
+        function opened(card, width) {
+            const page = createTemporaryObject(pageComponent, root, width ? { width: width, height: 800 } : {})
             page.open(card.key)
+            tryVerify(() => page.card() !== null && page.card().there, 2000, "the card read")
             waitForRendering(page)
             return page
         }
@@ -323,25 +393,6 @@ Item {
                 }
                 verify(shown(page, "contactsNew") === undefined, "no « new » button")
             }
-        }
-
-        // « Lier à… » on a contact's form: what it held goes when another card is opened or a new
-        // one started, never onto the next card saved; it never offers the contact itself
-        // (review 9 R9-4).
-        function test_held_ties_go_with_the_card_left() {
-            const page = createTemporaryObject(pageComponent, root, { width: 1400, height: 800 })
-            page.startNew("", "")
-            page.formNow()
-            const hold = root.all(page, c => c.objectName === "contactTieHold")[0] || null
-            verify(hold !== null, "the form's « Lier à… »")
-            compare(hold.kind, "contact")
-            hold.take({ uri: "sioul:project/garden" })
-            compare(hold.ties.length, 1)
-            page.open("")
-            compare(hold.ties.length, 0, "another card opened: nothing held")
-            hold.take({ uri: "sioul:project/garden" })
-            page.startNew("", "")
-            compare(hold.ties.length, 0, "a new card: nothing held")
         }
 
         // Alone on a computer: the tabs Liste and Carte with ⋮ and ⚙ at their right; then
@@ -427,10 +478,6 @@ Item {
             }
         }
 
-        // Delete on the links toolbar at the card's bottom (the light cards), Edit at its top,
-        // pressed: the card closed, its deletion asked of the backend (which waits ten seconds
-        // with Undo in the status line, as the row menu's Delete does). A card of a book you
-        // only read keeps Delete's place, greyed, and has no Edit.
         // « Disponibilités » on the card (shared availability §3.2): nothing when the card has
         // no calendar line; an address an agenda here reads opens that agenda; another shows its
         // domain with « Lire », which opens « S'abonner à un agenda… » with it filled in.
@@ -478,23 +525,27 @@ Item {
             }
         }
 
+        // Delete on the card's links' bar: the card closed, its removal asked of the backend
+        // (`removeThing`: the ten seconds with Undo, as the row menu's Delete). A card of a book
+        // you only read: Delete greyed, its fields kept as they are (its title not written, its
+        // blocks greyed), its ✕ still there.
         function test_delete_on_the_card() {
             const page = opened(root.jeanne)
             const remove = shown(page, "thingDelete")
-            verify(remove, "Delete on the toolbar")
-            verify(shown(page, "contactCardEdit"), "Edit at its top")
+            verify(remove, "Delete on the links' bar")
             compare(remove.text, "ui-delete")
             verify(!remove.highlighted, "a colour that does not shout")
             within(remove)
             mouseClick(remove)
-            compare(mock.deleted, [root.jeanne.key], "deleted as the row menu deletes")
-            compare(page.person, null, "the card closed")
-            compare(page.openKey, "")
+            compare(mock.removedThings, [{ kind: "contact", id: root.jeanne.key }], "removed through the card's one way")
+            compare(page.openKey, "", "the card closed")
             const readOnly = opened(root.shared)
-            verify(readOnly.person !== null)
             verify(!shown(readOnly, "thingActions").deletable, "Delete greyed on a card of a book read only")
-            verify(!says(readOnly, "ui-edit"), "nor Edit")
-            verify(says(readOnly, "ui-close"), "Close stays")
+            verify(!readOnly.card().titleWritable, "its name not written")
+            const emails = shown(readOnly, "thingBlock-emails")
+            verify(emails, "its addresses shown")
+            verify(root.all(emails, c => c.objectName === "thingLine-emails-0")[0].enabled === false, "never changed there")
+            verify(readOnly.canGoBack, "on a phone, the window's Back closes it")
         }
 
         // The card's client profile line is asked off the window's thread (review 59 R59-6): at the
@@ -503,290 +554,108 @@ Item {
         function test_its_client_profile_is_asked_off_the_window_s_thread() {
             const page = opened(root.jeanne)
             const key = "client-profile " + JSON.stringify({ reference: "sioul:contact/jeanne-1" })
-            compare(mock.saidAsks, [key], "asked as the card opens")
+            tryVerify(() => mock.saidAsks.indexOf(key) >= 0, 2000, "asked as the card opens")
+            compare(mock.saidAsks.filter(k => k === key).length, 1, "once")
             verify(!shown(page, "contactClientProfile"), "nothing said before its answer")
             mock.answered("client-profile " + JSON.stringify({ reference: "sioul:contact/other-1" }), JSON.stringify({ exists: true, summary: "Another" }))
             verify(!shown(page, "contactClientProfile"), "another card's answer")
             mock.answered(key, JSON.stringify({ exists: true, summary: "A business · France", card: "c1" }))
             tryVerify(() => shown(page, "contactClientProfile") !== undefined, 2000, "said by its answer")
             compare(shown(page, "contactClientProfile").text, "clients-profile-line:A business · France")
-            compare(page.clientProfile.card, "c1")
+            compare(page.block().clientProfile.card, "c1")
             mock.thingWritten("", JSON.stringify({ kind: "task", id: "t1" }))
-            compare(mock.saidAsks.length, 1, "a task's write asks nothing")
+            compare(mock.saidAsks.filter(k => k === key).length, 1, "a task's write asks nothing")
             mock.thingWritten("", JSON.stringify({ kind: "client", id: "c1" }))
             mock.thingMade("", JSON.stringify({ kind: "client", id: "c2" }))
-            compare(mock.saidAsks, [key, key, key], "asked again after each write of a client")
+            compare(mock.saidAsks.filter(k => k === key).length, 3, "asked again after each write of a client")
             compare(mock.readOnTheWindowsThread, 0, "never read on the window's thread")
         }
 
-        // A person written on their card (a field, as the backend says it: the persons changed,
-        // then the write told) reads the household and the open card's person once each, both
-        // asked off the window's thread; neither synchronous reader is called (review 62 R62-7:
-        // three household reads and a card's person there for each field).
+        // A person written on their card reads the household once (« Proches », on `personsChanged`)
+        // and the open card's person once, both off the window's thread; neither synchronous
+        // reader is called (review 62 R62-7).
         function test_a_person_written_is_read_off_the_window_s_thread() {
             const page = opened(root.jeanne)
             verify(mock.asked.indexOf("person-of-card") >= 0, "the card's person asked as it opens")
             mock.asked = []
+            mock.saidAsks = []
             mock.personsChanged()
             mock.thingWritten("", JSON.stringify({ kind: "person", id: "p-1", field: "name", problem: "" }))
             compare(mock.asked.filter(k => k === "household").length, 1, "the household asked once: " + mock.asked.join(","))
-            compare(mock.asked.filter(k => k === "person-of-card").length, 1, "the card's person asked once")
+            compare(mock.saidAsks.filter(k => k.indexOf("person-of-card ") === 0).length, 1, "the card's person asked once")
             compare(mock.personsReadOnTheWindowsThread, 0, "nothing read on the window's thread")
         }
 
-        // The card closes by its ✕ at its top right (CardClose.qml); the links toolbar is
-        // fixed at its bottom; a card of a book you only read has no action of its own: its
-        // body down to the toolbar.
-        function test_the_card_closes_by_its_cross() {
-            const page = opened(root.jeanne)
-            const card = shown(page, "contactCard")
-            verify(card, "the card")
-            compare(CardCheck.problems(card), [])
-            verify(shown(page, "thingActions"), "the links toolbar under it")
-            const readOnly = opened(root.shared)
-            const other = shown(readOnly, "contactCard")
-            verify(!shown(readOnly, "contactCardEdit"), "no Edit")
-            const toolbar = shown(readOnly, "thingActions")
-            compare(CardCheck.problems(other, { body: shown(readOnly, "contactCardBody"), slack: 40 + toolbar.height }), [])
-            CardCheck.all(other, c => c.visible === true && CardCheck.cross(c, "ui-close"))[0].clicked()
-            compare(readOnly.person, null, "the ✕ closes the card")
+        // The page's place holds the one side card (card-unity step 13e): no box, no page margin
+        // on its top, right and bottom, the same anatomy as every card (CardCheck); its ✕ closes
+        // it; the links' bar at its bottom.
+        function test_the_contact_is_the_side_card_in_the_page_s_place() {
+            for (const width of [412, 1280]) {
+                shell.compact = width < 600
+                testTheme.compact = width < 600
+                const page = opened(root.jeanne, width)
+                const card = shown(page, "contactCard")
+                verify(card, "the side card")
+                compare(card.kind, "contact")
+                // On a phone the window's « ‹ » closes it: no ✕ of its own there.
+                compare(CardCheck.problems(card, { windowBack: width < 600 }), [])
+                const top = card.mapToItem(page, 0, 0)
+                compare(top.y, 0, "no page margin on its top")
+                compare(Math.round(top.x + card.width), width, "nor on its right")
+                compare(Math.round(top.y + card.height), page.height, "nor on its bottom")
+                if (width < 600)
+                    compare(top.x, 0, "on a phone, the whole page")
+                verify(shown(page, "thingActions"), "its links' bar")
+                if (width < 600)
+                    page.back()
+                else
+                    CardCheck.all(card, c => c.visible === true && CardCheck.cross(c, "ui-close"))[0].clicked()
+                compare(page.openKey, "", "its ✕, or a phone's Back, closes it")
+            }
         }
 
-        // Two address books: the card's own in its main part, in sight at its top on a
-        // phone, More folded; another chosen asks the backend to move it there, and once
-        // moved the chooser says where it is. A move the backend asks about first leaves
-        // the card's book shown while it asks; a card of a book read only says its book.
-        function test_two_books_the_book_on_the_card() {
+        // Two books that can take it: its book a pill; another chosen is asked first of the
+        // backend (`contact-move`): nothing to say, it moves; something lost, the question first,
+        // nothing moved until « Déplacer quand même ». One book: no pill.
+        function test_two_books_the_book_is_a_pill() {
             mock.books = [root.contactsBook, root.teamBook, root.sharedBook]
             const page = opened(root.jeanne)
-            verify(!page.moreShown, "More folded")
-            const box = shown(page, "contactBookMain")
-            verify(box, "the book in the card's main part")
-            verify(!shown(page, "contactBookMore"), "not under More")
-            compare(box.currentText, "Contacts", "the card's own book")
-            compare(box.count, 2, "the books that can be written")
-            const row = shown(page, "contactBookRow")
-            within(row)
-            within(box)
-            // On a phone the chooser is as wide as its book's name needs, 360 points at most, and
-            // gives way only at the card's edge.
-            const room = Math.min(360, box.implicitWidth, scrollOf(box).width - row.children[0].width - row.spacing)
-            verify(box.width >= room - 1, "the chooser " + box.width + " of " + room + " points")
-            const flick = scrollOf(box)
-            compare(flick.contentY, 0)
-            verify(box.mapToItem(flick, 0, box.height).y <= flick.height, "in sight without scrolling")
-            choose(box, 1)
-            compare(mock.moves.length, 1)
-            compare(mock.moves[0].book, "cloud/team")
-            compare(mock.moves[0].confirmed, false, "asked first whether it would keep everything")
-            tryCompare(box, "currentText", "Team", 2000, "moved, it says where it is")
-            // A move the backend asks about: the card's book stays shown until it moves.
-            mock.moveAnswer = { losses: ["its photo"] }
-            choose(box, 0)
-            compare(mock.moves.length, 2)
-            compare(mock.moves[1].book, "cloud/contacts")
-            compare(box.currentText, "Team", "asked, nothing moved yet: its book shown")
-            compare(page.person.place, "cloud/team")
-            // A key on the box opens its list; nothing more is asked until a book is chosen.
-            box.forceActiveFocus()
-            keyClick(Qt.Key_Down)
-            tryVerify(() => box.popup.opened, 2000)
-            compare(mock.moves.length, 2, "an arrow moves nothing")
-            keyClick(Qt.Key_Escape)
-            tryVerify(() => !box.popup.visible, 2000)
-            compare(box.currentText, "Team")
-            // On a computer's width too, the chooser right beside its label: the room left goes after it.
-            const wide = createTemporaryObject(pageComponent, root, { width: 1400 })
-            wide.open(root.jeanne.key)
-            waitForRendering(wide)
-            const wideRow = shown(wide, "contactBookRow")
-            const wideBox = shown(wide, "contactBookMain")
-            const label = wideRow.children[0]
-            const gap = wideBox.mapToItem(wideRow, 0, 0).x - (label.x + label.width)
-            verify(gap <= wideRow.spacing + 1, "the chooser " + gap + " points after its label")
-            // A long name: the row as wide as the card, the chooser giving way at its edge.
-            mock.books = [Object.assign({}, root.contactsBook, { name: "Contacts · a-rather-long-server-name.example.org" }), root.teamBook]
-            const long = opened(root.jeanne)
-            const longRow = shown(long, "contactBookRow")
-            const longBox = shown(long, "contactBookMain")
-            within(longRow)
-            within(longBox)
-            const edge = scrollOf(longBox).width
-            const right = longBox.mapToItem(scrollOf(longBox), longBox.width, 0).x
-            const wanted = Math.min(edge, longRow.children[0].width + longRow.spacing + 360)
-            verify(Math.abs(right - wanted) <= 1, "the chooser up to the card's edge: its right " + right + ", wanted " + wanted)
-            const readOnly = opened(root.shared)
-            verify(!shown(readOnly, "contactBookMain"), "no chooser on a card of a book read only")
-            compare(shown(readOnly, "contactBookReadOnly").text, "Shared with you", "its book said")
+            const card = page.card()
+            verify(shown(page, "thingPill-book"), "the book's pill")
+            const spot = card.spots.find(s => s.field === "book")
+            card.change(spot, "cloud/team")
+            tryVerify(() => mock.changes.length === 1, 2000, "moved once asked")
+            compare(mock.changes[0], { kind: "contact", id: root.jeanne.key, field: "book", value: "cloud/team" })
+            verify(mock.asked.indexOf("contact-move") >= 0, "asked first")
+            mock.moveAnswer = { losses: ["loss-labels"] }
+            card.change(spot, "cloud/contacts")
+            wait(50)
+            compare(mock.changes.length, 1, "nothing moved while it asks")
+            const confirm = root.all(page, c => c.objectName === "thingMoveAsk")[0]
+            verify(confirm && confirm.item, "the question")
+            confirm.item.confirmed()
+            compare(mock.changes.length, 2)
+            compare(mock.changes[1].value, "cloud/contacts")
+            mock.books = [root.contactsBook]
+            const one = opened(root.jeanne)
+            verify(!shown(one, "thingPill-book"), "one book: no pill")
         }
 
-        // One address book: the card's main part shows none; More, pressed, shows it.
-        function test_one_book_the_book_under_more() {
-            const page = opened(root.jeanne)
-            verify(!shown(page, "contactBookRow"), "nothing in the main part")
-            const more = says(page, "▸  ui-more-details")
-            verify(more, "More")
-            mouseClick(more)
-            const box = shown(page, "contactBookMore")
-            verify(box, "under More")
-            compare(box.currentText, "Contacts")
-        }
-
-        // A new card with two books that can be written: its form asks the book, the one
-        // Sioul chose first chosen; another chosen goes with the edit, by place. Untouched,
-        // Sioul's choice goes. With one book that can be written (another read only), the
-        // form asks nothing and the edit names that one. A card that exists asks nothing
-        // and names none: its card's chooser moves it.
-        function test_a_new_card_s_book() {
-            mock.books = [root.contactsBook, root.teamBook]
-            mock.proposed = "cloud/team"
+        // « Nouveau ▸ Contact », a call's number, « Ajouter… »: a new contact's card where you are
+        // (the window's card host), never the page's own form.
+        function test_a_new_contact_opens_where_you_are() {
             const page = createTemporaryObject(pageComponent, root)
-            page.startNew("")
-            waitForRendering(page)
-            const box = shown(page, "contactFormBook")
-            verify(box, "the form asks the book")
-            compare(box.currentText, "Team", "Sioul's choice, already chosen")
-            within(box)
-            choose(box, 0)
-            compare(box.currentText, "Contacts")
-            shown(page, "contactFormName").text = "Ada Exemple"
-            mouseClick(says(page, "ui-save"))
-            compare(mock.saved.length, 1)
-            compare(mock.saved[0].key, "")
-            compare(mock.saved[0].edit.book, "cloud/contacts", "the book chosen, by place")
-            // Untouched: Sioul's choice.
-            page.startNew("")
-            waitForRendering(page)
-            compare(shown(page, "contactFormBook").currentText, "Team")
-            shown(page, "contactFormName").text = "Ben Exemple"
-            mouseClick(says(page, "ui-save"))
-            compare(mock.saved[1].edit.book, "cloud/team")
-            // One book that can be written, one read only: nothing asked, that one named.
-            mock.books = [root.contactsBook, root.sharedBook]
-            mock.proposed = "cloud/contacts"
-            page.startNew("")
-            waitForRendering(page)
-            verify(!shown(page, "contactFormBook"), "one book takes it: nothing asked")
-            shown(page, "contactFormName").text = "Cleo Exemple"
-            mouseClick(says(page, "ui-save"))
-            compare(mock.saved[2].edit.book, "cloud/contacts")
-            // A card that exists: Edit, no book asked, none named.
-            mock.books = [root.contactsBook, root.teamBook]
-            page.open(root.jeanne.key)
-            waitForRendering(page)
-            mouseClick(says(page, "ui-edit"))
-            waitForRendering(page)
-            verify(page.editing)
-            verify(!shown(page, "contactFormBook"), "a card that exists: its card moves it")
-            mouseClick(says(page, "ui-save"))
-            compare(mock.saved[3].key, root.jeanne.key)
-            compare(mock.saved[3].edit.book, undefined, "no book in its edit")
+            page.startNew("+33 6 00 00 00 01", "sioul:task/call-0")
+            compare(shell.started, [{ kind: "contact", fill: { phones: [{ label: "", value: "+33 6 00 00 00 01" }], tie: "sioul:task/call-0" } }])
+            compare(page.openKey, "", "the page's place unchanged")
         }
 
-        // The card's scroll view, the one that holds the opening hours.
-        function scrollOf(item) {
-            for (let p = item; p; p = p.parent) {
-                if (p.contentY !== undefined && p.contentHeight !== undefined)
-                    return p
-            }
-            return null
-        }
-
-        // On a phone, an office's card opens with its opening hours in sight, whole, however many
-        // things it is tied to: what is tied to it scrolls with the card, never takes its room
-        // (with twelve ties kept under the card, its scroll view was left 219 points of 891, the
-        // opening hours' buttons ending at 458); Close stays in sight.
-        // The card's values select and copy (CopyText.qml, 12 December 2026: "Contact cards need
-        // phone numbers and address to be selectable, and copy-pastable"): its name, each address
-        // with the name or alone, each number as written or international, the postal address on
-        // one line; the row's menu copies the address and the number without opening the card.
-        function test_the_card_s_values_select_and_copy() {
-            testTheme.touch = false
-            const page = opened(root.jeanne)
-            const name = shown(page, "contactCardName")
-            verify(name !== undefined && name.readOnly && name.selectByMouse, "the name selects")
-            compare(name.text, "Jeanne Exemple")
-            const email = shown(page, "contactCardEmail")
-            compare([email.kind, email.copied, email.both], ["person", "jeanne@example.org", "Jeanne Exemple <jeanne@example.org>"])
-            const phone = shown(page, "contactCardPhone")
-            mouseClick(phone, 5, 5, Qt.RightButton)
-            tryVerify(() => phone.menu !== null && phone.menu.opened)
-            const entries = []
-            for (let i = 0; i < phone.menu.count; ++i) {
-                const item = phone.menu.itemAt(i)
-                if (item.visible)
-                    entries.push(item.objectName)
-            }
-            compare(entries, ["copyValue", "copyInternational"])
-            phone.menu.itemAt(1).triggered()
-            phone.menu.itemAt(2).triggered()
-            phone.menu.close()
-            compare(mock.copied, ["+33 6 12 34 56 78", "+33612345678"], "the number without its label, then without its spaces")
-            compare(mock.status, "ui-copied")
-            // The postal address, under More.
-            mouseClick(shown(page, "contactMore"))
-            tryVerify(() => shown(page, "contactAddressText") !== undefined)
-            const postal = shown(page, "contactAddressText")
-            compare([postal.kind, postal.oneLine], ["address", "1 rue de l'Exemple, 99999 Exempleville"])
-            postal.copy(postal.oneLine)
-            compare(mock.copied[2], "1 rue de l'Exemple, 99999 Exempleville")
-            // The row's menu, the card closed: the name, the address, the number.
-            page.open("")
-            const list = root.all(page, c => c.modelData !== undefined && c.modelData.key === root.jeanne.key)[0]
-            mouseClick(list, 20, 10, Qt.RightButton)
-            tryVerify(() => shown(page, "contactRowCopyPhone") !== undefined || root.all(page.Overlay.overlay, c => c.objectName === "contactRowCopyPhone" && c.visible).length > 0)
-            const copyEmail = root.all(page.Overlay.overlay, c => c.objectName === "contactRowCopyEmail")[0]
-            const copyPhone = root.all(page.Overlay.overlay, c => c.objectName === "contactRowCopyPhone")[0]
-            verify(copyEmail.visible && copyPhone.visible)
-            copyEmail.triggered()
-            copyPhone.triggered()
-            compare(mock.copied.slice(3), ["jeanne@example.org", "+33 6 12 34 56 78"])
-        }
-
-        // A long name on a phone breaks between its words, never inside one (the real profile's review
-        // of 24 December 2026: one letter alone on a line, the avatar, Edit and ✕ beside it).
-        function test_a_long_name_keeps_its_words_whole_on_a_phone() {
-            const long = Object.assign({}, root.jeanne, { key: "/books/long.vcf", uid: "long-1", name: "Marie Montgolfier" })
-            root.cards = root.cards.concat([long])
-            try {
-                const page = opened(long)
-                const name = shown(page, "contactCardName")
-                verify(name, "the name")
-                tryVerify(() => name.width > 0)
-                const widest = Qt.createQmlObject("import QtQuick; Text { font.pixelSize: 22; text: 'Montgolfier' }", root)
-                widest.font.family = name.font.family
-                verify(name.width >= widest.implicitWidth - 0.5, "the longest word fits on one line: " + name.width + " for " + widest.implicitWidth)
-                widest.destroy()
-            } finally {
-                root.cards = root.cards.filter(c => c.key !== "/books/long.vcf")
-            }
-        }
-
+        // An office's card on a phone: its hours in its block, « Rappeler… » within the screen.
         function test_an_office_s_hours_in_sight_on_a_phone() {
-            let room = 0
-            for (const ties of [1, 12]) {
-                mock.ties = ties
-                const page = createTemporaryObject(pageComponent, root)
-                page.open(root.office.key)
-                tryVerify(() => root.named(page, "openingHoursCallBack") !== undefined && root.named(page, "openingHoursCallBack").visible, 2000)
-                waitForRendering(page)
-                const call = root.named(page, "openingHoursCallBack")
-                const flick = scrollOf(call)
-                verify(flick, "the card scrolls")
-                compare(flick.contentY, 0, "opened at its top")
-                const bottom = call.mapToItem(flick, 0, call.height).y
-                verify(bottom <= flick.height, ties + " ties: Call back… ends at " + bottom + ", the card's scroll view at " + flick.height)
-                // The ties in the card's own scroll view, which they leave as tall as with one.
-                const tie = root.all(page, c => c.visible && c.text === "Call the office about refund " + ties)[0]
-                verify(tie, "the last tie")
-                verify(scrollOf(tie) === flick, "the ties scroll with the card")
-                if (room === 0)
-                    room = flick.height
-                compare(flick.height, room, ties + " ties: the card keeps its room")
-                const close = root.all(page, c => c.visible && c.text === "ui-close")[0]
-                verify(close, "Close")
-                verify(close.mapToItem(root, 0, close.height).y <= root.height + 0.5, "Close in sight")
-            }
+            const page = opened(root.office)
+            tryVerify(() => root.named(page, "openingHoursCallBack") !== undefined && root.named(page, "openingHoursCallBack").visible, 2000)
+            within(root.named(page, "openingHoursCallBack"))
+            verify(shown(page, "thingContactWrite") && shown(page, "thingContactCall"), "« Écrire » and « Appeler » in its bar")
         }
     }
 }

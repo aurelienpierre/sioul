@@ -1222,12 +1222,12 @@ Item {
         // Every way that opened the client profile's form opens the client's side card: a
         // contact's « Modifier », a project's, « Ajouter ▸ Client »; the form is gone.
         function test_every_opener_of_a_client_opens_its_card() {
-            const contacts = root.read("../../qml/ContactsPage.qml")
+            const contacts = root.read("../../qml/ContactBlock.qml")
             const projects = root.read("../../qml/ProjectsPage.qml")
             const main = root.read("../../qml/main.qml")
             for (const [name, code] of [["ContactsPage", contacts], ["ProjectsPage", projects], ["main", main]])
                 verify(code.indexOf("ClientProfileDialog") < 0 && code.indexOf("profileForm") < 0, name + ": the form is gone")
-            verify(contacts.indexOf("onClicked: page.window.openClient(page.clientProfile)") >= 0, "a contact's « Modifier »")
+            verify(contacts.indexOf("onClicked: block.window.openClient(block.clientProfile)") >= 0, "a contact's « Modifier »")
             verify(projects.indexOf("onClicked: page.window.openClient(page.profile)") >= 0, "a project's")
             // « Ajouter ▸ Client » asks its profile off the window's thread, then opens it (review 59 R59-6),
             // by a kind of its own: Contacts' line asks `client-profile` (review 61 R61-2).
@@ -1238,7 +1238,7 @@ Item {
             verify(answered.indexOf("window.openClient(JSON.parse(answer || \"{}\"), window.clientFrom)") >= 0, answered)
             const opener = main.split("    function openClient(profile, from) {")[1].split("\n    }\n")[0]
             verify(opener.indexOf("kind: \"client\", itemId: profile.card") >= 0 && opener.indexOf("cardHost.startNew(\"client\", fill)") >= 0 && opener.indexOf("fill.tie = from.tie") >= 0, opener)
-            verify(contacts.indexOf("sioul.clientProfile(") < 0 && contacts.indexOf("askSaid(\"client-profile\"") >= 0, "Contacts asks it")
+            verify(contacts.indexOf("sioul.clientProfile(") < 0 && contacts.indexOf("kind: \"client-profile\"") >= 0, "a contact's card asks it")
         }
 
         // An address nobody changed is never written (review 57 R57-1): a street and a text that

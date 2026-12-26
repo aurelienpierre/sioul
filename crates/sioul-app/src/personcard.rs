@@ -824,7 +824,9 @@ mod tests {
         let contacts = include_str!("../qml/ContactsPage.qml");
         let start = contacts.split("function startPerson(").nth(1).unwrap().split("\n    }\n").next().unwrap();
         assert!(start.contains("page.window.cardHost.startNew(\"person\", fill)"), "{start}");
-        assert!(contacts.contains("onAddPerson: page.startPerson(\"\", \"\", \"\")") && contacts.contains("onTriggered: page.startPerson(cardLink.target.name, cardLink.target.uid, \"\")"));
+        assert!(contacts.contains("onAddPerson: page.startPerson(\"\", \"\", \"\")"));
+        // A contact's « new person » with its card, from the contact's card (card-unity step 13e).
+        assert!(include_str!("../qml/ContactBlock.qml").contains("onTriggered: block.window.cardHost.startNew(\"person\", { name: block.name, cards: block.uid })"));
         // Agenda ⚙'s card (a modal dialog), New agenda and Subscribe (inline in the settings'
         // panel) open it over themselves (NewPersonCard.qml), never in the window's card host,
         // which lies under every dialog and panel (review 62 R62-6).

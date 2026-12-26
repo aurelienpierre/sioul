@@ -98,7 +98,10 @@ CardFrame {
     title: card.making ? card.typedTitle : card.there ? card.thing.title : card.thing !== null && card.thing.problem ? card.thing.problem : ""
     pilled: true
     light: true
-    titleWritable: card.there
+    // A field kept as it is (a contact of a book you only read, card-unity step 13e): its title too.
+    titleWritable: card.there && card.fixed.indexOf(card.askedSpot.field) < 0
+    // A contact's first ties under its fields, as the frame draws them (card-unity §3.2).
+    tiesUri: card.there && !card.making && card.kind === "contact" ? card.thing.uri || "" : ""
     titlePlaceholder: card.making ? card.askedSpot.word : ""
     heldCount: card.heldTies.length
     toolSource: card.there && !card.making && (card.thing.uri || "") !== "" ? { uri: card.thing.uri, kind: card.kind, key: card.thing.id, title: card.thing.title } : null
@@ -246,9 +249,12 @@ CardFrame {
         return out
     }
 
-    // What the card holds, as its editor shows it: a flag ticked or not, the domains a list.
+    // What the card holds, as its editor shows it: a flag ticked or not, the domains a list; on
+    // a new thing, what its line gave while nothing was set by hand (a contact's address and
+    // number, card-unity step 13e).
     function editorValue(spot) {
-        const value = card.valueOf(spot.field)
+        const read = card.lineRead.fields
+        const value = card.making && read && read[spot.field] !== undefined && card.held[spot.field] === undefined && !card.given(spot.field) ? read[spot.field] : card.valueOf(spot.field)
         if (spot.editor === "flag")
             return value !== null && JSON.stringify(value) === JSON.stringify(spot.on)
         if (spot.editor === "area")
@@ -374,9 +380,17 @@ CardFrame {
 
     // One field changed (`value` as its editor gives it): shown at once; a new thing's held
     // until it is made, a thing's written off the window's thread (`changeThing`).
-    function change(spot, value) {
+    function change(spot, value, confirmed) {
         if (!card.there)
             return
+        // A contact into another book: what that book would lose or change asked first, as the
+        // Contacts page's chooser asked it; moved once said yes, or when there is nothing to say.
+        if (card.kind === "contact" && spot.field === "book" && !card.making && confirmed !== true && value !== card.valueOf("book")) {
+            card.moveAsked = { spot: spot, value: value }
+            card.moveAsk.args = JSON.stringify({ key: card.thing.id, book: value })
+            card.moveAsk.againSaid()
+            return
+        }
         let kept = value
         if (spot.editor === "flag")
             kept = value === true ? spot.on : spot.off
@@ -616,7 +630,8 @@ CardFrame {
     readonly property var missing: card.spots.filter(s => (s.place === "detail" || s.place === "block") && s.field !== card.askedSpot.field && !card.hasValue(s) && card.added[s.field] !== true && card.fixed.indexOf(s.field) < 0)
     // The pills shown: those always there, then the details that say something or were asked.
     // A field the thing keeps as it is and that says nothing (your own card's relation) is no pill.
-    readonly property var pillSpots: card.spots.filter(s => s.field !== card.askedSpot.field && !(card.fixed.indexOf(s.field) >= 0 && !card.hasValue(s)) && (s.place === "pill" || (s.place === "detail" && s.editor !== "own" && (card.hasValue(s) || card.added[s.field] === true))))
+    // A contact's book shows when there are several to choose from, as the Contacts page always did.
+    readonly property var pillSpots: card.spots.filter(s => s.field !== card.askedSpot.field && !(card.fixed.indexOf(s.field) >= 0 && !card.hasValue(s)) && !(card.kind === "contact" && s.field === "book" && card.optionsOf(s).length <= 1) && (s.place === "pill" || (s.place === "detail" && s.editor !== "own" && (card.hasValue(s) || card.added[s.field] === true))))
     // The blocks shown: those that say something or were asked, every one with « Tous les détails ».
     // A supply's own fields asked by « + Détail » show as a block too (their pill would say nothing).
     readonly property var blockSpots: card.spots.filter(s => (s.place === "block" && (card.hasValue(s) || card.added[s.field] === true || card.allDetails)) || (s.editor === "own" && card.added[s.field] === true && !card.allDetails))
@@ -783,6 +798,8 @@ CardFrame {
             }
             FieldEditor {
                 Layout.fillWidth: true
+                // Kept as it is (a contact of a book you only read): shown, never changed here.
+                enabled: card.fixed.indexOf(blockRow.modelData.field) < 0
                 spot: blockRow.modelData
                 value: card.editorValue(blockRow.modelData)
                 options: card.optionsOf(blockRow.modelData)
@@ -810,6 +827,69 @@ CardFrame {
             }
         }
     }
+
+    // A contact's book changed: asked first (`ask("contact-move")`, `contactcard::move_check`).
+    property var moveAsked: null
+    readonly property Asked moveAsk: Asked {
+        sioul: card.sioul
+        kind: "contact-move"
+        onArrived: text => card.moveAnswered(text)
+    }
+    function moveAnswered(text) {
+        const read = JSON.parse(text || "{}")
+        const asked = card.moveAsked
+        if (!asked || !card.there || read.key !== card.thing.id || read.book !== asked.value)
+            return
+        const losses = read.losses || []
+        const said = (read.reach || []).concat(losses.length > 0 ? [card.sioul.textArgs("contact-book-move-ask", JSON.stringify({ place: read.name || "", list: losses.join(", ") }))] : [])
+        if (said.length === 0) {
+            card.moveAsked = null
+            card.change(asked.spot, asked.value, true)
+            return
+        }
+        moveConfirm.now().ask(read.name || "", said.join(" "), card.sioul.text("move-anyway"))
+    }
+    Later {
+        id: moveConfirm
+
+        objectName: "thingMoveAsk"
+        sourceComponent: Component {
+            ConfirmDialog {
+                sioul: card.sioul
+                theme: card.theme
+                onConfirmed: {
+                    const asked = card.moveAsked
+                    card.moveAsked = null
+                    if (asked)
+                        card.change(asked.spot, asked.value, true)
+                }
+            }
+        }
+    }
+
+    // A contact's own block (ContactBlock.qml), on its page and wherever its card opens: its
+    // picture, « Écrire » and « Appeler » by each address and number, an office's hours, its
+    // agendas, the person of your household it is, how they reach you, its client, its place.
+    Loader {
+        id: contactBlock
+
+        objectName: "thingContactBlock"
+        active: card.there && !card.making && card.kind === "contact"
+        visible: active
+        Layout.fillWidth: true
+        sourceComponent: Component {
+            ContactBlock {
+                sioul: card.sioul
+                theme: card.theme
+                window: card.window
+                contactKey: card.there ? card.thing.id : ""
+                record: card.there && card.thing.record ? card.thing.record : ({})
+                onOpenPerson: id => card.window.openPerson(id)
+                onChanged: card.cardAsk.again()
+            }
+        }
+    }
+    readonly property var contactPart: contactBlock.item
 
     // A person's own block on their page (PersonBlock.qml): their papers, agendas, letters,
     // budgets, sites and cards, what reaches you from them, the foot's quiet buttons; made for a
@@ -1061,12 +1141,15 @@ CardFrame {
     actions: [
         Button {
             objectName: "thingPage"
-            visible: card.there && !card.making && (["project", "supply", "budget"].indexOf(card.kind) >= 0 || (card.kind === "person" && !card.inPage))
+            visible: card.there && !card.making && (["project", "supply", "budget"].indexOf(card.kind) >= 0 || ((card.kind === "person" || card.kind === "contact") && !card.inPage))
             text: card.sioul.text("thing-own-page")
             onClicked: {
                 // A person's page, in Contacts: their papers, agendas, cards and the rest.
                 if (card.kind === "person")
                     card.window.openPerson(card.thing.id)
+                // A contact's, in Contacts: the same card in the page's place, beside the list.
+                else if (card.kind === "contact")
+                    card.window.openContact(card.thing.id)
                 else if (card.kind === "supply")
                     card.window.openSupply(card.thing.id)
                 else if (card.kind === "budget")
@@ -1096,6 +1179,24 @@ CardFrame {
             visible: card.there && !card.making && card.kind === "site"
             text: card.sioul.text("ui-open")
             onClicked: card.window.openSite(card.thing.id)
+        },
+        // A contact: « Écrire » and « Appeler », at once with one address or number, else a list
+        // of them (its block's, ContactBlock.qml; card-unity step 13e).
+        Button {
+            id: writeButton
+
+            objectName: "thingContactWrite"
+            visible: card.there && !card.making && card.kind === "contact" && card.contactPart !== null && card.contactPart.emails.length > 0
+            text: card.sioul.text("ui-write")
+            onClicked: card.contactPart.write(writeButton)
+        },
+        Button {
+            id: callButton
+
+            objectName: "thingContactCall"
+            visible: card.there && !card.making && card.kind === "contact" && card.contactPart !== null && card.contactPart.phones.length > 0
+            text: card.sioul.text("ui-call")
+            onClicked: card.contactPart.call(callButton)
         }
     ]
 

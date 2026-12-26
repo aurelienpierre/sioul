@@ -44,6 +44,8 @@ Item {
         signal personsChanged
         signal placesChanged
         signal hoursFound(string key, string found)
+        signal thingWritten(string token, string answer)
+        signal thingMade(string token, string answer)
 
         property string status: ""
         property string search: ""
@@ -103,6 +105,13 @@ Item {
         function openInvoiceDraft(draft) {}
         function linkFrom(source) {}
         function cardRef(person) { return "" }
+        // The window's card host: what was started there ({kind, fill}).
+        property var started: []
+        readonly property QtObject cardHost: QtObject {
+            function startNew(kind, fill) {
+                shell.started = shell.started.concat([{ kind: kind, fill: fill }])
+            }
+        }
     }
 
     Component {
@@ -219,21 +228,22 @@ Item {
             compare(rows()[0].y, top.y)
         }
 
-        // New, then Save: the card made out of sight comes into view by the smallest move, its
-        // bottom at the list's bottom; the rows above it do not jump to the top.
+        // A contact made on its side card where you are (card-unity step 13e: « Nouveau ▸
+        // Contact » opens the window's card host): once its card is made (`thingMade`), the card
+        // out of sight comes into view by the smallest move, its bottom at the list's bottom; the
+        // rows above it do not jump to the top. « Nouveau » here opens the host's card, never the page's.
         function test_a_card_made_here_comes_into_view() {
             toMiddle()
+            shell.started = []
             page.startNew()
-            const name = root.all(page, c => c.objectName === "contactFormName" && c.visible)[0]
-            verify(name !== undefined, "the form")
-            name.text = "Person 77b"
-            const save = root.all(page, c => c.text === "ui-save" && c.visible && typeof c.clicked === "function")[0]
-            mouseClick(save)
+            compare(shell.started, [{ kind: "contact", fill: {} }], "its card where you are")
+            const made = mock.saveContact("", JSON.stringify({ name: "Person 77b" }))
+            mock.thingMade("new-contact-1", JSON.stringify({ kind: "contact", id: JSON.parse(made).key, uri: "", problem: "", made: true }))
             wait(0)
             frame()
-            const made = rows().find(r => r.name === "Person 77b")
-            verify(made !== undefined, "in view")
-            verify(Math.abs(made.y + made.height - list.height) < 1, "its bottom at the list's bottom: " + (made.y + made.height) + " / " + list.height)
+            const row = rows().find(r => r.name === "Person 77b")
+            verify(row !== undefined, "in view")
+            verify(Math.abs(row.y + row.height - list.height) < 1, "its bottom at the list's bottom: " + (row.y + row.height) + " / " + list.height)
         }
 
         // Another search: another list, from its top.

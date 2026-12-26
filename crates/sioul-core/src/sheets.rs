@@ -411,7 +411,8 @@ const CONTACT: Sheet = Sheet {
         ("geo", "Its place on the map is found from its address."),
         ("hours", "An office's hours are their own block (« Horaires »), read from their source."),
     ],
-    reads: &[],
+    // A new one's line gives its e-mail addresses and numbers (side cards §2.3).
+    reads: &["emails", "phones"],
     needs: "",
 };
 
@@ -784,11 +785,14 @@ mod tests {
     }
 
     /// A movement's line gives its amount and its day, and it is never made without an amount
-    /// (card-unity step 11): what it reads and needs are fields of its card, and only it reads.
+    /// (card-unity step 11): what it reads and needs are fields of its card; a contact's line
+    /// gives its addresses and numbers (step 13e); no other type reads its line.
     #[test]
     fn a_movement_reads_its_line_and_needs_its_amount() {
         let movement = sheet("movement").unwrap();
         assert_eq!((movement.reads, movement.needs), (&["amount", "day"][..], "amount"));
+        assert_eq!(sheet("contact").unwrap().reads, &["emails", "phones"][..]);
+        assert!(SHEETS.iter().all(|s| s.reads.is_empty() || ["movement", "contact"].contains(&s.kind)));
         for sheet in SHEETS {
             for field in sheet.reads.iter().chain(std::iter::once(&sheet.needs).filter(|n| !n.is_empty())) {
                 assert!(sheet.spots.iter().any(|s| s.field == *field && s.place != Place::Asked), "{}: “{field}” has its pill", sheet.kind);

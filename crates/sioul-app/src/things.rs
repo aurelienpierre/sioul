@@ -26,7 +26,7 @@ use sioul_core::sheets::{self, Editor, Sheet, Spot};
 use std::sync::Arc;
 
 /// The types whose card reads and writes here, in the plan's order.
-pub(crate) const MOVED: &[&str] = &["project", "contract", "supply", "paper", "budget", "time", "routine", "movement", "site", "bookmark", "client", "person"];
+pub(crate) const MOVED: &[&str] = &["project", "contract", "supply", "paper", "budget", "time", "routine", "movement", "site", "bookmark", "client", "person", "contact"];
 
 /// The types whose writer keeps its files as they were and offers its own « Annuler »
 /// (`ledger::with_undo`): a movement's change may record a line, and its removal leave out a
@@ -52,6 +52,9 @@ pub(crate) fn uri(kind: &str, id: &str) -> String {
         "supply" => sioul_core::links::supply_uri(id),
         "site" => sioul_core::links::site_uri(id),
         "person" => sioul_core::links::person_uri(id),
+        // A contact's card is named by its file (as the Contacts page names it): its address
+        // by its UID, read from it (card-unity step 13e).
+        "contact" if crate::pim::ours(id).is_some() => crate::contactcard::uri_of(id),
         "contact" => sioul_core::links::contact_uri(id),
         "movement" => sioul_core::links::movement_uri(id),
         // A client of the store by its address; a profile no client names yet has none
@@ -114,6 +117,9 @@ fn read(kind: &str, id: &str) -> Result<Value, String> {
         // Their fields as their sheet names them, their lists in their order with their ids
         // (card-unity step 13d); yours too (`ME`), with no relation.
         "person" => crate::personcard::read(&crate::persons::store(), id),
+        // Its fields as its card shows them, by its file, its book's place; every field kept as
+        // it is on a card of a book you only read (card-unity step 13e).
+        "contact" => crate::contactcard::read(id),
         "paper" => {
             let wallet = crate::papers::wallet()?;
             let paper = wallet.get(id).ok_or_else(|| tr().text("papers-gone", None))?;
@@ -444,6 +450,13 @@ fn write(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, record: &Val
             persons_said(qt);
             Ok(made)
         }
+        // A card written once into its book (`contactcard::make`); one there is written a field
+        // at a time.
+        "contact" if id.is_empty() => {
+            let made = crate::contactcard::make(shared, record)?;
+            crate::pim::show_pim(qt, shared);
+            Ok(made)
+        }
         _ => Err(tr().text("thing-gone", None)),
     }
 }
@@ -498,6 +511,18 @@ fn write_field(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field:
             persons_said(qt);
             Some(written)
         }
+        // That field alone through the card's own writer (`contacts::with_field`), every other
+        // line as read; its book a move; its key as it is now.
+        "contact" => {
+            let written = crate::contactcard::write_field(id, field, value).map(|(now, accounts)| {
+                for account in &accounts {
+                    crate::pim::nudge(shared, account);
+                }
+                now
+            });
+            crate::pim::show_pim(qt, shared);
+            Some(written)
+        }
         _ => None,
     }
 }
@@ -537,6 +562,12 @@ fn unmake(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, taken: &[St
             let named_by_agenda = load_config().agenda.calendars.values().any(|said| [&said.person, &said.parent_person].into_iter().any(|key| key.as_deref() == Some(id)));
             let problem = crate::personcard::unmake(&sioul_core::persons::Persons::default_path(), id, taken, named_by_agenda).err().unwrap_or_default();
             persons_said(qt);
+            problem
+        }
+        // Made a moment ago: its file alone, through the door.
+        "contact" => {
+            let problem = crate::contactcard::unmake(shared, id).err().unwrap_or_default();
+            crate::pim::show_pim(qt, shared);
             problem
         }
         // Its lines stay in the file.
@@ -823,6 +854,10 @@ fn options(shared: &Shared, sheet: &Sheet, record: &Value) -> Value {
             "bookmark-categories" => crate::bookmarks::category_choices(),
             // What a contact's address or number is for (a labelled line's label).
             "contact-labels" => contact_labels(),
+            // The address books a card can go into, its own first when it can only be read.
+            "books" => crate::contactcard::books(record),
+            // The contacts' categories in use, each once, as the page's filter offers them.
+            "contact-categories" => sioul_core::contacts::categories_in_use(&crate::work::loaded(shared).contacts).into_iter().map(|c| json!({ "value": c, "word": c })).collect(),
             // What a person's place, phone or e-mail address is for.
             "person-place-labels" => person_labels("place"),
             "person-phone-labels" => person_labels("phone"),
@@ -1026,10 +1061,27 @@ fn movement_presets() -> Value {
 /// reading, no file: asked by the window as the title is typed.
 pub(crate) fn line_read(kind: &str, line: &str) -> String {
     let Some(sheet) = sheets::sheet(kind).filter(|s| !s.reads.is_empty()) else { return "{}".to_string() };
+    if kind == "contact" {
+        return contact_line(tr(), sheet, line).to_string();
+    }
     let words = sioul_core::words::current();
     let yesterday = [tr().text("calls-day-yesterday", None)];
     let (title, amount, day) = crate::ledger::line_of(&words.capture, &yesterday, line, sioul_core::zone::now().date());
     json!(line_fields(tr(), sheet, &title, amount, day)).to_string()
+}
+
+/// A new contact's line read (`contactcard::line_of`): its e-mail addresses and its numbers as
+/// unlabelled lines, the rest its name; {title, fields, shown}, as `line_fields`.
+fn contact_line(tr: &Translator, sheet: &Sheet, line: &str) -> Value {
+    let (name, emails, phones) = crate::contactcard::line_of(line);
+    let mut fields = Map::new();
+    for (field, values) in [("emails", emails), ("phones", phones)] {
+        if !values.is_empty() {
+            fields.insert(field.into(), Value::Array(values.into_iter().map(|v| json!({ "label": "", "value": v })).collect()));
+        }
+    }
+    let shown: Map<String, Value> = sheet.spots.iter().filter(|s| sheet.reads.contains(&s.field)).filter_map(|s| fields.get(s.field).map(|v| (s.field.to_string(), json!(words_in(tr, s, v, &json!({})))))).collect();
+    json!({ "title": name, "fields": fields, "shown": shown })
 }
 
 /// `line_read`'s answer from what the line gave, its pills' words in the language of `tr`.
@@ -1070,7 +1122,9 @@ pub(crate) fn new_card(shared: &Shared, asked: &str) -> String {
     let asked: Value = serde_json::from_str(asked).unwrap_or_default();
     let kind = asked["kind"].as_str().unwrap_or_default();
     let answer = sheet_of(kind).map(|sheet| {
-        let now = now_presets(kind);
+        // A new contact's book: the one Sioul chooses first (`pim::new_contact_book`), shown on
+        // its pill and made there unless changed (card-unity step 13e).
+        let now = if kind == "contact" { json!({ "book": crate::pim::new_contact_book(shared) }) } else { now_presets(kind) };
         let record = base(sheet, &now, &asked["fill"]);
         let options = options(shared, sheet, &record);
         json!({ "kind": kind, "id": "", "uri": "", "title": title_of(sheet, &record), "sheet": sheet.view(tr(), true), "shown": shown(sheet, &record, &options), "record": record, "now": now, "options": options, "making": true })
@@ -1364,6 +1418,12 @@ pub(crate) fn remove(qt: &QtThread, shared: &Arc<Shared>, token: String, kind: S
 /// `remove`'s work: what the thing held kept, the thing taken out, its Undo offered.
 fn removed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> Result<(), String> {
     let sheet = sheet_of(kind)?;
+    // A contact: the mail queue's ten-second removal with its own « Annuler », as the Contacts
+    // page's Delete always was; nothing reaches its server before then (the owner's decision
+    // of 25 December 2026, 4).
+    if kind == "contact" {
+        return crate::contactcard::remove(qt, shared, id);
+    }
     let title = read(kind, id).map(|record| title_of(sheet, &as_shown(shared, kind, record))).unwrap_or_default();
     let kept = taken(qt, shared, kind, id)?;
     // Its writer offered its own « Annuler » (a movement's files put back whole).
@@ -2190,6 +2250,27 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A contact on the side card (card-unity step 13e): its line gives its address and its
+    /// number, in their blocks' words; its Delete is the mail queue's ten-second removal, never a
+    /// take-and-put-back of its own (the owner's decision of 25 December 2026, 4).
+    #[test]
+    fn a_contact_s_card_reads_its_line_and_waits_ten_seconds_to_go() {
+        sioul_core::config::stand_ins_only();
+        let sheet = sheets::sheet("contact").unwrap();
+        let read = contact_line(tr(), sheet, "Jeanne Martin jeanne@example.org 06 12 34 56 78");
+        assert_eq!(read["title"], "Jeanne Martin");
+        assert_eq!((read["fields"]["emails"].clone(), read["fields"]["phones"].clone()), (json!([{ "label": "", "value": "jeanne@example.org" }]), json!([{ "label": "", "value": "06 12 34 56 78" }])));
+        assert_eq!((read["shown"]["emails"].as_str(), read["shown"]["phones"].as_str()), (Some("jeanne@example.org"), Some("06 12 34 56 78")), "{read}");
+        assert_eq!(contact_line(tr(), sheet, "Boulangerie")["fields"], json!({}));
+        assert!(MOVED.contains(&"contact") && !OWN_UNDO.contains(&"contact"));
+        let code = include_str!("things.rs").split("#[cfg(test)]").next().unwrap().to_string();
+        let removal = code.split("fn removed(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(removal.contains("if kind == \"contact\" {\n        return crate::contactcard::remove(qt, shared, id);"), "{removal}");
+        let card = include_str!("contactcard.rs");
+        let remove = card.split("pub(crate) fn remove(").nth(1).unwrap().split("\n}\n").next().unwrap();
+        assert!(remove.contains("crate::mail::schedule_removal(") && !remove.contains("remove_item") && !remove.contains("write_item"), "{remove}");
     }
 
     /// A movement on the side card (card-unity step 11): its line gives its amount and its day,

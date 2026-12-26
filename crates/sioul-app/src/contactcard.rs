@@ -1,0 +1,375 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! A contact on the one side card (card-unity step 13e): its reader and its writers for
+//! `things`, by its file (`Contact::key`), as the Contacts page names it.
+//!
+//! Every write goes through the card's own writer (`contacts::with_field`: `apply` over the
+//! card's own reading, `edit_of`), so a contact is written as the old form wrote it: every
+//! line the card does not show (a picture, its groups, another program's lines and
+//! parameters, Apple's grouped labels, unknown TYPE words, PREF) back as it was read, a value
+//! written back as read writing nothing. A card in an address book you only read is shown and
+//! never written. Its book changed is a move through the moves' journal (`vdir::move_item`),
+//! asked first by the window when the book would not keep everything or when it changes who
+//! reaches the person (`move_check`). Delete is the mail queue's ten-second removal
+//! (`mail::schedule_removal`): nothing reaches the address book's server before « Annuler »'s
+//! time is over (the owner's decision of 25 December 2026, 4). The office mark is a pill
+//! whose ✕ takes it off (`contacts::not_office`, decision 2).
+//!
+//! I/O: off the window's thread (the forms' thread, an ask), never on it.
+
+use crate::backend::{Shared, load_config, tr};
+use serde_json::{Value, json};
+use sioul_core::contacts;
+use sioul_core::vdir::{self, Collection, Kind};
+use std::path::{Path, PathBuf};
+
+/// The fields of the card, as `contacts::card_fields` names them: every one kept as it is on a
+/// card of a book you only read.
+const FIELDS: &[&str] = &["name", "book", "categories", "emails", "phones", "addresses", "org", "title", "kind", "birthday", "urls", "notes"];
+
+/// The card's file, its address book and its text; gone said in words.
+fn opened(key: &str) -> Result<(PathBuf, Collection, String), String> {
+    let gone = || tr().text("contact-gone", None);
+    let path = crate::pim::ours(key).filter(|p| p.starts_with(Kind::Contacts.root())).ok_or_else(gone)?;
+    let book = crate::pim::collection_of(&path).ok_or_else(gone)?;
+    let text = crate::files::read_to_string(&path).map_err(|_| gone())?;
+    Ok((path, book, text))
+}
+
+/// Whether a card's book can only be read (its server's word, or the book's mark).
+fn read_only(path: &Path, book: &Collection) -> bool {
+    book.read_only || vdir::address_book_read_only(path) == Some(true)
+}
+
+/// A book's place, "account/id", as a card's `book` and the books' list name it.
+fn place_of(book: &Collection) -> String {
+    format!("{}/{}", book.account, book.id)
+}
+
+/// The card's address (`sioul:contact/<UID>`) by its file: what its ties and its links' bar
+/// name it by; "" when the file is gone or has no UID.
+pub(crate) fn uri_of(key: &str) -> String {
+    let Ok((path, book, text)) = opened(key) else { return String::new() };
+    let uid = contacts::contact_quiet(&sioul_core::lines::unfold(&text), &path, &book).uid;
+    if uid.trim().is_empty() { String::new() } else { sioul_core::links::contact_uri(uid.trim()) }
+}
+
+/// The card's record: its fields (`contacts::card_fields`), its book by place, and for its own
+/// block (ContactBlock.qml) its UID, its picture, its hours; on a card of a book you only read,
+/// every field kept as it is (`fixed`), why (`says`), and Delete greyed (`stays`).
+pub(crate) fn read(key: &str) -> Result<Value, String> {
+    let (path, book, text) = opened(key)?;
+    let mut record = contacts::card_fields(&text);
+    let contact = contacts::of_text(&path, &text, &book).unwrap_or_default();
+    let only_read = read_only(&path, &book);
+    record["book"] = json!(place_of(&book));
+    record["book_name"] = json!(book.label(&load_config(), tr()));
+    record["uid"] = json!(contact.uid);
+    record["photo"] = json!(contact.photo);
+    record["photo_web"] = json!(contact.photo_web);
+    record["hours"] = serde_json::to_value(&contact.hours).unwrap_or(Value::Null);
+    record["office"] = json!(contact.card == "org");
+    record["read_only"] = json!(only_read);
+    if only_read {
+        record["fixed"] = json!(FIELDS);
+        record["says"] = json!(tr().text("contact-read-only", None));
+        record["stays"] = json!(true);
+    }
+    Ok(record)
+}
+
+/// One field of the card written alone, every other line as its file holds it: the card's key
+/// as it is now (another book's file once moved) and the accounts whose sync is to run (none
+/// when nothing was written). Refused on a card of a book you only read.
+pub(crate) fn write_field(key: &str, field: &str, value: &Value) -> Result<(String, Vec<String>), String> {
+    let (path, book, text) = opened(key)?;
+    if read_only(&path, &book) {
+        return Err(tr().text("contact-read-only", None));
+    }
+    if field == "book" {
+        return moved(&path, value.as_str().unwrap_or_default().trim());
+    }
+    match contacts::with_field(&text, field, value)? {
+        Some(written) => {
+            vdir::write_item(&path, &written)?;
+            Ok((key.to_string(), crate::pim::account_of(&path).into_iter().collect()))
+        }
+        None => Ok((key.to_string(), Vec::new())),
+    }
+}
+
+/// The books a card's « Carnet » offers ([{value: place, word}]): those it can go into, as the
+/// page's chooser offered them (`pim::books`), its own first when it can only be read (shown,
+/// never offered to move into).
+pub(crate) fn books(record: &Value) -> Vec<Value> {
+    let config = load_config();
+    let mut out: Vec<Value> = contacts::writable_books().into_iter().map(|b| json!({ "value": place_of(&b), "word": b.label(&config, tr()) })).collect();
+    let own = record["book"].as_str().unwrap_or_default();
+    if !own.is_empty() && !out.iter().any(|b| b["value"] == own) {
+        out.insert(0, json!({ "value": own, "word": record["book_name"].as_str().unwrap_or(own) }));
+    }
+    out
+}
+
+/// The books a card can go into (`contacts::writable_books`): open, and not refused by their
+/// server (`pim::books`' own list).
+fn target_of(place: &str) -> Option<Collection> {
+    vdir::collections(Kind::Contacts).into_iter().find(|c| !c.read_only && !vdir::State::load(&c.state_path()).refused && place_of(c) == place)
+}
+
+/// The card moved into the book at `place` through the moves' journal (`vdir::move_item`: a
+/// step cut short is finished, never both, never neither); its new key and both accounts.
+/// The same book: as it is.
+fn moved(from: &Path, place: &str) -> Result<(String, Vec<String>), String> {
+    let target = target_of(place).ok_or_else(|| tr().text("dav-no-book", None))?;
+    if from.parent() == Some(target.dir.as_path()) {
+        return Ok((from.display().to_string(), Vec::new()));
+    }
+    let to = contacts::new_path(&target);
+    vdir::move_item(from, &to)?;
+    let accounts = [crate::pim::account_of(from), Some(target.account.clone())].into_iter().flatten().collect();
+    Ok((to.display().to_string(), accounts))
+}
+
+/// What moving the card into the book at `place` would cost, asked before the move as the
+/// page's chooser asked it (`pim::move_contact`): {losses: [words], reach: [sentences]}, each
+/// empty when nothing is to be said. Read off the window's thread (`ask("contact-move")`).
+pub(crate) fn move_check(asked: &str) -> String {
+    let asked: Value = serde_json::from_str(asked).unwrap_or_default();
+    let (key, place) = (asked["key"].as_str().unwrap_or_default(), asked["book"].as_str().unwrap_or_default());
+    let nothing = || json!({ "key": key, "book": place, "losses": [], "reach": [] }).to_string();
+    let (Ok((path, book, text)), Some(target)) = (opened(key), target_of(place)) else { return nothing() };
+    if path.parent() == Some(target.dir.as_path()) {
+        return nothing();
+    }
+    let config = load_config();
+    let provider = sioul_core::capabilities::provider_of(config.account(&target.account));
+    let losses: Vec<String> = sioul_core::capabilities::contact_losses(&text, provider).iter().map(|l| tr().text(&format!("loss-{l}"), None)).collect();
+    let reach = contacts::read(&path, &book).map(|card| sioul_core::addressbooks::reach_of_move(&[&card], &target, &config, &sioul_core::porch::Senders::load(&config), tr())).unwrap_or_default();
+    json!({ "key": key, "book": place, "name": target.label(&config, tr()), "losses": losses, "reach": if reach.crosses { reach.said } else { Vec::new() } }).to_string()
+}
+
+/// A new card made from its side card's record, written once into its book: the one its
+/// `book` names, else the one Sioul chooses first (`pim::new_contact_book`), kept as the book
+/// of the last card made here when chosen; the accounts' sync run. Its key.
+pub(crate) fn make(shared: &Shared, record: &Value) -> Result<String, String> {
+    let chosen = record["book"].as_str().unwrap_or_default().trim().to_string();
+    let book = if chosen.is_empty() {
+        let place = crate::pim::new_contact_book(shared);
+        contacts::writable_books().into_iter().find(|b| place_of(b) == place).ok_or_else(|| tr().text("dav-no-book", None))?
+    } else {
+        contacts::book_to_write(&chosen).map_err(|refused| match refused {
+            contacts::BookRefused::Gone => tr().text("contact-book-gone", None),
+            contacts::BookRefused::Closed(book) => crate::backend::say("contact-book-closed", &[("book", book.label(&load_config(), tr()))]),
+        })?
+    };
+    let path = made_in(&book, record)?;
+    if !chosen.is_empty() {
+        crate::work::keep_contact_book(shared, &chosen);
+    }
+    if let Some(account) = crate::pim::account_of(&path) {
+        crate::pim::nudge(shared, &account);
+    }
+    Ok(path.display().to_string())
+}
+
+/// The card a new contact's record makes (`contacts::new_card`: vCard 3.0, its own UID),
+/// marked as an organisation's in the same text when its `kind` says so, written once into
+/// `book`. Its file.
+pub(crate) fn made_in(book: &Collection, record: &Value) -> Result<PathBuf, String> {
+    let words = |field: &str| record[field].as_str().unwrap_or_default().trim().to_string();
+    let labelled = |field: &str| -> Vec<contacts::Labeled> {
+        record[field]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|e| contacts::Labeled { label: e["label"].as_str().unwrap_or_default().trim().to_string(), value: e["value"].as_str().map_or_else(|| e.as_str().unwrap_or_default().to_string(), str::to_string).trim().to_string() })
+            .filter(|e| !e.value.is_empty())
+            .collect()
+    };
+    let list = |field: &str| -> Vec<String> { record[field].as_array().into_iter().flatten().filter_map(Value::as_str).map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).collect() };
+    let edit = contacts::ContactEdit {
+        name: words("name"),
+        emails: labelled("emails"),
+        phones: labelled("phones"),
+        org: words("org"),
+        title: words("title"),
+        addresses: labelled("addresses"),
+        birthday: words("birthday"),
+        notes: words("notes"),
+        urls: list("urls"),
+        categories: Some(list("categories")).filter(|c| !c.is_empty()),
+        ..contacts::ContactEdit::default()
+    };
+    if edit.name_or_parts().is_empty() && edit.emails.is_empty() {
+        return Err(tr().text("contact-no-name", None));
+    }
+    let text = contacts::new_card(&edit);
+    let text = if words("kind") == "org" { contacts::as_office(&text).unwrap_or(text) } else { text };
+    let path = contacts::new_path(book);
+    vdir::write_item(&path, &text)?;
+    Ok(path)
+}
+
+/// A card made a moment ago taken back (its « Annuler »): its file alone removed through the
+/// door, which tells its server at the next sync as any card removed here.
+pub(crate) fn unmake(shared: &Shared, key: &str) -> Result<(), String> {
+    let path = crate::pim::ours(key).ok_or_else(|| tr().text("contact-gone", None))?;
+    vdir::remove_item(&path)?;
+    if let Some(account) = crate::pim::account_of(&path) {
+        crate::pim::nudge(shared, &account);
+    }
+    Ok(())
+}
+
+/// Whether the card may go: a card of a book you only read stays, said why.
+pub(crate) fn removable(key: &str) -> Result<(PathBuf, String), String> {
+    let path = crate::pim::ours(key).ok_or_else(|| tr().text("contact-gone", None))?;
+    if vdir::address_book_read_only(&path) == Some(true) || crate::pim::collection_of(&path).is_some_and(|b| b.read_only) {
+        return Err(tr().text("contact-read-only", None));
+    }
+    let account = crate::pim::account_of(&path).ok_or_else(|| tr().text("contact-gone", None))?;
+    Ok((path, account))
+}
+
+/// What a new contact's line gives as it is typed (side cards §2.3): its e-mail addresses
+/// (words with an « @ » and a dot after it) and its numbers (runs of digits, spaces, dots,
+/// dashes and brackets, a « + » first, holding six digits at least), each as an unlabelled
+/// entry; the words left its name. Pure reading.
+pub(crate) fn line_of(line: &str) -> (String, Vec<String>, Vec<String>) {
+    // A run of numbers ended: a phone's when it holds six digits, else words of the name.
+    fn close<'a>(number: &mut Vec<&'a str>, name: &mut Vec<&'a str>, phones: &mut Vec<String>) {
+        if number.iter().flat_map(|w| w.chars()).filter(char::is_ascii_digit).count() >= 6 {
+            phones.push(number.join(" "));
+        } else {
+            name.extend(number.iter().copied());
+        }
+        number.clear();
+    }
+    let (mut emails, mut phones) = (Vec::new(), Vec::new());
+    let (mut name, mut number): (Vec<&str>, Vec<&str>) = (Vec::new(), Vec::new());
+    for word in line.split_whitespace() {
+        let bare = word.trim_matches(|c: char| matches!(c, '<' | '>' | ',' | ';' | '(' | ')'));
+        if bare.split_once('@').is_some_and(|(user, host)| !user.is_empty() && host.contains('.') && !host.starts_with('.') && !host.ends_with('.')) {
+            close(&mut number, &mut name, &mut phones);
+            emails.push(bare.to_string());
+            continue;
+        }
+        if word.chars().all(|c| c.is_ascii_digit() || matches!(c, '+' | '.' | '-' | '(' | ')' | '/')) && word.chars().any(|c| c.is_ascii_digit()) {
+            number.push(word);
+            continue;
+        }
+        close(&mut number, &mut name, &mut phones);
+        name.push(word);
+    }
+    close(&mut number, &mut name, &mut phones);
+    (name.join(" ").trim().to_string(), emails, phones)
+}
+
+/// Its file put out of the lists for « Annuler »'s ten seconds, then removed by the mail
+/// queue's removal (`mail::schedule_removal`), as the page's Delete always did: nothing
+/// reaches its server before then (the owner's decision of 25 December 2026, 4).
+pub(crate) fn remove(qt: &crate::backend::QtThread, shared: &std::sync::Arc<Shared>, key: &str) -> Result<(), String> {
+    let (path, account) = removable(key)?;
+    crate::mail::schedule_removal(qt, shared, &account, path, tr().text("undo-contact-deleted", None));
+    crate::pim::show_pim(qt, shared);
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A book of this device's own for one test, emptied first.
+    fn book(id: &str) -> Collection {
+        sioul_core::config::stand_ins_only();
+        let _ = std::fs::remove_dir_all(Kind::Contacts.root().join(vdir::LOCAL).join(id));
+        vdir::prepare(Kind::Contacts, vdir::LOCAL, id, "Zz card", None).unwrap();
+        vdir::collections(Kind::Contacts).into_iter().find(|c| c.account == vdir::LOCAL && c.id == id).unwrap()
+    }
+
+    /// A card rich in what the side card does not show, as phones and servers write them.
+    const RICH: &str = "BEGIN:VCARD\r\nVERSION:3.0\r\nPRODID:-//Example//Phone 1.0//EN\r\nUID:zz-card-rich\r\n\
+        FN:Lou Exemple\r\nN:Exemple;Lou;Marie;Dr;\r\nNICKNAME:Lulu\r\nORG:Exemple SARL;Atelier\r\nTITLE:Architecte\r\n\
+        EMAIL;TYPE=INTERNET,WORK,PREF:lou@example.org\r\nitem1.EMAIL;TYPE=INTERNET:lou@example.com\r\nitem1.X-ABLabel:club\r\n\
+        TEL;TYPE=VOICE,CELL;PREF=1:+33 6 00 00 00 00\r\nTEL;TYPE=X-SECOURS:+33 4 00 00 00 01\r\nTEL;TYPE=WORK,HOME:+33 4 00 00 00 03\r\n\
+        ADR;TYPE=HOME;LABEL=\"1 rue\":BP 12;Bât. B;1 rue de l\\'Exemple;Lyon;Rhône;69000;France\r\n\
+        BDAY;X-APPLE-OMIT-YEAR=1604:1604-05-12\r\nNOTE:Lunch\\, then the market\r\nURL;TYPE=WORK:https://example.org/lou\r\n\
+        CATEGORIES:Amis,Chorale\r\nX-OTHER-APP;X-PARAM=1:keep me\r\nGEO:45.764;4.8357\r\nPHOTO;ENCODING=b;TYPE=JPEG:AAAA\r\n\
+        REV:20261001T120000Z\r\nEND:VCARD\r\n";
+
+    /// Every field of a contact's side card, read from its file and sent back as the card sends
+    /// it (`things::value_for`): nothing written, the file byte for byte; one field changed
+    /// writes that property alone; a label typed keeps the line's TYPE; a card of a book you
+    /// only read is never written (card-unity step 13e).
+    #[test]
+    fn a_contact_read_and_written_back_as_read_changes_nothing() {
+        let book = book("zz-card-same");
+        let file = book.dir.join("rich.vcf");
+        vdir::store_item(&file, RICH).unwrap();
+        let key = file.display().to_string();
+        let record = read(&key).unwrap();
+        assert_eq!((record["book"].as_str(), record["read_only"].as_bool(), record["uid"].as_str()), (Some(format!("{}/{}", vdir::LOCAL, book.id).as_str()), Some(false), Some("zz-card-rich")), "{record}");
+        let sheet = sioul_core::sheets::sheet("contact").unwrap();
+        for spot in sheet.spots {
+            // As the card sends it: a flag ticked or not (the office mark), any other value as held.
+            let held = if spot.editor == sioul_core::sheets::Editor::Flag { json!(record[spot.field] == spot.on()) } else { record[spot.field].clone() };
+            let sent = crate::things::value_for(spot, &held).unwrap();
+            assert_eq!(write_field(&key, spot.field, &sent).unwrap(), (key.clone(), Vec::new()), "{} written back as read", spot.field);
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), RICH, "{}: the file byte for byte", spot.field);
+        }
+        assert_eq!(uri_of(&key), sioul_core::links::contact_uri("zz-card-rich"));
+        // A label typed on a number: its line keeps its TYPE, the label written as phones write one.
+        let mut phones = record["phones"].clone();
+        phones[2]["label"] = json!("Bureau");
+        let sent = crate::things::value_for(sheet.spots.iter().find(|s| s.field == "phones").unwrap(), &phones).unwrap();
+        write_field(&key, "phones", &sent).unwrap();
+        let after = std::fs::read_to_string(&file).unwrap();
+        let lines = sioul_core::lines::unfold(&after);
+        assert!(lines.contains(&"item2.TEL;TYPE=WORK,HOME:+33 4 00 00 00 03".to_string()) && lines.contains(&"item2.X-ABLabel:Bureau".to_string()), "{after}");
+        let others = |t: &str| sioul_core::lines::unfold(t).into_iter().filter(|l| !l.contains("+33 4 00 00 00 03") && !l.starts_with("item2.") && !l.starts_with("REV:")).collect::<Vec<_>>();
+        assert_eq!(others(&after), others(RICH), "the other lines as they were");
+        assert_eq!(read(&key).unwrap()["phones"][2]["label"], "Bureau", "read back as typed");
+        // A book you only read: shown, every field kept, never written.
+        let state = vdir::state_path(vdir::LOCAL, Kind::Contacts, &book.id);
+        let mut marks = vdir::State::load(&state);
+        marks.read_only = true;
+        marks.save(&state).unwrap();
+        let locked = read(&key).unwrap();
+        assert_eq!((locked["read_only"].as_bool(), locked["stays"].as_bool(), locked["fixed"].as_array().map(Vec::len)), (Some(true), Some(true), Some(FIELDS.len())), "{locked}");
+        assert!(write_field(&key, "notes", &json!("x")).is_err() && removable(&key).is_err());
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), after, "nothing written");
+        let _ = std::fs::remove_dir_all(&book.dir);
+    }
+
+    /// A contact made on its card is written to its book once, with what its card held, an
+    /// office's mark in the same write; its address by its UID; a card with nothing to name it
+    /// is refused, nothing written.
+    #[test]
+    fn a_contact_made_is_written_to_its_book_once() {
+        let book = book("zz-card-made");
+        let record = json!({ "name": "Cabinet Exemple", "emails": [{ "label": "work", "value": "accueil@example.org" }], "phones": [{ "label": "Standard", "value": "04 00 00 00 00" }], "birthday": "--05-12", "kind": "org", "categories": ["Santé"], "book": format!("{}/{}", vdir::LOCAL, book.id) });
+        let path = made_in(&book, &record).unwrap();
+        assert_eq!(book.items(), vec![path.clone()], "one file");
+        let key = path.display().to_string();
+        let read = read(&key).unwrap();
+        assert_eq!((read["name"].as_str(), read["kind"].as_str(), read["birthday"].as_str()), (Some("Cabinet Exemple"), Some("org"), Some("--05-12")), "{read}");
+        assert_eq!((read["emails"].clone(), read["phones"].clone(), read["categories"].clone()), (json!([{ "label": "work", "value": "accueil@example.org" }]), json!([{ "label": "Standard", "value": "04 00 00 00 00" }]), json!(["Santé"])));
+        assert!(uri_of(&key).starts_with("sioul:contact/"));
+        assert!(made_in(&book, &json!({ "name": " ", "phones": [{ "label": "", "value": "04" }] })).is_err());
+        assert_eq!(book.items().len(), 1, "nothing more written");
+        let _ = std::fs::remove_dir_all(&book.dir);
+    }
+
+    /// A new contact's line: its address and its number read, the rest its name, in any order
+    /// (side cards §2.3).
+    #[test]
+    fn the_line_reads_an_address_and_a_number() {
+        assert_eq!(line_of("Jeanne Martin jeanne@example.org 06 12 34 56 78"), ("Jeanne Martin".to_string(), vec!["jeanne@example.org".to_string()], vec!["06 12 34 56 78".to_string()]));
+        assert_eq!(line_of("+33 6 12 34 56 78 <lou@example.net> Lou"), ("Lou".to_string(), vec!["lou@example.net".to_string()], vec!["+33 6 12 34 56 78".to_string()]));
+        assert_eq!(line_of("Boulangerie du 12"), ("Boulangerie du 12".to_string(), vec![], vec![]), "a short number stays in the name");
+        assert_eq!(line_of("Plombier 04.78.00.00.00"), ("Plombier".to_string(), vec![], vec!["04.78.00.00.00".to_string()]));
+        assert_eq!(line_of("a@b x@example.org"), ("a@b".to_string(), vec!["x@example.org".to_string()], vec![]), "an address needs its domain");
+    }
+}

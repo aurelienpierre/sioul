@@ -537,9 +537,9 @@ SioulWindow {
         contactsPage.openPerson(id)
     }
 
-    // A new contact with a number filled in: a call's line on a computer's Porch (CallsSection.qml).
+    // A new contact with a number filled in: a call's line on a computer's Porch (CallsSection.qml);
+    // its card where you are (card-unity step 13e).
     function newContactWith(number) {
-        window.page = 5
         contactsPage.startNew(number)
     }
 
@@ -636,8 +636,8 @@ SioulWindow {
         } else if (kind === "contact" && fill.uses === "sender") {
             sioul.addSender(fill.name, fill.address)
         } else if (kind === "contact") {
-            window.page = 5
-            contactsPage.startNew("", fill.tie)
+            // Its side card where you are, its tie given (card-unity step 13e).
+            cardHost.startNew("contact", { tie: fill.tie || "" })
         } else if (kind === "person") {
             // Their side card where you are (card-unity step 13d), their name given; a contact's
             // own card is theirs as they are made (`cards`), no second tie; anything else tied.
@@ -704,7 +704,7 @@ SioulWindow {
 
     // Something new from the "New" menu: a type with a card opens it where you are, the page
     // unchanged (creation design, question 3; card-unity step 14); a thing written in its page
-    // (a note, a line of the day, a letter, an invoice's draft, a contact until its card), and
+    // (a note, a line of the day, a letter, an invoice's draft), and
     // the routines Sioul offers, open there (tst_newmenu names each and why).
     function newThing(kind) {
         if (kind === "mail") {
@@ -725,8 +725,8 @@ SioulWindow {
             // Its card over the page where you are (creation design §2), the next whole hour today.
             cardHost.startNewEvent({})
         } else if (kind === "contact" || kind === "contact-card") {
-            window.page = 5
-            contactsPage.startNew()
+            // Its side card where you are, its book the one Sioul chooses first (card-unity step 13e).
+            cardHost.startNew("contact", {})
         } else if (kind === "contact-place") {
             // A place's card from the map: made by the pick, then opened (places design §4).
             (placeSearch.now() as PlaceSearchDialog).begin("")
@@ -3933,10 +3933,8 @@ SioulWindow {
                 () => grabber.save("duplicates-undone"),
                 () => contactsPage.open((contactsPage.shown.contacts.find(c => c.name.startsWith("Jean")) || contactsPage.shown.contacts[0]).key),
                 () => grabber.save("contact-categories"),
-                () => {
-                    contactsPage.formNow().load(contactsPage.person)
-                    contactsPage.editing = true
-                },
+                // Its card is its own form (card-unity step 13e): its end in sight, every field there.
+                () => contactsPage.revealDetails(),
                 () => grabber.save("contact-form"),
                 () => contactsPage.back(),
                 () => contactsPage.back(),

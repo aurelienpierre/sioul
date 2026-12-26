@@ -4266,6 +4266,8 @@ pub mod qobject {
         /// "person-card-choices" (the cards a person's page offers to link, by the words typed:
         /// {query}, `persons::card_choices`). "household" (Contacts' « Proches », `persons::household`).
         /// "person-of-card" (the person of the household a contact card is: {uid}, `persons::of_card`).
+        /// "contact-move" (what a contact's card moved into another book would lose or change:
+        /// {key, book}, `contactcard::move_check`).
         #[qinvokable]
         fn ask(self: &Sioul, kind: &QString, json: &QString) -> QString;
         /// As `ask`, its answer said by `answered` even when unchanged: a page
@@ -12872,6 +12874,12 @@ impl qobject::Sioul {
                 let (asked, shared) = (json.clone(), self.shared());
                 Arc::new(move || crate::things::new_card(&shared, &asked))
             }
+            // What moving a contact's card into another book would cost, asked before the move
+            // ({key, book}: `contactcard::move_check`), as the page's chooser asked it.
+            "contact-move" => {
+                let asked = json.clone();
+                Arc::new(move || crate::contactcard::move_check(&asked))
+            }
             // A client's profile by {reference} (a contact's address or a name): the contact's
             // line (`client-profile`), « Ajouter ▸ Client »'s card (`client-open`); the profiles'
             // file and the store read here, never on the window's thread (review 59 R59-6). Two
@@ -14505,7 +14513,7 @@ mod tests {
         let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
         assert!(!backend.contains(&["fn client_profile(self", ": &Sioul"].concat()), "no synchronous invokable");
         assert!(backend.contains("\"client-profile\" | \"client-open\" => {"), "both kinds asked of the one reader");
-        for (name, needs) in [("qml/ContactsPage.qml", "\"client-profile\""), ("qml/main.qml", "askSaid(\"client-open\"")] {
+        for (name, needs) in [("qml/ContactBlock.qml", "kind: \"client-profile\""), ("qml/ContactsPage.qml", ""), ("qml/main.qml", "askSaid(\"client-open\"")] {
             let page = std::fs::read_to_string(dir.join(name)).unwrap();
             assert!(!page.contains("sioul.clientProfile("), "{name} reads a client's profile on the window's thread");
             assert!(page.contains(needs), "{name} asks it: {needs}");
@@ -14578,8 +14586,12 @@ mod tests {
         assert!(!household.contains("sioul.household(") && household.contains("kind: \"household\""), "« Proches » asks");
         let contacts = std::fs::read_to_string(dir.join("qml/ContactsPage.qml")).unwrap();
         assert!(!contacts.contains("sioul.personOfCard(") && !contacts.contains("sioul.household("), "Contacts reads neither on the window's thread");
-        let changed = contacts.split("    function clientChanged(answer) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
-        assert!(!changed.contains("household.reload()") && changed.contains("page.readCardPerson()"), "{changed}");
+        // The contact's card (ContactBlock.qml, card-unity step 13e) asks the person it is and the
+        // household; a person written asks the card's person again, never the household.
+        let block = std::fs::read_to_string(dir.join("qml/ContactBlock.qml")).unwrap();
+        assert!(!block.contains("sioul.personOfCard(") && !block.contains("sioul.household(") && block.contains("kind: \"person-of-card\"") && block.contains("kind: \"household\""), "the card asks both");
+        let changed = block.split("    function heard(token, answer) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(!changed.contains("householdAsk") && changed.contains("block.personAsk.againSaid()"), "{changed}");
         let page = contacts.split("PersonPage {").nth(1).unwrap().split("\n                }\n").next().unwrap();
         assert!(!page.contains("household.reload()"), "{page}");
     }

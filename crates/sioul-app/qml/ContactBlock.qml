@@ -1,0 +1,498 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+// What a contact's side card shows under its fields (card-unity step 13e), made by
+// ThingCard.qml for a contact, on the Contacts page and wherever its card opens: their picture
+// (one the card names on the web loaded only when asked); an office's opening hours, changed by
+// hand or looked up; « Disponibilités », the card's agendas; the person of your household the
+// card is, or one to make of it; how they reach you, its list a word on the button; as a client,
+// its profile line, « Facturer » and its client's card; where they live, when placed. Each part
+// only when it holds something. « Écrire » and « Appeler » are the bar's (`write`, `call`): at
+// once with one address or number, a list with several. Its fields (name, book, categories,
+// addresses and numbers, organisation, birthday, notes) are the card's own.
+//
+// Read off the window's thread (`ask`: the card's agendas, its client's profile, the person it
+// is, the household), each again when what it shows changes; the old pane's readers of what
+// reaches you (`personOf`) and of a placed address (`placeOf`) are kept as they were.
+
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+
+ColumnLayout {
+    id: block
+
+    required property var sioul
+    required property var theme
+    required property var window
+    // The card's file, as the Contacts page names it, and its record (`contactcard::read`).
+    property string contactKey: ""
+    property var record: ({})
+    readonly property string uid: block.record.uid || ""
+    readonly property string name: block.record.name || ""
+    readonly property var emails: (block.record.emails || []).filter(e => e && (e.value || "") !== "")
+    readonly property var phones: (block.record.phones || []).filter(e => e && (e.value || "") !== "")
+    readonly property bool readOnly: block.record.read_only === true
+    readonly property string uri: block.uid !== "" ? "sioul:contact/" + encodeURIComponent(block.uid) : ""
+
+    // A person of your household to open (their page in Contacts).
+    signal openPerson(string id)
+    // Something written here the card shows (the office's mark): its card read again.
+    signal changed
+
+    spacing: block.theme.rowGap
+
+    // The optional parts switched off (Settings ▸ Features: `hidden.parts`): Clients', Invoices'.
+    readonly property var partsOff: {
+        try {
+            const hidden = JSON.parse(block.sioul.features || "{}").hidden
+            return hidden && Array.isArray(hidden.parts) ? hidden.parts : []
+        } catch (e) {
+            return []
+        }
+    }
+
+    // ---------------------------------------------------------------- the bar's acts
+
+    // « Écrire »: the one address at once, else a list of them. The name without what would cut
+    // the recipient in two ("Doe, Jane").
+    function write(anchor) {
+        if (block.emails.length === 1)
+            block.writeTo(block.emails[0].value)
+        else if (block.emails.length > 1)
+            block.openChoices(anchor, block.emails, "write")
+    }
+    function writeTo(address) {
+        const name = block.name.replace(/[,;<>"]+/g, " ").replace(/\s+/g, " ").trim()
+        block.window.writeTo(name !== "" ? name + " <" + address + ">" : address)
+    }
+    // « Appeler »: the one number at once, else a list (the desktop's or the phone's telephone).
+    function call(anchor) {
+        if (block.phones.length === 1)
+            block.callTo(block.phones[0].value)
+        else if (block.phones.length > 1)
+            block.openChoices(anchor, block.phones, "call")
+    }
+    function callTo(number) {
+        Qt.openUrlExternally("tel:" + number.replace(/[^+0-9]/g, ""))
+    }
+    function openChoices(anchor, list, act) {
+        choices.act = act
+        choices.list = list
+        choices.popup(anchor, 0, anchor ? anchor.height : 0)
+    }
+
+    SioulMenu {
+        id: choices
+
+        objectName: "contactChoices"
+        property string act: ""
+        property var list: []
+
+        Instantiator {
+            model: choices.list
+
+            delegate: MenuItem {
+                required property var modelData
+
+                text: block.theme.plain(modelData.value + (modelData.label ? "  ·  " + block.labelText(modelData.label) : ""))
+                onTriggered: choices.act === "write" ? block.writeTo(modelData.value) : block.callTo(modelData.value)
+            }
+            onObjectAdded: (index, object) => choices.insertItem(index, object)
+            onObjectRemoved: (index, object) => choices.removeItem(object)
+        }
+    }
+
+    // What an address or a number is for, in your language; a word of the person's own as written.
+    function labelText(label) {
+        const kind = String(label).split(",")[0].trim()
+        const said = block.sioul.text("label-" + kind)
+        return said === "label-" + kind ? kind : said
+    }
+
+    // ---------------------------------------------------------------- what it reads
+
+    readonly property Asked calendarsAsk: Asked {
+        sioul: block.sioul
+        kind: "card-agendas"
+        args: block.uid !== "" ? JSON.stringify({ uid: block.uid }) : ""
+    }
+    readonly property var calendars: block.calendarsAsk.text !== "" && block.uid !== "" ? JSON.parse(block.calendarsAsk.text) : ({ lines: [], agendas: [] })
+
+    readonly property Asked clientAsk: Asked {
+        sioul: block.sioul
+        kind: "client-profile"
+        args: block.uri !== "" ? JSON.stringify({ reference: block.uri }) : ""
+    }
+    readonly property var clientProfile: block.clientAsk.text !== "" && block.uri !== "" ? JSON.parse(block.clientAsk.text) : null
+    readonly property bool clientsShown: block.partsOff.indexOf("clients") < 0
+    readonly property bool invoicesShown: block.partsOff.indexOf("invoices") < 0
+
+    readonly property Asked personAsk: Asked {
+        sioul: block.sioul
+        kind: "person-of-card"
+        args: JSON.stringify({ uid: block.uid })
+    }
+    readonly property var cardPerson: block.personAsk.text !== "" && block.uid !== "" ? JSON.parse(block.personAsk.text) : null
+
+    readonly property Asked householdAsk: Asked {
+        sioul: block.sioul
+        kind: "household"
+    }
+
+    // Who they are to you, and their list (`personOf`): {list, said, …}.
+    property var mail: ({})
+
+    // Read again: each part asked, the card's own list read.
+    function reload() {
+        if (block.uid !== "") {
+            block.calendarsAsk.again()
+            block.clientAsk.againSaid()
+            block.personAsk.again()
+        }
+        block.mail = block.contactKey !== "" && typeof block.sioul.personOf === "function" ? JSON.parse(block.sioul.personOf(block.contactKey) || "null") || ({}) : ({})
+    }
+    // Once for each card shown, however many of these change at once.
+    onContactKeyChanged: Qt.callLater(block.reload)
+    onUidChanged: Qt.callLater(block.reload)
+    Component.onCompleted: Qt.callLater(block.reload)
+
+    Connections {
+        target: block.sioul
+        ignoreUnknownSignals: true
+
+        // A client written or made on its card: its line read again; a person, the person it is.
+        function onThingWritten(token, answer) {
+            block.heard(token, answer)
+        }
+        function onThingMade(token, answer) {
+            block.heard("", answer)
+        }
+    }
+    property string linkAsked: ""
+    property string problem: ""
+    function heard(token, answer) {
+        const read = JSON.parse(answer || "{}")
+        if (token !== "" && token === block.linkAsked) {
+            block.linkAsked = ""
+            block.problem = read.problem || ""
+        }
+        if (read.kind === "client")
+            block.clientAsk.againSaid()
+        if (read.kind === "person")
+            block.personAsk.againSaid()
+    }
+
+    // ---------------------------------------------------------------- hours, for the window's pictures
+
+    readonly property bool hasHours: block.record.hours !== undefined && block.record.hours !== null && (block.record.hours.open || block.record.hours.phone || (block.record.hours.note || "") !== "")
+    readonly property bool hoursShown: block.record.office === true || block.hasHours
+
+    function changeHours(shown) {
+        (hoursForm.now() as OpeningHoursForm).edit(block.contactKey, shown !== undefined ? shown : JSON.parse(block.sioul.contactHours(block.contactKey) || "null"))
+    }
+    function lookUpHours(shown) {
+        (hoursLookup.now() as OpeningHoursLookup).begin(block.contactKey, shown !== undefined ? shown : JSON.parse(block.sioul.contactHours(block.contactKey) || "null"))
+    }
+    function lookUpAsk() {
+        (hoursLookup.now() as OpeningHoursLookup).ask()
+    }
+    function closeHours() {
+        hoursForm.close()
+        hoursLookup.close()
+    }
+
+    // ---------------------------------------------------------------- the parts
+
+    // Their picture, and one the card names on another server, loaded only when you ask (decided
+    // 3 November 2026): nothing remote loads by itself.
+    RowLayout {
+        visible: (block.record.photo || "") !== "" || (block.record.photo_web || "") !== ""
+        Layout.fillWidth: true
+        spacing: 10
+
+        Avatar {
+            visible: (block.record.photo || "") !== ""
+            theme: block.theme
+            source: block.record.photo || ""
+            name: block.name
+            size: block.theme.compact ? 48 : 72
+        }
+        Button {
+            objectName: "contactPhotoLoad"
+            visible: (block.record.photo_web || "") !== ""
+            Layout.maximumWidth: block.width
+            flat: true
+            icon.name: "image-x-generic"
+            icon.color: block.theme.text
+            text: (block.record.photo_web || "") !== "" ? block.theme.plain(block.sioul.textWith("contact-photo-load", "host", block.photoHost(block.record.photo_web))) : ""
+            ToolTip.visible: hovered
+            ToolTip.text: block.sioul.text("contact-photo-load-help")
+            ToolTip.delay: 400
+            onClicked: block.sioul.loadContactPhoto(block.record.photo_web)
+        }
+    }
+    function photoHost(url) {
+        const found = /^https:\/\/([^\/?#@:]+)/i.exec(url || "")
+        return found ? found[1] : ""
+    }
+
+    // An office's hours (an organisation's card, or one that has hours): changed by hand, looked
+    // up, « Rappeler… » a task that follows them.
+    Loader {
+        objectName: "contactHours"
+        active: block.hoursShown && block.contactKey !== ""
+        visible: active
+        Layout.fillWidth: true
+
+        sourceComponent: Component {
+            OpeningHours {
+                sioul: block.sioul
+                theme: block.theme
+                window: block.window
+                key: block.contactKey
+                onChangeAsked: shown => block.changeHours(shown)
+                onLookUpAsked: shown => block.lookUpHours(shown)
+                onCalledBack: answer => block.problem = answer.error || ""
+                onMarked: answer => {
+                    block.problem = answer.error || ""
+                    block.changed()
+                }
+            }
+        }
+    }
+
+    // « Disponibilités » (shared availability §3.2): each calendar line of the card; one an agenda
+    // here reads opens it, another shows its domain with « Lire ».
+    Label {
+        objectName: "contactCalendarsTitle"
+        visible: block.calendars.lines.length > 0
+        Layout.fillWidth: true
+        text: block.sioul.text("together-card-title")
+        font.weight: Font.DemiBold
+        color: block.theme.muted
+        Accessible.role: Accessible.Heading
+    }
+    Repeater {
+        model: block.calendars.lines
+
+        delegate: RowLayout {
+            id: line
+
+            required property var modelData
+
+            objectName: "contactCalendar:" + line.modelData.domain
+            Layout.fillWidth: true
+            spacing: 8
+
+            Icon {
+                iconName: "view-calendar"
+                size: 16
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+
+                Label {
+                    Layout.fillWidth: true
+                    text: line.modelData.name !== "" ? line.modelData.name : line.modelData.domain
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    color: block.theme.text
+                }
+                Label {
+                    Layout.fillWidth: true
+                    visible: text !== ""
+                    text: [line.modelData.name !== "" ? line.modelData.domain : "", line.modelData.said].filter(t => t !== "").join("  ·  ")
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    font.pixelSize: 12
+                    color: block.theme.muted
+                }
+            }
+            Button {
+                objectName: "contactCalendarOpen"
+                visible: line.modelData.place !== ""
+                flat: true
+                icon.name: "go-next"
+                icon.color: block.theme.text
+                display: AbstractButton.IconOnly
+                Accessible.name: line.modelData.name
+                onClicked: block.window.openAgendaSetup(line.modelData.place)
+            }
+            Button {
+                objectName: "contactCalendarRead"
+                visible: line.modelData.place === ""
+                text: block.sioul.text("together-read")
+                onClicked: block.window.subscribeTo(line.modelData.url, block.name)
+            }
+        }
+    }
+
+    // The person of your household this card is, or one to make of it; then how they reach you:
+    // their list a word on the button, why in its tooltip and to a screen reader (no notice row).
+    Flow {
+        Layout.fillWidth: true
+        spacing: 6
+
+        Button {
+            objectName: "cardPersonButton"
+            visible: block.uid !== ""
+            width: Math.min(implicitWidth, block.width)
+            flat: true
+            icon.name: block.cardPerson ? "go-next" : "list-add"
+            icon.color: block.theme.text
+            text: block.cardPerson ? block.theme.plain(block.sioul.textWith("person-of-card", "name", block.cardPerson.name)) : block.sioul.text("person-card-link")
+            onClicked: {
+                if (block.cardPerson) {
+                    block.openPerson(block.cardPerson.id)
+                    return
+                }
+                block.householdAsk.again()
+                cardLink.popup()
+            }
+        }
+        Button {
+            objectName: "personSheetButton"
+            width: Math.min(implicitWidth, block.width)
+            flat: true
+            text: block.theme.plain(block.sioul.textWith("attention-sheet-title", "name", block.name || block.sioul.text("attention-sheet-them")) + ((block.mail.list || "") !== "" ? " · " + block.mail.list : ""))
+            icon.name: "go-next"
+            icon.color: block.theme.text
+            Accessible.description: block.mail.said || ""
+            ToolTip.visible: hovered && (block.mail.said || "") !== ""
+            ToolTip.text: block.theme.plain(block.mail.said || "")
+            ToolTip.delay: 400
+            onClicked: block.window.openPersonSheet(block.contactKey, "")
+        }
+    }
+    Label {
+        objectName: "contactProblem"
+        visible: block.problem !== ""
+        Layout.fillWidth: true
+        text: block.problem
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        color: block.theme.warm
+    }
+
+    // As a client: its profile, what its invoices print; a draft invoice for it; its client's card.
+    Label {
+        objectName: "contactClientProfile"
+        visible: block.clientsShown && block.clientProfile !== null && block.clientProfile.exists === true
+        Layout.fillWidth: true
+        text: block.clientProfile && block.clientProfile.exists ? block.sioul.textWith("clients-profile-line", "profile", block.clientProfile.summary) : ""
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        font.pixelSize: 13
+        color: block.theme.muted
+    }
+    Flow {
+        visible: block.clientsShown && block.uri !== ""
+        Layout.fillWidth: true
+        spacing: 6
+
+        Button {
+            objectName: "contactBill"
+            visible: block.invoicesShown
+            text: block.sioul.text("clients-bill")
+            icon.name: "document-new"
+            icon.color: block.theme.text
+            onClicked: {
+                const made = JSON.parse(block.sioul.newInvoiceDraft(JSON.stringify({ client: block.uri })) || "{}")
+                if (made.error)
+                    block.problem = made.error
+                else
+                    block.window.openInvoiceDraft(made.draft)
+            }
+        }
+        Button {
+            objectName: "contactProfile"
+            flat: true
+            text: block.sioul.text(block.clientProfile && block.clientProfile.exists ? "clients-profile-change" : "clients-profile-make")
+            // Its client's side card, or a new client's filled from the card (card-unity step 13c).
+            onClicked: block.window.openClient(block.clientProfile)
+        }
+    }
+
+    // Where they live, when their first address is placed.
+    readonly property var pin: {
+        for (const a of block.record.addresses || []) {
+            const at = typeof block.sioul.placeOf === "function" ? block.sioul.placeOf(a.value) : ""
+            if (at !== "") {
+                const p = JSON.parse(at)
+                return { key: block.contactKey, name: block.name, address: a.value, lat: p.lat, lon: p.lon }
+            }
+        }
+        return null
+    }
+    Loader {
+        objectName: "contactPlace"
+        visible: block.pin !== null
+        active: block.pin !== null
+        Layout.fillWidth: true
+        Layout.preferredHeight: 240
+
+        sourceComponent: ContactMap {
+            theme: block.theme
+            tiles: "https://tile.openstreetmap.org/"
+            pins: block.pin ? [block.pin] : []
+        }
+    }
+
+    // "This is a person in your household…": one of them, or a new person with this card; the
+    // link asked of the forms' thread (`personAct`), its answer by its token.
+    SioulMenu {
+        id: cardLink
+
+        objectName: "cardLinkMenu"
+        readonly property var choices: (block.householdAsk.text !== "" ? (JSON.parse(block.householdAsk.text).persons || []) : []).filter(p => p.id !== "me")
+
+        Instantiator {
+            model: cardLink.choices
+
+            delegate: MenuItem {
+                required property var modelData
+
+                text: block.theme.plain(modelData.name)
+                onTriggered: {
+                    block.linkAsked = "contact-block-link " + block.uid + " " + modelData.id
+                    block.sioul.personAct(block.linkAsked, "link-card", JSON.stringify({ id: modelData.id, uid: block.uid, linked: true }))
+                }
+            }
+            onObjectAdded: (index, object) => cardLink.insertItem(index, object)
+            onObjectRemoved: (index, object) => cardLink.removeItem(object)
+        }
+        MenuSeparator {
+            visible: cardLink.choices.length > 0
+        }
+        MenuItem {
+            text: block.sioul.text("person-card-new")
+            onTriggered: block.window.cardHost.startNew("person", { name: block.name, cards: block.uid })
+        }
+    }
+
+    // An office's hours changed by hand (OpeningHoursForm.qml), looked up (OpeningHoursLookup.qml).
+    Later {
+        id: hoursForm
+
+        sourceComponent: Component {
+            OpeningHoursForm {
+                sioul: block.sioul
+                theme: block.theme
+            }
+        }
+    }
+    Later {
+        id: hoursLookup
+
+        sourceComponent: Component {
+            OpeningHoursLookup {
+                sioul: block.sioul
+                theme: block.theme
+            }
+        }
+    }
+}
