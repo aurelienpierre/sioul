@@ -357,5 +357,73 @@ Item {
             tryVerify(() => !menu.visible)
         }
 
+        // A file of the window's, as text.
+        function read(path) {
+            const file = new XMLHttpRequest()
+            file.open("GET", Qt.resolvedUrl(path), false)
+            file.send()
+            return file.responseText
+        }
+
+        // The routes of main.qml's `newThing`, one per branch: the kinds its condition names
+        // and its code.
+        function routes() {
+            const main = read("../../qml/main.qml")
+            const start = main.indexOf("    function newThing(kind) {")
+            verify(start >= 0, "main.qml has newThing")
+            const body = main.slice(start, main.indexOf("\n    }\n", start))
+            return body.split(/\n        (?:\} else )?if \(/).slice(1).map(part => {
+                const open = part.indexOf("{\n")
+                const kinds = []
+                const condition = part.slice(0, open)
+                const named = /kind === "([a-z-]+)"/g
+                for (let m = named.exec(condition); m !== null; m = named.exec(condition))
+                    kinds.push(m[1])
+                return { kinds: kinds, code: part.slice(open + 2) }
+            })
+        }
+
+        // Card-unity step 14 (creation design, question 3): every kind of « Nouveau » that has a
+        // card opens it where you are, `window.page` unchanged. Those written in their page keep
+        // it, each named with why; one that stops changing page leaves this list, which only
+        // shrinks.
+        function test_every_card_opens_where_you_are() {
+            const inTheirPage = {
+                // What Sioul offers (fifty routines taken with one press) lives in Tasks ▸ Routines.
+                "routine": "the offer",
+                // The Contacts page's form, until the contact's side card (card-unity step 13e).
+                "contact-card": "the contact's form",
+                // A note is written in Notes, beside its list (card-unity §3.5); a memo is recorded there.
+                "note-written": "the note", "memo": "the recorder",
+                // A line of today's page, in Tasks ▸ « La journée ».
+                "day-line": "the day's page",
+                // A file's bookmark: its chooser and its reading in Bookmarks (card-unity step 12).
+                "bookmark-file": "the file's form",
+                // Editors, not cards: an invoice's draft in Money, a letter's editor and scan in Letters.
+                "invoice": "the draft's editor", "letter-write": "the letter's editor", "letter-received": "the scan"
+            }
+            const leaves = []
+            for (const type of made([], false).types)
+                for (const way of type.ways || [type])
+                    leaves.push(way.kind)
+            const all = routes()
+            const pageChanged = /window\.page\s*=(?!=)|window\.open(InvoiceDraft|Invoice|Project|Supply|Site|Page|Person)\(/
+            for (const kind of leaves) {
+                const route = all.find(r => r.kinds.indexOf(kind) >= 0)
+                verify(route !== undefined, kind + " has its route")
+                if (inTheirPage[kind] !== undefined) {
+                    verify(pageChanged.test(route.code), kind + " no longer changes page: out of the list (" + inTheirPage[kind] + ")")
+                    continue
+                }
+                verify(!pageChanged.test(route.code), kind + " opens where you are, the page unchanged:\n" + route.code)
+                verify(/cardHost\.|window\.compose\(|placeSearch|window\.fillForm\(/.test(route.code), kind + " opens its card or its own window")
+            }
+            for (const kind in inTheirPage)
+                verify(leaves.indexOf(kind) >= 0, kind + " is a kind of « Nouveau »")
+            // A task: the host's card off Tasks; Tasks' own way on Tasks.
+            const task = all.find(r => r.kinds.indexOf("task") >= 0).code
+            verify(task.indexOf("cardHost.startNewTask(null)") >= 0 && task.indexOf("window.page === 1") >= 0, task)
+        }
+
     }
 }

@@ -702,13 +702,21 @@ SioulWindow {
         }
     }
 
-    // Something new from the "New" menu: opened where that kind lives.
+    // Something new from the "New" menu: a type with a card opens it where you are, the page
+    // unchanged (creation design, question 3; card-unity step 14); a thing written in its page
+    // (a note, a line of the day, a letter, an invoice's draft, a contact until its card), and
+    // the routines Sioul offers, open there (tst_newmenu names each and why).
     function newThing(kind) {
         if (kind === "mail") {
             window.compose("new", "")
         } else if (kind === "task") {
-            window.page = 1
-            tasksPage.startNew()
+            // On Tasks, the page's own way (a « Maintenant » asleep shows the tasks anyway).
+            if (window.page === 1 && window.tasksPage) {
+                tasksPage.startNew()
+            } else {
+                cardHost.leaveTask()
+                cardHost.startNewTask(null)
+            }
         } else if (kind === "routine") {
             // The tab « Routines », what Sioul offers unfolded (chores-routines §5.2).
             window.page = 1
