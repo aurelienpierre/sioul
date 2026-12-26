@@ -100,6 +100,9 @@ Item {
                 return mock.reach ? JSON.stringify(mock.reach) : "null"
             if (kind === "contact-place")
                 return mock.placed ? JSON.stringify(mock.placed) : "null"
+            // An office's hours on its card (`offices::contact_hours`), "null" for another card.
+            if (kind === "contact-hours")
+                return asked.key === root.office.key ? JSON.stringify(root.hours) : "null"
             if (kind === "new-thing" && asked.kind === "contact")
                 return JSON.stringify({ kind: "contact", id: "", uri: "", title: "", sheet: mock.contactSheet(), shown: {}, record: { book: "cloud/contacts" }, now: { book: "cloud/contacts" }, options: { books: [{ value: "cloud/contacts", word: "Contacts" }], "contact-labels": [{ value: "", word: "—" }] }, making: true })
             return kind === "card-agendas" ? JSON.stringify(mock.calendars) : ""
@@ -202,7 +205,8 @@ Item {
         property var filters: []
         function setContactsFilter(filter) { mock.filters = mock.filters.concat([JSON.parse(filter)]) }
         function searchContacts(words) {}
-        function contactHours(key) { return key === root.office.key ? JSON.stringify(root.hours) : "" }
+        // The old synchronous reader of the hours: counted, never to be called.
+        function contactHours(key) { mock.contactReadOnTheWindowsThread += 1; return "" }
         // The old synchronous reader: counted, never to be called (review 59 R59-6).
         property int readOnTheWindowsThread: 0
         function clientProfile(ref) {
@@ -676,6 +680,8 @@ Item {
             tryVerify(() => office.block().hoursHeld() !== null, 2000, "the section's hours")
             compare(office.block().hoursHeld().note, root.hours.note)
             compare(office.block().hoursHeld({ note: "given" }).note, "given", "a section's own given")
+            verify(mock.asked.indexOf("contact-hours") >= 0, "the hours asked: " + mock.asked.join(","))
+            compare(mock.contactReadOnTheWindowsThread, 0, "the hours never read on the window's thread")
         }
 
         // A postal address on the card (review 67's note: AddressLine.qml went with the pane): by

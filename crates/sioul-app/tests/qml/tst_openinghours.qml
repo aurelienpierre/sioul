@@ -70,9 +70,13 @@ Item {
 
         signal contactsChanged
         signal hoursFound(string key, string found)
+        signal answered(string key, string answer)
 
-        // What the next call of `contactHours` answers: "" while the card is not read yet.
+        // What the next ask of `contact-hours` answers: "" while the card is not read yet (said "null").
         property string section: ""
+        // The asks made (`ask`), and the old synchronous reader's calls, never to be made.
+        property var asks: []
+        property int readsHere: 0
         property bool frenchWords: false
         property bool englishWords: false
         property var asked: []
@@ -85,7 +89,17 @@ Item {
         function text(key) { return mock.frenchWords && root.french[key] !== undefined ? root.french[key] : mock.englishWords && root.english[key] !== undefined ? root.english[key] : key }
         function textWith(key, name, value) { return mock.text(key) + ":" + name + "=" + value }
         function textArgs(key, args) { return key + ":" + args }
-        function contactHours(key) { return mock.section }
+        function contactHours(key) { mock.readsHere++; return mock.section }
+        // The section as `offices::contact_hours` writes it, asked off the window's thread and
+        // said by `answered`, here at once; "null" for a card not read or gone.
+        function ask(kind, json) {
+            mock.asks = mock.asks.concat([kind + " " + json])
+            if (kind !== "contact-hours")
+                return ""
+            const answer = mock.section !== "" ? mock.section : "null"
+            mock.answered(kind + " " + json, answer)
+            return answer
+        }
         function callBack(key) { mock.calls++; return JSON.stringify({ uid: "call-" + mock.calls }) }
         function markOffice(key) { mock.marks++; return JSON.stringify({ ok: true }) }
         function lookUpHours(key, asked) { mock.asked = mock.asked.concat([asked]) }
@@ -309,6 +323,8 @@ Item {
             mock.saved = []
             mock.calls = 0
             mock.marks = 0
+            mock.asks = []
+            mock.readsHere = 0
         }
 
         // Typed as a person types: the field given the focus, then each key.
@@ -318,6 +334,29 @@ Item {
             keyClick(Qt.Key_Delete)
             for (const c of text)
                 keyClick(c)
+        }
+
+        // The card's section is asked off the window's thread (`contact-hours`, by its key), at open
+        // and at each change of the contacts; an answer for another card is never taken, a later one
+        // for this card replaces what shows, a card gone shows nothing; nothing is read on the
+        // window's thread (implementer 68's note).
+        function test_the_section_is_asked_off_the_window_s_thread() {
+            const section = createTemporaryObject(sectionComponent, root, { width: 600 })
+            const key = "contact-hours " + JSON.stringify({ key: "/books/hall.vcf" })
+            verify(mock.asks.indexOf(key) >= 0, "asked as it opens: " + mock.asks.join(", "))
+            compare(section.shown, null)
+            mock.section = JSON.stringify(root.hall)
+            const before = mock.asks.length
+            mock.contactsChanged()
+            verify(mock.asks.length > before, "asked again when the contacts change")
+            compare(root.named(section, "openingHoursNote").text, "Closed in August")
+            mock.answered("contact-hours " + JSON.stringify({ key: "/books/other.vcf" }), JSON.stringify(Object.assign({}, root.hall, { note: "Another card" })))
+            compare(section.shown.note, "Closed in August", "another card's answer")
+            mock.answered(key, JSON.stringify(Object.assign({}, root.hall, { note: "Closed on Fridays" })))
+            compare(root.named(section, "openingHoursNote").text, "Closed on Fridays", "a later answer for this card")
+            mock.answered(key, "null")
+            compare(section.shown, null, "the card gone")
+            compare(mock.readsHere, 0, "nothing read on the window's thread")
         }
 
         // Before the card is read, nothing; once the contacts change, its hours and what is true now.

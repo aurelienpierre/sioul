@@ -11,7 +11,8 @@
 // (OpeningHoursForm.qml) and "Call back…", a task that follows these hours.
 // On any other card, one flat link, "This is an office, a shop or a
 // practice", marks it as an organisation's (`markOffice`), said with Undo
-// as the contacts' other changes are; the lookup is offered from then on. Read from the backend when the card opens, when the
+// as the contacts' other changes are; the lookup is offered from then on. Asked of the backend
+// (`contact-hours`, made off the window's thread) when the card opens, when the
 // contacts change, and each minute while it shows, since what is true now
 // moves on. Words from the card or a source are drawn as plain text.
 // Hours from the State's directory say both their dates and offer "See its
@@ -32,8 +33,15 @@ Section {
     required property var window
     // The card's file.
     property string key: ""
-    // What the backend said last (`contactHours`): null before it answers, or for a card gone.
-    property var shown: null
+    // The card's section, read off the window's thread (`contact-hours`, `offices::contact_hours`);
+    // an answer for another card is never taken.
+    readonly property Asked hoursAsk: Asked {
+        sioul: hours.sioul
+        kind: "contact-hours"
+        args: hours.key !== "" ? JSON.stringify({ key: hours.key }) : ""
+    }
+    // What the backend said last for this card: null before it answers, or for a card gone.
+    readonly property var shown: hours.key !== "" && hours.hoursAsk.text !== "" && hours.hoursAsk.textKey === hours.hoursAsk.kind + " " + hours.hoursAsk.args ? JSON.parse(hours.hoursAsk.text) : null
     readonly property bool has: hours.shown !== null && (hours.shown.open !== null || hours.shown.phone !== null || (hours.shown.note || "") !== "")
     readonly property bool writable: hours.shown !== null && !hours.shown.read_only
     readonly property bool stale: hours.shown !== null && ((hours.shown.open && hours.shown.open.stale) || (hours.shown.phone && hours.shown.phone.stale))
@@ -63,9 +71,9 @@ Section {
     }
 
     function reload() {
-        // Its key may come before the backend while the section is made: read once both are there.
-        const text = hours.key !== "" && hours.sioul ? hours.sioul.contactHours(hours.key) : ""
-        hours.shown = text ? JSON.parse(text) : null
+        // Its key may come before the backend while the section is made: asked once both are there.
+        if (hours.key !== "" && hours.sioul)
+            hours.hoursAsk.again()
     }
 
     objectName: "openingHours"

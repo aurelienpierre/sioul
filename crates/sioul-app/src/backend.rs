@@ -757,11 +757,6 @@ pub mod qobject {
         #[qinvokable]
         fn load_contact_photo(self: Pin<&mut Sioul>, url: &QString);
 
-        /// A card's opening hours as its section shows them, read now
-        /// (`offices::contact_hours`): JSON; "" for a card that is gone.
-        #[qinvokable]
-        fn contact_hours(self: &Sioul, key: &QString) -> QString;
-
         /// What hours typed read as (`offices::read_hours`): JSON {written,
         /// short, lines, days, rest, holidays_off, holidays_said, doubt}.
         #[qinvokable]
@@ -9036,10 +9031,6 @@ impl qobject::Sioul {
         pim::load_contact_photo(&self.qt_thread(), &self.shared(), &url.to_string());
     }
 
-    fn contact_hours(&self, key: &QString) -> QString {
-        QString::from(&crate::offices::contact_hours(&key.to_string()))
-    }
-
     fn read_hours(&self, text: &QString) -> QString {
         QString::from(&crate::offices::read_hours(&text.to_string()))
     }
@@ -12908,6 +12899,15 @@ impl qobject::Sioul {
                 let addresses: Vec<String> = asked["addresses"].as_array().map(|all| all.iter().filter_map(|a| a.as_str().map(str::to_string)).collect()).unwrap_or_default();
                 Arc::new(move || crate::map::first_placed(&addresses))
             }
+            // An office's hours on its card, by {key} (OpeningHours.qml): the card, the holidays and
+            // the map's state read here, at its open, each change of the contacts and each minute,
+            // never on the window's thread (implementer 68's note). "null" for a card gone, so that
+            // the `Asked` takes it.
+            "contact-hours" => {
+                let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
+                let key = asked["key"].as_str().unwrap_or_default().to_string();
+                Arc::new(move || Some(crate::offices::contact_hours(&key)).filter(|t| !t.is_empty()).unwrap_or_else(|| "null".into()))
+            }
             "event-card" => {
                 let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
                 let key = asked["key"].as_str().unwrap_or_default().to_string();
@@ -14560,6 +14560,21 @@ mod tests {
         let block = std::fs::read_to_string(dir.join("qml/ContactBlock.qml")).unwrap();
         assert!(!block.contains("sioul.newInvoiceDraft(") && !block.contains("sioul.contactHours("), "nothing read or written on the window's thread");
         assert!(block.contains("block.sioul.makeInvoiceDraft(block.billAsked,") && block.contains("function onInvoiceDraftMade(token, answer) {"));
+    }
+
+    /// An office's hours on its card are asked (`contact-hours`, `offices::contact_hours`) at open,
+    /// at each change of the contacts and each minute: the synchronous invokable is gone, and
+    /// OpeningHours.qml reads nothing on the window's thread (implementer 68's note).
+    #[test]
+    fn an_office_s_hours_are_asked_off_the_window_s_thread() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
+        let code = backend.split("\nmod tests {").next().unwrap();
+        assert!(!code.contains(&["fn contact_hours(", "self: &Sioul"].concat()) && !code.contains(&["fn contact_hours(", "&self"].concat()), "no synchronous invokable");
+        let arm = code.split("\"contact-hours\" => {").nth(1).expect("contact-hours is asked").split("\n            }\n").next().unwrap();
+        assert!(arm.contains("crate::offices::contact_hours(&key)") && arm.contains("\"null\""), "{arm}");
+        let section = std::fs::read_to_string(dir.join("qml/OpeningHours.qml")).unwrap();
+        assert!(section.contains("kind: \"contact-hours\"") && !section.contains("sioul.contactHours("), "the section asks it");
     }
 
     /// A person's page and the household act off the window's thread (implementer 62's « Not

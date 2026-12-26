@@ -29,7 +29,7 @@ SafeDialog {
     required property var sioul
     required property var theme
     property string key: ""
-    // The card's section as it was (`contactHours`): its name, what it would send, to whom.
+    // The card's section as it was (`contact-hours`): its name, what it would send, to whom.
     property var shown: null
     // "ask", "asking", "answered", "picked".
     property string step: "ask"
