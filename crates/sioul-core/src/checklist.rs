@@ -149,12 +149,14 @@ pub fn is_bring(group: &str) -> bool {
 }
 
 /// A line that names a group: words ending with a colon ("Bring:",
-/// "**Check:**", "## À emporter :"), their name; else None.
+/// "**Check:**", "## À emporter :"), their name; else None. The colon that
+/// ends the line closes the name: one inside it stays its own (« Repas : la
+/// préparation », as `written` writes it, TODO 15h).
 fn group_name(line: &str) -> Option<String> {
     let text = line.trim().trim_start_matches('#').trim();
     let text = text.trim_matches(|c| c == '*' || c == '_').trim();
     let name = text.strip_suffix(':')?.trim();
-    (!name.is_empty() && name.chars().count() <= 60 && !name.contains(':')).then(|| name.to_string())
+    (!name.is_empty() && name.chars().count() <= 60).then(|| name.to_string())
 }
 
 /// Whether a line opens or closes a fenced block of code.
@@ -827,6 +829,24 @@ mod tests {
         assert_eq!(missing.len(), 5, "the items as they are now");
         assert!(find(NOTES, "9").is_err());
         assert_eq!(find("- [ ] Keys\n- [x] keys", "Keys").unwrap_err().len(), 2, "two alike: never a guess");
+    }
+
+    /// A group's name holding a colon of its own (« X : Y »), as an agent
+    /// gives it: written, then read back under the same group, its items
+    /// none of the free text (TODO 15h).
+    #[test]
+    fn a_group_named_with_a_colon_inside_keeps_its_items() {
+        let name = "Repas : la préparation du dîner";
+        let groups = vec![Group { name: name.into(), items: vec![Entry { text: "Pâtes".into(), ..Entry::default() }, Entry { text: "Sauce tomate".into(), ..Entry::default() }] }];
+        let notes = written("Pour samedi.", &groups, "");
+        assert_eq!(notes, format!("Pour samedi.\n\n{name}:\n- [ ] Pâtes\n- [ ] Sauce tomate"));
+        let all = items(&notes);
+        let read: Vec<(&str, &str)> = all.iter().map(|i| (i.text.as_str(), i.group.as_str())).collect();
+        assert_eq!(read, [("Pâtes", name), ("Sauce tomate", name)], "{notes}");
+        assert_eq!(free_text(&notes), "Pour samedi.", "its name is the list's");
+        // Typed by hand with a space before the last colon too, as French writes it.
+        let by_hand = "Courses : pour la semaine\u{202f}:\n- [ ] Lait";
+        assert_eq!(items(by_hand)[0].group, "Courses : pour la semaine");
     }
 
     #[test]
