@@ -221,6 +221,33 @@ Item {
             tryCompare(find(block, "supplyStock"), "text", "1")
         }
 
+        // Review 85 R85-8: at a 360-point phone's width too, with a lot's details open, the field
+        // row open, « Reçu… » asked, the used up shown and a long code line, nothing ends past
+        // the block's edge.
+        function test_nothing_past_a_360_phone() {
+            const block = made()
+            block.width = 360
+            find(block, "supplyUsedUp").clicked()
+            find(block, "supplyLotDetails:box-b").clicked()
+            find(block, "supplyFieldAdd").clicked()
+            block.ask("received")
+            block.asked = { read: { reading: { kind: "gs1", gtin: "4006381333931", expiry: "2027-01-31", best_before: false, batch: "L0913-ABCDEFGHIJKLMNOP", count: null, kilograms: null, link: "", text: "" }, line: "EAN 4006381333931 · à consommer avant le 31 janvier 2027 · lot L0913-ABCDEFGHIJKLMNOP · 12", product: null, count: "12", can_look_up: false, nothing: false }, lookUp: false }
+            waitForRendering(block)
+            verify(find(block, "supplyFromCode").visible && find(block, "supplyLotBatch:box-b").visible && find(block, "supplyFieldName").visible, "every part open")
+            const out = []
+            const look = item => {
+                if (!item || !item.visible)
+                    return
+                const right = item.mapToItem(block, item.width, 0).x
+                if (item.width > 0 && right > block.width + 0.5)
+                    out.push((item.objectName || item.text || item.toString()) + " ends at " + Math.round(right))
+                for (const kid of item.children || [])
+                    look(kid)
+            }
+            look(block)
+            compare(out.join("; "), "", "nothing past 360 points")
+        }
+
         // A card shows what a thing has: no planned task, no history, no sections for them.
         function test_empty_sections_are_not_shown() {
             mock.kept = { stamps: Object.assign(root.stamps(), { planned_tasks: [], history: [], items: [], used_up: [], resupplied: null, ean: "" }) }

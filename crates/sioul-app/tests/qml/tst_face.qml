@@ -58,7 +58,7 @@ Item {
 
             property alias row: row
             property alias rail: rail
-            property alias long: long
+            property alias longText: longText
 
             theme: faceTheme
             width: 412
@@ -91,7 +91,7 @@ Item {
                 }
                 // Long text with no font of its own (Description.qml's, DayReview.qml's way).
                 TextEdit {
-                    id: long
+                    id: longText
 
                     width: parent.width
                     text: "Une note longue, lue en entier."
@@ -147,10 +147,10 @@ Item {
             for (const t of after)
                 compare(t.fontInfo.family, data.family, "« " + t.text + " » in the chosen font")
             verify(after.some(t => t.text === "Porche") && after.some(t => t.text === "Police"), after.map(t => t.text).join(" | "))
-            compare(win.long.font.family, data.family, "long text with no font of its own follows it")
+            compare(win.longText.font.family, data.family, "long text with no font of its own follows it")
             // Long text with a font of its own keeps it.
             faceTheme.readingFamily = "monospace"
-            compare(win.long.font.family, "monospace")
+            compare(win.longText.font.family, "monospace")
             faceTheme.readingFamily = ""
             // The system's again: the system's font again.
             faceTheme.windowFamily = ""
