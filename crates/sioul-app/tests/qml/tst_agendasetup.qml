@@ -602,6 +602,28 @@ Item {
             compare(mock.status, "", "nothing to say")
         }
 
+        // Review 84 R84-8: the person chosen, written for the agenda made, refused while the form is
+        // put away: its problem said in the status line (R83-5's person-write branch); refused while
+        // it shows: said in the form, the status line left alone.
+        function test_a_person_write_refused_while_the_form_is_away_is_said() {
+            const setup = make()
+            mouseClick(root.named(setup, "agendaNew")[0])
+            wait(30)
+            const form = root.all(setup, c => c instanceof NewAgendaForm)[0]
+            verify(form.visible, "precondition: the form shows")
+            form.choosePerson("google/abc", "p-noe")
+            form.visible = false
+            mock.thingWritten(form.personAsked, JSON.stringify({ kind: "person", id: "p-noe", act: "agenda-person", problem: "agenda-gone" }))
+            compare(mock.status, "agenda-gone", "said in the status line")
+            compare(form.personAsked, "")
+            mock.status = ""
+            form.visible = true
+            form.choosePerson("google/abc", "p-noe")
+            mock.thingWritten(form.personAsked, JSON.stringify({ kind: "person", id: "p-noe", act: "agenda-person", problem: "agenda-gone" }))
+            compare(form.problem, "agenda-gone", "said in the form")
+            compare(mock.status, "", "the status line left alone")
+        }
+
         // "New agenda…": its role sent with it; on Google, events only.
         function test_a_new_agenda_arrives_with_its_role() {
             const setup = make()
