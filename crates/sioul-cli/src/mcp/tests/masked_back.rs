@@ -123,32 +123,33 @@ fn a_contact_s_masked_link_and_notes_given_back_keep_what_they_hide() {
 
 /// A task's and an event's notes, with a code masked: given back as read
 /// in `notes` beside a change of another field, written with the code kept
-/// (they were refused before); changed around the mark, refused.
+/// (they were refused before); changed around the mark, refused. Its titles
+/// hold no comma: iCalendar writes one as « \, », and the file is read as text.
 #[test]
 fn a_task_s_and_an_event_s_notes_given_back_as_read_keep_their_code() {
     let _home = home_lock();
     home();
     let mut server = server();
     let notes = "Door at the back.\nCode: 7319";
-    let task = call(&mut server, "add_task", json!({ "title": "Zz masked, fetch the keys", "notes": notes }));
+    let task = call(&mut server, "add_task", json!({ "title": "Zz masked fetch the keys", "notes": notes }));
     assert_eq!(task["isError"], false, "{task}");
     let task_uri = task["structuredContent"]["uri"].clone();
     let task_file = std::path::PathBuf::from(task["structuredContent"]["file"].as_str().unwrap());
     let read = call(&mut server, "get_task", json!({ "task": task_uri }))["structuredContent"]["fields"]["notes"].as_str().unwrap().to_string();
     assert!(read.contains("[code hidden]") && !read.contains("7319"), "precondition: {read}");
     let ics = || std::fs::read_to_string(&task_file).unwrap().replace("\r\n ", "");
-    let renamed = call(&mut server, "update_task", json!({ "task": task_uri, "title": "Zz masked, fetch the keys early", "notes": read }));
+    let renamed = call(&mut server, "update_task", json!({ "task": task_uri, "title": "Zz masked fetch the keys early", "notes": read }));
     assert_eq!(renamed["isError"], false, "{renamed}");
-    assert!(ics().contains("Zz masked, fetch the keys early") && ics().contains("7319") && !ics().contains("hidden"), "{}", ics());
-    let fielded = call(&mut server, "update_task", json!({ "task": task_uri, "fields": { "title": "Zz masked, the keys", "notes": read } }));
+    assert!(ics().contains("Zz masked fetch the keys early") && ics().contains("7319") && !ics().contains("hidden"), "{}", ics());
+    let fielded = call(&mut server, "update_task", json!({ "task": task_uri, "fields": { "title": "Zz masked the keys", "notes": read } }));
     assert_eq!(fielded["isError"], false, "{fielded}");
-    assert!(ics().contains("Zz masked, the keys") && ics().contains("7319"), "{}", ics());
+    assert!(ics().contains("Zz masked the keys") && ics().contains("7319"), "{}", ics());
     let before = ics();
     let refused = call(&mut server, "update_task", json!({ "task": task_uri, "notes": format!("{read}\nBring a torch.") }));
     assert!(refused["isError"] == true && text(&refused).contains("what Sioul hides from agents"), "{refused}");
     assert_eq!(ics(), before, "nothing written");
     // An event: its notes given back as read beside a new place.
-    let event = call(&mut server, "add_event", json!({ "title": "Zz masked, keys", "start": "2026-12-03T09:30", "end": "2026-12-03T10:00", "notes": notes }));
+    let event = call(&mut server, "add_event", json!({ "title": "Zz masked keys", "start": "2026-12-03T09:30", "end": "2026-12-03T10:00", "notes": notes }));
     assert_eq!(event["isError"], false, "{event}");
     let event_uri = event["structuredContent"]["uri"].clone();
     let event_file = std::path::PathBuf::from(event["structuredContent"]["file"].as_str().unwrap());
