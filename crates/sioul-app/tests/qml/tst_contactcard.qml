@@ -2033,7 +2033,9 @@ Item {
             root.cards = [root.office, root.shared, Object.assign({}, moved, { urls: one })]
             const asks = () => mock.saidAsks.filter(k => k === "thing-card " + JSON.stringify({ kind: "contact", id: moved.key })).length
             const before = asks()
-            mock.thingWritten(mock.tokens[mock.tokens.length - 1], JSON.stringify({ kind: "contact", id: root.jeanne.key, now: moved.key, field: "urls", problem: "", written: one }))
+            // Answered as `things::change` does: the id it was written to (the new file, where
+            // the move put it, review 81 R81-2), `now` the same.
+            mock.thingWritten(mock.tokens[mock.tokens.length - 1], JSON.stringify({ kind: "contact", id: moved.key, now: moved.key, field: "urls", problem: "", written: one }))
             compare(asks(), before + 1, "the read of that write asked, of the new file")
             tryVerify(() => JSON.stringify(card.thing.record.urls) === JSON.stringify(one), 2000, "« 1 » read back from the new file")
             compare(card.ownWrites.urls, undefined, "never left over by the reads")
@@ -2086,6 +2088,35 @@ Item {
             mock.thingWritten("", JSON.stringify({ kind: "contact", id: moved.key, now: moved.key, field: "notes", problem: "" }))
             compare(asks(), before + 1, "the new file's read asked again")
             tryVerify(() => card.there && card.thing.id === moved.key, 2000, "the new file read")
+        }
+
+        // Review 81 R81-2: book A→B, B→C, then Undo twice. Each answer names the file its write was
+        // made on (`at`, where the card followed the earlier answers) and the file it left: the
+        // card follows every one, through the two Undos, and reads its contact where it is.
+        function test_a_card_follows_two_moves_and_their_two_undos() {
+            mock.holdAnswers = true
+            mock.status = ""
+            mock.changes = []
+            const at = (n, place) => Object.assign({}, root.jeanne, { key: "/books/jeanne" + n + ".vcf", place: place, book: place === "cloud/team" ? "Team" : "Contacts" })
+            mock.books = [root.contactsBook, root.teamBook]
+            root.cards = [root.office, root.jeanne, root.shared]
+            const card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            tryVerify(() => card.there, 2000, "the card read")
+            const follows = (id, now, token, what) => {
+                root.cards = [root.office, root.shared, now]
+                mock.thingWritten(token, JSON.stringify({ kind: "contact", id: id, now: now.key, field: "book", problem: "", written: now.place }))
+                compare(card.thingId, now.key, what)
+                tryVerify(() => card.there && card.thing.id === now.key, 2000, what + ": read")
+            }
+            card.change(card.spots.find(s => s.field === "book"), "cloud/team", true)
+            follows(root.jeanne.key, at(2, "cloud/team"), mock.tokens[mock.tokens.length - 1], "A → B")
+            card.change(card.spots.find(s => s.field === "book"), "cloud/contacts", true)
+            follows(at(2, "cloud/team").key, at(3, "cloud/contacts"), mock.tokens[mock.tokens.length - 1], "B → C")
+            // The Undos, answered with no token: the second Undo written on the file the first left.
+            follows(at(3, "cloud/contacts").key, at(4, "cloud/team"), "", "Undo of B → C")
+            follows(at(4, "cloud/team").key, at(5, "cloud/contacts"), "", "Undo of A → B, followed from B's old file")
+            compare(card.thing.problem || "", "", "its contact, never read gone")
         }
 
         // Review 78 R78-1, its older case: the book changed, and a read of the old file made after

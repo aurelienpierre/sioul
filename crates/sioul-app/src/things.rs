@@ -1156,7 +1156,9 @@ pub(crate) fn change(qt: &QtThread, shared: &Arc<Shared>, token: String, kind: S
         Box::new(move || {
             // Sent before an earlier change of this thing moved it (a contact's book, a stretch's
             // start or minutes): written where that change put it, never refused as gone with the
-            // words typed (review 79 R79-1). The answer keeps the id as sent, `now` where it is.
+            // words typed (review 79 R79-1). The answer names the id it was written to (`at`), which
+            // every card that heard the earlier answers holds, and `now` where it is: a write that
+            // moves it again is followed (review 81 R81-2).
             let at = moved_since(&shared, &kind, &id);
             // A change that breaks is still answered: the card never keeps its words unsaid (R31-9).
             // `now`: its id once written, when the change moved it (a stretch's key without an id of its own).
@@ -1168,7 +1170,7 @@ pub(crate) fn change(qt: &QtThread, shared: &Arc<Shared>, token: String, kind: S
             if !problem.is_empty() {
                 set_status(&qt, problem.clone());
             }
-            let answer = change_answer(&kind, &id, &now, &field, &problem, written).to_string();
+            let answer = change_answer(&kind, &at, &now, &field, &problem, written).to_string();
             let _ = qt.queue(move |mut sioul| sioul.as_mut().thing_written(QString::from(&token), QString::from(&answer)));
         }),
     );
@@ -1333,7 +1335,8 @@ fn put_back(qt: &QtThread, shared: &Arc<Shared>, kind: String, id: String, field
             if !problem.is_empty() {
                 set_status(&qt, problem.clone());
             }
-            let answer = json!({ "kind": kind, "id": id, "now": now, "field": field, "problem": problem }).to_string();
+            // The id it was written to, as the cards that followed the moves hold it (review 81 R81-2).
+            let answer = json!({ "kind": kind, "id": at, "now": now, "field": field, "problem": problem }).to_string();
             let _ = qt.queue(move |mut sioul| sioul.as_mut().thing_written(QString::default(), QString::from(&answer)));
         }),
     );
@@ -2515,9 +2518,24 @@ mod tests {
         assert_eq!(at, now, "written where the move put it");
         crate::contactcard::write_field(&at, "urls", &urls, None).unwrap();
         assert_eq!(crate::contactcard::read(&now).unwrap()["urls"], urls, "the words typed are in the new file");
-        // Its answer: the id as sent, `now` the new file, which the card's id check accepts.
-        let answer = change_answer("contact", &old, &at, "urls", "", None);
-        assert_eq!((answer["id"].as_str(), answer["now"].as_str()), (Some(old.as_str()), Some(now.as_str())));
+        // Its answer: the id it was written to, which the card holds once it heard the move, and
+        // `now` (review 81 R81-2).
+        let answer = change_answer("contact", &at, &at, "urls", "", None);
+        assert_eq!((answer["id"].as_str(), answer["now"].as_str()), (Some(now.as_str()), Some(now.as_str())));
+        // A book change sent with the old key before the move's answer moves it again: written to
+        // the move's file, answered {id: that file, now: the third}, so the card that followed
+        // the first answer follows this one too, never left on a file gone.
+        let third = book("zz-moved-third");
+        let at = moved_since(&shared, "contact", &old);
+        let (moved_again, _, _) = crate::contactcard::write_field(&at, "book", &json!(format!("{}/{}", third.account, third.id)), None).unwrap();
+        moved_to(&shared, "contact", &at, &moved_again);
+        let answer = change_answer("contact", &at, &moved_again, "book", "", None);
+        assert_eq!((answer["id"].as_str(), answer["now"].as_str()), (Some(now.as_str()), Some(moved_again.as_str())), "the id the first answer gave the card");
+        // And back into the second book, as before the rest of this test.
+        let (again, _, _) = crate::contactcard::write_field(&moved_again, "book", &json!(format!("{}/{}", other.account, other.id)), None).unwrap();
+        moved_to(&shared, "contact", &moved_again, &again);
+        let now = again;
+        let _ = std::fs::remove_dir_all(&third.dir);
         // Moved back to its first book: the first key read again is that thing, never followed away.
         let (back, _, _) = crate::contactcard::write_field(&now, "book", &json!(format!("{}/{}", first.account, first.id)), None).unwrap();
         moved_to(&shared, "contact", &now, &back);
@@ -2540,14 +2558,17 @@ mod tests {
         }
         assert_eq!(moves.0.len(), MOVES_KEPT, "the newest alone");
         assert_eq!(moves.follow("contact", &format!("k{}", MOVES_KEPT + 7)), format!("k{}'", MOVES_KEPT + 7));
-        // `change` and Undo's `put_back` write to it and keep each move; the answer the id as sent.
+        // `change` and Undo's `put_back` write to it and keep each move; each answers the id it
+        // wrote to (review 81 R81-2: book A→B, B→C, then Undo twice, the second Undo's answer
+        // named B's file, which no card held any more).
         let code = include_str!("things.rs").split("#[cfg(test)]").next().unwrap().to_string();
         let body = |name: &str| code.split(name).nth(1).unwrap().split("\n}\n").next().unwrap().to_string();
         let change = body("pub(crate) fn change(");
         let (since, wrote, kept) = (change.find("let at = moved_since(&shared, &kind, &id);"), change.find("changed(&qt, &shared, &kind, &at, &field"), change.find("moved_to(&shared, &kind, &at, &now);"));
-        assert!(since.is_some() && since < wrote && wrote < kept && change.contains("change_answer(&kind, &id, &now, &field, &problem, written)"), "{change}");
+        assert!(since.is_some() && since < wrote && wrote < kept && change.contains("change_answer(&kind, &at, &now, &field, &problem, written)") && !change.contains("change_answer(&kind, &id,"), "{change}");
         let put = body("fn put_back(");
         assert!(put.contains("let at = moved_since(&shared, &kind, &id);") && put.contains("write_field(&qt, &shared, &kind, &at,") && put.contains("moved_to(&shared, &kind, &at, &now);"), "{put}");
+        assert!(put.contains(r#"json!({ "kind": kind, "id": at, "now": now,"#) && !put.contains(r#""id": id,"#), "{put}");
         let card = include_str!("../qml/ThingCard.qml").split("    function written(answer, token) {").nth(1).unwrap().split("\n    }\n").next().unwrap().to_string();
         assert!(card.contains("read.id !== card.thingId && read.now !== card.thingId"), "{card}");
         let _ = std::fs::remove_dir_all(&first.dir);
