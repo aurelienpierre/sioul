@@ -587,6 +587,12 @@ fn take_out(at: &Where, lives: Lives, today: jiff::civil::Date) -> Result<(), St
         Lives::Store(c) => {
             let door = at.door.ok_or_else(gone)?;
             let went = if c.from.is_empty() {
+                // Before the gate its billing identity lives in its profile alone: written whole
+                // into its record first, so that the record's earlier version the store keeps once
+                // removed holds it, as the docs say (review 61 R61-4).
+                if let Some(profile) = profiles_of(at.file)?.list.iter().find(|p| !c.profile.is_empty() && p.id == c.profile) {
+                    record::change(door, &c.id, &Change { billing_whole: Some(Billing::from(profile)), ..Change::default() }).map_err(|e| words(&e))?;
+                }
                 let removed = record::remove(door, &c.id).map_err(|e| words(&e))?;
                 for mark in removed.iter().map(|r| r.mark.as_str()).filter(|m| !m.is_empty()) {
                     clients::extension::mark_declined(door, mark, today).map_err(|e| words(&e))?;
@@ -862,6 +868,61 @@ mod tests {
         }
         assert!(memory.purged.lock().unwrap().is_empty(), "nothing purged");
         assert!(memory.removed_kept().contains(&record::record_path(&record::card_id("c-41"))), "its earlier versions kept by the store");
+    }
+
+    /// A door in memory that keeps the last bytes of each file it removes: what the store's
+    /// earlier version of it holds.
+    #[derive(Default)]
+    struct Keeping {
+        inner: Memory,
+        last: std::sync::Mutex<std::collections::BTreeMap<String, Vec<u8>>>,
+    }
+
+    impl Door for Keeping {
+        fn read(&self, path: &str) -> Result<Option<sioul_core::clients::door::Opened>, clients::Error> {
+            self.inner.read(path)
+        }
+        fn write(&self, path: &str, bytes: &[u8], expect: sioul_core::clients::door::Expect) -> Result<u64, clients::Error> {
+            self.inner.write(path, bytes, expect)
+        }
+        fn remove(&self, path: &str) -> Result<bool, clients::Error> {
+            if let Some(opened) = self.inner.read(path)? {
+                self.last.lock().unwrap().insert(path.to_string(), opened.bytes);
+            }
+            self.inner.remove(path)
+        }
+        fn list(&self, folder: &str) -> Result<Vec<String>, clients::Error> {
+            self.inner.list(folder)
+        }
+        fn folders(&self, under: &str) -> Result<Vec<String>, clients::Error> {
+            self.inner.folders(under)
+        }
+        fn purge(&self, path: &str) -> Result<bool, clients::Error> {
+            self.inner.purge(path)
+        }
+        fn purge_under(&self, folder: &str) -> Result<usize, clients::Error> {
+            self.inner.purge_under(folder)
+        }
+    }
+
+    /// Review 61 R61-4: a client of the store deleted before the gate, its billing identity in
+    /// its profile alone: the record's last version, which the store keeps once it is removed,
+    /// holds that identity (its legal name, its SIREN), never an empty one.
+    #[test]
+    fn a_client_deleted_before_the_gate_keeps_its_billing_in_its_last_version() {
+        sioul_core::config::stand_ins_only();
+        let folder = Folder::new("delete-billing");
+        std::fs::write(folder.file(), WRITTEN).unwrap();
+        let door = Keeping::default();
+        let file = folder.file();
+        let at = Where { file: &file, door: Some(&door as &dyn Door) };
+        let client = lumen_in(&door);
+        assert_eq!(record::read(&door, &client.id).unwrap().unwrap().billing, Billing::default(), "precondition: its billing in its profile alone");
+        remove_now(&at, &client.id, &none_here(), &[lumen()], day()).unwrap();
+        let last = door.last.lock().unwrap().get(&record::record_path(&client.id)).cloned().expect("its record removed");
+        let last = String::from_utf8_lossy(&last);
+        assert!(last.contains("Studio Lumen SARL") && last.contains("904 123 452"), "{last}");
+        assert!(record::read(&door, &client.id).unwrap().is_none(), "removed");
     }
 
     /// Review 61 R61-1: an extension's client deleted is never made again by its set's next
