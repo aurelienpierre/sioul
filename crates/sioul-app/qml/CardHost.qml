@@ -234,9 +234,12 @@ Item {
             // A bookmark's capture to read as it opens (« Lire »), asked again at each opening.
             host.thingCard.readAsked = ""
             host.thingCard.readAsked = host.ref.read || ""
-            // A supply's code read from the Stocks page, taken by its block once it shows.
+            // A supply's code read from the Stocks page, taken by its block once it shows; given
+            // once: Back to this card (the same ref) offers it no more (review 85 R85-3).
             host.thingCard.codeAsked = null
             host.thingCard.codeAsked = host.ref.code || null
+            if (host.ref.code)
+                host.ref.code = null
         })
     }
 

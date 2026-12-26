@@ -916,6 +916,25 @@ Item {
             compare(ended.join(" "), "s1:L0913", "ended once, for the supply it was typed for")
         }
 
+        // Review 85 R85-3: a code read on the Stocks page is given to its supply's card once:
+        // another thing followed from the card, then Back, gives it no more (its lot was offered
+        // already); a code read again comes as a new one and is given.
+        function test_a_code_is_given_once() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            const code = { read: { reading: { gtin: "4006381333931", expiry: "2027-01-31", batch: "ABC1" }, product: { id: "s1" }, count: "1" }, lookUp: false }
+            verify(host.show({ kind: "supply", itemId: "s1", code: code }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && host.thingCard.kind === "supply", 5000)
+            compare(host.thingCard.codeAsked, code, "given at the opening")
+            verify(host.follow({ kind: "contract", itemId: "c1" }))
+            tryVerify(() => host.thingCard.kind === "contract", 5000)
+            host.back()
+            tryVerify(() => host.thingCard.kind === "supply" && host.thingCard.there, 5000)
+            compare(host.thingCard.codeAsked, null, "Back: not given again")
+            const again = Object.assign({}, code)
+            verify(host.show({ kind: "supply", itemId: "s1", code: again }))
+            tryCompare(host.thingCard, "codeAsked", again)
+        }
+
         // A paper (side cards, step 5): a new one where you are, its file and title given (an
         // attachment kept, a download), its tie held; its file chosen with the system's chooser
         // shows by its name; an existing one opens for its id.
