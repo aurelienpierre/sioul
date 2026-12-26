@@ -286,9 +286,9 @@ CardFrame {
     // While the card's own write of that field was not read back (`typed.own`), the lines that
     // write changed may come back laid out the writer's way (a number as a 4.0 card's `tel:`, an
     // address): no change made meanwhile, as long as they no longer say what they said before
-    // that write (a read made before it is a change), nor what an earlier write of the card's
-    // sent and the last one changed (a read made between two writes would put the older value
-    // back, review 73 R73-2), the row typed in is not one of them, and every other line and the
+    // that write (a read made before it is a change); after several writes, only as the last
+    // sent them (a read made between two writes would put the older value back, reviews 73
+    // R73-2 and 74 R74-2), the row typed in is not one of them, and every other line and the
     // count are as they were (review 72 R72-N5). The write then goes from the field as read
     // again, those lines as the writer laid them.
     function sameBut(fresh, typed) {
@@ -305,8 +305,11 @@ CardFrame {
         const touched = k => k >= before.length || k >= own.sent.length || card.canonical(before[k]) !== card.canonical(own.sent[k])
         if (touched(typed.index))
             return false
-        const stale = (line, k) => older.some(o => card.canonical(o[k]) !== card.canonical(own.sent[k]) && card.canonical(o[k]) === card.canonical(line))
-        return fresh.every((line, k) => touched(k) ? card.canonical(line) !== card.canonical(before[k]) && !stale(line, k) : card.canonical(line) === card.canonical(typed.read[k]))
+        // One write not read back: a line it changed passes laid out the writer's way, so long as
+        // it no longer says what it said before. Several: only as the last sent it, since a read
+        // made between two of them, laid out the writer's way, says neither (review 74 R74-2).
+        const laidOut = (line, k) => older.length > 0 ? card.canonical(line) === card.canonical(own.sent[k]) : card.canonical(line) !== card.canonical(before[k])
+        return fresh.every((line, k) => touched(k) ? laidOut(line, k) : card.canonical(line) === card.canonical(typed.read[k]))
     }
 
     // Whether a read held back while words are typed (`parked`) changed `field` from what the

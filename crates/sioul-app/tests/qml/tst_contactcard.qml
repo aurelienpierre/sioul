@@ -1349,6 +1349,44 @@ Item {
             compare(card.typing, null)
         }
 
+        // Review 74 R74-2 (probe PA2): the same two writes, and the read made between them lays
+        // « a1 » out the writer's way (« a1/ »). It says neither what the first write sent nor the
+        // last: while two writes are not read back, a line they changed passes only as the last
+        // sent it. Enter is refused, never [a1/, bx] sent over « a12 »; the words wait in b.
+        function test_a_read_between_two_writes_laid_out_never_puts_the_older_back() {
+            mock.status = ""
+            mock.changes = []
+            const urls = list => {
+                root.cards = [root.office, Object.assign({}, root.jeanne, { urls: list }), root.shared]
+                mock.itemsChanged("contacts", JSON.stringify(["jeanne-1"]))
+            }
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org", "https://b.example.org"] }), root.shared]
+            const card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            tryVerify(() => card.there && root.named(card, "thingLine-urls-1") !== undefined, 2000, "the card read")
+            const a = root.named(card, "thingLine-urls-0")
+            const b = root.named(card, "thingLine-urls-1")
+            a.forceActiveFocus()
+            a.cursorPosition = a.text.length
+            keyClick(Qt.Key_1)
+            keyClick(Qt.Key_Return)
+            keyClick(Qt.Key_2)
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.map(c => c.value[0]), ["https://a.example.org1", "https://a.example.org12"], "written twice")
+            b.forceActiveFocus()
+            b.cursorPosition = b.text.length
+            keyClick(Qt.Key_X)
+            // The read made between the two writes, « a1 » laid out the writer's way.
+            urls(["https://a.example.org1/", "https://b.example.org"])
+            wait(50)
+            compare(b.text, "https://b.example.orgx", "not refilled while typing")
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 2, "never « a1/ » sent back over « a12 »")
+            compare(mock.status, "card-changed-since-kept")
+            compare(card.typing.index, 1, "the words wait in b")
+            compare(b.text, "https://b.example.orgx")
+        }
+
         // Review 73 R73-N5: the same two writes, and a read made before both comes while b is
         // typed: the line as it was before the first write is never taken for the writer's
         // layout of the second (`before` kept over several writes): refused, nothing sent.
