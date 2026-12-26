@@ -1532,21 +1532,15 @@ fn merge(original: &[String], out: &mut [Option<String>], added: &mut Vec<String
 
 /// The lines that still say where address line `i` was, once its value changed to `now` or it is
 /// taken out (review 68 R68-3): vCard 3.0's and 2.1's `LABEL` property (RFC 2426 §3.2.2), of its
-/// group (`item1.LABEL`), or, for an address of no group, one of no group with the same TYPE words
-/// (DAVx⁵, through ez-vcard, gives a 3.0 `LABEL` to the address of its TYPE, and the phone would
-/// show the old street); Apple's country code of its group (`X-ABADR`) when its country changed.
-/// Taken out: phones then show the address from its parts. Every other line as it is.
+/// group (`item1.LABEL`), or, for an address of no group, the one DAVx⁵ shows for it (ez-vcard
+/// pairs them by TYPE and order, `label_given`; the phone would show the old street); Apple's
+/// country code of its group (`X-ABADR`) when its country changed. Taken out: phones then show
+/// the address from its parts. Every other line as it is, another address's label included
+/// (review 70 R70-3).
 fn stale_labels(original: &[String], out: &mut [Option<String>], i: usize, now: &str) {
     let line = &original[i];
     let country = |l: &str| components(lines::value(l)).get(6).map(|c| c.trim().to_lowercase()).unwrap_or_default();
     let elsewhere = now.is_empty() || country(line) != country(now);
-    // What a line is for, its TYPE words as a set: PREF and 2.1's bare encoding words said nothing of it.
-    let types = |l: &str| {
-        let mut words: Vec<String> = types_of(&split_line(l)).into_iter().filter(|w| !matches!(w.as_str(), "pref" | "quoted-printable" | "base64" | "b" | "8bit" | "7bit")).collect();
-        words.sort();
-        words.dedup();
-        words
-    };
     match group_of(line) {
         Some(group) => {
             for (j, other) in original.iter().enumerate() {
@@ -1556,14 +1550,34 @@ fn stale_labels(original: &[String], out: &mut [Option<String>], i: usize, now: 
             }
         }
         None => {
-            let own = types(line);
-            for (j, other) in original.iter().enumerate() {
-                if lines::name(other) == "LABEL" && group_of(other).is_none() && types(other) == own {
-                    out[j] = None;
-                }
+            if let Some(j) = label_given(original, i) {
+                out[j] = None;
             }
         }
     }
+}
+
+/// The `LABEL` line that address line `i` is given, as ez-vcard reads a 2.1 or 3.0 card
+/// (DAVx⁵'s reader: `StreamReader.assignLabels`, ez-vcard master, read 26 December 2026): each
+/// `LABEL`, in the card's order, goes to the first address line, in the card's order, that has
+/// no label yet (none given before, no `LABEL` parameter of its own) and whose TYPE words, as a
+/// set, are the label's (PREF among them, as ez-vcard counts it a type; 2.1's bare encoding
+/// words aside, which it reads as the value's encoding). The n-th `LABEL` of a TYPE set is
+/// thus the n-th address's of that set; one that finds none is no address's. None: no label.
+fn label_given(card: &[String], i: usize) -> Option<usize> {
+    let types = |l: &str| -> std::collections::BTreeSet<String> { types_of(&split_line(l)).into_iter().filter(|w| !matches!(w.as_str(), "quoted-printable" | "base64" | "b" | "8bit" | "7bit")).collect() };
+    let address = |l: &str| lines::name(l) == "ADR";
+    let mut given: Vec<bool> = card.iter().map(|l| address(l) && lines::param(l, "LABEL").is_some()).collect();
+    for (j, label) in card.iter().enumerate().filter(|(_, l)| lines::name(l) == "LABEL") {
+        let wanted = types(label);
+        if let Some(at) = (0..card.len()).find(|&at| address(&card[at]) && !given[at] && types(&card[at]) == wanted) {
+            given[at] = true;
+            if at == i {
+                return Some(j);
+            }
+        }
+    }
+    None
 }
 
 /// Whether `label`, as the form or an agent gives it, says what line `i` already says it is
@@ -3199,6 +3213,46 @@ mod tests {
         let mut fewer = card_fields(card)["addresses"].clone();
         fewer.as_array_mut().unwrap().remove(1);
         assert_eq!(kept(&with_field(card, "addresses", &fewer).unwrap().unwrap()), but(&["ADR;TYPE=WORK:;;2 place du Marché;Lyon;;69001;France", "LABEL;TYPE=WORK:2 place du Marché"], &[]), "taken out with its label");
+    }
+
+    /// R70-3: two addresses of no group and one TYPE, each with its `LABEL`, paired as ez-vcard
+    /// pairs them (the n-th `LABEL` of a TYPE set the n-th address's): a change of the second
+    /// takes its own label out alone, a change of the first the first's, the second taken out
+    /// goes with its label alone; an address of `TYPE=HOME,PREF` is not given a `HOME` label.
+    #[test]
+    fn two_addresses_of_one_type_keep_each_its_label() {
+        let card = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:l4\r\nFN:Lou\r\nADR;TYPE=HOME:;;1 rue A;Lyon;;69000;France\r\nLABEL;TYPE=HOME:1 rue A\\n69000 Lyon\r\nADR;TYPE=HOME:;;2 rue B;Lyon;;69002;France\r\nLABEL;TYPE=HOME:2 rue B\\n69002 Lyon\r\nADR;TYPE=HOME,PREF:;;3 rue C;Lyon;;69003;France\r\nEND:VCARD\r\n";
+        let kept = |text: &str| lines::unfold(text).into_iter().filter(|l| lines::name(l) != "REV").collect::<Vec<_>>();
+        let changed = |at: usize, value: &str| {
+            let mut entries = card_fields(card)["addresses"].clone();
+            entries[at]["value"] = value.into();
+            kept(&with_field(card, "addresses", &entries).unwrap().unwrap())
+        };
+        let but = |from: &[&str], to: &[(&str, &str)]| {
+            lines::unfold(card)
+                .into_iter()
+                .filter(|l| !from.contains(&l.as_str()))
+                .map(|l| to.iter().find(|(a, _)| *a == l).map_or(l.clone(), |(_, b)| b.to_string()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            changed(1, "4 rue D\n69004 Lyon\nFrance"),
+            but(&["LABEL;TYPE=HOME:2 rue B\\n69002 Lyon"], &[("ADR;TYPE=HOME:;;2 rue B;Lyon;;69002;France", "ADR;TYPE=HOME:;;4 rue D;Lyon;;69004;France")]),
+            "the second's label alone"
+        );
+        assert_eq!(
+            changed(0, "4 rue D\n69004 Lyon\nFrance"),
+            but(&["LABEL;TYPE=HOME:1 rue A\\n69000 Lyon"], &[("ADR;TYPE=HOME:;;1 rue A;Lyon;;69000;France", "ADR;TYPE=HOME:;;4 rue D;Lyon;;69004;France")]),
+            "the first's label alone"
+        );
+        assert_eq!(
+            changed(2, "4 rue D\n69004 Lyon\nFrance"),
+            but(&[], &[("ADR;TYPE=HOME,PREF:;;3 rue C;Lyon;;69003;France", "ADR;TYPE=HOME,PREF:;;4 rue D;Lyon;;69004;France")]),
+            "a HOME,PREF address has no HOME label: both kept"
+        );
+        let mut fewer = card_fields(card)["addresses"].clone();
+        fewer.as_array_mut().unwrap().remove(1);
+        assert_eq!(kept(&with_field(card, "addresses", &fewer).unwrap().unwrap()), but(&["ADR;TYPE=HOME:;;2 rue B;Lyon;;69002;France", "LABEL;TYPE=HOME:2 rue B\\n69002 Lyon"], &[]), "taken out with its own label");
     }
 
     /// A label chosen on the side card is the person's choice (review 66 R66-N1): « work » chosen
