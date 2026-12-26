@@ -93,6 +93,14 @@ CardFrame {
     // Words a write refused as changed meanwhile leaves in their row ({field, index, part,
     // words}), for the row made again in its place by the card read again (`takeBack`).
     property var giveBack: null
+    // Words of a row whose write the forms' thread refused as changed meanwhile (`changeThing`'s
+    // answer: a person's or a contact's list read over another device's change, review 80
+    // R80-2): the row each write was sent from, by its token ({field, index, part, words, begun,
+    // still}, as `typedEnds` let them go), the last row ended and not sent yet, and the row whose
+    // words wait for the read its refusal asked (`took`).
+    property var sentRows: ({})
+    property var lastEnded: null
+    property var backAfterRead: null
     // A bookmark's capture to read in its block (the capture bar's « Lire »), given by the host
     // at each opening (`CardHost.thingFollows`): "" then the capture, so that the same one
     // asked again is read again (review 51–53 R5153-4).
@@ -182,6 +190,9 @@ CardFrame {
         card.typing = null
         card.parked = null
         card.giveBack = null
+        card.sentRows = ({})
+        card.lastEnded = null
+        card.backAfterRead = null
         card.ownWrites = ({})
         card.laid = ({})
         card.signatureLeft()
@@ -200,10 +211,32 @@ CardFrame {
             card.parked = text
             return
         }
+        // Words whose write was refused as changed meanwhile, their row still holding the line
+        // they were typed over and the caret: given back there, typing going on (`typedEnds`).
+        const back = card.backAfterRead
+        card.backAfterRead = null
+        const now = back !== null ? card.lineAt(card.valueIn(read.record || null, back.field), back.index) : null
+        const kept = back !== null && card.keepsBack(back, now)
+        if (kept) {
+            card.sioul.status = card.sioul.text("card-changed-since-kept")
+            card.giveBack = { field: back.field, index: back.index, part: back.part, words: back.words }
+        }
         card.thing = read
+        card.giveBack = null
+        if (kept)
+            card.typing = { field: back.field, index: back.index, part: back.part, read: card.valueOf(back.field), begun: now }
         card.ownWrites = card.ownLeft(read)
         if (read.title)
             card.host.named(read.id || "", read.title)
+    }
+
+    // Whether words a write refused as changed meanwhile (`back`) go back into their row, which
+    // the read now shows holding `now`: Enter kept the caret there, it is still there (no other
+    // row took it, `focusLine`), and the row holds the line they were typed over. A new line's,
+    // gone with the read, and words left, are said and go (review 72 R72-1).
+    function keepsBack(back, now) {
+        const at = card.focusLine
+        return back.still === true && back.begun !== null && at !== null && at.field === back.field && at.index === back.index && (at.part === undefined || at.part === back.part) && now !== null && card.canonical(now) === card.canonical(back.begun)
     }
 
     // The card's own writes a read just shown leaves not read back (review 75 R75-2). A write not
@@ -361,6 +394,9 @@ CardFrame {
         if (typed === null || typed.field !== field || typed.index !== index || typed.part !== (part || ""))
             return false
         card.typing = null
+        // Words ended anew: those of a refused write wait no more (`took`).
+        card.backAfterRead = null
+        card.lastEnded = null
         const parked = card.parked === null ? null : JSON.parse(card.parked)
         let fresh = parked !== null && parked.kind === card.kind && (parked.id || "") === card.thingId ? card.valueIn(parked.record || null, field) : undefined
         // No read came, but the card's own write of that field was answered meanwhile: the field
@@ -380,6 +416,11 @@ CardFrame {
         }
         if (!changed || (fresh === undefined && !waits) || (fresh !== undefined && card.sameBut(fresh, typed))) {
             shown()
+            // The row its write goes from (`change`, in this same handler), for its refusal.
+            if (changed) {
+                card.lastEnded = { field: field, index: index, part: typed.part, words: words, begun: typed.begun, still: still === true }
+                Qt.callLater(() => card.lastEnded = null)
+            }
             return false
         }
         const now = card.lineAt(fresh !== undefined ? fresh : card.valueOf(field), index)
@@ -493,6 +534,9 @@ CardFrame {
         card.typing = null
         card.parked = null
         card.giveBack = null
+        card.sentRows = ({})
+        card.lastEnded = null
+        card.backAfterRead = null
         card.ownWrites = ({})
         card.laid = ({})
         card.signatureLeft()
@@ -774,6 +818,13 @@ CardFrame {
         const own = Object.assign({}, card.ownWrites)
         own[spot.field] = { before: was ? was.before : before, sent: card.valueOf(spot.field), tokens: (was ? was.tokens : []).concat([token]), written: undefined, over: false }
         card.ownWrites = own
+        // The row its words were typed in, given back if the forms' thread refuses it (`written`).
+        if (card.lastEnded !== null && card.lastEnded.field === spot.field) {
+            const rows = Object.assign({}, card.sentRows)
+            rows[token] = card.lastEnded
+            card.sentRows = rows
+        }
+        card.lastEnded = null
         card.sioul.changeThing(token, card.kind, card.thing.id, spot.field, JSON.stringify(value), JSON.stringify(asRead === undefined ? null : asRead))
     }
 
@@ -792,8 +843,19 @@ CardFrame {
         if (card.making)
             return
         card.ownAnswered(read, token || "")
+        const row = card.sentRows[token || ""]
+        if (row !== undefined) {
+            const rows = Object.assign({}, card.sentRows)
+            delete rows[token]
+            card.sentRows = rows
+        }
         if (read.kind !== card.kind || (read.id !== card.thingId && read.now !== card.thingId))
             return
+        // Refused as changed meanwhile (a list read over another device's change): its words
+        // wait for the read asked now, to go back into their row (`took`, review 80 R80-2).
+        const problem = read.problem || ""
+        if (row !== undefined && problem !== "" && (problem === card.sioul.text("card-changed-since") || problem === card.sioul.text("contact-changed-since")))
+            card.backAfterRead = row
         if ((read.now || "") !== "" && read.now !== read.id) {
             card.thingId = read.now
             if (card.there)

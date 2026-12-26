@@ -1199,6 +1199,38 @@ Item {
             compare(root.cards.find(c => c.key === root.jeanne.key).categories, ["Amis", "Club", "Voisins"], "written")
         }
 
+        // Review 80 R80-2: a web address typed over a list another device added a line to, refused
+        // by the file (Rust), not by the card: its words go back into their row, which still holds
+        // the address they were typed over, the caret with them; Enter again writes them over
+        // the list as read, the other device's line kept.
+        function test_a_contact_s_list_refused_by_the_file_gives_its_words_back() {
+            mock.status = ""
+            mock.changes = []
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org", "https://b.example.org"], categories: ["Amis"] }), root.shared]
+            const card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            tryVerify(() => card.there && root.named(card, "thingLine-urls-1") !== undefined, 2000, "the card read")
+            // Another device adds c; the card has not heard of it.
+            root.cards = root.cards.map(c => c.key === root.jeanne.key ? Object.assign({}, c, { urls: ["https://a.example.org", "https://b.example.org", "https://c.example.org"] }) : c)
+            const b = root.named(card, "thingLine-urls-1")
+            b.forceActiveFocus()
+            b.cursorPosition = b.text.length
+            keyClick(Qt.Key_X)
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 1, "sent")
+            tryVerify(() => mock.status === "card-changed-since-kept", 2000, "refused, said: the words kept")
+            tryVerify(() => root.named(card, "thingLine-urls-2") !== undefined, 2000, "read again")
+            const again = root.named(card, "thingLine-urls-1")
+            compare(again.text, "https://b.example.orgx", "the words typed given back")
+            tryVerify(() => again.activeFocus, 2000, "the caret back in their row")
+            compare(root.cards.find(c => c.key === root.jeanne.key).urls, ["https://a.example.org", "https://b.example.org", "https://c.example.org"], "never written over")
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 2)
+            compare(JSON.stringify(mock.changes[1].read), JSON.stringify(["https://a.example.org", "https://b.example.org", "https://c.example.org"]), "over the list as read")
+            tryVerify(() => card.ownWrites.urls === undefined, 2000, "answered")
+            compare(root.cards.find(c => c.key === root.jeanne.key).urls, ["https://a.example.org", "https://b.example.orgx", "https://c.example.org"], "written, the other device's line kept")
+        }
+
         // A write made right after the card's own write, before its read, sends that write as its
         // read: the answer's `written` once heard, else the list as the card sent it, never the
         // list as read before it (which the file no longer says, and would refuse).
