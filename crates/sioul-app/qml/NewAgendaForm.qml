@@ -79,7 +79,7 @@ ColumnLayout {
             return
         // One of your people chosen: written as the agenda's line writes it.
         if (form.whose !== "yours" && form.personId !== "")
-            form.problem = form.sioul.setAgendaPerson(answer.place, "person", form.personId) || ""
+            form.choosePerson(answer.place)
         newName.text = ""
         form.made(answer.place)
     }
@@ -262,9 +262,23 @@ ColumnLayout {
     // A person made from « New person… » on their side card: chosen for the new agenda (the
     // token its card begins with this ask).
     property string personAsker: ""
+    // The person chosen written for the agenda made, by the forms' thread
+    // (`personAct("agenda-person")`, review 63 R63-10): what went wrong said on its answer.
+    property string personAsked: ""
+    function choosePerson(place) {
+        form.personAsked = "agenda-person " + place + " " + Date.now()
+        form.sioul.personAct(form.personAsked, "agenda-person", JSON.stringify({ place: place, field: "person", person: form.personId }))
+    }
     Connections {
         target: form.sioul
         ignoreUnknownSignals: true
+
+        function onThingWritten(token, answer) {
+            if (token === "" || token !== form.personAsked)
+                return
+            form.personAsked = ""
+            form.problem = JSON.parse(answer || "{}").problem || ""
+        }
 
         function onThingMade(token, answer) {
             const read = JSON.parse(answer || "{}")

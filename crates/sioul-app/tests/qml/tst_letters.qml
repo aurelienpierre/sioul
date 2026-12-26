@@ -32,6 +32,18 @@ Item {
 
         signal lettersChanged
         signal personsChanged
+        signal thingWritten(string token, string answer)
+
+        // A person's acts (`personAct`), answered by a test; the old synchronous writer counted.
+        property var acts: []
+        function personAct(token, act, json) {
+            mock.acts = mock.acts.concat([{ token: token, act: act, args: JSON.parse(json) }])
+        }
+        property int forHere: 0
+        function setLetterFor(id, persons) {
+            mock.forHere += 1
+            return ""
+        }
 
         // Made up: no real sender, no real person.
         function letters() {
@@ -162,6 +174,30 @@ Item {
             if (item.contentItem && item.contentItem !== item)
                 labels(item.contentItem, found, seen)
             return found
+        }
+
+        // A letter's persons chosen are written by the forms' thread (`personAct("letter-for")`,
+        // review 63 R63-10): the letters read again on its answer, what went wrong said, another
+        // asker's answer ignored; nothing written on the window's thread.
+        function test_a_letter_s_persons_are_written_off_the_window_s_thread() {
+            mock.acts = []
+            mock.forHere = 0
+            const section = page.section
+            let changes = 0
+            const counted = () => changes += 1
+            section.changed.connect(counted)
+            section.letterFor("l1", ["p-lea"])
+            compare(mock.acts.length, 1)
+            compare([mock.acts[0].act, mock.acts[0].args.letter, JSON.parse(mock.acts[0].args.persons)], ["letter-for", "l1", ["p-lea"]])
+            compare(changes, 0, "read again only on its answer")
+            mock.thingWritten("another", JSON.stringify({ kind: "person", act: "letter-for", problem: "elsewhere" }))
+            compare(section.problem, "", "another asker's answer")
+            mock.thingWritten(mock.acts[0].token, JSON.stringify({ kind: "person", id: "l1", act: "letter-for", problem: "links-unwritten" }))
+            compare(section.problem, "links-unwritten")
+            compare(changes, 1)
+            section.changed.disconnect(counted)
+            section.problem = ""
+            compare(mock.forHere, 0, "nothing written on the window's thread")
         }
 
         // A phone's document that cannot be linked where it is: said, then a

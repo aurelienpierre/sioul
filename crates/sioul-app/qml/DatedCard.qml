@@ -59,6 +59,30 @@ CardFrame {
         }
     }
 
+    // « Make a person of “…” », made by the forms' thread (`personAct("make-person-of")`, review
+    // 63 R63-10): said on its own answer as the card's other acts are (`written`).
+    property string personAsked: ""
+    function makePerson(name) {
+        if (card.personAsked !== "")
+            return
+        card.personAsked = "make-person-of " + card.key + " " + Date.now()
+        card.sioul.personAct(card.personAsked, "make-person-of", JSON.stringify({ name: name }))
+    }
+    function personHeard(token, text) {
+        if (token === "" || token !== card.personAsked)
+            return
+        card.personAsked = ""
+        card.written(JSON.parse(text || "{}").problem || "")
+    }
+    Connections {
+        target: card.sioul
+        ignoreUnknownSignals: true
+
+        function onThingWritten(token, answer) {
+            card.personHeard(token, answer)
+        }
+    }
+
     function edit() {
         if (!card.there)
             return
@@ -225,7 +249,8 @@ CardFrame {
             visible: card.there && card.kind === "paper" && (card.shown.texts || []).length > 0
             flat: true
             text: card.there && (card.shown.texts || []).length > 0 ? card.theme.plain(card.sioul.textWith("person-make", "name", card.shown.texts[0])) : ""
-            onClicked: card.written(card.sioul.makePersonOf(card.shown.texts[0]))
+            enabled: card.personAsked === ""
+            onClicked: card.makePerson(card.shown.texts[0])
         },
         // An invoice: paid, with Undo in the status line.
         Button {

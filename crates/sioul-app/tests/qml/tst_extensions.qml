@@ -80,9 +80,17 @@ Item {
             mock.asked = mock.asked.concat(["new " + asked.account + " " + asked.name + " " + asked.whose + " " + asked.events + " " + asked.tasks])
             return JSON.stringify({ place: asked.account + "/new", problem: "" })
         }
+        // An agenda's person, written by the forms' thread (`personAct("agenda-person")`, review 63
+        // R63-10); the old synchronous writer counted, never to be called.
+        property int personsWrittenHere: 0
         function setAgendaPerson(place, field, person) {
-            mock.asked = mock.asked.concat(["person " + place + " " + field + " " + person])
+            mock.personsWrittenHere += 1
             return ""
+        }
+        function personAct(token, act, json) {
+            const args = JSON.parse(json)
+            if (act === "agenda-person")
+                mock.asked = mock.asked.concat(["person " + args.place + " " + args.field + " " + args.person])
         }
         function household() { return "{}" }
         function extensionCalendar(id, agenda, choice) {
@@ -293,6 +301,7 @@ Item {
             compare(form.personId, "p-sam")
             form.make()
             compare(mock.asked, ["new cloud Timetable: <b>Alex</b> partner true false", "person cloud/new person p-sam", "calendar timetable p-1 place:cloud/new"])
+            compare(mock.personsWrittenHere, 0, "the agenda's person written off the window's thread")
             verify(find(tab, "extensionNewCalendar:p-1") === null, "closed once made")
             mock.asked = []
             // Whether its lessons count as busy time is its calendar's own switch, in Your agendas

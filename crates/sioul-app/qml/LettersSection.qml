@@ -55,6 +55,32 @@ ColumnLayout {
         section.changed()
     }
 
+    // A letter's persons chosen, written by the forms' thread (`personAct("letter-for")`, review
+    // 63 R63-10): the letters read again on its answer, what went wrong said; another asker's
+    // answer is not this section's.
+    property string forAsked: ""
+    property int forAsks: 0
+    function letterFor(letter, persons) {
+        section.forAsks += 1
+        section.forAsked = "letter-for " + letter + " " + section.forAsks
+        section.sioul.personAct(section.forAsked, "letter-for", JSON.stringify({ letter: letter, persons: JSON.stringify(persons) }))
+    }
+    function forHeard(token, text) {
+        if (token === "" || token !== section.forAsked)
+            return
+        section.forAsked = ""
+        section.problem = JSON.parse(text || "{}").problem || ""
+        section.reload()
+    }
+    Connections {
+        target: section.sioul
+        ignoreUnknownSignals: true
+
+        function onThingWritten(token, answer) {
+            section.forHeard(token, answer)
+        }
+    }
+
     // A letter's tags changed on their own (TagsDialog.qml): its card has no form.
     function editTags(letter) {
         tagsDialog.now().edit(letter.sender, "letter", letter.tags || [], text => {
@@ -315,11 +341,7 @@ ColumnLayout {
                 checkable: true
                 checked: forMenu.letter !== null && (forMenu.letter.persons || []).indexOf(modelData.id) >= 0
                 text: section.theme.plain(modelData.name)
-                onTriggered: {
-                    const now = (forMenu.letter.persons || []).filter(id => id !== modelData.id).concat(checked ? [modelData.id] : [])
-                    section.problem = section.sioul.setLetterFor(forMenu.letter.id, JSON.stringify(now))
-                    section.reload()
-                }
+                onTriggered: section.letterFor(forMenu.letter.id, (forMenu.letter.persons || []).filter(id => id !== modelData.id).concat(checked ? [modelData.id] : []))
             }
             onObjectAdded: (index, object) => forMenu.insertItem(index, object)
             onObjectRemoved: (index, object) => forMenu.removeItem(object)

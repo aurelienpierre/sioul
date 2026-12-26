@@ -398,18 +398,6 @@ pub mod qobject {
         #[qinvokable]
         fn set_person_agents_health(self: Pin<&mut Sioul>, id: &QString, on: bool) -> QString;
 
-        /// An agenda's person chosen ("person", "parent_person"), by id, its name beside; returns what went wrong, else "".
-        #[qinvokable]
-        fn set_agenda_person(self: Pin<&mut Sioul>, id: &QString, field: &QString, person: &QString) -> QString;
-
-        /// A letter's persons chosen (a JSON list of ids); returns what went wrong, else "".
-        #[qinvokable]
-        fn set_letter_for(self: Pin<&mut Sioul>, id: &QString, persons: &QString) -> QString;
-
-        /// "Make a person of “…”": a person of that name; returns what went wrong, else "".
-        #[qinvokable]
-        fn make_person_of(self: Pin<&mut Sioul>, name: &QString) -> QString;
-
         /// A person's act on their page or in the household, made by the forms' thread, never
         /// the window's (`persons::act_off`): "link-card" {id, uid, linked} (a card linked to
         /// them, one person's at a time, or taken off them), "not-a-person" {id} ("This is not a
@@ -8290,14 +8278,6 @@ impl qobject::Sioul {
         QString::from(&crate::persons::set_agents_health(&id.to_string(), on))
     }
 
-    fn set_letter_for(self: Pin<&mut Self>, id: &QString, persons: &QString) -> QString {
-        QString::from(&crate::persons::set_letter_for(&id.to_string(), &persons.to_string()))
-    }
-
-    fn make_person_of(self: Pin<&mut Self>, name: &QString) -> QString {
-        QString::from(&crate::persons::make_person_of(&name.to_string()))
-    }
-
     fn person_act(&self, token: &QString, act: &QString, json: &QString) {
         let (qt, shared) = (self.qt_thread(), self.shared());
         // An agenda's person written: its name shows everywhere again, as an agenda's field
@@ -8360,17 +8340,6 @@ impl qobject::Sioul {
 
     fn site_person(&self, site: &QString) -> QString {
         QString::from(&crate::persons::site_person(&site.to_string()))
-    }
-
-    fn set_agenda_person(self: Pin<&mut Self>, id: &QString, field: &QString, person: &QString) -> QString {
-        let problem = crate::persons::set_agenda_person(&id.to_string(), &field.to_string(), &person.to_string());
-        if problem.is_empty() {
-            // As an agenda's field written (`set_agenda_field`): its name shows everywhere again.
-            let (qt, shared) = (self.qt_thread(), self.shared());
-            pim::show_pim(&qt, &shared);
-            work::show_work(&qt, &shared);
-        }
-        QString::from(&problem)
     }
 
     fn let_in(mut self: Pin<&mut Self>, address: &QString) {
@@ -14602,7 +14571,14 @@ mod tests {
         let code = backend.split("\nmod tests {").next().unwrap();
         let persons = std::fs::read_to_string(dir.join("src/persons.rs")).unwrap();
         let now = persons.split("\nfn act_now(").nth(1).unwrap().split("\n}\n").next().unwrap();
-        for (gone, door, act) in [("fn remove_person(", "sioul.removePerson(", "\"remove\" =>"), ("fn undo_remove_person(", "sioul.undoRemovePerson(", "\"undo-remove\" =>")] {
+        let doors = [
+            ("fn remove_person(", "sioul.removePerson(", "\"remove\" =>"),
+            ("fn undo_remove_person(", "sioul.undoRemovePerson(", "\"undo-remove\" =>"),
+            ("fn set_letter_for(", "sioul.setLetterFor(", "\"letter-for\" =>"),
+            ("fn make_person_of(", "sioul.makePersonOf(", "\"make-person-of\" =>"),
+            ("fn set_agenda_person(", "sioul.setAgendaPerson(", "\"agenda-person\" =>"),
+        ];
+        for (gone, door, act) in doors {
             assert!(!code.contains(gone), "a synchronous door left: {gone}");
             assert!(now.contains(act), "{act}");
             for folder in ["qml", "qml/android"] {
@@ -14617,6 +14593,19 @@ mod tests {
         assert!(dialog.contains("dialog.sioul.personAct(dialog.removing, \"remove\",") && dialog.contains("token !== dialog.removing"));
         let household = std::fs::read_to_string(dir.join("qml/Household.qml")).unwrap();
         assert!(household.contains("household.sioul.personAct(household.undoing, \"undo-remove\",") && household.contains("token !== household.undoing"));
+        for (page, call, check) in [
+            ("LettersSection.qml", "section.sioul.personAct(section.forAsked, \"letter-for\",", "token !== section.forAsked"),
+            ("DatedCard.qml", "card.sioul.personAct(card.personAsked, \"make-person-of\",", "token !== card.personAsked"),
+            ("AgendasSetup.qml", "setup.sioul.personAct(setup.personAsked, \"agenda-person\",", "token !== setup.personAsked"),
+            ("NewAgendaForm.qml", "form.sioul.personAct(form.personAsked, \"agenda-person\",", "token !== form.personAsked"),
+            ("SubscribeForm.qml", "form.sioul.personAct(form.personAsked, \"agenda-person\",", "token !== form.personAsked"),
+        ] {
+            let text = std::fs::read_to_string(dir.join("qml").join(page)).unwrap();
+            assert!(text.contains(call) && text.contains(check), "{page} asks and hears its own answer");
+        }
+        // An agenda's person written: its name shown everywhere again, from the forms' thread.
+        let act = code.split("    fn person_act(&self, token: &QString, act: &QString, json: &QString) {").nth(1).unwrap().split("\n    }\n").next().unwrap();
+        assert!(act.contains("if written && agenda {\n                pim::show_pim(&qt, &shared);\n                work::show_work(&qt, &shared);"), "{act}");
     }
 
     /// A person's page and the household act off the window's thread (implementer 62's « Not

@@ -345,9 +345,21 @@ ColumnLayout {
         return setup.Window.window
     }
 
-    // A person chosen for an agenda ("person", "parent_person"): the key and the name beside it.
+    // A person chosen for an agenda ("person", "parent_person"): the key and the name beside it,
+    // written by the forms' thread (`personAct("agenda-person")`, review 63 R63-10); read again
+    // on its answer, what went wrong said.
+    property string personAsked: ""
+    property int personAsks: 0
     function setPerson(id, field, person) {
-        setup.problem = setup.sioul.setAgendaPerson(id, field, person)
+        setup.personAsks += 1
+        setup.personAsked = "agenda-person " + id + " " + setup.personAsks
+        setup.sioul.personAct(setup.personAsked, "agenda-person", JSON.stringify({ place: id, field: field, person: person }))
+    }
+    function personHeard(token, text) {
+        if (token === "" || token !== setup.personAsked)
+            return
+        setup.personAsked = ""
+        setup.problem = JSON.parse(text || "{}").problem || ""
         setup.read()
     }
 
@@ -395,6 +407,9 @@ ColumnLayout {
                 return
             setup.personFor = null
             setup.setPerson(asked.place, asked.field, read.id)
+        }
+        function onThingWritten(token, answer) {
+            setup.personHeard(token, answer)
         }
     }
 

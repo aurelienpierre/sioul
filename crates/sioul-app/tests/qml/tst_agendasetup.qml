@@ -83,7 +83,17 @@ Item {
         function completions(text) { return "[]" }
         function newAgenda(text) { mock.calls = mock.calls.concat([["new", JSON.parse(text)]]); return JSON.stringify({ place: "google/abc", problem: "" }) }
         function removedCopies() { return JSON.stringify({ copies: [], into: [] }) }
-        function setAgendaPerson(place, field, person) { mock.calls = mock.calls.concat([["person", place, field, person]]); return "" }
+        // An agenda's person, written by the forms' thread (`personAct("agenda-person")`, review 63
+        // R63-10) and told a moment later; the old synchronous writer counted, never to be called.
+        signal thingWritten(string token, string answer)
+        property int personsWrittenHere: 0
+        function setAgendaPerson(place, field, person) { mock.personsWrittenHere += 1; return "" }
+        function personAct(token, act, json) {
+            const args = JSON.parse(json)
+            if (act === "agenda-person")
+                mock.calls = mock.calls.concat([["person", args.place, args.field, args.person]])
+            Qt.callLater(() => mock.thingWritten(token, JSON.stringify({ kind: "person", id: args.person || "", act: act, problem: "" })))
+        }
     }
 
     readonly property var row: ({ colour: "#4c6b5c", events: true, tasks: false, whose: "yours", person: "", area: "admin+leisure", reaches: "all-day", access: "write", server_read_only: false, for_work: false, said: false, kept_hidden: false, parent: "", parent_address: "", parent_answers: "mail", standing: [], titles: false, busy_time: { counts: true, from: "server", server: true, pending: false, changeable: true, line: "" }, synced: "Synced at 09:12", synced_warn: false, shared_with: null })
@@ -203,6 +213,24 @@ Item {
 
         // « Un contact… » last in « À qui il est »: the contacts' field opens, and what it says
         // goes to the backend with the agenda's place; never written as a role.
+        // An agenda's person chosen is written by the forms' thread (`personAct("agenda-person")`,
+        // review 63 R63-10): its own answer says what went wrong and reads the agendas again;
+        // another asker's answer changes nothing; nothing written on the window's thread.
+        function test_an_agenda_s_person_is_written_off_the_window_s_thread() {
+            mock.personsWrittenHere = 0
+            const setup = createTemporaryObject(setupComponent, root)
+            setup.setPerson("cloud/sam", "person", "p-lea")
+            compare(JSON.stringify(mock.calls.filter(c => c[0] === "person")), JSON.stringify([["person", "cloud/sam", "person", "p-lea"]]))
+            const token = setup.personAsked
+            verify(token !== "", "asked with a token")
+            mock.thingWritten("another", JSON.stringify({ kind: "person", act: "agenda-person", problem: "elsewhere" }))
+            compare(setup.problem, "", "another asker's answer")
+            mock.thingWritten(token, JSON.stringify({ kind: "person", id: "p-lea", act: "agenda-person", problem: "agenda-gone" }))
+            compare(setup.problem, "agenda-gone", "its own answer said")
+            compare(setup.personAsked, "")
+            compare(mock.personsWrittenHere, 0, "nothing written on the window's thread")
+        }
+
         function test_whose_an_agenda_is_as_a_contact() {
             const setup = make()
             const whose = root.named(line(setup, 1), "agendaRowWhose")[0]
@@ -625,6 +653,7 @@ Item {
             root.named(form, "agendaNewName")[0].text = "School"
             mouseClick(root.named(setup, "agendaNewMake")[0])
             compare(JSON.stringify(mock.calls.filter(c => c[0] === "person")), JSON.stringify([["person", "google/abc", "person", "p-noe"]]))
+            compare(mock.personsWrittenHere, 0, "the agenda's person written off the window's thread")
         }
 
         // A read-only link turned on: the link itself, selectable, and Copy,

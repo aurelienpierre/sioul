@@ -74,7 +74,17 @@ Item {
         function setSubscriptionField(id, field, value) { mock.calls = mock.calls.concat([["field", id, field, value]]); return "" }
         function refreshSubscription(id) { mock.calls = mock.calls.concat([["refresh", id]]); return "" }
         function stopSubscription(id) { mock.calls = mock.calls.concat([["stop", id]]); return "" }
-        function setAgendaPerson(place, field, person) { mock.calls = mock.calls.concat([["person", place, field, person]]); return "" }
+        // An agenda's person, written by the forms' thread (`personAct("agenda-person")`, review 63
+        // R63-10) and told a moment later; the old synchronous writer counted, never to be called.
+        signal thingWritten(string token, string answer)
+        property int personsWrittenHere: 0
+        function setAgendaPerson(place, field, person) { mock.personsWrittenHere += 1; return "" }
+        function personAct(token, act, json) {
+            const args = JSON.parse(json)
+            if (act === "agenda-person")
+                mock.calls = mock.calls.concat([["person", args.place, args.field, args.person]])
+            Qt.callLater(() => mock.thingWritten(token, JSON.stringify({ kind: "person", id: args.person || "", act: act, problem: "" })))
+        }
         function household() { return "{}" }
     }
 
@@ -390,6 +400,7 @@ Item {
             tryCompare(popup, "visible", false)
             mouseClick(root.one(form, "subscribeMake"))
             compare(JSON.stringify(mock.calls.find(c => c[0] === "person")), JSON.stringify(["person", "subscribed/timetable", "person", "p-noe"]))
+            compare(mock.personsWrittenHere, 0, "the agenda's person written off the window's thread")
         }
 
         // An address typed: no official id; the server's refusal said, the form kept.

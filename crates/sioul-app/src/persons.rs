@@ -1816,5 +1816,27 @@ mod tests {
         assert!(queue.wait_idle(std::time::Duration::from_secs(60)));
         let (_, answer, _) = last();
         assert_eq!(answer["problem"].as_str(), Some(tr().text("person-me-stays", None).as_str()), "you stay, said as the act's problem: {answer}");
+        // A letter's « Pour… »: tied, then untied, by the forms' thread.
+        let letter = sioul_core::links::letter_uri("l-ivy-acts");
+        let tied = || LocalLinks::load(&LocalLinks::default_path()).links.iter().any(|e| e.how == persons::ADDRESSED && [(&e.from, &e.to), (&e.to, &e.from)].into_iter().any(|(a, b)| *a == letter && *b == persons::uri(&ivy)));
+        ask("r4", "letter-for", serde_json::json!({ "letter": "l-ivy-acts", "persons": serde_json::json!([ivy]).to_string() }));
+        assert!(queue.wait_idle(std::time::Duration::from_secs(60)));
+        let (_, answer, _) = last();
+        assert_eq!((answer["act"].as_str(), answer["id"].as_str(), answer["problem"].as_str()), (Some("letter-for"), Some("l-ivy-acts"), Some("")), "{answer}");
+        assert!(tied(), "the letter is for Ivy");
+        ask("r5", "letter-for", serde_json::json!({ "letter": "l-ivy-acts", "persons": "[]" }));
+        assert!(queue.wait_idle(std::time::Duration::from_secs(60)));
+        assert!(!tied(), "and for nobody again");
+        // « Make a person of “…” »: made by the forms' thread; no name, said.
+        ask("r6", "make-person-of", serde_json::json!({ "name": "Rowan Acts" }));
+        assert!(queue.wait_idle(std::time::Duration::from_secs(60)));
+        let (_, answer, _) = last();
+        assert_eq!((answer["act"].as_str(), answer["problem"].as_str()), (Some("make-person-of"), Some("")), "{answer}");
+        let rowan = Persons::load(&Persons::default_path()).persons.iter().find(|p| p.name == "Rowan Acts").map(|p| p.id.clone()).expect("made");
+        own.made(&rowan);
+        ask("r7", "make-person-of", serde_json::json!({ "name": " " }));
+        assert!(queue.wait_idle(std::time::Duration::from_secs(60)));
+        assert_eq!(last().1["problem"].as_str(), Some(tr().text("person-no-name", None).as_str()));
+        assert!(told.lock().unwrap().iter().all(|(_, _, thread)| *thread != here), "never on the thread that asked");
     }
 }
