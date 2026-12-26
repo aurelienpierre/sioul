@@ -419,7 +419,8 @@ fn field_defs() -> Vec<FieldRow> {
         .collect()
 }
 
-/// A supply's card (`SupplyCard.qml`), as JSON; "null" when it is gone.
+/// A supply's card as its side card's block shows it (`SupplyBlock.qml`, asked as
+/// "supply-card" off the window's thread), as JSON; "null" when it is gone.
 pub(crate) fn card(shared: &Shared, id: &str) -> String {
     let Some(root) = root() else { return "null".into() };
     let (list, moves, _) = read_all(&root);
@@ -798,6 +799,71 @@ pub(crate) fn moved(qt: &QtThread, shared: &Arc<Shared>, id: &str, kind: &str, q
         }
         Err(e) => e,
     }
+}
+
+/// A supply's acts from its side card's block (`SupplyBlock.qml`) and the Stocks page's code
+/// read, made by the forms' thread, never the window's (`supply_act`, as `offices::act`):
+/// "received" {id, quantity, known: {expiry, batch}} (« Reçu… », a lot of its own: `item_added`),
+/// "count" {id, quantity} (« Recompter… »: `moved`), "arrived" {id, task, quantity} (a task to
+/// resupply done elsewhere: `arrived`), "lot" {id, lot, change} (a lot's day in, expiry, batch,
+/// order or order mail: `item_changed`), "lot-count" {id, lot, quantity} (`item_counted`), "save"
+/// {id, change} (archived, what a lookup found: `save`), "field" {action, field, name, type} (a
+/// field of every supply's own: `field_changed`), and those that write nothing (`read_act`). Its
+/// answer: {kind "supply", act, id, problem} and what the act gives; `id` the supply changed, ""
+/// when none was, so that no card reads one again for nothing.
+pub(crate) fn act(qt: &QtThread, shared: &Arc<Shared>, act: &str, json: &str) -> String {
+    let asked: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
+    let id = asked_text(&asked, "id");
+    let quantity = asked_text(&asked, "quantity");
+    let lot = asked_text(&asked, "lot");
+    let (id, problem, more) = match act {
+        "received" => (id.clone(), item_added(qt, shared, &id, &asked_object(&asked, "known"), &quantity), serde_json::json!({})),
+        "count" => (id.clone(), moved(qt, shared, &id, "count", &quantity), serde_json::json!({})),
+        "arrived" => (id.clone(), arrived(qt, shared, &asked_text(&asked, "task"), &quantity), serde_json::json!({})),
+        "lot" => (id.clone(), item_changed(&id, &lot, &asked_object(&asked, "change")), serde_json::json!({})),
+        "lot-count" => (id.clone(), item_counted(qt, shared, &id, &lot, &quantity), serde_json::json!({})),
+        "save" => {
+            let saved: serde_json::Value = serde_json::from_str(&save(&id, &asked_object(&asked, "change"), "", "{}")).unwrap_or_default();
+            (id.clone(), saved["error"].as_str().unwrap_or_default().to_string(), serde_json::json!({}))
+        }
+        "field" => (String::new(), field_changed(&asked_text(&asked, "action"), &asked_text(&asked, "field"), &asked_text(&asked, "name"), &asked_text(&asked, "type")), serde_json::json!({})),
+        other => read_act(other, &asked),
+    };
+    let mut answer = serde_json::json!({ "kind": "supply", "act": act, "id": id, "problem": problem });
+    for (key, value) in more.as_object().into_iter().flatten() {
+        answer[key] = value.clone();
+    }
+    answer.to_string()
+}
+
+/// The acts of `act` that write nothing: "code-read" {id, codes} (what the codes a reader found
+/// say for supply `id`, "" from the page: `code_read`, given as `read`) and "compare" {ean} (the
+/// address of « Comparer », `compare_address`, given as `address`); any other is refused.
+/// (`id` "", problem, what it gives.)
+fn read_act(act: &str, asked: &serde_json::Value) -> (String, String, serde_json::Value) {
+    match act {
+        "code-read" => {
+            let codes = if asked["codes"].is_array() { asked["codes"].to_string() } else { "[]".to_string() };
+            let read: serde_json::Value = serde_json::from_str(&code_read(&asked_text(asked, "id"), &codes)).unwrap_or_default();
+            (String::new(), String::new(), serde_json::json!({ "read": read }))
+        }
+        "compare" => (String::new(), String::new(), serde_json::json!({ "address": compare_address(&asked_text(asked, "ean")) })),
+        _ => (String::new(), tr().text("task-save-failed-unknown", None), serde_json::json!({})),
+    }
+}
+
+/// A text an act was asked with: words as given, a number as its digits, "" for none.
+fn asked_text(asked: &serde_json::Value, name: &str) -> String {
+    match &asked[name] {
+        serde_json::Value::String(text) => text.clone(),
+        serde_json::Value::Null => String::new(),
+        other => other.to_string(),
+    }
+}
+
+/// An object an act was asked with, as JSON; "{}" for none.
+fn asked_object(asked: &serde_json::Value, name: &str) -> String {
+    if asked[name].is_object() { asked[name].to_string() } else { "{}".to_string() }
 }
 
 // ---------------------------------------------------------------- the side card and the inventory
@@ -1476,5 +1542,28 @@ mod tests {
         let read: serde_json::Value = serde_json::from_str(&code_read("", &serde_json::json!([codes[1]]).to_string())).unwrap();
         assert_eq!((read["reading"]["expiry"].as_str(), read["reading"]["batch"].as_str()), (Some("2028-03-31"), Some("AB12")), "{read}");
         assert_eq!(in_threes("96385074"), "96 385 074");
+    }
+
+    /// The acts that write nothing, as the forms' thread answers them (`act` → `read_act`): a code
+    /// read from the Stocks page gives what it says, `id` "" (no card reads a supply again for it);
+    /// « Comparer » gives its address with the EAN; an act not known is refused in words; what an
+    /// act is asked with reads a number as its digits and an object missing as "{}".
+    #[test]
+    fn a_supply_s_acts_that_write_nothing_answer_what_they_give() {
+        sioul_core::config::stand_ins_only();
+        let code = serde_json::json!({ "id": "", "codes": [{ "text": "010340093000012017280331<GS>10AB12", "raw": "010340093000012017280331\u{1d}10AB12", "symbology": "]d2", "format": "DataMatrix", "gs1": true }] });
+        let (id, problem, given) = read_act("code-read", &code);
+        assert_eq!((id.as_str(), problem.as_str()), ("", ""));
+        assert_eq!((given["read"]["reading"]["expiry"].as_str(), given["read"]["reading"]["batch"].as_str()), (Some("2028-03-31"), Some("AB12")), "{given}");
+        let (_, _, nothing) = read_act("code-read", &serde_json::json!({ "id": "" }));
+        assert_eq!(nothing["read"]["nothing"].as_bool(), Some(true), "no codes: nothing read, said so");
+        let (_, problem, compared) = read_act("compare", &serde_json::json!({ "ean": "4006381333931" }));
+        assert!(problem.is_empty() && compared["address"].as_str().is_some_and(|a| a.contains("4006381333931")), "{compared}");
+        let (id, problem, _) = read_act("burn", &serde_json::json!({ "id": "stamps" }));
+        assert!(id.is_empty() && !problem.is_empty(), "an act not known is refused in words");
+        assert_eq!(asked_text(&serde_json::json!({ "quantity": 12 }), "quantity"), "12");
+        assert_eq!(asked_text(&serde_json::json!({}), "quantity"), "");
+        assert_eq!(asked_object(&serde_json::json!({ "known": null }), "known"), "{}");
+        assert_eq!(asked_object(&serde_json::json!({ "known": { "batch": "L1" } }), "known"), r#"{"batch":"L1"}"#);
     }
 }

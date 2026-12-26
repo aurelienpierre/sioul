@@ -171,6 +171,8 @@ Item {
             details: ref.details === true,
             // A bookmark's capture to read at once (the capture bar's « Lire »).
             read: ref.read || "",
+            // A supply's code read from the Stocks page, for its block ({read, lookUp, made}).
+            code: ref.code || null,
             keys: ref.kind === "dose" ? host.keysOf(ref) : []
         }
     }
@@ -232,6 +234,9 @@ Item {
             // A bookmark's capture to read as it opens (« Lire »), asked again at each opening.
             host.thingCard.readAsked = ""
             host.thingCard.readAsked = host.ref.read || ""
+            // A supply's code read from the Stocks page, taken by its block once it shows.
+            host.thingCard.codeAsked = null
+            host.thingCard.codeAsked = host.ref.code || null
         })
     }
 
@@ -252,8 +257,9 @@ Item {
 
     // A new thing's side card where you are (side cards §2.3): `kind` one of `thingKinds`;
     // `fill` its title, a tie (`tie`), its fields; `details` every field shown at once.
-    function startNew(kind, fill, details) {
-        return host.place({ kind: kind, making: true, fill: fill || ({}), details: details === true }, false)
+    // `code`: a supply's code read from the Stocks page, its block's once it is made.
+    function startNew(kind, fill, details, code) {
+        return host.place({ kind: kind, making: true, fill: fill || ({}), details: details === true, code: code || null }, false)
     }
 
     // Each opening counted: a card's late answer is for the one it was asked of.

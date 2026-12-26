@@ -97,6 +97,10 @@ CardFrame {
     // at each opening (`CardHost.thingFollows`): "" then the capture, so that the same one
     // asked again is read again (review 51–53 R5153-4).
     property string readAsked: ""
+    // A code read from the Stocks page for a supply's block ({read, lookUp, made}), given by the
+    // host at each opening (`CardHost.thingFollows`): null then the code, so that the same one
+    // given again is taken again (card-unity step 14).
+    property var codeAsked: null
     // The field whose editor is open under its pill, and that pill.
     property var editing: null
     property Item editAnchor: card
@@ -1259,6 +1263,32 @@ CardFrame {
         }
     }
 
+    // A supply's own block: what a code read says, its stock, its lots, its planned tasks, its
+    // history, « Chercher », « Comparer », « Archiver » (SupplyBlock.qml), made for a supply's card
+    // only (card-unity step 14). A code's link or note kept is a field of the card, written here
+    // with « Annuler »; a field for every supply added has the card read again.
+    Loader {
+        objectName: "thingSupplyBlock"
+        active: card.there && !card.making && card.kind === "supply"
+        visible: active
+        Layout.fillWidth: true
+        sourceComponent: Component {
+            SupplyBlock {
+                sioul: card.sioul
+                theme: card.theme
+                window: card.window
+                supplyId: card.there ? card.thing.id : ""
+                asked: card.codeAsked
+                onFieldAsked: (field, value) => {
+                    const spot = card.spots.find(s => s.field === field)
+                    if (spot)
+                        card.change(spot, value)
+                }
+                onChanged: card.cardAsk.again()
+            }
+        }
+    }
+
     // A contact's book changed: asked first (`ask("contact-move")`, `contactcard::move_check`).
     property var moveAsked: null
     readonly property Asked moveAsk: Asked {
@@ -1567,12 +1597,12 @@ CardFrame {
         }
     }
 
-    // A project's page, for what it gathers (its tasks, its time, its mail); a supply's, for
-    // its stock, its lots and its history; a budget's, for its movements: « Sa page ».
+    // A project's page, for what it gathers (its tasks, its time, its mail); a budget's, for its
+    // movements: « Sa page ». A supply's stock, lots and history are its own block, here.
     actions: [
         Button {
             objectName: "thingPage"
-            visible: card.there && !card.making && (["project", "supply", "budget"].indexOf(card.kind) >= 0 || ((card.kind === "person" || card.kind === "contact") && !card.inPage))
+            visible: card.there && !card.making && (["project", "budget"].indexOf(card.kind) >= 0 || ((card.kind === "person" || card.kind === "contact") && !card.inPage))
             text: card.sioul.text("thing-own-page")
             onClicked: {
                 // A person's page, in Contacts: their papers, agendas, cards and the rest.
@@ -1581,8 +1611,6 @@ CardFrame {
                 // A contact's, in Contacts: the same card in the page's place, beside the list.
                 else if (card.kind === "contact")
                     card.window.openContact(card.thing.id)
-                else if (card.kind === "supply")
-                    card.window.openSupply(card.thing.id)
                 else if (card.kind === "budget")
                     card.window.openPage("budget", card.thing.id)
                 else

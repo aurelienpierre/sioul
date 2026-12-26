@@ -1532,12 +1532,9 @@ SioulWindow {
         projectsPage.open(id)
     }
 
-    // A supply's own card on its page (its stock, its lots, its history), from its side card's « Sa page ».
+    // A supply's side card, its stock, its lots and its history in its block (card-unity step 14).
     function openSupply(id) {
-        cardHost.leave()
-        window.page = 17
-        if (window.suppliesPage)
-            suppliesPage.open(id)
+        window.openCard({ kind: "supply", itemId: id })
     }
 
     // Money ▸ Invoices, a draft in its editor: a project's Make the invoice, a contact's Bill this client.
@@ -8383,7 +8380,7 @@ SioulWindow {
                         return false
                     suppliesPage.open(group.supplies[0].id)
                     return true
-                }, () => frame.Overlay.overlay), grabber.tourCard("card-code", "the card that reads a code, with the camera's view", () => {
+                }, host), grabber.tourCard("card-code", "the card that reads a code, with the camera's view", () => {
                     suppliesPage.readCode(true)
                     return true
                 }, () => frame.Overlay.overlay), grabber.tourGo(13), grabber.tourCard("card-paper", "a paper's form, unsaved", () => {

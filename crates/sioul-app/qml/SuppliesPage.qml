@@ -7,7 +7,9 @@
 // words "low" or "none left"); every supply one tab away, whatever the hour,
 // with its stock, its threshold and its prices; the archived folded under
 // them. No colour of alarm, no count of what is low. A press opens the
-// supply's card (SupplyCard.qml); ⚙ says where its tasks to resupply go.
+// supply's side card (ThingCard.qml, its stock, lots and history in
+// SupplyBlock.qml); ⚙ says where its tasks to resupply go. « Lire un code »
+// opens the product the code names, or a new one filled with what it says.
 // « Inventaire », the third tab, is the same supplies as a table, every field
 // a cell (SuppliesTable.qml), its columns kept on this device.
 
@@ -50,9 +52,6 @@ Item {
         const words = fold(page.query).split(/\s+/).filter(w => w !== "")
         return words.every(w => fold(row.name).indexOf(w) >= 0)
     }
-    // The supply's card, made the first time.
-    property alias card: supplyCard
-
     function reload() {
         suppliesPlace.keep(() => {
             page.shown = JSON.parse(page.sioul.suppliesPage())
@@ -81,15 +80,9 @@ Item {
         }
     }
 
-    // A new supply, its card empty; from Add… (`fill`), its name and its tie.
-    function startNew(fill) {
-        page.reload()
-        supplyCard.now().begin(fill || null)
-    }
-
-    // A supply's card, by its id.
+    // A supply's side card, by its id.
     function open(id) {
-        supplyCard.now().show(id)
+        page.window.openCard({ kind: "supply", itemId: id })
     }
 
     // "Read a code": the camera on a phone; `camera` shows its card so anywhere (the tour's picture).
@@ -100,17 +93,55 @@ Item {
         scan.begin()
     }
 
-    // A code read from the page: the product with its EAN opened, its item
-    // offered; else a new product, its EAN filled (`supplies::code_read`).
+    // A code read from the page, read by the forms' thread (`supplyAct("code-read")`,
+    // `supplies::code_read`): the product with its EAN, its side card opened with what the code
+    // says (its block offers a lot of it); else a new product's card, filled with its EAN, its
+    // count, a link or a text (`newFromCode`). `lookUp`: the person asked to look it up too.
+    property var codeAsked: ({})
+    property int codes: 0
     function fromCode(codes, lookUp) {
-        const read = JSON.parse(page.sioul.supplyCodeRead("", JSON.stringify(codes)))
-        if (read.nothing)
+        page.codes += 1
+        const token = "supplies-code " + Date.now() + " " + page.codes
+        const asked = Object.assign({}, page.codeAsked)
+        asked[token] = lookUp === true
+        page.codeAsked = asked
+        page.sioul.supplyAct(token, "code-read", JSON.stringify({ id: "", codes: codes }))
+    }
+    function codeHeard(token, text) {
+        if (!Object.prototype.hasOwnProperty.call(page.codeAsked, token))
             return
-        if (read.product !== null)
-            page.open(read.product.id)
+        const lookUp = page.codeAsked[token]
+        const asked = Object.assign({}, page.codeAsked)
+        delete asked[token]
+        page.codeAsked = asked
+        const answer = JSON.parse(text || "{}")
+        const read = answer.read || null
+        if ((answer.problem || "") !== "" || read === null || read.nothing) {
+            page.sioul.status = (answer.problem || "") !== "" ? answer.problem : page.sioul.text("supplies-code-none")
+            return
+        }
+        if (read.product !== null && read.product !== undefined)
+            page.window.openCard({ kind: "supply", itemId: read.product.id, title: read.product.title, code: { read: read, lookUp: lookUp } })
         else
-            page.startNew()
-        supplyCard.now().fromCode(read, lookUp)
+            page.newFromCode(read, lookUp)
+    }
+    // A new product from a code: its EAN, its count as its first count, a link or a text as its
+    // own; a lot's expiry or batch left to its block once it is made, with the count (a lot of
+    // its own then, never a first count too), and the lookup asked made there.
+    function newFromCode(read, lookUp) {
+        const r = read.reading
+        const lot = r.expiry !== "" || r.batch !== ""
+        const fill = {}
+        if (r.gtin !== "")
+            fill.ean = r.gtin
+        if (read.count !== "" && !lot)
+            fill.stock = read.count
+        if (r.kind === "link" && r.gtin === "")
+            fill.link = r.link
+        else if (r.kind === "text")
+            fill.note = r.text
+        const code = lot || lookUp === true ? { read: read, lookUp: lookUp === true, made: true } : null
+        page.window.cardHost.startNew("supply", fill, false, code)
     }
 
     onVisibleChanged: if (visible) page.reload()
@@ -133,6 +164,10 @@ Item {
         function onViewDisplaysChanged() {
             if (page.tab === "inventory")
                 page.readColumns()
+        }
+
+        function onThingWritten(token, answer) {
+            page.codeHeard(token, answer)
         }
     }
 
@@ -422,21 +457,6 @@ Item {
                 sioul: page.sioul
                 theme: page.theme
                 onRead: (codes, lookUp) => page.fromCode(codes, lookUp)
-            }
-        }
-    }
-
-    Later {
-        id: supplyCard
-
-        sourceComponent: Component {
-            SupplyCard {
-                sioul: page.sioul
-                theme: page.theme
-                window: page.window
-                categories: page.shown.categories
-                projects: page.shown.projects
-                onSaved: page.reload()
             }
         }
     }

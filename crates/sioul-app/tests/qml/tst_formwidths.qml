@@ -92,8 +92,6 @@ Item {
         function taskChoices(project) { return "[]" }
         function zoneOffset() { return 60 }
         function routines() { return "[]" }
-        function supplyFields() { return "[]" }
-        function supplyCard(id) { return "{}" }
     }
 
     // The window's few properties a form reads.
@@ -110,7 +108,6 @@ Item {
     Component { id: medicineMade; MedicineDialog { sioul: mock; theme: testTheme } }
     Component { id: prescriptionMade; PrescriptionDialog { sioul: mock; theme: testTheme } }
     Component { id: routinesMade; RoutinesDialog { sioul: mock; theme: testTheme; window: windowMock } }
-    Component { id: supplyMade; SupplyCard { sioul: mock; theme: testTheme; window: windowMock } }
 
     TestCase {
         name: "FormWidths"
@@ -188,8 +185,7 @@ Item {
             { name: "reserve", made: reserveMade, show: d => d.edit(null) },
             { name: "medicine", made: medicineMade, show: d => d.edit(null, []) },
             { name: "prescription", made: prescriptionMade, show: d => d.edit(null) },
-            { name: "routines", made: routinesMade, show: d => d.show() },
-            { name: "supply", made: supplyMade, show: d => d.begin({ title: "Farine de blé T65" }) }
+            { name: "routines", made: routinesMade, show: d => d.show() }
         ]
 
         function run(lang, width, height) {

@@ -281,7 +281,7 @@ fn main() {
         "qml/RemovalAsked.qml",
         "qml/JoinPanel.qml",
         "qml/PapersPage.qml",
-        // Supplies: the page, a supply's card, a task's lines of supplies, what a task done used.
+        // Supplies: the page, a supply's block on its side card, a task's lines of supplies, what a task done used.
         "qml/SuppliesPage.qml",
         "qml/SuppliesTable.qml",
         // Bookmarks (docs/bookmarks.md): the page and Sioul's view of a page, on computers only as the Sites page; the card and the capture bar.
@@ -289,7 +289,7 @@ fn main() {
         "qml/BookmarkView.qml",
         "qml/BookmarkBlock.qml",
         "qml/CaptureBar.qml",
-        "qml/SupplyCard.qml",
+        "qml/SupplyBlock.qml",
         // "Read a code": a barcode or a QR code from the camera (a phone) or an image (CodeReader, cpp/codereader.h).
         "qml/CodeScan.qml",
         "qml/CodeCamera.qml",

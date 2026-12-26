@@ -28,7 +28,6 @@ Item {
 
     function openThing(item, fromCard) { root.opened.push(item) }
     function openProject(id) { root.opened.push({ kind: "project-page", id: id }) }
-    function openSupply(id) { root.opened.push({ kind: "supply-page", id: id }) }
     function openPage(kind, id) { root.opened.push({ kind: kind + "-page", id: id }) }
     function openSite(id) { root.opened.push({ kind: "site-open", id: id }) }
     function openBookmark(id, captureNow) { root.opened.push({ kind: "bookmark-view", id: id, capture: captureNow }) }
@@ -842,7 +841,7 @@ Item {
 
         // The owner's precision of 23 December 2026: a supply's card opened from the inventory
         // shows every field at once, the person's own fields among them, with no press on « + Détail »;
-        // « Sa page » opens its stock, its lots and its history; a field changed is one order.
+        // its stock, its lots and its history are its block; a field changed is one order.
         function test_a_supply_from_the_inventory_shows_every_field() {
             const host = createTemporaryObject(hostComponent, win.contentItem)
             verify(host.thingKinds.indexOf("supply") >= 0)
@@ -859,10 +858,13 @@ Item {
             verify(!root.find(card, "thingAddDetail").visible, "nothing left behind « + Détail »")
             card.change(card.spots.find(s => s.field === "packaging"), "boîte de 10")
             compare(mock.changes.pop(), { kind: "supply", id: "s1", field: "packaging", value: "boîte de 10" })
-            const page = root.find(card, "thingPage")
-            verify(page.visible)
-            page.clicked()
-            compare(root.opened.pop(), { kind: "supply-page", id: "s1" })
+            // Its stock, its lots and its history are its own block on the card (card-unity step
+            // 14), read off the window's thread: no « Sa page » for a supply any more.
+            verify(!root.find(card, "thingPage").visible, "no « Sa page »")
+            const block = root.find(card, "thingSupplyBlock")
+            verify(block !== null && block.visible && block.item !== null)
+            compare(block.item.supplyId, "s1")
+            tryVerify(() => mock.asked.some(a => a.kind === "supply-card" && a.args.id === "s1"), 2000, "its block asked off the window's thread")
             host.close()
             verify(host.show({ kind: "supply", itemId: "s1" }))
             // The same card shows the same supply already: what the opening asks lands a moment later (`thingFollows`).

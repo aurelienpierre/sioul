@@ -283,20 +283,12 @@ pub mod qobject {
         #[qinvokable]
         fn supplies_page(self: &Sioul) -> QString;
 
-        /// A supply's card, as JSON (`supplies::card`); "null" when it is gone.
+        /// A supply's acts on its side card's block and the Stocks page's code read, made by the
+        /// forms' thread, never the window's (`supplies::act`): "received", "count", "arrived",
+        /// "lot", "lot-count", "save", "field", "code-read", "compare", each with its JSON. Told
+        /// by `thing_written` with `token`, the answer {kind "supply", act, id, problem, …}.
         #[qinvokable]
-        fn supply_card(self: &Sioul, id: &QString) -> QString;
-
-        /// A supply saved from its card (new when `id` is empty), with a first
-        /// count for a new one ("" for none) and what is known of that first
-        /// item (JSON, "{}" for nothing); returns {id} or {error}.
-        #[qinvokable]
-        fn save_supply(self: Pin<&mut Sioul>, id: &QString, change: &QString, first: &QString, item: &QString) -> QString;
-
-        /// "Received…" (`kind` "received") or "Count again…" ("count") on a
-        /// supply's card; returns what went wrong, else "".
-        #[qinvokable]
-        fn supply_moved(self: Pin<&mut Sioul>, id: &QString, kind: &QString, quantity: &QString) -> QString;
+        fn supply_act(self: &Sioul, token: &QString, act: &QString, json: &QString);
 
         /// A task's supplies, as JSON (`supplies::task_supplies`): for the
         /// status line after a tick, and "How many came in?"; "null" when gone.
@@ -315,22 +307,6 @@ pub mod qobject {
         #[qinvokable]
         fn supply_fields(self: &Sioul) -> QString;
 
-        /// What is known of a supply's item changed (JSON `supplies::ItemChange`); returns what went wrong, else "".
-        #[qinvokable]
-        fn supply_item_changed(self: Pin<&mut Sioul>, supply: &QString, item: &QString, change: &QString) -> QString;
-
-        /// A new item of a supply come in: what is known of it (JSON) and how many; returns what went wrong, else "".
-        #[qinvokable]
-        fn supply_item_added(self: Pin<&mut Sioul>, supply: &QString, change: &QString, quantity: &QString) -> QString;
-
-        /// A supply's item counted again; returns what went wrong, else "".
-        #[qinvokable]
-        fn supply_item_counted(self: Pin<&mut Sioul>, supply: &QString, item: &QString, quantity: &QString) -> QString;
-
-        /// What the codes a reader found say (JSON [{text, raw, symbology, format, gs1}]), for a supply's card or the page ("").
-        #[qinvokable]
-        fn supply_code_read(self: &Sioul, supply: &QString, codes: &QString) -> QString;
-
         /// Each code a reader found, said in words for the card to list
         /// them (`supplies::codes_said`): JSON [{line, can_look_up}].
         #[qinvokable]
@@ -339,14 +315,6 @@ pub mod qobject {
         /// "Look it up", on the person's press: the answer comes by `supply_found`.
         #[qinvokable]
         fn supply_look_up(self: Pin<&mut Sioul>, ean: &QString);
-
-        /// "Compare prices": the address of the web search for an EAN (Settings ▸ Supplies).
-        #[qinvokable]
-        fn supply_compare(self: &Sioul, ean: &QString) -> QString;
-
-        /// The supplies' own fields changed: "add" (a name, a type), "rename", "remove", "back", "choice"; returns what went wrong, else "".
-        #[qinvokable]
-        fn supply_field(self: Pin<&mut Sioul>, action: &QString, id: &QString, name: &QString, kind: &QString) -> QString;
 
         /// A project's models of task, for its routes' lines, as JSON
         /// (`routetasks::models`): [{id, name, summary, missing}].
@@ -4197,7 +4165,8 @@ pub mod qobject {
         /// {query}, `persons::card_choices`). "household" (Contacts' « Proches », `persons::household`).
         /// "person-of-card" (the person of the household a contact card is: {uid}, `persons::of_card`).
         /// "contact-move" (what a contact's card moved into another book would lose or change:
-        /// {key, book}, `contactcard::move_check`).
+        /// {key, book}, `contactcard::move_check`). "supply-card" (a supply's stock, lots, planned
+        /// tasks and history for its side card's block: {id}, `supplies::card`).
         /// "person-removal" (what points at a person, said before « Remove… »: {id};
         /// "null" for you or someone gone: `persons::removal`).
         /// "contact-mail" ("Their list" for a contact's card, by its file: {key}; who they are,
@@ -5196,17 +5165,6 @@ pub(crate) fn say(id: &str, pairs: &[(&str, String)]) -> String {
         }
     }
     tr().text(id, Some(&args))
-}
-
-/// The id an answer of a form's save gives ({"id": …}); none when it gave a problem.
-/// The thing a form saved: its id, made or given, unless the save answered an
-/// error ({"error": "…"} not empty): a form refused ties nothing (review 9 R9-11).
-pub(crate) fn saved_id(id: &str, answer: &str) -> Option<String> {
-    let refused = serde_json::from_str::<serde_json::Value>(answer).ok().and_then(|v| v.get("error").and_then(|e| e.as_str()).map(|e| !e.is_empty())).unwrap_or(false);
-    if refused {
-        return None;
-    }
-    if id.is_empty() { made_id(answer) } else { Some(id.to_string()) }
 }
 
 fn made_id(answer: &str) -> Option<String> {
@@ -8155,36 +8113,22 @@ impl qobject::Sioul {
         QString::from(&crate::supplies::page(&self.shared()))
     }
 
-    fn supply_card(&self, id: &QString) -> QString {
-        QString::from(&crate::supplies::card(&self.shared(), &id.to_string()))
-    }
-
-    fn save_supply(self: Pin<&mut Self>, id: &QString, change: &QString, first: &QString, item: &QString) -> QString {
-        let change = change.to_string();
-        let answer = crate::supplies::save(&id.to_string(), &change, &first.to_string(), &item.to_string());
-        let saved = saved_id(&id.to_string(), &answer);
-        work::tie_made(&self.qt_thread(), &self.shared(), &change, &saved.map(|id| sioul_core::links::supply_uri(&id)).unwrap_or_default());
-        QString::from(&answer)
+    fn supply_act(&self, token: &QString, act: &QString, json: &QString) {
+        let (qt, shared, token, act, json) = (self.qt_thread(), self.shared(), token.to_string(), act.to_string(), json.to_string());
+        let queue = shared.form_writes.clone();
+        queue.put(
+            "formwrites",
+            Box::new(move || {
+                // An act that breaks is still answered, so that its button never waits for good.
+                let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::supplies::act(&qt, &shared, &act, &json)))
+                    .unwrap_or_else(|_| serde_json::json!({ "kind": "supply", "act": act, "id": "", "problem": tr().text("task-save-failed-unknown", None) }).to_string());
+                let _ = qt.queue(move |mut sioul| sioul.as_mut().thing_written(QString::from(&token), QString::from(&answer)));
+            }),
+        );
     }
 
     fn supply_fields(&self) -> QString {
         QString::from(&crate::supplies::fields())
-    }
-
-    fn supply_item_changed(self: Pin<&mut Self>, supply: &QString, item: &QString, change: &QString) -> QString {
-        QString::from(&crate::supplies::item_changed(&supply.to_string(), &item.to_string(), &change.to_string()))
-    }
-
-    fn supply_item_added(self: Pin<&mut Self>, supply: &QString, change: &QString, quantity: &QString) -> QString {
-        QString::from(&crate::supplies::item_added(&self.qt_thread(), &self.shared(), &supply.to_string(), &change.to_string(), &quantity.to_string()))
-    }
-
-    fn supply_item_counted(self: Pin<&mut Self>, supply: &QString, item: &QString, quantity: &QString) -> QString {
-        QString::from(&crate::supplies::item_counted(&self.qt_thread(), &self.shared(), &supply.to_string(), &item.to_string(), &quantity.to_string()))
-    }
-
-    fn supply_code_read(&self, supply: &QString, codes: &QString) -> QString {
-        QString::from(&crate::supplies::code_read(&supply.to_string(), &codes.to_string()))
     }
 
     fn supply_codes_said(&self, codes: &QString) -> QString {
@@ -8193,18 +8137,6 @@ impl qobject::Sioul {
 
     fn supply_look_up(self: Pin<&mut Self>, ean: &QString) {
         crate::supplies::look_up(&self.qt_thread(), &ean.to_string());
-    }
-
-    fn supply_compare(&self, ean: &QString) -> QString {
-        QString::from(&crate::supplies::compare_address(&ean.to_string()))
-    }
-
-    fn supply_field(self: Pin<&mut Self>, action: &QString, id: &QString, name: &QString, kind: &QString) -> QString {
-        QString::from(&crate::supplies::field_changed(&action.to_string(), &id.to_string(), &name.to_string(), &kind.to_string()))
-    }
-
-    fn supply_moved(self: Pin<&mut Self>, id: &QString, kind: &QString, quantity: &QString) -> QString {
-        QString::from(&crate::supplies::moved(&self.qt_thread(), &self.shared(), &id.to_string(), &kind.to_string(), &quantity.to_string()))
     }
 
     fn task_supplies(&self, uid: &QString) -> QString {
@@ -12782,6 +12714,15 @@ impl qobject::Sioul {
                 let asked = json.clone();
                 Arc::new(move || crate::contactcard::move_check(&asked))
             }
+            // A supply's stock, lots, planned tasks and history for its side card's block, by {id}
+            // (`supplies::card`): the list, the movements and the tasks read here, never on the
+            // window's thread (card-unity step 14). "null" for one gone.
+            "supply-card" => {
+                let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
+                let id = asked["id"].as_str().unwrap_or_default().to_string();
+                let shared = self.shared();
+                Arc::new(move || crate::supplies::card(&shared, &id))
+            }
             // A client's profile by {reference} (a contact's address or a name): the contact's
             // line (`client-profile`), « Ajouter ▸ Client »'s card (`client-open`); the profiles'
             // file and the store read here, never on the window's thread (review 59 R59-6). Two
@@ -13824,16 +13765,6 @@ mod tests {
         let dav = pim.split("\nfn reported(qt: &QtThread, shared: &Arc<Shared>, account: &Account, result: Result<dav::Report, SyncError>) {").nth(1).unwrap();
         assert!(dav.find(lasting).unwrap() < dav.find("statuses.insert(account.id.clone(), (line.clone(), problem, lasting));").unwrap(), "calendars");
         assert!(SyncError::Login(String::new()).is_lasting() && !SyncError::Network(String::new()).is_lasting(), "a refusal lasts, an offline spell does not");
-    }
-
-    /// The ties « Lier à… » held on a form go to what its save names, never to a form refused
-    /// (review 9 R9-11; its own test since review 10 R10-11).
-    #[test]
-    fn a_form_refused_ties_nothing() {
-        assert_eq!(saved_id("p1", r#"{"id":"p1"}"#), Some("p1".into()));
-        assert_eq!(saved_id("", r#"{"id":"new"}"#), Some("new".into()));
-        assert_eq!(saved_id("p1", r#"{"id":"p1","error":""}"#), Some("p1".into()), "an empty error is none");
-        assert_eq!(saved_id("p1", r#"{"error":"Disk full."}"#), None, "a form refused ties nothing (review 9 R9-11)");
     }
 
     /// The optional features (docs/features.md): each job of a feature asks it
