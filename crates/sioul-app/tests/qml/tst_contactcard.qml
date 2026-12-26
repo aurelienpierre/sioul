@@ -613,6 +613,27 @@ Item {
             }
         }
 
+        // Their sheet changed (review 66 R66-4): how they reach you is asked again, off the
+        // window's thread, and its new list is the word on its button.
+        function test_their_sheet_changed_reads_their_list_again() {
+            mock.reach = { who: "safe", circle: false, from: "card", choice: "safe", said: "", list: "Safe", own: [], choices: [] }
+            try {
+                const page = opened(root.jeanne)
+                const sheet = () => shown(page, "personSheetButton")
+                tryVerify(() => sheet().text.endsWith(" · Safe"), 2000, "its list as it opens")
+                mock.asked = []
+                mock.reach = Object.assign({}, mock.reach, { list: "Screened" })
+                page.block().readMail()
+                verify(mock.asked.indexOf("contact-mail") >= 0, "asked again: " + mock.asked.join(","))
+                // The backend says an answer again when it changed.
+                mock.answered("contact-mail " + JSON.stringify({ key: root.jeanne.key }), JSON.stringify(mock.reach))
+                tryVerify(() => sheet().text.endsWith(" · Screened"), 2000, sheet().text)
+                compare(mock.contactReadOnTheWindowsThread, 0, "nothing read on the window's thread")
+            } finally {
+                mock.reach = null
+            }
+        }
+
         // Delete on the card's links' bar: the card closed, its removal asked of the backend
         // (`removeThing`: the ten seconds with Undo, as the row menu's Delete). A card of a book
         // you only read: Delete greyed, its fields kept as they are (its title not written, its

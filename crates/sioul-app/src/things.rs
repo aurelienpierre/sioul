@@ -2354,6 +2354,29 @@ mod tests {
         assert!(page.contains("page.openKey = read.now"), "{page}");
     }
 
+    /// A person's sheet changed (their list, Always through): the contact's card shown, on the
+    /// Contacts page and in the window's card host, reads how they reach you again
+    /// (`ContactBlock.readMail`); and every function of the Contacts page the window calls is one
+    /// the page has (review 66 R66-4: `contactsPage.readMail()` was gone, and the handler stopped
+    /// on it, What reaches you's tab never read again).
+    #[test]
+    fn a_person_s_sheet_changed_reads_the_contact_s_list_again() {
+        let main = include_str!("../qml/main.qml");
+        let sheet = main.split("        target: personSheet.item").nth(1).expect("the sheet's handler");
+        let handler = sheet.split("        function onChanged() {").nth(1).unwrap().split("\n        }\n").next().unwrap();
+        assert!(handler.contains("[contactsPage ? contactsPage.card() : null, cardHost.thingCard]") && handler.contains("card.contactPart.readMail()") && handler.contains("tab.readLists()"), "{handler}");
+        let block = include_str!("../qml/ContactBlock.qml");
+        let read = block.split("    function readMail() {").nth(1).expect("ContactBlock.readMail").split("\n    }\n").next().unwrap();
+        assert!(read.contains("block.mailAsk.again()"), "{read}");
+        let page = include_str!("../qml/ContactsPage.qml");
+        for call in main.split("contactsPage.").skip(1) {
+            let name: String = call.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+            if !name.is_empty() && call[name.len()..].starts_with('(') {
+                assert!(page.contains(&format!("function {name}(")), "main.qml calls contactsPage.{name}(), which ContactsPage.qml does not have");
+            }
+        }
+    }
+
     /// A movement on the side card (card-unity step 11): its line gives its amount and its day,
     /// in its pills' words; a project's line is its title alone. It is written a field at a time
     /// by its own writer, with that writer's « Annuler » alone (no second one), tied as it is

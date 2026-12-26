@@ -8643,8 +8643,12 @@ SioulWindow {
         }
 
         function onChanged() {
-            if (contactsPage.openKey !== "")
-                contactsPage.readMail()
+            // The contact's card shown, on the Contacts page and in the window's card host: how
+            // they reach you read again, its list a word on its button (review 66 R66-4).
+            for (const card of [contactsPage ? contactsPage.card() : null, cardHost.thingCard]) {
+                if (card && card.contactPart)
+                    card.contactPart.readMail()
+            }
             // What reaches you's lists and words, when they are what is shown.
             const tab = window.reachesTab()
             if (tab) {

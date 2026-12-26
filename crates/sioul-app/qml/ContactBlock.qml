@@ -164,6 +164,12 @@ ColumnLayout {
             block.placeAsk.again()
     }
 
+    // How they reach you read again (their sheet changed their list or Always through).
+    function readMail() {
+        if (block.contactKey !== "")
+            block.mailAsk.again()
+    }
+
     // Read again: each part asked.
     function reload() {
         if (block.uid !== "") {
