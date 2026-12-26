@@ -681,11 +681,7 @@ SioulWindow {
             // Its side card where you are, its title and its tie given (side cards, step 5).
             cardHost.startNew("budget", { title: fill.title || "", tie: fill.tie || "" })
         } else if (kind === "invoice") {
-            const draft = JSON.parse(sioul.newInvoiceDraft(JSON.stringify({ client: fill.client })) || "{}")
-            if (draft.draft)
-                window.openInvoiceDraft(draft.draft)
-            else if (draft.error)
-                sioul.status = draft.error
+            window.makeInvoiceDraft({ client: fill.client })
         } else if (kind === "supply") {
             // Its side card where you are, its name and its tie given (side cards, step 9).
             cardHost.startNew("supply", { name: fill.title || "", tie: fill.tie || "" }, window.inventoryShown())
@@ -753,11 +749,7 @@ SioulWindow {
             cardHost.startNew("budget", {})
         } else if (kind === "invoice") {
             // A blank draft, its client chosen in the editor (InvoicesTab.qml).
-            const draft = JSON.parse(sioul.newInvoiceDraft(JSON.stringify({ client: "" })) || "{}")
-            if (draft.draft)
-                window.openInvoiceDraft(draft.draft)
-            else if (draft.error)
-                sioul.status = draft.error
+            window.makeInvoiceDraft({ client: "" })
         } else if (kind === "supply") {
             cardHost.startNew("supply", {}, window.inventoryShown())
         } else if (kind === "project") {
@@ -1553,6 +1545,34 @@ SioulWindow {
         cardHost.leave()
         window.page = 9
         budgetsPage.openInvoiceDraft(id)
+    }
+
+    // « Nouveau ▸ Facture »'s draft, made by the forms' thread (`makeInvoiceDraft`), never the
+    // window's, and opened on its answer (`invoiceDraftMade`); a second press meanwhile makes none.
+    property string invoiceAsked: ""
+    function makeInvoiceDraft(making) {
+        if (window.invoiceAsked !== "")
+            return
+        window.invoiceAsked = "new-invoice " + Date.now()
+        sioul.makeInvoiceDraft(window.invoiceAsked, JSON.stringify(making))
+    }
+    function invoiceDraftHeard(token, answer) {
+        if (token === "" || token !== window.invoiceAsked)
+            return
+        window.invoiceAsked = ""
+        const draft = JSON.parse(answer || "{}")
+        if (draft.draft)
+            window.openInvoiceDraft(draft.draft)
+        else if (draft.error)
+            sioul.status = draft.error
+    }
+    Connections {
+        target: sioul
+        ignoreUnknownSignals: true
+
+        function onInvoiceDraftMade(token, answer) {
+            window.invoiceDraftHeard(token, answer)
+        }
     }
 
     // Money ▸ Invoices, an issued invoice in its pane.

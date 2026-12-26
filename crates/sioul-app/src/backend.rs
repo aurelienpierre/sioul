@@ -3939,12 +3939,10 @@ pub mod qobject {
         #[qinvokable]
         fn invoice_draft(self: &Sioul, id: &QString) -> QString;
 
-        /// A new draft (JSON {client, kind, description, amount, share, of}): {"draft"} or {"error"}.
-        #[qinvokable]
-        fn new_invoice_draft(self: Pin<&mut Sioul>, making: &QString) -> QString;
-
-        /// `new_invoice_draft` made by the forms' thread, never the window's (review 66 R66-7: a
-        /// contact card's « Facturer »): told by `invoice_draft_made` with `token`.
+        /// A new draft (JSON {client, kind, description, amount, share, of}), made by the forms'
+        /// thread, never the window's (`invoices::new_draft`; review 66 R66-7: a contact card's
+        /// « Facturer », then « Nouveau ▸ Facture », Invoices' New and Deposit invoice…): told by
+        /// `invoice_draft_made` with `token`, {"draft"} or {"error"}.
         #[qinvokable]
         fn make_invoice_draft(self: &Sioul, token: &QString, making: &QString);
 
@@ -12372,10 +12370,6 @@ impl qobject::Sioul {
         QString::from(&crate::invoices::draft(&self.shared(), &id.to_string()))
     }
 
-    fn new_invoice_draft(self: Pin<&mut Self>, making: &QString) -> QString {
-        QString::from(&crate::invoices::new_draft(&self.shared(), &making.to_string()))
-    }
-
     fn make_invoice_draft(&self, token: &QString, making: &QString) {
         let (qt, shared, token, making) = (self.qt_thread(), self.shared(), token.to_string(), making.to_string());
         let queue = shared.form_writes.clone();
@@ -14575,6 +14569,33 @@ mod tests {
         assert!(arm.contains("crate::offices::contact_hours(&key)") && arm.contains("\"null\""), "{arm}");
         let section = std::fs::read_to_string(dir.join("qml/OpeningHours.qml")).unwrap();
         assert!(section.contains("kind: \"contact-hours\"") && !section.contains("sioul.contactHours("), "the section asks it");
+    }
+
+    /// Every new invoice draft is made by the forms' thread (`make_invoice_draft`, told by
+    /// `invoice_draft_made`): « Nouveau ▸ Facture »'s two paths, Invoices' New and Deposit
+    /// invoice… as the contact card's « Facturer »; the synchronous maker is gone and no page
+    /// calls it (implementer 68's note).
+    #[test]
+    fn every_invoice_draft_is_made_off_the_window_s_thread() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
+        let code = backend.split("\nmod tests {").next().unwrap();
+        assert!(!code.contains(&["fn new_invoice_draft(", "self"].concat()), "no synchronous maker");
+        for entry in std::fs::read_dir(dir.join("qml")).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|e| e == "qml") {
+                assert!(!std::fs::read_to_string(&path).unwrap().contains(".newInvoiceDraft("), "{}", path.display());
+            }
+        }
+        let main = std::fs::read_to_string(dir.join("qml/main.qml")).unwrap();
+        assert_eq!(main.matches("window.makeInvoiceDraft({ client: ").count(), 2, "« Nouveau ▸ Facture »'s two paths");
+        let heard = main.split("    function invoiceDraftHeard(token, answer) {").nth(1).expect("its answer").split("\n    }\n").next().unwrap();
+        assert!(heard.contains("token !== window.invoiceAsked") && heard.contains("window.openInvoiceDraft(draft.draft)"), "{heard}");
+        assert!(main.contains("function onInvoiceDraftMade(token, answer) {\n            window.invoiceDraftHeard(token, answer)"));
+        let tab = std::fs::read_to_string(dir.join("qml/InvoicesTab.qml")).unwrap();
+        assert!(tab.contains("tab.sioul.makeInvoiceDraft(tab.newAsked, \"{}\")"));
+        let deposit = std::fs::read_to_string(dir.join("qml/InvoiceDepositDialog.qml")).unwrap();
+        assert!(deposit.contains("dialog.sioul.makeInvoiceDraft(dialog.asked, JSON.stringify(making))"));
     }
 
     /// A person's page and the household act off the window's thread (implementer 62's « Not

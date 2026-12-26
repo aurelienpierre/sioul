@@ -143,15 +143,14 @@ Item {
             (tab.editor as InvoiceEditor).flush()
     }
 
-    // New: a blank draft, its client chosen in the editor.
+    // New: a blank draft, its client chosen in the editor, made by the forms' thread
+    // (`makeInvoiceDraft`) and opened on its answer; a second press meanwhile makes none.
+    property string newAsked: ""
     function startNew() {
-        const made = JSON.parse(tab.sioul.newInvoiceDraft("{}") || "{}")
-        if (made.error) {
-            tab.problem = made.error
+        if (tab.newAsked !== "")
             return
-        }
-        tab.read()
-        tab.openDraft(made.draft)
+        tab.newAsked = "invoices-new " + Date.now()
+        tab.sioul.makeInvoiceDraft(tab.newAsked, "{}")
     }
 
     // A draft made elsewhere (a credit note, a deposit, a final invoice): opened, the list read again.
@@ -253,6 +252,19 @@ Item {
         tab.reload()
         if (tab.draftId !== "" && tab.editor !== null)
             (tab.editor as InvoiceEditor).changedElsewhere()
+    }
+
+    Connections {
+        target: tab.sioul
+        ignoreUnknownSignals: true
+
+        // New's draft made (`startNew`): another asker's answer is not this tab's.
+        function onInvoiceDraftMade(token, answer) {
+            if (token === "" || token !== tab.newAsked)
+                return
+            tab.newAsked = ""
+            tab.made(answer)
+        }
     }
 
     Connections {

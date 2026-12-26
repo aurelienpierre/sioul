@@ -112,8 +112,21 @@ Item {
         function invoiceDraft(id) {
             return JSON.stringify(root.draftView(mock.required))
         }
-        function newInvoiceDraft(making) {
+        // A draft made by the forms' thread (`makeInvoiceDraft`), told a moment later by
+        // `invoiceDraftMade` as the backend does; held (`holdDrafts`) for a test to answer it.
+        signal invoiceDraftMade(string token, string answer)
+        property var draftTokens: []
+        property bool holdDrafts: false
+        function makeInvoiceDraft(token, making) {
             mock.made = mock.made.concat([JSON.parse(making)])
+            mock.draftTokens = mock.draftTokens.concat([token])
+            if (!mock.holdDrafts)
+                Qt.callLater(() => mock.invoiceDraftMade(token, JSON.stringify({ draft: "20261117-090000-abcdef" })))
+        }
+        // The old synchronous maker: counted, never to be called.
+        property int madeHere: 0
+        function newInvoiceDraft(making) {
+            mock.madeHere += 1
             return JSON.stringify({ draft: "20261117-090000-abcdef" })
         }
         function changeInvoiceDraft(id, change) {
@@ -283,6 +296,9 @@ Item {
             mock.otherLines = null
             mock.withExternal = false
             mock.externalActs = []
+            mock.draftTokens = []
+            mock.holdDrafts = false
+            mock.madeHere = 0
         }
 
         function editorOf(tab) {
@@ -374,7 +390,7 @@ Item {
             compare(named(tab, "invoicesNew").length, 0, "no « Nouvelle facture »: « Nouveau ▸ Une facture » makes one")
             tab.startNew()
             compare(mock.made.length, 1)
-            compare(tab.draftId, "20261117-090000-abcdef")
+            tryCompare(tab, "draftId", "20261117-090000-abcdef")
             const editor = editorOf(tab)
             compare(shown(editor, "invoiceClientName")[0].text, "Studio Lumen")
             named(editor, "invoiceEditorBack")[0].clicked()
@@ -670,9 +686,52 @@ Item {
             tryVerify(() => overlay(tab, "invoiceDepositShare").length === 1 && overlay(tab, "invoiceDepositShare")[0].visible, 3000)
             overlay(tab, "invoiceDepositSave")[0].clicked()
             compare(JSON.stringify(mock.made[0]), JSON.stringify({ kind: "deposit", of: "20261117-090000-abcdef", description: "", amount: 0, share: 30 }))
+            tryCompare(tab, "draftId", "20261117-090000-abcdef")
             tab.openInvoice("2026-013")
             named(tab, "invoiceMail")[0].clicked()
             compare(fakeWindow.drafts, ["mail-1"])
+        }
+
+        // New and Deposit invoice… make their drafts on the forms' thread and open them on their
+        // answer (`makeInvoiceDraft` → `invoiceDraftMade`): a second press meanwhile makes none,
+        // another asker's answer opens nothing, an error is said; nothing is made on the window's
+        // thread (implementer 68's note).
+        function test_drafts_are_made_off_the_window_s_thread() {
+            mock.holdDrafts = true
+            const tab = createTemporaryObject(tabComponent, root, { width: 900, height: 700 })
+            tryVerify(() => named(tab, "invoiceRow").length === 3, 5000)
+            tab.startNew()
+            tab.startNew()
+            compare(mock.draftTokens.length, 1, "one draft per press")
+            mock.invoiceDraftMade("another", JSON.stringify({ draft: "d-other" }))
+            compare(tab.draftId, "", "another asker's answer")
+            mock.invoiceDraftMade(mock.draftTokens[0], JSON.stringify({ error: "invoices-no-identity" }))
+            compare(tab.problem, "invoices-no-identity")
+            tab.startNew()
+            compare(mock.draftTokens.length, 2, "asked again once answered")
+            mock.invoiceDraftMade(mock.draftTokens[1], JSON.stringify({ draft: "d-1" }))
+            compare(tab.draftId, "d-1", "opened on its answer")
+            tab.back()
+            // Deposit invoice…: Save waits for its answer; an error stays in the dialog.
+            tab.askDeposit("d-1")
+            tryVerify(() => overlay(tab, "invoiceDepositShare").length === 1 && overlay(tab, "invoiceDepositShare")[0].visible, 3000)
+            const save = overlay(tab, "invoiceDepositSave")[0]
+            save.clicked()
+            compare(mock.draftTokens.length, 3)
+            verify(!save.enabled, "one deposit per press")
+            save.clicked()
+            compare(mock.draftTokens.length, 3)
+            const open = () => overlay(tab, "invoiceDepositShare").some(i => i.visible)
+            mock.invoiceDraftMade("another", JSON.stringify({ draft: "d-other" }))
+            verify(!save.enabled && open() && tab.draftId === "", "another asker's answer")
+            mock.invoiceDraftMade(mock.draftTokens[2], JSON.stringify({ error: "invoices-deposit-gone" }))
+            verify(save.enabled && open(), "its error said in the dialog")
+            compare(all(tab.Overlay.overlay, i => i.visible && i.text === "invoices-deposit-gone").length, 1)
+            save.clicked()
+            mock.invoiceDraftMade(mock.draftTokens[3], JSON.stringify({ draft: "d-2" }))
+            tryVerify(() => !open(), 3000, "closed")
+            compare(tab.draftId, "d-2", "the deposit opened")
+            compare(mock.madeHere, 0, "never made on the window's thread")
         }
 
         // At a phone's 360 points: the rows and the editor's fields within the screen.

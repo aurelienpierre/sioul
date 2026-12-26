@@ -405,7 +405,9 @@ Item {
                 for (const way of type.ways || [type])
                     leaves.push(way.kind)
             const all = routes()
-            const pageChanged = /window\.page\s*=(?!=)|window\.open(InvoiceDraft|Invoice|Project|Supply|Site|Page|Person)\(/
+            // An invoice's draft is made off the window's thread and its editor opened on the answer
+            // (`window.makeInvoiceDraft`, `invoiceDraftHeard`): it changes page then.
+            const pageChanged = /window\.page\s*=(?!=)|window\.open(InvoiceDraft|Invoice|Project|Supply|Site|Page|Person)\(|window\.makeInvoiceDraft\(/
             for (const kind of leaves) {
                 const route = all.find(r => r.kinds.indexOf(kind) >= 0)
                 verify(route !== undefined, kind + " has its route")

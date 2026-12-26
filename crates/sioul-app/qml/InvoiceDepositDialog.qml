@@ -22,6 +22,8 @@ SafeDialog {
     // By a share of the draft's total rather than an amount.
     property bool byShare: true
     property string problem: ""
+    // The draft asked of the forms' thread (`makeInvoiceDraft`), until its answer: Save waits.
+    property string asked: ""
 
     // The deposit's draft made: its id, for the editor.
     signal made(string id)
@@ -51,6 +53,7 @@ SafeDialog {
         amount.text = ""
         dialog.reading = { ok: false, value: 0, words: "" }
         description.text = ""
+        dialog.asked = ""
         dialog.open()
     }
 
@@ -60,14 +63,36 @@ SafeDialog {
             dialog.problem = dialog.sioul.text("invoices-deposit-no-amount")
             return
         }
+        if (dialog.asked !== "")
+            return
         const making = { kind: "deposit", of: dialog.of, description: description.text, amount: dialog.byShare ? 0 : value, share: dialog.byShare ? value : 0 }
-        const answer = JSON.parse(dialog.sioul.newInvoiceDraft(JSON.stringify(making)) || "{}")
+        dialog.problem = ""
+        dialog.asked = "invoice-deposit " + dialog.of + " " + Date.now()
+        dialog.sioul.makeInvoiceDraft(dialog.asked, JSON.stringify(making))
+    }
+
+    // Its draft made by the forms' thread: opened, or its error said in the dialog; another
+    // asker's answer is not this dialog's.
+    function heard(token, text) {
+        if (token === "" || token !== dialog.asked)
+            return
+        dialog.asked = ""
+        const answer = JSON.parse(text || "{}")
         if (answer.error) {
             dialog.problem = answer.error
             return
         }
         dialog.close()
         dialog.made(answer.draft)
+    }
+
+    readonly property Connections drafts: Connections {
+        target: dialog.sioul
+        ignoreUnknownSignals: true
+
+        function onInvoiceDraftMade(token, answer) {
+            dialog.heard(token, answer)
+        }
     }
 
     objectName: "invoiceDepositDialog"
@@ -150,6 +175,7 @@ SafeDialog {
     footer: DialogButtonBox {
         Button {
             objectName: "invoiceDepositSave"
+            enabled: dialog.asked === ""
             text: dialog.sioul.text("invoices-deposit-make")
             highlighted: true
             onClicked: dialog.save()
