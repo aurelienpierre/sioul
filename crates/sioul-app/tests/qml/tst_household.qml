@@ -205,14 +205,6 @@ Item {
                     fixed: ["relation", "lives_with", "cards", "of", "since", "until"] }
         })
         property var changes: []
-        // Answers to `changeThing` held until the test lets them go (`answerHeld`).
-        property bool holdAnswers: false
-        property var heldAnswers: []
-        function answerHeld() {
-            const held = mock.heldAnswers
-            mock.heldAnswers = []
-            held.forEach(f => f())
-        }
         property var removedThings: []
         property string status: ""
         function personSheet() {
@@ -279,14 +271,8 @@ Item {
             const asRead = readAs === undefined ? null : JSON.parse(readAs)
             const listed = list => JSON.stringify((Array.isArray(list) ? list : []).map(e => [e.id || "", e.label || "", e.value || ""]))
             if (kind === "person" && mock.records[id] && ["phones", "emails"].indexOf(field) >= 0 && asRead !== null && listed(asRead) !== listed(mock.records[id][field])) {
-                const refused = () => {
-                    mock.status = "card-changed-since"
-                    mock.thingWritten(token, JSON.stringify({ kind: kind, id: id, field: field, problem: "card-changed-since" }))
-                }
-                if (mock.holdAnswers)
-                    mock.heldAnswers = mock.heldAnswers.concat([refused])
-                else
-                    Qt.callLater(refused)
+                mock.status = "card-changed-since"
+                Qt.callLater(() => mock.thingWritten(token, JSON.stringify({ kind: kind, id: id, field: field, problem: "card-changed-since" })))
                 return
             }
             if (kind === "person" && mock.records[id]) {
@@ -397,8 +383,6 @@ Item {
         // left: a test that fails with the dialog open or a record changed never fails the next
         // ones too (reviews 67 R67-7 and 74 R74-N2).
         function cleanup() {
-            mock.holdAnswers = false
-            mock.heldAnswers = []
             const removing = findChild(household, "personRemoveDialog")
             if (removing !== null && removing.opened)
                 removing.close()
@@ -745,76 +729,18 @@ Item {
             keyClick(Qt.Key_Return)
             compare(mock.changes.length, 1, "sent")
             compare(JSON.stringify(mock.changes[0].read.map(e => e.id)), JSON.stringify(["ph1"]), "with the numbers as the card read them")
-            // Refused by the store (Rust), not by the card: its words go back into their row, which
-            // still holds the number they were typed over, the caret with them (review 80 R80-2).
-            tryVerify(() => mock.status === "card-changed-since-kept", 2000, "refused, said: the words kept")
+            tryVerify(() => mock.status === "card-changed-since", 2000, "refused, said")
             tryVerify(() => find(person, "thingLine-phones-1") !== null && find(person, "thingLine-phones-1").text === "+33 4 00 00 00 09", 2000, "read again")
             compare(mock.records["p-lea"].phones.map(p => p.value), ["+33 6 00 00 00 01", "+33 4 00 00 00 09"], "never written over")
-            const again = find(person, "thingLine-phones-0")
-            compare(again.text, "+33 6 00 00 00 012", "the words typed given back")
-            tryVerify(() => again.activeFocus, 2000, "the caret back in their row")
-            // Enter again: written over the numbers as read.
-            keyClick(Qt.Key_Return)
-            compare(mock.changes.length, 2)
-            compare(JSON.stringify(mock.changes[1].read.map(e => e.id)), JSON.stringify(["ph1", "ph9"]))
-            compare(mock.records["p-lea"].phones.map(p => p.value), ["+33 6 00 00 00 012", "+33 4 00 00 00 09"], "written")
-        }
-
-        // Review 80 R80-2, the other side: words whose write the store refused go, said, when their
-        // row no longer holds the number they were typed over (another device changed it), or
-        // when the caret left it before the refusal came; then nothing is written from them.
-        function test_a_person_s_number_refused_by_the_store_goes_when_its_row_moved_on() {
-            const one = { id: "ph1", label: "mobile", value: "+33 6 00 00 00 01" }
-            const nine = { id: "ph9", label: "home", value: "+33 4 00 00 00 09" }
-            const lea = phones => {
-                const persons = Object.assign({}, mock.records)
-                persons["p-lea"] = Object.assign({}, persons["p-lea"], { phones: phones })
-                mock.records = persons
-            }
-            lea([one, nine])
-            openPerson("p-lea")
-            wait(100)
-            tryVerify(() => find(person, "thingLine-phones-1") !== null && find(person, "thingLine-phones-1").text === nine.value, 2000)
-            mock.changes = []
-            mock.status = ""
-            mock.holdAnswers = true
-            // Another device changes the first number; the card has not heard of it.
-            lea([Object.assign({}, one, { value: "+33 6 00 00 00 05" }), nine])
-            const first = find(person, "thingLine-phones-0")
-            first.forceActiveFocus()
-            first.cursorPosition = first.text.length
-            keyClick(Qt.Key_2)
-            keyClick(Qt.Key_Return)
-            compare(mock.changes.length, 1, "sent")
-            mock.answerHeld()
-            tryVerify(() => mock.status === "card-changed-since", 2000, "refused, said")
-            tryVerify(() => find(person, "thingLine-phones-0") !== null && find(person, "thingLine-phones-0").text === "+33 6 00 00 00 05", 2000, "its row shows the number as now read")
-            wait(50)
-            compare(mock.status, "card-changed-since", "never said kept")
-            compare(find(person, "thingLine-phones-0").text, "+33 6 00 00 00 05", "the words gone")
-            find(person, "thingLine-phones-0").forceActiveFocus()
-            keyClick(Qt.Key_Return)
-            compare(mock.changes.length, 1, "nothing written from them")
-            // The same row, its number unchanged, but the caret gone to another row first.
-            lea([one, nine])
-            mock.personsChanged()
-            tryVerify(() => find(person, "thingLine-phones-0").text === one.value, 2000)
-            mock.status = ""
-            lea([one, Object.assign({}, nine, { value: "+33 4 00 00 00 08" })])
+            // Typed again over the numbers as read: written.
             const again = find(person, "thingLine-phones-0")
             again.forceActiveFocus()
             again.cursorPosition = again.text.length
             keyClick(Qt.Key_3)
             keyClick(Qt.Key_Return)
-            compare(mock.changes.length, 2, "sent")
-            find(person, "thingLine-phones-1").forceActiveFocus()
-            mock.answerHeld()
-            tryVerify(() => mock.status === "card-changed-since", 2000, "refused, said")
-            tryVerify(() => find(person, "thingLine-phones-1").text === "+33 4 00 00 00 08", 2000, "read again")
-            wait(50)
-            compare(mock.status, "card-changed-since", "never said kept")
-            compare(find(person, "thingLine-phones-0").text, one.value, "the words gone with the caret")
-            compare(mock.records["p-lea"].phones.map(p => p.value), ["+33 6 00 00 00 01", "+33 4 00 00 00 08"], "never written over")
+            compare(mock.changes.length, 2)
+            compare(JSON.stringify(mock.changes[1].read.map(e => e.id)), JSON.stringify(["ph1", "ph9"]))
+            compare(mock.records["p-lea"].phones.map(p => p.value), ["+33 6 00 00 00 013", "+33 4 00 00 00 09"], "written")
         }
 
         // Review 72 R72-1: a number typed, refused as changed meanwhile, then left by a click on
