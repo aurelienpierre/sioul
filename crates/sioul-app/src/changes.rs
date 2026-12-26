@@ -1747,7 +1747,7 @@ mod tests {
     fn cards_hear_their_items() {
         let qml = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("qml");
         let read = |file: &str| std::fs::read_to_string(qml.join(file)).unwrap_or_else(|e| panic!("{file}: {e}"));
-        for (kind, cards) in [(Kind::Calendars, &["TaskPanel.qml", "EventCard.qml"][..]), (Kind::Contacts, &["ContactsPage.qml"][..]), (Kind::Notes, &["NotesPage.qml"][..])] {
+        for (kind, cards) in [(Kind::Calendars, &["TaskPanel.qml", "EventCard.qml"][..]), (Kind::Contacts, &["ThingCard.qml"][..]), (Kind::Notes, &["NotesPage.qml"][..])] {
             for &card in cards {
                 let text = read(card);
                 let heard = text.split("function onItemsChanged(kind, keys)").nth(1).unwrap_or_default();

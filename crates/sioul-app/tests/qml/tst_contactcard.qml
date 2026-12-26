@@ -82,6 +82,8 @@ Item {
         signal thingWritten(string token, string answer)
         signal thingMade(string token, string answer)
         signal invoiceDraftMade(string token, string answer)
+        // Another program wrote items of a kind (a sync, an agent): `items_changed`.
+        signal itemsChanged(string kind, string keys)
 
         property string status: ""
         // The card's calendar lines and the agendas « Lier à… » offers (`ask("card-agendas")`).
@@ -165,8 +167,8 @@ Item {
         property var saidAsks: []
         function askSaid(kind, json) {
             mock.saidAsks = mock.saidAsks.concat([kind + " " + json])
-            // What moving a card would cost, answered a moment later as the backend does.
-            if (kind === "contact-move")
+            // What moving a card would cost, and a card read again, answered a moment later as the backend does.
+            if (kind === "contact-move" || kind === "thing-card")
                 Qt.callLater(() => mock.answered(kind + " " + json, mock.ask(kind, json)))
             return ""
         }
@@ -370,6 +372,7 @@ Item {
 
         // Each test from the same start: one book, nothing asked yet.
         function init() {
+            root.cards = [root.office, root.jeanne, root.shared]
             // A phone's, as this file's theme says, whatever a case before changed.
             shell.compact = true
             testTheme.touch = true
@@ -877,6 +880,66 @@ Item {
             } finally {
                 root.cards = before
             }
+        }
+
+        // Review 68 R68-1: the contact's card in the window's card host is read again when another
+        // program wrote its contact (a sync bringing a phone's change: `itemsChanged`), by its file
+        // or its UID; another card's word, or another kind's, leaves it. What is being typed in a
+        // line stays; the change then sends the entries as read again, a line added elsewhere
+        // with them, and the card keeps them as written (`was`, `at`, `of`, `was_label`). A line
+        // whose row another device's line took meanwhile is sent as it was when the typing began,
+        // never given to the other line (`typedOver`: the backend refuses it as changed since).
+        function test_a_card_hears_its_contact_changed_elsewhere() {
+            const entry = (label, value, at, of) => ({ label: label, value: value, was: value, at: at, of: of, was_label: label })
+            const card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            tryVerify(() => card.there && root.named(card, "thingLine-phones-0") !== undefined, 2000, "the card read")
+            const asked = () => mock.saidAsks.filter(a => a.indexOf("thing-card ") === 0).length
+            mock.itemsChanged("contacts", JSON.stringify([root.office.key, "office-1"]))
+            mock.itemsChanged("calendars", JSON.stringify([root.jeanne.key, "jeanne-1"]))
+            compare(asked(), 0, "another card's word, another kind's: not read again")
+            // Its number being typed while the phone adds a line through the server.
+            const line = root.named(card, "thingLine-phones-0")
+            line.forceActiveFocus()
+            line.cursorPosition = line.text.length
+            keyClick(Qt.Key_Backspace)
+            keyClick(Qt.Key_9)
+            compare(line.text, "+33 6 12 34 56 79")
+            root.cards = [root.office, Object.assign({}, root.jeanne, { phones: [entry("cell", "+33 6 12 34 56 78", 0, 2), entry("work", "+33 1 00 00 00 01", 1, 2)] }), root.shared]
+            mock.itemsChanged("contacts", JSON.stringify(["jeanne-1"]))
+            compare(asked(), 1, "its UID named: read again")
+            tryVerify(() => card.thing.record.phones.length === 2, 2000, "the phone's line read")
+            let typed = root.named(card, "thingLine-phones-0")
+            compare(typed.text, "+33 6 12 34 56 79", "what is typed stays")
+            compare(mock.changes.length, 0, "nothing sent before the typing ends")
+            tryVerify(() => typed.activeFocus, 2000, "the caret in it again")
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 1)
+            compare(mock.changes[0].field, "phones")
+            compare(JSON.stringify(mock.changes[0].value), JSON.stringify([Object.assign(entry("cell", "+33 6 12 34 56 78", 0, 2), { value: "+33 6 12 34 56 79" }), entry("work", "+33 1 00 00 00 01", 1, 2)]), "sent as read again, the line added elsewhere with it")
+            compare(JSON.stringify(card.thing.record.phones), JSON.stringify([entry("cell", "+33 6 12 34 56 79", 0, 2), entry("work", "+33 1 00 00 00 01", 1, 2)]), "kept as written: a second change pairs with its line")
+            // Typed over again; meanwhile another device puts a line before it: the row's entry as it was when typing began.
+            mock.changes = []
+            typed.forceActiveFocus()
+            typed.cursorPosition = typed.text.length
+            keyClick(Qt.Key_Backspace)
+            keyClick(Qt.Key_8)
+            root.cards = [root.office, Object.assign({}, root.jeanne, { phones: [entry("home", "+33 4 00 00 00 02", 0, 3), entry("cell", "+33 6 12 34 56 79", 1, 3), entry("work", "+33 1 00 00 00 01", 2, 3)] }), root.shared]
+            mock.itemsChanged("contacts", JSON.stringify([root.jeanne.key]))
+            compare(asked(), 2, "its file named: read again")
+            tryVerify(() => card.thing.record.phones.length === 3, 2000)
+            typed = root.named(card, "thingLine-phones-0")
+            compare(typed.text, "+33 6 12 34 56 78", "what is typed stays")
+            compare(mock.changes.length, 0, "nothing sent before the typing ends")
+            tryVerify(() => typed.activeFocus, 2000, "the caret in it again")
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 1)
+            compare(JSON.stringify(mock.changes[0].value[0]), JSON.stringify(Object.assign(entry("cell", "+33 6 12 34 56 79", 0, 2), { value: "+33 6 12 34 56 78" })), "never given to the line now in its row")
+            // Not typing: shown as read again.
+            typed.focus = false
+            root.cards = [root.office, Object.assign({}, root.jeanne, { phones: [entry("cell", "+33 6 00 00 00 00", 0, 3), entry("home", "+33 4 00 00 00 02", 1, 3), entry("work", "+33 1 00 00 00 01", 2, 3)] }), root.shared]
+            mock.itemsChanged("contacts", "[]")
+            tryVerify(() => root.named(card, "thingLine-phones-0").text === "+33 6 00 00 00 00", 2000, "every item named: read again")
         }
 
         // « Nouveau ▸ Contact », a call's number, « Ajouter… »: a new contact's card where you are

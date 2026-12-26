@@ -101,7 +101,9 @@ pub(crate) fn write_field(key: &str, field: &str, value: &Value) -> Result<(Stri
     if field == "book" {
         return moved(&path, value.as_str().unwrap_or_default().trim()).map(|(now, accounts)| (now, accounts, None));
     }
-    match contacts::with_field(&text, field, value)? {
+    // Read before another device changed its lines: refused in the window's words (review 68 R68-1).
+    let written = contacts::with_field(&text, field, value).map_err(|problem| if problem == contacts::CHANGED_SINCE { tr().text(contacts::CHANGED_SINCE, None) } else { problem })?;
+    match written {
         Some(written) => {
             vdir::write_item(&path, &written)?;
             let accounts = crate::pim::account_of(&path).into_iter().collect();
@@ -443,7 +445,7 @@ mod tests {
         let key = path.display().to_string();
         let read = read(&key).unwrap();
         assert_eq!((read["name"].as_str(), read["kind"].as_str(), read["birthday"].as_str()), (Some("Cabinet Exemple"), Some("org"), Some("--05-12")), "{read}");
-        assert_eq!((read["emails"].clone(), read["phones"].clone(), read["categories"].clone()), (json!([{ "label": "work", "value": "accueil@example.org", "was": "accueil@example.org", "at": 0 }]), json!([{ "label": "Standard", "value": "04 00 00 00 00", "was": "04 00 00 00 00", "at": 0 }]), json!(["Santé"])));
+        assert_eq!((read["emails"].clone(), read["phones"].clone(), read["categories"].clone()), (json!([{ "label": "work", "value": "accueil@example.org", "was": "accueil@example.org", "at": 0, "of": 1, "was_label": "work" }]), json!([{ "label": "Standard", "value": "04 00 00 00 00", "was": "04 00 00 00 00", "at": 0, "of": 1, "was_label": "Standard" }]), json!(["Santé"])));
         assert!(uri_of(&key).starts_with("sioul:contact/"));
         assert!(made_in(&book, &json!({ "name": " ", "phones": [{ "label": "", "value": "04" }] })).is_err());
         assert_eq!(book.items().len(), 1, "nothing more written");

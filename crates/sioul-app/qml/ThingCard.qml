@@ -68,6 +68,9 @@ CardFrame {
     // to it when the card is read again.
     property var pendingLines: ({})
     property var focusLine: null
+    // Words typed in a line not yet written ({field, index, words, begun}): a line made again
+    // meanwhile (its card read again with another count of lines) shows them (review 68 R68-1).
+    property var typing: null
     // A bookmark's capture to read in its block (the capture bar's « Lire »), given by the host
     // at each opening (`CardHost.thingFollows`): "" then the capture, so that the same one
     // asked again is read again (review 51–53 R5153-4).
@@ -149,6 +152,7 @@ CardFrame {
         card.titleEditing = false
         card.pendingLines = ({})
         card.focusLine = null
+        card.typing = null
         card.signatureLeft()
         card.cardAsk.args = JSON.stringify({ kind: kind, id: id })
         card.cardAsk.again()
@@ -183,6 +187,7 @@ CardFrame {
         card.allDetails = details === true
         card.pendingLines = ({})
         card.focusLine = null
+        card.typing = null
         card.signatureLeft()
         card.thing = null
         const given = Object.assign({}, card.fill)
@@ -378,6 +383,31 @@ CardFrame {
         return ["number", "amount", "day", "line", "file"].indexOf(spot.editor) >= 0 ? spot.word + " " + words : words
     }
 
+    // A contact's e-mails, numbers or addresses as the write sent leaves their lines (review 68
+    // R68-1): each entry told its value, its place, how many lines say something and its label
+    // as written (`was`, `at`, `of`, `was_label`, `contacts::card_fields`), so that a second change
+    // made before the card is read again pairs with its line as the first wrote it, and a list
+    // read before another device's change is refused (`contacts::with_field`). Others as sent.
+    function asWritten(spot, value) {
+        if (card.kind !== "contact" || ["emails", "phones", "addresses"].indexOf(spot.field) < 0 || !Array.isArray(value))
+            return value
+        const saying = value.filter(e => e !== null && typeof e === "object" && String(e.value === undefined || e.value === null ? "" : e.value).trim() !== "")
+        return saying.map((e, at) => Object.assign({}, e, { was: String(e.value).trim(), at: at, of: saying.length, was_label: String(e.label || "") }))
+    }
+
+    // The entry a row's words are typed over (review 68 R68-1): as the card reads it now, unless
+    // the card was read again meanwhile with another line in that row (another device's change);
+    // then the entry as it was when the typing began, whose write is refused as changed since,
+    // never given to another line.
+    function typedOver(begun, now) {
+        if (begun === null || typeof begun !== "object" || now === null || typeof now !== "object")
+            return now
+        // What an entry was read as: its `was` and `was_label`, else (never paired) its words.
+        const was = e => e.was !== undefined ? e.was : e.value
+        const label = e => e.was_label !== undefined ? e.was_label : e.label
+        return was(begun) === was(now) && label(begun) === label(now) ? now : begun
+    }
+
     // One field changed (`value` as its editor gives it): shown at once; a new thing's held
     // until it is made, a thing's written off the window's thread (`changeThing`).
     function change(spot, value, confirmed) {
@@ -398,7 +428,7 @@ CardFrame {
             kept = (value || []).join("+")
         const shown = Object.assign({}, card.thing.shown)
         shown[spot.field] = card.wordsOf(spot, value)
-        card.thing = Object.assign({}, card.thing, { record: card.withValue(card.thing.record, spot.field, kept), shown: shown })
+        card.thing = Object.assign({}, card.thing, { record: card.withValue(card.thing.record, spot.field, card.making ? kept : card.asWritten(spot, kept)), shown: shown })
         if (card.making) {
             const held = Object.assign({}, card.held)
             held[spot.field] = value
@@ -686,6 +716,20 @@ CardFrame {
         }
         function onThingMade(token, answer) {
             card.made(token, answer)
+        }
+        // A contact written by another program meanwhile (a sync bringing a phone's change, an
+        // agent; `items_changed`, `[]` for every item): its card read again by its file or its
+        // UID, wherever it is open (the window's card host, the Contacts page), so that a list
+        // changed here is never sent as read before that change (review 68 R68-1). What is being
+        // typed stays (the lines' `held`/`loaded`).
+        function onItemsChanged(kind, keys) {
+            if (kind !== "contacts" || card.kind !== "contact" || !card.there || card.making)
+                return
+            const named = JSON.parse(keys || "[]")
+            const uid = card.thing.record && card.thing.record.uid ? String(card.thing.record.uid) : ""
+            if (named.length > 0 && named.indexOf(card.thingId) < 0 && (uid === "" || named.indexOf(uid) < 0))
+                return
+            card.cardAsk.againSaid()
         }
     }
 
@@ -1608,6 +1652,13 @@ CardFrame {
                 // Written once: the line made again by the write loses the caret, and
                 // that loss finishes its editing a second time.
                 property bool sent: false
+                // The entry as it was when its words began to be typed (`typedOver`).
+                property var begun: null
+                // Made again (its card read again with another count of lines): its words wait in
+                // `card.typing` for the row that takes its place.
+                property bool alive: true
+
+                Component.onDestruction: row.alive = false
 
                 function focusLine() {
                     line.forceActiveFocus()
@@ -1650,18 +1701,50 @@ CardFrame {
                 TextField {
                     id: line
 
+                    // Its words as the line holds them; read again (a write, another device's
+                    // change), shown unless words typed here wait to be written (review 68 R68-1).
+                    readonly property string held: typeof row.held === "string" ? row.held : row.entry && row.held.value ? String(row.held.value) : ""
+                    property string loaded: ""
+
+                    function load() {
+                        line.text = line.held
+                        line.loaded = line.text
+                    }
+
                     objectName: "thingLine-" + (editor.spot ? editor.spot.field : "") + "-" + row.index
                     Layout.fillWidth: true
-                    text: typeof row.held === "string" ? row.held : row.entry && row.held.value ? String(row.held.value) : ""
                     Component.onCompleted: {
+                        line.load()
+                        const typed = card.typing
+                        if (typed !== null && editor.spot && typed.field === editor.spot.field && typed.index === row.index && !row.fresh) {
+                            line.text = typed.words
+                            row.begun = typed.begun
+                        }
                         if (card.focusLine && editor.spot && card.focusLine.field === editor.spot.field && card.focusLine.index === row.index)
                             Qt.callLater(() => line.forceActiveFocus())
+                    }
+                    onHeldChanged: {
+                        if (!line.activeFocus || line.text === line.loaded)
+                            line.load()
+                    }
+                    onTextEdited: {
+                        if (row.begun === null)
+                            row.begun = row.held
+                        if (editor.spot && !row.fresh)
+                            card.typing = { field: editor.spot.field, index: row.index, words: line.text, begun: row.begun }
                     }
                     onActiveFocusChanged: {
                         if (line.activeFocus && editor.spot)
                             card.focusLine = { field: editor.spot.field, index: row.index }
                     }
                     onEditingFinished: {
+                        if (!row.alive)
+                            return
+                        const begun = row.begun
+                        row.begun = null
+                        card.typing = null
+                        // Its words sent (or kept): what is read again from now on replaces them.
+                        line.loaded = line.text
                         // An entry taken out once its words are: a line left empty says nothing.
                         const said = l => card.lineWordsOf(l) !== ""
                         if (row.fresh) {
@@ -1675,11 +1758,11 @@ CardFrame {
                             return
                         }
                         const all = lines.kept.slice()
-                        const was = all[row.index]
+                        const was = card.typedOver(begun, all[row.index])
                         if (typeof was === "string" && was !== line.text)
                             all[row.index] = line.text
-                        else if (row.entry && String(was.value || "") !== line.text)
-                            all[row.index] = row.entryWith({ value: line.text })
+                        else if (was !== null && typeof was === "object" && String(was.value || "") !== line.text)
+                            all[row.index] = Object.assign({}, was, { value: line.text })
                         else
                             return
                         editor.written(all.filter(said))
@@ -1731,6 +1814,8 @@ CardFrame {
                 // lists, never the record's arrays).
                 readonly property var held: entryRow.fresh ? (entries.labelled ? { label: entryRow.chosen } : {}) : entries.kept[entryRow.index]
                 property bool sent: false
+                // The entry as it was when words began to be typed in one of its parts (`typedOver`).
+                property var begun: null
 
                 onFreshChanged: entryRow.sent = false
 
@@ -1742,7 +1827,8 @@ CardFrame {
 
                 // The entry with `change`, every other key kept; written as its spot keeps it.
                 function write(change) {
-                    const now = Object.assign({}, entryRow.held, change)
+                    const now = Object.assign({}, entryRow.fresh ? entryRow.held : card.typedOver(entryRow.begun, entryRow.held), change)
+                    entryRow.begun = null
                     if (entries.one) {
                         editor.written(card.entrySays(editor.spot, now) ? now : null)
                         return
@@ -1834,6 +1920,11 @@ CardFrame {
                                     function focused() {
                                         card.focusLine = { field: editor.spot.field, index: entryRow.index, part: part.name }
                                     }
+                                    // Words typed: the entry they go to, as it is now (`begun`).
+                                    function typing() {
+                                        if (entryRow.begun === null && !entryRow.fresh)
+                                            entryRow.begun = entryRow.held
+                                    }
 
                                     Component {
                                         id: oneLine
@@ -1881,6 +1972,10 @@ CardFrame {
                                             onHeldChanged: {
                                                 if (!partArea.activeFocus || partArea.text === partArea.loaded)
                                                     partArea.load()
+                                            }
+                                            onTextChanged: {
+                                                if (partArea.activeFocus && partArea.text !== partArea.loaded && partArea.text !== partArea.held)
+                                                    part.typing()
                                             }
                                             Keys.onTabPressed: event => card.tabOut(partArea, true, event)
                                             Keys.onBacktabPressed: event => card.tabOut(partArea, false, event)

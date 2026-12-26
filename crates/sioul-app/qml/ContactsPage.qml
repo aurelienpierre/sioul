@@ -320,22 +320,12 @@ Item {
         }
     }
 
-    // The open contact written by another program (an agent, a sync): its card read again
-    // (`items_changed`; `[]` for every item), by its file or by its UID.
+    // The open contact written by another program (an agent, a sync) is read again by its card
+    // itself (ThingCard.qml, `onItemsChanged`), wherever it is open (review 68 R68-1).
     Connections {
         target: page.sioul
         ignoreUnknownSignals: true
 
-        function onItemsChanged(kind, keys) {
-            const card = page.card()
-            if (kind !== "contacts" || !card || !card.there)
-                return
-            const named = JSON.parse(keys || "[]")
-            const uid = card.thing.record.uid || ""
-            if (named.length > 0 && named.indexOf(page.openKey) < 0 && (uid === "" || named.indexOf(uid) < 0))
-                return
-            card.cardAsk.againSaid()
-        }
         // Its card written here: a move into another book follows its new file; a card made
         // here comes into view in the list once it holds it; Delete on its card closes it.
         function onThingWritten(token, answer) {
