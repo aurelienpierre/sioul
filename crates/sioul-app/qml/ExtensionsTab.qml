@@ -411,11 +411,17 @@ Item {
                             color: tab.theme.muted
                         }
                         // A new calendar for it: Agenda ⚙'s form, its account and its name proposed, events only.
+                        // Kept loaded, hidden, while its make is asked after another agenda's form
+                        // opened: its answer still chooses the calendar made (review 81 R81-N3).
                         Loader {
+                            id: newCalendarLoader
+
+                            readonly property string key: offer.modelData.id + "/" + agenda.modelData.id
+
                             Layout.fillWidth: true
                             Layout.maximumWidth: 460
-                            active: tab.making === offer.modelData.id + "/" + agenda.modelData.id
-                            visible: active
+                            active: tab.making === newCalendarLoader.key || (newCalendarLoader.item !== null && (newCalendarLoader.item as NewAgendaForm).asking)
+                            visible: tab.making === newCalendarLoader.key
 
                             sourceComponent: NewAgendaForm {
                                 id: newCalendar
@@ -429,11 +435,13 @@ Item {
                                 // Its name typed by the person: none given (3 December 2026).
                                 Component.onCompleted: newCalendar.begin(tab.makingOn, "")
                                 onMade: place => {
-                                    tab.making = ""
+                                    if (tab.making === newCalendarLoader.key)
+                                        tab.making = ""
                                     tab.sioul.extensionCalendar(offer.modelData.id, agenda.modelData.id, "place:" + place)
                                 }
                                 onKept: {
-                                    tab.making = ""
+                                    if (tab.making === newCalendarLoader.key)
+                                        tab.making = ""
                                     calendarChoice.currentIndex = Qt.binding(() => Math.max(0, agenda.choices.findIndex(c => c.choice === "place:" + agenda.modelData.place)))
                                 }
                             }

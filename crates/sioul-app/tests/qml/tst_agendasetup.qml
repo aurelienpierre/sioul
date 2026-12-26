@@ -591,8 +591,10 @@ Item {
             root.named(form, "agendaNewName")[0].text = "Swimming"
             mouseClick(root.named(setup, "agendaNewMake")[0])
             compare(mock.calls.filter(c => c[0] === "new").length, 1)
-            mouseClick(root.named(setup, "agendaNewKeep")[0])
-            mouseClick(root.named(setup, "agendaNew")[0])
+            // While it is asked, Cancel cancels nothing: it waits, as Make does (review 81 R81-N3).
+            verify(!root.named(setup, "agendaNewKeep")[0].enabled && !root.named(setup, "agendaNewMake")[0].enabled, "Cancel and Make wait for the answer")
+            // Opened again all the same (another door's `begin`, as « New agenda… » calls it).
+            form.begin("", "")
             compare(form.personId, "", "the form opened afresh")
             mock.thingWritten(mock.actTokens[1], JSON.stringify({ kind: "agenda", act: "new", place: "google/def", problem: "" }))
             tryVerify(() => mock.calls.filter(c => c[0] === "person").length === 1, 2000, "the person written for the agenda made")

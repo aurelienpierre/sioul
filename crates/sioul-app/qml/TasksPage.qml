@@ -760,9 +760,14 @@ Item {
                         wrapMode: Text.Wrap
                         color: page.theme.text
                     }
+                    // Kept loaded, hidden, while its make is asked once a list came: its answer
+                    // still writes the person chosen, or says its problem (review 81 R81-N3).
                     Loader {
+                        id: firstList
+
                         Layout.fillWidth: true
-                        active: page.shown !== null && page.shown.no_list
+                        active: (page.shown !== null && page.shown.no_list) || (firstList.item !== null && (firstList.item as NewAgendaForm).asking)
+                        visible: page.shown !== null && page.shown.no_list
                         sourceComponent: NewAgendaForm {
                             readonly property var setup: JSON.parse(page.sioul.agendasSetup() || "{}")
 

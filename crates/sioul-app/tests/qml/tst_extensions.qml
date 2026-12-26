@@ -78,9 +78,15 @@ Item {
         // An agenda made by the forms' thread (`agendaAct("new")`), told a moment later by
         // `thingWritten` with its token, as `agenda_act` answers.
         signal thingWritten(string token, string answer)
+        // Held (`holdActs`): answered by the test with the token kept (`actTokens`).
+        property bool holdActs: false
+        property var actTokens: []
         function agendaAct(token, act, json) {
             const asked = JSON.parse(json)
             mock.asked = mock.asked.concat(["new " + asked.account + " " + asked.name + " " + asked.whose + " " + asked.events + " " + asked.tasks])
+            mock.actTokens = mock.actTokens.concat([token])
+            if (mock.holdActs)
+                return
             Qt.callLater(() => mock.thingWritten(token, JSON.stringify({ kind: "agenda", act: act, place: asked.account + "/new", problem: "" })))
         }
         // An agenda's person, written by the forms' thread (`personAct("agenda-person")`, review 63
@@ -94,6 +100,7 @@ Item {
             const args = JSON.parse(json)
             if (act === "agenda-person")
                 mock.asked = mock.asked.concat(["person " + args.place + " " + args.field + " " + args.person])
+            Qt.callLater(() => mock.thingWritten(token, JSON.stringify({ kind: "person", act: act, problem: "" })))
         }
         function household() { return "{}" }
         function extensionCalendar(id, agenda, choice) {
@@ -272,6 +279,33 @@ Item {
             compare(mock.asked, ["remove timetable true", "remove timetable false"])
         }
 
+        // A calendar's make asked, then another agenda's « new calendar » chosen before its answer:
+        // the first form is kept, hidden, until its answer, which still chooses the calendar made
+        // for its own agenda; the other agenda's form stays open (review 81 R81-N3).
+        function test_a_calendar_made_while_another_form_opened_is_still_chosen() {
+            mock.holdActs = true
+            mock.actTokens = []
+            mock.asked = []
+            const tab = make([offer({ installed: true, enabled: true, signedIn: true, agendas: [
+                { id: "p-1", name: "Timetable: Alex", line: "Choose the calendar.", warn: true, place: "" },
+                { id: "p-2", name: "Timetable: Sam", line: "Choose the calendar.", warn: true, place: "" }
+            ] })])
+            find(tab, "extensionCalendar:p-1").activated(1)
+            const form = find(tab, "extensionNewCalendar:p-1")
+            find(form, "agendaNewName").text = "Alex"
+            form.make()
+            compare(mock.actTokens.length, 1)
+            verify(!find(form, "agendaNewMake").enabled && !find(form, "agendaNewKeep").enabled, "Make and Cancel wait")
+            find(tab, "extensionCalendar:p-2").activated(1)
+            verify(find(tab, "extensionNewCalendar:p-2") !== null, "the other agenda's form")
+            verify(find(tab, "extensionNewCalendar:p-1") !== null && !form.visible, "the first kept, hidden, while its answer is awaited")
+            mock.thingWritten(mock.actTokens[0], JSON.stringify({ kind: "agenda", act: "new", place: "cloud/alex", problem: "" }))
+            compare(mock.asked.filter(a => a.startsWith("calendar")), ["calendar timetable p-1 place:cloud/alex"], "chosen for its own agenda")
+            verify(find(tab, "extensionNewCalendar:p-2") !== null && find(tab, "extensionNewCalendar:p-2").visible, "the other form stays open")
+            tryVerify(() => find(tab, "extensionNewCalendar:p-1") === null, 2000, "put away once answered")
+            mock.holdActs = false
+        }
+
         function test_each_agenda_says_where_its_lessons_go_and_a_calendar_is_chosen() {
             const tab = make([offer({ installed: true, enabled: true, signedIn: true, agendas: [
                 { id: "p-1", name: "Timetable: <b>Alex</b>", line: "Choose the calendar.", warn: true, place: "" },
@@ -306,7 +340,7 @@ Item {
             tryVerify(() => mock.asked.length === 3, 2000, "answered by the forms' thread")
             compare(mock.asked, ["new cloud Timetable: <b>Alex</b> partner true false", "person cloud/new person p-sam", "calendar timetable p-1 place:cloud/new"])
             compare(mock.personsWrittenHere, 0, "the agenda's person written off the window's thread")
-            verify(find(tab, "extensionNewCalendar:p-1") === null, "closed once made")
+            tryVerify(() => find(tab, "extensionNewCalendar:p-1") === null, 2000, "closed once made and its person written")
             mock.asked = []
             // Whether its lessons count as busy time is its calendar's own switch, in Your agendas
             // (26 November 2026): none here, for any agenda.

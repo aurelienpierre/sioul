@@ -430,13 +430,15 @@ ColumnLayout {
 
         Button {
             objectName: "subscribeMake"
-            enabled: address.text.trim() !== ""
+            enabled: address.text.trim() !== "" && form.making === ""
             text: form.sioul.text("subscribe-make")
             onClicked: form.make()
         }
         Button {
             objectName: "subscribeCancel"
             flat: true
+            // While its subscription is asked, Cancel would cancel nothing (review 81 R81-N3).
+            enabled: form.making === ""
             text: form.sioul.text("agenda-keep")
             onClicked: form.cancelled()
         }

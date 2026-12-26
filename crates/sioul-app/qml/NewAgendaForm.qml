@@ -83,6 +83,9 @@ ColumnLayout {
     // was opened afresh.
     property string making: ""
     property string makingFor: ""
+    // An answer it still waits for (its make, the person written on it, one asked before it was
+    // opened again): its host keeps it loaded until then, hidden if need be (review 81 R81-N3).
+    readonly property bool asking: form.making !== "" || form.leftToken !== "" || form.leftPersonAsked !== "" || form.personAsked !== ""
     property string leftToken: ""
     // The person chosen for `leftToken`, and the token of their writing on the agenda it made.
     property string leftFor: ""
@@ -100,16 +103,18 @@ ColumnLayout {
     function madeHeard(text) {
         const answer = JSON.parse(text || "{}")
         const person = form.makingFor
+        form.problem = answer.problem || ""
+        if (form.problem === "") {
+            // One of your people chosen: written as the agenda's line writes it.
+            if (person !== "")
+                form.choosePerson(answer.place, person)
+            newName.text = ""
+            form.made(answer.place)
+        }
+        // Cleared last: a host that keeps the form while it is `asking` lets it go only once
+        // all of its answer is said (review 81 R81-N3).
         form.making = ""
         form.makingFor = ""
-        form.problem = answer.problem || ""
-        if (form.problem !== "")
-            return
-        // One of your people chosen: written as the agenda's line writes it.
-        if (person !== "")
-            form.choosePerson(answer.place, person)
-        newName.text = ""
-        form.made(answer.place)
     }
 
     spacing: form.theme.labelGap
@@ -257,13 +262,15 @@ ColumnLayout {
         Button {
             objectName: "agendaNewKeep"
             visible: form.offersCancel
+            // While its make is asked, Cancel would cancel nothing (review 81 R81-N3).
+            enabled: form.making === ""
             text: form.sioul.text("ui-cancel")
             onClicked: form.kept()
         }
         Button {
             objectName: "agendaNewMake"
             highlighted: true
-            enabled: newName.text.trim() !== "" && form.account !== null
+            enabled: newName.text.trim() !== "" && form.account !== null && form.making === ""
             text: form.sioul.text(form.tasksOnly ? "task-make-list" : "agenda-new-make")
             onClicked: form.make()
         }

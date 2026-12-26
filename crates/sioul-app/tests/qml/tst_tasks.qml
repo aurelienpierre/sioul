@@ -89,8 +89,14 @@ Item {
         // An agenda made or subscribed to by the forms' thread (`agendaAct`), told a moment later
         // by `thingWritten` with its token, as `agenda_act` answers.
         signal thingWritten(string token, string answer)
+        // Held (`holdActs`): answered by the test with the token kept (`actTokens`).
+        property bool holdActs: false
+        property var actTokens: []
         function agendaAct(token, act, json) {
             mock.made = mock.made.concat([JSON.parse(json)])
+            mock.actTokens = mock.actTokens.concat([token])
+            if (mock.holdActs)
+                return
             Qt.callLater(() => mock.thingWritten(token, JSON.stringify({ kind: "agenda", act: act, place: "dav/errands", problem: "" })))
         }
         function household() { return "{}" }
@@ -219,6 +225,32 @@ Item {
             all(first, o => o.objectName === "agendaNewMake")[0].clicked()
             compare(mock.made.length, 1)
             compare([mock.made[0].events, mock.made[0].tasks, mock.made[0].account], [false, true, "dav"])
+        }
+
+        // The first list's form asked, then a list came (a sync, the make's own refresh) before
+        // its answer: the form is kept, hidden, until the answer, whose problem it still hears;
+        // Make and Cancel wait meanwhile (review 81 R81-N3).
+        function test_the_first_list_s_answer_is_heard_once_a_list_came() {
+            mock.made = []
+            mock.actTokens = []
+            mock.holdActs = true
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            page.tasksText = JSON.stringify(Object.assign(JSON.parse(mock.tasks), { no_list: true }))
+            const first = all(page, i => i.objectName === "taskFirstList")[0]
+            tryVerify(() => first.visible, 2000, "the first list's form")
+            const form = all(first, o => o.tasksOnly !== undefined)[0]
+            all(first, o => o.objectName === "agendaNewName")[0].text = "Errands"
+            all(first, o => o.objectName === "agendaNewMake")[0].clicked()
+            compare(mock.made.length, 1)
+            verify(!all(first, o => o.objectName === "agendaNewMake")[0].enabled, "Make waits")
+            page.tasksText = JSON.stringify(Object.assign(JSON.parse(mock.tasks), { no_list: false }))
+            wait(20)
+            verify(form.asking && form.parent !== null, "kept while its answer is awaited")
+            mock.thingWritten(mock.actTokens[0], JSON.stringify({ kind: "agenda", act: "new", place: "", problem: "agenda-new-failed" }))
+            compare(form.problem, "agenda-new-failed", "its answer heard")
+            verify(!form.asking)
+            mock.holdActs = false
         }
 
         // Showing the page asks the servers for lists made or removed elsewhere (item 6).

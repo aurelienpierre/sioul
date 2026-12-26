@@ -504,7 +504,10 @@ Item {
             mouseClick(make)
             compare(mock.calls.filter(c => c[0] === "subscribe").length, 1, "one subscription while it is asked")
             verify(form.visible && form.making !== "", "nothing said before the answer")
+            // Cancel would cancel nothing while it is asked: Make and Cancel wait (review 81 R81-N3).
+            verify(!make.enabled && !root.one(form, "subscribeCancel").enabled, "Make and Cancel wait")
             mock.answerAct(0, { id: "", problem: "subscribe-not-address" })
+            verify(make.enabled && root.one(form, "subscribeCancel").enabled, "free again once answered")
             compare(root.one(form, "subscribeProblem").text, "subscribe-not-address", "its refusal said")
             verify(form.visible, "the form stays")
             compare(form.making, "")
