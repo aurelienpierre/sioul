@@ -746,6 +746,12 @@ CardFrame {
         const shown = Object.assign({}, card.thing.shown)
         shown[spot.field] = card.wordsOf(spot, value)
         const before = card.valueOf(spot.field)
+        // The field as the card read it, sent beside the change: a list written whole by value (a
+        // contact's web addresses and categories, a person's numbers, e-mail addresses and places)
+        // is written only while its file still says it, else refused, said and read again
+        // (`things::change`, review 72 R72-N1). After the card's own write: that write as its
+        // answer says the file holds it once heard (`takeWritten`), else as sent.
+        const asRead = before
         card.thing = Object.assign({}, card.thing, { record: card.withValue(card.thing.record, spot.field, card.making ? kept : card.asWritten(spot, kept)), shown: shown })
         if (card.making) {
             const held = Object.assign({}, card.held)
@@ -768,7 +774,7 @@ CardFrame {
         const own = Object.assign({}, card.ownWrites)
         own[spot.field] = { before: was ? was.before : before, sent: card.valueOf(spot.field), tokens: (was ? was.tokens : []).concat([token]), written: undefined, over: false }
         card.ownWrites = own
-        card.sioul.changeThing(token, card.kind, card.thing.id, spot.field, JSON.stringify(value))
+        card.sioul.changeThing(token, card.kind, card.thing.id, spot.field, JSON.stringify(value), JSON.stringify(asRead === undefined ? null : asRead))
     }
 
     // A thing's change written, or put back by its Undo: read again, the window's own words,

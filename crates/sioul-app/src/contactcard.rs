@@ -103,8 +103,10 @@ pub(crate) fn field_written(kept: &Kept, field: &str) -> Value {
 /// as it is now (another book's file once moved), the accounts whose sync is to run (none when
 /// nothing was written), and the file's text before and after for « Annuler » (`Kept`: none
 /// when nothing was written, nor for a move, which a move back takes back). Refused on a card
-/// of a book you only read.
-pub(crate) fn write_field(key: &str, field: &str, value: &Value) -> Result<(String, Vec<String>, Option<Kept>), String> {
+/// of a book you only read. A list written whole (web addresses, categories) given with the
+/// list as the card read it (`as_read`) is refused when the file no longer says it, compared with
+/// the text the write goes over (`contacts::with_field_as_read`, review 72 R72-N1).
+pub(crate) fn write_field(key: &str, field: &str, value: &Value, as_read: Option<&Value>) -> Result<(String, Vec<String>, Option<Kept>), String> {
     let (path, book, text) = opened(key)?;
     if read_only(&path, &book) {
         return Err(tr().text("contact-read-only", None));
@@ -113,7 +115,7 @@ pub(crate) fn write_field(key: &str, field: &str, value: &Value) -> Result<(Stri
         return moved(&path, value.as_str().unwrap_or_default().trim()).map(|(now, accounts)| (now, accounts, None));
     }
     // Read before another device changed its lines: refused in the window's words (review 68 R68-1).
-    let written = contacts::with_field(&text, field, value).map_err(|problem| if problem == contacts::CHANGED_SINCE { tr().text(contacts::CHANGED_SINCE, None) } else { problem })?;
+    let written = contacts::with_field_as_read(&text, field, value, as_read).map_err(|problem| if problem == contacts::CHANGED_SINCE { tr().text(contacts::CHANGED_SINCE, None) } else { problem })?;
     match written {
         Some(written) => {
             vdir::write_item(&path, &written)?;
@@ -357,7 +359,7 @@ mod tests {
             // As the card sends it: a flag ticked or not (the office mark), any other value as held.
             let held = if spot.editor == sioul_core::sheets::Editor::Flag { json!(record[spot.field] == spot.on()) } else { record[spot.field].clone() };
             let sent = crate::things::value_for(spot, &held).unwrap();
-            assert_eq!(write_field(&key, spot.field, &sent).unwrap(), (key.clone(), Vec::new(), None), "{} written back as read", spot.field);
+            assert_eq!(write_field(&key, spot.field, &sent, None).unwrap(), (key.clone(), Vec::new(), None), "{} written back as read", spot.field);
             assert_eq!(std::fs::read_to_string(&file).unwrap(), RICH, "{}: the file byte for byte", spot.field);
         }
         assert_eq!(uri_of(&key), sioul_core::links::contact_uri("zz-card-rich"));
@@ -365,7 +367,7 @@ mod tests {
         let mut phones = record["phones"].clone();
         phones[2]["label"] = json!("Bureau");
         let sent = crate::things::value_for(sheet.spots.iter().find(|s| s.field == "phones").unwrap(), &phones).unwrap();
-        write_field(&key, "phones", &sent).unwrap();
+        write_field(&key, "phones", &sent, None).unwrap();
         let after = std::fs::read_to_string(&file).unwrap();
         let lines = sioul_core::lines::unfold(&after);
         assert!(lines.contains(&"item2.TEL;TYPE=WORK,HOME:+33 4 00 00 00 03".to_string()) && lines.contains(&"item2.X-ABLabel:Bureau".to_string()), "{after}");
@@ -379,7 +381,7 @@ mod tests {
         marks.save(&state).unwrap();
         let locked = read(&key).unwrap();
         assert_eq!((locked["read_only"].as_bool(), locked["stays"].as_bool(), locked["fixed"].as_array().map(Vec::len)), (Some(true), Some(true), Some(FIELDS.len())), "{locked}");
-        assert!(write_field(&key, "notes", &json!("x")).is_err() && removable(&key).is_err());
+        assert!(write_field(&key, "notes", &json!("x"), None).is_err() && removable(&key).is_err());
         assert_eq!(std::fs::read_to_string(&file).unwrap(), after, "nothing written");
         let _ = std::fs::remove_dir_all(&book.dir);
     }
@@ -415,14 +417,14 @@ mod tests {
             vdir::store_item(&file, text).unwrap();
             let key = file.display().to_string();
             let sent = crate::things::value_for(spot(field), &change(&read(&key).unwrap())).unwrap();
-            let (now, _, kept) = write_field(&key, field, &sent).unwrap();
+            let (now, _, kept) = write_field(&key, field, &sent, None).unwrap();
             let kept = kept.unwrap_or_else(|| panic!("{name}: written"));
             assert_eq!((now.as_str(), kept.before.as_str()), (key.as_str(), text), "{name}");
             assert_ne!(std::fs::read_to_string(&file).unwrap(), text, "{name}: changed");
             put_back(&kept).unwrap();
             assert_eq!(std::fs::read_to_string(&file).unwrap(), text, "{name}: byte for byte");
             // Changed since its write (a sync wrote it): refused, nothing written.
-            let (_, _, kept) = write_field(&key, field, &sent).unwrap();
+            let (_, _, kept) = write_field(&key, field, &sent, None).unwrap();
             let kept = kept.unwrap();
             let synced = kept.after.replace("END:VCARD", "NOTE:from the server\r\nEND:VCARD");
             vdir::store_item(&file, &synced).unwrap();
@@ -434,9 +436,9 @@ mod tests {
         let file = book.dir.join("moved.vcf");
         vdir::store_item(&file, RICH).unwrap();
         let key = file.display().to_string();
-        let (there, _, kept) = write_field(&key, "book", &json!(place_of(&other))).unwrap();
+        let (there, _, kept) = write_field(&key, "book", &json!(place_of(&other)), None).unwrap();
         assert!(kept.is_none() && Path::new(&there).parent() == Some(other.dir.as_path()), "{there}");
-        let (back, _, _) = write_field(&there, "book", &json!(place_of(&book))).unwrap();
+        let (back, _, _) = write_field(&there, "book", &json!(place_of(&book)), None).unwrap();
         assert_eq!(Path::new(&back).parent(), Some(book.dir.as_path()), "{back}");
         assert_eq!((std::fs::read_to_string(&back).unwrap().as_str(), read(&back).unwrap()["uid"].as_str()), (RICH, Some("zz-card-rich")));
         assert!(read(&key).is_err() && read(&there).is_err(), "the keys it had are gone: the card follows the one given back");
@@ -458,7 +460,7 @@ mod tests {
         let mut phones = read(&key).unwrap()["phones"].clone();
         phones[0]["value"] = json!("06 12 34 56 78");
         let sent = crate::things::value_for(spot, &phones).unwrap();
-        let (_, _, kept) = write_field(&key, "phones", &sent).unwrap();
+        let (_, _, kept) = write_field(&key, "phones", &sent, None).unwrap();
         let kept = kept.unwrap();
         assert_eq!(kept.written, std::fs::read_to_string(&file).unwrap(), "the text written, byte for byte");
         let written = field_written(&kept, "phones");

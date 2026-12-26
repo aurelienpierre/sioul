@@ -482,7 +482,7 @@ fn papers_said(qt: &QtThread) {
 /// movement's `acts::Change`, the field alone, as its kind allows it); its id as written (a
 /// mail's movement recorded as a line goes by the line's key). None: the type is written
 /// whole (`write`). I/O: off the window's thread.
-fn write_field(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field: &str, value: &Value) -> Option<Result<String, String>> {
+fn write_field(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field: &str, value: &Value, as_read: Option<&Value>) -> Option<Result<String, String>> {
     match kind {
         "supply" => Some(crate::supplies::write_field(id, field, value).map(|()| id.to_string())),
         "movement" => Some(crate::ledger::card_change(qt, shared, id, field, value)),
@@ -501,7 +501,7 @@ fn write_field(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field:
         // That field alone (`personcard::write_field`), every other key as the store holds it; a
         // new name followed by the papers' and the agendas' texts that named the old one.
         "person" => {
-            let written = crate::personcard::write_field(&sioul_core::persons::Persons::default_path(), id, field, value).map(|renamed| {
+            let written = crate::personcard::write_field(&sioul_core::persons::Persons::default_path(), id, field, value, as_read).map(|renamed| {
                 if let Some((old, new)) = renamed {
                     crate::persons::rename_texts(id, &old, &new);
                     papers_said(qt);
@@ -513,7 +513,7 @@ fn write_field(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field:
         }
         // That field alone through the card's own writer (`contacts::with_field`), every other
         // line as read; its book a move; its key as it is now.
-        "contact" => Some(contact_written(qt, shared, id, field, value).map(|(now, _)| now)),
+        "contact" => Some(contact_written(qt, shared, id, field, value, as_read).map(|(now, _)| now)),
         _ => None,
     }
 }
@@ -521,8 +521,8 @@ fn write_field(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field:
 /// A contact's field written by its card's own writer (`contactcard::write_field`), its accounts'
 /// sync run, the window told: its key as it is now, and its file's text before and after, which
 /// its « Annuler » puts back whole (`contactcard::Kept`, review 66 R66-2).
-fn contact_written(qt: &QtThread, shared: &Arc<Shared>, id: &str, field: &str, value: &Value) -> Result<(String, Option<crate::contactcard::Kept>), String> {
-    let written = crate::contactcard::write_field(id, field, value).map(|(now, accounts, kept)| {
+fn contact_written(qt: &QtThread, shared: &Arc<Shared>, id: &str, field: &str, value: &Value, as_read: Option<&Value>) -> Result<(String, Option<crate::contactcard::Kept>), String> {
+    let written = crate::contactcard::write_field(id, field, value, as_read).map(|(now, accounts, kept)| {
         for account in &accounts {
             crate::pim::nudge(shared, account);
         }
@@ -1145,14 +1145,18 @@ pub(crate) fn new_card(shared: &Shared, asked: &str) -> String {
 /// replaced. The window told by `thing_written` with `token`: {kind, id, now, field, problem,
 /// written}: `written` the field as its card reads it from the file the write left
 /// (`written_as_read`), which the card takes as its own write (reviews 70 R70-N1, 75 R75-2).
-pub(crate) fn change(qt: &QtThread, shared: &Arc<Shared>, token: String, kind: String, id: String, field: String, sent: String) {
+/// `read_as`: the field as the card read it ("" when it says none), which a list written whole by
+/// value (a contact's web addresses and categories, a person's phones, e-mail addresses and
+/// places) is written over only while its file still says it (`write_field`, review 72 R72-N1).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn change(qt: &QtThread, shared: &Arc<Shared>, token: String, kind: String, id: String, field: String, sent: String, read_as: String) {
     let (qt, queue, shared) = (qt.clone(), shared.form_writes.clone(), Arc::clone(shared));
     queue.put(
         "formwrites",
         Box::new(move || {
             // A change that breaks is still answered: the card never keeps its words unsaid (R31-9).
             // `now`: its id once written, when the change moved it (a stretch's key without an id of its own).
-            let (now, written, problem) = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| changed(&qt, &shared, &kind, &id, &field, &sent))).unwrap_or_else(|_| Err(broke())) {
+            let (now, written, problem) = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| changed(&qt, &shared, &kind, &id, &field, &sent, &read_as))).unwrap_or_else(|_| Err(broke())) {
                 Ok((now, written)) => (now, written, String::new()),
                 Err(problem) => (id.clone(), None, problem),
             };
@@ -1185,8 +1189,10 @@ fn written_as_read(shared: &Shared, kind: &str, id: &str, field: &str) -> Option
 
 /// `change`'s work: the field written, its Undo offered; the thing's id once written, and the
 /// field as written (`written_as_read`). What went wrong.
-fn changed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field: &str, sent: &str) -> Result<(String, Option<Value>), String> {
+fn changed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field: &str, sent: &str, read_as: &str) -> Result<(String, Option<Value>), String> {
     let sheet = sheet_of(kind)?;
+    // The field as the card read it, for a list written whole by value: none when not given.
+    let as_read: Option<Value> = serde_json::from_str::<Value>(read_as).ok().filter(|r| !r.is_null());
     let spot = sheet.spots.iter().find(|s| s.field == field).ok_or_else(|| tr().text("thing-gone", None))?;
     let sent: Value = serde_json::from_str(sent).unwrap_or_else(|_| json!(sent));
     let value = value_for(spot, &sent)?;
@@ -1208,11 +1214,11 @@ fn changed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field: &st
     let mut kept = None;
     let now = match kind {
         "contact" => {
-            let (now, text) = contact_written(qt, shared, id, field, &value)?;
+            let (now, text) = contact_written(qt, shared, id, field, &value, as_read.as_ref())?;
             kept = text;
             now
         }
-        _ => match write_field(qt, shared, kind, id, field, &value) {
+        _ => match write_field(qt, shared, kind, id, field, &value, as_read.as_ref()) {
             Some(written) => written?,
             None => write(qt, shared, kind, id, &with_field(&record, field, value.clone()))?,
         },
@@ -1232,11 +1238,13 @@ fn changed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field: &st
     let title = title_of(sheet, &with_field(&shown, field, value));
     let line = say("thing-changed", &[("title", title), ("field", tr().text(spot.word, None))]);
     let (kind, back_id, field) = (kind.to_string(), now.clone(), field.to_string());
+    // Its Undo writes a list back whole only while it still says what this change wrote.
+    let as_written = written.clone();
     crate::mail::offer_back(qt, shared, line, move |qt, shared| {
         // Written back by the forms' thread too: Undo runs on the window's.
         match &kept {
             Some(kept) => put_text_back(qt, shared, kind.clone(), back_id.clone(), field.clone(), kept.clone()),
-            None => put_back(qt, shared, kind.clone(), back_id.clone(), field.clone(), before.clone()),
+            None => put_back(qt, shared, kind.clone(), back_id.clone(), field.clone(), before.clone(), as_written.clone()),
         }
         String::new()
     });
@@ -1245,13 +1253,15 @@ fn changed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field: &st
 
 /// A field's value before a change written back (its Undo), on the forms' thread. Its answer
 /// says the thing's id as written (`now`): a contact moved back to its book is in another file,
-/// which its card and its page follow (review 66 R66-6).
-fn put_back(qt: &QtThread, shared: &Arc<Shared>, kind: String, id: String, field: String, before: Value) {
+/// which its card and its page follow (review 66 R66-6). A list written whole by value (a
+/// person's phones, e-mail addresses, places) goes back only while it says what the change
+/// wrote (`as_written`), never over another device's change made since.
+fn put_back(qt: &QtThread, shared: &Arc<Shared>, kind: String, id: String, field: String, before: Value, as_written: Option<Value>) {
     let (qt, queue, shared) = (qt.clone(), shared.form_writes.clone(), Arc::clone(shared));
     queue.put(
         "formwrites",
         Box::new(move || {
-            let written = match write_field(&qt, &shared, &kind, &id, &field, &before) {
+            let written = match write_field(&qt, &shared, &kind, &id, &field, &before, as_written.as_ref()) {
                 Some(written) => written,
                 None => read(&kind, &id).and_then(|record| write(&qt, &shared, &kind, &id, &with_field(&record, &field, before))),
             };
@@ -2383,7 +2393,7 @@ mod tests {
         assert_eq!(phones.as_array().map(Vec::len), Some(2), "{phones}");
         phones[0]["value"] = json!("06 12 34 56 78");
         let sent = value_for(spot("contact", "phones"), &phones).unwrap();
-        let (now, _, kept) = crate::contactcard::write_field(&key, "phones", &sent).unwrap();
+        let (now, _, kept) = crate::contactcard::write_field(&key, "phones", &sent, None).unwrap();
         let kept = kept.unwrap();
         let written = written_as_read(&shared, "contact", &now, "phones").unwrap();
         assert_eq!(written, sioul_core::contacts::card_fields(&kept.after)["phones"], "the field as the file holds it");
@@ -2403,7 +2413,7 @@ mod tests {
         let code = include_str!("things.rs").split("#[cfg(test)]").next().unwrap().to_string();
         let body = code.split("fn changed(").nth(1).unwrap().split("\n}\n").next().unwrap();
         let read_at = body.find("written_as_read(shared, kind, &now, field)").expect("read after the write");
-        assert!(body.find("write_field(qt, shared, kind, id, field, &value)").is_some_and(|w| w < read_at) && body.find("offer_back(").is_some_and(|o| o > read_at), "{body}");
+        assert!(body.find("write_field(qt, shared, kind, id, field, &value, as_read.as_ref())").is_some_and(|w| w < read_at) && body.find("offer_back(").is_some_and(|o| o > read_at), "{body}");
         // A contact's from the text its writer wrote, never read again (review 78 R78-N2).
         assert!(body.contains("Some(kept) => Some(crate::contactcard::field_written(kept, field)),") && body.find("field_written(").is_some_and(|f| f < read_at), "{body}");
         let change = code.split("pub(crate) fn change(").nth(1).unwrap().split("\n}\n").next().unwrap();

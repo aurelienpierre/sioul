@@ -1386,6 +1386,49 @@ pub fn with_field(text: &str, field: &str, value: &serde_json::Value) -> Result<
     Ok((written != text).then_some(written))
 }
 
+/// `with_field` for a list the card writes whole by value (`urls`, `categories`), given with that
+/// list as the card or an agent read it (`read`): refused with `CHANGED_SINCE`, nothing written,
+/// when `text`, the text the write goes over, no longer says it (another device's change, come
+/// through the server while the card was open), which the list sent would write over (reviews
+/// 70 R70-N7, 72 R72-N1). Compared with that same text, no second read in between: categories
+/// as `card_fields` reads them (each once, `category_key`), web addresses trimmed, in their
+/// order. No `read` (an agent that gives none), or any other field: `with_field` as before.
+pub fn with_field_as_read(text: &str, field: &str, value: &serde_json::Value, read: Option<&serde_json::Value>) -> Result<Option<String>, String> {
+    if let Some(read) = read.filter(|r| !r.is_null())
+        && let Some(now) = list_now(text, field)
+        && list_read(field, read) != now
+    {
+        return Err(CHANGED_SINCE.to_string());
+    }
+    with_field(text, field, value)
+}
+
+/// A list the card writes whole by value as `text` says it (`card_fields`' `urls`, `categories`);
+/// None for every other field.
+fn list_now(text: &str, field: &str) -> Option<Vec<String>> {
+    match field {
+        "urls" => Some(edit_of(text).urls.iter().map(|u| u.trim().to_string()).filter(|u| !u.is_empty()).collect()),
+        "categories" => Some(categories_of(&lines::unfold(text))),
+        _ => None,
+    }
+}
+
+/// That list as it was read (`with_field_as_read`'s `read`: a list of words, or words on lines),
+/// made as `list_now` makes it: each trimmed, empty ones out, a category once.
+fn list_read(field: &str, read: &serde_json::Value) -> Vec<String> {
+    let given: Vec<String> = match read {
+        serde_json::Value::Array(items) => items.iter().map(|i| i.as_str().map(str::to_string).unwrap_or_else(|| i.to_string())).collect(),
+        other => other.as_str().unwrap_or_default().lines().map(str::to_string).collect(),
+    };
+    let mut out: Vec<String> = Vec::new();
+    for item in given.iter().map(|i| i.trim()).filter(|i| !i.is_empty()) {
+        if field != "categories" || !out.iter().any(|o| category_key(o) == category_key(item)) {
+            out.push(item.to_string());
+        }
+    }
+    out
+}
+
 /// Whether the lines of `property` no longer read as the side card's entries were read from them
 /// (review 68 R68-1): an entry's line, at its place (`AT`; without one, any line not taken by
 /// another entry), no longer shows its value as read (`WAS`) or its label as read (`WAS_LABEL`,
@@ -3218,6 +3261,54 @@ mod tests {
         let mut agent = said(&card_fields(changed)["phones"]);
         agent[0]["value"] = "+33 6 00 00 00 09".into();
         assert!(with_field(changed, "phones", &agent).unwrap().is_some());
+    }
+
+    /// A list the card writes whole by value (web addresses, categories), sent with the list as
+    /// it was read (`with_field_as_read`, reviews 70 R70-N7, 72 R72-N1): refused (`CHANGED_SINCE`),
+    /// nothing written, when another device changed that list since (a line added, one changed,
+    /// one taken out, their order); written when the text still says it, the read compared as
+    /// the card reads it (spaces and empty lines aside, a category once whatever its case). An
+    /// agent's write without the list as read, and every other field, as `with_field`.
+    #[test]
+    fn a_list_written_whole_is_refused_once_changed_elsewhere() {
+        let card = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:w\r\nFN:Lou\r\nURL:https://example.org/a\r\nURL;TYPE=WORK:https://example.org/b\r\nCATEGORIES:Amis,Chorale\r\nEND:VCARD\r\n";
+        let read = card_fields(card);
+        let (urls, categories) = (read["urls"].clone(), read["categories"].clone());
+        assert_eq!((urls.clone(), categories.clone()), (serde_json::json!(["https://example.org/a", "https://example.org/b"]), serde_json::json!(["Amis", "Chorale"])));
+        let new_urls = serde_json::json!(["https://example.org/a", "https://example.org/b", "https://example.org/c"]);
+        let new_categories = serde_json::json!(["Amis", "Chorale", "Voisins"]);
+        // A write's lines, REV aside (it says the second of the write).
+        let bare = |written: Result<Option<String>, String>| written.map(|text| text.map(|t| lines::unfold(&t).into_iter().filter(|l| lines::name(l) != "REV").collect::<Vec<_>>()));
+        let elsewhere = [
+            ("a web address added", card.replace("CATEGORIES", "URL:https://example.org/z\r\nCATEGORIES"), "urls"),
+            ("a web address changed", card.replace("example.org/b", "example.org/z"), "urls"),
+            ("a web address taken out", card.replace("URL:https://example.org/a\r\n", ""), "urls"),
+            ("the web addresses' order", card.replace("URL:https://example.org/a\r\n", "").replace("CATEGORIES", "URL:https://example.org/a\r\nCATEGORIES"), "urls"),
+            ("a category added", card.replace("Amis,Chorale", "Amis,Chorale,Club"), "categories"),
+            ("a category taken out", card.replace("Amis,Chorale", "Chorale"), "categories"),
+            ("a category renamed", card.replace("Amis,Chorale", "Famille,Chorale"), "categories"),
+        ];
+        for (what, text, field) in &elsewhere {
+            let (sent, as_read) = if *field == "urls" { (&new_urls, &urls) } else { (&new_categories, &categories) };
+            assert_eq!(with_field_as_read(text, field, sent, Some(as_read)), Err(CHANGED_SINCE.to_string()), "{what}");
+            // Read again, the same list goes.
+            let fresh = card_fields(text)[*field].clone();
+            assert!(with_field_as_read(text, field, sent, Some(&fresh)).unwrap().is_some(), "{what}: read again");
+            // An agent that gives no list as read: by value, as before.
+            assert_eq!(bare(with_field_as_read(text, field, sent, None)), bare(with_field(text, field, sent)), "{what}: no list as read");
+        }
+        // Unchanged: written as `with_field` writes it, the read compared as the card reads it.
+        for (field, sent, as_read) in [("urls", &new_urls, serde_json::json!([" https://example.org/a", "", "https://example.org/b "])), ("categories", &new_categories, serde_json::json!(["Amis", " Chorale", "chorale"]))] {
+            let written = with_field_as_read(card, field, sent, Some(&as_read)).unwrap().unwrap();
+            assert_eq!(bare(Ok(Some(written.clone()))), bare(with_field(card, field, sent)), "{field}");
+            assert_eq!(card_fields(&written)[field], *sent, "{field} written");
+            // The card's second change before it reads again, sent with the list as its first wrote it.
+            let more = if field == "urls" { serde_json::json!(["https://example.org/a"]) } else { serde_json::json!(["Amis"]) };
+            assert!(with_field_as_read(&written, field, &more, Some(sent)).unwrap().is_some(), "{field}: over its own write");
+            assert_eq!(with_field_as_read(&written, field, &more, Some(&card_fields(card)[field])), Err(CHANGED_SINCE.to_string()), "{field}: never over its own write as read before it");
+        }
+        // Another field with a list as read: as `with_field`.
+        assert_eq!(bare(with_field_as_read(card, "notes", &serde_json::json!("Un mot"), Some(&serde_json::json!("autre")))), bare(with_field(card, "notes", &serde_json::json!("Un mot"))));
     }
 
     /// An address changed on the card takes out what still said the old one (review 68 R68-3): a

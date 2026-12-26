@@ -209,6 +209,23 @@ fn places_written(sent: &Value, before: &BTreeMap<String, Place>) -> Result<BTre
     Ok(out)
 }
 
+/// The lists a person's card writes whole by value, each entry by its id.
+const LISTS: &[&str] = &["phones", "emails", "places"];
+
+/// A list of a person's as the card shows it (`read`'s), to compare with the list as the card
+/// read it: each entry's id and every part the card shows, trimmed (a street's lines as
+/// `sent_lines`), in their order; an entry that says nothing (a line just added, left empty) out:
+/// a number or an address with no value, a place with no name nor address, as `read` leaves them.
+fn listed(field: &str, list: &Value) -> Vec<Vec<String>> {
+    let parts: &[&str] = if field == "places" { &["id", "label", "name", "lines", "postcode", "city", "state", "country"] } else { &["id", "label", "value"] };
+    list.as_array()
+        .into_iter()
+        .flatten()
+        .map(|entry| parts.iter().map(|part| if *part == "lines" { sent_lines(&entry[*part]).join("\n") } else { text(&entry[*part]) }).collect::<Vec<String>>())
+        .filter(|entry| entry.iter().skip(2).any(|p| !p.is_empty()))
+        .collect()
+}
+
 /// The person holding contact card `uid`, other than `id`, by name.
 fn holder_of(store: &Persons, uid: &str, id: &str) -> Option<String> {
     store.of_card(uid).filter(|p| p.id != id).map(|p| p.name.clone())
@@ -218,15 +235,26 @@ fn holder_of(store: &Persons, uid: &str, id: &str) -> Option<String> {
 /// it (`things::value_for`): nothing when it says what the card read; that field alone
 /// otherwise, every other key of the person and of the store as it holds them. A name taken by
 /// another of the same side, a card another person holds, a field yours does not have: refused,
-/// said why. Their old and new names when the name changed (the texts that named them follow:
+/// said why. Their phones, e-mail addresses or places, written whole, given with the list as the
+/// card read it (`as_read`): refused (`card-changed-since`), nothing written, when the store no
+/// longer says it (another device's change, come through the sharing while the card was open),
+/// compared under the store's own change, no second read in between (reviews 70 R70-N7, 72
+/// R72-N1). Their old and new names when the name changed (the texts that named them follow:
 /// `persons::rename_texts`).
-pub(crate) fn write_field(path: &Path, id: &str, field: &str, value: &Value) -> Result<Option<(String, String)>, String> {
+pub(crate) fn write_field(path: &Path, id: &str, field: &str, value: &Value, as_read: Option<&Value>) -> Result<Option<(String, String)>, String> {
     let me = id == ME;
     persons::change(path, |store| -> Result<Option<(String, String)>, String> {
         let mut person = if me { store.me() } else { store.get(id).cloned().ok_or_else(gone)? };
+        let now = read(store, id)?;
         // As the card read it: nothing written.
-        if read(store, id)?.get(field) == Some(value) {
+        if now.get(field) == Some(value) {
             return Ok(None);
+        }
+        if let Some(as_read) = as_read.filter(|r| !r.is_null())
+            && LISTS.contains(&field)
+            && listed(field, &now[field]) != listed(field, as_read)
+        {
+            return Err(tr().text("card-changed-since", None));
         }
         let mut renamed = None;
         match field {
@@ -362,7 +390,7 @@ pub(crate) fn make(record: &Value) -> Result<String, String> {
     let id = answer["id"].as_str().filter(|i| !i.is_empty()).map(str::to_string).ok_or_else(gone)?;
     for field in ["since", "until"] {
         if !text(&record[field]).is_empty() {
-            write_field(&Persons::default_path(), &id, field, &record[field])?;
+            write_field(&Persons::default_path(), &id, field, &record[field], None)?;
         }
     }
     Ok(id)
@@ -540,7 +568,7 @@ mod tests {
             let fixed: Vec<String> = serde_json::from_value(record["fixed"].clone()).unwrap();
             for spot in sheet.spots.iter().filter(|s| !fixed.iter().any(|f| f == s.field)) {
                 let sent = crate::things::value_for(spot, &record[spot.field]).unwrap();
-                assert_eq!(write_field(&path, id, spot.field, &sent).unwrap(), None, "{id}: {}", spot.field);
+                assert_eq!(write_field(&path, id, spot.field, &sent, None).unwrap(), None, "{id}: {}", spot.field);
                 assert_eq!(std::fs::read_to_string(&path).unwrap(), STORE, "{id}: “{}” written back as read changed the file", spot.field);
             }
             assert_eq!(read(&Persons::read(&path).unwrap(), id).unwrap(), record, "{id} reads the same");
@@ -566,9 +594,9 @@ mod tests {
         let spot = sioul_core::sheets::sheet("person").unwrap().spots.iter().find(|s| s.field == "signature").unwrap();
         let sent = crate::things::value_for(spot, &record["signature"]).unwrap();
         assert_eq!(sent, record["signature"]);
-        assert_eq!(write_field(&path, "p-lea", "signature", &sent).unwrap(), None);
+        assert_eq!(write_field(&path, "p-lea", "signature", &sent, None).unwrap(), None);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), text, "the file byte for byte");
-        write_field(&path, "p-lea", "signature", &json!("")).unwrap();
+        write_field(&path, "p-lea", "signature", &json!(""), None).unwrap();
         assert_eq!(Persons::read(&path).unwrap().get("p-lea").unwrap().signature, "", "taken out");
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
@@ -588,10 +616,61 @@ mod tests {
         assert!(make.find("ready(record)?").unwrap() < make.find("crate::persons::save(").unwrap(), "checked before the save");
         let text = "format = 4\nnames_read = 1\n\n[person.p-sam]\nname = \"Sam\"\nrelation = \"partner\"\n\n[person.p-sam-2]\nname = \"Sam\"\nrelation = \"other-parent\"\n\n[person.p-kai]\nname = \"Kai\"\n\n[me]\nname = \"Alix\"\n";
         let path = own_store("relation-side", text);
-        assert!(write_field(&path, "p-sam-2", "relation", &json!("partner")).is_err(), "two « Sam » on one side");
+        assert!(write_field(&path, "p-sam-2", "relation", &json!("partner"), None).is_err(), "two « Sam » on one side");
         assert_eq!(std::fs::read_to_string(&path).unwrap(), text, "nothing written");
-        assert!(write_field(&path, "p-sam", "relation", &json!("child")).is_ok(), "the same side: a name kept");
-        assert!(write_field(&path, "p-kai", "relation", &json!("other-parent")).is_ok(), "no other parent named Kai");
+        assert!(write_field(&path, "p-sam", "relation", &json!("child"), None).is_ok(), "the same side: a name kept");
+        assert!(write_field(&path, "p-kai", "relation", &json!("other-parent"), None).is_ok(), "no other parent named Kai");
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// A person's numbers, e-mail addresses or places, written whole by value, sent with the
+    /// list as the card read it (reviews 70 R70-N7, 72 R72-N1): refused (`card-changed-since`),
+    /// the store's file byte for byte, when another device changed that list since (a number
+    /// added, one changed, an address changed, a place's city); written once read again, and when
+    /// the store still says it (compared as the card shows it: a street's empty line and spaces
+    /// aside); without the list as read (the person's make), as before.
+    #[test]
+    fn a_person_s_list_changed_elsewhere_is_never_written_over() {
+        let path = own_store("lists-as-read", STORE);
+        let record = read(&Persons::read(&path).unwrap(), "p-lea").unwrap();
+        let sent = |record: &Value, field: &str| {
+            let mut list = record[field].clone();
+            list[0]["label"] = json!("work");
+            list
+        };
+        let refused = Err(tr().text("card-changed-since", None));
+        let elsewhere = [
+            ("a number added", STORE.replace("[person.p-lea.emails.em1]", "[person.p-lea.phones.ph4]\nlabel = \"home\"\nvalue = \"+33 4 00 00 00 04\"\norder = 5\n\n[person.p-lea.emails.em1]"), "phones"),
+            ("a number changed", STORE.replace("+33 6 00 00 00 03", "+33 6 00 00 00 13"), "phones"),
+            ("an address changed", STORE.replace("lea@example.org", "lea@example.net"), "emails"),
+            ("a city changed", STORE.replace("city = \"Paris\"", "city = \"Lyon\""), "places"),
+        ];
+        for (what, text, field) in &elsewhere {
+            std::fs::write(&path, text).unwrap();
+            assert_eq!(write_field(&path, "p-lea", field, &sent(&record, *field), Some(&record[*field])), refused, "{what}");
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), *text, "{what}: nothing written");
+            // Read again: written.
+            let fresh = read(&Persons::read(&path).unwrap(), "p-lea").unwrap();
+            write_field(&path, "p-lea", field, &sent(&fresh, *field), Some(&fresh[*field])).unwrap();
+            assert_eq!(read(&Persons::read(&path).unwrap(), "p-lea").unwrap()[*field][0]["label"], json!("work"), "{what}: read again");
+        }
+        // Unchanged: written, the list as read compared as the card shows it.
+        for field in LISTS {
+            std::fs::write(&path, STORE).unwrap();
+            let mut as_read = record[*field].clone();
+            if *field == "places" {
+                as_read[0]["lines"] = json!("3 rue de l'École\nBâtiment B");
+            }
+            write_field(&path, "p-lea", field, &sent(&record, *field), Some(&as_read)).unwrap();
+            assert_eq!(read(&Persons::read(&path).unwrap(), "p-lea").unwrap()[*field][0]["label"], json!("work"), "{field}");
+        }
+        // Without the list as read: by value, as before.
+        std::fs::write(&path, &elsewhere[0].1).unwrap();
+        write_field(&path, "p-lea", "phones", &sent(&record, "phones"), None).unwrap();
+        assert_eq!(read(&Persons::read(&path).unwrap(), "p-lea").unwrap()["phones"].as_array().map(Vec::len), Some(2), "by value, as before");
+        // Another field with a list as read: as before.
+        std::fs::write(&path, STORE).unwrap();
+        write_field(&path, "p-lea", "usual_name", &json!("Léo"), Some(&json!("autre"))).unwrap();
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 
@@ -609,7 +688,7 @@ mod tests {
         assert_eq!(phones[0]["id"], "ph1", "in their order");
         phones[0]["value"] = json!("+33 6 00 00 00 12");
         phones.push(json!({ "label": "home", "value": "+33 1 00 00 00 00" }));
-        write_field(&path, "p-lea", "phones", &json!(phones)).unwrap();
+        write_field(&path, "p-lea", "phones", &json!(phones), None).unwrap();
         let lea = Persons::read(&path).unwrap().get("p-lea").cloned().unwrap();
         assert_eq!(lea.phones["ph1"].value, "+33 6 00 00 00 12");
         assert_eq!(lea.phones["ph1"].other.get("later"), Some(&toml::Value::Boolean(true)), "a key the card does not show");
@@ -627,7 +706,7 @@ mod tests {
         let mut places = read(&Persons::read(&path).unwrap(), "p-lea").unwrap()["places"].as_array().unwrap().clone();
         assert_eq!(places.len(), 1);
         places[0]["city"] = json!("Lyon");
-        write_field(&path, "p-lea", "places", &crate::things::value_for(sioul_core::sheets::sheet("person").unwrap().spots.iter().find(|s| s.field == "places").unwrap(), &json!(places)).unwrap()).unwrap();
+        write_field(&path, "p-lea", "places", &crate::things::value_for(sioul_core::sheets::sheet("person").unwrap().spots.iter().find(|s| s.field == "places").unwrap(), &json!(places)).unwrap(), None).unwrap();
         let lea = Persons::read(&path).unwrap().get("p-lea").cloned().unwrap();
         assert_eq!(lea.places["pl1"].city, "Lyon");
         assert_eq!(lea.places["pl1"].lines, vec!["3 rue de l'École", "", "Bâtiment B "], "the street as written");
@@ -636,7 +715,7 @@ mod tests {
         assert!(lea.places.contains_key("pl2"), "a place the card does not show stays");
         // Its country typed by its name: its code.
         places[0]["country"] = json!("Belgique");
-        write_field(&path, "p-lea", "places", &json!(places)).unwrap();
+        write_field(&path, "p-lea", "places", &json!(places), None).unwrap();
         assert_eq!(Persons::read(&path).unwrap().get("p-lea").unwrap().places["pl1"].country, "BE");
         // The store's own keys as they were.
         let store = Persons::read(&path).unwrap();
@@ -655,21 +734,21 @@ mod tests {
         let _people = crate::test_locks::people();
         let path = own_store("refuses", STORE);
         let lives = sioul_core::sheets::sheet("person").unwrap().spots.iter().find(|s| s.field == "lives_with").unwrap();
-        assert_eq!(write_field(&path, "p-kai", "lives_with", &crate::things::value_for(lives, &json!(false)).unwrap()).unwrap(), None);
+        assert_eq!(write_field(&path, "p-kai", "lives_with", &crate::things::value_for(lives, &json!(false)).unwrap(), None).unwrap(), None);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), STORE);
-        write_field(&path, "p-kai", "lives_with", &json!(true)).unwrap();
-        write_field(&path, "p-kai", "lives_with", &json!(false)).unwrap();
+        write_field(&path, "p-kai", "lives_with", &json!(true), None).unwrap();
+        write_field(&path, "p-kai", "lives_with", &json!(false), None).unwrap();
         assert_eq!(Persons::read(&path).unwrap().get("p-kai").unwrap().lives_with, Some(false), "said no once said");
-        write_field(&path, "p-kai", "relation", &json!("")).unwrap();
+        write_field(&path, "p-kai", "relation", &json!(""), None).unwrap();
         assert_eq!(Persons::read(&path).unwrap().get("p-kai").unwrap().relation, "grand-aunt", "unsaid both ways: as written");
-        write_field(&path, "p-kai", "relation", &json!("kin")).unwrap();
+        write_field(&path, "p-kai", "relation", &json!("kin"), None).unwrap();
         assert_eq!(Persons::read(&path).unwrap().get("p-kai").unwrap().relation, "kin");
-        assert!(write_field(&path, "p-kai", "name", &json!("léa")).is_err(), "a name of the same side taken");
+        assert!(write_field(&path, "p-kai", "name", &json!("léa"), None).is_err(), "a name of the same side taken");
         persons::change(&path, |s| s.get_mut("p-sam").unwrap().cards = vec!["c-9".into()]).unwrap();
-        assert!(write_field(&path, "p-lea", "cards", &json!("c-9")).is_err(), "Sam's card stays Sam's");
-        assert!(write_field(&path, ME, "relation", &json!("child")).is_err(), "you have no relation");
+        assert!(write_field(&path, "p-lea", "cards", &json!("c-9"), None).is_err(), "Sam's card stays Sam's");
+        assert!(write_field(&path, ME, "relation", &json!("child"), None).is_err(), "you have no relation");
         assert_eq!(Persons::read(&path).unwrap().get("p-lea").unwrap().cards, vec!["c-1", "c-2"]);
-        write_field(&path, "p-lea", "cards", &json!("c-3")).unwrap();
+        write_field(&path, "p-lea", "cards", &json!("c-3"), None).unwrap();
         assert_eq!(Persons::read(&path).unwrap().get("p-lea").unwrap().cards, vec!["c-3", "c-2"], "the first replaced, the other kept");
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }

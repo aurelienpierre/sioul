@@ -156,8 +156,8 @@ Item {
         // written (`written_as_read`), or `contact-gone`. Held (`holdAnswers`, the race tests'):
         // nothing written, nothing answered until the test says so (`answerChange`).
         property bool holdAnswers: false
-        function changeThing(token, kind, id, field, value) {
-            mock.changes = mock.changes.concat([{ kind: kind, id: id, field: field, value: JSON.parse(value) }])
+        function changeThing(token, kind, id, field, value, readAs) {
+            mock.changes = mock.changes.concat([{ kind: kind, id: id, field: field, value: JSON.parse(value), read: readAs === undefined ? undefined : JSON.parse(readAs) }])
             mock.tokens = mock.tokens.concat([token])
             if (field === "book") {
                 const next = Object.assign({}, mock.moved)
@@ -166,6 +166,17 @@ Item {
             }
             if (mock.holdAnswers)
                 return
+            // A list written whole by value, sent with the list as the card read it, refused when
+            // the file no longer says it (`contacts::with_field_as_read`, review 72 R72-N1): said in
+            // the status line as `things::change` says it, nothing written.
+            const listed = list => (Array.isArray(list) ? list : []).map(w => String(w).trim()).filter(w => w !== "")
+            const held = root.cards.find(c => c.key === id)
+            const asRead = readAs === undefined ? null : JSON.parse(readAs)
+            if (["urls", "categories"].indexOf(field) >= 0 && asRead !== null && held && JSON.stringify(listed(asRead)) !== JSON.stringify(listed(held[field]))) {
+                mock.status = "contact-changed-since"
+                Qt.callLater(() => mock.thingWritten(token, JSON.stringify({ kind: kind, id: id, now: id, field: field, problem: "contact-changed-since" })))
+                return
+            }
             if (field !== "book")
                 root.cards = root.cards.map(c => c.key === id ? mock.withField(c, field, JSON.parse(value)) : c)
             const read = JSON.parse(mock.contactCard(id))
@@ -945,7 +956,7 @@ Item {
             const spot = card.spots.find(s => s.field === "book")
             card.change(spot, "cloud/team")
             tryVerify(() => mock.changes.length === 1, 2000, "moved once asked")
-            compare(mock.changes[0], { kind: "contact", id: root.jeanne.key, field: "book", value: "cloud/team" })
+            compare(mock.changes[0], { kind: "contact", id: root.jeanne.key, field: "book", value: "cloud/team", read: "cloud/contacts" })
             verify(mock.asked.indexOf("contact-move") >= 0, "asked first")
             mock.moveAnswer = { losses: ["loss-labels"] }
             card.change(spot, "cloud/contacts")
@@ -1116,6 +1127,83 @@ Item {
             keyClick(Qt.Key_Return)
             compare(mock.changes.length, 1)
             compare(JSON.stringify(mock.changes[0].value), JSON.stringify(["https://b.example.orgy", "https://c.example.org"]))
+        }
+
+        // Review 72 R72-1's gap, R72-N1 (and R70-N7): web addresses and categories, written whole by
+        // value, are sent with the list as the card read it. Another device's change that reaches
+        // the file before the card hears of it (no read yet) refuses the write (Rust's
+        // `with_field_as_read`): nothing written over it, said, and the card reads it again. Typed
+        // again, the write goes over the list as read; a write after the card's own write sends
+        // that write's answer as its read.
+        function test_a_list_changed_elsewhere_before_the_card_heard_is_never_written_over() {
+            mock.status = ""
+            mock.changes = []
+            const urls = list => root.cards = [root.office, Object.assign({}, root.jeanne, { urls: list, categories: root.cards.find(c => c.key === root.jeanne.key).categories }), root.shared]
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org", "https://b.example.org"], categories: ["Amis"] }), root.shared]
+            const card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            tryVerify(() => card.there && root.named(card, "thingLine-urls-1") !== undefined, 2000, "the card read")
+            // Another device makes b z; the card has not heard of it.
+            urls(["https://a.example.org", "https://z.example.org"])
+            const b = root.named(card, "thingLine-urls-1")
+            b.forceActiveFocus()
+            b.cursorPosition = b.text.length
+            keyClick(Qt.Key_X)
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 1, "sent")
+            compare(JSON.stringify(mock.changes[0].read), JSON.stringify(["https://a.example.org", "https://b.example.org"]), "with the list as the card read it")
+            tryVerify(() => mock.status === "contact-changed-since", 2000, "refused, said")
+            tryVerify(() => card.thing.record.urls[1] === "https://z.example.org", 2000, "read again")
+            wait(50)
+            compare([root.named(card, "thingLine-urls-0").text, root.named(card, "thingLine-urls-1").text], ["https://a.example.org", "https://z.example.org"], "shown as the file holds it")
+            compare(root.cards.find(c => c.key === root.jeanne.key).urls, ["https://a.example.org", "https://z.example.org"], "never written over")
+            verify(card.ownWrites.urls === undefined, "the refused write left")
+            // Typed again over the list as read: written.
+            const z = root.named(card, "thingLine-urls-1")
+            z.forceActiveFocus()
+            z.cursorPosition = z.text.length
+            keyClick(Qt.Key_Y)
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 2)
+            compare(JSON.stringify(mock.changes[1].read), JSON.stringify(["https://a.example.org", "https://z.example.org"]))
+            tryVerify(() => card.ownWrites.urls === undefined && card.thing.record.urls[1] === "https://z.example.orgy", 2000, "written, read back")
+            compare(root.cards.find(c => c.key === root.jeanne.key).urls, ["https://a.example.org", "https://z.example.orgy"])
+            // Categories, a pill's choice: the same.
+            mock.status = ""
+            const categories = card.spots.find(s => s.field === "categories")
+            root.cards = root.cards.map(c => c.key === root.jeanne.key ? Object.assign({}, c, { categories: ["Amis", "Club"] }) : c)
+            card.change(categories, ["Amis", "Voisins"])
+            compare(JSON.stringify(mock.changes[2].read), JSON.stringify(["Amis"]), "the categories as read")
+            tryVerify(() => mock.status === "contact-changed-since", 2000, "refused, said")
+            tryVerify(() => JSON.stringify(card.thing.record.categories) === JSON.stringify(["Amis", "Club"]), 2000, "read again")
+            compare(root.cards.find(c => c.key === root.jeanne.key).categories, ["Amis", "Club"], "never written over")
+            card.change(categories, ["Amis", "Club", "Voisins"])
+            compare(JSON.stringify(mock.changes[3].read), JSON.stringify(["Amis", "Club"]))
+            tryVerify(() => card.ownWrites.categories === undefined, 2000, "answered")
+            compare(root.cards.find(c => c.key === root.jeanne.key).categories, ["Amis", "Club", "Voisins"], "written")
+        }
+
+        // A write made right after the card's own write, before its read, sends that write as its
+        // read: the answer's `written` once heard, else the list as the card sent it, never the
+        // list as read before it (which the file no longer says, and would refuse).
+        function test_a_second_write_is_sent_over_the_card_s_own_first() {
+            mock.status = ""
+            mock.changes = []
+            mock.holdAnswers = true
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org"], categories: ["Amis"] }), root.shared]
+            const card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            tryVerify(() => card.there, 2000, "the card read")
+            const categories = card.spots.find(s => s.field === "categories")
+            card.change(categories, ["Amis", "Club"])
+            card.change(categories, ["Amis", "Club", "Voisins"])
+            compare(JSON.stringify(mock.changes.map(c => c.read)), JSON.stringify([["Amis"], ["Amis", "Club"]]), "the second over the first as sent")
+            root.cards = root.cards.map(c => c.key === root.jeanne.key ? Object.assign({}, c, { categories: ["Amis", "Club", "Voisins"] }) : c)
+            mock.answerChange(0, ["Amis", "Club"])
+            mock.answerChange(1, ["Amis", "Club", "Voisins"])
+            mock.dropReads = 1
+            card.change(categories, ["Club", "Voisins"])
+            compare(JSON.stringify(mock.changes[2].read), JSON.stringify(["Amis", "Club", "Voisins"]), "over its answered write")
         }
 
         // Review 72 R72-1, probe (b): « x » typed in b while another device makes a a2, then a

@@ -1869,10 +1869,11 @@ pub mod qobject {
         fn make_event(self: &Sioul, token: &QString, edit: &QString, calendar: &QString, orders: &QString, ties: &QString);
 
         /// One field of a thing changed from its side card (`things::change`): `value` as JSON,
-        /// as the card sends it; written by the forms' thread after every order asked before it,
-        /// told by `thing_written` with `token`.
+        /// as the card sends it, `read` the field as the card read it (JSON, "" for none: a list
+        /// written whole is written only while its file still says it); written by the forms'
+        /// thread after every order asked before it, told by `thing_written` with `token`.
         #[qinvokable]
-        fn change_thing(self: &Sioul, token: &QString, kind: &QString, id: &QString, field: &QString, value: &QString);
+        fn change_thing(self: &Sioul, token: &QString, kind: &QString, id: &QString, field: &QString, value: &QString, read: &QString);
 
         /// A new thing made from its side card (`things::make`): its fields as the card held
         /// them (`edit`, JSON), then the ties its « Lier à… » held (`ties`, addresses), one change
@@ -10232,8 +10233,8 @@ impl qobject::Sioul {
         crate::eventwrites::make(&self.qt_thread(), &self.shared(), token.to_string(), edit.to_string(), calendar.to_string(), orders.to_string(), ties.to_string());
     }
 
-    fn change_thing(&self, token: &QString, kind: &QString, id: &QString, field: &QString, value: &QString) {
-        crate::things::change(&self.qt_thread(), &self.shared(), token.to_string(), kind.to_string(), id.to_string(), field.to_string(), value.to_string());
+    fn change_thing(&self, token: &QString, kind: &QString, id: &QString, field: &QString, value: &QString, read: &QString) {
+        crate::things::change(&self.qt_thread(), &self.shared(), token.to_string(), kind.to_string(), id.to_string(), field.to_string(), value.to_string(), read.to_string());
     }
 
     fn make_thing(&self, token: &QString, kind: &QString, edit: &QString, ties: &QString) {

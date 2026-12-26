@@ -263,8 +263,18 @@ Item {
             Qt.callLater(() => mock.answered(kind + " " + json, mock.ask(kind, json)))
             return now
         }
-        function changeThing(token, kind, id, field, value) {
-            mock.changes = mock.changes.concat([{ kind: kind, id: id, field: field, value: JSON.parse(value) }])
+        function changeThing(token, kind, id, field, value, readAs) {
+            mock.changes = mock.changes.concat([{ kind: kind, id: id, field: field, value: JSON.parse(value), read: readAs === undefined ? undefined : JSON.parse(readAs) }])
+            // A person's list written whole, sent with the list as the card read it, refused when
+            // the store no longer says it (`personcard::write_field`, review 72 R72-N1): said in the
+            // status line as `things::change` says it, nothing written.
+            const asRead = readAs === undefined ? null : JSON.parse(readAs)
+            const listed = list => JSON.stringify((Array.isArray(list) ? list : []).map(e => [e.id || "", e.label || "", e.value || ""]))
+            if (kind === "person" && mock.records[id] && ["phones", "emails"].indexOf(field) >= 0 && asRead !== null && listed(asRead) !== listed(mock.records[id][field])) {
+                mock.status = "card-changed-since"
+                Qt.callLater(() => mock.thingWritten(token, JSON.stringify({ kind: kind, id: id, field: field, problem: "card-changed-since" })))
+                return
+            }
             if (kind === "person" && mock.records[id]) {
                 const now = Object.assign({}, mock.records)
                 now[id] = Object.assign({}, now[id])
@@ -690,6 +700,47 @@ Item {
             compare(find(person, "thingLine-phones-0").text, "+33 4 00 00 00 09", "shown as read")
             compare(find(person, "thingLine-phones-1").text, "+33 6 00 00 00 02")
             compare(mock.changes.length, 0)
+        }
+
+        // Review 72 R72-N1: a person's numbers are written whole by value, sent with the list as the
+        // card read it. Another device's number that reaches the store before the card hears of it
+        // (no read yet) refuses the write: nothing written over it, said, the card read again;
+        // typed again, the write goes over the list as read.
+        function test_a_person_s_numbers_changed_before_the_card_heard_are_never_written_over() {
+            const one = { id: "ph1", label: "mobile", value: "+33 6 00 00 00 01" }
+            const nine = { id: "ph9", label: "home", value: "+33 4 00 00 00 09" }
+            const persons = Object.assign({}, mock.records)
+            persons["p-lea"] = Object.assign({}, persons["p-lea"], { phones: [one] })
+            mock.records = persons
+            openPerson("p-lea")
+            // Every read the page asked as it opened shown first.
+            wait(100)
+            mock.changes = []
+            mock.status = ""
+            // Another device adds a number; the card has not heard of it.
+            const later = Object.assign({}, mock.records)
+            later["p-lea"] = Object.assign({}, later["p-lea"], { phones: [one, nine] })
+            mock.records = later
+            const line = find(person, "thingLine-phones-0")
+            compare(line.text, "+33 6 00 00 00 01")
+            line.forceActiveFocus()
+            line.cursorPosition = line.text.length
+            keyClick(Qt.Key_2)
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 1, "sent")
+            compare(JSON.stringify(mock.changes[0].read.map(e => e.id)), JSON.stringify(["ph1"]), "with the numbers as the card read them")
+            tryVerify(() => mock.status === "card-changed-since", 2000, "refused, said")
+            tryVerify(() => find(person, "thingLine-phones-1") !== null && find(person, "thingLine-phones-1").text === "+33 4 00 00 00 09", 2000, "read again")
+            compare(mock.records["p-lea"].phones.map(p => p.value), ["+33 6 00 00 00 01", "+33 4 00 00 00 09"], "never written over")
+            // Typed again over the numbers as read: written.
+            const again = find(person, "thingLine-phones-0")
+            again.forceActiveFocus()
+            again.cursorPosition = again.text.length
+            keyClick(Qt.Key_3)
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 2)
+            compare(JSON.stringify(mock.changes[1].read.map(e => e.id)), JSON.stringify(["ph1", "ph9"]))
+            compare(mock.records["p-lea"].phones.map(p => p.value), ["+33 6 00 00 00 013", "+33 4 00 00 00 09"], "written")
         }
 
         // Review 72 R72-1: a number typed, refused as changed meanwhile, then left by a click on
