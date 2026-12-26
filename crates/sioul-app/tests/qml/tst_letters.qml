@@ -52,6 +52,8 @@ Item {
                 reader: "",
                 missing: "",
                 projects: [{ id: "home", title: "Home and its repairs" }],
+                // Whom a letter may be for (« Pour… »): you and an invented child.
+                choices: [{ id: "me", name: "You" }, { id: "p-lea", name: "Léa" }],
                 letters: [{
                     id: "l1",
                     sender: "Caisse d’allocations familiales de l’Exemple",
@@ -186,7 +188,15 @@ Item {
             let changes = 0
             const counted = () => changes += 1
             section.changed.connect(counted)
-            section.letterFor("l1", ["p-lea"])
+            // Driven from the first letter's « Pour… » menu: Léa's tick (review 69 R69-7).
+            const forButton = findChild(section, "letterFor")
+            verify(forButton !== null && forButton.visible, "« Pour… » offered")
+            forButton.clicked()
+            const lea = findChild(section, "letterForPerson-p-lea")
+            verify(lea !== null)
+            tryVerify(() => lea.visible, 2000, "the menu open")
+            verify(!lea.checked)
+            mouseClick(lea)
             compare(mock.acts.length, 1)
             compare([mock.acts[0].act, mock.acts[0].args.letter, JSON.parse(mock.acts[0].args.persons)], ["letter-for", "l1", ["p-lea"]])
             compare(changes, 0, "read again only on its answer")

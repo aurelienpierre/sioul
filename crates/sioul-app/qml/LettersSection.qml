@@ -338,6 +338,7 @@ ColumnLayout {
             delegate: MenuItem {
                 required property var modelData
 
+                objectName: "letterForPerson-" + modelData.id
                 checkable: true
                 checked: forMenu.letter !== null && (forMenu.letter.persons || []).indexOf(modelData.id) >= 0
                 text: section.theme.plain(modelData.name)

@@ -14598,7 +14598,7 @@ mod tests {
             ("NewAgendaForm.qml", "form.sioul.personAct(form.personAsked, \"agenda-person\",", "token !== form.personAsked"),
             ("SubscribeForm.qml", "form.sioul.personAct(form.personAsked, \"agenda-person\",", "token !== form.personAsked"),
             ("ContactsPage.qml", "page.sioul.personAct(page.keepsAsked, \"keeps\",", "token !== page.keepsAsked"),
-            ("ContactsPage.qml", "page.sioul.personAct(ending.asked, \"end\",", "token !== ending.asked"),
+            ("ContactsPage.qml", "page.sioul.personAct(token, \"end\",", "hasOwnProperty.call(ending.pending, token)"),
         ] {
             let text = std::fs::read_to_string(dir.join("qml").join(page)).unwrap();
             assert!(text.contains(call) && text.contains(check), "{page} asks and hears its own answer");

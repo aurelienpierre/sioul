@@ -969,6 +969,8 @@ Item {
 
         property var person: null
 
+        objectName: "personKeepsFolder"
+
         onAccepted: {
             // On Windows the address is file:///C:/…, on Android a folder of the phone's storage (Theme.localPath).
             const folder = page.theme.localPath(keepsFolder.selectedFolder)
@@ -1010,6 +1012,7 @@ Item {
     Later {
         id: endForm
 
+        objectName: "personEndForm"
         sourceComponent: Component {
             SafeDialog {
                 id: ending
@@ -1018,28 +1021,45 @@ Item {
                 property string folder: ""
                 property string problem: ""
 
-                // Written by the forms' thread (`personAct("end")`, review 63 R63-10), until its
-                // answer: « Ends » waits; another asker's answer is not this dialog's.
-                property string asked: ""
+                // Written by the forms' thread (`personAct("end")`, review 63 R63-10). Each asked
+                // and not yet answered, by its token: {id, folder}, kept whatever the dialog does
+                // meanwhile (« Cancel », opened again for someone else), so that every answer is
+                // heard and said (review 69 R69-4); « Ends » waits while the person shown has one;
+                // another asker's answer is not this dialog's.
+                property var pending: ({})
+                readonly property bool asking: ending.person !== null && Object.keys(ending.pending).some(token => ending.pending[token].id === ending.person.id)
                 function save() {
-                    if (ending.asked !== "")
+                    if (ending.asking)
                         return
                     ending.problem = ""
-                    ending.asked = "person-end " + ending.person.id + " " + Date.now()
-                    page.sioul.personAct(ending.asked, "end", JSON.stringify({ id: ending.person.id, ending: JSON.stringify({ until: endDay.date, folder: ending.folder, take_out: takeOut.checked }) }))
+                    const token = "person-end " + ending.person.id + " " + Date.now()
+                    const pending = Object.assign({}, ending.pending)
+                    pending[token] = { id: ending.person.id, folder: ending.folder }
+                    ending.pending = pending
+                    page.sioul.personAct(token, "end", JSON.stringify({ id: ending.person.id, ending: JSON.stringify({ until: endDay.date, folder: ending.folder, take_out: takeOut.checked }) }))
                 }
+                // Its answer: said in the dialog while it is open on that person, else in the
+                // status line; once written, the household and the person's page read again.
                 function heard(token, text) {
-                    if (token === "" || token !== ending.asked)
+                    if (token === "" || !Object.prototype.hasOwnProperty.call(ending.pending, token))
                         return
-                    ending.asked = ""
+                    const asked = ending.pending[token]
+                    const pending = Object.assign({}, ending.pending)
+                    delete pending[token]
+                    ending.pending = pending
                     const answer = JSON.parse(text || "{}")
+                    const here = ending.opened && ending.person !== null && ending.person.id === asked.id
                     if (answer.problem) {
-                        ending.problem = answer.problem
+                        if (here)
+                            ending.problem = answer.problem
+                        else
+                            page.sioul.status = answer.problem
                         return
                     }
                     if (answer.saved > 0)
-                        page.sioul.status = page.sioul.textArgs("person-ends-saved", JSON.stringify({ n: answer.saved, path: ending.folder }))
-                    ending.close()
+                        page.sioul.status = page.sioul.textArgs("person-ends-saved", JSON.stringify({ n: answer.saved, path: asked.folder }))
+                    if (here)
+                        ending.close()
                     household.reload()
                     if (personLoader.item)
                         (personLoader.item as PersonPage).reload()
@@ -1056,7 +1076,6 @@ Item {
                 function ask(person) {
                     ending.person = person
                     ending.folder = ""
-                    ending.asked = ""
                     ending.problem = ""
                     endDay.date = ""
                     takeOut.checked = false
@@ -1079,6 +1098,7 @@ Item {
                     DateField {
                         id: endDay
 
+                        objectName: "personEndDay"
                         theme: page.theme
                         sioul: page.sioul
                         locale: page.window.sioulLocale
@@ -1133,13 +1153,14 @@ Item {
                             Layout.fillWidth: true
                         }
                         Button {
+                            objectName: "personEndCancel"
                             text: page.sioul.text("ui-cancel")
                             onClicked: ending.close()
                         }
                         Button {
                             objectName: "personEndSave"
                             highlighted: true
-                            enabled: ending.asked === ""
+                            enabled: !ending.asking
                             text: page.sioul.text("person-ends")
                             onClicked: ending.save()
                         }

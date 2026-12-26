@@ -146,6 +146,11 @@ Item {
         // A field changed on a card, a thing removed: what was asked of the forms' thread.
         property var changes: []
         property var removedThings: []
+        // A person's acts (`personAct`): recorded, answered by the test itself (`thingWritten`).
+        property var personActs: []
+        function personAct(token, act, json) {
+            mock.personActs = mock.personActs.concat([{ token: token, act: act, args: JSON.parse(json) }])
+        }
         function changeThing(token, kind, id, field, value) {
             mock.changes = mock.changes.concat([{ kind: kind, id: id, field: field, value: JSON.parse(value) }])
             if (field === "book") {
@@ -663,16 +668,80 @@ Item {
         }
 
         // « What Sioul keeps… »'s files and page are made by the forms' thread (`personAct("keeps")`,
-        // review 63 R63-10): only its own answer is heard, its problem said in the status line.
+        // review 63 R63-10): asked once the folder is chosen (its dialog's accept driven, review
+        // 69 R69-7), with the person and that folder; only its own answer is heard, its problem
+        // said in the status line.
         function test_what_sioul_keeps_is_heard_on_its_own_answer() {
             const page = createTemporaryObject(pageComponent, root, {})
-            page.keepsAsked = "person-keeps p-lea 1"
+            mock.personActs = []
+            mock.status = ""
+            const folder = findChild(page, "personKeepsFolder")
+            verify(folder !== null, "its folder's dialog")
+            folder.person = { id: "p-lea", name: "Léa" }
+            // Opened, a folder chosen in it, accepted: as the person does.
+            folder.open()
+            folder.selectedFolder = "file:///stand-in/out"
+            folder.accept()
+            // The dialog shown and gone: the window takes the keyboard back for the tests after.
+            root.Window.window.requestActivate()
+            wait(20)
+            compare(mock.personActs.length, 1)
+            compare([mock.personActs[0].act, mock.personActs[0].args.id, mock.personActs[0].args.folder], ["keeps", "p-lea", "/stand-in/out"])
+            const token = mock.personActs[0].token
+            compare(page.keepsAsked, token)
             mock.thingWritten("another", JSON.stringify({ kind: "person", act: "keeps", problem: "elsewhere" }))
             compare(mock.status, "", "another asker's answer")
-            compare(page.keepsAsked, "person-keeps p-lea 1")
-            mock.thingWritten("person-keeps p-lea 1", JSON.stringify({ kind: "person", id: "p-lea", act: "keeps", problem: "person-gone" }))
+            compare(page.keepsAsked, token)
+            mock.thingWritten(token, JSON.stringify({ kind: "person", id: "p-lea", act: "keeps", problem: "person-gone" }))
             compare(mock.status, "person-gone")
             compare(page.keepsAsked, "", "heard once")
+            mock.status = ""
+        }
+
+        // « Ends… » is written by the forms' thread (`personAct("end")`, review 63 R63-10, review 69
+        // R69-7): its Save asks once with the day chosen and waits; another asker's answer does
+        // nothing; its problem stays in the dialog; written, the dialog closes. Cancelled while it
+        // runs, or opened again for someone else, its answer is still heard: its problem in the
+        // status line (review 69 R69-4).
+        function test_a_person_s_end_is_written_off_the_window_s_thread() {
+            const page = createTemporaryObject(pageComponent, root, {})
+            mock.personActs = []
+            mock.status = ""
+            const form = findChild(page, "personEndForm")
+            verify(form !== null)
+            const dialog = form.now()
+            dialog.ask({ id: "p-lea", name: "Léa", partner: false })
+            tryVerify(() => dialog.opened, 2000)
+            findChild(dialog, "personEndDay").date = "2026-12-01"
+            const save = findChild(dialog, "personEndSave")
+            save.clicked()
+            compare(mock.personActs.length, 1)
+            compare([mock.personActs[0].act, mock.personActs[0].args.id, JSON.parse(mock.personActs[0].args.ending).until], ["end", "p-lea", "2026-12-01"])
+            verify(!save.enabled, "one per press")
+            save.clicked()
+            compare(mock.personActs.length, 1)
+            mock.thingWritten("another", JSON.stringify({ kind: "person", act: "end", problem: "elsewhere" }))
+            verify(dialog.opened && dialog.problem === "", "another asker's answer")
+            mock.thingWritten(mock.personActs[0].token, JSON.stringify({ kind: "person", id: "p-lea", act: "end", problem: "person-gone" }))
+            compare(dialog.problem, "person-gone", "said in the dialog")
+            verify(dialog.opened && save.enabled)
+            save.clicked()
+            mock.thingWritten(mock.personActs[1].token, JSON.stringify({ kind: "person", id: "p-lea", act: "end", problem: "", saved: 0, taken_out: 0 }))
+            tryVerify(() => !dialog.opened, 2000, "written: closed")
+            // Asked, cancelled, opened again for someone else: its problem said in the status line.
+            dialog.ask({ id: "p-lea", name: "Léa", partner: false })
+            tryVerify(() => dialog.opened, 2000)
+            save.clicked()
+            findChild(dialog, "personEndCancel").clicked()
+            tryVerify(() => !dialog.opened, 2000)
+            dialog.ask({ id: "p-tom", name: "Tom", partner: false })
+            tryVerify(() => dialog.opened, 2000)
+            verify(save.enabled, "Tom has none asked")
+            mock.thingWritten(mock.personActs[2].token, JSON.stringify({ kind: "person", id: "p-lea", act: "end", problem: "person-gone" }))
+            compare(mock.status, "person-gone", "said once its dialog moved on")
+            compare(dialog.problem, "", "never on Tom's")
+            verify(dialog.opened)
+            dialog.close()
             mock.status = ""
         }
 
