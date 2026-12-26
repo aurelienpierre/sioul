@@ -1004,6 +1004,9 @@ Item {
                                 visible: bill.modelData.kind !== "credit-note" || bill.modelData.pay_back
                                 text: page.sioul.text(bill.modelData.kind === "credit-note" ? "invoice-paid-back" : "invoice-paid")
                                 checked: bill.modelData.paid
+                                // Waits while its invoice is asked: a tick then an untick before the
+                                // answer would lose the untick (review 83 R83-3).
+                                enabled: !page.paying(bill.modelData.number)
                                 onToggled: page.setPaid(bill.modelData.number, checked)
                             }
                             Button {
@@ -1156,11 +1159,14 @@ Item {
 
     // An invoice's « Payée » (or « Remboursée »), made by the forms' thread, never the window's
     // (`datedAct("invoice-paid")`, `dated::act`): each asked and not yet answered, by its token,
-    // its number. A box toggled again while its invoice is asked makes nothing more; the answer's
-    // problem is said, and the page is read again.
+    // its number. A box waits while its invoice is asked (`paying`), so that no toggle is lost; the
+    // answer's problem is said, and the page is read again.
     property var paidPending: ({})
+    function paying(number) {
+        return Object.keys(page.paidPending).some(token => page.paidPending[token] === number)
+    }
     function setPaid(number, paid) {
-        if (Object.keys(page.paidPending).some(token => page.paidPending[token] === number))
+        if (page.paying(number))
             return
         const token = "invoice-paid " + number + " " + Date.now()
         const pending = Object.assign({}, page.paidPending)

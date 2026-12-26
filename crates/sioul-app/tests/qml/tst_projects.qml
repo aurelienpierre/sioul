@@ -718,6 +718,36 @@ Item {
             mock.shownExtra = ({})
         }
 
+        // Ticked, then clicked again before the answer (review 83 R83-3): the box waits while its
+        // invoice is asked, so the second click changes nothing and sends nothing; once answered,
+        // an untick is sent as such, never lost.
+        function test_an_invoice_s_box_waits_while_it_is_asked() {
+            mock.datedActs = []
+            mock.shownExtra = { for_client: true, client: "Example", unbilled: "2 h", invoices: [{ number: "F-1", date: "2099-01-02", total: "100 €", note: "", kind: "invoice", paid: false }] }
+            const page = createTemporaryObject(pageComponent, root)
+            waitForRendering(page)
+            page.open("lumen")
+            tryVerify(() => named(page, "projectInvoicePaid") !== null && named(page, "projectInvoicePaid").visible, 2000, "its box")
+            let box = named(page, "projectInvoicePaid")
+            verify(box.enabled, "open before anything is asked")
+            box.toggle()
+            box.toggled()
+            compare(mock.datedActs.length, 1, "the tick asked")
+            compare(JSON.stringify(mock.datedActs[0].args), JSON.stringify({ number: "F-1", paid: true }))
+            verify(!box.enabled, "it waits while asked: no untick can be made and lost")
+            verify(box.checked, "the tick shown, as asked")
+            mock.shownExtra = { for_client: true, client: "Example", unbilled: "2 h", invoices: [{ number: "F-1", date: "2099-01-02", total: "100 €", note: "", kind: "invoice", paid: true }] }
+            mock.thingWritten(mock.datedActs[0].token, JSON.stringify({ kind: "dated", act: "invoice-paid", key: "F-1", problem: "" }))
+            tryVerify(() => named(page, "projectInvoicePaid") !== null && named(page, "projectInvoicePaid").enabled, 2000, "open again once answered")
+            box = named(page, "projectInvoicePaid")
+            verify(box.checked, "paid, as read again")
+            box.toggle()
+            box.toggled()
+            compare(mock.datedActs.length, 2, "the untick asked")
+            compare(JSON.stringify(mock.datedActs[1].args), JSON.stringify({ number: "F-1", paid: false }))
+            mock.shownExtra = ({})
+        }
+
         function test_the_rate_is_said_in_its_client_s_currency() {
             mock.shownExtra = { for_client: true, client: "ACME", rate: 60, rate_words: "60,00 CHF" }
             const page = createTemporaryObject(pageComponent, root)
