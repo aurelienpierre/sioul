@@ -453,11 +453,31 @@ Item {
         onTriggered: editor.flush()
     }
 
+    // Who the invoice may bill, matching what is typed, asked off the window's thread (the
+    // profiles' file and the clients' store are read there: review 84 R84-7); the answer to what
+    // is typed now only. A stand-in without `ask` (the window's tests) answers at once.
+    readonly property Asked clientChoices: Asked {
+        sioul: editor.sioul
+        kind: "invoice-clients"
+        direct: () => editor.sioul.invoiceClients(JSON.parse(editor.clientChoices.args).query)
+        onArrived: text => {
+            if (clientField.text.trim() !== "")
+                editor.found = JSON.parse(text || "[]")
+        }
+    }
+
     Timer {
         id: looking
 
         interval: 250
-        onTriggered: editor.found = clientField.text.trim() === "" ? [] : JSON.parse(editor.sioul.invoiceClients(clientField.text) || "[]")
+        onTriggered: {
+            if (clientField.text.trim() === "") {
+                editor.found = []
+                return
+            }
+            editor.clientChoices.args = JSON.stringify({ query: clientField.text })
+            editor.clientChoices.again()
+        }
     }
 
     ScrollView {

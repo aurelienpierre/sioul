@@ -3949,10 +3949,6 @@ pub mod qobject {
         #[qinvokable]
         fn write_invoice_mail(self: &Sioul, number: &QString) -> QString;
 
-        /// Who an invoice may bill, matching `query`: [{ref, name, detail}].
-        #[qinvokable]
-        fn invoice_clients(self: &Sioul, query: &QString) -> QString;
-
         /// Settings ▸ Invoices, as JSON (`invoices::settings_view`).
         #[qinvokable]
         fn invoice_settings(self: &Sioul) -> QString;
@@ -12346,10 +12342,6 @@ impl qobject::Sioul {
         QString::from(&crate::invoices::write_mail(&self.shared(), &number.to_string()))
     }
 
-    fn invoice_clients(&self, query: &QString) -> QString {
-        QString::from(&crate::invoices::client_choices(&self.shared(), &query.to_string()))
-    }
-
     fn invoice_settings(&self) -> QString {
         QString::from(&crate::invoices::settings_view())
     }
@@ -12729,6 +12721,15 @@ impl qobject::Sioul {
             "contact-move" => {
                 let asked = json.clone();
                 Arc::new(move || crate::contactcard::move_check(&asked))
+            }
+            // Who an invoice may bill, by {query} (InvoiceEditor.qml's client field, as it is
+            // typed): the profiles' file and the clients' store read here, never on the window's
+            // thread, a client whose Delete waits left out (review 84 R84-7). [{ref, name, detail}].
+            "invoice-clients" => {
+                let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
+                let query = asked["query"].as_str().unwrap_or_default().to_string();
+                let shared = self.shared();
+                Arc::new(move || crate::invoices::client_choices(&shared, &query))
             }
             // A supply's stock, lots, planned tasks and history for its side card's block, by {id}
             // (`supplies::card`): the list, the movements and the tasks read here, never on the
@@ -13877,6 +13878,19 @@ mod tests {
         let written = source.split("\nfn write_setting(").nth(1).unwrap().split("\n}\n").next().unwrap();
         let arm = written.split("(AVAILABILITY_SAVE, config::SettingValue::Text(text)) => {").nth(1).unwrap().split("\n        }\n").next().unwrap();
         assert!(arm.contains("servers::save_availability_answered(&text)") && arm.contains("\"availability-saved\"") && arm.contains("\"token\": order.raw"), "{arm}");
+    }
+
+    /// The invoices' client picker asks who may be billed off the window's thread (review 84
+    /// R84-7): no invokable reads the profiles' file or the store there; `ask("invoice-clients")`
+    /// lists them, and the editor asks it.
+    #[test]
+    fn the_invoices_client_picker_reads_off_the_window_s_thread() {
+        let source = include_str!("backend.rs");
+        assert!(!source.contains(&["fn invoice", "_clients("].concat()), "no invokable left");
+        let arm = source.split("            \"invoice-clients\" => {").nth(1).expect("the ask's arm").split("\n            }\n").next().unwrap();
+        assert!(arm.contains("Arc::new(move || crate::invoices::client_choices(&shared, &query))"), "{arm}");
+        let editor = include_str!("../qml/InvoiceEditor.qml");
+        assert!(editor.contains("kind: \"invoice-clients\"") && !editor.contains(&["sioul.invoice", "Clients(clientField"].concat()), "the editor asks");
     }
 
     /// The window's font (Settings ▸ Display ▸ « Police », 15cc): the core's choices and the

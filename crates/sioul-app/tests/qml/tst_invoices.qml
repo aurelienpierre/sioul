@@ -242,6 +242,22 @@ Item {
         }
     }
 
+    // A stand-in for Sioul's `ask` (asked.rs): what is asked kept, answered by the test.
+    Component {
+        id: askerComponent
+
+        QtObject {
+            property var asked: []
+
+            signal answered(string key, string answer)
+
+            function ask(kind, json) {
+                asked = asked.concat([{ kind: kind, json: json }])
+                return ""
+            }
+        }
+    }
+
     TestCase {
         name: "Invoices"
         when: windowShown
@@ -427,6 +443,26 @@ Item {
             editor.removeLine(1)
             compare(JSON.stringify(mock.changes[mock.changes.length - 1].removed), JSON.stringify(["l2"]))
             verify(texts(editor).indexOf("•  This invoice’s PDF will carry no Factur-X data yet.") >= 0, "the notes said before the issue")
+        }
+
+        // Review 84 R84-7: who the invoice may bill is asked off the window's thread as the client's
+        // name is typed (`ask("invoice-clients")`), the answer to what is typed now only taken.
+        function test_the_client_picker_asks_off_the_window_s_thread() {
+            const tab = createTemporaryObject(tabComponent, root, { width: 900, height: 700 })
+            tab.openDraft("20261117-090000-abcdef")
+            const editor = editorOf(tab)
+            tryVerify(() => named(editor, "invoiceClientField").length === 1, 3000)
+            const asker = createTemporaryObject(askerComponent, root)
+            editor.clientChoices.sioul = asker
+            const field = named(editor, "invoiceClientField")[0]
+            field.text = "Lum"
+            field.textEdited()
+            tryVerify(() => asker.asked.length === 1, 2000, "asked once the typing stops")
+            compare([asker.asked[0].kind, JSON.parse(asker.asked[0].json).query].join("|"), "invoice-clients|Lum")
+            asker.answered("invoice-clients " + JSON.stringify({ query: "Lu" }), JSON.stringify([{ ref: "old", name: "Old", detail: "" }]))
+            compare(editor.found.length, 0, "an older question's answer not taken")
+            asker.answered("invoice-clients " + JSON.stringify({ query: "Lum" }), JSON.stringify([{ ref: "sioul:contact/lumen", name: "Studio Lumen", detail: "A business" }]))
+            compare(editor.found.map(f => f.name).join(","), "Studio Lumen")
         }
 
         // Every field saves as it is typed, and what waits is written before
