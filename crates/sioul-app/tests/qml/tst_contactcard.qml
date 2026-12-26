@@ -182,8 +182,15 @@ Item {
         }
         // What was asked again after a write (`askSaid`), answered later by `answered`.
         property var saidAsks: []
+        // Reads of a card asked again that never come, as when another card's ask of the same
+        // kind replaces them (asked.rs keeps one ask of a kind, review 78 R78-2).
+        property int dropReads: 0
         function askSaid(kind, json) {
             mock.saidAsks = mock.saidAsks.concat([kind + " " + json])
+            if (kind === "thing-card" && mock.dropReads > 0) {
+                mock.dropReads -= 1
+                return ""
+            }
             // What moving a card would cost, and a card read again, answered a moment later as the backend does.
             if (kind === "contact-move" || kind === "thing-card")
                 Qt.callLater(() => mock.answered(kind + " " + json, mock.ask(kind, json)))
@@ -382,6 +389,7 @@ Item {
             mock.filters = []
             mock.calendars = { lines: [], agendas: [] }
             mock.saidAsks = []
+            mock.dropReads = 0
             mock.readOnTheWindowsThread = 0
             mock.changes = []
             mock.removedThings = []
@@ -1497,6 +1505,87 @@ Item {
             compare(JSON.stringify(mock.changes[1].value), JSON.stringify(["https://a.example.org1", "https://b.example.orgx", "https://c.example.org"]))
             compare(mock.status, "")
             compare(card.typing, null)
+        }
+
+        // Review 78 R78-2: the same older read shown, then the card's write answered, and the read
+        // its answer asks never comes (another card's ask replaced it). Enter, refused while the
+        // card shows the older read, asks that read again: it comes, and the next Enter writes
+        // the words over « a1 ».
+        function test_a_refused_enter_asks_again_for_the_read_of_its_own_write() {
+            mock.status = ""
+            mock.changes = []
+            const card = olderReadShown()
+            const b = root.named(card, "thingLine-urls-1")
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org1", "https://b.example.org", "https://c.example.org"] }), root.shared]
+            mock.dropReads = 1
+            mock.answerChange(0)
+            wait(50)
+            compare(card.parked, null, "the read the answer asked never came")
+            verify(card.ownWrites.urls.over === true, "still over")
+            mock.status = ""
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 1, "refused while the older read is shown")
+            compare(mock.status, "card-changed-since-kept")
+            tryVerify(() => card.parked !== null, 2000, "the read asked again")
+            mock.status = ""
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 2, "written once that read came")
+            compare(JSON.stringify(mock.changes[1].value), JSON.stringify(["https://a.example.org1", "https://b.example.orgx", "https://c.example.org"]))
+            compare(mock.status, "")
+            compare(b.text, "https://b.example.orgx")
+        }
+
+        // The same, the field changed by a choice rather than words: refused while the older read
+        // is shown, it asks that read again, and the next choice is written.
+        function test_a_refused_choice_asks_again_for_the_read_of_its_own_write() {
+            mock.status = ""
+            mock.changes = []
+            const card = olderReadShown()
+            root.named(card, "thingLine-urls-1").focus = false
+            compare(mock.status, "card-changed-since", "the words left go, said")
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org1", "https://b.example.org", "https://c.example.org"] }), root.shared]
+            mock.dropReads = 1
+            mock.answerChange(0)
+            wait(50)
+            verify(card.ownWrites.urls.over === true, "still over")
+            const urls = card.spots.find(s => s.field === "urls")
+            mock.status = ""
+            card.change(urls, ["https://q.example.org"])
+            compare(mock.changes.length, 1, "refused while the older read is shown")
+            compare(mock.status, "card-changed-since")
+            tryVerify(() => card.ownWrites.urls === undefined, 2000, "the read asked again came")
+            compare(card.thing.record.urls[0], "https://a.example.org1")
+            mock.status = ""
+            card.change(urls, ["https://q.example.org"])
+            compare(mock.changes.length, 2, "the next choice written")
+            compare(mock.status, "")
+        }
+
+        // « a1 » written and not answered, « x » typed in b, then a read made before that write
+        // comes (z in a's place): Enter is refused and the words wait in b.
+        function olderReadShown() {
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org", "https://b.example.org", "https://c.example.org"] }), root.shared]
+            const card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            tryVerify(() => card.there && root.named(card, "thingLine-urls-2") !== undefined, 2000, "the card read")
+            const a = root.named(card, "thingLine-urls-0")
+            const b = root.named(card, "thingLine-urls-1")
+            a.forceActiveFocus()
+            a.cursorPosition = a.text.length
+            keyClick(Qt.Key_1)
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 1, "« a1 » written")
+            b.forceActiveFocus()
+            b.cursorPosition = b.text.length
+            keyClick(Qt.Key_X)
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://z.example.org", "https://b.example.org", "https://c.example.org"] }), root.shared]
+            mock.itemsChanged("contacts", JSON.stringify(["jeanne-1"]))
+            tryVerify(() => card.parked !== null, 2000, "the read waits")
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 1, "never [z, bx, c] sent over « a1 »")
+            compare(mock.status, "card-changed-since-kept")
+            compare(card.parked, null, "the older read shown")
+            return card
         }
 
         // Review 72 R72-N5: « 1 » written in a, « 2 » typed on that same line, then the write's

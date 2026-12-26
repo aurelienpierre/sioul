@@ -397,7 +397,20 @@ CardFrame {
         // (`ownWrites`): a read that then says it as its answer does is no change.
         if (kept)
             card.typing = { field: field, index: index, part: typed.part, read: card.valueOf(field), begun: now }
+        if (waits)
+            card.askOwnRead(field)
         return true
+    }
+
+    // The read that ends an `over` write of `field` once every write of it is answered: asked
+    // again at each refusal it causes, for the one its answer asked (`written`) may never come
+    // (asked.rs keeps one ask of a kind, and every card asks « thing-card »: another card's read
+    // asked meanwhile replaces it, review 78 R78-2). While a write is not answered, its answer
+    // asks it.
+    function askOwnRead(field) {
+        const own = card.ownWrites[field]
+        if (own !== undefined && own.over === true && own.tokens.length === 0)
+            card.cardAsk.againSaid()
     }
 
     // Whether the field as read again (`fresh`) says what the typing began over (`typed.read`).
@@ -714,6 +727,7 @@ CardFrame {
         // put the write back as it was; said, until the read of that write comes (review 75 R75-2).
         if (!card.making && card.ownWrites[spot.field] !== undefined && card.ownWrites[spot.field].over === true) {
             card.sioul.status = card.sioul.text("card-changed-since")
+            card.askOwnRead(spot.field)
             return
         }
         // A contact into another book: what that book would lose or change asked first, as the
