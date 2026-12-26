@@ -638,6 +638,37 @@ Item {
             mock.personsChanged()
         }
 
+        // Review 70 R70-1 on a person's card: a number being typed while another device puts a
+        // number before it (the persons changed: their card read again) is never written over the
+        // number now in its row; nothing is written, the card shows them as read and says so.
+        function test_a_person_s_number_typed_is_never_written_over_another() {
+            openPerson("p-lea")
+            mock.changes = []
+            mock.status = ""
+            const kept = mock.records
+            const line = find(person, "thingLine-phones-0")
+            compare(line.text, "+33 6 00 00 00 02")
+            line.forceActiveFocus()
+            line.cursorPosition = line.text.length
+            keyClick(Qt.Key_3)
+            const persons = Object.assign({}, mock.records)
+            persons["p-lea"] = Object.assign({}, persons["p-lea"], { phones: [{ id: "ph9", label: "home", value: "+33 4 00 00 00 09" }, { id: "ph1", label: "mobile", value: "+33 6 00 00 00 02" }] })
+            mock.records = persons
+            mock.personsChanged()
+            wait(50)
+            compare(find(person, "thingLine-phones-0"), line, "no row made again")
+            compare(line.text, "+33 6 00 00 00 023")
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 0, "never written over the number now in its row")
+            compare(mock.status, "card-changed-since")
+            wait(50)
+            compare(find(person, "thingLine-phones-0").text, "+33 4 00 00 00 09", "shown as read")
+            compare(find(person, "thingLine-phones-1").text, "+33 6 00 00 00 02")
+            compare(mock.changes.length, 0)
+            mock.records = kept
+            mock.personsChanged()
+        }
+
         // Their phones, e-mail addresses and places are the card's own blocks, each line written
         // alone by the card (`changeThing`), its id and label kept (card-unity step 13d).
         function test_a_person_s_details_are_their_card_s_lines() {
