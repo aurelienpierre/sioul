@@ -813,5 +813,69 @@ Item {
             compare(household.removedLine, "", "put back: nothing to say")
             compare(mock.writtenOnTheWindowsThread, 0, "nothing written on the window's thread")
         }
+
+        // A removal's answer is heard whatever the dialog shows by then (review 69 R69-4):
+        // « Cancel » pressed while it runs, its error is said on the household's line; « Remove… »
+        // opened on someone else before it came, Léa's removal is said there with its Undo, and
+        // the dialog stays on the other person, whose own answer is said in it.
+        function test_a_removal_s_answer_is_said_whatever_the_dialog_shows() {
+            mock.removed = []
+            mock.holdActs = ["remove"]
+            household.removedLine = ""
+            household.removedUndo = ""
+            const overlay = household.Overlay.overlay
+            // The dialog's words: found while it is open (a closed popup leaves the overlay).
+            const found = () => find(overlay, "personRemovePoints")
+            const lastRemove = () => mock.acts.filter(a => a.act === "remove").pop()
+            household.askRemove("p-lea")
+            tryVerify(() => found() !== null && found().visible, 2000)
+            const words = found()
+            const points = () => words
+            const remove = find(overlay, "personRemoveDo")
+            const cancel = find(overlay, "personRemoveCancel")
+            verify(remove.enabled)
+            remove.clicked()
+            const first = lastRemove()
+            compare(first.args.id, "p-lea")
+            verify(!remove.enabled, "one removal per press")
+            cancel.clicked()
+            tryVerify(() => !points().visible, 2000, "closed while it runs")
+            mock.thingWritten(first.token, JSON.stringify({ kind: "person", id: "p-lea", act: "remove", problem: "person-gone" }))
+            compare(household.removedLine, "person-gone", "its error said once its dialog closed")
+            verify(!find(household, "householdUndo").visible, "no Undo for what was not done")
+            // Asked again, then « Remove… » opened on Kai before its answer came.
+            household.askRemove("p-lea")
+            tryVerify(() => points().visible, 2000)
+            verify(remove.enabled, "its earlier removal answered: the button is free")
+            remove.clicked()
+            const second = lastRemove()
+            verify(second.token !== first.token)
+            cancel.clicked()
+            tryVerify(() => !points().visible, 2000)
+            household.askRemove("p-kai")
+            tryVerify(() => points().visible, 2000)
+            verify(remove.enabled, "Kai has no removal asked")
+            mock.thingWritten(second.token, JSON.stringify({ kind: "person", id: "p-lea", act: "remove", problem: "", line: "person-removed-to-me", undo: "1790000000001" }))
+            compare(household.removedLine, "person-removed-to-me", "Léa's removal said")
+            compare(household.removedUndo, "1790000000001", "with its Undo")
+            verify(find(household, "householdUndo").visible)
+            verify(points().visible, "the dialog stays on Kai")
+            // Kai's own answer: its error in the open dialog, not on the line; then removed, closed.
+            remove.clicked()
+            compare(mock.removed.slice(-1), ["p-kai:true"])
+            const third = lastRemove()
+            mock.thingWritten(third.token, JSON.stringify({ kind: "person", id: "p-kai", act: "remove", problem: "person-gone" }))
+            verify(points().visible && remove.enabled, "said in its dialog")
+            verify(labels(overlay, []).indexOf("person-gone") >= 0, "said: " + labels(overlay, []).join(" | "))
+            compare(household.removedLine, "person-removed-to-me", "not on the line")
+            remove.clicked()
+            mock.thingWritten(lastRemove().token, JSON.stringify({ kind: "person", id: "p-kai", act: "remove", problem: "", line: "person-removed-to-nobody", undo: "1790000000002" }))
+            tryVerify(() => !points().visible, 2000, "removed: its dialog closes")
+            compare(household.removedLine, "person-removed-to-nobody")
+            compare(household.removedUndo, "1790000000002")
+            mock.holdActs = []
+            household.removedLine = ""
+            household.removedUndo = ""
+        }
     }
 }

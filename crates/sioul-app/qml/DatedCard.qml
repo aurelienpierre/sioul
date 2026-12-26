@@ -60,19 +60,35 @@ CardFrame {
     }
 
     // « Make a person of “…” », made by the forms' thread (`personAct("make-person-of")`, review
-    // 63 R63-10): said on its own answer as the card's other acts are (`written`).
-    property string personAsked: ""
+    // 63 R63-10). Each asked and not yet answered, by its token: the thing it was asked from
+    // (kind and key). Said on its own answer as the card's other acts are (`written`) while the
+    // card still shows that thing; once the card moved to another, its problem goes to the
+    // status line and the new thing's button is free (review 69 R69-4).
+    property var personPending: ({})
+    readonly property bool personAsking: Object.keys(card.personPending).some(token => card.personPending[token] === card.kind + " " + card.key)
     function makePerson(name) {
-        if (card.personAsked !== "")
+        if (card.personAsking)
             return
-        card.personAsked = "make-person-of " + card.key + " " + Date.now()
-        card.sioul.personAct(card.personAsked, "make-person-of", JSON.stringify({ name: name }))
+        const token = "make-person-of " + card.key + " " + Date.now()
+        const pending = Object.assign({}, card.personPending)
+        pending[token] = card.kind + " " + card.key
+        card.personPending = pending
+        card.sioul.personAct(token, "make-person-of", JSON.stringify({ name: name }))
     }
     function personHeard(token, text) {
-        if (token === "" || token !== card.personAsked)
+        if (token === "" || !Object.prototype.hasOwnProperty.call(card.personPending, token))
             return
-        card.personAsked = ""
-        card.written(JSON.parse(text || "{}").problem || "")
+        const from = card.personPending[token]
+        const pending = Object.assign({}, card.personPending)
+        delete pending[token]
+        card.personPending = pending
+        const problem = JSON.parse(text || "{}").problem || ""
+        if (from === card.kind + " " + card.key)
+            card.written(problem)
+        else if (problem !== "")
+            card.sioul.status = problem
+        else
+            card.window.agendaAgain()
     }
     Connections {
         target: card.sioul
@@ -249,7 +265,7 @@ CardFrame {
             visible: card.there && card.kind === "paper" && (card.shown.texts || []).length > 0
             flat: true
             text: card.there && (card.shown.texts || []).length > 0 ? card.theme.plain(card.sioul.textWith("person-make", "name", card.shown.texts[0])) : ""
-            enabled: card.personAsked === ""
+            enabled: !card.personAsking
             onClicked: card.makePerson(card.shown.texts[0])
         },
         // An invoice: paid, with Undo in the status line.

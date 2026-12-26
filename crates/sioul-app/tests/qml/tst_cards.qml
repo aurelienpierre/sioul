@@ -370,7 +370,17 @@ Item {
                 return JSON.stringify({ there: true, kind: kind, key: key, title: "CAF", mark: "Date asked · four days left", when: "Friday 30 October", filled: true, read: true, lines: ["A request", "By Friday 30 October (“within two months”)"], edit: mock.letterTask ? "task" : "letter-dates", task: mock.letterTask, task_open: mock.letterTask !== "", into_agenda: true, can_task: true, file: "/notes/letters/caf.pdf", project: "", item: { deadline: "2096-10-30", appointment: "", time: "" } })
             if (kind === "invoice" && key === "2026-002")
                 return JSON.stringify({ there: true, kind: kind, key: key, title: "2026-002 · Fernhill · €480", mark: "Invoice due · tomorrow", when: "Tuesday", filled: false, lines: [], edit: "none", why: "dated-invoice-record", number: "2026-002", paid: false })
+            // Two papers whose holder text names nobody of the household: « Make a person of “…” ».
+            if (kind === "paper" && (key === "pa-1" || key === "pa-2"))
+                return JSON.stringify({ there: true, kind: kind, key: key, title: key === "pa-1" ? "Library card" : "School card", mark: "Valid until · in five days", when: "Friday", filled: true, lines: [], edit: "paper", item: { id: key }, texts: [key === "pa-1" ? "Noé Exemple" : "Kim Exemple"] })
             return JSON.stringify({ there: false })
+        }
+        // A person's acts (`personAct`), made by the forms' thread and told by `thingWritten`:
+        // recorded, answered by the test itself.
+        signal thingWritten(string token, string answer)
+        property var personActs: []
+        function personAct(token, act, json) {
+            mock.personActs = mock.personActs.concat([{ token: token, act: act, args: JSON.parse(json) }])
         }
         property string letterTask: ""
         function letterDates(id, edit) {
@@ -3596,6 +3606,52 @@ Item {
             verify(!root.find(host.datedCard, "cardEdit").visible)
             compare(root.find(host.datedCard, "cardWhy").text, "dated-invoice-record")
             verify(root.find(host.datedCard, "datedMark").color === Qt.rgba(0, 0, 0, 0) || String(root.find(host.datedCard, "datedMark").color) === "#00000000", "never filled")
+        }
+
+        // A paper's « Make a person of “…” » is made by the forms' thread (`personAct`) and said on
+        // its own answer (review 63 R63-10, review 69 R69-4 and R69-7): the button waits, another
+        // asker's answer does nothing, its problem is said on the card while it shows that paper;
+        // once the card moved to another paper, its problem goes to the status line and the other
+        // paper's button is free; made, the card reads again and the agenda's marks follow.
+        function test_a_paper_s_person_is_made_off_the_window_s_thread() {
+            const host = makeHost()
+            mock.personActs = []
+            mock.status = ""
+            verify(host.show({ kind: "dated", datedKind: "paper", srcKey: "pa-1" }))
+            wait(20)
+            const card = host.datedCard
+            const make = root.find(card, "datedMakePerson")
+            verify(make.visible && make.enabled)
+            make.clicked()
+            compare(mock.personActs.length, 1)
+            compare(mock.personActs[0].act, "make-person-of")
+            compare(mock.personActs[0].args.name, "Noé Exemple")
+            verify(!make.enabled, "one per press")
+            make.clicked()
+            compare(mock.personActs.length, 1)
+            mock.thingWritten("another", JSON.stringify({ kind: "person", id: "", act: "make-person-of", problem: "person-no-name" }))
+            verify(!make.enabled && card.problem === "", "another asker's answer")
+            mock.thingWritten(mock.personActs[0].token, JSON.stringify({ kind: "person", id: "", act: "make-person-of", problem: "person-name-taken" }))
+            compare(card.problem, "person-name-taken", "said on its card")
+            verify(make.enabled)
+            // Asked again, then the card moves to another paper before the answer.
+            make.clicked()
+            compare(mock.personActs.length, 2)
+            host.show({ kind: "dated", datedKind: "paper", srcKey: "pa-2" })
+            wait(20)
+            compare(host.datedCard, card, "the same card, another paper")
+            compare(card.title, "School card")
+            verify(make.enabled, "the other paper's button is free")
+            mock.thingWritten(mock.personActs[1].token, JSON.stringify({ kind: "person", id: "", act: "make-person-of", problem: "person-name-taken" }))
+            compare(card.problem, "", "never said on the other paper")
+            compare(mock.status, "person-name-taken", "said in the status line")
+            // The other paper's own: made, read again, the agenda's marks follow.
+            make.clicked()
+            compare(mock.personActs[2].args.name, "Kim Exemple")
+            const asked = shell.agendaAsked
+            mock.thingWritten(mock.personActs[2].token, JSON.stringify({ kind: "person", id: "p-kim", act: "make-person-of", problem: "" }))
+            verify(shell.agendaAsked > asked, "written: the agenda follows")
+            verify(make.enabled && card.problem === "")
         }
 
         // A call's card: opened by its address; its head says what it was and when;

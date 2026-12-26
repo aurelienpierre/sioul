@@ -734,6 +734,51 @@ Item {
             compare(mock.madeHere, 0, "never made on the window's thread")
         }
 
+        // A deposit's answer is heard whatever the dialog shows by then (review 69 R69-4): closed
+        // by « Cancel » while it runs, its error goes to the status line; opened again meanwhile,
+        // Make waits for the first answer (one press, one deposit), and the first draft is opened
+        // without closing the new dialog, whose own answer then closes it.
+        function test_a_deposit_s_answer_is_heard_once_its_dialog_moved_on() {
+            mock.holdDrafts = true
+            mock.status = ""
+            const tab = createTemporaryObject(tabComponent, root, { width: 900, height: 700 })
+            tryVerify(() => named(tab, "invoiceRow").length === 3, 5000)
+            const open = () => overlay(tab, "invoiceDepositShare").some(i => i.visible)
+            const before = mock.draftTokens.length
+            tab.askDeposit("d-1")
+            tryVerify(open, 3000)
+            const save = overlay(tab, "invoiceDepositSave")[0]
+            const cancel = overlay(tab, "invoiceDepositCancel")[0]
+            save.clicked()
+            compare(mock.draftTokens.length, before + 1)
+            cancel.clicked()
+            tryVerify(() => !open(), 3000, "closed while it runs")
+            mock.invoiceDraftMade(mock.draftTokens[before], JSON.stringify({ error: "invoices-deposit-gone" }))
+            compare(mock.status, "invoices-deposit-gone", "its error said once its dialog closed")
+            // Asked, then opened again before the answer: Make waits; the first draft is opened, the dialog stays.
+            tab.askDeposit("d-1")
+            tryVerify(open, 3000)
+            verify(save.enabled, "its earlier deposit answered")
+            save.clicked()
+            compare(mock.draftTokens.length, before + 2)
+            cancel.clicked()
+            tryVerify(() => !open(), 3000)
+            tab.askDeposit("d-1")
+            tryVerify(open, 3000)
+            verify(!save.enabled, "one deposit at a time")
+            save.clicked()
+            compare(mock.draftTokens.length, before + 2, "none made meanwhile")
+            mock.invoiceDraftMade(mock.draftTokens[before + 1], JSON.stringify({ draft: "d-3" }))
+            compare(tab.draftId, "d-3", "the first deposit opened")
+            verify(open() && save.enabled, "the dialog opened again stays, free")
+            save.clicked()
+            compare(mock.draftTokens.length, before + 3)
+            mock.invoiceDraftMade(mock.draftTokens[before + 2], JSON.stringify({ draft: "d-4" }))
+            tryVerify(() => !open(), 3000, "its own answer closes it")
+            compare(tab.draftId, "d-4")
+            mock.holdDrafts = false
+        }
+
         // At a phone's 360 points: the rows and the editor's fields within the screen.
         function test_a_phone_keeps_everything_within_its_width() {
             fakeWindow.compact = true

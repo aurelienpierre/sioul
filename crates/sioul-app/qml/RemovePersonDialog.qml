@@ -29,6 +29,9 @@ SafeDialog {
 
     // Removed: the line the household says, and its Undo's token.
     signal removed(string id, string line, string undo)
+    // A removal that failed once its dialog moved on (closed by « Cancel », or opened on
+    // someone else): what went wrong, for the household to say (review 69 R69-4).
+    signal failed(string id, string problem)
 
     // What points at them, read off the window's thread (`ask("person-removal")`, review 63
     // R63-10): the dialog opens on its answer for the person asked; a later answer for the
@@ -40,29 +43,46 @@ SafeDialog {
     }
     // The person asked, until their answer opened the dialog.
     property string wanted: ""
-    // « Remove » asked of the forms' thread (`personAct("remove")`, review 63 R63-10), until its
-    // answer: the button waits; another asker's answer is not this dialog's.
-    property string removing: ""
+    // Each « Remove » asked of the forms' thread (`personAct("remove")`, review 63 R63-10) and
+    // not yet answered, by its token: the person's id. Kept whatever the dialog does meanwhile
+    // (« Cancel », « Remove… » opened on someone else), so that every answer is heard and said
+    // (review 69 R69-4); another asker's answer is not this dialog's.
+    property var pending: ({})
+    // The person shown has a removal asked and not yet answered: the button waits.
+    readonly property bool removing: dialog.shown !== null && Object.keys(dialog.pending).some(token => dialog.pending[token] === dialog.shown.id)
     property int asks: 0
     function remove() {
-        if (dialog.removing !== "" || dialog.shown === null)
+        if (dialog.removing || dialog.shown === null)
             return
         dialog.asks += 1
-        dialog.removing = "person-remove " + dialog.shown.id + " " + dialog.asks
+        const token = "person-remove " + dialog.shown.id + " " + dialog.asks
+        const pending = Object.assign({}, dialog.pending)
+        pending[token] = dialog.shown.id
+        dialog.pending = pending
         dialog.problem = ""
-        dialog.sioul.personAct(dialog.removing, "remove", JSON.stringify({ id: dialog.shown.id, to_me: !dialog.handed || toMe.checked }))
+        dialog.sioul.personAct(token, "remove", JSON.stringify({ id: dialog.shown.id, to_me: !dialog.handed || toMe.checked }))
     }
+    // Its answer: said in the dialog while it is open on them, else by the household (its line,
+    // with Undo once removed); the dialog closes only on its own person.
     function removedHeard(token, text) {
-        if (token === "" || token !== dialog.removing)
+        if (token === "" || !Object.prototype.hasOwnProperty.call(dialog.pending, token))
             return
-        dialog.removing = ""
+        const id = dialog.pending[token]
+        const pending = Object.assign({}, dialog.pending)
+        delete pending[token]
+        dialog.pending = pending
         const done = JSON.parse(text || "{}")
+        const here = dialog.opened && dialog.shown !== null && dialog.shown.id === id
         if (done.problem) {
-            dialog.problem = done.problem
+            if (here)
+                dialog.problem = done.problem
+            else
+                dialog.failed(id, done.problem)
             return
         }
-        dialog.close()
-        dialog.removed(done.id, done.line || "", done.undo || "")
+        if (here)
+            dialog.close()
+        dialog.removed(done.id || id, done.line || "", done.undo || "")
     }
     readonly property Connections acted: Connections {
         target: dialog.sioul
@@ -75,7 +95,6 @@ SafeDialog {
 
     function ask(id) {
         dialog.problem = ""
-        dialog.removing = ""
         toMe.checked = true
         dialog.wanted = id
         dialog.removalAsk.args = JSON.stringify({ id: id })
@@ -148,12 +167,13 @@ SafeDialog {
     footer: DialogButtonBox {
         Button {
             objectName: "personRemoveDo"
-            enabled: dialog.removing === ""
+            enabled: !dialog.removing
             text: dialog.shown ? dialog.theme.plain(dialog.sioul.textWith("person-remove-do", "name", dialog.shown.name)) : ""
             DialogButtonBox.buttonRole: DialogButtonBox.ApplyRole
             onClicked: dialog.remove()
         }
         Button {
+            objectName: "personRemoveCancel"
             text: dialog.sioul.text("ui-cancel")
             highlighted: true
             DialogButtonBox.buttonRole: DialogButtonBox.RejectRole

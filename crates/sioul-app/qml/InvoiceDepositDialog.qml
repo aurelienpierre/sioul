@@ -22,8 +22,12 @@ SafeDialog {
     // By a share of the draft's total rather than an amount.
     property bool byShare: true
     property string problem: ""
-    // The draft asked of the forms' thread (`makeInvoiceDraft`), until its answer: Save waits.
+    // The draft this opening asked of the forms' thread (`makeInvoiceDraft`), until its answer.
     property string asked: ""
+    // Every draft asked and not yet answered, this opening's and those of an earlier one (the
+    // dialog closed, or opened again, before the answer): each answer is heard and said, and
+    // Save waits for them all, so that one press makes one deposit (review 69 R69-4).
+    property var pending: []
 
     // The deposit's draft made: its id, for the editor.
     signal made(string id)
@@ -63,26 +67,35 @@ SafeDialog {
             dialog.problem = dialog.sioul.text("invoices-deposit-no-amount")
             return
         }
-        if (dialog.asked !== "")
+        if (dialog.pending.length > 0)
             return
         const making = { kind: "deposit", of: dialog.of, description: description.text, amount: dialog.byShare ? 0 : value, share: dialog.byShare ? value : 0 }
         dialog.problem = ""
         dialog.asked = "invoice-deposit " + dialog.of + " " + Date.now()
+        dialog.pending = dialog.pending.concat([dialog.asked])
         dialog.sioul.makeInvoiceDraft(dialog.asked, JSON.stringify(making))
     }
 
-    // Its draft made by the forms' thread: opened, or its error said in the dialog; another
-    // asker's answer is not this dialog's.
+    // Its draft made by the forms' thread: opened, whatever the dialog shows. Its error said in
+    // the dialog while this opening's dialog is open, else in the status line; another asker's
+    // answer is not this dialog's.
     function heard(token, text) {
-        if (token === "" || token !== dialog.asked)
+        if (token === "" || dialog.pending.indexOf(token) < 0)
             return
-        dialog.asked = ""
+        dialog.pending = dialog.pending.filter(t => t !== token)
+        const here = token === dialog.asked && dialog.opened
+        if (token === dialog.asked)
+            dialog.asked = ""
         const answer = JSON.parse(text || "{}")
         if (answer.error) {
-            dialog.problem = answer.error
+            if (here)
+                dialog.problem = answer.error
+            else
+                dialog.sioul.status = answer.error
             return
         }
-        dialog.close()
+        if (here)
+            dialog.close()
         dialog.made(answer.draft)
     }
 
@@ -175,12 +188,13 @@ SafeDialog {
     footer: DialogButtonBox {
         Button {
             objectName: "invoiceDepositSave"
-            enabled: dialog.asked === ""
+            enabled: dialog.pending.length === 0
             text: dialog.sioul.text("invoices-deposit-make")
             highlighted: true
             onClicked: dialog.save()
         }
         Button {
+            objectName: "invoiceDepositCancel"
             text: dialog.sioul.text("ui-cancel")
             onClicked: dialog.close()
         }

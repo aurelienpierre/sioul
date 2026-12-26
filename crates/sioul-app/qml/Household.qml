@@ -268,5 +268,11 @@ ColumnLayout {
             household.reload()
             household.notAPerson(id)
         }
+        // Failed after its dialog closed or moved on: said on the line, as Undo's problem is.
+        onFailed: (id, problem) => {
+            household.removedLine = problem
+            household.removedUndo = ""
+            removedFor.restart()
+        }
     }
 }

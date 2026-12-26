@@ -14584,12 +14584,13 @@ mod tests {
             }
         }
         let dialog = std::fs::read_to_string(dir.join("qml/RemovePersonDialog.qml")).unwrap();
-        assert!(dialog.contains("dialog.sioul.personAct(dialog.removing, \"remove\",") && dialog.contains("token !== dialog.removing"));
+        // Each removal heard by its own token, whatever the dialog shows by then (review 69 R69-4).
+        assert!(dialog.contains("dialog.sioul.personAct(token, \"remove\",") && dialog.contains("hasOwnProperty.call(dialog.pending, token)"));
         let household = std::fs::read_to_string(dir.join("qml/Household.qml")).unwrap();
         assert!(household.contains("household.sioul.personAct(household.undoing, \"undo-remove\",") && household.contains("token !== household.undoing"));
         for (page, call, check) in [
             ("LettersSection.qml", "section.sioul.personAct(section.forAsked, \"letter-for\",", "token !== section.forAsked"),
-            ("DatedCard.qml", "card.sioul.personAct(card.personAsked, \"make-person-of\",", "token !== card.personAsked"),
+            ("DatedCard.qml", "card.sioul.personAct(token, \"make-person-of\",", "hasOwnProperty.call(card.personPending, token)"),
             ("AgendasSetup.qml", "setup.sioul.personAct(setup.personAsked, \"agenda-person\",", "token !== setup.personAsked"),
             ("NewAgendaForm.qml", "form.sioul.personAct(form.personAsked, \"agenda-person\",", "token !== form.personAsked"),
             ("SubscribeForm.qml", "form.sioul.personAct(form.personAsked, \"agenda-person\",", "token !== form.personAsked"),
