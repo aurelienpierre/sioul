@@ -104,8 +104,12 @@ pub const FILE: &str = "persons.toml";
 /// 2026 (a signature on every person), 5 since 26 December 2026 (a record of
 /// each person a Delete took out, `[gone.<id>]`: `Gone`). An older Sioul
 /// keeps a later format's tables as they are (`other`) and reads none of
-/// them: there, what was tied to a deleted person stays kept as it reads
-/// any tie to someone not here.
+/// them. It reads a tie to someone not here as no tie (0.6.0's `letter_for`,
+/// `holders_of`): a letter by its address block among the persons still
+/// there, a paper by its holder text (one naming nobody there kept, an empty
+/// one yours). So a letter or a paper tied to someone deleted while closed
+/// can reach agents there: every device is updated together, the computer
+/// (where agents connect) first (docs/persons.md, review 67 R67-2).
 pub const FORMAT: u32 = 5;
 /// What `names_read` says once old texts were read on this device.
 pub const NAMES_READ: u32 = 1;
@@ -629,9 +633,11 @@ struct File {
     persons: BTreeMap<String, Said>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     me: Option<Person>,
-    /// Read entry by entry (`Gone`), leniently: one that does not read stays as it is.
-    #[serde(default, skip_serializing_if = "toml::Table::is_empty")]
-    gone: toml::Table,
+    /// A table read entry by entry (`Gone`), leniently: one that does not
+    /// read stays as it is. Any other value (a later version's shape, a
+    /// hand's edit) is kept as written in `other` (review 67 R67-5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    gone: Option<toml::Value>,
     #[serde(flatten)]
     other: toml::Table,
 }
@@ -751,14 +757,25 @@ impl From<File> for Persons {
         }
         let by_hand = persons.iter().position(|p| p.id == ME).map(|at| persons.remove(at));
         let me = tidy(Person { id: ME.into(), ..file.me.or(by_hand).unwrap_or_default() });
-        let (mut gone_records, gone_unread) = gone_read(file.gone);
+        // A `gone` that is no table reads as no record (what is tied to
+        // someone not here stays kept) and is kept as written, never a
+        // reason to read the whole store as lost (review 67 R67-5).
+        let mut other = file.other;
+        let (mut gone_records, gone_unread) = match file.gone {
+            Some(toml::Value::Table(table)) => gone_read(table),
+            Some(value) => {
+                other.insert("gone".into(), value);
+                (BTreeMap::new(), toml::Table::new())
+            }
+            None => (BTreeMap::new(), toml::Table::new()),
+        };
         for id in closed_since {
             if let Some(record) = gone_records.get_mut(&id) {
                 record.agents = false;
                 record.agents_health = false;
             }
         }
-        Persons { format: file.format, names_read: file.names_read, not_persons: file.not_persons, circle_told: file.circle_told, persons, me, gone_records, gone_unread, other: file.other, lost: false }
+        Persons { format: file.format, names_read: file.names_read, not_persons: file.not_persons, circle_told: file.circle_told, persons, me, gone_records, gone_unread, other, lost: false }
     }
 }
 
@@ -783,7 +800,15 @@ impl From<Persons> for File {
                 gone.insert(id, value);
             }
         }
-        File { format: store.format, names_read: store.names_read, not_persons: store.not_persons, circle_told: store.circle_told, persons, me, gone, other: store.other }
+        // A `gone` of another shape, kept in `other`, is written back as it
+        // was while no record is noted here; a Delete's record takes its
+        // place, as what keeps their things from agents comes first.
+        let mut other = store.other;
+        let gone = (!gone.is_empty()).then(|| {
+            other.remove("gone");
+            toml::Value::Table(gone)
+        });
+        File { format: store.format, names_read: store.names_read, not_persons: store.not_persons, circle_told: store.circle_told, persons, me, gone, other }
     }
 }
 
@@ -2468,6 +2493,91 @@ mod tests {
         let again = Persons::read(&path).unwrap();
         assert_eq!(again.gone_records, read.gone_records, "{written}");
         assert_eq!(letters_kept(&again), ["l-noe", "l-noe-block"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// R67-5: a `gone` that is no table (a later version's shape, a hand's
+    /// edit) leaves the store readable: no record is read from it, what is
+    /// tied to someone not here stays kept, and it is written back as it
+    /// was, until a Delete here writes its record in its place.
+    #[test]
+    fn a_gone_of_another_shape_keeps_the_store_readable() {
+        let dir = scratch("gone-shape");
+        let path = dir.join(FILE);
+        std::fs::write(&path, "format = 6\ngone = [\"p-noe\", \"p-kim\"]\n\n[person.p-lea]\nname = \"Léa\"\nrelation = \"child\"\nagents = true\n").unwrap();
+        let read = Persons::read(&path).expect("a gone of another shape is no reason to lose the store");
+        assert!(!read.lost && read.get("p-lea").is_some());
+        assert!(read.gone_records.is_empty() && read.gone_unread.is_empty());
+        assert!(read.other.get("gone").is_some_and(|v| v.is_array()), "{:?}", read.other);
+        assert!(!read.tie_open("p-noe"), "no record: kept");
+        read.save(&path).unwrap();
+        let written = std::fs::read_to_string(&path).unwrap();
+        let table: toml::Table = written.parse().unwrap();
+        assert_eq!(table.get("gone"), Some(&toml::Value::Array(vec!["p-noe".into(), "p-kim".into()])), "written back as it was: {written}");
+        let mut store = Persons::read(&path).unwrap();
+        assert_eq!(store.other, read.other, "read back the same");
+        // A Delete here: its record takes the place of the value it could not read.
+        let lea = store.get("p-lea").cloned().unwrap();
+        store.remove("p-lea");
+        store.note_gone(&lea);
+        store.save(&path).unwrap();
+        let written = std::fs::read_to_string(&path).unwrap();
+        let after = Persons::read(&path).unwrap();
+        assert_eq!(after.gone_records["p-lea"], Gone::of(&lea), "{written}");
+        assert!(!after.other.contains_key("gone"), "{written}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// R67-8: a store holding `[gone.<id>]`, read and written back by the
+    /// reading of Sioul 0.6.0 (format 4's `File`: the tables it knows, the
+    /// rest in `other`), reads here with the same records, an unread entry
+    /// and a closed record included, while 0.6.0's own change of a person
+    /// stays.
+    #[test]
+    fn a_gone_record_survives_an_older_sioul() {
+        let dir = scratch("gone-older");
+        let path = dir.join(FILE);
+        let mut store = Persons::default();
+        let lea = store.put(Person { name: "Léa".into(), relation: "child".into(), agents: true, ..Person::default() });
+        let noe = store.put(Person { name: "Noé".into(), full_name: "Noé Durand".into(), relation: "child".into(), ..Person::default() });
+        let kim = store.put(Person { name: "Kim".into(), relation: "kin".into(), agents: true, agents_health: true, ..Person::default() });
+        for id in [&noe, &kim] {
+            let gone = store.get(id).cloned().unwrap();
+            store.remove(id);
+            store.note_gone(&gone);
+        }
+        store.gone_unread.insert("p-odd".into(), toml::Value::String("not a table".into()));
+        store.save(&path).unwrap();
+        let written = std::fs::read_to_string(&path).unwrap();
+        let here = Persons::read(&path).unwrap();
+        // 0.6.0's `File` (ce11600f1): no `gone`, everything it does not know kept in `other`.
+        #[derive(Serialize, Deserialize)]
+        struct OlderFile {
+            #[serde(default)]
+            format: u32,
+            #[serde(default, skip_serializing_if = "is_zero")]
+            names_read: u32,
+            #[serde(default, skip_serializing_if = "Vec::is_empty")]
+            not_persons: Vec<String>,
+            #[serde(default, skip_serializing_if = "is_zero")]
+            circle_told: u32,
+            #[serde(default, rename = "person", skip_serializing_if = "BTreeMap::is_empty")]
+            persons: BTreeMap<String, Person>,
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            me: Option<Person>,
+            #[serde(flatten)]
+            other: toml::Table,
+        }
+        let mut older: OlderFile = toml::from_str(&written).unwrap();
+        assert!(older.other.contains_key("gone"), "kept whole by 0.6.0: {:?}", older.other.keys().collect::<Vec<_>>());
+        older.persons.get_mut(&lea).unwrap().full_name = "Léa Martin".into();
+        older.format = older.format.max(4);
+        std::fs::write(&path, toml::to_string(&older).unwrap()).unwrap();
+        let back = Persons::read(&path).unwrap();
+        assert_eq!(back.format, FORMAT, "0.6.0 writes the format it read when higher");
+        assert_eq!((back.gone_records.clone(), back.gone_unread.clone()), (here.gone_records.clone(), here.gone_unread.clone()));
+        assert!(!back.gone_records[&noe].agents && back.gone_records[&kim].agents_health);
+        assert_eq!(back.get(&lea).map(|p| p.full_name.as_str()), Some("Léa Martin"), "0.6.0's change kept");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
