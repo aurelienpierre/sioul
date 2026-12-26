@@ -20,7 +20,8 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtWebEngine
 
-Window {
+// An ApplicationWindow, not a plain Window, for its `font`, which its controls take.
+ApplicationWindow {
     id: window
 
     // Sioul's backend (backend.rs): its words in your language and what it does.
@@ -57,6 +58,8 @@ Window {
     minimumWidth: 360
     minimumHeight: 420
     visible: true
+    // The window's font (Settings ▸ Display ▸ « Police »), as SioulWindow.qml gives it.
+    font.family: window.theme.windowFamily || Qt.application.font.family
     color: window.theme.background
     title: window.sioul.textWith("sign-in-window-title", "host", window.site.shown)
     onClosing: window.answer("")
