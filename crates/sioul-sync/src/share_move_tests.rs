@@ -401,6 +401,11 @@ fn a_scan_at_the_top_of_letters_is_no_record() {
 fn a_scan_taken_out_after_the_move_never_comes_back() {
     let base = scratch("move-scan-gone");
     let (folder, key, desk, phone) = desk_and_phone(&base);
+    // A second letter, listed as the first: the move copies the scans of the letters listed alone
+    // (a scan dropped by hand is no record: `a_scan_at_the_top_of_letters_is_no_record`).
+    let listed = desk.notes.join("letters").join("letters.toml");
+    let both = std::fs::read_to_string(&listed).unwrap() + "\n[[letter]]\nid = \"bank\"\nfile = \"letters/2026/bank.pdf\"\nkind = \"other\"\nstatus = \"new\"\n";
+    put(&listed, &both);
     put(&desk.notes.join("letters").join("2026").join("bank.pdf"), "%PDF bank");
     desk.exchange(&folder, &key, NOW + 3 * MINUTE);
     phone.exchange(&folder, &key, NOW + 3 * MINUTE + 30_000);
