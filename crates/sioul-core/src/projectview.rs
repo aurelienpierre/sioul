@@ -294,9 +294,11 @@ fn tied_by_hand(loaded: &Loaded, world: &links::World<'_>, project: &str) -> std
 }
 
 /// One project's page, `now` in Unix seconds. Its mail is what `gate`, the
-/// Porch's checks, lets a project take.
+/// Porch's checks, lets a project take. `currency`: what its client is billed
+/// in (`invoice::life::client_currency`), in which its time left to bill is
+/// said, as its rate is.
 #[allow(clippy::too_many_arguments)]
-pub fn view(loaded: &Loaded, project: &Project, entries: &[Entry], invoices: &[Invoice], default_rate: f64, now: i64, tr: &Translator, gate: &Gate, plan: Option<&Plan>) -> ProjectView {
+pub fn view(loaded: &Loaded, project: &Project, entries: &[Entry], invoices: &[Invoice], default_rate: f64, currency: &str, now: i64, tr: &Translator, gate: &Gate, plan: Option<&Plan>) -> ProjectView {
     let zone = crate::zone::current();
     let words = |when: i64| Timestamp::from_second(when).map(|t| tr.day(t.to_zoned(zone.clone()).date())).unwrap_or_default();
     let mut moments: Vec<Moment> = Vec::new();
@@ -411,7 +413,8 @@ pub fn view(loaded: &Loaded, project: &Project, entries: &[Entry], invoices: &[I
         time: if all > 0 { duration(all) } else { String::new() },
         unbilled: if unbilled > 0 { duration(unbilled) } else { String::new() },
         // Line by line, as the invoice made of it rounds them (the review of phase 3, F18).
-        unbilled_amount: if unbilled > 0 && rate > 0.0 { tr.money(crate::money::Money(crate::invoice::life::time_amount(entries, project, (rate * 100.0).round() as i64))) } else { String::new() },
+        // In its client's currency (euros said for francs before).
+        unbilled_amount: if unbilled > 0 && rate > 0.0 { tr.money_in(crate::money::Money(crate::invoice::life::time_amount(entries, project, (rate * 100.0).round() as i64)), currency) } else { String::new() },
         moments,
         invoices: invoices
             .iter()
@@ -687,12 +690,16 @@ mod tests {
             invoice: String::new(),
         }];
         let tr = Translator::new("en");
-        let page = view(&loaded, &lumen, &entries, &[], 40.0, now, &tr, &gate, None);
+        let page = view(&loaded, &lumen, &entries, &[], 40.0, "EUR", now, &tr, &gate, None);
         let line: Vec<(&str, &str, bool)> = page.moments.iter().map(|m| (m.kind.as_str(), m.title.as_str(), m.coming)).collect();
         assert_eq!(line, vec![("task", "Deliver the site", true), ("task", "Mock-ups", false), ("time", "2 h 30 noted", false), ("mail", "Re: Quote", false), ("mail", "Quote", false)]);
         assert_eq!(page.moments.last().map(|m| m.detail.as_str()), Some("From Jane"));
         assert_eq!((page.open_tasks, page.done_tasks, page.unbilled.as_str()), (1, 1, "2 h 30"));
         assert_eq!(page.unbilled_amount, tr.money(crate::money::Money(15000)));
+        // Its client billed in francs: what is left to bill said in francs, as its rate is (never euros).
+        let francs = view(&loaded, &lumen, &entries, &[], 40.0, "CHF", now, &tr, &gate, None);
+        assert_eq!(francs.unbilled_amount, tr.money_in(crate::money::Money(15000), "CHF"));
+        assert_ne!(francs.unbilled_amount, page.unbilled_amount, "{}", francs.unbilled_amount);
         let listed = rows(&loaded, &entries, &[Project { id: "housing".into(), title: "Housing".into(), ..Project::default() }, lumen], None);
         assert_eq!(listed[0].id, "lumen", "projects first");
         let _ = std::fs::remove_dir_all(&root);
@@ -807,7 +814,7 @@ mod tests {
         let tie = |id: &str, how: &str| Edge { from: links::mail_uri(id), to: links::project_uri("lumen"), how: how.into() };
         let local = LocalLinks { links: vec![tie("tied@lumen.example.net", "project"), tie("hand@lumen.example.net", "link")] };
         let loaded = Loaded { mail: mail.into(), local, ..Loaded::default() };
-        let page = view(&loaded, &lumen, &[], &[], 40.0, now, &Translator::new("en"), &gate, None);
+        let page = view(&loaded, &lumen, &[], &[], 40.0, "EUR", now, &Translator::new("en"), &gate, None);
         let shown: Vec<(&str, &str)> = page.moments.iter().map(|m| (m.title.as_str(), m.detail.as_str())).collect();
         assert_eq!(
             shown,

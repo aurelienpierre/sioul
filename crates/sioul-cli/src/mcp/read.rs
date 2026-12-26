@@ -2077,7 +2077,11 @@ pub fn list_projects(s: &Session, args: &Args) -> Result<Answer, String> {
     // Its mail as the Porch takes it: never what it sets aside (`porch::Gate`).
     let now = Timestamp::now().as_second();
     let gate = porch::Gate::load(&s.config, now);
-    let mut page = projectview::view(&loaded, project, &entries, &invoice::all_in(&invoice::folder()), s.config.invoice.rate, now, &s.tr, &gate, Some(&desk.plan));
+    // Its time left to bill in its client's currency, as the window says it.
+    let clients = s.config.records_root().and_then(|root| sioul_core::clients::Clients::load(&root).ok()).unwrap_or_default();
+    let settings = invoice::life::with_household(&s.config.invoice, &sioul_core::persons::here().me());
+    let currency = invoice::life::client_currency(&settings, project.client.as_deref().unwrap_or_default(), &clients, &loaded.contacts);
+    let mut page = projectview::view(&loaded, project, &entries, &invoice::all_in(&invoice::folder()), s.config.invoice.rate, &currency, now, &s.tr, &gate, Some(&desk.plan));
     // What of it belongs to another type's row, left out while that row is off (rule 3).
     let rows_of = Rows::of(s);
     if !rows_of.clients {

@@ -67,8 +67,7 @@ pub(crate) fn rate_currency(client: &str, contacts: &[sioul_core::contacts::Cont
 
 /// `rate_currency` from what was read.
 fn rate_currency_in(client: &str, clients: &Clients, contacts: &[sioul_core::contacts::Contact], settings: &InvoiceSettings) -> String {
-    let (_, profile) = clients::resolve(client, clients, contacts);
-    life::currency_of(settings, profile.map_or("", |p| p.currency.as_str()))
+    life::client_currency(settings, client, clients, contacts)
 }
 
 /// The client profiles of the notes folder, as they are now.

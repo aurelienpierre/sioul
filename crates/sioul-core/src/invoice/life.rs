@@ -183,6 +183,14 @@ pub fn currency_of(s: &InvoiceSettings, client_currency: &str) -> String {
     [client_currency, s.currency.as_str(), preset_of(s).currency.as_str(), "EUR"].into_iter().map(str::trim).find(|c| !c.is_empty()).unwrap_or("EUR").to_uppercase()
 }
 
+/// The currency `client` (a project's client, as invoices name it) is billed in: its
+/// profile's, else as `currency_of` says. What a project's rate and its time left to bill
+/// are said in, in the window and to agents alike.
+pub fn client_currency(s: &InvoiceSettings, client: &str, clients: &crate::clients::Clients, contacts: &[crate::contacts::Contact]) -> String {
+    let (_, profile) = crate::clients::resolve(client, clients, contacts);
+    currency_of(s, profile.map_or("", |p| p.currency.as_str()))
+}
+
 /// The late-payment rate printed on an invoice of `day`, in basis points:
 /// the settings', else the preset's default; 0 when neither says one.
 pub fn penalty_on(s: &InvoiceSettings, day: Date) -> i64 {

@@ -172,7 +172,9 @@ fn page_with(shared: &Shared, id: &str, plan: Option<&Plan>) -> String {
     let now = sioul_core::zone::now().timestamp().as_second();
     // Its mail as the Porch takes it: never what it sets aside.
     let gate = sioul_core::porch::Gate::load(&config, now);
-    let view = projectview::view(&loaded, project, &entries(shared), &invoice::all_in(&invoice::folder()), config.invoice.rate, now, tr(), &gate, plan);
+    // Its time left to bill in its client's currency, as its rate (`rate_said`).
+    let currency = crate::invoices::rate_currency(project.client.as_deref().unwrap_or_default(), &loaded.contacts);
+    let view = projectview::view(&loaded, project, &entries(shared), &invoice::all_in(&invoice::folder()), config.invoice.rate, &currency, now, tr(), &gate, plan);
     json(&view)
 }
 
