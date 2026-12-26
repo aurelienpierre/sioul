@@ -2246,10 +2246,18 @@ mod tests {
                         continue;
                     }
                     assert!(!branch.contains("window.page ="), "{function} {kind}: {branch}");
-                    assert!(branch.contains("cardHost.startNew(\"") || branch.contains("contractFrom"), "{function} {kind}: {branch}");
+                    // « Ajouter ▸ Client » asks its profile off the window's thread first, then opens
+                    // the card where you are from the answer (`client-open`, review 59 R59-6).
+                    let asked = *kind == "client" && branch.contains("askSaid(\"client-open\"");
+                    assert!(branch.contains("cardHost.startNew(\"") || branch.contains("contractFrom") || asked, "{function} {kind}: {branch}");
                 }
             }
         }
+        // That answer opens the client's card where you are, never another page.
+        let answered = main.split("            if (window.clientAsked === \"\" || key !== \"client-open \" + window.clientAsked)").nth(1).expect("the client's answer").split("\n        }\n").next().unwrap_or_default();
+        assert!(answered.contains("window.openClient(") && !answered.contains("window.page ="), "{answered}");
+        let open = main.split("    function openClient(").nth(1).expect("openClient").split("\n    }\n").next().unwrap_or_default();
+        assert!(open.contains("cardHost.") && !open.contains("window.page ="), "{open}");
     }
 
     /// A contact on the side card (card-unity step 13e): its line gives its address and its
