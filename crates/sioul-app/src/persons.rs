@@ -721,8 +721,8 @@ pub(crate) fn set_agenda_person(place: &str, field: &str, id: &str) -> String {
 /// child's, a partner's or another parent's agenda whose name names no
 /// person by its key finds that person or makes them (`Persons::for_role`),
 /// and keeps their key (`person`); a child's agenda's other parent alike
-/// (`parent`, `parent_person`). A key that names someone stays. Returns what
-/// went wrong, else "".
+/// (`parent`, `parent_person`). A key stays, even one that names nobody here
+/// (a person deleted, or not arrived yet). Returns what went wrong, else "".
 pub(crate) fn tie_role(place: &str) -> String {
     tie_role_noting(place, false)
 }
@@ -747,7 +747,10 @@ fn tie_role_noting(place: &str, noting: bool) -> String {
     let known = store();
     let path = crate::backend::config_path();
     for (field, relation, name, key) in wanted {
-        if name.is_empty() || (!key.is_empty() && known.get(&key).is_some()) {
+        // A key stays, even one that names nobody here (a person deleted, or not arrived yet):
+        // never given to a namesake by the agenda's name, which would open an agenda kept from
+        // agents to someone else (review 64 R64-1). Only an agenda with no key finds its person.
+        if name.is_empty() || !key.is_empty() {
             continue;
         }
         match persons::change(&Persons::default_path(), |store| store.for_role(relation, &name)) {
@@ -1360,6 +1363,34 @@ mod tests {
         assert_eq!(crate::agenda::set_field("cloud/maelis", "name", "maelis"), "", "typed, accents aside");
         assert_eq!(load_config().agenda.calendars["cloud/maelis"].person.as_deref(), Some(partner.as_str()), "the partner here, linked");
         assert_eq!(Persons::load(&Persons::default_path()).persons.iter().filter(|p| p.named("Maëlis")).count(), 1, "never a second");
+    }
+
+    /// Review 64 R64-1: a person deleted while a namesake stays here keeps their agenda's key,
+    /// which then names nobody: the next start's `tie_role` leaves it so, never giving the agenda
+    /// to the namesake by its name (an other parent « Sam » open to agents would open the
+    /// partner's agenda, kept from them: an agenda whose key names nobody is kept). An agenda
+    /// typed with no key still finds its person by its name.
+    #[test]
+    fn a_deleted_person_s_agenda_goes_to_no_namesake() {
+        let own = OwnSetup::new("persons-namesake");
+        let path = Persons::default_path();
+        let partner = own.made(&persons::change(&path, |s| s.put(Person { name: "Sam".into(), relation: "partner".into(), ..Person::default() })).unwrap());
+        let other = own.made(&persons::change(&path, |s| s.put(Person { name: "Sam".into(), relation: "other-parent".into(), agents: true, ..Person::default() })).unwrap());
+        let config = crate::backend::config_path();
+        for (field, value) in [("whose", "partner"), ("name", "Sam")] {
+            sioul_core::agendas::set_field(&config, "cloud/sam", field, value).unwrap();
+        }
+        let key = || load_config().agenda.calendars["cloud/sam"].person.clone().unwrap_or_default();
+        assert_eq!(tie_role("cloud/sam"), "");
+        assert_eq!(key(), partner, "no key: the partner found by the name");
+        crate::personcard::remove_now(&path, &partner).unwrap();
+        assert!(Persons::load(&path).get(&partner).is_none());
+        assert!(!Persons::load(&path).not_a_person("Sam"), "the other Sam still goes by it (R62-13)");
+        let (problem, said) = sioul_core::changes::heard(|| tie_role("cloud/sam"));
+        assert_eq!(problem, "");
+        assert_eq!(key(), partner, "the key stays, naming nobody");
+        assert_ne!(key(), other, "never the namesake's");
+        assert!(said.is_empty(), "nothing written: {said:?}");
     }
 
     /// Persons made from older texts are said once: each with the agenda and
