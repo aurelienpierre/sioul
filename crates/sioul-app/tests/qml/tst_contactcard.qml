@@ -1497,6 +1497,50 @@ Item {
             compare(mock.changes.length, 0)
         }
 
+        // Review 75 R75-N2: « x » typed in a web address, the card then shown for another contact
+        // (no click took the caret first): the words end while the card still shows their contact,
+        // written onto their line; with a read held back that changed the addresses, refused and
+        // said, never dropped unsaid.
+        function test_words_typed_end_before_the_card_shows_another_thing() {
+            const A = "https://a.example.org", B = "https://b.example.org", C = "https://c.example.org"
+            const typeInB = card => {
+                tryVerify(() => card.there && root.named(card, "thingLine-urls-2") !== undefined, 2000, "the card read")
+                const b = root.named(card, "thingLine-urls-1")
+                b.forceActiveFocus()
+                b.cursorPosition = b.text.length
+                keyClick(Qt.Key_X)
+                compare(card.typing.index, 1, "the words typed")
+            }
+            // Written.
+            mock.status = ""
+            mock.changes = []
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: [A, B, C] }), root.shared]
+            let card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            typeInB(card)
+            card.show("contact", root.office.key)
+            compare(mock.changes.length, 1, "the words written as the card leaves")
+            compare(mock.changes[0].id, root.jeanne.key, "onto their own contact")
+            compare(mock.changes[0].field, "urls")
+            compare(mock.changes[0].value, [A, B + "x", C])
+            compare(mock.status, "")
+            compare(card.typing, null)
+            tryVerify(() => card.there && card.thingId === root.office.key, 2000, "the other contact shown")
+            // Refused, said: another device took b out meanwhile.
+            mock.changes = []
+            card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            typeInB(card)
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: [A, C] }), root.shared]
+            mock.itemsChanged("contacts", JSON.stringify(["jeanne-1"]))
+            tryVerify(() => card.parked !== null, 2000, "the read waits")
+            card.show("contact", root.office.key)
+            compare(mock.changes.length, 0, "never written over the addresses changed")
+            compare(mock.status, "card-changed-since")
+            compare(card.typing, null)
+            tryVerify(() => card.there && card.thingId === root.office.key, 2000, "the other contact shown")
+        }
+
         // Review 73 R73-N4: a read held back while a number is typed; a web address written from
         // the card meanwhile (put into that read too); the number written by Enter, the read
         // shown. That read does not hold the address's write yet: still the card's own, not read

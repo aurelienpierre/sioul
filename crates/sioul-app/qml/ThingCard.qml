@@ -95,6 +95,11 @@ CardFrame {
     // The field whose editor is open under its pill, and that pill.
     property var editing: null
     property Item editAnchor: card
+    // Where the caret goes when the card ends words typed (`leave`): an item of no size, outside
+    // the card's columns; the card itself is a focus scope, which would hand the caret back.
+    readonly property Item caretAway: Item {
+        parent: card
+    }
     // The fields the thing keeps as they are (a bank's line's amount and day, card-unity step
     // 11), and why: their pills open no editor, a press says why in the status line.
     readonly property var fixed: card.there && card.thing.record && Array.isArray(card.thing.record.fixed) ? card.thing.record.fixed : []
@@ -732,6 +737,11 @@ CardFrame {
     // The card left (another card, Back, closed): a new thing with a title typed is made
     // first; a title being typed in is kept.
     function leave() {
+        // Words typed in a line, a place or an identifier end first, while the card still shows
+        // their thing: written, or refused and said, as « Ajouter » ends them by taking the caret
+        // (review 75 R75-N2: the card shown for another thing dropped them unsaid).
+        if (card.typing !== null)
+            card.caretAway.forceActiveFocus()
         card.endTitle()
         if (card.making && card.typedTitle.trim() !== "")
             card.makeNow(true)
