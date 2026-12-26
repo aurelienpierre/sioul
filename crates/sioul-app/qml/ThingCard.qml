@@ -2331,10 +2331,16 @@ CardFrame {
             }
         }
         Button {
+            id: addLine
+
             objectName: "thingAddLine"
             visible: editor.kind === "lines" || editor.kind === "places" || editor.kind === "ids"
             text: card.sioul.text("thing-add-line")
             onClicked: {
+                // The caret taken first, as a click gives it on most systems (not on macOS): words
+                // typed in a line end, written or refused, before the rows are made again with
+                // one more (review 72 R72-1: never a row made again under words typed).
+                addLine.forceActiveFocus()
                 const list = editor.kind === "places" ? entries : editor.kind === "ids" ? idRows : lines
                 const pending = Object.assign({}, card.pendingLines)
                 pending[editor.spot.field] = (pending[editor.spot.field] || 0) + 1

@@ -1199,6 +1199,27 @@ Item {
             verify(mock.status.indexOf("card-changed-since") === 0, mock.status)
         }
 
+        // « Ajouter » pressed while words are typed in a line of the same list, by a click that
+        // gives no focus (as on macOS): the words end first, written, before the rows are made
+        // again with one more; the card waits on no row (review 72 R72-1, seen by implementer 73).
+        function test_a_line_added_while_words_are_typed() {
+            mock.status = ""
+            mock.changes = []
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org"] }), root.shared]
+            const card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            tryVerify(() => card.there && root.named(card, "thingLine-urls-0") !== undefined, 2000, "the card read")
+            const a = root.named(card, "thingLine-urls-0")
+            a.forceActiveFocus()
+            a.cursorPosition = a.text.length
+            keyClick(Qt.Key_X)
+            root.named(root.named(card, "thingBlock-urls"), "thingAddLine").clicked()
+            compare(mock.changes.length, 1, "the words written first")
+            compare(JSON.stringify(mock.changes[0].value), JSON.stringify(["https://a.example.orgx"]))
+            compare(card.typing, null, "the card waits on no row")
+            tryVerify(() => root.named(card, "thingLine-urls-1") !== undefined && root.named(card, "thingLine-urls-1").activeFocus, 2000, "the caret in the line added")
+        }
+
         // Review 70 R70-2: an address typed then put back as it was writes nothing and leaves
         // nothing behind; once another device changed it and the card read it again, a letter
         // added is sent over the address as read again (its `was` the new one), never refused for
