@@ -4220,6 +4220,9 @@ pub mod qobject {
         /// why, the choices, their addresses and numbers with lists of their own: `senders::person_json`).
         /// "contact-place" (where a contact lives: the first of {addresses} the map placed, as
         /// {address, lat, lon}, else null: `map::first_placed`).
+        /// "contact-hours" (an office's hours on its card, by its file: {key}; "null" for a card
+        /// gone: `offices::contact_hours`). "persons-made" (the Porch's card of the persons made
+        /// from older texts: `[{id, name, from}]`, `[]` none: `persons::made_card`).
         #[qinvokable]
         fn ask(self: &Sioul, kind: &QString, json: &QString) -> QString;
         /// As `ask`, its answer said by `answered` even when unchanged: a page

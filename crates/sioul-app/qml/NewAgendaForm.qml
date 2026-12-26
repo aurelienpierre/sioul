@@ -12,7 +12,7 @@
 // place is chosen in the form (decided 27 November 2026). Made
 // here and on its server by the next sync (`servers::make`, which writes the
 // role's fields, `agendas::set_field`); a person chosen in the list is
-// written as the line writes it (`setAgendaPerson`). `made` gives its place.
+// written as the line writes it (`personAct("agenda-person")`). `made` gives its place.
 
 pragma ComponentBehavior: Bound
 
