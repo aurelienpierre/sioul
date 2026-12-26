@@ -700,7 +700,10 @@ pub fn update_contact(s: &Session, args: &Args) -> Result<Answer, String> {
     if change.is_empty() {
         return unchanged();
     }
-    let files = change.write()?;
+    // Made from the card as read (`card.text`): refused, nothing written, once another device's
+    // change came in since, as the window's card refuses (review 80 R80-6).
+    change.based.push((card.path.clone(), card.text.clone()));
+    let files = change.write().map_err(|problem| if problem == sioul_core::composed::CHANGED_SINCE { format!("{} Nothing was written: read it again with get_contact.", s.tr.text(contacts::CHANGED_SINCE, None)) } else { problem })?;
     // A calendar's address written into a card of a shared book: who reads it, in the same sentence.
     let lines_changed = given.keys().any(|k| k == "busy_urls" || k == "calendar_urls");
     // The book it ends in: the one it moves to, else its own.

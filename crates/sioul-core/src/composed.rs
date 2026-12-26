@@ -104,7 +104,16 @@ pub struct Change {
     /// Where `ties` go: this device's own `links.toml` when none
     /// (`LocalLinks::default_path`); a test's own file.
     pub ties_in: Option<PathBuf>,
+    /// The text each of these files was read as, which the change was made
+    /// from (review 80 R80-6): one that no longer says it (a sync or the
+    /// window wrote it since) refuses the whole change, nothing written,
+    /// `CHANGED_SINCE` said; one gone too.
+    pub based: Vec<(PathBuf, String)>,
 }
+
+/// What `Change::write` says when a file of `based` no longer holds the text
+/// the change was made from: the caller reads it again.
+pub const CHANGED_SINCE: &str = "composed-changed-since";
 
 impl Change {
     pub fn is_empty(&self) -> bool {
@@ -145,6 +154,10 @@ impl Change {
             .chain(self.gone.iter().map(|path| (path, Done::Delete)));
         for (path, change) in checks {
             guard(path, change).map_err(|refusal| said(refusal, &change))?;
+        }
+        // A file written since it was read: the change would go over that write (R80-6).
+        if self.based.iter().any(|(path, text)| crate::files::read_to_string(path).ok().as_deref() != Some(text.as_str())) {
+            return Err(CHANGED_SINCE.to_string());
         }
         // The ties first (R28-7): a task written without them never goes before they are kept.
         if !self.ties.is_empty() {
@@ -619,6 +632,37 @@ mod tests {
         assert_eq!(done.first().map(|f| f.path.clone()), Some(ties_in.clone()), "the ties first: {done:?}");
         assert!(std::fs::read_to_string(&ties_in).unwrap().contains("zz@example.org"));
         let _ = std::fs::remove_file(&ties_in);
+    }
+
+    /// Review 80 R80-6: a change made from a file's text is refused, nothing
+    /// written, once the file says something else (another device's change
+    /// synced since) or is gone; the same change over the text as it is now
+    /// is written. A move too: its old file is checked.
+    #[test]
+    fn a_change_made_from_a_file_read_before_another_write_is_refused() {
+        let desk = Desk::new("based");
+        desk.add(&desk.list, "based", TaskEdit::default());
+        let path = desk.list.dir.join("based.ics");
+        let read = std::fs::read_to_string(&path).unwrap();
+        let ours = read.replace("END:VTODO", "X-OURS:1\r\nEND:VTODO");
+        let theirs = read.replace("END:VTODO", "X-THEIRS:1\r\nEND:VTODO");
+        std::fs::write(&path, &theirs).unwrap();
+        let stale = Change { written: vec![(path.clone(), ours.clone())], based: vec![(path.clone(), read.clone())], ..Change::default() };
+        assert_eq!(stale.write(), Err(CHANGED_SINCE.to_string()));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), theirs, "the other write kept");
+        let to = desk.other.dir.join("based.ics");
+        let moved = Change { moved: vec![(path.clone(), to.clone(), ours.clone())], based: vec![(path.clone(), read.clone())], ..Change::default() };
+        assert_eq!(moved.write(), Err(CHANGED_SINCE.to_string()));
+        assert!(!to.exists() && std::fs::read_to_string(&path).unwrap() == theirs, "nothing moved");
+        // Made from the text as it is now: written.
+        let fresh = Change { written: vec![(path.clone(), ours.clone())], based: vec![(path.clone(), theirs.clone())], ..Change::default() };
+        assert!(fresh.write().is_ok());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), ours);
+        // Gone since: refused, nothing made in its place.
+        std::fs::remove_file(&path).unwrap();
+        let gone = Change { written: vec![(path.clone(), theirs.clone())], based: vec![(path.clone(), ours)], ..Change::default() };
+        assert_eq!(gone.write(), Err(CHANGED_SINCE.to_string()));
+        assert!(!path.exists());
     }
 
     /// A file moved whose rewrite there fails (a full disk): taken back, it

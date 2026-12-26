@@ -1216,6 +1216,20 @@ fn a_list_read_masked_or_not_written_is_never_refused_for_it() {
     let _ = std::fs::remove_file(&file);
 }
 
+/// Review 80 R80-6: update_contact's change is made from the card as read
+/// and says so (`Change::based`), before it is written, so that the change
+/// is refused once another device's change came in between the read and the
+/// write (`composed::tests::a_change_made_from_a_file_read_before_another_write_is_refused`),
+/// said as the card's refusal is.
+#[test]
+fn a_contact_s_change_is_based_on_the_card_as_read() {
+    let source = std::fs::read_to_string(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/mcp/contacts.rs")).unwrap();
+    let body = &source[source.find("pub fn update_contact(").unwrap()..source.find("pub fn add_contact(").unwrap()];
+    let based = body.find("change.based.push((card.path.clone(), card.text.clone()));").expect("the change based on the card as read");
+    assert!(based < body.find("change.write()").unwrap(), "based before it is written");
+    assert!(body.contains("problem == sioul_core::composed::CHANGED_SINCE"), "its refusal said as the card's");
+}
+
 /// What a card's `fields` refuse, nothing written: a card kept from agents
 /// (a closed project's client), a read-only field (its reason), a mark
 /// other than an organisation's, a birthday that is no day, a card left with
