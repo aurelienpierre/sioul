@@ -131,15 +131,31 @@ pub(crate) fn write_field(key: &str, field: &str, value: &Value, as_read: Option
 /// A field's write taken back (its « Annuler », review 66 R66-2): the card's text as it was before
 /// it, byte for byte (its PREF, parameters, groups, an address's parts and its name line, as
 /// MCP's Undo puts a whole file back), never the field written again over the card; only while
-/// its file still holds what that write left. Changed since (a sync, another device, by hand):
-/// nothing is written, and it says so. The accounts whose sync is to run.
+/// its file still holds what that write left, the same lines in any order and folding, REV and
+/// PRODID aside (`same_lines`: a server that answered the write's PUT without an ETag has the
+/// card fetched again, laid out its own way, review 68 R68-N4). Changed since (another device,
+/// by hand, a server that changed a line): nothing is written, and it says so. The accounts
+/// whose sync is to run.
 pub(crate) fn put_back(kept: &Kept) -> Result<Vec<String>, String> {
     let now = crate::files::read_to_string(&kept.path).map_err(|_| tr().text("contact-gone", None))?;
-    if now != kept.after {
+    if now != kept.after && !same_lines(&now, &kept.after) {
         return Err(tr().text("contact-changed-since", None));
     }
     vdir::write_item(&kept.path, &kept.before)?;
     Ok(crate::pim::account_of(&kept.path).into_iter().collect())
+}
+
+/// Whether two texts of one card say the same lines, whatever their order, their folding and
+/// their line ends, REV and PRODID aside (which a server stamps as it stores a card): what a card
+/// fetched again after its PUT (no ETag in the server's answer) says of the text Sioul wrote.
+/// Any line changed, added or taken out, a parameter's case included: not the same.
+fn same_lines(a: &str, b: &str) -> bool {
+    let lines = |text: &str| {
+        let mut lines: Vec<String> = sioul_core::lines::unfold(text).into_iter().map(|l| l.trim_end().to_string()).filter(|l| !l.is_empty() && !matches!(sioul_core::lines::name(l).as_str(), "REV" | "PRODID")).collect();
+        lines.sort();
+        lines
+    };
+    lines(a) == lines(b)
 }
 
 /// The books a card's « Carnet » offers ([{value: place, word}]): those it can go into, as the
@@ -430,6 +446,29 @@ mod tests {
             vdir::store_item(&file, &synced).unwrap();
             assert_eq!(put_back(&kept), Err(tr().text("contact-changed-since", None)), "{name}");
             assert_eq!(std::fs::read_to_string(&file).unwrap(), synced, "{name}: nothing written");
+            // Fetched again after a PUT its server answered without an ETag (review 68 R68-N4): the
+            // same lines laid out the server's way (its REV, its order, its line ends): put back.
+            vdir::store_item(&file, text).unwrap();
+            let (_, _, kept) = write_field(&key, field, &sent, None).unwrap();
+            let kept = kept.unwrap_or_else(|| panic!("{name}: written again"));
+            let mut lines = sioul_core::lines::unfold(&kept.after);
+            let uid = lines.remove(lines.iter().position(|l| l.starts_with("UID:")).unwrap());
+            let end = lines.len() - 1;
+            lines.insert(end, uid);
+            for line in lines.iter_mut().filter(|l| l.starts_with("REV:")) {
+                *line = "REV:20300101T000000Z".to_string();
+            }
+            let refetched = lines.join("\n") + "\n";
+            assert_ne!(refetched, kept.after, "{name}");
+            vdir::store_item(&file, &refetched).unwrap();
+            put_back(&kept).unwrap_or_else(|e| panic!("{name}: refused after the server's own layout: {e}"));
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), text, "{name}: put back byte for byte");
+            // The same layout with a line changed: refused.
+            let (_, _, kept) = write_field(&key, field, &sent, None).unwrap();
+            let kept = kept.unwrap();
+            let changed = kept.after.replace("FN:", "FN:Autre ");
+            vdir::store_item(&file, &changed).unwrap();
+            assert_eq!(put_back(&kept), Err(tr().text("contact-changed-since", None)), "{name}: a line changed");
         }
         // A move, then a move back: its book again, its text as it was, under the key given back.
         let other = self::book("zz-card-back-to");
