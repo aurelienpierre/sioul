@@ -142,7 +142,7 @@ pub(crate) fn card(shared: &Shared, kind: &str, key: &str) -> String {
             with(head, serde_json::json!({ "lines": lines, "edit": "contract", "item": item, "kinds": view["kinds"], "presets": view["presets"] }))
         }
         Kind::Paper => {
-            let view: serde_json::Value = serde_json::from_str(&crate::papers::view()).unwrap_or_default();
+            let view: serde_json::Value = serde_json::from_str(&crate::papers::view(&crate::mail::hidden_later(shared))).unwrap_or_default();
             let Some(item) = view["families"].as_array().into_iter().flatten().flat_map(|f| f["papers"].as_array().cloned().unwrap_or_default()).find(|p| p["id"] == key) else { return gone() };
             let d = root.as_deref().and_then(|r| sioul_core::papers::Wallet::load(r).ok()).and_then(|w| dated::of_papers(&w.papers, &[], today).into_iter().find(|d| d.key == key));
             let lines: Vec<String> = [item["kind_label"].as_str(), item["holder"].as_str(), item["line"].as_str()].into_iter().flatten().filter(|l| !l.trim().is_empty()).map(str::to_string).collect();

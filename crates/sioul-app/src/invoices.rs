@@ -1380,8 +1380,18 @@ pub(crate) fn client_choices(shared: &Shared, query: &str) -> String {
     let world = loaded(shared);
     let hit = |text: &str| query.is_empty() || text.to_lowercase().contains(&query);
     let mut out: Vec<Value> = Vec::new();
+    // A client whose Delete waits for Undo's seconds: in no picker meanwhile (review 61 R61-10).
+    // The store's clients listed only then, for the profile of the file one names.
+    let hidden: std::collections::BTreeSet<String> = crate::mail::hidden_later(shared).into_iter().filter(|a| a.starts_with(clients::address::PREFIX)).collect();
+    let listed = if hidden.is_empty() {
+        Vec::new()
+    } else if let clients::door::Opening::Open(door) = clients::door::opening() {
+        clients::record::list(door.as_ref()).map(|read| read.items).unwrap_or_default()
+    } else {
+        Vec::new()
+    };
     // A profile by its name; a client made from a card by its card's, as the card says it now (never a nameless row).
-    for p in &clients.list {
+    for p in clients.list.iter().filter(|p| !crate::clientcard::removing(p, &hidden, &listed)) {
         let name = clients::name_shown(p, &world.contacts);
         if name.trim().is_empty() || !hit(&name) {
             continue;

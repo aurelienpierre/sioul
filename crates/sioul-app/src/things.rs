@@ -821,6 +821,8 @@ fn options(shared: &Shared, sheet: &Sheet, record: &Value) -> Value {
     }
     // Labelled lines name their labels' list too (card-unity step 13a), places and identifiers
     // theirs (step 13b); a day's `from` names no list.
+    // The persons whose Delete waits for Undo's seconds: in no chooser meanwhile (review 62 R62-10).
+    let hidden = crate::mail::hidden_later(shared);
     for spot in sheet.spots.iter().filter(|s| matches!(s.editor, Editor::Choice | Editor::Choices | Editor::Category | Editor::Places | Editor::Ids) || (s.editor == Editor::Lines && !s.from.is_empty())) {
         if out.contains_key(spot.from) {
             continue;
@@ -857,7 +859,7 @@ fn options(shared: &Shared, sheet: &Sheet, record: &Value) -> Value {
             "site-categories" => sioul_core::sites::sites(&load_config()).into_iter().flat_map(|s| s.categories).collect::<std::collections::BTreeSet<_>>().into_iter().map(|c| json!({ "value": c, "word": c })).collect(),
             // You, then the household (a site's « Ouvert pour »).
             "site-persons" => std::iter::once(json!({ "value": "", "word": tr().text("site-for-you", None) }))
-                .chain(crate::persons::paper_choices(&crate::persons::store()).into_iter().filter(|p| p["id"] != sioul_core::persons::ME).map(|p| json!({ "value": p["id"], "word": p["name"] })))
+                .chain(crate::persons::paper_choices(&crate::persons::store(), &hidden).into_iter().filter(|p| p["id"] != sioul_core::persons::ME).map(|p| json!({ "value": p["id"], "word": p["name"] })))
                 .collect(),
             // A bookmark's folders, the whole list first, and the categories in use.
             "folders" => crate::bookmarks::folder_choices(),
@@ -885,7 +887,7 @@ fn options(shared: &Shared, sheet: &Sheet, record: &Value) -> Value {
             "budget-declare" => ["month", "quarter"].iter().map(|d| json!({ "value": d, "word": tr().text(&format!("budget-declare-{d}"), None) })).collect(),
             // Nobody said, then the household, as its form offered them.
             "persons" => std::iter::once(json!({ "value": "", "word": tr().text("budget-for-nobody", None) }))
-                .chain(crate::persons::paper_choices(&crate::persons::store()).into_iter().filter(|p| p["id"] != sioul_core::persons::ME).map(|p| json!({ "value": p["id"], "word": p["name"] })))
+                .chain(crate::persons::paper_choices(&crate::persons::store(), &hidden).into_iter().filter(|p| p["id"] != sioul_core::persons::ME).map(|p| json!({ "value": p["id"], "word": p["name"] })))
                 .collect(),
             // The open tasks, and the one it already names, by their titles.
             "tasks" => {
@@ -895,7 +897,7 @@ fn options(shared: &Shared, sheet: &Sheet, record: &Value) -> Value {
             }
             "paper-kinds" => sioul_core::papers::Kind::ALL.iter().map(|k| json!({ "value": k.id(), "word": tr().text(&format!("paper-kind-{}", k.id()), None) })).collect(),
             // You first, then the household, as the papers' « Pour » offered them.
-            "holders" => crate::persons::paper_choices(&crate::persons::store()).into_iter().map(|p| json!({ "value": p["id"], "word": p["name"] })).collect(),
+            "holders" => crate::persons::paper_choices(&crate::persons::store(), &hidden).into_iter().map(|p| json!({ "value": p["id"], "word": p["name"] })).collect(),
             // The tags in use on papers, each once.
             "paper-tags" => crate::papers::wallet().map(|wallet| wallet.papers.iter().flat_map(|p| p.tags.iter().cloned()).collect::<std::collections::BTreeSet<_>>().into_iter().map(|t| json!({ "value": t, "word": t })).collect()).unwrap_or_default(),
             // The categories in use, each once, as the page's filter reads them.
@@ -1604,6 +1606,7 @@ fn removed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> Result<
         None => line,
     };
     let later = later_of(kind, id, &kept);
+    let person = kind == "person";
     let (kind, id) = (kind.to_string(), id.to_string());
     let back = move |qt: &QtThread, shared: &Arc<Shared>| {
         // Put back by the forms' thread too: Undo runs on the window's.
@@ -1625,6 +1628,11 @@ fn removed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str) -> Result<
     match later {
         Some(Later { hides, act }) => crate::mail::offer_back_then(qt, shared, line, hides, back, act),
         None => crate::mail::offer_back(qt, shared, line, back),
+    }
+    // A person left out at once of « Proches » and the choosers that read them again, while
+    // Undo's seconds run (their address among `mail::hidden_later` now: review 62 R62-10).
+    if person {
+        persons_said(qt);
     }
     Ok(())
 }

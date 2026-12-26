@@ -5336,7 +5336,7 @@ pub(crate) fn agendas_setup_view(shared: &Shared) -> String {
     // What each account's last sync said went wrong, the whole account or some of its
     // calendars: the "Synced" of those agendas alone says so, with why.
     let said = shared.dav_said.lock().map(|s| s.clone()).unwrap_or_default();
-    crate::agenda::setup(&said)
+    crate::agenda::setup(&said, &crate::mail::hidden_later(shared))
 }
 
 /// A view's settings, as JSON (`settings`): readable from any thread, so that
@@ -8133,7 +8133,7 @@ impl qobject::Sioul {
     }
 
     fn papers(&self) -> QString {
-        QString::from(&crate::papers::view())
+        QString::from(&crate::papers::view(&crate::mail::hidden_later(&self.shared())))
     }
 
     fn plan_renewal(self: Pin<&mut Self>, id: &QString) -> QString {
@@ -8244,7 +8244,7 @@ impl qobject::Sioul {
     }
 
     fn household(&self) -> QString {
-        QString::from(&crate::persons::household())
+        QString::from(&crate::persons::household(&crate::mail::hidden_later(&self.shared())))
     }
 
     fn persons_made_said(&self) {
@@ -10423,7 +10423,7 @@ impl qobject::Sioul {
     }
 
     fn letters(&self) -> QString {
-        QString::from(&crate::letters::view())
+        QString::from(&crate::letters::view_hiding(&crate::mail::hidden_later(&self.shared())))
     }
 
     fn letter_task(self: Pin<&mut Self>, id: &QString) -> QString {
@@ -12819,7 +12819,10 @@ impl qobject::Sioul {
             // Contacts' « Proches » and the person a contact card is: the persons' store and the
             // settings read here, never on the window's thread, once per change (review 62 R62-7:
             // each field written on a person's card read them three times there).
-            "household" => Arc::new(crate::persons::household),
+            "household" => {
+                let shared = self.shared();
+                Arc::new(move || crate::persons::household(&crate::mail::hidden_later(&shared)))
+            }
             // The Porch's card of the persons made from older texts (`persons::made_card`): the
             // file and the settings read here, never on the window's thread (review 63 R63-10).
             "persons-made" => Arc::new(crate::persons::made_card),
@@ -14810,7 +14813,7 @@ mod tests {
         let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
         let code = backend.split("\nmod tests {").next().unwrap();
         assert!(!code.contains("fn person_of_card("), "no synchronous reader of a card's person");
-        assert!(code.contains("\"household\" => Arc::new(crate::persons::household),") && code.contains("Arc::new(move || crate::persons::of_card(&uid))"), "both asked");
+        assert!(code.contains("Arc::new(move || crate::persons::household(&crate::mail::hidden_later(&shared)))") && code.contains("Arc::new(move || crate::persons::of_card(&uid))"), "both asked");
         let household = std::fs::read_to_string(dir.join("qml/Household.qml")).unwrap();
         assert!(!household.contains("sioul.household(") && household.contains("kind: \"household\""), "« Proches » asks");
         let contacts = std::fs::read_to_string(dir.join("qml/ContactsPage.qml")).unwrap();

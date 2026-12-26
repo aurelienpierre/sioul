@@ -513,6 +513,12 @@ pub(crate) fn untie_removed(root: &Path, text: &str) -> bool {
 /// letter's task as the tasks known here say it (`task_shown`, the plan's
 /// while current: nothing read here).
 pub(crate) fn view() -> String {
+    view_hiding(&std::collections::BTreeSet::new())
+}
+
+/// `view`, its chooser of persons without those whose Delete waits for Undo's
+/// seconds (`hidden`, their addresses: `mail::hidden_later`, review 62 R62-10).
+pub(crate) fn view_hiding(hidden: &std::collections::BTreeSet<String>) -> String {
     let mut view = View {
         inbox: inbox().map(|p| p.display().to_string()).unwrap_or_default(),
         missing: MISSING.lock().map(|m| m.clone()).unwrap_or_default(),
@@ -520,7 +526,7 @@ pub(crate) fn view() -> String {
         ..View::default()
     };
     match load_config().places() {
-        Some(places) => fill(&mut view, &places, tasks_trusted(crate::work::plan_shown())),
+        Some(places) => fill(&mut view, &places, tasks_trusted(crate::work::plan_shown()), hidden),
         None => view.states = states(None),
     }
     json(&view)
@@ -541,7 +547,7 @@ fn states(letters: Option<&Letters>) -> Vec<serde_json::Value> {
 
 /// The letters of the notes folder `root` into `view`: waiting, then filed by
 /// year; each one's task as `known` says it (`task_shown`).
-fn fill(view: &mut View, places: &Places, known: Option<Arc<sioul_core::links::Loaded>>) {
+fn fill(view: &mut View, places: &Places, known: Option<Arc<sioul_core::links::Loaded>>, hidden: &std::collections::BTreeSet<String>) {
     view.states = states(None);
     let Ok(letters) = Letters::load_at(places) else { return };
     view.read = true;
@@ -551,7 +557,7 @@ fn fill(view: &mut View, places: &Places, known: Option<Arc<sioul_core::links::L
     // Whom each is for (docs/persons.md): its ties, else its address block's name.
     let config = load_config();
     let (store, local, own) = (crate::persons::store(), sioul_core::links::LocalLinks::load(&sioul_core::links::LocalLinks::default_path()), crate::persons::own_names(&config));
-    view.choices = crate::persons::paper_choices(&store);
+    view.choices = crate::persons::paper_choices(&store, hidden);
     let projects = sioul_core::projects::ProjectStore::load(&places.records).map(|s| s.projects).unwrap_or_default();
     view.projects = projects.iter().filter(|c| c.is_current()).map(|c| ProjectChoice { id: c.id.clone(), title: c.title.clone() }).collect();
     let mut filed: std::collections::BTreeMap<i16, Vec<(jiff::civil::Date, LetterView)>> = std::collections::BTreeMap::new();

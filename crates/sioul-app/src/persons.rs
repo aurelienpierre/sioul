@@ -13,7 +13,7 @@ use sioul_core::config::Config;
 use sioul_core::links::LocalLinks;
 use sioul_core::papers::{Paper, Wallet};
 use sioul_core::persons::{self, ME, Person, Persons, Relation};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Your names: your accounts' display names, then those you gave yourself
 /// on your page (`persons::own_names`): what a holder text names you by.
@@ -205,14 +205,16 @@ struct Choice {
 
 /// The household, as JSON: you first, then the others in their order
 /// (`Persons::household`), children's other parents apart; the relations a
-/// form offers.
-pub(crate) fn household() -> String {
+/// form offers. A person whose Delete waits for Undo's seconds (`hidden`, their
+/// addresses: `mail::hidden_later`) is left out meanwhile (review 62 R62-10).
+pub(crate) fn household(hidden: &BTreeSet<String>) -> String {
     let store = store();
     let today = sioul_core::zone::now().date();
     let (inside, others) = store.household(today);
+    let shown = |p: &&Person| !hidden.contains(&persons::uri(&p.id));
     let mut persons = vec![you_chip()];
-    persons.extend(inside.into_iter().map(|p| chip(&store, p, today)));
-    let others: Vec<Chip> = others.into_iter().map(|p| chip(&store, p, today)).collect();
+    persons.extend(inside.into_iter().filter(shown).map(|p| chip(&store, p, today)));
+    let others: Vec<Chip> = others.into_iter().filter(shown).map(|p| chip(&store, p, today)).collect();
     let relations: Vec<Choice> = Relation::CHOSEN.iter().map(|r| Choice { id: r.id(), label: tr().text(&format!("person-relation-{}", match r { Relation::Unsaid => "unsaid", Relation::OtherParent => "other-parent-alone", other => other.id() }), None) }).collect();
     json(&serde_json::json!({ "persons": persons, "others": others, "relations": relations, "labels": labels() }))
 }
@@ -245,11 +247,13 @@ fn details(person: &Person) -> serde_json::Value {
 }
 
 /// The persons a paper may be for, as the form's chooser offers them: you,
-/// then the household (never a child's other parent).
-pub(crate) fn paper_choices(store: &Persons) -> Vec<serde_json::Value> {
+/// then the household (never a child's other parent); never one whose Delete
+/// waits for Undo's seconds (`hidden`, their addresses: review 62 R62-10).
+pub(crate) fn paper_choices(store: &Persons, hidden: &BTreeSet<String>) -> Vec<serde_json::Value> {
     let today = sioul_core::zone::now().date();
     let (inside, _) = store.household(today);
-    std::iter::once(serde_json::json!({ "id": ME, "name": you() })).chain(inside.into_iter().map(|p| serde_json::json!({ "id": p.id, "name": p.name }))).collect()
+    let inside = inside.into_iter().filter(|p| !hidden.contains(&persons::uri(&p.id)));
+    std::iter::once(serde_json::json!({ "id": ME, "name": you() })).chain(inside.map(|p| serde_json::json!({ "id": p.id, "name": p.name }))).collect()
 }
 
 #[derive(Serialize)]
@@ -714,10 +718,11 @@ pub(crate) fn save(id: &str, edit: &str) -> String {
 
 /// The persons an agenda's "Whose name" and "The other parent" offer, by
 /// the agenda's whose: a child's, a partner's, another parent's; someone
-/// else's, any of your people but you (docs/persons.md).
-pub(crate) fn agenda_choices(store: &Persons) -> serde_json::Value {
+/// else's, any of your people but you (docs/persons.md). Never one whose
+/// Delete waits for Undo's seconds (`hidden`, their addresses: review 62 R62-10).
+pub(crate) fn agenda_choices(store: &Persons, hidden: &BTreeSet<String>) -> serde_json::Value {
     let today = sioul_core::zone::now().date();
-    let shown = |p: &&sioul_core::persons::Person| !p.ended(today);
+    let shown = |p: &&sioul_core::persons::Person| !p.ended(today) && !hidden.contains(&persons::uri(&p.id));
     let list = |relation: Relation| store.persons.iter().filter(|p| p.relation() == relation).filter(shown).map(|p| serde_json::json!({ "id": p.id, "name": p.name })).collect::<Vec<_>>();
     let anyone: Vec<serde_json::Value> = store.persons.iter().filter(|p| p.relation() != Relation::Me).filter(shown).map(|p| serde_json::json!({ "id": p.id, "name": p.name })).collect();
     serde_json::json!({ "child": list(Relation::Child), "partner": list(Relation::Partner), "parent": list(Relation::OtherParent), "someone": anyone })
@@ -942,8 +947,8 @@ pub(crate) fn tie_paper(paper: &str, chosen: &[String], texts: &[String]) -> Res
 
 /// The persons each paper is for, by id, for the Papers page's chips: the
 /// persons with at least one paper, you first, in the household's order.
-pub(crate) fn chips(store: &Persons, holders: &BTreeMap<String, persons::Holders>) -> Vec<serde_json::Value> {
-    paper_choices(store).into_iter().filter(|c| c["id"].as_str().is_some_and(|id| holders.values().any(|h| h.has(id)))).collect()
+pub(crate) fn chips(store: &Persons, holders: &BTreeMap<String, persons::Holders>, hidden: &BTreeSet<String>) -> Vec<serde_json::Value> {
+    paper_choices(store, hidden).into_iter().filter(|c| c["id"].as_str().is_some_and(|id| holders.values().any(|h| h.has(id)))).collect()
 }
 
 /// A letter's persons chosen (its card's "For"), by id; none: its addressee decides again. Returns what went wrong, else "".
@@ -1479,6 +1484,34 @@ mod tests {
         made_said();
         let after_said: Vec<serde_json::Value> = serde_json::from_str(&made_card_in(true)).unwrap();
         assert!(after_said.iter().all(|p| p["id"] != ondine.as_str()), "said once");
+    }
+
+    /// A person whose Delete waits for Undo's seconds (their address among `mail::hidden_later`)
+    /// is in neither « Proches » nor any chooser meanwhile: the household, a paper's or a
+    /// letter's persons, an agenda's (review 62 R62-10); the others stay.
+    #[test]
+    fn a_person_whose_delete_waits_is_in_no_chooser() {
+        let own = OwnSetup::new("persons-hidden");
+        let saved = |edit: serde_json::Value| -> String { own.made(serde_json::from_str::<serde_json::Value>(&save("", &edit.to_string())).unwrap()["id"].as_str().unwrap()) };
+        let (tam, ola) = (saved(serde_json::json!({ "name": "Tam", "relation": "child", "lives_with": true })), saved(serde_json::json!({ "name": "Ola", "relation": "child", "lives_with": true })));
+        let none = BTreeSet::new();
+        let hidden: BTreeSet<String> = [persons::uri(&tam)].into_iter().collect();
+        let ids_in = |list: &[serde_json::Value]| list.iter().filter_map(|p| p["id"].as_str().map(str::to_string)).collect::<Vec<_>>();
+        let household_ids = |hidden: &BTreeSet<String>| {
+            let all: serde_json::Value = serde_json::from_str(&household(hidden)).unwrap();
+            ids_in(all["persons"].as_array().unwrap()).into_iter().chain(ids_in(all["others"].as_array().unwrap())).collect::<Vec<_>>()
+        };
+        assert!(household_ids(&none).contains(&tam) && household_ids(&none).contains(&ola), "both, nothing waiting");
+        assert!(!household_ids(&hidden).contains(&tam) && household_ids(&hidden).contains(&ola), "« Proches » without the one whose Delete waits");
+        let store = store();
+        assert!(ids_in(&paper_choices(&store, &none)).contains(&tam));
+        assert!(!ids_in(&paper_choices(&store, &hidden)).contains(&tam) && ids_in(&paper_choices(&store, &hidden)).contains(&ola), "a paper's and a letter's chooser");
+        assert!(ids_in(agenda_choices(&store, &none)["child"].as_array().unwrap()).contains(&tam));
+        let agenda = agenda_choices(&store, &hidden);
+        for list in ["child", "someone"] {
+            let ids = ids_in(agenda[list].as_array().unwrap());
+            assert!(!ids.contains(&tam) && ids.contains(&ola), "an agenda's {list}: {ids:?}");
+        }
     }
 
     #[test]

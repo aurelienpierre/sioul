@@ -114,8 +114,10 @@ fn view_of(wallet: &Wallet, paper: &Paper, holders: &sioul_core::persons::Holder
     }
 }
 
-/// The page, as JSON: the papers by family, the kinds to choose from.
-pub(crate) fn view() -> String {
+/// The page, as JSON: the papers by family, the kinds to choose from; its
+/// choosers of persons without those whose Delete waits for Undo's seconds
+/// (`hidden`, their addresses: `mail::hidden_later`, review 62 R62-10).
+pub(crate) fn view(hidden: &std::collections::BTreeSet<String>) -> String {
     let kinds = Kind::ALL.iter().map(|k| Choice { id: k.id(), label: tr().text(&format!("paper-kind-{}", k.id()), None) }).collect();
     let wallet = match wallet() {
         Ok(wallet) => wallet,
@@ -135,8 +137,8 @@ pub(crate) fn view() -> String {
             families.push(Family { id: family, label: tr().text(&format!("paper-family-{family}"), None), papers: views });
         }
     }
-    let choices = crate::persons::paper_choices(&of.store);
-    let chips = crate::persons::chips(&of.store, &holders);
+    let choices = crate::persons::paper_choices(&of.store, hidden);
+    let chips = crate::persons::chips(&of.store, &holders, hidden);
     json(&PapersView { store: true, problem: String::new(), kinds, families, choices, chips })
 }
 

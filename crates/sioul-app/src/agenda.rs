@@ -1258,7 +1258,8 @@ fn write_filter(change: impl FnOnce(&FilterNow) -> Option<sioul_core::agendas::O
 /// asked of a server here (26 November 2026); who sees each one comes after,
 /// into its row (`servers::sharing`), its last answer here shown meanwhile.
 /// `said`: by account, what its last sync said went wrong (`busytime::DavSaid`).
-pub(crate) fn setup(said: &std::collections::BTreeMap<String, crate::busytime::DavSaid>) -> String {
+/// `hidden`: the persons whose Delete waits for Undo's seconds, left out of its choosers (review 62 R62-10).
+pub(crate) fn setup(said: &std::collections::BTreeMap<String, crate::busytime::DavSaid>, hidden: &std::collections::BTreeSet<String>) -> String {
     let config = load_config();
     let agendas = sioul_core::agendas::all(&config);
     let matrix = sioul_core::agendas::Matrix::of(&config, &agendas);
@@ -1354,7 +1355,7 @@ pub(crate) fn setup(said: &std::collections::BTreeMap<String, crate::busytime::D
             pairs.push(serde_json::json!({ "a": a.id, "b": b.id, "ticked": matrix.ticked(&a.id, &b.id), "usual": matrix.usual(&a.id, &b.id) }));
         }
     }
-    json(&serde_json::json!({ "agendas": rows, "pairs": pairs, "children": children, "accounts": crate::servers::accounts(&config), "persons": crate::persons::agenda_choices(&crate::persons::store()) }))
+    json(&serde_json::json!({ "agendas": rows, "pairs": pairs, "children": children, "accounts": crate::servers::accounts(&config), "persons": crate::persons::agenda_choices(&crate::persons::store(), hidden) }))
 }
 
 /// One field of an agenda's settings written (`agendas::set_field`); "" takes

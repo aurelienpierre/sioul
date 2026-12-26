@@ -512,9 +512,19 @@ pub(crate) fn projects_naming(at: &Where, id: &str, projects: &[sioul_core::proj
     Ok(projects.iter().filter(|p| p.client.as_deref().is_some_and(|c| !c.trim().is_empty() && named.bills(c, contacts))).map(|p| p.title.clone()).collect())
 }
 
-/// What a client's Delete leaves out of the lists while Undo's seconds run: its address.
+/// What a client's Delete leaves out of the lists while Undo's seconds run: its address, a
+/// profile alone's by its card's id (`sioul:client/profile:<id>`, review 61 R61-10: it stayed in
+/// the invoices' picker meanwhile).
 pub(crate) fn hidden_while_removed(id: &str) -> String {
-    if id.starts_with(PROFILE) { String::new() } else { sioul_core::clients::client_uri(id) }
+    sioul_core::clients::client_uri(id)
+}
+
+/// Whether profile `p`, as `Clients::load` lists them (a profile of the file by its id, a client
+/// of the store by its address), is a client's whose Delete waits for Undo's seconds (`hidden`:
+/// the addresses `hidden_while_removed` gave, `mail::hidden_later`): the store's client itself,
+/// a profile alone, or the profile of the file a listed client of the store names (`listed`).
+pub(crate) fn removing(p: &Profile, hidden: &std::collections::BTreeSet<String>, listed: &[Client]) -> bool {
+    hidden.contains(&p.id) || hidden.contains(&hidden_while_removed(&format!("{PROFILE}{}", p.id))) || listed.iter().any(|c| c.profile == p.id && hidden.contains(&c.uri()))
 }
 
 /// Client `id` taken out: its Delete once Undo's seconds are past, or « Annuler » right after
@@ -1123,8 +1133,24 @@ mod tests {
         let id = format!("{PROFILE}lumen");
         assert_eq!(stays(&alone, &id, &with(vec![draft("Studio Lumen SARL")]), &[lumen()]).unwrap(), keeps);
         assert_eq!(stays(&alone, &id, &with(Vec::new()), &[lumen()]).unwrap(), None);
-        assert_eq!(hidden_while_removed(&id), "");
+        assert_eq!(hidden_while_removed(&id), "sioul:client/profile:lumen", "a profile alone left out too (review 61 R61-10)");
         assert_eq!(hidden_while_removed(&client.id), clients::client_uri(&client.id));
+    }
+
+    /// A client whose Delete waits for Undo's seconds is in no picker (review 61 R61-10): a
+    /// profile alone by its card's id, a client of the store by its address, the profile of the
+    /// file a client of the store names; another stays, and nothing waiting hides nothing.
+    #[test]
+    fn a_client_whose_delete_waits_is_in_no_picker() {
+        let hidden = |ids: &[&str]| ids.iter().map(|id| hidden_while_removed(id)).collect::<std::collections::BTreeSet<String>>();
+        let file = |id: &str| Profile { id: id.into(), ..Profile::default() };
+        let store = Client { id: "c-1".into(), profile: "atelier".into(), ..Client::default() };
+        let listed = [store.clone()];
+        assert!(removing(&file("lumen"), &hidden(&["profile:lumen"]), &listed), "a profile alone");
+        assert!(!removing(&file("other"), &hidden(&["profile:lumen"]), &listed), "another profile stays");
+        assert!(removing(&file("atelier"), &hidden(&["c-1"]), &listed), "the profile a client of the store names");
+        assert!(removing(&store.as_profile(), &hidden(&["c-1"]), &listed), "a client of the store, by its address");
+        assert!(!removing(&file("atelier"), &hidden(&[]), &listed), "nothing waiting");
     }
 
     /// Review 59 R59-12: the projects whose client is this one, as their invoices would bill it,
