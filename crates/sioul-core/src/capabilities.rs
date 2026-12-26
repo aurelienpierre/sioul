@@ -134,7 +134,9 @@ pub fn contact_losses(card: &str, to: Provider) -> Vec<&'static str> {
     if has(&|l| l.contains("X-ABLABEL")) {
         lost.push("labels");
     }
-    if has(&|l| l.starts_with("BDAY") && l.split_once(':').is_some_and(|(_, v)| v.starts_with("--"))) {
+    // A day without its year: vCard 4.0's « --0512 », or a 3.0 card's year marked as left out
+    // (`contacts::birthday_line`, Apple's and the phones' way).
+    if has(&|l| l.starts_with("BDAY") && (l.split_once(':').is_some_and(|(_, v)| v.starts_with("--")) || l.split_once(':').is_some_and(|(head, _)| head.contains("X-APPLE-OMIT-YEAR")))) {
         lost.push("birthday-no-year");
     }
     if has(&|l| ["KIND", "GENDER", "ANNIVERSARY", "MEMBER", "RELATED", "LANG"].iter().any(|p| l.starts_with(&format!("{p}:")) || l.starts_with(&format!("{p};")))) {
@@ -156,6 +158,8 @@ mod tests {
     fn google_keeps_less() {
         let card = "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Jane\r\nitem1.EMAIL:jane@example.org\r\nitem1.X-ABLabel:Studio\r\nBDAY:--0412\r\nGENDER:F\r\nEND:VCARD\r\n";
         assert_eq!(contact_losses(card, Provider::Google), vec!["labels", "birthday-no-year", "vcard4"]);
+        let three = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Jane\r\nBDAY;X-APPLE-OMIT-YEAR=1604:1604-04-12\r\nEND:VCARD\r\n";
+        assert_eq!(contact_losses(three, Provider::Google), vec!["birthday-no-year"], "a 3.0 card's day without its year");
         let office = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Example town hall\r\nX-SIOUL-OPENING-HOURS:Mo-Fr 09:00-12:00\r\nEND:VCARD\r\n";
         assert_eq!(contact_losses(office, Provider::Google), vec!["hours"]);
         assert!(contact_losses(card, Provider::Dav).is_empty());

@@ -1003,7 +1003,8 @@ fn every_field_of_a_contact_is_read_and_written_through_mcp() {
     let first = record(&call(&mut server, "get_contact", json!({ "contact": uri })), "contact");
     assert_eq!((first["name"].as_str(), first["org"].as_str(), first["title"].as_str(), first["birthday"].as_str(), first["notes"].as_str()), (Some("Zz Fields Camille"), Some("Exemple Studio"), Some("Architect"), Some("1984-05-12"), Some("Met at the market")), "{first:?}");
     assert_eq!(first["parts"], json!({ "prefix": "Dr", "given": "Zz", "family": "Fields", "suffix": "Jr", "additional": "Camille" }), "{first:?}");
-    assert_eq!(first["emails"], json!([{ "label": "work", "value": "camille@example.org" }, { "label": "", "value": "camille.club@example.net" }]), "{first:?}");
+    // Apple's grouped label read as the line's own (review 57 R57-4): « club ».
+    assert_eq!(first["emails"], json!([{ "label": "work", "value": "camille@example.org" }, { "label": "club", "value": "camille.club@example.net" }]), "{first:?}");
     assert_eq!((first["categories"].clone(), first["urls"].clone(), first["kind"].as_str(), first["book"].as_str()), (json!(["Friends", "Choir"]), json!(["https://example.org/camille"]), Some("person"), Some(format!("{}/{}", book.account, book.id).as_str())), "{first:?}");
     assert_eq!(first["hours"]["open"]["value"].as_str(), Some("Mo-Fr 09:00-12:00; PH off"), "{first:?}");
     assert!(first["photo"].as_str().is_some_and(|p| p.starts_with("file://")), "its picture, as a reference: {first:?}");
@@ -1026,7 +1027,7 @@ fn every_field_of_a_contact_is_read_and_written_through_mcp() {
     let changed = json!({
         "name": "Zz Fields Camille B.",
         "parts": { "prefix": "Mme", "given": "Zz", "family": "Fields-Moreau", "suffix": "", "additional": "" },
-        "emails": [{ "label": "home", "value": "camille@example.org" }, { "label": "", "value": "camille.club@example.net" }],
+        "emails": [{ "label": "home", "value": "camille@example.org" }, { "label": "club", "value": "camille.club@example.net" }],
         "phones": [{ "label": "work", "value": "+33 4 00 00 00 20" }],
         "org": "Exemple Atelier",
         "title": "Engineer",
@@ -1115,7 +1116,7 @@ fn contact_fields_refuse_what_they_cannot_write_and_add_what_they_can() {
         (json!({ "uid": "another" }), "is read only"),
         (json!({ "photo": "file:///elsewhere.png" }), "never writes a card's picture"),
         (json!({ "other_lines": ["X-NEW:1"] }), "is read only"),
-        (json!({ "kind": "person" }), "written “org” alone"),
+        (json!({ "kind": "shop" }), "written “org”"),
         (json!({ "birthday": "someday" }), "“birthday” is a day"),
         (json!({ "geo": "somewhere" }), "“geo” is a point"),
         (json!({ "name": "", "parts": { "prefix": "", "given": "", "family": "", "suffix": "", "additional": "" }, "emails": [] }), "needs a name or an address"),
@@ -1143,6 +1144,18 @@ fn contact_fields_refuse_what_they_cannot_write_and_add_what_they_can() {
     let task = record(&call(&mut server, "get_task", json!({ "task": task_uid })), "task");
     assert_eq!(task["office_hours"].as_bool(), Some(false), "{task:?}");
     assert!(said_about("Zz Fields Office").put_back(), "Undo");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), text_before, "the card put back");
+    // The office mark set, then taken off as the ✕ of its pill on the card takes it (card-unity
+    // step 13e); each with its Undo, the card put back byte for byte.
+    let marked = call(&mut server, "update_contact", json!({ "contact": uri, "fields": { "kind": "org" } }));
+    assert_eq!(marked["isError"], false, "{marked}");
+    let mark_said = said_about("Zz Fields Office");
+    assert_eq!(record(&call(&mut server, "get_contact", json!({ "contact": uri })), "contact")["kind"].as_str(), Some("org"));
+    let unmarked = call(&mut server, "update_contact", json!({ "contact": uri, "fields": { "kind": "" } }));
+    assert_eq!(unmarked["isError"], false, "{unmarked}");
+    let unmark_said = said_about("Zz Fields Office");
+    assert_eq!(record(&call(&mut server, "get_contact", json!({ "contact": uri })), "contact")["kind"].as_str(), Some(""));
+    assert!(unmark_said.put_back() && mark_said.put_back(), "Undo, twice");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), text_before, "the card put back");
     // A card in a book that can only be read is never written.
     vdir::prepare(Kind::Contacts, "zzbooks", "readonly", "Zz read only", None).unwrap();

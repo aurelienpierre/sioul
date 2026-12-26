@@ -186,12 +186,14 @@ struct Asked {
     edit: Option<ContactEdit>,
     hours: Option<CardHours>,
     office: bool,
+    /// The mark of an organisation's card taken off (`contacts::not_office`), as the card's ✕ takes it.
+    unmark: bool,
     book: Option<String>,
 }
 
 impl Asked {
     fn is_empty(&self) -> bool {
-        self.edit.is_none() && self.hours.is_none() && !self.office && self.book.is_none()
+        self.edit.is_none() && self.hours.is_none() && !self.office && !self.unmark && self.book.is_none()
     }
 }
 
@@ -262,7 +264,9 @@ fn asked(s: &Session, record: &Map<String, Value>, base: &ContactEdit, given: &M
                 Some("org") => out.office = true,
                 // A new card says neither, or a person's: nothing to mark.
                 Some("" | "person") | None if new => {}
-                _ => return Err("“kind” is written “org” alone, as the window's “This is an office, a shop or a practice” marks a card; a card marked by mistake is put back with Undo in Sioul's window.".into()),
+                // The mark taken off, as the card's ✕ takes it (card-unity step 13e).
+                Some("" | "person") | None => out.unmark = true,
+                _ => return Err("“kind” is written “org”, as the window's “This is an office, a shop or a practice” marks a card, or \"\" to take that mark off.".into()),
             },
             "book" => {
                 let place = value.as_str().map(str::trim).filter(|p| !p.is_empty()).ok_or("“book” is an address book, as account/id (get_contact gives a card's).")?;
@@ -328,7 +332,13 @@ fn with_hours_and_mark(text: String, asked: &Asked) -> String {
         Some(hours) => contacts::with_hours(&text, hours).unwrap_or(text),
         None => text,
     };
-    if asked.office { contacts::as_office(&text).unwrap_or(text) } else { text }
+    if asked.office {
+        contacts::as_office(&text).unwrap_or(text)
+    } else if asked.unmark {
+        contacts::not_office(&text).unwrap_or(text)
+    } else {
+        text
+    }
 }
 
 /// A labelled value on one line of the answer's text: an address's lines joined.
