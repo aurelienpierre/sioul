@@ -788,13 +788,42 @@ CardFrame {
             Layout.topMargin: 6
             spacing: 4
 
-            Label {
+            // Its heading; beside a contact's postal addresses, their way there and their copies
+            // (ContactBlock's `addressActs`: what AddressLine.qml gave the pane, the owner's word
+            // of 6 November 2026), in reach on a card of a book you only read too.
+            RowLayout {
                 Layout.fillWidth: true
-                text: blockRow.modelData.word
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                font.weight: Font.DemiBold
-                color: card.theme.text
+                spacing: 4
+
+                Label {
+                    Layout.fillWidth: true
+                    text: blockRow.modelData.word
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    font.weight: Font.DemiBold
+                    color: card.theme.text
+                }
+                Loader {
+                    active: card.kind === "contact" && blockRow.modelData.field === "addresses" && card.contactPart !== null && card.contactPart.addressValues.length > 0
+                    visible: active
+                    sourceComponent: Component {
+                        Button {
+                            id: ways
+
+                            objectName: "thingAddressActs"
+                            flat: true
+                            icon.name: "mark-location"
+                            icon.color: card.theme.text
+                            display: AbstractButton.IconOnly
+                            text: card.sioul.text("map-directions")
+                            Accessible.name: ways.text
+                            ToolTip.visible: ways.hovered
+                            ToolTip.text: ways.text
+                            ToolTip.delay: 400
+                            onClicked: card.contactPart.addressActs(ways)
+                        }
+                    }
+                }
             }
             FieldEditor {
                 Layout.fillWidth: true

@@ -448,6 +448,61 @@ ColumnLayout {
         }
     }
 
+    // ---------------------------------------------------------------- their postal addresses
+
+    // Each postal address offers its way there and its two copies, on one line and as a block (the
+    // card's `thingAddressActs`, by its addresses' heading), as AddressLine.qml did in the pane:
+    // the owner's word of 6 November 2026, "geo: links should also be implemented for contact's
+    // address". The way there is the event card's (Directions.qml): the point the map placed the
+    // address at when it is that address (`pin`, asked off the window's thread), else its words.
+    property Directions way: Directions {
+        sioul: block.sioul
+    }
+    function directions(address) {
+        const at = block.pin !== null && block.pin.address === address ? { lat: block.pin.lat, lon: block.pin.lon } : null
+        return block.way.open(at, address)
+    }
+    // An address's lines: those it is written on, else its parts between commas (CopyText.qml's).
+    function addressLines(address) {
+        const byLine = String(address).split(/\r?\n/).map(line => line.trim().replace(/,$/, "").trim()).filter(line => line !== "")
+        return byLine.length > 1 ? byLine : String(address).split(",").map(part => part.trim()).filter(part => part !== "")
+    }
+    function copy(words) {
+        if (block.sioul.copyText(words))
+            block.sioul.status = block.sioul.text("ui-copied")
+    }
+    function addressActs(anchor) {
+        addressMenu.popup(anchor, 0, anchor ? anchor.height : 0)
+    }
+    // Three lines a postal address: its way there (named by its first line when there are
+    // several), then its two copies.
+    readonly property var addressLinesMenu: block.addressValues.reduce((out, address) => out.concat(["way", "line", "block"].map(act => ({ act: act, address: address }))), [])
+
+    SioulMenu {
+        id: addressMenu
+
+        objectName: "contactAddressActs"
+
+        Instantiator {
+            model: block.addressLinesMenu
+
+            delegate: MenuItem {
+                required property var modelData
+
+                objectName: "contactAddress-" + modelData.act
+                text: modelData.act === "way" ? block.theme.plain(block.sioul.text("map-directions") + (block.addressValues.length > 1 ? "  ·  " + block.addressLines(modelData.address)[0] : "")) : block.sioul.text(modelData.act === "line" ? "copy-one-line" : "copy-block")
+                onTriggered: {
+                    if (modelData.act === "way")
+                        block.directions(modelData.address)
+                    else
+                        block.copy(block.addressLines(modelData.address).join(modelData.act === "line" ? ", " : "\n"))
+                }
+            }
+            onObjectAdded: (index, object) => addressMenu.insertItem(index, object)
+            onObjectRemoved: (index, object) => addressMenu.removeItem(object)
+        }
+    }
+
     // Where they live, when one of their addresses is placed: its answer, for these addresses alone.
     function pinOf(answer) {
         const p = JSON.parse(answer || "null")

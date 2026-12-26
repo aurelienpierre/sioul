@@ -255,6 +255,9 @@ Item {
             mock.copied = mock.copied.concat([words])
             return true
         }
+        // Whether this system has an app for geo: links (Directions.qml asks at each press).
+        property bool geo: true
+        function geoHandler() { return mock.geo }
         function related(uri) {
             const out = []
             for (let i = 0; i < mock.ties; i++)
@@ -631,6 +634,52 @@ Item {
                 compare(mock.contactReadOnTheWindowsThread, 0, "nothing read on the window's thread")
             } finally {
                 mock.reach = null
+            }
+        }
+
+        // A postal address on the card (review 67's note: AddressLine.qml went with the pane): by
+        // the addresses' heading, its way there (« Itinéraire », a geo: link with the point the map
+        // placed it at, else its words) and its two copies, on one line and as a block; on a card
+        // of a book you only read too; none on a card with no address.
+        function test_an_address_gives_its_way_there_and_its_copies() {
+            const before = root.cards
+            const kept = Object.assign({}, root.shared, { key: "/books/kept.vcf", uid: "kept-1", addresses: [{ label: "", value: "2 Example Road\nSpringfield" }] })
+            root.cards = before.concat([kept])
+            try {
+                const page = opened(root.jeanne)
+                const acts = () => shown(page, "thingAddressActs")
+                verify(acts(), "by the addresses' heading")
+                within(acts())
+                const block = page.block()
+                const went = []
+                block.way.opener = url => { went.push(url); return true }
+                mouseClick(acts())
+                let menu = null
+                for (let i = 0; i < block.data.length; i++) {
+                    if (block.data[i].objectName === "contactAddressActs")
+                        menu = block.data[i]
+                }
+                tryVerify(() => menu.opened, 2000, "its menu")
+                compare([menu.itemAt(0).text, menu.itemAt(1).text, menu.itemAt(2).text], ["map-directions", "copy-one-line", "copy-block"])
+                menu.itemAt(0).triggered()
+                compare(went, ["geo:0,0?q=" + encodeURIComponent(root.jeanne.addresses[0].value)], "its words, none placed")
+                menu.itemAt(1).triggered()
+                menu.itemAt(2).triggered()
+                compare(mock.copied, ["1 rue de l'Exemple, 99999 Exempleville", "1 rue de l'Exemple\n99999 Exempleville"])
+                compare(mock.status, "ui-copied")
+                // Placed on the map: its point.
+                mock.answered("contact-place " + block.placeAsk.args, JSON.stringify({ address: root.jeanne.addresses[0].value, lat: 45.5, lon: 4.5 }))
+                tryVerify(() => block.pin !== null, 2000)
+                block.directions(root.jeanne.addresses[0].value)
+                compare(went[1], "geo:45.5,4.5?q=" + encodeURIComponent(root.jeanne.addresses[0].value))
+                menu.close()
+                // A book you only read: its address's acts all the same.
+                const readOnly = opened(kept)
+                verify(shown(readOnly, "thingAddressActs") && shown(readOnly, "thingAddressActs").enabled, "in reach on a card you only read")
+                // No address: none.
+                verify(!shown(opened(root.office), "thingAddressActs"), "none without an address")
+            } finally {
+                root.cards = before
             }
         }
 
