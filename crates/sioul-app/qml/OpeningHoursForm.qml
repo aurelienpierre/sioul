@@ -52,9 +52,21 @@ SafeDialog {
     // Save, made by the forms' thread, never the window's (`hoursAct("save")` → `offices::act` →
     // `save_contact_hours`): the token asked and not yet answered, "" for none. A second Save
     // while it is asked makes nothing; refused, its problem is said and the form stays; saved, it
-    // closes. Closed meanwhile (Cancel, Escape), a problem goes to the status line.
+    // closes. Closed meanwhile (Cancel, Escape), a problem goes to the status line. Opened again
+    // on a card meanwhile (`edit`), that Save is left (`leftSaving`): its problem goes to the
+    // status line, and its answer never closes nor fills the form opened since (review 83 R83-4).
     property string saving: ""
+    property var leftSaving: ({})
     function savedHeard(token, text) {
+        if (token !== "" && Object.prototype.hasOwnProperty.call(form.leftSaving, token)) {
+            const left = Object.assign({}, form.leftSaving)
+            delete left[token]
+            form.leftSaving = left
+            const error = JSON.parse(text || "{}").error
+            if (error)
+                form.sioul.status = error
+            return
+        }
         if (token === "" || token !== form.saving)
             return
         form.saving = ""
@@ -80,6 +92,12 @@ SafeDialog {
 
     // Opens on a card's hours as its section showed them.
     function edit(key, shown) {
+        if (form.saving !== "") {
+            const left = Object.assign({}, form.leftSaving)
+            left[form.saving] = true
+            form.leftSaving = left
+            form.saving = ""
+        }
         form.key = key
         form.name = shown ? shown.name || "" : ""
         form.problem = ""

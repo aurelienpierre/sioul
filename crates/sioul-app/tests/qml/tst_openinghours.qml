@@ -911,6 +911,40 @@ Item {
             mock.holdActs = false
         }
 
+        // A Save asked, the form put away and opened on another card (review 83 R83-4): the new
+        // card's Save goes at once, the first answer neither closes nor fills it, and a problem of
+        // the first goes to the status line; the new one's answer closes it.
+        function test_a_form_opened_again_leaves_the_save_asked_before() {
+            mock.holdActs = true
+            mock.acts = []
+            mock.status = ""
+            const form = createTemporaryObject(formComponent, root, {})
+            const saved = { count: 0 }
+            form.saved.connect(() => saved.count++)
+            form.edit("/books/hall.vcf", root.hall)
+            tryVerify(() => form.opened, 2000)
+            waitForRendering(form.contentItem)
+            const save = root.named(form.footer, "openingHoursFormSave")
+            mouseClick(save)
+            compare(mock.acts.length, 1, "the first Save asked")
+            form.close()
+            tryVerify(() => !form.opened, 2000)
+            form.edit("/books/other.vcf", root.hall)
+            tryVerify(() => form.opened, 2000)
+            mouseClick(save)
+            compare(mock.acts.length, 2, "the new card's Save asked at once")
+            compare(mock.acts[1].args.key, "/books/other.vcf")
+            mock.answerAct(0, { error: "contact-gone" })
+            compare(mock.status, "contact-gone", "the first's problem said in the status line")
+            verify(form.opened && form.problem === "", "the form opened since neither closed nor filled")
+            compare(saved.count, 0)
+            mock.answerAct(1)
+            tryVerify(() => !form.opened, 2000, "its own answer closes it")
+            compare(saved.count, 1)
+            compare(Object.keys(form.leftSaving).length, 0, "nothing left waiting")
+            mock.holdActs = false
+        }
+
         // "Open on public holidays": as the card says it; 24/7 ticks it; kept in what is saved (review 4).
         function test_the_public_holidays_tick() {
             const form = createTemporaryObject(formComponent, root, {})
