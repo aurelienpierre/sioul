@@ -2162,12 +2162,12 @@ mod tests {
         let mut persons = Persons::default();
         let first = persons.put(Person { name: "Sam".into(), relation: "partner".into(), ..Person::default() });
         let parent = persons.put(Person { name: "Alex".into(), relation: "other-parent".into(), ..Person::default() });
-        let text = |t: &str| (!t.is_empty()).then(|| t.to_string());
+        let some = |t: &str| (!t.is_empty()).then(|| t.to_string());
         let calendars: BTreeMap<String, Said> = [
-            ("a/sam".to_string(), Said { whose: text("partner"), name: text("Sam"), person: text(&first), ..Said::default() }),
-            ("a/kid".to_string(), Said { whose: text("child"), name: text("Noa"), parent: text("Alex"), parent_person: text(&parent), ..Said::default() }),
-            ("a/plain".to_string(), Said { whose: text("partner"), name: text("Sam"), ..Said::default() }),
-            ("a/later".to_string(), Said { whose: text("partner"), name: text("Sam"), person: text("p-later"), ..Said::default() }),
+            ("a/sam".to_string(), Said { whose: some("partner"), name: some("Sam"), person: some(&first), ..Said::default() }),
+            ("a/kid".to_string(), Said { whose: some("child"), name: some("Noa"), parent: some("Alex"), parent_person: some(&parent), ..Said::default() }),
+            ("a/plain".to_string(), Said { whose: some("partner"), name: some("Sam"), ..Said::default() }),
+            ("a/later".to_string(), Said { whose: some("partner"), name: some("Sam"), person: some("p-later"), ..Said::default() }),
         ]
         .into();
         let collection = |id: &str| crate::vdir::Collection { kind: crate::vdir::Kind::Calendars, account: "a".into(), id: id.into(), dir: PathBuf::from(format!("/nowhere/a/{id}")), name: id.into(), color: None, read_only: false, components: vec!["VEVENT".into()] };
@@ -2195,7 +2195,7 @@ mod tests {
         assert_eq!(persons.of_agenda(&calendars["a/plain"], Relation::Partner).map(|p| p.id.clone()), Some(second.clone()));
         assert!(!persons.closed_agendas(&read).contains("a/plain"));
         assert!(!persons.health_kept_agendas(&read).contains("a/plain"));
-        assert_eq!(persons.parent_of_agenda(&Said { whose: text("child"), name: text("Noa"), parent: text("Alex"), ..Said::default() }).map(|p| p.id.clone()), Some(alex));
+        assert_eq!(persons.parent_of_agenda(&Said { whose: some("child"), name: some("Noa"), parent: some("Alex"), ..Said::default() }).map(|p| p.id.clone()), Some(alex));
         // A key whose person has not arrived yet: kept until they arrive, then theirs.
         assert!(kept(&persons).contains("a/later"));
         persons.put(Person { id: "p-later".into(), name: "Sam B.".into(), relation: "partner".into(), agents: true, ..Person::default() });
