@@ -1584,7 +1584,12 @@ impl Persons {
         agendas
             .iter()
             .filter(|a| matches!(a.whose, Whose::Child | Whose::Partner | Whose::Parent | Whose::Someone))
-            .filter(|a| a.person_id.is_empty() || self.get(&a.person_id).is_none_or(|p| !p.agents))
+            // Someone deleted (its key naming nobody here, `with_persons` leaving `person_id` empty):
+            // by their record, as their letters and papers are (`tie_open`, review 67 R67-6).
+            .filter(|a| match self.get(&a.person_id) {
+                Some(p) => !p.agents,
+                None => !self.gone_records.get(agenda_key(a)).is_some_and(|g| g.agents),
+            })
             .map(|a| a.id.clone())
             .collect()
     }
@@ -1600,7 +1605,8 @@ impl Persons {
         agendas
             .iter()
             .filter(|a| matches!(a.whose, Whose::Child | Whose::Partner | Whose::Parent | Whose::Someone))
-            .filter(|a| a.person_id.is_empty() || a.person_id == ME || !self.health_open(&a.person_id))
+            // Someone deleted: by their record's two switches (`tie_health_open`, review 67 R67-6).
+            .filter(|a| a.person_id == ME || (a.person_id.is_empty() && agenda_key(a).is_empty()) || !self.tie_health_open(if a.person_id.is_empty() { agenda_key(a) } else { &a.person_id }, false))
             .map(|a| a.id.clone())
             .collect()
     }
@@ -1613,6 +1619,12 @@ impl Persons {
         persons.read_names(agendas, papers, own);
         persons
     }
+}
+
+/// The person an agenda is keyed to (`Said::person`), whoever it names now: what a deleted
+/// person's record is found by (`Persons::closed_agendas`); "" for none.
+fn agenda_key(agenda: &crate::agendas::Agenda) -> &str {
+    agenda.said.person.as_deref().map(str::trim).unwrap_or("")
 }
 
 /// The circle Your people, by card: `Persons::in_circle` read once for
@@ -2240,6 +2252,38 @@ mod tests {
     /// parent gets no namesake as its other parent either. An agenda with no
     /// key still finds its person by name, and a key whose person arrives
     /// later reads them once they are here.
+    /// Review 67 R67-6: an agenda keyed to someone deleted follows their record, as their letters
+    /// and papers do: opened (health too) when they were, kept when they were not; a key with no
+    /// record at all stays kept.
+    #[test]
+    fn a_deleted_person_s_agenda_follows_their_record() {
+        use crate::agendas::{Agenda, Said};
+        let mut persons = Persons::default();
+        let open = persons.put(Person { name: "Sam".into(), relation: "partner".into(), agents: true, agents_health: true, ..Person::default() });
+        let closed = persons.put(Person { name: "Noa".into(), relation: "child".into(), ..Person::default() });
+        let some = |t: &str| (!t.is_empty()).then(|| t.to_string());
+        let calendars: BTreeMap<String, Said> = [
+            ("a/sam".to_string(), Said { whose: some("partner"), name: some("Sam"), person: some(&open), ..Said::default() }),
+            ("a/noa".to_string(), Said { whose: some("child"), name: some("Noa"), person: some(&closed), ..Said::default() }),
+            ("a/nobody".to_string(), Said { whose: some("partner"), name: some("Kim"), person: some("p-nobody"), ..Said::default() }),
+        ]
+        .into();
+        let collection = |id: &str| crate::vdir::Collection { kind: crate::vdir::Kind::Calendars, account: "a".into(), id: id.into(), dir: PathBuf::from(format!("/nowhere/a/{id}")), name: id.into(), color: None, read_only: false, components: vec!["VEVENT".into()] };
+        for id in [&open, &closed] {
+            let gone = persons.get(id).unwrap().clone();
+            persons.note_gone(&gone);
+            persons.remove(id);
+        }
+        // As the window and agents read them: their keys name nobody here now.
+        let agendas: Vec<Agenda> = calendars.keys().map(|place| Agenda::of(&collection(&place[2..]), &calendars[place], &crate::config::Config::default(), false, &|| true).with_persons(&persons)).collect();
+        assert!(agendas.iter().all(|a| a.person_id.is_empty()), "precondition: no person here");
+        let kept = persons.closed_agendas(&agendas);
+        assert!(!kept.contains("a/sam"), "opened then, opened still: {kept:?}");
+        assert!(kept.contains("a/noa") && kept.contains("a/nobody"), "{kept:?}");
+        let health = persons.health_kept_agendas(&agendas);
+        assert!(!health.contains("a/sam") && health.contains("a/noa") && health.contains("a/nobody"), "{health:?}");
+    }
+
     #[test]
     fn a_deleted_person_s_kept_agenda_stays_kept_from_a_later_namesake() {
         use crate::agendas::{Agenda, Said};
