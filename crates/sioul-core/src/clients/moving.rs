@@ -14,7 +14,9 @@
 //!   client adopts it and the profile leaves the file (`adopt`);
 //! - **a project whose `client` names a card**, **a draft or an issued
 //!   invoice billing a card**: that card's human becomes a client (a name
-//!   alone makes none);
+//!   alone makes none; nor does a card a declined record holds, « Not a
+//!   client », nor one noted gone, `note_cards_gone`: a client deleted or
+//!   taken back);
 //! - **drafts' `client_ref`** become the client's address, `contact` beside,
 //!   **only once every device knows clients** (`drafts`): a 0.1.0 device
 //!   would freeze the address as a name at issue. Until then, a draft's old

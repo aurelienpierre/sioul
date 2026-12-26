@@ -431,8 +431,9 @@ pub(crate) fn taken_from_not_persons(before: &[String], after: &Persons) -> Vec<
 /// A person just made from their card taken back (its Undo): their own record alone; the names
 /// their make took out of those that are no person (`taken`) put back as they were; and, when
 /// an agenda names them by their key meanwhile (`named_by_agenda`: its « New person… » chose
-/// them), their names among those as their Delete puts them, so that the agenda's name does not
-/// make them again at the next start (`tie_roles`, review 62 R62-4). Nothing else is written.
+/// them), their names among those as their Delete puts them, so that no old text makes them again
+/// (review 62 R62-4; the agenda keeps their key, and a keyed agenda is never tied again by its
+/// name). Nothing else is written.
 pub(crate) fn unmake(path: &Path, id: &str, taken: &[String], named_by_agenda: bool) -> Result<(), String> {
     if id == ME {
         return Ok(());

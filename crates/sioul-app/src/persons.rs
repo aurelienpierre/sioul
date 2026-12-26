@@ -746,8 +746,8 @@ pub(crate) fn set_agenda_person(place: &str, field: &str, id: &str) -> String {
 }
 
 /// An agenda's role given its person (docs/persons.md, "Agendas"): a
-/// child's, a partner's or another parent's agenda whose name names no
-/// person by its key finds that person or makes them (`Persons::for_role`),
+/// child's, a partner's or another parent's agenda with no key finds the
+/// person its name names or makes them (`Persons::for_role`),
 /// and keeps their key (`person`); a child's agenda's other parent alike
 /// (`parent`, `parent_person`). A key stays, even one that names nobody here
 /// (a person deleted, or not arrived yet). Returns what went wrong, else "".
