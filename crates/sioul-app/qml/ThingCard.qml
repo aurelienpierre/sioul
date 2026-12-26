@@ -190,8 +190,15 @@ CardFrame {
             return
         }
         card.thing = read
-        // Shown: what it says is what the files hold, the card's own writes included.
-        card.ownWrites = ({})
+        // Shown: what it says is what the files hold, the card's own writes included; but for a
+        // read held back that a write of the card's was put into (`change`, its `patched`), that
+        // write is still not read back (review 73 R73-N4).
+        const own = {}
+        for (const field of Array.isArray(read.patched) ? read.patched : []) {
+            if (card.ownWrites[field] !== undefined)
+                own[field] = card.ownWrites[field]
+        }
+        card.ownWrites = own
         if (read.title)
             card.host.named(read.id || "", read.title)
     }
@@ -205,11 +212,15 @@ CardFrame {
     }
 
     // The same, from the end of words typed or a write: while the rows are made again, the end
-    // of a field's editing that they cause writes nothing (`showing`).
-    function showParked() {
+    // of a field's editing that they cause writes nothing (`showing`). `gone`: the field whose
+    // new line was refused, which goes with its words, no longer waiting among the lines added
+    // (review 73 R73-N3: « Ajouter » then leaves one empty line, not two).
+    function showParked(gone) {
         card.showing = true
         try {
             card.unpark()
+            if (gone)
+                card.lessPending(gone)
         } finally {
             card.showing = false
         }
@@ -262,7 +273,7 @@ CardFrame {
         if (!kept && card.focusLine !== null && card.focusLine.field === field && card.focusLine.index === index)
             card.focusLine = null
         card.giveBack = kept ? { field: field, index: index, part: typed.part, words: words } : null
-        card.showParked()
+        card.showParked(!kept && typed.begun === null ? field : "")
         card.giveBack = null
         // Typing goes on over the read shown, the card's own writes still not read back: a read
         // that then says their last value laid out the writer's way is no change (review 73 R73-2).
@@ -603,7 +614,7 @@ CardFrame {
         if (card.parked !== null) {
             const parked = JSON.parse(card.parked)
             if (parked.record)
-                card.parked = JSON.stringify(Object.assign({}, parked, { record: card.withValue(parked.record, spot.field, card.valueOf(spot.field)), shown: Object.assign({}, parked.shown, { [spot.field]: shown[spot.field] }) }))
+                card.parked = JSON.stringify(Object.assign({}, parked, { record: card.withValue(parked.record, spot.field, card.valueOf(spot.field)), shown: Object.assign({}, parked.shown, { [spot.field]: shown[spot.field] }), patched: (parked.patched || []).concat([spot.field]) }))
         }
         // Not read back yet: the field as last read (kept over several writes), as sent, and as
         // each earlier write since that read sent it.
@@ -1936,7 +1947,7 @@ CardFrame {
                             return
                         const changed = row.fresh ? !row.sent && line.text.trim() !== "" : line.text !== line.held
                         // Refused as changed meanwhile: its words stay while Enter keeps the caret
-                        // in it, or the line shows as read.
+                        // in it, or the line shows as read (a new line goes, `typedEnds`).
                         if (card.typedEnds(editor.spot.field, row.index, "", line.text, changed, line.activeFocus)) {
                             if (card.typing === null)
                                 line.load()

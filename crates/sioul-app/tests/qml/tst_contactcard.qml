@@ -1128,6 +1128,10 @@ Item {
             tryVerify(() => card.thing.record.urls.length === 2, 2000)
             wait(50)
             compare(root.named(card, "thingLine-urls-1").text, "https://z.example.org", "the line appended shown as read")
+            // Review 73 R73-N3: the new line refused goes with its words; no row takes its caret.
+            compare(card.pendingLines.urls || 0, 0, "no empty line left")
+            verify(!root.named(card, "thingLine-urls-1").activeFocus, "the line appended never takes the caret")
+            verify(root.named(card, "thingLine-urls-2") === undefined)
             keyClick(Qt.Key_Return)
             wait(50)
             compare(mock.changes.length, 0, "Enter again sends nothing")
@@ -1298,6 +1302,75 @@ Item {
             compare(JSON.stringify(mock.changes[0].value), JSON.stringify(["https://a.example.orgx"]))
             compare(card.typing, null, "the card waits on no row")
             tryVerify(() => root.named(card, "thingLine-urls-1") !== undefined && root.named(card, "thingLine-urls-1").activeFocus, 2000, "the caret in the line added")
+        }
+
+        // Review 73 R73-N3 (probe PG2): words typed in a new line while another device changes
+        // the line before it, then « Ajouter »: the new line is refused and goes with its words,
+        // so one empty line is there, the caret in it, never two.
+        function test_a_new_line_refused_by_add_leaves_one_empty_line() {
+            mock.status = ""
+            mock.changes = []
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org"] }), root.shared]
+            const card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            tryVerify(() => card.there && root.named(card, "thingLine-urls-0") !== undefined, 2000, "the card read")
+            const add = root.named(root.named(card, "thingBlock-urls"), "thingAddLine")
+            add.clicked()
+            tryVerify(() => root.named(card, "thingLine-urls-1") !== undefined && root.named(card, "thingLine-urls-1").activeFocus, 2000, "a line added, the caret in it")
+            keyClick(Qt.Key_N)
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a2.example.org"] }), root.shared]
+            mock.itemsChanged("contacts", JSON.stringify(["jeanne-1"]))
+            wait(50)
+            compare(card.thing.record.urls[0], "https://a.example.org", "not shown while words are typed")
+            add.clicked()
+            compare(mock.changes.length, 0, "nothing written")
+            compare(mock.status, "card-changed-since")
+            compare(card.pendingLines.urls, 1, "the refused line gone, one added")
+            tryVerify(() => root.named(card, "thingLine-urls-1") !== undefined && root.named(card, "thingLine-urls-1").activeFocus, 2000, "the caret in the line added")
+            compare(root.named(card, "thingLine-urls-0").text, "https://a2.example.org")
+            compare(root.named(card, "thingLine-urls-1").text, "", "one empty line")
+            tryVerify(() => root.named(card, "thingLine-urls-2") === undefined, 2000, "never two")
+        }
+
+        // Review 73 R73-N4: a read held back while a number is typed; a web address written from
+        // the card meanwhile (put into that read too); the number written by Enter, the read
+        // shown. That read does not hold the address's write yet: still the card's own, not read
+        // back. Another address typed before its read, which lays the first out its own way:
+        // written over the list as read, never refused for the writer's layout.
+        function test_a_read_given_the_card_s_own_write_keeps_it_unread() {
+            mock.status = ""
+            mock.changes = []
+            const jeanne = (urls, phone) => Object.assign({}, root.jeanne, { urls: urls, phones: [{ label: "cell", value: phone }] })
+            root.cards = [root.office, jeanne(["https://a.example.org", "https://b.example.org"], "+33 6 12 34 56 78"), root.shared]
+            const card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            tryVerify(() => card.there && root.named(card, "thingLine-urls-1") !== undefined, 2000, "the card read")
+            const phone = root.named(card, "thingLine-phones-0")
+            phone.forceActiveFocus()
+            phone.cursorPosition = phone.text.length
+            keyClick(Qt.Key_9)
+            // Read again meanwhile, nothing changed: held back.
+            mock.itemsChanged("contacts", JSON.stringify(["jeanne-1"]))
+            tryVerify(() => card.parked !== null, 2000, "the read waits")
+            card.change(card.spots.find(s => s.field === "urls"), ["https://a1.example.org", "https://b.example.org"])
+            compare(mock.changes.length, 1, "the address written")
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 2, "the number written")
+            compare(card.parked, null, "the read shown")
+            verify(card.ownWrites.urls !== undefined, "the address's write not read back yet")
+            const b = root.named(card, "thingLine-urls-1")
+            b.forceActiveFocus()
+            b.cursorPosition = b.text.length
+            keyClick(Qt.Key_X)
+            // Both writes read back, the first address laid out the writer's way.
+            root.cards = [root.office, jeanne(["https://a1.example.org/", "https://b.example.org"], "+33 6 12 34 56 789"), root.shared]
+            mock.itemsChanged("contacts", JSON.stringify(["jeanne-1"]))
+            wait(50)
+            compare(b.text, "https://b.example.orgx", "not refilled while typing")
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 3, "not refused for the writer's own layout")
+            compare(mock.status, "")
+            compare(JSON.stringify(mock.changes[2].value), JSON.stringify(["https://a1.example.org/", "https://b.example.orgx"]))
         }
 
         // Review 70 R70-2: an address typed then put back as it was writes nothing and leaves
