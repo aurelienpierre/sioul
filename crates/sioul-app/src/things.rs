@@ -1154,12 +1154,17 @@ pub(crate) fn change(qt: &QtThread, shared: &Arc<Shared>, token: String, kind: S
     queue.put(
         "formwrites",
         Box::new(move || {
+            // Sent before an earlier change of this thing moved it (a contact's book, a stretch's
+            // start or minutes): written where that change put it, never refused as gone with the
+            // words typed (review 79 R79-1). The answer keeps the id as sent, `now` where it is.
+            let at = moved_since(&shared, &kind, &id);
             // A change that breaks is still answered: the card never keeps its words unsaid (R31-9).
             // `now`: its id once written, when the change moved it (a stretch's key without an id of its own).
-            let (now, written, problem) = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| changed(&qt, &shared, &kind, &id, &field, &sent, &read_as))).unwrap_or_else(|_| Err(broke())) {
+            let (now, written, problem) = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| changed(&qt, &shared, &kind, &at, &field, &sent, &read_as))).unwrap_or_else(|_| Err(broke())) {
                 Ok((now, written)) => (now, written, String::new()),
-                Err(problem) => (id.clone(), None, problem),
+                Err(problem) => (at.clone(), None, problem),
             };
+            moved_to(&shared, &kind, &at, &now);
             if !problem.is_empty() {
                 set_status(&qt, problem.clone());
             }
@@ -1167,6 +1172,59 @@ pub(crate) fn change(qt: &QtThread, shared: &Arc<Shared>, token: String, kind: S
             let _ = qt.queue(move |mut sioul| sioul.as_mut().thing_written(QString::from(&token), QString::from(&answer)));
         }),
     );
+}
+
+/// The ids the forms' thread moved, newest last: {kind, the id before, the id after} (a contact
+/// moved to another book, a stretch whose key moves with its start, task, project or minutes),
+/// so that a change sent before the card heard of the move is written where it went
+/// (`moved_since`, review 79 R79-1). Kept by `Shared` (`form_moved`), never a static; touched by
+/// the forms' thread alone, in memory; the last `MOVES_KEPT` only.
+#[derive(Default)]
+pub(crate) struct Moved(std::collections::VecDeque<(String, String, String)>);
+
+/// How many moves `Moved` keeps: far more than the changes a card sends before it hears an answer.
+const MOVES_KEPT: usize = 64;
+
+impl Moved {
+    /// Thing `old` of `kind` is now `now`. An id moved to is no longer one moved from (a contact
+    /// moved back to its first book), so a chain of moves never turns round.
+    fn note(&mut self, kind: &str, old: &str, now: &str) {
+        if old == now || now.is_empty() {
+            return;
+        }
+        self.0.retain(|(k, from, _)| k != kind || (from != now && from != old));
+        self.0.push_back((kind.to_string(), old.to_string(), now.to_string()));
+        while self.0.len() > MOVES_KEPT {
+            self.0.pop_front();
+        }
+    }
+
+    /// Where thing `id` of `kind` went through the moves kept, each followed in turn; `id` itself
+    /// when none moved it.
+    fn follow(&self, kind: &str, id: &str) -> String {
+        let mut at = id.to_string();
+        for _ in 0..=MOVES_KEPT {
+            match self.0.iter().rev().find(|(k, from, _)| k == kind && *from == at) {
+                Some((_, _, now)) => at = now.clone(),
+                None => break,
+            }
+        }
+        at
+    }
+}
+
+/// The id a change of thing `id` of `kind` is written to: where a change before it moved it, when
+/// one did and `id` no longer reads (a thing there under that id is that thing); else `id`. I/O
+/// (that read): on the forms' thread, only when a move is kept for `id`.
+fn moved_since(shared: &Shared, kind: &str, id: &str) -> String {
+    let at = shared.form_moved.lock().unwrap_or_else(std::sync::PoisonError::into_inner).follow(kind, id);
+    if at != id && read(kind, id).is_err() { at } else { id.to_string() }
+}
+
+/// Thing `old` of `kind` written as `now` by the forms' thread: kept for the changes sent before
+/// its card heard it (`Moved`).
+fn moved_to(shared: &Shared, kind: &str, old: &str, now: &str) {
+    shared.form_moved.lock().unwrap_or_else(std::sync::PoisonError::into_inner).note(kind, old, now);
 }
 
 /// A change's answer to its card: {kind, id, now, field, problem}, and once written, the field as
@@ -1261,14 +1319,17 @@ fn put_back(qt: &QtThread, shared: &Arc<Shared>, kind: String, id: String, field
     queue.put(
         "formwrites",
         Box::new(move || {
-            let written = match write_field(&qt, &shared, &kind, &id, &field, &before, as_written.as_ref()) {
+            // Moved by a change after this one (review 79 R79-1): written back where it went.
+            let at = moved_since(&shared, &kind, &id);
+            let written = match write_field(&qt, &shared, &kind, &at, &field, &before, as_written.as_ref()) {
                 Some(written) => written,
-                None => read(&kind, &id).and_then(|record| write(&qt, &shared, &kind, &id, &with_field(&record, &field, before))),
+                None => read(&kind, &at).and_then(|record| write(&qt, &shared, &kind, &at, &with_field(&record, &field, before))),
             };
             let (now, problem) = match written {
                 Ok(now) => (now, String::new()),
-                Err(problem) => (id.clone(), problem),
+                Err(problem) => (at.clone(), problem),
             };
+            moved_to(&shared, &kind, &at, &now);
             if !problem.is_empty() {
                 set_status(&qt, problem.clone());
             }
@@ -2419,6 +2480,78 @@ mod tests {
         let change = code.split("pub(crate) fn change(").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(change.contains("change_answer(&kind, &id, &now, &field, &problem, written)"), "{change}");
         let _ = std::fs::remove_dir_all(&book.dir);
+    }
+
+    /// A change sent before the card heard that an earlier change of it moved its file (a
+    /// contact's book: `vdir::move_item` takes the old file out at once) is written into the new
+    /// file, never refused as gone with the words typed (review 79 R79-1): the forms' thread keeps
+    /// each id it moved (`Moved`), and `change` writes to where it went (`moved_since`), its
+    /// answer keeping the id as sent with `now` the new one. A thing still there under the id sent
+    /// is that thing; a move back never turns the chain round; only the newest moves are kept.
+    /// Fails without the fix: `Moved`, `moved_since` and `moved_to` do not exist, and the old key
+    /// alone is refused (`contact-gone`).
+    #[test]
+    fn a_change_sent_before_its_card_heard_a_move_is_written_where_it_went() {
+        sioul_core::config::stand_ins_only();
+        use sioul_core::vdir::{self, Kind};
+        let book = |id: &str| {
+            let _ = std::fs::remove_dir_all(Kind::Contacts.root().join(vdir::LOCAL).join(id));
+            vdir::prepare(Kind::Contacts, vdir::LOCAL, id, "Zz card", None).unwrap();
+            vdir::collections(Kind::Contacts).into_iter().find(|c| c.account == vdir::LOCAL && c.id == id).unwrap()
+        };
+        let (first, other) = (book("zz-moved-first"), book("zz-moved-other"));
+        let file = first.dir.join("lou.vcf");
+        vdir::store_item(&file, "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:zz-moved-lou\r\nFN:Lou Exemple\r\nURL:https://a.example.org\r\nREV:20261001T120000Z\r\nEND:VCARD\r\n").unwrap();
+        let old = file.display().to_string();
+        let shared = Shared::default();
+        // The book changed: the file moved, as `change` notes it.
+        let (now, _, _) = crate::contactcard::write_field(&old, "book", &json!(format!("{}/{}", other.account, other.id)), None).unwrap();
+        assert_ne!(now, old, "moved");
+        moved_to(&shared, "contact", &old, &now);
+        // « 1 » typed in a web address before the move's answer: sent with the old key.
+        let urls = json!(["https://a.example.org1"]);
+        assert!(crate::contactcard::write_field(&old, "urls", &urls, None).is_err(), "the old key alone is gone");
+        let at = moved_since(&shared, "contact", &old);
+        assert_eq!(at, now, "written where the move put it");
+        crate::contactcard::write_field(&at, "urls", &urls, None).unwrap();
+        assert_eq!(crate::contactcard::read(&now).unwrap()["urls"], urls, "the words typed are in the new file");
+        // Its answer: the id as sent, `now` the new file, which the card's id check accepts.
+        let answer = change_answer("contact", &old, &at, "urls", "", None);
+        assert_eq!((answer["id"].as_str(), answer["now"].as_str()), (Some(old.as_str()), Some(now.as_str())));
+        // Moved back to its first book: the first key read again is that thing, never followed away.
+        let (back, _, _) = crate::contactcard::write_field(&now, "book", &json!(format!("{}/{}", first.account, first.id)), None).unwrap();
+        moved_to(&shared, "contact", &now, &back);
+        assert_eq!(moved_since(&shared, "contact", &now), back, "the second key follows the move back");
+        assert_eq!(moved_since(&shared, "contact", &old), back, "the first key, gone, follows both moves");
+        // A card there under the id sent (written again by a sync): that card, never followed away.
+        if back != old {
+            vdir::store_item(&file, "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:zz-moved-sam\r\nFN:Sam Exemple\r\nEND:VCARD\r\n").unwrap();
+        }
+        assert_eq!(moved_since(&shared, "contact", &old), old, "there under the id sent: that thing");
+        // The kept moves: in turn, by kind, never round, the newest alone.
+        let mut moves = Moved::default();
+        moves.note("time", "a", "b");
+        moves.note("time", "b", "c");
+        assert_eq!((moves.follow("time", "a"), moves.follow("contact", "a"), moves.follow("time", "z")), ("c".to_string(), "a".to_string(), "z".to_string()));
+        moves.note("time", "c", "a");
+        assert_eq!((moves.follow("time", "a"), moves.follow("time", "b")), ("a".to_string(), "a".to_string()), "a move back ends where it went");
+        for n in 0..MOVES_KEPT + 8 {
+            moves.note("contact", &format!("k{n}"), &format!("k{n}'"));
+        }
+        assert_eq!(moves.0.len(), MOVES_KEPT, "the newest alone");
+        assert_eq!(moves.follow("contact", &format!("k{}", MOVES_KEPT + 7)), format!("k{}'", MOVES_KEPT + 7));
+        // `change` and Undo's `put_back` write to it and keep each move; the answer the id as sent.
+        let code = include_str!("things.rs").split("#[cfg(test)]").next().unwrap().to_string();
+        let body = |name: &str| code.split(name).nth(1).unwrap().split("\n}\n").next().unwrap().to_string();
+        let change = body("pub(crate) fn change(");
+        let (since, wrote, kept) = (change.find("let at = moved_since(&shared, &kind, &id);"), change.find("changed(&qt, &shared, &kind, &at, &field"), change.find("moved_to(&shared, &kind, &at, &now);"));
+        assert!(since.is_some() && since < wrote && wrote < kept && change.contains("change_answer(&kind, &id, &now, &field, &problem, written)"), "{change}");
+        let put = body("fn put_back(");
+        assert!(put.contains("let at = moved_since(&shared, &kind, &id);") && put.contains("write_field(&qt, &shared, &kind, &at,") && put.contains("moved_to(&shared, &kind, &at, &now);"), "{put}");
+        let card = include_str!("../qml/ThingCard.qml").split("    function written(answer, token) {").nth(1).unwrap().split("\n    }\n").next().unwrap().to_string();
+        assert!(card.contains("read.id !== card.thingId && read.now !== card.thingId"), "{card}");
+        let _ = std::fs::remove_dir_all(&first.dir);
+        let _ = std::fs::remove_dir_all(&other.dir);
     }
 
     /// A contact's change is taken back by its card's text as it was (review 66 R66-2): its change

@@ -159,6 +159,8 @@ Item {
         function changeThing(token, kind, id, field, value, readAs) {
             mock.changes = mock.changes.concat([{ kind: kind, id: id, field: field, value: JSON.parse(value), read: readAs === undefined ? undefined : JSON.parse(readAs) }])
             mock.tokens = mock.tokens.concat([token])
+            const from = root.cards.find(c => c.key === id)
+            const place = from ? (mock.moved[id] || from.place || "cloud/contacts") : ""
             if (field === "book") {
                 const next = Object.assign({}, mock.moved)
                 next[id] = JSON.parse(value)
@@ -166,6 +168,15 @@ Item {
             }
             if (mock.holdAnswers)
                 return
+            // A move into another book: the card in that book's file, answered with its new key as
+            // `contactcard::moved` gives it (review 79 R79-N2); the same book: as it is.
+            if (field === "book" && from && JSON.parse(value) !== place) {
+                const now = "/books/" + JSON.parse(value).split("/").pop() + "/" + id.split("/").pop()
+                root.cards = root.cards.map(c => c.key === id ? Object.assign({}, c, { key: now, place: JSON.parse(value) }) : c)
+                const moved = JSON.parse(mock.contactCard(now))
+                Qt.callLater(() => mock.thingWritten(token, JSON.stringify({ kind: kind, id: id, now: now, field: field, problem: "", written: moved.record.book })))
+                return
+            }
             // A list written whole by value, sent with the list as the card read it, refused when
             // the file no longer says it (`contacts::with_field_as_read`, review 72 R72-N1): said in
             // the status line as `things::change` says it, nothing written.
@@ -958,6 +969,9 @@ Item {
             tryVerify(() => mock.changes.length === 1, 2000, "moved once asked")
             compare(mock.changes[0], { kind: "contact", id: root.jeanne.key, field: "book", value: "cloud/team", read: "cloud/contacts" })
             verify(mock.asked.indexOf("contact-move") >= 0, "asked first")
+            // Answered with the file it is in now: the card and the page follow it.
+            tryVerify(() => card.thingId === "/books/team/jeanne.vcf" && page.openKey === card.thingId, 2000, "the card follows its new file")
+            tryVerify(() => card.there && card.thing.id === card.thingId && card.thing.record.book === "cloud/team", 2000, "and reads it")
             mock.moveAnswer = { losses: ["loss-labels"] }
             card.change(spot, "cloud/contacts")
             wait(50)
@@ -967,6 +981,8 @@ Item {
             confirm.item.confirmed()
             compare(mock.changes.length, 2)
             compare(mock.changes[1].value, "cloud/contacts")
+            compare(mock.changes[1].id, "/books/team/jeanne.vcf", "from the file it moved to")
+            root.cards = [root.office, root.jeanne, root.shared]
             mock.books = [root.contactsBook]
             const one = opened(root.jeanne)
             verify(!shown(one, "thingPill-book"), "one book: no pill")
@@ -1949,12 +1965,14 @@ Item {
             compare(mock.changes[1].value[0].was, "1 rue A\n99999 VILLE1", "over the address as written")
         }
 
-        // Review 78 R78-1 (probe P1): the book changed, then « 1 » typed in a web address and
-        // written before the move's answer, so with the card's old file. The move answered (its
-        // new file), then the second write refused with the old file's id (`contact-gone`): that
-        // answer still takes its token out of the card's writes, so the field is never left
-        // `over` for good. Another line's words then write at the first Enter.
-        function test_a_write_sent_before_the_card_moved_is_answered_all_the_same() {
+        // Review 78 R78-1 (probe P1), review 79 R79-1: the book changed, then « 1 » typed in a web
+        // address and written before the move's answer, so with the card's old file. The move
+        // answered (its new file), then the second write answered as the forms' thread answers it
+        // now: written where the move put it, its answer the id as sent and `now` the new file.
+        // The card takes its token out of its writes (never left `over`), reads that write back
+        // (the read asked again names the new file) and shows « 1 », never said gone. Another
+        // line's words then write at the first Enter, over the list with « 1 ».
+        function test_a_write_sent_before_the_card_moved_is_written_where_it_went() {
             mock.holdAnswers = true
             mock.status = ""
             mock.changes = []
@@ -1974,17 +1992,25 @@ Item {
             keyClick(Qt.Key_Return)
             compare(mock.changes.length, 2, "« 1 » sent")
             compare(mock.changes[1].id, root.jeanne.key, "with the old file")
-            // The move answered with its new file; the second write refused, its file gone.
+            // The move answered with its new file; « 1 » written into it, its answer the old id
+            // as sent and `now` the new file.
             mock.thingWritten(mock.tokens[mock.tokens.length - 2], JSON.stringify({ kind: "contact", id: root.jeanne.key, now: moved.key, field: "book", problem: "", written: "cloud/team" }))
-            mock.thingWritten(mock.tokens[mock.tokens.length - 1], JSON.stringify({ kind: "contact", id: root.jeanne.key, now: root.jeanne.key, field: "urls", problem: "contact-gone" }))
             tryVerify(() => card.thingId === moved.key, 2000, "the card follows its new file")
-            compare(card.ownWrites.urls, undefined, "the refused write answered, though its answer names the old file")
             tryVerify(() => card.thing.id === moved.key && card.thing.record.book === "cloud/team", 2000, "the new file read")
+            const one = ["https://a.example.org1", "https://b.example.org"]
+            root.cards = [root.office, root.shared, Object.assign({}, moved, { urls: one })]
+            const asks = () => mock.saidAsks.filter(k => k === "thing-card " + JSON.stringify({ kind: "contact", id: moved.key })).length
+            const before = asks()
+            mock.thingWritten(mock.tokens[mock.tokens.length - 1], JSON.stringify({ kind: "contact", id: root.jeanne.key, now: moved.key, field: "urls", problem: "", written: one }))
+            compare(asks(), before + 1, "the read of that write asked, of the new file")
+            tryVerify(() => JSON.stringify(card.thing.record.urls) === JSON.stringify(one), 2000, "« 1 » read back from the new file")
+            compare(card.ownWrites.urls, undefined, "never left over by the reads")
+            compare(mock.status, "", "never said gone")
+            compare(root.named(card, "thingLine-urls-0").text, "https://a.example.org1", "the words typed shown")
             mock.itemsChanged("contacts", "[]")
             wait(50)
             compare(card.ownWrites.urls, undefined, "never left over by the reads")
             const b = root.named(card, "thingLine-urls-1")
-            mock.status = ""
             b.forceActiveFocus()
             b.cursorPosition = b.text.length
             keyClick(Qt.Key_X)
@@ -1992,11 +2018,42 @@ Item {
             compare(mock.changes.length, 3, "Enter writes at the first press")
             compare(mock.status, "")
             compare(mock.changes[2].id, moved.key, "into the new file")
-            compare(JSON.stringify(mock.changes[2].value), JSON.stringify(["https://a.example.org", "https://b.example.orgx"]))
+            compare(JSON.stringify(mock.changes[2].value), JSON.stringify(["https://a.example.org1", "https://b.example.orgx"]), "over the list with « 1 »")
             // A choice on that field is written too, never refused as changed elsewhere.
             card.change(card.spots.find(s => s.field === "urls"), ["https://q.example.org"])
             compare(mock.changes.length, 4, "a change of the field written")
             compare(mock.status, "")
+        }
+
+        // Review 79 R79-N2: the answer's id is checked against the id the card follows
+        // (`thingId`), never the record it shows. The book changed, the old file read gone before
+        // the move's answer, the move answered while its read never comes (the card still shows
+        // the old file's `{problem}`): an answer that names the new file (its Undo's, a later
+        // write's) asks that file's read again, never dropped as another card's.
+        function test_an_answer_heard_before_the_moved_card_is_read_names_its_new_file() {
+            mock.holdAnswers = true
+            mock.status = ""
+            mock.changes = []
+            const moved = Object.assign({}, root.jeanne, { key: "/books/jeanne2.vcf", place: "cloud/team", book: "Team" })
+            root.cards = [root.office, root.jeanne, root.shared, moved]
+            mock.books = [root.contactsBook, root.teamBook]
+            const card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            tryVerify(() => card.there, 2000, "the card read")
+            card.change(card.spots.find(s => s.field === "book"), "cloud/team", true)
+            root.cards = [root.office, root.shared, moved]
+            mock.itemsChanged("contacts", "[]")
+            tryVerify(() => !card.there && card.thing !== null && card.thing.problem === "contact-gone", 2000, "the old file read gone")
+            mock.dropReads = 1
+            mock.thingWritten(mock.tokens[mock.tokens.length - 1], JSON.stringify({ kind: "contact", id: root.jeanne.key, now: moved.key, field: "book", problem: "", written: "cloud/team" }))
+            compare(card.thingId, moved.key, "the card follows its new file")
+            wait(50)
+            verify(!card.there && card.thing.id !== moved.key, "its read never came: the old file's still shown")
+            const asks = () => mock.saidAsks.filter(k => k === "thing-card " + JSON.stringify({ kind: "contact", id: moved.key })).length
+            const before = asks()
+            mock.thingWritten("", JSON.stringify({ kind: "contact", id: moved.key, now: moved.key, field: "notes", problem: "" }))
+            compare(asks(), before + 1, "the new file's read asked again")
+            tryVerify(() => card.there && card.thing.id === moved.key, 2000, "the new file read")
         }
 
         // Review 78 R78-1, its older case: the book changed, and a read of the old file made after

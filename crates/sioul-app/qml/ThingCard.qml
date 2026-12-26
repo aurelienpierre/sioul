@@ -784,13 +784,15 @@ CardFrame {
     // answered with the id it was sent with, and its token, the card's own, must still leave
     // `ownWrites`, or its field stays `over` for good (review 78 R78-1). A change that moved its
     // id (`now`: a stretch's key) follows it, even while the card shows that its old id could not
-    // be read (a read of the old file made after the move, before its answer).
+    // be read (a read of the old file made after the move, before its answer). A write sent with
+    // the old id is written where the move put it, its answer the id as sent and `now` the card's
+    // id now: the card reads that write back too (review 79 R79-1).
     function written(answer, token) {
         const read = JSON.parse(answer || "{}")
         if (card.making)
             return
         card.ownAnswered(read, token || "")
-        if (read.kind !== card.kind || read.id !== card.thingId)
+        if (read.kind !== card.kind || (read.id !== card.thingId && read.now !== card.thingId))
             return
         if ((read.now || "") !== "" && read.now !== read.id) {
             card.thingId = read.now

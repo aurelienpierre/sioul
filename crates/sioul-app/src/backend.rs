@@ -4846,6 +4846,9 @@ pub(crate) struct Shared {
     /// Undo), written by their own thread in the order asked, the window told when each is
     /// written (`thing_written`, `thing_made`); never on its thread.
     pub(crate) form_writes: crate::eventwrites::Queue,
+    /// The ids those writes moved (a contact's book, a stretch's start), for a change sent before
+    /// its card heard the move (`things::Moved`, review 79 R79-1): touched by their thread alone.
+    pub(crate) form_moved: Mutex<crate::things::Moved>,
     pub(crate) work_generation: AtomicU64,
     pub(crate) work_shown_generation: AtomicU64,
     /// Each time the time running was shown at once (`work::focus_said`): a
