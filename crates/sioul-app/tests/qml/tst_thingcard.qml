@@ -1427,6 +1427,51 @@ Item {
             compare(mock.changes.length, 0)
         }
 
+        // Review 73 R73-1 (probe PI2): a place's city kept by Enter while another device adds a
+        // place (its own line still there as it was): nothing written at Enter, not even by the
+        // part made again (in a Loader) as it goes; the words wait in the row made again, the
+        // caret in it, and are written once, over the places as read, when it is left.
+        function test_a_place_s_words_kept_by_enter_are_written_once() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            win.requestActivate()
+            tryVerify(() => win.active, 2000, "the card's window in front")
+            verify(host.show({ kind: "routine", itemId: "structured" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && root.find(host.thingCard, "thingPart-places-0-city") !== null, 5000)
+            const card = host.thingCard
+            const reread = () => mock.answered(card.cardAsk.kind + " " + card.cardAsk.args, mock.ask(card.cardAsk.kind, card.cardAsk.args))
+            mock.status = ""
+            const city = root.find(card, "thingPart-places-0-city")
+            city.forceActiveFocus()
+            city.cursorPosition = city.text.length
+            keyClick(Qt.Key_X)
+            compare(city.text, "Parisx")
+            // Another device adds a place after it.
+            const added = { id: "p2", label: "work", name: "Atelier Zz", lines: ["2 allée Zz"], postcode: "69001", city: "Lyon", state: "", country: "FR", order: 1 }
+            mock.structured = Object.assign({}, mock.structured, { places: mock.structured.places.concat([added]) })
+            reread()
+            wait(50)
+            compare(card.thing.record.places.length, 1, "not shown while typed")
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 0, "nothing written at Enter")
+            compare(mock.status, mock.text("card-changed-since-kept"))
+            tryVerify(() => root.find(card, "thingPart-places-1-city") !== null, 2000, "the places as read")
+            const again = root.find(card, "thingPart-places-0-city")
+            tryVerify(() => again.activeFocus, 2000, "the caret in the row made again")
+            compare(again.text, "Parisx", "the words kept")
+            compare(card.typing.part, "city")
+            wait(50)
+            compare(mock.changes.length, 0, "still nothing written")
+            // Left: written once, over the places as read.
+            root.find(card, "thingPart-places-1-name").forceActiveFocus()
+            tryCompare(mock.changes, "length", 1)
+            compare(mock.changes[0].value.map(p => p.id), ["p1", "p2"])
+            compare(mock.changes[0].value[0].city, "Parisx")
+            compare(mock.changes[0].value[1], added)
+            wait(100)
+            compare(mock.changes.length, 1, "written once")
+            compare(card.typing, null)
+        }
+
         // The day's editor follows the day held each time it opens (review 57 R57-2): a year
         // left out, then put back by Undo, shows again with its year, unticked, and a day picked
         // keeps that year; unticked then ticked again on a day without its year, the field

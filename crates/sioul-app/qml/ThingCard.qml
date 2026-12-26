@@ -80,6 +80,10 @@ CardFrame {
     property var ownWrites: ({})
     // The card read again while words were typed: shown once they are written or left.
     property var parked: null
+    // That read being shown (`showParked`): the rows it makes again end the editing of a field
+    // that had the caret as they go (a field in a Loader: a label box, a place's part), and
+    // write nothing then (review 73 R73-1).
+    property bool showing: false
     // Words a write refused as changed meanwhile leaves in their row ({field, index, part,
     // words}), for the row made again in its place by the card read again (`takeBack`).
     property var giveBack: null
@@ -199,6 +203,17 @@ CardFrame {
             card.took(parked)
     }
 
+    // The same, from the end of words typed or a write: while the rows are made again, the end
+    // of a field's editing that they cause writes nothing (`showing`).
+    function showParked() {
+        card.showing = true
+        try {
+            card.unpark()
+        } finally {
+            card.showing = false
+        }
+    }
+
     // Words begin to be typed in row `index` of `field` (`part`: an entry's part): the card's
     // reads wait until they are written or left, and what the field holds now is kept to check
     // their write against (`typedEnds`).
@@ -227,6 +242,9 @@ CardFrame {
     // that the card never waits on a row nobody types in (review 72 R72-1); never given to
     // another line (review 70 R70-1). True: refused, nothing to write.
     function typedEnds(field, index, part, words, changed, still) {
+        // A row made again by a read being shown: its editing ends as it goes, nothing written.
+        if (card.showing)
+            return true
         const typed = card.typing
         if (typed === null || typed.field !== field || typed.index !== index || typed.part !== (part || ""))
             return false
@@ -234,7 +252,7 @@ CardFrame {
         const parked = card.parked === null ? null : JSON.parse(card.parked)
         const fresh = parked !== null && parked.kind === card.kind && (parked.id || "") === card.thingId ? card.valueIn(parked.record || null, field) : undefined
         if (!changed || fresh === undefined || card.sameBut(fresh, typed)) {
-            card.unpark()
+            card.showParked()
             return false
         }
         const now = card.lineAt(fresh, index)
@@ -243,7 +261,7 @@ CardFrame {
         if (!kept && card.focusLine !== null && card.focusLine.field === field && card.focusLine.index === index)
             card.focusLine = null
         card.giveBack = kept ? { field: field, index: index, part: typed.part, words: words } : null
-        card.unpark()
+        card.showParked()
         card.giveBack = null
         if (kept)
             card.typing = { field: field, index: index, part: typed.part, read: fresh, begun: now, own: null }
@@ -535,7 +553,8 @@ CardFrame {
     // One field changed (`value` as its editor gives it): shown at once; a new thing's held
     // until it is made, a thing's written off the window's thread (`changeThing`).
     function change(spot, value, confirmed) {
-        if (!card.there)
+        // Never from a row made again while a read held back is shown: no act of the person's.
+        if (!card.there || card.showing)
             return
         // A read held back while words are typed (`parked`) that changed this field: nothing is
         // written from what the card showed before it; said, and the read shown once nothing is
@@ -543,7 +562,7 @@ CardFrame {
         if (!card.making && card.changedWhileTyping(spot.field)) {
             card.sioul.status = card.sioul.text("card-changed-since")
             if (card.typing === null)
-                card.unpark()
+                card.showParked()
             return
         }
         // A contact into another book: what that book would lose or change asked first, as the
@@ -1452,7 +1471,8 @@ CardFrame {
         }
         function take(value) {
             const changed = value !== labelBox.labelWord
-            if (labelBox.field !== "" && card.typedEnds(labelBox.field, labelBox.index, "label", labelBox.editText, changed, false)) {
+            // A box made again by a read being shown says nothing as it goes (review 73 R73-1).
+            if (card.showing || (labelBox.field !== "" && card.typedEnds(labelBox.field, labelBox.index, "label", labelBox.editText, changed, false))) {
                 labelBox.editText = labelBox.currentText
                 return
             }

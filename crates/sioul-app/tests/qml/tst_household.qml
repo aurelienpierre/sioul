@@ -772,6 +772,84 @@ Item {
             mock.personsChanged()
         }
 
+        // Review 73 R73-1 (probe PQ): a label typed in a number's box while another device puts a
+        // number before it, then Enter in the box: refused, and the rows made again by the read
+        // shown write nothing as they go (the box, in a Loader, ends its editing a second time
+        // there); the numbers shown as read, the untouched one kept.
+        function test_a_label_refused_as_the_numbers_changed_writes_nothing() {
+            const kept = mock.records
+            const lea = phones => {
+                const persons = Object.assign({}, mock.records)
+                persons["p-lea"] = Object.assign({}, persons["p-lea"], { phones: phones })
+                mock.records = persons
+                mock.personsChanged()
+            }
+            const one = { id: "ph1", label: "mobile", value: "+33 6 00 00 00 01" }
+            const two = { id: "ph2", label: "mobile", value: "+33 6 00 00 00 02" }
+            const nine = { id: "ph9", label: "mobile", value: "+33 4 00 00 00 09" }
+            lea([one, two])
+            openPerson("p-lea")
+            tryVerify(() => find(person, "thingLine-phones-1") !== null && find(person, "thingLine-phones-1").text === two.value, 2000)
+            mock.changes = []
+            mock.status = ""
+            const label = find(person, "thingLineLabel-phones-1")
+            mouseClick(label.contentItem)
+            verify(label.activeFocus, "the label box's words in reach of the keys")
+            keyClick(Qt.Key_End)
+            keyClick(Qt.Key_X)
+            compare(label.editText, "Mobilex")
+            compare(person.card.typing.part, "label")
+            // Another device puts a number first.
+            lea([nine, one, two])
+            tryVerify(() => person.card.parked !== null && JSON.parse(person.card.parked).record.phones.length === 3, 2000, "the read waits")
+            compare(label.editText, "Mobilex")
+            keyClick(Qt.Key_Return)
+            wait(50)
+            compare(mock.changes.length, 0, "nothing sent, the untouched number never taken out")
+            compare(mock.status, "card-changed-since")
+            compare(person.card.typing, null)
+            tryVerify(() => find(person, "thingLine-phones-2") !== null, 2000)
+            compare([0, 1, 2].map(i => find(person, "thingLine-phones-" + i).text), [nine.value, one.value, two.value], "the numbers as read")
+            compare(person.card.thing.record.phones.map(p => p.id), ["ph9", "ph1", "ph2"])
+            mock.records = kept
+            mock.personsChanged()
+        }
+
+        // Review 73 R73-1 (probe PN): a place's city typed while another device puts a place
+        // before it, then Enter: refused, and the part made again (in a Loader) writes nothing as
+        // it goes; the place put before and the untouched place both shown.
+        function test_a_place_s_part_refused_as_the_places_changed_writes_nothing() {
+            const kept = mock.records
+            const school = kept["p-lea"].places[0]
+            const club = { id: "pl0", label: "", name: "Club Zz", lines: ["1 allée Zz"], postcode: "75012", city: "Paris", state: "", country: "FR" }
+            openPerson("p-lea")
+            tryVerify(() => find(person, "thingPart-places-0-city") !== null, 2000)
+            mock.changes = []
+            mock.status = ""
+            const city = find(person, "thingPart-places-0-city")
+            city.forceActiveFocus()
+            city.cursorPosition = city.text.length
+            keyClick(Qt.Key_X)
+            compare(city.text, "Parisx")
+            const persons = Object.assign({}, mock.records)
+            persons["p-lea"] = Object.assign({}, persons["p-lea"], { places: [club, school] })
+            mock.records = persons
+            mock.personsChanged()
+            tryVerify(() => person.card.parked !== null && JSON.parse(person.card.parked).record.places.length === 2, 2000, "the read waits")
+            compare(city.text, "Parisx")
+            keyClick(Qt.Key_Return)
+            wait(50)
+            compare(mock.changes.length, 0, "nothing sent, the place put before never taken out")
+            compare(mock.status, "card-changed-since")
+            compare(person.card.typing, null)
+            tryVerify(() => find(person, "thingPart-places-1-name") !== null, 2000)
+            compare([find(person, "thingPart-places-0-name").text, find(person, "thingPart-places-1-name").text], ["Club Zz", school.name], "the places as read")
+            compare(find(person, "thingPart-places-1-city").text, "Paris")
+            compare(person.card.thing.record.places.map(p => p.id), ["pl0", "pl1"])
+            mock.records = kept
+            mock.personsChanged()
+        }
+
         // Their phones, e-mail addresses and places are the card's own blocks, each line written
         // alone by the card (`changeThing`), its id and label kept (card-unity step 13d).
         function test_a_person_s_details_are_their_card_s_lines() {
