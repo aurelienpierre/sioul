@@ -950,7 +950,7 @@ mod tests {
             Ok("Caisse d'allocations familiales\nFacture\nMontant à payer : 86,40 €\nÀ payer avant le 30 novembre 2026".into())
         };
         let mut shown = super::View::default();
-        super::fill(&mut shown, &Places::under(&root), None);
+        super::fill(&mut shown, &Places::under(&root), None, &Default::default());
         assert_eq!((shown.letters.len(), shown.letters[0].linked, shown.letters[0].waiting, shown.letters[0].gone), (1, true, true, false), "waiting to be read");
         assert_eq!(super::read_linked(&Places::under(&root), words, &[], &read), 1);
         let read_back = Letters::load(&root).unwrap();
@@ -968,14 +968,14 @@ mod tests {
         .unwrap();
         assert_eq!(Letters::load(&root).unwrap().file_path(&Letters::load(&root).unwrap().list[0]), kept);
         let mut shown = super::View::default();
-        super::fill(&mut shown, &Places::under(&root), None);
+        super::fill(&mut shown, &Places::under(&root), None, &Default::default());
         assert!(shown.letters.is_empty());
         assert_eq!(shown.filed.iter().map(|y| (y.year.as_str(), y.letters.len())).collect::<Vec<_>>(), [(letter.received.unwrap().year().to_string().as_str(), 1)]);
         assert!(!shown.filed[0].letters[0].gone && !shown.filed[0].letters[0].waiting);
         // Moved away since: its card says so, calmly.
         std::fs::rename(&scan, elsewhere.join("moved.pdf")).unwrap();
         let mut shown = super::View::default();
-        super::fill(&mut shown, &Places::under(&root), None);
+        super::fill(&mut shown, &Places::under(&root), None, &Default::default());
         assert!(shown.filed[0].letters[0].gone);
         let _ = std::fs::remove_dir_all(&base);
     }
@@ -1039,7 +1039,7 @@ mod tests {
         std::fs::create_dir_all(&root).unwrap();
         let places = Places::under(&root);
         let mut shown = super::View::default();
-        super::fill(&mut shown, &places, None);
+        super::fill(&mut shown, &places, None, &Default::default());
         assert!(shown.read, "no list yet reads as none");
         let words = |id: &str| crate::backend::tr().text(&format!("letters-state-{id}"), None);
         let ids: Vec<(String, String, usize)> = shown.states.iter().map(|st| (st["id"].as_str().unwrap().to_string(), st["label"].as_str().unwrap().to_string(), st["folders"].as_array().unwrap().len())).collect();
@@ -1059,7 +1059,7 @@ mod tests {
         })
         .unwrap();
         let mut shown = super::View::default();
-        super::fill(&mut shown, &places, None);
+        super::fill(&mut shown, &places, None, &Default::default());
         let folders = |i: usize| shown.states[i]["folders"].as_array().unwrap().iter().map(|f| f.as_str().unwrap().to_string()).collect::<Vec<_>>();
         assert_eq!(folders(0), ["Bank", "Health", "Health/Insurer"]);
         assert_eq!(folders(1), ["Civic"]);
@@ -1069,14 +1069,14 @@ mod tests {
         assert_eq!((filed.state, filed.folder.as_str()), ("sent", "Civic"), "the tree counts it under Sent, in Civic");
         std::fs::remove_dir_all(letters.docs.folder.join("received").join("Health")).unwrap();
         let mut shown = super::View::default();
-        super::fill(&mut shown, &places, None);
+        super::fill(&mut shown, &places, None, &Default::default());
         assert_eq!(shown.states[0]["folders"], serde_json::json!(["Bank"]), "removed in a file manager: gone");
         // A list that does not read this minute: the states alone, said not read, so that
         // the page keeps the line it was left on.
         let manifest = Letters::folder(&places.records).join(sioul_core::letters::MANIFEST);
         std::fs::write(&manifest, "not [ a list").unwrap();
         let mut shown = super::View::default();
-        super::fill(&mut shown, &places, None);
+        super::fill(&mut shown, &places, None, &Default::default());
         assert!(!shown.read);
         assert_eq!(shown.states.len(), 3);
         assert!(shown.states.iter().all(|st| st["folders"].as_array().is_some_and(Vec::is_empty)));
@@ -1107,7 +1107,7 @@ mod tests {
         .unwrap();
         let view = || {
             let mut shown = super::View::default();
-            super::fill(&mut shown, &places, None);
+            super::fill(&mut shown, &places, None, &Default::default());
             shown
         };
         let porch = |shown: &super::View| -> Vec<String> {
@@ -1214,7 +1214,7 @@ mod tests {
         let read = |_: &std::path::Path, _: &str| -> Result<String, sioul_sync::ocr::Unread> { Ok("Caisse d'allocations familiales\nVotre dossier : il manque une pièce.".into()) };
         let waiting = || {
             let mut shown = super::View::default();
-            super::fill(&mut shown, &places, None);
+            super::fill(&mut shown, &places, None, &Default::default());
             shown.letters.iter().map(|l| l.sender.clone()).collect::<Vec<_>>()
         };
         // The scan waiting in the inbox and its letter written beside it, without its trace.
