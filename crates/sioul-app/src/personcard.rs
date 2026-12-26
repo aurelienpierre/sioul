@@ -226,6 +226,42 @@ fn listed(field: &str, list: &Value) -> Vec<Vec<String>> {
         .collect()
 }
 
+/// Whether a list as the card read it (`read`, by `listed`) says the store's (`now`): the same
+/// entries in the same order. An entry the card holds with no id (a line its own write added,
+/// read before that write's answer gave it its id: a second write sent meanwhile) is the store's
+/// entry in its place when that one's id is none the card holds and its every other part is
+/// the same (review 80 R80-3).
+fn same_listed(now: &[Vec<String>], read: &[Vec<String>]) -> bool {
+    now.len() == read.len() && now.iter().zip(read).all(|(n, r)| n == r || (r[0].is_empty() && !n[0].is_empty() && !read.iter().any(|o| o[0] == n[0]) && n[1..] == r[1..]))
+}
+
+/// The list sent (`value`) with the ids the store gave the lines the card read with none
+/// (`as_read`'s entries of no id, which `same_listed` paired with the store's, `now`), each by
+/// its place, when the list sent keeps the count of the list read: a second write sent before
+/// the first's answer changes the line the first added, never makes it again under another id
+/// (review 80 R80-3). Otherwise the list as sent.
+fn ids_given(field: &str, value: &Value, as_read: &Value, now: &Value) -> Value {
+    let saying = |list: &Value| -> Vec<Value> { list.as_array().into_iter().flatten().filter(|e| !listed(field, &Value::Array(vec![(*e).clone()])).is_empty()).cloned().collect() };
+    let (read, now) = (saying(as_read), saying(now));
+    let Some(sent) = value.as_array().filter(|sent| sent.len() == read.len() && read.len() == now.len()) else {
+        return value.clone();
+    };
+    Value::Array(
+        sent.iter()
+            .zip(read.iter().zip(&now))
+            .map(|(sent, (read, now))| {
+                let mut sent = sent.clone();
+                if text(&sent["id"]).is_empty() && text(&read["id"]).is_empty() && !text(&now["id"]).is_empty()
+                    && let Some(entry) = sent.as_object_mut()
+                {
+                    entry.insert("id".to_string(), now["id"].clone());
+                }
+                sent
+            })
+            .collect(),
+    )
+}
+
 /// The person holding contact card `uid`, other than `id`, by name.
 fn holder_of(store: &Persons, uid: &str, id: &str) -> Option<String> {
     store.of_card(uid).filter(|p| p.id != id).map(|p| p.name.clone())
@@ -242,26 +278,41 @@ fn holder_of(store: &Persons, uid: &str, id: &str) -> Option<String> {
 /// R72-N1). Their old and new names when the name changed (the texts that named them follow:
 /// `persons::rename_texts`).
 pub(crate) fn write_field(path: &Path, id: &str, field: &str, value: &Value, as_read: Option<&Value>) -> Result<Option<(String, String)>, String> {
+    written_field(path, id, field, value, as_read).map(|(renamed, _)| renamed)
+}
+
+/// `write_field`, with a list it wrote (`LISTS`) as `read` gives it from the store just put,
+/// inside the store's change: the change's answer and its Undo's base, never a read made after
+/// the lock was let go, which another device's change could come into (review 80 R80-4). None
+/// for every other field.
+pub(crate) fn written_field(path: &Path, id: &str, field: &str, value: &Value, as_read: Option<&Value>) -> Result<(Option<(String, String)>, Option<Value>), String> {
     let me = id == ME;
-    persons::change(path, |store| -> Result<Option<(String, String)>, String> {
+    let list = LISTS.contains(&field);
+    persons::change(path, |store| -> Result<(Option<(String, String)>, Option<Value>), String> {
         let mut person = if me { store.me() } else { store.get(id).cloned().ok_or_else(gone)? };
         let now = read(store, id)?;
         // As the card read it: nothing written.
         if now.get(field) == Some(value) {
-            return Ok(None);
+            return Ok((None, list.then(|| now[field].clone())));
         }
         if let Some(as_read) = as_read.filter(|r| !r.is_null())
             && LISTS.contains(&field)
-            && listed(field, &now[field]) != listed(field, as_read)
+            && !same_listed(&listed(field, &now[field]), &listed(field, as_read))
         {
             return Err(tr().text("card-changed-since", None));
         }
+        // The lines the card read before the store gave them their ids, given them (R80-3).
+        let given = match as_read.filter(|r| !r.is_null()) {
+            Some(as_read) if LISTS.contains(&field) => ids_given(field, value, as_read, &now[field]),
+            _ => value.clone(),
+        };
+        let value = &given;
         let mut renamed = None;
         match field {
             "name" => {
                 let name = text(value);
                 if name == person.name.trim() {
-                    return Ok(None);
+                    return Ok((None, None));
                 }
                 if !me {
                     if name.is_empty() {
@@ -335,7 +386,8 @@ pub(crate) fn write_field(path: &Path, id: &str, field: &str, value: &Value, as_
             store.a_person_again(&person.names());
         }
         store.put(person);
-        Ok(renamed)
+        let written = if list { Some(read(store, id)?[field].clone()) } else { None };
+        Ok((renamed, written))
     })?
 }
 
@@ -671,6 +723,49 @@ mod tests {
         // Another field with a list as read: as before.
         std::fs::write(&path, STORE).unwrap();
         write_field(&path, "p-lea", "usual_name", &json!("Léo"), Some(&json!("autre"))).unwrap();
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// A second write of a person's list sent before the first one's answer (review 80 R80-3):
+    /// the first added a line, which the card holds with no id while the store gave it one; the
+    /// second, sent over the first as sent, is written. A line of no id that says something else,
+    /// or whose store entry's id the card holds elsewhere, is still another device's change.
+    /// The list written comes back as the store said it under the write's own lock (R80-4).
+    #[test]
+    fn a_second_write_over_a_line_just_added_is_written() {
+        let path = own_store("second-write", STORE);
+        let record = read(&Persons::read(&path).unwrap(), "p-lea").unwrap();
+        let mut first = record["phones"].as_array().unwrap().clone();
+        first.push(json!({ "label": "home", "value": "+33 1 00 00 00 07" }));
+        let (_, written) = written_field(&path, "p-lea", "phones", &json!(first), Some(&record["phones"])).unwrap();
+        let stored = read(&Persons::read(&path).unwrap(), "p-lea").unwrap()["phones"].clone();
+        assert_eq!(written.as_ref(), Some(&stored), "the list as the store said it, from inside the write");
+        let given = stored.as_array().unwrap().last().unwrap()["id"].as_str().unwrap_or_default().to_string();
+        assert!(!given.is_empty(), "the store gave the new line an id: {stored}");
+        // The second write, sent over the first as sent (no id on the new line): written.
+        let mut second = first.clone();
+        second[2]["label"] = json!("work");
+        written_field(&path, "p-lea", "phones", &json!(second), Some(&json!(first))).unwrap();
+        let now = read(&Persons::read(&path).unwrap(), "p-lea").unwrap()["phones"].clone();
+        assert_eq!((now[2]["id"].as_str(), now[2]["label"].as_str()), (Some(given.as_str()), Some("work")), "{now}");
+        // A line of no id that says another number: changed elsewhere, refused.
+        let mut other = first.clone();
+        other[2]["value"] = json!("+33 1 00 00 00 08");
+        let before = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(written_field(&path, "p-lea", "phones", &json!(second), Some(&json!(other))), Err(tr().text("card-changed-since", None)), "another number");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), before, "nothing written");
+        // The pairing itself: a line of no id by its parts, in its place; an id given never
+        // stands for another; a line of no id whose parts differ is another device's change.
+        let v = |rows: &[[&str; 3]]| rows.iter().map(|r| r.iter().map(|p| p.to_string()).collect::<Vec<_>>()).collect::<Vec<_>>();
+        let store_now = v(&[["a", "mobile", "1"], ["b", "home", "2"]]);
+        assert!(same_listed(&store_now, &v(&[["a", "mobile", "1"], ["", "home", "2"]])), "paired by its parts");
+        assert!(!same_listed(&store_now, &v(&[["a", "mobile", "1"], ["", "home", "3"]])), "another number");
+        assert!(!same_listed(&store_now, &v(&[["a", "mobile", "1"], ["c", "home", "2"]])), "another id");
+        assert!(!same_listed(&store_now, &v(&[["", "mobile", "1"], ["a", "home", "2"]])), "its id held by another line");
+        assert!(!same_listed(&store_now, &v(&[["a", "mobile", "1"]])), "the count");
+        // Nothing to write: the list as read; another field: none.
+        assert_eq!(written_field(&path, "p-lea", "phones", &now, None).unwrap(), (None, Some(now.clone())));
+        assert_eq!(written_field(&path, "p-lea", "usual_name", &json!("Léo"), None).unwrap().1, None);
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 

@@ -498,24 +498,29 @@ fn write_field(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field:
             let at = crate::clientcard::Where { file: &file, door: door.as_deref() };
             crate::clientcard::write_field(&at, id, field, value, &crate::work::loaded(shared).contacts).map(|()| crate::clientcard::now_id(&at, id))
         })),
-        // That field alone (`personcard::write_field`), every other key as the store holds it; a
-        // new name followed by the papers' and the agendas' texts that named the old one.
-        "person" => {
-            let written = crate::personcard::write_field(&sioul_core::persons::Persons::default_path(), id, field, value, as_read).map(|renamed| {
-                if let Some((old, new)) = renamed {
-                    crate::persons::rename_texts(id, &old, &new);
-                    papers_said(qt);
-                }
-                id.to_string()
-            });
-            persons_said(qt);
-            Some(written)
-        }
+        // That field alone (`person_written`), every other key as the store holds it; a new name
+        // followed by the papers' and the agendas' texts that named the old one.
+        "person" => Some(person_written(qt, id, field, value, as_read).map(|(now, _)| now)),
         // That field alone through the card's own writer (`contacts::with_field`), every other
         // line as read; its book a move; its key as it is now.
         "contact" => Some(contact_written(qt, shared, id, field, value, as_read).map(|(now, _)| now)),
         _ => None,
     }
+}
+
+/// A person's field written (`personcard::written_field`), every other key as the store holds
+/// it; a new name followed by the papers' and the agendas' texts that named the old one. Their
+/// id, and a list written as the store said it under that write's own lock (review 80 R80-4).
+fn person_written(qt: &QtThread, id: &str, field: &str, value: &Value, as_read: Option<&Value>) -> Result<(String, Option<Value>), String> {
+    let written = crate::personcard::written_field(&sioul_core::persons::Persons::default_path(), id, field, value, as_read).map(|(renamed, list)| {
+        if let Some((old, new)) = renamed {
+            crate::persons::rename_texts(id, &old, &new);
+            papers_said(qt);
+        }
+        (id.to_string(), list)
+    });
+    persons_said(qt);
+    written
 }
 
 /// A contact's field written by its card's own writer (`contactcard::write_field`), its accounts'
@@ -1272,10 +1277,17 @@ fn changed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field: &st
     // A contact's card keeps its file's text as it was: its « Annuler » puts that text back
     // whole, never the field written again over the card (review 66 R66-2).
     let mut kept = None;
+    // A person's list as the store said it under its write's lock (review 80 R80-4).
+    let mut listed = None;
     let now = match kind {
         "contact" => {
             let (now, text) = contact_written(qt, shared, id, field, &value, as_read.as_ref())?;
             kept = text;
+            now
+        }
+        "person" => {
+            let (now, list) = person_written(qt, id, field, &value, as_read.as_ref())?;
+            listed = list;
             now
         }
         _ => match write_field(qt, shared, kind, id, field, &value, as_read.as_ref()) {
@@ -1289,7 +1301,7 @@ fn changed(qt: &QtThread, shared: &Arc<Shared>, kind: &str, id: &str, field: &st
     // hand back no text, read the file again.
     let written = match &kept {
         Some(kept) => Some(crate::contactcard::field_written(kept, field)),
-        None => written_as_read(shared, kind, &now, field),
+        None => listed.or_else(|| written_as_read(shared, kind, &now, field)),
     };
     // Its writer offered its own « Annuler » (a movement's files put back whole).
     if OWN_UNDO.contains(&kind) {
@@ -2480,6 +2492,8 @@ mod tests {
         assert!(body.find("write_field(qt, shared, kind, id, field, &value, as_read.as_ref())").is_some_and(|w| w < read_at) && body.find("offer_back(").is_some_and(|o| o > read_at), "{body}");
         // A contact's from the text its writer wrote, never read again (review 78 R78-N2).
         assert!(body.contains("Some(kept) => Some(crate::contactcard::field_written(kept, field)),") && body.find("field_written(").is_some_and(|f| f < read_at), "{body}");
+        // A person's list answered from inside its write's lock, never a read after (review 80 R80-4).
+        assert!(body.contains("\"person\" => {\n            let (now, list) = person_written(") && body.contains("None => listed.or_else(|| written_as_read(shared, kind, &now, field)),"), "{body}");
         let change = code.split("pub(crate) fn change(").nth(1).unwrap().split("\n}\n").next().unwrap();
         assert!(change.contains("change_answer(&kind, &id, &now, &field, &problem, written)"), "{change}");
         let _ = std::fs::remove_dir_all(&book.dir);
