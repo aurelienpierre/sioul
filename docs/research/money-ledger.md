@@ -14,7 +14,7 @@ Researched on 5 November 2026, building on [budgets.md](budgets.md) (4 November:
 - **"Probably together"** already knows one client's transfer paying two or three invoices to the cent, one order charged in parts, a deferred-debit card's monthly sum, and instalments. It does not know a payout settling many processor payments minus their fees.
 - **The mail about money shown on the budgets page** comes from the mail the Porch gathers (`budget::mail_lines` over `Backend::gather`), not from every message ever kept. Each message is detected again at each reading. The per-folder mail cache (`mailcache.rs`, each message parsed once, ever, its columns stamped by the words they depend on) holds no money column today.
 - **Issued invoices** are records of their own (`invoice.rs`, `$XDG_DATA_HOME/sioul/invoices/<number>.toml`): number, date, due day, client, lines, paid or not. They are a movement's source (`sioul:invoice/<number>`).
-- **Agents and the command line read money only** (`budgets`, `invoices`, `contracts` tools; `sioul budgets`); nothing writes a movement except the window's forms (`MovementDialog.qml`, `PaymentForm.qml`, the row menus in `MovementActions.qml`).
+- **Agents and the command line read money only** (`budgets`, `invoices`, `contracts` tools; `sioul budgets`); nothing writes a movement except the window's forms (`MovementDialog.qml`, `PaymentForm.qml`, the row menus in `MovementActions.qml`; since card-unity step 11, December 2026, both forms are the movement's side card, `ThingCard.qml`).
 - **The page** (`BudgetsPage.qml`) is one long scroll: each account to its next income, the chart, what the hour leaves out, each budget in words, What is coming, reserves, bank accounts, contracts, the mail about money.
 
 ## 2. French declarations: gross or net of fees?
@@ -188,7 +188,7 @@ From the processors and the declarations (sections 2 and 3), and from what `paym
   - *"Not the same payment"* (exists: `[[apart]]`): never these two again; and the pair's names stop counting as one payee's (`[[name]]` removed when it came from them).
   - *"The same as…"* (exists): the tie, and the payee's bank name (`[[name]]`, exists); for a processor's mail tied to a payout, that this account's payouts from that processor carry that label (a processor rule, learned, section 7 of the design).
   - *"Not a payment"* (exists: `money.toml`'s `ignored`): that message; and, by the same sender, mail of the same shape (its subject with the digits and amounts taken out) is no longer counted either, said once on the row ("Mail like this from X is no longer counted. Count it again"), undone in one tap. No question asked.
-  - *"A payment…"* on a mail Sioul did not count (exists: `PaymentForm.qml`): the amount, the party and the kind the person gave teach the shape the other way: the next mail of that shape from that sender is counted.
+  - *"A payment…"* on a mail Sioul did not count (exists: `PaymentForm.qml`, the movement's side card since card-unity step 11): the amount, the party and the kind the person gave teach the shape the other way: the next mail of that shape from that sender is counted.
   - *A fee changed by hand*: the processor's fee for that account, until an export says otherwise.
 - **Nothing is ever shown as waiting**: no badge, no count of mail not tied to anything, no "to review" filter by default. The filter "not tied to a movement" exists for a person who goes looking, as the ledger's filters do.
 
