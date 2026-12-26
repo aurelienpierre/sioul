@@ -1748,6 +1748,117 @@ Item {
             compare(kind.currentIndex, 0, "111's kind shown")
         }
 
+        // Review 76 R76-3: a real choice refused (by the keys, by the mouse) leaves the box
+        // showing the label or kind of the line it stands beside, as it is now, not the one chosen.
+        function test_a_choice_refused_shows_the_line_as_it_is_now() {
+            const c = cardWithTwoOfEach()
+            const card = c.card
+
+            // K1: 222's kind list open by Space, the identifiers swapped; Down, Down (« Autre »),
+            // Return: refused, said, 111's « SIREN » shown.
+            const kind = root.find(card, "thingIdKind-billing.ids-1")
+            kind.forceActiveFocus()
+            keyClick(Qt.Key_Space)
+            tryVerify(() => kind.popup.opened, 2000, "222's list open by Space")
+            c.swap("ids")
+            tryVerify(() => c.shows.ids("111"), 2000, "the read shown under the open list")
+            keyClick(Qt.Key_Down)
+            keyClick(Qt.Key_Down)
+            keyClick(Qt.Key_Return)
+            tryVerify(() => !kind.popup.visible, 2000)
+            wait(50)
+            compare(mock.changes.length, 0, "K1: nothing written")
+            compare(mock.status, mock.text("card-changed-since"))
+            compare(kind.currentIndex, 0, "K1: 111's kind shown, not the one chosen")
+            compare(kind.displayText, "SIREN")
+            mock.status = ""
+
+            // M1: the same list open again on 222, swapped; a click on « TVA », the third line.
+            c.put("ids", c.two.ids)
+            tryVerify(() => c.shows.ids("222") && kind.currentIndex === 2, 2000)
+            kind.popup.open()
+            tryVerify(() => kind.popup.opened, 2000, "222's list open")
+            c.swap("ids")
+            tryVerify(() => c.shows.ids("111"), 2000, "the read shown under the open list")
+            const view = kind.popup.contentItem
+            view.forceLayout()
+            waitForRendering(view)
+            tryVerify(() => view.itemAtIndex(2) !== null, 2000, "the list's third line")
+            mouseClick(view.itemAtIndex(2))
+            tryVerify(() => !kind.popup.visible, 2000, "the list closed by the click")
+            wait(50)
+            compare(mock.changes.length, 0, "M1: nothing written")
+            compare(mock.status, mock.text("card-changed-since"))
+            compare(kind.currentIndex, 0, "M1: 111's kind shown, not the one clicked")
+            mock.status = ""
+            // And it follows that identifier's kind as read after.
+            c.put("ids", [c.two.ids[1], Object.assign({}, c.two.ids[0], { kind: "siret" })])
+            tryVerify(() => kind.currentIndex === 1, 2000, "M1: bound to the identifier again")
+
+            // A label by the keys: pb's list open (« — »), the places swapped; Down (« home »),
+            // Return: refused, said, pa's « work » shown, in the box's words too.
+            const place = root.find(card, "thingEntryLabel-places-1")
+            const work = place.labels.findIndex(o => o.value === "work")
+            place.forceActiveFocus()
+            place.popup.open()
+            tryVerify(() => place.popup.opened, 2000, "pb's list open")
+            c.swap("places")
+            tryVerify(() => c.shows.places("Paris"), 2000, "the read shown under the open list")
+            keyClick(Qt.Key_Down)
+            keyClick(Qt.Key_Return)
+            tryVerify(() => !place.popup.visible, 2000)
+            wait(50)
+            compare(mock.changes.length, 0, "the label: nothing written")
+            compare(mock.status, mock.text("card-changed-since"))
+            compare(place.currentIndex, work, "pa's label shown, not the one chosen")
+            compare(place.editText, place.currentText)
+            mock.status = ""
+            c.put("places", [c.two.places[1], Object.assign({}, c.two.places[0], { label: "school" })])
+            tryVerify(() => place.currentIndex === place.labels.findIndex(o => o.value === "school"), 2000, "bound to the place again")
+        }
+
+        // Review 76 R76-4: a list opened and closed without a choice forgets the line it was
+        // opened on, so a choice by the keys with the list closed goes to the line shown then.
+        function test_a_list_closed_without_a_choice_forgets_its_line() {
+            const c = cardWithTwoOfEach()
+            const card = c.card
+
+            // O3: 222's kind list opened, closed by Escape; the identifiers swapped; Down, the list
+            // closed: « SIRET » written onto 111, the identifier shown.
+            const kind = root.find(card, "thingIdKind-billing.ids-1")
+            kind.forceActiveFocus()
+            kind.popup.open()
+            tryVerify(() => kind.popup.opened, 2000, "222's list open")
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !kind.popup.visible, 2000, "closed without a choice")
+            c.swap("ids")
+            tryVerify(() => c.shows.ids("111"), 2000)
+            verify(kind.activeFocus, "the box keeps the caret")
+            keyClick(Qt.Key_Down)
+            wait(50)
+            compare(mock.status, "", "the kind: nothing refused")
+            compare(mock.changes.length, 1, "the kind written")
+            compare(mock.changes[0].value, [c.two.ids[1], { kind: "siret", value: "111", printed: true }], "onto 111, the identifier shown")
+
+            // The same for pb's label: opened, closed by Escape; the places swapped; Down, the
+            // list closed: « school » written onto pa, the place shown.
+            mock.changes = []
+            const place = root.find(card, "thingEntryLabel-places-1")
+            place.forceActiveFocus()
+            place.popup.open()
+            tryVerify(() => place.popup.opened, 2000, "pb's list open")
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !place.popup.visible, 2000, "closed without a choice")
+            c.swap("places")
+            tryVerify(() => c.shows.places("Paris"), 2000)
+            verify(place.activeFocus, "the box keeps the caret")
+            keyClick(Qt.Key_Down)
+            wait(50)
+            compare(mock.status, "", "the label: nothing refused")
+            compare(mock.changes.length, 1, "the label written")
+            compare(mock.changes[0].value.map(p => p.id + " " + p.label), ["pb ", "pa school"], "onto pa, the place shown")
+        }
+
         // Review 74 R74-N1 (`typedEnds`'s `showing` alone): two places added, a city typed in the
         // first, another device appends a place meanwhile, Enter: refused, and that place goes with
         // its words. Its city (in a Loader) ends its editing a second time as the read shown makes
