@@ -300,7 +300,7 @@ pub fn refused(host: &str, login: &str, said: &str) {
 /// The log's line of a refused password (on a phone, logcat's, tag `sioul`): the host and the
 /// server's own words (`said`, `server_words`), on one line and at most 300 characters (queue item
 /// 15: the phone's refusal had no line to read). Never the login: most servers do not say it, a
-/// few do (« authentication failed for <user> »), so it is taken out of their words, whatever its
+/// few do (« `authentication failed for <user>` »), so it is taken out of their words, whatever its
 /// case, and so is its part before « @ » where it stands as a word of its own (review 84 R84-5;
 /// review 85 R85-5: with `admin@…`, « Please contact your administrator » stays whole, never
 /// « Please contact your …istrator »); the password never reaches here.
