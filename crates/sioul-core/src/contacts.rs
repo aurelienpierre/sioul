@@ -1515,8 +1515,6 @@ fn merge(original: &[String], out: &mut [Option<String>], added: &mut Vec<String
     let saying: Vec<usize> = present.iter().copied().filter(|i| !shown(&original[*i]).is_empty()).collect();
     let mut used: Vec<usize> = Vec::new();
     let mut changed = false;
-    // The address lines whose value or label this change rewrites, for `pair_labels`.
-    let mut touched: Vec<usize> = Vec::new();
     // The entries that say the line they were read from, each paired with that line first: at
     // its place when that line still shows its value, else the first unused one showing it.
     let mut paired: Vec<Option<usize>> = vec![None; wanted.len()];
@@ -1539,7 +1537,6 @@ fn merge(original: &[String], out: &mut [Option<String>], added: &mut Vec<String
             Some(i) => {
                 if shown(&original[i]) != *value {
                     changed = true;
-                    touched.push(i);
                     let now = value_replaced(&original[i], property, value);
                     if property == "ADR" {
                         stale_labels(original, out, i, &now);
@@ -1548,7 +1545,6 @@ fn merge(original: &[String], out: &mut [Option<String>], added: &mut Vec<String
                 }
                 if labelled && !same_label(original, i, label, paired[k].is_some()) {
                     changed = true;
-                    touched.push(i);
                     // An address given words vCard knows changes its TYPE, by which ez-vcard gives
                     // it its 3.0 `LABEL`: that label is taken out, as for a value changed, or it
                     // would go to the next address of the old TYPE (review 70 R70-N4). Whatever
@@ -1595,48 +1591,7 @@ fn merge(original: &[String], out: &mut [Option<String>], added: &mut Vec<String
             }
         }
     }
-    if property == "ADR" {
-        pair_labels(original, out, added, touched);
-    }
     changed
-}
-
-/// Each address this change rewrote (`touched`) and left with no 3.0 `LABEL` of its own is
-/// given none on the result (review 80 R80-8): ez-vcard gives each `LABEL`, in the card's
-/// order, to the first address of its TYPE with none yet (`label_given`), so an address whose
-/// own label went (its value or its TYPE changed) would be given the next address's of that
-/// TYPE, and show its street on the phone. Such an address is moved after every line of the
-/// card (`added`, before END), behind the addresses whose labels those are, which then keep
-/// their own. The addresses in card order, one at a time, the result laid out again each time.
-/// A label that no address had (an orphan of that TYPE) still goes to the moved one.
-fn pair_labels(original: &[String], out: &mut [Option<String>], added: &mut Vec<String>, mut touched: Vec<usize>) {
-    touched.sort_unstable();
-    touched.dedup();
-    for i in touched {
-        let (card, at) = laid_out(out, added);
-        let Some(here) = at[i] else { continue };
-        let own = label_given(original, i).filter(|&j| out[j].is_some());
-        if own.is_none() && label_given(&card, here).is_some() {
-            if let Some(line) = out[i].take() {
-                added.push(line);
-            }
-        }
-    }
-}
-
-/// The card as `out` and `added` will write it, as far as the order of its lines goes (`added`
-/// goes before END, after every other line), and where each line of `out` is in it.
-fn laid_out(out: &[Option<String>], added: &[String]) -> (Vec<String>, Vec<Option<usize>>) {
-    let mut card: Vec<String> = Vec::with_capacity(out.len() + added.len());
-    let mut at: Vec<Option<usize>> = vec![None; out.len()];
-    for (i, line) in out.iter().enumerate() {
-        if let Some(line) = line {
-            at[i] = Some(card.len());
-            card.push(line.clone());
-        }
-    }
-    card.extend(added.iter().cloned());
-    (card, at)
 }
 
 /// The lines that still say where address line `i` was, once its value changed to `now` or it is
@@ -1645,8 +1600,8 @@ fn laid_out(out: &[Option<String>], added: &[String]) -> (Vec<String>, Vec<Optio
 /// (ez-vcard pairs them by TYPE and order, never by group, `label_given`; the phone would show
 /// the old street; review 80 R80-1); Apple's country code of its group (`X-ABADR`) when its
 /// country changed (`now` = the line itself when only its TYPE changes). Taken out: phones then
-/// show the address from its parts (`pair_labels` keeps the next address's from it). Every
-/// other line as it is, another address's label included (review 70 R70-3).
+/// show the address from its parts. Every other line as it is, another address's label included
+/// (review 70 R70-3).
 fn stale_labels(original: &[String], out: &mut [Option<String>], i: usize, now: &str) {
     let line = &original[i];
     let country = |l: &str| components(lines::value(l)).get(6).map(|c| c.trim().to_lowercase()).unwrap_or_default();
@@ -3491,15 +3446,11 @@ mod tests {
             but(&["LABEL;TYPE=HOME:2 rue B\\n69002 Lyon"], &[("ADR;TYPE=HOME:;;2 rue B;Lyon;;69002;France", "ADR;TYPE=HOME:;;4 rue D;Lyon;;69004;France")]),
             "the second's label alone"
         );
-        // The first's label out, the first would be given the second's (ez-vcard pairs by TYPE
-        // and order): it goes after the second, which keeps its own (review 80 R80-8).
-        let first = changed(0, "4 rue D\n69004 Lyon\nFrance");
-        let mut moved = but(&["LABEL;TYPE=HOME:1 rue A\\n69000 Lyon", "ADR;TYPE=HOME:;;1 rue A;Lyon;;69000;France"], &[]);
-        moved.insert(moved.len() - 1, "ADR;TYPE=HOME:;;4 rue D;Lyon;;69004;France".to_string());
-        assert_eq!(first, moved, "the first's label alone, the first after the second");
-        let second = first.iter().position(|l| l == "ADR;TYPE=HOME:;;2 rue B;Lyon;;69002;France").unwrap();
-        assert_eq!(label_given(&first, second).map(|j| first[j].clone()), Some("LABEL;TYPE=HOME:2 rue B\\n69002 Lyon".to_string()), "the second keeps its own");
-        assert_eq!(label_given(&first, first.len() - 2), None, "the first is given none");
+        assert_eq!(
+            changed(0, "4 rue D\n69004 Lyon\nFrance"),
+            but(&["LABEL;TYPE=HOME:1 rue A\\n69000 Lyon"], &[("ADR;TYPE=HOME:;;1 rue A;Lyon;;69000;France", "ADR;TYPE=HOME:;;4 rue D;Lyon;;69004;France")]),
+            "the first's label alone"
+        );
         assert_eq!(
             changed(2, "4 rue D\n69004 Lyon\nFrance"),
             but(&[], &[("ADR;TYPE=HOME,PREF:;;3 rue C;Lyon;;69003;France", "ADR;TYPE=HOME,PREF:;;4 rue D;Lyon;;69004;France")]),
@@ -3544,41 +3495,9 @@ mod tests {
         street[0]["value"] = "4 rue D\n69004 Lyon\nFrance".into();
         let grouped_street = kept(&with_field(&atelier, "addresses", &street).unwrap().unwrap());
         assert!(grouped_street.contains(&"item1.ADR;TYPE=HOME:;;4 rue D;Lyon;;69004;France".to_string()), "{grouped_street:?}");
-        second_keeps(&grouped_street, "« Atelier » given another street");
-    }
-
-    /// An address given the TYPE of a later address is never given that one's 3.0 `LABEL`
-    /// (review 80 R80-8): ez-vcard gives a TYPE's labels to that TYPE's addresses in the card's
-    /// order, so the address relabelled goes after the one whose label it would take, and each
-    /// shows its own street. One that comes after already stays where it is.
-    #[test]
-    fn an_address_relabelled_never_takes_a_later_one_s_label() {
-        let card = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:l8\r\nFN:Lou\r\nADR;TYPE=WORK:;;1 rue A;Lyon;;69000;France\r\nLABEL;TYPE=WORK:1 rue A\\n69000 Lyon\r\nADR;TYPE=HOME:;;2 rue B;Lyon;;69002;France\r\nLABEL;TYPE=HOME:2 rue B\\n69002 Lyon\r\nEND:VCARD\r\n";
-        let kept = |text: &str| lines::unfold(text).into_iter().filter(|l| lines::name(l) != "REV").collect::<Vec<_>>();
-        let mut home = card_fields(card)["addresses"].clone();
-        home[0]["label"] = "home".into();
-        let after = kept(&with_field(card, "addresses", &home).unwrap().unwrap());
-        assert_eq!(
-            after,
-            ["BEGIN:VCARD", "VERSION:3.0", "UID:l8", "FN:Lou", "ADR;TYPE=HOME:;;2 rue B;Lyon;;69002;France", "LABEL;TYPE=HOME:2 rue B\\n69002 Lyon", "ADR;TYPE=HOME:;;1 rue A;Lyon;;69000;France", "END:VCARD"],
-            "A's label out, A after B"
-        );
-        assert_eq!(label_given(&after, 4).map(|j| after[j].clone()), Some("LABEL;TYPE=HOME:2 rue B\\n69002 Lyon".to_string()), "B keeps its own");
-        assert_eq!(label_given(&after, 6), None, "A is given none of B's");
-        let read = card_fields(&lines::fold(&after));
-        let streets: Vec<(String, String)> = read["addresses"].as_array().unwrap().iter().map(|a| (a["label"].as_str().unwrap_or_default().to_string(), a["value"].as_str().unwrap_or_default().to_string())).collect();
-        assert!(streets.iter().all(|(label, _)| label == "home") && streets[0].1.starts_with("2 rue B") && streets[1].1.starts_with("1 rue A"), "{streets:?}");
-        // B first: A, relabelled, is given no label of B's where it is, and stays there.
-        let later = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:l9\r\nFN:Lou\r\nADR;TYPE=HOME:;;2 rue B;Lyon;;69002;France\r\nLABEL;TYPE=HOME:2 rue B\\n69002 Lyon\r\nADR;TYPE=WORK:;;1 rue A;Lyon;;69000;France\r\nLABEL;TYPE=WORK:1 rue A\\n69000 Lyon\r\nEND:VCARD\r\n";
-        let mut home = card_fields(later)["addresses"].clone();
-        home[1]["label"] = "home".into();
-        let after = kept(&with_field(later, "addresses", &home).unwrap().unwrap());
-        assert_eq!(
-            after,
-            ["BEGIN:VCARD", "VERSION:3.0", "UID:l9", "FN:Lou", "ADR;TYPE=HOME:;;2 rue B;Lyon;;69002;France", "LABEL;TYPE=HOME:2 rue B\\n69002 Lyon", "ADR;TYPE=HOME:;;1 rue A;Lyon;;69000;France", "END:VCARD"],
-            "A's label out, A in its place"
-        );
-        assert_eq!(label_given(&after, 6), None);
+        // Its old street's label goes (R80-1); which label the phone then gives it, ez-vcard
+        // pairing by TYPE and order, waits for 0.6.2 (R80-8).
+        assert!(!grouped_street.contains(&"LABEL;TYPE=HOME:1 rue A\\n69000 Lyon".to_string()), "« Atelier » given another street: {grouped_street:?}");
     }
 
     /// A label chosen on the side card is the person's choice (review 66 R66-N1): « work » chosen
