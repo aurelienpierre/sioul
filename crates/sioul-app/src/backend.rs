@@ -3962,6 +3962,11 @@ pub mod qobject {
         #[qinvokable]
         fn new_invoice_draft(self: Pin<&mut Sioul>, making: &QString) -> QString;
 
+        /// `new_invoice_draft` made by the forms' thread, never the window's (review 66 R66-7: a
+        /// contact card's « Facturer »): told by `invoice_draft_made` with `token`.
+        #[qinvokable]
+        fn make_invoice_draft(self: &Sioul, token: &QString, making: &QString);
+
         /// The editor left a draft: one made and never written in is taken out.
         #[qinvokable]
         fn leave_invoice_draft(self: Pin<&mut Sioul>, id: &QString);
@@ -4321,6 +4326,11 @@ pub mod qobject {
         /// problem}, id "" when nothing was made.
         #[qsignal]
         fn thing_made(self: Pin<&mut Sioul>, token: QString, answer: QString);
+
+        /// A new invoice draft made off the window's thread (`make_invoice_draft`, asked as
+        /// `token`): {"draft"} or {"error"}.
+        #[qsignal]
+        fn invoice_draft_made(self: Pin<&mut Sioul>, token: QString, answer: QString);
 
         /// A new event made from its card (`make_event`, asked as `token`): its file
         /// (`key`), and what went wrong, "" for nothing (then `key` is "" when nothing was made).
@@ -12413,6 +12423,18 @@ impl qobject::Sioul {
         QString::from(&crate::invoices::new_draft(&self.shared(), &making.to_string()))
     }
 
+    fn make_invoice_draft(&self, token: &QString, making: &QString) {
+        let (qt, shared, token, making) = (self.qt_thread(), self.shared(), token.to_string(), making.to_string());
+        let queue = shared.form_writes.clone();
+        queue.put(
+            "formwrites",
+            Box::new(move || {
+                let answer = crate::invoices::new_draft(&shared, &making);
+                let _ = qt.queue(move |mut sioul| sioul.as_mut().invoice_draft_made(QString::from(&token), QString::from(&answer)));
+            }),
+        );
+    }
+
     fn leave_invoice_draft(self: Pin<&mut Self>, id: &QString) {
         crate::invoices::leave_draft(&id.to_string());
     }
@@ -14559,6 +14581,23 @@ mod tests {
         assert!(arm.contains("Arc::new(move || crate::persons::removal(&id))"), "{arm}");
         let dialog = std::fs::read_to_string(dir.join("qml/RemovePersonDialog.qml")).unwrap();
         assert!(dialog.contains("kind: \"person-removal\"") && !dialog.contains("sioul.personRemoval("), "the dialog asks it");
+    }
+
+    /// A contact card's « Facturer » makes its draft on the forms' thread and opens it on the
+    /// answer (`make_invoice_draft` → `invoice_draft_made`), and its hours' forms take the hours
+    /// their section shows: ContactBlock reads and writes nothing on the window's thread (review
+    /// 66 R66-7).
+    #[test]
+    fn a_contact_s_bill_and_hours_are_off_the_window_s_thread() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let backend = std::fs::read_to_string(dir.join("src/backend.rs")).unwrap();
+        let code = backend.split("\nmod tests {").next().unwrap();
+        assert!(code.contains("fn make_invoice_draft(self: &Sioul, token: &QString, making: &QString);") && code.contains("fn invoice_draft_made(self: Pin<&mut Sioul>, token: QString, answer: QString);"));
+        let made = code.split("    fn make_invoice_draft(&self, token: &QString, making: &QString) {").nth(1).expect("its body").split("\n    }\n").next().unwrap();
+        assert!(made.contains("shared.form_writes.clone()") && made.contains("queue.put(") && made.contains("crate::invoices::new_draft(&shared, &making)") && made.contains("invoice_draft_made("), "{made}");
+        let block = std::fs::read_to_string(dir.join("qml/ContactBlock.qml")).unwrap();
+        assert!(!block.contains("sioul.newInvoiceDraft(") && !block.contains("sioul.contactHours("), "nothing read or written on the window's thread");
+        assert!(block.contains("block.sioul.makeInvoiceDraft(block.billAsked,") && block.contains("function onInvoiceDraftMade(token, answer) {"));
     }
 
     /// A person's page and the household act off the window's thread (implementer 62's « Not

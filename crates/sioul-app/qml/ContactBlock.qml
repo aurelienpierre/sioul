@@ -201,9 +201,25 @@ ColumnLayout {
         function onPlacesChanged() {
             block.askPlace()
         }
+        // « Facturer »'s draft made.
+        function onInvoiceDraftMade(token, answer) {
+            block.billMade(token, answer)
+        }
     }
     property string linkAsked: ""
+    // « Facturer » asked, until its draft's answer (`invoiceDraftMade`).
+    property string billAsked: ""
     property string problem: ""
+    function billMade(token, answer) {
+        if (token === "" || token !== block.billAsked)
+            return
+        block.billAsked = ""
+        const made = JSON.parse(answer || "{}")
+        if (made.error)
+            block.problem = made.error
+        else if (made.draft)
+            block.window.openInvoiceDraft(made.draft)
+    }
     function heard(token, answer) {
         const read = JSON.parse(answer || "{}")
         if (token !== "" && token === block.linkAsked) {
@@ -221,11 +237,16 @@ ColumnLayout {
     readonly property bool hasHours: block.record.hours !== undefined && block.record.hours !== null && (block.record.hours.open || block.record.hours.phone || (block.record.hours.note || "") !== "")
     readonly property bool hoursShown: block.record.office === true || block.hasHours
 
+    // The hours as their section shows them (OpeningHours.qml's `shown`), never read again here
+    // on the window's thread (review 66 R66-7); a tour that gives none takes the section's.
+    function hoursHeld(shown) {
+        return shown !== undefined ? shown : hoursPart.item ? hoursPart.item.shown : null
+    }
     function changeHours(shown) {
-        (hoursForm.now() as OpeningHoursForm).edit(block.contactKey, shown !== undefined ? shown : JSON.parse(block.sioul.contactHours(block.contactKey) || "null"))
+        (hoursForm.now() as OpeningHoursForm).edit(block.contactKey, block.hoursHeld(shown))
     }
     function lookUpHours(shown) {
-        (hoursLookup.now() as OpeningHoursLookup).begin(block.contactKey, shown !== undefined ? shown : JSON.parse(block.sioul.contactHours(block.contactKey) || "null"))
+        (hoursLookup.now() as OpeningHoursLookup).begin(block.contactKey, block.hoursHeld(shown))
     }
     function lookUpAsk() {
         (hoursLookup.now() as OpeningHoursLookup).ask()
@@ -273,6 +294,8 @@ ColumnLayout {
     // An office's hours (an organisation's card, or one that has hours): changed by hand, looked
     // up, « Rappeler… » a task that follows them.
     Loader {
+        id: hoursPart
+
         objectName: "contactHours"
         active: block.hoursShown && block.contactKey !== ""
         visible: active
@@ -425,18 +448,18 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
 
+        // A draft for it made by the forms' thread (`makeInvoiceDraft`, review 66 R66-7), opened
+        // on its answer; a second press while it is made makes none.
         Button {
             objectName: "contactBill"
             visible: block.invoicesShown
+            enabled: block.billAsked === ""
             text: block.sioul.text("clients-bill")
             icon.name: "document-new"
             icon.color: block.theme.text
             onClicked: {
-                const made = JSON.parse(block.sioul.newInvoiceDraft(JSON.stringify({ client: block.uri })) || "{}")
-                if (made.error)
-                    block.problem = made.error
-                else
-                    block.window.openInvoiceDraft(made.draft)
+                block.billAsked = "contact-bill " + block.uri + " " + Date.now()
+                block.sioul.makeInvoiceDraft(block.billAsked, JSON.stringify({ client: block.uri }))
             }
         }
         Button {

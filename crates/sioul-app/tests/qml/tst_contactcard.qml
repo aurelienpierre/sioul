@@ -81,6 +81,7 @@ Item {
         signal answered(string key, string answer)
         signal thingWritten(string token, string answer)
         signal thingMade(string token, string answer)
+        signal invoiceDraftMade(string token, string answer)
 
         property string status: ""
         // The card's calendar lines and the agendas « Lier à… » offers (`ask("card-agendas")`).
@@ -255,6 +256,14 @@ Item {
             mock.copied = mock.copied.concat([words])
             return true
         }
+        // « Facturer »'s drafts asked of the forms' thread ({token, making}), and the old synchronous maker, counted.
+        property var draftsAsked: []
+        property int draftsMadeOnTheWindowsThread: 0
+        function makeInvoiceDraft(token, making) { mock.draftsAsked = mock.draftsAsked.concat([{ token: token, making: JSON.parse(making) }]) }
+        function newInvoiceDraft(making) {
+            mock.draftsMadeOnTheWindowsThread += 1
+            return JSON.stringify({ draft: "d-sync" })
+        }
         // Whether this system has an app for geo: links (Directions.qml asks at each press).
         property bool geo: true
         function geoHandler() { return mock.geo }
@@ -275,7 +284,8 @@ Item {
         function openThing(item) {}
         function writeTo(address) {}
         function openPersonSheet(key, which) {}
-        function openInvoiceDraft(draft) {}
+        property var draftsOpened: []
+        function openInvoiceDraft(draft) { shell.draftsOpened = shell.draftsOpened.concat([draft]) }
         function linkFrom(source) {}
         function cardRef(person) { return "" }
         // « Lire » and an agenda's line, as asked of the window.
@@ -635,6 +645,37 @@ Item {
             } finally {
                 mock.reach = null
             }
+        }
+
+        // « Facturer » makes its draft off the window's thread and opens it on its answer; another
+        // press's answer opens nothing, nor does a second press while it is made; an error is said
+        // on the card. The hours' forms take the hours their section shows (review 66 R66-7).
+        function test_bill_and_hours_off_the_window_s_thread() {
+            mock.draftsAsked = []
+            mock.draftsMadeOnTheWindowsThread = 0
+            shell.draftsOpened = []
+            const page = opened(root.jeanne)
+            const bill = shown(page, "contactBill")
+            verify(bill, "« Facturer »")
+            mouseClick(bill)
+            compare(mock.draftsAsked.length, 1)
+            compare(mock.draftsAsked[0].making, { client: "sioul:contact/jeanne-1" })
+            verify(!bill.enabled, "one draft per press")
+            mock.invoiceDraftMade("another", JSON.stringify({ draft: "d-other" }))
+            compare(shell.draftsOpened, [], "another press's answer")
+            mock.invoiceDraftMade(mock.draftsAsked[0].token, JSON.stringify({ draft: "d-1" }))
+            compare(shell.draftsOpened, ["d-1"], "opened on its answer")
+            verify(bill.enabled)
+            mouseClick(bill)
+            mock.invoiceDraftMade(mock.draftsAsked[1].token, JSON.stringify({ error: "invoices-no-identity" }))
+            tryVerify(() => shown(page, "contactProblem") !== undefined, 2000)
+            compare(shown(page, "contactProblem").text, "invoices-no-identity")
+            compare(mock.draftsMadeOnTheWindowsThread, 0, "never made on the window's thread")
+            // An office's hours: their forms open with what their section shows.
+            const office = opened(root.office)
+            tryVerify(() => office.block().hoursHeld() !== null, 2000, "the section's hours")
+            compare(office.block().hoursHeld().note, root.hours.note)
+            compare(office.block().hoursHeld({ note: "given" }).note, "given", "a section's own given")
         }
 
         // A postal address on the card (review 67's note: AddressLine.qml went with the pane): by
