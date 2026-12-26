@@ -356,12 +356,24 @@ Item {
         name: "Household"
         when: windowShown
 
-        // « Remove… » closed after each test, whatever it left: a test that fails with it open
-        // never fails the next one too (review 67 R67-7).
+        // The persons as the stand-in first holds them, given back after each test.
+        property string firstRecords: ""
+
+        function initTestCase() {
+            firstRecords = JSON.stringify(mock.records)
+        }
+
+        // « Remove… » closed and the persons' records given back after each test, whatever it
+        // left: a test that fails with the dialog open or a record changed never fails the next
+        // ones too (reviews 67 R67-7 and 74 R74-N2).
         function cleanup() {
             const removing = findChild(household, "personRemoveDialog")
             if (removing !== null && removing.opened)
                 removing.close()
+            if (JSON.stringify(mock.records) !== firstRecords) {
+                mock.records = JSON.parse(firstRecords)
+                mock.personsChanged()
+            }
         }
 
         // Every item shown, past the right edge of the screen: its name and its right edge.
@@ -653,7 +665,6 @@ Item {
             openPerson("p-lea")
             mock.changes = []
             mock.status = ""
-            const kept = mock.records
             const line = find(person, "thingLine-phones-0")
             compare(line.text, "+33 6 00 00 00 02")
             line.forceActiveFocus()
@@ -673,8 +684,6 @@ Item {
             compare(find(person, "thingLine-phones-0").text, "+33 4 00 00 00 09", "shown as read")
             compare(find(person, "thingLine-phones-1").text, "+33 6 00 00 00 02")
             compare(mock.changes.length, 0)
-            mock.records = kept
-            mock.personsChanged()
         }
 
         // Review 72 R72-1: a number typed, refused as changed meanwhile, then left by a click on
@@ -682,7 +691,6 @@ Item {
         // is shown at once, and a label then typed sends the numbers as read, the one another
         // device added included (`reaches_written` would take out a number the list lacks).
         function test_a_refused_number_left_lets_the_card_read_again() {
-            const kept = mock.records
             const lea = phones => {
                 const persons = Object.assign({}, mock.records)
                 persons["p-lea"] = Object.assign({}, persons["p-lea"], { phones: phones })
@@ -729,15 +737,12 @@ Item {
             compare(mock.changes[0].value.map(p => p.id), ["ph1", "ph2", "ph9"], "another device's number kept")
             compare(mock.changes[0].value[0].label, "Bureau")
             compare(mock.changes[0].value[0].value, changed.value)
-            mock.records = kept
-            mock.personsChanged()
         }
 
         // Review 72 R72-1, every write of the card: while a read waits for words typed in a line,
         // a write of a field that read changed is refused, nothing sent, and said; a field it did
         // not change is written, and the read held back then says it as written.
         function test_no_write_goes_over_a_read_held_back() {
-            const kept = mock.records
             openPerson("p-lea")
             mock.changes = []
             mock.status = ""
@@ -768,8 +773,6 @@ Item {
             compare(mock.changes[1].value[0].value, "+33 6 00 00 00 025")
             compare(person.card.thing.record.emails[0].value, "lea@example.net", "the read shown")
             compare(person.card.thing.record.full_name, "Léa Martin-Exemple")
-            mock.records = kept
-            mock.personsChanged()
         }
 
         // Review 73 R73-1 (probe PQ): a label typed in a number's box while another device puts a
@@ -777,7 +780,6 @@ Item {
         // shown write nothing as they go (the box, in a Loader, ends its editing a second time
         // there); the numbers shown as read, the untouched one kept.
         function test_a_label_refused_as_the_numbers_changed_writes_nothing() {
-            const kept = mock.records
             const lea = phones => {
                 const persons = Object.assign({}, mock.records)
                 persons["p-lea"] = Object.assign({}, persons["p-lea"], { phones: phones })
@@ -811,8 +813,6 @@ Item {
             tryVerify(() => find(person, "thingLine-phones-2") !== null, 2000)
             compare([0, 1, 2].map(i => find(person, "thingLine-phones-" + i).text), [nine.value, one.value, two.value], "the numbers as read")
             compare(person.card.thing.record.phones.map(p => p.id), ["ph9", "ph1", "ph2"])
-            mock.records = kept
-            mock.personsChanged()
         }
 
         // Review 74 R74-1 (probes PUp, PU4): a digit typed in a number and taken back, so the line
@@ -820,7 +820,6 @@ Item {
         // The read is shown and the old row writes nothing: no number given another's value
         // (ph9 put first), none lost (ph1 removed); each id keeps its own number.
         function test_a_number_typed_back_writes_nothing_over_numbers_changed_meanwhile() {
-            const kept = mock.records
             const lea = phones => {
                 const persons = Object.assign({}, mock.records)
                 persons["p-lea"] = Object.assign({}, persons["p-lea"], { phones: phones })
@@ -871,16 +870,13 @@ Item {
             tryVerify(() => person.card.parked !== null && JSON.parse(person.card.parked).record.phones.length === 2, 2000, "the read waits")
             second.focus = false
             asRead([two, three], "ph1 removed, the line left")
-            mock.records = kept
-            mock.personsChanged()
         }
 
         // Review 73 R73-1 (probe PN): a place's city typed while another device puts a place
         // before it, then Enter: refused, and the part made again (in a Loader) writes nothing as
         // it goes; the place put before and the untouched place both shown.
         function test_a_place_s_part_refused_as_the_places_changed_writes_nothing() {
-            const kept = mock.records
-            const school = kept["p-lea"].places[0]
+            const school = mock.records["p-lea"].places[0]
             const club = { id: "pl0", label: "", name: "Club Zz", lines: ["1 allée Zz"], postcode: "75012", city: "Paris", state: "", country: "FR" }
             openPerson("p-lea")
             tryVerify(() => find(person, "thingPart-places-0-city") !== null, 2000)
@@ -906,8 +902,6 @@ Item {
             compare([find(person, "thingPart-places-0-name").text, find(person, "thingPart-places-1-name").text], ["Club Zz", school.name], "the places as read")
             compare(find(person, "thingPart-places-1-city").text, "Paris")
             compare(person.card.thing.record.places.map(p => p.id), ["pl0", "pl1"])
-            mock.records = kept
-            mock.personsChanged()
         }
 
         // Their phones, e-mail addresses and places are the card's own blocks, each line written
@@ -926,9 +920,6 @@ Item {
             compare(mock.changes[0].field, "phones")
             compare(mock.changes[0].value[0].id, "ph1", "its id kept")
             compare(mock.changes[0].value[0].label, "mobile")
-            const persons = Object.assign({}, mock.records)
-            persons["p-lea"] = Object.assign({}, persons["p-lea"], { phones: [{ id: "ph1", label: "mobile", value: "+33 6 00 00 00 02" }] })
-            mock.records = persons
         }
 
         // A person's page shows their papers, letters, budgets, sites and
