@@ -1207,6 +1207,7 @@ Item {
             mock.answerChange(0, [["cell", "tel:+33612345678"], ["work", "+33 1 00 00 00 012"], ["home", "+33 4 00 00 00 02"]].map((p, at) => entry(p[0], p[1], at)))
             // Read back; again, and the read that comes still says the first as before its write: refused.
             second.focus = false
+            tryVerify(() => card.ownWrites.phones === undefined, 2000, "the read asked after the answer came")
             phones([["cell", "tel:+33612345678"], ["work", "+33 1 00 00 00 012"], ["home", "+33 4 00 00 00 05"]])
             tryVerify(() => card.thing.record.phones[2].value === "+33 4 00 00 00 05" && second.text === "+33 1 00 00 00 012", 2000)
             mock.changes = []
@@ -1475,6 +1476,13 @@ Item {
             compare(mock.changes.length, 1, "never written from the read shown, older than « a1 »")
             compare(mock.status, "card-changed-since-kept")
             compare(b.text, "https://b.example.orgx", "the words still wait")
+            // The same older read again: no base either.
+            mock.status = ""
+            mock.itemsChanged("contacts", JSON.stringify(["jeanne-1"]))
+            tryVerify(() => card.parked !== null, 2000, "the same read waits")
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 1, "never written from the same read older than « a1 »")
+            compare(mock.status, "card-changed-since-kept")
             // A field of the card's written from that read waits too.
             card.change(card.spots.find(s => s.field === "urls"), ["https://z.example.org", "https://b.example.org"])
             compare(mock.changes.length, 1, "no write from the read older than « a1 »")

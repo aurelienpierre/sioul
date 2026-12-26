@@ -411,9 +411,11 @@ CardFrame {
     // The write then goes from the field as read again: nothing of what the typing began over is
     // written but the words typed.
     function sameBut(fresh, typed) {
-        if (card.canonical(fresh) === card.canonical(typed.read))
-            return true
         const own = card.ownWrites[typed.field]
+        // The card shows a read that does not say its own write (`over`): the same read again is
+        // no base either (review 75 R75-2).
+        if (card.canonical(fresh) === card.canonical(typed.read) && (own === undefined || own.over !== true))
+            return true
         if (own === undefined || own.tokens.length > 0 || own.written === undefined || card.canonical(fresh) !== card.canonical(own.written))
             return false
         if (!Array.isArray(fresh))
