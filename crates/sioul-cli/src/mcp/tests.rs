@@ -4241,6 +4241,8 @@ fn writing_round_trip() {
     let month = Zoned::now().strftime("%Y-%m").to_string();
     let log = std::fs::read_to_string(home.root.join(format!("state/sioul/mcp/{month}.jsonl"))).unwrap();
     assert!(log.lines().any(|l| l.contains("\"tool\":\"add_task\"") && l.contains("\"client\":\"tests\"")), "{log}");
+    // Taken out: the home is shared, and the project's links are read by reading_round_trip.
+    assert_ne!(call(&mut server, "delete_task", json!({ "task": uid }))["isError"], true);
 }
 
 /// The lines of an iCalendar file, unfolded.
@@ -4725,7 +4727,9 @@ fn notes_reach_agents_masked() {
     home();
     let mut server = server();
     let notes = "Door at the back.\nCode: 7319\nThe call: https://meet.example/j/81234567890?pwd=Ab12Cd34Ef56";
-    let task = call(&mut server, "add_task", json!({ "title": "Fetch the keys", "projects": ["housing"], "notes": notes }));
+    // In no project, and taken out at the end: the home is shared, and a task left in « housing »
+    // folds reading_round_trip's own task out of the project's links when it runs after this one.
+    let task = call(&mut server, "add_task", json!({ "title": "Fetch the keys", "notes": notes }));
     assert_eq!(task["isError"], false, "{task}");
     let got = call(&mut server, "get_task", json!({ "task": task["structuredContent"]["uri"] }));
     let event = call(&mut server, "add_event", json!({ "title": "Keys", "start": "2026-12-03T09:30", "end": "2026-12-03T10:00", "notes": notes }));
@@ -4758,6 +4762,8 @@ fn notes_reach_agents_masked() {
     // Without a mark, written.
     let fine = call(&mut server, "update_task", json!({ "task": task_uri, "title": "Fetch the keys, early" }));
     assert_eq!(fine["isError"], false, "{fine}");
+    assert_ne!(call(&mut server, "delete_task", json!({ "task": task_uri }))["isError"], true);
+    assert_ne!(call(&mut server, "delete_event", json!({ "event": event_uri }))["isError"], true);
 }
 
 /// A link that signs in whoever opens it, in a message that says nothing of
