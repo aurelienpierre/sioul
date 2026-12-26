@@ -1427,7 +1427,7 @@ mod tests {
             // No archive on this server: one is made, as the Archive button makes it.
             filter(Field::Subject, "facture", vec![Act::Archive]),
         ];
-        let done = after_fetch(&config, &account, "x", &report.new, false);
+        let done = after_fetch(&config, &account, "x", &report.new, false, &Sharing::Alone);
         let subjects = |files: &[PathBuf]| files.iter().filter_map(|f| maildir::read_one(f)).map(|c| c.subject).collect::<Vec<_>>();
         let mut by: Vec<Vec<usize>> = done.acted.iter().map(|j| j.plan.by.clone()).collect();
         by.sort();
@@ -1484,7 +1484,7 @@ mod tests {
             wait.since -= RETRY;
         }
         std::fs::write(&path, toml::to_string(&aged).unwrap()).unwrap();
-        let retried = after_fetch(&config, &account, "x", &[], false);
+        let retried = after_fetch(&config, &account, "x", &[], false, &Sharing::Alone);
         assert_eq!(retried.acted.len(), 1, "{retried:?}");
         assert_eq!(on_server("nowhere", "Nowhere").len(), 1);
         assert!(retried.to_tell().is_empty() && retried.elsewhere.len() == 1, "the newsletter is still the other device's: {retried:?}");
@@ -1498,7 +1498,7 @@ mod tests {
             wait.since -= STUCK;
         }
         std::fs::write(&path, toml::to_string(&aged).unwrap()).unwrap();
-        let stuck = after_fetch(&config, &account, "x", &[], false);
+        let stuck = after_fetch(&config, &account, "x", &[], false, &Sharing::Alone);
         assert!(stuck.failed.is_empty() && stuck.elsewhere.is_empty() && stuck.to_tell().is_empty(), "{stuck:?}");
         assert_eq!(stuck.acted.iter().map(|j| j.plan.by.clone()).collect::<Vec<_>>(), vec![vec![1]], "{stuck:?}");
         let inbox = on_server("inbox", "INBOX");
