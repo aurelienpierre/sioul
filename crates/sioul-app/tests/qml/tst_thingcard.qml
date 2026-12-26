@@ -1335,6 +1335,98 @@ Item {
             verify(root.find(card, "thingIdPrinted-billing.ids-0").activeFocus, "its tick has the focus after the value is written")
         }
 
+        // Review 72 R72-S1 (a): a label typed in a line's label box is words typed in that line:
+        // the card's reads wait for it; another device replaces the line meanwhile, the count
+        // kept: refused as it is left, nothing sent, never onto the other line, the box showing
+        // the line as read; typed again with nothing changed, written onto its own line.
+        function test_a_label_typed_never_goes_onto_another_line() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            win.requestActivate()
+            tryVerify(() => win.active, 2000, "the card's window in front")
+            verify(host.show({ kind: "routine", itemId: "labelled" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && host.thingCard.thingId === "labelled", 5000)
+            const card = host.thingCard
+            tryVerify(() => root.find(card, "thingLine-emails-1") !== null, 2000)
+            const reread = () => mock.answered(card.cardAsk.kind + " " + card.cardAsk.args, mock.ask(card.cardAsk.kind, card.cardAsk.args))
+            mock.status = ""
+            let label = root.find(card, "thingLineLabel-emails-0")
+            mouseClick(label.contentItem)
+            verify(label.activeFocus, "the label box's words in reach of the keys")
+            keyClick(Qt.Key_End)
+            keyClick(Qt.Key_X)
+            compare(label.editText, mock.text("label-work") + "x")
+            compare(card.typing.part, "label", "a label typed is words typed")
+            // Another device puts zed in ada's place, the same label, the count kept.
+            mock.labelled = { title: "Ada", emails: [{ label: "work,pref", value: "zed@example.org" }, { label: "home", value: "bea@example.org" }] }
+            reread()
+            wait(50)
+            compare(card.thing.record.emails[0].value, "ada@example.org", "not shown while a label is typed")
+            root.find(card, "thingLine-emails-1").forceActiveFocus()
+            compare(mock.changes.length, 0, "never written onto zed")
+            compare(mock.status, mock.text("card-changed-since"))
+            compare(card.typing, null)
+            compare(card.thing.record.emails[0].value, "zed@example.org", "shown as read")
+            label = root.find(card, "thingLineLabel-emails-0")
+            compare(label.editText, label.currentText, "the label shown as read")
+            compare(label.displayText, mock.text("label-work"))
+            // Typed again, nothing changed meanwhile: onto its own line.
+            mouseClick(label.contentItem)
+            keyClick(Qt.Key_End)
+            keyClick(Qt.Key_Y)
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 1)
+            compare(mock.changes[0].value, [{ label: mock.text("label-work") + "y", value: "zed@example.org" }, { label: "home", value: "bea@example.org" }])
+            compare(card.typing, null)
+        }
+
+        // Review 72 R72-S1 (b): an identifier being typed is words typed: a read that comes
+        // meanwhile waits, so the digit typed stays and is written; an identifier put before it
+        // elsewhere: refused at Enter, nothing sent, the identifiers shown as read.
+        function test_an_identifier_typed_is_not_set_back_by_a_read() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            win.requestActivate()
+            tryVerify(() => win.active, 2000, "the card's window in front")
+            verify(host.show({ kind: "routine", itemId: "structured" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && host.thingCard.thingId === "structured", 5000)
+            const card = host.thingCard
+            tryVerify(() => root.find(card, "thingIdValue-billing.ids-1") !== null, 2000)
+            const reread = () => mock.answered(card.cardAsk.kind + " " + card.cardAsk.args, mock.ask(card.cardAsk.kind, card.cardAsk.args))
+            mock.status = ""
+            const second = root.find(card, "thingIdValue-billing.ids-1")
+            second.forceActiveFocus()
+            second.cursorPosition = second.text.length
+            keyClick(Qt.Key_2)
+            compare(second.text, "X12")
+            // Read again meanwhile, its identifiers as they were (its title changed elsewhere).
+            mock.structured = Object.assign({}, mock.structured, { title: "Lou B." })
+            reread()
+            wait(50)
+            compare(second.text, "X12", "the digit typed stays")
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 1)
+            compare(mock.changes[0].value, [{ kind: "siren", value: "904 123 452", printed: false }, { kind: "duns", value: "X12", printed: true }])
+            compare(card.thing.title, "Lou B.", "the read shown")
+            wait(50)
+            reread()
+            tryVerify(() => card.thing.record.billing.ids[1].value === "X12", 2000)
+            // An identifier put before it elsewhere while a digit is typed: refused, nothing sent.
+            mock.changes = []
+            second.cursorPosition = second.text.length
+            keyClick(Qt.Key_3)
+            const billing = Object.assign({}, mock.structured.billing, { ids: [{ kind: "vat", value: "FR1", printed: true }].concat(mock.structured.billing.ids) })
+            mock.structured = Object.assign({}, mock.structured, { billing: billing })
+            reread()
+            wait(50)
+            compare(second.text, "X123", "not set back while typed")
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 0, "never written over another identifier")
+            compare(mock.status, mock.text("card-changed-since"))
+            tryVerify(() => root.find(card, "thingIdValue-billing.ids-2") !== null, 2000)
+            wait(50)
+            compare([0, 1, 2].map(i => root.find(card, "thingIdValue-billing.ids-" + i).text), ["FR1", "904 123 452", "X12"], "shown as read")
+            compare(mock.changes.length, 0)
+        }
+
         // The day's editor follows the day held each time it opens (review 57 R57-2): a year
         // left out, then put back by Undo, shows again with its year, unticked, and a day picked
         // keeps that year; unticked then ticked again on a day without its year, the field

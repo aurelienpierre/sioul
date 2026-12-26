@@ -1389,11 +1389,16 @@ CardFrame {
     // words are first-class); a typed word that is one of the list's (case aside) is that label.
     // The label held shows by its first word (« work,pref »), as itself when the list lacks it,
     // and stays whole until another is chosen or typed. `chosen` says a label other than the one held.
+    // A label typed is words typed in its line (`field`, `index`, part « label »): the card's reads
+    // wait for it, and its write is refused when the line's field changed meanwhile, the label then
+    // shown as read (review 72 R72-S1).
     component LabelBox: PlainComboBox {
         id: labelBox
 
         property var offered: []
         property string label: ""
+        property string field: ""
+        property int index: -1
         readonly property string labelWord: labelBox.label.split(",")[0].trim()
         readonly property var labels: {
             const out = (labelBox.offered || []).slice()
@@ -1412,7 +1417,12 @@ CardFrame {
             return found ? found.value : words
         }
         function take(value) {
-            if (value !== labelBox.labelWord)
+            const changed = value !== labelBox.labelWord
+            if (labelBox.field !== "" && card.typedEnds(labelBox.field, labelBox.index, "label", labelBox.editText, changed, false)) {
+                labelBox.editText = labelBox.currentText
+                return
+            }
+            if (changed)
                 labelBox.chosen(value)
         }
 
@@ -1422,10 +1432,18 @@ CardFrame {
         Accessible.name: card.sioul.text("person-label")
         onActivated: index => labelBox.take(labelBox.labels[index].value)
         onAccepted: labelBox.take(labelBox.labelOf(labelBox.editText))
-        // Typed, then left without Enter: kept as well.
+        onEditTextChanged: {
+            if (labelBox.activeFocus && labelBox.field !== "" && labelBox.editText !== labelBox.currentText)
+                card.typingBegins(labelBox.field, labelBox.index, "label")
+        }
+        // Typed, then left without Enter: kept as well; typed back as it was, nothing waits.
         onActiveFocusChanged: {
-            if (!labelBox.activeFocus && labelBox.editText !== labelBox.currentText)
+            if (labelBox.activeFocus)
+                return
+            if (labelBox.editText !== labelBox.currentText)
                 labelBox.take(labelBox.labelOf(labelBox.editText))
+            else if (labelBox.field !== "")
+                card.typedEnds(labelBox.field, labelBox.index, "label", labelBox.editText, false, false)
         }
     }
 
@@ -1795,6 +1813,8 @@ CardFrame {
                             objectName: "thingLineLabel-" + (editor.spot ? editor.spot.field : "") + "-" + row.index
                             offered: editor.options || []
                             label: row.label
+                            field: editor.spot ? editor.spot.field : ""
+                            index: row.index
                             onChosen: value => {
                                 if (row.fresh) {
                                     row.chosen = value
@@ -1976,6 +1996,8 @@ CardFrame {
                             objectName: "thingEntryLabel-" + (editor.spot ? editor.spot.field : "") + "-" + entryRow.index
                             offered: editor.options || []
                             label: String(entryRow.held.label || "")
+                            field: editor.spot ? editor.spot.field : ""
+                            index: entryRow.index
                             onChosen: value => entryRow.write({ label: value })
                         }
                     }
@@ -2216,19 +2238,51 @@ CardFrame {
                 TextField {
                     id: idValue
 
+                    // Its value as the identifier holds it; read again, shown unless words typed
+                    // here wait to be written: the card's reads wait for them, and their write is
+                    // refused when the identifiers changed meanwhile (`typedEnds`, review 72 R72-S1).
+                    readonly property string held: String(idRow.held.value || "")
+                    property string loaded: ""
+
+                    function load() {
+                        idValue.text = idValue.held
+                        idValue.loaded = idValue.text
+                    }
+
                     objectName: "thingIdValue-" + (editor.spot ? editor.spot.field : "") + "-" + idRow.index
                     Layout.fillWidth: true
-                    text: String(idRow.held.value || "")
                     Accessible.name: editor.spot ? editor.spot.word : ""
                     Component.onCompleted: {
+                        idValue.load()
+                        // Words a refused write left for this row, its identifier still here.
+                        const back = editor.spot ? card.takeBack(editor.spot.field, idRow.index, "value") : null
+                        if (back !== null)
+                            idValue.text = back
                         if (card.focusLine && editor.spot && card.focusLine.field === editor.spot.field && card.focusLine.index === idRow.index)
                             Qt.callLater(() => idValue.forceActiveFocus())
+                    }
+                    onHeldChanged: {
+                        if (!idValue.activeFocus || idValue.text === idValue.loaded)
+                            idValue.load()
+                    }
+                    onTextEdited: {
+                        if (editor.spot)
+                            card.typingBegins(editor.spot.field, idRow.index, "value")
                     }
                     onActiveFocusChanged: {
                         if (idValue.activeFocus && editor.spot)
                             card.focusLine = { field: editor.spot.field, index: idRow.index }
                     }
                     onEditingFinished: {
+                        // A row made again in its place (the card read again) says nothing.
+                        if (!editor.spot || idRows.itemAt(idRow.index) !== idRow)
+                            return
+                        if (card.typedEnds(editor.spot.field, idRow.index, "value", idValue.text, idValue.text !== idValue.held, idValue.activeFocus)) {
+                            if (card.typing === null)
+                                idValue.load()
+                            return
+                        }
+                        idValue.loaded = idValue.text
                         if (idValue.text !== String(idRow.held.value || ""))
                             idRow.write({ value: idValue.text })
                     }
