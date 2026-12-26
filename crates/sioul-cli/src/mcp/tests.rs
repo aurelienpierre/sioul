@@ -7832,6 +7832,8 @@ mod fields_kept;
 mod fields_filed;
 // Mail's every field, read through MCP, its changes asked of the window (step 7 of the plan of 12 December 2026).
 mod fields_mail;
+// What an agent gives back as it read it, masked, keeps what the mask hides; a mark read nowhere is refused (review 82).
+mod masked_back;
 
 // Settings ▸ AI agents through the agents' server: types, calls, protections, the handshake, and no tool that changes the page.
 mod agents_page;

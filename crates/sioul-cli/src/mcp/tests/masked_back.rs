@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright © 2026 Aurélien Pierre
+
+//! What an agent gives back as it read it, masked ("[link hidden]", "[code
+//! hidden]", "[IBAN …0189]"), keeps what the mask hides; a mask's mark that
+//! matches nothing read is refused, nothing written (review 82): on every
+//! type MCP writes, through `fields` (`fields::changed`), the named
+//! arguments a tool reads back (`items::named_as_read`) and every other
+//! argument of a writing tool (`tools::call`).
+
+use super::super::fields::{changed, unmasked};
+use super::{call, home, home_lock, server, session, text};
+use serde_json::{Map, Value, json};
+use sioul_core::vdir::{self, Kind};
+
+/// A link that signs in, as `mask::text` hides it.
+const LINK: &str = "https://example.org/s?token=9fK2abcdEFGH1234";
+const LINK_TWO: &str = "https://example.org/s?token=7qW3zyxwVUTS9876";
+/// An IBAN, as `mask::text` hides it: "[IBAN …0189]".
+const IBAN: &str = "FR76 3000 6000 0112 3456 7890 189";
+
+fn shown(value: &Value) -> Value {
+    super::super::mask::json(value.clone())
+}
+
+/// The pure part: a whole value, a list's entries in order, an object's
+/// fields, a list's objects by id; several entries masked alike given back
+/// another number of times refused; a mark that matches nothing left for
+/// `refuse_marks`, which `changed` says.
+#[test]
+fn what_was_read_masked_is_taken_back_to_what_it_hides() {
+    home();
+    let notes = json!(format!("Account {IBAN}."));
+    assert_eq!(shown(&notes), json!("Account [IBAN …0189]."), "precondition: the IBAN masked");
+    assert_eq!(unmasked("notes", &shown(&notes), Some(&shown(&notes)), Some(&notes)).unwrap(), notes, "the whole text given back as read");
+    let urls = json!(["https://example.org/a", LINK]);
+    assert_eq!(shown(&urls), json!(["https://example.org/a", "[link hidden]"]), "precondition: the link masked");
+    let back = |given: Value| unmasked("urls", &given, Some(&shown(&urls)), Some(&urls));
+    assert_eq!(back(json!(["https://example.org/a", "[link hidden]", "https://example.org/n"])).unwrap(), json!(["https://example.org/a", LINK, "https://example.org/n"]), "an entry added");
+    assert_eq!(back(json!(["[link hidden]", "https://example.org/a"])).unwrap(), json!([LINK, "https://example.org/a"]), "the entries moved");
+    assert_eq!(back(json!(["[link hidden]"])).unwrap(), json!([LINK]), "another entry taken out");
+    // Two links masked alike: in order when both come back; one alone is not known.
+    let two = json!([LINK, "https://example.org/a", LINK_TWO]);
+    let both = unmasked("urls", &json!(["[link hidden]", "https://example.org/a", "[link hidden]", "https://example.org/n"]), Some(&shown(&two)), Some(&two)).unwrap();
+    assert_eq!(both, json!([LINK, "https://example.org/a", LINK_TWO, "https://example.org/n"]));
+    let one = unmasked("urls", &json!(["https://example.org/a", "[link hidden]"]), Some(&shown(&two)), Some(&two)).unwrap_err();
+    assert!(one.contains("which one is meant") && one.contains("Nothing was written"), "{one}");
+    // The same link twice: either is the one.
+    let same = json!([LINK, LINK]);
+    assert_eq!(unmasked("urls", &json!(["[link hidden]"]), Some(&shown(&same)), Some(&same)).unwrap(), json!([LINK]));
+    // An object's field, a list's object by its id, another field of it changed.
+    let entry = json!({ "id": "a1", "label": "bank", "notes": format!("Account {IBAN}.") });
+    let given = json!([{ "id": "b2", "label": "new", "notes": "" }, { "id": "a1", "label": "the bank", "notes": "Account [IBAN …0189]." }]);
+    let list = json!([entry.clone(), { "id": "b2", "label": "old", "notes": "" }]);
+    let taken = unmasked("entries", &given, Some(&shown(&list)), Some(&list)).unwrap();
+    assert_eq!(taken[1], json!({ "id": "a1", "label": "the bank", "notes": format!("Account {IBAN}.") }), "{taken}");
+    // A mark read nowhere stays: `changed` refuses it, nothing out.
+    assert_eq!(back(json!(["[code hidden]"])).unwrap(), json!(["[code hidden]"]));
+    let record: Map<String, Value> = json!({ "urls": urls, "notes": notes }).as_object().unwrap().clone();
+    let asked = |given: Value| changed("contact", &record, given.as_object().unwrap());
+    assert!(asked(json!({ "urls": shown(&urls), "notes": shown(&notes) })).unwrap().is_empty(), "given back as read: nothing changes");
+    let added = asked(json!({ "urls": ["[link hidden]", "https://example.org/a", "https://example.org/n"] })).unwrap();
+    assert_eq!(added["urls"], json!([LINK, "https://example.org/a", "https://example.org/n"]));
+    for given in [json!({ "urls": ["[code hidden]"] }), json!({ "notes": "Account [IBAN …0189]. Call them." }), json!({ "categories": ["[link hidden]"] })] {
+        let refused = asked(given.clone()).unwrap_err();
+        assert!(refused.contains("what Sioul hides from agents"), "{given}: {refused}");
+    }
+}
+
+/// A contact's web addresses and notes (review 82's finding): « [link
+/// hidden] » given back in `fields.urls` with a new address keeps the link;
+/// notes given back as read beside another field keep the IBAN; notes
+/// changed around a mark, two links masked alike given back once, a mark
+/// read nowhere: refused, the file as it was.
+#[test]
+fn a_contact_s_masked_link_and_notes_given_back_keep_what_they_hide() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let book = vdir::collections(Kind::Contacts).into_iter().find(|c| c.account == vdir::LOCAL).expect("the local address book");
+    let file = book.dir.join("zz-masked-back.vcf");
+    let card = format!("BEGIN:VCARD\r\nVERSION:3.0\r\nUID:zz-masked-back\r\nFN:Zz Masked Back\r\nN:Back;Zz Masked;;;\r\nURL:https://example.org/a\r\nURL:{LINK}\r\nNOTE:Account {IBAN}.\r\nREV:20261001T120000Z\r\nEND:VCARD\r\n");
+    vdir::write_item(&file, &card).unwrap();
+    let uri = "sioul:contact/zz-masked-back";
+    let read = call(&mut server, "get_contact", json!({ "contact": uri }))["structuredContent"]["fields"].clone();
+    assert_eq!(read["urls"], json!(["https://example.org/a", "[link hidden]"]), "{read}");
+    assert_eq!(read["notes"], json!("Account [IBAN …0189]."), "{read}");
+    let urls = || sioul_core::contacts::card_fields(&std::fs::read_to_string(&file).unwrap())["urls"].clone();
+    // A web address added beside the masked link: the link kept, never « [link hidden] ».
+    let added = call(&mut server, "update_contact", json!({ "contact": uri, "fields": { "urls": ["https://example.org/a", "[link hidden]", "https://example.org/n"] } }));
+    assert_eq!(added["isError"], false, "{added}");
+    assert_eq!(urls(), json!(["https://example.org/a", LINK, "https://example.org/n"]));
+    assert!(!std::fs::read_to_string(&file).unwrap().contains("hidden"));
+    // The whole record read again, given back with the name changed: the notes keep the IBAN.
+    let mut whole = call(&mut server, "get_contact", json!({ "contact": uri }))["structuredContent"]["fields"].as_object().unwrap().clone();
+    assert_eq!(whole["urls"], json!(["https://example.org/a", "[link hidden]", "https://example.org/n"]));
+    whole.insert("name".into(), json!("Zz Masked Again"));
+    whole.remove("parts");
+    let renamed = call(&mut server, "update_contact", json!({ "contact": uri, "fields": whole }));
+    assert_eq!(renamed["isError"], false, "{renamed}");
+    let now = std::fs::read_to_string(&file).unwrap();
+    assert!(now.contains("FN:Zz Masked Again") && now.contains(&format!("NOTE:Account {IBAN}.")) && now.contains(LINK), "{now}");
+    // Refused, nothing written: notes changed around the mark; two links masked alike given back
+    // once; a mark read nowhere.
+    let two = now.replace("URL:https://example.org/n", &format!("URL:{LINK_TWO}"));
+    assert_ne!(two, now, "precondition: the new address's line: {now}");
+    vdir::write_item(&file, &two).unwrap();
+    for (fields, why) in [
+        (json!({ "notes": "Account [IBAN …0189]. Call them first." }), "what Sioul hides from agents"),
+        (json!({ "urls": ["https://example.org/a", "[link hidden]"] }), "which one is meant"),
+        (json!({ "categories": ["[link hidden]"] }), "what Sioul hides from agents"),
+    ] {
+        let refused = call(&mut server, "update_contact", json!({ "contact": uri, "fields": fields }));
+        assert!(refused["isError"] == true && text(&refused).contains(why), "{fields}: {refused}");
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), two, "{fields}: nothing written");
+    }
+    let _ = std::fs::remove_file(&file);
+}
+
+/// A task's and an event's notes, with a code masked: given back as read
+/// in `notes` beside a change of another field, written with the code kept
+/// (they were refused before); changed around the mark, refused.
+#[test]
+fn a_task_s_and_an_event_s_notes_given_back_as_read_keep_their_code() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let notes = "Door at the back.\nCode: 7319";
+    let task = call(&mut server, "add_task", json!({ "title": "Zz masked, fetch the keys", "notes": notes }));
+    assert_eq!(task["isError"], false, "{task}");
+    let task_uri = task["structuredContent"]["uri"].clone();
+    let task_file = std::path::PathBuf::from(task["structuredContent"]["file"].as_str().unwrap());
+    let read = call(&mut server, "get_task", json!({ "task": task_uri }))["structuredContent"]["fields"]["notes"].as_str().unwrap().to_string();
+    assert!(read.contains("[code hidden]") && !read.contains("7319"), "precondition: {read}");
+    let ics = || std::fs::read_to_string(&task_file).unwrap().replace("\r\n ", "");
+    let renamed = call(&mut server, "update_task", json!({ "task": task_uri, "title": "Zz masked, fetch the keys early", "notes": read }));
+    assert_eq!(renamed["isError"], false, "{renamed}");
+    assert!(ics().contains("Zz masked, fetch the keys early") && ics().contains("7319") && !ics().contains("hidden"), "{}", ics());
+    let fielded = call(&mut server, "update_task", json!({ "task": task_uri, "fields": { "title": "Zz masked, the keys", "notes": read } }));
+    assert_eq!(fielded["isError"], false, "{fielded}");
+    assert!(ics().contains("Zz masked, the keys") && ics().contains("7319"), "{}", ics());
+    let before = ics();
+    let refused = call(&mut server, "update_task", json!({ "task": task_uri, "notes": format!("{read}\nBring a torch.") }));
+    assert!(refused["isError"] == true && text(&refused).contains("what Sioul hides from agents"), "{refused}");
+    assert_eq!(ics(), before, "nothing written");
+    // An event: its notes given back as read beside a new place.
+    let event = call(&mut server, "add_event", json!({ "title": "Zz masked, keys", "start": "2026-12-03T09:30", "end": "2026-12-03T10:00", "notes": notes }));
+    assert_eq!(event["isError"], false, "{event}");
+    let event_uri = event["structuredContent"]["uri"].clone();
+    let event_file = std::path::PathBuf::from(event["structuredContent"]["file"].as_str().unwrap());
+    let read = call(&mut server, "get_event", json!({ "event": event_uri }))["structuredContent"]["fields"]["notes"].as_str().unwrap().to_string();
+    assert!(read.contains("[code hidden]"), "precondition: {read}");
+    let moved = call(&mut server, "update_event", json!({ "event": event_uri, "location": "Zz the hall", "notes": read }));
+    assert_eq!(moved["isError"], false, "{moved}");
+    let event_text = std::fs::read_to_string(&event_file).unwrap().replace("\r\n ", "");
+    assert!(event_text.contains("Zz the hall") && event_text.contains("7319") && !event_text.contains("hidden"), "{event_text}");
+    let _ = call(&mut server, "delete_task", json!({ "task": task_uri }));
+    let _ = call(&mut server, "delete_event", json!({ "event": event_uri }));
+}
+
+/// A paper's notes with an IBAN (masked as read): given back as the named
+/// argument `notes`, refused before anything runs (they were written over
+/// the IBAN before); given back in `fields` beside a new title, the IBAN
+/// kept; a tag masked given back beside a new one, kept. A new draft's body
+/// holding a mark: refused, as it hides nothing.
+#[test]
+fn a_mark_outside_fields_is_refused_and_a_paper_keeps_its_iban() {
+    use sioul_core::papers::{Kind, MANIFEST, Paper, Wallet};
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let places = session().config.places().expect("the lists' places");
+    let sample = Paper { id: "zz-masked-paper".into(), kind: Kind::Procuration, title: "Zz masked, the account".into(), notes: format!("Account {IBAN}."), tags: vec!["bank".into(), IBAN.into()], ..Paper::default() };
+    Wallet::change_at(&places, |w| w.put(sample.clone())).unwrap();
+    let list = places.records.join(MANIFEST);
+    let paper = "sioul:paper/zz-masked-paper";
+    let read = call(&mut server, "get_paper", json!({ "paper": paper }))["structuredContent"]["fields"].clone();
+    assert_eq!((read["notes"].clone(), read["tags"].clone()), (json!("Account [IBAN …0189]."), json!(["bank", "[IBAN …0189]"])), "{read}");
+    let before = std::fs::read_to_string(&list).unwrap();
+    let refused = call(&mut server, "update_paper", json!({ "paper": paper, "notes": read["notes"] }));
+    assert!(refused["isError"] == true && text(&refused).contains("what Sioul hides from agents") && text(&refused).contains("Nothing was written"), "{refused}");
+    assert_eq!(std::fs::read_to_string(&list).unwrap(), before, "nothing written");
+    let fielded = call(&mut server, "update_paper", json!({ "paper": paper, "fields": { "notes": read["notes"], "title": "Zz masked, the account again", "tags": ["[IBAN …0189]", "bank", "papers"] } }));
+    assert_eq!(fielded["isError"], false, "{fielded}");
+    let kept = Wallet::load_at(&places).unwrap().papers.into_iter().find(|p| p.id == "zz-masked-paper").unwrap();
+    assert_eq!((kept.title.as_str(), kept.notes.clone(), kept.tags.clone()), ("Zz masked, the account again", format!("Account {IBAN}."), vec![IBAN.to_string(), "bank".to_string(), "papers".to_string()]));
+    Wallet::change_at(&places, |w| w.remove("zz-masked-paper")).unwrap();
+    // A new draft's text: a mark there hides nothing of the person's; refused before it is made.
+    let drafted = call(&mut server, "draft_message", json!({ "to": ["office@example.org"], "subject": "Zz masked", "body": "Here it is: [code hidden]." }));
+    assert!(drafted["isError"] == true && text(&drafted).contains("what Sioul hides from agents"), "{drafted}");
+}

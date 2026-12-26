@@ -146,8 +146,31 @@ fn other_lines(text: &str) -> Vec<String> {
 /// among those open to agents; masked as every answer goes out, so that
 /// what an agent gives back is compared with what it read.
 fn record(s: &Session, store: &Persons, card: &Card) -> Map<String, Value> {
-    let mut edit = edit_of(&card.contact);
-    edit.notes = super::items::masked_notes(s, &edit.notes);
+    records(s, store, card).0
+}
+
+/// A card's record as agents read it (`record`), and the same with nothing
+/// masked: a field, or an entry of it, given back as it was read is the
+/// card's own (`fields::unmasked`, review 82), never the mask's words.
+fn records(s: &Session, store: &Persons, card: &Card) -> (Map<String, Value>, Map<String, Value>) {
+    let real = unmasked_record(s, store, card);
+    let mut shown = real.clone();
+    if let Some(notes) = real.get("notes").and_then(Value::as_str) {
+        shown.insert("notes".into(), json!(super::items::masked_notes(s, notes)));
+    }
+    let mask = super::mask::of(s);
+    let mut shown = match super::mask::json_as(Value::Object(shown), mask) {
+        Value::Object(map) => map,
+        _ => Map::new(),
+    };
+    shown.insert("busy_urls".into(), json!(addresses_shown(&card.contact.busy_urls, mask)));
+    shown.insert("calendar_urls".into(), json!(addresses_shown(&card.contact.calendar_urls, mask)));
+    (shown, real)
+}
+
+/// A card's whole record, nothing masked (`records`).
+fn unmasked_record(s: &Session, store: &Persons, card: &Card) -> Map<String, Value> {
+    let edit = edit_of(&card.contact);
     let mut record = match serde_json::to_value(&edit) {
         Ok(Value::Object(map)) => map,
         _ => Map::new(),
@@ -178,13 +201,8 @@ fn record(s: &Session, store: &Persons, card: &Card) -> Map<String, Value> {
         };
         record.insert(field.name, value);
     }
-    let mask = super::mask::of(s);
-    let mut record = match super::mask::json_as(Value::Object(record), mask) {
-        Value::Object(map) => map,
-        _ => Map::new(),
-    };
-    record.insert("busy_urls".into(), json!(addresses_shown(&contact.busy_urls, mask)));
-    record.insert("calendar_urls".into(), json!(addresses_shown(&contact.calendar_urls, mask)));
+    record.insert("busy_urls".into(), json!(contact.busy_urls));
+    record.insert("calendar_urls".into(), json!(contact.calendar_urls));
     record
 }
 
@@ -610,8 +628,10 @@ pub fn update_contact(s: &Session, args: &Args) -> Result<Answer, String> {
     let card = find(&loaded, &consent, &args.needed("contact")?)?;
     let given = super::fields::given(args)?.ok_or("“fields” is needed: the fields to change, as get_contact gives them in its own “fields”.")?;
     let store = super::profile::store(s);
-    let record = record(s, &store, &card);
-    let asked = asked(s, &record, &edit_of(&card.contact), &given, false)?;
+    // Each field, or entry of it, given back as get_contact read it, masked: the card's own (review 82).
+    let (shown, real) = records(s, &store, &card);
+    let given = given.iter().map(|(key, value)| Ok((key.clone(), super::fields::unmasked(key, value, shown.get(key), real.get(key))?))).collect::<Result<Map<String, Value>, String>>()?;
+    let asked = asked(s, &real, &edit_of(&card.contact), &given, false)?;
     let uri = links::contact_uri(&card.contact.uid);
     let unchanged = || Ok(Answer { text: "Nothing changed: the card already says so.".into(), data: json!({ "uri": uri, "changed": false }) });
     if asked.is_empty() {

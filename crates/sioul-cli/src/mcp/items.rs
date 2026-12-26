@@ -266,8 +266,24 @@ fn refuse_marks(args: &Args, fields: &[&str]) -> Result<(), String> {
     Ok(())
 }
 
+/// The arguments, each of `names` an agent gave back as `record` reads it, or
+/// masked as it went out (`mask::json`), left out: the person's own text
+/// stays as it is (review 82). Any other of them holding a mask's mark is
+/// refused (`refuse_marks`), nothing written.
+fn named_as_read(args: &Args, names: &[&str], record: &serde_json::Map<String, Value>) -> Result<serde_json::Map<String, Value>, String> {
+    let mut named = args.joined(serde_json::Map::new());
+    for name in names {
+        if let (Some(given), Some(read)) = (named.get(*name), record.get(*name))
+            && (given == read || *given == mask::json(read.clone()))
+        {
+            named.remove(*name);
+        }
+    }
+    refuse_marks(&Args::of(&named), names)?;
+    Ok(named)
+}
+
 pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
-    refuse_marks(args, &["title", "location", "notes"])?;
     let loaded = Loaded::read(&s.config);
     let consent = access::of(s, &loaded);
     let found = find_event(&consent, &args.needed("event")?)?;
@@ -276,6 +292,9 @@ pub fn update_event(s: &Session, args: &Args) -> Result<Answer, String> {
     let given = super::fields::given(args)?;
     let shown = event_shown(s, &loaded, &consent, &found)?;
     let record = super::fields::event_record(s, &consent, &loaded.world(), &found, &shown.edit, &shown.clock);
+    // Its title, place and notes given back as they were read, masked: as they are (review 82).
+    let named = named_as_read(args, &["title", "location", "notes"], &record)?;
+    let args = &Args::of(&named);
     // What it is for (16u): the person's own word, in their own file (`own_time`) for any
     // event, never the event's file. Checked first, written last: a call refused for the
     // rest leaves the person's file as it was (review 6, R6-2).
@@ -1734,10 +1753,12 @@ pub(super) fn unpin(s: &Session, task: &Task) -> Result<Vec<FileChange>, String>
 }
 
 pub fn update_task(s: &Session, args: &Args) -> Result<Answer, String> {
-    refuse_marks(args, &["title", "location", "notes"])?;
     let desk = Desk::read(s);
     let task = find_open_task(s, &desk, &args.needed("task")?)?;
     may_change(&desk.consent, &links::task_uri(&task.uid))?;
+    // Its title, place and notes given back as they were read, masked: as they are (review 82).
+    let named = named_as_read(args, &["title", "location", "notes"], &super::fields::task_record(s, &desk.loaded, &desk.consent, &task).0)?;
+    let args = &Args::of(&named);
     if task.read_only {
         return Err(s.tr.text("task-read-only", None));
     }

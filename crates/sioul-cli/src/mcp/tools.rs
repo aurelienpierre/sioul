@@ -116,7 +116,34 @@ pub fn call(tool: &Tool, s: &Session, arguments: &Value) -> Result<Answer, Strin
             return Err(format!("{} needs “{needed}”.", tool.name));
         }
     }
+    if tool.writes
+        && let Some(why) = marks_refused(tool.name, map)
+    {
+        return Err(why);
+    }
     (tool.run)(s, &Args { map })
+}
+
+/// The arguments a writing tool compares itself with the record as it was
+/// read, masked: given back as read, they keep what the mask hides
+/// (`items::named_as_read`).
+const READ_BACK: &[(&str, &[&str])] = &[("update_task", &["title", "location", "notes"]), ("update_event", &["title", "location", "notes"])];
+
+/// A writing tool's argument holding one of the masks' own marks ("[code
+/// hidden]", "[link hidden]", "[IBAN …"…), refused before anything runs
+/// (review 82): written, the mark would replace what it hides. Left to the
+/// tool: `fields`, where a field or an entry given back as it was read keeps
+/// what the mask hides (`fields::changed`), `was`, what a list was read as,
+/// only compared, and the arguments of `READ_BACK`.
+fn marks_refused(tool: &str, map: &Map<String, Value>) -> Option<String> {
+    let own: &[&str] = READ_BACK.iter().find(|(name, _)| *name == tool).map_or(&[][..], |(_, names)| *names);
+    map.iter().filter(|(key, _)| !matches!(key.as_str(), "fields" | "was") && !own.contains(&key.as_str())).find_map(|(key, value)| {
+        let mark = super::fields::mark_held(value)?;
+        Some(format!(
+            "“{}” holds “{mark}”, what Sioul hides from agents: written, it would replace what it hides. Give the text without it; a field given back in “fields” as it was read keeps what it hides; the hidden parts are changed in Sioul's window. Nothing was written.",
+            crate::one_line(key)
+        ))
+    })
 }
 
 /// A tool's arguments, read one by one; a wrong type is said in a sentence the agent can act on.

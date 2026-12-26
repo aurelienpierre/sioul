@@ -85,44 +85,119 @@ pub(super) fn given(args: &Args) -> Result<Option<Map<String, Value>>, String> {
     }
 }
 
-/// Refuses a value holding one of the masks' own marks ("[code hidden]"…):
-/// it was shown masked, and written it would erase what the mark hides
-/// (`items::refuse_marks`, the same rule for the named arguments).
-fn refuse_marks(key: &str, value: &Value) -> Result<(), String> {
-    fn strings<'a>(value: &'a Value, out: &mut Vec<&'a str>) {
-        match value {
-            Value::String(s) => out.push(s),
-            Value::Array(items) => items.iter().for_each(|v| strings(v, out)),
-            Value::Object(map) => map.values().for_each(|v| strings(v, out)),
-            _ => {}
-        }
+/// The first of the masks' own marks ("[code hidden]", "[link hidden]",
+/// "[IBAN …"…) any text of `value` holds, in its lists and objects too.
+pub(super) fn mark_held(value: &Value) -> Option<&'static str> {
+    match value {
+        Value::String(s) => super::mask::mark_in(s),
+        Value::Array(items) => items.iter().find_map(mark_held),
+        Value::Object(map) => map.values().find_map(mark_held),
+        _ => None,
     }
-    let mut found = Vec::new();
-    strings(value, &mut found);
-    match found.iter().find_map(|text| super::mask::mark_in(text)) {
+}
+
+/// Refuses a value holding one of the masks' own marks ("[code hidden]"…)
+/// that `unmasked` did not take back to what it hides: written, it would
+/// erase what the mark hides (`items::refuse_marks`, the same rule for the
+/// named arguments; `tools::call`, for every other argument of a write).
+fn refuse_marks(key: &str, value: &Value) -> Result<(), String> {
+    match mark_held(value) {
         Some(mark) => Err(format!("“{key}” holds “{mark}”, what Sioul hides from agents: written, it would replace what it hides. Give the text without it, or leave “{key}” as it is; the hidden parts are changed in Sioul's window.")),
         None => Ok(()),
     }
 }
 
+/// `given` with what an agent gave back as it read it, masked, taken back to
+/// what the mask hides (review 82): the whole value equal to its masked form
+/// (`shown`, as the agent read it) is the real one (`real`); in a list, an
+/// entry equal to the masked form of a read entry is that entry, the entries
+/// a form masks taken in order; in an object, each field by its key; in a
+/// list of objects, an entry by its `id`, else by its place. Several entries
+/// of different texts masked alike, given back fewer or more times than they
+/// were read, are refused: which one is meant is not known. What is left
+/// holding a mark is refused afterwards (`refuse_marks`), nothing written.
+pub(super) fn unmasked(key: &str, given: &Value, shown: Option<&Value>, real: Option<&Value>) -> Result<Value, String> {
+    let (Some(shown), Some(real)) = (shown, real) else { return Ok(given.clone()) };
+    if given == real {
+        return Ok(given.clone());
+    }
+    if given == shown {
+        return Ok(real.clone());
+    }
+    match (given, shown, real) {
+        (Value::Array(items), Value::Array(shown_items), Value::Array(real_items)) if shown_items.len() == real_items.len() => {
+            let mut taken = vec![false; real_items.len()];
+            let mut out = Vec::with_capacity(items.len());
+            for (at, item) in items.iter().enumerate() {
+                if real_items.contains(item) {
+                    out.push(item.clone());
+                    continue;
+                }
+                let masks = |j: usize| shown_items[j] == *item && real_items[j] != *item;
+                let found = (at < real_items.len() && !taken[at] && masks(at)).then_some(at).or_else(|| (0..real_items.len()).find(|&j| !taken[j] && masks(j)));
+                if let Some(j) = found {
+                    let alike: Vec<&Value> = (0..real_items.len()).filter(|&i| masks(i)).map(|i| &real_items[i]).collect();
+                    let different = alike.iter().any(|v| *v != alike[0]);
+                    if different && items.iter().filter(|i| *i == item).count() != alike.len() {
+                        let mark = mark_held(item).map_or_else(|| one_line(&item.to_string()), str::to_string);
+                        return Err(format!("“{key}” gives “{mark}” for entries read alike, {} of them, {} times: which one is meant is not known. Give each of them back as it was read, or change them in Sioul's window. Nothing was written.", alike.len(), items.iter().filter(|i| *i == item).count()));
+                    }
+                    taken[j] = true;
+                    out.push(real_items[j].clone());
+                    continue;
+                }
+                // An object changed in one of its fields: the read entry with its id, else at its place.
+                let by_id = item.get("id").filter(|id| !id.is_null()).and_then(|id| (0..real_items.len()).find(|&j| real_items[j].get("id") == Some(id)));
+                let read = by_id.or_else(|| (item.is_object() && at < real_items.len() && real_items[at].is_object()).then_some(at));
+                out.push(match read {
+                    Some(j) => unmasked(key, item, Some(&shown_items[j]), Some(&real_items[j]))?,
+                    None => item.clone(),
+                });
+            }
+            Ok(Value::Array(out))
+        }
+        (Value::Object(map), Value::Object(shown_map), Value::Object(real_map)) => {
+            let mut out = Map::new();
+            for (name, value) in map {
+                out.insert(name.clone(), unmasked(key, value, shown_map.get(name), real_map.get(name))?);
+            }
+            Ok(Value::Object(out))
+        }
+        _ => Ok(given.clone()),
+    }
+}
+
 /// The fields given that differ from the record's (one given as it reads
 /// changes nothing), each one the table gives agents; a field it does not
-/// know, or one read only, refused, saying why.
+/// know, or one read only, refused, saying why. `record` as the type's
+/// reader gives it, before every answer is masked: a field, or an entry of
+/// it, given back masked as it was read (`mask::json`) is the record's own
+/// (`unmasked`). A record masked already keeps its masked texts: given back,
+/// they change nothing; changed, a mark in them is refused.
 pub(super) fn changed(kind: &str, record: &Map<String, Value>, given: &Map<String, Value>) -> Result<Map<String, Value>, String> {
+    let shown: Map<String, Value> = given.keys().filter_map(|key| record.get(key).map(|value| (key.clone(), super::mask::json(value.clone())))).collect();
+    changed_over(kind, &shown, record, given)
+}
+
+/// `changed`, with the record as the agent read it (`shown`, masked as its
+/// reader masks it) beside the record itself (`real`): a field, or an entry
+/// of it, given back as `shown` says it is `real`'s (`unmasked`, review 82).
+pub(super) fn changed_over(kind: &str, shown: &Map<String, Value>, real: &Map<String, Value>, given: &Map<String, Value>) -> Result<Map<String, Value>, String> {
     let fields = table::table(kind).unwrap_or_default();
     let mut out = Map::new();
     for (key, value) in given {
         let Some(field) = fields.iter().find(|f| &f.name == key && f.access != Access::Internal) else {
             return Err(format!("“fields” of a {kind} takes no field “{}”; its fields: {}.", one_line(key), table::readable(kind).join(", ")));
         };
-        if record.get(key) == Some(value) || (value.is_null() && record.get(key).is_none()) {
+        let value = unmasked(key, value, shown.get(key), real.get(key))?;
+        if real.get(key) == Some(&value) || (value.is_null() && real.get(key).is_none()) {
             continue;
         }
         if field.access == Access::ReadOnly {
             return Err(format!("“{key}” is read only: {}", field.reason));
         }
-        refuse_marks(key, value)?;
-        out.insert(key.clone(), value.clone());
+        refuse_marks(key, &value)?;
+        out.insert(key.clone(), value);
     }
     Ok(out)
 }

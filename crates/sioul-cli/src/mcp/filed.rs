@@ -21,7 +21,7 @@
 //! kept from agents).
 
 use super::access;
-use super::fields::{changed, given};
+use super::fields::{changed_over, given};
 use super::filing::{before, undo_of};
 use super::items::say_in_window;
 use super::tools::{Answer, Args};
@@ -203,7 +203,7 @@ const PAPER_NAMED: &[(&str, &str)] = &[("title", "title"), ("kind", "kind"), ("i
 /// `add_paper` check it; a field read only refused, saying why. Nothing is
 /// written here.
 pub(super) fn paper_fields(s: &Session, loaded: &Loaded, consent: &Consent, record: &Map<String, Value>, given: &Map<String, Value>, args: &Args, paper: &mut Paper) -> Result<PaperAsked, String> {
-    let changed = changed("paper", &as_shown(s, record), given)?;
+    let changed = changed_over("paper", &as_shown(s, record), record, given)?;
     let world = loaded.world();
     let mut asked = PaperAsked::default();
     for (key, value) in &changed {
@@ -375,7 +375,7 @@ const LETTER_ARGUMENTS: &[(&str, &str)] = &[
 /// said as the named argument says "none".
 pub(super) fn letter_arguments(s: &Session, all: &Letters, letter: &Letter, consent: &Consent, given: &Map<String, Value>, args: &Args) -> Result<Map<String, Value>, String> {
     let record = letter_record(all, letter, consent);
-    let changed = changed("letter", &as_shown(s, &record), given)?;
+    let changed = changed_over("letter", &as_shown(s, &record), &record, given)?;
     let mut out = Map::new();
     for (key, value) in changed {
         let Some((_, name)) = LETTER_ARGUMENTS.iter().find(|(field, _)| *field == key) else {
@@ -445,7 +445,7 @@ pub(super) fn contract_record(consent: &Consent, contract: &Contract) -> Map<Str
 /// each checked as the contract's form checks it (Budgets ▸ Contracts); a
 /// field read only refused, saying why. Whether `notice_days` was given.
 fn contract_fields(s: &Session, consent: &Consent, record: &Map<String, Value>, given: &Map<String, Value>, contract: &mut Contract) -> Result<bool, String> {
-    let changed = changed("contract", &as_shown(s, record), given)?;
+    let changed = changed_over("contract", &as_shown(s, record), record, given)?;
     for (key, value) in &changed {
         match key.as_str() {
             "kind" => {
@@ -749,7 +749,7 @@ fn items_given(value: &Value, was: &Value, lots: &[String]) -> Result<Vec<(Strin
 /// a picture's data: address, its own fields, its lots; a field read only
 /// refused, saying why. Nothing is written here.
 fn supply_fields(s: &Session, consent: &Consent, record: &Map<String, Value>, given: &Map<String, Value>, lots: &[String]) -> Result<SupplyAsked, String> {
-    let changed = changed("supply", &as_shown(s, record), given)?;
+    let changed = changed_over("supply", &as_shown(s, record), record, given)?;
     let mut asked = SupplyAsked::default();
     let c = &mut asked.change;
     for (key, value) in &changed {
