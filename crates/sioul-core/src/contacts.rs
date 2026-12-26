@@ -1771,7 +1771,7 @@ fn charset_utf8(head: &str) -> String {
     let first = parts.first().copied().unwrap_or_default();
     let said = parts.iter().skip(1).map(|p| match p.split_once('=') {
         Some((name, value)) if name.trim().eq_ignore_ascii_case("CHARSET") && !value.trim().trim_matches('"').eq_ignore_ascii_case("UTF-8") => "CHARSET=UTF-8",
-        _ => p,
+        _ => *p,
     });
     std::iter::once(first).chain(said).collect::<Vec<_>>().join(";")
 }
