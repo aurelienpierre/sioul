@@ -303,7 +303,7 @@ An invoice an extension brought from a service (`invoice::external`, [projects.m
 | `phones` | read and written | As `emails`. |
 | `org` | read and written | |
 | `title` | read and written | The job; the title before a name is `parts.prefix`. |
-| `addresses` | read and written | Each on its lines, with its label. |
+| `addresses` | read and written | Each on its lines, with its label. As `emails`: each also says what it was read as (`was`, `at`, `of`, `was_label`), given back to rewrite that line's parts alone. |
 | `birthday` | read and written | 1984-05-12, or --05-12 without the year. |
 | `notes` | read and written | Masked as any text. |
 | `urls` | read and written | |
