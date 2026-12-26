@@ -294,7 +294,17 @@ pub fn refused(host: &str, login: &str, said: &str) {
         known.refused.retain(|r| r.login != login);
         known.refused.push(Refused { login: login.to_string(), at: now, said: said.to_string() });
     });
-    eprintln!("sioul: {host} refused the password; nothing is sent there with it again until it changes");
+    eprintln!("{}", refused_line(host, said));
+}
+
+/// The log's line of a refused password (on a phone, logcat's, tag `sioul`): the host and the
+/// server's own words (`said`, `server_words`), on one line and at most 300 characters; never the
+/// login nor the password, which no server's refusal holds (queue item 15: the phone's refusal had
+/// no line to read).
+fn refused_line(host: &str, said: &str) -> String {
+    let words: String = said.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(300).collect();
+    let said = if words.is_empty() { "no words".to_string() } else { format!("“{words}”") };
+    format!("sioul: {host} refused the password, saying {said}; nothing is sent there with it again until it changes")
 }
 
 /// Every password refused, of every account, may be tried again, once.
@@ -554,5 +564,17 @@ mod tests {
         forgive_account(&other);
         assert!(!refuses(&account, &logins_refused()) && !refuses(&other, &logins_refused()));
         assert!(may_ask(&smtp, Some(login)).is_ok());
+    }
+
+    /// A refused password's log line says the server's own words on one line, capped, and
+    /// nothing of the login (queue item 15: the phone's logcat held no line of it).
+    #[test]
+    fn a_refusal_s_log_line_holds_the_server_s_words_alone() {
+        let line = refused_line("imap.gmail.com:993", "[AUTHENTICATIONFAILED] Invalid\r\n credentials (Failure)");
+        assert_eq!(line, "sioul: imap.gmail.com:993 refused the password, saying “[AUTHENTICATIONFAILED] Invalid credentials (Failure)”; nothing is sent there with it again until it changes");
+        assert!(!line.contains('\n'));
+        assert!(refused_line("h", "").contains("saying no words"));
+        let long = refused_line("h", &"x".repeat(1000));
+        assert!(long.matches('x').count() == 300, "{long}");
     }
 }
