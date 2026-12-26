@@ -1860,7 +1860,8 @@ pub mod qobject {
         fn make_event(self: &Sioul, token: &QString, edit: &QString, calendar: &QString, orders: &QString, ties: &QString);
 
         /// One field of a thing changed from its side card (`things::change`): `value` as JSON,
-        /// as the card sends it, `read` the field as the card read it (JSON, "" for none: a list
+        /// as the card sends it, `read` the field as the card read it (JSON, "null" for none, as the
+        /// card sends it; "" read as none too: a list
         /// written whole is written only while its file still says it); written by the forms'
         /// thread after every order asked before it, told by `thing_written` with `token`.
         #[qinvokable]

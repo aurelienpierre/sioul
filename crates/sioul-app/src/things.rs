@@ -1150,7 +1150,8 @@ pub(crate) fn new_card(shared: &Shared, asked: &str) -> String {
 /// replaced. The window told by `thing_written` with `token`: {kind, id, now, field, problem,
 /// written}: `written` the field as its card reads it from the file the write left
 /// (`written_as_read`), which the card takes as its own write (reviews 70 R70-N1, 75 R75-2).
-/// `read_as`: the field as the card read it ("" when it says none), which a list written whole by
+/// `read_as`: the field as the card read it ("null" when it says none, as the card sends it; "" is
+/// read as none too), which a list written whole by
 /// value (a contact's web addresses and categories, a person's phones, e-mail addresses and
 /// places) is written over only while its file still says it (`write_field`, review 72 R72-N1).
 #[allow(clippy::too_many_arguments)]
