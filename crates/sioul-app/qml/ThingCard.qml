@@ -1519,7 +1519,11 @@ CardFrame {
                 labelBox.editText = labelBox.currentText
                 return
             }
-            if (changed && labelBox.openedOn !== "" && labelBox.openedOn !== card.canonical(labelBox.line)) {
+            // The line moved under the open list: refused whatever was chosen, even the label the
+            // line now in this row already has (review 76 R76-1). One opening, one choice.
+            const moved = labelBox.openedOn !== "" && labelBox.openedOn !== card.canonical(labelBox.line)
+            labelBox.openedOn = ""
+            if (moved) {
                 card.sioul.status = card.sioul.text("card-changed-since")
                 labelBox.currentIndex = Qt.binding(() => Math.max(0, labelBox.labels.findIndex(o => o.value === labelBox.labelWord)))
                 labelBox.editText = labelBox.currentText
@@ -2375,13 +2379,17 @@ CardFrame {
                     currentIndex: Math.max(0, idRow.kinds.findIndex(o => o.value === idRow.held.kind))
                     Accessible.name: editor.spot ? editor.spot.word : ""
                     onActivated: index => {
-                        if (idRow.kinds[index].value === idRow.held.kind)
-                            return
-                        if (kindBox.openedOn !== "" && kindBox.openedOn !== card.canonical(idRow.held)) {
+                        // Moved under the open list: refused, even the kind the identifier now in
+                        // this row already has (review 76 R76-1).
+                        const moved = kindBox.openedOn !== "" && kindBox.openedOn !== card.canonical(idRow.held)
+                        kindBox.openedOn = ""
+                        if (moved) {
                             card.sioul.status = card.sioul.text("card-changed-since")
                             kindBox.currentIndex = Qt.binding(() => Math.max(0, idRow.kinds.findIndex(o => o.value === idRow.held.kind)))
                             return
                         }
+                        if (idRow.kinds[index].value === idRow.held.kind)
+                            return
                         idRow.write({ kind: idRow.kinds[index].value })
                     }
 

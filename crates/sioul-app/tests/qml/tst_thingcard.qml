@@ -1623,6 +1623,131 @@ Item {
             compare(mock.status, "")
         }
 
+        // The structured card with two identifiers [111 siren, 222 vat], two places [pa work,
+        // pb ""] and two numbers [t1 mobile, t2 ""]; `put` gives a field another device's lines
+        // and shows them, as a read arriving (reviews 75 and 76).
+        function cardWithTwoOfEach() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            win.requestActivate()
+            tryVerify(() => win.active, 2000, "the card's window in front")
+            verify(host.show({ kind: "routine", itemId: "structured" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there, 5000)
+            const card = host.thingCard
+            const two = {
+                ids: [{ kind: "siren", value: "111", printed: true }, { kind: "vat", value: "222", printed: true }],
+                places: [{ id: "pa", label: "work", name: "Aa", lines: ["1 rue Aa"], postcode: "75011", city: "Paris", state: "", country: "FR", order: 0 },
+                         { id: "pb", label: "", name: "Bb", lines: ["1 rue Bb"], postcode: "69001", city: "Lyon", state: "", country: "FR", order: 1 }],
+                phones: [{ id: "t1", label: "mobile", value: "0611", order: 0 }, { id: "t2", label: "", value: "0622", order: 1 }]
+            }
+            const put = (field, lines) => {
+                if (field === "ids")
+                    mock.structured = Object.assign({}, mock.structured, { billing: Object.assign({}, mock.structured.billing, { ids: lines }) })
+                else {
+                    const o = {}
+                    o[field] = lines
+                    mock.structured = Object.assign({}, mock.structured, o)
+                }
+                mock.answered(card.cardAsk.kind + " " + card.cardAsk.args, mock.ask(card.cardAsk.kind, card.cardAsk.args))
+            }
+            put("ids", two.ids)
+            put("places", two.places)
+            put("phones", two.phones)
+            tryVerify(() => root.find(card, "thingIdValue-billing.ids-1") !== null && root.find(card, "thingIdValue-billing.ids-1").text === "222"
+                      && root.find(card, "thingPart-places-1-city") !== null && root.find(card, "thingPart-places-1-city").text === "Lyon"
+                      && root.find(card, "thingLine-phones-1") !== null && root.find(card, "thingLine-phones-1").text === "0622", 3000)
+            mock.changes = []
+            mock.status = ""
+            // The second line's row shows the first's after `swap(field)`.
+            const swap = field => put(field, (field === "ids" ? two.ids : two[field]).slice().reverse())
+            const shows = {
+                ids: v => root.find(card, "thingIdValue-billing.ids-1").text === v,
+                places: v => root.find(card, "thingPart-places-1-city").text === v,
+                phones: v => root.find(card, "thingLine-phones-1").text === v
+            }
+            return { card: card, two: two, put: put, swap: swap, shows: shows }
+        }
+
+        // Review 76 R76-1: the choice made from a list opened on one line, when another device
+        // put another line in that row meanwhile, is refused and said even when it equals that
+        // other line's own label or kind: nothing written, never silently dropped.
+        function test_a_choice_moved_under_its_list_is_refused_even_the_new_lines_own() {
+            const c = cardWithTwoOfEach()
+            const card = c.card
+            const refused = what => {
+                wait(50)
+                compare(mock.changes.length, 0, what + ": nothing written")
+                compare(mock.status, mock.text("card-changed-since"), what + ": said")
+                mock.status = ""
+            }
+
+            // S1: 222's kind list open, the identifiers swapped; « SIREN », 111's own kind.
+            const kind = root.find(card, "thingIdKind-billing.ids-1")
+            kind.popup.open()
+            tryVerify(() => kind.popup.opened, 2000, "222's list open")
+            c.swap("ids")
+            tryVerify(() => c.shows.ids("111"), 2000, "the read shown under the open list")
+            kind.activated(0)
+            kind.popup.close()
+            tryVerify(() => !kind.popup.visible, 2000)
+            refused("S1")
+            compare(kind.currentIndex, 0, "S1: 111's kind shown")
+
+            // S2: pb's label list open, the places swapped; « work », pa's own label.
+            const place = root.find(card, "thingEntryLabel-places-1")
+            place.popup.open()
+            tryVerify(() => place.popup.opened, 2000, "pb's list open")
+            c.swap("places")
+            tryVerify(() => c.shows.places("Paris"), 2000, "the read shown under the open list")
+            place.activated(place.labels.findIndex(o => o.value === "work"))
+            place.popup.close()
+            tryVerify(() => !place.popup.visible, 2000)
+            refused("S2")
+
+            // S3: t2's label list open, the numbers swapped; « mobile », t1's own label.
+            const phone = root.find(card, "thingLineLabel-phones-1")
+            phone.popup.open()
+            tryVerify(() => phone.popup.opened, 2000, "t2's list open")
+            c.swap("phones")
+            tryVerify(() => c.shows.phones("0611"), 2000, "the read shown under the open list")
+            phone.activated(phone.labels.findIndex(o => o.value === "mobile"))
+            phone.popup.close()
+            tryVerify(() => !phone.popup.visible, 2000)
+            refused("S3")
+
+            // K2: by the keys, pb's label list open (« — »), the places swapped; Down, Down
+            // (« work », pa's own), Return.
+            c.put("places", c.two.places)
+            tryVerify(() => c.shows.places("Lyon"), 2000)
+            mock.changes = []
+            place.forceActiveFocus()
+            place.popup.open()
+            tryVerify(() => place.popup.opened, 2000, "pb's list open")
+            c.swap("places")
+            tryVerify(() => c.shows.places("Paris"), 2000, "the read shown under the open list")
+            keyClick(Qt.Key_Down)
+            keyClick(Qt.Key_Down)
+            keyClick(Qt.Key_Return)
+            tryVerify(() => !place.popup.visible, 2000)
+            refused("K2")
+
+            // The same for the kind by the keys: 222's list open by Space (« TVA »), the
+            // identifiers swapped; Up, Up (« SIREN », 111's own), Return.
+            c.put("ids", c.two.ids)
+            tryVerify(() => c.shows.ids("222"), 2000)
+            mock.changes = []
+            kind.forceActiveFocus()
+            keyClick(Qt.Key_Space)
+            tryVerify(() => kind.popup.opened, 2000, "222's list open by Space")
+            c.swap("ids")
+            tryVerify(() => c.shows.ids("111"), 2000, "the read shown under the open list")
+            keyClick(Qt.Key_Up)
+            keyClick(Qt.Key_Up)
+            keyClick(Qt.Key_Return)
+            tryVerify(() => !kind.popup.visible, 2000)
+            refused("kind by the keys")
+            compare(kind.currentIndex, 0, "111's kind shown")
+        }
+
         // Review 74 R74-N1 (`typedEnds`'s `showing` alone): two places added, a city typed in the
         // first, another device appends a place meanwhile, Enter: refused, and that place goes with
         // its words. Its city (in a Loader) ends its editing a second time as the read shown makes
