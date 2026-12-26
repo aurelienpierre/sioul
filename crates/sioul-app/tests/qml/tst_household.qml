@@ -356,6 +356,14 @@ Item {
         name: "Household"
         when: windowShown
 
+        // « Remove… » closed after each test, whatever it left: a test that fails with it open
+        // never fails the next one too (review 67 R67-7).
+        function cleanup() {
+            const removing = findChild(household, "personRemoveDialog")
+            if (removing !== null && removing.opened)
+                removing.close()
+        }
+
         // Every item shown, past the right edge of the screen: its name and its right edge.
         function past(item, found) {
             if (!item || !item.visible)

@@ -18,6 +18,8 @@ import QtQuick.Layouts
 SafeDialog {
     id: dialog
 
+    objectName: "personRemoveDialog"
+
     required property var sioul
     required property var theme
     // persons::removal: {id, name, papers, letters, budgets, sites, agendas, cards, links, health}.
