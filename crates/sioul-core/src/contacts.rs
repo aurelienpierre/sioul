@@ -1798,19 +1798,30 @@ fn head_parts(head: &str) -> Vec<&str> {
 /// `TEL;VALUE=uri`, review 68 R68-2): « 06 12 34 56 78 » as `tel:06-12-34-56-78`, « +33 6 12 34
 /// 56 78 » as `tel:+33-6-12-34-56-78`, each run of spaces a `-` (a visual separator), `+` and
 /// the digits as typed, nothing escaped (a text's `\,` and `\;` would break the link); a link
-/// typed whole (« tel:+33-6-…;ext=12 ») kept as typed, its spaces as `-`. None when the words
+/// typed whole (« tel:+33-6-…;ext=12 ») kept as typed, its number's spaces as `-`, its parameters
+/// after the first `;` with no space around or in them. None when the words, or a link's number,
 /// are no number a link can hold (a letter, a word: only digits, `+` first, `-`, `.`, `(`, `)`,
-/// `*`, `#`): the line is then written as text.
+/// `*`, `#`): the line is then written as text, so « tel:+33-6-… (bureau) » keeps its words
+/// (review 70 R70-N2).
 fn tel_uri(value: &str) -> Option<String> {
     let value = one_line(value.trim());
     let dashed = |words: &str| words.split_whitespace().collect::<Vec<_>>().join("-");
-    if value.get(..4).is_some_and(|scheme| scheme.eq_ignore_ascii_case("tel:")) {
-        return Some(dashed(&value));
+    let fits = |number: &str| {
+        let digits = number.strip_prefix('+').unwrap_or(number);
+        digits.chars().any(|c| c.is_ascii_digit()) && digits.chars().all(|c| c.is_ascii_digit() || matches!(c, '-' | '.' | '(' | ')' | '*' | '#'))
+    };
+    if let Some(scheme) = value.get(..4).filter(|scheme| scheme.eq_ignore_ascii_case("tel:")) {
+        let rest = &value[4..];
+        let (number, params) = rest.split_once(';').unwrap_or((rest, ""));
+        let number = dashed(number);
+        if !fits(&number) {
+            return None;
+        }
+        let params = params.split(';').map(|p| p.split_whitespace().collect::<String>()).filter(|p| !p.is_empty());
+        return Some(std::iter::once(format!("{scheme}{number}")).chain(params).collect::<Vec<_>>().join(";"));
     }
     let number = dashed(&value);
-    let digits = number.strip_prefix('+').unwrap_or(number.as_str());
-    let fits = digits.chars().any(|c| c.is_ascii_digit()) && digits.chars().all(|c| c.is_ascii_digit() || matches!(c, '-' | '.' | '(' | ')' | '*' | '#'));
-    fits.then(|| format!("tel:{number}"))
+    fits(&number).then(|| format!("tel:{number}"))
 }
 
 /// A line's head (group, name and parameters, no colon) without the parameters named
@@ -3096,6 +3107,12 @@ mod tests {
         same_but(RICH4, &after, "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-00", "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:06-12-34-56-78");
         let after = changed(RICH4, "phones", 0, "tel:+33 6 00 00 00 05;ext=12");
         same_but(RICH4, &after, "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-00", "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-05;ext=12");
+        // A link's number checked as one typed alone, its parameters with no space (review 70 R70-N2):
+        // words after it make the line text, never `-(bureau)` in the link.
+        let after = changed(RICH4, "phones", 0, "tel:+33 6 00 00 00 05 ; ext=12");
+        same_but(RICH4, &after, "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-00", "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-05;ext=12");
+        let after = changed(RICH4, "phones", 0, "tel:+33-6-00-00-00-04 (bureau)");
+        same_but(RICH4, &after, "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-00", "TEL;TYPE=\"voice,cell\":tel:+33-6-00-00-00-04 (bureau)");
         // Words that are no number: text, `VALUE=uri` taken out; a text line stays text.
         let after = changed(RICH4, "phones", 0, "06 12 34 56 78 (Lou)");
         same_but(RICH4, &after, "TEL;VALUE=uri;TYPE=\"voice,cell\":tel:+33-6-00-00-00-00", "TEL;TYPE=\"voice,cell\":06 12 34 56 78 (Lou)");
