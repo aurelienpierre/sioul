@@ -106,7 +106,16 @@ pub(super) fn update_rotation_with(s: &Session, args: &Args, config: impl FnOnce
         match key.as_str() {
             "id" => return Err("“id” is the rotation's own: never changed.".into()),
             "preset" => {}
-            "about" | "persons" | "calendar" | "holders" | "pattern" | "months" => whole[key] = value.clone(),
+            // Given back as `rotations` read it, masked, a field keeps what the mask hides; a mark
+            // left in it is refused, nothing written (review 83 R83-1).
+            "about" | "persons" | "calendar" | "holders" | "pattern" | "months" => {
+                let real = whole[key].clone();
+                let value = super::fields::unmasked(key, value, Some(&super::mask::json(real.clone())), Some(&real))?;
+                if let Some(mark) = super::fields::mark_held(&value) {
+                    return Err(format!("“{}” holds “{mark}”, what Sioul hides from agents: written, it would replace what it hides. Give the text without it; the hidden parts are changed in Sioul's window. Nothing was written.", one_line(key)));
+                }
+                whole[key] = value;
+            }
             _ => return Err(format!("A rotation takes no field “{}”: about, persons, calendar, holders, pattern, months, preset.", one_line(key))),
         }
     }

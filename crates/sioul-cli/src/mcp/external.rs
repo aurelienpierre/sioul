@@ -228,6 +228,11 @@ pub fn update_external_invoice(s: &Session, args: &Args) -> Result<Answer, Strin
             return Err(if readable.contains(key) { format!("{source} keeps this: “{key}” is changed in {source}, never in Sioul.") } else { format!("“{key}” is no field of an external invoice: external_invoices gives its fields.") });
         }
     }
+    // What differs from the invoice as `external_invoices` gives it: a field given back as it was
+    // read, masked (a note's IBAN or sign-in link), keeps what the mask hides and changes nothing;
+    // a mark left in one is refused, nothing written (`fields::changed`, review 83 R83-1).
+    let lives = invoice::lives::Lives::load(&invoice::folder());
+    let fields = super::fields::changed("external-invoice", &fields_of(record, found, &world, &lives), &fields)?;
     let dir = invoice::folder();
     let device = device();
     let at = jiff::Timestamp::now().as_millisecond();

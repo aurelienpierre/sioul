@@ -129,15 +129,32 @@ pub fn call(tool: &Tool, s: &Session, arguments: &Value) -> Result<Answer, Strin
 /// (`items::named_as_read`).
 const READ_BACK: &[(&str, &[&str])] = &[("update_task", &["title", "location", "notes"]), ("update_event", &["title", "location", "notes"])];
 
+/// The writing tools whose `fields` go through `fields::changed` or
+/// `changed_over` (or, for the settings and the devices, their own mark
+/// check; a rotation's and an external invoice's through `fields::unmasked`
+/// and `mark_held`): a field or an entry given back as it was read, masked,
+/// keeps what the mask hides, and a mark left is refused there. Any other
+/// tool's `fields` holding a mark is refused before it runs (review 83
+/// R83-1): a new tool that takes `fields` joins this list once its fields go
+/// through `changed` (`a_tool_s_fields_are_checked_for_marks_or_refused`).
+pub(super) const FIELDS_CHECKED: &[&str] = &[
+    "add_bookmark", "add_client", "add_contact", "add_contract", "add_event", "add_money_record", "add_project", "add_routine", "add_site", "add_supply", "add_task", "add_time", "devices", "edit_config", "link", "timer",
+    "update_bookmark", "update_calendar", "update_call", "update_capture", "update_client", "update_contact", "update_contract", "update_draft", "update_event", "update_external_invoice", "update_invoice", "update_letter", "update_message",
+    "update_money_record", "update_note", "update_paper", "update_phone_message", "update_profile", "update_project", "update_reminder", "update_rotation", "update_routine", "update_site", "update_supply", "update_task", "update_text",
+    "update_text_draft", "update_time",
+];
+
 /// A writing tool's argument holding one of the masks' own marks ("[code
 /// hidden]", "[link hidden]", "[IBAN …"…), refused before anything runs
 /// (review 82): written, the mark would replace what it hides. Left to the
-/// tool: `fields`, where a field or an entry given back as it was read keeps
-/// what the mask hides (`fields::changed`), `was`, what a list was read as,
-/// only compared, and the arguments of `READ_BACK`.
-fn marks_refused(tool: &str, map: &Map<String, Value>) -> Option<String> {
+/// tool: `fields` of the tools of `FIELDS_CHECKED`, where a field or an entry
+/// given back as it was read keeps what the mask hides (`fields::changed`),
+/// `was`, what a list was read as, only compared, and the arguments of
+/// `READ_BACK`.
+pub(super) fn marks_refused(tool: &str, map: &Map<String, Value>) -> Option<String> {
     let own: &[&str] = READ_BACK.iter().find(|(name, _)| *name == tool).map_or(&[][..], |(_, names)| *names);
-    map.iter().filter(|(key, _)| !matches!(key.as_str(), "fields" | "was") && !own.contains(&key.as_str())).find_map(|(key, value)| {
+    let fields_checked = FIELDS_CHECKED.contains(&tool);
+    map.iter().filter(|(key, _)| !(key.as_str() == "was" || (key.as_str() == "fields" && fields_checked)) && !own.contains(&key.as_str())).find_map(|(key, value)| {
         let mark = super::fields::mark_held(value)?;
         Some(format!(
             "“{}” holds “{mark}”, what Sioul hides from agents: written, it would replace what it hides. Give the text without it; a field given back in “fields” as it was read keeps what it hides; the hidden parts are changed in Sioul's window. Nothing was written.",

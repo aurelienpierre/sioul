@@ -189,3 +189,56 @@ fn a_mark_outside_fields_is_refused_and_a_paper_keeps_its_iban() {
     let drafted = call(&mut server, "draft_message", json!({ "to": ["office@example.org"], "subject": "Zz masked", "body": "Here it is: [code hidden]." }));
     assert!(drafted["isError"] == true && text(&drafted).contains("what Sioul hides from agents"), "{drafted}");
 }
+
+/// An external invoice's note holding an IBAN (review 83 R83-1): given back
+/// as `external_invoices` read it, masked, beside a project tied, the note
+/// keeps the IBAN (it was written as « [IBAN …0189] » over the person's
+/// words); changed around the mark, refused, nothing written.
+#[test]
+fn an_external_invoice_s_note_given_back_masked_keeps_its_iban() {
+    let _home = home_lock();
+    home();
+    let mut server = server();
+    let folder = sioul_core::invoice::folder();
+    let set = sioul_core::extensions::reply::refresh_reply(
+        &json!({ "invoices": { "id": "invoices", "name": "Invoices", "customers": "customers", "items": [
+            { "id": "zz-9", "number": "ZZ-0099", "state": "late", "date": "2026-11-20", "currency": "EUR", "total": "120.00", "customer": "c-9", "customer_name": "North Studio" }
+        ] } })
+        .to_string(),
+    )
+    .unwrap()
+    .invoices
+    .unwrap();
+    sioul_core::invoice::external::take_in(&folder, "zz-masked", &set, &std::collections::BTreeMap::new()).unwrap();
+    let address = sioul_core::invoice::external::address("zz-masked", &sioul_core::invoice::external::key("zz-masked", "zz-9"));
+    let note = format!("Paid from {IBAN}.");
+    let first = call(&mut server, "update_external_invoice", json!({ "address": address, "fields": { "note": note } }));
+    assert_eq!(first["isError"], false, "{first}");
+    let read = call(&mut server, "external_invoices", json!({ "address": address }))["structuredContent"]["fields"].clone();
+    assert_eq!(read["note"], json!("Paid from [IBAN …0189]."), "precondition: the IBAN masked: {read}");
+    let stored = || sioul_core::invoice::lives::Lives::load(&folder).notes.get(&address).cloned().unwrap_or_default();
+    let tied = call(&mut server, "update_external_invoice", json!({ "address": address, "fields": { "note": read["note"], "project": "sioul:project/housing" } }));
+    assert_eq!(tied["isError"], false, "{tied}");
+    assert_eq!(stored(), note, "the note as the person wrote it, never the mask");
+    let refused = call(&mut server, "update_external_invoice", json!({ "address": address, "fields": { "note": "Paid from [IBAN …0189], twice." } }));
+    assert!(refused["isError"] == true && text(&refused).contains("what Sioul hides from agents"), "{refused}");
+    assert_eq!(stored(), note, "nothing written");
+    sioul_core::invoice::external::forget(&folder, "zz-masked");
+}
+
+/// Every writing tool that takes `fields` checks them for marks itself
+/// (`tools::FIELDS_CHECKED`, its fields through `fields::changed`); any other
+/// tool's `fields` holding a mark is refused before it runs (review 83 R83-1).
+#[test]
+fn a_tool_s_fields_are_checked_for_marks_or_refused() {
+    use super::super::tools::{FIELDS_CHECKED, all, marks_refused};
+    for tool in all().filter(|t| t.writes && (t.schema)()["properties"].get("fields").is_some()) {
+        assert!(FIELDS_CHECKED.contains(&tool.name), "{}: its fields go through fields::changed, then it joins FIELDS_CHECKED", tool.name);
+    }
+    for name in FIELDS_CHECKED {
+        assert!(all().any(|t| t.name == *name), "{name}: no such tool");
+    }
+    let given: Map<String, Value> = json!({ "fields": { "note": "Paid from [IBAN …0189]." } }).as_object().unwrap().clone();
+    assert!(marks_refused("update_external_invoice", &given).is_none(), "left to the tool, which takes it back");
+    assert!(marks_refused("a_tool_not_listed", &given).is_some_and(|why| why.contains("what Sioul hides from agents")), "refused before it runs");
+}
