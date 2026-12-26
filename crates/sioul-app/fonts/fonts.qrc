@@ -1,8 +1,16 @@
 <!DOCTYPE RCC><RCC version="1.0">
 <!-- Sioul Symbols, for the symbols the system's fonts may lack (cpp/warmup.cpp): made by tools/make-symbols-font.py.
-     Noto Emoji, Google's emoji in black and white (OFL-1.1, LICENSE-NotoEmoji), when Settings ▸ Display asks for them (cpp/warmup.cpp). -->
+     Noto Emoji, Google's emoji in black and white (OFL-1.1, LICENSE-NotoEmoji), when Settings ▸ Display asks for them (cpp/warmup.cpp).
+     Atkinson Hyperlegible Next (OFL-1.1, LICENSE-AtkinsonHyperlegibleNext) and OpenDyslexic (OFL-1.1, LICENSE-OpenDyslexic),
+     regular, bold and italic, the window's font when Settings ▸ Display ▸ Font names one (cpp/warmup.cpp, `sioul_add_face`). -->
 <qresource prefix="/sioul/fonts">
     <file>SioulSymbols.ttf</file>
     <file>NotoEmoji-Regular.ttf</file>
+    <file>AtkinsonHyperlegibleNext-Regular.ttf</file>
+    <file>AtkinsonHyperlegibleNext-Bold.ttf</file>
+    <file>AtkinsonHyperlegibleNext-Italic.ttf</file>
+    <file>OpenDyslexic-Regular.otf</file>
+    <file>OpenDyslexic-Bold.otf</file>
+    <file>OpenDyslexic-Italic.otf</file>
 </qresource>
 </RCC>
