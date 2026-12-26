@@ -6830,7 +6830,7 @@ fn settings_keys_in_the_text_and_resources_as_mcp_asks() {
     // Since every key opened to agents (step 6), the list goes by section: a section's keys, each with
     // its type, whether an agent writes it, what it takes when the window holds it to a range, and its words.
     let listed = call(&mut server, "edit_config", json!({ "action": "list" }));
-    assert!(text(&listed).contains("\n- reading: 5 keys"), "{}", text(&listed));
+    assert!(text(&listed).contains("\n- reading: 6 keys"), "{}", text(&listed));
     let reading = call(&mut server, "edit_config", json!({ "action": "list", "section": "reading" }));
     assert!(text(&reading).contains("\n- reading.size (") && text(&reading).contains("; read and written; a whole number from 8 to 40): "), "{}", text(&reading));
     let language = call(&mut server, "edit_config", json!({ "action": "list", "section": "language" }));
