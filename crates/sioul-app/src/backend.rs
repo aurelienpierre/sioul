@@ -751,7 +751,6 @@ pub mod qobject {
         #[qinvokable]
         fn look_up_hours(self: Pin<&mut Sioul>, key: &QString, asked: &QString);
 
-
         /// « Chercher un lieu » opened (`placesearch::begin`): the answer
         /// {kind: "begin", where, map, map_name, offline} comes in `place_search_said`.
         #[qinvokable]
@@ -8988,7 +8987,6 @@ impl qobject::Sioul {
     fn look_up_hours(self: Pin<&mut Self>, key: &QString, asked: &QString) {
         crate::offices::look_up(&self.qt_thread(), &key.to_string(), &asked.to_string());
     }
-
 
     fn place_search_begin(self: Pin<&mut Self>) {
         crate::placesearch::begin(&self.qt_thread());

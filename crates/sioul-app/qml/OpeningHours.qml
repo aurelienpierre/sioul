@@ -10,7 +10,7 @@
 // name; nothing sent before the person reads what goes), "Change"
 // (OpeningHoursForm.qml) and "Call back…", a task that follows these hours.
 // On any other card, one flat link, "This is an office, a shop or a
-// practice", marks it as an organisation's (`markOffice`), said with Undo
+// practice", marks it as an organisation's (`hoursAct("mark")`), said with Undo
 // as the contacts' other changes are; the lookup is offered from then on. Asked of the backend
 // (`contact-hours`, made off the window's thread) when the card opens, when the
 // contacts change, and each minute while it shows, since what is true now
