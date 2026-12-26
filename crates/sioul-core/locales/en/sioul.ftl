@@ -1605,12 +1605,7 @@ contact-birthday = Birthday
 contact-notes = Notes
 contact-web = Web site
 contact-book = Address book
-contact-add-email = Another address
-contact-add-phone = Another number
-contact-add-address = Another postal address
 contact-categories = Categories
-contact-category-add = category
-contact-category-remove = Take off the category { $category }
 contact-category-used = Categories in use
 contacts-none-in = No contact in { $category }.
 set-phone-region = Country for phone numbers written without one
@@ -4396,7 +4391,6 @@ webauth-failed-cancelled = Cancelled.
 task-list-no-tasks = This list does not keep tasks.
 task-list-greyed = Keeps no task
 task-move-ask = { $place } would not keep: { $list }. Move it all the same?
-contact-moved = Contact moved.
 contact-gone = This contact is gone.
 contact-read-only = This contact can only be read here.
 contact-changed-since = This contact changed since, on another device or by hand: it stays as it is now.
@@ -11070,11 +11064,6 @@ devices-plain-line = { $label }: { $value }
 
 ## Address books and contacts in bulk (wave D): Contacts ⚙ ▸ Address books, the filters, the selection, the name's parts, the import.
 
-contact-name-parts = Title, given names, family name
-contact-name-prefix = Title (Mr, Mrs…)
-contact-name-given = Given names
-contact-name-family = Family name
-contact-name-suffix = Suffix
 contact-groups-held = In “{ $book }”, a contact's groups do not decide who may reach you.
 contacts-none-filtered = No contact matches these filters.
 contacts-counted-all = { $total ->

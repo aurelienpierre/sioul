@@ -60,20 +60,17 @@ Item {
         function textWith(key, name, value) { return key + ":" + value }
         function textArgs(key, args) { return key + ":" + args }
         function textCounted(key, count) { return key + ":" + count }
-        function contact(key) {
-            const p = root.people.find(c => c.key === key)
-            return p ? JSON.stringify({ key: p.key, uid: p.key, name: p.name, org: "", title: "", card: "", emails: [{ label: "", value: p.email }], phones: [], addresses: [], birthday: "", notes: "", urls: [], categories: [], book: "Contacts", place: "", read_only: false, photo: "", photo_web: "" }) : "null"
-        }
         function deleteContact(key) {
             root.people = root.people.filter(p => p.key !== key)
             mock.tell()
         }
-        function saveContact(key, json) {
-            const card = JSON.parse(json)
-            const made = key === "" ? "/books/new-" + root.people.length + ".vcf" : key
-            root.people = root.people.filter(p => p.key !== made).concat([Object.assign(root.person(0), { key: made, uri: "sioul:contact/" + made, name: card.name })])
+        // A card made on its side card, as the backend's writer leaves it in the list (the test's own
+        // step: the window no longer has a synchronous maker of cards, review 68 R68-N6).
+        function madeOnItsCard(name) {
+            const made = "/books/new-" + root.people.length + ".vcf"
+            root.people = root.people.filter(p => p.key !== made).concat([Object.assign(root.person(0), { key: made, uri: "sioul:contact/" + made, name: name })])
             mock.tell()
-            return JSON.stringify({ key: made })
+            return made
         }
         function searchContacts(text) {
             mock.search = text
@@ -237,8 +234,8 @@ Item {
             shell.started = []
             page.startNew()
             compare(shell.started, [{ kind: "contact", fill: {} }], "its card where you are")
-            const made = mock.saveContact("", JSON.stringify({ name: "Person 77b" }))
-            mock.thingMade("new-contact-1", JSON.stringify({ kind: "contact", id: JSON.parse(made).key, uri: "", problem: "", made: true }))
+            const made = mock.madeOnItsCard("Person 77b")
+            mock.thingMade("new-contact-1", JSON.stringify({ kind: "contact", id: made, uri: "", problem: "", made: true }))
             wait(0)
             frame()
             const row = rows().find(r => r.name === "Person 77b")

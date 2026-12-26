@@ -182,10 +182,8 @@ Item {
         property var moveAnswer: null
         // The book the backend proposes for a new card (`newContactBook`).
         property string proposed: "cloud/contacts"
-        // What was asked: the cards deleted, the moves, the forms saved.
+        // What was asked: the cards deleted.
         property var deleted: []
-        property var moves: []
-        property var saved: []
         // What was put on the clipboard.
         property var copied: []
         // The list, as the backend's property is (its change is `contactsChanged`).
@@ -195,14 +193,6 @@ Item {
         function textWith(key, name, value) { return key + ":" + value }
         function textArgs(key, args) { return key + ":" + args }
         function textCounted(key, count) { return key + ":" + count }
-        function contact(key) {
-            const card = root.cards.find(c => c.key === key)
-            if (!card)
-                return "null"
-            const place = mock.moved[key] || card.place
-            const book = mock.books.find(b => b.place === place)
-            return JSON.stringify(Object.assign({}, card, { place: place, book: book ? book.name : card.book }))
-        }
         // The filters the head sent back, each whole (`setContactsFilter`).
         property var filters: []
         function setContactsFilter(filter) { mock.filters = mock.filters.concat([JSON.parse(filter)]) }
@@ -239,19 +229,6 @@ Item {
         function newContactBook() { return mock.proposed }
         // Scheduled with Undo by the backend; the stand-in keeps what was asked.
         function deleteContact(key) { mock.deleted = mock.deleted.concat([key]) }
-        function moveContact(key, book, confirmed) {
-            mock.moves = mock.moves.concat([{ key: key, book: book, confirmed: confirmed }])
-            if (mock.moveAnswer !== null && !confirmed)
-                return JSON.stringify(mock.moveAnswer)
-            const next = Object.assign({}, mock.moved)
-            next[key] = book
-            mock.moved = next
-            return JSON.stringify({ key: key })
-        }
-        function saveContact(key, edit) {
-            mock.saved = mock.saved.concat([{ key: key, edit: JSON.parse(edit) }])
-            return JSON.stringify({ key: key || "/books/new.vcf" })
-        }
         function placeOf(address) {
             mock.contactReadOnTheWindowsThread += 1
             return ""
@@ -383,8 +360,6 @@ Item {
             mock.moveAnswer = null
             mock.proposed = "cloud/contacts"
             mock.deleted = []
-            mock.moves = []
-            mock.saved = []
             mock.copied = []
             mock.status = ""
             mock.filters = []
@@ -863,9 +838,12 @@ Item {
             verify(!shown(one, "thingPill-book"), "one book: no pill")
         }
 
-        // A move into another book taken back by « Annuler » (review 66 R66-6): the backend's answer
-        // (no token: the Undo's) says the file the card is in now, back in its book; the card and
-        // the page follow it, and the card shows the contact, never « gone ».
+        // A move into another book taken back by « Annuler »: the backend's answer (no token: the
+        // Undo's) says the file the card is in now, back in its book; the card and the page follow
+        // it, and the card shows the contact, never « gone ». The window's side alone: that the
+        // Undo's answer says `now` at all (review 66 R66-6) is the backend's, pinned by
+        // things.rs `a_contact_s_undo_puts_its_card_s_text_back`; the window followed `now` before
+        // (review 68 R68-N5).
         function test_a_move_taken_back_follows_the_card() {
             const back = "/books/jeanne-back.vcf"
             const before = root.cards

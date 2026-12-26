@@ -1629,12 +1629,7 @@ contact-birthday = Anniversaire
 contact-notes = Notes
 contact-web = Site web
 contact-book = Carnet d’adresses
-contact-add-email = Une autre adresse
-contact-add-phone = Un autre numéro
-contact-add-address = Une autre adresse postale
 contact-categories = Catégories
-contact-category-add = catégorie
-contact-category-remove = Retirer la catégorie { $category }
 contact-category-used = Catégories utilisées
 contacts-none-in = Aucun contact dans { $category }.
 set-phone-region = Pays des numéros de téléphone écrits sans indicatif
@@ -4425,7 +4420,6 @@ webauth-failed-cancelled = Annulé.
 task-list-no-tasks = Cette liste ne garde pas de tâches.
 task-list-greyed = Ne garde pas de tâche
 task-move-ask = { $place } ne garderait pas : { $list }. La déplacer quand même ?
-contact-moved = Contact déplacé.
 contact-gone = Ce contact n’est plus là.
 contact-read-only = Ce contact ne peut qu’être lu ici.
 contact-changed-since = Ce contact a changé entre-temps, sur un autre appareil ou à la main : il reste tel qu’il est maintenant.
@@ -11536,11 +11530,6 @@ devices-plain-line = { $label } : { $value }
 
 ## Carnets d’adresses et contacts par lots (vague D) : Contacts ⚙ ▸ Carnets d’adresses, les filtres, la sélection, les parties du nom, l’import.
 
-contact-name-parts = Civilité, prénoms, nom de famille
-contact-name-prefix = Civilité (M., Mme…)
-contact-name-given = Prénoms
-contact-name-family = Nom de famille
-contact-name-suffix = Suffixe
 contact-groups-held = Dans « { $book } », les groupes d’un contact ne décident pas qui peut vous joindre.
 contacts-none-filtered = Aucun contact ne répond à ces filtres.
 contacts-counted-all = { $total ->
