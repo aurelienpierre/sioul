@@ -3530,10 +3530,6 @@ pub mod qobject {
         #[qinvokable]
         fn map_view(self: &Sioul) -> QString;
 
-        /// Where one address is: {"lat", "lon"}, else "".
-        #[qinvokable]
-        fn place_of(self: &Sioul, address: &QString) -> QString;
-
         /// Allows placing addresses (when `allow`), then places those not asked yet, one a second.
         #[qinvokable]
         fn locate_addresses(self: Pin<&mut Sioul>, allow: bool);
@@ -11650,10 +11646,6 @@ impl qobject::Sioul {
 
     fn map_view(&self) -> QString {
         QString::from(&crate::map::view(&self.shared()))
-    }
-
-    fn place_of(&self, address: &QString) -> QString {
-        QString::from(&crate::map::place_of(&address.to_string()))
     }
 
     fn locate_addresses(mut self: Pin<&mut Self>, allow: bool) {

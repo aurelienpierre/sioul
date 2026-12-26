@@ -2407,7 +2407,7 @@ SioulWindow {
                 () => window.close()
             ]
             // A contact's card with its postal address and Directions beside it
-            // (SIOUL_GRAB_STEPS=contact-address; AddressLine.qml), its details unfolded.
+            // (SIOUL_GRAB_STEPS=contact-address; ContactBlock.qml's address acts), its details unfolded.
             readonly property var contactAddressSteps: [
                 () => window.page = 5,
                 () => {},

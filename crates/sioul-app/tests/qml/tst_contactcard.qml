@@ -867,6 +867,26 @@ Item {
             }
         }
 
+        // The way there with no app for geo: links (Directions.qml, asked at each press):
+        // OpenStreetMap's directions, Apple's maps on macOS, an app's link when there is one; an
+        // empty address opens nothing (tst_contactaddress's cases, gone with AddressLine.qml).
+        function test_an_address_s_way_there_without_an_app_for_geo_links() {
+            const block = opened(root.jeanne).block()
+            const went = []
+            block.way.opener = url => { went.push(url); return mock.geo }
+            mock.geo = false
+            try {
+                block.directions("1 Example Road, Springfield")
+                compare(went, ["https://www.openstreetmap.org/directions?to=1%20Example%20Road%2C%20Springfield"])
+                compare(block.way.open(null, "1 Example Road", "osx"), "https://maps.apple.com/?daddr=1%20Example%20Road")
+                mock.geo = true
+                compare(block.way.open({ lat: 48.88, lon: 2.33 }, "3 rue de l'Exemple", "osx"), "geo:48.88,2.33?q=3%20rue%20de%20l'Exemple", "an app there: its link")
+                compare(block.way.open(null, " ", "linux"), "", "an empty address opens nothing")
+            } finally {
+                mock.geo = true
+            }
+        }
+
         // Delete on the card's links' bar: the card closed, its removal asked of the backend
         // (`removeThing`: the ten seconds with Undo, as the row menu's Delete). A card of a book
         // you only read: Delete greyed, its fields kept as they are (its title not written, its

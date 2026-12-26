@@ -119,7 +119,6 @@ fn main() {
         "qml/EventPlaceEditor.qml",
         "qml/EventGuests.qml",
         "qml/Directions.qml",
-        "qml/AddressLine.qml",
         "qml/EventMenu.qml",
         "qml/NeedCard.qml",
         "qml/DoseCard.qml",

@@ -64,11 +64,6 @@ pub(crate) fn view(shared: &Shared) -> String {
     json(&MapView { allowed, tiles: tiles(), pins, waiting, locating: shared.locating.load(Ordering::Relaxed), stopped })
 }
 
-/// Where one address is, when placed: {"lat", "lon"}, else "".
-pub(crate) fn place_of(address: &str) -> String {
-    Places::load(&Places::default_path()).get(address).map(|p| serde_json::json!({ "lat": p.lat, "lon": p.lon }).to_string()).unwrap_or_default()
-}
-
 /// Where a contact lives: the first of `addresses` placed, {"address", "lat", "lon"}, else
 /// "null"; the places' file read once. Asked off the window's thread (`ask("contact-place")`,
 /// ContactBlock.qml).
