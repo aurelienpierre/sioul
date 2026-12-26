@@ -619,10 +619,14 @@ ColumnLayout {
         wrapMode: Text.Wrap
         color: panel.theme.warm
     }
-    RowLayout {
+    // Start, exchange now, stop: on as many lines as a phone needs (OpenDyslexic's
+    // « Échanger maintenant » and « Arrêter le partage » are 392 points side by side).
+    Flow {
+        Layout.fillWidth: true
         spacing: 8
 
         Button {
+            width: Math.min(implicitWidth, parent.width)
             visible: panel.setting
             enabled: !panel.starting && (!panel.byServer || (panel.status.servers || []).length > 0)
             highlighted: true
@@ -644,6 +648,7 @@ ColumnLayout {
             }
         }
         Button {
+            width: Math.min(implicitWidth, parent.width)
             visible: panel.status.on
             text: panel.sioul.text("share-now")
             onClicked: {
@@ -652,6 +657,7 @@ ColumnLayout {
             }
         }
         Button {
+            width: Math.min(implicitWidth, parent.width)
             visible: panel.status.on && !panel.stopping
             flat: true
             text: panel.sioul.text("share-stop")

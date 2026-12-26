@@ -518,7 +518,7 @@ Item {
         }
 
         function test_settings_sharing_fits_a_phone_data() {
-            return [{ tag: "fr on", lang: "fr", on: true }, { tag: "fr off", lang: "fr", on: false }, { tag: "en on", lang: "en", on: true }, { tag: "fr on, wide letters", lang: "fr", on: true, spaced: 3 }, { tag: "fr off, wide letters", lang: "fr", on: false, spaced: 3 }, { tag: "fr on, Atkinson Hyperlegible Next", lang: "fr", on: true, family: "Atkinson Hyperlegible Next" }, { tag: "fr on, OpenDyslexic", lang: "fr", on: true, family: "OpenDyslexic" }, { tag: "fr on, system, 360", lang: "fr", on: true, narrow: true }, { tag: "fr on, Atkinson Hyperlegible Next, 360", lang: "fr", on: true, family: "Atkinson Hyperlegible Next", narrow: true }]
+            return [{ tag: "fr on", lang: "fr", on: true }, { tag: "fr off", lang: "fr", on: false }, { tag: "en on", lang: "en", on: true }, { tag: "fr on, wide letters", lang: "fr", on: true, spaced: 3 }, { tag: "fr off, wide letters", lang: "fr", on: false, spaced: 3 }, { tag: "fr on, Atkinson Hyperlegible Next", lang: "fr", on: true, family: "Atkinson Hyperlegible Next" }, { tag: "fr on, OpenDyslexic", lang: "fr", on: true, family: "OpenDyslexic" }, { tag: "fr on, system, 360", lang: "fr", on: true, narrow: true }, { tag: "fr on, Atkinson Hyperlegible Next, 360", lang: "fr", on: true, family: "Atkinson Hyperlegible Next", narrow: true }, { tag: "fr on, OpenDyslexic, 360", lang: "fr", on: true, family: "OpenDyslexic", narrow: true }]
         }
         // Settings ▸ Sharing (the review: from « Between your devices » down, the whole column laid
         // 648 points wide on a phone).
