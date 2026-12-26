@@ -97,6 +97,16 @@ Section {
         }
     }
 
+    // Put away while an act is asked (its card closed: a phone unloads it): each answer left to
+    // the window's card host (`CardHost.leftActs`), which says its problem in the status line
+    // (review 81 R81-N3).
+    Component.onDestruction: {
+        const left = Object.keys(hours.pending)
+        const host = hours.window ? hours.window.cardHost : null
+        if (left.length > 0 && host && typeof host.actsLeft === "function")
+            host.actsLeft(left)
+    }
+
     // A second press of "Call back…" within a second, or while one is asked, makes nothing (two
     // quick presses, one task).
     function callBack() {

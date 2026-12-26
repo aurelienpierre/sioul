@@ -68,8 +68,9 @@ Item {
         property var forms: ({})
     }
     // The acts a card asked and was put away before their answer (a phone unloads a closed
-    // card: DatedCard.qml), by token: each answer said here, its problem in the status line,
-    // else the agenda's marks follow (review 81 R81-N3).
+    // card: DatedCard.qml, an office's hours in OpeningHours.qml), by token: each answer said
+    // here, its problem (or error) in the status line, else a date's or a person's lets the
+    // agenda's marks follow (review 81 R81-N3).
     property var leftActs: ({})
     function actsLeft(tokens) {
         const left = Object.assign({}, host.leftActs)
@@ -86,10 +87,11 @@ Item {
             const left = Object.assign({}, host.leftActs)
             delete left[token]
             host.leftActs = left
-            const problem = JSON.parse(answer || "{}").problem || ""
+            const read = JSON.parse(answer || "{}")
+            const problem = read.problem || read.error || ""
             if (problem !== "")
                 host.sioul.status = problem
-            else
+            else if (read.kind === "dated" || read.kind === "person")
                 host.window.agendaAgain()
         }
     }

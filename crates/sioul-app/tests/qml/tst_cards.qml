@@ -3715,6 +3715,10 @@ Item {
             mock.thingWritten(mock.datedActs[1].token, JSON.stringify({ kind: "dated", act: "refilled", key: "pa-1", problem: "" }))
             verify(shell.agendaAsked > agenda, "written: the agenda's marks follow")
             compare(Object.keys(host.leftActs).length, 0, "each said once")
+            // An office's hours' act left by its section (OpeningHours.qml): its error said too.
+            host.actsLeft(["hours-call-back x"])
+            mock.thingWritten("hours-call-back x", JSON.stringify({ kind: "hours", act: "call-back", key: "x", error: "task-no-list-yet" }))
+            compare(mock.status, "task-no-list-yet", "an act's error said by the host")
         }
 
         // A paper's « Make a person of “…” » is made by the forms' thread (`personAct`) and said on

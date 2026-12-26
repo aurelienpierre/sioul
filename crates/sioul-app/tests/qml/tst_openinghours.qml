@@ -36,6 +36,14 @@ Item {
     width: 1200
     height: 1600
 
+    // The window's card host (CardHost.qml), as far as a section put away leaves it its acts.
+    readonly property QtObject cardHost: QtObject {
+        property var left: []
+        function actsLeft(tokens) {
+            left = left.concat(tokens)
+        }
+    }
+
     Theme {
         id: testTheme
     }
@@ -690,6 +698,27 @@ Item {
         // where the act was (« Rappeler… » and « C'est un bureau… » to the card, a pick in the
         // status line); an answer heard once the section shows another card says its problem in
         // the status line and nothing on that card (implementer 81, the window's thread).
+        // A section put away while one of its acts is asked (its card closed: a phone unloads it)
+        // leaves that act's token to the window's card host, which says its problem (review 81
+        // R81-N3); an answered one is left to nobody.
+        function test_a_section_put_away_while_asked_leaves_its_act_to_the_card_host() {
+            mock.holdActs = true
+            mock.acts = []
+            root.cardHost.left = []
+            mock.section = JSON.stringify(root.hall)
+            const section = sectionComponent.createObject(root, { width: 600 })
+            section.reload()
+            waitForRendering(section)
+            section.callBack()
+            section.mark()
+            compare(mock.acts.length, 2)
+            mock.answerAct(1)
+            section.destroy()
+            tryVerify(() => root.cardHost.left.length === 1, 2000, "left to the card host")
+            compare(root.cardHost.left[0], mock.acts[0].token, "the act still asked, alone")
+            mock.holdActs = false
+        }
+
         function test_the_section_s_acts_wait_for_their_answer_once_each() {
             mock.holdActs = true
             mock.section = JSON.stringify(root.hall)
