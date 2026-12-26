@@ -818,7 +818,7 @@ CardFrame {
                             text: card.sioul.text("map-directions")
                             Accessible.name: ways.text
                             ToolTip.visible: ways.hovered
-                            ToolTip.text: ways.text
+                            ToolTip.text: card.sioul.text("map-directions")
                             ToolTip.delay: 400
                             onClicked: card.contactPart.addressActs(ways)
                         }
