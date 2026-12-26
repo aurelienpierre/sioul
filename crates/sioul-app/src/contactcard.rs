@@ -80,14 +80,14 @@ pub(crate) fn read(key: &str) -> Result<Value, String> {
 }
 
 /// What one field's write changed in its card's file, for its « Annuler » (review 66 R66-2): the
-/// file, its text before, and its text as the write left it (`after`, read again for Undo to
-/// compare); `written`, the text the writer wrote, byte for byte, which the card's answer reads
-/// its field from (`field_written`).
+/// file, its text before, and `written`, the text the writer wrote, byte for byte, which Undo
+/// compares the file with (`put_back`) and the card's answer reads its field from
+/// (`field_written`); never a second read of the file, which a sync or MCP could write first
+/// (review 79 R79-N1).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Kept {
     pub(crate) path: PathBuf,
     pub(crate) before: String,
-    pub(crate) after: String,
     pub(crate) written: String,
 }
 
@@ -120,9 +120,8 @@ pub(crate) fn write_field(key: &str, field: &str, value: &Value, as_read: Option
         Some(written) => {
             vdir::write_item(&path, &written)?;
             let accounts = crate::pim::account_of(&path).into_iter().collect();
-            // As the file reads now: what « Annuler » must find there to put the text back.
-            let after = crate::files::read_to_string(&path).unwrap_or_else(|_| written.clone());
-            Ok((key.to_string(), accounts, Some(Kept { path, before: text, after, written })))
+            // What « Annuler » must find there to put the text back: the text written.
+            Ok((key.to_string(), accounts, Some(Kept { path, before: text, written })))
         }
         None => Ok((key.to_string(), Vec::new(), None)),
     }
@@ -131,14 +130,15 @@ pub(crate) fn write_field(key: &str, field: &str, value: &Value, as_read: Option
 /// A field's write taken back (its « Annuler », review 66 R66-2): the card's text as it was before
 /// it, byte for byte (its PREF, parameters, groups, an address's parts and its name line, as
 /// MCP's Undo puts a whole file back), never the field written again over the card; only while
-/// its file still holds what that write left, the same lines in any order and folding, REV and
+/// its file still holds what that write wrote (`Kept::written`, never a read after it that a sync
+/// could have written first, review 79 R79-N1), the same lines in any order and folding, REV and
 /// PRODID aside (`same_lines`: a server that answered the write's PUT without an ETag has the
 /// card fetched again, laid out its own way, review 68 R68-N4). Changed since (another device,
 /// by hand, a server that changed a line): nothing is written, and it says so. The accounts
 /// whose sync is to run.
 pub(crate) fn put_back(kept: &Kept) -> Result<Vec<String>, String> {
     let now = crate::files::read_to_string(&kept.path).map_err(|_| tr().text("contact-gone", None))?;
-    if now != kept.after && !same_lines(&now, &kept.after) {
+    if now != kept.written && !same_lines(&now, &kept.written) {
         return Err(tr().text("contact-changed-since", None));
     }
     vdir::write_item(&kept.path, &kept.before)?;
@@ -442,7 +442,7 @@ mod tests {
             // Changed since its write (a sync wrote it): refused, nothing written.
             let (_, _, kept) = write_field(&key, field, &sent, None).unwrap();
             let kept = kept.unwrap();
-            let synced = kept.after.replace("END:VCARD", "NOTE:from the server\r\nEND:VCARD");
+            let synced = kept.written.replace("END:VCARD", "NOTE:from the server\r\nEND:VCARD");
             vdir::store_item(&file, &synced).unwrap();
             assert_eq!(put_back(&kept), Err(tr().text("contact-changed-since", None)), "{name}");
             assert_eq!(std::fs::read_to_string(&file).unwrap(), synced, "{name}: nothing written");
@@ -451,7 +451,7 @@ mod tests {
             vdir::store_item(&file, text).unwrap();
             let (_, _, kept) = write_field(&key, field, &sent, None).unwrap();
             let kept = kept.unwrap_or_else(|| panic!("{name}: written again"));
-            let mut lines = sioul_core::lines::unfold(&kept.after);
+            let mut lines = sioul_core::lines::unfold(&kept.written);
             let uid = lines.remove(lines.iter().position(|l| l.starts_with("UID:")).unwrap());
             let end = lines.len() - 1;
             lines.insert(end, uid);
@@ -459,14 +459,14 @@ mod tests {
                 *line = "REV:20300101T000000Z".to_string();
             }
             let refetched = lines.join("\n") + "\n";
-            assert_ne!(refetched, kept.after, "{name}");
+            assert_ne!(refetched, kept.written, "{name}");
             vdir::store_item(&file, &refetched).unwrap();
             put_back(&kept).unwrap_or_else(|e| panic!("{name}: refused after the server's own layout: {e}"));
             assert_eq!(std::fs::read_to_string(&file).unwrap(), text, "{name}: put back byte for byte");
             // The same layout with a line changed: refused.
             let (_, _, kept) = write_field(&key, field, &sent, None).unwrap();
             let kept = kept.unwrap();
-            let changed = kept.after.replace("FN:", "FN:Autre ");
+            let changed = kept.written.replace("FN:", "FN:Autre ");
             vdir::store_item(&file, &changed).unwrap();
             assert_eq!(put_back(&kept), Err(tr().text("contact-changed-since", None)), "{name}: a line changed");
         }
@@ -487,7 +487,9 @@ mod tests {
 
     /// A change's answer reads its field from the text the writer wrote (`Kept::written`), never a
     /// second read of the file (review 78 R78-N2): a sync that writes the file right after gives
-    /// its own lines to a read, never to that answer.
+    /// its own lines to a read, never to that answer; and Undo compares the file with that text
+    /// alone, so the sync's change is never undone (review 79 R79-N1). Fails without R79-N1:
+    /// `Kept` then needs `after`, the read after the write, which Undo compared with instead.
     #[test]
     fn a_change_s_answer_reads_the_text_written() {
         let book = book("zz-card-written");
@@ -510,6 +512,16 @@ mod tests {
         vdir::store_item(&file, &synced).unwrap();
         assert_eq!(field_written(&kept, "phones")[1]["value"].as_str(), Some("tel:+33-4-00-00-00-01"), "never the sync's line");
         assert_eq!(read(&key).unwrap()["phones"][1]["value"].as_str(), Some("tel:+33-4-00-00-00-99"), "a read says it");
+        // Undo compares the file with the text written, never a read after it (review 79 R79-N1):
+        // a sync that wrote the file right after the write (before any such read) is never undone.
+        let kept_after_sync = Kept { path: file.clone(), before: kept.before.clone(), written: kept.written.clone() };
+        assert_eq!(put_back(&kept_after_sync), Err(tr().text("contact-changed-since", None)), "the sync's line kept");
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), synced, "nothing written");
+        // The text written there again, laid out its server's way (R68-N4): put back.
+        let refetched = sioul_core::lines::unfold(&kept.written).into_iter().map(|l| if l.starts_with("REV:") { "REV:20300101T000000Z".to_string() } else { l }).collect::<Vec<_>>().join("\n") + "\n";
+        vdir::store_item(&file, &refetched).unwrap();
+        put_back(&kept).unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), kept.before, "put back byte for byte");
         let _ = std::fs::remove_dir_all(&book.dir);
     }
 

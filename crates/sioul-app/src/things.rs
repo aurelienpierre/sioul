@@ -2457,7 +2457,7 @@ mod tests {
         let (now, _, kept) = crate::contactcard::write_field(&key, "phones", &sent, None).unwrap();
         let kept = kept.unwrap();
         let written = written_as_read(&shared, "contact", &now, "phones").unwrap();
-        assert_eq!(written, sioul_core::contacts::card_fields(&kept.after)["phones"], "the field as the file holds it");
+        assert_eq!(written, sioul_core::contacts::card_fields(&kept.written)["phones"], "the field as the file holds it");
         assert_eq!(crate::contactcard::field_written(&kept, "phones"), written, "read from the text written, the same as the card reads it");
         assert_eq!(written[0]["value"], json!("tel:06-12-34-56-78"), "the writer's layout: {written}");
         assert_eq!(written[0]["was"], written[0]["value"], "what it was read as, for the next write");
