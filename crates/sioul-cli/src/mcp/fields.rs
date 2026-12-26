@@ -128,13 +128,15 @@ pub(super) fn unmasked(key: &str, given: &Value, shown: Option<&Value>, real: Op
         (Value::Array(items), Value::Array(shown_items), Value::Array(real_items)) if shown_items.len() == real_items.len() => {
             let mut taken = vec![false; real_items.len()];
             let mut out = Vec::with_capacity(items.len());
-            for (at, item) in items.iter().enumerate() {
+            for item in items {
                 if real_items.contains(item) {
                     out.push(item.clone());
                     continue;
                 }
                 let masks = |j: usize| shown_items[j] == *item && real_items[j] != *item;
-                let found = (at < real_items.len() && !taken[at] && masks(at)).then_some(at).or_else(|| (0..real_items.len()).find(|&j| !taken[j] && masks(j)));
+                // The first read entry it masks not taken yet, in read order: entries masked alike
+                // come back in the order they were read, never by the place given (review 83 R83-N3).
+                let found = (0..real_items.len()).find(|&j| !taken[j] && masks(j));
                 if let Some(j) = found {
                     let alike: Vec<&Value> = (0..real_items.len()).filter(|&i| masks(i)).map(|i| &real_items[i]).collect();
                     let different = alike.iter().any(|v| *v != alike[0]);

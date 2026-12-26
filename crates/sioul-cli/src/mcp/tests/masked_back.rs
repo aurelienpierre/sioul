@@ -43,6 +43,10 @@ fn what_was_read_masked_is_taken_back_to_what_it_hides() {
     let two = json!([LINK, "https://example.org/a", LINK_TWO]);
     let both = unmasked("urls", &json!(["[link hidden]", "https://example.org/a", "[link hidden]", "https://example.org/n"]), Some(&shown(&two)), Some(&two)).unwrap();
     assert_eq!(both, json!([LINK, "https://example.org/a", LINK_TWO, "https://example.org/n"]));
+    // A new one first: the two masked alike still in the order they were read (review 83 R83-N3).
+    let pair = json!([LINK, LINK_TWO]);
+    let after_new = unmasked("urls", &json!(["https://example.org/n", "[link hidden]", "[link hidden]"]), Some(&shown(&pair)), Some(&pair)).unwrap();
+    assert_eq!(after_new, json!(["https://example.org/n", LINK, LINK_TWO]));
     let one = unmasked("urls", &json!(["https://example.org/a", "[link hidden]"]), Some(&shown(&two)), Some(&two)).unwrap_err();
     assert!(one.contains("which one is meant") && one.contains("Nothing was written"), "{one}");
     // The same link twice: either is the one.
