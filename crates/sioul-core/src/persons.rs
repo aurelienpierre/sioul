@@ -1341,25 +1341,26 @@ impl Persons {
         persons
     }
 
-    /// The person an agenda is (docs/persons.md): its `person` key when that
-    /// person is here, else its name matched to a person of its relation.
+    /// The person an agenda is (docs/persons.md): its `person` key's person;
+    /// with no key, its name matched to a person of its relation. A key that
+    /// names nobody here (a person deleted, or not arrived yet) gives nobody,
+    /// so that an agenda kept from agents for a deleted person is never
+    /// given to a later namesake by its name: it stays kept until a person is
+    /// chosen again in Agenda ⚙.
     pub fn of_agenda(&self, said: &crate::agendas::Said, relation: Relation) -> Option<&Person> {
-        if let Some(id) = said.person.as_deref().map(str::trim).filter(|id| !id.is_empty())
-            && let Some(person) = self.get(id)
-        {
-            return Some(person);
+        if let Some(id) = said.person.as_deref().map(str::trim).filter(|id| !id.is_empty()) {
+            return self.get(id);
         }
         let name = said.name.as_deref().map(str::trim).filter(|n| !n.is_empty())?;
         self.persons.iter().find(|p| p.relation() == relation && p.named(name))
     }
 
-    /// A child's agenda's other parent: its `parent_person` key when that
-    /// person is here, else its `parent` matched to a child's other parent.
+    /// A child's agenda's other parent: its `parent_person` key's person;
+    /// with no key, its `parent` matched to a child's other parent. A key that
+    /// names nobody here gives nobody, as `of_agenda`.
     pub fn parent_of_agenda(&self, said: &crate::agendas::Said) -> Option<&Person> {
-        if let Some(id) = said.parent_person.as_deref().map(str::trim).filter(|id| !id.is_empty())
-            && let Some(person) = self.get(id)
-        {
-            return Some(person);
+        if let Some(id) = said.parent_person.as_deref().map(str::trim).filter(|id| !id.is_empty()) {
+            return self.get(id);
         }
         let name = said.parent.as_deref().map(str::trim).filter(|n| !n.is_empty())?;
         self.persons.iter().find(|p| p.relation() == Relation::OtherParent && p.named(name))
@@ -2021,6 +2022,60 @@ mod tests {
         renamed.sort();
         assert_eq!(renamed, [("a/school".to_string(), "name", "Léa M.".to_string()), ("a/sport".to_string(), "name", "Léa M.".to_string())]);
         assert_eq!(renamed_agendas(&calendars, &persons, &sam, "Samuel"), [("a/school".to_string(), "parent", "Samuel".to_string())], "the agenda saying Samuel already keeps it");
+    }
+
+    /// R65-2: an agenda keyed to a partner kept from agents, the partner
+    /// deleted, then a new partner of the same name made and opened: the
+    /// agenda names nobody and stays kept, health included; never given to
+    /// the namesake by its name. A child's agenda keyed to a deleted other
+    /// parent gets no namesake as its other parent either. An agenda with no
+    /// key still finds its person by name, and a key whose person arrives
+    /// later reads them once they are here.
+    #[test]
+    fn a_deleted_person_s_kept_agenda_stays_kept_from_a_later_namesake() {
+        use crate::agendas::{Agenda, Said};
+        let mut persons = Persons::default();
+        let first = persons.put(Person { name: "Sam".into(), relation: "partner".into(), ..Person::default() });
+        let parent = persons.put(Person { name: "Alex".into(), relation: "other-parent".into(), ..Person::default() });
+        let text = |t: &str| (!t.is_empty()).then(|| t.to_string());
+        let calendars: BTreeMap<String, Said> = [
+            ("a/sam".to_string(), Said { whose: text("partner"), name: text("Sam"), person: text(&first), ..Said::default() }),
+            ("a/kid".to_string(), Said { whose: text("child"), name: text("Noa"), parent: text("Alex"), parent_person: text(&parent), ..Said::default() }),
+            ("a/plain".to_string(), Said { whose: text("partner"), name: text("Sam"), ..Said::default() }),
+            ("a/later".to_string(), Said { whose: text("partner"), name: text("Sam"), person: text("p-later"), ..Said::default() }),
+        ]
+        .into();
+        let collection = |id: &str| crate::vdir::Collection { kind: crate::vdir::Kind::Calendars, account: "a".into(), id: id.into(), dir: PathBuf::from(format!("/nowhere/a/{id}")), name: id.into(), color: None, read_only: false, components: vec!["VEVENT".into()] };
+        let agendas = |persons: &Persons| -> Vec<Agenda> { calendars.keys().map(|place| Agenda::of(&collection(&place[2..]), &calendars[place], &crate::config::Config::default(), false, &|| true).with_persons(persons)).collect() };
+        let kept = |persons: &Persons| persons.closed_agendas(&agendas(persons));
+        assert!(kept(&persons).contains("a/sam"), "kept while the partner is closed");
+        // Deleted: their names said to be no person, as a Delete does.
+        persons.remove(&first);
+        persons.remove(&parent);
+        persons.not_persons.extend(["Sam".to_string(), "Alex".to_string()]);
+        assert!(kept(&persons).contains("a/sam"));
+        // A new partner « Sam » and a new other parent « Alex » made by hand, opened, health too.
+        persons.a_person_again(&["Sam".to_string(), "Alex".to_string()]);
+        let second = persons.put(Person { name: "Sam".into(), relation: "partner".into(), agents: true, agents_health: true, ..Person::default() });
+        let alex = persons.put(Person { name: "Alex".into(), relation: "other-parent".into(), agents: true, ..Person::default() });
+        assert!(persons.of_agenda(&calendars["a/sam"], Relation::Partner).is_none(), "a key naming nobody gives nobody");
+        assert!(persons.parent_of_agenda(&calendars["a/kid"]).is_none(), "the same for a child's other parent");
+        let read = agendas(&persons);
+        let sam = read.iter().find(|a| a.id == "a/sam").unwrap();
+        assert_eq!(sam.person_id, "", "never the namesake's");
+        assert_eq!(read.iter().find(|a| a.id == "a/kid").unwrap().parent_person, "");
+        assert!(persons.closed_agendas(&read).contains("a/sam"), "still kept from agents");
+        assert!(persons.health_kept_agendas(&read).contains("a/sam"), "its health too");
+        // No key: found by name, as before; opened.
+        assert_eq!(persons.of_agenda(&calendars["a/plain"], Relation::Partner).map(|p| p.id.clone()), Some(second.clone()));
+        assert!(!persons.closed_agendas(&read).contains("a/plain"));
+        assert!(!persons.health_kept_agendas(&read).contains("a/plain"));
+        assert_eq!(persons.parent_of_agenda(&Said { whose: text("child"), name: text("Noa"), parent: text("Alex"), ..Said::default() }).map(|p| p.id.clone()), Some(alex));
+        // A key whose person has not arrived yet: kept until they arrive, then theirs.
+        assert!(kept(&persons).contains("a/later"));
+        persons.put(Person { id: "p-later".into(), name: "Sam B.".into(), relation: "partner".into(), agents: true, ..Person::default() });
+        assert!(!kept(&persons).contains("a/later"), "arrived and opened");
+        assert!(kept(&persons).contains("a/sam"));
     }
 
     #[test]

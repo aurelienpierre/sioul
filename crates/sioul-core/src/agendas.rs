@@ -456,10 +456,12 @@ impl Agenda {
         (self.whose, if self.person_id.is_empty() { crate::persons::key(&self.person) } else { self.person_id.clone() })
     }
 
-    /// Its persons (docs/persons.md): whose it is (`Said::person`, else its
-    /// name matched to a person of its relation) and, a child's, the other
-    /// parent (`Said::parent_person`, else `parent` matched to a child's other
-    /// parent), each shown by their person's name now. Nothing is written.
+    /// Its persons (docs/persons.md): whose it is (`Said::person`; with no
+    /// key, its name matched to a person of its relation) and, a child's, the
+    /// other parent (`Said::parent_person`; with no key, `parent` matched to a
+    /// child's other parent), each shown by their person's name now. A key
+    /// that names nobody here gives nobody (`Persons::of_agenda`). Nothing is
+    /// written.
     pub fn with_persons(mut self, persons: &crate::persons::Persons) -> Agenda {
         use crate::persons::Relation;
         let relation = match self.whose {

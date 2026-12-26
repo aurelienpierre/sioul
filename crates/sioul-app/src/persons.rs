@@ -1391,6 +1391,23 @@ mod tests {
         assert_eq!(key(), partner, "the key stays, naming nobody");
         assert_ne!(key(), other, "never the namesake's");
         assert!(said.is_empty(), "nothing written: {said:?}");
+        // Read as agents get it (R65-2): still kept, and still once a new partner « Sam » is made and opened.
+        let read = |store: &Persons| {
+            let collection = sioul_core::vdir::Collection { kind: sioul_core::vdir::Kind::Calendars, account: "cloud".into(), id: "sam".into(), dir: std::path::PathBuf::from("/nowhere/cloud/sam"), name: "sam".into(), color: None, read_only: false, components: vec!["VEVENT".into()] };
+            let config = load_config();
+            vec![sioul_core::agendas::Agenda::of(&collection, &config.agenda.calendars["cloud/sam"], &config, false, &|| true).with_persons(store)]
+        };
+        let now = Persons::load(&path);
+        assert!(now.closed_agendas(&read(&now)).contains("cloud/sam"), "kept: its key names nobody");
+        let again = own.made(&persons::change(&path, |s| s.put(Person { name: "Sam".into(), relation: "partner".into(), agents: true, agents_health: true, ..Person::default() })).unwrap());
+        let now = Persons::load(&path);
+        assert!(now.get(&again).is_some_and(|p| p.agents));
+        let agendas = read(&now);
+        assert_eq!(agendas[0].person_id, "", "never the new namesake's");
+        assert!(now.closed_agendas(&agendas).contains("cloud/sam"), "still kept from agents");
+        assert!(now.health_kept_agendas(&agendas).contains("cloud/sam"), "its health too");
+        assert_eq!(tie_role("cloud/sam"), "");
+        assert_eq!(key(), partner, "the key still names the deleted partner");
     }
 
     /// Persons made from older texts are said once: each with the agenda and
