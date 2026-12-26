@@ -431,7 +431,7 @@ Item {
                 let at = now
                 for (const part of parts.slice(0, -1))
                     at = at[part] = at[part] || {}
-                at[parts[parts.length - 1]] = JSON.parse(value)
+                at[parts[parts.length - 1]] = mock.layOut !== null ? mock.layOut(field, JSON.parse(value)) : JSON.parse(value)
                 mock.structured = now
             }
             // The labelled lines' stand-in is written as its writer would: read again as changed.
@@ -451,7 +451,24 @@ Item {
                 at = at !== null && at !== undefined && typeof at === "object" ? at[part] : undefined
             if (at !== undefined)
                 answer.written = at
+            if (mock.holdAnswers) {
+                mock.heldAnswers = mock.heldAnswers.concat([{ token: token, answer: JSON.stringify(answer) }])
+                return
+            }
             Qt.callLater(() => mock.thingWritten(token, JSON.stringify(answer)))
+        }
+        // The writer's own layout of what it writes (a structured entry's field as its file
+        // holds it, `written_as_read`), or null: written as sent.
+        property var layOut: null
+        // Answers held until the test gives them (`answerHeld`), for a write answered after
+        // words were typed again.
+        property bool holdAnswers: false
+        property var heldAnswers: []
+        function answerHeld() {
+            const held = mock.heldAnswers
+            mock.heldAnswers = []
+            for (const one of held)
+                mock.thingWritten(one.token, one.answer)
         }
         // The card sends {fill, now, held}: what it was made from, what came from now, what was touched.
         function makeThing(token, kind, edit, ties) {
@@ -566,6 +583,9 @@ Item {
             mock.removed = []
             mock.labelled = { title: "Ada", emails: [{ label: "work,pref", value: "ada@example.org", kept: 1 }, { label: "home", value: "bea@example.org" }] }
             mock.structured = root.structuredRecord()
+            mock.layOut = null
+            mock.holdAnswers = false
+            mock.heldAnswers = []
             mock.clients = { "c1": root.clientRecord() }
             mock.projects = { "p1": { title: "Atelier de reliure", status: "", kind: "", area: "leisure", rate: 0, client: "", budget: "", outcome: "", waiting_for: "", look_again: "", record: "", ai: true } }
             root.opened = []
@@ -1488,6 +1508,83 @@ Item {
             keyClick(Qt.Key_Return)
             compare(mock.changes.length, 1)
             compare(mock.changes[0].value.map(i => i.value), ["FR2", "904 123 452", "X124"])
+        }
+
+        // The structured stand-in shown, its writer laying out what it writes (a city in capitals,
+        // an identifier's letters apart from its digits), its answers held until given.
+        function laidOutCard() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            win.requestActivate()
+            tryVerify(() => win.active, 2000, "the card's window in front")
+            verify(host.show({ kind: "routine", itemId: "structured" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && host.thingCard.thingId === "structured", 5000)
+            const card = host.thingCard
+            tryVerify(() => root.find(card, "thingIdValue-billing.ids-1") !== null && root.find(card, "thingPart-places-0-city") !== null, 2000)
+            mock.layOut = (field, value) => field === "places" ? value.map(p => Object.assign({}, p, { city: String(p.city).toUpperCase() }))
+                                                               : field === "billing.ids" ? value.map(i => Object.assign({}, i, { value: String(i.value).replace(/^([A-Z]+)(\d)/, "$1-$2") })) : value
+            mock.holdAnswers = true
+            mock.status = ""
+            return card
+        }
+
+        // Review 78 R78-3 (mutation F): « 1 » written in a place's city, then in an identifier's
+        // value; « 2 » typed in the same field before the write's answer; the answer and its read
+        // lay the field out the writer's way. Left, the field writes its words: the rows the read
+        // updates as it is shown never set them back (the `showing` guards of a place's part and
+        // of an identifier's value; a street's is tst_contactcard's, on an address).
+        function test_a_part_and_an_identifier_just_written_typed_again_keep_their_words() {
+            const card = laidOutCard()
+            const reread = () => mock.answered(card.cardAsk.kind + " " + card.cardAsk.args, mock.ask(card.cardAsk.kind, card.cardAsk.args))
+            const typedAgain = name => {
+                const item = root.find(card, name)
+                item.forceActiveFocus()
+                item.cursorPosition = item.text.length
+                keyClick(Qt.Key_1)
+                keyClick(Qt.Key_Return)
+                keyClick(Qt.Key_2)
+                compare(card.typing.field, name.indexOf("places") >= 0 ? "places" : "billing.ids", name + ": typed again")
+                mock.answerHeld()
+                reread()
+                tryVerify(() => card.parked !== null, 2000, name + ": the read waits")
+                item.focus = false
+                return item
+            }
+            const city = typedAgain("thingPart-places-0-city")
+            compare(mock.changes.map(c => c.value[0].city), ["Paris1", "Paris12"], "the city's words written, never set back")
+            compare(mock.status, "")
+            mock.answerHeld()
+            reread()
+            tryVerify(() => city.text === "PARIS12", 2000, "read back as the file holds it")
+            mock.changes = []
+            const value = typedAgain("thingIdValue-billing.ids-1")
+            compare(mock.changes.map(c => c.value[1].value), ["X11", "X112"], "the identifier's words written, never set back")
+            compare(mock.status, "")
+            mock.answerHeld()
+            reread()
+            tryVerify(() => value.text === "X-112", 2000, "read back as the file holds it")
+        }
+
+        // Review 78 R78-3 (mutation E), review 76 R76-5 on an identifier: its value written, its
+        // kind's list opened before the write's answer, which lays the value out the writer's
+        // way. Its own identifier as written has not moved: the kind chosen is written onto it.
+        function test_a_kind_chosen_after_its_own_identifier_came_back_laid_out_is_written() {
+            const card = laidOutCard()
+            const value = root.find(card, "thingIdValue-billing.ids-1")
+            value.forceActiveFocus()
+            value.cursorPosition = value.text.length
+            keyClick(Qt.Key_3)
+            keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 1, "the value written")
+            const box = root.find(card, "thingIdKind-billing.ids-1")
+            box.popup.open()
+            verify(box.openedOn !== "", "the list open on its identifier as sent")
+            mock.answerHeld()
+            tryVerify(() => card.thing.record.billing.ids[1].value === "X-13", 2000, "taken as written")
+            box.activated(box.model.indexOf("SIRET"))
+            box.popup.close()
+            compare(mock.changes.length, 2, "its own identifier: the kind written")
+            compare(mock.status, "")
+            compare(mock.changes[1].value[1], { kind: "siret", value: "X-13", printed: true })
         }
 
         // Review 74 R74-1 (probes PUi, PUe): an identifier's value and a place's city typed and
