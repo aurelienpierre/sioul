@@ -51,6 +51,30 @@ Item {
         function setAgendaField(id, field, value) { return "" }
         function setAgendaBusy(id, counts) { mock.calls = mock.calls.concat([["busy", id, counts]]); return "" }
         function readAgendaSharing(id) { mock.calls = mock.calls.concat([["sharing", id]]) }
+        // The offer read off the window's thread (`ask("subscribe-officials")`), said by
+        // `answered` at once, or held (`holdOffer`) until `answerOffer()`.
+        signal answered(string key, string answer)
+        property bool holdOffer: false
+        property int offerAsks: 0
+        function ask(kind, json) {
+            // The agendas' page, as `agendas_setup` reads it, at once.
+            if (kind === "agendas-setup") {
+                const view = mock.agendasSetup()
+                mock.answered(kind + " " + json, view)
+                return view
+            }
+            if (kind !== "subscribe-officials")
+                return ""
+            mock.offerAsks += 1
+            if (mock.holdOffer)
+                return ""
+            const answer = mock.subscribeOfficials()
+            mock.answered(kind + " " + json, answer)
+            return answer
+        }
+        function answerOffer() {
+            mock.answered("subscribe-officials {}", mock.subscribeOfficials())
+        }
         // As `subscriptions::officials` orders them: the person's country first, when it has some.
         function subscribeOfficials() {
             const france = { code: "FR", name: "France" }
@@ -174,6 +198,8 @@ Item {
             mock.calls = []
             mock.refusal = ""
             mock.home = "FR"
+            mock.holdOffer = false
+            mock.offerAsks = 0
             mock.holdActs = false
             mock.actTokens = []
             mock.status = ""
@@ -229,6 +255,39 @@ Item {
             compare(JSON.stringify(mock.calls.find(c => c[0] === "person")), JSON.stringify(["person", "subscribed/timetable", "person", "p-lea"]))
             verify(!form.visible, "done: the form folds away")
             compare(root.fits(setup).length, 0, "nothing wider than the panel")
+        }
+
+        // The official calendars are read off the window's thread (`ask("subscribe-officials")`):
+        // none offered before the answer, then the person's country's; an answer coming after the
+        // person chose another country keeps that choice; the form opened again shows the person's
+        // country again.
+        function test_the_official_calendars_are_read_off_the_window_s_thread() {
+            mock.holdOffer = true
+            const setup = made()
+            mouseClick(root.one(setup, "agendaSubscribe"))
+            const form = root.one(setup, "subscribeForm")
+            verify(form.visible)
+            compare(mock.offerAsks, 1, "asked when it opens")
+            compare(form.officials.length, 0, "nothing before its answer")
+            mock.answerOffer()
+            compare(form.officials.length, 4, "its answer taken")
+            compare(form.country, "FR")
+            verify(!form.elsewhere)
+            // Another country chosen; an answer coming then keeps that choice.
+            mouseClick(root.one(form, "subscribeAnotherCountry"))
+            form.showCountry("GB")
+            mock.home = "GB"
+            mock.answerOffer()
+            compare(form.country, "GB", "the choice kept")
+            verify(form.elsewhere)
+            compare(form.offer.home, "GB", "the new answer taken")
+            // Opened again: asked again, the person's own country shown.
+            mock.holdOffer = false
+            mock.home = "FR"
+            form.begin()
+            compare(mock.offerAsks, 2)
+            compare(form.country, "FR")
+            verify(!form.elsewhere)
         }
 
         function test_another_country_s_calendars_data() {

@@ -75,15 +75,9 @@ ColumnLayout {
             form.making = ""
             form.makingFor = ""
         }
-        try {
-            form.offer = JSON.parse(form.sioul.subscribeOfficials() || "{}")
-        } catch (e) {
-            form.offer = {}
-        }
-        form.officials = form.offer.officials || []
-        form.elsewhere = !form.homeHas
-        form.country = form.homeHas ? form.home : ""
-        countryChoice.currentIndex = 0
+        form.countryChosen = false
+        form.offerAsk.again()
+        form.offerTook()
         form.problem = ""
         form.official = ""
         address.text = ""
@@ -111,8 +105,36 @@ ColumnLayout {
         name.forceActiveFocus()
     }
 
+    // The official calendars offered, read off the window's thread (`subscribe-officials`,
+    // `subscriptions::officials`), taken when they come: the list always; the country shown only
+    // while the person has chosen none since the form opened (`countryChosen`), so that an answer
+    // coming late never takes the person's choice away.
+    readonly property Asked offerAsk: Asked {
+        sioul: form.sioul
+        kind: "subscribe-officials"
+        args: "{}"
+        onArrived: form.offerTook()
+    }
+    property bool countryChosen: false
+    function offerTook() {
+        let offer = {}
+        try {
+            offer = JSON.parse(form.offerAsk.text || "{}")
+        } catch (e) {
+            offer = {}
+        }
+        form.offer = offer
+        form.officials = offer.officials || []
+        if (form.countryChosen)
+            return
+        form.elsewhere = !form.homeHas
+        form.country = form.homeHas ? form.home : ""
+        countryChoice.currentIndex = 0
+    }
+
     // Another country's calendars: none chosen until one is, the person's own among the countries.
     function showCountry(code) {
+        form.countryChosen = true
         form.country = code
         publicChoice.currentIndex = 0
         schoolChoice.currentIndex = 0

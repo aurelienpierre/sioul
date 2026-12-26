@@ -1247,11 +1247,6 @@ pub mod qobject {
         #[qinvokable]
         fn agendas_setup(self: &Sioul) -> QString;
 
-        /// The official French calendars offered (Agenda ⚙ ▸ Subscribe to a
-        /// calendar…), as JSON (`subscriptions::officials`).
-        #[qinvokable]
-        fn subscribe_officials(self: &Sioul) -> QString;
-
         /// One field of a subscribed calendar ("url", "name", "holidays",
         /// "days_off", "after_class", "colour"); returns what went wrong, else "".
         #[qinvokable]
@@ -9403,10 +9398,6 @@ impl qobject::Sioul {
         QString::from(&problem)
     }
 
-    fn subscribe_officials(&self) -> QString {
-        QString::from(&crate::subscriptions::officials())
-    }
-
     fn set_subscription_field(self: Pin<&mut Self>, id: &QString, field: &QString, value: &QString) -> QString {
         QString::from(&crate::subscriptions::set_field(&self.qt_thread(), &self.shared(), &id.to_string(), &field.to_string(), &value.to_string()))
     }
@@ -12868,6 +12859,9 @@ impl qobject::Sioul {
                 let key = asked["key"].as_str().unwrap_or_default().to_string();
                 Arc::new(move || Some(crate::offices::contact_hours(&key)).filter(|t| !t.is_empty()).unwrap_or_else(|| "null".into()))
             }
+            // The official calendars offered (Agenda ⚙ ▸ Subscribe to a calendar…, SubscribeForm.qml):
+            // the configuration read off the window's thread (`subscriptions::officials`).
+            "subscribe-officials" => Arc::new(crate::subscriptions::officials),
             // A date asked's card, by {kind, key} (`dated::card`), read off the window's thread.
             "dated-card" => {
                 let asked: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
@@ -14605,6 +14599,7 @@ mod tests {
     /// (`dated_act` → `dated::act`, told by `thing_written` with their token): `set_invoice_paid`
     /// is gone, DatedCard.qml and ProjectsPage.qml call no synchronous door (implementer 83, the
     /// window's thread). LettersSection, PorchPage, PapersPage and HealthPage still call theirs.
+    /// The official calendars a subscription offers are asked the same way (`subscribe-officials`).
     #[test]
     fn a_date_asked_s_card_reads_and_acts_off_the_window_s_thread() {
         let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -14637,6 +14632,10 @@ mod tests {
         assert!(card.contains("kind: \"dated-card\"") && card.contains("card.sioul.datedAct(token, act, JSON.stringify(args))"), "the card asks and acts");
         let projects = std::fs::read_to_string(dir.join("qml/ProjectsPage.qml")).unwrap();
         assert!(!projects.contains(".setInvoicePaid(") && projects.contains("page.sioul.datedAct(token, \"invoice-paid\""), "the Projects page's « Payée »");
+        // The official calendars a subscription offers, asked too (`subscribe-officials`).
+        assert!(!code.contains("fn subscribe_officials(") && code.contains("\"subscribe-officials\" => Arc::new(crate::subscriptions::officials),"));
+        let form = std::fs::read_to_string(dir.join("qml/SubscribeForm.qml")).unwrap();
+        assert!(!form.contains(".subscribeOfficials(") && form.contains("kind: \"subscribe-officials\""), "the subscription's form asks its offer");
     }
 
     /// An agenda made (« Nouvel agenda… », a new task list) or subscribed to from its form is
