@@ -1238,6 +1238,45 @@ Item {
             compare(mock.changes.length, 1)
         }
 
+        // Review 74 R74-1 (probes PU, PU2): « x » typed in b and taken back, so b says what it held;
+        // another device puts z first meanwhile; b left (PU) or Enter pressed (PU2). The read is
+        // shown, its rows made again, and the old row writes nothing: never [z, b, b], a taken out.
+        function test_a_line_typed_back_then_left_writes_nothing_over_a_list_changed_meanwhile() {
+            typedBackThenEnded("left")
+        }
+        function test_a_line_typed_back_then_entered_writes_nothing_over_a_list_changed_meanwhile() {
+            typedBackThenEnded("enter")
+        }
+        function typedBackThenEnded(ends) {
+            mock.status = ""
+            mock.changes = []
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://a.example.org", "https://b.example.org"] }), root.shared]
+            const card = createTemporaryObject(bareCard, root)
+            card.show("contact", root.jeanne.key)
+            tryVerify(() => card.there && root.named(card, "thingLine-urls-1") !== undefined, 2000, "the card read")
+            const b = root.named(card, "thingLine-urls-1")
+            b.forceActiveFocus()
+            b.cursorPosition = b.text.length
+            keyClick(Qt.Key_X)
+            keyClick(Qt.Key_Backspace)
+            compare(b.text, "https://b.example.org", "typed back as it was")
+            compare(card.typing.index, 1, "the words still typed")
+            root.cards = [root.office, Object.assign({}, root.jeanne, { urls: ["https://z.example.org", "https://a.example.org", "https://b.example.org"] }), root.shared]
+            mock.itemsChanged("contacts", JSON.stringify(["jeanne-1"]))
+            tryVerify(() => card.parked !== null, 2000, "the read waits")
+            if (ends === "left")
+                b.focus = false
+            else
+                keyClick(Qt.Key_Return)
+            compare(mock.changes.length, 0, ends + ": a is never taken out")
+            compare(card.typing, null, ends + ": the card waits on no row")
+            compare(card.parked, null, ends + ": the read shown")
+            tryVerify(() => root.named(card, "thingLine-urls-2") !== undefined, 2000, ends + ": the rows made again")
+            wait(50)
+            compare([0, 1, 2].map(i => root.named(card, "thingLine-urls-" + i).text), ["https://z.example.org", "https://a.example.org", "https://b.example.org"], ends + ": the lines as read")
+            compare(mock.changes.length, 0, ends + ": nothing sent as the rows are made again")
+        }
+
         // Review 73 R73-N5: words typed in b while a line is appended elsewhere, then b left for
         // no line: refused, the words go, and no row made again takes the caret back.
         function test_a_refused_line_left_gives_no_row_the_caret() {

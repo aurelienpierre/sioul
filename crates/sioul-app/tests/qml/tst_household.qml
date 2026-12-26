@@ -815,6 +815,66 @@ Item {
             mock.personsChanged()
         }
 
+        // Review 74 R74-1 (probes PUp, PU4): a digit typed in a number and taken back, so the line
+        // says what it held; another device changes the count meanwhile; Enter, or the line left.
+        // The read is shown and the old row writes nothing: no number given another's value
+        // (ph9 put first), none lost (ph1 removed); each id keeps its own number.
+        function test_a_number_typed_back_writes_nothing_over_numbers_changed_meanwhile() {
+            const kept = mock.records
+            const lea = phones => {
+                const persons = Object.assign({}, mock.records)
+                persons["p-lea"] = Object.assign({}, persons["p-lea"], { phones: phones })
+                mock.records = persons
+                mock.personsChanged()
+            }
+            const one = { id: "ph1", label: "mobile", value: "+33 6 00 00 00 01" }
+            const two = { id: "ph2", label: "mobile", value: "+33 6 00 00 00 02" }
+            const three = { id: "ph3", label: "mobile", value: "+33 6 00 00 00 03" }
+            const nine = { id: "ph9", label: "mobile", value: "+33 4 00 00 00 09" }
+            const typedBack = () => {
+                const second = find(person, "thingLine-phones-1")
+                second.forceActiveFocus()
+                second.cursorPosition = second.text.length
+                keyClick(Qt.Key_4)
+                keyClick(Qt.Key_Backspace)
+                compare(second.text, two.value, "typed back as it was")
+                compare(person.card.typing.index, 1, "the words still typed")
+                return second
+            }
+            const asRead = (list, why) => {
+                tryVerify(() => person.card.parked === null && person.card.thing.record.phones.length === list.length, 2000, why + ": the read shown")
+                wait(50)
+                compare(mock.changes.length, 0, why + ": nothing sent")
+                compare(person.card.typing, null, why + ": the card waits on no row")
+                compare(list.map((p, i) => find(person, "thingLine-phones-" + i).text), list.map(p => p.value), why + ": the numbers as read")
+                compare(JSON.stringify(mock.records["p-lea"].phones), JSON.stringify(list), why + ": each id with its own number")
+            }
+            // PUp: ph9 put first elsewhere, Enter.
+            lea([one, two])
+            openPerson("p-lea")
+            tryVerify(() => find(person, "thingLine-phones-1") !== null && find(person, "thingLine-phones-1").text === two.value, 2000)
+            mock.changes = []
+            mock.status = ""
+            typedBack()
+            lea([nine, one, two])
+            tryVerify(() => person.card.parked !== null && JSON.parse(person.card.parked).record.phones.length === 3, 2000, "the read waits")
+            keyClick(Qt.Key_Return)
+            asRead([nine, one, two], "ph9 put first, Enter")
+            // PU4: ph1 removed elsewhere, the line left.
+            find(person, "thingLine-phones-1").focus = false
+            lea([one, two, three])
+            tryVerify(() => person.card.thing.record.phones.length === 3 && find(person, "thingLine-phones-2") !== null, 2000, "three numbers shown")
+            wait(50)
+            mock.changes = []
+            const second = typedBack()
+            lea([two, three])
+            tryVerify(() => person.card.parked !== null && JSON.parse(person.card.parked).record.phones.length === 2, 2000, "the read waits")
+            second.focus = false
+            asRead([two, three], "ph1 removed, the line left")
+            mock.records = kept
+            mock.personsChanged()
+        }
+
         // Review 73 R73-1 (probe PN): a place's city typed while another device puts a place
         // before it, then Enter: refused, and the part made again (in a Loader) writes nothing as
         // it goes; the place put before and the untouched place both shown.

@@ -1479,6 +1479,56 @@ Item {
             compare(mock.changes[0].value.map(i => i.value), ["FR2", "904 123 452", "X124"])
         }
 
+        // Review 74 R74-1 (probes PUi, PUe): an identifier's value and a place's city typed and
+        // taken back, so each says what it held, while another device puts one before it; Enter.
+        // The read is shown, the rows made again, and the old row writes nothing over the list.
+        function test_an_identifier_and_a_place_typed_back_write_nothing_over_a_list_changed() {
+            const host = createTemporaryObject(hostComponent, win.contentItem)
+            win.requestActivate()
+            tryVerify(() => win.active, 2000, "the card's window in front")
+            verify(host.show({ kind: "routine", itemId: "structured" }))
+            tryVerify(() => host.thingCard !== null && host.thingCard.there && root.find(host.thingCard, "thingPart-places-0-city") !== null && root.find(host.thingCard, "thingIdValue-billing.ids-1") !== null, 5000)
+            const card = host.thingCard
+            const reread = () => mock.answered(card.cardAsk.kind + " " + card.cardAsk.args, mock.ask(card.cardAsk.kind, card.cardAsk.args))
+            mock.status = ""
+            mock.changes = []
+            // PUi: the second identifier.
+            const ids = mock.structured.billing.ids
+            const second = root.find(card, "thingIdValue-billing.ids-1")
+            second.forceActiveFocus()
+            second.cursorPosition = second.text.length
+            keyClick(Qt.Key_7)
+            keyClick(Qt.Key_Backspace)
+            compare(card.typing.part, "value", "the words still typed")
+            mock.structured = Object.assign({}, mock.structured, { billing: Object.assign({}, mock.structured.billing, { ids: [{ kind: "vat", value: "FR9", printed: true }].concat(ids) }) })
+            reread()
+            tryVerify(() => card.parked !== null, 2000, "the read waits")
+            keyClick(Qt.Key_Return)
+            tryVerify(() => root.find(card, "thingIdValue-billing.ids-2") !== null, 2000, "the identifiers as read")
+            wait(50)
+            compare(mock.changes.length, 0, "no identifier written over another")
+            compare(card.typing, null)
+            compare([0, 1, 2].map(i => root.find(card, "thingIdValue-billing.ids-" + i).text), ["FR9", ids[0].value, ids[1].value])
+            // PUe: the first place's city.
+            const places = mock.structured.places
+            const city = root.find(card, "thingPart-places-0-city")
+            city.forceActiveFocus()
+            city.cursorPosition = city.text.length
+            keyClick(Qt.Key_X)
+            keyClick(Qt.Key_Backspace)
+            compare(card.typing.part, "city", "the words still typed")
+            const before = { id: "p0", label: "work", name: "Atelier Zz", lines: ["2 allée Zz"], postcode: "69001", city: "Lyon", state: "", country: "FR", order: 0 }
+            mock.structured = Object.assign({}, mock.structured, { places: [before].concat(places) })
+            reread()
+            tryVerify(() => card.parked !== null, 2000, "the read waits")
+            keyClick(Qt.Key_Return)
+            tryVerify(() => root.find(card, "thingPart-places-1-city") !== null, 2000, "the places as read")
+            wait(50)
+            compare(mock.changes.length, 0, "no place written over another")
+            compare(card.typing, null)
+            compare([0, 1].map(i => root.find(card, "thingPart-places-" + i + "-city").text), ["Lyon", places[0].city])
+        }
+
         // Review 73 R73-N5: a label chosen from its line's list while words are typed in that
         // line's own text, another device having changed that line meanwhile: the label's end
         // is not the words' end (another part): its write is refused, the words still typed;

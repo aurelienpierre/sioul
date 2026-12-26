@@ -1893,6 +1893,9 @@ CardFrame {
                             field: editor.spot ? editor.spot.field : ""
                             index: row.index
                             onChosen: value => {
+                                // A row the read just shown made again writes nothing (review 74 R74-1).
+                                if (!row.alive || lines.itemAt(row.index) !== row)
+                                    return
                                 if (row.fresh) {
                                     row.chosen = value
                                     return
@@ -1953,8 +1956,16 @@ CardFrame {
                                 line.load()
                             return
                         }
+                        // A row the read just shown made again (another count of lines) writes
+                        // nothing: its index and words are no longer the list's, and would go over
+                        // another line (review 74 R74-1).
+                        if (!row.alive || lines.itemAt(row.index) !== row)
+                            return
                         // Its words sent (or kept): what is read again from now on replaces them.
                         line.loaded = line.text
+                        // Words as the line held them write nothing.
+                        if (!changed)
+                            return
                         // An entry taken out once its words are: a line left empty says nothing.
                         const said = l => card.lineWordsOf(l) !== ""
                         if (row.fresh) {
@@ -2035,6 +2046,10 @@ CardFrame {
 
                 // The entry with `change`, every other key kept; written as its spot keeps it.
                 function write(change) {
+                    // A row the read just shown made again writes nothing: its index is no
+                    // longer the entry's (review 74 R74-1).
+                    if (entries.itemAt(entryRow.index) !== entryRow)
+                        return
                     const now = Object.assign({}, entryRow.held, change)
                     if (entries.one) {
                         editor.written(card.entrySays(editor.spot, now) ? now : null)
@@ -2146,6 +2161,9 @@ CardFrame {
                                                 item.load()
                                             return
                                         }
+                                        // A row the read just shown made again writes nothing (review 74 R74-1).
+                                        if (entries.itemAt(entryRow.index) !== entryRow)
+                                            return
                                         if (changed)
                                             part.keep(item.text)
                                         item.loaded = item.text
@@ -2278,6 +2296,9 @@ CardFrame {
                 }
 
                 function write(change) {
+                    // A row the read just shown made again writes nothing (review 74 R74-1).
+                    if (idRows.itemAt(idRow.index) !== idRow)
+                        return
                     const now = Object.assign({}, idRow.held, change)
                     const all = idRows.kept.slice()
                     if (idRow.fresh) {
@@ -2359,6 +2380,9 @@ CardFrame {
                                 idValue.load()
                             return
                         }
+                        // A row the read just shown made again writes nothing (review 74 R74-1).
+                        if (idRows.itemAt(idRow.index) !== idRow)
+                            return
                         idValue.loaded = idValue.text
                         if (idValue.text !== String(idRow.held.value || ""))
                             idRow.write({ value: idValue.text })
